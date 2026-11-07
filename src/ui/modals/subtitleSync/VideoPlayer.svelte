@@ -4,6 +4,9 @@
   `sync`, facultatif, ajoute la surimpression du sous-titre calé et le départ « un peu avant la première réplique ».
   `audioPicker={false}` masque le choix de piste (changer de piste passe par le proxy : inutile dans l'éditeur de chapitres).
   La position vient de `requestVideoFrameCallback` (pas de `timeupdate`) : le sous-titre suit l'image affichée.
+  `audioDelayMs` (éditeur de calage audio) : quand il est fourni (même 0), le son propre de la vidéo est coupé et un élément
+  `<audio>` compagnon lit la MÊME source, recalé en continu sur `position vidéo − décalage` : on entend la piste telle
+  qu'elle sera après l'encodage. `audioMuted` / la vitesse s'appliquent aux deux. Sans cette prop : comportement inchangé.
   `resumeMs` : position où reprendre (fenêtre rouverte). Si la lecture directe échoue, `videoStore` retombe sur le proxy. Si `requestVideoFrameCallback` manque, repli sur
   `timeupdate`. Les contrôles sont maison (`controls` désactivé).
 -->
@@ -13,6 +16,7 @@
   import Loader from "#components/Loader.svelte";
   import { ChevronsLeft, ChevronsRight, Pause, Play, Volume2, VolumeX } from "@lucide/svelte";
   import { activeCues } from "#lib/subtitles/subtitleModel";
+  import { planPreviewSync } from "#lib/audio/audioSyncModel";
   import { SPEEDS, type PlayerHost, type Speed } from "#lib/subtitles/playbackModel";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { webViewCanPlay, type VideoStore } from "#lib/subtitles/videoStore.svelte";
@@ -20,16 +24,21 @@
   import ProxyProgress from "./ProxyProgress.svelte";
   import AudioTrackPicker from "./AudioTrackPicker.svelte";
 
-  let { host, sync = null, video, path, resumeMs = null, audioPicker = true }: {
+  let { host, sync = null, video, path, resumeMs = null, audioPicker = true, audioDelayMs = null }: {
     host: PlayerHost;
     sync?: SyncStore | null;
     video: VideoStore;
     path: string;
     resumeMs?: number | null;
     audioPicker?: boolean;
+    audioDelayMs?: number | null;
   } = $props();
 
   let el = $state<HTMLVideoElement | null>(null);
+  /** Élément audio compagnon (éditeur de calage audio uniquement). */
+  let aud = $state<HTMLAudioElement | null>(null);
+  const shifted = $derived(audioDelayMs !== null);
+  let driftTimer: ReturnType<typeof setInterval> | null = null;
   let playing = $state(false);
   let muted = $state(false);
   let speed = $state<Speed>(1);
@@ -50,6 +59,8 @@
 
   onDestroy(() => {
     stopFrames();
+    stopDrift();
+    if (aud) { aud.pause(); aud.removeAttribute("src"); aud.load(); }
     host.attachPlayback(null);
     if (el) { el.pause(); el.removeAttribute("src"); el.load(); } // libère le fichier
     void video.close();
@@ -105,7 +116,45 @@
   $effect(() => { void video.seekTarget; applySeek(); });
 
   $effect(() => { if (el) el.playbackRate = speed; });
-  $effect(() => { if (el) el.muted = muted; });
+  $effect(() => { if (aud) aud.playbackRate = speed; });
+  // Mode « audio décalé » : l'image est toujours muette, le son vient de l'élément compagnon.
+  $effect(() => { if (el) el.muted = shifted ? true : muted; });
+  $effect(() => { if (aud) aud.muted = muted; });
+
+  // ── Audio compagnon : recalé sur « position vidéo − décalage » ─────────────
+  function syncAudio() {
+    if (!shifted || !el || !aud || aud.readyState < 1) return;
+    const plan = planPreviewSync(el.currentTime, audioDelayMs ?? 0, aud.currentTime, aud.duration);
+    if (plan.kind === "silent") {
+      if (!aud.paused) aud.pause();
+      return;
+    }
+    if (plan.kind === "seek") aud.currentTime = plan.sec;
+    if (!el.paused && aud.paused) void aud.play().catch(() => {});
+  }
+
+  function startDrift() {
+    if (driftTimer !== null) return;
+    driftTimer = setInterval(() => syncAudio(), 200);
+  }
+  function stopDrift() {
+    if (driftTimer !== null) clearInterval(driftTimer);
+    driftTimer = null;
+  }
+
+  // Un changement de décalage en cours de lecture s'entend tout de suite ; en pause, il prépare la prochaine lecture.
+  $effect(() => { void audioDelayMs; untrack(() => syncAudio()); });
+
+  function onVideoPlay() {
+    playing = true;
+    if (shifted) { syncAudio(); startDrift(); }
+  }
+  function onVideoPause() {
+    playing = false;
+    stopDrift();
+    aud?.pause();
+  }
+  function onVideoSeeked() { syncAudio(); }
 
   function toggle() {
     if (!el) return;
@@ -149,12 +198,17 @@
       preload="metadata"
       playsinline
       onloadedmetadata={() => { durationMs = Math.round((el?.duration ?? 0) * 1000); applySeek(); }}
-      onplay={() => (playing = true)}
-      onpause={() => (playing = false)}
-      onended={() => (playing = false)}
+      onplay={onVideoPlay}
+      onpause={onVideoPause}
+      onended={onVideoPause}
+      onseeked={onVideoSeeked}
+      onratechange={() => syncAudio()}
       onerror={() => void video.onMediaError()}
       ontimeupdate={() => { if (el && frameHandle === null) publish(el.currentTime); }}
     ><track kind="captions" /></video>
+    {#if shifted && video.src}
+      <audio bind:this={aud} src={video.src} preload="auto" onloadedmetadata={() => syncAudio()} onerror={() => {}}></audio>
+    {/if}
 
     {#if sync && lines.length > 0}
       <div class="ovl" data-pos={sync.display.position} data-size={sync.display.size} data-color={sync.display.color} data-bg={sync.display.background} data-outline={sync.display.outline} aria-live="off">

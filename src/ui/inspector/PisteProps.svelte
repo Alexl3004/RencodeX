@@ -11,7 +11,8 @@
   · Inspecteur > 520 px (container query « inspector ») : Langue et Nom côte à côte ; Indicateurs pleine largeur dessous.
 -->
 <script lang="ts">
-  import { Badge, Field, Switch } from "#components/base";
+  import { Badge, Button, Field, Switch } from "#components/base";
+  import { Captions, Film, Volume2 } from "@lucide/svelte";
   import { LANG_ORDER, langName } from "#lib/stores/naming";
   import {
     KIND_LABEL,
@@ -34,9 +35,11 @@
     onLangChange: (lang: string) => void;
     onNameChange: (name: string) => void;
     onFlagChange: (flag: TrackFlag, value: boolean) => void;
+    /** Ouvre l'éditeur de calage audio (pistes audio uniquement ; absent = pas de bouton). */
+    onSyncAudio?: () => void;
   };
 
-  let { track, mode, editable, onLangChange, onNameChange, onFlagChange }: Props = $props();
+  let { track, mode, editable, onLangChange, onNameChange, onFlagChange, onSyncAudio }: Props = $props();
 
   const editors = $derived(showEditors(editable, true, mode));
   const flags = $derived(applicableFlags(track.kind));
@@ -81,97 +84,152 @@
 </script>
 
 <section class="props" aria-label={`Propriétés de la piste ${track.index} — ${KIND_LABEL[track.kind]}`}>
-  <h3 class="title">Propriétés · piste {track.index}</h3>
-
-  {#if editors}
-    <div class="fields">
-      <label class="field-label" for={`piste-${track.index}-lang`}>Langue</label>
-      <div class="field-ctl">
-        <select
-          id={`piste-${track.index}-lang`}
-          class="ctl-input w-full"
-          title={`${langName(track.lang)} (${langCode(track.lang)})`}
-          aria-invalid={langError !== "" || undefined}
-          value={langCode(track.lang)}
-          onchange={commitLang}
-        >
-          {#each langs as code (code)}
-            <option value={code}>{langName(code)} ({code})</option>
-          {/each}
-        </select>
-        {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
-      </div>
-
-      <label class="field-label" for={`piste-${track.index}-name`}>Nom</label>
-      <div class="field-ctl">
-        <Field
-          id={`piste-${track.index}-name`}
-          placeholder="Sans titre"
-          invalid={!nameCheck.valid}
-          value={nameValue}
-          oninput={(e) => (draft = e.currentTarget.value)}
-          onblur={commitName}
-          onkeydown={onNameKey}
-        />
-        {#if !nameCheck.valid}<p class="m-0 text-2xs text-danger" role="alert">{nameCheck.message}</p>{/if}
-      </div>
-
-      {#if flags.length > 0}
-        <span class="field-label field-label--full" id={`piste-${track.index}-flags`}>Indicateurs</span>
-        <div class="field-ctl field-ctl--full flags" role="group" aria-labelledby={`piste-${track.index}-flags`}>
-          {#each flags as flag (flag)}
-            {@const def = flagDef(flag)}
-            <label class="flex items-center gap-1.5 text-meta" title={def.hint}>
-              <Switch label={def.label} checked={flagValue(track, flag)} onchange={(v) => onFlagChange(flag, v)} />
-              <span>{def.short}</span>
-            </label>
-          {/each}
-        </div>
-      {/if}
+  <header class="head">
+    <span class="ico" data-kind={track.kind} aria-hidden="true">
+      {#if track.kind === "audio"}<Volume2 class="ico-sm" />{:else if track.kind === "subtitle"}<Captions class="ico-sm" />{:else}<Film class="ico-sm" />{/if}
+    </span>
+    <div class="head-txt">
+      <h3 class="title">Piste {track.index} · {KIND_LABEL[track.kind]}</h3>
+      <p class="sub">{track.langLabel} ({langCode(track.lang)}) · {track.codec}{track.title ? ` · ${track.title}` : ""}</p>
     </div>
-  {:else}
-    <dl class="fields m-0">
-      <dt class="field-label">Langue</dt><dd class="field-ctl m-0 text-meta">{track.langLabel} ({langCode(track.lang)})</dd>
-      <dt class="field-label">Nom</dt><dd class="field-ctl m-0 truncate text-meta" title={track.title}>{track.title || "Sans titre"}</dd>
-      {#if track.delayMs !== 0}
-        <dt class="field-label">Décalage</dt><dd class="field-ctl m-0 text-meta">{track.delayMs} ms</dd>
-      {/if}
-      {#if flags.length > 0}
-        <dt class="field-label field-label--full">Indicateurs</dt>
-        <dd class="field-ctl field-ctl--full m-0">
-          <ul class="m-0 flex list-none flex-wrap gap-1 p-0">
-            {#each flags as flag (flag)}
-              {@const def = flagDef(flag)}
-              <li><Badge tone={flagValue(track, flag) ? "on" : "off"} title={def.hint}>{def.short}</Badge></li>
+    <ul class="pills">
+      {#if track.edited}<li><Badge tone="on" title="Cette piste a des corrections manuelles">Modifiée</Badge></li>{/if}
+      {#if !track.included}<li><Badge tone="off" title="Cette piste ne sera pas dans le fichier de sortie">Exclue</Badge></li>{/if}
+    </ul>
+  </header>
+
+  <div class="block">
+    <h4 class="bt">Identité</h4>
+    {#if editors}
+      <div class="grid2">
+        <div class="f">
+          <label class="fl" for={`piste-${track.index}-lang`}>Langue</label>
+          <select
+            id={`piste-${track.index}-lang`}
+            class="ctl-input w-full"
+            title={`${langName(track.lang)} (${langCode(track.lang)})`}
+            aria-invalid={langError !== "" || undefined}
+            value={langCode(track.lang)}
+            onchange={commitLang}
+          >
+            {#each langs as code (code)}
+              <option value={code}>{langName(code)} ({code})</option>
             {/each}
-          </ul>
-        </dd>
-      {/if}
-    </dl>
+          </select>
+          {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
+        </div>
+        <div class="f">
+          <label class="fl" for={`piste-${track.index}-name`}>Nom</label>
+          <Field
+            id={`piste-${track.index}-name`}
+            placeholder="Sans titre"
+            invalid={!nameCheck.valid}
+            value={nameValue}
+            oninput={(e) => (draft = e.currentTarget.value)}
+            onblur={commitName}
+            onkeydown={onNameKey}
+          />
+          {#if !nameCheck.valid}<p class="m-0 text-2xs text-danger" role="alert">{nameCheck.message}</p>{/if}
+        </div>
+      </div>
+    {:else}
+      <dl class="ro m-0">
+        <div><dt class="fl">Langue</dt><dd class="m-0">{track.langLabel} ({langCode(track.lang)})</dd></div>
+        <div><dt class="fl">Nom</dt><dd class="m-0 truncate" title={track.title}>{track.title || "Sans titre"}</dd></div>
+      </dl>
+    {/if}
+  </div>
+
+  {#if track.kind === "audio" && (onSyncAudio || track.delayMs !== 0)}
+    <div class="block">
+      <h4 class="bt">Synchronisation</h4>
+      <div class="sync">
+        <div class="sync-val">
+          <span class="fl">Décalage audio</span>
+          <span class="big" class:zero={track.delayMs === 0}>
+            {track.delayMs === 0 ? "Aucun" : `${track.delayMs > 0 ? "+" : "−"}${Math.abs(track.delayMs)} ms`}
+          </span>
+        </div>
+        {#if onSyncAudio}
+          <Button size="sm" variant="secondary" title="Écouter la piste avec la vidéo et régler son décalage" onclick={onSyncAudio}>Caler l'audio…</Button>
+        {/if}
+      </div>
+    </div>
+  {/if}
+
+  {#if flags.length > 0}
+    <div class="block">
+      <h4 class="bt" id={`piste-${track.index}-flags`}>Indicateurs</h4>
+      <div class="tiles" role="group" aria-labelledby={`piste-${track.index}-flags`}>
+        {#each flags as flag (flag)}
+          {@const def = flagDef(flag)}
+          {@const on = flagValue(track, flag)}
+          {#if editors}
+            <label class="tile" class:on title={def.hint}>
+              <span class="tile-txt"><span class="tile-name">{def.label}</span></span>
+              <Switch label={def.label} checked={on} onchange={(v) => onFlagChange(flag, v)} />
+            </label>
+          {:else}
+            <div class="tile" class:on title={def.hint}>
+              <span class="tile-txt"><span class="tile-name">{def.label}</span></span>
+              <Badge tone={on ? "on" : "off"}>{on ? "Oui" : "Non"}</Badge>
+            </div>
+          {/if}
+        {/each}
+      </div>
+    </div>
   {/if}
 </section>
 
 <style>
   .props {
-    display: flex; flex-direction: column; gap: var(--sp-4);
-    padding: var(--sp-4) var(--sp-5) var(--sp-5);
+    display: flex; flex-direction: column; gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-5) var(--sp-3);
     border-top: 1px solid var(--color-border2, var(--color-border));
   }
-  .title { margin: 0; font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext); }
-  /* Libellé à gauche, contrôle à droite (grille de formulaire MKVToolNix). */
-  .fields {
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
-    align-items: center;
-    gap: var(--sp-3) var(--sp-4);
+  .head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .ico {
+    flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem;
+    border-radius: var(--r-ctl); background: var(--color-layer-2); color: var(--color-subtext);
+    border: 1px solid var(--color-border);
   }
-  .field-label { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .field-ctl { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .flags { flex-direction: row; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
-  /* Inspecteur large : deux paires libellé / contrôle par ligne (Langue | Nom) ; les indicateurs restent sur toute la largeur. */
+  .ico[data-kind="audio"] { color: var(--color-accent); }
+  .head-txt { min-width: 0; flex: 1; }
+  .title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .sub { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pills { display: flex; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+
+  .block { display: flex; flex-direction: column; gap: var(--sp-2); }
+  .bt {
+    margin: 0; padding-bottom: 2px; font-size: var(--fs-2xs, var(--fs-xs)); font-weight: 600; letter-spacing: 0.02em;
+    color: var(--color-subtext2); border-bottom: 1px solid var(--row-line, var(--color-border));
+  }
+  .fl { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); }
+  .f { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .ro { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-text); }
+
+  .sync {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2);
+  }
+  .sync-val { display: flex; align-items: baseline; gap: var(--sp-2); }
+  .big { font-size: var(--fs-md, 1rem); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-accent); }
+  .big.zero { color: var(--color-subtext2); font-weight: 500; }
+
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-2); }
+  .tile {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+    padding: var(--sp-1) var(--sp-2); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
+    background: transparent;
+  }
+  label.tile:hover { background: var(--color-layer-2); }
+  .tile.on { border-color: var(--color-accent); background: var(--color-layer-2); }
+  .tile-txt { display: flex; flex-direction: column; min-width: 0; }
+  .tile-name { font-size: var(--fs-sm); color: var(--color-text); }
+
+  /* Inspecteur large : Langue | Nom côte à côte (les indicateurs sont déjà 2 par ligne). */
   @container inspector (min-width: 521px) {
-    .fields { grid-template-columns: 5rem minmax(0, 1fr) 3rem minmax(0, 1fr); }
-    .field-label--full { grid-column: 1; }
-    .field-ctl--full { grid-column: 2 / -1; }
+    .grid2, .ro { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   }
 </style>

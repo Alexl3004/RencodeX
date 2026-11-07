@@ -126,7 +126,8 @@ export function createVideoStore() {
 
   // ── Ouverture ──────────────────────────────────────────────────────────────
 
-  async function open(path: string, canPlay: CanPlay, opts: { proxy?: boolean } = {}): Promise<void> {
+  /** `audioIndex` : piste audio à entendre d'emblée (éditeur de calage audio). Au-delà de la 1ʳᵉ, la lecture directe ne sait pas la choisir → proxy. */
+  async function open(path: string, canPlay: CanPlay, opts: { proxy?: boolean; audioIndex?: number } = {}): Promise<void> {
     const my = ++epoch;
     sourcePath = path;
     proxyAllowed = opts.proxy !== false;
@@ -138,8 +139,9 @@ export function createVideoStore() {
       const p = await invoke<PlaybackProbe>("probe_playback", { path });
       if (my !== epoch) return;
       probe = p;
-      audioIndex = 0;
-      mode = decidePlayback(p, canPlay);
+      const wanted = opts.audioIndex ?? 0;
+      audioIndex = wanted > 0 && wanted < p.audio_tracks.length ? wanted : 0;
+      mode = audioIndex > 0 && proxyAllowed ? "proxy" : decidePlayback(p, canPlay);
       if (mode === "direct") {
         src = await allow(path);
         if (my !== epoch) return;

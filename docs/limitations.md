@@ -39,6 +39,19 @@
 - `start_time` du conteneur non nul : il est ajouté à la position des extraits pour obtenir le temps réel.
 - Accès aux fichiers : protocole asset, scope statique vide, un fichier à la fois (source de la modale ou extrait du cache).
 
+## Calage d'une piste audio (« Caler l'audio… »)
+
+- **Où** : onglet Pistes › Propriétés d'une piste audio › bouton « Caler l'audio… » (fenêtre non modale, comme le calage des sous-titres).
+- **Effet** : écrit `audio_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit la piste depuis une entrée
+  supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = audio retardé,
+  négatif = audio avancé.
+- **Aperçu** : le son propre de la vidéo est coupé ; un élément `<audio>` lit la même source, recalé toutes les 200 ms sur
+  « position vidéo − décalage » (tolérance 80 ms). La précision est celle de la WebView (quelques dizaines de ms) : à affiner à l'oreille.
+- **Piste autre que la 1ʳᵉ** : la lecture directe ne sait pas choisir la piste → aperçu par le proxy ffmpeg (3 extraits, voir plus haut).
+- **Raccourcis** : ceux de la modale de calage des sous-titres (Espace, ←/→, Maj+←/→, Ctrl+←/→, Ctrl+Entrée = Appliquer). Ctrl+S est sans effet.
+- Un brouillon fermé par × est conservé le temps de l'application ; « Annuler » ou « Appliquer » le supprime.
+- Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence), pas de calage multi-fichiers.
+
 ## Sous-titres OpenSubtitles (enregistrement et limites générales)
 
 - **Quota** : partagé avec le compte OpenSubtitles ; un téléchargement consomme un crédit même s'il échoue ensuite ; remise à zéro quotidienne.

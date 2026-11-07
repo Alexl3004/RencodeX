@@ -22,13 +22,13 @@
   import { X } from "@lucide/svelte";
   import { Badge, Button, Note } from "#components/base";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
+  import AudioSyncModal from "#components/modals/AudioSyncModal.svelte";
     import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
   import ExternalSubRows from "./ExternalSubRows.svelte";
   import PistesHeader from "./PistesHeader.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
-  import DetailsFold from "./DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { externalSubRows } from "#lib/inspector/externalSubsModel";
@@ -60,6 +60,8 @@
   let mode = $state<PisteCardMode>("after");
   let filter = $state<TrackFilter>(emptyFilter());
   let similar = $state<{ x: number; y: number } | null>(null);
+  /** Index de flux de la piste audio en cours de calage (fenêtre `AudioSyncModal`), sinon `null`. */
+  let audioSyncIndex = $state<number | null>(null);
 
   // Filtre, dépliage et aperçu repartent de zéro quand le fichier cible change. Le filtre de piste
   // posé par l'onglet Infos n'est effacé qu'au CHANGEMENT de cible (pas au 1er affichage de l'onglet).
@@ -71,6 +73,7 @@
     lastPath = p;
     filter = emptyFilter();
     similar = null;
+    audioSyncIndex = null;
     if (hadPrevious) inspector.clearTrackFilter();
   });
 
@@ -397,16 +400,15 @@
             label="Pistes de {file.filename}"
           />
           {#if selectedTrack}
-            <DetailsFold title={`Propriétés de la piste #${selectedTrack.index}`}>
-              <PisteProps
+            <PisteProps
                 track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
                 {mode}
                 editable={!readonly}
                 onLangChange={(lang) => changeLang(selectedTrack, lang)}
                 onNameChange={(name) => changeName(selectedTrack, name)}
                 onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
+                onSyncAudio={selectedTrack.kind === "audio" && !readonly ? () => (audioSyncIndex = selectedTrack.index) : undefined}
               />
-            </DetailsFold>
           {/if}
         {/key}
         <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} />
@@ -416,5 +418,11 @@
 
   {#if similar}
     <SimilarApplyModal {file} position={similar} onclose={() => (similar = null)} />
+  {/if}
+
+  {#if file && audioSyncIndex !== null}
+    {#key `${file.path}:${audioSyncIndex}`}
+      <AudioSyncModal {file} streamIndex={audioSyncIndex} onclose={() => (audioSyncIndex = null)} />
+    {/key}
   {/if}
 {/if}
