@@ -3,7 +3,6 @@
   import Loader from "#components/Loader.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { buildOutputName, computeTag, computeVideoCodecTag } from "#lib/stores/naming";
   import type { AppFile, CleanedName } from "#lib/stores/types";
   import { RefreshCw, CircleCheck, Pencil } from "@lucide/svelte";
 
@@ -30,45 +29,8 @@
   let loading = $state(true);
   let cleaned = $state<CleanedName | null>(null);
 
-  let suggestedName = $derived.by(() => {
-    if (!cleaned) return "";
-    const tag = computeTag(
-      audio_langs,
-      sub_langs,
-      encoder.selAudio,
-      encoder.selSubs,
-    );
-    // Réglages effectifs du fichier (préréglage propre, sinon réglages globaux)
-    const eff = encoder.settingsFor(file.preset_id);
-    const codecTag = computeVideoCodecTag(file.streams, eff.videoMode, encoder.codecFormat, eff.videoCodec);
-    // Codec audio effectif depuis la règle __default__ — évite le hardcode "AAC"
-    const defaultAudioRule = eff.audioCodecRules["__default__"];
-    const audioCodecTag = defaultAudioRule?.action === "copy"
-      ? `${defaultAudioRule.targetCodec.toUpperCase()} copy`
-      : (defaultAudioRule?.targetCodec?.toUpperCase() ?? "AAC");
-    return buildOutputName(
-      cleaned,
-      tag,
-      encoder.seasonEpisodeFormat,
-      audioCodecTag,
-      encoder.tagOrder,
-      encoder.team,
-      {
-        disabledTags:    encoder.disabledTags,
-        resolutionCase:  encoder.resolutionCase,
-        titleCase:       encoder.titleCase,
-        codecFormat:     codecTag as import("#lib/stores/types").CodecFormat,
-        sourceCase:      encoder.sourceCase,
-        yearFormat:      encoder.yearFormat,
-        webSourceFormat: encoder.webSourceFormat,
-        tagSeparator:    encoder.tagSeparator,
-        providerCase:    encoder.providerCase,
-        keepJapaneseVer: encoder.keepJapaneseVer,
-        videoMode:       eff.videoMode,
-        videoCodec:      eff.videoCodec,
-      },
-    );
-  });
+  // Même calcul que le tableau (sélections par fichier, overrides, sous-titres externes, mapping des tags…).
+  let suggestedName = $derived(cleaned ? encoder.previewNameFor(file, cleaned) : "");
 
   $effect(() => {
     editValue = file.output_name;

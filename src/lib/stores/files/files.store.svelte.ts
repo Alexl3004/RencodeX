@@ -165,6 +165,11 @@ function createFilesStore() {
     return computeFileOutputName(prefs, _nameInput(f));
   }
 
+  /** Nom de sortie que recevrait `f` avec ce `cleaned` (mêmes règles que le tableau ; ne modifie rien). */
+  function previewNameFor(f: AppFile, cleaned: CleanedName): string {
+    return _nameFor({ ...f, cleaned });
+  }
+
   function rebuildLangs() {
     const a = new Set<string>(), s = new Set<string>();
     files.forEach((f) => {
@@ -696,6 +701,28 @@ function createFilesStore() {
 
   // ─── Suppression ─────────────────────────────────────────────────────────
 
+  /** Oublie tout l'état propre aux fichiers retirés (sinon un fichier réajouté retrouve d'anciennes corrections). */
+  function _dropFileState(gone: ReadonlySet<string>) {
+    const dropMap = <V>(m: Map<string, V>) => {
+      if (![...gone].some((p) => m.has(p))) return m;
+      const next = new Map(m);
+      for (const p of gone) next.delete(p);
+      return next;
+    };
+    const dropRec = <V>(r: Record<string, V>) => {
+      if (![...gone].some((p) => p in r)) return r;
+      const next = { ...r };
+      for (const p of gone) delete next[p];
+      return next;
+    };
+    fileSelAudio    = dropMap(fileSelAudio);
+    fileSelSubs     = dropMap(fileSelSubs);
+    audioOverrides  = dropRec(audioOverrides);
+    subOverrides    = dropRec(subOverrides);
+    regionOverrides = dropRec(regionOverrides);
+    trackEdits      = dropRec(trackEdits);
+  }
+
   function removeFile(path: string) {
     const f = files.find((f) => f.path === path);
     if (f) _log(`Retiré : ${f.filename}`, "info");
@@ -704,6 +731,7 @@ function createFilesStore() {
     selectedForExtraction = without(selectedForExtraction, path);
     selectedForEncoding   = without(selectedForEncoding, path);
     selectedForState      = without(selectedForState, path);
+    _dropFileState(new Set([path]));
     rebuildLangs();
   }
 
@@ -732,6 +760,7 @@ function createFilesStore() {
     selectedForExtraction = prune(selectedForExtraction);
     selectedForEncoding   = prune(selectedForEncoding);
     selectedForState      = prune(selectedForState);
+    _dropFileState(gone);
 
     rebuildLangs();
     _log(removed === 1 ? "Retiré : 1 fichier" : `Retirés : ${removed} fichiers`, "info");
@@ -1323,6 +1352,8 @@ function createFilesStore() {
     subLangs              = new Set();
     selAudioOverride      = null;
     selSubsOverride       = null;
+    fileSelAudio          = new Map();
+    fileSelSubs           = new Map();
     audioOverrides        = {};
     subOverrides          = {};
     regionOverrides       = {};
@@ -1426,6 +1457,7 @@ function createFilesStore() {
     takeSnapshot,
     applySnapshot,
     refreshOutputNames,
+    previewNameFor,
     recomputeNames,
     toggleAudioLang,
     toggleSubLang,

@@ -146,7 +146,7 @@ export function aggregateFiles(files: AppFile[]): Aggregates {
     totalMb: files.reduce((s, f) => s + f.size_mb, 0),
     readyCount: files.filter((f) => f.status === "ready").length,
     errorCount: files.filter((f) => f.status === "error").length,
-    subCount: files.reduce((s, f) => s + f.sub_langs.length, 0),
+    subCount: files.reduce((s, f) => s + f.sub_langs.length + (f.external_subs?.length ?? 0), 0),
   };
 }
 
