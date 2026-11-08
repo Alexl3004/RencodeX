@@ -1,7 +1,7 @@
 <!--
   TasksPopover — détail des tâches de fond (analyse, encodage, extraction) avec leur avancement.
   Le déclencheur est fourni par l'appelant (`children`, `triggerClass`) : DockAlerts (bouton discret de la bande du bas, disponible sur tous les onglets). Lecture seule : pause et annulation
-  restent dans la FileToolbar et le ProgressStrip.
+  restent dans le menu Fichier et la barre d'état (ProgressStrip).
   Les classes passées à `triggerClass` ne reçoivent pas le scope CSS de l'appelant : le style du
   déclencheur doit donc être écrit en `:global(...)` côté appelant.
 -->

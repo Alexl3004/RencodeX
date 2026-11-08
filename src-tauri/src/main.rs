@@ -324,6 +324,9 @@ fn main() {
             commands_lang_tags::set_lang_tag_mapping,
         ])
         .setup(move |app| {
+            // Le User-Agent OpenSubtitles doit porter la vraie version (tauri.conf.json).
+            services::subtitles::opensubtitles::set_app_version(&app.package_info().version.to_string());
+
             // Filet de sécurité : la fenêtre est créée cachée et affichée par le
             // frontend. Si celui-ci ne charge jamais, on la montre quand même.
             let fallback = app.handle().clone();

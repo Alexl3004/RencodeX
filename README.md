@@ -15,7 +15,7 @@ Encodeur vidéo desktop **H265/HEVC NVENC** pour **Windows 10/11 x64** (Windows 
 - **File d'attente** : pause / reprise, skip, annulation, réordonnancement, récupération après crash.
 - **Discord** : notifications riches et bot de contrôle à distance.
 - **Vérification post-encodage** (22 critères), **score VMAF / SSIM**, garde-fou « sortie plus grosse que la source » et **rangement automatique de la source** (déplacer / corbeille) — [détails](docs/utilisateur/verification.md).
-- **Inspecteur** à 7 onglets (Infos, Nommage, Vérification, Pistes, Chapitre, Commande, Configuration) et **extraction de sous-titres par lot**.
+- **Inspecteur** à 6 onglets (Infos, Détection, Nommage, Vérification, Pistes, Avancé — Chapitre, Commande et Configuration sont regroupés sous « Avancé ») et **extraction de sous-titres par lot**.
 - **Sauvegardes automatiques** de la configuration et installation / mise à jour de FFmpeg depuis l'application.
 - **Mises à jour** intégrées et signées.
 
