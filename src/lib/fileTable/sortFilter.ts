@@ -195,7 +195,7 @@ function sortValue(f: AppFile, key: SortKey, pending: ReadonlySet<string>): Sort
     case "mediaKind": return mediaKindRank(fileMediaKind(f));
     case "codec": return fileCodec(f);
     case "audio": return f.audio_langs.length;
-    case "subs": return f.sub_langs.length;
+    case "subs": return new Set([...f.sub_langs, ...(f.external_subs ?? []).map((e) => e.language)]).size;
   }
 }
 

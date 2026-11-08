@@ -143,14 +143,26 @@ export interface FileNameInput {
   /** Verdict TMDB stocké sur le fichier (absent tant que la recherche n'a pas répondu). */
   remote?: RemoteKindResult | null;
   remoteState?: LookupState | null;
+  /** Langues des sous-titres externes ajoutés (toujours inclus dans la sortie). */
+  externalSubLangs?: string[];
 }
 
 /** Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre. */
 export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string {
   const effAudioLangs = effectiveLangs(f.streams, f.audioOverrides, "audio",    f.regionOverrides, p.langOrder);
-  const effSubLangs   = effectiveLangs(f.streams, f.subOverrides,   "subtitle", undefined,         p.langOrder);
+  let effSubLangs     = effectiveLangs(f.streams, f.subOverrides,   "subtitle", undefined,         p.langOrder);
+  let selSubs         = f.selSubs;
+  // Sous-titres externes : toujours inclus, donc comptés dans le tag (MULTI, VOSTFR…).
+  const extLangs = (f.externalSubLangs ?? []).filter(Boolean);
+  if (extLangs.length > 0) {
+    const known = new Set(effSubLangs.map((e) => e.lang));
+    const extra = [...new Set(extLangs)].filter((l) => !known.has(l)).map((lang) => ({ lang }) as LangEntry);
+    effSubLangs = sortedLangs([...known, ...extra.map((e) => e.lang)], p.langOrder)
+      .map((l) => effSubLangs.find((e) => e.lang === l) ?? extra.find((e) => e.lang === l)!);
+    selSubs = new Set([...f.selSubs, ...extLangs]);
+  }
   const own      = p.settingsFor(f.presetId);   // = réglages globaux si pas de préréglage
-  const tag      = computeTag(effAudioLangs, effSubLangs, f.selAudio, f.selSubs, p.langTagMapping);
+  const tag      = computeTag(effAudioLangs, effSubLangs, f.selAudio, selSubs, p.langTagMapping);
   const audioTag = computeAudioTag(f.streams, f.selAudio, own.audioCodecRules);
   const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat, own.videoCodec);
   return buildOutputName(

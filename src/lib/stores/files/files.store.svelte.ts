@@ -156,6 +156,7 @@ function createFilesStore() {
       regionOverrides: regionOverrides[f.path],
       remote:          f.remote_kind ?? null,
       remoteState:     f.remote_state ?? null,
+      externalSubLangs: (f.external_subs ?? []).map((e) => e.language),
     };
   }
 
@@ -1164,11 +1165,13 @@ function createFilesStore() {
     // Éviter les doublons (même chemin de fichier)
     if (file.external_subs.some((s) => s.path === track.path)) return;
     files = mapFile(files, filePath, (f) => ({ ...f, external_subs: [...f.external_subs, track] }));
+    refreshOutputNames();
     _log(`Sous-titre externe ajouté : ${baseName(track.path)} (${track.language.toUpperCase()}) sur ${file.filename}`, "info");
   }
 
   function updateExternalSubLang(filePath: string, trackPath: string, lang: string) {
     files = patchExternalSub(files, filePath, trackPath, { language: lang });
+    refreshOutputNames();
   }
 
   function updateExternalSubTitle(filePath: string, trackPath: string, title: string) {
@@ -1185,6 +1188,7 @@ function createFilesStore() {
       ...f,
       external_subs: f.external_subs.filter((s) => s.path !== trackPath),
     }));
+    refreshOutputNames();
     const file = files.find((f) => f.path === filePath);
     _log(`Sous-titre externe retiré : ${baseName(trackPath)}${file ? ` de ${file.filename}` : ""}`, "info");
   }
