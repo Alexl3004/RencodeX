@@ -29,12 +29,21 @@ pub fn filename_of(path: &str) -> String {
         .to_string()
 }
 
+/// Dossier de configuration de l'application (`%APPDATA%\RenCodeX`).
+/// `RENCODEX_CONFIG_DIR` le remplace (tests : dossier temporaire, jamais la vraie config de l'utilisateur).
+#[allow(dead_code)]
+pub fn config_dir() -> PathBuf {
+    match std::env::var("RENCODEX_CONFIG_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => PathBuf::from(dir),
+        _ => dirs::config_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("RenCodeX"),
+    }
+}
+
 #[allow(dead_code)]
 pub fn config_path() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("RenCodeX")
-        .join("config.json")
+    config_dir().join("config.json")
 }
 
 /// Marqueur « encodage en cours » : écrit au lancement de chaque fichier et
@@ -42,10 +51,7 @@ pub fn config_path() -> PathBuf {
 /// l'app a planté (ou le PC s'est coupé) pendant l'encodage.
 #[allow(dead_code)]
 pub fn encode_marker_path() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("RenCodeX")
-        .join("encoding_in_progress.json")
+    config_dir().join("encoding_in_progress.json")
 }
 
 /// Résultat de la récupération après crash, renvoyé au front pour affichage.

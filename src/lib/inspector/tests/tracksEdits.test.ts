@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   attrTargetTracks, bulkAttrEdits, bulkDefaultOffEdits, bulkDefaultOnEdits, bulkForcedEdits, bulkIncludeEdits,
-  canBulkDefault, flaggableTracks, planBulkLang, planSetLang, setAudioActionEdits, setAudioCodecEdits,
+  canBulkDefault, flaggableTracks, moveTrackEdits, stepTrackEdits, planBulkLang, planSetLang, setAudioActionEdits, setAudioCodecEdits,
   setNormalizeEdits, setTitleEdits, targetsOfKind, toggleAttrEdits, toggleDefaultEdits, toggleForcedEdits,
 } from "#lib/inspector/tracksEdits";
 import { deriveTracksForFile } from "#lib/inspector/tracksModel";
@@ -184,5 +184,32 @@ describe("actions groupées", () => {
     expect(next.edits["2"]?.default).toBe(true);
     expect(next.edits["1"]?.default).toBe(false);
     expect(next.edits["3"]?.default).toBe(true);
+  });
+});
+
+describe("ordre de sortie", () => {
+  it("déplace une piste audio avant sa voisine", () => {
+    expect(moveTrackEdits(ctxOf(), A2.index, A1.index, "before")?.audio_order).toEqual([2, 1]);
+  });
+  it("déplace une piste de sous-titres après sa voisine", () => {
+    expect(moveTrackEdits(ctxOf(), S1.index, S2.index, "after")?.sub_order).toEqual([4, 3]);
+  });
+  it("refuse de mélanger les types ou de déplacer la vidéo", () => {
+    expect(moveTrackEdits(ctxOf(), A1.index, S1.index, "before")).toBeNull();
+    expect(moveTrackEdits(ctxOf(), 0, A1.index, "before")).toBeNull();
+  });
+  it("ne change rien quand la piste est déjà à cette place", () => {
+    expect(moveTrackEdits(ctxOf(), A1.index, A2.index, "before")).toBeNull();
+    expect(moveTrackEdits(ctxOf(), A1.index, A1.index, "after")).toBeNull();
+  });
+  it("Alt+↑ / Alt+↓ : un cran, nul en butée", () => {
+    expect(stepTrackEdits(ctxOf(), A1.index, 1)?.audio_order).toEqual([2, 1]);
+    expect(stepTrackEdits(ctxOf(), A1.index, -1)).toBeNull();
+    expect(stepTrackEdits(ctxOf(), S2.index, 1)).toBeNull();
+    expect(stepTrackEdits(ctxOf(), 0, 1)).toBeNull();
+  });
+  it("part de l'ordre déjà corrigé", () => {
+    const c = ctxOf({ edits: withEdits({ audio_order: [2, 1] }) });
+    expect(stepTrackEdits(c, A2.index, 1)?.audio_order).toEqual([1, 2]);
   });
 });

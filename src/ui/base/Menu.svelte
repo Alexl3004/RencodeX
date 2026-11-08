@@ -505,7 +505,7 @@
     max-height: calc(100dvh - 12px);
     overflow-x: hidden;
     overflow-y: auto;
-    background: var(--color-panel);
+    background: var(--color-layer-3);
     border: 1px solid var(--color-border2);
     border-radius: var(--r-ctl);
     box-shadow: var(--sh-menu-elev);

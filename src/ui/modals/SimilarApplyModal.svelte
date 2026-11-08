@@ -5,6 +5,7 @@
   // L'application est UNE entrée d'historique : Ctrl+Z (ou « Annuler » dans la notification) défait tout.
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import {
     blockedCounts, blockedSummary, correctionLabels, hasCorrections,
     overwrittenCorrections, previewHeadline,
@@ -84,6 +85,7 @@
       return;
     }
     encoder.log(`Corrections de « ${file.filename} » appliquées à ${filesLabel(targets)} de même structure`, "success");
+    notice.show(`Corrections appliquées à ${filesLabel(targets)}`);
     for (const l of done) encoder.log(`  ${l}`, "info");
     if (chaptersDropped > 0) {
       encoder.log(`  Chapitres hors du fichier cible écartés : ${chaptersDropped}`, "warn");
@@ -105,7 +107,7 @@
   subtitle={file.filename}
   icon={CopyCheck}
   {position}
-  width={520}
+  size="md"
   height={440}
   resizable={{ minWidth: 380, minHeight: 280 }}
   dim
@@ -212,9 +214,8 @@
       </span>
     {/if}
     <div class="actions-right">
-      <Button size="sm" onclick={onclose}>Annuler</Button>
+      <Button variant="secondary" onclick={onclose}>Annuler</Button>
       <Button
-        size="sm"
         variant="primary"
         onclick={confirm}
         disabled={!canConfirm}
@@ -252,7 +253,7 @@
 
   .opt select {
     flex: 1; min-width: 0; font: inherit; padding: 2px 4px; border-radius: var(--radius-xs);
-    background: var(--color-panel); color: var(--color-text); border: 1px solid var(--color-border);
+    background: var(--color-layer-2); color: var(--color-text); border: 1px solid var(--color-border);
   }
 
   .opt-hint { margin-top: 4px; line-height: 1.4; }
@@ -286,7 +287,7 @@
 
   .row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; }
 
-  .row:hover { background: var(--color-panel2); }
+  .row:hover { background: var(--color-layer-1); }
 
   .row input { accent-color: var(--color-accent); flex-shrink: 0; }
 

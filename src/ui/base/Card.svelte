@@ -30,7 +30,7 @@
 
 <style>
   .card {
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border: 1px solid var(--color-border);
     border-radius: var(--r-card);
     overflow: hidden;

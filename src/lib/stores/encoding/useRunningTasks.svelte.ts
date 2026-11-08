@@ -1,5 +1,5 @@
 // useRunningTasks.svelte.ts — branche `runningTasks` (logique pure) sur l'état réactif de l'encodeur.
-// À appeler à l'initialisation d'un composant (FilesSummary, TopBar) : chacun obtient ses propres
+// À appeler à l'initialisation d'un composant (DockAlerts) : chacun obtient ses propres
 // valeurs dérivées, toutes calculées depuis la même source.
 import { encoder } from "#lib/stores/encoder.svelte";
 import { runningTasks, tasksLabel, type RunningTask } from "./runningTasks";

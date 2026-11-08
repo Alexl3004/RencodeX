@@ -124,7 +124,15 @@
     return detail.handled ? undefined : false;
   }
 
+  // Raccourcis de la modale de calage : traités par `SubtitleSyncModal` (écouteur en capture, actif seulement tant
+  // qu'elle est ouverte). Ici : jamais consommés (`false`), donc Espace / Ctrl+Entrée gardent leur sens global.
+  const modalOnly = (): boolean => false;
+
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
+    "sub-play-pause": modalOnly, "sub-back-5s": modalOnly, "sub-forward-5s": modalOnly,
+    "sub-offset-minus-100": modalOnly, "sub-offset-plus-100": modalOnly,
+    "sub-offset-minus-1s": modalOnly, "sub-offset-plus-1s": modalOnly,
+    "sub-save": modalOnly, "sub-add": modalOnly,
     "command-palette": () => { showPalette = !showPalette; },
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },

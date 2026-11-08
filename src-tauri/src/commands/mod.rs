@@ -15,3 +15,8 @@ pub mod ffmpeg_setup;
 pub mod encoder_test;
 pub mod metadata_lookup;
 pub mod appearance;
+pub mod opensubtitles;
+pub mod subtitles_save;
+
+pub mod asset_scope;
+pub mod proxy;

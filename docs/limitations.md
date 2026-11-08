@@ -20,3 +20,63 @@
 - Le User-Agent des requêtes Discord reste `RenCodeX/2.0`.
 - Les mises à jour exigent que le Worker `update-proxy` et le secret `GH_TOKEN` soient déployés et valides.
 - **Détection TMDB** : facultative, clé API personnelle requise. Sans réseau ou sans clé, le type vient de l'heuristique (nom, pistes, durée) et peut se tromper (par exemple « Bluey - 12 » reste classé Animé hors ligne, un drama japonais peut l'être aussi). La qualité du rapprochement titre ↔ œuvre sur des titres traduits ou en romaji n'est mesurée que sur un lot réel ([protocole](dev/mesure-detection.md)). Le logo TMDB doit être ajouté à la main avant diffusion, et la durée de conservation du cache (90 / 7 jours) reste à confirmer avec les conditions d'utilisation de l'API ⚠️.
+
+
+## Lecture vidéo et proxy de calage (sous-titres)
+
+- **Lecture directe** quand la WebView sait lire conteneur + codecs (`canPlayType`), sinon **proxy** : 3 extraits H.264 + AAC
+  de 2 min 30 (début, milieu, fin), lus un à la fois. Le calage n'est donc vérifiable qu'à ces trois endroits ; entre deux
+  extraits, le lecteur saute à l'extrait le plus proche.
+- **Proxy progressif** : l'analyse de la vidéo démarre dès l'ouverture de la modale (en parallèle du téléchargement du SRT).
+  L'extrait de début est encodé en premier et la lecture démarre dès qu'il est prêt ; les deux autres sont encodés en
+  parallèle en arrière-plan. Tant qu'un extrait n'est pas prêt, un saut vers ce moment est redirigé vers l'extrait disponible
+  le plus proche (message affiché). Si un extrait d'arrière-plan échoue, les autres restent utilisables (avertissement) et le
+  cache n'est pas écrit : la prochaine ouverture régénère.
+- **Qualité du proxy** : `ultrafast`, 720 p maximum, CRF 26 — suffisant pour caler un sous-titre, pas pour juger l'image.
+- **Changer de piste audio** : impossible en lecture directe (WebView2) → l'aperçu converti est régénéré pour la piste choisie.
+- **Cache proxy** : `%APPDATA%\RenCodeX\proxy_cache\<clé>\` (≈ 20-60 Mo par vidéo selon la définition). Réutilisé entre
+  deux ouvertures ; entrées de plus de 24 h et fichiers `.part` supprimés au démarrage ; commande `clear_proxy_cache` pour tout vider.
+- `start_time` du conteneur non nul : il est ajouté à la position des extraits pour obtenir le temps réel.
+- Accès aux fichiers : protocole asset, scope statique vide, un fichier à la fois (source de la modale ou extrait du cache).
+
+## Calage d'une piste audio (« Caler l'audio… »)
+
+- **Où** : onglet Pistes › Propriétés d'une piste audio › bouton « Caler l'audio… » (fenêtre non modale, comme le calage des sous-titres).
+- **Effet** : écrit `audio_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit la piste depuis une entrée
+  supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = audio retardé,
+  négatif = audio avancé.
+- **Aperçu** : le son propre de la vidéo est coupé ; un élément `<audio>` lit la même source, recalé toutes les 200 ms sur
+  « position vidéo − décalage » (tolérance 80 ms). La précision est celle de la WebView (quelques dizaines de ms) : à affiner à l'oreille.
+- **Piste autre que la 1ʳᵉ** : la lecture directe ne sait pas choisir la piste → aperçu par le proxy ffmpeg (3 extraits, voir plus haut).
+- **Raccourcis** : ceux de la modale de calage des sous-titres (Espace, ←/→, Maj+←/→, Ctrl+←/→, Ctrl+Entrée = Appliquer). Ctrl+S est sans effet.
+- Un brouillon fermé par × est conservé le temps de l'application ; « Annuler » ou « Appliquer » le supprime.
+- **Vérification après encodage** : le décalage voulu est attendu par le contrôle de synchronisation (départ et durée de la piste) et par la durée du fichier ; seul l'écart restant est signalé.
+- **« Appliquer aux fichiers de même structure »** ne copie pas les décalages (audio et sous-titres) : un calage se règle à l'oreille, fichier par fichier. Ceux déjà réglés sur les fichiers cibles sont conservés.
+- Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence), pas de calage multi-fichiers.
+
+## Calage d'un sous-titre interne (« Caler le sous-titre… »)
+
+- **Où** : onglet Pistes › Propriétés d'un sous-titre › bouton « Caler le sous-titre… » (fenêtre non modale, même fonctionnement que « Caler l'audio… »).
+- **Effet** : écrit `sub_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit le sous-titre depuis une entrée
+  supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = sous-titres retardés,
+  négatif = sous-titres avancés.
+- **Aperçu** : le sous-titre texte est extrait en SRT (`subtitle_cache/embedded/`, réutilisé tant que la vidéo ne change pas) puis
+  affiché par-dessus la vidéo, décalé de la valeur en cours.
+- **Sous-titres image (PGS, VobSub)** : pas de texte à afficher, donc pas d'aperçu des répliques ; le décalage se règle en valeur
+  numérique et reste appliqué à l'encodage.
+- **Sous-titre externe** (déjà ajouté au fichier, `.srt` / `.ass`) : bouton « Caler… » sur sa ligne, sous le tableau des pistes. Même
+  fenêtre, même aperçu (texte et minutage du fichier lus tels quels) ; le décalage est écrit dans son `offset_ms` (`-itsoffset`).
+- **Raccourcis** et brouillon fermé par × : comme pour le calage audio (Ctrl+S sans effet).
+- Hors périmètre : pas de calage par échelle (dérive de cadence) ni à deux points — pour cela, utiliser « Prévisualiser / Caler »
+  sur un sous-titre téléchargé ; pas de calage multi-fichiers (le calage groupé par valeur existe déjà dans les actions de sélection multiple).
+
+## Sous-titres OpenSubtitles (enregistrement et limites générales)
+
+- **Quota** : partagé avec le compte OpenSubtitles ; un téléchargement consomme un crédit même s'il échoue ensuite ; remise à zéro quotidienne.
+- **Aperçu image** : l'ouverture de la modale télécharge le sous-titre, donc consomme un crédit (sauf s'il est déjà en cache).
+- **Codecs** : la lecture directe dépend de WebView2 ; HEVC, AC3, DTS et certains MKV passent par le proxy ffmpeg.
+- **Proxy** : 3 extraits seulement (début, milieu, fin), sans lecture continue entre eux. Le cache proxy peut atteindre plusieurs centaines de Mo ; purge manuelle dans Paramètres › OpenSubtitles, et au reset global.
+- **Enregistrement** : `.srt` uniquement (pas d'export ASS). Un sous-titre ASS source est converti en SRT : les styles et positions sont perdus.
+- **Dossiers d'écriture** : à côté de la vidéo, dossier de sortie **global** configuré (pas le dossier propre à un fichier), ou dossier choisi par le dialogue natif. Tout autre chemin est refusé.
+- **Sous-titres image (PGS, VobSub)** : aucun calage possible (pas de texte).
+- **Raccourcis de la modale** : actifs uniquement quand la modale est ouverte ; Espace et Ctrl+Entrée gardent leur sens global (pause / lancement de l'encodage) le reste du temps.

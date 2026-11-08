@@ -31,7 +31,7 @@
 <style>
   .sg { display: flex; flex-direction: column; gap: var(--sp-4); }
   .sg-head { padding: 0 var(--sp-1); }
-  .sg-title { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .sg-title { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .sg-desc { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .sg-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); }
   .sg--danger .sg-title { color: var(--color-danger); }

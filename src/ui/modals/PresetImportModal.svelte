@@ -13,7 +13,7 @@
   <Modal
     title={m.title}
     icon={Download}
-    width={500}
+    size="md"
     height={m.diff ? 480 : 340}
     resizable={{ minWidth: 380, minHeight: 260 }}
     dim
@@ -74,8 +74,8 @@
     {#snippet footer()}
       <span></span>
       <div class="actions-right">
-        <Button size="sm" onclick={() => presetImportConfirm.answer(false)}>{m.cancelLabel}</Button>
-        <Button size="sm" variant="primary" onclick={() => presetImportConfirm.answer(true)}>{m.confirmLabel}</Button>
+        <Button variant="secondary" onclick={() => presetImportConfirm.answer(false)}>{m.cancelLabel}</Button>
+        <Button variant="primary" onclick={() => presetImportConfirm.answer(true)}>{m.confirmLabel}</Button>
       </div>
     {/snippet}
   </Modal>
@@ -108,7 +108,7 @@
   .table-wrap { max-height: 170px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .diff { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
   .diff th, .diff td { padding: 4px 8px; text-align: left; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; vertical-align: top; }
-  .diff thead th { position: sticky; top: 0; border-top: none; background: var(--color-panel); color: var(--color-subtext); font-weight: 600; }
+  .diff thead th { position: sticky; top: 0; border-top: none; background: var(--color-layer-2); color: var(--color-subtext); font-weight: 600; }
   .diff tbody tr:first-child th, .diff tbody tr:first-child td { border-top: none; }
   .diff tbody th { width: 28%; font-weight: 500; color: var(--color-subtext); }
   .diff td { color: var(--color-text); }

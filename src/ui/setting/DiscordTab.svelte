@@ -515,7 +515,7 @@
   /* Corps dépliable */
   .row-body {
     border-top: 1px solid var(--color-border);
-    background: color-mix(in srgb, var(--color-accent) 2%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 2%, var(--color-layer-2));
     padding: 12px 14px;
     animation: expand-in calc(0.15s * var(--motion-scale, 1)) ease-out both;
   }
@@ -636,7 +636,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     padding: 7px 10px;
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border: 1px solid var(--color-border);
     color: var(--color-text);
     border-radius: var(--radius-sm);

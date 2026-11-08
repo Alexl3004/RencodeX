@@ -6,7 +6,7 @@
     Timer,
     Download,
   } from "@lucide/svelte";
-  import { formatSize } from "#lib/utils";
+  import { formatSize, frPct } from "#lib/utils";
   import Num from "#components/Num.svelte";
   import { Button, SettingGroup } from "#components/base";
   import { appLog, appLogFail } from "#lib/stores/app/appLog";
@@ -139,7 +139,7 @@
         label="Compression moyenne"
         sub="{totalFiles} fichier{totalFiles > 1 ? 's' : ''} encodé{totalFiles > 1 ? 's' : ''}"
       >
-        −{avgRatioPct.toFixed(1)}%
+        −{frPct(avgRatioPct)}
       </StatCard>
     </StatGrid>
 

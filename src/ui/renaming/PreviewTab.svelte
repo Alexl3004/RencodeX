@@ -26,6 +26,7 @@
   let {
     previewSeries,
     previewMovie,
+    previewSource = "",
     tagOrder,
     disabledTags,
     team,
@@ -43,6 +44,8 @@
   }: {
     previewSeries: string;
     previewMovie: string;
+    /** Origine de l'aperçu : nom du fichier sélectionné, ou mention de l'exemple neutre. */
+    previewSource?: string;
     tagOrder: TagId[];
     disabledTags: Set<TagId>;
     team: string;
@@ -63,6 +66,9 @@
   // Passe le nom brut collé dans `clean_filename` (backend Rust, donc avec la
   // liste actuelle des groupes de release) puis applique les réglages de
   // nommage courants. Aucun fichier n'a besoin d'être importé.
+
+  /** Onglet ouvert par défaut : « Noms générés » (l'aperçu), pas le bac à sable « Test ». */
+  let activeTab = $state("names");
 
   let testInput = $state("");
   let testCleaned = $state<CleanedName | null>(null);
@@ -164,7 +170,7 @@
         {#if testError}
           <p class="test-error font-mono" role="alert">{testError}</p>
         {:else if testInput.trim() === ""}
-          <Note>Un groupe encore présent dans « Titre » n'est pas reconnu : ajoutez-le dans l'onglet Exclusions.</Note>
+          <Note>Un groupe encore présent dans « Titre » n'est pas reconnu : ajoutez-le dans Nommage › Mots exclus du nom.</Note>
         {/if}
       {/snippet}
     </SettingRow>
@@ -189,7 +195,7 @@
 
 {#snippet tabNames()}
   <SettingGroup title="Noms générés">
-    <SettingRow title="Série" stacked>
+    <SettingRow title="Série" description={previewSource} stacked>
       <div class="name font-mono">{previewSeries}</div>
     </SettingRow>
     <SettingRow title="Film" description="Avec l'année." stacked>
@@ -238,9 +244,10 @@
   </SettingGroup>
 {/snippet}
 
-<SettingPage title="Aperçu du nom" description="Nom de fichier généré avec les paramètres actuels sur un exemple fictif.">
+<SettingPage title="Aperçu du nom" description="Nom de fichier généré avec les paramètres actuels, sur le fichier sélectionné (ou un exemple neutre si aucun).">
   <TabView
     label="Sections de l'aperçu"
+    bind:active={activeTab}
     tabs={[
       { ...WINDOW_TABS["renaming-preview"][0], content: tabTest },
       { ...WINDOW_TABS["renaming-preview"][1], content: tabNames },

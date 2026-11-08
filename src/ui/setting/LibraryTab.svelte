@@ -263,7 +263,7 @@
   .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .pl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
   .pl-table th, .pl-table td { padding: 4px 8px; text-align: left; white-space: nowrap; border-top: 1px solid var(--color-border); vertical-align: middle; }
-  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; background: var(--color-panel); color: var(--color-subtext); font-weight: 600; }
+  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; background: var(--color-layer-2); color: var(--color-subtext); font-weight: 600; }
   .pl-table tbody tr { color: var(--color-subtext); cursor: default; }
   .pl-table tbody tr:first-child td { border-top: none; }
   .pl-table tbody tr:hover { background: var(--color-muted); }

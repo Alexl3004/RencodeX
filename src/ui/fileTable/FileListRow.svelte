@@ -167,7 +167,7 @@
     if (file.status !== "skipped" || !file.skip_reason) return "";
     const how = file.skip_reason.startsWith("Sortie plus lourde")
       ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
-      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Paramètres › Dossiers et chemins.";
+      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Fichier › Dossiers et chemins.";
     return `${file.skip_reason}\n${how}`;
   });
 
@@ -177,6 +177,16 @@
   let sub = $derived(sublineSplit(file, detectProfileKey(file)));
   let subText = $derived(sub.lead + (sub.rest ? SUBLINE_SEP + sub.rest : ""));
   let kindTitle = $derived(kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title);
+  // Source ≠ sortie : la liste montre le nom de SORTIE ; le nom source apparaît au survol, à la place de la ligne
+  // de méta (même hauteur : la liste est virtualisée), et dans l'infobulle du nom.
+  let sourceName = $derived(file.filename);
+  let renamedOut = $derived(!!sourceName && sourceName !== file.output_name + file.output_ext);
+  // Infobulle du nom : sortie / source ; en mode « une ligne », la ligne de détails masquée y est reprise.
+  let nameTitle = $derived.by(() => {
+    const base = renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext;
+    if (appearance.listLines !== "one" || !subText) return base;
+    return `${base}\n${subText}${kindMarker ? ` — ${kindMarker.label}` : ""}`;
+  });
   let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
 
   // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
@@ -277,11 +287,12 @@
             oncancel={oncancelrename}
           />
         {:else}
-          <span class="truncate block file-name" title={file.output_name + file.output_ext}>
-            {#if inSelMode && isEncodeSelected}
-              <span class="sel-dot encode-dot" aria-hidden="true"></span>
-            {:else if inSelMode && isExtractSelected}
-              <span class="sel-dot extract-dot" aria-hidden="true"></span>
+          <span class="truncate block file-name" title={nameTitle}>
+            {#if inSelMode && isSelectable}
+              <!-- Mode Sélection : case visible sur chaque ligne sélectionnable (cochée = sélectionnée ; vert = extraction seule). -->
+              <span class={["sel-box", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} aria-hidden="true">
+                {#if isSelected}<Check class="sel-box-ico" />{/if}
+              </span>
             {/if}
             {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}{file.output_ext}
           </span>
@@ -297,8 +308,9 @@
         {/if}
       </div>
       {#if !editing && subText}
-        <div class="frow-sub" title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
-          <span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}
+        <div class={["frow-sub", renamedOut && "frow-sub--src"]} title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
+          {#if renamedOut}<span class="sub-src" title="Nom du fichier source">← {sourceName}</span>{/if}
+          <span class="sub-meta"><span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}</span>
         </div>
       {/if}
     </div>
@@ -381,7 +393,12 @@
           </div>
         {:else}
           <span class="status-inline" title={skipTip || undefined}>
-            <StatusPill tone={statusTone} soft={file.status === "ready" && !isPending}>{statusLabel}</StatusPill>
+            {#if file.status === "ready" && !isPending}
+              <!-- État nominal : pastille neutre « Prêt » (soft), pas colorée : un état normal en masse ne doit pas crier. -->
+              <StatusPill tone={statusTone} soft>{statusLabel}</StatusPill>
+            {:else}
+              <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
+            {/if}
           </span>
         {/if}
 
@@ -475,6 +492,14 @@
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  /* Source ≠ sortie : les deux textes se superposent dans la même cellule ; le survol (ou le focus clavier) montre la source. */
+  .frow-sub--src { display: grid; }
+  .frow-sub--src > span { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sub-src { opacity: 0; color: var(--color-text); }
+  .frow:hover .frow-sub--src .sub-src,
+  .frow:focus-visible .frow-sub--src .sub-src { opacity: 1; }
+  .frow:hover .frow-sub--src .sub-meta,
+  .frow:focus-visible .frow-sub--src .sub-meta { opacity: 0; }
   .name-verify { flex: 0 0 auto; display: inline-flex; }
   /* Point « modifié » : disque de 4 px (accent) dans une zone de survol de 12 px pour l'infobulle. */
   .name-dot {
@@ -482,9 +507,18 @@
     border-radius: 50%; background: var(--color-accent); background-clip: content-box; cursor: help;
   }
   /* Point coloré indiquant le type de sélection */
-  .sel-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle; flex-shrink: 0; }
-  .encode-dot { background: var(--color-accent); }
-  .extract-dot { background: var(--color-success); }
+  .sel-box {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 14px; height: 14px; margin-right: var(--sp-3); vertical-align: middle; box-sizing: border-box;
+    border: 1px solid var(--color-control-stroke); border-radius: 3px; color: var(--color-on-accent);
+  }
+  .sel-box :global(.sel-box-ico) { width: 10px; height: 10px; }
+  .sel-box--on { background: var(--color-accent); border-color: var(--color-accent); }
+  .sel-box--extract { background: var(--color-success); border-color: var(--color-success); }
+  @media (forced-colors: active) {
+    .sel-box { border-color: ButtonText; }
+    .sel-box--on, .sel-box--extract { background: Highlight; border-color: Highlight; color: HighlightText; }
+  }
   /* Marqueur de source du type (✓ base · ✎ corrigé · ? non vérifié) : icônes Lucide (« ? » = texte), sans police système. */
   .kind-marker { display: inline-flex; align-items: center; vertical-align: -1px; margin-left: 0.3em; }
   .kind-marker :global(.kind-ico) { width: 10px; height: 10px; flex: none; }
@@ -492,8 +526,8 @@
 
   /* ── Droite : pastilles + état ── */
   .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
-  .frow-size { min-width: 64px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 64px; white-space: nowrap; }
+  .frow-size { min-width: var(--col-size); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
   .frow-lang :global(.lang-icon) { width: 12px; height: 12px; flex: none; color: var(--color-subtext2); }
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext); }
@@ -505,10 +539,17 @@
   .size-to { color: var(--color-success); font-weight: 600; font-size: var(--fs-md); }
   .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
 
+  /* ── Mode « une ligne » (Paramètres › Apparence › Lignes de la liste) : 32 px, le nom seul. La hauteur vient de
+     `--row-h-done` (appearanceModel) ; ici on retire seulement ce qui ne tient plus : ligne de détails et taille source. ── */
+  :global(html.list-one-line) .frow-sub { display: none; }
+  :global(html.list-one-line) .size-from { display: none; }
+  :global(html.list-one-line) .status-stack { flex-direction: row; gap: var(--sp-3); }
+  :global(html.list-one-line) .prog-bar-wrap { width: 48px; }
+
   /* ── État (reprise de la colonne Statut) ── */
   /* Badge centré dans sa colonne (largeur fixe : les lignes restent alignées) et rapproché de la pastille Sous-titres :
      le gap de .frow-side est ramené à --sp-3. Même rendu en mode étroit : le badge suit les pastilles, pas le bord droit. */
-  .frow-status { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-width: 112px; margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
+  .frow-status { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-width: var(--col-state); margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
   .status-signal { max-width: 100%; min-width: 0; cursor: help; }
   .status-signal-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }

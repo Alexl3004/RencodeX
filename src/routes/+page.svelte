@@ -6,14 +6,13 @@
   import ShortcutManager from "#components/ShortcutManager.svelte";
 
   import TopBar from "#components/TopBar.svelte";
-  import FileToolbar from "#components/FileToolbar.svelte";
   import FileTable from "#components/FileTable.svelte";
   import InspectorPanel from "#components/inspector/InspectorPanel.svelte";
   import { Splitter } from "#components/base";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { inspectorWidthBounds } from "#lib/inspector/inspectorPrefs";
-  import DockAlerts from "#components/DockAlerts.svelte";
   import ProgressStrip from "#components/ProgressStrip.svelte";
+  import NoticeBar from "#components/NoticeBar.svelte";
   import AppWindow from "#components/AppWindow.svelte";
   import ExtractionDrawer from "#components/extraction/ExtractionDrawer.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -28,8 +27,11 @@
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
+  import StatsModal from "#components/modals/StatsModal.svelte";
+  import { statsModalUi } from "#lib/stores/app/statsModalUi.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartRecapModal from "#components/modals/StartRecapModal.svelte";
+  import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
@@ -38,6 +40,7 @@
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
+  import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
 
   // Largeur de fenêtre → bornes de l'inspecteur (420 px → 50 % de la fenêtre, défaut 540).
   let viewportWidth = $state(0);
@@ -48,7 +51,7 @@
   const ZONE_SELECTOR: Record<ZoneId, string> = {
     table: ".filetable-slot",
     inspector: 'aside[aria-label="Inspecteur"]',
-    toolbar: ".fileToolbar-slot",
+    toolbar: ".sb-run",
   };
   const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
   const zoneEl = (z: ZoneId) => document.querySelector<HTMLElement>(ZONE_SELECTOR[z]);
@@ -88,6 +91,8 @@
   void getBotConnection().init().catch((e) => console.warn("[bot] suivi de l'état impossible :", e));
   // Détection par base distante : lit les réglages et branche la sonde « active ? » avant le premier lot analysé.
   void detectionSettings.init();
+  // OpenSubtitles : réglages lus au démarrage (le menu contextuel sait si la recherche est active, fenêtre fermée).
+  void openSubtitlesSettings.init();
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et
@@ -128,7 +133,6 @@
 
       <!-- Accueil : toujours monté (table, défilement et inspecteur conservés). Les outils s'ouvrent en fenêtres. -->
       <main class="main-content" aria-label="Accueil">
-        <div class="fileToolbar-slot"><FileToolbar /></div>
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
         <div class="workspace">
           <section class="filetable-slot">
@@ -151,11 +155,12 @@
       <ExtractionDrawer />
       </div>
 
-      <!-- Bandeau de progression : toujours visible. Les commandes
-           (Encoder, Pause, Annuler…) sont dans la FileToolbar de l'Accueil. -->
+      <!-- Barre d'état du bas (40 px) : toujours visible, texte cliquable + filet de progression de 2 px ;
+           les alertes (DockAlerts) et le bouton Logs sont rendus dans sa partie droite. Les commandes
+           (Lancer, Pause, Annuler…) sont dans la barre d'état. -->
+      <NoticeBar />
       <div class="progress-dock">
         <ProgressStrip onOpenEncoding={() => windows.open({ id: "encoding-presets" })} />
-        <DockAlerts />
       </div>
     </div>
   </div>
@@ -169,8 +174,12 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <StartRecapModal />
+<ClearConfirmModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
+{/if}
+{#if statsModalUi.opened}
+  <StatsModal />
 {/if}
 <TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
 
@@ -200,7 +209,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--color-content, var(--color-surface));
+    background: var(--color-layer-0, var(--color-surface));
     border-top: 1px solid var(--color-border);
     border-left: 1px solid var(--color-border);
     border-top-left-radius: var(--r-card);
@@ -217,12 +226,6 @@
     flex-direction: column;
     overflow: hidden;
   }
-  /* Barre d'outils : même plan, filet de 1 px dessous. */
-  .fileToolbar-slot {
-    flex: 0 0 auto;
-    padding: var(--sp-3) var(--sp-4);
-    border-bottom: 1px solid var(--color-border);
-  }
   /* Ligne table | filet | inspecteur : la table prend le reste, l'inspecteur sa largeur (store).
      Le filet de 1 px est celui du séparateur (voir Splitter) ; l'inspecteur n'a plus de cadre. */
   .workspace {
@@ -236,13 +239,11 @@
   .progress-dock {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding-right: 8px;
     box-sizing: border-box;
-    height: 40px;
+    height: var(--statusbar-h, 40px); /* porte les commandes du lot (boutons pleine taille) */
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
-    background: var(--color-panel);
+    background: var(--color-layer-2);
   }
   .filetable-slot {
     flex: 1 1 0;

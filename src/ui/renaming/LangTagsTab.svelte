@@ -420,11 +420,11 @@
   }
   .rt-head {
     position: sticky; top: 0; z-index: 1; min-height: 22px;
-    font-size: var(--fs-xs); color: var(--color-subtext); background: var(--color-panel2);
+    font-size: var(--fs-xs); color: var(--color-subtext); background: var(--color-layer-1);
     border-bottom: 1px solid var(--color-border);
   }
-  /* ~8 lignes visibles, puis défilement interne : la fenêtre ne grandit plus avec le nombre de règles. */
-  .rt-body { list-style: none; margin: 0; padding: 0; max-height: calc(8 * (var(--ctl-h-sm) + 2px)); overflow-y: auto; }
+  /* Un seul défilement : celui de la fenêtre (plafonnée entre barre du haut et barre d'état). Pas de liste interne qui défile. */
+  .rt-body { list-style: none; margin: 0; padding: 0; }
   .rt-body > .rule { transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease); }
   .rt-body > .rule + .rule { border-top: 1px solid var(--color-border); }
   .rule--off > :global(*:not(.c-on):not(.c-grip):not(.c-rank):not(.c-act)) { opacity: 0.5; }

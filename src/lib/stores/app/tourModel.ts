@@ -19,13 +19,13 @@ export interface TourStepDef {
 export const TOUR_STEPS: readonly TourStepDef[] = [
   {
     id: "add-files",
-    target: "add-files",
+    target: "menu-file",
     title: "Ajoutez vos vidéos",
     text: "Cliquez ici pour choisir des fichiers. Vous pouvez aussi glisser-déposer des fichiers, ou un dossier entier, directement dans la fenêtre.",
   },
   {
     id: "output-dir",
-    target: "output-dir",
+    target: "menu-file",
     title: "Choisissez où ranger le résultat",
     text: "Les vidéos terminées sont enregistrées dans ce dossier. Vous pouvez le changer à tout moment.",
   },

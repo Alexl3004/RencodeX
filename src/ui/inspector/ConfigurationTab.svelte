@@ -105,7 +105,7 @@
 
   // ── Préréglage du fichier ──
   const presets = $derived(encoder.allEncodePresets());
-  const globalLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  const globalLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   const presetState = $derived(file ? encoder.filePresetState(file) : ({ kind: "global" } as const));
   const presetValue = $derived(presetState.kind === "preset" ? presetState.preset.id : DEFAULT_PRESET);
   const presetLocked = $derived(file === null || encoder.encoding || !encoder.canSetFilePreset(file));

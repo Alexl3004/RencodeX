@@ -15,7 +15,12 @@ export interface RatioEstimate {
   files_used:   number;
   /** true = fichiers encodés avec le même CRF, preset et mode vidéo que le lot */
   exact_settings?: boolean;
+  /** true = aucune mesure : valeur indicative tirée du codec et du CRF (absent avec un ancien backend) */
+  from_defaults?: boolean;
 }
+
+/** Libellé court d'une estimation sans historique (infobulles, journal). */
+export const DEFAULT_ESTIMATE_BASIS = "estimation indicative d'après le codec et le CRF (aucun historique d'encodage)";
 
 export interface TimeEstimate {
   /** durée attendue du lot (secondes d'horloge) */
@@ -113,6 +118,8 @@ export interface BatchEstimateView {
   /** « ≈ 12.40 GB » ou null si la taille n'est pas estimable */
   sizeLabel: string | null;
   sizeTitle: string;
+  /** true si la taille estimée est (à 2 % près) celle de la source : copie / remux. L'interface le dit au lieu d'afficher une flèche vers le même nombre. */
+  sizeUnchanged: boolean;
 }
 
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
@@ -120,7 +127,7 @@ const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 /** Textes affichés dans le panneau « Prêt » : libellés courts + infobulles détaillées. */
 export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
   let timeLabel: string | null = null;
-  let timeTitle = "Durée non estimée : au moins 3 fichiers encodés sont nécessaires";
+  let timeTitle = "Durée non estimée : il faut au moins 3 fichiers déjà encodés pour la calculer";
   const t = b.time;
   if (t) {
     timeLabel = `≈ ${formatApproxDuration(t.expected_secs)}`;
@@ -145,7 +152,9 @@ export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
       parts.push(`Jusqu'à ${formatBytes(b.worst_bytes)} dans le pire des cas`);
     }
     const r = b.ratio;
-    if (r) {
+    if (r?.from_defaults) {
+      parts.push(DEFAULT_ESTIMATE_BASIS);
+    } else if (r) {
       parts.push(
         r.exact_settings
           ? `d'après ${r.files_used} ${plural(r.files_used, "fichier", "fichiers")} aux mêmes réglages`
@@ -155,7 +164,10 @@ export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
     sizeTitle = parts.join(" · ") || "Estimation de la taille de sortie";
   }
 
-  return { timeLabel, timeTitle, sizeLabel, sizeTitle };
+  const sizeUnchanged =
+    b.expected_bytes !== null && b.source_bytes > 0 && Math.abs(b.expected_bytes / b.source_bytes - 1) < 0.02;
+
+  return { timeLabel, timeTitle, sizeLabel, sizeTitle, sizeUnchanged };
 }
 
 /**
@@ -205,7 +217,14 @@ export function summarizeDiskReport(report: DiskCheckReport): DiskSummary {
   const details: string[] = [];
 
   const r = report.ratio;
-  if (r) {
+  if (r?.from_defaults) {
+    lines.push({
+      text:
+        `${DEFAULT_ESTIMATE_BASIS[0].toUpperCase()}${DEFAULT_ESTIMATE_BASIS.slice(1)} : sortie ≈ ${pct(r.expected)} ` +
+        `de la source, ${pct(r.pessimistic)} dans le pire des cas`,
+      level: "info",
+    });
+  } else if (r) {
     const basis = r.exact_settings
       ? `Estimation d'après ${r.files_used} fichier${r.files_used > 1 ? "s" : ""} ` +
         `encodé${r.files_used > 1 ? "s" : ""} avec les mêmes réglages`

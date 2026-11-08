@@ -3,16 +3,13 @@
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import { about } from "#lib/stores/app/about.svelte";
-  import { summarizeGlobalStatus } from "#lib/stores/encoding/globalStatus";
-  import { useRunningTasks } from "#lib/stores/encoding/useRunningTasks.svelte";
-  import TasksPopover from "./TasksPopover.svelte";
   import MenuBar from "./MenuBar.svelte";
-  import LogsButton from "./LogsButton.svelte";
   import UpdateBadge from "./UpdateBadge.svelte";
-  import { RefreshCw, Keyboard } from "@lucide/svelte";
+  import { ListX, Command } from "@lucide/svelte";
 
-  // ── Refresh ───────────────────────────────────────────────────────────────
+  // ── Vider la session (icône « liste barrée » : un ⟳ se lirait comme « mettre à jour ») ───────────────────────────────────────────────────────────────
   // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
   // bouton de la notification tant que rien d'autre n'a changé, puis par le raccourci.
   // Bloqué pendant un encodage / une extraction (même garde que le raccourci et le menu contextuel).
@@ -21,6 +18,9 @@
   async function handleRefresh() {
     if (sessionBusy) return;
     const count = encoder.files.length;
+    // Confirmation (bouton, raccourci et menu contextuel passent tous par ici). Annulée → rien ne change.
+    if (!(await clearConfirm.ask("session", count))) return;
+    if (sessionBusy) return; // un encodage a pu démarrer pendant que la fenêtre était ouverte
     const prevDir = encoder.outputDir;
     // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
     const entry = count > 0
@@ -41,22 +41,6 @@
     window.addEventListener("shortcut:clear-session", onClear);
     return () => window.removeEventListener("shortcut:clear-session", onClear);
   });
-
-  // ── Métriques ─────────────────────────────────────────────────────────────
-  let globalStatus = $derived(summarizeGlobalStatus({
-    files: encoder.files,
-    encoding: encoder.encoding,
-    paused: encoder.paused || encoder.extractPaused,
-    extracting: encoder.extractingSubs,
-    percent: encoder.progress?.percent ?? null,
-  }));
-  let statusKind  = $derived(globalStatus.kind);
-  let statusLabel = $derived(globalStatus.label);
-
-  // Tâches de fond : quand la pastille est visible et qu'une tâche tourne, un clic ouvre le détail
-  // (sur tous les onglets). Le badge lui-même ne change pas : même texte, même rendu.
-  const running = useRunningTasks();
-  let pillVisible = $derived(statusKind !== "ready" && statusKind !== "idle");
 
   onMount(() => { void about.init(); });
 </script>
@@ -85,29 +69,12 @@
     <!-- Menus : chaque entrée ouvre une fenêtre d'outil au-dessus de l'Accueil -->
     <MenuBar />
 
-    <!-- Zone de drag + status -->
-    <div class="status-zone" aria-live="polite" aria-atomic="true" data-tauri-drag-region>
-      <!-- « Prêt » / « Inactif » sont déjà dits par la ligne « Fichiers N » et le filtre : la pastille ne s'affiche que
-           pour un état actif (encodage, pause, erreur, terminé). La zone aria-live reste, donc le passage
-           à un état actif est toujours annoncé. -->
-      {#if pillVisible && running.tasks.length > 0}
-        <TasksPopover tasks={running.tasks} label={statusLabel} placement="bottom-end" triggerClass="status-pill status-pill--btn status-pill--{statusKind}">
-          <span class="status-dot" aria-hidden="true"></span>
-          {statusLabel}
-        </TasksPopover>
-      {:else if pillVisible}
-        <span class="status-pill status-pill--{statusKind}" data-tauri-drag-region>
-          <span class="status-dot" aria-hidden="true"></span>
-          {statusLabel}
-        </span>
-      {/if}
-    </div>
+    <!-- Zone de déplacement de la fenêtre. L'état du lot (en cours, pause, terminé, erreurs) et le bouton
+         Logs sont dans la barre d'état du bas (ProgressStrip) ; son annonce lecteur d'écran y est aussi. -->
+    <div class="status-zone" data-tauri-drag-region></div>
 
     <!-- Mise à jour : visible seulement quand une nouvelle version est disponible -->
     <UpdateBadge />
-
-    <!-- Logs : bouton à badge d'alertes, toujours visible -->
-    <LogsButton />
 
     <!-- Utilitaires -->
     <div class="utils-zone">
@@ -120,7 +87,7 @@
         title={sessionBusy ? "Indisponible pendant un encodage ou une extraction" : withShortcut("Vider la session", "clear-session")}
         aria-label="Vider la session"
       >
-        <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
+        <ListX class="ico" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -129,7 +96,7 @@
         title={withShortcut("Palette de commandes", "command-palette")}
         aria-label="Palette de commandes"
       >
-        <Keyboard class="w-3.5 h-3.5" aria-hidden="true" />
+        <Command class="ico" aria-hidden="true" />
       </button>
     </div>
     <WindowControls />
@@ -181,7 +148,7 @@
     color: var(--color-subtext2);
     line-height: 1;
   }
-  /* Status */
+  /* Zone de déplacement */
   .status-zone {
     flex: 1;
     align-self: stretch;
@@ -190,45 +157,6 @@
     align-items: center;
     justify-content: flex-end;
   }
-  /* Même recette que .status-chip (app.css) : police de l'interface, fond teinté, pas de bordure.
-     Un état se lit pareil dans la barre du haut, le tableau et le bandeau de progression. */
-  .status-zone :global(.status-pill) {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    box-sizing: border-box;
-    height: 24px;
-    padding: 0 11px;
-    border-radius: var(--radius-full);
-    border: 0;
-    font-family: inherit;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    line-height: 1;
-    color: var(--color-subtext);
-    background: var(--tint-neutral);
-  }
-  .status-zone :global(.status-pill--encoding) { background: var(--tint-accent);  color: var(--color-accent); }
-  .status-zone :global(.status-pill--done)     { background: var(--tint-success); color: var(--color-success); }
-  .status-zone :global(.status-pill--ready)    { background: var(--tint-neutral); color: var(--color-subtext); }
-  .status-zone :global(.status-pill--paused)   { background: var(--tint-warning); color: var(--color-warning); }
-  .status-zone :global(.status-pill--error)    { background: var(--tint-danger);  color: var(--color-danger); }
-  .status-zone :global(.status-pill--idle)     { background: transparent; color: var(--color-subtext2); }
-  /* Déclencheur du popover : un bouton qui ressemble à la pastille. */
-  /* Même rendu que le badge statique : on neutralise seulement les styles par défaut d'un <button>. */
-  .status-zone :global(.status-pill--btn) { appearance: none; margin: 0; text-transform: none; }
-  .status-zone :global(.status-pill--btn:hover), .status-zone :global(.status-pill--btn[data-state="open"]) { filter: brightness(1.15); }
-  .status-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: currentColor;
-    flex-shrink: 0;
-    opacity: 0.7;
-  }
-
   /* Utilitaires */
   .utils-zone {
     display: flex;
@@ -257,16 +185,10 @@
     transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
   .util-btn:hover {
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border-color: var(--color-border);
     color: var(--color-text);
   }
   .util-btn:active { transform: translateY(1px); }
   .util-btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
-
-  .util-btn--on {
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
-    color: var(--color-accent);
-  }
 </style>

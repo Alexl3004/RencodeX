@@ -243,3 +243,15 @@ describe("sélection multiple : valeurs communes", () => {
     expect(bulkSummaryText([])).toBe("");
   });
 });
+
+describe("trackOutputTech — vidéo ré-encodée", () => {
+  it("vidéo ré-encodée : codec cible, changed si différent de la source", () => {
+    const enc: TrackSettings = { ...SETTINGS, videoMode: "encode", videoCodec: "h264" };
+    const o = trackOutputTech(V, ctxOf({ settings: enc }));
+    expect(o.text).toBe("H264");
+    expect(o.changed).toBe(true);
+    const same = trackOutputTech(V, ctxOf({ settings: { ...enc, videoCodec: "hevc" } }));
+    expect(same.text).toBe("HEVC");
+    expect(same.changed).toBe(false);
+  });
+});

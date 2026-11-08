@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_APPEARANCE, sanitizeAppearance } from "../appearance/appearanceModel";
+import { DEFAULT_APPEARANCE, cssVars, sanitizeAppearance } from "../appearance/appearanceModel";
 
 describe("sanitizeAppearance › systemAccent (accent « couleur de Windows »)", () => {
   it("désactivé par défaut : rien ne change sans action de l'utilisateur", () => {
@@ -17,5 +17,22 @@ describe("sanitizeAppearance › systemAccent (accent « couleur de Windows »)"
     for (const v of [false, "true", 1, null, undefined, {}]) {
       expect(sanitizeAppearance({ systemAccent: v }).systemAccent).toBe(false);
     }
+  });
+});
+
+describe("listLines (lignes de la liste de fichiers)", () => {
+  it("deux lignes par défaut ; seule la valeur « one » est reprise", () => {
+    expect(DEFAULT_APPEARANCE.listLines).toBe("two");
+    expect(sanitizeAppearance(null).listLines).toBe("two");
+    expect(sanitizeAppearance({ listLines: "one" }).listLines).toBe("one");
+    for (const v of ["", "single", 1, null, {}]) expect(sanitizeAppearance({ listLines: v }).listLines).toBe("two");
+  });
+
+  it("pilote la hauteur d'une ligne, combinée à la densité", () => {
+    const two = cssVars({ ...DEFAULT_APPEARANCE, listLines: "two" });
+    const one = cssVars({ ...DEFAULT_APPEARANCE, listLines: "one" });
+    expect(two["--row-h-done"]).toBe("56px");
+    expect(one["--row-h-done"]).toBe("32px");
+    expect(cssVars({ ...DEFAULT_APPEARANCE, listLines: "one", density: "compact" })["--row-h-done"]).toBe("27.2px");
   });
 });

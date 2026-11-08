@@ -24,6 +24,12 @@ export const emptyFilter = (): TrackFilter => ({});
 /** Tri par défaut : ordre de la source (index de flux croissant). */
 export const defaultSort = (): TrackSort => ({ key: "id", direction: "asc" });
 
+/**
+ * Ordre de SORTIE : vidéo, audio, sous-titres, chaque type dans l'ordre voulu (`TrackView[]` arrive déjà dans cet
+ * ordre ; le tri est stable). C'est l'ordre affiché, pour qu'un déplacement de piste se voie tout de suite.
+ */
+export const outputSort = (): TrackSort => ({ key: "kind", direction: "asc" });
+
 /** Langue normalisée pour la comparaison : vide ≡ « und » (même règle que `aggregateTracks`). */
 const langKey = (lang: string): string => {
   const l = lang.trim().toLowerCase();

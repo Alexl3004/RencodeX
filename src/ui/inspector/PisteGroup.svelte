@@ -4,7 +4,7 @@
   avertissements (omis à zéro) ; bouton « Éditer » à droite (« Éditer ce fichier » : bascule en mono).
   Pistes : PisteTable sans sélection : mêmes colonnes qu'en mono ; Copier / Défaut / Forcé éditables si `editable`.
   L'avertissement reste visible sur chaque ligne (icône + infobulle), comme en mono.
-  Écart avec la spec (additions optionnelles, nécessaires aux modes Avant / Diff et aux infobulles) :
+  Écart avec la spec (additions optionnelles, nécessaires aux modes Source / Différences et aux infobulles) :
   `before` (vues source par index de flux) et `warningsOf` (messages d'une piste).
   En-tête sur deux lignes (nom / méta) : à 320 px, une seule ligne ne laisserait rien au nom.
 -->
@@ -14,6 +14,8 @@
   import { slide } from "svelte/transition";
   import { motionMs } from "#lib/motion";
   import PisteTable from "./PisteTable.svelte";
+  import ExternalSubRows from "./ExternalSubRows.svelte";
+  import type { ExternalSubRow } from "#lib/inspector/externalSubsModel";
   import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
   import type { PisteExtraCells } from "#lib/inspector/pisteColumns";
   import type { TrackView } from "#lib/inspector/tracksModel";
@@ -33,6 +35,8 @@
     /** Valeurs des colonnes élargies du tableau (inspecteur large). */
     extras?: ReadonlyMap<number, PisteExtraCells>;
     warningsOf?: (track: TrackView) => readonly string[];
+    /** Sous-titres externes du fichier (lecture seule en multi : « Éditer » bascule en mono pour les retirer). */
+    externalSubs?: readonly ExternalSubRow[];
     /** Nombre de pistes du fichier avant filtrage (l'en-tête annonce le fichier, pas le filtre). */
     trackTotal?: number;
     /** Édition inline (case Copier, Défaut / Forcé) : fichier « prêt » uniquement. */
@@ -43,7 +47,7 @@
 
   let {
     file, tracks, mode, expanded, onToggleGroup, onEditFile, warningsCount, size, before, extras, warningsOf, trackTotal,
-    editable = false, onIncludedChange, onFlagChange,
+    editable = false, onIncludedChange, onFlagChange, externalSubs = [],
   }: Props = $props();
 
   let width = $state(0);
@@ -96,6 +100,7 @@
   {#if expanded}
     <div id={bodyId} class="flex flex-col" transition:slide={{ duration: motionMs(120) }}>
       <PisteTable {tracks} {mode} {before} {extras} {warningsOf} {editable} {onIncludedChange} {onFlagChange} label={`Pistes de ${file.filename}`} />
+      <ExternalSubRows rows={externalSubs} />
     </div>
   {/if}
 </section>

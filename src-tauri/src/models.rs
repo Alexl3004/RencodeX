@@ -727,6 +727,10 @@ pub struct AppConfig {
     /// et désactiverait la détection à chaque enregistrement. `load_config` renvoie toujours `Some`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detection: Option<DetectionConfig>,
+    /// Sous-titres OpenSubtitles (phase 1). Même logique que `detection` : `None` = absent du JSON reçu,
+    /// `save_config` conserve alors le bloc du disque ; `load_config` renvoie toujours `Some`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opensubtitles: Option<OpenSubtitlesConfig>,
 }
 
 /// (dé)sérialise `Vec<u64>` sous forme de chaînes, tolère nombres et chaînes en entrée.
@@ -800,6 +804,7 @@ impl AppConfig {
     pub fn strip_secrets_for_export(&mut self) {
         self.discord_bot_token.clear();
         self.detection = None;
+        self.opensubtitles = None;
     }
 
     /// Applique les réglages de détection d'une config importée / d'usine, SANS JAMAIS reprendre
@@ -811,6 +816,41 @@ impl AppConfig {
         let mut next = DetectionConfig { tmdb_api_key: key, ..imp.clone() };
         next.normalize();
         self.detection = Some(next);
+    }
+
+    /// Après lecture de `config.json` : déchiffre clé API et mot de passe OpenSubtitles, normalise et
+    /// garantit que `opensubtitles` est renseigné. Une valeur en clair (sans préfixe) est renvoyée telle quelle.
+    pub fn open_opensubtitles_from_disk(&mut self) {
+        let mut o = self.opensubtitles.take().unwrap_or_default();
+        o.api_key = o.api_key.as_deref().map(crate::crypto::decrypt_secret);
+        o.password = o.password.as_deref().map(crate::crypto::decrypt_secret);
+        o.normalize();
+        self.opensubtitles = Some(o);
+    }
+
+    /// Valeur de `opensubtitles` à écrire dans `config.json` : clé et mot de passe chiffrés (DPAPI).
+    /// `self.opensubtitles == None` → on reprend `existing` (déjà chiffré tel que sur disque).
+    pub fn opensubtitles_for_disk(&self, existing: Option<&AppConfig>) -> Option<OpenSubtitlesConfig> {
+        match &self.opensubtitles {
+            Some(o) => {
+                let mut o = o.clone();
+                o.normalize();
+                o.api_key = o.api_key.as_deref().map(crate::crypto::encrypt_secret);
+                o.password = o.password.as_deref().map(crate::crypto::encrypt_secret);
+                Some(o)
+            }
+            None => existing.and_then(|c| c.opensubtitles.clone()),
+        }
+    }
+
+    /// Applique les réglages OpenSubtitles d'une config importée / d'usine (activation, langues) SANS
+    /// JAMAIS reprendre clé API, identifiant ni mot de passe : ceux de la machine sont conservés.
+    pub fn apply_opensubtitles_settings_from(&mut self, imported: &AppConfig) {
+        let Some(imp) = &imported.opensubtitles else { return };
+        let cur = self.opensubtitles.clone().unwrap_or_default();
+        let mut next = OpenSubtitlesConfig { api_key: cur.api_key, username: cur.username, password: cur.password, ..imp.clone() };
+        next.normalize();
+        self.opensubtitles = Some(next);
     }
 }
 
@@ -878,6 +918,74 @@ impl std::fmt::Debug for DetectionConfig {
             .field("ttl_found_days", &self.ttl_found_days)
             .field("ttl_miss_days", &self.ttl_miss_days)
             .field("use_cache_when_disabled", &self.use_cache_when_disabled)
+            .finish()
+    }
+}
+
+// ─── Sous-titres OpenSubtitles (phase 1) ────────────────────────────────────
+
+/// Réglages OpenSubtitles. Clé API et mot de passe : en clair en mémoire, chiffrés (DPAPI) sur disque,
+/// jamais exportés. L'identifiant n'est pas un secret mais voyage avec eux (jamais exporté non plus).
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+#[serde(default)]
+pub struct OpenSubtitlesConfig {
+    /// Interrupteur général (opt-in). Faux = aucun accès réseau vers OpenSubtitles.
+    pub enabled: bool,
+    pub api_key: Option<String>,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    /// Codes de langue préférés (« fr », « en »…), par ordre de préférence.
+    pub preferred_languages: Vec<String>,
+}
+
+impl Default for OpenSubtitlesConfig {
+    fn default() -> Self {
+        Self { enabled: false, api_key: None, username: None, password: None, preferred_languages: vec!["fr".to_string()] }
+    }
+}
+
+impl OpenSubtitlesConfig {
+    /// Retire les espaces, transforme les valeurs vides en `None`, met les langues en minuscules sans doublon.
+    /// Le mot de passe n'est pas rogné (les espaces y sont légitimes), seulement vidé s'il est vide.
+    pub fn normalize(&mut self) {
+        let trim = |o: &mut Option<String>| {
+            *o = o.take().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        };
+        trim(&mut self.api_key);
+        trim(&mut self.username);
+        self.password = self.password.take().filter(|s| !s.is_empty());
+        let mut seen = std::collections::HashSet::new();
+        self.preferred_languages = self
+            .preferred_languages
+            .iter()
+            .map(|l| l.trim().to_lowercase())
+            .filter(|l| !l.is_empty() && seen.insert(l.clone()))
+            .collect();
+    }
+
+    /// Peut interroger le réseau : activé ET clé API présente.
+    #[allow(dead_code)] // utilisé par les tests d'intégration (lib), pas par le binaire
+    pub fn is_active(&self) -> bool {
+        self.enabled && self.api_key.as_deref().is_some_and(|k| !k.trim().is_empty())
+    }
+
+    /// Identifiant ET mot de passe présents (requis pour le login, donc les téléchargements).
+    #[allow(dead_code)] // idem
+    pub fn has_credentials(&self) -> bool {
+        self.username.as_deref().is_some_and(|u| !u.is_empty()) && self.password.as_deref().is_some_and(|p| !p.is_empty())
+    }
+}
+
+// `Debug` écrit à la main : clé API, mot de passe et identifiant ne doivent jamais apparaître dans un journal.
+impl std::fmt::Debug for OpenSubtitlesConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mask = |o: &Option<String>| if o.as_deref().is_some_and(|s| !s.is_empty()) { "<redacted>" } else { "<empty>" };
+        f.debug_struct("OpenSubtitlesConfig")
+            .field("enabled", &self.enabled)
+            .field("api_key", &mask(&self.api_key))
+            .field("username", &mask(&self.username))
+            .field("password", &mask(&self.password))
+            .field("preferred_languages", &self.preferred_languages)
             .finish()
     }
 }
@@ -1013,6 +1121,7 @@ impl Default for AppConfig {
             allowed_user_ids: Vec::new(),
             restrict_access: false,
             detection: None,
+            opensubtitles: None,
         }
     }
 }

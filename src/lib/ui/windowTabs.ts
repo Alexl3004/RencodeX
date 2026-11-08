@@ -15,7 +15,7 @@ export const WINDOW_TABS = {
   // Préréglages, vue LISTE compacte (lot 3) : 2 onglets, pas d'onglet « Actuel » (le preset sélectionné porte une coche ✓).
   // La vue éditeur a ses propres onglets : PRESET_EDITOR_TABS.
   "encoding-presets": [
-    { id: "mods", label: "Modifications" },
+    { id: "mods", label: "Presets" },
     { id: "compare", label: "Comparaison" },
   ],
   "renaming-langtags": [

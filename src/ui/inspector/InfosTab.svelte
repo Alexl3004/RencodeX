@@ -49,7 +49,7 @@
   const ghostItems = ghostOverview();
   const ghostLayout = ghostTracks();
 
-  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
 
   function contextFor(file: AppFile): InfoContext {
     const settings = encoder.settingsFor(file.preset_id);

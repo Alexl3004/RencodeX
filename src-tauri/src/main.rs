@@ -155,6 +155,9 @@ fn main() {
     }
     // Cache des métadonnées distantes : retire les entrées expirées (jamais bloquant).
     tauri::async_runtime::block_on(commands::metadata_lookup::purge_cache_on_startup());
+    tauri::async_runtime::block_on(commands::opensubtitles::purge_subtitle_cache_on_startup());
+    // Proxy de lecture : supprime les `.part` orphelins (crash) et les extraits de plus de 24 h.
+    services::media::proxy::purge_proxy_cache_on_startup();
     commands::groups::load_custom_groups_from_disk();
     commands::tech_tags::load_tech_tags_from_disk();
     commands::providers::load_providers_from_disk();
@@ -186,6 +189,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             // apparence
             commands::appearance::get_system_accent,
+            commands::appearance::get_chrome_opaque,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,
@@ -226,6 +230,21 @@ fn main() {
             commands::metadata_lookup::test_metadata_connection,
             commands::metadata_lookup::get_metadata_cache_stats,
             commands::metadata_lookup::clear_metadata_cache,
+            commands::opensubtitles::test_opensubtitles_connection,
+            commands::opensubtitles::search_subtitles,
+            commands::opensubtitles::download_subtitle,
+            commands::opensubtitles::get_opensubtitles_quota,
+            commands::opensubtitles::clear_subtitle_search_cache,
+            commands::opensubtitles::compute_moviehash,
+            commands::subtitles_save::choose_subtitle_dir,
+            commands::subtitles_save::save_synced_subtitle,
+            commands::asset_scope::allow_asset_once,
+            commands::asset_scope::release_asset,
+            commands::proxy::probe_playback,
+            commands::proxy::start_proxy_generation,
+            commands::proxy::cancel_proxy_generation,
+            commands::proxy::get_proxy_state,
+            commands::proxy::clear_proxy_cache,
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,
@@ -245,6 +264,7 @@ fn main() {
             commands::files::resolve_startup_output_dir,
             commands::files::list_subtitle_tracks,
             commands::files::extract_subtitles,
+            commands::files::extract_embedded_subtitle,
             commands::files::scan_folder,
             commands::files::expand_dropped_paths,
             commands::files::check_paths_exist,
@@ -304,6 +324,9 @@ fn main() {
             commands_lang_tags::set_lang_tag_mapping,
         ])
         .setup(move |app| {
+            // Le User-Agent OpenSubtitles doit porter la vraie version (tauri.conf.json).
+            services::subtitles::opensubtitles::set_app_version(&app.package_info().version.to_string());
+
             // Filet de sécurité : la fenêtre est créée cachée et affichée par le
             // frontend. Si celui-ci ne charge jamais, on la montre quand même.
             let fallback = app.handle().clone();

@@ -88,7 +88,7 @@
   padding: 3px 7px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-  background: var(--color-panel);
+  background: var(--color-layer-3);
   color: var(--color-subtext);
   transition: all calc(0.1s * var(--motion-scale, 1));
   white-space: nowrap;
@@ -320,7 +320,7 @@
 }
 .ctx-preset-row:hover,
 .ctx-preset-row:focus {
-  background: var(--color-panel2);
+  background: var(--color-layer-1);
 }
 .ctx-preset-row:focus-visible { border-color: var(--color-accent); }
 .ctx-preset-row--on {

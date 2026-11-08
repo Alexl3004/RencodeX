@@ -10,6 +10,9 @@
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TmdbAttribution from "./TmdbAttribution.svelte";
+  import { Button, SettingGroup, SettingRow } from "#components/base";
+  import { onboarding } from "#lib/stores/app/onboarding.svelte";
+  import { tour } from "#lib/stores/app/tour.svelte";
 
   onMount(async () => {
     await about.init();
@@ -198,6 +201,16 @@
     </div>
     <TmdbAttribution />
   </div>
+
+  <!-- Assistants : déplacés depuis Paramètres › FFmpeg (ils n'ont rien à voir avec le binaire). -->
+  <SettingGroup title="Assistants">
+    <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage.">
+      <Button variant="secondary" onclick={() => onboarding.reopen()}>Relancer l'assistant de configuration</Button>
+    </SettingRow>
+    <SettingRow title="Visite guidée">
+      <Button variant="secondary" onclick={() => tour.start()}>Revoir la visite guidée</Button>
+    </SettingRow>
+  </SettingGroup>
 </section>
 
 <style>
@@ -213,7 +226,7 @@
     flex-direction: column;
     gap: 14px;
     padding: 16px 18px;
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
   }

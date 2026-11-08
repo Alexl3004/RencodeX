@@ -8,6 +8,7 @@
     déplacer une ligne n'a pas de sens, changer l'heure (double-clic) la replace. TrackPanel n'en propose pas.
   · Suppression : sans modale ; bandeau « Chapitre supprimé · Annuler » (≈ 8 s) en plus de Ctrl+Z.
   · Recharger : confirmation en ligne (pas de modale) ; désactivé tant que rien n'est édité.
+  · « Éditer avec la vidéo » ouvre `ChapterEditorModal` (fenêtre non modale) : poser / caler les chapitres sur l'image affichée.
   · Import / export : reportés (bouton désactivé, « À venir »).
   · Multi (≥ 2 cibles, lot C3) : LECTURE SEULE, un ChapitreGroup par fichier (même architecture que la
     vue multi de Pistes : Set de groupes basculés, repliés d'office au-delà de 3 fichiers, « Éditer » →
@@ -15,10 +16,11 @@
 -->
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { Plus, RotateCcw, Trash2, Merge, Ellipsis, ChevronsUpDown, ChevronsDownUp } from "@lucide/svelte";
+  import { Plus, RotateCcw, Trash2, Merge, ChevronsUpDown, ChevronsDownUp, Film } from "@lucide/svelte";
   import { Badge, Button, Note } from "#components/base";
   import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
   import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
+  import ChapterEditorModal from "#components/modals/ChapterEditorModal.svelte";
   import ChapitreGroup from "./ChapitreGroup.svelte";
   import VerdictStrip from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
@@ -51,6 +53,8 @@
   const editable = $derived(file?.status === "ready");
   const chaptersKept = $derived(file ? encoder.settingsFor(file.preset_id).chaptersMode !== "remove" : true);
 
+  /** Fichier dont l'éditeur vidéo est ouvert (fenêtre non modale : elle reste sur ce fichier si l'on change de sélection). */
+  let editorPath = $state<string | null>(null);
   let confirmReload = $state(false);
   let undoHint = $state(false);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
@@ -198,7 +202,6 @@
     <div class="cact">
       <Button size="sm" variant="secondary" disabled><Plus class="w-3 h-3" /> Ajouter</Button>
       <Button size="sm" variant="ghost" disabled><RotateCcw class="w-3 h-3" /> Recharger depuis la source</Button>
-      <Button size="sm" variant="ghost" disabled aria-label="Importer / exporter les chapitres (à venir)"><Ellipsis class="w-3 h-3" /></Button>
     </div>
   </div>
 {:else if !file}
@@ -288,15 +291,21 @@
       </Button>
       <Button
         size="sm"
+        variant="secondary"
+        disabled={!editable}
+        onclick={() => (editorPath = file.path)}
+        title="Placer les chapitres en regardant la vidéo (image par image)"
+      >
+        <Film class="ico" /> Éditer avec la vidéo
+      </Button>
+      <Button
+        size="sm"
         variant="ghost"
         disabled={!editable || !edited || confirmReload}
         onclick={() => (confirmReload = true)}
         title="Revenir aux chapitres du fichier source"
       >
         <RotateCcw class="w-3 h-3" /> Recharger depuis la source
-      </Button>
-      <Button size="sm" variant="ghost" disabled title="À venir" aria-label="Importer / exporter les chapitres (à venir)">
-        <Ellipsis class="w-3 h-3" />
       </Button>
     </div>
 
@@ -307,6 +316,10 @@
       </DetailsFold>
     {/if}
   </div>
+{/if}
+
+{#if editorPath}
+  <ChapterEditorModal path={editorPath} onclose={() => (editorPath = null)} />
 {/if}
 
 <style>

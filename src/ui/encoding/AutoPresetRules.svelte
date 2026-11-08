@@ -2,7 +2,7 @@
   import { Button, Note, SettingGroup, Switch } from "#components/base";
   import { tick } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { GripVertical, Plus, Trash2, X } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, X } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
     AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS, KIND_HINTS,
@@ -88,14 +88,19 @@
     dragOver = null;
   }
 
-  /** Clavier : ↑ / ↓ sur la poignée déplace la règle ; le focus la suit. */
-  async function onGripKey(e: KeyboardEvent, i: number, id: string) {
-    const delta = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-    if (!delta || i + delta < 0 || i + delta >= rules.length) return;
-    e.preventDefault();
+  /** Déplace la règle d'un cran ; le focus reste sur le contrôle d'origine (`sel` : poignée ou bouton). */
+  async function move(i: number, delta: -1 | 1, id: string, sel = "data-grip") {
+    if (i + delta < 0 || i + delta >= rules.length) return;
     reorder(i, i + delta);
     await tick();
-    document.querySelector<HTMLElement>(`[data-grip="${CSS.escape(id)}"]`)?.focus();
+    document.querySelector<HTMLElement>(`[${sel}="${CSS.escape(id)}"]`)?.focus();
+  }
+  /** Clavier : ↑ / ↓ sur la poignée déplace la règle. */
+  function onGripKey(e: KeyboardEvent, i: number, id: string) {
+    const delta = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    if (!delta) return;
+    e.preventDefault();
+    void move(i, delta, id);
   }
 
   /* ── Réinitialisation (confirmée en deux temps) ──────────────────────── */
@@ -111,7 +116,7 @@
 
 <SettingGroup
   title="Règles selon la source"
-  description="La première règle qui correspond à la source du fichier (résolution, codec) lui attribue son préréglage. Les règles sont lues de haut en bas : glissez-les pour changer leur priorité."
+  description="La première règle qui correspond à la source du fichier (résolution, codec) lui attribue son préréglage. Les règles sont lues de haut en bas : glissez-les ou utilisez les flèches pour changer leur priorité."
   padded
 >
   {#if rules.length === 0}
@@ -205,6 +210,14 @@
               </div>
             </div>
 
+            <span class="order-btns">
+              <Button variant="ghost" size="sm" disabled={i === 0} data-up={rule.id}
+                onclick={() => move(i, -1, rule.id, "data-up")}
+                aria-label="Monter la règle {i + 1}" title="Monter (priorité plus haute)"><ArrowUp class="ico-sm" /></Button>
+              <Button variant="ghost" size="sm" disabled={i === rules.length - 1} data-down={rule.id}
+                onclick={() => move(i, 1, rule.id, "data-down")}
+                aria-label="Descendre la règle {i + 1}" title="Descendre (priorité plus basse)"><ArrowDown class="ico-sm" /></Button>
+            </span>
             <Button variant="ghost" size="sm" onclick={() => remove(rule.id)}
               aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 size={13} /></Button>
           </div>
@@ -256,10 +269,11 @@
   .lead { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h-sm); flex-shrink: 0; }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext2); border-radius: var(--r-ctl); }
   .grip:hover { color: var(--color-text); }
+  .order-btns { display: inline-flex; flex-shrink: 0; }
   .rank { width: 12px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   .body { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-  .conds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+  .conds { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
   .cond { display: inline-flex; align-items: center; gap: 6px; }
   .word { min-width: 12px; font-size: var(--fs-xs); color: var(--color-subtext2); }
   .target { display: flex; align-items: center; gap: 6px; flex: 1 1 170px; min-width: 0; }

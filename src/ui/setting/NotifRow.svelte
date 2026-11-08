@@ -402,7 +402,7 @@
   .discord-card {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    background: var(--color-panel2, var(--color-panel));
+    background: var(--color-layer-1, var(--color-layer-2));
     overflow: hidden;
     transition:
       opacity calc(0.15s * var(--motion-scale, 1)),
@@ -499,7 +499,7 @@
     padding: 2px 6px;
     border-radius: var(--radius-xs);
     border: 1px solid var(--color-border);
-    background: var(--color-panel2, var(--color-panel));
+    background: var(--color-layer-1, var(--color-layer-2));
     color: var(--color-subtext);
     transition:
       background calc(0.1s * var(--motion-scale, 1)),

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits, KindLookup, RemoteMediaType } from "../types";
-import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
+import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays } from "../encoding/trackEdits";
 import {
   cloneChapters,
   editedChapters,
@@ -1045,7 +1045,14 @@ function createFilesStore() {
     if (c.audioOverrides) audioOverrides = spread(audioOverrides, c.audioOverrides, (v) => ({ ...v }));
     if (c.subOverrides)   subOverrides   = spread(subOverrides,   c.subOverrides,   (v) => ({ ...v }));
     if (c.regionOverrides) regionOverrides = spread(regionOverrides, c.regionOverrides, (v) => ({ ...v }));
-    if (c.trackEdits)     trackEdits     = spread(trackEdits,     c.trackEdits,     cloneTrackEdits);
+    if (c.trackEdits) {
+      // Les décalages de synchro propres à chaque cible sont conservés (la copie ne porte pas ceux de la source).
+      const incoming = c.trackEdits;
+      trackEdits = {
+        ...trackEdits,
+        ...Object.fromEntries(paths.map((p) => [p, keepSyncDelays(cloneTrackEdits(incoming), trackEdits[p])])),
+      };
+    }
 
     if (c.selAudio || c.selSubs) {
       const aud = c.selAudio ? new Map(fileSelAudio) : fileSelAudio;

@@ -3,7 +3,7 @@
   import { listAnimate } from "#lib/actions/listAnimate";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "#lib/fileTable/tablePrefs";
-  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
@@ -16,14 +16,17 @@
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
+  import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, untrack } from "svelte";
-  import { X, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { X, Trash2, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
-    computePendingPaths, sameSet, computeStatusCounts, filterAndSortFiles,
+    computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles,
     computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy,
     type StatusFilter, type GroupBy, type SortKey,
   } from "#lib/fileTable/sortFilter";
@@ -34,6 +37,7 @@
   import { formatSize } from "#lib/utils";
   import { CODEC_LABELS, RESOLUTION_LABELS } from "#lib/stores/encoding/autoPreset";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { SORT_KEY_LABELS } from "#lib/fileTable/columns";
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -79,6 +83,8 @@
   // Formats affichés dans l'overlay de dépôt : même source que le filtre réel (VIDEO_EXTENSIONS).
   const DROP_FORMATS = VIDEO_EXTENSIONS.join(" · ");
   let rowH = $state(56);
+  // Largeur de la barre de défilement de la liste : l'en-tête de colonnes (hors zone défilante) la compense pour rester aligné.
+  let scrollGutter = $state(0);
   $effect(() => {
     const el = scrollEl;
     if (!el) return;
@@ -87,6 +93,7 @@
     const measure = () => {
       last = performance.now();
       viewH = el.clientHeight;
+      scrollGutter = el.offsetWidth - el.clientWidth;
       measureLayout();
     };
     const ro = new ResizeObserver(() => {
@@ -142,7 +149,7 @@
   let facets = $derived(computeFacets(encoder.files, knownPresetIds));
 
   // Libellé du préréglage effectif d'un fichier (même texte que la colonne Préréglage).
-  let globalLabel = $derived(globalPresetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  let globalLabel = $derived(globalPresetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   function presetLabelOf(f: AppFile): string {
     return filePresetCell(encoder.filePresetState(f), globalLabel).text;
   }
@@ -210,22 +217,29 @@
 
   // ── Menus « Trier » et « Grouper » ─────────────────────────────────────────
   // « File » = pas de tri : ordre de la file d'encodage (seul ordre qui autorise le glisser-déposer).
-  type SortChoice = "queue" | "name" | "size" | "duration" | "status";
+  type SortChoice = "queue" | "name" | "size" | "duration" | "status" | "column";  // "column" : tri posé depuis l'en-tête, absent du Segmented
   const SORT_OPTIONS: { id: SortChoice; label: string }[] = [
-    { id: "queue", label: "File" }, { id: "name", label: "Nom" }, { id: "size", label: "Taille" },
+    { id: "queue", label: "Ordre d'ajout" }, { id: "name", label: "Nom" }, { id: "size", label: "Taille" },
     { id: "duration", label: "Durée" }, { id: "status", label: "Statut" },
   ];
-  const SORT_LABELS: Partial<Record<SortKey, string>> = { name: "Nom", size: "Taille", duration: "Durée", status: "Statut" };
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
   ];
-  let sortChoice = $derived<SortChoice>(sort.key && sort.key in SORT_LABELS ? (sort.key as SortChoice) : "queue");
-  let sortTriggerLabel = $derived(sort.key ? (SORT_LABELS[sort.key] ?? "File") : "File");
+  // Le Segmented ne propose que les 4 clés du menu ; un tri posé depuis l'en-tête (Audio, Sous-titres…) n'en sélectionne aucune.
+  let sortChoice = $derived<SortChoice>(
+    sort.key === null ? "queue" : SORT_OPTIONS.some((o) => o.id === sort.key) ? (sort.key as SortChoice) : "column",
+  );
+  // Placeholder avec le raccourci réel (personnalisable) : Everything / VS Code montrent le raccourci de recherche.
+  let searchPlaceholder = $derived(shortcutLabel("focus-search") ? `Rechercher… (${shortcutLabel("focus-search")})` : "Rechercher…");
+  let sortTriggerLabel = $derived(sort.key ? (SORT_KEY_LABELS[sort.key] ?? "Ordre d'ajout") : "Ordre d'ajout");
   let groupTriggerLabel = $derived(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "Aucun");
   function setSortChoice(id: SortChoice) {
+    if (id === "column") return;
     // Garde le sens choisi quand on change de critère ; « File » le remet à croissant.
     tableView.sort = id === "queue" ? { key: null, dir: "asc" } : { key: id, dir: sort.dir };
   }
+  // Clic sur un titre de colonne : asc → desc → aucun tri (voir `nextSort`).
+  function sortByColumn(key: SortKey) { tableView.sort = nextSort(sort, key); }
   function toggleSortDir() {
     if (sort.key) tableView.sort = { key: sort.key, dir: sort.dir === "asc" ? "desc" : "asc" };
   }
@@ -421,6 +435,14 @@
     encoder.clearEncodeSelection();
     const n = paths.length;
     encoder.log(`${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""} de la liste`, "info");
+    showRemovedHint(n);
+  }
+
+  // Retour d'action non bloquant : « N fichiers retirés · Annuler » (8 s). S'appuie sur l'historique existant (Ctrl+Z).
+  function showRemovedHint(n: number) {
+    notice.show(`${n} fichier${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, {
+      action: { label: "Annuler", run: () => encoder.undoLastDelete() },
+    });
   }
 
   // ── Clic sur une ligne ────────────────────────────────────────────────────
@@ -869,24 +891,27 @@
     </div>
   {/if}
 
-  <!-- Barre de filtres : masquée tant que la liste est vide (rien à chercher, trier ni filtrer). -->
-  {#if encoder.files.length > 0}
-    <div class="table-bar">
+  <!-- Barre de filtres : fait partie du squelette du tableau, donc toujours affichée. Liste vide : grisée et inerte
+       (rien à chercher, trier ni filtrer), l'état vide / l'analyse s'affichent plus bas, dans le tableau. -->
+  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0} inert={encoder.files.length === 0}>
       <!-- Vider le tableau -->
       <button
         onclick={async () => {
           const paths = encoder.files.map((f) => f.path);
           if (paths.length === 0) return;
           const n = paths.length;
-          encoder.removeFiles(paths);
+          if (!(await clearConfirm.ask("list", n))) return;
+          encoder.removeFiles(encoder.files.map((f) => f.path));
           encoder.clearEncodeSelection();
           encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
+          showRemovedHint(n);
         }}
-        title="Vider la liste"
+        title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)"
         aria-label="Vider la liste des fichiers"
         class="clear-all-btn"
       >
-        <X class="w-3 h-3" />
+        <Trash2 class="w-3 h-3" aria-hidden="true" />
+        <span>Vider</span>
       </button>
 
 
@@ -905,7 +930,7 @@
             if (filterText) filterText = "";
             else searchInput?.blur();
           }}
-          placeholder="Rechercher…"
+          placeholder={searchPlaceholder}
           aria-label="Rechercher dans la liste"
         />
         {#if filterText}
@@ -930,7 +955,7 @@
           class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
           style={filterStatus === "all"
             ? "background: var(--color-accent); color: var(--color-on-accent);"
-            : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
+            : "background: var(--color-layer-2); border: 1px solid var(--color-border); color: var(--color-subtext);"}
           aria-pressed={filterStatus === "all"}
           title="Afficher tous les fichiers"
         >
@@ -947,7 +972,7 @@
             class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
             style={filterStatus === btn.key
               ? "background: var(--color-accent); color: var(--color-on-accent);"
-              : "background: var(--color-panel); border: 1px solid var(--color-border); color: var(--color-subtext);"}
+              : "background: var(--color-layer-2); border: 1px solid var(--color-border); color: var(--color-subtext);"}
             aria-pressed={filterStatus === btn.key}
           >
             {btn.label}
@@ -1142,13 +1167,16 @@
           {/if}
         </div>
       {/if}
-    </div>
-  {/if}
+  </div>
 
   <!-- Analyse d'un nouveau lot alors que la liste contient déjà des fichiers : bandeau + progression. -->
   {#if encoder.analysis.active && encoder.files.length > 0}
     <AnalysisState variant="banner" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
   {/if}
+
+  <!-- En-tête de colonnes : tri au clic (hors zone défilante, donc hors virtualisation). Toujours affiché : c'est le squelette du
+       tableau, l'état vide, l'analyse en cours et « aucun résultat » s'affichent DANS le tableau, sous l'en-tête (grisé si aucun fichier). -->
+  <ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} disabled={encoder.files.length === 0} />
 
   <!-- Liste -->
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
@@ -1225,24 +1253,26 @@
 
 <style>
   /* ── Barre au-dessus de la liste ── */
+  /* Liste vide : barre visible (squelette) mais grisée ; `inert` côté balise la rend non interactive. */
+  .table-bar--empty { opacity: 0.38; }
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 8px;
-    padding: 8px 12px;
+    padding: 4px 12px 3px;  /* 4 + 3 + filet 1 = 8 px autour du champ (--ctl-h-md) = --bar-h (40 px) */
     min-height: var(--bar-h);  /* même hauteur que l'en-tête du fichier actif (inspecteur) : les filets se prolongent de part et d'autre de la poignée */
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
   }
   .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
 
-  /* « Vider la liste » : bouton icône carré. */
+  /* « Vider la liste » : icône + libellé (un « × » seul se confondait avec un filtre à effacer). */
   .clear-all-btn {
-    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 28px; height: 28px; padding: 0;
-    color: var(--color-subtext); background: var(--color-field, var(--color-panel));
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); flex-shrink: 0;
+    height: 28px; padding: 0 var(--sp-4); font-size: var(--fs-xs);
+    color: var(--color-subtext); background: var(--color-field, var(--color-layer-2));
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
   }
-  .clear-all-btn:hover { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel)); border-color: var(--color-danger); color: var(--color-danger); }
+  .clear-all-btn:hover { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-layer-2)); border-color: var(--color-danger); color: var(--color-danger); }
 
   /* Recherche. */
   .search-field { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 130px; }
@@ -1264,14 +1294,14 @@
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-panel); color: var(--color-subtext);
+    background: var(--color-layer-2); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   :global(.facet-btn:hover), :global(.facet-btn[data-state="open"]) { border-color: var(--color-accent); color: var(--color-text); }
   :global(.facet-btn--active) {
     border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
   }
   .facet-badge {
     min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
@@ -1282,13 +1312,13 @@
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     border-radius: var(--r-ctl);
     border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-panel)); color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-layer-2)); color: var(--color-accent);
   }
-  .facet-chip:hover { background: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel)); }
+  .facet-chip:hover { background: color-mix(in srgb, var(--color-accent) 18%, var(--color-layer-2)); }
   :global(.facet-popover) {
     display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
     padding: 12px; border-radius: var(--radius-md, var(--radius-sm)); border: 1px solid var(--color-border);
-    background: var(--color-panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); z-index: 60;
+    background: var(--color-layer-3); box-shadow: var(--sh-popover); z-index: 60;
   }
   .facet-title {
     margin: 0 0 6px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;
@@ -1344,14 +1374,14 @@
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap;
     border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-panel); color: var(--color-subtext);
+    background: var(--color-layer-2); color: var(--color-subtext);
     transition: border-color 0.12s, color 0.12s, background 0.12s;
   }
   .sel-main:hover, .sel-tool:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
   .sel-group--on .sel-main {
     border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
   }
   .sel-hidden { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
   .sel-tool:disabled { opacity: 0.4; cursor: not-allowed; }

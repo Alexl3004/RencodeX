@@ -4,9 +4,10 @@
 // UNE FENÊTRE = UNE SECTION (1/2). Chaque section a son propre `WindowId` (« encoding-audio »,
 // « settings-ffmpeg »…) : il n'y a plus de fenêtre « Encodage » qui contiendrait plusieurs sections.
 //
-// Une seule fenêtre est ouverte à la fois, et en ouvrir une SECONDE est REFUSÉE tant que la première n'est pas
-// fermée (l'Accueil reste affiché derrière, fenêtres non modales). Rouvrir la fenêtre déjà visible est permis :
-// ancre, sous-onglet Discord.
+// Une seule fenêtre est ouverte à la fois, et en ouvrir une SECONDE REMPLACE la première (comme les Paramètres de
+// Windows) : la garde de fermeture de la fenêtre remplacée est consultée avant (confirmation si des modifications
+// seraient perdues), refus → rien ne change. L'Accueil reste affiché derrière (fenêtres non modales).
+// Rouvrir la fenêtre déjà visible est permis : ancre, sous-onglet Discord.
 //
 // `seq` est une « époque de montage » : elle ne change que si le contenu doit être (re)monté — fenêtre
 // différente, ou sous-onglet Discord différent de celui déjà affiché. Rouvrir la même fenêtre ne remonte rien.
@@ -25,7 +26,7 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection",
+  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
@@ -33,7 +34,7 @@ export const WINDOW_IDS = [
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Les 9 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
+/** Les 10 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -84,19 +85,20 @@ export function resolveAnchor(req: WindowRequest): string | undefined {
  * Ouvre `req.id`. Retourne le MÊME objet d'état quand rien ne change, et dans ces cas :
  *   - id inconnu ;
  *   - fenêtre-recouvrement (`help-tour` : la visite n'est pas une fenêtre, voir `isOverlayWindow`) ;
- *   - une AUTRE fenêtre est déjà ouverte → REFUS (il faut la fermer d'abord) ;
  *   - la même fenêtre est déjà affichée, sans nouvelle ancre ni nouveau sous-onglet.
+ * Une AUTRE fenêtre est déjà ouverte → elle est REMPLACÉE (contenu remonté : `seq` change). Le store consulte avant
+ * sa garde de fermeture (`discardsCurrent`).
  * `shownSub` = sous-vue actuellement affichée (par défaut : celui de la demande précédente) ; il sert
  * à décider d'un remontage.
  */
 export function openWindow(state: WindowsState, req: WindowRequest, shownSub?: string): WindowsState {
   if (!isWindowId(req.id) || isOverlayWindow(req.id)) return state;
   const cur = state.current;
-  if (cur && cur.id !== req.id) return state;
 
   const sub = resolveSub(req.id, req.sub);
   const anchor = resolveAnchor(req);
 
+  if (cur && cur.id !== req.id) return { current: { id: req.id, anchor, sub }, seq: state.seq + 1 };
   if (cur) {
     const remount = sub !== undefined && sub !== (shownSub ?? cur.sub);
     if (!remount && anchor === cur.anchor) return state;
@@ -105,17 +107,11 @@ export function openWindow(state: WindowsState, req: WindowRequest, shownSub?: s
   return { current: { id: req.id, anchor, sub }, seq: state.seq + 1 };
 }
 
-/** Une autre fenêtre que `id` est-elle ouverte ? (c'est ce qui motive le refus d'`openWindow`). */
-export function isBlockedBy(state: WindowsState, id: WindowId): WindowId | null {
-  const cur = state.current;
-  return cur && cur.id !== id ? cur.id : null;
-}
-
 /**
- * L'ouverture `next` fait-elle PERDRE le contenu actuellement affiché ? Seul cas restant depuis que les fenêtres
- * ne se remplacent plus : la même fenêtre est remontée (autre sous-onglet Discord). Dans ce cas, la garde de la
- * fenêtre courante doit être consultée avant d'appliquer `next`. Ouvrir sans rien changer (`next === state`) ou
- * naviguer à l'intérieur de la page déjà montée (ancre seule) ne perd rien.
+ * L'ouverture `next` fait-elle PERDRE le contenu actuellement affiché ? Oui quand une autre fenêtre la remplace, ou
+ * que la même fenêtre est remontée (autre sous-onglet Discord) : la garde de la fenêtre courante doit être
+ * consultée avant d'appliquer `next`. Ouvrir sans rien changer (`next === state`) ou naviguer à l'intérieur de la
+ * page déjà montée (ancre seule) ne perd rien.
  */
 export function discardsCurrent(state: WindowsState, next: WindowsState): boolean {
   const cur = state.current;
@@ -199,9 +195,10 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
-  "settings-paths":         { title: "Paramètres › Dossiers et chemins",       ...TOOL },
+  "settings-paths":         { title: "Fichier › Dossiers et chemins",       ...TOOL },
   "settings-library":       { title: "Paramètres › Bibliothèque",  ...TOOL },
   "settings-detection":     { title: "Paramètres › Détection",     ...TOOL },
+  "settings-opensubtitles": { title: "Paramètres › OpenSubtitles", ...TOOL },
   "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
   "settings-discord":       { title: "Paramètres › Bot Discord",       ...TOOL },
   "settings-backups":       { title: "Paramètres › Sauvegardes",   ...TOOL },
@@ -224,7 +221,7 @@ export type WindowContentKey =
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
-  | "SettingsDetectionWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
+  | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
 
@@ -235,7 +232,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
-  "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
+  "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour",
@@ -252,14 +249,14 @@ export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> 
 
 // ─── Barre de menus ──────────────────────────────────────────────────────────
 
-export type MenuId = "encoding" | "renaming" | "stats" | "settings" | "help";
+export type MenuId = "file" | "encoding" | "renaming" | "stats" | "settings" | "help";
 
 /**
  * Sous-menus d'un menu de la barre. « presets » : sous-menu déroulant d'Encodage. « presets-actions » : fenêtres
  * ouvertes par un élément dédié du menu (« Créer un preset… », « Attribution automatique… ») : référencées ici pour
  * la palette et les tests, mais jamais listées comme entrées génériques.
  * « backups » (Paramètres › Sauvegardes ▸ : sauvegarde, export, import), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
- * Notifications ▸ / Affichage ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
+ * Notifications ▸ / Affichage ▸), « opensubtitles » (Paramètres › OpenSubtitles ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
  * Team ▸ / Aperçu ▸), « encoding-audio » / « encoding-verify » (Encodage › Règles audio ▸ / Vérification ▸) : sous-menus « en ligne » (voir
  * `INLINE_SUBMENUS`) : l'entrée qui les porte devient le déclencheur du sous-menu, à sa place dans le menu, et
  * sa fenêtre s'ouvre par la dernière ligne du sous-menu (« Gérer les sauvegardes… », « Ouvrir À propos… »).
@@ -268,15 +265,15 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
 export type InlineSubmenuId =
-  | "backups" | "about" | "notifications" | "display" | "discord" | "detection"
+  | "backups" | "about" | "notifications" | "display" | "discord" | "detection" | "opensubtitles"
   | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
-  | "encoding-audio" | "encoding-verify" | "library";
+  | "encoding-audio" | "encoding-verify" | "library" | "output";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
-  "backups", "about", "notifications", "display", "discord", "detection",
+  "backups", "about", "notifications", "display", "discord", "detection", "opensubtitles",
   "naming-template", "naming-format", "naming-team", "naming-preview",
-  "encoding-audio", "encoding-verify", "library",
+  "encoding-audio", "encoding-verify", "library", "output",
 ];
 
 /**
@@ -290,6 +287,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   display: "Affichage",
   discord: "Bot Discord",
   detection: "Détection",
+  opensubtitles: "OpenSubtitles",
   "naming-template": "Modèle",
   "naming-format": "Format",
   "naming-team": "Team",
@@ -297,6 +295,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   "encoding-audio": "Règles audio",
   "encoding-verify": "Vérification",
   library: "Bibliothèque",
+  output: "Dossier de sortie",
 };
 
 export interface MenuEntry {
@@ -322,11 +321,17 @@ const item = (label: string, windowId: WindowId, parent?: SubmenuId): MenuEntry 
 /** Même entrée, précédée d'un trait. */
 const afterSeparator = (e: MenuEntry): MenuEntry => ({ ...e, separatorBefore: true });
 
-/** Libellé du sous-menu « Presets » (1re entrée du menu Encodage). Son contenu est dynamique : voir presetsMenuModel.ts. */
-export const PRESETS_SUBMENU_LABEL = "Presets";
+/** Libellé du sous-menu « Préréglages » (1re entrée du menu Encodage). Son contenu est dynamique : voir presetsMenuModel.ts. */
+export const PRESETS_SUBMENU_LABEL = "Préréglages";
 
 // Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [
+  // « Fichier » : aucune fenêtre d'outil, ses entrées sont des actions (ouvrir, dossier de sortie…) rendues par MenuBar.
+  {
+    id: "file", label: "Fichier", dataTour: "menu-file",
+    // Ouvrir / Extraire / Réessayer sont des actions rendues par MenuBar ; « Dossier de sortie ▸ » porte la fenêtre « Dossiers et chemins ».
+    entries: [afterSeparator(item("Dossiers et chemins", "settings-paths", "output"))],
+  },
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
@@ -364,9 +369,9 @@ export const MENUS: readonly MenuDef[] = [
       item("Apparence", "settings-appearance", "display"),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg"),
-      item("Dossiers et chemins", "settings-paths"),
       item("Bibliothèque", "settings-library", "library"),
       item("Détection", "settings-detection", "detection"),
+      item("OpenSubtitles", "settings-opensubtitles", "opensubtitles"),
       item("Raccourcis", "settings-shortcuts"),
       item("Bot Discord", "settings-discord", "discord"),
       item("Sauvegardes", "settings-backups", "backups"),
@@ -404,6 +409,12 @@ export function menuRows(m: MenuDef): MenuRow[] {
     else if (isInline(entry.parent)) rows.push({ kind: "submenu", sub: entry.parent, entry });
   }
   return rows;
+}
+
+/** Sépare « Groupe › Section » en `{ head, rest }` (premier séparateur seulement) ; `null` si le titre n'a pas de fil d'Ariane. */
+export function splitCrumb(title: string): { head: string; rest: string } | null {
+  const i = title.indexOf(" › ");
+  return i > 0 ? { head: title.slice(0, i), rest: title.slice(i + 3) } : null;
 }
 
 /** Menu qui porte `id` (Logs : aucun, il s'ouvre par son bouton du dock). */

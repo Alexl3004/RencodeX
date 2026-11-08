@@ -139,7 +139,7 @@
   :global(.st-warn) { color: var(--color-warning); }
   .tree { display: flex; flex-direction: column; gap: 6px; }
   .file { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
-  .file-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: color-mix(in srgb, var(--color-panel) 60%, var(--color-surface)); }
+  .file-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: color-mix(in srgb, var(--color-layer-2) 60%, var(--color-surface)); }
   .chev { display: grid; place-items: center; color: var(--color-subtext); background: none; border: 0; padding: 2px; }
   .file-name {
     flex: 1; min-width: 0; text-align: left; background: none; border: 0;

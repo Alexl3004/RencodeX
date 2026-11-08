@@ -25,7 +25,7 @@
 
   let { file }: { file: AppFile } = $props();
 
-  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Custom");
+  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   let settings = $derived(encoder.settingsFor(file.preset_id));
   let ctx = $derived<ReportContext>({
     presetText:
@@ -142,7 +142,7 @@
     margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); max-height: 120px; overflow: auto;
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); line-height: 1.4;
     white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text;
-    color: var(--color-subtext); background: var(--color-panel);
+    color: var(--color-subtext); background: var(--color-layer-2);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
   }
 </style>

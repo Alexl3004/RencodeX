@@ -15,7 +15,7 @@ Encodeur vidéo desktop **H265/HEVC NVENC** pour **Windows 10/11 x64** (Windows 
 - **File d'attente** : pause / reprise, skip, annulation, réordonnancement, récupération après crash.
 - **Discord** : notifications riches et bot de contrôle à distance.
 - **Vérification post-encodage** (22 critères), **score VMAF / SSIM**, garde-fou « sortie plus grosse que la source » et **rangement automatique de la source** (déplacer / corbeille) — [détails](docs/utilisateur/verification.md).
-- **Inspecteur** à 7 onglets (Infos, Nommage, Vérification, Pistes, Chapitre, Commande, Configuration) et **extraction de sous-titres par lot**.
+- **Inspecteur** à 6 onglets (Infos, Détection, Nommage, Vérification, Pistes, Avancé — Chapitre, Commande et Configuration sont regroupés sous « Avancé ») et **extraction de sous-titres par lot**.
 - **Sauvegardes automatiques** de la configuration et installation / mise à jour de FFmpeg depuis l'application.
 - **Mises à jour** intégrées et signées.
 
@@ -53,6 +53,15 @@ cd RencodeX
 npm install
 ```
 
+### Sous-titres (OpenSubtitles)
+
+- Recherche et téléchargement via l'API OpenSubtitles (clé API personnelle)
+- Modale de calage avec aperçu image ou lecture vidéo (direct ou proxy ffmpeg)
+- Calage global, sur réplique, deux points, presets fps
+- Enregistrement SRT (à côté de la vidéo, dossier de sortie, dossier choisi)
+- Ajout au fichier comme piste externe
+- Documentation : [`docs/utilisateur/opensubtitles.md`](docs/utilisateur/opensubtitles.md)
+
 ## Détection distante (optionnelle, opt-in)
 
 Le type d'un fichier (film, série, animé, film / série d'animation) est d'abord déduit du nom, des pistes et de la durée. Une base distante, **TMDB**, peut le confirmer ou le corriger.
@@ -77,6 +86,7 @@ Toute la documentation détaillée est dans [`docs/`](docs/README.md).
 | Découvrir l'interface, les thèmes et les raccourcis | [docs/utilisateur/interface.md](docs/utilisateur/interface.md) |
 | Ranger automatiquement les fichiers encodés en bibliothèque | [docs/utilisateur/bibliotheque.md](docs/utilisateur/bibliotheque.md) |
 | Vérifier les sorties, mesurer la qualité, ranger les sources | [docs/utilisateur/verification.md](docs/utilisateur/verification.md) |
+| Chercher, caler et enregistrer un sous-titre (OpenSubtitles) | [docs/utilisateur/opensubtitles.md](docs/utilisateur/opensubtitles.md) |
 | Extraire des sous-titres | [docs/utilisateur/extraction.md](docs/utilisateur/extraction.md) |
 | Comprendre le nommage des fichiers de sortie | [docs/utilisateur/nommage.md](docs/utilisateur/nommage.md) |
 | Régler l'encodage, l'audio, les sous-titres | [docs/utilisateur/encodage.md](docs/utilisateur/encodage.md) |

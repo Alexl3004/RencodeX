@@ -11,6 +11,8 @@ import {
   autoIncludedIndexes,
   clearDefaultMany,
   keepIncludedOnLangChange,
+  orderedIndexes,
+  sameOrder,
   patchEdit,
   setAttrFlag,
   setAttrFlagMany,
@@ -249,4 +251,40 @@ export function bulkDefaultOnEdits(ctx: TrackContext, model: TrackModel, from: r
     next = setDefaultFlag(next, pick.index, true, siblings);
   }
   return next;
+}
+
+// ── Ordre de sortie ──────────────────────────────────────────────────────────
+
+/**
+ * Déplace la piste `from` juste avant / après la piste `to` DU MÊME TYPE (l'ordre ne vaut qu'au sein de l'audio ou des
+ * sous-titres ; la vidéo ne bouge pas). `null` = rien à écrire : types différents, piste inconnue ou ordre inchangé.
+ * Écrit `audio_order` / `sub_order` (index de flux, miroir de `order_streams` côté Rust) ; `normalizeTrackEdits`
+ * retire la liste quand elle redevient l'ordre naturel.
+ */
+export function moveTrackEdits(
+  ctx: TrackContext,
+  from: number,
+  to: number,
+  side: "before" | "after",
+): FileTrackEdits | null {
+  const src = ctx.streams.find((s) => s.index === from);
+  const dst = ctx.streams.find((s) => s.index === to);
+  if (!src || !dst || from === to || src.codec_type !== dst.codec_type) return null;
+  if (src.codec_type !== "audio" && src.codec_type !== "subtitle") return null;
+  const kind: TrackKind = src.codec_type;
+  const current = orderedIndexes(ctx.streams, kind, kind === "audio" ? ctx.edits.audio_order : ctx.edits.sub_order);
+  const next = current.filter((i) => i !== from);
+  next.splice(next.indexOf(to) + (side === "after" ? 1 : 0), 0, from);
+  if (sameOrder(next, current)) return null;
+  return kind === "audio" ? { ...ctx.edits, audio_order: next } : { ...ctx.edits, sub_order: next };
+}
+
+/** Équivalent clavier (Alt+↑ / Alt+↓) : monte (`-1`) ou descend (`+1`) la piste d'un cran dans son type. `null` en butée. */
+export function stepTrackEdits(ctx: TrackContext, index: number, delta: -1 | 1): FileTrackEdits | null {
+  const s = ctx.streams.find((x) => x.index === index);
+  if (!s || (s.codec_type !== "audio" && s.codec_type !== "subtitle")) return null;
+  const kind: TrackKind = s.codec_type;
+  const current = orderedIndexes(ctx.streams, kind, kind === "audio" ? ctx.edits.audio_order : ctx.edits.sub_order);
+  const neighbour = current[current.indexOf(index) + delta];
+  return neighbour === undefined ? null : moveTrackEdits(ctx, index, neighbour, delta < 0 ? "before" : "after");
 }

@@ -67,8 +67,8 @@ export const isBackendSection = (id: SectionId): id is BackendSectionId => BACKE
 
 /** Ordre d'affichage dans l'aperçu. */
 export const SECTIONS: readonly SectionDef[] = [
-  { id: "audio_presets",   label: "Presets audio",              defaultChecked: true },
-  { id: "encode_presets",  label: "Presets d'encodage",         defaultChecked: true },
+  { id: "audio_presets",   label: "Préréglages audio",              defaultChecked: true },
+  { id: "encode_presets",  label: "Préréglages d'encodage",         defaultChecked: true },
   { id: "naming_encoding", label: "Réglages d'encodage & nommage", defaultChecked: true },
   { id: "languages",       label: "Langues & tags de langue",   defaultChecked: true },
   { id: "shortcuts",       label: "Raccourcis clavier",         defaultChecked: true },

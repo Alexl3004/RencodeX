@@ -5,9 +5,11 @@
     la ligne, et PisteProps (sous le tableau) montre Langue, Nom et indicateurs de la piste sélectionnée.
   · Multi (≥ 2, B2b-3b) : un PisteGroup par fichier cible ; Copier / Défaut / Forcé s'éditent dans chaque
     groupe (fichiers « prêts » uniquement ; renommage et langue restent en mono). Groupes repliés d'office au-delà de 3 fichiers. « Éditer » → `inspector.focusSingle`.
-    Le mode Avant / Après / Diff et le filtre de pistes sont globaux (tous les groupes).
+    Le mode Source / Sortie / Différences et le filtre de pistes sont globaux (tous les groupes).
   · Inline dans le tableau : activer / désactiver une piste (colonne Copier), Défaut / Forcé, renommer au
     double-clic (ou F2) sur le nom.
+  · Sous-titres externes (`file.external_subs`, hors flux de la source) : listés sous le tableau (`ExternalSubRows`),
+    retirables tant que le fichier est modifiable ; comptés dans le verdict « Sous-titres » (mono et multi).
   · Fichier terminé / en erreur : le résumé du résultat (comme avant), jamais l'édition.
   · Contexte et vues : `pistesContext.ts` (même construction que l'ancien `ctx_` de TrackPanel).
   · Effets : INLINE (≈ 10 lignes, voir `commit` / `changeLang`) — l'historique est tenu par les
@@ -20,13 +22,17 @@
   import { X } from "@lucide/svelte";
   import { Badge, Button, Note } from "#components/base";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
+  import AudioSyncModal from "#components/modals/AudioSyncModal.svelte";
+  import SubtitleDelayModal from "#components/modals/SubtitleDelayModal.svelte";
     import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
+  import ExternalSubRows from "./ExternalSubRows.svelte";
   import PistesHeader from "./PistesHeader.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
-  import DetailsFold from "./DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { externalSubRows } from "#lib/inspector/externalSubsModel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { langName, sortedLangs } from "#lib/stores/naming";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
@@ -39,8 +45,8 @@
   import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "#lib/inspector/pistesContext";
   import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
   import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
-  import { planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
-  import { applyFilterAndSort, defaultSort, emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
+  import { moveTrackEdits, planSetLang, setIncludedEdits, setTitleEdits, stepTrackEdits } from "#lib/inspector/tracksEdits";
+  import { applyFilterAndSort, emptyFilter, outputSort, type TrackFilter } from "#lib/inspector/tracksFilters";
 
   // `ghost` : aucune cible → même structure que le mono (verdict, PistesHeader, PisteTable vide), valeurs « — », rien d'actif.
   let { ghost = false }: { ghost?: boolean } = $props();
@@ -55,6 +61,12 @@
   let mode = $state<PisteCardMode>("after");
   let filter = $state<TrackFilter>(emptyFilter());
   let similar = $state<{ x: number; y: number } | null>(null);
+  /** Index de flux de la piste audio en cours de calage (fenêtre `AudioSyncModal`), sinon `null`. */
+  let audioSyncIndex = $state<number | null>(null);
+  /** Index de flux du sous-titre interne en cours de calage (fenêtre `SubtitleDelayModal`), sinon `null`. */
+  let subSyncIndex = $state<number | null>(null);
+  /** Chemin du sous-titre externe en cours de calage (même fenêtre `SubtitleDelayModal`), sinon `null`. */
+  let extSyncPath = $state<string | null>(null);
 
   // Filtre, dépliage et aperçu repartent de zéro quand le fichier cible change. Le filtre de piste
   // posé par l'onglet Infos n'est effacé qu'au CHANGEMENT de cible (pas au 1er affichage de l'onglet).
@@ -66,6 +78,9 @@
     lastPath = p;
     filter = emptyFilter();
     similar = null;
+    audioSyncIndex = null;
+    subSyncIndex = null;
+    extSyncPath = null;
     if (hadPrevious) inspector.clearTrackFilter();
   });
 
@@ -88,12 +103,15 @@
   // Colonnes élargies (Canaux, Débit, Détails) : valeurs de la source, hors modèle (pisteColumns.ts).
   const extras = $derived(file ? pisteExtrasOf(file.streams, file.stream_extras) : undefined);
 
+  const externalRows = $derived(externalSubRows(file?.external_subs, langName));
+  const subtitleTotal = $derived((agg?.byType.subtitle ?? 0) + externalRows.length);
+
   const monoVerdict = $derived.by<VerdictItem[]>(() => {
     if (!agg || !views) return [];
     const w = trackWarningCount(views.model);
     return [
       { label: "Audio", value: String(agg.byType.audio), tone: agg.byType.audio === 0 ? "muted" : "default" },
-      { label: "Sous-titres", value: String(agg.byType.subtitle), tone: agg.byType.subtitle === 0 ? "muted" : "default" },
+      { label: "Sous-titres", value: String(subtitleTotal), tone: subtitleTotal === 0 ? "muted" : "default" },
       { label: "Avertissements", value: w > 0 ? String(w) : "Aucun", tone: w > 0 ? "warn" : "muted" },
     ];
   });
@@ -101,7 +119,7 @@
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
     if (!views) return [];
-    const list = applyFilterAndSort(views.after, filter, defaultSort());
+    const list = applyFilterAndSort(views.after, filter, outputSort());
     return focusIndex === null ? list : list.filter((t) => t.index === focusIndex);
   });
   const filterLangs = $derived(agg ? sortedLangs(Object.keys(agg.byLang)) : []);
@@ -172,7 +190,7 @@
   const groups = $derived(
     entries
       .filter((e) => fileFilter === null || e.file.path === fileFilter)
-      .map((e) => ({ ...e, shown: applyFilterAndSort(e.views.after, filter, defaultSort()) }))
+      .map((e) => ({ ...e, shown: applyFilterAndSort(e.views.after, filter, outputSort()) }))
       .filter((g) => !filterActive || g.shown.length > 0),
   );
 
@@ -208,10 +226,31 @@
     else commit(setTitleEdits(ctx, s, name));
   }
 
+  function removeExternal(trackPath: string) {
+    if (file && !readonly) filesStore.removeExternalSub(file.path, trackPath);
+  }
+
   function changeIncluded(t: TrackView, on: boolean) {
     if (!file || !ctx || readonly || t.kind === "video") return;
     const s = file.streams.find((x) => x.index === t.index);
     if (s) commit(setIncludedEdits(ctx, s, on));
+  }
+
+  // Ordre de sortie : seulement sur la liste complète (un filtre masque des pistes : « avant / après » y serait ambigu),
+  // en mode Sortie / Différences (en « Source », on voit la source), et sur un fichier encore modifiable.
+  const filterIsEmpty = $derived(!filter.kinds?.length && !filter.langs?.length && !filter.warningsOnly && !filter.includedOnly);
+  const reorderable = $derived(!readonly && mode !== "before" && filterIsEmpty && focusIndex === null);
+
+  function changeMove(from: number, to: number, side: "before" | "after") {
+    if (!file || !ctx || readonly) return;
+    const next = moveTrackEdits(ctx, from, to, side);
+    if (next) commit(next);
+  }
+
+  function changeStep(t: TrackView, delta: -1 | 1) {
+    if (!file || !ctx || readonly) return;
+    const next = stepTrackEdits(ctx, t.index, delta);
+    if (next) commit(next);
   }
 
   function changeFlag(t: TrackView, flag: TrackFlag, value: boolean) {
@@ -274,6 +313,7 @@
         before={g.views.before}
         extras={pisteExtrasOf(g.file.streams, g.file.stream_extras)}
         warningsOf={(t) => trackWarningMessages(g.views.model, t)}
+        externalSubs={externalSubRows(g.file.external_subs, langName)}
         editable={g.file.status === "ready"}
         onIncludedChange={(t, on) => changeIncludedIn(g, t, on)}
         onFlagChange={(t, flag, v) => changeFlagIn(g, t, flag, v)}
@@ -305,7 +345,7 @@
       onApplySameStructure={() => {}}
       disabled
     />
-    <PisteTable tracks={[]} {mode} label="Pistes" emptyText="Sélectionnez un fichier pour voir ses pistes." />
+    <PisteTable tracks={[]} {mode} label="Pistes" emptyText="—" />
   </div>
 {:else if file && ctx && views && agg}
   <div>
@@ -360,27 +400,49 @@
             onFlagChange={changeFlag}
             onIncludedChange={changeIncluded}
             onNameChange={changeName}
+            {reorderable}
+            onMove={changeMove}
+            onStep={changeStep}
             warningsOf={(t) => trackWarningMessages(views.model, t)}
             label="Pistes de {file.filename}"
           />
           {#if selectedTrack}
-            <DetailsFold title={`Propriétés de la piste #${selectedTrack.index}`}>
-              <PisteProps
+            <PisteProps
                 track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
                 {mode}
                 editable={!readonly}
                 onLangChange={(lang) => changeLang(selectedTrack, lang)}
                 onNameChange={(name) => changeName(selectedTrack, name)}
                 onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
+                onSyncAudio={selectedTrack.kind === "audio" && !readonly ? () => (audioSyncIndex = selectedTrack.index) : undefined}
+                onSyncSub={selectedTrack.kind === "subtitle" && !readonly ? () => (subSyncIndex = selectedTrack.index) : undefined}
               />
-            </DetailsFold>
           {/if}
         {/key}
+        <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly ? undefined : (p) => (extSyncPath = p)} />
       </div>
     {/if}
   </div>
 
   {#if similar}
     <SimilarApplyModal {file} position={similar} onclose={() => (similar = null)} />
+  {/if}
+
+  {#if file && audioSyncIndex !== null}
+    {#key `${file.path}:${audioSyncIndex}`}
+      <AudioSyncModal {file} streamIndex={audioSyncIndex} onclose={() => (audioSyncIndex = null)} />
+    {/key}
+  {/if}
+
+  {#if file && subSyncIndex !== null}
+    {#key `${file.path}:${subSyncIndex}`}
+      <SubtitleDelayModal {file} streamIndex={subSyncIndex} onclose={() => (subSyncIndex = null)} />
+    {/key}
+  {/if}
+
+  {#if file && extSyncPath !== null}
+    {#key `${file.path}:ext:${extSyncPath}`}
+      <SubtitleDelayModal {file} externalPath={extSyncPath} onclose={() => (extSyncPath = null)} />
+    {/key}
   {/if}
 {/if}

@@ -7,7 +7,7 @@ use crate::db::conn;
 use crate::entities::{encode_sessions, encoded_files, stats};
 use crate::services::media::find_path_collisions;
 use crate::services::disk_space::{
-    build_report, estimate_ratio, estimate_ratio_same_settings, estimate_time,
+    build_report, default_ratio, estimate_ratio, estimate_ratio_same_settings, estimate_time,
     free_space_for_output, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
     EstimateJob, FileSample, JobSize, RatioEstimate, SessionSample, TimeEstimate, TimeSample,
     history_codec, HISTORY_FILES, HISTORY_SESSIONS, MIN_SAME_SETTINGS_FILES,
@@ -131,8 +131,9 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> (Option<RatioEstimate>, Opti
     };
 
     // ── Taille ──────────────────────────────────────────────────────────────
-    // 1. Fichiers aux mêmes réglages (même codec)  2. sessions récentes du codec  3. ratio global (HEVC seul).
-    let ratio = match estimate_ratio_same_settings(&to_file_samples(&same_rows)) {
+    // 1. Fichiers aux mêmes réglages (même codec)  2. sessions récentes du codec  3. ratio global (HEVC seul)
+    // 4. rien d'exploitable : valeur indicative d'après le codec et le CRF (jamais pour un lot en copie).
+    let measured = match estimate_ratio_same_settings(&to_file_samples(&same_rows)) {
         Some(r) => Some(r),
         None => {
             let mut samples = load_session_samples(codec).await;
@@ -144,6 +145,7 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> (Option<RatioEstimate>, Opti
             estimate_ratio(&samples)
         }
     };
+    let ratio = measured.or_else(|| reference.map(|j| default_ratio(codec, j.crf)));
 
     // ── Durée ───────────────────────────────────────────────────────────────
     let counted: Vec<&EstimateJob> = jobs

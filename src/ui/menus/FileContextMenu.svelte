@@ -7,6 +7,9 @@
   import type { AppFile, MediaKind } from "#lib/stores/types";
   import { resolveDetection } from "#lib/stores/files/resolveDetection";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
+  import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
+  import { subtitleSearch } from "#lib/subtitles/searchStore.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
     DETECTION_DISABLED_TEXT, detectionSummaryLine, refreshLabel, refreshableFiles,
   } from "#lib/inspector/detectionView";
@@ -15,6 +18,7 @@
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
   import { appLog } from "#lib/stores/app/appLog";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import {
     fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
@@ -23,7 +27,7 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw,
+    FileDown, FolderSearch, RefreshCw, Captions,
   } from "@lucide/svelte";
 
   import "./fileContext/fileContextMenu.css";
@@ -104,8 +108,10 @@
     try {
       await navigator.clipboard.writeText(path);
       appLog(`Chemin copié : ${path}`, "info");
+      notice.show("Chemin copié");
     } catch {
       appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
     }
   }
 
@@ -142,8 +148,10 @@
     try {
       await navigator.clipboard.writeText(text);
       appLog(`Message d'erreur copié : ${file.filename}`, "info");
+      notice.show("Message d'erreur copié");
     } catch {
       appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
     }
   }
 
@@ -208,6 +216,23 @@
   // ── Fichiers visés (sélection multiple) ──
 
   const batch = createBatchTargets(() => menu);
+
+  // ── Recherche de sous-titres (OpenSubtitles) ──
+  const subSearchReason = $derived(openSubtitlesSettings.active ? null : "Activez OpenSubtitles dans les paramètres");
+  const subSearchTargets = $derived(batch.targets.filter((f) => f.status !== "pending" && f.status !== "analysing"));
+  const subSearchLabel = $derived(
+    subSearchTargets.length > 1 ? `Rechercher des sous-titres (${subSearchTargets.length})…` : "Rechercher des sous-titres…",
+  );
+
+  /** Ouvre l'onglet Sous-titres puis lance une recherche par fichier (en séquence). Un seul fichier : il devient la cible de l'inspecteur. */
+  function searchSubs() {
+    const targets = subSearchTargets;
+    if (targets.length === 0 || !openSubtitlesSettings.active) return;
+    if (targets.length === 1) inspector.focusSingle(targets[0].path);
+    inspector.setActiveTab("soustitres");
+    void subtitleSearch.startSearches(targets);
+    onclose();
+  }
   let isBatchMode = $derived(batch.isBatchMode);
 
   // « Actualiser les métadonnées » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
@@ -358,6 +383,16 @@
       {#if menu.file.external_subs?.length > 0}
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
       {/if}
+    </MenuItem>
+
+    <MenuItem
+      disabled={!!subSearchReason || subSearchTargets.length === 0}
+      note={subSearchReason ?? undefined}
+      title={subSearchReason ?? "Chercher des sous-titres sur OpenSubtitles"}
+      onclick={searchSubs}
+    >
+      <Captions class="ico shrink-0" />
+      {subSearchLabel}
     </MenuItem>
 
     {#if mediaInfo}

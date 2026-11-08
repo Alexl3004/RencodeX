@@ -32,9 +32,9 @@ const episode = (over: Partial<SublineInput> = {}): SublineInput => ({
 describe("shortDuration", () => {
   it("secondes, minutes, heures", () => {
     expect(shortDuration(42)).toBe("42s");
-    expect(shortDuration(4 * 60 + 12)).toBe("4m12");
-    expect(shortDuration(3600 + 5 * 60)).toBe("1h05");
-    expect(shortDuration(2 * 3600)).toBe("2h00");
+    expect(shortDuration(4 * 60 + 12)).toBe("4m\u00a012s");
+    expect(shortDuration(3600 + 5 * 60)).toBe("1h\u00a005m");
+    expect(shortDuration(2 * 3600)).toBe("2h\u00a000m");
   });
   it("tronque les fractions et borne les négatifs à 0", () => {
     expect(shortDuration(59.9)).toBe("59s");
@@ -73,12 +73,12 @@ describe("audioCodecLabel", () => {
 
 describe("sublineText / sublineParts", () => {
   it("ordre : type · SxxExx · résolution · codec vidéo · durée · conteneur · codec audio", () => {
-    expect(sublineText(episode(), "series")).toBe("Série · S01E03 · 1080p · HEVC · 42m10 · MKV · E-AC3");
+    expect(sublineText(episode(), "series")).toBe("Série · S01E03 · 1080p · HEVC · 42m\u00a010s · MKV · E-AC3");
     expect(sublineParts(episode(), "series")).toHaveLength(7);
   });
   it("film : pas de SxxExx, le reste est conservé dans l'ordre", () => {
     const f = episode({ cleaned: { season_episode: "", resolution: "2160p" } as SublineInput["cleaned"] });
-    expect(sublineText(f, "movie")).toBe("Film · 2160p · HEVC · 42m10 · MKV · E-AC3");
+    expect(sublineText(f, "movie")).toBe("Film · 2160p · HEVC · 42m\u00a010s · MKV · E-AC3");
   });
   it("fichier non analysé : segments inconnus omis (pas de « — »)", () => {
     const f = episode({ streams: [], duration_secs: 0, container: undefined, cleaned: undefined, filename: "x" });
@@ -99,7 +99,7 @@ describe("sublineSplit", () => {
     const f = episode();
     const { lead, rest } = sublineSplit(f, "series");
     expect(lead).toBe("Série");
-    expect(rest).toBe("S01E03 · 1080p · HEVC · 42m10 · MKV · E-AC3");
+    expect(rest).toBe("S01E03 · 1080p · HEVC · 42m\u00a010s · MKV · E-AC3");
     expect(lead + (rest ? " · " + rest : "")).toBe(sublineText(f, "series"));
   });
   it("rien d'autre que le type : rest vide", () => {

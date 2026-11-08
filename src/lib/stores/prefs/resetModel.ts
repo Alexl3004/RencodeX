@@ -6,10 +6,12 @@ export type ResetSectionId =
   | "naming_encoding" | "encode_presets" | "audio_presets"
   | "shortcuts" | "appearance" | "workspace"
   | "sources" | "providers" | "tech_tags" | "groups"
-  | "discord" | "interface" | "paths";
+  | "discord" | "interface" | "paths" | "opensubtitles";
 
 /** Identifiant interne : n'existe que pour la remise à zéro totale (efface le token Discord). */
 export const DISCORD_TOKEN_ID = "discord_token";
+/** Idem : efface clé API, identifiant et mot de passe OpenSubtitles (jamais proposé dans « une partie », jamais importé). */
+export const OPENSUBTITLES_SECRETS_ID = "opensubtitles_secrets";
 
 export interface ResetSectionDef {
   id: ResetSectionId;
@@ -32,9 +34,9 @@ export const RESET_SECTIONS: readonly ResetSectionDef[] = [
     desc: "Options d'extraction, tri de la liste, barre latérale.", defaultChecked: false },
   { id: "naming_encoding", label: "Réglages d'encodage, nommage & langues",
     desc: "CRF, preset, audio, sous-titres, format de nommage, ordre des langues, gabarits, règles automatiques.", defaultChecked: false },
-  { id: "encode_presets",  label: "Presets d'encodage",
+  { id: "encode_presets",  label: "Préréglages d'encodage",
     desc: "Supprime ceux que vous avez créés, restaure les intégrés (masqués ou modifiés) et le préréglage par défaut.", defaultChecked: false },
-  { id: "audio_presets",   label: "Presets audio",
+  { id: "audio_presets",   label: "Préréglages audio",
     desc: "Supprime les presets audio que vous avez créés.", defaultChecked: false },
   { id: "sources",         label: "Sources vidéo",
     desc: "Supprime les sources ajoutées, réactive les intégrées et retire les alias.", defaultChecked: false },
@@ -46,6 +48,8 @@ export const RESET_SECTIONS: readonly ResetSectionDef[] = [
     desc: "Supprime les groupes ajoutés.", defaultChecked: false },
   { id: "discord",         label: "Discord (hors token)",
     desc: "Salons, notifications, champs, utilisateurs autorisés. Le token est conservé.", defaultChecked: false },
+  { id: "opensubtitles",   label: "OpenSubtitles (hors identifiants)",
+    desc: "Activation et langues préférées. La clé API, l'identifiant et le mot de passe sont conservés.", defaultChecked: false },
   { id: "interface",       label: "Disposition de l'interface",
     desc: "Navigation verticale / horizontale.", defaultChecked: false },
   { id: "paths",           label: "Chemins locaux",
@@ -54,7 +58,7 @@ export const RESET_SECTIONS: readonly ResetSectionDef[] = [
 ];
 
 const BACKEND: ReadonlySet<string> = new Set([
-  "paths", "discord", "interface", "groups", "tech_tags", "providers", "sources", DISCORD_TOKEN_ID,
+  "paths", "discord", "interface", "groups", "tech_tags", "providers", "sources", "opensubtitles", DISCORD_TOKEN_ID, OPENSUBTITLES_SECRETS_ID,
 ]);
 
 /** Sections dont la valeur d'usine est appliquée par le backend (`reset_config`). */
@@ -65,12 +69,12 @@ export const ALL_RESET_IDS: readonly ResetSectionId[] = RESET_SECTIONS.map((s) =
 
 /** Remise à zéro totale : toutes les parties + le token Discord. */
 export function fullResetIds(): string[] {
-  return [...ALL_RESET_IDS, DISCORD_TOKEN_ID];
+  return [...ALL_RESET_IDS, DISCORD_TOKEN_ID, OPENSUBTITLES_SECRETS_ID];
 }
 
 /** Sépare une sélection en sections backend / interface, sans doublon et sans id inconnu. */
 export function splitResetSelection(ids: readonly string[]): { backend: string[]; frontend: ResetSectionId[] } {
-  const known = new Set<string>([...ALL_RESET_IDS, DISCORD_TOKEN_ID]);
+  const known = new Set<string>([...ALL_RESET_IDS, DISCORD_TOKEN_ID, OPENSUBTITLES_SECRETS_ID]);
   const seen = new Set<string>();
   const backend: string[] = [];
   const frontend: ResetSectionId[] = [];

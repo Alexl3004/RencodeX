@@ -242,10 +242,10 @@
               cx={toX(i).toFixed(1)}
               cy={toY(slot.value).toFixed(1)}
               r={hoveredIdx === i ? 4 : 2.5}
-              fill={hoveredIdx === i ? "var(--color-accent)" : "var(--color-panel)"}
+              fill={hoveredIdx === i ? "var(--color-accent)" : "var(--color-layer-2)"}
               stroke="var(--color-accent)"
               stroke-width="1.5"
-              style="transition: r calc(0.1s * var(--motion-scale, 1)), fill calc(0.1s * var(--motion-scale, 1));"
+              class="pt"
             />
           {/if}
         {/each}
@@ -269,6 +269,7 @@
 </SettingGroup>
 
 <style>
+  .pt { transition: r calc(0.1s * var(--motion-scale, 1)), fill calc(0.1s * var(--motion-scale, 1)); }
   /* ── Valeur survolée (le titre est celui du groupe) ── */
   .chart-header {
     display: flex;

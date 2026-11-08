@@ -169,7 +169,7 @@
      largeur fixe (`.drawer-inner`) pour ne pas se recomposer pendant l'animation. */
   .drawer {
     flex: 0 0 auto; min-height: 0; overflow: hidden;
-    background: var(--color-panel); border-left: 1px solid var(--color-border);
+    background: var(--color-layer-2); border-left: 1px solid var(--color-border);
   }
   .drawer-inner {
     width: clamp(360px, 34vw, 460px); height: 100%;

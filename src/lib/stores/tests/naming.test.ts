@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sortedLangs, codecDefault, formatSeasonEpisode, computeAudioTag, computeVideoCodecTag, buildTagValues, buildOutputName, findUnknownVariables, isAnimeFile, detectMediaKind, buildOutputNameFromTemplate, applySeFormat, DEFAULT_TAG_ORDER } from "../naming";
+import { sortedLangs, formatMb, codecDefault, formatSeasonEpisode, computeAudioTag, computeVideoCodecTag, buildTagValues, buildOutputName, findUnknownVariables, isAnimeFile, detectMediaKind, buildOutputNameFromTemplate, applySeFormat, DEFAULT_TAG_ORDER } from "../naming";
 import type {
   CleanedName,
   StreamInfo,
@@ -339,5 +339,11 @@ describe("applySeFormat", () => {
       },
     });
     expect(out).toBe("Mon Film - (2020)");
+  });
+});
+describe("formatMb / formatSize (unités françaises)", () => {
+  it("Mo sans décimale pour formatMb, Go avec virgule, espace insécable", () => {
+    expect(formatMb(709.6)).toBe("710\u00A0Mo");
+    expect(formatMb(2079)).toBe("2,03\u00A0Go");
   });
 });

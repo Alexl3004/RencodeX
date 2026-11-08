@@ -134,7 +134,7 @@
      « Ajouter » porte aussi l'explication (règle en description, exemple avant / après en ligne). -->
 <SettingGroup
   title="Ajouter un {config.singular}"
-  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite."
+  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite (bouton « Appliquer aux fichiers chargés » en bas de la fenêtre)."
   padded
 >
   <div class="add">
@@ -360,7 +360,7 @@
     padding: var(--sp-5);
     border-radius: var(--r-ctl);
     border: 1px solid var(--color-border);
-    background: var(--color-content);
+    background: var(--color-layer-0);
   }
   .empty { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
   .count-hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

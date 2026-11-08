@@ -62,7 +62,7 @@ RencodeX/
 ├── src/
 │   ├── routes/                   # +layout.svelte/.ts · +page.svelte (shell : Accueil + fenêtres d'outils, barre de menus)
 │   ├── ui/                       # Composants (import #components)
-│   │   ├── AppWindow · MenuBar · CommandPalette · TopBar · WindowControls · FileToolbar · FileTable · ProgressStrip · FilesSummary
+│   │   ├── AppWindow · MenuBar · CommandPalette · TopBar · WindowControls · FileTable · ProgressStrip · FilesSummary
 │   │   ├── TasksPopover · PreflightPopover · DockAlerts · UpdateBadge · TourOverlay · GlobalTooltip · ShortcutManager · KeyCapture
 │   │   ├── base/        composants de base (Button, Menu, Modal, Tabs, SettingRow…)
 │   │   ├── windows/     un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar

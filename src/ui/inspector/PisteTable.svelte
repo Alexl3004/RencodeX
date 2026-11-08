@@ -1,7 +1,7 @@
 <!--
   PisteTable — liste des pistes d'UN fichier, en tableau compact façon « Pistes, chapitres et balises »
   de MKVToolNix GUI : une ligne par piste, dans l'ordre de la source, colonnes
-  Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé.
+  N° · Copier · Type · Codec · Langue · Nom · Défaut · Forcé.
 
   · Copier : case à cocher (audio / sous-titres) = piste dans la sortie, via `onIncludedChange` ;
     la vidéo est toujours incluse (case cochée, grisée).
@@ -12,15 +12,21 @@
     Clic ou ↑ / ↓ pour changer de ligne.
   · Mode « diff » : langue / codec modifiés en accent avec l'ancienne barrée ; un changement de nom ajoute
     une sous-ligne « − ancien » (barré) / « + nouveau » ; une autre liste les indicateurs ajoutés / retirés. Mode « avant » : état source.
-  · Largeur : pas de défilement horizontal ; seules les colonnes Codec et Nom s'adaptent, et l'ID disparaît sous 400 px.
+  · Largeur : pas de défilement horizontal ; seules les colonnes Codec et Nom s'adaptent, et le N° disparaît sous 400 px.
     Container query « inspector » (largeur de l'INSPECTEUR, voir InspectorPanel) : au-delà de 520 px, colonnes
     Canaux (vidéo : résolution) et Débit après le codec ; au-delà de 680 px, colonne Détails après le nom
     (fréquence / profil, profondeur / profil). Valeurs : `extras` (pisteColumns.ts), sans toucher à `TrackView`.
     En dessous : affichage compact d'origine.
+  · Ordre de sortie (`reorderable`) : poignée ⋮⋮ dans la 1ʳᵉ colonne, glisser-déposer au pointeur avec un trait d'insertion,
+    et `Alt+↑` / `Alt+↓` sur la ligne (équivalent clavier). L'ordre ne vaut qu'au sein d'un type (audio, sous-titres) ;
+    la vidéo ne bouge pas. Le déplacement est émis par `onMove` / `onStep` ; le parent écrit `audio_order` / `sub_order`.
+  · Séries : quand plusieurs types sont affichés, un en-tête collant « Vidéo · 1 / Audio · 3 / Sous-titres · 12 » ouvre chaque série
+    de pistes de même type (décoratif : chaque ligne annonce déjà son type). L'ordre des pistes n'est pas modifié.
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
-  import { AudioLines, Captions, Check, Film, TriangleAlert } from "@lucide/svelte";
+  import { AudioLines, Captions, Film, Flag, GripVertical, Shapes, Star, TriangleAlert } from "@lucide/svelte";
+  import { tick } from "svelte";
   import { Badge } from "#components/base";
   import {
     KIND_LABEL,
@@ -30,6 +36,7 @@
     flagValue,
     fmtDelta,
     isExcluded,
+    kindHeads,
     langCode,
     warningTip,
     type PisteCardMode,
@@ -43,7 +50,7 @@
   type Props = {
     tracks: readonly TrackView[];
     mode: PisteCardMode;
-    /** Vues « source » par index de flux (modes Avant / Diff). */
+    /** Vues « source » par index de flux (modes Source / Différences). */
     before?: ReadonlyMap<number, TrackView>;
     editable?: boolean;
     /** Index de flux de la ligne sélectionnée (`null` = aucune, ou tableau sans sélection). */
@@ -57,6 +64,12 @@
     /** Renommage inline (double-clic ou F2 sur le nom). */
     onNameChange?: (track: TrackView, name: string) => void;
     warningsOf?: (track: TrackView) => readonly string[];
+    /** Ordre de sortie modifiable (poignée, glisser-déposer, Alt+↑/↓). Faux : filtre actif, mode « avant », lecture seule. */
+    reorderable?: boolean;
+    /** Glisser-déposer : `from` passe juste avant / après `to` (même type). */
+    onMove?: (from: number, to: number, side: "before" | "after") => void;
+    /** Alt+↑ (`-1`) / Alt+↓ (`1`) : un cran dans le type de la piste. */
+    onStep?: (track: TrackView, delta: -1 | 1) => void;
     /** Libellé accessible du tableau. */
     label?: string;
     /** Message quand il n'y a aucune ligne (défaut : filtre sans résultat). */
@@ -75,10 +88,19 @@
     onIncludedChange,
     onNameChange,
     warningsOf,
+    reorderable = false,
+    onMove,
+    onStep,
     label = "Pistes",
     emptyText = "Aucune piste ne correspond au filtre.",
   }: Props = $props();
 
+  /** « und » (langue indéterminée) : tiret estompé plutôt qu'un code technique. */
+  const isUnd = (lang: string) => langCode(lang) === "und";
+  const langText = (lang: string) => (isUnd(lang) ? "—" : langCode(lang));
+
+  /** En-têtes de série (Vidéo / Audio / Sous-titres), seulement quand plusieurs types sont affichés. */
+  const heads = $derived(kindHeads(tracks));
   const diff = $derived(mode === "diff");
   const selectable = $derived(onSelect !== undefined);
   const KIND_ICON = { video: Film, audio: AudioLines, subtitle: Captions } as const;
@@ -122,7 +144,61 @@
     else if (e.key === "Escape") cancelRename();
   }
 
+  // ── Ordre de sortie ──
+  const canMove = (t: TrackView) => reorderable && t.kind !== "video" && (onMove !== undefined || onStep !== undefined);
+  let announce = $state("");
+  let drag = $state<{ from: number; over: number | null; side: "before" | "after" } | null>(null);
+  let tblEl = $state<HTMLElement | null>(null);
+
+  /** Après un déplacement : rend le focus à la ligne (le nœud a changé de place) et annonce sa nouvelle position. */
+  async function settleMoved(index: number, kind: TrackView["kind"], refocus: boolean) {
+    await tick();
+    const group = tracks.filter((x) => x.kind === kind);
+    const pos = group.findIndex((x) => x.index === index) + 1;
+    if (pos > 0) announce = `Piste ${index} : position ${pos} sur ${group.length} (${KIND_LABEL[kind]})`;
+    if (refocus) tblEl?.querySelector<HTMLElement>(`[data-row="${index}"]`)?.focus();
+  }
+
+  function startDrag(e: PointerEvent, t: TrackView) {
+    if (!canMove(t) || !onMove || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onSelect?.(t.index);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag = { from: t.index, over: null, side: "after" };
+  }
+  function moveDrag(e: PointerEvent) {
+    if (!drag) return;
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-row]");
+    const idx = row ? Number(row.dataset.row) : NaN;
+    const from = tracks.find((x) => x.index === drag!.from);
+    const target = tracks.find((x) => x.index === idx);
+    if (!row || !from || !target || target.kind !== from.kind || idx === drag.from) {
+      drag = { ...drag, over: null };
+      return;
+    }
+    const r = row.getBoundingClientRect();
+    drag = { from: drag.from, over: idx, side: e.clientY < r.top + r.height / 2 ? "before" : "after" };
+  }
+  function endDrag(commit: boolean) {
+    const d = drag;
+    drag = null;
+    if (!commit || !d || d.over === null) return;
+    const from = tracks.find((x) => x.index === d.from);
+    onMove?.(d.from, d.over, d.side);
+    if (from) void settleMoved(d.from, from.kind, false);
+  }
+
   function onKey(e: KeyboardEvent, i: number) {
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && e.target === e.currentTarget) {
+      const t = tracks[i];
+      if (canMove(t) && onStep) {
+        e.preventDefault();
+        onStep(t, e.key === "ArrowUp" ? -1 : 1);
+        void settleMoved(t.index, t.kind, true);
+      }
+      return;
+    }
     if (e.key === "F2" && e.target === e.currentTarget) {
       e.preventDefault();
       startRename(tracks[i]);
@@ -135,9 +211,7 @@
       e.preventDefault();
       onSelect?.(next.index);
       // Le focus suit la sélection (la ligne suivante existe déjà dans le DOM).
-      (e.currentTarget as HTMLElement).parentElement
-        ?.querySelector<HTMLElement>(`[data-row="${next.index}"]`)
-        ?.focus();
+      tblEl?.querySelector<HTMLElement>(`[data-row="${next.index}"]`)?.focus();
     } else if (e.key === "Enter" || e.key === " ") {
       if (e.target !== e.currentTarget) return; // laisse les boutons des cellules agir
       e.preventDefault();
@@ -151,17 +225,18 @@
   }
 </script>
 
-<div class="tbl" role="grid" aria-label={label} aria-rowcount={tracks.length + 1}>
+<div class="tbl" role="grid" aria-label={label} aria-rowcount={tracks.length + 1} bind:this={tblEl}>
+  <span class="sr-only" role="status" aria-live="polite">{announce}</span>
   <div class="row head" role="row">
+    <span class="c-id" role="columnheader" title={reorderable ? "Numéro de la piste (ID) — Alt+↑ / Alt+↓ ou glisser la poignée pour changer l'ordre de sortie" : "Numéro de la piste (ID)"} aria-label="Numéro">#</span>
     <span class="c-copy" role="columnheader" title="Piste incluse dans le fichier de sortie">Copier</span>
-    <span class="c-type" role="columnheader" title="Type de piste" aria-label="Type">·</span>
+    <span class="c-type" role="columnheader" title="Type de piste (vidéo, audio, sous-titres)" aria-label="Type"><Shapes class="ico-sm" aria-hidden="true" /></span>
     <span class="c-codec" role="columnheader">Codec</span>
     <span class="c-chan x-wide" role="columnheader" title="Canaux audio · résolution vidéo">Canaux</span>
     <span class="c-rate x-wide" role="columnheader" title="Débit de la piste dans la source">Débit</span>
-    <span class="c-lang" role="columnheader">Langue</span>
+    <span class="c-lang" role="columnheader" title="Langue" aria-label="Langue">Lang.</span>
     <span class="c-name" role="columnheader">Nom</span>
     <span class="c-det x-xwide" role="columnheader" title="Fréquence d'échantillonnage, profondeur de bits, profil">Détails</span>
-    <span class="c-id" role="columnheader">ID</span>
     <span class="c-flag" role="columnheader" title="Piste par défaut">Défaut</span>
     <span class="c-flag" role="columnheader" title="Affichage forcé">Forcé</span>
   </div>
@@ -179,10 +254,23 @@
     {@const chips = diff ? flagChips(t, mode, d).filter((c) => c.flag !== "default" && c.flag !== "forced") : []}
     {@const flagsEditable = editable && mode !== "before" && t.kind !== "video"}
     {@const includeEditable = flagsEditable && onIncludedChange !== undefined}
+    {@const head = heads.get(i)}
 
+    {#if head}
+      <!-- En-tête de série : collant sous les titres de colonnes. Décoratif (aria-hidden) : chaque ligne annonce déjà son type. -->
+      <div class="grp-row" aria-hidden="true">
+        <Icon class="ico-sm" />
+        <span class="grp-name">{KIND_LABEL[head.kind]}</span>
+        <span class="grp-count">{head.count}</span>
+      </div>
+    {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
-      class={["row", "body", excluded && "row--excluded", selected === t.index && "row--selected", selectable && "row--pick"]}
+      class={[
+        "row", "body", excluded && "row--excluded", selected === t.index && "row--selected", selectable && "row--pick",
+        drag?.from === t.index && "row--dragging",
+        drag?.over === t.index && (drag.side === "before" ? "row--drop-before" : "row--drop-after"),
+      ]}
       role="row"
       tabindex={selectable ? 0 : undefined}
       aria-selected={selectable ? selected === t.index : undefined}
@@ -192,6 +280,24 @@
       onclick={() => onSelect?.(t.index)}
       onkeydown={(e) => onKey(e, i)}
     >
+      <!-- N° de piste : première colonne (comme MKVToolNix), ancre de lecture de la ligne -->
+      <span class="c-id" role="gridcell">
+        {#if canMove(t) && onMove}
+          <!-- Poignée : glisser au pointeur (pas de drag HTML5, intercepté par le dépôt de fichiers de la fenêtre). Le clavier passe par Alt+↑/↓ sur la ligne. -->
+          <span
+            class="grip"
+            role="presentation"
+            title="Glisser pour changer l'ordre de sortie"
+            onpointerdown={(e) => startDrag(e, t)}
+            onpointermove={moveDrag}
+            onpointerup={() => endDrag(true)}
+            onpointercancel={() => endDrag(false)}
+            onclick={(e) => e.stopPropagation()}
+          ><GripVertical class="ico-sm" aria-hidden="true" /></span>
+        {/if}
+        {t.index}
+      </span>
+
       <!-- Copier : case à cocher = piste dans la sortie (audio / sous-titres ; la vidéo est toujours incluse) -->
       <span class="c-copy" role="gridcell">
         <input
@@ -230,11 +336,11 @@
       <span class="c-rate x-wide txt" role="gridcell" title={ex?.bitrate ?? NO_VALUE}>{ex?.bitrate ?? NO_VALUE}</span>
 
       <!-- Langue -->
-      <span class={["c-lang", "txt", dLang && "text-accent-ink"]} role="gridcell" title={v.langLabel}>
+      <span class={["c-lang", "txt", dLang && "text-accent-ink", !dLang && isUnd(v.lang) && "text-subtext2"]} role="gridcell" title={isUnd(v.lang) ? "Langue non définie (und)" : v.langLabel}>
         {#if dLang}
-          <span class="text-subtext line-through">{langCode(fmtDelta(dLang.from))}</span> {langCode(fmtDelta(dLang.to))}
+          <span class="text-subtext line-through">{langText(fmtDelta(dLang.from))}</span> {langText(fmtDelta(dLang.to))}
         {:else}
-          {langCode(v.lang)}
+          {langText(v.lang)}
         {/if}
       </span>
 
@@ -279,9 +385,6 @@
       <!-- Détails : colonne élargie (inspecteur > 680 px) -->
       <span class="c-det x-xwide txt" role="gridcell" title={ex?.detail ?? NO_VALUE}>{ex?.detail ?? NO_VALUE}</span>
 
-      <!-- ID -->
-      <span class="c-id" role="gridcell">{t.index}</span>
-
       <!-- Défaut / Forcé -->
       {#each ["default", "forced"] as const as flag (flag)}
         {@const on = flagValue(v, flag)}
@@ -300,11 +403,16 @@
               onclick={(e) => toggle(e, t, flag)}
               onkeydown={(e) => e.stopPropagation()}
             >
-              {#if on}<Check size={14} class="text-text" aria-hidden="true" />{:else}<span class="flag-off" aria-hidden="true"></span>{/if}
+              <span class={["flag-glyph", on && "flag-glyph--on"]} aria-hidden="true">
+                {#if flag === "default"}<Star size={14} />{:else}<Flag size={14} />{/if}
+              </span>
             </button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
-              {#if on}<Check size={14} class="text-text" aria-label="Oui" />{:else}<span class="sr-only">Non</span>{/if}
+              {#if on}
+                <span class="flag-glyph flag-glyph--on" aria-hidden="true">{#if flag === "default"}<Star size={14} />{:else}<Flag size={14} />{/if}</span>
+                <span class="sr-only">Oui</span>
+              {:else}<span class="sr-only">Non</span>{/if}
             </span>
           {/if}
         </span>
@@ -313,8 +421,8 @@
 
     {#if dTitle}
       <div class="sub sub--title" aria-label="Changement de nom">
-        <span class="old" title={fmtDelta(dTitle.from)}><span class="sign" aria-hidden="true">−</span><span class="sr-only">Avant : </span><span class="txt">{fmtDelta(dTitle.from) || "Sans titre"}</span></span>
-        <span class="new" title={fmtDelta(dTitle.to)}><span class="sign" aria-hidden="true">+</span><span class="sr-only">Après : </span><span class="txt">{fmtDelta(dTitle.to) || "Sans titre"}</span></span>
+        <span class="old" title={fmtDelta(dTitle.from)}><span class="sign" aria-hidden="true">−</span><span class="sr-only">Source : </span><span class="txt">{fmtDelta(dTitle.from) || "Sans titre"}</span></span>
+        <span class="new" title={fmtDelta(dTitle.to)}><span class="sign" aria-hidden="true">+</span><span class="sr-only">Sortie : </span><span class="txt">{fmtDelta(dTitle.to) || "Sans titre"}</span></span>
       </div>
     {/if}
 
@@ -350,7 +458,7 @@
   /* Grille commune à l'en-tête et aux lignes ; adaptée à la largeur du conteneur en bas de fichier. */
   .row {
     display: grid;
-    --cols: 40px 24px minmax(48px, 0.9fr) 34px minmax(0, 1.5fr) 22px 44px 44px;
+    --cols: 40px 40px 24px minmax(48px, 0.9fr) 34px minmax(0, 1.5fr) 44px 44px;
     grid-template-columns: var(--cols);
     align-items: center;
     column-gap: var(--sp-3);
@@ -361,13 +469,29 @@
     height: 26px;
     color: var(--color-subtext);
     font-weight: 500;
-    background: var(--color-content);  /* sous-niveau : le bandeau plein est réservé aux onglets, pour ne pas empiler deux aplats */
+    background: var(--color-layer-0);  /* sous-niveau : le bandeau plein est réservé aux onglets, pour ne pas empiler deux aplats */
     box-shadow: var(--sh-head);
     position: sticky;
     top: 0;
     z-index: 1;
   }
   .head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* En-tête de série : collé sous les titres de colonnes (26 px) ; la série suivante recouvre la précédente en défilant. */
+  .grp-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 22px;
+    padding: 0 var(--sp-5);
+    color: var(--color-subtext);
+    font-weight: 500;
+    background: var(--color-layer-1);
+    border-bottom: 1px solid var(--row-line);
+    position: sticky;
+    top: 26px;
+    z-index: 1;
+  }
+  .grp-count { font-variant-numeric: tabular-nums; color: var(--color-subtext2); }
   .body {
     min-height: 26px;
     border-bottom: 1px solid var(--row-line);
@@ -385,7 +509,14 @@
 
   .c-copy, .c-type, .c-flag { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .c-flag { justify-content: flex-start; }
-  .c-id { color: var(--color-subtext); font-variant-numeric: tabular-nums; text-align: right; }
+  .c-id { display: flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .grip { display: inline-flex; margin-right: auto; color: var(--color-control-stroke); cursor: grab; touch-action: none; border-radius: 3px; }
+  .grip:hover { color: var(--color-subtext); }
+  .row--dragging { background: var(--row-hover); }
+  .row--dragging .grip { cursor: grabbing; }
+  /* Trait d'insertion pendant le glisser (anneau de la ligne cible : bord haut ou bas, couleur d'accent). */
+  .row--drop-before { box-shadow: var(--sh-drop-before); }
+  .row--drop-after { box-shadow: var(--sh-drop-after); }
   .c-lang, .c-chan, .c-rate, .c-det { color: var(--color-subtext); }
   .c-rate { text-align: right; }
   .c-name { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
@@ -403,7 +534,11 @@
   }
   .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
   /* Drapeau absent : cellule vide (seuls les ✓ se voient), mais la zone de clic de 14 px reste. */
-  .flag-off { display: inline-block; width: 14px; height: 14px; }
+  /* Bascule icône : étoile = défaut, drapeau = forcé. Éteint : contour pâle (affordance) ; allumé : plein, couleur du texte. */
+  .flag-glyph { display: inline-flex; color: var(--color-control-stroke); } /* éteint : contour ≥ 3:1 (jeton des contrôles), sans opacité */
+  .flag-glyph--on { color: var(--color-text); }
+  .flag-glyph--on :global(svg) { fill: currentColor; }
+  .flag:hover .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
   .flag--ro { cursor: default; }
   .flag--ro:hover { background: transparent; }
   .flag--changed { box-shadow: var(--shadow-mark); }
@@ -435,11 +570,11 @@
   /* Inspecteur > 520 px : Canaux + Débit entre Codec et Langue. */
   @container inspector (min-width: 521px) {
     .x-wide { display: block; }
-    .row { --cols: 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) 22px 44px 44px; }
+    .row { --cols: 40px 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) 44px 44px; }
   }
   /* Inspecteur > 680 px : Détails après le nom. */
   @container inspector (min-width: 681px) {
     .x-xwide { display: block; }
-    .row { --cols: 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) minmax(0, 0.9fr) 22px 44px 44px; }
+    .row { --cols: 40px 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) minmax(0, 0.9fr) 44px 44px; }
   }
 </style>

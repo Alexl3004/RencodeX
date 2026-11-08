@@ -18,6 +18,7 @@
   fenêtre (contenu : encodingMenuModel.ts) ; les choix ne ferment pas le menu, la dernière ligne ouvre la fenêtre complète.
   Nommage › « Modèle ▸ » / « Format ▸ » / « Team ▸ » / « Aperçu ▸ » : mêmes sous-menus en ligne (contenu : namingMenuModel.ts) ; les choix
   (case à cocher, radios) ne ferment pas le menu, « Copier » et « Régénérer » le ferment ; « Team ▸ » mémorise les dernières teams (recentTeams).
+  Fichier › « Dossier de sortie ▸ » : sous-menu en ligne (dossiers prédéfinis, Parcourir…, dossier par défaut, politique « Si le fichier existe », enregistrer / retirer le dossier actuel) ; sa dernière ligne ouvre « Dossiers et chemins ».
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
   menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
@@ -28,6 +29,11 @@
   import { Download, Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { open as openDialog } from "@tauri-apps/plugin-dialog";
+  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
+  import type { OutputExistsPolicy } from "#lib/stores/types";
+  import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { shortcutForWindow } from "#lib/stores/prefs/shortcutsModel";
@@ -62,6 +68,8 @@
   import { detectionHistory } from "#lib/stores/prefs/detectionHistory.svelte";
   import { reportMarkdown } from "#lib/inspector/detectionReport";
   import { buildDetectionMenu } from "#lib/stores/app/detectionMenuModel";
+  import { openSubtitlesSettings as openSubtitles } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
+  import { buildOpenSubtitlesMenu } from "#lib/stores/app/opensubtitlesMenuModel";
   import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
@@ -162,6 +170,31 @@
       encoder.log(`Copie du rapport de détection impossible : ${e}`, "warn");
     }
   }
+
+  // Paramètres › OpenSubtitles ▸ : activation, identifiants (présence seulement, jamais la clé ni le mot de passe), quota et langues.
+  // Valeurs ENREGISTRÉES ; `typed` ne signale que la présence d'une saisie non enregistrée dans la fenêtre (pour pouvoir tester).
+  const openSubtitlesMenu = $derived(
+    buildOpenSubtitlesMenu({
+      enabled: openSubtitles.enabled,
+      hasApiKey: openSubtitles.hasApiKey,
+      username: openSubtitles.username,
+      hasPassword: openSubtitles.hasPassword,
+      languages: openSubtitles.languages,
+      loaded: openSubtitles.loaded,
+      saving: openSubtitles.saving,
+      testing: openSubtitles.testing,
+      quotaLoading: openSubtitles.quotaLoading,
+      testResult: openSubtitles.testResult,
+      quota: openSubtitles.quota,
+      quotaError: openSubtitles.quotaError,
+      typed: {
+        apiKey: openSubtitles.draft.apiKey.trim() !== "",
+        username: openSubtitles.draft.username.trim() !== "",
+        password: openSubtitles.draft.password !== "",
+      },
+      now: menuNow,
+    }),
+  );
 
   // Paramètres › Bot Discord ▸ : état de la connexion unique du bot (suivie dès le démarrage, fenêtre fermée) et actions rapides.
   const bot = getBotConnection();
@@ -397,11 +430,13 @@
       : name === "display" ? displayMenu.value
       : name === "discord" ? discordMenu.value
       : name === "detection" ? detectionMenu.value
+      : name === "opensubtitles" ? openSubtitlesMenu.value
       : name === "naming-template" ? templateMenu.value
       : name === "naming-team" ? teamMenu.value
       : name === "encoding-audio" ? audioMenu.value
       : name === "encoding-verify" ? verifyMenu.value
       : name === "library" ? libraryMenu.value
+      : name === "output" ? (encoder.outputDir ? dirName(encoder.outputDir) : undefined)
       : undefined;
 
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
@@ -424,9 +459,14 @@
       "verify-source": verifyMenu.sourceHeading,
       "library-review": libraryMenu.reviewHeading,
       "library-file": libraryMenu.fileHeading ?? "",
+      "output-default": "Dossier par défaut",
+      "output-exists": "Si le fichier existe",
       "detection-key": "Clé API TMDB",
       "detection-cache": "Cache",
       "detection-history": "Historique",
+      "os-credentials": openSubtitlesMenu.credentials.heading,
+      "os-quota": openSubtitlesMenu.quota.heading,
+      "os-languages": openSubtitlesMenu.languages.heading,
       "discord-control": "Contrôle du bot",
       "discord-notif": discordMenu.notifHeading,
       ...Object.fromEntries(notificationsMenu.groups.map((g) => [g.id, g.label])),
@@ -478,6 +518,43 @@
     return (id && shortcutLabel(id)) || undefined;
   };
 
+  // ── Fichier : ouvrir, dossier de sortie, extraction (ex-FileToolbar) ──
+  // Les ouvertures passent par le même évènement que le clavier (ShortcutManager) : mêmes gardes, un seul code.
+  const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
+  const failedCount = $derived(encoder.files.filter(isRetryable).length);
+  const dirName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+  const shortPath = (p: string) => (p.length <= 48 ? p : "…/" + p.split(/[\\/]/).slice(-2).join("/"));
+  /** Le dossier courant est toujours dans la liste (coché), même s'il n'est pas un prédéfini. */
+  const outputChoices = $derived.by(() => {
+    const cur = encoder.outputDir;
+    const presets = encoder.outputDirPresets;
+    return cur && !presets.includes(cur) ? [cur, ...presets] : presets;
+  });
+  function setOutputDir(dir: string) {
+    encoder.outputDir = dir;
+    encoder.log(`Dossier de sortie : ${dir}`, "info");
+  }
+  async function pickOutputDir() {
+    const dir = await openDialog({ directory: true, defaultPath: encoder.outputDir });
+    if (dir && typeof dir === "string") setOutputDir(dir);
+  }
+  const EXISTS_OPTIONS: { id: OutputExistsPolicy; label: string }[] = [
+    { id: "skip", label: "Ignorer" },
+    { id: "number", label: "Numéroter" },
+    { id: "overwrite", label: "Écraser" },
+  ];
+  const existsLabel = $derived(EXISTS_OPTIONS.find((o) => o.id === encoder.onOutputExists)?.label);
+  const defaultDir = $derived(cfg.form.default_output_dir);
+  const defaultChoices = $derived([...new Set(cfg.form.output_dir_presets)]);
+  /** Le dossier courant fait-il partie des chemins enregistrés ? (bascule « Enregistrer / Retirer ») */
+  const currentSaved = $derived(!!encoder.outputDir && cfg.form.output_dir_presets.includes(encoder.outputDir));
+  // loadDirConfig() est rappelé après chaque sauvegarde des réglages (évènement émis par la fenêtre Chemins).
+  $effect(() => {
+    const onConfigSaved = () => encoder.loadDirConfig();
+    window.addEventListener("rencodex:config-saved", onConfigSaved);
+    return () => window.removeEventListener("rencodex:config-saved", onConfigSaved);
+  });
+
   function trigger(id: MenuId): HTMLElement | null {
     return barEl?.querySelector<HTMLElement>(`[data-menu-trigger="${id}"]`) ?? null;
   }
@@ -493,8 +570,10 @@
         void refreshDiscordNotif();
         void detection.load();
         void detection.refreshStats();
+        void openSubtitles.load(); // état relu (import, autre fenêtre) ; une saisie en cours dans la fenêtre n'est pas écrasée
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
       }
+      if (id === "file") void cfg.load(); // chemins enregistrés et défaut relus avant d'ouvrir « Dossier de sortie ▸ »
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
     }
   }
@@ -513,7 +592,7 @@
   function pick(id: WindowId, anchor?: string) {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
     sub = null;
-    // `open` refuse si une AUTRE fenêtre est ouverte, et consulte la garde de la fenêtre remontée (ex. token Discord
+    // `open` remplace une AUTRE fenêtre ouverte, et consulte la garde de la fenêtre remplacée / remontée (ex. token Discord
     // non enregistré). `help-tour` ferme d'abord la fenêtre ouverte (garde consultée) puis lance la visite.
     void windows.open(anchor ? { id, anchor } : { id });
   }
@@ -593,6 +672,15 @@
     };
   });
 
+  // Fil d'Ariane d'une fenêtre d'outils : le premier segment du titre demande l'ouverture du menu qui la porte.
+  $effect(() => {
+    const id = menuRequest.pending;
+    if (!id) return;
+    menuRequest.clear();
+    show(id);
+    trigger(id)?.focus();
+  });
+
   // Menus fermés : ↓ ouvre, ← / → déplacent le focus d'un titre à l'autre.
   function onBarKeydown(e: KeyboardEvent) {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-menu-trigger]");
@@ -643,6 +731,10 @@
 {#if openMenu && def}
   {#key openMenu.id}
     <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub bind:sub2 flyRole="menu" flyLabel={flyLabelOf(sub)} fly2Label={fly2LabelOf(sub2)}>
+      {#if openMenu.id === "file"}
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ouvrir des fichiers…</MenuItem>
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ouvrir un dossier…</MenuItem>
+      {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
           {PRESETS_SUBMENU_LABEL}
@@ -671,9 +763,29 @@
           <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
+      {#if openMenu.id === "file"}
+        <MenuSeparator />
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => { void hide(false); runShortcut("extract-subs"); }}>Extraire les sous-titres…</MenuItem>
+        <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { void hide(false); void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
+      {/if}
 
       {#snippet fly()}
-        {#if sub === "auto-assign"}
+        {#if sub === "output"}
+          {#each outputChoices as dir (dir)}
+            <MenuItem checked={dir === encoder.outputDir} disabled={encoder.encoding} title={dir} onclick={() => { void hide(false); setOutputDir(dir); }}>
+              <span class="preset-label">{shortPath(dir)}</span>
+            </MenuItem>
+          {/each}
+          <MenuItem reserve="check" disabled={encoder.encoding} onclick={() => { void hide(false); void pickOutputDir(); }}><span class="preset-label">Parcourir…</span></MenuItem>
+          <MenuSeparator />
+          {@render subEntry("output-default", "Dossier par défaut", defaultDir ? dirName(defaultDir) : "Téléchargements")}
+          {@render subEntry("output-exists", "Si le fichier existe", existsLabel)}
+          <MenuSeparator />
+          <MenuItem reserve="check" disabled={!encoder.outputDir} onclick={() => void (currentSaved ? cfg.removePreset(encoder.outputDir) : cfg.addPreset(encoder.outputDir))}>
+            <span class="preset-label">{currentSaved ? "Retirer le dossier actuel des chemins" : "Enregistrer le dossier actuel dans les chemins"}</span>
+          </MenuItem>
+          <MenuItem reserve="check" hint={hintOf("settings-paths")} onclick={() => pick("settings-paths")}><span class="preset-label">Gérer les chemins…</span></MenuItem>
+        {:else if sub === "auto-assign"}
           {#each autoAssign.radios as r (r.mode)}
             <MenuItem checked={r.checked} disabled={encoder.encoding} onclick={() => pickAssignMode(r.mode)}>
               <span class="preset-label">{r.label}</span>
@@ -808,6 +920,20 @@
           <MenuItem reserve="check" hint={hintOf("settings-detection")} onclick={() => pick("settings-detection")}>
             <span class="preset-label">{detectionMenu.openLabel}</span>
           </MenuItem>
+        {:else if sub === "opensubtitles"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.statusLine}</span></MenuItem>
+          <MenuItem checked={openSubtitlesMenu.toggle.checked} checkbox aria-disabled={openSubtitlesMenu.toggle.disabled}
+            onclick={() => { if (!openSubtitlesMenu.toggle.disabled) void openSubtitles.setEnabledNow(!openSubtitlesMenu.toggle.checked); }}>
+            <span class="preset-label">{openSubtitlesMenu.toggle.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          {@render subEntry("os-credentials", openSubtitlesMenu.credentials.heading, openSubtitlesMenu.credentials.value)}
+          {@render subEntry("os-quota", openSubtitlesMenu.quota.heading, openSubtitlesMenu.quota.value)}
+          {@render subEntry("os-languages", openSubtitlesMenu.languages.heading, openSubtitlesMenu.languages.value)}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-opensubtitles")} onclick={() => pick("settings-opensubtitles")}>
+            <span class="preset-label">{openSubtitlesMenu.openLabel}</span>
+          </MenuItem>
         {:else if sub === "discord"}
           <MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.infoLine}</span></MenuItem>
           {#if discordMenu.eventLine}<MenuItem readonly reserve="check"><span class="preset-label">{discordMenu.eventLine}</span></MenuItem>{/if}
@@ -940,6 +1066,17 @@
               <MenuItem checked={r.checked} aria-disabled={audioMenu.bitrateDisabled} onclick={() => pickBitrate(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}
           {/if}
+        {:else if sub === "output"}
+          {#if sub2 === "output-default"}
+            <MenuItem checked={!defaultDir} onclick={() => void cfg.setDefaultOutputPreset(null)}><span class="preset-label">Téléchargements</span></MenuItem>
+            {#each defaultChoices as dir (dir)}
+              <MenuItem checked={dir === defaultDir} title={dir} onclick={() => void cfg.setDefaultOutputPreset(dir)}><span class="preset-label">{shortPath(dir)}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "output-exists"}
+            {#each EXISTS_OPTIONS as o (o.id)}
+              <MenuItem checked={o.id === encoder.onOutputExists} onclick={() => encoder.setOnOutputExists(o.id)}><span class="preset-label">{o.label}</span></MenuItem>
+            {/each}
+          {/if}
         {:else if sub === "encoding-verify"}
           {#if sub2 === "verify-quality"}
             {#each verifyMenu.qualityRadios as r (r.id)}
@@ -991,6 +1128,40 @@
             <MenuItem readonly reserve="check"><span class="preset-label">{detectionMenu.historyLine}</span></MenuItem>
             <MenuItem reserve="check" aria-disabled={detectionMenu.clearHistory.disabled} onclick={() => { if (!detectionMenu.clearHistory.disabled) detectionHistory.clear(); }}>
               <span class="preset-label">{detectionMenu.clearHistory.label}</span>
+            </MenuItem>
+          {/if}
+        {:else if sub === "opensubtitles"}
+          {#if sub2 === "os-credentials"}
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.credentials.keyLine}</span></MenuItem>
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.credentials.userLine}</span></MenuItem>
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.credentials.passLine}</span></MenuItem>
+            <MenuSeparator />
+            <MenuItem reserve="check" onclick={() => pick("settings-opensubtitles", openSubtitlesMenu.anchors.credentials)}>
+              <span class="preset-label">{openSubtitlesMenu.credentials.edit.label}</span>
+            </MenuItem>
+            <MenuItem reserve="check" aria-disabled={openSubtitlesMenu.credentials.test.disabled} onclick={() => { if (!openSubtitlesMenu.credentials.test.disabled) void openSubtitles.testConnection(); }}>
+              <span class="preset-label">{openSubtitlesMenu.credentials.test.label}</span>
+            </MenuItem>
+            {#if openSubtitlesMenu.credentials.testResult}
+              <MenuItem readonly reserve="check" class={`menu-result menu-result--${openSubtitlesMenu.credentials.testResult.tone}`}><span class="preset-label">{openSubtitlesMenu.credentials.testResult.text}</span></MenuItem>
+            {/if}
+          {:else if sub2 === "os-quota"}
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.quota.line}</span></MenuItem>
+            {#if openSubtitlesMenu.quota.resetLine}<MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.quota.resetLine}</span></MenuItem>{/if}
+            {#if openSubtitlesMenu.quota.errorLine}<MenuItem readonly reserve="check" class="menu-result menu-result--danger"><span class="preset-label">{openSubtitlesMenu.quota.errorLine}</span></MenuItem>{/if}
+            <MenuItem reserve="check" aria-disabled={openSubtitlesMenu.quota.refresh.disabled} onclick={() => { if (!openSubtitlesMenu.quota.refresh.disabled) void openSubtitles.refreshQuota(); }}>
+              <span class="preset-label">{openSubtitlesMenu.quota.refresh.label}</span>
+            </MenuItem>
+          {:else if sub2 === "os-languages"}
+            {#each openSubtitlesMenu.languages.rows as l (l.id)}
+              <MenuItem checked={l.checked} checkbox aria-disabled={l.disabled} onclick={() => { if (!l.disabled) void openSubtitles.toggleLanguageNow(l.id); }}>
+                <span class="preset-label">{l.label}</span>
+              </MenuItem>
+            {/each}
+            <MenuSeparator />
+            <MenuItem readonly reserve="check"><span class="preset-label">{openSubtitlesMenu.languages.orderLine}</span></MenuItem>
+            <MenuItem reserve="check" onclick={() => pick("settings-opensubtitles", openSubtitlesMenu.anchors.languages)}>
+              <span class="preset-label">Changer l'ordre…</span>
             </MenuItem>
           {/if}
         {:else if sub === "discord"}

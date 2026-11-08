@@ -9,7 +9,7 @@ import { DEFAULT_MOTION, motionAttrs, motionCssVars, resolveMotion, sanitizeMoti
 import {
   DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
   sanitizeAppearance, sanitizeFontName, uniqueLabel,
-  type AppearanceSettings, type CustomTheme, type Density, type FontScale, type ListedTheme, type StatusColors,
+  type AppearanceSettings, type CustomTheme, type Density, type FontScale, type ListLines, type ListedTheme, type StatusColors,
 } from "./appearanceModel";
 
 export const APPEARANCE_STORAGE_KEY = "rencodex.appearance";
@@ -45,6 +45,25 @@ async function readSystemAccent(): Promise<string | null> {
   }
 }
 
+/** Mica effectif ? `false` = barre de titre à rendre opaque (Windows < 22H2, économiseur de batterie, transparence coupée). Hors Tauri : `false`. */
+async function readChromeOpaque(): Promise<boolean> {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return false;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return (await invoke<boolean>("get_chrome_opaque")) === true;
+  } catch {
+    return false; // doute : on garde le rendu Mica
+  }
+}
+
+/** Pose / retire `data-chrome="opaque"` sur <html> (règle CSS : `html[data-chrome="opaque"]` dans app.css). */
+async function syncChrome() {
+  const opaque = await readChromeOpaque();
+  if (typeof document === "undefined") return;
+  if (opaque) document.documentElement.setAttribute("data-chrome", "opaque");
+  else document.documentElement.removeAttribute("data-chrome");
+}
+
 function createAppearance() {
   let s = $state<AppearanceSettings>(sanitizeAppearance(null));
 
@@ -56,6 +75,7 @@ function createAppearance() {
       else root.style.setProperty(k, v);
     }
     root.classList.toggle("hide-nav-desc", !s.showNavDesc);
+    root.classList.toggle("list-one-line", s.listLines === "one");
     // Animations : `--motion-scale` (durées) + attributs data-* lus par app.css.
     const m = resolveMotion(s.motion);
     for (const [k, v] of Object.entries(motionCssVars(m))) root.style.setProperty(k, v);
@@ -102,10 +122,15 @@ function createAppearance() {
     apply();
     void applyZoom(s.uiScale);
     void syncSystemAccent();
-    // L'accent de Windows se change hors de l'application : on le relit au retour sur la fenêtre.
+    void syncChrome();
+    // L'accent de Windows et l'économiseur de batterie / les effets de transparence se changent hors de l'application :
+    // on les relit au retour sur la fenêtre.
     if (!focusHooked && typeof window !== "undefined") {
       focusHooked = true;
-      window.addEventListener("focus", () => { if (s.systemAccent) void syncSystemAccent(); });
+      window.addEventListener("focus", () => {
+        if (s.systemAccent) void syncSystemAccent();
+        void syncChrome();
+      });
     }
   }
 
@@ -241,6 +266,7 @@ function createAppearance() {
     get settings() { return s; },
     get uiScale() { return s.uiScale; },
     get density() { return s.density; },
+    get listLines() { return s.listLines; },
     get fontScale() { return s.fontScale; },
     get radius() { return s.radius; },
     /** Alertes « source déjà en HEVC / AV1 ». */
@@ -269,6 +295,7 @@ function createAppearance() {
     },
     setUiScale(v: number)   { update({ uiScale: v }); void applyZoom(s.uiScale); },
     setDensity(v: Density)  { update({ density: v }); },
+    setListLines(v: ListLines) { update({ listLines: v }); },
     setFontScale(v: FontScale) { update({ fontScale: v }); },
     setRadius(v: number)    { update({ radius: v }); },
     setCodecAlert(patch: Partial<CodecAlertPrefs>) { update({ codecAlert: sanitizeCodecAlertPrefs({ ...s.codecAlert, ...patch }) }); },

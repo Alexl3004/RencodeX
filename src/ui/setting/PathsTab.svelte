@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FolderInput, FolderOpen, Check, X, Star } from "@lucide/svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
-  import Num from "#components/Num.svelte";
+  import { SettingGroup } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   let {
@@ -45,8 +45,7 @@
 <section class="content-section">
 
   <!-- Champ d'ajout -->
-  <div class="card">
-    <h3 class="card-title">Ajouter un chemin</h3>
+  <SettingGroup title="Ajouter un chemin" padded>
     <div class="add-row">
       <input
         type="text"
@@ -76,14 +75,10 @@
         <Check class="w-3.5 h-3.5" />
       </button>
     </div>
-  </div>
+  </SettingGroup>
 
   <!-- Liste des presets -->
-  <div class="card">
-    <h3 class="card-title">
-      Chemins enregistrés
-      {#if presets.length > 0}<span class="count"><Num value={presets.length} /></span>{/if}
-    </h3>
+  <SettingGroup title={presets.length > 0 ? `Chemins enregistrés (${presets.length})` : "Chemins enregistrés"} padded>
     {#if presets.length > 0}
       <ul class="preset-list" aria-label="Chemins prédéfinis" use:listAnimate>
         {#each [...new Set(presets)] as preset (preset)}
@@ -121,16 +116,12 @@
     {:else}
       <p class="empty"><FolderOpen class="w-3.5 h-3.5" /> Aucun chemin prédéfini</p>
     {/if}
-  </div>
+  </SettingGroup>
 </section>
 
 <style>
   .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: 16px; }
 
-  .card { padding: 18px 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-  .card-title { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; color: var(--color-text); }
-  .card-title::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--color-accent); }
-  .count { padding: 1px 7px; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 500; color: var(--color-subtext2); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: var(--radius-full); }
 
   .add-row { display: flex; gap: 8px; }
   .field-input {
@@ -169,7 +160,7 @@
     font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); letter-spacing: 0.04em; text-transform: uppercase;
     padding: 2px 8px; flex-shrink: 0; white-space: nowrap;
     color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-panel));
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-layer-2));
     border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
     border-radius: var(--r-ctl);
   }

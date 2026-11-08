@@ -53,7 +53,7 @@
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     color: var(--color-text);
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border: 1px solid var(--color-border2);
     border-radius: var(--radius-xs);
   }

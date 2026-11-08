@@ -18,7 +18,8 @@
   let input = $state<HTMLInputElement | null>(null);
   let cancelled = false;
 
-  async function start() {
+  /** Passe en saisie (utilisable via `bind:this` : le parent peut ouvrir l'édition d'un titre qu'il vient de créer). */
+  export async function start() {
     if (!editable) return;
     cancelled = false;
     editing = true;

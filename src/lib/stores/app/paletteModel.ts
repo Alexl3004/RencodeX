@@ -63,6 +63,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "settings-paths": "chemins dossier de sortie destination doublon existe déjà",
   "settings-library": "bibliothèque tri trier ranger classement dossier série saison film animé plex jellyfin emby titre modèle racine organiser médiathèque",
   "settings-detection": "tmdb base de métadonnées clé api type de contenu animation animé cache réseau en ligne",
+  "settings-opensubtitles": "opensubtitles sous-titres srt recherche télécharger clé api identifiants mot de passe quota langues",
   "settings-shortcuts": "touches clavier ctrl bindings",
   "settings-discord": "discord bot token salon notifications connexion",
   "settings-backups": "sauvegarde backup restaurer fréquence automatique dossier historique export import configuration json transfert synchroniser machines",
@@ -157,23 +158,173 @@ function indexed(): Indexed[] {
 
 /**
  * Destinations correspondant à `query` (au plus `limit`). Requête vide → aucune destination : la palette
- * garde son comportement d'avant (liste des actions seule).
+ * garde son comportement d'avant (liste des actions seule). Quand la recherche par mots ne remplit pas la
+ * liste, on complète par une correspondance approchée sur le libellé (« dtc » → Détection).
  */
 export function searchNav(query: string, limit = 8): NavEntry[] {
   if (limit <= 0) return [];
-  return searchEntries(query, indexed(), limit).map((i) => i.entry);
+  const exact = searchEntries(query, indexed(), limit).map((i) => i.entry);
+  if (exact.length >= limit || !query.trim()) return exact;
+  const seen = new Set(exact);
+  const fuzzy = fuzzyRank(query, buildNavCache(), (e) => e.label).filter((e) => !seen.has(e));
+  return [...exact, ...fuzzy].slice(0, limit);
+}
+
+function buildNavCache(): NavEntry[] {
+  return indexed().map((i) => i.entry);
+}
+
+// ─── Correspondance approchée ────────────────────────────────────────────────
+
+const fold = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Score d'une correspondance « sous-séquence » : les lettres de `query` apparaissent dans `text` dans l'ordre
+ * (accents et casse ignorés). Bonus pour un début de mot et pour des lettres consécutives, malus pour les trous.
+ * `null` = aucune correspondance. Les espaces de la requête sont ignorés.
+ */
+export function fuzzyScore(query: string, text: string): number | null {
+  const q = fold(query).replace(/\s+/g, "");
+  if (!q) return null;
+  const t = fold(text);
+  let score = 0;
+  let ti = 0;
+  let prev = -2;
+  for (const ch of q) {
+    const at = t.indexOf(ch, ti);
+    if (at === -1) return null;
+    const wordStart = at === 0 || /[\s:/›\-_(]/.test(t[at - 1]);
+    score += 1;
+    if (wordStart) score += 3;
+    if (at === prev + 1) score += 2;
+    score -= Math.min(at - ti, 3) * 0.25;
+    prev = at;
+    ti = at + 1;
+  }
+  return score - t.length * 0.01; // à score égal, le libellé le plus court d'abord
+}
+
+/** Éléments qui correspondent à `query` (sous-séquence), du meilleur au moins bon ; ordre d'origine à égalité. */
+export function fuzzyRank<T>(query: string, items: readonly T[], textOf: (item: T) => string): T[] {
+  const scored: { item: T; score: number; i: number }[] = [];
+  items.forEach((item, i) => {
+    const score = fuzzyScore(query, textOf(item));
+    if (score !== null) scored.push({ item, score, i });
+  });
+  return scored.sort((a, b) => b.score - a.score || a.i - b.i).map((x) => x.item);
+}
+
+// ─── Préfixes de requête et récents ──────────────────────────────────────────
+
+export type PaletteMode = "all" | "actions" | "nav";
+
+/** `>` = actions seules, `@` = destinations seules (comme VS Code) ; sans préfixe : les deux. */
+export function parsePaletteQuery(raw: string): { mode: PaletteMode; text: string } {
+  const t = raw.trimStart();
+  if (t.startsWith(">")) return { mode: "actions", text: t.slice(1).trim() };
+  if (t.startsWith("@")) return { mode: "nav", text: t.slice(1).trim() };
+  return { mode: "all", text: raw.trim() };
+}
+
+/** Nombre d'actions récentes mémorisées. */
+export const PALETTE_RECENTS_MAX = 5;
+
+/** Ajoute `id` en tête des récents (sans doublon), au plus `max`. Ne modifie pas `recents`. */
+export function pushRecent(recents: readonly string[], id: string, max = PALETTE_RECENTS_MAX): string[] {
+  return [id, ...recents.filter((r) => r !== id)].slice(0, max);
+}
+
+/** Lecture tolérante d'une valeur enregistrée : tableau de chaînes, sinon vide. */
+export function sanitizeRecents(raw: unknown, max = PALETTE_RECENTS_MAX): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((x): x is string => typeof x === "string" && x.length > 0))].slice(0, max);
 }
 
 // ─── Fusion actions + destinations ───────────────────────────────────────────
 
 export type PaletteItem<A> =
   | { kind: "action"; action: A }
+  | { kind: "toggle"; toggle: ToggleItem }
   | { kind: "nav"; entry: NavEntry };
 
-/** Actions d'abord (déjà filtrées par l'appelant), puis destinations : une commande exacte prime sur « aller à ». */
-export function mergePaletteItems<A>(actions: readonly A[], destinations: readonly NavEntry[]): PaletteItem<A>[] {
+/** Actions d'abord (déjà filtrées par l'appelant), puis réglages basculables, puis destinations : une commande exacte prime sur « aller à ». */
+export function mergePaletteItems<A>(
+  actions: readonly A[],
+  destinations: readonly NavEntry[],
+  toggles: readonly ToggleItem[] = [],
+): PaletteItem<A>[] {
   return [
     ...actions.map((action): PaletteItem<A> => ({ kind: "action", action })),
+    ...toggles.map((toggle): PaletteItem<A> => ({ kind: "toggle", toggle })),
     ...destinations.map((entry): PaletteItem<A> => ({ kind: "nav", entry })),
   ];
+}
+
+// ─── Réglages basculables ────────────────────────────────────────────────────
+
+/** Réglages Oui/Non proposés dans la palette : les mêmes que les bascules du menu Paramètres (pas de nouveau réglage). */
+export type ToggleId = "verifyEnabled" | "startRecap" | "batchSummary" | "autoOpenInfos" | "nativeBatch" | "nativeFile";
+
+export interface ToggleDef {
+  id: ToggleId;
+  label: string;
+  /** Recherche seulement : synonymes. */
+  keywords: string;
+  /** Fil d'Ariane affiché sous le libellé. */
+  breadcrumb: string;
+}
+
+export const PALETTE_TOGGLES: readonly ToggleDef[] = [
+  { id: "verifyEnabled", label: "Vérifier chaque fichier après l'encodage", keywords: "vérification contrôle ffprobe intégrité verify", breadcrumb: "Encodage › Vérification" },
+  { id: "startRecap", label: "Récapitulatif avant l'encodage", keywords: "confirmation lancer démarrer résumé recap", breadcrumb: "Paramètres › Notifications" },
+  { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Paramètres › Notifications" },
+  { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", keywords: "inspecteur ouverture automatique fichier terminé infos", breadcrumb: "Paramètres › Notifications" },
+  { id: "nativeBatch", label: "Notification Windows à la fin d'un lot", keywords: "notification native centre de notifications toast fin de lot windows", breadcrumb: "Paramètres › Notifications" },
+  { id: "nativeFile", label: "Notification Windows pour chaque fichier", keywords: "notification native centre de notifications toast fichier windows", breadcrumb: "Paramètres › Notifications" },
+];
+
+export type ToggleValues = Readonly<Record<ToggleId, boolean>>;
+
+/** Un réglage proposé, avec sa valeur actuelle. */
+export interface ToggleItem extends ToggleDef {
+  on: boolean;
+}
+
+/** « Oui » / « Non » : le libellé de la valeur actuelle, affiché à droite de la ligne. */
+export const toggleValueLabel = (on: boolean): string => (on ? "Oui" : "Non");
+
+/**
+ * Réglages correspondant à `query` (tous les mots présents dans libellé, fil d'Ariane ou mots-clés ; sinon sous-séquence
+ * sur le libellé). Requête vide → aucun : la liste vide de la palette reste celle des actions.
+ */
+export function searchToggles(query: string, values: ToggleValues, limit = 3): ToggleItem[] {
+  const tokens = fold(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || limit <= 0) return [];
+  const items = PALETTE_TOGGLES.map<ToggleItem>((d) => ({ ...d, on: values[d.id] }));
+  const hay = (t: ToggleItem) => fold(`${t.label} ${t.breadcrumb} ${t.keywords}`);
+  const exact = items.filter((t) => tokens.every((w) => hay(t).includes(w)));
+  const seen = new Set(exact);
+  const fuzzy = fuzzyRank(query, items, (t) => t.label).filter((t) => !seen.has(t));
+  return [...exact, ...fuzzy].slice(0, limit);
+}
+
+// ─── Actions indisponibles ───────────────────────────────────────────────────
+
+/** État qui décide de la disponibilité d'une action (le même que celui des gardes de ShortcutManager). */
+export interface PaletteContext {
+  encoding: boolean;
+  extractingSubs: boolean;
+}
+
+const WHILE_ENCODING: ReadonlySet<string> = new Set(["extract-subs", "cycle-preset", "cycle-output", "create-preset"]);
+
+/**
+ * Raison pour laquelle une action de la palette est indisponible, ou `null` si elle l'est. Reprend les gardes de
+ * ShortcutManager (qui refusent l'action en silence au clavier) : la palette les affiche au lieu de les cacher.
+ */
+export function disabledReason(id: string, ctx: PaletteContext): string | null {
+  if (WHILE_ENCODING.has(id)) return ctx.encoding ? "Indisponible pendant l'encodage" : null;
+  if (id === "clear-session") return ctx.encoding || ctx.extractingSubs ? "Indisponible pendant un traitement" : null;
+  if (id === "pause-resume") return ctx.encoding || ctx.extractingSubs ? null : "Aucun traitement en cours";
+  return null;
 }

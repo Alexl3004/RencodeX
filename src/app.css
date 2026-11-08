@@ -10,12 +10,22 @@
    theme.svelte.ts, puisqu'ils référencent var(--color-…). */
 @theme static {
   --color-surface: #1f1f1f;
-  --color-content: #191919;
-  --color-panel: #272727;
-  --color-panel2: #232323;
+  /* Quatre couches nommées (audit design D2). Valeurs de départ : theme.svelte.ts les recalcule depuis le fond choisi.
+       layer-0 contenu (liste, inspecteur) · layer-1 barres, en-têtes · layer-2 cartes, groupes · layer-3 menus, popovers, modales */
+  --color-layer-0: #191919;
+  --color-layer-1: #222222;
+  --color-layer-2: #292929;
+  --color-layer-3: #303030;
+  /* Anciens noms : alias le temps de la migration (ne plus les ajouter dans du code neuf). */
+  --color-content: var(--color-layer-0);
+  --color-panel2: var(--color-layer-1);
+  --color-panel: var(--color-layer-2);
   --color-field: #2d2d2d;
   --color-border: #333333;
   --color-border2: #3d3d3d;
+  /* Contour de contrôle ≥ 3:1 (WCAG 1.4.11) : case, interrupteur éteint, bas des champs. Dérivé du texte et du champ pour suivre
+     chaque thème (3,07 / 3,29 / 3,23:1 sur le champ de Default / Midnight / Forest ; l'ancien #757575 donnait 2,82:1 sur Default). */
+  --color-control-stroke: color-mix(in srgb, var(--color-text) 40%, var(--color-field));
   --color-accent: #a8b4c4;
   --color-accent2: #949eac;
   --color-on-accent: #1a1a1a;
@@ -29,7 +39,7 @@
   --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */
   --color-text: #ebebeb;
   --color-subtext: #a6a6a6;
-  --color-subtext2: #8c8c8c;
+  --color-subtext2: #989898;   /* ≥ 4,5:1 sur les 4 couches, layer-3 compris (4,58:1 sur Default) */
 
   /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
   --z-window: 9950;
@@ -50,9 +60,12 @@
   --shadow-focus: var(--sh-focus);
   --shadow-mark: var(--sh-mark);
   --shadow-modal: var(--sh-modal);
+  --shadow-popover: var(--sh-popover);
+  --shadow-tooltip: var(--sh-tooltip);
 
   /* Polices système : rendu natif sur Windows, aucune ressource externe */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial;  /* titres de fenêtre, rares */
   --font-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Liberation Mono";
 
   /* Échelle de texte (noms sémantiques : ne remplacent PAS text-xs/sm/base de Tailwind) */
@@ -61,38 +74,59 @@
   --text-body: var(--fs-sm);   /* text-body : texte courant, boutons, champs */
   --text-lead: var(--fs-md);   /* text-lead : sous-titres, texte mis en avant */
   --text-title: var(--fs-lg);  /* text-title: titres de section */
+
+  /* Échelle cible (audit design §3.2) : mêmes valeurs, noms par rôle. Poids : 400 courant, 600 titres seulement. */
+  --text-caption: var(--fs-caption);    /* text-caption  : méta, en-têtes de colonnes (regular) */
+  --text-body-lg: var(--fs-body-lg);    /* text-body-lg  : texte de dialogue */
+  --text-subtitle: var(--fs-subtitle);  /* text-subtitle : titres de groupes et de modales (semibold) */
+  --text-display: var(--fs-display);    /* text-display  : titre de fenêtre, en font-display */
 }
 
 /* ── Tokens non exposés comme utilitaires ─────────────────────────── */
 :root {
   --r-ctl: 4px;
   --r-card: 8px;
-  --sh-menu: 0 0 0 1px rgba(0,0,0,.35), 0 6px 20px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  /* Ombres : une seule recette (contact + diffuse + liseré clair), exprimée avec deux couleurs de base
+     pour qu'un futur thème n'ait qu'à les changer. Ombre uniquement sur les surfaces flottantes (menus, popovers, modales). */
+  --shadow-color: rgb(0 0 0);
+  --highlight: rgb(255 255 255);
+  --sh-menu: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 6px 20px color-mix(in srgb, var(--shadow-color) 45%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
+  --sh-popover: 0 8px 24px color-mix(in srgb, var(--shadow-color) 30%, transparent);   /* popovers de filtres, tâches, préflight */
+  --sh-tooltip: 0 4px 14px color-mix(in srgb, var(--shadow-color) 28%, transparent);
   /* Menus (barre de menus, contextuels, sous-menus) : contact + diffuse. `--sh-menu` reste pour les autres popovers. */
-  --sh-menu-elev: 0 0 0 1px rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.30), 0 8px 24px rgba(0,0,0,.50), inset 0 1px 0 rgba(255,255,255,.06);
-  /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-panel). */
-  --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-panel));
-  --sh-modal: 0 0 0 1px rgba(0,0,0,.4), 0 4px 8px rgba(0,0,0,.3), 0 24px 64px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07);
-  --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus : liseré bas 2 px (champs, boutons) */
+  --sh-menu-elev: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 2px 4px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 8px 24px color-mix(in srgb, var(--shadow-color) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
+  /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-layer-3). */
+  --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-layer-3));
+  --sh-modal: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 40%, transparent), 0 4px 8px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 24px 64px color-mix(in srgb, var(--shadow-color) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 7%, transparent);
+  --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus des champs de saisie : liseré bas 2 px */
+  --sh-focus-ring: inset 0 0 0 2px var(--color-accent); /* focus des contrôles non textuels (boutons, onglets, bascules) : anneau interne 2 px */
+  --sh-dock: 0 -6px 20px color-mix(in srgb, var(--shadow-color) 35%, transparent);  /* panneau posé sur la barre d'état (Logs) : ombre vers le haut, jamais sur la barre */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
+  --sh-cell-hover: 0 0 0 1px var(--color-subtext);  /* case du calendrier d'activité sous le curseur */
+  --sh-cell-sel: 0 0 0 2px var(--color-text);       /* case du calendrier d'activité choisie */
   --ease: cubic-bezier(.2, 0, 0, 1);
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
-  --scrim: color-mix(in srgb, black 45%, transparent);  /* voile derrière les fenêtres flottantes */
+  --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
 
   /* ── Grammaire commune tableau ↔ inspecteur ──
      Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.
      Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
-  --bar-h: calc(var(--ctl-h-md) + 17px);                  /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris. = champ (--ctl-h-md) + 2 × 8 px de marge + filet 1 px : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
+  --bar-h: calc(var(--ctl-h-md) + 8px);                   /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris (40 px). = champ (--ctl-h-md) + 2 × 4 px de marge, filet 1 px compris : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
-  --head-bg: var(--color-panel);
+  --col-size: 64px;                                      /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête) */
+  --col-lang: 64px;
+  --col-state: 112px;
+  --head-bg: var(--color-layer-2);
   --head-line: var(--color-border2);
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
-  --sub-head-bg: var(--color-panel2);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
+  --sub-head-bg: var(--color-layer-1);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
   --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
   --row-hover: color-mix(in srgb, var(--color-accent) 6%, transparent);
   --row-selected: color-mix(in srgb, var(--color-accent) 11%, transparent);
   --sh-row-bar: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);  /* repère de ligne sélectionnée */
   --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
+  --sh-drop-before: inset 0 2px 0 var(--color-accent);                                     /* trait d'insertion au-dessus de la ligne (glisser-déposer) */
+  --sh-drop-after: inset 0 -2px 0 var(--color-accent);                                     /* trait d'insertion au-dessous de la ligne */
   --sh-row-ring: inset 0 0 0 1px var(--color-accent);                                     /* focus clavier d'une ligne */
 
   /* ── Échelle typographique (plancher de lisibilité : 11px pour les badges, 12px pour le texte) ── */
@@ -101,6 +135,12 @@
   --fs-sm: 13px;   /* texte courant, boutons, champs */
   --fs-md: 14px;   /* sous-titres, texte mis en avant */
   --fs-lg: 16px;   /* titres de section */
+  /* Noms par rôle (audit design §3.2) : alias de l'échelle ci-dessus, sauf --fs-display (nouveau niveau). */
+  --fs-caption: var(--fs-xs);     /* 12 */
+  --fs-body: var(--fs-sm);        /* 13 */
+  --fs-body-lg: var(--fs-md);     /* 14 */
+  --fs-subtitle: var(--fs-lg);    /* 16, semibold */
+  --fs-display: 20px;             /* 20, Segoe UI Variable Display */
 
   /* ── Espacements ── */
   --sp-1: 2px;
@@ -112,13 +152,23 @@
   --sp-7: 24px;
 
   /* ── Hauteurs de contrôle (boutons, champs, sélecteurs) ── */
-  --ctl-h-sm: 26px;
-  --ctl-h-md: 30px;
-  --ctl-h-lg: 36px;
+  /* Grille de 4 comme Windows 11 (audit design D4) : 24 / 32 / 40. */
+  --ctl-h-sm: 24px;
+  --ctl-h-md: 32px;
+  --ctl-h-lg: 40px;
 
   /* Fenêtre Mica : barre de titre et navigation translucides, contenu opaque. */
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
+  --statusbar-h: 40px; /* barre d'état du bas (.progress-dock) : les fenêtres d'outils ne la recouvrent jamais */
+}
+
+/* Repli opaque de Mica (audit design §3.8) : sans effet Mica (Windows 10, Windows 11 avant 22H2, économiseur de batterie, transparence
+   désactivée) la fenêtre est transparente et le bureau se verrait à travers la barre de titre. `html[data-chrome="opaque"]` est le
+   point d'accroche pour une détection côté Rust ; `prefers-reduced-transparency` n'est pas fiable dans WebView2, donc seulement un complément. */
+html[data-chrome="opaque"] { --chrome-bg: var(--color-surface); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root { --chrome-bg: var(--color-surface); }
 }
 
 /* ── Densité compacte des FENÊTRES d'outils (AppWindow pose data-surface="window" sur son hôte) ──
@@ -193,7 +243,7 @@ a[href] { cursor: pointer; }
   font-weight: 500;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-  background: var(--color-panel2);
+  background: var(--color-layer-1);
   color: var(--color-text);
   transition: background-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   user-select: none;
@@ -203,17 +253,19 @@ a[href] { cursor: pointer; }
 .btn-sm { min-height: var(--ctl-h-sm); padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); }
 .btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
 .btn:disabled { opacity: 0.38; cursor: not-allowed; }
-.btn-primary:disabled { opacity: 0.55; }
+/* Désactivé : fond plat de couche + texte atténué, SANS opacité (sinon il ressemble à un accent actif terne). */
+.btn-primary:disabled { opacity: 1; background: var(--color-layer-2); border-color: var(--color-border); color: var(--color-subtext2); }
 
 /* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
 .btn-primary {
   background: var(--color-accent);
-  background-image: linear-gradient(rgb(255 255 255 / 0.12), transparent);
   border-color: var(--color-accent);
   color: var(--color-on-accent);
   font-weight: 600;
 }
 .btn-primary:hover:not(:disabled) { background-image: linear-gradient(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.12)); }
+/* Focus sur le primaire : le liseré accent serait invisible sur fond accent → liseré de la couleur du texte. */
+.btn-primary:focus-visible { box-shadow: inset 0 0 0 2px var(--color-on-accent); }
 
 /* ── Badges : UNE famille (langue, préréglage, statut, qualité, vérification) ──
    Texte brut, comme l'Explorateur : ni fond, ni bordure, ni pastille. La couleur ne signale
@@ -247,17 +299,17 @@ a[href] { cursor: pointer; }
 .status-chip {
   display: inline-flex; align-items: center; gap: 5px;
   box-sizing: border-box; height: 22px; padding: 0 9px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   font-family: inherit; font-size: var(--fs-xs); font-weight: 500; line-height: 1;
   white-space: nowrap; font-variant-numeric: tabular-nums;
   color: var(--color-subtext); background: var(--tint-neutral);
 }
 .status-chip--accent  { color: var(--color-accent);  background: var(--tint-accent); }
-.status-chip--success { color: var(--color-success); background: var(--tint-success); }
+.status-chip--success { color: var(--color-success); background: transparent; }  /* état nominal : texte + glyphe, sans fond */
 .status-chip--warn    { color: var(--color-warning); background: var(--tint-warning); }
 .status-chip--danger  { color: var(--color-danger);  background: var(--tint-danger); }
 .status-chip--muted   { color: var(--color-subtext2); background: transparent; }
-.status-chip--soft    { color: var(--color-subtext);  background: var(--tint-neutral); font-weight: 400; }
+.status-chip--soft    { color: var(--color-subtext);  background: transparent; font-weight: 400; }
 
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
 
@@ -277,7 +329,7 @@ a[href] { cursor: pointer; }
 }
 
 /* ── Accent en texte ──────────────────────────────────────────────────
-   `--color-accent` seul tombe sous 4,5:1 sur --color-content pour certains thèmes (Classic 3,7:1, Crimson 4,1:1) :
+   `--color-accent` seul tombe sous 4,5:1 sur --color-layer-0 pour certains accents choisis à la main (les trois thèmes intégrés passent 4,5:1 : colorContrast.test.ts) :
    le texte en accent (diff des pistes, timecodes de chapitre, astuces) mélange l'accent à 50 % de texte clair. */
 .text-accent-ink { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); }
 
@@ -288,8 +340,8 @@ a[href] { cursor: pointer; }
 .file-table { border-collapse: collapse; }
 .file-table th {
   background: var(--color-surface);
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: 400;
   text-align: left;
   color: var(--color-subtext);
   border-bottom: 1px solid var(--color-border);
@@ -330,6 +382,7 @@ input.ctl-input, select.ctl-input, textarea.ctl-input {
   color: var(--color-text);
   background: var(--color-field);
   border: 1px solid var(--color-border2);
+  border-bottom-color: var(--color-control-stroke);
   border-radius: var(--r-ctl);
   transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
 }
@@ -351,7 +404,7 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   width: 36px; height: 20px;
   background: var(--color-muted);
   border-radius: var(--radius-full);
-  border: 1px solid var(--color-border2);
+  border: 1px solid var(--color-control-stroke);
   flex-shrink: 0;
   transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
 }
@@ -363,9 +416,42 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   width: 14px; height: 14px;
   border-radius: 50%;
   background: var(--color-text);
-  transition: transform calc(0.24s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
+  transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
 }
 .toggle.on::after { transform: translateX(16px); background: var(--color-on-accent); }
+
+/* ── Case à cocher ─────────────────────────────────────────────────────
+   Native sans style = contour quasi invisible sur fond sombre. 16 px, contour de contrôle ≥ 3:1, coche tracée par masque
+   (couleur = --color-on-accent) : le thème n'a rien d'autre à fournir. `accent-color` posé par les composants devient sans effet. */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 16px; height: 16px;
+  margin: 0;
+  border: 1px solid var(--color-control-stroke);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  transition: background-color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
+}
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-subtext); }
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate { background: var(--color-accent); border-color: var(--color-accent); }
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute; inset: 0;
+  background-color: var(--color-on-accent);
+  opacity: 0;
+  -webkit-mask: var(--chk-mark) center / 12px 12px no-repeat;
+  mask: var(--chk-mark) center / 12px 12px no-repeat;
+}
+input[type="checkbox"]:checked::after,
+input[type="checkbox"]:indeterminate::after { opacity: 1; }
+input[type="checkbox"]:checked { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+input[type="checkbox"]:indeterminate { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E"); }
+input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ── Hairline separators ──────────────────────────────────────────── */
 .sep { width: 1px; background: var(--color-border); }
@@ -374,11 +460,18 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
 html, body { height: 100%; }
 
 /* ── Focus clavier visible ───────────────────────────────────────── */
-/* Un seul indicateur pour tout élément focalisable : liseré bas 2 px accent, jamais d'outline.
+/* Deux indicateurs, jamais d'outline (comme WinUI) :
+   - champs de saisie (texte, liste déroulante) : liseré bas 2 px accent ;
+   - contrôles non textuels (boutons, onglets, bascules, cases, liens, entrées de menu) : anneau interne 2 px accent,
+     lisible sur toute la périphérie du contrôle (un liseré bas seul est trop faible sur un petit bouton ou un onglet).
    `:where` = spécificité 0 : un composant peut le surcharger (ex. ligne de tableau : inset 1 px).
    tabindex="-1" (focus programmatique : modales, titres) est exclu. */
-:where(button, input, textarea, select, a[href], summary, [role="button"], [role="switch"], [role="tab"],
-  [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
+:where(button, a[href], summary, input[type="checkbox"], input[type="radio"], input[type="range"], [role="button"], [role="switch"],
+  [role="tab"], [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: none;
+  box-shadow: var(--sh-focus-ring);
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
 }
@@ -481,7 +574,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
 .skeleton {
   display: block;
   border-radius: var(--radius-xs);
-  background: var(--color-panel2);
+  background: var(--color-layer-1);
 }
 .skeleton-rows { display: flex; flex-direction: column; gap: var(--sp-4); }
 
@@ -499,7 +592,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
 :root {
   --motion-scale: 1;
   /* Gabarit commun des en-têtes de modales / fenêtres (hauteur, icône, bouton fermer). */
-  --modal-titlebar-h: 34px;
+  --modal-titlebar-h: 40px;  /* = --titlebar-h : une seule hauteur de barre de titre */
   --modal-icon-size: 22px;
   --modal-close-size: 24px;
   /* Classes Tailwind `transition-*` (durée par défaut de 150 ms). */
@@ -570,8 +663,14 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 /* ── Icônes lucide : tailles utilitaires ─────────────────────────────
    Avant le lot 10, ces deux classes n'existaient que par fuite de styles
    `:global` des onglets de Nommage ; elles sont désormais définies ici. */
-.ico { width: 14px; height: 14px; flex-shrink: 0; }
-.ico-sm { width: 12px; height: 12px; flex-shrink: 0; }
+.ico { width: 16px; height: 16px; flex-shrink: 0; }
+.ico-sm { width: 14px; height: 14px; flex-shrink: 0; }
+/* Trait des icônes Lucide (audit design D3) : ≈ 1 px à l'écran quelle que soit la taille, comme Segoe Fluent Icons.
+   `stroke-width` est exprimé dans le repère 24 × 24 : 1,5 → 1 px à 16 px ; 1,75 → 1 px à 14 px ; 2 → 1 px à 12 px.
+   Le CSS l'emporte sur l'attribut posé par Lucide ; les graphiques (layerchart) ne sont pas des icônes Lucide. */
+svg.lucide-icon { stroke-width: 1.5; }
+svg.lucide-icon:is([width="13"], [width="14"], .w-3\.5, .ico-sm) { stroke-width: 1.75; }
+svg.lucide-icon:is([width="9"], [width="10"], [width="11"], [width="12"], .w-3, .w-2\.5) { stroke-width: 2; }
 
 /* ── Tableaux de données (dashboard) ─────────────────────────────────
    À poser dans une carte sans marges (<SettingGroup>) :
@@ -581,12 +680,12 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 .dt-wrap { max-height: 300px; overflow: auto; }
 .dt-wrap--tall { max-height: 420px; }
 .dt { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.dt thead { position: sticky; top: 0; z-index: 1; background: var(--color-panel); }
+.dt thead { position: sticky; top: 0; z-index: 1; background: var(--color-layer-2); }
 .dt thead tr { border-bottom: 1px solid var(--color-border); }
-.dt th { height: 32px; padding: 0 var(--sp-5); font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext); text-align: left; white-space: nowrap; }
+.dt th { height: 32px; padding: 0 var(--sp-5); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); text-align: left; white-space: nowrap; }
 .dt td { height: 36px; padding: 0 var(--sp-5); color: var(--color-subtext); white-space: nowrap; }
 .dt tbody tr + tr { border-top: 1px solid var(--color-border); }
-.dt tbody tr:hover { background: var(--color-panel2); }
+.dt tbody tr:hover { background: var(--color-layer-1); }
 .dt tr.dt-hl td { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
 .dt .dt-r { text-align: right; }
 .dt .dt-text { color: var(--color-text); }
@@ -626,4 +725,26 @@ html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15
 html .ldr.ldr, html .ldr.ldr > i {
   animation-duration: var(--ldr-d) !important;
   animation-iteration-count: infinite !important;
+}
+
+/* ── Contraste élevé Windows (thèmes Contraste) ───────────────────────────
+   Les couleurs système remplacent les tokens : tout état porté par une teinte garde un contour ou un symbole. */
+@media (forced-colors: active) {
+  .btn, input.ctl-input, select.ctl-input, textarea.ctl-input { border: 1px solid ButtonText; }
+  .btn:disabled { border-color: GrayText; color: GrayText; }
+  .btn-primary { background: Highlight; color: HighlightText; border-color: Highlight; }
+  :where(button, input, textarea, select, a[href], summary, [role="button"], [role="switch"], [role="tab"],
+    [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  .toggle { border: 1px solid ButtonText; background: Canvas; forced-color-adjust: none; }
+  .toggle::after { background: ButtonText; }
+  .toggle.on { background: Highlight; border-color: Highlight; }
+  .toggle.on::after { background: HighlightText; }
+  .status-chip { border: 1px solid currentColor; background: transparent; forced-color-adjust: auto; }
+  input[type="checkbox"] { border-color: ButtonText; background: Canvas; forced-color-adjust: none; }
+  input[type="checkbox"]::after { background-color: HighlightText; }
+  input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { background: Highlight; border-color: Highlight; }
+  input[type="checkbox"]:disabled { border-color: GrayText; }
 }

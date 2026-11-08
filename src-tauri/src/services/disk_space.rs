@@ -172,6 +172,9 @@ pub struct RatioEstimate {
     /// `true` : calculé sur des fichiers encodés avec le même CRF, preset et
     /// mode vidéo que le lot. `false` : moyenne de sessions aux réglages mélangés.
     pub exact_settings: bool,
+    /// `true` : aucune mesure derrière, valeur INDICATIVE tirée du codec et du CRF (`default_ratio`).
+    /// Sert à l'affichage seulement : elle n'entre jamais dans le verdict d'espace disque.
+    pub from_defaults: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -268,7 +271,44 @@ fn summarize(
         sessions_used,
         files_used,
         exact_settings,
+        from_defaults: false,
     })
+}
+
+// ── Valeurs par défaut (aucun historique) ─────────────────────────────────────
+
+/// Repère : un HEVC (NVENC) à ce CQ sort à `DEFAULT_REF_RATIO` de la source (tranche « Général »).
+const DEFAULT_REF_CRF: f64 = 24.0;
+const DEFAULT_REF_RATIO: f64 = 0.40;
+/// Le débit double (ou est divisé par deux) tous les ~6 points de CQ.
+const DEFAULT_CRF_HALVING: f64 = 6.0;
+/// À valeur de CQ égale, le H.264 donne un fichier ~30 % plus gros que le HEVC.
+const DEFAULT_H264_FACTOR: f64 = 1.3;
+const DEFAULT_MIN_RATIO: f64 = 0.08;
+const DEFAULT_MAX_RATIO: f64 = 0.90;
+/// Plus large que `PESSIMISTIC_FACTOR` : aucune mesure ne cadre l'estimation.
+const DEFAULT_PESSIMISTIC_FACTOR: f64 = 1.6;
+
+/// Ratio indicatif « encodé / source » quand l'historique est vide : décroît avec le CRF
+/// (×½ tous les ~6 points), le H.264 pèse plus lourd que le HEVC. `crf` = 0 (absent) → repère.
+/// Ordre de grandeur seulement : la taille réelle dépend surtout de la source (remux, WEB-DL…),
+/// d'où un pire cas très au-dessus de l'attendu. Dès que l'historique suffit, il le remplace.
+pub fn default_ratio(codec: &str, crf: u32) -> RatioEstimate {
+    let crf = if crf == 0 { DEFAULT_REF_CRF } else { f64::from(crf) };
+    let mut expected = DEFAULT_REF_RATIO * 2f64.powf(-(crf - DEFAULT_REF_CRF) / DEFAULT_CRF_HALVING);
+    if history_codec(codec) == "h264" {
+        expected *= DEFAULT_H264_FACTOR;
+    }
+    let expected = expected.clamp(DEFAULT_MIN_RATIO, DEFAULT_MAX_RATIO);
+    let pessimistic = (expected * DEFAULT_PESSIMISTIC_FACTOR).min(1.0).max(expected);
+    RatioEstimate {
+        expected,
+        pessimistic,
+        sessions_used: 0,
+        files_used: 0,
+        exact_settings: false,
+        from_defaults: true,
+    }
 }
 
 /// Calcule les ratios attendu / pessimiste à partir des sessions passées.
@@ -519,13 +559,17 @@ pub fn build_report(
     free_of: impl Fn(&str) -> Option<u64>,
     unreadable_inputs: usize,
 ) -> DiskCheckReport {
+    // Une valeur par défaut (sans historique) reste indicative : ni les volumes ni le verdict n'en tiennent
+    // compte (comportement inchangé : jamais de blocage sur une supposition), elle ne sert qu'à l'affichage.
+    let measured = ratio.as_ref().filter(|r| !r.from_defaults);
+
     // volume → (chemin d'un job représentatif, nb jobs, source, attendu, pessimiste)
     let mut groups: BTreeMap<String, (String, usize, u64, u64, u64)> = BTreeMap::new();
 
     for job in jobs {
         let (r_exp, r_worst) = if job.video_copy {
             (1.0, 1.0)
-        } else if let Some(r) = &ratio {
+        } else if let Some(r) = measured {
             (r.expected, r.pessimistic)
         } else {
             (1.0, 1.0)
@@ -539,7 +583,7 @@ pub fn build_report(
         g.4 += scale(job.source_bytes, r_worst);
     }
 
-    let has_history = ratio.is_some();
+    let has_history = measured.is_some();
     let volumes: Vec<VolumeReport> = groups
         .into_iter()
         .map(|(volume, (sample, jobs, source, expected, worst))| {

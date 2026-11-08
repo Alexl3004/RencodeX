@@ -295,7 +295,7 @@
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border-right: 1px solid var(--color-border);
     overflow: hidden;
   }

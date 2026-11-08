@@ -72,7 +72,7 @@
   .act th { height: 26px; padding: 0 var(--sp-5); font-weight: 500; text-align: left; white-space: nowrap; color: var(--color-subtext); }
   .act td, .act tbody th { height: 28px; padding: 0 var(--sp-5); white-space: nowrap; }
   .act tbody tr + tr { border-top: 1px solid var(--color-border); }
-  .act tbody tr:not(.foot):hover { background: var(--color-panel2); }
+  .act tbody tr:not(.foot):hover { background: var(--color-layer-1); }
   .act .r { text-align: right; }
   .act .codec { font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); }
   .act .muted { color: var(--color-subtext2); }

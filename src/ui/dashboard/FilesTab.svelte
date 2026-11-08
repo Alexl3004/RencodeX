@@ -19,7 +19,7 @@
     ListPlus,
     Check,
   } from "@lucide/svelte";
-  import { formatSize } from "#lib/utils";
+  import { formatDateTimeFr, formatSize, formatVariation } from "#lib/utils";
   import {
     groupBySettings,
     summarize,
@@ -84,15 +84,7 @@
   ];
 
   // ── Formats ─────────────────────────────────────────────────────────────
-  function shortDate(iso: string): string {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "--";
-    return (
-      d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) +
-      " " +
-      d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-    );
-  }
+  const shortDate = formatDateTimeFr;
   function formatDuration(secs: number): string {
     if (!secs || secs <= 0) return "--";
     const h = Math.floor(secs / 3600);
@@ -102,8 +94,9 @@
     if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
     return `${s}s`;
   }
+  /** Variation de taille (voir `formatVariation`) : « −57,5 % », « inchangé »… */
   function gain(r: number): string {
-    return r >= 0 ? `−${r.toFixed(1)}%` : `+${Math.abs(r).toFixed(1)}%`;
+    return formatVariation(r);
   }
   /** Détails sous le nom du fichier : champs choisis dans le menu « Détails ». */
   function subLine(r: EncodedFileRow): string {
@@ -181,7 +174,7 @@
                 <SortButton label="Fichiers" active={gSort === "count"} dir={gDir} onsort={() => toggleGroupSort("count")} />
               </th>
               <th class="dt-r" aria-sort={ariaSort(gSort === "avgRatioPct", gDir)}>
-                <SortButton label="Gain moyen" active={gSort === "avgRatioPct"} dir={gDir} onsort={() => toggleGroupSort("avgRatioPct")} />
+                <SortButton label="Variation moy." active={gSort === "avgRatioPct"} dir={gDir} onsort={() => toggleGroupSort("avgRatioPct")} />
               </th>
               <th class="dt-r" aria-sort={ariaSort(gSort === "speedX", gDir)}>
                 <SortButton label="Vitesse" active={gSort === "speedX"} dir={gDir} onsort={() => toggleGroupSort("speedX")} />
@@ -281,7 +274,7 @@
               <th class="col-wide">Codec</th>
               <th class="col-wide">Réglage</th>
               <th class="dt-r">Taille</th>
-              <th class="dt-r">Gain</th>
+              <th class="dt-r">Variation</th>
               <th class="dt-r col-wide">Encodage</th>
               <th class="dt-r col-wide">Vitesse</th>
             </tr>
@@ -348,6 +341,11 @@
     color: var(--color-text);
   }
   .name-sub { display: none; }
+  /* Défilement horizontal : en-tête collant (global) et colonne « Fichier » collante, pour garder le nom sous les yeux. */
+  .dt--files th:first-child,
+  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-surface); }
+  .dt--files thead th:first-child { z-index: 2; background: var(--color-layer-2); }
+  .dt--files tbody tr:hover td:first-child { background: var(--color-layer-1); }
   .td-empty { padding: 18px 0; text-align: center; color: var(--color-subtext2); }
 
   /* Menu « Détails » (le trigger est un <Button> : seul le menu est stylé ici) */
@@ -362,7 +360,7 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border: 1px solid var(--color-border2);
     border-radius: var(--r-card);
     box-shadow: var(--sh-menu);
@@ -381,7 +379,7 @@
     border: none;
     border-radius: var(--r-ctl);
   }
-  .details-item:hover { background: var(--color-panel2); }
+  .details-item:hover { background: var(--color-layer-1); }
   .details-check {
     flex: none;
     display: inline-flex;

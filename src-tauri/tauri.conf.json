@@ -31,7 +31,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: https://asset.localhost data: https://image.tmdb.org; connect-src 'self' https://discord.com https://discordapp.com https://api.github.com https://github.com; font-src 'self'"
+      "assetProtocol": { "enable": true, "scope": [] },
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: https://asset.localhost data: https://image.tmdb.org; connect-src 'self' https://discord.com https://discordapp.com https://api.github.com https://github.com; font-src 'self'; media-src 'self' asset: http://asset.localhost https://asset.localhost"
     }
   },
   "bundle": {

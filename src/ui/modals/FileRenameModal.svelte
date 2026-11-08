@@ -261,7 +261,7 @@
   }
 
   .suggestion-btn:hover {
-    background: var(--color-panel);
+    background: var(--color-layer-2);
     border-color: var(--color-subtext2);
     color: var(--color-text);
   }

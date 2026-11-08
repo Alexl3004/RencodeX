@@ -31,6 +31,8 @@ pub fn load_config() -> AppConfig {
         cfg.discord_bot_token = crate::crypto::decrypt_secret(&cfg.discord_bot_token);
         // Idem pour la clé API de la détection distante (même cycle que le token Discord).
         cfg.open_detection_from_disk();
+        // Idem pour la clé API et le mot de passe OpenSubtitles.
+        cfg.open_opensubtitles_from_disk();
         cfg.normalize_access();
         // Migre d'anciens identifiants de champs Discord vers le catalogue actuel.
         crate::services::discord_fields::normalize_all(&mut cfg.discord_fields);
@@ -38,6 +40,7 @@ pub fn load_config() -> AppConfig {
     } else {
         let mut cfg = AppConfig::default();
         cfg.open_detection_from_disk();
+        cfg.open_opensubtitles_from_disk();
         cfg
     }
 }
@@ -63,6 +66,8 @@ pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), Strin
         .ok()
         .and_then(|d| serde_json::from_str(&d).ok());
     on_disk.detection = config.detection_for_disk(existing.as_ref());
+    // OpenSubtitles : clé API et mot de passe chiffrés, même règle de conservation.
+    on_disk.opensubtitles = config.opensubtitles_for_disk(existing.as_ref());
 
     let json = serde_json::to_string_pretty(&on_disk).map_err(|e| e.to_string())?;
     std::fs::write(path, json).map_err(|e| e.to_string())?;
@@ -257,6 +262,10 @@ pub mod section {
     pub const DETECTION: &str = "detection";
     /// Uniquement pour `reset_config` : efface la clé API TMDB. Jamais utilisé à l'import.
     pub const DETECTION_KEY: &str = "detection_key";
+    /// Réglages OpenSubtitles (activation, langues), SANS clé API, identifiant ni mot de passe.
+    pub const OPENSUBTITLES: &str = "opensubtitles";
+    /// Uniquement pour `reset_config` : efface clé API, identifiant et mot de passe OpenSubtitles. Jamais utilisé à l'import.
+    pub const OPENSUBTITLES_SECRETS: &str = "opensubtitles_secrets";
 }
 
 /// Structure d'export — tout ce qui est transportable entre machines.
@@ -309,7 +318,7 @@ pub struct ConfigExport {
 #[tauri::command]
 pub fn export_config() -> Result<String, String> {
     let mut app_config = load_config();
-    // Token Discord ET bloc `detection` (clé TMDB comprise) : rien de tout cela ne quitte le poste.
+    // Token Discord, bloc `detection` (clé TMDB comprise) ET bloc `opensubtitles` : rien de tout cela ne quitte le poste.
     app_config.strip_secrets_for_export();
     let encoding_prefs = load_encoding_prefs();
 
@@ -397,6 +406,11 @@ fn merge_app_config(
     if wants(sections, section::DETECTION) {
         // La clé API de la machine est conservée ; un fichier sans bloc `detection` ne change rien.
         cfg.apply_detection_settings_from(imported);
+    }
+
+    if wants(sections, section::OPENSUBTITLES) {
+        // Clé, identifiant et mot de passe de la machine conservés ; un fichier sans bloc ne change rien.
+        cfg.apply_opensubtitles_settings_from(imported);
     }
 
     cfg
@@ -525,11 +539,14 @@ pub fn reset_config(sections: Vec<String>, app: tauri::AppHandle) -> Result<(), 
         || wants(&sel, section::DISCORD_TOKEN)
         || wants(&sel, section::DETECTION)
         || wants(&sel, section::DETECTION_KEY)
+        || wants(&sel, section::OPENSUBTITLES)
+        || wants(&sel, section::OPENSUBTITLES_SECRETS)
     {
         // « Fichier importé » = valeurs d'usine, avec un bloc `detection` explicite (sinon la
         // section `detection` n'aurait rien à appliquer).
         let mut factory = AppConfig::default();
         factory.detection = Some(Default::default());
+        factory.opensubtitles = Some(Default::default());
         let mut cfg = merge_app_config(load_config(), &factory, &sel);
         if wants(&sel, section::DISCORD_TOKEN) {
             cfg.discord_bot_token.clear();
@@ -537,6 +554,13 @@ pub fn reset_config(sections: Vec<String>, app: tauri::AppHandle) -> Result<(), 
         if wants(&sel, section::DETECTION_KEY) {
             if let Some(d) = cfg.detection.as_mut() {
                 d.tmdb_api_key.clear();
+            }
+        }
+        if wants(&sel, section::OPENSUBTITLES_SECRETS) {
+            if let Some(o) = cfg.opensubtitles.as_mut() {
+                o.api_key = None;
+                o.username = None;
+                o.password = None;
             }
         }
         save_config(cfg, app).map_err(|e| format!("Erreur sauvegarde config : {e}"))?;

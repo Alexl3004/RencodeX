@@ -104,7 +104,7 @@
   padding: 5px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
-  background: var(--color-panel);
+  background: var(--color-layer-2);
   color: var(--color-subtext);
   font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
@@ -115,7 +115,7 @@
 .bot-tab .restart-btn:hover:not(:disabled) {
   color: var(--color-text);
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
 }
 
 .bot-tab .restart-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -132,7 +132,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: var(--color-panel);
+  background: var(--color-layer-2);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -172,7 +172,7 @@
   width: 100%;
   font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
-  background: var(--color-panel);
+  background: var(--color-layer-2);
   border: 1px solid var(--color-border);
   color: var(--color-text);
   border-radius: var(--radius-sm);
@@ -326,7 +326,7 @@
   align-items: center;
   gap: 6px;
   padding: 3px 4px 3px 9px;
-  background: var(--color-panel);
+  background: var(--color-layer-2);
   border: 1px solid var(--color-border);
   border-radius: 999px;
   font-family: var(--font-mono), monospace;
@@ -392,7 +392,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: var(--color-panel);
+  background: var(--color-layer-2);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -537,34 +537,34 @@
 .bot-tab .ctrl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .bot-tab .ctrl-btn--secondary {
-  background: var(--color-panel);
+  background: var(--color-layer-2);
   border-color: var(--color-border);
   color: var(--color-text);
 }
 
 .bot-tab .ctrl-btn--secondary:hover:not(:disabled) {
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
 }
 
 .bot-tab .ctrl-btn--success {
-  background: color-mix(in srgb, var(--color-success) 15%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-success) 15%, var(--color-layer-2));
   border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
   color: var(--color-success);
 }
 
 .bot-tab .ctrl-btn--success:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-success) 22%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-success) 22%, var(--color-layer-2));
 }
 
 .bot-tab .ctrl-btn--danger {
-  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-layer-2));
   border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
   color: var(--color-danger);
 }
 
 .bot-tab .ctrl-btn--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-danger) 20%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-danger) 20%, var(--color-layer-2));
 }
 
 /* ── Référence commandes ─────────────────────────────────────────────────── */
@@ -580,14 +580,14 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: var(--color-panel);
+  background: var(--color-layer-2);
   border: none;
   text-align: left;
   transition: background calc(0.1s * var(--motion-scale, 1));
 }
 
 .bot-tab .commands-toggle:hover {
-  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-layer-2));
 }
 
 .bot-tab .commands-toggle-label {
@@ -719,23 +719,23 @@
 }
 
 .bot-tab .restart-btn--danger {
-  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-layer-2));
   border-color: color-mix(in srgb, var(--color-danger) 30%, transparent) !important;
   color: var(--color-danger) !important;
 }
 
 .bot-tab .restart-btn--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-danger) 20%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-danger) 20%, var(--color-layer-2));
 }
 
 .bot-tab .restart-btn--start {
-  background: color-mix(in srgb, var(--color-success) 12%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-layer-2));
   border-color: color-mix(in srgb, var(--color-success) 30%, transparent) !important;
   color: var(--color-success) !important;
 }
 
 .bot-tab .restart-btn--start:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-success) 22%, var(--color-panel));
+  background: color-mix(in srgb, var(--color-success) 22%, var(--color-layer-2));
 }
 
 /* Badge "Arrêté" affiché dans status-label */

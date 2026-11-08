@@ -1,7 +1,9 @@
 <!--
-  DockAlerts — à droite de la barre du bas : contrôles avant encodage (disque, collisions de noms) et
-  « N tâches en cours » (analyse, encodage, extraction) → popover de détail. Chacun n'apparaît que s'il y a
-  quelque chose à signaler. (Ex-parties de FilesSummary, qui vivait au-dessus du tableau.)
+  DockAlerts — rendu DANS la partie droite de la barre d'état (ProgressStrip), en segments plats : contrôles avant encodage (disque, collisions
+  de noms) et tâches de FOND (analyse des fichiers ajoutés) → popover de détail. Chacun n'apparaît que s'il
+  y a quelque chose à signaler.
+  L'encodage et l'extraction ne figurent plus ici : ils sont déjà l'objet de la bande elle-même (un seul
+  propriétaire par info). L'ancien second déclencheur de ce popover (pastille de la barre du haut) a disparu.
 -->
 <script lang="ts">
   import TasksPopover from "#components/TasksPopover.svelte";
@@ -10,9 +12,13 @@
   import { attentionCount, needsAttention, type PreflightReport } from "#lib/stores/encoding/preflight";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { useRunningTasks } from "#lib/stores/encoding/useRunningTasks.svelte";
+  import { tasksLabel } from "#lib/stores/encoding/runningTasks";
   import { Loader, TriangleAlert } from "@lucide/svelte";
 
   const running = useRunningTasks();
+  // Seules les tâches de fond (analyse) : encodage / extraction sont déjà dans la bande.
+  const background = $derived(running.tasks.filter((t) => t.kind === "analyse"));
+  const backgroundLabel = $derived(tasksLabel(background));
 
   // Mêmes fichiers que le prochain « Encoder » ; anti-rebond, jamais bloquant, silencieux si tout va bien.
   let preflight = $state<PreflightReport | null>(null);
@@ -56,35 +62,35 @@
   </PreflightPopover>
 {/if}
 
-{#if running.tasks.length > 0}
-  <TasksPopover tasks={running.tasks} label={running.label} triggerClass="tasks-btn">
-    <Loader class="ico {running.allPaused ? '' : 'tasks-spin'}" aria-hidden="true" />
-    <span class="tasks-label">{running.label}</span>
-    <span class="tasks-count" aria-hidden="true">{running.tasks.length}</span>
+{#if background.length > 0}
+  <TasksPopover tasks={background} label={backgroundLabel} triggerClass="tasks-btn">
+    <Loader class="ico tasks-spin" aria-hidden="true" />
+    <span class="tasks-label">{backgroundLabel}</span>
+    <span class="tasks-count" aria-hidden="true">{background.length}</span>
   </TasksPopover>
 {/if}
 
 <style>
   :global(.tasks-btn) {
-    flex-shrink: 0;
+    flex-shrink: 0; align-self: stretch;
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; min-width: 0;
-    background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
-    color: var(--color-subtext); font: inherit; font-size: var(--fs-xs);
-    transition: background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
+    padding: 0 8px; min-width: 0;
+    background: transparent; border: 0; border-radius: 0;
+    color: var(--color-subtext); font: inherit; font-size: var(--fs-xs); font-weight: 500;
+    transition: background calc(0.12s * var(--motion-scale, 1));
   }
   :global(.tasks-btn .ico) { width: 12px; height: 12px; flex-shrink: 0; }
-  :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); border-color: var(--color-border); }
+  :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); color: var(--color-text); }
   :global(.preflight-btn--warn .ico) { color: var(--color-warning); }
   :global(.preflight-btn--error .ico) { color: var(--color-danger); }
   :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }
   :global(.tasks-btn .tasks-count) {
     display: none; min-width: 14px; padding: 0 4px; text-align: center;
-    font-weight: 700; color: var(--color-text); background: var(--color-panel); border-radius: var(--r-ctl);
+    font-weight: 700; color: var(--color-text); background: var(--color-layer-2); border-radius: var(--r-ctl);
   }
   @keyframes tasks-spin { to { transform: rotate(360deg); } }
   /* Fenêtre étroite : le libellé cède la place au seul compteur. */
-  @media (max-width: 1040px) {
+  @media (max-width: 1200px) {
     :global(.tasks-btn .tasks-label) { display: none; }
     :global(.tasks-btn .tasks-count) { display: inline-block; }
   }

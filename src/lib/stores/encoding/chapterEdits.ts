@@ -175,6 +175,18 @@ export function parseTimecode(text: string): number | null {
   return Number.isFinite(total) ? total : null;
 }
 
+/**
+ * Décalage signé en secondes : « +2.5 », « -0:01.5 », « −90 » (le moins typographique est accepté).
+ * Sans signe = positif. `null` si illisible.
+ */
+export function parseSignedTimecode(text: string): number | null {
+  const m = /^([+\-−])?\s*(.+)$/.exec(text.trim());
+  if (!m) return null;
+  const abs = parseTimecode(m[2]);
+  if (abs === null) return null;
+  return m[1] === "-" || m[1] === "−" ? round3(-abs) : abs;
+}
+
 /** « 1:02:03.250 » : timecode complet à la milliseconde (champ de saisie, export texte). */
 export function formatTimecodeMs(secs: number, alwaysHours = false): string {
   const ms = Math.max(0, Math.round((Number.isFinite(secs) ? secs : 0) * 1000));
@@ -208,6 +220,22 @@ export function addChapter(
   if (list.length >= MAX_CHAPTERS) return null;
   if (list.some((c) => Math.abs(c.start_secs - start) < MIN_CHAPTER_GAP)) return null;
   return relinkChapters([...list, { start_secs: start, end_secs: 0, title: title.trim() }], durationSecs);
+}
+
+/**
+ * Décale TOUS les chapitres de `deltaSecs` (négatif = plus tôt), par exemple quand la source a une introduction
+ * en plus ou en moins. `null` si la liste est vide, si le décalage est nul / invalide, ou si un début sortirait du
+ * fichier (avant 0 ou après la durée) : on ne supprime ni ne tronque jamais un chapitre en silence.
+ */
+export function shiftAllChapters(
+  list: readonly ChapterInfo[],
+  deltaSecs: number,
+  durationSecs: number,
+): ChapterInfo[] | null {
+  if (list.length === 0 || !Number.isFinite(deltaSecs) || Math.abs(deltaSecs) < MIN_CHAPTER_GAP) return null;
+  const moved = list.map((c) => ({ ...c, start_secs: round3(c.start_secs + deltaSecs) }));
+  if (moved.some((c) => !startInRange(c.start_secs, durationSecs))) return null;
+  return relinkChapters(moved, durationSecs);
 }
 
 /**

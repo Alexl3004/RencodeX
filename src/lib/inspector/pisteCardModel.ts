@@ -115,15 +115,39 @@ export function flagChips(t: TrackView, mode: PisteCardMode, delta?: readonly Tr
 export const KIND_LETTER: Record<TrackView["kind"], string> = { video: "V", audio: "A", subtitle: "S" };
 export const KIND_LABEL: Record<TrackView["kind"], string> = { video: "Vidéo", audio: "Audio", subtitle: "Sous-titres" };
 
+/**
+ * En-têtes de groupe du tableau des pistes (Vidéo / Audio / Sous-titres) : pour chaque position qui ouvre une série de
+ * pistes de même type, le type et la taille de la série. Les pistes gardent l'ordre reçu (celui de la sortie) : aucun
+ * regroupement n'est imposé, une source entrelacée donne simplement plusieurs séries. Vide quand il n'y a qu'un seul type
+ * (un en-tête unique n'apprendrait rien).
+ */
+export function kindHeads(tracks: readonly { kind: TrackView["kind"] }[]): Map<number, { kind: TrackView["kind"]; count: number }> {
+  const heads = new Map<number, { kind: TrackView["kind"]; count: number }>();
+  if (new Set(tracks.map((t) => t.kind)).size < 2) return heads;
+  let start = -1;
+  tracks.forEach((t, i) => {
+    if (i === 0 || tracks[i - 1].kind !== t.kind) {
+      start = i;
+      heads.set(i, { kind: t.kind, count: 1 });
+    } else {
+      heads.get(start)!.count++;
+    }
+  });
+  return heads;
+}
+
 /** Code de langue affiché : vide ≡ « und » (même équivalence que `computeDelta`). */
 export const langCode = (lang: string): string => (lang.trim() === "" ? "und" : lang.trim());
 
 /**
- * Codec affiché. « Avant » : codec de la source. « Après » / « diff » : codec de SORTIE pour l'audio
- * et les sous-titres (AC-3 → AAC…), codec source pour la vidéo (`output` ne la décrit pas).
+ * Codec affiché. « Avant » : codec de la source seul. « Après » / « diff » : codec de SORTIE pour l'audio
+ * et les sous-titres (AC-3 → AAC…) ; pour la vidéo ré-encodée, la transformation « H264 → HEVC »
+ * (un codec identique ou une vidéo copiée n'affiche que le codec).
  */
 export function displayCodec(t: TrackView, mode: PisteCardMode): string {
-  return mode === "before" || t.kind === "video" ? t.codec : t.output.text;
+  if (mode === "before") return t.codec;
+  if (t.kind === "video") return t.output.changed ? `${t.codec} → ${t.output.text}` : t.codec;
+  return t.output.text;
 }
 
 /** Une piste hors de la sortie (audio / sous-titre non retenu) : la vidéo est toujours incluse. */

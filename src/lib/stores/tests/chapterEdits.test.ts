@@ -7,7 +7,9 @@ import {
   formatTimecodeMs,
   mergeWithNext,
   parseChaptersText,
+  parseSignedTimecode,
   parseTimecode,
+  shiftAllChapters,
   shiftChapterStart,
   chapterLabel,
   cloneChapters,
@@ -350,5 +352,50 @@ describe("transferChapters", () => {
     const copy = cloneChapters(season);
     transferChapters(season, 1400, 1470, "proportional");
     expect(season).toEqual(copy);
+  });
+});
+
+describe("parseSignedTimecode", () => {
+  it("lit un décalage signé, le plus typographique compris", () => {
+    expect(parseSignedTimecode("+2.5")).toBe(2.5);
+    expect(parseSignedTimecode("2.5")).toBe(2.5);
+    expect(parseSignedTimecode("-0:01.5")).toBe(-1.5);
+    expect(parseSignedTimecode("−90")).toBe(-90);
+    expect(parseSignedTimecode(" - 1:02:03 ")).toBe(-3723);
+  });
+  it("refuse le texte illisible", () => {
+    for (const bad of ["", "+", "abc", "--5", "1:75", "+-3"]) expect(parseSignedTimecode(bad)).toBeNull();
+  });
+});
+
+describe("shiftAllChapters", () => {
+  const base = [ch(0, 100, "A"), ch(100, 200, "B"), ch(200, 300, "C")];
+
+  it("décale tous les débuts et recalcule les fins", () => {
+    const out = shiftAllChapters(base, 10, 300)!;
+    expect(out.map((c) => c.start_secs)).toEqual([10, 110, 210]);
+    expect(out.map((c) => c.end_secs)).toEqual([110, 210, 300]);
+    expect(out.map((c) => c.title)).toEqual(["A", "B", "C"]);
+  });
+  it("accepte un décalage négatif tant que le premier début reste ≥ 0", () => {
+    const out = shiftAllChapters([ch(5, 100, "A"), ch(100, 300, "B")], -5, 300)!;
+    expect(out.map((c) => c.start_secs)).toEqual([0, 95]);
+  });
+  it("refuse (sans rien tronquer) si un début sortirait du fichier", () => {
+    expect(shiftAllChapters(base, -1, 300)).toBeNull(); // le premier passerait sous 0
+    expect(shiftAllChapters(base, 100, 300)).toBeNull(); // le dernier atteindrait la durée
+  });
+  it("sans durée connue, seule la borne basse s'applique", () => {
+    expect(shiftAllChapters(base, 1000, 0)).not.toBeNull();
+    expect(shiftAllChapters(base, -1, 0)).toBeNull();
+  });
+  it("refuse une liste vide, un décalage nul ou illisible", () => {
+    expect(shiftAllChapters([], 5, 300)).toBeNull();
+    expect(shiftAllChapters(base, 0, 300)).toBeNull();
+    expect(shiftAllChapters(base, NaN, 300)).toBeNull();
+  });
+  it("ne modifie pas la liste d'origine", () => {
+    shiftAllChapters(base, 10, 300);
+    expect(base.map((c) => c.start_secs)).toEqual([0, 100, 200]);
   });
 });

@@ -3,16 +3,18 @@
   import WindowBody from "./WindowBody.svelte";
   import PreviewTab from "#components/renaming/PreviewTab.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { previewName } from "#lib/renamingPreview";
+  import { previewName, previewSourceLabel } from "#lib/renamingPreview";
 
   let previewSeries = $derived(previewName("series"));
   let previewMovie = $derived(previewName("movie"));
+  let previewSource = $derived(previewSourceLabel());
 </script>
 
 <WindowBody>
   <PreviewTab
     {previewSeries}
     {previewMovie}
+    {previewSource}
     tagOrder={encoder.tagOrder}
     disabledTags={encoder.disabledTags}
     team={encoder.team}

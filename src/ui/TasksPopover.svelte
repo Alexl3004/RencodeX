@@ -1,8 +1,7 @@
 <!--
   TasksPopover — détail des tâches de fond (analyse, encodage, extraction) avec leur avancement.
-  Le déclencheur est fourni par l'appelant (`children`, `triggerClass`) : FilesSummary (bouton discret)
-  et TopBar (pastille de statut, disponible sur tous les onglets). Lecture seule : pause et annulation
-  restent dans la FileToolbar et le ProgressStrip.
+  Le déclencheur est fourni par l'appelant (`children`, `triggerClass`) : DockAlerts (bouton discret de la bande du bas, disponible sur tous les onglets). Lecture seule : pause et annulation
+  restent dans le menu Fichier et la barre d'état (ProgressStrip).
   Les classes passées à `triggerClass` ne reçoivent pas le scope CSS de l'appelant : le style du
   déclencheur doit donc être écrit en `:global(...)` côté appelant.
 -->
@@ -69,7 +68,7 @@
   :global(.tasks-popover) {
     display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 90vw; padding: 10px 12px;
     border-radius: var(--r-card); border: 1px solid var(--color-border);
-    background: var(--color-panel); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); z-index: 60;
+    background: var(--color-layer-3); box-shadow: var(--sh-popover); z-index: 60;
     font-family: var(--font-ui), sans-serif;
   }
   :global(.tasks-popover .tasks-title) { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext2); }

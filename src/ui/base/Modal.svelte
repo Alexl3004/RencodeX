@@ -13,7 +13,7 @@
   import { X } from "@lucide/svelte";
   import { draggable, type ResizableOptions } from "#lib/actions/draggable";
 
-  type Size = "sm" | "md" | "lg" | "xl";
+  type Size = "sm" | "md" | "lg";
   type Tone = "default" | "success" | "danger" | "warn";
 
   interface Props {
@@ -21,12 +21,18 @@
     title: string;
     /** Complément discret après le titre (ex. nom du fichier). Tronqué, complet en infobulle. */
     subtitle?: string;
+    /** Fil d'Ariane : le segment `head` du titre devient un bouton (ex. « Paramètres » ouvre le menu Paramètres). */
+    crumb?: { head: string; rest: string; label: string; onclick: () => void };
     /** Icône lucide affichée dans la barre de titre. */
     icon?: Component<any>;
     /** Teinte de la pastille d'icône. */
     tone?: Tone;
     onclose: () => void;
-    /** Largeur : sm 360 · md 440 · lg 560 · xl 720 px (plafonnée à la fenêtre). */
+    /**
+     * Gabarit de largeur (px, plafonnée à la fenêtre) : sm 440 (formulaire court) · md 520 (confirmation, détail) ·
+     * lg 720 (tableau, liste). Exceptions assumées, en `width` explicite : contenu redimensionnable à mémoriser
+     * (BatchSummary, LibraryReview, StartRecap), assistant (Onboarding 600), panneau compact (FileInfo 380).
+     */
     size?: Size;
     /** Largeur / hauteur explicites en px (priment sur `size`). */
     width?: number;
@@ -74,10 +80,11 @@
   let {
     title,
     subtitle,
+    crumb,
     icon: Icon,
     tone = "default",
     onclose,
-    size = "md",
+    size = "sm",
     width,
     height,
     resizable = false,
@@ -101,8 +108,15 @@
     bodyClass = "",
   }: Props = $props();
 
+  // Monté sur <body> : un ancêtre à `container-type` / `transform` / `overflow` (panneau d'inspecteur) transforme sinon
+  // `position: fixed` en positionnement local et rogne la fenêtre (même principe que `Menu`).
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy() { node.remove(); } };
+  }
+
   const id = ++nextId;
-  const WIDTH: Record<Size, number> = { sm: 360, md: 440, lg: 560, xl: 720 };
+  const WIDTH: Record<Size, number> = { sm: 440, md: 520, lg: 720 };
 
   let dialogEl = $state<HTMLDivElement | null>(null);
   let bodyEl = $state<HTMLDivElement | null>(null);
@@ -224,6 +238,7 @@
 {#if !modeless}
   <div
     class="modal-backdrop"
+    use:portal
     class:modal-backdrop--dim={dim}
     role="presentation"
     data-surface="modal-backdrop"
@@ -237,6 +252,7 @@
 
 <div
   bind:this={dialogEl}
+  use:portal
   class="modal {cls}"
   class:modal--centered={!anchored}
   class:modal--modeless={modeless}
@@ -267,7 +283,9 @@
           class:modal-icon--warn={tone === "warn"}
           aria-hidden="true"><Icon class="w-3.5 h-3.5" /></span>
       {/if}
-      <span id="modal-title-{id}" class="modal-title">{title}</span>
+      <span id="modal-title-{id}" class="modal-title">
+        {#if crumb}<!-- style-allow : segment de titre cliquable, pas un bouton de commande --><button type="button" class="modal-crumb" title={crumb.label} onclick={crumb.onclick}>{crumb.head}</button><span class="modal-crumb-sep" aria-hidden="true">›</span>{crumb.rest}{:else}{title}{/if}
+      </span>
       {#if subtitle}<span class="modal-subtitle" title={subtitle}>{subtitle}</span>{/if}
     </div>
     {@render headerActions?.()}
@@ -305,7 +323,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--color-panel);
+    background: var(--color-layer-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-modal);
@@ -354,7 +372,7 @@
     flex-shrink: 0;
     border-radius: var(--radius-xs);
     color: var(--color-subtext);
-    background: var(--color-panel2);
+    background: var(--color-layer-1);
     border: 1px solid var(--color-border);
   }
   .modal-icon--success {
@@ -374,11 +392,24 @@
   }
   .modal-title {
     flex-shrink: 0;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-body-lg);  /* 14 px dans la barre de 40 px (échelle typo, audit design §3.2) */
     font-weight: 600;
     color: var(--color-text);
     white-space: nowrap;
   }
+  /* Premier segment du fil d'Ariane : même police que le titre, soulignement au survol / focus seulement. */
+  .modal-crumb {
+    font: inherit;
+    color: var(--color-subtext);
+    padding: 0 2px;
+    margin: 0 -2px;
+    border-radius: var(--r-ctl);
+    cursor: default;
+  }
+  .modal-crumb:hover { color: var(--color-text); text-decoration: underline; text-underline-offset: 3px; }
+  .modal-crumb:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  /* Svelte supprime les espaces en bord de balise : l'écart vient de la marge, pas d'espaces dans le texte. */
+  .modal-crumb-sep { color: var(--color-subtext2); font-weight: 400; margin: 0 6px; }
   .modal-subtitle {
     min-width: 0;
     font-size: var(--fs-xs);

@@ -5,9 +5,12 @@
   métier que le clavier (pas de « Vider la session » pendant un encodage, etc.).
   Les actions propres à la ligne focalisée (touches I, A, F…) n'y figurent pas.
 
+  Réglages basculables : dès qu'une requête est saisie, les réglages Oui / Non du menu Paramètres (vérification,
+  récapitulatif, synthèse) qui correspondent suivent les actions ; Entrée inverse le réglage (valeur actuelle à droite).
+
   « Aller à » (lot 3) : dès qu'une requête est saisie, les destinations (une SECTION = un `WindowId`, ou un réglage
   de cette section — voir paletteModel.ts) suivent les actions, avec leur fil d'Ariane sous le libellé. Les choisir
-  ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; refusé si une autre fenêtre est ouverte.
+  ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; remplace la fenêtre ouverte (garde consultée).
   Requête vide : actions seules, comme avant.
 -->
 <script lang="ts">
@@ -15,7 +18,12 @@
   import { Search } from "@lucide/svelte";
   import { shortcutsStore, bindingLabel, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
-  import { mergePaletteItems, searchNav, type PaletteItem } from "#lib/stores/app/paletteModel";
+  import {
+    mergePaletteItems, searchNav, searchToggles, toggleValueLabel, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, disabledReason,
+    type PaletteItem, type ToggleItem, type ToggleValues,
+  } from "#lib/stores/app/paletteModel";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -36,32 +44,91 @@
       })),
   );
 
+  const RECENTS_KEY = "paletteRecents";
+  function loadRecents(): string[] {
+    try { return sanitizeRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]")); } catch { return []; }
+  }
+  function saveRecents(list: string[]) {
+    try { localStorage.setItem(RECENTS_KEY, JSON.stringify(list)); } catch { /* stockage indisponible : ignoré */ }
+  }
+  let recents = $state<string[]>(loadRecents());
+
   let query = $state("");
   let active = $state(0);
   let inputEl: HTMLInputElement | undefined = $state();
   let listEl: HTMLUListElement | undefined = $state();
 
+  /** Requête sans préfixe : `>` = actions seules, `@` = destinations seules. */
+  const parsed = $derived(parsePaletteQuery(query));
+  /** Les récents ne s'affichent qu'en tête de liste, requête vide et sans préfixe. */
+  const showRecents = $derived(parsed.mode === "all" && parsed.text === "");
+
   const actions = $derived.by<Cmd[]>(() => {
-    const tokens = norm(query).split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return all;
-    return all
+    if (parsed.mode === "nav") return [];
+    const tokens = norm(parsed.text).split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) {
+      if (!showRecents) return all;
+      const rank = (c: Cmd) => { const r = recents.indexOf(c.id); return r === -1 ? recents.length : r; };
+      return [...all].sort((a, b) => rank(a) - rank(b)); // tri stable : le reste garde l'ordre du store
+    }
+    const exact = all
       .filter((c) => tokens.every((t) => c.hay.includes(t)))
       .sort((a, b) => a.hay.indexOf(tokens[0]) - b.hay.indexOf(tokens[0]));
+    // Complément approché sur le libellé (« lanc » ou « vdl » retrouvent « Vider la liste »).
+    const seen = new Set(exact);
+    return [...exact, ...fuzzyRank(parsed.text, all, (c) => c.label).filter((c) => !seen.has(c))];
   });
 
-  /** Actions d'abord, puis destinations « Aller à » (aucune si la requête est vide). */
-  const results = $derived<PaletteItem<Cmd>[]>(mergePaletteItems(actions, searchNav(query)));
+  /** Valeurs actuelles des réglages basculables (réactives : la ligne affiche Oui / Non à jour). */
+  const toggleValues = $derived<ToggleValues>({
+    verifyEnabled: encoder.verifyEnabled,
+    startRecap: encoder.startRecapAuto,
+    batchSummary: encoder.batchSummaryAuto,
+    autoOpenInfos: inspector.autoOpenInfos,
+    nativeBatch: encoder.nativeNotifyBatch,
+    nativeFile: encoder.nativeNotifyFile,
+  });
 
-  const rowId = (it: PaletteItem<Cmd>, i: number) => (it.kind === "action" ? `cp-${it.action.id}` : `cp-nav-${i}`);
+  /** Inverse un réglage (mêmes setters que les bascules du menu Paramètres). */
+  function flip(t: ToggleItem) {
+    const next = !t.on;
+    if (t.id === "verifyEnabled") encoder.setVerifyEnabled(next);
+    else if (t.id === "startRecap") encoder.setStartRecapAuto(next);
+    else if (t.id === "batchSummary") encoder.setBatchSummaryAuto(next);
+    else if (t.id === "autoOpenInfos") inspector.setAutoOpenInfos(next);
+    else if (t.id === "nativeBatch") encoder.setNativeNotifyBatch(next);
+    else encoder.setNativeNotifyFile(next);
+  }
+
+  /** Actions d'abord, puis réglages, puis destinations « Aller à » (aucune si la requête est vide ou préfixée par `>`). */
+  const results = $derived<PaletteItem<Cmd>[]>(
+    mergePaletteItems(
+      actions,
+      parsed.mode === "actions" ? [] : searchNav(parsed.text),
+      parsed.mode === "nav" ? [] : searchToggles(parsed.text, toggleValues),
+    ),
+  );
+
+  const rowId = (it: PaletteItem<Cmd>, i: number) =>
+    it.kind === "action" ? `cp-${it.action.id}` : it.kind === "toggle" ? `cp-set-${it.toggle.id}` : `cp-nav-${i}`;
 
   $effect(() => { void results; active = 0; });
 
+  /** Raison d'indisponibilité d'une ligne (actions seulement) : la ligne reste visible, grisée, et ne s'exécute pas. */
+  const whyOff = (it: PaletteItem<Cmd>): string | null =>
+    it.kind === "action" ? disabledReason(it.action.id, { encoding: encoder.encoding, extractingSubs: encoder.extractingSubs }) : null;
+
   async function run(it: PaletteItem<Cmd> | undefined) {
-    if (!it) return;
+    if (!it || whyOff(it)) return;
     onclose();
     await tick();
+    if (it.kind === "action") {
+      recents = pushRecent(recents, it.action.id);
+      saveRecents(recents);
+    }
     if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
-    else void windows.open({ ...it.entry.target }); // refus si une autre fenêtre est ouverte ; garde consultée par `open`
+    else if (it.kind === "toggle") flip(it.toggle);
+    else void windows.open({ ...it.entry.target }); // remplace la fenêtre ouverte ; garde consultée par `open`
   }
 
   function scrollActive() {
@@ -76,6 +143,12 @@
   }
 
   onMount(() => inputEl?.focus());
+  /** Groupe affiché en en-tête de section (changement de groupe entre deux résultats consécutifs). */
+  const groupOf = (it: (typeof results)[number]): string => {
+    if (it.kind === "toggle") return "Réglages";
+    if (it.kind !== "action") return "Aller à";
+    return showRecents && recents.includes(it.action.id) ? "Récents" : it.action.group;
+  };
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -93,33 +166,46 @@
         aria-expanded="true"
         aria-controls="cp-list"
         aria-activedescendant={results[active] ? rowId(results[active], active) : undefined}
-        placeholder="Taper une commande ou une destination…"
+        placeholder="Taper une commande ou une destination…  (> actions, @ destinations)"
         autocomplete="off"
         spellcheck="false"
       />
     </div>
 
     <ul class="list" id="cp-list" role="listbox" bind:this={listEl}>
-      {#each results as it, i (it.kind === "action" ? `a:${it.action.id}` : `n:${i}`)}
+      {#each results as it, i (it.kind === "action" ? `a:${it.action.id}` : it.kind === "toggle" ? `t:${it.toggle.id}` : `n:${i}`)}
+        {#if i === 0 || groupOf(results[i - 1]) !== groupOf(it)}
+          <li class="head" role="presentation">{groupOf(it)}</li>
+        {/if}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           id={rowId(it, i)}
           role="option"
           aria-selected={i === active}
+          aria-disabled={whyOff(it) ? true : undefined}
           class="row"
-          class:row--nav={it.kind === "nav"}
+          class:row--off={whyOff(it) !== null}
+          class:row--nav={it.kind !== "action"}
           class:row--on={i === active}
           onmousemove={() => (active = i)}
           onclick={() => run(it)}
         >
           {#if it.kind === "action"}
-            <span class="grp">{it.action.group}</span>
             <span class="lbl">{it.action.label}</span>
-            <span class="keys">
-              {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
+            {#if whyOff(it)}
+              <span class="why">{whyOff(it)}</span>
+            {:else}
+              <span class="keys">
+                {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
+              </span>
+            {/if}
+          {:else if it.kind === "toggle"}
+            <span class="lbl lbl--nav">
+              <span class="lbl-main">{it.toggle.label}</span>
+              <span class="crumb">{it.toggle.breadcrumb}</span>
             </span>
+            <span class="val" class:val--on={it.toggle.on}>{toggleValueLabel(it.toggle.on)}</span>
           {:else}
-            <span class="grp">Aller à</span>
             <span class="lbl lbl--nav">
               <span class="lbl-main">{it.entry.label}</span>
               <span class="crumb">{it.entry.breadcrumb}</span>
@@ -150,7 +236,7 @@
     width: min(560px, 92vw);
     max-height: 62vh;
     display: flex; flex-direction: column;
-    background: var(--color-panel);
+    background: var(--color-layer-3);
     border: 1px solid var(--color-border2);
     border-radius: var(--r-card);
     box-shadow: var(--sh-modal);
@@ -170,18 +256,22 @@
   }
   .list { margin: 0; padding: var(--sp-2); list-style: none; overflow-y: auto; flex: 1; }
   .row {
-    display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: var(--sp-4);
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-4);
     height: 32px; padding: 0 var(--sp-4);
     border-radius: var(--r-ctl); cursor: default;
     font-size: var(--fs-sm); color: var(--color-text);
   }
   .row--nav { height: 42px; }
+  .row--off { color: var(--color-subtext2); }
+  .why { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .row--on { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
-  .grp { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head { padding: var(--sp-4) var(--sp-4) var(--sp-1); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext2); }
   .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lbl--nav { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; }
   .lbl-main, .crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crumb { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .val { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .val--on { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); font-weight: 600; }
   .keys { display: inline-flex; align-items: center; gap: 2px; }
   .plus { color: var(--color-subtext2); font-size: var(--fs-2xs); }
   kbd {

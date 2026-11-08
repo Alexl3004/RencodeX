@@ -10,7 +10,7 @@ autotests = false   # les binaires de test sont listés explicitement plus bas
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
@@ -49,6 +49,10 @@ windows                   = { version = "0.58", features = [
     "Foundation",
     "UI",
     "UI_ViewManagement",
+    # Repli opaque de Mica : build de Windows (RtlGetVersion), économiseur de batterie, effets de transparence
+    "Wdk_System_SystemServices",
+    "Win32_System_SystemInformation",
+    "Win32_System_Registry",
 ] }
 
 # ── Discord — twilight (remplace serenity) ────────────────────────────────────
@@ -104,6 +108,20 @@ opt-level = 1
 # ── Tests d'intégration ──────────────────────────────────────────────────────
 # 1 binaire « isolated » (tests/isolated.rs) regroupe les suites qui ne touchent
 # aucun état global du crate → 1 seul link au lieu de 7.
+[[test]]
+name = "tests_asset_scope"
+path = "tests/tests_asset_scope.rs"
+
+# Génération proxy : état global (PID, jeton d'annulation, état) → binaire dédié.
+# Enregistrement du sous-titre calé : registre global de dossiers → binaire dédié.
+[[test]]
+name = "tests_subtitles_save"
+path = "tests/tests_subtitles_save.rs"
+
+[[test]]
+name = "tests_proxy"
+path = "tests/tests_proxy.rs"
+
 [[test]]
 name = "isolated"
 path = "tests/isolated.rs"

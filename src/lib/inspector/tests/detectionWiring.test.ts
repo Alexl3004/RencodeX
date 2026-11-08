@@ -95,6 +95,22 @@ describe("MenuBar › Détection ▸", () => {
   });
 });
 
+describe("MenuBar › OpenSubtitles ▸", () => {
+  const src = read("/src/ui/MenuBar.svelte");
+  it("sous-menu en ligne : case d'activation, identifiants (saisir / tester), quota, langues, ouvrir la fenêtre", () => {
+    expect(src).toMatch(/sub === "opensubtitles"/);
+    expect(src).toMatch(/openSubtitles\.setEnabledNow/);
+    expect(src).toMatch(/openSubtitles\.testConnection/);
+    expect(src).toMatch(/openSubtitles\.refreshQuota/);
+    expect(src).toMatch(/openSubtitles\.toggleLanguageNow/);
+    expect(src).toMatch(/pick\("settings-opensubtitles", openSubtitlesMenu\.anchors\.credentials\)/);
+    expect(src).toMatch(/pick\("settings-opensubtitles"\)/);
+  });
+  it("jamais de suppression d'identifiants depuis le menu (la confirmation vit dans la fenêtre)", () => {
+    expect(src).not.toMatch(/openSubtitles\.clearCredentials/);
+  });
+});
+
 describe("resolveDetection = seul point d'entrée des scores", () => {
   it("aucun composant ni store (hors mediaKind, resolveDetection et tests) n'appelle scoreAnime / scoreAnimation", () => {
     const offenders = Object.entries(sources)
