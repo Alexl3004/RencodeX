@@ -6,6 +6,7 @@ import {
 } from "../files/sameStructure";
 import { canSetContentKind } from "../files/presetAssign";
 import { filesStore } from "../files/files.store.svelte";
+import { keepSyncDelays, stripSyncDelays } from "../encoding/trackEdits";
 import type { AppFile, FileTrackEdits, StreamInfo } from "../types";
 
 const st = (index: number, codec_type: string, codec_name: string, language: string, extra: Partial<StreamInfo> = {}): StreamInfo =>
@@ -425,5 +426,74 @@ describe("chapitres édités", () => {
     ];
     filesStore.applyCorrectionsToSimilar("e01", undefined, { chapterMode: "exact" });
     expect(filesStore.files[1].custom_chapters).toBeUndefined();
+  });
+});
+
+// ── Décalages de synchro : propres à chaque fichier ─────────────────────────
+
+describe("décalages de synchro (audio_delay_ms / sub_delay_ms)", () => {
+  const withDelays = (): FileTrackEdits => ({
+    edits: {
+      "1": { audio_delay_ms: 600, default: true },
+      "2": { audio_delay_ms: -250 }, // uniquement un décalage : disparaît de la copie
+      "3": { sub_delay_ms: 1500, title: "VF" },
+    },
+    audio_order: [2, 1],
+    sub_order: [],
+  });
+
+  it("stripSyncDelays retire les décalages et garde le reste", () => {
+    const out = stripSyncDelays(withDelays());
+    expect(out.edits).toEqual({ "1": { default: true }, "3": { title: "VF" } });
+    expect(out.audio_order).toEqual([2, 1]);
+  });
+
+  it("stripSyncDelays ne modifie pas l'original", () => {
+    const t = withDelays();
+    stripSyncDelays(t);
+    expect(t.edits["1"].audio_delay_ms).toBe(600);
+  });
+
+  it("keepSyncDelays reporte les décalages de la cible sans toucher aux autres champs", () => {
+    const incoming: FileTrackEdits = { edits: { "1": { default: false } }, audio_order: [], sub_order: [] };
+    const target: FileTrackEdits = { edits: { "1": { audio_delay_ms: 300, title: "x" }, "3": { sub_delay_ms: 80 } }, audio_order: [], sub_order: [] };
+    const out = keepSyncDelays(incoming, target);
+    expect(out.edits["1"]).toEqual({ default: false, audio_delay_ms: 300 });
+    expect(out.edits["3"]).toEqual({ sub_delay_ms: 80 });
+  });
+
+  it("collectCorrections ne relève pas les décalages", () => {
+    const src = emptySources();
+    src.trackEdits = { a: withDelays() };
+    const c = collectCorrections(file("a"), src);
+    expect(c.trackEdits?.edits).toEqual({ "1": { default: true }, "3": { title: "VF" } });
+  });
+
+  it("un fichier qui n'a QUE des décalages n'a rien à recopier", () => {
+    const src = emptySources();
+    src.trackEdits = { a: { edits: { "1": { audio_delay_ms: 600 } }, audio_order: [], sub_order: [] } };
+    const c = collectCorrections(file("a"), src);
+    expect(c).toEqual({});
+    expect(hasCorrections(c)).toBe(false);
+  });
+
+  it("applyCorrectionsToSimilar ne copie pas le décalage de la source et garde celui de la cible", () => {
+    filesStore.clearAll();
+    filesStore.files = [file("e01"), file("e02")];
+    filesStore.setFileTrackEdits("e01", withDelays());
+    filesStore.setFileTrackEdits("e02", {
+      edits: { "1": { audio_delay_ms: 120 } },
+      audio_order: [],
+      sub_order: [],
+    });
+
+    const r = filesStore.applyCorrectionsToSimilar("e01");
+    expect(r.targets).toBe(1);
+    // Cible : réglages de la source (sans ses décalages) + SON décalage d'origine.
+    expect(filesStore.trackEdits["e02"].edits["1"]).toEqual({ default: true, audio_delay_ms: 120 });
+    expect(filesStore.trackEdits["e02"].edits["3"]).toEqual({ title: "VF" });
+    expect(filesStore.trackEdits["e02"].edits["2"]).toBeUndefined();
+    // Source : intacte.
+    expect(filesStore.trackEdits["e01"].edits["1"].audio_delay_ms).toBe(600);
   });
 });

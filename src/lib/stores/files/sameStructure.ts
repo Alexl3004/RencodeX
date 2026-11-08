@@ -9,7 +9,7 @@
 // fichier dont les pistes audio / sous-titres sont les mêmes, aux mêmes index. D'où la « signature ».
 
 import type { AppFile, ChapterInfo, FileTrackEdits, MediaKind, StreamInfo } from "../types";
-import { cloneTrackEdits, isEmptyTrackEdits } from "../encoding/trackEdits";
+import { isEmptyTrackEdits, stripSyncDelays } from "../encoding/trackEdits";
 import { cloneChapters } from "../encoding/chapterEdits";
 
 /** Corrections propres à UN fichier, telles qu'on peut les recopier ailleurs. Champ absent = rien à copier. */
@@ -22,7 +22,7 @@ export interface FileCorrections {
   subOverrides?: Record<string, string>;
   /** Régions forcées des pistes audio (nom de fichier uniquement). */
   regionOverrides?: Record<string, string>;
-  /** Ordre, titres, drapeaux, inclusion, réglages audio par piste. */
+  /** Ordre, titres, drapeaux, inclusion, réglages audio par piste (hors décalages de synchro, propres à chaque fichier). */
   trackEdits?: FileTrackEdits;
   /** Type de contenu corrigé à la main (film / série / animé). */
   contentKind?: MediaKind;
@@ -108,7 +108,9 @@ export function collectCorrections(file: AppFile, src: CorrectionSources): FileC
   if (ro) out.regionOverrides = ro;
 
   const te = src.trackEdits[file.path];
-  if (te && !isEmptyTrackEdits(te)) out.trackEdits = cloneTrackEdits(te);
+  // Les décalages de synchro (audio / sous-titres) restent propres à chaque fichier : non copiés.
+  const copied = te ? stripSyncDelays(te) : null;
+  if (copied && !isEmptyTrackEdits(copied)) out.trackEdits = copied;
 
   if (file.content_kind_override) out.contentKind = file.content_kind_override;
   if (typeof file.animation_override === "boolean") out.animation = file.animation_override;
@@ -131,7 +133,7 @@ export function correctionLabels(c: FileCorrections): string[] {
   if (c.selAudio || c.selSubs) out.push("Pistes audio / sous-titres choisies");
   if (c.audioOverrides || c.subOverrides) out.push("Langues assignées aux pistes indéterminées");
   if (c.regionOverrides) out.push("Régions des pistes audio");
-  if (c.trackEdits) out.push("Ordre, titres, drapeaux et réglages des pistes");
+  if (c.trackEdits) out.push("Ordre, titres, drapeaux et réglages des pistes (sans les décalages de synchro)");
   if (c.contentKind) out.push("Type de contenu");
   if (typeof c.animation === "boolean") out.push("Animation / prise de vue réelle");
   if (c.chapters) out.push("Chapitres (replacés selon la durée de chaque fichier)");

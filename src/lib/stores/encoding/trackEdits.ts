@@ -29,6 +29,38 @@ export function cloneTrackEdits(t: FileTrackEdits | undefined | null): FileTrack
   };
 }
 
+/**
+ * Copie sans les décalages de synchronisation (`audio_delay_ms`, `sub_delay_ms`).
+ * Un calage se règle à l'oreille sur UN fichier : deux épisodes de même structure n'ont pas
+ * forcément le même décalage. Les autres corrections (ordre, titres, drapeaux…) sont conservées ;
+ * une piste qui n'avait que le décalage disparaît de la copie.
+ */
+export function stripSyncDelays(t: FileTrackEdits | undefined | null): FileTrackEdits {
+  const copy = cloneTrackEdits(t);
+  const edits: Record<string, TrackEdit> = {};
+  for (const [k, v] of Object.entries(copy.edits)) {
+    const kept = pruneEdit({ ...v, audio_delay_ms: undefined, sub_delay_ms: undefined });
+    if (kept) edits[k] = kept;
+  }
+  return { ...copy, edits };
+}
+
+/**
+ * Reporte sur `dst` les décalages de synchronisation déjà réglés sur `from` (le fichier cible).
+ * Complément de `stripSyncDelays` : recopier des corrections REMPLACE celles de la cible, mais ses
+ * propres décalages ne doivent pas être perdus au passage.
+ */
+export function keepSyncDelays(dst: FileTrackEdits, from: FileTrackEdits | undefined | null): FileTrackEdits {
+  if (!from) return dst;
+  const edits: Record<string, TrackEdit> = { ...dst.edits };
+  for (const [k, v] of Object.entries(from.edits)) {
+    if (!v.audio_delay_ms && !v.sub_delay_ms) continue;
+    const merged = pruneEdit({ ...(edits[k] ?? {}), audio_delay_ms: v.audio_delay_ms, sub_delay_ms: v.sub_delay_ms });
+    if (merged) edits[k] = merged;
+  }
+  return { ...dst, edits };
+}
+
 const hasField = (e: TrackEdit): boolean =>
   e.title !== undefined ||
   e.default !== undefined ||

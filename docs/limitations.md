@@ -50,6 +50,8 @@
 - **Piste autre que la 1ʳᵉ** : la lecture directe ne sait pas choisir la piste → aperçu par le proxy ffmpeg (3 extraits, voir plus haut).
 - **Raccourcis** : ceux de la modale de calage des sous-titres (Espace, ←/→, Maj+←/→, Ctrl+←/→, Ctrl+Entrée = Appliquer). Ctrl+S est sans effet.
 - Un brouillon fermé par × est conservé le temps de l'application ; « Annuler » ou « Appliquer » le supprime.
+- **Vérification après encodage** : le décalage voulu est attendu par le contrôle de synchronisation (départ et durée de la piste) et par la durée du fichier ; seul l'écart restant est signalé.
+- **« Appliquer aux fichiers de même structure »** ne copie pas les décalages (audio et sous-titres) : un calage se règle à l'oreille, fichier par fichier. Ceux déjà réglés sur les fichiers cibles sont conservés.
 - Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence), pas de calage multi-fichiers.
 
 ## Calage d'un sous-titre interne (« Caler le sous-titre… »)

@@ -375,7 +375,14 @@ fn tracks_check(id: &str, label: &str, expected: u32, actual: u32) -> VerifyChec
     check(id, status, expected.to_string(), actual.to_string(), message)
 }
 
+#[cfg(test)]
 fn duration_check(job: &EncodeJob, out_secs: Option<f64>) -> VerifyCheck {
+    duration_check_with_offset(job, out_secs, 0.0)
+}
+
+/// Comme `duration_check`, mais la durée attendue est allongée de `extra_secs` : une piste audio
+/// décalée vers l'avenir finit plus tard que la vidéo, donc le conteneur dure d'autant plus.
+fn duration_check_with_offset(job: &EncodeJob, out_secs: Option<f64>, extra_secs: f64) -> VerifyCheck {
     let src = job.duration_secs;
     let sane = |v: f64, default: f64| if v.is_finite() && v >= 0.0 { v } else { default };
     let tol_secs = sane(job.verify_duration_tol_secs, 2.0);
@@ -390,6 +397,7 @@ fn duration_check(job: &EncodeJob, out_secs: Option<f64>) -> VerifyCheck {
             "Durée source inconnue : comparaison impossible".into(),
         );
     }
+    let src = src + extra_secs.max(0.0);
     // Tolérance effective : la plus large de « ± N s » et « ± N % de la source ».
     let tol = tol_secs.max(src * tol_pct / 100.0);
     let expected = format!("{} ± {}", fmt_secs(src), fmt_secs(tol));
@@ -460,6 +468,9 @@ pub struct PlannedTrack {
     /// Flags d'attribut imposés (nom de disposition FFmpeg, activé) : `hearing_impaired`,
     /// `visual_impaired`, `comment`, `original`. Absent = la source fait foi.
     pub attrs: Vec<(&'static str, bool)>,
+    /// Décalage de synchronisation voulu (ms, `-itsoffset`), 0 = aucun. Renseigné pour l'audio :
+    /// la vérification de synchro l'attend dans le fichier produit au lieu de le signaler.
+    pub delay_ms: i64,
 }
 
 /// Pistes audio / sous-titres de sortie dans l'ordre voulu, et titre global demandé.
@@ -517,7 +528,15 @@ pub fn plan_from_args(job: &EncodeJob, args: &[String]) -> OutputPlan {
             if k > job.external_subs.len() {
                 if let Some(s) = job.streams.iter().find(|s| s.index == idx) {
                     match s.codec_type.as_str() {
-                        "audio" => plan.audio.push(planned(&s.language)),
+                        "audio" => {
+                            // Même source que `audio_delay_ms` de `ffmpeg_args.rs`.
+                            let delay_ms = job
+                                .track_edits
+                                .get(&s.index.to_string())
+                                .and_then(|e| e.audio_delay_ms)
+                                .unwrap_or(0);
+                            plan.audio.push(PlannedTrack { delay_ms, ..planned(&s.language) });
+                        }
                         "subtitle" => plan.subs.push(planned(&s.language)),
                         _ => {}
                     }
@@ -1053,7 +1072,15 @@ fn sync_tol(limits: (f64, f64), reference: f64) -> f64 {
 /// - Une valeur absente (`N/A`) n'est pas comparée ; aucune valeur mesurable → pas de critère.
 /// - Une piste audio légitimement plus courte (commentaire qui s'arrête avant le générique)
 ///   donne un avertissement, jamais un échec tant que l'écart reste sous `SYNC_DURATION_FAIL`.
+#[cfg(test)]
 fn av_sync_check(p: &ProbeData) -> Option<VerifyCheck> {
+    av_sync_check_with_delays(p, &[])
+}
+
+/// Comme `av_sync_check`, mais tient compte des décalages voulus par l'utilisateur
+/// (`delays_ms[i]` = décalage de la i-ème piste audio de sortie, 0 si absent) : un son calé à
+/// +600 ms doit démarrer 600 ms après la vidéo, ce n'est pas une anomalie.
+fn av_sync_check_with_delays(p: &ProbeData, delays_ms: &[i64]) -> Option<VerifyCheck> {
     let v = p.video_stream.as_ref()?;
     if p.audio_streams.is_empty() {
         return None;
@@ -1077,9 +1104,12 @@ fn av_sync_check(p: &ProbeData) -> Option<VerifyCheck> {
             format!("Audio n°{} ({})", i + 1, a.language)
         };
 
+        let wanted_ms = delays_ms.get(i).copied().unwrap_or(0) as f64;
+
         if let (Some(av), Some(vs)) = (a.start_secs, v.start_secs) {
             measured = true;
-            let off_ms = (av - vs) * 1000.0;
+            // Écart restant une fois le décalage voulu retiré.
+            let off_ms = (av - vs) * 1000.0 - wanted_ms;
             if max_offset_ms.map_or(true, |m| off_ms.abs() > m.abs()) {
                 max_offset_ms = Some(off_ms);
             }
@@ -1102,7 +1132,12 @@ fn av_sync_check(p: &ProbeData) -> Option<VerifyCheck> {
 
         if let (Some(ad), Some(r)) = (a.duration_secs, reference) {
             measured = true;
-            let gap = ad - r;
+            let mut gap = ad - r;
+            // Selon le muxeur, la durée d'un flux décalé inclut ou non le décalage : on retient
+            // l'interprétation la plus proche de la vidéo.
+            if wanted_ms != 0.0 && (gap - wanted_ms / 1000.0).abs() < gap.abs() {
+                gap -= wanted_ms / 1000.0;
+            }
             if max_dur_gap.map_or(true, |m| gap.abs() > m.abs()) {
                 max_dur_gap = Some(gap);
             }
@@ -1229,7 +1264,11 @@ pub fn evaluate(job: &EncodeJob, probe: Result<ProbeData, String>) -> VerifyRepo
                 ));
             }
             let exp = expected_tracks(job);
-            checks.push(duration_check(job, p.duration_secs));
+            // Décalages audio voulus : lus dans la vraie commande FFmpeg (même ordre que les pistes).
+            let plan = output_plan(job);
+            let audio_delays: Vec<i64> = plan.audio.iter().map(|t| t.delay_ms).collect();
+            let extra_secs = audio_delays.iter().copied().max().unwrap_or(0).max(0) as f64 / 1000.0;
+            checks.push(duration_check_with_offset(job, p.duration_secs, extra_secs));
             checks.push(tracks_check("video_tracks", "Vidéo", exp.video, p.video));
             checks.push(tracks_check("audio_tracks", "Audio", exp.audio, p.audio));
             checks.push(tracks_check("subtitle_tracks", "Sous-titres", exp.subtitle, p.subtitle));
@@ -1244,10 +1283,9 @@ pub fn evaluate(job: &EncodeJob, probe: Result<ProbeData, String>) -> VerifyRepo
                 checks.extend(dolby_vision_check(job, v));
                 checks.extend(video_bitrate_check(job, &p, v));
             }
-            checks.extend(av_sync_check(&p));
+            checks.extend(av_sync_check_with_delays(&p, &audio_delays));
 
             // Pistes et métadonnées : ce que le job a demandé, relu dans le fichier produit.
-            let plan = output_plan(job);
             let langs = |t: &[PlannedTrack]| t.iter().map(|x| x.lang.clone()).collect::<Vec<_>>();
             let out_langs = |t: &[TrackProbe]| t.iter().map(out_lang).collect::<Vec<_>>();
             let strict_default = job.container != "mp4";
@@ -2313,6 +2351,66 @@ mod av_sync_tests {
         // Les deux flux démarrent à 1,4 s (MKV issu d'un remux) : aucun décalage entre eux.
         let c = av_sync_check(&probe(Some(1.4), &[(Some(1.4), Some(7200.0))])).unwrap();
         assert_eq!(c.status, VerifyStatus::Ok, "{}", c.message);
+    }
+
+    #[test]
+    fn wanted_audio_delay_is_not_reported() {
+        // Son calé à +600 ms : il démarre 600 ms après la vidéo, c'est voulu.
+        let p = probe(Some(0.0), &[(Some(0.6), Some(7200.0))]);
+        assert_eq!(av_sync_check(&p).unwrap().status, VerifyStatus::Failed, "sans décalage voulu : échec");
+        let c = av_sync_check_with_delays(&p, &[600]).unwrap();
+        assert_eq!(c.status, VerifyStatus::Ok, "{}", c.message);
+        // Une autre piste non décalée reste contrôlée.
+        let p2 = probe(Some(0.0), &[(Some(0.6), Some(7200.0)), (Some(0.9), Some(7200.0))]);
+        let c2 = av_sync_check_with_delays(&p2, &[600, 0]).unwrap();
+        assert_eq!(c2.status, VerifyStatus::Failed, "{}", c2.message);
+    }
+
+    #[test]
+    fn residual_error_after_wanted_delay_is_still_reported() {
+        // +600 ms voulus mais +900 ms mesurés : 300 ms d'écart restant → avertissement.
+        let p = probe(Some(0.0), &[(Some(0.9), Some(7200.0))]);
+        let c = av_sync_check_with_delays(&p, &[600]).unwrap();
+        assert_eq!(c.status, VerifyStatus::Warning, "{}", c.message);
+    }
+
+    #[test]
+    fn negative_wanted_delay_is_not_reported() {
+        let p = probe(Some(0.0), &[(Some(-0.8), Some(7200.0))]);
+        let c = av_sync_check_with_delays(&p, &[-800]).unwrap();
+        assert_eq!(c.status, VerifyStatus::Ok, "{}", c.message);
+    }
+
+    #[test]
+    fn wanted_delay_may_lengthen_the_audio_duration() {
+        // Audio retardé de 100 s, durée de flux mesurée +100 s (au-delà de la tolérance de 36 s) :
+        // sans le décalage voulu c'est un avertissement, avec il est attendu.
+        let p = probe(Some(0.0), &[(Some(100.0), Some(7300.0))]);
+        assert_ne!(av_sync_check(&p).unwrap().status, VerifyStatus::Ok);
+        let c = av_sync_check_with_delays(&p, &[100_000]).unwrap();
+        assert_eq!(c.status, VerifyStatus::Ok, "{}", c.message);
+    }
+
+    #[test]
+    fn plan_carries_the_wanted_audio_delay() {
+        let mut j = job();
+        let first_audio = j.streams.iter().find(|s| s.codec_type == "audio").unwrap().index;
+        j.audio_langs = j.streams.iter().filter(|s| s.codec_type == "audio").map(|s| normalize_lang(&s.language)).collect();
+        let e = j.track_edits.entry(first_audio.to_string()).or_default();
+        e.audio_delay_ms = Some(750);
+        e.included = Some(true);
+        let plan = output_plan(&j);
+        assert!(plan.audio.iter().any(|t| t.delay_ms == 750), "{:?}", plan.audio);
+    }
+
+    #[test]
+    fn container_duration_accounts_for_a_delayed_audio_track() {
+        let mut j = job();
+        j.duration_secs = 7200.0;
+        j.verify_duration_tol_secs = 2.0;
+        j.verify_duration_tol_pct = 0.0;
+        assert_eq!(duration_check(&j, Some(7205.0)).status, VerifyStatus::Failed);
+        assert_eq!(duration_check_with_offset(&j, Some(7205.0), 5.0).status, VerifyStatus::Ok);
     }
 
     #[test]
