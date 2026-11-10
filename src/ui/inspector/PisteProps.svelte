@@ -101,7 +101,7 @@
   </header>
 
   <div class="block">
-    <h4 class="bt">Identité</h4>
+    <h4 class="bt section-title">Identité</h4>
     {#if editors}
       <div class="grid2">
         <div class="f">
@@ -143,7 +143,7 @@
     {@const isSub = track.kind === "subtitle"}
     {@const open = isSub ? onSyncSub : onSyncAudio}
     <div class="block">
-      <h4 class="bt">Synchronisation</h4>
+      <h4 class="bt section-title">Synchronisation</h4>
       <div class="sync">
         <div class="sync-val">
           <span class="fl">{isSub ? "Décalage du sous-titre" : "Décalage audio"}</span>
@@ -165,7 +165,7 @@
 
   {#if flags.length > 0}
     <div class="block">
-      <h4 class="bt" id={`piste-${track.index}-flags`}>Indicateurs</h4>
+      <h4 class="bt section-title" id={`piste-${track.index}-flags`}>Indicateurs</h4>
       <div class="tiles" role="group" aria-labelledby={`piste-${track.index}-flags`}>
         {#each flags as flag (flag)}
           {@const def = flagDef(flag)}
@@ -207,8 +207,7 @@
 
   .block { display: flex; flex-direction: column; gap: var(--sp-2); }
   .bt {
-    margin: 0; padding-bottom: 2px; font-size: var(--fs-2xs, var(--fs-xs)); font-weight: 600; letter-spacing: 0.02em;
-    color: var(--color-subtext2); border-bottom: 1px solid var(--row-line, var(--color-border));
+    padding-bottom: 2px; border-bottom: 1px solid var(--row-line, var(--color-border));
   }
   .fl { font-size: var(--fs-xs); color: var(--color-subtext); }
   .grid2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); }

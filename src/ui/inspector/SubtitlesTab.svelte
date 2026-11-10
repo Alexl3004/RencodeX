@@ -166,7 +166,7 @@
 
       <!-- 5. Filtres -->
       {#if view.showFilters}
-        <div class="asec">Filtres</div>
+        <div class="asec section-title">Filtres</div>
         <div class="arow">
           <span class="alabel">Langue</span>
           <Segmented
@@ -188,7 +188,7 @@
 
       <!-- 6. Résultats -->
       {#if view.showResults}
-        <div class="asec">Résultats ({shown.length}{shown.length !== all.length ? ` sur ${all.length}` : ""})</div>
+        <div class="asec section-title">Résultats ({shown.length}{shown.length !== all.length ? ` sur ${all.length}` : ""})</div>
         <ul class="results" aria-label="Résultats OpenSubtitles">
           {#each shown as r (r.file_id)}
             {@const dl = search.downloads[r.file_id]}
@@ -264,7 +264,6 @@
   .status--warn { color: var(--color-warning); }
   .asec {
     padding: var(--sp-4) var(--sp-5) var(--sp-2);
-    font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; color: var(--color-subtext2);
     border-bottom: 1px solid var(--color-border);
   }
   .arow { display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0; padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }

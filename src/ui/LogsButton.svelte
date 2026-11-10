@@ -44,15 +44,13 @@
     min-height: 28px;
     padding: 0 10px;
     border-color: transparent;
-    border-radius: var(--r-card);
+    border-radius: var(--r-ctl);
     font-size: var(--fs-sm);
     color: var(--color-subtext);
   }
-  :global(.logs-btn:hover),
-  :global(.logs-btn[aria-pressed="true"]) {
-    background: color-mix(in srgb, var(--color-text) 8%, transparent);
-    color: var(--color-text);
-  }
+  /* Survol et état ouvert : les voiles communs (--hover-veil / --pressed-veil), comme les autres boutons bascule. */
+  :global(.logs-btn:hover) { background: var(--hover-veil); color: var(--color-text); }
+  :global(.logs-btn[aria-pressed="true"]) { background: var(--pressed-veil); color: var(--color-text); }
   /* Barre d'état : plat, pleine hauteur, sans arrondi ; double classe = prioritaire sur .logs-btn. */
   :global(.logs-btn.logs-btn--compact) {
     height: 100%;

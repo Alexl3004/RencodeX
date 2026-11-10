@@ -257,7 +257,7 @@
 {/snippet}
 
 {#snippet tmdbSection(head: boolean = true)}
-  {#if head}<div class="asec">Titre &amp; ID TMDB</div>{/if}
+  {#if head}<div class="asec section-title">Titre &amp; ID TMDB</div>{/if}
   <div class="arow" title={sourceHint}>
     <span class="alabel">Titre</span>
     <Segmented
@@ -337,10 +337,10 @@
     </div>
     {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
     {#if size}
-      <div class="asec">{single.status === "done" ? "Taille obtenue" : "Taille estimée"}</div>
+      <div class="asec section-title">{single.status === "done" ? "Taille obtenue" : "Taille estimée"}</div>
       <ColsGrid from="md">{@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}</ColsGrid>
     {:else if single.status !== "ready"}
-      <div class="asec">Taille</div>
+      <div class="asec section-title">Taille</div>
       {@render row("Source", formatSize(single.size_mb))}
     {/if}
 
@@ -370,7 +370,7 @@
 {:else if multi}
   <div class="flex flex-col">
     <!-- Résumé du lot -->
-    <div class="asec">Lot</div>
+    <div class="asec section-title">Lot</div>
     <ColsGrid from="md">
     {@render row(
       "Fichiers",
@@ -401,14 +401,14 @@
 
     <!-- Alertes du lot -->
     {#if multiAlerts.length > 0}
-      <div class="asec">Alertes</div>
+      <div class="asec section-title">Alertes</div>
       <div class="alerts">
         {#each multiAlerts as a (a.id)}{@render alertLine(a)}{/each}
       </div>
     {/if}
 
     <!-- Tableau des renommages -->
-    <div class="asec asec--bar">
+    <div class="asec asec--bar section-title">
       <span>Renommages</span>
       <Button size="sm" variant="secondary" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
         {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
@@ -452,7 +452,7 @@
     {@render row("Source", "—")}
     {@render row("Sortie", "—")}
     {@render row("Dossier", "—")}
-    <div class="asec">Taille estimée</div>
+    <div class="asec section-title">Taille estimée</div>
     {@render row("Source", "—")}
     {@render row("Sortie", "—")}
     {@render row("Durée", "—")}
@@ -478,7 +478,6 @@
   .alabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
   .asec {
     padding: var(--sp-4) var(--sp-5) var(--sp-2);
-    font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; color: var(--color-subtext2);
     border-bottom: 1px solid var(--color-border);
   }
   .asec--bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); border-top: 1px solid var(--color-border); margin-top: var(--sp-3); }

@@ -1329,7 +1329,7 @@
   .grp-wrap {
     position: sticky; top: 0; z-index: 2; box-sizing: border-box;
     height: var(--grp-h, calc(var(--ctl-h-md) + 2px));
-    background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+    background: var(--sub-head-bg); border-bottom: 1px solid var(--color-border);  /* un cran sous l'en-tête de colonnes */
   }
   .grp-wrap :global(.btn.grp-head) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-3);
@@ -1351,6 +1351,8 @@
   .sel-group { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
   .sel-hidden { padding: 0 var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
   /* ── Drop overlay ─────────────────────────────────────────────────────── */
+  /* Glisser-déposer : la liste s'estompe sous un voile du fond de contenu, cerné d'un contour d'accent net (2 px, au bord
+     de la zone). Ni flou ni pointillés ; un seul fondu court, qui répond au geste. */
   .drop-overlay {
     position: absolute;
     inset: 0;
@@ -1358,35 +1360,23 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
-    backdrop-filter: blur(2px);
+    background: color-mix(in srgb, var(--color-layer-0) 88%, transparent);
     pointer-events: none;
-    outline: 2px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
-    outline-offset: -8px;
-    animation: drop-in calc(0.16s * var(--motion-scale, 1)) ease-out backwards;
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+    animation: drop-in calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
   }
   @keyframes drop-in { from { opacity: 0; } to { opacity: 1; } }
   .drop-overlay-inner {
-    animation: drop-inner-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-3);
+    max-width: 420px;
+    padding: 0 var(--sp-6);
+    text-align: center;
   }
-  @keyframes drop-inner-in { from { opacity: 0; } to { opacity: 1; } }
-  .drop-label {
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-md);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--color-accent);
-  }
-  .drop-hint {
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    opacity: 0.7;
-    letter-spacing: 0.06em;
-  }
+  .drop-overlay-inner :global(.drop-icon) { width: 24px; height: 24px; color: var(--color-accent); }
+  .drop-label { font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .drop-hint { font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 </style>

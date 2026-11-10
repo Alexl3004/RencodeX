@@ -121,7 +121,7 @@
   {@const open = !!expanded[key]}
   {@const hidden = hiddenTrackCount(g)}
   <div class="tg">
-    <h3 class="tg-h">
+    <h3 class="tg-h section-title">
       {g.label}{#if !isGhost && g.lines.length > 0}<span class="tg-n">{g.lines.length}</span>{/if}
     </h3>
     {#if g.lines.length === 0}
@@ -179,10 +179,10 @@
     {#if single && tracks}
       {#if encodingFile}
         <EncodingProgress file={encodingFile} />
-        <h3 class="m-0 px-3 pt-2 pb-1 text-meta font-semibold uppercase tracking-wide text-subtext2">Fichier source</h3>
+        <h3 class="section-title px-3 pt-2 pb-1">Fichier source</h3>
       {:else if reportFile}
         <ResultReport file={reportFile} />
-        <h3 class="m-0 px-3 pt-1 pb-1 text-meta font-semibold uppercase tracking-wide text-subtext2">Fichier source</h3>
+        <h3 class="section-title px-3 pt-1 pb-1">Fichier source</h3>
       {/if}
       <!-- 1. Aperçu : Durée, Taille, Conteneur / Vidéo, Audio, Débit (3 colonnes ; 1 sous 480 px) -->
       <VerdictStrip columns={3} items={buildOverview(single, tracks)} />
@@ -307,7 +307,6 @@
   .tg { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
   .tg-h {
     display: flex; align-items: baseline; gap: var(--sp-3); margin: 0;
-    font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--color-subtext);
   }
   .tg-n { font-weight: 400; color: var(--color-subtext2); }
   .tg-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }

@@ -334,6 +334,9 @@ a[href] { cursor: pointer; }
   font-weight: 600;
   color: var(--color-subtext);
 }
+/* Titre de section dans un panneau (inspecteur, rapports) : UNE recette, casse normale, sans espacement de lettres ni
+   majuscules. La couleur atténuée et le semibold suffisent à le distinguer des valeurs. */
+.section-title { margin: 0; font-size: var(--fs-xs); font-weight: 600; line-height: 1.3; letter-spacing: normal; text-transform: none; color: var(--color-subtext); }
 
 /* ── Accent en texte ──────────────────────────────────────────────────
    `--color-accent` seul tombe sous 4,5:1 sur --color-layer-0 pour certains accents choisis à la main (les trois thèmes intégrés passent 4,5:1 : colorContrast.test.ts) :

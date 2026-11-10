@@ -260,7 +260,7 @@
   {#if header.kind === "ghost"}
     <div class="act-bar" inert aria-hidden="true">
       <Select size="sm" class="act-select" options={[{ value: "", label: "—" }]} value="" disabled aria-hidden="true" tabindex={-1} />
-      <Button size="sm" variant="primary" disabled>Voir la commande</Button>
+      <Button size="sm" variant="secondary" disabled>Voir la commande</Button>
     </div>
   {:else if headerFile && empty === null}
     <div class="act-bar">
@@ -275,7 +275,7 @@
         onchange={onActionPreset}
         options={[{ value: DEFAULT_PRESET, label: `Par défaut (${globalPresetLabel})` }, ...allPresets.map((p) => ({ value: p.id, label: p.label }))]}
       />
-      <Button size="sm" variant="primary" onclick={() => inspector.setActiveTab("commande")}>Voir la commande</Button>
+      <Button size="sm" variant="secondary" onclick={() => inspector.setActiveTab("commande")}>Voir la commande</Button>
     </div>
   {/if}
 </aside>

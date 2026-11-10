@@ -16,7 +16,7 @@
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Check, Copy, FolderInput, FolderOpen, RotateCcw, SlidersHorizontal, Trash2 } from "@lucide/svelte";
+  import { Check, Circle, CircleCheck, CircleX, Copy, FolderInput, FolderOpen, RotateCcw, SlidersHorizontal, Trash2, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button, EmptyState, Field, Select } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
@@ -236,12 +236,19 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+<!-- Verdict : icône de couleur sémantique devant le libellé (pas de fond teinté). -->
+{#snippet statusIcon(s: "ok" | "warning" | "failed")}
+  {#if s === "ok"}<CircleCheck class="ico hero-icon hero-icon--ok" aria-hidden="true" />
+  {:else if s === "warning"}<TriangleAlert class="ico hero-icon hero-icon--warning" aria-hidden="true" />
+  {:else}<CircleX class="ico hero-icon hero-icon--failed" aria-hidden="true" />{/if}
+{/snippet}
+
 {#if ghost}
   <!-- Même structure que le mono : bandeau · verdict · critères · actions. Rien d'actif. -->
   <div class="flex flex-col">
     <div class="vpad">
       <div class="hero hero--ok">
-        <span class="hero-icon" aria-hidden="true">—</span>
+        <Circle class="ico hero-icon" aria-hidden="true" />
         <span class="hero-text"><strong>—</strong></span>
         <span class="flex items-center gap-1">
           <Badge pill tone="muted">✓ —</Badge>
@@ -282,7 +289,7 @@
       <!-- 1. Statut du lot -->
       <div class="vpad">
         <div class="hero hero--{batchStatus}">
-          <span class="hero-icon" aria-hidden="true">{VERIFY_STATUS_ICON[batchStatus]}</span>
+          {@render statusIcon(batchStatus)}
           <span class="hero-text"><strong>{VERIFY_STATUS_LABEL[batchStatus]}</strong><span>{batchHeadline}</span></span>
           <span class="flex items-center gap-1" role="group" aria-label="Répartition des fichiers">
             <Badge pill tone="success" title="Fichiers OK">✓ {counts.ok}</Badge>
@@ -339,7 +346,7 @@
     <!-- 1. Statut -->
     <div class="vpad">
     <div class="hero hero--{status}">
-      <span class="hero-icon" aria-hidden="true">{VERIFY_STATUS_ICON[status]}</span>
+      {@render statusIcon(status)}
       <span class="hero-text"><strong>{VERIFY_STATUS_LABEL[status]}</strong><span>{headline}</span></span>
       <span class="flex items-center gap-1" role="group" aria-label="Répartition des critères">
         <Badge pill tone="success" title="Critères OK">✓ {criteria.tally.ok}</Badge>
@@ -489,45 +496,44 @@
 <style>
   .vpad { padding: var(--sp-3) var(--sp-5) 0; }
   .vgap { height: var(--sp-3); }
-  .vnote { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .vnote--warn { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-warning) 8%, transparent); }
-  .hero { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius-sm); border: 1px solid transparent; flex-wrap: wrap; }
-  .hero--ok      { background: color-mix(in srgb, var(--color-success) 9%, transparent); border-color: color-mix(in srgb, var(--color-success) 26%, transparent); }
-  .hero--warning { background: color-mix(in srgb, var(--color-warning) 10%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
-  .hero--failed  { background: color-mix(in srgb, var(--color-danger) 9%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 26%, transparent); }
-  .hero-icon { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 700; flex-shrink: 0; }
-  .hero--ok .hero-icon      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 18%, transparent); }
-  .hero--warning .hero-icon { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 18%, transparent); }
-  .hero--failed .hero-icon  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 18%, transparent); }
-  .hero-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; flex: 1; min-width: 6rem; }
-  .hero-text strong { font-size: var(--fs-xs); color: var(--color-text); }
-  .hero-text span { font-size: var(--fs-2xs); color: var(--color-subtext); }
+  /* Notes sous le verdict : texte simple ; seule l'alerte se colore (pas de cadre ni de fond teinté). */
+  .vnote { font-size: var(--fs-xs); line-height: 1.4; color: var(--color-subtext); }
+  .vnote--warn { color: var(--color-warning); }
+  /* Verdict : une ligne de texte — icône de couleur sémantique, libellé, phrase de synthèse, répartition à droite. */
+  .hero { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; }
+  .hero :global(.hero-icon) { color: var(--color-subtext); }
+  .hero :global(.hero-icon--ok) { color: var(--color-success); }
+  .hero :global(.hero-icon--warning) { color: var(--color-warning); }
+  .hero :global(.hero-icon--failed) { color: var(--color-danger); }
+  .hero-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-3); flex: 1; min-width: 6rem; }
+  .hero-text strong { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .hero-text span { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
-  .box--fix { border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface)); }
+  /* Groupe d'action (ré-encoder, confirmer) : un cran de couche, sans bordure ni teinte d'accent. */
+  .box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-ctl); background: var(--color-layer-1); }
   .confirm-q { flex: 1 1 100%; margin: 0; font-size: var(--fs-xs); color: var(--color-text); }
   .fix-head { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: var(--fs-xs); color: var(--color-text); }
   .fix-why { font-size: var(--fs-2xs); color: var(--color-subtext); }
-  /* subtext (et non subtext2) : le fond de .box--fix est plus clair que --color-surface → subtext2 y tombe sous 4,5:1. */
+  /* subtext (et non subtext2) : sur le fond de .box (couche 1), subtext2 serait trop près de 4,5:1. */
   .fix-note { flex: 1 1 100%; margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext); }
 
-  .picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding-top: 5px; border-top: 1px dashed var(--color-border); }
+  .picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding-top: var(--sp-3); border-top: 1px solid var(--row-line); }
   .picker-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 10rem; }
   .picker-f--crf { flex: 0 0 auto; }
-  .picker-k { font-size: var(--fs-2xs); color: var(--color-subtext); text-transform: uppercase; letter-spacing: 0.05em; }
-  .picker-hint { text-transform: none; letter-spacing: 0; }
+  .picker-k { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .picker-hint { color: var(--color-subtext2); }
   /* Inspecteur > 520 px : CRF, préréglage et bouton tiennent sur une seule ligne (2 colonnes + action) ; en dessous, ils passent à la ligne. */
   @container inspector (min-width: 521px) {
     .picker { flex-wrap: nowrap; }
   }
 
-  .sub { padding: 2px var(--sp-4); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); background: color-mix(in srgb, var(--color-border) 30%, transparent); border-top: 1px solid var(--row-line); }
+  .sub { padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); background: var(--sub-head-bg); border-top: 1px solid var(--row-line); }
   .sub:first-child { border-top: none; }
 
   /* Ligne de fichier (multi) : pastille de statut + nom / synthèse. Un filet fin entre les lignes, comme KvRow. */
   :global(.frow) { height: auto; width: 100%; justify-content: flex-start; gap: var(--sp-3); border-radius: 0; padding: 3px var(--sp-4); }
   :global(.frow + .frow) { border-top: 1px solid var(--row-line); }
-  .flead { width: 1.1em; flex-shrink: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 700; text-align: center; }
+  .flead { width: 1.1em; flex-shrink: 0; font-size: var(--fs-xs); font-weight: 600; text-align: center; }
   .flead--ok      { color: var(--color-success); }
   .flead--warning { color: var(--color-warning); }
   .flead--failed  { color: var(--color-danger); }
