@@ -1227,7 +1227,7 @@
                 title={item.collapsed ? "Déplier le groupe" : "Replier le groupe"}
                 onclick={() => toggleGroup(item.group.key)}
               >
-                {#if item.collapsed}<ChevronRight class="w-3 h-3" />{:else}<ChevronDown class="w-3 h-3" />{/if}
+                {#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}
                 <span class="grp-label" title={item.group.label}>{item.group.label}</span>
                 <span class="grp-meta">{groupCountLabel(item.group.files.length)} · {formatSize(item.group.totalSizeMb)}</span>
               </Button>

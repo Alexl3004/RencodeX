@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Note, SettingGroup, Switch } from "#components/base";
+  import { Button, Note, Select, SettingGroup, Switch } from "#components/base";
   import { tick } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, X } from "@lucide/svelte";
@@ -148,7 +148,7 @@
                 ondragstart={() => (dragFrom = i)}
                 ondragend={() => { dragFrom = null; dragOver = null; }}
                 onkeydown={(e) => onGripKey(e, i, rule.id)}
-              ><GripVertical size={14} /></span>
+              ><GripVertical class="ico-sm" /></span>
               <span class="rank" aria-hidden="true">{i + 1}</span>
               <Switch checked={rule.enabled} label="Activer la règle {i + 1}" onchange={(v) => patch(rule.id, { enabled: v })} />
             </span>
@@ -158,55 +158,53 @@
                 {#each rule.conditions as cond, ci (ci)}
                   <span class="cond">
                     <span class="word">{ci === 0 ? "Si" : "et"}</span>
-                    <select
-                      class="ctl-input ctl-input--sm sel"
+                    <Select
+                      size="sm"
+                      class="min-w-0"
                       value={cond.kind}
                       title={KIND_HINTS[cond.kind]}
-                      onchange={(e) => changeKind(rule, ci, e.currentTarget.value as AutoRuleKind)}
+                      onchange={(v) => changeKind(rule, ci, v)}
                       aria-label="Critère"
-                    >
-                      {#each kindsFor(rule, ci) as k (k)}
-                        <option value={k}>{KIND_LABELS[k]}</option>
-                      {/each}
-                    </select>
-                    <select
-                      class="ctl-input ctl-input--sm sel"
+                      options={kindsFor(rule, ci).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+                    />
+                    <Select
+                      size="sm"
+                      class="min-w-0"
                       value={shownValue(cond)}
-                      onchange={(e) => patchCond(rule, ci, { value: e.currentTarget.value })}
+                      onchange={(v) => patchCond(rule, ci, { value: v })}
                       aria-label="Valeur"
-                    >
-                      {#if !knownValue(cond)}<option value={cond.value}>{cond.value}</option>{/if}
-                      {#each valueOptions(cond.kind) as o (o.value)}
-                        <option value={o.value}>{o.label}</option>
-                      {/each}
-                    </select>
+                      options={[
+                        ...(knownValue(cond) ? [] : [{ value: cond.value, label: cond.value }]),
+                        ...valueOptions(cond.kind).map((o) => ({ value: o.value, label: o.label })),
+                      ]}
+                    />
                     {#if rule.conditions.length > 1}
                       <Button variant="ghost" size="sm" onclick={() => removeCond(rule, ci)}
-                        aria-label="Retirer cette condition" title="Retirer la condition"><X size={12} /></Button>
+                        aria-label="Retirer cette condition" title="Retirer la condition"><X class="ico" /></Button>
                     {/if}
                   </span>
                 {/each}
                 {#if canAddCond(rule)}
                   <Button variant="ghost" size="sm" onclick={() => addCond(rule)} title="Exiger aussi un autre critère">
-                    <Plus size={11} /> critère
+                    <Plus class="ico" /> critère
                   </Button>
                 {/if}
               </div>
 
               <div class="target">
                 <span class="arrow" aria-hidden="true">→</span>
-                <select
-                  class="ctl-input ctl-input--sm sel sel--preset"
+                <Select
+                  size="sm"
+                  class="min-w-0 flex-1"
                   value={rule.presetId}
-                  aria-invalid={missing || undefined}
-                  onchange={(e) => patch(rule.id, { presetId: e.currentTarget.value })}
+                  invalid={missing}
+                  onchange={(v) => patch(rule.id, { presetId: v })}
                   aria-label="Préréglage à attribuer"
-                >
-                  {#if missing}<option value={rule.presetId}>⚠ Préréglage introuvable</option>{/if}
-                  {#each presets as p (p.id)}
-                    <option value={p.id}>{p.label}</option>
-                  {/each}
-                </select>
+                  options={[
+                    ...(missing ? [{ value: rule.presetId, label: "⚠ Préréglage introuvable" }] : []),
+                    ...presets.map((p) => ({ value: p.id, label: p.label })),
+                  ]}
+                />
               </div>
             </div>
 
@@ -219,7 +217,7 @@
                 aria-label="Descendre la règle {i + 1}" title="Descendre (priorité plus basse)"><ArrowDown class="ico-sm" /></Button>
             </span>
             <Button variant="ghost" size="sm" onclick={() => remove(rule.id)}
-              aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 size={13} /></Button>
+              aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 class="ico" /></Button>
           </div>
 
           {#if missing}
@@ -234,7 +232,7 @@
 
   <div class="foot">
     <Button variant="primary" disabled={presets.length === 0} onclick={add}>
-      <Plus size={12} /> Ajouter une règle
+      <Plus class="ico" /> Ajouter une règle
     </Button>
     {#if rules.length > 0}<span class="count">{rules.length} règle{rules.length > 1 ? "s" : ""}</span>{/if}
 
@@ -278,8 +276,6 @@
   .word { min-width: 12px; font-size: var(--fs-xs); color: var(--color-subtext2); }
   .target { display: flex; align-items: center; gap: 6px; flex: 1 1 170px; min-width: 0; }
   .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
-  .sel { min-width: 0; max-width: 100%; color-scheme: dark; text-overflow: ellipsis; }
-  .sel--preset { flex: 1 1 0; }
 
   .rule-note { padding: 0 10px 7px 38px; }
 

@@ -281,7 +281,7 @@
           class:modal-icon--success={tone === "success"}
           class:modal-icon--danger={tone === "danger"}
           class:modal-icon--warn={tone === "warn"}
-          aria-hidden="true"><Icon class="w-3.5 h-3.5" /></span>
+          aria-hidden="true"><Icon class="ico-sm" /></span>
       {/if}
       <span id="modal-title-{id}" class="modal-title">
         {#if crumb}<!-- style-allow : segment de titre cliquable, pas un bouton de commande --><button type="button" class="modal-crumb" title={crumb.label} onclick={crumb.onclick}>{crumb.head}</button><span class="modal-crumb-sep" aria-hidden="true">›</span>{crumb.rest}{:else}{title}{/if}
@@ -290,7 +290,7 @@
     </div>
     {@render headerActions?.()}
     <button type="button" class="modal-close" onclick={requestClose} disabled={busy} aria-label="Fermer"><!-- style-allow : × Windows 11 propre à la barre de titre (rouge au survol) -->
-      <X class="w-3.5 h-3.5" />
+      <X class="ico-sm" />
     </button>
   </div>
 

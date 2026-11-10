@@ -50,14 +50,12 @@
     audioSummary,
   } from "#lib/stores/encoding/progressView";
   import {
-    ArrowRight,
     Pause,
     Play,
     RotateCcw,
     SkipForward,
     X,
     CircleCheck,
-    Clock,
     ListChecks,
     ListX,
     PanelRightOpen,
@@ -315,12 +313,10 @@
         {/if}
         <span class="spacer"></span>
         <span class="item" title="Temps restant pour toute la file">
-          <Clock class="ico-sm muted" aria-hidden="true" />
-          <span class="opt-wide">reste</span> <b>{remaining}</b>
+          <span class="lbl">reste</span> <b>{remaining}</b>
         </span>
         <span class="sep" aria-hidden="true"></span>
         <span class="item" title="Vitesse moyenne">
-          <Zap class="ico-sm muted" aria-hidden="true" />
           <b>{#if speedKnown}<Num value={p.speed} decimals={1} suffix="x" />{:else}—{/if}</b>
         </span>
       {:else}
@@ -366,8 +362,7 @@
       </span>
       <span class="sep" aria-hidden="true"></span>
       <span class="item" title="Durée totale">
-        <Clock class="ico-sm muted" aria-hidden="true" />
-        <b>{formatTime(s.total_secs)}</b>
+        <span class="lbl">durée</span> <b>{formatTime(s.total_secs)}</b>
       </span>
 
     {:else}
@@ -382,15 +377,14 @@
           <b><Num value={agg.count} /></b> fichier{agg.count > 1 ? "s" : ""} ·
           <b>{formatSize(agg.totalMb)}</b>
           {#if est?.sizeUnchanged}
-            <span title={est.sizeTitle} class="item-est item-est--same"><ArrowRight class="ico-sm muted" aria-hidden="true" /> taille inchangée</span>
+            <span title={est.sizeTitle} class="item-est item-est--same"><span class="lbl" aria-hidden="true">→</span> taille inchangée</span>
           {:else if est?.sizeLabel}
-            <span title={est.sizeTitle} class="item-est"><ArrowRight class="ico-sm muted" aria-hidden="true" /> <b>{est.sizeLabel}</b></span>
+            <span title={est.sizeTitle} class="item-est"><span class="lbl" aria-hidden="true">→</span> <b>{est.sizeLabel}</b></span>
           {/if}
         </span>
         {#if est?.timeLabel}
           <span class="item" title={est.timeTitle}>
-            <Clock class="ico-sm muted" aria-hidden="true" />
-            <b>{est.timeLabel}</b>
+            <span class="lbl">durée</span> <b>{est.timeLabel}</b>
           </span>
         {:else if est}
           <span class="item dim opt-xwide" title={est.timeTitle}>durée estimée dès 3 fichiers encodés</span>
@@ -434,7 +428,7 @@
         title={`Réglages d'encodage — ouvrir l'onglet Encodage\n${settingsLines.join("\n")}`}
         aria-label="Réglages d'encodage : {settingsLines.join(', ')}. Ouvrir l'onglet Encodage"
       >
-        <PresetIcon class="ico-sm accent" aria-hidden="true" />
+        <PresetIcon class="ico-sm" aria-hidden="true" />
         <span class="preset-val">{presetVal}</span>
       </Button>
     {:else if mode === "extracting"}
@@ -603,15 +597,13 @@
   .lbl { font-weight: 400; color: var(--color-subtext); }
   .hint { color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; }
   .item { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-  .item.dim { opacity: 0.55; }
+  .item.dim { color: var(--color-subtext2); }  /* sans opacité : le contraste reste ≥ 4,5:1 */
   .item-est { display: inline-flex; align-items: center; gap: 4px; }
   .item-est--same { color: var(--color-subtext); }
-  .item b { font-weight: 600; color: var(--color-text); }
+  /* Hiérarchie : seul l'état (.state) est en 600 ; les valeurs sont en texte clair, les libellés atténués (.lbl). */
+  .item b { font-weight: 400; color: var(--color-text); }
   .gain { color: var(--color-success) !important; }
-  .tag {
-    font-weight: 600; color: var(--color-text); background: var(--color-muted);
-    border-radius: var(--r-ctl); padding: 1px 6px; margin-right: 2px;
-  }
+  .tag { color: var(--color-subtext); margin-right: 2px; }
   .filename { color: var(--color-text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
   :global(.sb .ico) { width: 14px; height: 14px; flex-shrink: 0; }

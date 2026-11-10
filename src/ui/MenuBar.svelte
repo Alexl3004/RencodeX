@@ -996,18 +996,18 @@
               <MenuSeparator />
             {:else}
               <MenuItem checked={p.active} reserve={PIcon ? undefined : "icon"} disabled={encoder.encoding} onclick={() => pickPreset(p.id)}>
-                {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}
+                {#if PIcon}<PIcon class="ico-sm shrink-0" />{/if}
                 <span class="preset-label">{p.label}</span>
               </MenuItem>
             {/if}
           {/each}
           <MenuSeparator />
           <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
-            <Plus class="w-3.5 h-3.5 shrink-0" />
+            <Plus class="ico-sm shrink-0" />
             <span class="preset-label">Créer un preset…</span>
           </MenuItem>
           <MenuItem reserve="check" aria-disabled={transfer.busy} onclick={importPreset}>
-            <Download class="w-3.5 h-3.5 shrink-0" />
+            <Download class="ico-sm shrink-0" />
             <span class="preset-label">Importer un preset…</span>
           </MenuItem>
           <MenuSeparator />

@@ -93,7 +93,7 @@
             if (typeof selected === "string" && selected) onBrowse(selected);
           }}
         >
-          <FolderInput class="w-3.5 h-3.5" />
+          <FolderInput class="ico" />
         </Button>
       </div>
       {#snippet below()}
@@ -104,17 +104,17 @@
             <!-- pas encore vérifié -->
           {:else if !ffmpegCheck.exists}
             <span class="ffmpeg-status--error">
-              <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
               Binaire introuvable — l'encodage échouera
             </span>
           {:else if !ffmpegCheck.executable}
             <span class="ffmpeg-status--error">
-              <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
               Fichier présent mais non exécutable
             </span>
           {:else}
             <span class="ffmpeg-status--ok">
-              <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <CircleCheck class="ico-sm shrink-0" aria-hidden="true" />
               Binaire valide
             </span>
           {/if}
@@ -127,7 +127,7 @@
 
     <SettingRow title="Détecter ou télécharger FFmpeg">
       <Button variant="secondary" onclick={() => ffmpegSetup.open()}>
-        <Download class="w-3.5 h-3.5" aria-hidden="true" /> Détecter ou télécharger FFmpeg…
+        <Download class="ico" aria-hidden="true" /> Détecter ou télécharger FFmpeg…
       </Button>
     </SettingRow>
   </SettingGroup>
@@ -144,7 +144,7 @@
           {#if encTesting === enc.codec}
             <Loader size={10} /> Test en cours…
           {:else}
-            <Cpu class="w-3.5 h-3.5" aria-hidden="true" /> Tester {enc.label}
+            <Cpu class="ico" aria-hidden="true" /> Tester {enc.label}
           {/if}
         </Button>
       {/each}
@@ -156,19 +156,19 @@
               {@const err = encErrors[enc.codec]}
               {#if res?.ok}
                 <span class="ffmpeg-status--ok">
-                  <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <CircleCheck class="ico-sm shrink-0" aria-hidden="true" />
                   {enc.name} fonctionne (1 s encodée en {(res.durationMs / 1000).toFixed(1)} s)
                 </span>
               {:else if res}
                 <span class="ffmpeg-status--error">
-                  <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
                   L'encodeur {enc.name} ne fonctionne pas
                 </span>
                 {#if res.hint}<small class="update-note">{res.hint}</small>{/if}
                 {#if res.detail}<pre class="enc-detail mono">{res.detail}</pre>{/if}
               {:else if err}
                 <span class="ffmpeg-status--error">
-                  <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
                   {enc.name} : {err}
                 </span>
               {/if}
@@ -187,11 +187,11 @@
         disabled={ffmpegSetup.updateChecking || ffmpegSetup.busy}
         onclick={() => ffmpegSetup.checkUpdate()}
       >
-        <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" /> Rechercher une mise à jour
+        <RefreshCw class="ico" aria-hidden="true" /> Rechercher une mise à jour
       </Button>
       {#if ffmpegSetup.update && ffmpegSetup.update.status !== "not_installed" && ffmpegSetup.update.status !== "up_to_date"}
         <Button variant="primary" disabled={ffmpegSetup.busy} onclick={() => ffmpegSetup.installUpdate()}>
-          <Download class="w-3.5 h-3.5" aria-hidden="true" />
+          <Download class="ico" aria-hidden="true" />
           {ffmpegSetup.update.status === "update_available" ? `Installer FFmpeg ${ffmpegSetup.update.latestVersion}` : "Réinstaller la dernière stable"}
         </Button>
       {/if}
@@ -202,7 +202,7 @@
               <span class="ffmpeg-status--checking"><Loader size={10} /> Recherche de mise à jour…</span>
             {:else if ffmpegSetup.updateError}
               <span class="ffmpeg-status--error">
-                <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
                 {ffmpegSetup.updateError}
               </span>
             {:else if ffmpegSetup.update?.status === "update_available"}
@@ -218,7 +218,7 @@
               {/if}
             {:else if ffmpegSetup.update?.status === "up_to_date"}
               <span class="ffmpeg-status--ok">
-                <CircleCheck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <CircleCheck class="ico-sm shrink-0" aria-hidden="true" />
                 À jour
               </span>
             {:else if ffmpegSetup.update?.status === "not_installed"}

@@ -228,11 +228,11 @@
       title="Afficher dans l'onglet Pistes"
       onclick={() => inspector.showTracks(a.trackIndex ?? null)}
     >
-      <TriangleAlert class="w-3 h-3 shrink-0" /> {a.text}
+      <TriangleAlert class="ico shrink-0" /> {a.text}
     </Button>
   {:else}
     <div class="aalert aalert--{a.tone}">
-      {#if a.tone === "info"}<Info class="w-3 h-3 shrink-0" />{:else}<CircleAlert class="w-3 h-3 shrink-0" />{/if}
+      {#if a.tone === "info"}<Info class="ico-sm shrink-0" />{:else}<CircleAlert class="ico-sm shrink-0" />{/if}
       <span class="min-w-0">{a.text}</span>
     </div>
   {/if}
@@ -355,7 +355,7 @@
     <!-- 4. Actions -->
     <div class="nact">
       <Button size="sm" variant="secondary" onclick={copyRows} title="Copier « source → sortie »">
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier source → sortie{/if}
+        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier source → sortie{/if}
       </Button>
       <Button size="sm" variant="ghost" onclick={() => void windows.open({ id: "renaming-template" })}>
         Paramètres de nommage
@@ -411,7 +411,7 @@
     <div class="asec asec--bar">
       <span>Renommages</span>
       <Button size="sm" variant="secondary" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
       </Button>
     </div>
     <div class="flex flex-col gap-1 p-2">
@@ -427,13 +427,13 @@
             {#if r.pending}
               <span class="text-subtext">Calcul en cours…</span>
             {:else}
-              <ArrowRight class="w-3 h-3 shrink-0 text-subtext2 {r.renamed ? '' : 'opacity-40'}" />
+              <ArrowRight class="ico shrink-0 text-subtext2 {r.renamed ? '' : 'opacity-40'}" />
               <span class="min-w-0 truncate {r.renamed ? 'text-text' : 'text-subtext'}" title={r.output}>{r.renamed ? r.output : "Nom inchangé"}</span>
             {/if}
             <span class="flex-1"></span>
             {#if r.issue}
               <Badge tone={r.issue.outcome === "blocked" ? "danger" : r.issue.outcome === "overwritten" ? "warn" : "muted"} title={r.issue.label}>
-                <TriangleAlert class="w-3 h-3" />
+                <TriangleAlert class="ico" />
               </Badge>
             {/if}
           </span>
@@ -457,7 +457,7 @@
     {@render row("Sortie", "—")}
     {@render row("Durée", "—")}
     <div class="nact">
-      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier source → sortie</Button>
+      <Button size="sm" variant="secondary" disabled><Copy class="ico" /> Copier source → sortie</Button>
       <Button size="sm" variant="ghost" disabled>Paramètres de nommage</Button>
     </div>
     <DetailsFold title="Titre &amp; ID TMDB (réglages)">

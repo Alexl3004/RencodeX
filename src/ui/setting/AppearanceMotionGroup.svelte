@@ -142,7 +142,7 @@
        volontairement pas ceux des groupes de la page (« Navigation »…) : la recherche retrouve les lignes par leur texte. -->
   <details class="mo-more" bind:open={familiesOpen}>
     <summary class="mo-summary">
-      <ChevronRight size={14} class="mo-chevron" aria-hidden="true" />
+      <ChevronRight class="ico-sm mo-chevron" aria-hidden="true" />
       <span class="mo-summary-title">Réglages par famille</span>
       <span class="mo-summary-hint">Pages et menu latéral · fenêtres et menus · retours visuels · listes · progression</span>
     </summary>
@@ -196,7 +196,7 @@
         {#snippet below()}
           <div class="demo-row">
             <span class="hit-sample" bind:this={hitEl}>Chemin vers ffmpeg.exe</span>
-            <Button size="sm" class="gap-1.5" onclick={previewHit}><Play size={12} /> Tester</Button>
+            <Button size="sm" class="gap-1.5" onclick={previewHit}><Play class="ico" /> Tester</Button>
           </div>
         {/snippet}
       </SettingRow>
@@ -231,9 +231,9 @@
             </div>
           </div>
           <div class="demo-row">
-            <Button size="sm" class="gap-1.5" onclick={listAdd}><Plus size={12} /> Ajouter</Button>
-            <Button size="sm" class="gap-1.5" onclick={listRemove}><Minus size={12} /> Retirer</Button>
-            <Button size="sm" class="gap-1.5" onclick={listShuffle}><Shuffle size={12} /> Mélanger</Button>
+            <Button size="sm" class="gap-1.5" onclick={listAdd}><Plus class="ico" /> Ajouter</Button>
+            <Button size="sm" class="gap-1.5" onclick={listRemove}><Minus class="ico" /> Retirer</Button>
+            <Button size="sm" class="gap-1.5" onclick={listShuffle}><Shuffle class="ico" /> Mélanger</Button>
           </div>
         {/snippet}
       </MotionOption>
@@ -246,7 +246,7 @@
         {#snippet extra()}
           <div class="demo-row">
             <span class="demo-bar" aria-hidden="true"><span class="bar-fill demo-bar-fill" style="width: {demoPct}%"></span></span>
-            <Button size="sm" class="gap-1.5" onclick={previewProgress}><Play size={12} /> Tester</Button>
+            <Button size="sm" class="gap-1.5" onclick={previewProgress}><Play class="ico" /> Tester</Button>
           </div>
         {/snippet}
       </MotionOption>
@@ -263,7 +263,7 @@
   </details>
 
   <SettingRow title="Réinitialiser les animations" description="Rétablit le niveau, la vitesse et chaque réglage par famille.">
-    <Button size="sm" class="gap-1.5" onclick={resetAll}><RotateCcw size={12} /> Réinitialiser</Button>
+    <Button size="sm" class="gap-1.5" onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
   </SettingRow>
 </SettingGroup>
 

@@ -163,10 +163,10 @@
           title={copied ? 'Copié' : isFiltered ? 'Copier les logs affichés' : 'Copier tous les logs'}
         >
           {#if copied}
-            <CircleCheck class="w-3.5 h-3.5" />
+            <CircleCheck class="ico-sm" />
             <span class="collapsible-label">Copié</span>
           {:else}
-            <Copy class="w-3.5 h-3.5" />
+            <Copy class="ico-sm" />
             <span class="collapsible-label">{isFiltered ? "Copier la vue" : "Copier tout"}</span>
           {/if}
         </button>
@@ -177,7 +177,7 @@
           aria-label="Effacer les logs"
           title="Effacer les logs"
         >
-          <Trash2 class="w-3.5 h-3.5" />
+          <Trash2 class="ico-sm" />
           <span class="collapsible-label">Effacer</span>
         </button>
       </div>
@@ -201,7 +201,7 @@
       </div>
       <div class="header-right">
         <label class="log-search">
-          <Search class="absolute left-2 w-3 h-3 pointer-events-none" aria-hidden="true" />
+          <Search class="ico-sm absolute left-2 pointer-events-none" aria-hidden="true" />
           <Field size="sm" class="w-full"
             bind:value={query}
             placeholder="Rechercher…"
@@ -210,13 +210,13 @@
           />
           {#if query}
             <button type="button" class="log-search-clear" aria-label="Effacer la recherche" onclick={() => (query = "")}>
-              <X class="w-3 h-3" aria-hidden="true" />
+              <X class="ico-sm" aria-hidden="true" />
             </button>
           {/if}
         </label>
         {#if encoder.logs.length >= 400}
           <span class="warn-badge">
-            <AlertTriangle class="w-3 h-3" />
+            <AlertTriangle class="ico-sm" />
             Limite 500
           </span>
         {/if}
@@ -266,7 +266,7 @@
                 title={open ? "Replier la sortie FFmpeg" : "Afficher la sortie FFmpeg complète"}
                 onclick={() => toggleDetail(entry.id)}
               >
-                <ChevronRight class="w-3 h-3 shrink-0 transition-transform {open ? 'rotate-90' : ''}" />
+                <ChevronRight class="ico-sm shrink-0 transition-transform {open ? 'rotate-90' : ''}" />
                 stderr
               </button>
               {#if open}

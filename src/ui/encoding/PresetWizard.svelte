@@ -58,7 +58,7 @@
             onclick={() => ongoto(i)}
           >
             <span class="wiz-dot" aria-hidden="true">
-              {#if done}<Check size={11} />{:else}{i + 1}{/if}
+              {#if done}<Check class="ico" />{:else}{i + 1}{/if}
             </span>
             <span class="wiz-label">{s.label}</span>
             {#if done}<span class="sr-only">(visitée)</span>{/if}
@@ -74,16 +74,16 @@
 
   <div class="wiz-actions">
     <Button variant="secondary" disabled={!canGoPrev(wizard)} onclick={onprev}>
-      <ChevronLeft size={13} /> Précédent
+      <ChevronLeft class="ico" /> Précédent
     </Button>
     <div class="spacer"></div>
     {#if last}
       <Button variant="primary" disabled={!canCreate(wizard, ctx)} title={blocked ?? undefined} onclick={oncreate}>
-        <Plus size={13} /> Créer le préréglage
+        <Plus class="ico" /> Créer le préréglage
       </Button>
     {:else}
       <Button variant="primary" disabled={!canGoNext(wizard, ctx)} onclick={onnext}>
-        Suivant <ChevronRight size={13} />
+        Suivant <ChevronRight class="ico" />
       </Button>
     {/if}
   </div>

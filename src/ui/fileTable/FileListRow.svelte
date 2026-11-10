@@ -57,7 +57,7 @@
   import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
-  import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages, Volume2, Captions } from "@lucide/svelte";
+  import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
 
   type Props = {
@@ -329,7 +329,6 @@
       </span>
 
       <span class="frow-lang">
-        <Volume2 class="lang-icon" aria-hidden="true" />
         {#if file.status === "analysing"}
           <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
         {:else}
@@ -338,7 +337,6 @@
       </span>
 
       <span class="frow-lang frow-lang--subs">
-        <Captions class="lang-icon" aria-hidden="true" />
         {#if file.status === "analysing"}
           <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
         {:else}
@@ -376,7 +374,7 @@
             aria-label={shownSignal.label + " — " + shownSignal.message.split("\n")[0]}
             title={signalTip}
           >
-            <SignalIcon class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
+            <SignalIcon class="ico-sm status-glyph shrink-0" aria-hidden="true" />
             <span class="status-signal-label" aria-hidden="true">{shownSignal.label}</span>
           </span>
         {:else if file.status === "done" && file.result}
@@ -451,7 +449,7 @@
     max-height: var(--frow-h);
     padding: 0 var(--sp-5) 0 var(--sp-5);
     overflow: hidden;
-    border-left: 3px solid var(--frow-bar);
+    border-left: 2px solid var(--frow-bar);  /* même largeur que --sh-row-bar */
     border-bottom: 1px solid var(--row-line);
     background-image:
       linear-gradient(var(--frow-state), var(--frow-state)),
@@ -487,7 +485,7 @@
   .frow-name-line { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; }
   .frow-name-line > span.truncate { flex: 0 1 auto; min-width: 0; }
   .file-name { color: var(--color-text); font-size: var(--fs-md); }
-  .ep { font-weight: 700; }
+  .ep { font-weight: 600; }
   .frow-sub {
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -528,7 +526,6 @@
   .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
   .frow-size { min-width: var(--col-size); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
-  .frow-lang :global(.lang-icon) { width: 12px; height: 12px; flex: none; color: var(--color-subtext2); }
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext); }
   /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
@@ -536,7 +533,8 @@
   .frow :global(.status-chip--muted), .frow :global(.badge--muted) { color: var(--color-subtext); }
   /* Taille d'un fichier terminé : sortie en évidence, source barrée dessous. */
   .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
-  .size-to { color: var(--color-success); font-weight: 600; font-size: var(--fs-md); }
+  /* Taille de sortie en texte normal : le gain (vert) est déjà dit par la colonne État, une seule fois. */
+  .size-to { color: var(--color-text); font-size: var(--fs-md); }
   .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
 
   /* ── Mode « une ligne » (Paramètres › Apparence › Lignes de la liste) : 32 px, le nom seul. La hauteur vient de

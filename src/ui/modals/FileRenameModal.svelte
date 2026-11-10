@@ -92,7 +92,7 @@
       <span class="field-label">Nouveau nom</span>
       {#if suggestedName && editValue !== suggestedName}
         <button onclick={() => (editValue = suggestedName)} class="reset-btn">
-          <RefreshCw class="w-3 h-3" />
+          <RefreshCw class="ico-sm" />
           Réinitialiser
         </button>
       {/if}
@@ -120,7 +120,7 @@
           : ''}"
       >
         {#if editValue === suggestedName}
-          <CircleCheck class="w-3.5 h-3.5 shrink-0" />
+          <CircleCheck class="ico-sm shrink-0" />
         {/if}
         <span class="truncate">{suggestedName}</span>
       </button>
@@ -133,7 +133,7 @@
     <div class="ml-auto flex items-center gap-2">
       <Button variant="secondary" onclick={onclose}>Annuler</Button>
       <Button variant="primary" onclick={confirm} disabled={!editValue.trim()}>
-        <CircleCheck class="w-3.5 h-3.5" /> Renommer
+        <CircleCheck class="ico" /> Renommer
       </Button>
     </div>
   {/snippet}

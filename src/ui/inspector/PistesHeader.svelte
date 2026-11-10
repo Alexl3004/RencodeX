@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { Check, ChevronsDownUp, ChevronsUpDown, CopyCheck, ListFilter } from "@lucide/svelte";
-  import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented } from "#components/base";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented, Select } from "#components/base";
   import { langName } from "#lib/stores/naming";
   import type { PisteCardMode } from "#lib/inspector/pisteCardModel";
   import { emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
@@ -113,25 +113,22 @@
 
     <div class="ml-auto flex min-w-0 items-center gap-1">
       {#if !mono && fileFilterOptions.length > 1}
-        <select
-          class="ctl-input ctl-input--sm min-w-0 max-w-32 truncate"
+        <Select
+          size="sm"
+          class="min-w-0 max-w-32"
           aria-label="Fichier affiché"
           title={fileFilterOptions.find((o) => o.value === fileFilter)?.label ?? "Tous les fichiers"}
           value={fileFilter ?? ""}
-          onchange={(e) => onFileFilterChange(e.currentTarget.value === "" ? null : e.currentTarget.value)}
-        >
-          <option value="">Tous les fichiers</option>
-          {#each fileFilterOptions as o (o.value)}
-            <option value={o.value}>{o.label}</option>
-          {/each}
-        </select>
+          onchange={(v) => onFileFilterChange(v === "" ? null : v)}
+          options={[{ value: "", label: "Tous les fichiers" }, ...fileFilterOptions.map((o) => ({ value: o.value, label: o.label }))]}
+        />
       {/if}
       {#if showExpand}
         <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={onExpandAll}>
-          <ChevronsUpDown size={14} aria-hidden="true" />{#if !compact}Tout déplier{/if}
+          <ChevronsUpDown class="ico" aria-hidden="true" />{#if !compact}Tout déplier{/if}
         </Button>
         <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={onCollapseAll}>
-          <ChevronsDownUp size={14} aria-hidden="true" />{#if !compact}Tout replier{/if}
+          <ChevronsDownUp class="ico" aria-hidden="true" />{#if !compact}Tout replier{/if}
         </Button>
       {/if}
       <Button
@@ -144,7 +141,7 @@
         aria-expanded={menu !== null}
         onclick={openFilter}
       >
-        <ListFilter size={14} aria-hidden="true" />{#if !compact}Filtrer{/if}
+        <ListFilter class="ico" aria-hidden="true" />{#if !compact}Filtrer{/if}
         {#if activeCriteria > 0}<Badge tone="on" pill>{activeCriteria}</Badge>{/if}
       </Button>
       <Button
@@ -155,7 +152,7 @@
         aria-label="Appliquer aux fichiers de même structure"
         onclick={applySame}
       >
-        <CopyCheck size={14} aria-hidden="true" />
+        <CopyCheck class="ico" aria-hidden="true" />
       </Button>
     </div>
   </div>
@@ -170,7 +167,7 @@
     {#each KINDS as k (k.id)}
       {@const on = filter.kinds?.includes(k.id) ?? false}
       <MenuItem aria-checked={on} onclick={() => toggleKind(k.id)}>
-        {#if on}<Check size={12} aria-hidden="true" />{:else}<span class="w-3"></span>{/if}
+        {#if on}<Check class="ico-sm" aria-hidden="true" />{:else}<span class="w-3"></span>{/if}
         {k.label}
       </MenuItem>
     {/each}
@@ -183,7 +180,7 @@
       {#each languages as l (l)}
         {@const on = filter.langs?.includes(l) ?? false}
         <MenuItem aria-checked={on} onclick={() => toggleLang(l)}>
-          {#if on}<Check size={12} aria-hidden="true" />{:else}<span class="w-3"></span>{/if}
+          {#if on}<Check class="ico-sm" aria-hidden="true" />{:else}<span class="w-3"></span>{/if}
           {langName(l)} ({l})
         </MenuItem>
       {/each}
@@ -191,7 +188,7 @@
 
     <MenuSeparator />
     <MenuItem aria-checked={filter.warningsOnly === true} onclick={toggleWarnings}>
-      {#if filter.warningsOnly}<Check size={12} aria-hidden="true" />{:else}<span class="w-3"></span>{/if}
+      {#if filter.warningsOnly}<Check class="ico-sm" aria-hidden="true" />{:else}<span class="w-3"></span>{/if}
       Avertissements seulement
     </MenuItem>
 

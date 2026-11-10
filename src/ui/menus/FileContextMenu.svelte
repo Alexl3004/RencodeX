@@ -339,7 +339,7 @@
       {#each stateActions as a (a.id)}
         {@const Icon = STATE_ICONS[a.id]}
         <MenuItem danger={a.danger} disabled={!!a.disabled} note={a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>
-          <Icon class="w-3.5 h-3.5 shrink-0" />
+          <Icon class="ico-sm shrink-0" />
           {a.label}
           {#if STATE_ACTION_SHORTCUT[a.id]}
             <ShortcutKbd id={STATE_ACTION_SHORTCUT[a.id]!} />
@@ -351,7 +351,7 @@
 
     <!-- Bloc 2 : renommer, sous-titres -->
     <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
-      <Pencil class="w-3.5 h-3.5 shrink-0" />
+      <Pencil class="ico-sm shrink-0" />
       Renommer
       <ShortcutKbd id="file-rename" />
     </MenuItem>
@@ -361,7 +361,7 @@
         {#if encoder.extractingSubs}
           <Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} />
         {:else}
-          <FileDown class="w-3.5 h-3.5 shrink-0" />
+          <FileDown class="ico-sm shrink-0" />
         {/if}
         {encoder.extractingSubs
           ? "Extraction en cours…"
@@ -378,7 +378,7 @@
       title={addSubReason ?? "Ajouter un sous-titre externe (.srt / .ass) à ce fichier"}
       onclick={() => addSub(menu!.file)}
     >
-      <FilePlus2 class="w-3.5 h-3.5 shrink-0" />
+      <FilePlus2 class="ico-sm shrink-0" />
       Ajouter un sous-titre…
       {#if menu.file.external_subs?.length > 0}
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
@@ -397,7 +397,7 @@
 
     {#if mediaInfo}
       <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason} title={refreshDisabledReason ?? "Relancer la recherche sur TMDB (ignore le cache)"} onclick={runRefresh}>
-        <RefreshCw class="w-3.5 h-3.5 shrink-0" />
+        <RefreshCw class="ico-sm shrink-0" />
         {refreshLabel(refreshTargets.length)}
       </MenuItem>
     {/if}
@@ -408,13 +408,13 @@
     {#if canMoveFirst(menu.file) || canMoveLast(menu.file)}
       {#if canMoveFirst(menu.file)}
         <MenuItem title="Mettre ce fichier en premier dans la file" onclick={() => { onmovefirst(menu!.file); onclose(); }}>
-          <ArrowUpToLine class="w-3.5 h-3.5 shrink-0" />
+          <ArrowUpToLine class="ico-sm shrink-0" />
           Mettre en premier
         </MenuItem>
       {/if}
       {#if canMoveLast(menu.file)}
         <MenuItem title="Mettre ce fichier en dernier dans la file" onclick={() => { onmovelast(menu!.file); onclose(); }}>
-          <ArrowDownToLine class="w-3.5 h-3.5 shrink-0" />
+          <ArrowDownToLine class="ico-sm shrink-0" />
           Mettre en dernier
         </MenuItem>
       {/if}
@@ -424,11 +424,11 @@
 
     <!-- Bloc 4 : chemin et Explorateur -->
     <MenuItem onclick={() => { void copyOutputPath(menu!.file.path); onclose(); }}>
-      <Copy class="w-3.5 h-3.5 shrink-0" />
+      <Copy class="ico-sm shrink-0" />
       Copier le chemin
     </MenuItem>
     <MenuItem onclick={() => revealSource(menu!.file.path)}>
-      <FolderSearch class="w-3.5 h-3.5 shrink-0" />
+      <FolderSearch class="ico-sm shrink-0" />
       Révéler dans l'Explorateur
     </MenuItem>
 
@@ -436,7 +436,7 @@
 
     <!-- Bloc 5 : supprimer -->
     <MenuItem danger disabled={!!deleteReason} note={deleteReason} onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}>
-      <Trash2 class="w-3.5 h-3.5 shrink-0" />
+      <Trash2 class="ico-sm shrink-0" />
       Supprimer
       <ShortcutKbd id="delete-selected" />
     </MenuItem>

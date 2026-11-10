@@ -203,7 +203,7 @@
 
     <div class="actions">
       <div class="export-grp" role="group" aria-label="Exporter le rapport de vérification du lot">
-        <span class="export-lbl"><Download class="w-3 h-3" /> Rapport</span>
+        <span class="export-lbl"><Download class="ico-sm" /> Rapport</span>
         {#each VERIFY_EXPORT_FORMATS as f}
           <Button size="sm" onclick={() => exportReport(f)} disabled={!exportable || exporting !== null}
             title={exportable ? `Exporter le rapport de vérification du lot en ${VERIFY_EXPORT_MIME_LABEL[f]}` : "Aucun rapport : la vérification était désactivée pour ce lot"}>
@@ -214,11 +214,11 @@
       <div class="actions-right">
         <Button size="sm" onclick={clearDone} disabled={doneCount === 0 || busy}
           title="Retire de la liste les fichiers terminés (annulable)">
-          <Eraser class="w-3 h-3" /> Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}
+          <Eraser class="ico" /> Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}
         </Button>
         <Button size="sm" variant="primary" onclick={retry} disabled={retryable === 0 || busy}
           title={retryable === 0 ? "Aucun fichier à relancer" : "Relance l'encodage des fichiers en échec ou ignorés par le garde-fou"}>
-          <RotateCcw class="w-3 h-3" /> Réessayer les échecs{retryable > 0 ? ` (${retryable})` : ""}
+          <RotateCcw class="ico" /> Réessayer les échecs{retryable > 0 ? ` (${retryable})` : ""}
         </Button>
       </div>
     </div>

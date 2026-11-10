@@ -91,7 +91,7 @@
                   </span>
                 </div>
                 <Button variant="primary" onclick={() => s.apply(c.path)}>
-                  <Check class="w-3.5 h-3.5" /> Utiliser
+                  <Check class="ico" /> Utiliser
                 </Button>
               </div>
             {/each}

@@ -62,7 +62,7 @@
         aria-label="Parcourir"
         title="Choisir un dossier"
       >
-        <FolderInput class="w-3.5 h-3.5" />
+        <FolderInput class="ico-sm" />
       </button>
       <button
         type="button"
@@ -72,7 +72,7 @@
         aria-label="Ajouter le chemin"
         title="Ajouter"
       >
-        <Check class="w-3.5 h-3.5" />
+        <Check class="ico-sm" />
       </button>
     </div>
   </SettingGroup>
@@ -96,7 +96,7 @@
                 ? "Dossier par défaut — cliquer pour retirer"
                 : "Définir comme dossier de sortie par défaut"}
             >
-              <Star class="w-3.5 h-3.5 {isDefault ? 'star-on' : ''}" />
+              <Star class="ico-sm {isDefault ? 'star-on' : ''}" />
             </button>
             <span class="preset-path" title={preset}>{preset}</span>
             {#if isDefault}
@@ -108,13 +108,13 @@
               class="icon-btn-inline icon-btn-inline--danger shrink-0"
               aria-label="Supprimer ce chemin"
             >
-              <X class="w-3.5 h-3.5" />
+              <X class="ico-sm" />
             </button>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="empty"><FolderOpen class="w-3.5 h-3.5" /> Aucun chemin prédéfini</p>
+      <p class="empty"><FolderOpen class="ico-sm" /> Aucun chemin prédéfini</p>
     {/if}
   </SettingGroup>
 </section>

@@ -145,17 +145,17 @@
     {#if lackAudio > 0 || atRisk > 0 || presetGaps > 0}
       <ul class="pf" aria-label="Points d'attention du lot">
         {#if lackAudio > 0}
-          <li class="pf-item pf-item--error"><span class="pf-ico" aria-hidden="true"><CircleAlert class="w-3.5 h-3.5" /></span>
+          <li class="pf-item pf-item--error"><span class="pf-ico" aria-hidden="true"><CircleAlert class="ico-sm" /></span>
             <div class="pf-body"><span class="pf-head">{lackAudio} {plural(lackAudio, "fichier")} sans aucune piste audio en sortie</span>
               <span class="pf-line">Vérifiez les langues cochées ou le panneau « Pistes » de chaque fichier.</span></div></li>
         {/if}
         {#if atRisk > 0}
-          <li class="pf-item pf-item--warn"><span class="pf-ico" aria-hidden="true"><TriangleAlert class="w-3.5 h-3.5" /></span>
+          <li class="pf-item pf-item--warn"><span class="pf-ico" aria-hidden="true"><TriangleAlert class="ico-sm" /></span>
             <div class="pf-body"><span class="pf-head">{atRisk} {plural(atRisk, "fichier")} : pistes retirées et source traitée si la vérification est OK</span>
               <span class="pf-line">Les pistes retirées ne seront plus récupérables une fois la source déplacée ou supprimée.</span></div></li>
         {/if}
         {#if presetGaps > 0}
-          <li class="pf-item pf-item--warn"><span class="pf-ico" aria-hidden="true"><TriangleAlert class="w-3.5 h-3.5" /></span>
+          <li class="pf-item pf-item--warn"><span class="pf-ico" aria-hidden="true"><TriangleAlert class="ico-sm" /></span>
             <div class="pf-body"><span class="pf-head">{presetGaps} {plural(presetGaps, "fichier")} sans le préréglage que les règles automatiques donneraient</span>
               <span class="pf-line">Préréglage choisi à la main ou absent : voir la ligne « Préréglage » de chaque fichier.</span></div></li>
         {/if}
@@ -167,9 +167,9 @@
         {#each recap.preflight.items as item (item.id)}
           <li class="pf-item pf-item--{item.severity}">
             <span class="pf-ico" aria-hidden="true">
-              {#if item.severity === "error"}<CircleAlert class="w-3.5 h-3.5" />
-              {:else if item.severity === "warn"}<TriangleAlert class="w-3.5 h-3.5" />
-              {:else}<Info class="w-3.5 h-3.5" />{/if}
+              {#if item.severity === "error"}<CircleAlert class="ico-sm" />
+              {:else if item.severity === "warn"}<TriangleAlert class="ico-sm" />
+              {:else}<Info class="ico-sm" />{/if}
             </span>
             <div class="pf-body">
               <span class="pf-head">{item.title}</span>
@@ -209,8 +209,8 @@
             <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
             <span class="q-n" aria-hidden="true">{i + 1}</span>
             <span class="q-mv">
-              <Button size="sm" variant="ghost" class="mv" disabled={i === 0} onclick={() => move(r.key, -1)} aria-label={`Monter ${r.outputName}`} title="Monter dans la file"><ChevronUp class="w-3 h-3" /></Button>
-              <Button size="sm" variant="ghost" class="mv" disabled={i === listed.length - 1} onclick={() => move(r.key, 1)} aria-label={`Descendre ${r.outputName}`} title="Descendre dans la file"><ChevronDown class="w-3 h-3" /></Button>
+              <Button size="sm" variant="ghost" class="mv" disabled={i === 0} onclick={() => move(r.key, -1)} aria-label={`Monter ${r.outputName}`} title="Monter dans la file"><ChevronUp class="ico" /></Button>
+              <Button size="sm" variant="ghost" class="mv" disabled={i === listed.length - 1} onclick={() => move(r.key, 1)} aria-label={`Descendre ${r.outputName}`} title="Descendre dans la file"><ChevronDown class="ico" /></Button>
             </span>
           </div>
           <div class="main">

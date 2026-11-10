@@ -65,7 +65,7 @@
       />
       <button type="button" class="save-creds-btn" onclick={() => diag.access()}
         disabled={diag.busy || !diag.accessInput.trim()}>
-        <ShieldCheck class="w-3.5 h-3.5" />
+        <ShieldCheck class="ico-sm" />
         Tester l'accès
         {#if diag.busyKey === "access"}
           <Loader size={10} stroke={1.5} color="currentColor" />

@@ -383,7 +383,7 @@
           <div class="flex items-center gap-2 border-b border-border px-3 py-2">
             <Badge tone="muted">Piste #{focusIndex} seulement</Badge>
             <Button size="sm" variant="ghost" onclick={() => inspector.clearTrackFilter()}>
-              <X size={12} aria-hidden="true" /> Tout afficher
+              <X class="ico" aria-hidden="true" /> Tout afficher
             </Button>
           </div>
         {/if}

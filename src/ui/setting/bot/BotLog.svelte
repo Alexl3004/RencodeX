@@ -43,10 +43,10 @@
     {#if log.entries.length > 0}
       <div class="log-actions">
         <button onclick={() => log.copy()} class="log-clear" type="button">
-          <Copy class="w-3 h-3" /> Copier
+          <Copy class="ico-sm" /> Copier
         </button>
         <button onclick={() => log.exportFile()} class="log-clear" type="button">
-          <Download class="w-3 h-3" /> Exporter
+          <Download class="ico-sm" /> Exporter
         </button>
         <button onclick={() => log.clear()} class="log-clear" type="button">Effacer</button>
       </div>

@@ -192,7 +192,7 @@
       {#snippet headerActions()}
         {#if windowSizes.has(id)}
           <Button variant="ghost" size="sm" title="Réinitialiser la taille" aria-label="Réinitialiser la taille" onclick={() => resetSize(id)}>
-            <RotateCcw class="w-3.5 h-3.5" />
+            <RotateCcw class="ico" />
           </Button>
         {/if}
       {/snippet}

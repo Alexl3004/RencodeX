@@ -64,7 +64,7 @@
     <div role="treeitem" aria-expanded={open} aria-selected="false" class="file">
       <div class="file-head">
         <button type="button" class="chev" tabindex="-1" aria-hidden="true" onclick={() => toggleCollapse(f.path)}>
-          {#if open}<ChevronDown class="w-3.5 h-3.5" />{:else}<ChevronRight class="w-3.5 h-3.5" />{/if}
+          {#if open}<ChevronDown class="ico-sm" />{:else}<ChevronRight class="ico-sm" />{/if}
         </button>
         <button type="button" class="file-name" data-nav title={f.path}
           onkeydown={(e) => onKey(e, "file", f)} onclick={() => toggleCollapse(f.path)}>
@@ -81,9 +81,9 @@
       {#if open}
         <div role="group" class="tracks">
           {#if f.error}
-            <div class="note note--err"><CircleAlert class="w-3.5 h-3.5" /> {f.error}</div>
+            <div class="note note--err"><CircleAlert class="ico-sm" /> {f.error}</div>
           {:else if f.tracks.length === 0}
-            <div class="note"><CircleSlash class="w-3.5 h-3.5" /> Aucun sous-titre intégré</div>
+            <div class="note"><CircleSlash class="ico-sm" /> Aucun sous-titre intégré</div>
           {/if}
 
           {#each f.tracks as t (t.key)}
@@ -101,7 +101,7 @@
                 <span class="box" class:box--on={sel} aria-hidden="true">{sel ? "✓" : ""}</span>
                 <span class="track-main">
                   <span class="badges">
-                    {#if t.is_image}<ImageIcon class="w-3 h-3" aria-label="Sous-titre image" />{/if}
+                    {#if t.is_image}<ImageIcon class="ico-sm" aria-label="Sous-titre image" />{/if}
                     {#each trackBadges(t) as b, i}
                       <Badge tone={i === 0 ? "on" : "default"}>{b}</Badge>
                     {/each}

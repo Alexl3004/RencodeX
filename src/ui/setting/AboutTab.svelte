@@ -93,34 +93,34 @@
     <div class="status" aria-live="polite">
       {#if checking}
         <span class="status--muted">
-          <RefreshCw class="w-3.5 h-3.5 spin" aria-hidden="true" />
+          <RefreshCw class="ico-sm spin" aria-hidden="true" />
           Recherche de mises à jour…
         </span>
       {:else if about.status === "uptodate"}
         <span class="status--ok">
-          <CircleCheck class="w-3.5 h-3.5" aria-hidden="true" />
+          <CircleCheck class="ico-sm" aria-hidden="true" />
           RenCodeX est à jour.
         </span>
       {:else if about.status === "available"}
         <span class="status--accent">
-          <CircleArrowUp class="w-3.5 h-3.5" aria-hidden="true" />
+          <CircleArrowUp class="ico-sm" aria-hidden="true" />
           Version {about.latestVersion} disponible{published
             ? ` — publiée le ${published}`
             : ""}.
         </span>
       {:else if downloading}
         <span class="status--accent">
-          <Download class="w-3.5 h-3.5" aria-hidden="true" />
+          <Download class="ico-sm" aria-hidden="true" />
           Téléchargement de la version {about.latestVersion}…
         </span>
       {:else if installing}
         <span class="status--accent">
-          <RefreshCw class="w-3.5 h-3.5 spin" aria-hidden="true" />
+          <RefreshCw class="ico-sm spin" aria-hidden="true" />
           Installation… l'application va redémarrer.
         </span>
       {:else if about.status === "error"}
         <span class="status--error">
-          <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
           Échec : {about.error}
         </span>
       {:else}
@@ -160,7 +160,7 @@
 
     {#if about.status === "available" && installBlocked}
       <p class="warn">
-        <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
         Un encodage est en cours : terminez-le avant d'installer, car l'application
         redémarre.
       </p>
@@ -174,7 +174,7 @@
         disabled={working}
       >
         <RefreshCw
-          class="w-3.5 h-3.5 {checking ? 'spin' : ''}"
+          class="ico-sm {checking ? 'spin' : ''}"
           aria-hidden="true"
         />
         Vérifier les mises à jour
@@ -187,7 +187,7 @@
           onclick={() => about.install()}
           disabled={installBlocked}
         >
-          <Download class="w-3.5 h-3.5" aria-hidden="true" />
+          <Download class="ico-sm" aria-hidden="true" />
           Installer v{about.latestVersion} et redémarrer
         </button>
       {/if}

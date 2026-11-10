@@ -79,13 +79,13 @@
   aria-expanded={sub ? !!expanded : undefined}
   {...rest}
 >
-  {#if checked !== undefined}<span class="menu-item-check" aria-hidden="true">{#if checked}<Check class="w-3.5 h-3.5" />{/if}</span>{/if}
+  {#if checked !== undefined}<span class="menu-item-check" aria-hidden="true">{#if checked}<Check class="ico-sm" />{/if}</span>{/if}
   {#if reserve === "check" || reserve === "both"}<span class="menu-item-check" aria-hidden="true"></span>{/if}
   {#if reserve === "icon" || reserve === "both"}<span class="menu-item-check" aria-hidden="true"></span>{/if}
   {@render children?.()}
   {#if value}<span class="menu-item-value">{value}</span>{/if}
   {#if hint}<span class="menu-item-hint">{hint}</span>{/if}
-  {#if sub}<ChevronRight class="menu-item-chevron w-3 h-3 shrink-0" />{/if}
+  {#if sub}<ChevronRight class="ico-sm menu-item-chevron shrink-0" />{/if}
   {#if note}<span class="menu-item-note">{note}</span>{/if}
 </button>
 

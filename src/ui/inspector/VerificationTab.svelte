@@ -17,7 +17,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { Check, Copy, FolderInput, FolderOpen, RotateCcw, SlidersHorizontal, Trash2 } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, Field } from "#components/base";
+  import { Badge, Button, EmptyState, Field, Select } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
@@ -267,8 +267,8 @@
       </KvGroup>
     </div>
     <div class="vpad flex flex-wrap items-center gap-1">
-      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier le rapport</Button>
-      <Button size="sm" variant="secondary" disabled><FolderOpen class="w-3 h-3" /> Ouvrir le dossier</Button>
+      <Button size="sm" variant="secondary" disabled><Copy class="ico" /> Copier le rapport</Button>
+      <Button size="sm" variant="secondary" disabled><FolderOpen class="ico" /> Ouvrir le dossier</Button>
     </div>
   </div>
 {:else if multi}
@@ -323,7 +323,7 @@
       <!-- 4. Actions -->
       <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur les rapports">
         <Button size="sm" variant="secondary" onclick={copyAll} title="Copier les rapports de tous les fichiers vérifiés (texte brut)">
-          {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier les rapports{/if}
+          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier les rapports{/if}
         </Button>
       </div>
     {/if}
@@ -410,12 +410,12 @@
                     ? "Un CRF plus bas donne plus de débit, donc une meilleure qualité."
                     : "Un CRF plus haut donne moins de débit, donc un fichier plus léger.")
                 : `CRF déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`)}>
-            <RotateCcw class="w-3 h-3" />
+            <RotateCcw class="ico" />
             {advice.direction < 0 ? "CRF plus bas" : "CRF plus haut"}{quickPossible ? ` (${crfShift(currentCrf, quickCrf)})` : ""}
           </Button>
           <Button size="sm" variant="secondary" onclick={() => (pickerOpen ? (pickerOpen = false) : openPicker())}
             aria-expanded={pickerOpen} disabled={!!reencodeBlocked} title={reencodeBlocked ?? "Choisir un CRF ou un autre préréglage"}>
-            <SlidersHorizontal class="w-3 h-3" /> Autre…
+            <SlidersHorizontal class="ico" /> Autre…
           </Button>
           {#if advice.reasons.length > 1}
             <p class="fix-note">Qualité et taille tirent le CRF en sens inverse : la suggestion rapide suit la qualité.</p>
@@ -431,12 +431,13 @@
             </label>
             <label class="picker-f">
               <span class="picker-k">Préréglage</span>
-              <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select class="picker-in" title={pickPresetTitle} bind:value={pickPresetId}>
-                <option value="">Actuel du fichier</option>
-                {#each presetChoices as p (p.id)}
-                  <option value={p.id}>{p.label} — {presetSummary(p)}</option>
-                {/each}
-              </select>
+              <Select
+                size="sm"
+                class="w-full"
+                title={pickPresetTitle}
+                bind:value={pickPresetId}
+                options={[{ value: "", label: "Actuel du fichier" }, ...presetChoices.map((p) => ({ value: p.id, label: `${p.label} — ${presetSummary(p)}` }))]}
+              />
             </label>
             <Button size="sm" variant="primary" onclick={askPicked} disabled={!pickChanges}
               title={pickChanges ? "Ré-encoder avec ces réglages" : "Aucun changement : modifiez le CRF ou le préréglage"}>
@@ -452,11 +453,11 @@
     <!-- 4. Actions : copier / ouvrir ; la source (déplacer, corbeille) est repliée -->
     <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le rapport">
       <Button size="sm" variant="secondary" onclick={copyReport} title="Copier le rapport en texte brut">
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier le rapport{/if}
+        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier le rapport{/if}
       </Button>
       <Button size="sm" variant="secondary" onclick={reveal} disabled={!destination}
         title="Afficher le fichier encodé dans l'explorateur">
-        <FolderOpen class="w-3 h-3" /> Ouvrir le dossier
+        <FolderOpen class="ico" /> Ouvrir le dossier
       </Button>
     </div>
     {#if !sourceGone}
@@ -466,11 +467,11 @@
           {#if !pending}
             <Button size="sm" variant="secondary" onclick={() => (pending = "move")} disabled={!canLater}
               title={laterBlocked ?? `Déplacer la source vers « ${moveDir} » (sans réencoder)`}>
-              <FolderInput class="w-3 h-3" /> Déplacer source
+              <FolderInput class="ico" /> Déplacer source
             </Button>
             <Button size="sm" variant="secondary" onclick={() => (pending = "trash")} disabled={!canLater}
               title={laterBlocked ?? "Mettre la source à la corbeille Windows (sans réencoder). Un fichier plus gros que la corbeille du disque, ou sur un disque réseau / amovible, peut être supprimé définitivement par Windows."}>
-              <Trash2 class="w-3 h-3" /> Corbeille
+              <Trash2 class="ico" /> Corbeille
             </Button>
           {:else}
             <div class="box w-full" role="group" aria-label="Confirmer l'action sur la source">
@@ -515,7 +516,6 @@
   .picker-f--crf { flex: 0 0 auto; }
   .picker-k { font-size: var(--fs-2xs); color: var(--color-subtext); text-transform: uppercase; letter-spacing: 0.05em; }
   .picker-hint { text-transform: none; letter-spacing: 0; }
-  .picker-in { padding: 2px 6px; border: 1px solid var(--color-border); border-radius: var(--radius-xs); background: var(--color-layer-2); color: var(--color-text); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   /* Inspecteur > 520 px : CRF, préréglage et bouton tiennent sur une seule ligne (2 colonnes + action) ; en dessous, ils passent à la ligne. */
   @container inspector (min-width: 521px) {
     .picker { flex-wrap: nowrap; }

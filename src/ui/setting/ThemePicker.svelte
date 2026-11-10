@@ -181,7 +181,7 @@
 
       <div class="pick-row">
         <div class="pick">
-          <span class="pick-label"><Palette size={11} /> Fond</span>
+          <span class="pick-label"><Palette class="ico-sm" /> Fond</span>
           <div class="pick-ctl">
             <label class="swatch" style="background: {theme.backgroundColor};" title="Choisir la couleur de fond">
               <input type="color" value={theme.backgroundColor} aria-label="Couleur de fond"
@@ -192,7 +192,7 @@
           </div>
         </div>
         <div class="pick">
-          <span class="pick-label"><Palette size={11} /> Couleur primaire</span>
+          <span class="pick-label"><Palette class="ico-sm" /> Couleur primaire</span>
           <div class="pick-ctl">
             <label class="swatch" class:swatch--off={appearance.systemAccent} style="background: {theme.effectiveAccent};" title="Choisir la couleur primaire">
               <input type="color" value={theme.effectiveAccent} aria-label="Couleur primaire" disabled={appearance.systemAccent}
@@ -226,7 +226,7 @@
           <input class="name-input" bind:value={saveName} maxlength="40" placeholder="Nom pour enregistrer ces couleurs"
             aria-label="Nom du thème à enregistrer"
             onkeydown={(e) => { if (e.key === "Enter") saveCurrent(); }} />
-          <Button size="sm" variant="primary" onclick={saveCurrent}><Save size={12} /> Enregistrer</Button>
+          <Button size="sm" variant="primary" onclick={saveCurrent}><Save class="ico" /> Enregistrer</Button>
         </div>
       {/if}
     </div>
@@ -235,13 +235,13 @@
   <!-- Barre d'outils : filtre + import / export / restauration -->
   <div class="toolbar">
     <div class="tools">
-      <Button size="sm" variant="secondary" onclick={importThemes}><Upload size={12} /> Importer</Button>
+      <Button size="sm" variant="secondary" onclick={importThemes}><Upload class="ico" /> Importer</Button>
       <Button size="sm" variant="secondary" onclick={exportThemes} disabled={appearance.customThemes.length === 0}
-        title="Exporte vos thèmes personnalisés"><Download size={12} /> Exporter</Button>
+        title="Exporte vos thèmes personnalisés"><Download class="ico" /> Exporter</Button>
       {#if appearance.builtinChanges > 0}
         <Button size="sm" variant="secondary" onclick={() => appearance.restoreBuiltinThemes()}
           title="Remet les thèmes par défaut modifiés ou supprimés">
-          <RotateCcw size={12} /> Restaurer ({appearance.builtinChanges})
+          <RotateCcw class="ico" /> Restaurer ({appearance.builtinChanges})
         </Button>
       {/if}
     </div>
@@ -258,34 +258,34 @@
           <span class="card-foot">
             <span class="card-name">{t.label}</span>
             <span class="card-mode" aria-label={t.dark ? "sombre" : "clair"}>
-              <Moon size={11} />
+              <Moon class="ico-sm" />
             </span>
           </span>
           {#if !t.builtin}<span class="card-tag">perso</span>
           {:else if t.modified}<span class="card-tag">modifié</span>{/if}
         </button>
 
-        {#if on}<span class="card-check" aria-hidden="true"><Check size={11} /></span>{/if}
+        {#if on}<span class="card-check" aria-hidden="true"><Check class="ico-sm" /></span>{/if}
 
         <span class="menu-root" data-menu-root>
           <button type="button" class="card-more" aria-label="Options de {t.label}" aria-haspopup="menu"
             aria-expanded={menuId === t.id}
             onclick={() => { confirmDel = null; menuId = menuId === t.id ? null : t.id; }}>
-            <Ellipsis size={14} />
+            <Ellipsis class="ico-sm" />
           </button>
           {#if menuId === t.id}
             <div class="menu" role="menu">
               {#if confirmDel === t.id}
                 <span class="menu-confirm">Supprimer « {t.label} » ?</span>
-                <button type="button" role="menuitem" class="menu-item menu-item--danger" onclick={() => remove(t.id)}><Check size={12} /> Oui, supprimer</button>
-                <button type="button" role="menuitem" class="menu-item" onclick={() => (confirmDel = null)}><X size={12} /> Annuler</button>
+                <button type="button" role="menuitem" class="menu-item menu-item--danger" onclick={() => remove(t.id)}><Check class="ico-sm" /> Oui, supprimer</button>
+                <button type="button" role="menuitem" class="menu-item" onclick={() => (confirmDel = null)}><X class="ico-sm" /> Annuler</button>
               {:else}
-                <button type="button" role="menuitem" class="menu-item" onclick={() => startEdit(t)}><Pencil size={12} /> Modifier</button>
-                <button type="button" role="menuitem" class="menu-item" onclick={() => { appearance.duplicateTheme(t.id); menuId = null; }}><Copy size={12} /> Dupliquer</button>
+                <button type="button" role="menuitem" class="menu-item" onclick={() => startEdit(t)}><Pencil class="ico-sm" /> Modifier</button>
+                <button type="button" role="menuitem" class="menu-item" onclick={() => { appearance.duplicateTheme(t.id); menuId = null; }}><Copy class="ico-sm" /> Dupliquer</button>
                 {#if t.builtin && t.modified}
-                  <button type="button" role="menuitem" class="menu-item" onclick={() => { appearance.restoreTheme(t.id); menuId = null; if (editingId === t.id) editingId = null; }}><RotateCcw size={12} /> Rétablir l'original</button>
+                  <button type="button" role="menuitem" class="menu-item" onclick={() => { appearance.restoreTheme(t.id); menuId = null; if (editingId === t.id) editingId = null; }}><RotateCcw class="ico-sm" /> Rétablir l'original</button>
                 {/if}
-                <button type="button" role="menuitem" class="menu-item menu-item--danger" onclick={() => (confirmDel = t.id)}><Trash2 size={12} /> Supprimer</button>
+                <button type="button" role="menuitem" class="menu-item menu-item--danger" onclick={() => (confirmDel = t.id)}><Trash2 class="ico-sm" /> Supprimer</button>
               {/if}
             </div>
           {/if}
@@ -334,8 +334,8 @@
           </div>
         </div>
         <div class="editor-actions">
-          <Button size="sm" variant="primary" onclick={commitEdit} disabled={!editLabel.trim()}><Check size={12} /> Valider</Button>
-          <Button size="sm" variant="secondary" onclick={() => (editingId = null)}><X size={12} /> Annuler</Button>
+          <Button size="sm" variant="primary" onclick={commitEdit} disabled={!editLabel.trim()}><Check class="ico" /> Valider</Button>
+          <Button size="sm" variant="secondary" onclick={() => (editingId = null)}><X class="ico" /> Annuler</Button>
         </div>
       </div>
     </div>

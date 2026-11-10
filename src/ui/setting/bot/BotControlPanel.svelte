@@ -12,7 +12,7 @@
 
 <div class="control-panel">
   <div class="control-header">
-    <Zap class="w-3.5 h-3.5 text-accent" />
+    <Zap class="ico-sm text-accent" />
     <span class="control-title">Contrôle encodage</span>
     <span class="control-badge badge-encoding">EN COURS</span>
   </div>
@@ -49,7 +49,7 @@
 
       {#if conn.paused}
         <div class="paused-badge">
-          <Pause class="w-3 h-3" />
+          <Pause class="ico-sm" />
           En pause
         </div>
       {/if}
@@ -65,26 +65,26 @@
   <div class="control-btns">
     {#if !conn.paused}
       <button onclick={() => conn.doAction("pause")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Mettre en pause">
-        <Pause class="w-3.5 h-3.5" />
+        <Pause class="ico-sm" />
         Pause
         {#if conn.actionBusy === "pause"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </button>
     {:else}
       <button onclick={() => conn.doAction("resume")} {disabled} class="ctrl-btn ctrl-btn--success" title="Reprendre">
-        <Play class="w-3.5 h-3.5" />
+        <Play class="ico-sm" />
         Reprendre
         {#if conn.actionBusy === "resume"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </button>
     {/if}
 
     <button onclick={() => conn.doAction("skip")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Passer au fichier suivant">
-      <SkipForward class="w-3.5 h-3.5" />
+      <SkipForward class="ico-sm" />
       Suivant
       {#if conn.actionBusy === "skip"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
     </button>
 
     <button onclick={() => conn.doAction("cancel")} {disabled} class="ctrl-btn ctrl-btn--danger" title="Annuler l'encodage">
-      <Square class="w-3.5 h-3.5" />
+      <Square class="ico-sm" />
       Annuler
       {#if conn.actionBusy === "cancel"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
     </button>

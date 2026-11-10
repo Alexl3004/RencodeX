@@ -10,7 +10,7 @@
 <script lang="ts">
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
-  import { Button, Note, Segmented } from "#components/base";
+  import { Button, Note, Segmented, Select } from "#components/base";
   import LangChip from "./LangChip.svelte";
   import {
     forcedLangsText, langsSummary, undCounterText, visibleLangs,
@@ -125,18 +125,15 @@
 
     <div class="flex flex-col gap-1">
       <span class="text-subtext text-meta">{g.undLabel} →</span>
-      <select
-        class="ctl-input ctl-input--sm w-full"
+      <Select
+        size="sm"
+        class="w-full"
         aria-label="{g.undLabel} : langue à assigner"
         disabled={g.undCount === 0}
         value={g.undLang ?? NO_UND}
-        onchange={(e) => g.undChange((e.currentTarget as HTMLSelectElement).value || null)}
-      >
-        <option value={NO_UND}>— ne pas assigner —</option>
-        {#each undLangOptions as [code, name] (code)}
-          <option value={code}>{name} ({code.toUpperCase()})</option>
-        {/each}
-      </select>
+        onchange={(v) => g.undChange(v || null)}
+        options={[{ value: NO_UND, label: "— ne pas assigner —" }, ...undLangOptions.map(([code, name]) => ({ value: code, label: `${name} (${code.toUpperCase()})` }))]}
+      />
       {#if g.undCount === 0}
         <span class="text-subtext text-meta">{g.undNone}</span>
       {:else if g.undLang}

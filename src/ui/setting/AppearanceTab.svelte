@@ -56,7 +56,7 @@
   <SettingGroup title="Réinitialisation" tone="danger">
     <SettingRow title="Réinitialiser l'apparence" description="Taille, densité, arrondi, polices, couleurs d'état…">
       <Button variant="secondary" onclick={() => appearance.reset()}>
-        <RotateCcw size={12} /> Réinitialiser
+        <RotateCcw class="ico" /> Réinitialiser
       </Button>
     </SettingRow>
 
@@ -74,7 +74,7 @@
           ? "Confirmer la remise à zéro complète"
           : "Remettre toute l'application à zéro"}
       >
-        <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+        <RotateCcw class="ico shrink-0" />
         {#if resetting}
           Remise à zéro…
         {:else if confirmReset}

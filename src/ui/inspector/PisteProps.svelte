@@ -11,7 +11,7 @@
   · Inspecteur > 520 px (container query « inspector ») : Langue et Nom côte à côte ; Indicateurs pleine largeur dessous.
 -->
 <script lang="ts">
-  import { Badge, Button, Field, Switch } from "#components/base";
+  import { Badge, Button, Field, Select, Switch } from "#components/base";
   import { Captions, Film, Volume2 } from "@lucide/svelte";
   import { LANG_ORDER, langName } from "#lib/stores/naming";
   import {
@@ -50,10 +50,10 @@
   const langs = $derived(langOptions(LANG_ORDER, track.lang));
   let langError = $state("");
 
-  function commitLang(e: Event & { currentTarget: HTMLSelectElement }) {
-    const v = validateLang(e.currentTarget.value);
+  function commitLang(value: string) {
+    const v = validateLang(value);
     langError = v.valid ? "" : (v.message ?? "");
-    if (v.valid) onLangChange(normalizeLangInput(e.currentTarget.value));
+    if (v.valid) onLangChange(normalizeLangInput(value));
   }
 
   // ── Nom : `null` = pas de saisie en cours (on affiche le titre de la piste) ──
@@ -106,18 +106,15 @@
       <div class="grid2">
         <div class="f">
           <label class="fl" for={`piste-${track.index}-lang`}>Langue</label>
-          <select
+          <Select
             id={`piste-${track.index}-lang`}
-            class="ctl-input w-full"
+            class="w-full"
             title={`${langName(track.lang)} (${langCode(track.lang)})`}
-            aria-invalid={langError !== "" || undefined}
+            invalid={langError !== ""}
             value={langCode(track.lang)}
             onchange={commitLang}
-          >
-            {#each langs as code (code)}
-              <option value={code}>{langName(code)} ({code})</option>
-            {/each}
-          </select>
+            options={langs.map((code) => ({ value: code, label: `${langName(code)} (${code})` }))}
+          />
           {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
         </div>
         <div class="f">

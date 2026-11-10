@@ -35,7 +35,7 @@
     </div>
     {#if conn.botName}
       <div class="status-name">
-        <Bot class="w-3 h-3" aria-hidden="true" />
+        <Bot class="ico-sm" aria-hidden="true" />
         {conn.botName}
       </div>
     {/if}
@@ -48,7 +48,7 @@
       <div class="status-error-row">
         <div class="status-error" title={conn.lastError}>{conn.lastError}</div>
         <button type="button" class="status-copy" onclick={() => conn.copyError()} title="Copier le message d'erreur">
-          <Copy class="w-3 h-3" /> Copier l'erreur
+          <Copy class="ico-sm" /> Copier l'erreur
         </button>
       </div>
     {/if}
@@ -62,7 +62,7 @@
 
   {#if status === "connected" && conn.connectedSince}
     <div class="uptime-badge">
-      <Clock class="w-3 h-3" />
+      <Clock class="ico-sm" />
       <span>{conn.uptimeStr}</span>
     </div>
   {/if}
@@ -76,7 +76,7 @@
         aria-label="Arrêter le bot"
         title="Arrêter le bot (supervision + connexion)"
       >
-        <Square class="w-3.5 h-3.5" />
+        <Square class="ico-sm" />
         {#if conn.stopping}
           <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
@@ -90,7 +90,7 @@
         aria-label="Redémarrer le bot"
         title="Redémarrer le bot"
       >
-        <RefreshCw class="w-3.5 h-3.5 {conn.restarting ? 'animate-spin' : ''}" />
+        <RefreshCw class="ico-sm {conn.restarting ? 'animate-spin' : ''}" />
         {#if conn.restarting}
           <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
@@ -105,7 +105,7 @@
         aria-label="Démarrer le bot"
         title={!canStartBot(token, cmdChannel) ? "Token ou salon manquant" : "Démarrer le bot"}
       >
-        <Play class="w-3.5 h-3.5 {conn.starting ? 'animate-pulse' : ''}" />
+        <Play class="ico-sm {conn.starting ? 'animate-pulse' : ''}" />
         {#if conn.starting}
           <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}

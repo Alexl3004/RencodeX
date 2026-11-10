@@ -75,7 +75,7 @@
           oninput={(e) => extraction.setCustomPath((e.target as HTMLInputElement).value)}
         />
         <button type="button" class="browse-btn" aria-label="Parcourir" onclick={browse}>
-          <FolderOpen class="w-3.5 h-3.5" />
+          <FolderOpen class="ico-sm" />
         </button>
       </div>
     {/if}

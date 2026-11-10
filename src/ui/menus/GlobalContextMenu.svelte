@@ -151,22 +151,22 @@
   <Menu x={menu.x} y={menu.y} onclose={close} bind:sub initialFocus="menu" flyRole="menu" flyLabel={sub === "auto-assign" ? AUTO_ASSIGN_LABEL : PRESETS_SUBMENU_LABEL}>
     {#if editable && !readOnly}
       <MenuItem hint="Ctrl+X" disabled={!hasSelection} onclick={doCut}>
-        <Scissors class="w-3.5 h-3.5 shrink-0" /> Couper
+        <Scissors class="ico-sm shrink-0" /> Couper
       </MenuItem>
     {/if}
     {#if hasSelection}
       <MenuItem hint="Ctrl+C" onclick={doCopy}>
-        <Copy class="w-3.5 h-3.5 shrink-0" /> Copier
+        <Copy class="ico-sm shrink-0" /> Copier
       </MenuItem>
     {/if}
     {#if editable && !readOnly}
       <MenuItem hint="Ctrl+V" onclick={doPaste}>
-        <ClipboardPaste class="w-3.5 h-3.5 shrink-0" /> Coller
+        <ClipboardPaste class="ico-sm shrink-0" /> Coller
       </MenuItem>
     {/if}
     {#if editable}
       <MenuItem hint="Ctrl+A" onclick={doSelectAll}>
-        <TextSelect class="w-3.5 h-3.5 shrink-0" /> Tout sélectionner
+        <TextSelect class="ico-sm shrink-0" /> Tout sélectionner
       </MenuItem>
     {/if}
     {#if editable || hasSelection}
@@ -174,49 +174,49 @@
     {/if}
 
     <MenuItem disabled={encoder.encoding} onclick={() => run("add-files")}>
-      <FilePlus2 class="w-3.5 h-3.5 shrink-0" /> Ajouter des fichiers… <ShortcutKbd id="add-files" />
+      <FilePlus2 class="ico-sm shrink-0" /> Ajouter des fichiers… <ShortcutKbd id="add-files" />
     </MenuItem>
     <MenuItem disabled={encoder.encoding} onclick={() => run("scan-folder")}>
-      <FolderSearch class="w-3.5 h-3.5 shrink-0" /> Scanner un dossier… <ShortcutKbd id="scan-folder" />
+      <FolderSearch class="ico-sm shrink-0" /> Scanner un dossier… <ShortcutKbd id="scan-folder" />
     </MenuItem>
 
     <MenuSeparator />
 
     {#if encoder.encoding}
       <MenuItem onclick={() => run("pause-resume")}>
-        {#if encoder.paused}<Play class="w-3.5 h-3.5 shrink-0" /> Reprendre l'encodage{:else}<Pause class="w-3.5 h-3.5 shrink-0" /> Mettre en pause{/if}
+        {#if encoder.paused}<Play class="ico-sm shrink-0" /> Reprendre l'encodage{:else}<Pause class="ico-sm shrink-0" /> Mettre en pause{/if}
         <ShortcutKbd id="pause-resume" />
       </MenuItem>
     {:else}
       <MenuItem disabled={!hasFiles || encoder.extractingSubs} onclick={() => run("start-encoding")}>
-        <Play class="w-3.5 h-3.5 shrink-0" /> Lancer l'encodage <ShortcutKbd id="start-encoding" />
+        <Play class="ico-sm shrink-0" /> Lancer l'encodage <ShortcutKbd id="start-encoding" />
       </MenuItem>
     {/if}
     <MenuItem disabled={encoder.encoding || (!hasFiles && !encoder.extractingSubs)} onclick={() => run("extract-subs")}>
-      <FileDown class="w-3.5 h-3.5 shrink-0" />
+      <FileDown class="ico-sm shrink-0" />
       {encoder.extractingSubs ? "Afficher l'extraction" : "Extraire les sous-titres…"}
       <ShortcutKbd id="extract-subs" />
     </MenuItem>
     <MenuItem onclick={() => run("focus-search")}>
-      <Search class="w-3.5 h-3.5 shrink-0" /> Rechercher <ShortcutKbd id="focus-search" />
+      <Search class="ico-sm shrink-0" /> Rechercher <ShortcutKbd id="focus-search" />
     </MenuItem>
 
     <MenuSeparator />
 
     <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
-      <SlidersHorizontal class="w-3.5 h-3.5 shrink-0" /> {PRESETS_SUBMENU_LABEL}
+      <SlidersHorizontal class="ico-sm shrink-0" /> {PRESETS_SUBMENU_LABEL}
     </MenuItem>
     <MenuItem sub="auto-assign" expanded={sub === "auto-assign"} value={AUTO_ASSIGN_VALUE[encoder.assignMode]} onclick={() => (sub = "auto-assign")}>
-      <Sparkles class="w-3.5 h-3.5 shrink-0" /> {AUTO_ASSIGN_LABEL}
+      <Sparkles class="ico-sm shrink-0" /> {AUTO_ASSIGN_LABEL}
     </MenuItem>
     <MenuItem onclick={() => run("command-palette")}>
-      <Keyboard class="w-3.5 h-3.5 shrink-0" /> Palette de commandes <ShortcutKbd id="command-palette" />
+      <Keyboard class="ico-sm shrink-0" /> Palette de commandes <ShortcutKbd id="command-palette" />
     </MenuItem>
 
     {#if hasFiles}
       <MenuSeparator />
       <MenuItem danger disabled={busy} onclick={() => run("clear-session")}>
-        <Trash2 class="w-3.5 h-3.5 shrink-0" /> Vider la session <ShortcutKbd id="clear-session" />
+        <Trash2 class="ico-sm shrink-0" /> Vider la session <ShortcutKbd id="clear-session" />
       </MenuItem>
     {/if}
 
@@ -237,13 +237,13 @@
             <MenuSeparator />
           {:else}
             <MenuItem checked={p.active} reserve={PIcon ? undefined : "icon"} disabled={encoder.encoding} onclick={() => pickPreset(p.id)}>
-              {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}{p.label}
+              {#if PIcon}<PIcon class="ico-sm shrink-0" />{/if}{p.label}
             </MenuItem>
           {/if}
         {/each}
         <MenuSeparator />
         <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
-          <Plus class="w-3.5 h-3.5 shrink-0" /> Créer un preset…
+          <Plus class="ico-sm shrink-0" /> Créer un preset…
         </MenuItem>
         {#each presetsListEntries as entry (entry.windowId)}
           <MenuItem reserve="both" onclick={() => openWindow(entry.windowId)}>{entry.label}</MenuItem>

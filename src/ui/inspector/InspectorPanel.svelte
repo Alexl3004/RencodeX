@@ -17,7 +17,7 @@
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
-  import { EmptyState, Segmented, Tabs } from "#components/base";
+  import { EmptyState, Segmented, Select, Tabs } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -107,9 +107,8 @@
       : actionPresetValue === DEFAULT_PRESET ? `Par défaut (${globalPresetLabel})`
       : (allPresets.find((p) => p.id === actionPresetValue)?.label ?? ""),
   );
-  function onActionPreset(e: Event) {
+  function onActionPreset(v: string) {
     if (!headerFile || actionPresetLocked) return;
-    const v = (e.currentTarget as HTMLSelectElement).value;
     const id = v === DEFAULT_PRESET ? null : v;
     encoder.setFilePreset([headerFile.path], id);
     const label = id ? (allPresets.find((p) => p.id === id)?.label ?? id) : null;
@@ -260,25 +259,22 @@
   <!-- Barre d'actions (mono, hors fantôme / états vides) : toujours visible, hors zone de défilement. -->
   {#if header.kind === "ghost"}
     <div class="act-bar" inert aria-hidden="true">
-      <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select class="ctl-input ctl-input--sm act-select" disabled aria-hidden="true" tabindex="-1"><option>—</option></select>
+      <Select size="sm" class="act-select" options={[{ value: "", label: "—" }]} value="" disabled aria-hidden="true" tabindex={-1} />
       <Button size="sm" variant="primary" disabled>Voir la commande</Button>
     </div>
   {:else if headerFile && empty === null}
     <div class="act-bar">
-      <!-- style-allow : ComboBox pas encore créé (même choix que PresetsList) --><select
+      <Select
         id="insp-act-preset"
-        class="ctl-input ctl-input--sm act-select"
+        size="sm"
+        class="act-select"
         aria-label="Préréglage du fichier"
         title={actionPresetTitle}
         value={actionPresetValue}
         disabled={actionPresetLocked}
         onchange={onActionPreset}
-      >
-        <option value={DEFAULT_PRESET}>Par défaut ({globalPresetLabel})</option>
-        {#each allPresets as p (p.id)}
-          <option value={p.id}>{p.label}</option>
-        {/each}
-      </select>
+        options={[{ value: DEFAULT_PRESET, label: `Par défaut (${globalPresetLabel})` }, ...allPresets.map((p) => ({ value: p.id, label: p.label }))]}
+      />
       <Button size="sm" variant="primary" onclick={() => inspector.setActiveTab("commande")}>Voir la commande</Button>
     </div>
   {/if}
@@ -289,7 +285,7 @@
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
   .act-bar { flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border-top: 1px solid var(--color-border2); }
-  .act-select { flex: 1 1 0; min-width: 0; }
+  .act-bar :global(.act-select) { flex: 1 1 0; min-width: 0; }
   .adv-bar {
     flex-shrink: 0;
     padding: var(--sp-3) var(--sp-5);

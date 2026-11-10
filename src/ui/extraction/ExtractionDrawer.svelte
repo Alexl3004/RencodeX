@@ -133,20 +133,20 @@
           onclick={() => (paused ? extraction.resume() : extraction.pause())}
           title={paused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
         >
-          {#if paused}<Play class="w-3.5 h-3.5" /> Reprendre{:else}<Pause class="w-3.5 h-3.5" /> Pause{/if}
+          {#if paused}<Play class="ico" /> Reprendre{:else}<Pause class="ico" /> Pause{/if}
         </Button>
         <Button
           onclick={() => extraction.skip()}
           title="Ignorer ce fichier et passer au suivant"
         >
-          <SkipForward class="w-3.5 h-3.5" /> Suivant
+          <SkipForward class="ico" /> Suivant
         </Button>
         <Button variant="danger" onclick={() => extraction.cancel()}>
-          <Ban class="w-3.5 h-3.5" /> Annuler
+          <Ban class="ico" /> Annuler
         </Button>
       {:else if phase === "done"}
         <Button onclick={() => extraction.backToPlan()}>
-          <ArrowLeft class="w-3.5 h-3.5" /> Retour au plan
+          <ArrowLeft class="ico" /> Retour au plan
         </Button>
         <Button variant="primary" onclick={() => extraction.close()}>Fermer</Button>
       {:else}
@@ -156,7 +156,7 @@
           onclick={() => extraction.start()}
           title="Ctrl+Entrée"
         >
-          <FileDown class="w-3.5 h-3.5" /> Extraire ({c.selected})
+          <FileDown class="ico" /> Extraire ({c.selected})
         </Button>
       {/if}
     </footer>

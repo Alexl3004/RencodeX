@@ -287,7 +287,7 @@
           class="text-2xs text-subtext"
           for="custom-note-{row.notifType}"
         >
-          <StickyNote class="w-3 h-3 inline-block align-[-2px] mr-1" aria-hidden="true" />Note personnalisée
+          <StickyNote class="ico-sm inline-block align-[-2px] mr-1" aria-hidden="true" />Note personnalisée
         </label>
         <textarea
           id="custom-note-{row.notifType}"

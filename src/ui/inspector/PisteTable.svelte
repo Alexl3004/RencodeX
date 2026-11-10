@@ -319,7 +319,7 @@
 
       <!-- Type : vraie icône Lucide, teintée par type -->
       <span class={["c-type", `kind--${t.kind}`]} role="gridcell" title={KIND_LABEL[t.kind]}>
-        <Icon size={14} aria-hidden="true" />
+        <Icon class="ico-sm" aria-hidden="true" />
       </span>
 
       <!-- Codec -->
@@ -376,7 +376,7 @@
           </span>
           {#if t.warned && mode !== "before"}
             <span class="text-warning shrink-0" role="img" aria-label="Avertissement" title={warningTip(warningsOf?.(t))}>
-              <TriangleAlert size={14} aria-hidden="true" />
+              <TriangleAlert class="ico-sm" aria-hidden="true" />
             </span>
           {/if}
         {/if}
@@ -404,13 +404,13 @@
               onkeydown={(e) => e.stopPropagation()}
             >
               <span class={["flag-glyph", on && "flag-glyph--on"]} aria-hidden="true">
-                {#if flag === "default"}<Star size={14} />{:else}<Flag size={14} />{/if}
+                {#if flag === "default"}<Star class="ico-sm" />{:else}<Flag class="ico-sm" />{/if}
               </span>
             </button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
               {#if on}
-                <span class="flag-glyph flag-glyph--on" aria-hidden="true">{#if flag === "default"}<Star size={14} />{:else}<Flag size={14} />{/if}</span>
+                <span class="flag-glyph flag-glyph--on" aria-hidden="true">{#if flag === "default"}<Star class="ico-sm" />{:else}<Flag class="ico-sm" />{/if}</span>
                 <span class="sr-only">Oui</span>
               {:else}<span class="sr-only">Non</span>{/if}
             </span>

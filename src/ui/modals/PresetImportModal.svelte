@@ -26,7 +26,7 @@
     {#if m.noConflictText}
       <p class="ok" role="status">{m.noConflictText}</p>
     {:else}
-      <p class="warn"><TriangleAlert class="w-3 h-3 shrink-0" /> {m.conflictText}</p>
+      <p class="warn"><TriangleAlert class="ico-sm shrink-0" /> {m.conflictText}</p>
       <ul class="choices" role="radiogroup" aria-label="Que faire du conflit de nom">
         {#each m.choices as c (c.id)}
           <li>

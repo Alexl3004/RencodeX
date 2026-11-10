@@ -167,10 +167,10 @@
       <span class="min-w-0 truncate text-subtext text-meta" title={chaptersSummary(multiAgg)}>{chaptersSummary(multiAgg)}</span>
       <span class="flex shrink-0 items-center gap-1">
         <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={() => setAllGroups(true)}>
-          <ChevronsUpDown size={14} aria-hidden="true" />{#if !compact}Tout déplier{/if}
+          <ChevronsUpDown class="ico" aria-hidden="true" />{#if !compact}Tout déplier{/if}
         </Button>
         <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={() => setAllGroups(false)}>
-          <ChevronsDownUp size={14} aria-hidden="true" />{#if !compact}Tout replier{/if}
+          <ChevronsDownUp class="ico" aria-hidden="true" />{#if !compact}Tout replier{/if}
         </Button>
       </span>
     </header>
@@ -200,8 +200,8 @@
       </li>
     </ol>
     <div class="cact">
-      <Button size="sm" variant="secondary" disabled><Plus class="w-3 h-3" /> Ajouter</Button>
-      <Button size="sm" variant="ghost" disabled><RotateCcw class="w-3 h-3" /> Recharger depuis la source</Button>
+      <Button size="sm" variant="secondary" disabled><Plus class="ico" /> Ajouter</Button>
+      <Button size="sm" variant="ghost" disabled><RotateCcw class="ico" /> Recharger depuis la source</Button>
     </div>
   </div>
 {:else if !file}
@@ -243,7 +243,7 @@
                     onclick={() => write(mergeWithNext(rows, i, file.duration_secs))}
                     aria-label="Fusionner le chapitre {i + 1} avec le suivant"
                     title="Fusionner avec le chapitre suivant (garde ce début et ce titre)"
-                  ><Merge class="w-3 h-3" /></Button>
+                  ><Merge class="ico" /></Button>
                 {/if}
                 <Button
                   size="sm"
@@ -251,7 +251,7 @@
                   onclick={() => remove(i)}
                   aria-label="Supprimer le chapitre {i + 1}"
                   title="Supprimer ce chapitre (le précédent absorbe sa durée)"
-                ><Trash2 class="w-3 h-3" /></Button>
+                ><Trash2 class="ico" /></Button>
               </span>
             {/if}
           </li>
@@ -287,7 +287,7 @@
     <!-- 4. Actions -->
     <div class="cact">
       <Button size="sm" variant="secondary" disabled={!editable} onclick={add} title="Ajouter un chapitre à la fin (+ 5 min)">
-        <Plus class="w-3 h-3" /> Ajouter
+        <Plus class="ico" /> Ajouter
       </Button>
       <Button
         size="sm"
@@ -305,7 +305,7 @@
         onclick={() => (confirmReload = true)}
         title="Revenir aux chapitres du fichier source"
       >
-        <RotateCcw class="w-3 h-3" /> Recharger depuis la source
+        <RotateCcw class="ico" /> Recharger depuis la source
       </Button>
     </div>
 

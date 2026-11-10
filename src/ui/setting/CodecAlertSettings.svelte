@@ -76,7 +76,7 @@
 
   {#if changed}
     <SettingRow title="Valeurs par défaut">
-      <Button onclick={() => appearance.resetCodecAlert()}><RotateCcw class="w-3 h-3" /> Rétablir les valeurs par défaut</Button>
+      <Button onclick={() => appearance.resetCodecAlert()}><RotateCcw class="ico" /> Rétablir les valeurs par défaut</Button>
     </SettingRow>
   {/if}
 </SettingGroup>

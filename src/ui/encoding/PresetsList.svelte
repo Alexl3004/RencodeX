@@ -7,7 +7,7 @@
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
   import { ArrowLeftRight, Check, Copy, Download, Pencil, Plus, RotateCcw, Star, Trash2, Upload } from "@lucide/svelte";
-  import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented, TabView } from "#components/base";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented, Select, TabView } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import { WINDOW_TABS } from "#lib/ui/windowTabs";
@@ -157,7 +157,7 @@
               onkeydown={(e) => onRowKey(e, row)}
             >
               <td class="c-mark">
-                {#if row.active}<Check size={13} aria-hidden="true" /><span class="sr-only">Preset sélectionné</span>{/if}
+                {#if row.active}<Check class="ico-sm" aria-hidden="true" /><span class="sr-only">Preset sélectionné</span>{/if}
               </td>
               <td>
                 <div class="c-name">
@@ -166,7 +166,7 @@
                   {#if row.origin === "builtin"}<Badge tone="muted">intégré</Badge>{/if}
                 </div>
               </td>
-              <td class="c-icon">{#if Ico}<Ico size={14} aria-label={presetIconByKey(p.icon)?.label} />{:else}{NONE}{/if}</td>
+              <td class="c-icon">{#if Ico}<Ico class="ico-sm" aria-label={presetIconByKey(p.icon)?.label} />{:else}{NONE}{/if}</td>
               <td class="c-num">{isCopy(p) ? NONE : p.crf}</td>
               <td>{isCopy(p) ? NONE : p.preset.toUpperCase()}</td>
               <td>{isCopy(p) ? "Copie" : p.videoCodec === "h264" ? "H.264" : "H.265"}</td>
@@ -189,13 +189,11 @@
     <p class="empty" role="status">Il faut au moins deux presets pour comparer.</p>
   {:else}
     <div class="pick">
-      <!-- style-allow : ComboBox pas encore créé (même choix que PresetCompare) --><select class="ctl-input pick-sel" aria-label="Preset A" value={sel.a} onchange={(e) => (pickA = e.currentTarget.value)}>
-        {#each presets as p (p.id)}<option value={p.id} disabled={p.id === sel.b}>{p.label}</option>{/each}
-      </select>
-      <Button variant="ghost" size="sm" aria-label="Inverser A et B" title="Inverser" onclick={swap}><ArrowLeftRight size={13} /></Button>
-      <!-- style-allow : ComboBox pas encore créé (même choix que PresetCompare) --><select class="ctl-input pick-sel" aria-label="Preset B" value={sel.b} onchange={(e) => (pickB = e.currentTarget.value)}>
-        {#each presets as p (p.id)}<option value={p.id} disabled={p.id === sel.a}>{p.label}</option>{/each}
-      </select>
+      <Select class="min-w-0 flex-1" aria-label="Preset A" value={sel.a} onchange={(v) => (pickA = v)}
+        options={presets.map((p) => ({ value: p.id, label: p.label, disabled: p.id === sel.b }))} />
+      <Button variant="ghost" size="sm" aria-label="Inverser A et B" title="Inverser" onclick={swap}><ArrowLeftRight class="ico" /></Button>
+      <Select class="min-w-0 flex-1" aria-label="Preset B" value={sel.b} onchange={(v) => (pickB = v)}
+        options={presets.map((p) => ({ value: p.id, label: p.label, disabled: p.id === sel.a }))} />
     </div>
     <p class="count" role="status">{cmpDiffs === 0 ? "Aucune différence" : `${cmpDiffs} différence${cmpDiffs > 1 ? "s" : ""}`}</p>
     <div class="table-wrap">
@@ -222,22 +220,22 @@
 <TabView label="Sections des préréglages" {tabs} bind:active={tab} />
 
 <div class="actions">
-  <Button variant="primary" onclick={oncreate}><Plus size={13} /> Créer un preset…</Button>
-  <Button variant="secondary" onclick={() => void importPresetFromFile()}><Download size={12} /> Importer un preset…</Button>
+  <Button variant="primary" onclick={oncreate}><Plus class="ico" /> Créer un preset…</Button>
+  <Button variant="secondary" onclick={() => void importPresetFromFile()}><Download class="ico" /> Importer un preset…</Button>
   {#if encoder.builtinsCustomized}
-    <Button variant="secondary" onclick={resetBuiltins}><RotateCcw size={12} /> Réinitialiser les presets intégrés</Button>
+    <Button variant="secondary" onclick={resetBuiltins}><RotateCcw class="ico" /> Réinitialiser les presets intégrés</Button>
   {/if}
 </div>
 
 {#if menu}
   {@const row = menu.row}
   <Menu x={menu.x} y={menu.y} label={`Actions pour ${row.preset.label}`} onclose={() => (menu = null)}>
-    <MenuItem onclick={() => edit(row)}><Pencil size={13} /> Modifier</MenuItem>
-    <MenuItem onclick={() => duplicate(row)}><Copy size={13} /> Dupliquer</MenuItem>
-    <MenuItem onclick={() => exportRow(row)}><Upload size={13} /> Exporter…</MenuItem>
-    <MenuItem onclick={() => toggleDefault(row)}><Star size={13} /> {row.isDefault ? "Retirer le preset par défaut" : "Définir par défaut"}</MenuItem>
+    <MenuItem onclick={() => edit(row)}><Pencil class="ico-sm" /> Modifier</MenuItem>
+    <MenuItem onclick={() => duplicate(row)}><Copy class="ico-sm" /> Dupliquer</MenuItem>
+    <MenuItem onclick={() => exportRow(row)}><Upload class="ico-sm" /> Exporter…</MenuItem>
+    <MenuItem onclick={() => toggleDefault(row)}><Star class="ico-sm" /> {row.isDefault ? "Retirer le preset par défaut" : "Définir par défaut"}</MenuItem>
     <MenuSeparator />
-    <MenuItem danger onclick={() => remove(row)}><Trash2 size={13} /> Supprimer</MenuItem>
+    <MenuItem danger onclick={() => remove(row)}><Trash2 class="ico-sm" /> Supprimer</MenuItem>
   </Menu>
 {/if}
 
@@ -283,7 +281,6 @@
   .cmp-diff th { color: var(--color-text); }
 
   .pick { display: flex; align-items: center; gap: 8px; }
-  .pick-sel { flex: 1 1 0; min-width: 0; color-scheme: dark; text-overflow: ellipsis; }
 
   .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 </style>

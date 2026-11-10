@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
+  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
   import { WINDOW_TABS } from "#lib/ui/windowTabs";
   /**
    * Onglet « Langues » : règles ordonnées (la première qui correspond gagne),
@@ -30,6 +30,10 @@
     "rus",
   ];
   const REGIONS = ["FR", "CA", "BE", "CH"];
+  // Options des listes déroulantes : codes en majuscules ; « — » (valeur vide) = indifférent / aucune.
+  const NONE = { value: "", label: "—" };
+  const LANG_OPTIONS = LANGS.map((l) => ({ value: l, label: l.toUpperCase() }));
+  const REGION_OPTIONS = REGIONS.map((r) => ({ value: r, label: r }));
 
   let mapping = $derived(prefs.langTagMapping);
 
@@ -163,13 +167,8 @@
         <Headphones class="ico-sm pv-ico" />
         {#each pvAudio as a, i}
           <span class="pv-track">
-            <select class="ctl-input ctl-input--sm" bind:value={a.lang} aria-label="Langue">
-              {#each LANGS as l}<option value={l}>{l.toUpperCase()}</option>{/each}
-            </select>
-            <select class="ctl-input ctl-input--sm" bind:value={a.region} aria-label="Région">
-              <option value="">—</option>
-              {#each REGIONS as r}<option value={r}>{r}</option>{/each}
-            </select>
+            <Select size="sm" bind:value={a.lang} aria-label="Langue" options={LANG_OPTIONS} />
+            <Select size="sm" bind:value={a.region} aria-label="Région" options={[NONE, ...REGION_OPTIONS]} />
             {#if pvAudio.length > 1}
               <Button variant="ghost" size="sm" onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))} aria-label="Retirer la piste">
                 <Trash2 class="ico-sm" />
@@ -245,37 +244,31 @@
             <span class="rank c-rank">{i + 1}</span>
             <span class="c-on"><Switch checked={rule.enabled} onchange={() => toggle(i)} label="Activer la règle {i + 1}" /></span>
 
-            <select
-              class="ctl-input ctl-input--sm"
+            <Select
+              size="sm"
               aria-label="Nombre d'audios, règle {i + 1}"
               value={rule.when.audioCount ?? ""}
-              onchange={(e) => setWhen(i, "audioCount", e.currentTarget.value as "one" | "many" | "")}
-            >
-              <option value="">—</option>
-              <option value="one">1</option>
-              <option value="many">plusieurs</option>
-            </select>
-            <select
-              class="ctl-input ctl-input--sm"
+              onchange={(v) => setWhen(i, "audioCount", v as "one" | "many" | "")}
+              options={[NONE, { value: "one", label: "1" }, { value: "many", label: "plusieurs" }]}
+            />
+            <Select
+              size="sm"
               aria-label="Langue audio, règle {i + 1}"
               value={rule.when.audioLang ?? ""}
-              onchange={(e) => setWhen(i, "audioLang", e.currentTarget.value)}
-            >
-              <option value="">—</option>
-              {#each LANGS as l}<option value={l}>{l.toUpperCase()}</option>{/each}
-              {#if rule.when.audioLang && !LANGS.includes(rule.when.audioLang)}
-                <option value={rule.when.audioLang}>{rule.when.audioLang.toUpperCase()}</option>
-              {/if}
-            </select>
-            <select
-              class="ctl-input ctl-input--sm"
+              onchange={(v) => setWhen(i, "audioLang", v)}
+              options={[
+                NONE,
+                ...LANG_OPTIONS,
+                ...(rule.when.audioLang && !LANGS.includes(rule.when.audioLang) ? [{ value: rule.when.audioLang, label: rule.when.audioLang.toUpperCase() }] : []),
+              ]}
+            />
+            <Select
+              size="sm"
               aria-label="Région audio, règle {i + 1}"
               value={rule.when.audioRegion ?? ""}
-              onchange={(e) => setWhen(i, "audioRegion", e.currentTarget.value)}
-            >
-              <option value="">—</option>
-              {#each REGIONS as r}<option value={r}>{r}</option>{/each}
-            </select>
+              onchange={(v) => setWhen(i, "audioRegion", v)}
+              options={[NONE, ...REGION_OPTIONS]}
+            />
             <Field
               size="sm"
               mono
@@ -284,17 +277,13 @@
               value={(rule.when.subsInclude ?? []).join(", ")}
               onchange={(e) => setSubsInclude(i, e.currentTarget.value)}
             />
-            <select
-              class="ctl-input ctl-input--sm"
+            <Select
+              size="sm"
               aria-label="Nombre de sous-titres, règle {i + 1}"
               value={rule.when.subsCount ?? ""}
-              onchange={(e) => setWhen(i, "subsCount", e.currentTarget.value as "none" | "one" | "many" | "")}
-            >
-              <option value="">—</option>
-              <option value="none">aucun</option>
-              <option value="one">1</option>
-              <option value="many">plusieurs</option>
-            </select>
+              onchange={(v) => setWhen(i, "subsCount", v as "none" | "one" | "many" | "")}
+              options={[NONE, { value: "none", label: "aucun" }, { value: "one", label: "1" }, { value: "many", label: "plusieurs" }]}
+            />
             <Field
               size="sm"
               mono
@@ -353,12 +342,8 @@
           bind:value={newAlias.key}
           onkeydown={(e) => e.key === "Enter" && addAlias()}
         />
-        <select class="ctl-input ctl-input--sm" bind:value={newAlias.lang} aria-label="Langue de l'alias">
-          {#each LANGS as l}<option value={l}>{l.toUpperCase()}</option>{/each}
-        </select>
-        <select class="ctl-input ctl-input--sm" bind:value={newAlias.region} aria-label="Région de l'alias">
-          {#each REGIONS as r}<option value={r}>{r}</option>{/each}
-        </select>
+        <Select size="sm" bind:value={newAlias.lang} aria-label="Langue de l'alias" options={LANG_OPTIONS} />
+        <Select size="sm" bind:value={newAlias.region} aria-label="Région de l'alias" options={REGION_OPTIONS} />
         <Button size="sm" onclick={addAlias}><Plus class="ico-sm" /> Ajouter</Button>
       </div>
     </div>

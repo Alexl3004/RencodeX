@@ -45,7 +45,7 @@
         aria-label={showToken ? "Masquer le token" : "Afficher le token"}
         title={showToken ? "Masquer le token" : "Afficher le token"}
       >
-        {#if showToken}<EyeOff class="w-3.5 h-3.5" />{:else}<Eye class="w-3.5 h-3.5" />{/if}
+        {#if showToken}<EyeOff class="ico" />{:else}<Eye class="ico" />{/if}
       </Button>
     </div>
     {#snippet below()}
@@ -105,7 +105,7 @@
         aria-label="ID utilisateur Discord à autoriser"
       />
       <Button variant="secondary" onclick={() => form.addId()} disabled={!form.newId.trim()}>
-        <Plus class="w-3.5 h-3.5" /> Ajouter
+        <Plus class="ico" /> Ajouter
       </Button>
     </div>
     {#snippet below()}
@@ -132,10 +132,10 @@
                   use:focusSelect
                 />
                 <button type="button" class="access-chip-ok" onclick={() => form.commitEdit()} aria-label="Valider la modification" title="Valider (Entrée)">
-                  <Check class="w-3 h-3" />
+                  <Check class="ico-sm" />
                 </button>
                 <button type="button" class="access-chip-x" onclick={() => form.cancelEdit()} aria-label="Annuler la modification" title="Annuler (Échap)">
-                  <X class="w-3 h-3" />
+                  <X class="ico-sm" />
                 </button>
               {:else}
               {#if form.userNames[id]}
@@ -159,10 +159,10 @@
                 {/if}
               </button>
               <button type="button" class="access-chip-edit" onclick={() => form.startEdit(id)} aria-label={`Modifier ${id}`} title="Modifier l'ID">
-                <Pencil class="w-3 h-3" />
+                <Pencil class="ico-sm" />
               </button>
               <button type="button" class="access-chip-x" onclick={() => form.removeId(id)} aria-label={`Retirer ${id}`} title="Retirer">
-                <X class="w-3 h-3" />
+                <X class="ico-sm" />
               </button>
               {/if}
             </li>
@@ -186,7 +186,7 @@
       disabled={form.saving || !form.dirty}
       title={form.dirty ? "Sauvegarder la configuration (sans redémarrer)" : "Aucune modification"}
     >
-      <Save class="w-3.5 h-3.5" />
+      <Save class="ico" />
       {#if form.saving}<Loader size={10} stroke={1.5} color="currentColor" />{:else}Sauvegarder{/if}
     </Button>
     {#if canRestart}
@@ -196,7 +196,7 @@
         disabled={form.saving || !form.dirty || !form.token}
         title="Sauvegarder puis redémarrer le bot"
       >
-        <RefreshCw class="w-3.5 h-3.5" /> Sauvegarder et redémarrer
+        <RefreshCw class="ico" /> Sauvegarder et redémarrer
       </Button>
     {/if}
   </SettingRow>

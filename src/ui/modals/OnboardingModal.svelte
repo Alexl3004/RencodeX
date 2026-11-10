@@ -61,7 +61,7 @@
           <button type="button" class="dot" disabled={i > o.step || running}
                   aria-label={`Étape ${i + 1} : ${label}`} aria-current={i === o.step ? "step" : undefined}
                   onclick={() => o.goTo(i)}>
-            {#if i < o.step}<Check class="w-3 h-3" />{:else}{i + 1}{/if}
+            {#if i < o.step}<Check class="ico-sm" />{:else}{i + 1}{/if}
           </button>
         </li>
       {/each}
@@ -131,7 +131,7 @@
                     <span class="path" title={c.path}>{c.path}</span>
                     <span class="ver">{c.version ? `v${c.version}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}</span>
                   </div>
-                  <Button variant="primary" onclick={() => ff.apply(c.path)}><Check class="w-3.5 h-3.5" /> Utiliser</Button>
+                  <Button variant="primary" onclick={() => ff.apply(c.path)}><Check class="ico" /> Utiliser</Button>
                 </div>
               {/each}
             </div>
@@ -215,22 +215,22 @@
                   <li class="lang">
                     <span class="rank">{i + 1}</span>
                     <span class="lang-name">{langName(code)}</span>
-                    <button type="button" class="mini" disabled={i === 0} aria-label={`Monter ${langName(code)}`} onclick={() => col.move(code, -1)}><ChevronUp class="w-3.5 h-3.5" /></button>
-                    <button type="button" class="mini" disabled={i === col.list.length - 1} aria-label={`Descendre ${langName(code)}`} onclick={() => col.move(code, 1)}><ChevronDown class="w-3.5 h-3.5" /></button>
-                    <button type="button" class="mini" aria-label={`Retirer ${langName(code)}`} onclick={() => col.toggle(code)}><X class="w-3.5 h-3.5" /></button>
+                    <button type="button" class="mini" disabled={i === 0} aria-label={`Monter ${langName(code)}`} onclick={() => col.move(code, -1)}><ChevronUp class="ico-sm" /></button>
+                    <button type="button" class="mini" disabled={i === col.list.length - 1} aria-label={`Descendre ${langName(code)}`} onclick={() => col.move(code, 1)}><ChevronDown class="ico-sm" /></button>
+                    <button type="button" class="mini" aria-label={`Retirer ${langName(code)}`} onclick={() => col.toggle(code)}><X class="ico-sm" /></button>
                   </li>
                 {/each}
               </ol>
               <div class="chips">
                 {#each ONBOARDING_LANGS.filter((c) => !col.list.includes(c)) as code (code)}
-                  <button type="button" class="chip" onclick={() => col.toggle(code)}><Plus class="w-3 h-3" />{langName(code)}</button>
+                  <button type="button" class="chip" onclick={() => col.toggle(code)}><Plus class="ico-sm" />{langName(code)}</button>
                 {/each}
               </div>
             </div>
           {/each}
         </div>
         <div class="actions">
-          <Button variant="secondary" onclick={() => o.resetLangs()}><RotateCcw class="w-3.5 h-3.5" /> Remettre les valeurs proposées</Button>
+          <Button variant="secondary" onclick={() => o.resetLangs()}><RotateCcw class="ico" /> Remettre les valeurs proposées</Button>
         </div>
 
       {:else if id === "appearance"}

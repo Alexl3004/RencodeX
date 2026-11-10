@@ -38,9 +38,9 @@
           {#each report.items as item (item.id)}
             <li class="pf-item pf-item--{item.severity}">
               <span class="pf-ico" aria-hidden="true">
-                {#if item.severity === "error"}<CircleAlert class="w-3.5 h-3.5" />
-                {:else if item.severity === "warn"}<TriangleAlert class="w-3.5 h-3.5" />
-                {:else}<Info class="w-3.5 h-3.5" />{/if}
+                {#if item.severity === "error"}<CircleAlert class="ico-sm" />
+                {:else if item.severity === "warn"}<TriangleAlert class="ico-sm" />
+                {:else}<Info class="ico-sm" />{/if}
               </span>
               <div class="pf-body">
                 <span class="pf-head">{item.title}</span>

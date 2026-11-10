@@ -29,15 +29,15 @@
     <div class="actions">
       {#if okPaths.length > 0}
         <Button onclick={() => extraction.reveal(okPaths[0])}>
-          <FolderOpen class="w-3.5 h-3.5" /> Ouvrir le dossier
+          <FolderOpen class="ico" /> Ouvrir le dossier
         </Button>
         <Button onclick={copyPaths}>
-          <Copy class="w-3.5 h-3.5" /> Copier les chemins
+          <Copy class="ico" /> Copier les chemins
         </Button>
       {/if}
       {#if s.errors > 0}
         <Button variant="warn" onclick={() => extraction.retryFailed()}>
-          <RotateCcw class="w-3.5 h-3.5" /> Réessayer les échecs
+          <RotateCcw class="ico" /> Réessayer les échecs
         </Button>
       {/if}
     </div>

@@ -320,29 +320,29 @@
 
     <!-- Emplacement -->
     <section class="info-section">
-      <span class="info-section-title"><FolderOpen class="w-3 h-3 opacity-60" /> Emplacement</span>
+      <span class="info-section-title"><FolderOpen class="ico-sm opacity-60" /> Emplacement</span>
       <div class="info-path-row">
         <span class="info-path" title={file.path}>{dirPath}</span>
         <button type="button" class="icon-btn" onclick={copyPath} title="Copier le chemin complet" aria-label="Copier le chemin complet">
-          {#if copiedPath}<Check class="w-3 h-3 text-success" />{:else}<Copy class="w-3 h-3" />{/if}
+          {#if copiedPath}<Check class="ico-sm text-success" />{:else}<Copy class="ico-sm" />{/if}
         </button>
       </div>
     </section>
 
     <!-- Statistiques -->
     <section class="info-section">
-      <span class="info-section-title"><Gauge class="w-3 h-3 opacity-60" /> Caractéristiques</span>
+      <span class="info-section-title"><Gauge class="ico-sm opacity-60" /> Caractéristiques</span>
       <div class="info-grid">
         <div class="info-stat">
-          <HardDrive class="w-3 h-3 opacity-60" />
+          <HardDrive class="ico-sm opacity-60" />
           <span>{formatSize(file.size_mb)}</span>
         </div>
         <div class="info-stat">
-          <Clock class="w-3 h-3 opacity-60" />
+          <Clock class="ico-sm opacity-60" />
           <span>{formatDuration(file.duration_secs)}</span>
         </div>
         <div class="info-stat">
-          <Gauge class="w-3 h-3 opacity-60" />
+          <Gauge class="ico-sm opacity-60" />
           <span>{file.fps ? `${file.fps.toFixed(2)} fps` : "—"}</span>
         </div>
       </div>
@@ -373,7 +373,7 @@
     <!-- Vidéo source -->
     {#if videoLines.length}
       <section class="info-section">
-        <span class="info-section-title"><Layers class="w-3 h-3 opacity-60" /> Vidéo source</span>
+        <span class="info-section-title"><Layers class="ico-sm opacity-60" /> Vidéo source</span>
         <div class="info-lines">
           {#each videoLines as l}
             <div class="info-line">
@@ -387,7 +387,7 @@
 
     <!-- Nommage -->
     <section class="info-section">
-      <span class="info-section-title"><Tag class="w-3 h-3 opacity-60" /> Nommage</span>
+      <span class="info-section-title"><Tag class="ico-sm opacity-60" /> Nommage</span>
       <div class="info-name-block">
         <span class="info-label">Nom original</span>
         <span class="info-name-value" title={file.filename}>{file.filename}</span>
@@ -413,12 +413,12 @@
 
     <!-- Pistes -->
     <section class="info-section">
-      <span class="info-section-title"><Film class="w-3 h-3 opacity-60" /> Pistes</span>
+      <span class="info-section-title"><Film class="ico-sm opacity-60" /> Pistes</span>
       <div class="info-streams">
         {#each file.streams as s (s.index)}
           {@const Icon = streamIcon(s.codec_type)}
           <div class="info-stream-row">
-            <Icon class="w-3 h-3 shrink-0 opacity-60" />
+            <Icon class="ico-sm shrink-0 opacity-60" />
             <span class="info-stream-idx">#{s.index}</span>
             <span class="info-stream-codec">{s.codec_name?.toUpperCase() ?? "?"}</span>
             {#if s.width && s.height}
@@ -454,7 +454,7 @@
         <div class="info-streams info-streams--ext">
           {#each file.external_subs as ext}
             <div class="info-stream-row">
-              <Captions class="w-3 h-3 shrink-0 opacity-60" />
+              <Captions class="ico-sm shrink-0 opacity-60" />
               <span class="info-stream-codec">{ext.codec === "ass" ? "ASS" : "SRT"}</span>
               <span class="info-stream-lang">{langLabel(ext.language)}</span>
               {#if ext.offset_ms}
@@ -475,7 +475,7 @@
     {#if chapterList.length}
       <section class="info-section">
         <span class="info-section-title">
-          <Bookmark class="w-3 h-3 opacity-60" /> Chapitres ({chapterList.length}){chaptersEdited ? " · édités" : ""}
+          <Bookmark class="ico-sm opacity-60" /> Chapitres ({chapterList.length}){chaptersEdited ? " · édités" : ""}
         </span>
         {#if chapterList.length}
           <div class="info-chapters">
@@ -501,7 +501,7 @@
     <!-- Métadonnées globales -->
     {#if tagLines.length}
       <section class="info-section">
-        <span class="info-section-title"><FileText class="w-3 h-3 opacity-60" /> Métadonnées</span>
+        <span class="info-section-title"><FileText class="ico-sm opacity-60" /> Métadonnées</span>
         <div class="info-lines">
           {#each tagLines as t}
             <div class="info-line">

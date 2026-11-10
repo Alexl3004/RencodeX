@@ -119,7 +119,7 @@
         <div class="path">
           <Field size="sm" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
             aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
-          <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browseRoot}><FolderOpen size={14} /></Button>
+          <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browseRoot}><FolderOpen class="ico" /></Button>
         </div>
         {#if rootMsg}<Note tone="warn">{rootMsg}</Note>{/if}
       </SettingRow>
@@ -182,17 +182,17 @@
           <Segmented options={LIBRARY_LAYOUTS.map((l) => ({ id: l.id, label: l.label }))} value={newLayout} label="Schéma de départ"
             onchange={(id) => (newLayout = id as LibraryLayoutId)} />
           <div class="actions">
-            <Button variant="primary" size="sm" disabled={!newName.trim() || !!newProblem} onclick={submitCreate}><Plus size={13} /> Créer et configurer</Button>
+            <Button variant="primary" size="sm" disabled={!newName.trim() || !!newProblem} onclick={submitCreate}><Plus class="ico" /> Créer et configurer</Button>
             <Button variant="ghost" size="sm" onclick={() => (creating = false)}>Annuler</Button>
           </div>
         </div>
       {:else}
         <div class="actions">
           <Button variant="primary" size="sm" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX}
-            onclick={() => { creating = true; newName = ""; newError = null; }}><Plus size={13} /> Créer un type…</Button>
-          <Button variant="secondary" size="sm" onclick={() => void importType()}><Download size={12} /> Importer un type…</Button>
+            onclick={() => { creating = true; newName = ""; newError = null; }}><Plus class="ico" /> Créer un type…</Button>
+          <Button variant="secondary" size="sm" onclick={() => void importType()}><Download class="ico" /> Importer un type…</Button>
           <Button variant="secondary" size="sm" disabled={!selected} onclick={() => { const e = entries.find((x) => x.ref === selected); if (e) edit(e); }}>
-            <Pencil size={12} /> Configurer
+            <Pencil class="ico" /> Configurer
           </Button>
         </div>
       {/if}
@@ -227,7 +227,7 @@
         </SettingGroup>
         <SettingGroup title="Réinitialiser">
           <SettingRow title="Rétablir les réglages par défaut de la bibliothèque" description="Tri désactivé, racines vides, types personnalisés supprimés.">
-            <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw size={12} /> Réinitialiser</Button>
+            <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
           </SettingRow>
         </SettingGroup>
       </div>
@@ -239,15 +239,15 @@
   {@const e = menu.entry}
   {@const idx = cfg.custom_types.findIndex((t) => t.id === e.ref)}
   <Menu x={menu.x} y={menu.y} label={`Actions pour ${e.label}`} onclose={() => (menu = null)}>
-    <MenuItem onclick={() => edit(e)}><Pencil size={13} /> Configurer…</MenuItem>
-    <MenuItem onclick={() => exportRow(e)}><Upload size={13} /> Exporter…</MenuItem>
-    <MenuItem onclick={() => toggle(e, !e.rule.enabled)}><Power size={13} /> {e.rule.enabled ? "Ne plus ranger" : "Ranger ce type"}</MenuItem>
+    <MenuItem onclick={() => edit(e)}><Pencil class="ico-sm" /> Configurer…</MenuItem>
+    <MenuItem onclick={() => exportRow(e)}><Upload class="ico-sm" /> Exporter…</MenuItem>
+    <MenuItem onclick={() => toggle(e, !e.rule.enabled)}><Power class="ico-sm" /> {e.rule.enabled ? "Ne plus ranger" : "Ranger ce type"}</MenuItem>
     {#if !e.builtin}
       <MenuSeparator />
-      <MenuItem disabled={idx <= 0} onclick={() => move(e, -1)}><ChevronUp size={13} /> Priorité plus haute</MenuItem>
-      <MenuItem disabled={idx >= cfg.custom_types.length - 1} onclick={() => move(e, 1)}><ChevronDown size={13} /> Priorité plus basse</MenuItem>
+      <MenuItem disabled={idx <= 0} onclick={() => move(e, -1)}><ChevronUp class="ico-sm" /> Priorité plus haute</MenuItem>
+      <MenuItem disabled={idx >= cfg.custom_types.length - 1} onclick={() => move(e, 1)}><ChevronDown class="ico-sm" /> Priorité plus basse</MenuItem>
       <MenuSeparator />
-      <MenuItem danger onclick={() => remove(e)}><Trash2 size={13} /> Supprimer…</MenuItem>
+      <MenuItem danger onclick={() => remove(e)}><Trash2 class="ico-sm" /> Supprimer…</MenuItem>
     {/if}
   </Menu>
 {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
+  import { Badge, Button, Field, Note, Segmented, Select, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
   import { tick } from "svelte";
   import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -198,18 +198,18 @@
                           <span class="row-desc">{r.desc}</span>
                         </span>
                         {#if r.ids.length > 0}
-                          <select
-                            class="ctl-input ctl-input--sm sev"
+                          <Select
+                            size="sm"
+                            class="shrink-0 grow-0 basis-38"
                             value={rowMode(r)}
                             disabled={!enabled}
                             aria-label="Sévérité du critère {r.label}"
-                            onchange={(e) => setRowMode(r, e.currentTarget.value)}
-                          >
-                            <option value="default">Par défaut ({r.severity === "failed" ? "Échec" : "Avert."})</option>
-                            {#each VERIFY_OVERRIDE_VALUES as v (v)}
-                              <option value={v}>{VERIFY_OVERRIDE_LABEL[v]}</option>
-                            {/each}
-                          </select>
+                            onchange={(v) => setRowMode(r, v)}
+                            options={[
+                              { value: "default", label: `Par défaut (${r.severity === "failed" ? "Échec" : "Avert."})` },
+                              ...VERIFY_OVERRIDE_VALUES.map((v) => ({ value: v as string, label: VERIFY_OVERRIDE_LABEL[v] })),
+                            ]}
+                          />
                         {:else}
                           <Badge tone={SEV_TONE[r.severity]} title="Suit le réglage de « Piste par défaut »">{SEV_LABEL[r.severity]}</Badge>
                         {/if}
@@ -319,7 +319,7 @@
                 oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)}
               />
               <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" disabled={!enabled} onclick={browseMoveDir}>
-                <FolderOpen size={14} />
+                <FolderOpen class="ico" />
               </Button>
             </div>
             <Note>
@@ -411,5 +411,4 @@
   .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }
   .row-desc { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .row-main strong { font-weight: 600; color: var(--color-text); }
-  .sev { flex: 0 0 9.5rem; color-scheme: dark; }
 </style>

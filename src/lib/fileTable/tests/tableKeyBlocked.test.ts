@@ -34,6 +34,13 @@ describe("tableKeyBlocked", () => {
     expect(tableKeyBlocked(rowInput, "ArrowDown", false)).toBe(true);
   });
 
+  it("bloque les touches d'une liste déroulante (<Select>, role=combobox), comme un <select> natif", () => {
+    const combo = new FakeEl(['[role="combobox"]', "button"]);
+    for (const key of ["ArrowDown", "ArrowUp", "Home", "End", " "]) {
+      expect(tableKeyBlocked(combo, key, false)).toBe(true);
+    }
+  });
+
   it("bloque Espace sur un bouton d'une ligne, mais pas les flèches", () => {
     expect(tableKeyBlocked(rowButton, " ", false)).toBe(true);
     expect(tableKeyBlocked(rowButton, "ArrowDown", false)).toBe(false);

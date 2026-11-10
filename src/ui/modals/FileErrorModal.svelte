@@ -67,7 +67,7 @@
     <span class="hint">Sortie stderr de FFmpeg</span>
     <div class="actions-right">
       <Button size="sm" onclick={copyError} disabled={!raw && !summary}>
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
       </Button>
       <Button
         size="sm"
@@ -76,7 +76,7 @@
         disabled={!canRetry}
         title={encoder.encoding ? "Indisponible pendant un encodage" : "Relancer l'encodage de ce fichier"}
       >
-        <RotateCcw class="w-3 h-3" /> Réessayer
+        <RotateCcw class="ico" /> Réessayer
       </Button>
     </div>
   {/snippet}

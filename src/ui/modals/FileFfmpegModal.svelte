@@ -75,13 +75,13 @@
     <p class="state-msg">Génération de la commande…</p>
   {:else if error}
     <div class="notice notice--error">
-      <AlertTriangle class="w-3.5 h-3.5 shrink-0" />
+      <AlertTriangle class="ico-sm shrink-0" />
       <span>{error}</span>
     </div>
   {:else}
     {#if warning}
       <div class="notice notice--warn">
-        <AlertTriangle class="w-3.5 h-3.5 shrink-0" />
+        <AlertTriangle class="ico-sm shrink-0" />
         <span>{warning}</span>
       </div>
     {/if}
@@ -98,10 +98,10 @@
         title="Une option par ligne / ligne unique"
         aria-pressed={showMultiline}
       >
-        <WrapText class="w-3 h-3" /> Multi-ligne
+        <WrapText class="ico" /> Multi-ligne
       </Button>
       <Button size="sm" onclick={load} title="Régénérer avec les réglages actuels">
-        <RefreshCw class="w-3 h-3" /> Actualiser
+        <RefreshCw class="ico" /> Actualiser
       </Button>
       <Button
         size="sm"
@@ -110,7 +110,7 @@
         disabled={loading || !!error}
         title="Copier la commande sur une seule ligne"
       >
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
       </Button>
     </div>
   {/snippet}

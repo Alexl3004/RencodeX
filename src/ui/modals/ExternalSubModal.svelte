@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Badge, Field, Modal } from "#components/base";
+  import { Button, Badge, Field, Modal, Select } from "#components/base";
   // Fenêtre affichée juste après le choix d'un fichier .srt / .ass : on y vérifie (et corrige)
   // la langue, le titre et le décalage avant que la piste soit ajoutée au fichier. La langue
   // est devinée depuis le nom du fichier ; un aperçu des premières répliques permet de la
@@ -106,7 +106,7 @@
 
   {#if alreadyAdded}
     <p class="warn">
-      <TriangleAlert class="w-3.5 h-3.5 shrink-0" />
+      <TriangleAlert class="ico-sm shrink-0" />
       Ce fichier est déjà ajouté à cette vidéo.
     </p>
   {/if}
@@ -120,11 +120,8 @@
         <span class="hint-inline hint-inline--warn">non détectée — à vérifier</span>
       {/if}
     </span>
-    <select class="input" bind:value={lang} onchange={onLangChange}>
-      {#each LANGS as [code, name]}
-        <option value={code}>{name} ({code.toUpperCase()})</option>
-      {/each}
-    </select>
+    <Select class="w-full" bind:value={lang} onchange={onLangChange}
+      options={LANGS.map(([code, name]) => ({ value: code, label: `${name} (${code.toUpperCase()})` }))} />
   </label>
 
   <div class="row">
@@ -172,7 +169,7 @@
       </div>
       {#if !preview.utf8}
         <p class="warn">
-          <TriangleAlert class="w-3.5 h-3.5 shrink-0" />
+          <TriangleAlert class="ico-sm shrink-0" />
           Le fichier n'est pas en UTF-8 : FFmpeg lit les sous-titres en UTF-8, les accents risquent
           d'être abîmés dans la sortie.
         </p>

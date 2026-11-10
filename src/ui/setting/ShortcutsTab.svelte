@@ -91,11 +91,11 @@
             <KeyCapture bind:value={pendingBind} />
             <button type="button" class="icon-btn-inline" onclick={confirmEdit}
               disabled={!pendingBind || !!conflictWith} title="Confirmer" aria-label="Confirmer">
-              <Check class="w-3.5 h-3.5" />
+              <Check class="ico-sm" />
             </button>
             <button type="button" class="icon-btn-inline" onclick={cancelEdit}
               title="Annuler" aria-label="Annuler">
-              <X class="w-3.5 h-3.5" />
+              <X class="ico-sm" />
             </button>
           {:else}
             <span class="keys-wrap">
@@ -106,11 +106,11 @@
             </span>
             <button type="button" class="icon-btn-inline" onclick={() => startEdit(s.id)}
               title="Modifier" aria-label="Modifier">
-              <Pencil class="w-3.5 h-3.5" />
+              <Pencil class="ico-sm" />
             </button>
             <button type="button" class="icon-btn-inline" onclick={() => shortcutsStore.reset(s.id)}
               title="Réinitialiser ce raccourci" aria-label="Réinitialiser ce raccourci">
-              <RotateCcw class="w-3.5 h-3.5" />
+              <RotateCcw class="ico-sm" />
             </button>
           {/if}
         </SettingRow>
@@ -134,13 +134,13 @@
 <section class="content-section">
   <header class="section-header">
     <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
-      <RotateCcw class="w-3.5 h-3.5 shrink-0" /> Réinitialiser tout
+      <RotateCcw class="ico shrink-0" /> Réinitialiser tout
     </Button>
   </header>
 
   <div class="search-block">
     <div class="search-wrap">
-      <Search class="w-3 h-3 search-icon" />
+      <Search class="ico-sm search-icon" />
       <Field
         class="search-input"
         data-search-field
@@ -154,7 +154,7 @@
       {#if filter}
         <button type="button" class="search-clear" onclick={() => (filter = "")}
           title="Effacer le filtre" aria-label="Effacer le filtre">
-          <X class="w-3 h-3" />
+          <X class="ico-sm" />
         </button>
       {/if}
     </div>

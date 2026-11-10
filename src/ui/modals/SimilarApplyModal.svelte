@@ -15,7 +15,7 @@
     CHAPTER_COPY_MODES, CHAPTER_COPY_MODE_HINTS, CHAPTER_COPY_MODE_LABELS,
     DEFAULT_CHAPTER_COPY_MODE, type ChapterCopyMode,
   } from "#lib/stores/encoding/chapterEdits";
-  import { Button, Modal } from "#components/base";
+  import { Button, Modal, Select } from "#components/base";
   import { CopyCheck, TriangleAlert } from "@lucide/svelte";
 
   type Props = {
@@ -136,11 +136,8 @@
       {#if copyChapters}
         <label class="opt opt--mode">
           <span class="opt-label">Replacer les chapitres</span>
-          <select bind:value={chapterMode} title={CHAPTER_COPY_MODE_HINTS[chapterMode]}>
-            {#each CHAPTER_COPY_MODES as m (m)}
-              <option value={m}>{CHAPTER_COPY_MODE_LABELS[m]}</option>
-            {/each}
-          </select>
+          <Select size="sm" class="min-w-0 flex-1" bind:value={chapterMode} title={CHAPTER_COPY_MODE_HINTS[chapterMode]}
+            options={CHAPTER_COPY_MODES.map((m) => ({ value: m, label: CHAPTER_COPY_MODE_LABELS[m] }))} />
         </label>
         <p class="muted opt-hint">{CHAPTER_COPY_MODE_HINTS[chapterMode]}</p>
       {/if}
@@ -149,7 +146,7 @@
 
   {#if overwriteCount > 0}
     <div class="warn" role="status">
-      <TriangleAlert class="w-3 h-3 shrink-0" />
+      <TriangleAlert class="ico-sm shrink-0" />
       <span>
         {overwriteCount === 1 ? "1 fichier a déjà ses propres corrections" : `${overwriteCount} fichiers ont déjà leurs propres corrections`}
         sur ces catégories : elles seront remplacées (annulable).
@@ -221,7 +218,7 @@
         disabled={!canConfirm}
         title={canConfirm ? "Appliquer (Ctrl+Entrée)" : disabledReason}
       >
-        <CopyCheck class="w-3 h-3" /> Appliquer{selected.length > 0 ? ` à ${filesLabel(selected.length)}` : ""}
+        <CopyCheck class="ico" /> Appliquer{selected.length > 0 ? ` à ${filesLabel(selected.length)}` : ""}
       </Button>
     </div>
   {/snippet}
@@ -250,11 +247,6 @@
   .opt--mode { margin-top: 5px; }
 
   .opt-label { color: var(--color-subtext); white-space: nowrap; }
-
-  .opt select {
-    flex: 1; min-width: 0; font: inherit; padding: 2px 4px; border-radius: var(--radius-xs);
-    background: var(--color-layer-2); color: var(--color-text); border: 1px solid var(--color-border);
-  }
 
   .opt-hint { margin-top: 4px; line-height: 1.4; }
 

@@ -48,7 +48,7 @@
     </ul>
 
     {#each m.warnings as w}
-      <p class="warn"><TriangleAlert class="w-3 h-3 shrink-0" /> {w}</p>
+      <p class="warn"><TriangleAlert class="ico-sm shrink-0" /> {w}</p>
     {/each}
     <ul class="notes">
       {#each m.notes as n}<li>{n}</li>{/each}

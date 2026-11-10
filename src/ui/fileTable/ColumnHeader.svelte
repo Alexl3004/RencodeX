@@ -69,7 +69,7 @@
     background: var(--head-bg);  /* même bandeau que les onglets de l'inspecteur, en face */
     border-bottom: 1px solid var(--head-line);
   }
-  /* Même grille que .frow (FileListRow) : liseré gauche de 3 px transparent + mêmes marges. */
+  /* Même grille que .frow (FileListRow) : liseré gauche de 2 px transparent + mêmes marges. */
   .chead {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -78,7 +78,7 @@
     box-sizing: border-box;
     height: var(--head-h);
     padding: 0 var(--sp-5);
-    border-left: 3px solid transparent;
+    border-left: 2px solid transparent;
   }
   .chead-side { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
   .chead-size { min-width: var(--col-size); display: flex; justify-content: flex-end; }

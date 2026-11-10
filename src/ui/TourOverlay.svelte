@@ -84,7 +84,7 @@
        data-side={place?.side}
        style={place ? `top:${place.top}px;left:${place.left}px;--arrow:${place.arrow}px;` : "top:-9999px;left:-9999px;"}>
     <span class="arrow" aria-hidden="true"></span>
-    <button type="button" class="close" aria-label="Passer la visite" onclick={() => tour.close()}><X class="w-3.5 h-3.5" /></button>
+    <button type="button" class="close" aria-label="Passer la visite" onclick={() => tour.close()}><X class="ico-sm" /></button>
     <div class="count">Visite guidée · {tour.index + 1} sur {tour.count}</div>
     <h2 id="tour-title">{tour.step.title}</h2>
     <p id="tour-text">{tour.step.text}</p>
@@ -95,10 +95,10 @@
       <button type="button" class="link" onclick={() => tour.close()}>Passer la visite</button>
       <span class="spacer"></span>
       {#if !tour.isFirst}
-        <Button variant="secondary" onclick={() => tour.back()}><ChevronLeft class="w-3.5 h-3.5" /> Précédent</Button>
+        <Button variant="secondary" onclick={() => tour.back()}><ChevronLeft class="ico" /> Précédent</Button>
       {/if}
       <Button variant="primary" bind:el={nextBtn} onclick={() => tour.next()}>
-        {tour.isLast ? "Terminer" : "Suivant"}{#if !tour.isLast}<ChevronRight class="w-3.5 h-3.5" />{/if}
+        {tour.isLast ? "Terminer" : "Suivant"}{#if !tour.isLast}<ChevronRight class="ico" />{/if}
       </Button>
     </div>
   </div>

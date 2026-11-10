@@ -134,7 +134,7 @@
         </div>
         {#if discordFromEnv}
           <div class="env-chip">
-            <Check class="w-3 h-3" />
+            <Check class="ico-sm" />
             ENV
           </div>
         {/if}
@@ -180,8 +180,8 @@
               <span class="row-icon"><row.icon class="w-4 h-4" /></span>
               <span class="row-label" class:label-on={isOn}>{row.label}</span>
               <span class="row-desc">{row.desc}</span>
-              <Settings2 class="w-3 h-3 row-settings-icon {isOpen ? 'settings-open' : ''}" />
-              <ChevronDown class="w-3.5 h-3.5 row-chevron {isOpen ? 'chevron-open' : ''}" />
+              <Settings2 class="ico-sm row-settings-icon {isOpen ? 'settings-open' : ''}" />
+              <ChevronDown class="ico-sm row-chevron {isOpen ? 'chevron-open' : ''}" />
             </button>
 
           </div>
@@ -288,11 +288,11 @@
         <Loader variant="dots" size={18} speed={1.1} color="currentColor" />
         <span>ENVOI EN COURS</span>
       {:else if testResult === "ok"}
-        <Check class="w-3.5 h-3.5" /><span>TEST ENVOYÉ</span>
+        <Check class="ico-sm" /><span>TEST ENVOYÉ</span>
       {:else if testResult === "error"}
-        <X class="w-3.5 h-3.5" /><span>ÉCHEC</span>
+        <X class="ico-sm" /><span>ÉCHEC</span>
       {:else}
-        <Send class="w-3.5 h-3.5" /><span>TESTER LES NOTIFICATIONS ACTIVES</span>
+        <Send class="ico-sm" /><span>TESTER LES NOTIFICATIONS ACTIVES</span>
       {/if}
     </button>
     {#if testMessage}

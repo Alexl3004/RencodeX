@@ -2,7 +2,7 @@
      Les lignes qui diffèrent sont mises en évidence ; on peut masquer les identiques. -->
 <script lang="ts">
   import { ArrowLeftRight, X } from "@lucide/svelte";
-  import { Button } from "#components/base";
+  import { Button, Select, type SelectOption } from "#components/base";
   import type { EncodePreset } from "#lib/stores/types";
   import { comparePresets } from "#lib/stores/encoding/presetCompare";
 
@@ -27,29 +27,28 @@
   const shown = $derived(onlyDiff ? rows.filter((r) => r.diff) : rows);
 
   function swap() { [aId, bId] = [bId, aId]; }
+
+  // Options d'un côté : « Choisir… » puis les préréglages ; celui déjà pris de l'autre côté est grisé.
+  function pickOptions(otherId: string | null): SelectOption<string | null>[] {
+    return [{ value: null, label: "Choisir…" }, ...presets.map((p) => ({ value: p.id, label: p.label, disabled: p.id === otherId }))];
+  }
 </script>
 
 <div class="cmp">
   <div class="cmp-head">
     <h3 class="cmp-title">Comparer deux préréglages</h3>
     <Button variant="ghost" size="sm" aria-label="Fermer la comparaison" title="Fermer" onclick={onClose}>
-      <X size={14} />
+      <X class="ico" />
     </Button>
   </div>
 
   <div class="cmp-pick">
-    <select class="ctl-input cmp-select" bind:value={aId} aria-label="Premier préréglage">
-      <option value={null}>Choisir…</option>
-      {#each presets as p (p.id)}<option value={p.id} disabled={p.id === bId}>{p.label}</option>{/each}
-    </select>
+    <Select class="min-w-0 flex-1" bind:value={aId} aria-label="Premier préréglage" options={pickOptions(bId)} />
     <Button variant="ghost" size="sm" title="Inverser" aria-label="Inverser A et B"
       disabled={!aId && !bId} onclick={swap}>
-      <ArrowLeftRight size={13} />
+      <ArrowLeftRight class="ico" />
     </Button>
-    <select class="ctl-input cmp-select" bind:value={bId} aria-label="Second préréglage">
-      <option value={null}>Choisir…</option>
-      {#each presets as p (p.id)}<option value={p.id} disabled={p.id === aId}>{p.label}</option>{/each}
-    </select>
+    <Select class="min-w-0 flex-1" bind:value={bId} aria-label="Second préréglage" options={pickOptions(aId)} />
   </div>
 
   {#if a && b}
@@ -97,8 +96,6 @@
   .cmp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   .cmp-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .cmp-pick { display: flex; align-items: center; gap: 8px; }
-  .cmp-select { flex: 1 1 0; min-width: 0; color-scheme: dark; text-overflow: ellipsis; }
-  .cmp-select option:disabled { color: var(--color-subtext2); }
 
   .cmp-bar { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
   .cmp-count { font-size: var(--fs-xs); color: var(--color-subtext); }

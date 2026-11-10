@@ -21,7 +21,7 @@
     <Loader size={12} />
     <span>Sauvegarde…</span>
   {:else}
-    <Check class="w-3.5 h-3.5" />
+    <Check class="ico-sm" />
     <span>Sauvegarder</span>
   {/if}
 </button>
