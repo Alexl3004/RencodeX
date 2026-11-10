@@ -630,7 +630,7 @@
     font-size: var(--fs-xs); font-weight: 500; color: var(--color-subtext);
   }
   .sb :global(.sb-btn:hover),
-  .sb :global(.sb-btn[aria-expanded="true"]) { background: var(--color-surface); color: var(--color-text); }
+  .sb :global(.sb-btn[aria-expanded="true"]) { background: linear-gradient(var(--hover-veil), var(--hover-veil)); color: var(--color-text); }
   .sb :global(.sb-btn--danger) { color: var(--color-danger); }
   .sb :global(.sb-btn--name) { height: 100%; padding: 0 6px; min-width: 0; flex: 0 1 auto; color: var(--color-text); }
   .preset-val { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }

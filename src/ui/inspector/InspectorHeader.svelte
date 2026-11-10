@@ -117,7 +117,7 @@
     height: var(--bar-h);
     padding: 0 var(--sp-4) 0 var(--sp-5);
     min-width: 0;
-    background: var(--color-surface);
+    background: var(--bar-bg);
     border-bottom: 1px solid var(--color-border);
   }
   /* Carte (mono) : colonne, hauteur libre. */

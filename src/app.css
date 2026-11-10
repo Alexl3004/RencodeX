@@ -106,6 +106,7 @@
   --sh-cell-sel: 0 0 0 2px var(--color-text);       /* case du calendrier d'activité choisie */
   --ease: cubic-bezier(.2, 0, 0, 1);
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
+  --pressed-veil: color-mix(in srgb, var(--color-text) 12%, transparent);  /* bouton bascule actif (aria-pressed / .btn--on) : voile neutre, pas d'accent */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
 
   /* ── Grammaire commune tableau ↔ inspecteur ──
@@ -117,6 +118,7 @@
   --col-lang: 64px;
   --col-state: 112px;
   --head-bg: var(--color-layer-2);
+  --bar-bg: var(--color-layer-1);                          /* barres : filtres (tableau), fichier actif (inspecteur), barre d'état. Un cran sous le bandeau de tête : deux niveaux seulement */
   --head-line: var(--color-border2);
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
   --sub-head-bg: var(--color-layer-1);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
@@ -321,6 +323,10 @@ a[href] { cursor: pointer; }
 .btn-secondary:hover:not(:disabled) { color: var(--color-text); }
 .btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; }
 
+/* Bouton bascule actif : voile neutre + texte clair. L'accent reste réservé à l'action principale, à la sélection et au focus.
+   `.btn--on` : même état pour un déclencheur qui ne peut pas porter aria-pressed (déclencheur de Popover, filtre actif retirable). */
+.btn:is([aria-pressed="true"], .btn--on):not(.btn-primary) { background-color: var(--pressed-veil); color: var(--color-text); }
+
 /* ── Section labels ───────────────────────────────────────────────── */
 .section-label {
   font-size: var(--fs-sm);
@@ -339,7 +345,7 @@ a[href] { cursor: pointer; }
 /* ── Table ────────────────────────────────────────────────────────── */
 .file-table { border-collapse: collapse; }
 .file-table th {
-  background: var(--color-surface);
+  background: var(--head-bg);
   font-size: var(--fs-xs);
   font-weight: 400;
   text-align: left;

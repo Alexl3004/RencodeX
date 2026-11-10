@@ -66,8 +66,8 @@
     container-name: frow;
     flex-shrink: 0;
     box-sizing: border-box;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--head-bg);  /* même bandeau que les onglets de l'inspecteur, en face */
+    border-bottom: 1px solid var(--head-line);
   }
   /* Même grille que .frow (FileListRow) : liseré gauche de 3 px transparent + mêmes marges. */
   .chead {
