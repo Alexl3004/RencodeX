@@ -75,7 +75,7 @@
 <style>
   .tv { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
   /* Collée en haut de la zone qui défile ; fond opaque pour que le contenu passe dessous sans transparaître. */
-  .tv-bar { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
+  .tv-bar { position: sticky; top: 0; z-index: 2; background: var(--win-bg); }
   .tv-panel { display: flex; flex-direction: column; gap: var(--win-gap, 24px); min-width: 0; }
   .tv-panel[hidden] { display: none; }
   .tv-panels { display: contents; }

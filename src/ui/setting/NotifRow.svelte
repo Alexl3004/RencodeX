@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Check, Send, X, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert, StickyNote, Film } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import { Button, Field, Switch } from "#components/base";
   import {
     renderDiscordMarkdown, embedColorHex, previewTimeLabel, layoutFields,
     type DiscordPayload,
@@ -196,14 +197,7 @@
           {active}/{total}
         </span>
       {/if}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={isOn}
-        onclick={onToggle}
-        class="toggle {isOn ? 'on' : ''}"
-        aria-label={row.label}
-      ></button>
+      <Switch checked={isOn} onchange={() => onToggle()} label={row.label} />
     </div>
   </div>
 
@@ -213,7 +207,7 @@
       <label for="discord-progress-interval" class="field-label"
         >Intervalle entre deux messages (secondes)</label
       >
-      <input
+      <Field
         id="discord-progress-interval"
         type="number"
         value={discordProgressInterval}
@@ -230,7 +224,7 @@
         min="10"
         max="300"
         placeholder="30"
-        class="field-input w-full px-3 py-2"
+        class="w-full"
       />
       <p class="field-hint">Entre 10 et 300 s. Un nouveau message est posté à chaque intervalle pendant l'encodage.</p>
     </div>
@@ -240,23 +234,10 @@
     <div class="discord-card-body">
       <!-- Header champs -->
       <div class="fields-panel-header">
-        <span
-          class="text-2xs text-subtext"
-          >Champs affichés dans le message</span
-        >
-        <div class="flex gap-2">
-          <button
-            type="button"
-            class="micro-btn"
-            onclick={() => onToggleAllFields(row.notifType, true)}
-            aria-label="Tout activer">Tout</button
-          >
-          <button
-            type="button"
-            class="micro-btn"
-            onclick={() => onToggleAllFields(row.notifType, false)}
-            aria-label="Tout désactiver">Aucun</button
-          >
+        <span class="section-title">Champs affichés dans le message</span>
+        <div class="flex gap-1">
+          <Button variant="ghost" size="sm" onclick={() => onToggleAllFields(row.notifType, true)} aria-label="Tout activer">Tout</Button>
+          <Button variant="ghost" size="sm" onclick={() => onToggleAllFields(row.notifType, false)} aria-label="Tout désactiver">Aucun</Button>
         </div>
       </div>
 
@@ -264,27 +245,25 @@
       <div class="fields-list">
         {#each catalog[row.notifType] ?? [] as field}
           {@const enabled = isFieldEnabled(row.notifType, field.id)}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             class="field-chip"
-            class:field-chip--on={enabled}
             aria-pressed={enabled}
             aria-label={field.label}
             title={FIELD_HINTS[`${row.notifType}.${field.id}`]}
             onclick={() => onToggleField(row.notifType, field.id)}
           >
-            {#if enabled}
-              <Check class="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-            {/if}
+            {#if enabled}<Check class="ico-sm" aria-hidden="true" />{/if}
             <span>{field.label}</span>
-          </button>
+          </Button>
         {/each}
       </div>
 
       <!-- Note personnalisée -->
       <div class="custom-note-block">
         <label
-          class="text-2xs text-subtext"
+          class="section-title"
           for="custom-note-{row.notifType}"
         >
           <StickyNote class="ico-sm inline-block align-[-2px] mr-1" aria-hidden="true" />Note personnalisée
@@ -295,7 +274,7 @@
           rows="2"
           maxlength="500"
           placeholder="Texte libre ajouté en dernier champ du message (optionnel)…"
-          class="custom-note-textarea"
+          class="ctl-input custom-note-textarea"
           value={note}
           oninput={(e) => {
             // handled by parent via discordCustomNotes binding
@@ -309,11 +288,12 @@
         <div class="custom-note-footer">
           <div class="custom-note-vars">
             {#each NOTIF_VARS[row.notifType] ?? [] as v}
-              <button
-                type="button"
-                class="var-chip"
+              <Button
+                variant="ghost"
+                size="sm"
+                class="var-chip font-mono"
                 title="Cliquer pour insérer {v} dans la note"
-                onclick={() => onInsertVariable(row.notifType, v)}>{v}</button
+                onclick={() => onInsertVariable(row.notifType, v)}>{v}</Button
               >
             {/each}
           </div>
@@ -325,11 +305,10 @@
       <div class="embed-preview" aria-label="Aperçu de la notification Discord">
         <div class="embed-preview-head">
           <span class="embed-preview-label">Aperçu <span class="embed-preview-hint">· données d'exemple</span></span>
-          <button
-            type="button"
-            class="micro-btn test-row-btn"
-            class:test-row-btn--ok={testState === "ok"}
-            class:test-row-btn--err={testState === "error"}
+          <Button
+            variant="secondary"
+            size="sm"
+            class={testState === "ok" ? "test-row-btn--ok" : testState === "error" ? "test-row-btn--err" : ""}
             disabled={testState === "sending" || !canTest}
             title={canTest
               ? "Poste cet exemple dans le salon de logs"
@@ -339,13 +318,13 @@
             {#if testState === "sending"}
               Envoi…
             {:else if testState === "ok"}
-              <Check class="w-2.5 h-2.5" aria-hidden="true" /> Envoyé
+              <Check class="ico" aria-hidden="true" /> Envoyé
             {:else if testState === "error"}
-              <X class="w-2.5 h-2.5" aria-hidden="true" /> Échec
+              <X class="ico" aria-hidden="true" /> Échec
             {:else}
-              <Send class="w-2.5 h-2.5" aria-hidden="true" /> Envoyer cet exemple
+              <Send class="ico" aria-hidden="true" /> Envoyer cet exemple
             {/if}
-          </button>
+          </Button>
         </div>
 
         {#if testError}
@@ -399,268 +378,66 @@
 </div>
 
 <style>
-  .discord-card {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-layer-1, var(--color-layer-2));
-    overflow: hidden;
-    transition:
-      opacity calc(0.15s * var(--motion-scale, 1)),
-      border-color calc(0.15s * var(--motion-scale, 1));
-  }
-  .discord-card--off {
-    opacity: 0.55;
-  }
+  /* Contenu d'un type de notification : filets fins, pas de boîte. Désactivée : le texte s'atténue par la
+     couleur (contraste ≥ 4,5:1), pas par l'opacité. L'accent ne sert qu'aux éléments activés (interrupteur). */
+  /* Posée dans la ligne dépliée de DiscordTab (qui porte déjà le cadre et la couche) : aucune boîte en plus. */
+  .discord-card { min-width: 0; }
+  .discord-card--off .discord-card-title,
+  .discord-card--off .discord-card-desc,
+  .discord-card--off .discord-card-icon { color: var(--color-subtext2); }
 
   .discord-card-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
-    padding: 7px 9px;
+    gap: var(--sp-4);
+    padding: 0 0 var(--sp-4);
   }
-  .discord-card-header-main {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  .discord-card-icon {
-    display: inline-flex;
-    color: var(--color-accent);
-    font-size: var(--fs-md);
-    line-height: 1;
-    flex-shrink: 0;
-  }
-  .discord-card-title {
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    display: block;
-  }
-  .discord-card-desc {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext);
-    margin-top: 1px;
-  }
-  .discord-card-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-  .discord-card-subfield {
-    padding: 0 9px 7px;
-  }
-
-  .field-badge {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 1px 5px;
-    border-radius: var(--r-ctl);
-    background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-    color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
-    white-space: nowrap;
-    cursor: default;
-  }
-  .field-badge--warn {
-    background: color-mix(
-      in srgb,
-      var(--color-danger) 15%,
-      transparent
-    );
-    color: var(--color-danger);
-    border-color: color-mix(
-      in srgb,
-      var(--color-danger) 25%,
-      transparent
-    );
-  }
-
+  .discord-card-header-main { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .discord-card-icon { display: inline-flex; flex-shrink: 0; color: var(--color-subtext); }
+  .discord-card-title { display: block; font-size: var(--fs-sm); color: var(--color-text); }
+  .discord-card-desc { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .discord-card-header-actions { display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0; }
+  .discord-card-subfield { padding: 0 0 var(--sp-4); }
+  /* Compteur de champs actifs : texte simple ; rouge seulement quand la notification est active sans aucun champ. */
+  .field-badge { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--color-subtext); }
+  .field-badge--warn { color: var(--color-danger); }
   .discord-card-body {
-    padding: 7px 9px 9px;
-    border-top: 1px solid var(--color-border);
-    background: var(--color-surface);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--sp-4);
+    padding: var(--sp-4) 0 0;
+    border-top: 1px solid var(--row-line);
   }
-
-  .fields-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .micro-btn {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 2px 6px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--color-border);
-    background: var(--color-layer-1, var(--color-layer-2));
-    color: var(--color-subtext);
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      color calc(0.1s * var(--motion-scale, 1));
-  }
-  .micro-btn:hover {
-    background: var(--color-border);
-    color: var(--color-text);
-  }
-
-  .fields-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-
-  .field-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    padding: 3px 8px;
-    border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-subtext);
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      color calc(0.1s * var(--motion-scale, 1)),
-      border-color calc(0.1s * var(--motion-scale, 1));
-    white-space: nowrap;
-  }
-  .field-chip:hover {
-    background: color-mix(in srgb, var(--color-border) 60%, transparent);
-    color: var(--color-text);
-  }
-  .field-chip--on {
-    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
-    border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
-    color: var(--color-accent);
-  }
-  .field-chip--on:hover {
-    background: color-mix(in srgb, var(--color-accent) 28%, transparent);
-  }
-
+  .fields-panel-header { display: flex; align-items: center; justify-content: space-between; }
+  .fields-list { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+  /* Champ du message : bouton bascule (voile neutre quand coché, app.css), coche devant le libellé. */
+  .fields-list :global(.btn.field-chip) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
+  .fields-list :global(.btn.field-chip[aria-pressed="true"]),
+  .fields-list :global(.btn.field-chip:hover) { color: var(--color-text); }
   .custom-note-block {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    padding-top: 10px;
-    border-top: 1px solid var(--color-border);
+    gap: var(--sp-3);
+    padding-top: var(--sp-4);
+    border-top: 1px solid var(--row-line);
   }
-  .custom-note-footer {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .custom-note-vars {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    flex: 1;
-  }
-  .var-chip {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    padding: 2px 7px;
-    border-radius: var(--r-ctl);
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
-    color: var(--color-accent);
-    transition:
-      background calc(0.1s * var(--motion-scale, 1)),
-      transform calc(0.08s * var(--motion-scale, 1));
-  }
-  .var-chip:hover {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-  }
-  .var-chip:active {
-    transform: scale(0.95);
-  }
-
-  .custom-note-textarea {
-    width: 100%;
-    resize: vertical;
-    min-height: 46px;
-    padding: 7px 10px;
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-xs);
-    line-height: 1.45;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    transition: border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .custom-note-textarea:focus {
-    border-color: var(--color-accent);
-  }
-  .custom-note-textarea::placeholder {
-    color: var(--color-subtext2);
-  }
-  .custom-note-counter {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-    text-align: right;
-  }
-
-  .embed-preview {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .embed-preview-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .embed-preview-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-  }
-  .embed-preview-hint {
-    color: var(--color-subtext);
-  }
-  .test-row-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-  }
-  .test-row-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .test-row-btn--ok {
-    color: var(--color-success, var(--color-accent));
-    border-color: color-mix(in srgb, var(--color-success, var(--color-accent)) 45%, transparent);
-  }
-  .test-row-btn--err {
-    color: var(--color-danger);
-    border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
-  }
-  .test-error {
-    margin: 0;
-    padding: 6px 8px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.5;
-    color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 28%, transparent);
-    border-radius: var(--radius-sm);
-    word-break: break-word;
-  }
-
+  .custom-note-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
+  .custom-note-vars { display: flex; flex-wrap: wrap; gap: var(--sp-1); flex: 1; }
+  /* Variables insérables : des jetons de code (police mono), sur un bouton discret. */
+  .custom-note-vars :global(.btn.var-chip) { font-weight: 400; color: var(--color-subtext); }
+  .custom-note-vars :global(.btn.var-chip:hover) { color: var(--color-text); }
+  /* Zone de note : gabarit .ctl-input (app.css), hauteur libre. */
+  .custom-note-textarea { width: 100%; min-height: 46px; padding: var(--sp-3) var(--sp-4); resize: vertical; font-size: var(--fs-xs); line-height: 1.45; }
+  .custom-note-counter { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; color: var(--color-subtext); }
+  .embed-preview { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .embed-preview-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+  .embed-preview-label { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .embed-preview-hint { font-weight: 400; }
+  .embed-preview-head :global(.btn.test-row-btn--ok) { color: var(--color-success); }
+  .embed-preview-head :global(.btn.test-row-btn--err) { color: var(--color-danger); }
+  /* Erreur d'envoi : texte d'alerte, sans cadre teinté. */
+  .test-error { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-danger); word-break: break-word; }
   /* Maquette fidèle du thème sombre de Discord (couleurs fixes : c'est Discord qui affiche). */
   .embed-mock-wrap {
     display: flex;
@@ -789,36 +566,7 @@
     color: #949ba4;
     padding-top: 2px;
   }
-  .embed-mock-empty {
-    margin: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext);
-  }
-  .field-hint {
-    margin: 4px 0 0;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2, var(--color-subtext));
-    line-height: 1.5;
-  }
-
-  .field-label {
-    display: block;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    margin-bottom: 4px;
-  }
-  .field-input {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    border-radius: var(--radius-sm);
-    transition: border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .field-input:focus {
-    border-color: var(--color-accent);
-  }
+  .embed-mock-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .field-hint { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .field-label { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

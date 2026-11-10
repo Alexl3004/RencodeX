@@ -2,6 +2,7 @@
   import Loader from "#components/Loader.svelte";
   import { Wifi, WifiOff, Bot, Clock, RefreshCw, Square, Play, AlertTriangle, Copy } from "@lucide/svelte";
   import { statusLabel, statusColor, canStartBot, formatAgo } from "./botModel";
+  import { Button } from "#components/base";
   import type { BotConnection } from "./botConnection.svelte";
 
   let { conn, token, cmdChannel }: {
@@ -47,9 +48,9 @@
     {#if conn.lastError}
       <div class="status-error-row">
         <div class="status-error" title={conn.lastError}>{conn.lastError}</div>
-        <button type="button" class="status-copy" onclick={() => conn.copyError()} title="Copier le message d'erreur">
-          <Copy class="ico-sm" /> Copier l'erreur
-        </button>
+        <Button variant="ghost" size="sm" onclick={() => conn.copyError()} title="Copier le message d'erreur">
+          <Copy class="ico" aria-hidden="true" /> Copier l'erreur
+        </Button>
       </div>
     {/if}
     {#if conn.reconnectCount > 0}
@@ -69,49 +70,51 @@
 
   <div class="bot-actions">
     {#if status === "connected" || status === "connecting"}
-      <button
+      <Button
+        variant="danger"
+        size="sm"
         onclick={() => conn.stop()}
         disabled={conn.stopping}
-        class="restart-btn restart-btn--danger"
         aria-label="Arrêter le bot"
         title="Arrêter le bot (supervision + connexion)"
       >
-        <Square class="ico-sm" />
+        <Square class="ico" aria-hidden="true" />
         {#if conn.stopping}
           <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           Arrêter
         {/if}
-      </button>
-      <button
+      </Button>
+      <Button
+        size="sm"
         onclick={() => conn.restart()}
         disabled={conn.restarting || !token}
-        class="restart-btn"
         aria-label="Redémarrer le bot"
         title="Redémarrer le bot"
       >
-        <RefreshCw class="ico-sm {conn.restarting ? 'animate-spin' : ''}" />
+        <RefreshCw class="ico" aria-hidden="true" />
         {#if conn.restarting}
           <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           Redémarrer
         {/if}
-      </button>
+      </Button>
     {:else}
-      <button
+      <Button
+        variant="primary"
+        size="sm"
         onclick={() => conn.start()}
         disabled={conn.starting || !canStartBot(token, cmdChannel)}
-        class="restart-btn restart-btn--start"
         aria-label="Démarrer le bot"
         title={!canStartBot(token, cmdChannel) ? "Token ou salon manquant" : "Démarrer le bot"}
       >
-        <Play class="ico-sm {conn.starting ? 'animate-pulse' : ''}" />
+        <Play class="ico" aria-hidden="true" />
         {#if conn.starting}
           <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           Démarrer
         {/if}
-      </button>
+      </Button>
     {/if}
   </div>
 </div>

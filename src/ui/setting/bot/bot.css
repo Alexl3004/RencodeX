@@ -37,9 +37,9 @@
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid color-mix(in srgb, var(--status-color) 25%, var(--color-border));
-  background: color-mix(in srgb, var(--status-color) 6%, var(--color-surface));
+  border-radius: var(--r-card);
+  border: 1px solid var(--color-border);
+  background: var(--color-layer-2);
 }
 
 .bot-tab .status-icon {
@@ -58,14 +58,12 @@
 }
 
 .bot-tab .status-label {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--status-color);
 }
 
 .bot-tab .status-name {
-  font-family: var(--font-mono), monospace;
   font-size: var(--fs-sm);
   color: var(--color-text);
   display: flex;
@@ -74,7 +72,6 @@
 }
 
 .bot-tab .status-error {
-  font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
   color: var(--color-danger);
   white-space: nowrap;
@@ -87,38 +84,11 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--font-mono), monospace;
   font-size: var(--fs-xs);
-  color: var(--color-success);
-  background: color-mix(in srgb, var(--color-success) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-success) 20%, transparent);
-  border-radius: 999px;
-  padding: 2px 8px;
-  flex-shrink: 0;
-}
-
-.bot-tab .restart-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-layer-2);
+  font-variant-numeric: tabular-nums;
   color: var(--color-subtext);
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
   flex-shrink: 0;
-  transition: color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
 }
-
-.bot-tab .restart-btn:hover:not(:disabled) {
-  color: var(--color-text);
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
-}
-
-.bot-tab .restart-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* ── Credentials section ─────────────────────────────────────────────────── */
 .bot-tab .creds-section {
@@ -221,27 +191,6 @@
   text-overflow: ellipsis;
 }
 
-.bot-tab .save-creds-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  color: var(--color-accent);
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  flex-shrink: 0;
-  transition: background calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
-}
-
-.bot-tab .save-creds-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
-}
-
-.bot-tab .save-creds-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
 /* ── Accès (whitelist) ───────────────────────────────────────────────────── */
 .bot-tab .access-switch-row {
   display: flex;
@@ -340,33 +289,6 @@
 }
 
 .bot-tab .access-chip code { color: var(--color-subtext); }
-
-.bot-tab .access-chip-x {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  background: transparent;
-  border: none;
-  border-radius: 999px;
-  color: var(--color-subtext);
-}
-
-.bot-tab .access-chip-x:hover { color: var(--color-danger); }
-
-.bot-tab .access-chip-edit,
-.bot-tab .access-chip-ok {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  background: transparent;
-  border: none;
-  border-radius: 999px;
-  color: var(--color-subtext);
-}
-
-.bot-tab .access-chip-edit:hover { color: var(--color-accent); }
-.bot-tab .access-chip-ok { color: var(--color-accent); }
-.bot-tab .access-chip-ok:hover { color: var(--color-success); }
 
 .bot-tab .access-chip--editing { border-color: var(--color-accent); }
 
@@ -520,53 +442,6 @@
   flex-wrap: wrap;
 }
 
-.bot-tab .ctrl-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  transition: opacity calc(0.1s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
-  border: 1px solid transparent;
-  position: relative;
-}
-
-.bot-tab .ctrl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
-.bot-tab .ctrl-btn--secondary {
-  background: var(--color-layer-2);
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-
-.bot-tab .ctrl-btn--secondary:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
-}
-
-.bot-tab .ctrl-btn--success {
-  background: color-mix(in srgb, var(--color-success) 15%, var(--color-layer-2));
-  border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
-  color: var(--color-success);
-}
-
-.bot-tab .ctrl-btn--success:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-success) 22%, var(--color-layer-2));
-}
-
-.bot-tab .ctrl-btn--danger {
-  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-layer-2));
-  border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
-  color: var(--color-danger);
-}
-
-.bot-tab .ctrl-btn--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-danger) 20%, var(--color-layer-2));
-}
-
 /* ── Référence commandes ─────────────────────────────────────────────────── */
 .bot-tab .commands-section {
   border: 1px solid var(--color-border);
@@ -576,24 +451,18 @@
 
 .bot-tab .commands-toggle {
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  background: var(--color-layer-2);
-  border: none;
+  justify-content: flex-start;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-6);
+  border-radius: 0;
+  background-color: var(--color-layer-2);
+  font-weight: 400;
   text-align: left;
-  transition: background calc(0.1s * var(--motion-scale, 1));
-}
-
-.bot-tab .commands-toggle:hover {
-  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-layer-2));
 }
 
 .bot-tab .commands-toggle-label {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext);
+  font-size: var(--fs-sm);
+  color: var(--color-text);
 }
 
 .bot-tab .commands-body {
@@ -655,22 +524,6 @@
   margin: 4px 10px 0;
 }
 
-.bot-tab .log-clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  color: var(--color-subtext);
-  background: transparent;
-  border: none;
-  padding: 2px 4px;
-  border-radius: 3px;
-  transition: color calc(0.1s * var(--motion-scale, 1));
-}
-
-.bot-tab .log-clear:hover { color: var(--color-text); }
-
 .bot-tab .log-body {
   background: var(--color-surface);
   padding: 8px 0;
@@ -718,39 +571,14 @@
   flex-shrink: 0;
 }
 
-.bot-tab .restart-btn--danger {
-  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-layer-2));
-  border-color: color-mix(in srgb, var(--color-danger) 30%, transparent) !important;
-  color: var(--color-danger) !important;
-}
-
-.bot-tab .restart-btn--danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-danger) 20%, var(--color-layer-2));
-}
-
-.bot-tab .restart-btn--start {
-  background: color-mix(in srgb, var(--color-success) 12%, var(--color-layer-2));
-  border-color: color-mix(in srgb, var(--color-success) 30%, transparent) !important;
-  color: var(--color-success) !important;
-}
-
-.bot-tab .restart-btn--start:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-success) 22%, var(--color-layer-2));
-}
-
 /* Badge "Arrêté" affiché dans status-label */
 .bot-tab .stopped-badge {
   display: inline-flex;
   align-items: center;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
+  font-size: var(--fs-xs);
+  font-weight: 400;
   color: var(--color-subtext);
-  background: color-mix(in srgb, var(--color-subtext) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-subtext) 22%, transparent);
-  border-radius: 999px;
-  padding: 1px 7px;
-  margin-left: 8px;
+  margin-left: var(--sp-4);
   vertical-align: middle;
 }
 
@@ -767,12 +595,6 @@
 
 /* ── Journal : filtre ─────────────────────────────────────────────────────── */
 .bot-tab .log-filter { display: flex; gap: 6px; margin-bottom: 6px; }
-.bot-tab .log-filter--on {
-  color: var(--color-text);
-  border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-}
-
 /* ── Diagnostic : pastilles de résultat ✓/✗ ───────────────────────────────── */
 .bot-tab .test-pill {
   display: inline-flex; align-items: center; justify-content: center;
@@ -785,21 +607,7 @@
 /* ── Statut : dernier événement + copie d'erreur ──────────────────────────── */
 .bot-tab .status-event { font-size: var(--fs-xs); color: var(--color-subtext); }
 .bot-tab .status-error-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.bot-tab .status-copy {
-  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
-  font-size: var(--fs-xs); color: var(--color-subtext); background: none;
-  border: 1px solid var(--color-border); border-radius: 6px; padding: 2px 6px;
-}
-.bot-tab .status-copy:hover { color: var(--color-text); }
-
 /* ── Accès : pastille cliquable (test direct) ─────────────────────────────── */
-.bot-tab .access-chip-test {
-  display: inline-flex; align-items: center; gap: 6px; background: none; border: 0;
-  padding: 0; color: inherit; font: inherit;
-}
-.bot-tab .access-chip-test:hover code { color: var(--color-accent); }
-.bot-tab .access-chip-test:disabled { cursor: default; opacity: 0.6; }
-
 /* ── Sauvegarde ───────────────────────────────────────────────────────────── */
 .bot-tab .creds-actions { display: flex; gap: 8px; align-items: center; }
 
@@ -818,3 +626,13 @@
 .win--dense .bot-tab .control-header { padding: 5px 12px; }
 .win--dense .bot-tab .control-btns { padding: 8px 12px; }
 .win--dense .bot-tab .progress-block { padding: 8px 12px; gap: 6px; }
+
+/* ── Boutons (<Button> de base) : seulement les ajustements de place ───────── */
+.bot-tab .log-btn { font-weight: 400; color: var(--color-subtext); }
+.bot-tab .log-btn:hover:not(:disabled), .bot-tab .log-btn[aria-pressed="true"] { color: var(--color-text); }
+/* Pastille d'accès : l'ID est un bouton discret (test direct), suivi de deux boutons-icônes. */
+.bot-tab .chip-test { min-height: 0; height: auto; gap: var(--sp-3); padding: 0 var(--sp-2); font: inherit; color: inherit; }
+.bot-tab .chip-test:hover:not(:disabled) code { color: var(--color-text); }
+.bot-tab .chip-btn { min-height: 0; width: var(--ctl-h-sm); height: var(--ctl-h-sm); padding: 0; border-radius: var(--radius-full); color: var(--color-subtext); }
+.bot-tab .chip-btn:hover:not(:disabled) { color: var(--color-text); }
+.bot-tab .chip-btn--remove:hover:not(:disabled) { color: var(--color-danger); }

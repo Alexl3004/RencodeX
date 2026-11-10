@@ -10,7 +10,7 @@
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { Button } from "#components/base";
+  import { Button, Menu, MenuItem } from "#components/base";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
   import { theme, isLight, shiftHex } from "#lib/stores/appearance/theme.svelte";
@@ -21,6 +21,17 @@
   const NEW_ID = "__new__";
 
   let menuId     = $state<string | null>(null);
+  /** Ancre du menu « ⋯ » ouvert (coin bas-droit du bouton) : le menu de base s'y aligne par la droite. */
+  let menuAt     = $state<{ x: number; y: number } | null>(null);
+
+  function toggleMenu(e: MouseEvent, id: string) {
+    confirmDel = null;
+    if (menuId === id) { menuId = null; return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menuAt = { x: r.right, y: r.bottom + 4 };
+    menuId = id;
+  }
+  function closeMenu() { menuId = null; confirmDel = null; }
   let confirmDel = $state<string | null>(null);
 
   // Édition (thème existant ou nouveau)
@@ -112,17 +123,7 @@
     if (editingId === id) editingId = null;
   }
 
-  // ── Menu « ⋯ » : fermeture au clic extérieur / Échap ──────────────────────
-  function onWindowClick(e: MouseEvent) {
-    if (!menuId) return;
-    // composedPath() est figé au moment du clic : fiable même si le bouton cliqué
-    // a déjà été retiré du DOM par le re-rendu (ex. passage à « Supprimer ? »).
-    const inside = e.composedPath().some((n) => n instanceof Element && n.hasAttribute("data-menu-root"));
-    if (!inside) { menuId = null; confirmDel = null; }
-  }
-  function onWindowKey(e: KeyboardEvent) {
-    if (e.key === "Escape" && menuId) { menuId = null; confirmDel = null; }
-  }
+  // Menu « ⋯ » : fermeture au clic extérieur, à Échap et au défilement assurée par <Menu> (base).
 
   // ── Import / export ───────────────────────────────────────────────────────
   async function exportThemes() {
@@ -152,7 +153,6 @@
   }
 </script>
 
-<svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
 
 <!-- Mini-fenêtre d'aperçu : fond, barre latérale, texte et bouton d'accent -->
 {#snippet mini(bg: string, accent: string)}
@@ -253,7 +253,7 @@
     {#each shown as t (t.id)}
       {@const on = matches(t)}
       <div class="card" class:card--on={on} class:card--editing={editingId === t.id} class:card--menu={menuId === t.id}>
-        <button type="button" class="card-main" onclick={() => apply(t)} aria-pressed={on} title="Appliquer « {t.label} »">
+        <Button variant="ghost" class="card-main" onclick={() => apply(t)} aria-pressed={on} title="Appliquer « {t.label} »">
           {@render mini(t.bg, t.accent)}
           <span class="card-foot">
             <span class="card-name">{t.label}</span>
@@ -263,40 +263,40 @@
           </span>
           {#if !t.builtin}<span class="card-tag">perso</span>
           {:else if t.modified}<span class="card-tag">modifié</span>{/if}
-        </button>
+        </Button>
 
         {#if on}<span class="card-check" aria-hidden="true"><Check class="ico-sm" /></span>{/if}
 
-        <span class="menu-root" data-menu-root>
-          <button type="button" class="card-more" aria-label="Options de {t.label}" aria-haspopup="menu"
+        <span class="menu-root">
+          <Button variant="ghost" size="sm" class="card-more" aria-label="Options de {t.label}" aria-haspopup="menu"
             aria-expanded={menuId === t.id}
-            onclick={() => { confirmDel = null; menuId = menuId === t.id ? null : t.id; }}>
-            <Ellipsis class="ico-sm" />
-          </button>
-          {#if menuId === t.id}
-            <div class="menu" role="menu">
+            onclick={(e) => toggleMenu(e, t.id)}>
+            <Ellipsis class="ico" aria-hidden="true" />
+          </Button>
+          {#if menuId === t.id && menuAt}
+            <Menu x={menuAt.x} y={menuAt.y} alignEnd anchor="element" label="Options de {t.label}" onclose={closeMenu}>
               {#if confirmDel === t.id}
-                <span class="menu-confirm">Supprimer « {t.label} » ?</span>
-                <button type="button" role="menuitem" class="menu-item menu-item--danger" onclick={() => remove(t.id)}><Check class="ico-sm" /> Oui, supprimer</button>
-                <button type="button" role="menuitem" class="menu-item" onclick={() => (confirmDel = null)}><X class="ico-sm" /> Annuler</button>
+                <MenuItem readonly>Supprimer « {t.label} » ?</MenuItem>
+                <MenuItem danger onclick={() => remove(t.id)}><Check class="ico-sm" aria-hidden="true" /> Oui, supprimer</MenuItem>
+                <MenuItem onclick={() => (confirmDel = null)}><X class="ico-sm" aria-hidden="true" /> Annuler</MenuItem>
               {:else}
-                <button type="button" role="menuitem" class="menu-item" onclick={() => startEdit(t)}><Pencil class="ico-sm" /> Modifier</button>
-                <button type="button" role="menuitem" class="menu-item" onclick={() => { appearance.duplicateTheme(t.id); menuId = null; }}><Copy class="ico-sm" /> Dupliquer</button>
+                <MenuItem onclick={() => startEdit(t)}><Pencil class="ico-sm" aria-hidden="true" /> Modifier</MenuItem>
+                <MenuItem onclick={() => { appearance.duplicateTheme(t.id); menuId = null; }}><Copy class="ico-sm" aria-hidden="true" /> Dupliquer</MenuItem>
                 {#if t.builtin && t.modified}
-                  <button type="button" role="menuitem" class="menu-item" onclick={() => { appearance.restoreTheme(t.id); menuId = null; if (editingId === t.id) editingId = null; }}><RotateCcw class="ico-sm" /> Rétablir l'original</button>
+                  <MenuItem onclick={() => { appearance.restoreTheme(t.id); menuId = null; if (editingId === t.id) editingId = null; }}><RotateCcw class="ico-sm" aria-hidden="true" /> Rétablir l'original</MenuItem>
                 {/if}
-                <button type="button" role="menuitem" class="menu-item menu-item--danger" onclick={() => (confirmDel = t.id)}><Trash2 class="ico-sm" /> Supprimer</button>
+                <MenuItem danger onclick={() => (confirmDel = t.id)}><Trash2 class="ico-sm" aria-hidden="true" /> Supprimer</MenuItem>
               {/if}
-            </div>
+            </Menu>
           {/if}
         </span>
       </div>
     {/each}
 
-    <button type="button" class="card card--new" onclick={startNew} title="Créer un thème à partir des couleurs actuelles">
-      <Plus size={18} />
+    <Button variant="ghost" class="card-new" onclick={startNew} title="Créer un thème à partir des couleurs actuelles">
+      <Plus class="ico" aria-hidden="true" />
       <span>Nouveau thème</span>
-    </button>
+    </Button>
   </div>
 
   {#if shown.length === 0}
@@ -424,18 +424,19 @@
   .card {
     position: relative; display: flex; flex-direction: column;
     background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
-    transition: border-color calc(0.12s * var(--motion-scale, 1)), transform calc(0.1s * var(--motion-scale, 1));
   }
-  .card:hover { border-color: var(--color-subtext2); transform: translateY(-1px); }
+  /* Ni soulèvement ni changement de bordure au survol : le voile du bouton suffit. */
   /* La carte dont le menu est ouvert (ou survolée) passe au-dessus des suivantes,
      sinon les cartes de la ligne du dessous recouvrent le menu et captent les clics. */
   .card:hover, .card:focus-within { z-index: 5; }
-  .card--menu { z-index: 30; transform: none; }
-  .card--on { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface)); }
-  .card--editing { border-style: dashed; }
-  .card-main {
-    display: flex; flex-direction: column; gap: 6px; padding: 8px; text-align: left;
-    background: transparent; border: none; border-radius: inherit; color: var(--color-text);
+  .card--menu { z-index: 30; }
+  /* Thème appliqué : contour d'accent (la sélection), sans teinte de fond. En cours de modification : contour plein clair. */
+  .card--on { border-color: var(--color-accent); }
+  .card--editing { border-color: var(--color-text); }
+  .card :global(.btn.card-main) {
+    flex-direction: column; align-items: stretch; justify-content: flex-start; gap: var(--sp-3);
+    min-height: 0; padding: var(--sp-4); border: 0; border-radius: inherit;
+    font-weight: 400; text-align: left; color: var(--color-text);
   }
   .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
   .card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
@@ -444,7 +445,7 @@
   .card-tag {
     position: absolute; left: 12px; top: 12px; padding: 0 5px;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); line-height: 14px;
-    color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+    color: var(--color-text); background: var(--color-layer-3);
     border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }
   .card-check {
@@ -452,33 +453,20 @@
     color: var(--color-on-accent); background: var(--color-accent); border-radius: 99px;
   }
   .menu-root { position: absolute; right: 10px; top: 10px; }
-  .card-more {
-    display: inline-flex; padding: 2px 4px; color: var(--color-subtext);
-    background: color-mix(in srgb, var(--color-surface) 85%, transparent);
-    border: 1px solid var(--color-border); border-radius: var(--radius-xs);
+  /* Bouton « ⋯ » posé sur l'aperçu : fond de couche pour rester lisible sur n'importe quelle couleur. */
+  .menu-root :global(.btn.card-more) {
+    width: var(--ctl-h-sm); min-height: var(--ctl-h-sm); height: var(--ctl-h-sm); padding: 0;
+    color: var(--color-subtext); background-color: var(--color-layer-3); border-color: var(--color-border);
   }
-  .card-more:hover, .card-more[aria-expanded="true"] { color: var(--color-text); border-color: var(--color-accent); }
-  .menu {
-    position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 168px;
-    display: flex; flex-direction: column; padding: 4px;
-    background: var(--color-layer-2); border: 1px solid var(--color-border2);
-    border-radius: var(--radius-sm); box-shadow: var(--sh-popover);
-  }
-  .menu-item {
-    display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left;
-    font-size: var(--fs-xs); color: var(--color-text); background: transparent;
-    border: none; border-radius: var(--radius-xs);
-  }
-  .menu-item:hover { background: var(--color-surface); }
-  .menu-item--danger { color: var(--color-danger); }
-  .menu-confirm { padding: 6px 8px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .menu-root :global(.btn.card-more:hover), .menu-root :global(.btn.card-more[aria-expanded="true"]) { color: var(--color-text); }
 
-  .card--new {
-    align-items: center; justify-content: center; gap: 6px; min-height: 96px; padding: 8px;
-    font-size: var(--fs-xs); color: var(--color-subtext); background: transparent;
-    border-style: dashed;
+  /* Tuile « Nouveau thème » : même gabarit que les cartes, contour plein. */
+  .grid :global(.btn.card-new) {
+    flex-direction: column; gap: var(--sp-3); min-height: 96px; padding: var(--sp-4);
+    font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext);
+    border: 1px solid var(--color-border); border-radius: var(--radius-md);
   }
-  .card--new:hover { color: var(--color-text); border-color: var(--color-accent); }
+  .grid :global(.btn.card-new:hover) { color: var(--color-text); }
   .empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* ── Éditeur ── */

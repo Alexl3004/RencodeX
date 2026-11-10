@@ -131,19 +131,20 @@
                   aria-label={`Nouvel ID pour ${id}`}
                   use:focusSelect
                 />
-                <button type="button" class="access-chip-ok" onclick={() => form.commitEdit()} aria-label="Valider la modification" title="Valider (Entrée)">
-                  <Check class="ico-sm" />
-                </button>
-                <button type="button" class="access-chip-x" onclick={() => form.cancelEdit()} aria-label="Annuler la modification" title="Annuler (Échap)">
-                  <X class="ico-sm" />
-                </button>
+                <Button variant="ghost" size="sm" class="chip-btn" onclick={() => form.commitEdit()} aria-label="Valider la modification" title="Valider (Entrée)">
+                  <Check class="ico-sm" aria-hidden="true" />
+                </Button>
+                <Button variant="ghost" size="sm" class="chip-btn" onclick={() => form.cancelEdit()} aria-label="Annuler la modification" title="Annuler (Échap)">
+                  <X class="ico-sm" aria-hidden="true" />
+                </Button>
               {:else}
               {#if form.userNames[id]}
                 <span class="access-chip-name">{form.userNames[id]}</span>
               {/if}
-              <button
-                type="button"
-                class="access-chip-test"
+              <Button
+                variant="ghost"
+                size="sm"
+                class="chip-test"
                 onclick={() => diag.access(id)}
                 disabled={diag.busy}
                 title="Tester l'accès de cet ID (config sauvegardée)"
@@ -157,13 +158,13 @@
                     role="img" aria-label={diag.results[`access:${id}`] ? "Test réussi" : "Test échoué"}
                   >{diag.results[`access:${id}`] ? "✓" : "✗"}</span>
                 {/if}
-              </button>
-              <button type="button" class="access-chip-edit" onclick={() => form.startEdit(id)} aria-label={`Modifier ${id}`} title="Modifier l'ID">
-                <Pencil class="ico-sm" />
-              </button>
-              <button type="button" class="access-chip-x" onclick={() => form.removeId(id)} aria-label={`Retirer ${id}`} title="Retirer">
-                <X class="ico-sm" />
-              </button>
+              </Button>
+              <Button variant="ghost" size="sm" class="chip-btn" onclick={() => form.startEdit(id)} aria-label={`Modifier ${id}`} title="Modifier l'ID">
+                <Pencil class="ico-sm" aria-hidden="true" />
+              </Button>
+              <Button variant="ghost" size="sm" class="chip-btn chip-btn--remove" onclick={() => form.removeId(id)} aria-label={`Retirer ${id}`} title="Retirer">
+                <X class="ico-sm" aria-hidden="true" />
+              </Button>
               {/if}
             </li>
           {/each}

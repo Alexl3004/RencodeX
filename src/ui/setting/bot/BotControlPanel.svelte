@@ -2,6 +2,7 @@
   import Loader from "#components/Loader.svelte";
   import { Zap, Pause, Play, Square, SkipForward } from "@lucide/svelte";
   import { fmtSecs } from "./botModel";
+  import { Button } from "#components/base";
   import type { BotConnection } from "./botConnection.svelte";
 
   let { conn }: { conn: BotConnection } = $props();
@@ -12,9 +13,9 @@
 
 <div class="control-panel">
   <div class="control-header">
-    <Zap class="ico-sm text-accent" />
+    <Zap class="ico-sm text-subtext" aria-hidden="true" />
     <span class="control-title">Contrôle encodage</span>
-    <span class="control-badge badge-encoding">EN COURS</span>
+    <span class="control-badge badge-encoding">En cours</span>
   </div>
 
   {#if progress}
@@ -64,29 +65,29 @@
 
   <div class="control-btns">
     {#if !conn.paused}
-      <button onclick={() => conn.doAction("pause")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Mettre en pause">
-        <Pause class="ico-sm" />
+      <Button variant="secondary" size="sm" onclick={() => conn.doAction("pause")} {disabled} title="Mettre en pause">
+        <Pause class="ico" aria-hidden="true" />
         Pause
         {#if conn.actionBusy === "pause"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-      </button>
+      </Button>
     {:else}
-      <button onclick={() => conn.doAction("resume")} {disabled} class="ctrl-btn ctrl-btn--success" title="Reprendre">
-        <Play class="ico-sm" />
+      <Button size="sm" onclick={() => conn.doAction("resume")} {disabled} title="Reprendre">
+        <Play class="ico" aria-hidden="true" />
         Reprendre
         {#if conn.actionBusy === "resume"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-      </button>
+      </Button>
     {/if}
 
-    <button onclick={() => conn.doAction("skip")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Passer au fichier suivant">
-      <SkipForward class="ico-sm" />
+    <Button variant="secondary" size="sm" onclick={() => conn.doAction("skip")} {disabled} title="Passer au fichier suivant">
+      <SkipForward class="ico" aria-hidden="true" />
       Suivant
       {#if conn.actionBusy === "skip"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-    </button>
+    </Button>
 
-    <button onclick={() => conn.doAction("cancel")} {disabled} class="ctrl-btn ctrl-btn--danger" title="Annuler l'encodage">
-      <Square class="ico-sm" />
+    <Button variant="danger" size="sm" onclick={() => conn.doAction("cancel")} {disabled} title="Annuler l'encodage">
+      <Square class="ico" aria-hidden="true" />
       Annuler
       {#if conn.actionBusy === "cancel"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-    </button>
+    </Button>
   </div>
 </div>

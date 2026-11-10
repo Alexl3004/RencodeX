@@ -39,6 +39,6 @@
   .ft-row :global(svg) { flex-shrink: 0; color: var(--color-subtext); }
   .ft-row--file, .ft-row--file :global(svg) { color: var(--color-subtext); }
   .ft-name { min-width: 0; overflow-wrap: anywhere; }
-  .ft-tag { margin-left: auto; flex-shrink: 0; padding-left: var(--sp-3, 10px); font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-subtext2); }
+  .ft-tag { margin-left: auto; flex-shrink: 0; padding-left: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext2); }
   .ft-elbow { flex-shrink: 0; width: 8px; height: 8px; margin: -4px 0 0 -2px; border-left: 1px solid var(--color-subtext2); border-bottom: 1px solid var(--color-subtext2); }
 </style>

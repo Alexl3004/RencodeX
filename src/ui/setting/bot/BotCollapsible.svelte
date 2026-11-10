@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
   import { ChevronDown } from "@lucide/svelte";
+  import { Button } from "#components/base";
   import { slide, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { motionMs, motionReduced } from "#lib/motion";
@@ -14,17 +15,12 @@
 </script>
 
 <div class="commands-section">
-  <button
-    class="commands-toggle"
-    onclick={() => (open = !open)}
-    aria-expanded={open}
-    type="button"
-  >
-    <Icon class="ico-sm text-accent" />
+  <Button variant="ghost" class="commands-toggle" onclick={() => (open = !open)} aria-expanded={open}>
+    <Icon class="ico-sm text-subtext" aria-hidden="true" />
     <span class="commands-toggle-label">{label}</span>
     <!-- Une seule icône qui pivote : plus lisible qu'un changement brusque de chevron. -->
-    <ChevronDown class="ico-sm chev ml-auto {open ? '' : 'chev--closed'} text-subtext" />
-  </button>
+    <ChevronDown class="ico-sm chev ml-auto {open ? '' : 'chev--closed'} text-subtext" aria-hidden="true" />
+  </Button>
 
   {#if open}
     <div transition:slide={{ duration: motionMs(motionReduced() ? 0 : 200), easing: cubicOut }}>

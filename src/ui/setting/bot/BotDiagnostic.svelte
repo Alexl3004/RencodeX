@@ -2,6 +2,7 @@
   import Loader from "#components/Loader.svelte";
   import { FlaskConical, ShieldCheck } from "@lucide/svelte";
   import BotCollapsible from "./BotCollapsible.svelte";
+  import { Button, Field } from "#components/base";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
 
   let { diag }: { diag: BotDiagnostic } = $props();
@@ -36,43 +37,44 @@
 
     <div class="diag-grid">
       {#each tests as t (t.key)}
-        <button type="button" class="ctrl-btn ctrl-btn--secondary" onclick={t.run} disabled={diag.busy}>
+        <Button variant="secondary" size="sm" onclick={t.run} disabled={diag.busy}>
           {t.label}
           {#if diag.busyKey === t.key}
             <Loader size={10} stroke={1.5} color="currentColor" />
           {:else}
             {@render pill(t.key)}
           {/if}
-        </button>
+        </Button>
       {/each}
-      <button type="button" class="ctrl-btn ctrl-btn--success" onclick={() => diag.all()} disabled={diag.busy}>
+      <Button size="sm" onclick={() => diag.all()} disabled={diag.busy}>
         Tout tester
         {#if diag.testingAll}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-      </button>
+      </Button>
     </div>
 
     <div class="access-add-row">
-      <input
-        type="text"
+      <Field
+        size="sm"
+        mono
         bind:value={diag.accessInput}
         placeholder="ID utilisateur à tester (config sauvegardée)"
-        class="cred-input"
+        class="min-w-0 flex-1"
         autocomplete="off"
         inputmode="numeric"
-        maxlength="20"
+        maxlength={20}
         aria-label="ID utilisateur à tester"
         onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); diag.access(); } }}
       />
-      <button type="button" class="save-creds-btn" onclick={() => diag.access()}
+      <Button variant="secondary" size="sm" onclick={() => diag.access()}
         disabled={diag.busy || !diag.accessInput.trim()}>
-        <ShieldCheck class="ico-sm" />
+        <ShieldCheck class="ico" aria-hidden="true" />
         Tester l'accès
         {#if diag.busyKey === "access"}
           <Loader size={10} stroke={1.5} color="currentColor" />
         {:else}
           {@render pill("access")}
         {/if}
-      </button>
+      </Button>
     </div>
   </div>
 </BotCollapsible>

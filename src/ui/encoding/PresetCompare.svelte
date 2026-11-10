@@ -137,9 +137,9 @@
       width: auto;
       padding-bottom: 0;
       border-top: 1px solid var(--color-border);
-      font-size: var(--fs-2xs);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-size: var(--fs-xs);
+      font-weight: 600;
+      color: var(--color-subtext);
     }
     .cmp-table tbody td { border-top: none; }
     .cmp-diff th { background: var(--color-muted); }

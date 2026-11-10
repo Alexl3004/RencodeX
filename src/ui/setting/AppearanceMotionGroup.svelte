@@ -148,7 +148,7 @@
     </summary>
 
     <div class="mo-body">
-      <h4 class="mo-sub">Pages et menu latéral</h4>
+      <h4 class="mo-sub section-title">Pages et menu latéral</h4>
       <MotionOption label="Changement d'onglet" options={TABS} value={m.tab}
         onpick={(v) => appearance.setMotion({ tab: v })}
         limited={m.tab !== r.tab} limitedNote={levelNote}
@@ -164,7 +164,7 @@
         limited={m.smoothScroll !== r.smoothScroll} limitedNote={levelNote}
         hint="Liste de fichiers (ligne sélectionnée), recherche dans les paramètres, éditeur de thème." />
 
-      <h4 class="mo-sub">Fenêtres et menus</h4>
+      <h4 class="mo-sub section-title">Fenêtres et menus</h4>
       <MotionOption label="Ouverture des fenêtres" options={SURFACES} value={m.modal}
         onpick={(v) => appearance.setMotion({ modal: v })}
         limited={m.modal !== r.modal} limitedNote={levelNote}
@@ -175,7 +175,7 @@
         limited={m.menu !== r.menu} limitedNote={levelNote}
         hint="Clic droit sur un fichier, sous-menus compris." />
 
-      <h4 class="mo-sub">Retours visuels</h4>
+      <h4 class="mo-sub section-title">Retours visuels</h4>
       <MotionOption label="Effets de survol" options={onOff("Animés", "Instantanés")} value={m.hover}
         onpick={(v) => appearance.setMotion({ hover: v })}
         limited={m.hover !== r.hover} limitedNote={levelNote}
@@ -201,7 +201,7 @@
         {/snippet}
       </SettingRow>
 
-      <h4 class="mo-sub">Listes</h4>
+      <h4 class="mo-sub section-title">Listes</h4>
       <MotionOption label="Tableau de fichiers" options={LIST_STYLES} value={m.table}
         onpick={(v) => appearance.setMotion({ table: v })}
         limited={m.table !== r.table} limitedNote={levelNote}
@@ -238,7 +238,7 @@
         {/snippet}
       </MotionOption>
 
-      <h4 class="mo-sub">Progression et activité</h4>
+      <h4 class="mo-sub section-title">Progression et activité</h4>
       <MotionOption label="Barres de progression" options={onOff("Fluides", "Instantanées")} value={m.progress}
         onpick={(v) => appearance.setMotion({ progress: v })}
         limited={m.progress !== r.progress} limitedNote={levelNote}
@@ -280,7 +280,7 @@ list-style: none; user-select: none;
   .mo-summary-hint { flex: 1 1 0; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mo-summary :global(.mo-chevron) { flex-shrink: 0; color: var(--color-subtext); transition: transform calc(0.15s * var(--motion-scale, 1)); }
   .mo-more[open] .mo-summary :global(.mo-chevron) { transform: rotate(90deg); }
-  .mo-sub { margin: 0; padding: var(--sp-3) var(--sp-6); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-subtext); background: color-mix(in srgb, var(--color-text) 3%, transparent); border-top: 1px solid var(--color-border); }
+  .mo-sub { padding: var(--sp-3) var(--sp-6); background: var(--sub-head-bg); border-top: 1px solid var(--color-border); }
   .mo-more + :global(.setting-row) { border-top: 1px solid var(--color-border); }
   .mo-body :global(.setting-row) { border-top: 1px solid var(--color-border); }
   .mo-body .mo-sub + :global(.setting-row) { border-top: 0; }

@@ -89,14 +89,14 @@
               <span class="conflict">⚠ Conflit : {conflictWith.description}</span>
             {/if}
             <KeyCapture bind:value={pendingBind} />
-            <button type="button" class="icon-btn-inline" onclick={confirmEdit}
+            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={confirmEdit}
               disabled={!pendingBind || !!conflictWith} title="Confirmer" aria-label="Confirmer">
-              <Check class="ico-sm" />
-            </button>
-            <button type="button" class="icon-btn-inline" onclick={cancelEdit}
+              <Check class="ico" aria-hidden="true" />
+            </Button>
+            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={cancelEdit}
               title="Annuler" aria-label="Annuler">
-              <X class="ico-sm" />
-            </button>
+              <X class="ico" aria-hidden="true" />
+            </Button>
           {:else}
             <span class="keys-wrap">
               {#each bindingLabel(s.binding) as key, i}
@@ -104,14 +104,14 @@
                 <kbd class="key">{key}</kbd>
               {/each}
             </span>
-            <button type="button" class="icon-btn-inline" onclick={() => startEdit(s.id)}
+            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={() => startEdit(s.id)}
               title="Modifier" aria-label="Modifier">
-              <Pencil class="ico-sm" />
-            </button>
-            <button type="button" class="icon-btn-inline" onclick={() => shortcutsStore.reset(s.id)}
+              <Pencil class="ico" aria-hidden="true" />
+            </Button>
+            <Button variant="ghost" size="sm" class="sc-icon-btn" onclick={() => shortcutsStore.reset(s.id)}
               title="Réinitialiser ce raccourci" aria-label="Réinitialiser ce raccourci">
-              <RotateCcw class="ico-sm" />
-            </button>
+              <RotateCcw class="ico" aria-hidden="true" />
+            </Button>
           {/if}
         </SettingRow>
       {/each}
@@ -152,10 +152,10 @@
         spellcheck={false}
       />
       {#if filter}
-        <button type="button" class="search-clear" onclick={() => (filter = "")}
+        <Button variant="ghost" size="sm" class="search-clear" onclick={() => (filter = "")}
           title="Effacer le filtre" aria-label="Effacer le filtre">
-          <X class="ico-sm" />
-        </button>
+          <X class="ico-sm" aria-hidden="true" />
+        </Button>
       {/if}
     </div>
     <span class="search-count" aria-live="polite">
@@ -191,23 +191,9 @@
     justify-content: flex-end;
     gap: 12px;
   }
-  .icon-btn-inline {
-    color: var(--color-subtext);
-    background: transparent;
-    border: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
-    transition: color calc(0.1s * var(--motion-scale, 1));
-  }
-  .icon-btn-inline:hover:not(:disabled) {
-    color: var(--color-text);
-  }
-  .icon-btn-inline:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
+  /* Boutons-icônes des lignes (<Button ghost>) : carrés de 24 px, texte atténué au repos. */
+  :global(.btn.sc-icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  :global(.btn.sc-icon-btn:hover:not(:disabled)) { color: var(--color-text); }
 
   /* Filtre */
   .search-block {
@@ -229,22 +215,16 @@
     pointer-events: none;
   }
   .search-wrap :global(.search-input) { width: 100%; padding-left: 30px; padding-right: 30px; }
-  .search-clear {
+  .search-wrap :global(.btn.search-clear) {
     position: absolute;
-    right: 6px;
+    right: var(--sp-1);
     top: 50%;
     transform: translateY(-50%);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
+    width: var(--ctl-h-sm);
+    padding: 0;
     color: var(--color-subtext);
-    background: transparent;
-    border: none;
   }
-  .search-clear:hover {
-    color: var(--color-text);
-  }
+  .search-wrap :global(.btn.search-clear:hover) { color: var(--color-text); }
   .search-count {
     font-size: var(--fs-xs);
     color: var(--color-subtext);

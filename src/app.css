@@ -109,6 +109,7 @@
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
   --pressed-veil: color-mix(in srgb, var(--color-text) 12%, transparent);  /* bouton bascule actif (aria-pressed / .btn--on) : voile neutre, pas d'accent */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
+  --win-bg: var(--color-layer-3);  /* fond des fenêtres et modales (Modal) ; ce qui se colle en haut d'une fenêtre (barre d'onglets) le reprend */
 
   /* ── Grammaire commune tableau ↔ inspecteur ──
      Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.

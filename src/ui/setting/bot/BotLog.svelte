@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Activity, Copy, Download } from "@lucide/svelte";
   import BotCollapsible from "./BotCollapsible.svelte";
+  import { Button } from "#components/base";
   import type { BotLog } from "./botLogStore.svelte";
 
   let { log }: { log: BotLog } = $props();
@@ -18,12 +19,10 @@
   <div class="log-body" aria-live="polite" aria-label="Journal du bot Discord">
     {#if log.entries.length > 0}
       <div class="log-filter" role="group" aria-label="Filtrer le journal">
-        <button type="button" class="log-clear" class:log-filter--on={log.filter === "all"}
-          aria-pressed={log.filter === "all"} onclick={() => (log.filter = "all")}>Tout</button>
-        <button type="button" class="log-clear" class:log-filter--on={log.filter === "error"}
-          aria-pressed={log.filter === "error"} onclick={() => (log.filter = "error")}>
+        <Button variant="ghost" size="sm" class="log-btn" aria-pressed={log.filter === "all"} onclick={() => (log.filter = "all")}>Tout</Button>
+        <Button variant="ghost" size="sm" class="log-btn" aria-pressed={log.filter === "error"} onclick={() => (log.filter = "error")}>
           Erreurs{log.errorCount > 0 ? ` (${log.errorCount})` : ""}
-        </button>
+        </Button>
       </div>
     {/if}
 
@@ -42,13 +41,9 @@
 
     {#if log.entries.length > 0}
       <div class="log-actions">
-        <button onclick={() => log.copy()} class="log-clear" type="button">
-          <Copy class="ico-sm" /> Copier
-        </button>
-        <button onclick={() => log.exportFile()} class="log-clear" type="button">
-          <Download class="ico-sm" /> Exporter
-        </button>
-        <button onclick={() => log.clear()} class="log-clear" type="button">Effacer</button>
+        <Button variant="ghost" size="sm" class="log-btn" onclick={() => log.copy()}><Copy class="ico" aria-hidden="true" /> Copier</Button>
+        <Button variant="ghost" size="sm" class="log-btn" onclick={() => log.exportFile()}><Download class="ico" aria-hidden="true" /> Exporter</Button>
+        <Button variant="ghost" size="sm" class="log-btn" onclick={() => log.clear()}>Effacer</Button>
       </div>
     {/if}
   </div>

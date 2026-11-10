@@ -323,7 +323,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--color-layer-3);
+    background: var(--win-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-modal);

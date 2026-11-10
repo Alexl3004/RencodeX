@@ -189,7 +189,7 @@
             <div class="groups">
               {#each CHECK_GROUPS as g (g.title)}
                 <div class="group">
-                  <h4 class="group-title">{g.title}</h4>
+                  <h4 class="group-title section-title">{g.title}</h4>
                   <ul class="rows">
                     {#each g.rows as r (r.label)}
                       <li class="row" class:row--off={effective(r) === "off"}>
@@ -403,7 +403,7 @@
   .checks-sum:hover { color: var(--color-text); }
   .tune-txt { margin: 0 0 var(--sp-4); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .groups { display: flex; flex-direction: column; gap: var(--sp-5); margin-bottom: var(--sp-4); }
-  .group-title { margin: 0 0 var(--sp-2); font-size: var(--fs-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-subtext2); }
+  .group-title { margin: 0 0 var(--sp-2); }
   .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
   .row:first-child { border-top: 0; }
