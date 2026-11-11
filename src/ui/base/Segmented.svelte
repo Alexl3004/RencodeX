@@ -67,7 +67,7 @@
   .segmented-btn:hover { color: var(--color-text); background: var(--color-muted); }
   .segmented-btn--on,
   .segmented-btn--on:hover { color: var(--color-text); background: var(--color-border2); }
-  .segmented-btn:disabled { opacity: .45; cursor: not-allowed; background: transparent; color: var(--color-subtext2); }
+  .segmented-btn:disabled { background: transparent; color: var(--color-text-disabled); }
   .segmented-btn--on:disabled { background: var(--color-muted); }
   .segmented--compact { flex-wrap: nowrap; padding: 1px; }
   .segmented--compact .segmented-btn { min-height: 20px; padding: 0 8px; font-size: var(--fs-xs); }

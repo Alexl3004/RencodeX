@@ -418,7 +418,7 @@
   }
   .modal-close:hover:not(:disabled) { background: var(--color-close); color: var(--color-on-danger); }
   .modal-close:active:not(:disabled) { background: var(--color-close-active); }
-  .modal-close:disabled { opacity: 0.4; cursor: not-allowed; }
+  .modal-close:disabled { color: var(--color-text-disabled); }
 
   .modal-body {
     flex: 1;

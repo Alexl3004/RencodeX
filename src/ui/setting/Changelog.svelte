@@ -233,6 +233,7 @@
   .older-list { padding: 0 8px 8px; }
 
   .rel-body {
+    user-select: text;
     padding: 4px 14px 12px;
     font-size: var(--fs-sm);
     line-height: 1.55;

@@ -107,6 +107,10 @@
   --sh-cell-sel: 0 0 0 2px var(--color-text);       /* case du calendrier d'activité choisie */
   --ease: cubic-bezier(.2, 0, 0, 1);
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
+  /* Texte d'un contrôle désactivé (WinUI : TextFillColorDisabled, blanc ~36 %) : on grise le TEXTE et l'icône
+     (currentColor), jamais le contrôle entier par opacité — fond et bordure restent nets. Dérivé de --color-text,
+     donc juste sur tous les thèmes. Exempté du contraste 4,5:1 (WCAG 1.4.3 : composant inactif). */
+  --color-text-disabled: color-mix(in srgb, var(--color-text) 40%, transparent);
   --pressed-veil: color-mix(in srgb, var(--color-text) 12%, transparent);  /* bouton bascule actif (aria-pressed / .btn--on) : voile neutre, pas d'accent */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
   --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
@@ -194,7 +198,12 @@ body {
   font-family: var(--font-ui), sans-serif;
   font-size: var(--fs-md);
   color: var(--color-text);
+  /* Interface non sélectionnable par défaut (comme l'Explorateur) : un clic-glissé sur un libellé, un onglet ou un
+     en-tête ne surligne rien. Le texte UTILE se sélectionne : champs, blocs de code, et tout élément marqué
+     `user-select: text` (valeurs de l'inspecteur, journal, chemins…) ou `.select-text` (utilitaire Tailwind). */
+  user-select: none;
 }
+:where(input, textarea, [contenteditable]:not([contenteditable="false"]), pre, code) { user-select: text; }
 
 /* ── Curseur : flèche partout (comme l'Explorateur). Seuls les liens a[href] ont la main.
    Les champs texte gardent leur I-beam ; les poignées de redimensionnement leurs propres curseurs. */
@@ -203,6 +212,8 @@ html, body, :where(button, label, summary, select, [role="button"], [role="switc
   cursor: default;
 }
 a[href] { cursor: pointer; }
+/* Désactivé : la flèche reste (Windows n'affiche jamais le curseur « interdit »). */
+:disabled, [aria-disabled="true"] { cursor: default; }
 
 /* ── Scrollbars : fine ligne toujours visible (3 px), qui s'élargit à 8 px au survol du curseur ──
    ⚠️ Ne PAS poser `scrollbar-width` / `scrollbar-color` : sur Chromium récent (WebView2), dès qu'une de ces
@@ -258,9 +269,9 @@ a[href] { cursor: pointer; }
 .btn:hover:not(:disabled) { background-image: linear-gradient(var(--hover-veil), var(--hover-veil)); }
 .btn-sm { min-height: var(--ctl-h-sm); padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); }
 .btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
-.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn:disabled { color: var(--color-text-disabled); }
 /* Désactivé : fond plat de couche + texte atténué, SANS opacité (sinon il ressemble à un accent actif terne). */
-.btn-primary:disabled { opacity: 1; background: var(--color-layer-2); border-color: var(--color-border); color: var(--color-subtext2); }
+.btn-primary:disabled { background: var(--color-layer-2); border-color: var(--color-border); color: var(--color-text-disabled); }
 
 /* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
 .btn-primary {
@@ -321,11 +332,13 @@ a[href] { cursor: pointer; }
 
 .btn-warn { border-color: var(--color-warning); color: var(--color-warning); }
 
+/* Désactivé : la couleur sémantique quitte aussi la bordure (un bouton inactif n'alerte pas). */
+.btn-danger:disabled, .btn-warn:disabled { border-color: var(--color-border); }
 .btn-ghost { background: transparent; border-color: transparent; }
 
 .btn-secondary { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
 .btn-secondary:hover:not(:disabled) { color: var(--color-text); }
-.btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-secondary:disabled { color: var(--color-text-disabled); }
 
 /* Bouton bascule actif : voile neutre + texte clair. L'accent reste réservé à l'action principale, à la sélection et au focus.
    `.btn--on` : même état pour un déclencheur qui ne peut pas porter aria-pressed (déclencheur de Popover, filtre actif retirable). */
@@ -418,7 +431,7 @@ input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled) { bo
 /* Focus champ : bordure inchangée + liseré bas 2 px accent (pas d'outline, pas de bordure accent). */
 input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus { box-shadow: var(--shadow-focus); }
 input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"] { border-color: var(--color-danger); }
-input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { opacity: .5; cursor: not-allowed; }
+input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { color: var(--color-text-disabled); }
 .ctl-input--sm { min-height: var(--ctl-h-sm); }
 .ctl-input--lg { min-height: var(--ctl-h-lg); }
 input[type="text"]:focus,
@@ -478,7 +491,8 @@ input[type="checkbox"]:checked::after,
 input[type="checkbox"]:indeterminate::after { opacity: 1; }
 input[type="checkbox"]:checked { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 input[type="checkbox"]:indeterminate { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E"); }
-input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
+/* Case native : sa coche est dessinée en masque, on garde donc l'opacité ici (seule exception). */
+input[type="checkbox"]:disabled { opacity: .45; }
 
 /* ── Hairline separators ──────────────────────────────────────────── */
 .sep { width: 1px; background: var(--color-border); }

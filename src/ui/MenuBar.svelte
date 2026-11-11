@@ -1223,7 +1223,7 @@
   /* Sous-menu Presets : libellé tronqué si trop long (la coche et l'icône ont leur colonne dans <MenuItem>). */
   :global(.menu-fly .preset-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Action déjà en cours : atténuée comme une entrée désactivée, mais restée focalisable (le clavier du menu continue de répondre). */
-  :global(.menu-fly .menu-item[aria-disabled="true"]) { opacity: 0.38; cursor: default; }
+  :global(.menu-fly .menu-item[aria-disabled="true"]) { color: var(--color-text-disabled); }
   :global(.menu-fly .menu-item.menu-result--success:disabled) { color: var(--color-success); }
   :global(.menu-fly .menu-item.menu-result--warning:disabled) { color: var(--color-warning); }
   :global(.menu-fly .menu-item.menu-result--danger:disabled) { color: var(--color-danger); }

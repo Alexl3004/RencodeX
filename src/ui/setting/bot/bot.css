@@ -206,7 +206,7 @@
   align-items: center;
 }
 
-.bot-tab .access-switch:disabled { opacity: 0.35; cursor: not-allowed; }
+.bot-tab .access-switch:disabled { opacity: 0.35; }
 
 .bot-tab .access-switch-text {
   display: flex;
@@ -549,7 +549,7 @@
   font-size: var(--fs-2xs);
 }
 
-.bot-tab .log-msg { color: var(--color-text); }
+.bot-tab .log-msg { color: var(--color-text); user-select: text; }
 
 .bot-tab .log-entry--error   .log-msg { color: var(--color-danger); }
 

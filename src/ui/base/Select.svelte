@@ -261,7 +261,7 @@
   /* Survol : voile alpha, la bordure ne bouge pas (même règle que les boutons). */
   .select:hover:not(:disabled), .select--open { background-image: linear-gradient(var(--hover-veil), var(--hover-veil)); }
   .select[aria-invalid="true"] { border-color: var(--color-danger); }
-  .select:disabled { color: var(--color-subtext2); background-color: var(--color-layer-1); border-bottom-color: var(--color-border2); cursor: not-allowed; }
+  .select:disabled { color: var(--color-subtext2); background-color: var(--color-layer-1); border-bottom-color: var(--color-border2); }
   .select--sm { min-height: var(--ctl-h-sm); padding-left: var(--sp-3); padding-right: var(--sp-2); gap: var(--sp-2); }
   .select--lg { min-height: var(--ctl-h-lg); }
   .select-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

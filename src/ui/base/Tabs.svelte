@@ -182,8 +182,6 @@
   }
   .tab--off,
   .tab--off:hover {
-    color: var(--color-subtext2);
-    opacity: 0.5;
-    cursor: default;
+    color: var(--color-text-disabled);
   }
 </style>

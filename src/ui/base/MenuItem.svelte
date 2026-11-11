@@ -118,14 +118,14 @@
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;
   }
-  .menu-item:disabled { opacity: 0.38; cursor: default; }
-  .menu-item--readonly:disabled { opacity: 1; color: var(--color-subtext); }
+  .menu-item:disabled { color: var(--color-text-disabled); }
+  .menu-item--readonly:disabled { color: var(--color-subtext); }
   .menu-item--section { font-weight: 500; }
   .menu-item--wrap { padding-block: 5px; }
   /* Entrée avec raison : la note passe sous le libellé (alignée sur le texte, après la colonne d'icône) ;
      désactivée, elle s'estompe par la couleur et non par l'opacité, pour que la raison reste lisible. */
   .menu-item--note { flex-wrap: wrap; row-gap: 0; padding-block: 5px; }
-  .menu-item--note:disabled { opacity: 1; color: var(--color-subtext2); }
+  .menu-item--note:disabled { color: var(--color-subtext2); }
   .menu-item-note {
     flex: 0 0 100%;
     padding-left: 22px;

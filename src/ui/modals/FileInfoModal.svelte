@@ -516,7 +516,7 @@
 
   /* Chemin : valeur technique (mono), sur un cran de couche, avec son bouton Copier. */
   .info-path-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-radius: var(--r-ctl); background: var(--color-layer-2); }
-  .info-path { flex: 1; min-width: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+  .info-path { flex: 1; min-width: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; user-select: text; }
   .info-path-row :global(.btn.copy-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   .info-path-row :global(.btn.copy-btn:hover) { color: var(--color-text); }
 
@@ -526,7 +526,7 @@
   .info-lines { display: flex; flex-direction: column; gap: var(--sp-1); }
   .info-line { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
   .info-label { flex-shrink: 0; color: var(--color-subtext); }
-  .info-val { min-width: 0; color: var(--color-text); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info-val { min-width: 0; color: var(--color-text); user-select: text; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Chapitres */
   .info-chapters { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 150px; overflow-y: auto; padding-right: var(--sp-1); }
