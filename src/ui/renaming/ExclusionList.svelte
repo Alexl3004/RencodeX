@@ -291,9 +291,6 @@
   .ex-removed {
     text-decoration: line-through;
     color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-    border-radius: 3px;
-    padding: 0 2px;
   }
   :global(.how-arrow) { color: var(--color-subtext2); }
 
@@ -327,7 +324,7 @@
     background: transparent;
     color: var(--color-subtext);
   }
-  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
+  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: var(--hover-veil); }
   .chip-remove:disabled { opacity: 0.4; cursor: default; }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */

@@ -84,7 +84,7 @@
        data-side={place?.side}
        style={place ? `top:${place.top}px;left:${place.left}px;--arrow:${place.arrow}px;` : "top:-9999px;left:-9999px;"}>
     <span class="arrow" aria-hidden="true"></span>
-    <button type="button" class="close" aria-label="Passer la visite" onclick={() => tour.close()}><X class="ico-sm" /></button>
+    <Button variant="ghost" size="sm" class="close" aria-label="Passer la visite" onclick={() => tour.close()}><X class="ico-sm" aria-hidden="true" /></Button>
     <div class="count">Visite guidée · {tour.index + 1} sur {tour.count}</div>
     <h2 id="tour-title">{tour.step.title}</h2>
     <p id="tour-text">{tour.step.text}</p>
@@ -92,10 +92,10 @@
       {#each Array(tour.count) as _, i}<span class="d" class:d--on={i === tour.index}></span>{/each}
     </div>
     <div class="foot">
-      <button type="button" class="link" onclick={() => tour.close()}>Passer la visite</button>
+      <Button variant="ghost" size="sm" class="link" onclick={() => tour.close()}>Passer la visite</Button>
       <span class="spacer"></span>
       {#if !tour.isFirst}
-        <Button variant="secondary" onclick={() => tour.back()}><ChevronLeft class="ico" /> Précédent</Button>
+        <Button variant="secondary" onclick={() => tour.back()}><ChevronLeft class="ico" aria-hidden="true" /> Précédent</Button>
       {/if}
       <Button variant="primary" bind:el={nextBtn} onclick={() => tour.next()}>
         {tour.isLast ? "Terminer" : "Suivant"}{#if !tour.isLast}<ChevronRight class="ico" />{/if}
@@ -108,8 +108,8 @@
   .shield { position: fixed; inset: 0; z-index: 9990; background: transparent; }
   .hole {
     position: fixed; z-index: 9991; pointer-events: none;
-    border-radius: var(--radius-sm, 6px);
-    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6), 0 0 0 2px var(--color-accent);
+    border-radius: var(--r-ctl);
+    box-shadow: var(--sh-spotlight);
   }
   @media (prefers-reduced-motion: no-preference) {
     .hole { transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease; }
@@ -119,25 +119,22 @@
     padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 8px;
     background: var(--color-layer-2); color: var(--color-text);
     border: 1px solid var(--color-border); border-radius: var(--radius-md);
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+    box-shadow: var(--sh-modal);
     visibility: hidden;
   }
   .bubble--ready { visibility: visible; }
   .count { font-size: var(--fs-xs); color: var(--color-subtext); padding-right: 24px; }
   h2 { margin: 0; font-size: var(--fs-md, 14px); font-weight: 600; }
   p { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
-  .close {
-    position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
-    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext);
-  }
-  .close:hover { background: var(--color-surface-hover, rgba(255,255,255,0.06)); color: var(--color-text); }
+  .bubble :global(.btn.close) { position: absolute; top: var(--sp-3); right: var(--sp-3); width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .bubble :global(.btn.close:hover) { color: var(--color-text); }
   .dots { display: flex; gap: 5px; }
   .d { width: 6px; height: 6px; border-radius: 50%; background: var(--color-border); }
   .d--on { background: var(--color-accent); }
   .foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .spacer { flex: 1; }
-  .link { background: none; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: underline; }
-  .link:hover { color: var(--color-text); }
+  .foot :global(.btn.link) { font-weight: 400; color: var(--color-subtext); }
+  .foot :global(.btn.link:hover) { color: var(--color-text); }
 
   /* Flèche : petit carré tourné sur le bord de la bulle tourné vers l'élément visé. */
   .arrow {

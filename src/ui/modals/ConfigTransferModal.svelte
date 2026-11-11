@@ -65,26 +65,21 @@
 {/if}
 
 <style>
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-4); }
   .headline { margin: 0; font-size: var(--fs-sm); color: var(--color-text); font-weight: 600; }
-  .bulk { display: flex; gap: 2px; flex-shrink: 0; }
-  .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-  .row {
-    display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px;
-    border-radius: var(--radius-sm); background: var(--color-surface); border: 1px solid var(--color-border);
-  }
-  .row--off { opacity: 0.55; background: transparent; }
+  .bulk { display: flex; gap: var(--sp-1); flex-shrink: 0; }
+  /* Éléments à transférer : liste groupée (couche 2), filets entre les lignes. */
+  .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  .row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); }
+  .rows li + li { border-top: 1px solid var(--row-line); }
+  .row--off .label, .row--off .summary, .row--off .hint { color: var(--color-subtext2); }
   .row input { margin-top: 3px; accent-color: var(--color-accent); flex-shrink: 0; }
   .body { display: flex; flex-direction: column; min-width: 0; }
   .label { font-size: var(--fs-sm); color: var(--color-text); }
   .summary { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .hint { font-size: var(--fs-2xs); color: var(--color-subtext); opacity: 0.8; }
-  .warn {
-    display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; padding: 6px 8px;
-    border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
-  }
-  .notes { margin: 10px 0 0; padding-left: 16px; font-size: var(--fs-xs); color: var(--color-subtext); display: flex; flex-direction: column; gap: 2px; }
-  .actions-right { display: flex; align-items: center; gap: 6px; }
+  .hint { font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Alerte : texte de couleur d'alerte, sans cadre ni fond teinté. */
+  .warn { display: flex; gap: var(--sp-3); align-items: flex-start; margin: var(--sp-5) 0 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--color-warning); }
+  .notes { margin: var(--sp-5) 0 0; padding-left: var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); display: flex; flex-direction: column; gap: var(--sp-1); }
+  .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
 </style>

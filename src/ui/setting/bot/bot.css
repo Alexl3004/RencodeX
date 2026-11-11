@@ -333,10 +333,7 @@
   letter-spacing: 0.05em;
 }
 
-.bot-tab .badge-encoding {
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 15%, transparent);
-}
+.bot-tab .badge-encoding { color: var(--color-accent); }
 
 .bot-tab .control-empty {
   font-family: var(--font-mono), monospace;
@@ -381,7 +378,7 @@
 
 .bot-tab .progress-bar-wrap {
   height: 4px;
-  background: color-mix(in srgb, var(--color-accent) 15%, var(--color-border));
+  background: var(--color-border);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -426,10 +423,6 @@
   font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--color-warning);
-  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
-  border-radius: 999px;
-  padding: 2px 8px;
   width: fit-content;
 }
 
@@ -478,9 +471,7 @@
   padding: 5px 14px;
 }
 
-.bot-tab .cmd-row:hover {
-  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
-}
+.bot-tab .cmd-row:hover { background: var(--hover-veil); }
 
 .bot-tab .cmd-name {
   font-family: var(--font-mono), monospace;
@@ -550,7 +541,7 @@
   line-height: 1.5;
 }
 
-.bot-tab .log-entry:hover { background: color-mix(in srgb, var(--color-accent) 4%, transparent); }
+.bot-tab .log-entry:hover { background: var(--hover-veil); }
 
 .bot-tab .log-time {
   color: var(--color-subtext2, var(--color-subtext));
@@ -601,8 +592,8 @@
   width: 16px; height: 16px; border-radius: 999px;
   font-size: 10px; font-weight: 700; line-height: 1; flex-shrink: 0;
 }
-.bot-tab .test-pill--ok  { background: color-mix(in srgb, var(--color-success) 20%, transparent); color: var(--color-success); }
-.bot-tab .test-pill--ko  { background: color-mix(in srgb, var(--color-danger) 20%, transparent);  color: var(--color-danger); }
+.bot-tab .test-pill--ok  { color: var(--color-success); }
+.bot-tab .test-pill--ko  { color: var(--color-danger); }
 
 /* ── Statut : dernier événement + copie d'erreur ──────────────────────────── */
 .bot-tab .status-event { font-size: var(--fs-xs); color: var(--color-subtext); }

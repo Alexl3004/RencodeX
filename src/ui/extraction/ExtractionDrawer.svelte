@@ -73,9 +73,9 @@
    <div class="drawer-inner">
     <header class="head">
       <h2 id="extraction-title" tabindex="-1" bind:this={titleEl}>Extraction de sous-titres</h2>
-      <button type="button" class="icon-btn" aria-label="Fermer le panneau (Échap)" onclick={() => extraction.close()}>
-        <X class="w-4 h-4" />
-      </button>
+      <Button variant="ghost" size="sm" class="icon-btn" aria-label="Fermer le panneau (Échap)" onclick={() => extraction.close()}>
+        <X class="ico" aria-hidden="true" />
+      </Button>
     </header>
 
     <div class="sr-only" role="status" aria-live="polite">{live}</div>
@@ -83,7 +83,7 @@
     <div class="body">
       {#if phase === "probing" && extraction.plan.length === 0}
         <div class="skeletons" aria-busy="true" aria-label="Analyse des fichiers…">
-          <div class="sk"></div><div class="sk"></div><div class="sk sk--short"></div>
+          <div class="skeleton sk"></div><div class="skeleton sk"></div><div class="skeleton sk sk--short"></div>
         </div>
       {:else if extraction.probeError}
         <div class="empty empty--err">{extraction.probeError}</div>
@@ -102,8 +102,8 @@
             {#if c.exists > 0} · {c.exists} existante{c.exists > 1 ? "s" : ""}{/if}
             {#if extraction.plan.length > 1 && phase === "ready"}
               <span class="bulk">
-                <button type="button" class="link" onclick={() => extraction.setAll(true)}>Tout cocher</button>
-                <button type="button" class="link" onclick={() => extraction.setAll(false)}>Tout décocher</button>
+                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(true)}>Tout cocher</Button>
+                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(false)}>Tout décocher</Button>
               </span>
             {/if}
           {:else if running && prog}
@@ -133,7 +133,7 @@
           onclick={() => (paused ? extraction.resume() : extraction.pause())}
           title={paused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
         >
-          {#if paused}<Play class="ico" /> Reprendre{:else}<Pause class="ico" /> Pause{/if}
+          {#if paused}<Play class="ico" aria-hidden="true" /> Reprendre{:else}<Pause class="ico" aria-hidden="true" /> Pause{/if}
         </Button>
         <Button
           onclick={() => extraction.skip()}
@@ -167,34 +167,25 @@
 <style>
   /* Colonne du layout (plus d'ancrage absolu). Le `slide` anime la largeur de cette coque ; le contenu garde une
      largeur fixe (`.drawer-inner`) pour ne pas se recomposer pendant l'animation. */
-  .drawer {
-    flex: 0 0 auto; min-height: 0; overflow: hidden;
-    background: var(--color-layer-2); border-left: 1px solid var(--color-border);
-  }
-  .drawer-inner {
-    width: clamp(360px, 34vw, 460px); height: 100%;
-    display: flex; flex-direction: column;
-  }
-  .head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
-  .head h2 { flex: 1; margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); outline: none; }
-  .icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm); border: 0; background: none; color: var(--color-subtext); }
-  .icon-btn:hover { background: var(--color-surface); color: var(--color-text); }
-  .body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .drawer { flex: 0 0 auto; min-height: 0; overflow: hidden; background: var(--color-layer-1); border-left: 1px solid var(--color-border); }
+  .drawer-inner { width: clamp(360px, 34vw, 460px); height: 100%; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .head h2 { flex: 1; margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); outline: none; }
+  .head :global(.btn.icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .head :global(.btn.icon-btn:hover) { color: var(--color-text); }
+  .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-5); }
   .summary { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .bulk { margin-left: 8px; display: inline-flex; gap: 10px; }
-  .link { background: none; border: 0; padding: 0; color: var(--color-accent); font-size: inherit; text-decoration: underline; }
-  .summary strong { color: var(--color-text); }
-  .bar { height: 6px; border-radius: 3px; background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
+  .summary strong { color: var(--color-text); font-weight: 600; }
+  .bulk { margin-left: var(--sp-4); display: inline-flex; gap: var(--sp-2); vertical-align: middle; }
+  .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
   .bar--paused .bar-fill { background: var(--color-warning); }
-  .paused-tag { margin-left: 6px; padding: 1px 6px; border-radius: var(--r-ctl); font-weight: 600; color: var(--color-warning); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent); }
+  .paused-tag { margin-left: var(--sp-3); font-weight: 600; color: var(--color-warning); }
   .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
-  .empty { padding: 28px 12px; text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .empty { padding: var(--sp-7) var(--sp-5); text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
   .empty--err { color: var(--color-danger); }
-  .skeletons { display: flex; flex-direction: column; gap: 8px; }
-  .sk { height: 44px; border-radius: var(--radius-sm); background: var(--color-surface); border: 1px solid var(--color-border); animation: pulse 1.2s ease-in-out infinite; }
+  .skeletons { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .sk { height: 44px; }
   .sk--short { width: 70%; }
-  @keyframes pulse { 50% { opacity: 0.5; } }
-  :global(html[data-motion-os]:not([data-motion-os="always"])) .sk { animation: none; }
-  .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--color-border); }
+  .foot { display: flex; justify-content: flex-end; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

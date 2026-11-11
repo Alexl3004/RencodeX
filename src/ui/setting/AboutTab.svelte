@@ -251,11 +251,7 @@
   .version-badge {
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-sm);
-    padding: 2px 8px;
-    border-radius: var(--r-ctl);
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+    color: var(--color-subtext);
   }
 
   .meta {

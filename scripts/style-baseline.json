@@ -15,15 +15,10 @@
     "src/ui/encoding/PresetLanguages.svelte": 2,
     "src/ui/encoding/PresetsTab.svelte": 2,
     "src/ui/encoding/VerifyTab.svelte": 1,
-    "src/ui/extraction/ExtractionDrawer.svelte": 3,
-    "src/ui/extraction/ExtractionOptions.svelte": 5,
-    "src/ui/extraction/ExtractionPlanTree.svelte": 4,
     "src/ui/fileTable/ChapterTimeEdit.svelte": 1,
     "src/ui/fileTable/ChapterTitleEdit.svelte": 1,
     "src/ui/inspector/PisteTable.svelte": 1,
     "src/ui/KeyCapture.svelte": 1,
-    "src/ui/Log/LogConsole.svelte": 7,
-    "src/ui/modals/SimilarApplyModal.svelte": 2,
     "src/ui/renaming/ExclusionList.svelte": 2,
     "src/ui/renaming/LangTagsTab.svelte": 2,
     "src/ui/renaming/SourceList.svelte": 2,
@@ -33,9 +28,7 @@
     "src/ui/setting/Changelog.svelte": 1,
     "src/ui/setting/PathsTab.svelte": 4,
     "src/ui/SidebarToggle.svelte": 1,
-    "src/ui/TourOverlay.svelte": 2,
     "src/ui/verify/VerifyBadge.svelte": 1,
-    "src/ui/verify/VerifySummary.svelte": 1,
     "src/ui/WindowControls.svelte": 3
   },
   "svelte-ignore": {
@@ -46,21 +39,11 @@
   "cursor-pointer": {},
   "select": {},
   "color-mix-badge": {
-    "src/ui/extraction/ExtractionDrawer.svelte": 1,
-    "src/ui/Log/LogConsole.svelte": 4,
-    "src/ui/menus/fileContext/fileContextMenu.css": 4,
-    "src/ui/renaming/ExclusionList.svelte": 1,
-    "src/ui/renaming/SourceList.svelte": 1,
-    "src/ui/setting/AboutTab.svelte": 1,
-    "src/ui/setting/bot/bot.css": 4,
-    "src/ui/setting/ThemePicker.svelte": 1,
-    "src/ui/verify/QualitySummary.svelte": 1,
-    "src/ui/verify/VerifySummary.svelte": 3
+    "src/ui/menus/fileContext/fileContextMenu.css": 2
   },
   "icon-small": {},
   "box-shadow": {
     "src/ui/renaming/LangTagsTab.svelte": 1,
-    "src/ui/renaming/TagOrderGroups.svelte": 1,
-    "src/ui/TourOverlay.svelte": 2
+    "src/ui/renaming/TagOrderGroups.svelte": 1
   }
 }

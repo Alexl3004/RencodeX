@@ -29,12 +29,8 @@
 {/if}
 
 <style>
-  .qsummary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .title, .n { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .chip {
-    padding: 3px 8px; border-radius: var(--radius-full, 999px);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
-    color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 11%, transparent);
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1; cursor: default;
-  }
+  .qsummary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+  .title, .n { font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Score moyen : valeur en texte (semibold), pas de pastille d'accent. */
+  .chip { font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; color: var(--color-text); cursor: default; }
 </style>

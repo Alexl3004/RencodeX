@@ -109,6 +109,7 @@
   --hover-veil: color-mix(in srgb, var(--color-text) 8%, transparent);  /* survol : fond en alpha */
   --pressed-veil: color-mix(in srgb, var(--color-text) 12%, transparent);  /* bouton bascule actif (aria-pressed / .btn--on) : voile neutre, pas d'accent */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
+  --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
   --win-bg: var(--color-layer-3);  /* fond des fenêtres et modales (Modal) ; ce qui se colle en haut d'une fenêtre (barre d'onglets) le reprend */
   --win-footer-bg: var(--color-layer-2);  /* pied de fenêtre (boutons d'action) : un cran sous le corps, comme une boîte de dialogue Windows 11 */
 

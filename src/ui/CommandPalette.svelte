@@ -264,14 +264,16 @@
   .row--nav { height: 42px; }
   .row--off { color: var(--color-subtext2); }
   .why { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
-  .row--on { background: color-mix(in srgb, var(--color-accent) 16%, transparent); }
+  .row { position: relative; }
+  .row--on { background: var(--menu-item-hover); }
+  .row--on::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: var(--sp-6); margin-top: calc(var(--sp-6) / -2); border-radius: var(--radius-full); background: var(--color-accent); }
   .head { padding: var(--sp-4) var(--sp-4) var(--sp-1); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext2); }
   .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lbl--nav { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; }
   .lbl-main, .crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crumb { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .val { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
-  .val--on { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); font-weight: 600; }
+  .val--on { color: var(--color-text); font-weight: 600; }
   .keys { display: inline-flex; align-items: center; gap: 2px; }
   .plus { color: var(--color-subtext2); font-size: var(--fs-2xs); }
   kbd {

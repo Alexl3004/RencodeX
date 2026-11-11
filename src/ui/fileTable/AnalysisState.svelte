@@ -87,7 +87,6 @@
   }
   .analysis-count {
     margin: 0;
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     font-variant-numeric: tabular-nums;
     color: var(--color-subtext);
@@ -125,7 +124,7 @@
     flex-shrink: 0;
     gap: 8px;
     padding: 6px 12px;
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+    background: var(--bar-bg);
     border-bottom: 1px solid var(--color-border);
     font-size: var(--fs-xs);
     color: var(--color-text);

@@ -4,6 +4,7 @@
   Usage : <VerifySummary results={summary.files} />
 -->
 <script lang="ts">
+  import { Button } from "#components/base";
   import type { FileResult } from "#lib/stores/types";
   import { summarizeVerify } from "#lib/stores/encoding/verify";
 
@@ -22,7 +23,7 @@
     <span class="title">Vérification</span>
     {#snippet chip(status: "ok" | "warning" | "failed", text: string, tip: string)}
       {#if onopen}
-        <button type="button" class="chip chip--{status} chip--btn" title="{tip} — cliquer pour voir le rapport" onclick={() => onopen(status)}>{text}</button>
+        <Button variant="ghost" size="sm" class="chip chip--{status}" title="{tip} — cliquer pour voir le rapport" onclick={() => onopen(status)}>{text}</Button>
       {:else}
         <span class="chip chip--{status}" title={tip}>{text}</span>
       {/if}
@@ -38,15 +39,12 @@
 {/if}
 
 <style>
-  .vsummary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .title { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .chip {
-    padding: 3px 8px; border-radius: var(--radius-full, 999px); border: 1px solid transparent;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1;
-  }
-  .chip--btn {font: inherit; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; line-height: 1; }
-  .chip--btn:hover { filter: brightness(1.25); }
-  .chip--ok      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 11%, transparent); border-color: color-mix(in srgb, var(--color-success) 25%, transparent); }
-  .chip--warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
-  .chip--failed  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 11%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); }
+  .vsummary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+  .title { font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Décompte par état : texte de la couleur de l'état, sans pastille ni fond teinté. */
+  .chip { font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .vsummary :global(.btn.chip) { min-height: 0; padding: 0 var(--sp-2); }
+  .chip--ok      { color: var(--color-success); }
+  .chip--warning { color: var(--color-warning); }
+  .chip--failed  { color: var(--color-danger); }
 </style>

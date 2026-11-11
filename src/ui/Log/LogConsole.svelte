@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { EmptyState, Field } from "#components/base";
+  import { Button, EmptyState, Field, Switch } from "#components/base";
   import { sidebarCollapsed } from "#lib/stores/app/sidebar.svelte";
   import SidebarToggle from "#components/SidebarToggle.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -110,8 +110,8 @@
     <nav class="sidebar-nav" aria-label="Filtres">
       {#each SECTIONS as sec}
         {@const count = countFor(sec.id)}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           class="nav-item {activeFilter === sec.id ? 'nav-item--active' : ''}"
           onclick={() => (activeFilter = sec.id)}
           aria-label={sec.label}
@@ -119,7 +119,7 @@
           aria-current={activeFilter === sec.id ? "page" : undefined}
         >
           <div class="nav-item-icon nav-item-icon--{sec.id}">
-            <sec.icon class="w-3.5 h-3.5" />
+            <sec.icon class="ico" aria-hidden="true" />
           </div>
           <div class="nav-item-text">
             <span class="nav-item-label">{sec.label}</span>
@@ -128,58 +128,47 @@
           {#if count > 0}
             <span class="nav-badge nav-badge--{sec.id}"><Num value={count} /></span>
           {/if}
-          {#if activeFilter === sec.id}
-            <div class="nav-item-indicator" aria-hidden="true"></div>
-          {/if}
-        </button>
+        </Button>
       {/each}
     </nav>
 
     <!-- Sidebar footer : auto-scroll + actions -->
     <div class="sidebar-footer">
       <!-- Auto-scroll toggle -->
-      <button
-        type="button"
-        role="switch"
-        aria-checked={autoScroll}
-        onclick={() => (autoScroll = !autoScroll)}
-        class="autoscroll-toggle {autoScroll ? 'autoscroll-toggle--on' : ''}"
-        aria-label="Auto-scroll"
-        title="Auto-scroll"
-      >
-        <span class="switch-track {autoScroll ? 'switch-on' : 'switch-off'}">
-          <span class="switch-thumb {autoScroll ? 'thumb-on' : 'thumb-off'}"></span>
-        </span>
+      <label class="autoscroll-toggle" title="Auto-scroll">
+        <Switch checked={autoScroll} onchange={(v) => (autoScroll = v)} label="Auto-scroll" />
         <span class="toggle-label collapsible-label">Auto-scroll</span>
-      </button>
+      </label>
 
       <!-- Actions -->
       <div class="footer-actions">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onclick={copyAll}
           class="footer-btn {copied ? 'footer-btn--success' : ''}"
           aria-label={copied ? 'Copié' : isFiltered ? 'Copier les logs affichés' : 'Copier tous les logs'}
           title={copied ? 'Copié' : isFiltered ? 'Copier les logs affichés' : 'Copier tous les logs'}
         >
           {#if copied}
-            <CircleCheck class="ico-sm" />
+            <CircleCheck class="ico" aria-hidden="true" />
             <span class="collapsible-label">Copié</span>
           {:else}
-            <Copy class="ico-sm" />
+            <Copy class="ico" aria-hidden="true" />
             <span class="collapsible-label">{isFiltered ? "Copier la vue" : "Copier tout"}</span>
           {/if}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
           onclick={() => encoder.clearLogs()}
           class="footer-btn footer-btn--danger"
           aria-label="Effacer les logs"
           title="Effacer les logs"
         >
-          <Trash2 class="ico-sm" />
+          <Trash2 class="ico" aria-hidden="true" />
           <span class="collapsible-label">Effacer</span>
-        </button>
+        </Button>
       </div>
     </div>
   </aside>
@@ -209,26 +198,21 @@
             onkeydown={(e) => { if (e.key === "Escape") { query = ""; } }}
           />
           {#if query}
-            <button type="button" class="log-search-clear" aria-label="Effacer la recherche" onclick={() => (query = "")}>
+            <Button variant="ghost" size="sm" class="log-search-clear" aria-label="Effacer la recherche" onclick={() => (query = "")}>
               <X class="ico-sm" aria-hidden="true" />
-            </button>
+            </Button>
           {/if}
         </label>
         {#if encoder.logs.length >= 400}
           <span class="warn-badge">
-            <AlertTriangle class="ico-sm" />
+            <AlertTriangle class="ico-sm" aria-hidden="true" />
             Limite 500
           </span>
         {/if}
         {#if onClose}
-          <button
-            type="button"
-            onclick={onClose}
-            class="close-btn"
-            aria-label="Fermer le journal"
-          >
-            <X class="w-4 h-4" />
-          </button>
+          <Button variant="ghost" size="sm" onclick={onClose} class="close-btn" aria-label="Fermer le journal">
+            <X class="ico" aria-hidden="true" />
+          </Button>
         {/if}
       </div>
     </header>
@@ -259,16 +243,17 @@
             <span class="log-dot"></span>
             <span class="log-msg">{entry.msg}</span>
             {#if entry.detail}
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 class="log-toggle"
                 aria-expanded={open}
                 title={open ? "Replier la sortie FFmpeg" : "Afficher la sortie FFmpeg complète"}
                 onclick={() => toggleDetail(entry.id)}
               >
-                <ChevronRight class="ico-sm shrink-0 transition-transform {open ? 'rotate-90' : ''}" />
+                <ChevronRight class="ico-sm transition-transform {open ? 'rotate-90' : ''}" aria-hidden="true" />
                 stderr
-              </button>
+              </Button>
               {#if open}
                 <pre class="log-detail">{entry.detail}</pre>
               {/if}
@@ -281,433 +266,85 @@
 </div>
 
 <style>
-  /* ── Layout ─────────────────────────────────────────────────────────────── */
-  .page-root {
-    display: flex;
-    height: 100%;
-    overflow: hidden;
-    background: var(--color-surface);
-  }
+  /* ── Disposition ────────────────────────────────────────────────────────── */
+  .page-root { display: flex; height: 100%; overflow: hidden; background: var(--color-layer-0); }
 
-  /* ── Sidebar ─────────────────────────────────────────────────────────────── */
-  .sidebar {
-    width: 200px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--color-layer-2);
-    border-right: 1px solid var(--color-border);
-    overflow: hidden;
-  }
+  /* ── Barre latérale : filtres par niveau ─────────────────────────────────── */
+  .sidebar { width: 200px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--color-layer-1); border-right: 1px solid var(--color-border); overflow: hidden; }
+  .sidebar-header { padding: var(--sp-6) var(--sp-6) var(--sp-5); border-bottom: 1px solid var(--color-border); flex-shrink: 0; }
+  .sidebar-title { display: block; font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .sidebar-sub { display: block; margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .sidebar-nav { flex: 1; display: flex; flex-direction: column; padding: var(--sp-4) 0; gap: var(--sp-1); overflow-y: auto; }
 
-  .sidebar-header {
-    padding: 20px 16px 14px;
-    border-bottom: 1px solid var(--color-border);
-    flex-shrink: 0;
+  /* Filtres : <Button ghost> pleine largeur ; le filtre actif prend le fond de ligne sélectionnée et le liseré d'accent. */
+  .sidebar-nav :global(.btn.nav-item) {
+    justify-content: flex-start; gap: var(--sp-5); width: 100%; min-height: 48px; padding: var(--sp-4) var(--sp-5);
+    border: 0; border-left: 2px solid transparent; border-radius: 0; font-weight: 400; text-align: left;
   }
-  .sidebar-title {
-    display: block;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-md);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.02em;
-  }
-  .sidebar-sub {
-    display: block;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    margin-top: 2px;
-  }
-
-  .sidebar-nav {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 8px 0;
-    gap: 1px;
-    overflow-y: auto;
-  }
-
-  /* Nav items */
-  .nav-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 14px;
-    min-height: 48px;
-    width: 100%;
-    background: transparent;
-    border: none;
-    border-left: 2px solid transparent;
-    text-align: left;
-    transition:
-      background calc(0.12s * var(--motion-scale, 1)),
-      border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .nav-item:hover {
-    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-  }
-  .nav-item--active {
-    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-    border-left-color: var(--color-accent);
-  }
-
-  .nav-item-icon {
-    color: var(--color-subtext);
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-  }
-  .nav-item--active .nav-item-icon {
-    color: var(--color-accent);
-  }
-
-  /* Couleurs icône par type — état inactif */
+  .sidebar-nav :global(.btn.nav-item:hover) { background-color: var(--row-hover); }
+  .sidebar-nav :global(.btn.nav-item--active) { background-color: var(--row-selected); border-left-color: var(--color-accent); }
+  .nav-item-icon { color: var(--color-subtext); flex-shrink: 0; display: flex; align-items: center; }
   .nav-item-icon--warn  { color: var(--color-warning); }
   .nav-item-icon--error { color: var(--color-danger); }
   .nav-item-icon--success { color: var(--color-success); }
+  .nav-item-text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1; text-align: left; }
+  .nav-item-label { font-size: var(--fs-sm); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sidebar-nav :global(.nav-item--active .nav-item-label) { color: var(--color-text); }
+  .nav-item-desc { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .nav-item-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    flex: 1;
-  }
-  .nav-item-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-subtext);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .nav-item--active .nav-item-label {
-    color: var(--color-text);
-  }
-  .nav-item-desc {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  /* Nouvelles lignes : fondu seul. Limité aux dernières lignes pour ne pas animer un journal de plusieurs milliers d'entrées. */
+  .log-row:nth-last-child(-n + 6) { animation: log-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards; }
+  @keyframes log-in { from { opacity: 0; } to { opacity: 1; } }
 
-  .nav-item-indicator {
-    position: absolute;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 3px;
-    height: 16px;
-    border-radius: 2px 0 0 2px;
-    background: var(--color-accent);
-  }
+  /* Compteurs : chiffre en texte ; seuls les niveaux d'anomalie prennent leur couleur. */
+  .nav-badge { flex-shrink: 0; margin-right: var(--sp-4); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .nav-badge--warn    { color: var(--color-warning); }
+  .nav-badge--error   { color: var(--color-danger); }
+  .nav-badge--success { color: var(--color-success); }
 
-  /* Nouvelles lignes : fondu seul. Limité aux dernières lignes pour ne pas animer
-     un journal de plusieurs milliers d'entrées à chaque changement de filtre. */
-  .log-row:nth-last-child(-n + 6) {
-    animation: log-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards;
-  }
-  @keyframes log-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
-  }
+  /* ── Pied de barre : défilement automatique + actions ────────────────────── */
+  .sidebar-footer { padding: var(--sp-5); border-top: 1px solid var(--color-border); flex-shrink: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
+  .autoscroll-toggle { display: flex; align-items: center; gap: var(--sp-4); width: 100%; }
+  .toggle-label { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .footer-actions { display: flex; gap: var(--sp-3); }
+  .footer-actions :global(.btn.footer-btn) { flex: 1; font-weight: 400; color: var(--color-subtext); }
+  .footer-actions :global(.btn.footer-btn:hover:not(:disabled)) { color: var(--color-text); }
+  .footer-actions :global(.btn.footer-btn--success) { color: var(--color-success); }
+  .footer-actions :global(.btn.footer-btn--danger:hover:not(:disabled)) { color: var(--color-danger); }
 
-  /* Badges de comptage */
-  .nav-badge {
-    transition: background calc(0.2s * var(--motion-scale, 1)), color calc(0.2s * var(--motion-scale, 1));
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    font-weight: 600;
-    padding: 1px 5px;
-    border-radius: var(--radius-full, 999px);
-    background: var(--color-muted);
-    color: var(--color-subtext2);
-    flex-shrink: 0;
-    margin-right: 10px;
-  }
-  .nav-badge--warn    { background: color-mix(in srgb, var(--color-warning) 15%, transparent); color: var(--color-warning); }
-  .nav-badge--error   { background: color-mix(in srgb, var(--color-danger)  15%, transparent); color: var(--color-danger); }
-  .nav-badge--success { background: color-mix(in srgb, var(--color-success) 15%, transparent); color: var(--color-success); }
+  /* ── Panneau de contenu ──────────────────────────────────────────────────── */
+  .content-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .content-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); flex-shrink: 0; }
+  .content-title { margin: 0 0 var(--sp-1); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .content-desc { margin: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .desc-total { margin-left: var(--sp-2); }
+  .header-right { display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0; }
+  .log-search { position: relative; display: inline-flex; align-items: center; min-width: 160px; color: var(--color-subtext2); }
+  .log-search :global(.ctl-input) { width: 100%; padding: 0 var(--sp-7); }
+  .log-search :global(.btn.log-search-clear) { position: absolute; right: var(--sp-1); width: calc(var(--ctl-h-sm) - var(--sp-2)); min-height: 0; height: calc(var(--ctl-h-sm) - var(--sp-2)); padding: 0; color: var(--color-subtext); }
+  .log-search :global(.btn.log-search-clear:hover) { color: var(--color-text); }
+  /* Limite du journal : texte d'alerte, sans pastille. */
+  .warn-badge { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-warning); }
+  .header-right :global(.btn.close-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .header-right :global(.btn.close-btn:hover) { color: var(--color-text); }
 
-  /* ── Sidebar footer ──────────────────────────────────────────────────────── */
-  .sidebar-footer {
-    padding: 12px 12px;
-    border-top: 1px solid var(--color-border);
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
+  /* ── Entrées : texte technique (mono) ; le niveau se lit à la couleur du texte et au point ── */
+  .log-body { flex: 1; overflow-y: auto; padding: var(--sp-5) var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-1); }
+  .log-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.6; padding: var(--sp-1) var(--sp-4); border-radius: var(--r-ctl); }
+  .log-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+  .log-msg { flex: 1; white-space: pre-wrap; word-break: break-all; }
 
-  /* Auto-scroll toggle */
-  .autoscroll-toggle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: transparent;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    padding: 7px 10px;
-    width: 100%;
-    transition: border-color calc(0.15s * var(--motion-scale, 1)), background calc(0.15s * var(--motion-scale, 1));
-  }
-  .autoscroll-toggle--on {
-    border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-  }
-  .toggle-label {
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-subtext);
-  }
+  /* Détail repliable (stderr FFmpeg complet d'un échec). */
+  .log-row :global(.btn.log-toggle) { flex-shrink: 0; gap: var(--sp-1); min-height: 0; padding: 0 var(--sp-2); font-family: inherit; font-size: var(--fs-xs); font-weight: 400; color: inherit; }
+  .log-detail { flex-basis: 100%; margin: var(--sp-2) 0 var(--sp-1) var(--sp-6); padding: var(--sp-4) var(--sp-5); max-height: 260px; overflow: auto; border-radius: var(--r-ctl); background: var(--color-layer-2); color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; white-space: pre-wrap; word-break: break-all; user-select: text; }
 
-  /* Switch inline */
-  .switch-track {
-    position: relative;
-    display: inline-block;
-    width: 28px;
-    height: 15px;
-    border-radius: 999px;
-    border: 1px solid;
-    transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
-    flex-shrink: 0;
-  }
-  .switch-on  { background: var(--color-accent); border-color: var(--color-accent); }
-  .switch-off { background: var(--color-muted);  border-color: var(--color-border2, var(--color-border)); }
-  .switch-thumb {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background: white;
-    transition: left calc(0.15s * var(--motion-scale, 1));
-  }
-  .thumb-on  { left: 15px; }
-  .thumb-off { left: 2px; }
-
-  /* Action buttons */
-  .footer-actions {
-    display: flex;
-    gap: 6px;
-  }
-  .footer-btn {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    padding: 7px 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    color: var(--color-subtext);
-    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), background calc(0.1s * var(--motion-scale, 1));
-  }
-  .footer-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
-  .footer-btn--success {
-    border-color: color-mix(in srgb, var(--color-success) 30%, var(--color-border));
-    color: var(--color-success);
-    background: color-mix(in srgb, var(--color-success) 7%, var(--color-surface));
-  }
-  .footer-btn--danger:hover {
-    border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border));
-    color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 6%, var(--color-surface));
-  }
-
-  /* ── Content panel ───────────────────────────────────────────────────────── */
-  .content-panel {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .content-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 16px 20px 14px;
-    border-bottom: 1px solid var(--color-border);
-    flex-shrink: 0;
-  }
-  .content-title {
-    font-size: var(--fs-lg);
-    font-weight: 600;
-    color: var(--color-text);
-    letter-spacing: -0.01em;
-    margin: 0 0 4px;
-  }
-  .content-desc {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext2);
-    margin: 0;
-  }
-  .desc-total {
-    opacity: 0.7;
-    margin-left: 4px;
-  }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-  .log-search {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    min-width: 160px;
-    color: var(--color-subtext2);
-  }
-  .log-search :global(.ctl-input) {
-    width: 100%;
-    padding: 0 24px;
-  }
-  .log-search-clear {
-    position: absolute;
-    right: 6px;
-    display: inline-flex;
-    padding: 0;
-    background: transparent;
-    border: none;
-    color: var(--color-subtext);
-  }
-  .log-search-clear:hover { color: var(--color-text); }
-  .warn-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
-    padding: 3px 8px;
-    border-radius: var(--radius-full, 999px);
-  }
-  .close-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-xs);
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-subtext);
-    transition: border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
-  }
-  .close-btn:hover { border-color: var(--color-subtext2); color: var(--color-text); }
-
-  /* ── Log body ────────────────────────────────────────────────────────────── */
-  .log-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .log-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 8px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    line-height: 1.6;
-    padding: 3px 8px;
-    border-radius: var(--radius-xs);
-    border: 1px solid transparent;
-  }
-  .log-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    margin-top: 5px;
-  }
-  .log-msg {
-    flex: 1;
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-
-  /* Détail repliable (stderr FFmpeg complet d'un échec) */
-  .log-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-    padding: 0 6px;
-    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-radius: 999px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: var(--fs-2xs);
-    line-height: 1.5;
-    opacity: 0.75;
-  }
-  .log-toggle:hover { opacity: 1; }
-  .log-detail {
-    flex-basis: 100%;
-    margin: 4px 0 2px 13px;
-    padding: 8px 10px;
-    max-height: 260px;
-    overflow: auto;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-subtext);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.5;
-    white-space: pre-wrap;
-    word-break: break-all;
-    user-select: text;
-  }
-
-  /* Niveaux */
-  .log-info {
-    color: var(--color-subtext);
-  }
+  /* Niveaux : couleur de texte + point, pas de fond ni de contour teintés. */
+  .log-info { color: var(--color-subtext); }
   .log-info .log-dot { background: var(--color-subtext2); }
-
-  .log-warning {
-    color: var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 5%, transparent);
-    border-color: color-mix(in srgb, var(--color-warning) 12%, transparent);
-  }
+  .log-warning { color: var(--color-warning); }
   .log-warning .log-dot { background: var(--color-warning); }
-
-  .log-error {
-    color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 5%, transparent);
-    border-color: color-mix(in srgb, var(--color-danger) 12%, transparent);
-  }
+  .log-error { color: var(--color-danger); }
   .log-error .log-dot { background: var(--color-danger); }
-
-  .log-success {
-    color: var(--color-success);
-    background: color-mix(in srgb, var(--color-success) 5%, transparent);
-    border-color: color-mix(in srgb, var(--color-success) 12%, transparent);
-  }
+  .log-success { color: var(--color-success); }
   .log-success .log-dot { background: var(--color-success); }
 </style>
