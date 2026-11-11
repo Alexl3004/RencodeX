@@ -1,7 +1,7 @@
 {
   "name": "rencodex",
   "private": true,
-  "version": "1.5.7",
+  "version": "1.6.0",
   "type": "module",
   "imports": {
     "#components/base": "./src/ui/base/index.ts",
