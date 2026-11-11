@@ -642,7 +642,8 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
      `calc(0.15s * var(--motion-scale, 1))`. Rapide 0,6 · Normale 1 · Lente 1,6 ·
      niveau « Aucun » 0. Écrire les nouvelles durées de la même façon.
    • Exception volontaire : spinners (<Loader>, indicateurs de travail en cours). Plus de
-     shimmer, de pulsation, de reflet ni de translation d'entrée : seulement des changements d'état courts.
+     shimmer, de pulsation ni de reflet : seulement des changements d'état courts. Seule translation d'entrée :
+     les menus (4 px depuis leur ancre, comme Windows 11), coupée en mouvement réduit.
    • Chaque famille se coupe / change via un attribut data-* de <html>.
    ══════════════════════════════════════════════════════════════════════════ */
 :root {
@@ -659,6 +660,16 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+/* Entrée des menus (menu contextuel Windows 11) : fondu + glissement de 4 px DEPUIS l'ancre. Sens posé par <Menu>
+   (`data-dir` : down / up pour un menu, right / left pour un sous-menu). `translate` (propriété individuelle) : ne
+   touche ni à `left/top` (position calculée) ni à un éventuel `transform`. Mouvement réduit : fondu seul. */
+@keyframes motion-menu-in {
+  from { opacity: 0; translate: var(--menu-from, 0 -4px); }
+  to   { opacity: 1; translate: 0 0; }
+}
+[data-surface="menu"][data-dir="up"]    { --menu-from: 0 4px; }
+[data-surface="menu"][data-dir="right"] { --menu-from: -4px 0; }
+[data-surface="menu"][data-dir="left"]  { --menu-from: 4px 0; }
 /* `scale` (propriété individuelle) et non `transform` : les fenêtres déplaçables
    écrivent `transform` en style inline, l'animation ne doit pas l'écraser. */
 @keyframes motion-modal-zoom {
@@ -683,10 +694,12 @@ html[data-m-modal="zoom"] [data-surface="modal"] {
 html[data-m-modal="none"] [data-surface="modal"],
 html[data-m-modal="none"] [data-surface="modal-backdrop"] { animation: none !important; }
 
-/* Menus contextuels : fondu (défaut), aucune (sous-menus compris). */
+/* Menus contextuels : fondu + glissement de 4 px (défaut « fade »), aucune (sous-menus compris). Niveau « Réduit » :
+   fondu seul, sans déplacement. */
 html[data-m-menu="fade"] [data-surface="menu"] {
-  animation: motion-fade calc(0.1s * var(--motion-scale, 1)) ease-out both !important;
+  animation: motion-menu-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both !important;
 }
+html[data-motion="reduced"][data-m-menu="fade"] [data-surface="menu"] { animation-name: motion-fade !important; }
 html[data-m-menu="none"] [data-surface="menu"],
 html[data-m-menu="none"] [data-surface="menu"] .ctx-lang-panel { animation: none !important; }
 

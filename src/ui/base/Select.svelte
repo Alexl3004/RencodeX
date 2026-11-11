@@ -68,6 +68,8 @@
   let open = $state(false);
   let active = $state(-1);
   let place = $state<{ left: number; top: number; minWidth: number; maxHeight: number } | null>(null);
+  // Sens d'ouverture (liste au-dessus du champ ou dessous) : oriente le glissement d'entrée (motion-menu-in, app.css).
+  let dir = $state<"up" | "down">("down");
 
   const selectedIndex = $derived(options.findIndex((o) => o.value === value));
   const selected = $derived(selectedIndex >= 0 ? options[selectedIndex] : null);
@@ -107,6 +109,7 @@
       { w: window.innerWidth, h: window.innerHeight },
     );
     place = p;
+    dir = p.top < r.top ? "up" : "down";
   }
 
   function scrollActive() {
@@ -208,6 +211,7 @@
     aria-label={ariaLabel}
     aria-labelledby={ariaLabelledby}
     data-surface="menu"
+    data-dir={dir}
     style:left={place ? `${place.left}px` : undefined}
     style:top={place ? `${place.top}px` : undefined}
     style:min-width={place ? `${place.minWidth}px` : undefined}

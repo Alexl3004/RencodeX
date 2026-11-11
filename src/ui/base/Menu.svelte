@@ -116,6 +116,8 @@
     );
     menuEl.style.left = `${left}px`;
     menuEl.style.top = `${top}px`;
+    // Sens d'ouverture (entrée : glissement de 4 px depuis l'ancre, voir motion-menu-in dans app.css).
+    menuEl.dataset.dir = top < y ? "up" : "down";
     positionFly();
   }
 
@@ -136,6 +138,7 @@
     );
     flyEl.style.left = `${left}px`;
     flyEl.style.top = `${top}px`;
+    flyEl.dataset.dir = left < m.left ? "left" : "right";
     flyEl.style.visibility = "";
   }
 
@@ -152,6 +155,7 @@
     );
     fly2El.style.left = `${left}px`;
     fly2El.style.top = `${top}px`;
+    fly2El.dataset.dir = left < f.left ? "left" : "right";
     fly2El.style.visibility = "";
   }
 
@@ -493,7 +497,8 @@
   }
 
   /* Surface élevée : bordure --color-border2 + ombre à deux couches (contact + diffuse), identique pour la barre de menus,
-     les menus contextuels et leurs sous-menus. Entrée : fondu seul (--ease), sans échelle ni rebond. */
+     les menus contextuels et leurs sous-menus. Entrée : fondu + glissement de 4 px depuis l'ancre (motion-menu-in,
+     app.css), sans échelle ni rebond. */
   .menu {
     position: fixed;
     z-index: var(--z-ctx);
@@ -510,15 +515,11 @@
     border-radius: var(--r-ctl);
     box-shadow: var(--sh-menu-elev);
     outline: none;
-    animation: menu-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
+    animation: motion-menu-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
   }
   .menu--padded { padding: 4px; }
   .menu--auto { min-width: 200px; max-width: 280px; }
   /* Les enfants ne se compressent pas : c'est le menu qui défile. */
   .menu > :global(*) { flex-shrink: 0; }
 
-  @keyframes menu-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
-  }
 </style>
