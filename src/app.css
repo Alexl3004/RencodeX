@@ -98,6 +98,7 @@
   --sh-menu-elev: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 2px 4px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 8px 24px color-mix(in srgb, var(--shadow-color) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
   /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-layer-3). */
   --menu-item-hover: color-mix(in srgb, var(--color-text) 8%, var(--color-layer-3));
+  --menu-item-press: color-mix(in srgb, var(--color-text) 4%, var(--color-layer-3));  /* appui : un cran sous le survol */
   --sh-modal: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 40%, transparent), 0 4px 8px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 24px 64px color-mix(in srgb, var(--shadow-color) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 7%, transparent);
   --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus des champs de saisie : liseré bas 2 px */
   --sh-focus-ring: inset 0 0 0 2px var(--color-accent); /* focus des contrôles non textuels (boutons, onglets, bascules) : anneau interne 2 px */
@@ -111,6 +112,10 @@
      (currentColor), jamais le contrôle entier par opacité — fond et bordure restent nets. Dérivé de --color-text,
      donc juste sur tous les thèmes. Exempté du contraste 4,5:1 (WCAG 1.4.3 : composant inactif). */
   --color-text-disabled: color-mix(in srgb, var(--color-text) 40%, transparent);
+  /* Appui (:active, bouton de souris enfoncé) — grammaire WinUI : le fond REVIENT un cran sous le survol (4 % au lieu de
+     8 %) et le texte passe en --color-subtext. Le contrôle « s'enfonce » au lieu de s'allumer. Instantané. */
+  --press-veil: color-mix(in srgb, var(--color-text) 4%, transparent);
+  --row-pressed: color-mix(in srgb, var(--color-accent) 9%, transparent);  /* ligne de liste : entre survol (6 %) et sélection (11 %) */
   --pressed-veil: color-mix(in srgb, var(--color-text) 12%, transparent);  /* bouton bascule actif (aria-pressed / .btn--on) : voile neutre, pas d'accent */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
   --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
@@ -693,7 +698,11 @@ html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar) { 
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* Bouton : retour d'appui discret (couleur). */
-.btn:not(:disabled):active { filter: brightness(.92); }
+/* Appui : voir --press-veil. Principal : un cran plus sombre que le survol, texte sur accent inchangé (lisibilité). */
+.btn:not(:disabled):active { background-image: linear-gradient(var(--press-veil), var(--press-veil)); color: var(--color-subtext); transition: none; }
+.btn-primary:not(:disabled):active { background-image: linear-gradient(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.2)); color: var(--color-on-accent); }
+.btn-danger:not(:disabled):active { color: var(--color-danger); }
+.btn-warn:not(:disabled):active { color: var(--color-warning); }
 
 /* Interrupteur : le rond s'étire sous le doigt avant de glisser. */
 .toggle:not(:disabled):active::after { width: 14px; }

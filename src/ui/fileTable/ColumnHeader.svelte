@@ -98,6 +98,7 @@
     white-space: nowrap;
   }
   .chead :global(.btn.chead-btn:hover) { color: var(--color-text); }
+  .chead :global(.btn.chead-btn:active:not(:disabled)) { color: var(--color-subtext); }
   .chead :global(.btn.chead-btn) { position: relative; }
   .chead :global(.chead-arrow-ghost) {
     position: absolute; left: 100%; top: 50%; margin: -6px 0 0 2px;

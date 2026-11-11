@@ -67,6 +67,9 @@
   .segmented-btn:hover { color: var(--color-text); background: var(--color-muted); }
   .segmented-btn--on,
   .segmented-btn--on:hover { color: var(--color-text); background: var(--color-border2); }
+  /* Appui : voile plus faible que le survol, texte atténué (voir --press-veil). L'option active garde son fond. */
+  .segmented-btn:active:not(:disabled) { color: var(--color-subtext); transition: none; }
+  .segmented-btn:not(.segmented-btn--on):active:not(:disabled) { background: var(--press-veil); }
   .segmented-btn:disabled { background: transparent; color: var(--color-text-disabled); }
   .segmented-btn--on:disabled { background: var(--color-muted); }
   .segmented--compact { flex-wrap: nowrap; padding: 1px; }

@@ -114,6 +114,12 @@
   .menu-item[aria-expanded="true"] {
     background: var(--menu-item-hover);
   }
+  /* Appui : le fond revient sous le survol, le texte s'atténue (voir --press-veil dans app.css). */
+  .menu-item:active:not(:disabled) {
+    background: var(--menu-item-press);
+    color: var(--color-subtext);
+    transition: none;
+  }
   .menu-item:focus-visible:not(:disabled) {
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;

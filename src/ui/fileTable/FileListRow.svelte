@@ -461,6 +461,9 @@
   /* ── États (priorité croissante : survol < en cours < sélection < focus < alerte copie pour le liseré) ── */
   .frow.is-clickable:hover { --frow-state: var(--row-hover); }
   .frow.is-sel-mode:hover { --frow-state: var(--row-hover); }
+  /* Appui (avant le clic qui sélectionne) : un cran au-dessus du survol. Sans effet sur une ligne déjà sélectionnée. */
+  .frow.is-clickable:active:not(.is-selected, .is-focused),
+  .frow.is-sel-mode:active:not(.is-selected, .is-focused) { --frow-state: var(--row-pressed); }
   .frow.is-encoding { --frow-base: var(--row-selected); --frow-bar: var(--color-accent); }
   .frow.is-selected { --frow-state: var(--row-selected); --frow-bar: var(--color-accent); }
   .frow.is-focused { --frow-state: var(--row-selected); --frow-bar: var(--color-accent); }

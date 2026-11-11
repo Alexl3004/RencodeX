@@ -160,6 +160,8 @@
     border-radius: 0;
   }
   .tab:hover { color: var(--color-text); }
+  /* Appui : le libellé s'atténue (Pivot WinUI) ; le trait de l'onglet actif ne bouge pas. */
+  .tab:active:not(.tab--off) { color: var(--color-subtext); }
   /* Variante bandeau : mêmes fond / hauteur / filet que l'en-tête du tableau, onglets alignés à gauche (Pivot Windows 11). */
   .tabs--band {
     padding: 0;
