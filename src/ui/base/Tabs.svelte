@@ -12,7 +12,9 @@
   entre dans le contenu. Onglet désactivé : `aria-disabled`, ignoré par le clavier et le clic.
 
   Affichage : Pivot Windows 11, texte seul. Largeur = celle du libellé ; l'onglet actif a le texte
-  normal et un trait d'accent de 2 px arrondi dessous. Même graisse partout : rien ne bouge au
+  normal et un trait d'accent de 2 px arrondi dessous. Ce trait est UN seul élément (`.tab-ind`) qui glisse
+  d'un onglet à l'autre (150 ms × --motion-scale, comme l'indicateur de NavigationView) : il montre d'où l'on
+  vient. Premier placement et redimensionnement : sans animation. Mouvement réduit : il se place sans glisser. Même graisse partout : rien ne bouge au
   changement d'onglet. Si la liste dépasse la largeur (inspecteur étroit), elle défile horizontalement
   (barre masquée) et l'onglet actif est ramené dans la vue.
 -->
@@ -57,11 +59,32 @@
     if (!listEl) return;
     tabs;
     updateFade();
-    const ro = new ResizeObserver(updateFade);
+    const ro = new ResizeObserver(() => { updateFade(); placeIndicator(false); });
     ro.observe(listEl);
     return () => ro.disconnect();
   });
   let stopId = $derived(tabStopId(tabs, activeId));
+
+  // ── Indicateur glissant ────────────────────────────────────────────────
+  // Position et largeur = celles du libellé de l'onglet actif (même emprise que l'ancien trait sous l'onglet),
+  // relues dans le DOM. `slide` n'est vrai que pour un CHANGEMENT d'onglet : le premier placement et les
+  // redimensionnements (largeur de l'inspecteur, zoom, libellés) se font sur place.
+  let ind = $state<{ x: number; w: number } | null>(null);
+  let slide = $state(false);
+  let placedId: string | null = null;
+  function placeIndicator(animate: boolean) {
+    const tab = listEl?.querySelector<HTMLElement>(`[id="${tabDomId(idPrefix, activeId)}"]`);
+    const lbl = tab?.querySelector<HTMLElement>(".tab-label");
+    if (!tab || !lbl) { ind = null; placedId = null; return; }
+    slide = animate && placedId !== null && placedId !== activeId;
+    ind = { x: tab.offsetLeft + lbl.offsetLeft, w: lbl.offsetWidth };
+    placedId = activeId;
+  }
+  $effect(() => {
+    activeId; tabs;
+    if (!listEl) return;
+    void tick().then(() => placeIndicator(true));
+  });
 
   // L'onglet actif reste visible quand la liste défile (clic, flèches, Ctrl+Tab de l'inspecteur).
   $effect(() => {
@@ -123,11 +146,15 @@
       <span class="tab-label">{t.label}</span>
     </button>
   {/each}
+  {#if ind}
+    <span class="tab-ind" class:tab-ind--slide={slide} style:width="{ind.w}px" style:transform="translateX({ind.x}px)" aria-hidden="true"></span>
+  {/if}
 </div>
 
 <style>
   /* Plan unique : pas de fond propre, un filet de 1 px sous la liste. Défilement horizontal sans barre. */
   .tabs {
+    position: relative;  /* repère de l'indicateur glissant (défile avec les onglets) */
     display: flex;
     align-items: stretch;
     gap: 0;
@@ -172,16 +199,24 @@
   .tabs--band .tab { height: var(--head-h); font-weight: 500; }
   .tab--on,
   .tab--on:hover { color: var(--color-text); }
-  .tab--on::after {
-    content: "";
+  /* Trait d'accent de l'onglet actif : un seul élément, déplacé par transform (pas de reflow). */
+  .tab-ind {
     position: absolute;
-    left: var(--sp-4);
-    right: var(--sp-4);
+    left: 0;
     bottom: 0;
     height: 2px;
     border-radius: var(--radius-full);
     background: var(--color-accent);
+    pointer-events: none;
   }
+  .tab-ind--slide {
+    transition:
+      transform calc(0.15s * var(--motion-scale, 1)) var(--ease),
+      width calc(0.15s * var(--motion-scale, 1)) var(--ease);
+  }
+  /* Mouvement réduit (réglage de l'app) : le trait se place sans glisser. Le réglage Windows est déjà couvert par
+     la règle globale prefers-reduced-motion d'app.css. */
+  :global(html[data-motion="reduced"]) .tab-ind--slide { transition: none; }
   .tab--off,
   .tab--off:hover {
     color: var(--color-text-disabled);
