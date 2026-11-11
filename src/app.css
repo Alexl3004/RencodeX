@@ -140,6 +140,8 @@
   --row-selected: color-mix(in srgb, var(--color-accent) 11%, transparent);
   --sh-row-bar: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);  /* repère de ligne sélectionnée */
   --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
+  --sh-drop-before: inset 0 2px 0 var(--color-accent);   /* réordonnancement : trait d'insertion au-dessus de la ligne */
+  --sh-drop-after: inset 0 -2px 0 var(--color-accent);   /* … ou au-dessous */
   --sh-drop-before: inset 0 2px 0 var(--color-accent);                                     /* trait d'insertion au-dessus de la ligne (glisser-déposer) */
   --sh-drop-after: inset 0 -2px 0 var(--color-accent);                                     /* trait d'insertion au-dessous de la ligne */
   --sh-row-ring: inset 0 0 0 1px var(--color-accent);                                     /* focus clavier d'une ligne */

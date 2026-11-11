@@ -414,6 +414,16 @@
     itemSelector: "[data-file-path]",
   });
   onDestroy(() => drag.dispose());
+  // Trait d'insertion : `reorder` retire la ligne puis l'insère à l'index de la cible, donc elle se pose APRÈS la cible
+  // en descendant et AVANT en montant. Calculé sur l'ordre affiché (le glisser est coupé quand on groupe).
+  let dropEdge = $derived.by((): "before" | "after" | null => {
+    const from = drag.draggedPath, over = drag.dragOverPath;
+    if (!drag.active || !from || !over || from === over) return null;
+    const fi = visualFiles.findIndex((f) => f.path === from);
+    const oi = visualFiles.findIndex((f) => f.path === over);
+    if (fi < 0 || oi < 0) return null;
+    return fi < oi ? "after" : "before";
+  });
 
   // « Mettre en premier / en dernier » (menu contextuel) — désactivé si un tri de
   // colonne est actif (l'ordre affiché n'est alors plus celui de la file).
@@ -1239,7 +1249,7 @@
               isCurrentEncoding={file.path === currentEncodingPath}
               isPending={pendingPaths.has(file.path)}
               isFocused={focusedPath === file.path}
-              isDragOver={drag.dragOverPath === file.path && drag.draggedPath !== file.path}
+              dropEdge={file.path === drag.dragOverPath ? dropEdge : null}
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}
               editing={editingPath === file.path}
@@ -1340,9 +1350,10 @@
   .grp-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .grp-meta { flex: none; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
 
-  /* Curseur « grabbing » pendant le réordonnancement d'une ligne (classe posée par RowDragController) */
+  /* Pendant le réordonnancement d'une ligne (classe posée par RowDragController) : flèche normale, comme l'Explorateur
+     (le trait d'insertion montre la destination ; pas de main « grabbing » de page web). */
   :global(body.row-dragging), :global(body.row-dragging) * {
-    cursor: grabbing !important;
+    cursor: default !important;
     user-select: none !important;
   }
 

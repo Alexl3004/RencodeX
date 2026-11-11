@@ -67,7 +67,8 @@
     /** Prêt mais déjà dans la file (après le fichier en cours). */
     isPending: boolean;
     isFocused: boolean;
-    isDragOver: boolean;
+    /** Ligne survolée pendant un réordonnancement : bord où la ligne déplacée viendra se poser (trait d'insertion). */
+    dropEdge: "before" | "after" | null;
     isBeingDragged: boolean;
     /** Aucun tri de colonne actif → le réordonnancement est possible. */
     reorderable: boolean;
@@ -82,7 +83,7 @@
     oncancelrename: () => void;
   };
   let {
-    file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
+    file, isCurrentEncoding, isPending, isFocused, dropEdge, isBeingDragged,
     reorderable, editing,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
@@ -255,7 +256,7 @@
       {copyWarn?.tint ? 'is-copy-warn' : ''}
       {isFocused ? 'is-focused' : ''}
       {canDrag ? 'is-draggable' : ''}
-      {isDragOver ? 'is-drag-over' : ''}
+      {dropEdge === 'before' ? 'is-drop-before' : dropEdge === 'after' ? 'is-drop-after' : ''}
       {isBeingDragged ? 'is-being-dragged' : ''}"
     role="option"
     aria-selected={isSelected}
@@ -480,8 +481,12 @@
 
   /* ── Réordonnancement (pointer events, pas de drag&drop natif) ── */
   .frow.is-draggable { touch-action: none; }
-  .frow.is-drag-over { outline: 2px dashed var(--color-accent); outline-offset: -2px; }
-  .frow.is-being-dragged { opacity: 0.5; }
+  /* Trait d'insertion de 2 px (Explorateur, VS Code) sur le bord où la ligne déplacée viendra se poser, au lieu d'un
+     contour en pointillés sur la ligne cible. Ombre intérieure : aucun décalage de mise en page. */
+  .frow.is-drop-before { box-shadow: var(--sh-drop-before); }
+  .frow.is-drop-after { box-shadow: var(--sh-drop-after); }
+  /* Ligne déplacée : reste lisible (pas de fondu), marquée comme la sélection. */
+  .frow.is-being-dragged { --frow-state: var(--row-selected); }
 
   /* ── Gauche : nom + méta ── */
   .frow-main { grid-area: main; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
