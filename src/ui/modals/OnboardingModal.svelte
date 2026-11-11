@@ -58,11 +58,11 @@
     <ol class="steps" aria-label="Étapes">
       {#each ONBOARDING_STEPS as label, i}
         <li class:active={i === o.step} class:done={i < o.step}>
-          <button type="button" class="dot" disabled={i > o.step || running}
+          <Button variant="ghost" size="sm" class="dot" disabled={i > o.step || running}
                   aria-label={`Étape ${i + 1} : ${label}`} aria-current={i === o.step ? "step" : undefined}
                   onclick={() => o.goTo(i)}>
-            {#if i < o.step}<Check class="ico-sm" />{:else}{i + 1}{/if}
-          </button>
+            {#if i < o.step}<Check class="ico-sm" aria-hidden="true" />{:else}{i + 1}{/if}
+          </Button>
         </li>
       {/each}
     </ol>
@@ -74,11 +74,11 @@
         <p class="lead">Bienvenue ! Voyons ensemble comment démarrer.</p>
         <p class="sub">Quelques questions simples, une minute au plus. Aucun choix n'est définitif : tout se modifie plus tard dans les Paramètres, et vous pouvez passer l'assistant à tout moment.</p>
         <div class="features">
-          <div class="feature"><Zap class="w-4 h-4 shrink-0" />
+          <div class="feature"><Zap class="ico" aria-hidden="true" />
             <span><strong>Alléger vos vidéos</strong><small>Réduit la taille des fichiers en gardant une belle qualité (format H.265 ou H.264 au choix, avec votre carte NVIDIA).</small></span></div>
-          <div class="feature"><Tag class="w-4 h-4 shrink-0" />
+          <div class="feature"><Tag class="ico" aria-hidden="true" />
             <span><strong>Renommer proprement</strong><small>Les fichiers terminés reçoivent un nom clair : titre, résolution, langues…</small></span></div>
-          <div class="feature"><ListVideo class="w-4 h-4 shrink-0" />
+          <div class="feature"><ListVideo class="ico" aria-hidden="true" />
             <span><strong>Traiter plusieurs fichiers d'un coup</strong><small>Ajoutez vos vidéos, lancez, et suivez l'avancement. Pause possible à tout moment.</small></span></div>
         </div>
         <p class="note">Pour fonctionner, RenCodeX a besoin de Windows et d'une carte graphique NVIDIA récente.</p>
@@ -105,7 +105,7 @@
           {/if}
         {:else if ready}
           <div class="state state--ok">
-            <CircleCheck class="w-5 h-5 shrink-0" />
+            <CircleCheck class="ico" aria-hidden="true" />
             <div>
               <strong>FFmpeg est prêt{d?.version ? ` (v${d.version})` : ""}.</strong>
               <span class="path">{d?.configuredPath}</span>
@@ -114,7 +114,7 @@
         {:else}
           {#if ff.phase === "error" && ff.error}
             <div class="state state--err">
-              <TriangleAlert class="w-5 h-5 shrink-0" />
+              <TriangleAlert class="ico" aria-hidden="true" />
               <div><strong>Ça n'a pas fonctionné.</strong><span>{ff.error}</span><span>Vous pouvez réessayer ou choisir l'autre option.</span></div>
             </div>
           {:else}
@@ -124,7 +124,7 @@
 
           {#if d && d.candidates.length > 0}
             <div class="group">
-              <div class="group-title">Déjà présent sur ce PC</div>
+              <div class="group-title section-title">Déjà présent sur ce PC</div>
               {#each d.candidates as c (c.path)}
                 <div class="cand">
                   <div class="cand-info">
@@ -138,20 +138,20 @@
           {/if}
 
           <div class="choices">
-            <button type="button" class="choice choice--main" onclick={() => ff.download()}>
-              <Download class="w-4 h-4 shrink-0" />
+            <Button variant="ghost" class="choice choice--main" onclick={() => ff.download()}>
+              <Download class="ico" aria-hidden="true" />
               <span>
                 <strong>Installer automatiquement <em class="reco">Recommandé</em></strong>
                 <small>Téléchargement d'environ 200 Mo, vérifié automatiquement. Prévoyez quelques minutes.</small>
               </span>
-            </button>
-            <button type="button" class="choice" onclick={() => ff.browse()}>
-              <FolderInput class="w-4 h-4 shrink-0" />
+            </Button>
+            <Button variant="ghost" class="choice" onclick={() => ff.browse()}>
+              <FolderInput class="ico" aria-hidden="true" />
               <span>
                 <strong>Je l'ai déjà sur mon PC</strong>
                 <small>Indiquez où se trouve le fichier ffmpeg.exe.</small>
               </span>
-            </button>
+            </Button>
           </div>
         {/if}
 
@@ -166,19 +166,19 @@
           </div>
         </div>
         <div class="choices">
-          <button type="button" class="choice choice--main" onclick={() => o.chooseOutputDir()}>
-            <FolderInput class="w-4 h-4 shrink-0" />
+          <Button variant="ghost" class="choice choice--main" onclick={() => o.chooseOutputDir()}>
+            <FolderInput class="ico" aria-hidden="true" />
             <span><strong>Choisir un autre dossier…</strong><small>Par exemple un disque réservé à vos vidéos.</small></span>
-          </button>
+          </Button>
           {#if encoder.defaultOutputDir}
-            <button type="button" class="choice" onclick={() => o.keepDownloads()}>
-              <Check class="w-4 h-4 shrink-0" />
+            <Button variant="ghost" class="choice" onclick={() => o.keepDownloads()}>
+              <Check class="ico" aria-hidden="true" />
               <span><strong>Revenir à Téléchargements</strong><small>Le dossier proposé par défaut.</small></span>
-            </button>
+            </Button>
           {/if}
         </div>
         {#if o.dirError}
-          <div class="state state--err"><TriangleAlert class="w-5 h-5 shrink-0" /><div><span>{o.dirError}</span></div></div>
+          <div class="state state--err"><TriangleAlert class="ico" aria-hidden="true" /><div><span>{o.dirError}</span></div></div>
         {/if}
 
       {:else if id === "preset"}
@@ -208,22 +208,22 @@
             { title: "Sous-titres", list: o.subLangs, toggle: o.toggleSub, move: o.moveSub },
           ] as col (col.title)}
             <div class="col">
-              <div class="group-title">{col.title}</div>
+              <div class="group-title section-title">{col.title}</div>
               {#if col.list.length === 0}<span class="ver">Aucune langue sélectionnée.</span>{/if}
               <ol class="langs">
                 {#each col.list as code, i (code)}
                   <li class="lang">
                     <span class="rank">{i + 1}</span>
                     <span class="lang-name">{langName(code)}</span>
-                    <button type="button" class="mini" disabled={i === 0} aria-label={`Monter ${langName(code)}`} onclick={() => col.move(code, -1)}><ChevronUp class="ico-sm" /></button>
-                    <button type="button" class="mini" disabled={i === col.list.length - 1} aria-label={`Descendre ${langName(code)}`} onclick={() => col.move(code, 1)}><ChevronDown class="ico-sm" /></button>
-                    <button type="button" class="mini" aria-label={`Retirer ${langName(code)}`} onclick={() => col.toggle(code)}><X class="ico-sm" /></button>
+                    <Button variant="ghost" size="sm" class="mini" disabled={i === 0} aria-label={`Monter ${langName(code)}`} onclick={() => col.move(code, -1)}><ChevronUp class="ico-sm" aria-hidden="true" /></Button>
+                    <Button variant="ghost" size="sm" class="mini" disabled={i === col.list.length - 1} aria-label={`Descendre ${langName(code)}`} onclick={() => col.move(code, 1)}><ChevronDown class="ico-sm" aria-hidden="true" /></Button>
+                    <Button variant="ghost" size="sm" class="mini" aria-label={`Retirer ${langName(code)}`} onclick={() => col.toggle(code)}><X class="ico-sm" aria-hidden="true" /></Button>
                   </li>
                 {/each}
               </ol>
               <div class="chips">
                 {#each ONBOARDING_LANGS.filter((c) => !col.list.includes(c)) as code (code)}
-                  <button type="button" class="chip" onclick={() => col.toggle(code)}><Plus class="ico-sm" />{langName(code)}</button>
+                  <Button variant="ghost" size="sm" class="chip" onclick={() => col.toggle(code)}><Plus class="ico-sm" aria-hidden="true" />{langName(code)}</Button>
                 {/each}
               </div>
             </div>
@@ -239,11 +239,11 @@
         <p class="sub">Cliquez pour voir le résultat tout de suite. Rien d'important ici : c'est une question de goût, et ça se change dans Paramètres › Apparence.</p>
         <div class="swatches" role="radiogroup" aria-label="Palette">
           {#each combos as c (c.id)}
-            <button type="button" role="radio" aria-checked={o.comboId === c.id} class="swatch" class:on={o.comboId === c.id}
+            <Button variant="ghost" role="radio" aria-checked={o.comboId === c.id} class={o.comboId === c.id ? "swatch on" : "swatch"}
                     onclick={() => o.pickCombo(c)}>
               <span class="sw-chip" style={`background:${c.bg};`}><span class="sw-dot" style={`background:${c.accent};`}></span></span>
               <span class="sw-label">{c.label}</span>
-            </button>
+            </Button>
           {/each}
         </div>
 
@@ -254,7 +254,7 @@
         <ul class="recap">
           {#each rows as r (r.key)}
             <li class="recap-row recap-row--{r.status}">
-              {#if r.status === "warn"}<TriangleAlert class="w-4 h-4 shrink-0" />{:else}<CircleCheck class="w-4 h-4 shrink-0" />{/if}
+              {#if r.status === "warn"}<TriangleAlert class="ico" aria-hidden="true" />{:else}<CircleCheck class="ico" aria-hidden="true" />{/if}
               <span class="recap-label">{r.label}</span>
               <span class="recap-value" title={r.value}>{r.value}</span>
             </li>
@@ -262,12 +262,12 @@
         </ul>
         {#if rows.some((r) => r.key === "ffmpeg" && r.status === "warn")}
           <div class="state state--err">
-            <TriangleAlert class="w-5 h-5 shrink-0" />
+            <TriangleAlert class="ico" aria-hidden="true" />
             <div><strong>FFmpeg n'est pas configuré.</strong><span>Sans lui, l'analyse et l'encodage sont impossibles. Revenez à l'étape FFmpeg, ou configurez-le plus tard dans Paramètres › FFmpeg.</span></div>
           </div>
         {/if}
         <div class="group">
-          <div class="group-title">Pour bien commencer</div>
+          <div class="group-title section-title">Pour bien commencer</div>
           <ul class="tips">
             {#each TIPS as t}<li><kbd>{t.keys}</kbd><span>{t.text}</span></li>{/each}
           </ul>
@@ -275,7 +275,7 @@
         <details class="more">
           <summary>Pour aller plus loin : {otherSettingsCount()} autres réglages (facultatif)</summary>
           {#each OTHER_SETTINGS as g (g.title)}
-            <div class="group-title more-title">{g.title}</div>
+            <div class="group-title section-title more-title">{g.title}</div>
             <ul class="more-list">
               {#each g.items as it (it.key)}
                 <li><strong>{it.label}</strong><span class="where">{it.where}</span><small>{it.desc}</small></li>
@@ -301,218 +301,126 @@
 {/if}
 
 <style>
+  /* Progression : filet de 2 px sous la barre de titre. */
   .progress { height: 2px; background: var(--color-border); flex-shrink: 0; }
+  .progress-fill { height: 100%; background: var(--color-accent); transition: width calc(0.2s * var(--motion-scale, 1)) var(--ease); }
 
-  .progress-fill { height: 100%; background: var(--color-accent); transition: width 0.2s ease; }
-
-  .steps {
-    display: flex; gap: 6px; margin: 0; padding: 12px 20px 0; list-style: none;
-    font-size: var(--fs-xs); color: var(--color-subtext);
-  }
-
+  /* Étapes : c'est une vraie séquence, d'où les numéros. Étape courante : contour d'accent ; étapes faites : coche. */
+  .steps { display: flex; gap: var(--sp-3); margin: 0; padding: var(--sp-5) var(--sp-7) 0; list-style: none; font-size: var(--fs-xs); color: var(--color-subtext); }
   .steps li { display: inline-flex; align-items: center; flex: 1; justify-content: center; }
-
-  .dot {
-    width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext);
-    font-size: 10px; flex-shrink: 0; padding: 0;
-  }
-
-  .dot:disabled { cursor: default; }
-
-  .steps li.active .dot { border-color: var(--color-accent); color: var(--color-accent); font-weight: 700; }
-
-  .steps li.done .dot { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
-
-  .step-label { flex-shrink: 0; padding: 8px 20px 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; display: flex; flex-direction: column; gap: 2px; }
-
+  .steps :global(.btn.dot) { width: var(--ctl-h-sm); min-height: var(--ctl-h-sm); height: var(--ctl-h-sm); padding: 0; border-radius: var(--radius-full); border-color: var(--color-border); font-size: var(--fs-2xs); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .steps :global(.btn.dot:disabled) { opacity: 1; }
+  .steps li.active :global(.btn.dot) { border-color: var(--color-accent); color: var(--color-text); font-weight: 600; }
+  .steps li.done :global(.btn.dot) { color: var(--color-text); }
+  .step-label { flex-shrink: 0; padding: var(--sp-4) var(--sp-7) 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; display: flex; flex-direction: column; gap: var(--sp-1); }
   .step-label strong { color: var(--color-text); font-weight: 600; }
 
-  .reco {
-    font-style: normal; font-size: var(--fs-2xs); font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: var(--r-ctl);
-    color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent); vertical-align: middle;
-  }
+  /* « Recommandé » : mention en texte, pas une pastille teintée. */
+  .reco { margin-left: var(--sp-3); font-style: normal; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
 
-  .body { flex: 1; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 220px; }
-
-  .lead { margin: 0; font-size: var(--fs-md, 14px); font-weight: 600; color: var(--color-text); }
-
+  .body { flex: 1; padding: var(--sp-6) var(--sp-7) var(--sp-7); display: flex; flex-direction: column; gap: var(--sp-6); overflow-y: auto; min-height: 220px; }
+  .lead { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .sub  { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
 
-  .state { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
-
-  .state div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-
+  /* États : icône de couleur sémantique, texte. */
+  .state { display: flex; gap: var(--sp-4); align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
+  .state div { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .state strong { color: var(--color-text); }
   .state--ok  { color: var(--color-success); }
-
   .state--err { color: var(--color-danger); }
-
   .state span { color: var(--color-subtext); word-break: break-word; }
 
-  .group { display: flex; flex-direction: column; gap: 6px; }
+  .group { display: flex; flex-direction: column; gap: var(--sp-3); }
 
-  .group-title { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-subtext); }
-
-  .cand {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface);
-  }
-
-  .cand-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-
-  .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
-          overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
+  /* Candidat FFmpeg / dossier choisi : une ligne sur la couche 2, sans bordure. */
+  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-ctl); background: var(--color-layer-2); }
+  .cand-info { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .choices { display: flex; flex-direction: column; gap: 8px; }
-
-  .choice {
-    display: flex; gap: 12px; align-items: flex-start; text-align: left;
-    padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface); color: var(--color-text);
+  /* Choix : grands boutons de la liste (icône, titre, explication). Le choix recommandé n'a pas de couleur à part : la mention suffit. */
+  .choices { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .choices :global(.btn.choice), .choices label.choice {
+    display: flex; gap: var(--sp-5); align-items: flex-start; justify-content: flex-start; min-height: 0;
+    padding: var(--sp-5) var(--sp-6); text-align: left; font-weight: 400;
+    border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-2); color: var(--color-text);
   }
-
-  .choice:hover { border-color: var(--color-accent); }
-
-  .choice--main, .choice--sel { border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border)); }
-
-  .choice--sel { background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface)); }
-
+  .choices :global(.btn.choice > svg) { margin-top: 2px; color: var(--color-subtext); }
+  .choices label.choice:hover { background-image: linear-gradient(var(--hover-veil), var(--hover-veil)); }
+  /* Préréglage choisi : contour d'accent (la sélection), sans fond teinté. */
+  .choice--sel { border-color: var(--color-accent) !important; }
   .choice input[type="radio"] { margin-top: 3px; accent-color: var(--color-accent); }
+  .choices :global(.choice span) { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .choices :global(.choice strong) { font-size: var(--fs-sm); font-weight: 600; }
+  .choices :global(.choice small) { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; white-space: normal; }
 
-  .choice span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-
-  .choice strong { font-size: var(--fs-sm); font-weight: 600; }
-
-  .choice small  { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
-
-  .bar { height: 8px; border-radius: 4px; background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
-
-  .bar-fill { height: 100%; background: var(--color-accent); transition: width 0.12s linear; }
-
+  /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
+  .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .bar-fill--indet { width: 35%; animation: onb-slide 1.1s ease-in-out infinite; }
-
   @keyframes onb-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+  .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
 
-  .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--color-subtext); }
-
-  .actions { display: flex; justify-content: flex-end; gap: 8px; }
-
+  .actions { display: flex; justify-content: flex-end; gap: var(--sp-4); }
   .spacer { flex: 1; }
-
   .note { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 
-  .features { display: flex; flex-direction: column; gap: 8px; }
-
-  .feature {
-    display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface);
-    color: var(--color-accent);
-  }
-
-  .feature span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-
+  /* Fonctionnalités : une liste simple (icône atténuée, titre, phrase), sans cartes. */
+  .features { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .feature { display: flex; gap: var(--sp-5); align-items: flex-start; color: var(--color-subtext); }
+  .feature > :global(svg) { margin-top: 2px; }
+  .feature span { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .feature strong { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-
   .feature small { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-
-  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-
-  .langs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-
-  .lang {
-    display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 8px;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface);
-    font-size: var(--fs-sm);
-  }
-
-  .rank {
-    width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-    background: color-mix(in srgb, var(--color-accent) 16%, transparent); color: var(--color-accent);
-    font-size: 10px; font-weight: 700; flex-shrink: 0;
-  }
-
+  /* Langues : liste ordonnée (rang, nom, boutons-icônes) puis langues à ajouter. */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-6); }
+  .col { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+  .langs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  .langs:empty { display: none; }
+  .lang { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); font-size: var(--fs-sm); }
+  .lang + .lang { border-top: 1px solid var(--row-line); }
+  .rank { width: 16px; flex-shrink: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: center; color: var(--color-subtext); }
   .lang-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+  .lang :global(.btn.mini) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .lang :global(.btn.mini:hover:not(:disabled)) { color: var(--color-text); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+  .chips :global(.btn.chip) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
+  .chips :global(.btn.chip:hover) { color: var(--color-text); }
 
-  .mini {
-    width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
-    background: transparent; border: none; border-radius: var(--radius-xs); color: var(--color-subtext);
-  }
-
-  .mini:hover:not(:disabled) { background: var(--color-surface-hover, rgba(255,255,255,0.06)); color: var(--color-text); }
-
-  .mini:disabled { opacity: 0.3; cursor: default; }
-
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-
-  .chip {
-    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
-    border: 1px dashed var(--color-border); border-radius: var(--r-ctl); background: transparent;
-    font-size: var(--fs-xs); color: var(--color-subtext);
-  }
-
-  .chip:hover { border-color: var(--color-accent); color: var(--color-text); }
-
-  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-
-  .swatch {
-    display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 6px;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface);
-  }
-
-  .swatch:hover { border-color: var(--color-accent); }
-
-  .swatch.on { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
-
-  .sw-chip { height: 36px; border-radius: var(--radius-xs); border: 1px solid rgba(128,128,128,0.35); display: flex; align-items: center; justify-content: center; }
-
+  /* Palettes : la palette choisie porte un contour d'accent. */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--sp-4); }
+  .swatches :global(.btn.swatch) { flex-direction: column; align-items: stretch; gap: var(--sp-3); min-height: 0; padding: var(--sp-3); font-weight: 400; border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-2); }
+  .swatches :global(.btn.swatch.on) { border-color: var(--color-accent); }
+  .sw-chip { height: 36px; border-radius: var(--r-ctl); border: 1px solid var(--color-border2); display: flex; align-items: center; justify-content: center; }
   .sw-dot { width: 16px; height: 16px; border-radius: 50%; }
-
   .sw-label { font-size: var(--fs-xs); color: var(--color-text); text-align: center; }
 
-  .recap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); overflow: hidden; }
-
-  .recap-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--color-surface); font-size: var(--fs-sm); }
-
-  .recap-row + .recap-row { border-top: 1px solid var(--color-border); }
-
-  .recap-row--ok { color: var(--color-success); }
-
-  .recap-row--default { color: var(--color-subtext); }
-
-  .recap-row--warn { color: var(--color-danger); }
-
-  .recap-label { width: 110px; flex-shrink: 0; color: var(--color-text); font-weight: 600; }
-
+  /* Résumé final : liste groupée ; l'icône seule porte l'état. */
+  .recap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  .recap-row { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .recap-row + .recap-row { border-top: 1px solid var(--row-line); }
+  .recap-row--ok > :global(svg) { color: var(--color-success); }
+  .recap-row--warn > :global(svg) { color: var(--color-danger); }
+  .recap-label { width: 110px; flex-shrink: 0; color: var(--color-text); }
   .recap-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-subtext); }
 
-  .tips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .tips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .tips li { display: flex; gap: var(--sp-5); align-items: baseline; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 
-  .tips li { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
-
-  .more { border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface); padding: 8px 12px; }
-
-  .more summary {font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-
-  .more-title { margin-top: 12px; }
-
-  .more-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-
-  .more-list li { display: grid; grid-template-columns: 120px 1fr; column-gap: 10px; font-size: var(--fs-xs); line-height: 1.5; }
-
+  /* « Pour aller plus loin » : section dépliable séparée par un filet, sans boîte. */
+  .more { padding-top: var(--sp-5); border-top: 1px solid var(--row-line); }
+  .more summary { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .more-title { margin-top: var(--sp-5); }
+  .more-list { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .more-list li { display: grid; grid-template-columns: 120px 1fr; column-gap: var(--sp-5); font-size: var(--fs-xs); line-height: 1.5; }
   .more-list strong { color: var(--color-text); font-weight: 600; }
-
-  .more-list .where { color: var(--color-accent); font-family: var(--font-mono), monospace; }
-
+  .more-list .where { color: var(--color-subtext); }
   .more-list small { grid-column: 2; color: var(--color-subtext); }
 
   kbd {
-    flex-shrink: 0; min-width: 92px; text-align: center; padding: 1px 6px; border: 1px solid var(--color-border);
-    border-radius: var(--radius-xs); background: var(--color-surface); color: var(--color-text);
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
+    flex-shrink: 0; min-width: 92px; text-align: center; padding: 0 var(--sp-3); border: 1px solid var(--color-border);
+    border-radius: var(--r-ctl); background: var(--color-layer-1); color: var(--color-text);
+    font-size: var(--fs-xs); font-weight: 500;
   }
 </style>

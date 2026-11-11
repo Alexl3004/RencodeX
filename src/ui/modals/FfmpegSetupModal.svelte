@@ -42,7 +42,7 @@
     <div class="body" aria-live="polite">
       {#if s.phase === "done"}
         <div class="state state--ok">
-          <CircleCheck class="w-5 h-5 shrink-0" />
+          <CircleCheck class="ico" aria-hidden="true" />
           <div>
             <strong>FFmpeg est prêt{s.doneVersion ? ` (v${s.doneVersion})` : ""}.</strong>
             <span class="path">{s.lastApplied}</span>
@@ -71,7 +71,7 @@
       {:else}
         {#if s.phase === "error" && s.error}
           <div class="state state--err">
-            <TriangleAlert class="w-5 h-5 shrink-0" />
+            <TriangleAlert class="ico" aria-hidden="true" />
             <div><strong>L'opération a échoué.</strong><span>{s.error}</span></div>
           </div>
         {:else}
@@ -81,7 +81,7 @@
 
         {#if d && d.candidates.length > 0}
           <div class="group">
-            <div class="group-title">Trouvé sur ce PC</div>
+            <div class="group-title section-title">Trouvé sur ce PC</div>
             {#each d.candidates as c (c.path)}
               <div class="cand">
                 <div class="cand-info">
@@ -99,8 +99,8 @@
         {/if}
 
         <div class="choices">
-          <button type="button" class="choice choice--main" onclick={() => s.download()}>
-            <Download class="w-4 h-4 shrink-0" />
+          <Button variant="ghost" class="choice" onclick={() => s.download()}>
+            <Download class="ico" aria-hidden="true" />
             <span>
               <strong>Télécharger FFmpeg automatiquement</strong>
               <small>
@@ -108,14 +108,14 @@
                 Installé dans <code>{d?.installDir ?? "le dossier de données de RenCodeX"}</code>.
               </small>
             </span>
-          </button>
-          <button type="button" class="choice" onclick={() => s.browse()}>
-            <FolderInput class="w-4 h-4 shrink-0" />
+          </Button>
+          <Button variant="ghost" class="choice" onclick={() => s.browse()}>
+            <FolderInput class="ico" aria-hidden="true" />
             <span>
               <strong>Localiser ffmpeg.exe…</strong>
               <small>Si FFmpeg est déjà installé ailleurs sur votre PC.</small>
             </span>
-          </button>
+          </Button>
         </div>
 
         <div class="actions">
@@ -133,68 +133,43 @@
 {/if}
 
 <style>
-  .body { padding: 8px 4px; display: flex; flex-direction: column; gap: 14px; }
-
-  .lead { margin: 0; font-size: var(--fs-md, 14px); font-weight: 600; color: var(--color-text); }
-
+  .body { display: flex; flex-direction: column; gap: var(--sp-6); }
+  .lead { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .sub  { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
-
   code  { font-family: var(--font-mono), monospace; font-size: 0.92em; word-break: break-all; }
 
-  .state { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
-
-  .state div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-
+  /* États : icône de couleur sémantique, texte. */
+  .state { display: flex; gap: var(--sp-4); align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
+  .state div { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .state strong { color: var(--color-text); }
   .state--ok  { color: var(--color-success); }
-
   .state--err { color: var(--color-danger); }
-
   .state span { color: var(--color-subtext); word-break: break-word; }
 
-  .group { display: flex; flex-direction: column; gap: 6px; }
-
-  .group-title { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-subtext); }
-
-  .cand {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface);
-  }
-
-  .cand-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-
-  .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
-          overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
+  .group { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-ctl); background: var(--color-layer-2); }
+  .cand-info { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .choices { display: flex; flex-direction: column; gap: 8px; }
-
-  .choice {
-    display: flex; gap: 12px; align-items: flex-start; text-align: left;
-    padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface); color: var(--color-text);
+  /* Choix : grands boutons de la liste (icône, titre, explication), même gabarit que l'assistant de démarrage. */
+  .choices { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .choices :global(.btn.choice) {
+    display: flex; gap: var(--sp-5); align-items: flex-start; justify-content: flex-start; min-height: 0;
+    padding: var(--sp-5) var(--sp-6); text-align: left; font-weight: 400;
+    border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-2); color: var(--color-text);
   }
+  .choices :global(.btn.choice > svg) { margin-top: 2px; color: var(--color-subtext); }
+  .choices :global(.choice span) { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .choices :global(.choice strong) { font-size: var(--fs-sm); font-weight: 600; }
+  .choices :global(.choice small) { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; white-space: normal; }
 
-  .choice:hover { border-color: var(--color-accent); }
-
-  .choice--main { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); }
-
-  .choice span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-
-  .choice strong { font-size: var(--fs-sm); font-weight: 600; }
-
-  .choice small  { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
-
-  .bar { height: 8px; border-radius: 4px; background: var(--color-surface); border: 1px solid var(--color-border); overflow: hidden; }
-
-  .bar-fill { height: 100%; background: var(--color-accent); transition: width 0.12s linear; }
-
+  /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
+  .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .bar-fill--indet { width: 35%; animation: ffs-slide 1.1s ease-in-out infinite; }
-
   @keyframes ffs-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+  .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
 
-  .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--color-subtext); }
-
-  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .actions { display: flex; justify-content: flex-end; gap: var(--sp-4); }
 </style>

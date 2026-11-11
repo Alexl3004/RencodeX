@@ -4,7 +4,7 @@
   import { formatSize } from "#lib/utils";
   import { formatBitrate, videoCodecLabel } from "#lib/inspector/infosModel";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { Modal } from "#components/base";
+  import { Button, Modal } from "#components/base";
   import { computeCopyHint, computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { effectiveChapters, hasChapterEdits, renameChapter, chapterLabel } from "#lib/stores/encoding/chapterEdits";
@@ -15,18 +15,10 @@
     Music,
     Captions,
     HardDrive,
-    Clock,
-    Gauge,
     Copy,
     Check,
-    FolderOpen,
-    Tag,
-    Sparkles,
-    Layers,
     ShieldCheck,
     TriangleAlert,
-    Bookmark,
-    FileText,
   } from "@lucide/svelte";
 
   type Props = {
@@ -284,7 +276,7 @@
     {#if copyAlert.codec}
       {#if fileVideoMode === "copy"}
         <div class="codec-banner codec-banner--ok" role="status">
-          <ShieldCheck class="w-4 h-4 shrink-0" />
+          <ShieldCheck class="ico" aria-hidden="true" />
           <div class="codec-banner-text">
             <strong>{copyAlert.codec} détecté — mode copie actif</strong>
             <span>La vidéo est copiée telle quelle, sans recompression.</span>
@@ -292,7 +284,7 @@
         </div>
       {:else if copyAlert.suggest}
         <div class="codec-banner codec-banner--warn" role="alert">
-          <TriangleAlert class="w-4 h-4 shrink-0" />
+          <TriangleAlert class="ico" aria-hidden="true" />
           <div class="codec-banner-text">
             <strong>{copyAlert.codec}{fileVideoCodec === "h264" ? " réencodé en H.264" : " à faible débit"} — copie recommandée</strong>
             <span>{copyAlert.reason}</span>
@@ -300,51 +292,38 @@
               {formatBitrate(copyAlert.bitrate)}{copyAlert.bpp != null ? ` · ${copyAlert.bpp.toFixed(3)} bit/px` : ""}
             </span>
           </div>
-          <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>
-            Passer en copie
-          </button>
+          <Button size="sm" variant="secondary" onclick={() => encoder.setVideoMode("copy")}>Passer en copie</Button>
         </div>
       {:else}
         <div class="codec-banner codec-banner--info" role="status">
-          <Info class="w-4 h-4 shrink-0" />
+          <Info class="ico" aria-hidden="true" />
           <div class="codec-banner-text">
             <strong>{copyAlert.codec} détecté</strong>
             <span>Source déjà dans un codec moderne : le réencodage n'est utile que pour réduire la taille.</span>
           </div>
-          <button type="button" class="codec-banner-btn" onclick={() => encoder.setVideoMode("copy")}>
-            Passer en copie
-          </button>
+          <Button size="sm" variant="secondary" onclick={() => encoder.setVideoMode("copy")}>Passer en copie</Button>
         </div>
       {/if}
     {/if}
 
     <!-- Emplacement -->
     <section class="info-section">
-      <span class="info-section-title"><FolderOpen class="ico-sm opacity-60" /> Emplacement</span>
+      <span class="info-section-title section-title">Emplacement</span>
       <div class="info-path-row">
         <span class="info-path" title={file.path}>{dirPath}</span>
-        <button type="button" class="icon-btn" onclick={copyPath} title="Copier le chemin complet" aria-label="Copier le chemin complet">
-          {#if copiedPath}<Check class="ico-sm text-success" />{:else}<Copy class="ico-sm" />{/if}
-        </button>
+        <Button variant="ghost" size="sm" class="copy-btn" onclick={copyPath} title="Copier le chemin complet" aria-label="Copier le chemin complet">
+          {#if copiedPath}<Check class="ico text-success" aria-hidden="true" />{:else}<Copy class="ico" aria-hidden="true" />{/if}
+        </Button>
       </div>
     </section>
 
     <!-- Statistiques -->
     <section class="info-section">
-      <span class="info-section-title"><Gauge class="ico-sm opacity-60" /> Caractéristiques</span>
+      <span class="info-section-title section-title">Caractéristiques</span>
       <div class="info-grid">
-        <div class="info-stat">
-          <HardDrive class="ico-sm opacity-60" />
-          <span>{formatSize(file.size_mb)}</span>
-        </div>
-        <div class="info-stat">
-          <Clock class="ico-sm opacity-60" />
-          <span>{formatDuration(file.duration_secs)}</span>
-        </div>
-        <div class="info-stat">
-          <Gauge class="ico-sm opacity-60" />
-          <span>{file.fps ? `${file.fps.toFixed(2)} fps` : "—"}</span>
-        </div>
+        <div class="info-stat"><span class="info-label">Taille</span><span>{formatSize(file.size_mb)}</span></div>
+        <div class="info-stat"><span class="info-label">Durée</span><span>{formatDuration(file.duration_secs)}</span></div>
+        <div class="info-stat"><span class="info-label">Images/s</span><span>{file.fps ? `${file.fps.toFixed(2)}` : "—"}</span></div>
       </div>
       {#if containerLine || globalBitrate || file.hdr_format || file.color_space || dvLine}
         <div class="info-lines">
@@ -373,7 +352,7 @@
     <!-- Vidéo source -->
     {#if videoLines.length}
       <section class="info-section">
-        <span class="info-section-title"><Layers class="ico-sm opacity-60" /> Vidéo source</span>
+        <span class="info-section-title section-title">Vidéo source</span>
         <div class="info-lines">
           {#each videoLines as l}
             <div class="info-line">
@@ -387,7 +366,7 @@
 
     <!-- Nommage -->
     <section class="info-section">
-      <span class="info-section-title"><Tag class="ico-sm opacity-60" /> Nommage</span>
+      <span class="info-section-title section-title">Nommage</span>
       <div class="info-name-block">
         <span class="info-label">Nom original</span>
         <span class="info-name-value" title={file.filename}>{file.filename}</span>
@@ -400,7 +379,7 @@
       {/if}
       {#if cleanedFields.length}
         <div class="info-breakdown">
-          <span class="info-label info-breakdown-title"><Sparkles class="w-2.5 h-2.5" /> Découpage</span>
+          <span class="info-breakdown-title section-title">Découpage</span>
           {#each cleanedFields as f}
             <div class="info-line">
               <span class="info-label">{f.key}</span>
@@ -413,7 +392,7 @@
 
     <!-- Pistes -->
     <section class="info-section">
-      <span class="info-section-title"><Film class="ico-sm opacity-60" /> Pistes</span>
+      <span class="info-section-title section-title">Pistes</span>
       <div class="info-streams">
         {#each file.streams as s (s.index)}
           {@const Icon = streamIcon(s.codec_type)}
@@ -474,8 +453,8 @@
     <!-- Chapitres -->
     {#if chapterList.length}
       <section class="info-section">
-        <span class="info-section-title">
-          <Bookmark class="ico-sm opacity-60" /> Chapitres ({chapterList.length}){chaptersEdited ? " · édités" : ""}
+        <span class="info-section-title section-title">
+          Chapitres ({chapterList.length}){chaptersEdited ? " · édités" : ""}
         </span>
         {#if chapterList.length}
           <div class="info-chapters">
@@ -501,7 +480,7 @@
     <!-- Métadonnées globales -->
     {#if tagLines.length}
       <section class="info-section">
-        <span class="info-section-title"><FileText class="ico-sm opacity-60" /> Métadonnées</span>
+        <span class="info-section-title section-title">Métadonnées</span>
         <div class="info-lines">
           {#each tagLines as t}
             <div class="info-line">
@@ -515,251 +494,62 @@
 </Modal>
 
 <style>
-  .info-section {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
-  }
-  .info-section:last-child {
-    padding-bottom: 0;
-    border-bottom: none;
-  }
-  .info-section-title {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--color-subtext);
-  }
+  /* Sections : titre (.section-title), contenu, filet fin entre deux sections. */
+  .info-section { display: flex; flex-direction: column; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--row-line); }
+  .info-section:last-child { padding-bottom: 0; border-bottom: none; }
+  .info-section-title { display: flex; align-items: center; gap: var(--sp-2); }
 
-  /* Bandeau codec efficace */
-  .codec-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 7px 10px;
-    border-radius: var(--radius-sm);
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    border: 1px solid var(--bn-color);
-    border-left-width: 4px;
-    background: color-mix(in srgb, var(--bn-color) 14%, var(--color-surface));
-  }
+  /* Bandeau codec : une ligne d'état (icône de couleur, texte, action), sans cadre ni fond teinté. */
+  .codec-banner { display: flex; align-items: flex-start; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); }
   .codec-banner > :global(svg) { color: var(--bn-color); margin-top: 1px; }
   .codec-banner--ok   { --bn-color: var(--color-success); }
   .codec-banner--warn { --bn-color: var(--color-warning); }
-  .codec-banner--info { --bn-color: var(--color-accent); }
-  .codec-banner-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .codec-banner-text strong { font-size: var(--fs-sm); color: var(--bn-color); }
-  .codec-banner-text span { color: var(--color-subtext); font-size: var(--fs-xs); }
-  .codec-banner-sub { font-family: var(--font-mono), monospace; }
-  .codec-banner-btn {
-    flex-shrink: 0;
-    padding: 4px 10px;
-    border: 1px solid var(--bn-color);
-    border-radius: var(--radius-xs);
-    background: var(--bn-color);
-    color: var(--color-on-accent);
-    font-size: var(--fs-xs);
-    font-weight: 700;
-  }
-  .codec-banner-btn:hover { filter: brightness(1.1); }
+  .codec-banner--info { --bn-color: var(--color-subtext); }
+  .codec-banner-text { display: flex; flex-direction: column; gap: var(--sp-1); flex: 1; min-width: 0; }
+  .codec-banner-text strong { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .codec-banner-text span { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .codec-banner-sub { font-variant-numeric: tabular-nums; }
 
-  /* Pastille codec dans la barre de titre */
-  .codec-chip {
-    flex-shrink: 0;
-    padding: 1px 7px;
-    border-radius: var(--r-ctl);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--color-warning);
-    border: 1px solid var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-  }
-  .codec-chip--ok {
-    color: var(--color-success);
-    border-color: var(--color-success);
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-  }
+  /* Codec dans la barre de titre : texte de couleur sémantique, sans pastille. */
+  .codec-chip { flex-shrink: 0; padding: 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-warning); }
+  .codec-chip--ok { color: var(--color-success); }
 
-  /* Chemin */
-  .info-path-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-  }
-  .info-path {
-    flex: 1;
-    min-width: 0;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    direction: rtl;
-    text-align: left;
-  }
-  .icon-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    flex-shrink: 0;
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-subtext);
-    border-radius: var(--radius-xs);
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
-  }
-  .icon-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  /* Chemin : valeur technique (mono), sur un cran de couche, avec son bouton Copier. */
+  .info-path-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-radius: var(--r-ctl); background: var(--color-layer-2); }
+  .info-path { flex: 1; min-width: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+  .info-path-row :global(.btn.copy-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .info-path-row :global(.btn.copy-btn:hover) { color: var(--color-text); }
 
-  /* Stats */
-  .info-grid {
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .info-stat {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-  }
-  .info-lines {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .info-line {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-  .info-label { color: var(--color-subtext2, var(--color-subtext)); flex-shrink: 0; }
-  .info-val {
-    min-width: 0;
-    color: var(--color-text);
-    text-align: right;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  /* Caractéristiques : libellé atténué puis valeur. */
+  .info-grid { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
+  .info-stat { display: flex; align-items: baseline; gap: var(--sp-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-text); }
+  .info-lines { display: flex; flex-direction: column; gap: var(--sp-1); }
+  .info-line { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .info-label { flex-shrink: 0; color: var(--color-subtext); }
+  .info-val { min-width: 0; color: var(--color-text); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Chapitres */
-  .info-chapters {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    max-height: 150px;
-    overflow-y: auto;
-    padding-right: 2px;
-  }
-  .info-chapters-hint {
-    font-size: var(--fs-2xs);
-    color: var(--color-subtext2);
-  }
+  .info-chapters { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 150px; overflow-y: auto; padding-right: var(--sp-1); }
+  .info-chapters-hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .info-chapter { justify-content: flex-start; }
-  .info-chapter-time {
-    min-width: 54px;
-    font-variant-numeric: tabular-nums;
-  }
+  .info-chapter-time { min-width: 54px; font-variant-numeric: tabular-nums; }
 
-  /* Nommage */
-  .info-name-block {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .info-name-value {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    word-break: break-all;
-    padding: 5px 8px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-  }
-  .info-name-value--new {
-    color: var(--color-accent);
-    border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface));
-  }
+  /* Nommage : noms de fichier en mono (valeurs techniques), sans cadre ni teinte. */
+  .info-name-block { display: flex; flex-direction: column; gap: var(--sp-1); }
+  .info-name-value { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); word-break: break-all; }
+  .info-name-value--new { color: var(--color-text); }
+  .info-breakdown { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--row-line); }
+  .info-breakdown-title { margin-bottom: var(--sp-1); }
+  .info-breakdown-val { color: var(--color-text); text-align: right; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .info-breakdown {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 2px;
-    padding: 8px;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-surface) 60%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
-  }
-  .info-breakdown-title {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--color-accent);
-    margin-bottom: 2px;
-  }
-  .info-breakdown-val {
-    color: var(--color-text);
-    text-align: right;
-    max-width: 60%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Pistes */
-  .info-streams { display: flex; flex-direction: column; gap: 4px; }
-  .info-streams--ext {
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px dashed color-mix(in srgb, var(--color-border) 80%, transparent);
-  }
-  .info-stream-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 2px 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    padding: 3px 6px;
-    border-radius: var(--radius-xs);
-  }
-  .info-stream-row:hover { background: var(--color-layer-1); }
-  .info-stream-idx { color: var(--color-subtext); flex-shrink: 0; }
-  .info-stream-codec {
-    font-weight: 700;
-    flex-shrink: 0;
-    color: var(--color-accent);
-  }
-  .info-stream-res, .info-stream-lang {
-    flex-shrink: 0;
-    color: var(--color-subtext);
-  }
-  .info-stream-title {
-    min-width: 0;
-    color: var(--color-subtext);
-    opacity: 0.8;
-  }
+  /* Pistes : données techniques (mono) ; le codec en semibold, pas en couleur d'accent. */
+  .info-streams { display: flex; flex-direction: column; gap: var(--sp-1); }
+  .info-streams--ext { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--row-line); }
+  .info-stream-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding: var(--sp-1) var(--sp-3); border-radius: var(--r-ctl); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
+  .info-stream-row:hover { background: var(--hover-veil); }
+  .info-stream-row > :global(svg) { color: var(--color-subtext); }
+  .info-stream-idx { flex-shrink: 0; color: var(--color-subtext); }
+  .info-stream-codec { flex-shrink: 0; font-weight: 600; color: var(--color-text); }
+  .info-stream-res, .info-stream-lang { flex-shrink: 0; color: var(--color-subtext); }
+  .info-stream-title { min-width: 0; color: var(--color-subtext); }
 </style>

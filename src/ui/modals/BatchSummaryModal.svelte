@@ -22,7 +22,7 @@
   import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
   import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
   import type { FileResult } from "#lib/stores/types";
-  import { ListChecks, RotateCcw, Eraser, Download } from "@lucide/svelte";
+  import { ListChecks, RotateCcw, Eraser, Download, CircleCheck, TriangleAlert, CircleX } from "@lucide/svelte";
 
   type Props = { onclose: () => void };
   let { onclose }: Props = $props();
@@ -115,7 +115,9 @@
   <div class="bs">
     <div class="win-body">
       <div class="hero hero--{tone}">
-        <span class="hero-icon" aria-hidden="true">{tone === "ok" ? "✓" : tone === "warning" ? "!" : "✕"}</span>
+        {#if tone === "ok"}<CircleCheck class="ico hero-icon" aria-hidden="true" />
+        {:else if tone === "warning"}<TriangleAlert class="ico hero-icon" aria-hidden="true" />
+        {:else}<CircleX class="ico hero-icon" aria-hidden="true" />{/if}
         <div class="hero-text">
           <strong>{headline}</strong>
           <span><Num value={view.okCount + view.warningCount} countUp />/<Num value={view.total} countUp /> {plural(view.okCount + view.warningCount, "fichier encodé", "fichiers encodés")}</span>
@@ -155,7 +157,7 @@
 
       {#if problemRows.length > 0}
         <section class="group">
-          <h4 class="group-title">À voir <span class="group-n"><Num value={problemRows.length} /></span></h4>
+          <h4 class="group-title section-title">À voir <span class="group-n"><Num value={problemRows.length} /></span></h4>
           <ul class="rows" use:listAnimate>
             {#each problemRows as r (r.path)}
               <li class="row row--{r.kind}">
@@ -165,7 +167,7 @@
                   <span class="row-msg">{KIND_LABEL[r.kind]}{r.detail ? ` — ${r.detail}` : ""}</span>
                 </div>
                 {#if r.hasReport}
-                  <button type="button" class="mini" onclick={() => openReport(r.path, r.hasReport)} title="Ouvrir le rapport de vérification">Rapport</button>
+                  <Button variant="ghost" size="sm" class="mini" onclick={() => openReport(r.path, r.hasReport)} title="Ouvrir le rapport de vérification">Rapport</Button>
                 {/if}
               </li>
             {/each}
@@ -176,7 +178,7 @@
       {#if okRows.length > 0}
         {#if okOpen}
           <section class="group">
-            <h4 class="group-title">Réussis <span class="group-n"><Num value={okRows.length} /></span></h4>
+            <h4 class="group-title section-title">Réussis <span class="group-n"><Num value={okRows.length} /></span></h4>
             <ul class="rows" use:listAnimate>
               {#each okRows as r (r.path)}
                 <li class="row row--ok">
@@ -186,24 +188,24 @@
                     <span class="row-msg">{r.savedMb >= 0 ? "−" : "+"}{formatSize(Math.abs(r.savedMb))}</span>
                   </div>
                   {#if r.hasReport}
-                    <button type="button" class="mini" onclick={() => openReport(r.path, r.hasReport)} title="Ouvrir le rapport de vérification">Rapport</button>
+                    <Button variant="ghost" size="sm" class="mini" onclick={() => openReport(r.path, r.hasReport)} title="Ouvrir le rapport de vérification">Rapport</Button>
                   {/if}
                 </li>
               {/each}
             </ul>
           </section>
           {#if showOk && problemRows.length > 0}
-            <button type="button" class="more" onclick={() => (showOk = false)}>Masquer les fichiers OK</button>
+            <Button variant="ghost" size="sm" class="more" onclick={() => (showOk = false)}>Masquer les fichiers OK</Button>
           {/if}
         {:else}
-          <button type="button" class="more" onclick={() => (showOk = true)}>Afficher les {okRows.length} fichiers OK</button>
+          <Button variant="ghost" size="sm" class="more" onclick={() => (showOk = true)}>Afficher les {okRows.length} fichiers OK</Button>
         {/if}
       {/if}
     </div>
 
     <div class="actions">
       <div class="export-grp" role="group" aria-label="Exporter le rapport de vérification du lot">
-        <span class="export-lbl"><Download class="ico-sm" /> Rapport</span>
+        <span class="export-lbl"><Download class="ico-sm" aria-hidden="true" /> Rapport</span>
         {#each VERIFY_EXPORT_FORMATS as f}
           <Button size="sm" onclick={() => exportReport(f)} disabled={!exportable || exporting !== null}
             title={exportable ? `Exporter le rapport de vérification du lot en ${VERIFY_EXPORT_MIME_LABEL[f]}` : "Aucun rapport : la vérification était désactivée pour ce lot"}>
@@ -229,79 +231,69 @@
 <style>
   /* Conteneur de requêtes : les mises en page suivent la largeur réelle de la fenêtre (redimensionnable). */
   .bs { container: bs / inline-size; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .win-body { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
-  .hero { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid transparent; }
-  .hero--ok      { background: color-mix(in srgb, var(--color-success) 9%, transparent);  border-color: color-mix(in srgb, var(--color-success) 26%, transparent); }
-  .hero--warning { background: color-mix(in srgb, var(--color-warning) 10%, transparent); border-color: color-mix(in srgb, var(--color-warning) 28%, transparent); }
-  .hero--failed  { background: color-mix(in srgb, var(--color-danger) 9%, transparent);  border-color: color-mix(in srgb, var(--color-danger) 26%, transparent); }
-  .hero-icon { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono), monospace; font-weight: 700; flex-shrink: 0; }
-  .hero--ok .hero-icon      { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 18%, transparent); }
-  .hero--warning .hero-icon { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 18%, transparent); }
-  .hero--failed .hero-icon  { color: var(--color-danger);  background: color-mix(in srgb, var(--color-danger) 18%, transparent); }
-  .hero-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
-  .hero-text strong { font-size: var(--fs-sm); color: var(--color-text); }
+  .win-body { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-6); padding: var(--sp-5); }
+  /* Les sections ont `overflow: hidden` : sans `flex-shrink: 0`, le flex les écrase au lieu de laisser `.win-body` défiler. */
+  .win-body > * { flex-shrink: 0; }
+
+  /* Verdict : une ligne — icône de couleur sémantique, titre, phrase. Pas de bandeau teinté. */
+  .hero { display: flex; align-items: center; gap: var(--sp-4); }
+  .hero :global(.hero-icon) { color: var(--color-subtext); }
+  .hero--ok :global(.hero-icon) { color: var(--color-success); }
+  .hero--warning :global(.hero-icon) { color: var(--color-warning); }
+  .hero--failed :global(.hero-icon) { color: var(--color-danger); }
+  .hero-text { display: flex; flex-direction: column; gap: var(--sp-1); flex: 1; min-width: 0; }
+  .hero-text strong { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .hero-text span { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
-  /* Bilan : les tuiles montent l'une après l'autre (un seul moment orchestré à l'ouverture). */
-
-  .tile {
-    animation: tile-in calc(0.28s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--i, 0) * 45ms * var(--motion-scale, 1) + 80ms * var(--motion-scale, 1));
-  }
-  .hero-icon { animation: hero-pop calc(0.4s * var(--motion-scale, 1)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards; animation-delay: calc(60ms * var(--motion-scale, 1)); }
-  .tile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); }
-  .tile--zero { opacity: 0.5; }
-  .tile-k { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-subtext2); }
-  .tile-v { font-family: var(--font-ui), sans-serif; font-variant-numeric: tabular-nums; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile--ok .tile-v { color: var(--color-success); }
+  /* Chiffres : libellé atténué au-dessus, valeur semibold ; la couleur ne marque qu'un compte non nul d'anomalies. */
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); padding-bottom: var(--sp-5); border-bottom: 1px solid var(--row-line); }
+  .tile { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .tile-k { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .tile-v { font-variant-numeric: tabular-nums; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile--zero .tile-v { color: var(--color-subtext); font-weight: 400; }
   .tile--warning:not(.tile--zero) .tile-v { color: var(--color-warning); }
   .tile--failed:not(.tile--zero) .tile-v { color: var(--color-danger); }
   .tile-v--neg { color: var(--color-warning); }
-  .tile-s { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile-s { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Les sections ont `overflow: hidden` : sans `flex-shrink: 0`, le flex les écrase à la hauteur
-     disponible (contenu coupé, non défilable) au lieu de laisser `.win-body` défiler. */
-
-  .win-body > * { flex-shrink: 0; }
-  .group { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); overflow: hidden; }
-  .group-title { display: flex; align-items: center; gap: 7px; margin: 0; padding: 7px 10px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); border-bottom: 1px solid var(--color-border); }
-  .group-n { margin-left: auto; font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); font-weight: 500; color: var(--color-subtext2); }
+  /* Groupes de fichiers : une liste groupée (couche 2), titre de section, filets ; pas de fond teinté par ligne. */
+  .group { border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  .group-title { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .group-n { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .rows { list-style: none; margin: 0; padding: 0; }
-  .row { display: flex; align-items: center; gap: 9px; padding: 7px 10px; font-size: var(--fs-xs); line-height: 1.45; }
-  .row + .row { border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
-  .row--warning { background: color-mix(in srgb, var(--color-warning) 5%, transparent); }
-  .row--error   { background: color-mix(in srgb, var(--color-danger) 6%, transparent); }
-  .ic { flex-shrink: 0; width: 16px; text-align: center; font-family: var(--font-mono), monospace; font-weight: 700; color: var(--color-subtext); }
+  .row { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); line-height: 1.45; }
+  .row + .row { border-top: 1px solid var(--row-line); }
+  .ic { flex-shrink: 0; width: 16px; text-align: center; font-weight: 600; color: var(--color-subtext); }
   .ic--ok { color: var(--color-success); }
   .ic--warning { color: var(--color-warning); }
   .ic--error { color: var(--color-danger); }
-  .row-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
-  .row-main--inline { flex-direction: row; gap: 8px; align-items: baseline; }
-  .row-label { font-family: var(--font-mono), monospace; font-weight: 600; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .row-msg { color: var(--color-subtext); overflow-wrap: anywhere; flex-shrink: 0; }
-  .row-main:not(.row-main--inline) .row-msg { flex-shrink: 1; font-size: var(--fs-2xs); }
+  .row-main { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1; }
+  .row-main--inline { flex-direction: row; gap: var(--sp-4); align-items: baseline; }
+  .row-label { font-family: var(--font-mono), monospace; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .row-msg { color: var(--color-subtext); overflow-wrap: anywhere; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .row-main:not(.row-main--inline) .row-msg { flex-shrink: 1; }
   .row--error .row-msg { color: var(--color-danger); }
   .row--warning .row-msg { color: var(--color-warning); }
-  .mini { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: var(--radius-xs); border: 1px solid var(--color-border); background: transparent; color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
-  .mini:hover { border-color: var(--color-accent); color: var(--color-accent); }
-  .more { align-self: center; padding: 4px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: transparent; color: var(--color-subtext); font-size: var(--fs-xs); }
-  .more:hover { color: var(--color-accent); border-color: var(--color-accent); }
-  .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; border-top: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
-  .export-grp { display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .export-lbl { display: inline-flex; align-items: center; gap: 4px; margin-right: 2px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
-  .actions-right { display: flex; align-items: center; gap: 6px; }
+  .row :global(.btn.mini) { flex-shrink: 0; font-weight: 400; color: var(--color-subtext); }
+  .row :global(.btn.mini:hover) { color: var(--color-text); }
+  .win-body :global(.btn.more) { align-self: center; font-weight: 400; color: var(--color-subtext); }
+  .win-body :global(.btn.more:hover) { color: var(--color-text); }
+
+  /* Pied : même fond que le pied des fenêtres (Modal). */
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); flex-shrink: 0; }
+  .export-grp { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .export-lbl { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
   @container bs (max-width: 460px) {
-    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-    .win-body { padding: 8px; gap: 8px; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+    .win-body { padding: var(--sp-4); gap: var(--sp-5); }
     .actions { flex-wrap: wrap; justify-content: flex-end; }
     .export-grp { width: 100%; }
-    .export-grp .actions :global(.btn) { flex: 1; justify-content: center; }
     .actions-right { width: 100%; }
     .actions :global(.btn) { flex: 1; justify-content: center; }
   }
   @media (max-height: 520px) {
-    .win-body { gap: 6px; padding: 6px 8px; }
+    .win-body { gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); }
   }
-  .quality { padding: 0 var(--sp-5, 16px) var(--sp-3, 8px); }
+  .quality { padding: 0 var(--sp-6) var(--sp-4); }
 </style>

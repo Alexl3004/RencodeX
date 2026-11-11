@@ -281,7 +281,7 @@
           class:modal-icon--success={tone === "success"}
           class:modal-icon--danger={tone === "danger"}
           class:modal-icon--warn={tone === "warn"}
-          aria-hidden="true"><Icon class="ico-sm" /></span>
+          aria-hidden="true"><Icon class="ico" /></span>
       {/if}
       <span id="modal-title-{id}" class="modal-title">
         {#if crumb}<!-- style-allow : segment de titre cliquable, pas un bouton de commande --><button type="button" class="modal-crumb" title={crumb.label} onclick={crumb.onclick}>{crumb.head}</button><span class="modal-crumb-sep" aria-hidden="true">›</span>{crumb.rest}{:else}{title}{/if}
@@ -348,9 +348,9 @@
     align-items: center;
     gap: 8px;
     height: var(--modal-titlebar-h);
-    padding: 0 5px 0 10px;
+    padding: 0 var(--sp-2) 0 var(--sp-5);
     flex-shrink: 0;
-    background: var(--color-surface);
+    background: var(--win-bg);  /* même plan que le corps : un filet suffit à les séparer */
     border-bottom: 1px solid var(--color-border);
     user-select: none;
     cursor: grab;
@@ -363,33 +363,17 @@
     min-width: 0;
     flex: 1;
   }
+  /* Icône de la barre de titre : le glyphe seul, sans tuile ; le ton (succès, danger, alerte) ne colore que lui. */
   .modal-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--modal-icon-size);
-    height: var(--modal-icon-size);
     flex-shrink: 0;
-    border-radius: var(--radius-xs);
     color: var(--color-subtext);
-    background: var(--color-layer-1);
-    border: 1px solid var(--color-border);
   }
-  .modal-icon--success {
-    color: var(--color-success);
-    background: color-mix(in srgb, var(--color-success) 14%, transparent);
-    border-color: color-mix(in srgb, var(--color-success) 28%, transparent);
-  }
-  .modal-icon--danger {
-    color: var(--color-danger);
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-    border-color: color-mix(in srgb, var(--color-danger) 28%, transparent);
-  }
-  .modal-icon--warn {
-    color: var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-    border-color: color-mix(in srgb, var(--color-warning) 28%, transparent);
-  }
+  .modal-icon--success { color: var(--color-success); }
+  .modal-icon--danger { color: var(--color-danger); }
+  .modal-icon--warn { color: var(--color-warning); }
   .modal-title {
     flex-shrink: 0;
     font-size: var(--fs-body-lg);  /* 14 px dans la barre de 40 px (échelle typo, audit design §3.2) */
@@ -442,8 +426,8 @@
     overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: var(--sp-4);
+    padding: var(--sp-5);
   }
   .modal-body--flush { padding: 0; gap: 0; }
 
@@ -451,10 +435,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--sp-4);
     flex-shrink: 0;
-    padding: 6px 12px;
-    background: var(--color-surface);
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--win-footer-bg);
     border-top: 1px solid var(--color-border);
   }
 </style>
