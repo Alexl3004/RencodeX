@@ -24,7 +24,6 @@
   import { cycleIndex } from "#lib/ui/focusZones";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { presetLabel } from "#lib/stores/encoding/progressView";
-  import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
@@ -64,25 +63,12 @@
       })),
     ),
   );
-  // Fichier unique : statut (même pastille que le tableau) et chemin pour les actions rapides de l'en-tête.
+  // Fichier unique : chemin pour les actions rapides de l'en-tête.
   const headerFile = $derived(header.kind === "single" ? (targetFiles[0] ?? null) : null);
-  const headerStatus = $derived(
-    headerFile
-      ? {
-          label: getStatusLabel(headerFile.status, encoder.paused, false),
-          tone: getStatusTone(headerFile.status, encoder.paused, false),
-          soft: headerFile.status === "ready",
-        }
-      : null,
-  );
   // Carte du fichier unique (proposition B) : faits clés + nom de sortie, décidés ici à partir du fichier résolu.
   const headerCard = $derived.by(() => {
     const f = headerFile;
     const dash = "—";
-    // Aucune cible : carte fantôme (mêmes cases, valeurs « — »).
-    if (header.kind === "ghost") {
-      return { facts: ["Type", "Taille", "Durée", "Conteneur"].map((label) => ({ label, value: dash })), outputName: dash };
-    }
     if (!f) return null;
     const outName = f.output_name ? `${f.output_name}${f.output_ext ? (f.output_ext.startsWith(".") ? f.output_ext : `.${f.output_ext}`) : ""}` : null;
     return {
@@ -178,16 +164,19 @@
 <svelte:window onkeydown={onKeydown} />
 
 <aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <InspectorHeader model={header} ghost={header.kind === "ghost"} status={headerStatus} path={headerFile?.path ?? null} card={headerCard} />
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null} card={headerCard} />
 
-  <Tabs
-    {tabs}
-    activeId={navActive}
-    {onChange}
-    band
-    label="Sections de l'inspecteur"
-    idPrefix={ID_PREFIX}
-  />
+  <!-- Sans cible : la barre d'onglets reste en place (pas de saut à la sélection) mais inerte. -->
+  <div class="contents" inert={empty === "ghost"}>
+    <Tabs
+      {tabs}
+      activeId={navActive}
+      {onChange}
+      band
+      label="Sections de l'inspecteur"
+      idPrefix={ID_PREFIX}
+    />
+  </div>
 
   <!-- Sous-sections de « Avancé » : un sélecteur compact sous la barre d'onglets. -->
   {#if navActive === ADVANCED_GROUP_ID && advancedTabs.length > 1}
@@ -213,19 +202,14 @@
       tabindex={empty === "ghost" || tab === "pistes" ? -1 : 0}
     >
       {#if empty === "ghost"}
-        <!-- Aucune cible : vue fantôme de l'onglet courant, inerte et masquée aux lecteurs d'écran.
-             L'unique invite (« Sélectionnez un fichier ») est dans l'en-tête. -->
-        <div inert aria-hidden="true">
-          {#if tab === "pistes"}<PistesTab ghost />
-          {:else if tab === "infos"}<InfosTab ghost />
-          {:else if tab === "detection"}<DetectionTab ghost />
-          {:else if tab === "soustitres"}<SubtitlesTab ghost />
-          {:else if tab === "verification"}<VerificationTab ghost />
-          {:else if tab === "chapitre"}<ChapitreTab ghost />
-          {:else if tab === "commande"}<CommandeTab ghost />
-          {:else if tab === "apercu"}<ApercuTab ghost />
-          {:else if tab === "configuration"}<ConfigurationTab ghost />
-          {/if}
+        <!-- Aucune cible : un seul message centré (plus de vue fantôme remplie de « — »), qui répond à l'état vide du tableau. -->
+        <div class="insp-empty" role="status">
+          <p class="insp-empty-title">Aucun fichier sélectionné</p>
+          <p class="insp-empty-hint">
+            {encoder.files.length === 0
+              ? "Les pistes, le nom de sortie et les réglages du fichier s'afficheront ici."
+              : "Sélectionnez une ligne de la liste pour voir ses pistes et ses réglages."}
+          </p>
         </div>
       {:else if empty === "loading"}
         <EmptyState title="Analyse en cours…" busy delay={200} />
@@ -257,12 +241,7 @@
   {/key}
 
   <!-- Barre d'actions (mono, hors fantôme / états vides) : toujours visible, hors zone de défilement. -->
-  {#if header.kind === "ghost"}
-    <div class="act-bar" inert aria-hidden="true">
-      <Select size="sm" class="act-select" options={[{ value: "", label: "—" }]} value="" disabled aria-hidden="true" tabindex={-1} />
-      <Button size="sm" variant="secondary" disabled>Voir la commande</Button>
-    </div>
-  {:else if headerFile && empty === null}
+  {#if headerFile && empty === null}
     <div class="act-bar">
       <Select
         id="insp-act-preset"
@@ -284,7 +263,22 @@
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
-  .act-bar { flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border-top: 1px solid var(--color-border2); }
+  /* Même plan que le contenu (layer-0) : seul un filet la sépare. La bande d'onglets est la seule surface teintée. */
+  .act-bar { flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--color-layer-0); border-top: 1px solid var(--color-border); }
+  /* Aucune cible : message centré (centre optique, un peu au-dessus du milieu), même grammaire que le vide du tableau. */
+  .insp-empty {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    min-height: 100%;
+    padding: var(--sp-7) var(--sp-6) calc(var(--sp-7) * 2);
+    text-align: center;
+  }
+  .insp-empty-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-subtext); }
+  .insp-empty-hint { margin: 0; max-width: 280px; font-size: var(--fs-caption); line-height: 1.5; color: var(--color-subtext); }
   .act-bar :global(.act-select) { flex: 1 1 0; min-width: 0; }
   .adv-bar {
     flex-shrink: 0;
