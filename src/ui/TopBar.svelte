@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -44,6 +45,21 @@
   });
 
   onMount(() => { void about.init(); });
+
+  // Fenêtre inactive (focus passé à une autre app) : `data-window-inactive` sur <html> atténue la barre de titre,
+  // comme une fenêtre Windows native (styles dans app.css). Sans effet hors Tauri.
+  onMount(() => {
+    const root = document.documentElement;
+    const setFocused = (focused: boolean) => root.toggleAttribute("data-window-inactive", !focused);
+    const win = getCurrentWindow();
+    let un: (() => void) | undefined;
+    let disposed = false;
+    win.isFocused().then(setFocused).catch(() => {});
+    win.onFocusChanged(({ payload }) => setFocused(payload))
+      .then((f) => { if (disposed) f(); else un = f; })
+      .catch(() => {});
+    return () => { disposed = true; un?.(); root.removeAttribute("data-window-inactive"); };
+  });
 </script>
 
 <!-- ═══════════════════════════════════════════════════════════════════════ -->

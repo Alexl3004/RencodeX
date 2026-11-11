@@ -535,6 +535,16 @@ html, body { height: 100%; }
   }
 }
 
+/* ── Fenêtre inactive (data-window-inactive sur <html>, posé par TopBar) ───
+   Comme une fenêtre Windows native qui perd le focus : nom de l'app, titres de menu, boutons utilitaires et
+   glyphes Réduire / Agrandir / Fermer passent en --color-text-disabled. Changement d'état instantané (pas
+   d'animation). Le survol garde son retour normal ; l'icône de l'app et les pastilles d'alerte ne changent pas. */
+html[data-window-inactive] :is(.topbar-root .logo-name, .topbar-root .logo-version),
+html[data-window-inactive] .topbar-root :is(.menubar-trigger, .util-btn, .wc-btn):not(:hover) {
+  color: var(--color-text-disabled);
+  transition: none;
+}
+
 /* ── Barres latérales internes : mode réduit (icônes seules) ─────────────
    Seule la console Logs en porte encore une (les fenêtres de section n'ont plus de barre latérale).
    Classe posée par chaque composant : `sidebar--collapsed` (uniquement en
