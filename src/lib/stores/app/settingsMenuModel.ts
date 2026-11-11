@@ -7,12 +7,14 @@
 // séparateur · « Exporter la configuration… » · « Exporter avec les chemins locaux… » · « Importer une configuration… » ·
 // séparateur · « Gérer les sauvegardes… ». Le retour d'une sauvegarde, d'un export ou d'un import passe par le journal.
 // Notifications : 4 sous-menus de 2ᵉ niveau (Application · Windows · Alertes codec : cases à cocher ; Alerte dans le tableau :
-// radios) + « Notifications… ». Affichage : radios Thème
-// (mode courant, plafonnés) et Densité + « Apparence… ». Dans ces deux derniers, un choix ne ferme pas le menu.
+// radios) + « Notifications… ». Apparence : Thème (mode courant, plafonnés) · case « Couleur d'accent de Windows » ·
+// Taille de l'interface · Taille du texte · Densité · Lignes de la liste · Arrondi des coins · Animations (niveau puis
+// vitesse) + « Apparence… ». Dans ces deux derniers, un choix ne ferme pas le menu.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { CodecAlertRow } from "../appearance/codecAlertPrefsModel";
-import type { Density } from "../appearance/appearanceModel";
+import { DEFAULT_APPEARANCE as D, UI_SCALES, type Density, type FontScale, type ListLines } from "../appearance/appearanceModel";
+import type { MotionLevel, MotionSpeed } from "../appearance/motionModel";
 import { buildRadios, type RadioRow } from "./radioMenuModel";
 
 /** Ce que le menu sait de la liste des sauvegardes : lecture en cours, impossible, ou faite. */
@@ -181,6 +183,15 @@ export interface DisplayInput {
   /** Couleurs actuellement appliquées (thème « actif » = celui qui les porte toutes, comme dans la fenêtre Apparence). */
   current: { bg: string; accent: string; dark: boolean };
   density: Density;
+  /** Réglages de taille et d'animation (valeurs par défaut de l'app si absents). */
+  uiScale?: number;
+  fontScale?: FontScale;
+  listLines?: ListLines;
+  radius?: number;
+  motionLevel?: MotionLevel;
+  motionSpeed?: MotionSpeed;
+  /** Accent suivi depuis Windows (case cochée). */
+  systemAccent?: boolean;
 }
 
 export interface DisplayMenuModel {
@@ -191,6 +202,23 @@ export interface DisplayMenuModel {
   moreLabel: string | null;
   densityHeading: string;
   densities: RadioRow<Density>[];
+  systemAccent: { label: string; checked: boolean };
+  uiScaleHeading: string;
+  uiScales: RadioRow[];
+  fontScaleHeading: string;
+  fontScales: RadioRow<FontScale>[];
+  listLinesHeading: string;
+  listLines: RadioRow<ListLines>[];
+  radiusHeading: string;
+  radii: RadioRow[];
+  /** Valeur à droite de « Arrondi des coins ▸ » : préréglage coché, sinon le rayon en px. */
+  radiusValue: string;
+  motionHeading: string;
+  motionLevels: RadioRow<MotionLevel>[];
+  motionSpeedHeading: string;
+  motionSpeeds: RadioRow<MotionSpeed>[];
+  /** Niveau « Aucun » : la vitesse n'a plus d'effet (radios grisés). */
+  motionSpeedDisabled: boolean;
   manageLabel: string;
   /** Valeur courante à droite de « Affichage ▸ » : nom du thème actif, ou « Personnalisé ». */
   value: string;
@@ -205,6 +233,36 @@ export const DENSITY_CHOICES: readonly { id: Density; label: string }[] = [
   { id: "comfortable", label: "Confortable" },
 ];
 
+export const FONT_SCALE_CHOICES: readonly { id: FontScale; label: string }[] = [
+  { id: "small", label: "Petit" },
+  { id: "normal", label: "Normal" },
+  { id: "large", label: "Grand" },
+  { id: "xlarge", label: "Très grand" },
+];
+
+export const LIST_LINES_CHOICES: readonly { id: ListLines; label: string }[] = [
+  { id: "one", label: "Une ligne" },
+  { id: "two", label: "Deux lignes" },
+];
+
+/** Préréglages d'arrondi (mêmes valeurs que Paramètres › Apparence › Interface). */
+export const RADIUS_PRESETS: readonly { v: number; label: string }[] = [
+  { v: 0, label: "Carré" }, { v: 3, label: "Net" }, { v: 6, label: "Standard" },
+  { v: 10, label: "Arrondi" }, { v: 14, label: "Très arrondi" },
+];
+
+export const MOTION_LEVEL_CHOICES: readonly { id: MotionLevel; label: string }[] = [
+  { id: "full", label: "Complet" },
+  { id: "reduced", label: "Réduit" },
+  { id: "none", label: "Aucun" },
+];
+
+export const MOTION_SPEED_CHOICES: readonly { id: MotionSpeed; label: string }[] = [
+  { id: "fast", label: "Rapide" },
+  { id: "normal", label: "Normale" },
+  { id: "slow", label: "Lente" },
+];
+
 const sameColors = (t: ThemeLite, c: DisplayInput["current"]): boolean =>
   t.bg.toLowerCase() === c.bg.toLowerCase() && t.accent.toLowerCase() === c.accent.toLowerCase() && t.dark === c.dark;
 
@@ -215,6 +273,8 @@ export function buildDisplayMenu(i: DisplayInput): DisplayMenuModel {
   let shown = sameMode.slice(0, MAX_MENU_THEMES);
   if (active && !shown.some((t) => t.id === active.id)) shown = [...shown.slice(0, MAX_MENU_THEMES - 1), active];
   const hidden = sameMode.length - shown.length;
+  const radius = i.radius ?? D.radius;
+  const radii = buildRadios(RADIUS_PRESETS.map((p) => ({ id: String(p.v), label: p.label })), String(radius));
 
   return {
     themeHeading: "Thème",
@@ -222,6 +282,21 @@ export function buildDisplayMenu(i: DisplayInput): DisplayMenuModel {
     moreLabel: hidden > 0 ? `+ ${hidden} autre${hidden > 1 ? "s" : ""} dans Apparence…` : null,
     densityHeading: "Densité",
     densities: buildRadios(DENSITY_CHOICES, i.density),
+    systemAccent: { label: "Couleur d'accent de Windows", checked: i.systemAccent ?? false },
+    uiScaleHeading: "Taille de l'interface",
+    uiScales: buildRadios(UI_SCALES.map((v) => ({ id: String(v), label: `${v} %` })), String(i.uiScale ?? D.uiScale)),
+    fontScaleHeading: "Taille du texte",
+    fontScales: buildRadios(FONT_SCALE_CHOICES, i.fontScale ?? D.fontScale),
+    listLinesHeading: "Lignes de la liste",
+    listLines: buildRadios(LIST_LINES_CHOICES, i.listLines ?? D.listLines),
+    radiusHeading: "Arrondi des coins",
+    radii,
+    radiusValue: radii.find((r) => r.checked)?.label ?? `${radius} px`,
+    motionHeading: "Animations",
+    motionLevels: buildRadios(MOTION_LEVEL_CHOICES, i.motionLevel ?? "full"),
+    motionSpeedHeading: "Vitesse",
+    motionSpeeds: buildRadios(MOTION_SPEED_CHOICES, i.motionSpeed ?? "normal"),
+    motionSpeedDisabled: (i.motionLevel ?? "full") === "none",
     manageLabel: "Apparence…",
     value: active?.label ?? CUSTOM_THEME_LABEL,
   };

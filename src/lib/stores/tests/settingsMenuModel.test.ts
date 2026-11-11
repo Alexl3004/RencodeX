@@ -138,4 +138,32 @@ describe("buildDisplayMenu", () => {
     expect(m.densities.map((d) => [d.id, d.checked])).toEqual([["compact", false], ["normal", false], ["comfortable", true]]);
     expect(m.manageLabel).toBe("Apparence…");
   });
+
+  it("taille, texte, lignes : radios cochés sur la valeur courante", () => {
+    const m = buildDisplayMenu({ themes: dark, current: cur(dark[0]), density: "normal", uiScale: 125, fontScale: "large", listLines: "one" });
+    expect(m.uiScales.map((r) => r.label)).toEqual(["90 %", "100 %", "110 %", "125 %", "150 %"]);
+    expect(m.uiScales.find((r) => r.checked)?.id).toBe("125");
+    expect(m.fontScales.find((r) => r.checked)?.label).toBe("Grand");
+    expect(m.listLines.find((r) => r.checked)?.label).toBe("Une ligne");
+  });
+
+  it("valeurs par défaut quand le réglage n'est pas fourni", () => {
+    const m = buildDisplayMenu({ themes: dark, current: cur(dark[0]), density: "normal" });
+    expect(m.uiScales.find((r) => r.checked)?.label).toBe("100 %");
+    expect(m.radiusValue).toBe("Standard");
+    expect(m.motionLevels.find((r) => r.checked)?.label).toBe("Complet");
+    expect(m.systemAccent.checked).toBe(false);
+  });
+
+  it("arrondi hors préréglage : aucune coche, valeur en px", () => {
+    const m = buildDisplayMenu({ themes: dark, current: cur(dark[0]), density: "normal", radius: 8 });
+    expect(m.radii.some((r) => r.checked)).toBe(false);
+    expect(m.radiusValue).toBe("8 px");
+  });
+
+  it("animations « Aucun » : la vitesse est grisée", () => {
+    const m = buildDisplayMenu({ themes: dark, current: cur(dark[0]), density: "normal", motionLevel: "none", motionSpeed: "slow" });
+    expect(m.motionSpeedDisabled).toBe(true);
+    expect(m.motionSpeeds.find((r) => r.checked)?.label).toBe("Lente");
+  });
 });

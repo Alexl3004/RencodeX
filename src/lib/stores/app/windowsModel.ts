@@ -267,24 +267,24 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 export type InlineSubmenuId =
   | "backups" | "about" | "notifications" | "display" | "discord" | "detection" | "opensubtitles"
   | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
-  | "encoding-audio" | "encoding-verify" | "library" | "output";
+  | "encoding-audio" | "encoding-verify" | "library" | "output" | "ffmpeg" | "naming-langtags";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
   "backups", "about", "notifications", "display", "discord", "detection", "opensubtitles",
   "naming-template", "naming-format", "naming-team", "naming-preview",
-  "encoding-audio", "encoding-verify", "library", "output",
+  "encoding-audio", "encoding-verify", "library", "output", "ffmpeg", "naming-langtags",
 ];
 
 /**
  * Libellé de chaque sous-menu en ligne : texte du déclencheur ET nom accessible du panneau latéral. Il peut différer de
- * l'entrée qui le porte (« Affichage ▸ » remplace l'entrée « Apparence », dont la fenêtre s'ouvre par « Apparence… »).
+ * l'entrée qui le porte (ex. « Team ▸ » ouvre la section Team de « Format, qualité et team »).
  */
 export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = {
   backups: "Sauvegardes",
   about: "À propos",
   notifications: "Notifications",
-  display: "Affichage",
+  display: "Apparence",
   discord: "Bot Discord",
   detection: "Détection",
   opensubtitles: "OpenSubtitles",
@@ -296,6 +296,8 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   "encoding-verify": "Vérification",
   library: "Bibliothèque",
   output: "Dossier de sortie",
+  ffmpeg: "FFmpeg",
+  "naming-langtags": "Tags de langue",
 };
 
 export interface MenuEntry {
@@ -346,7 +348,7 @@ export const MENUS: readonly MenuDef[] = [
     id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
       item("Modèle du nom", "renaming-template", "naming-template"),
-      item("Tags de langue", "renaming-langtags"),
+      item("Tags de langue", "renaming-langtags", "naming-langtags"),
       item("Format, qualité et team", "renaming-format-team", "naming-format"),
       // Même fenêtre que « Format ▸ » : « Team ▸ » ouvre la section Team (ancre) de « Format, qualité et team ».
       item("Team", "renaming-format-team", "naming-team"),
@@ -368,7 +370,7 @@ export const MENUS: readonly MenuDef[] = [
     entries: [
       item("Apparence", "settings-appearance", "display"),
       item("Notifications", "settings-notifications", "notifications"),
-      item("FFmpeg", "settings-ffmpeg"),
+      item("FFmpeg", "settings-ffmpeg", "ffmpeg"),
       item("Bibliothèque", "settings-library", "library"),
       item("Détection", "settings-detection", "detection"),
       item("OpenSubtitles", "settings-opensubtitles", "opensubtitles"),

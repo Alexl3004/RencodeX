@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  MAX_RECENT_TEAMS, NO_TEAM_LABEL, TEMPLATE_TOGGLE_LABEL, buildFormatMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu,
+  MAX_RECENT_TEAMS, NO_TEAM_LABEL, TEMPLATE_TOGGLE_LABEL, buildFormatMenu, buildLangTagsMenu, describeLangTagWhen, buildPreviewMenu, buildTeamMenu, buildTemplateMenu,
   ellipsize, namesToClipboard, pushRecentTeam, sanitizeRecentTeams,
 } from "../app/namingMenuModel";
 
@@ -97,5 +97,31 @@ describe("buildPreviewMenu", () => {
 
   it("namesToClipboard : un nom par ligne", () => {
     expect(namesToClipboard(["a", "b"])).toBe("a\nb");
+  });
+});
+
+
+describe("buildLangTagsMenu", () => {
+  it("décrit la condition en clair", () => {
+    expect(describeLangTagWhen({})).toBe("toujours");
+    expect(describeLangTagWhen({ audioLang: "fre", audioRegion: "CA", audioCount: "one" })).toBe("audio fre-CA · 1 audio");
+    expect(describeLangTagWhen({ subsInclude: ["eng", "fre"], subsCount: "none" })).toBe("ST eng, fre · sans ST");
+  });
+  it("une case par règle, valeur « actives/total »", () => {
+    const m = buildLangTagsMenu([
+      { id: "a", enabled: true, when: { audioLang: "fre" }, tag: "VFF" },
+      { id: "b", enabled: false, when: {}, tag: " " },
+    ]);
+    expect(m.toggles).toEqual([
+      { id: "a", label: "VFF — audio fre", checked: true },
+      { id: "b", label: "Sans tag — toujours", checked: false },
+    ]);
+    expect(m.value).toBe("1/2 active");
+    expect(m.emptyLine).toBeNull();
+  });
+  it("aucune règle", () => {
+    const m = buildLangTagsMenu([]);
+    expect(m.value).toBe("Aucune");
+    expect(m.emptyLine).toBe("Aucune règle");
   });
 });
