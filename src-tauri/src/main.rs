@@ -190,6 +190,7 @@ fn main() {
             // apparence
             commands::appearance::get_system_accent,
             commands::appearance::get_chrome_opaque,
+            commands::appearance::show_snap_layouts,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,
