@@ -138,14 +138,11 @@
       {#each ENCODERS as enc (enc.codec)}
         <Button
           variant="secondary"
-          disabled={encTesting !== null || ffmpegChecking || !ffmpegCheck?.executable}
+          disabled={encTesting !== enc.codec && (encTesting !== null || ffmpegChecking || !ffmpegCheck?.executable)}
+          busy={encTesting === enc.codec}
           onclick={() => testEncoder(enc.codec)}
         >
-          {#if encTesting === enc.codec}
-            <Loader size={10} /> Test en cours…
-          {:else}
-            <Cpu class="ico" aria-hidden="true" /> Tester {enc.label}
-          {/if}
+          <Cpu class="ico" aria-hidden="true" /> Tester {enc.label}
         </Button>
       {/each}
       {#snippet below()}

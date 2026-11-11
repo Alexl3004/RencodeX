@@ -712,6 +712,12 @@ html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar) { 
 .btn:not(:disabled):active { background-image: linear-gradient(var(--press-veil), var(--press-veil)); color: var(--color-subtext); transition: none; }
 .btn-primary:not(:disabled):active { background-image: linear-gradient(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.2)); color: var(--color-on-accent); }
 .btn-danger:not(:disabled):active { color: var(--color-danger); }
+/* Bouton occupé (prop `busy` de <Button>) : libellé invisible mais en place (largeur stable), anneau centré, pas de
+   survol ni d'appui — l'action est déjà partie. */
+.btn--busy { position: relative; }
+.btn.btn--busy:is(:hover, :active) { background-image: none; transition: none; }
+.btn-busy-label { display: inline-flex; align-items: center; gap: inherit; opacity: 0; }
+.btn-busy-ring { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .btn-warn:not(:disabled):active { color: var(--color-warning); }
 
 /* Interrupteur : le rond s'étire sous le doigt avant de glisser. */

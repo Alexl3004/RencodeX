@@ -11,7 +11,7 @@
   repli sur le plus proche dossier existant côté Rust).
 -->
 <script lang="ts">
-  import { Copy, FolderOpen } from "@lucide/svelte";
+  import { Check, Copy, FolderOpen } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button } from "#components/base";
   import { appLog } from "#lib/stores/app/appLog";
@@ -48,11 +48,19 @@
   const outReal = $derived(single && !!card?.outputName);
   const outText = $derived(outReal ? (card?.outputName ?? "—") : model.kind === "multi" ? "Propre à chaque fichier" : "—");
 
+  // Confirmation en place : l'icône devient ✓ pendant 1,2 s (même durée que les autres boutons « Copier » de l'app).
+  let copied = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(copyTimer));
+
   async function copyPath() {
     if (!path) return;
     try {
       await navigator.clipboard.writeText(path);
       appLog(`Chemin copié : ${path}`, "info");
+      copied = true;
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => (copied = false), 1200);
     } catch {
       appLog("Impossible d'accéder au presse-papiers", "warn");
     }
@@ -75,8 +83,8 @@
     </div>
     {#if model.kind === "single" && path}
       <div class="ih-side">
-        <Button variant="ghost" size="sm" class="ih-btn" title="Copier le chemin" aria-label="Copier le chemin du fichier" onclick={copyPath}>
-          <Copy class="ico" aria-hidden="true" />
+        <Button variant="ghost" size="sm" class="ih-btn" title={copied ? "Chemin copié" : "Copier le chemin"} aria-label={copied ? "Chemin copié" : "Copier le chemin du fichier"} onclick={copyPath}>
+          {#if copied}<Check class="ico" aria-hidden="true" />{:else}<Copy class="ico" aria-hidden="true" />{/if}
         </Button>
         <Button variant="ghost" size="sm" class="ih-btn" title="Ouvrir le dossier" aria-label="Ouvrir le dossier du fichier" onclick={openFolder}>
           <FolderOpen class="ico" aria-hidden="true" />

@@ -91,7 +91,7 @@
       </div>
     </SettingRow>
     <SettingRow title="Tester la connexion" description="Teste la saisie non enregistrée ; un champ vide utilise la valeur enregistrée.">
-      <Button variant="secondary" disabled={os.testing} onclick={() => os.testConnection()}>{os.testing ? "Test en cours…" : "Tester la connexion"}</Button>
+      <Button variant="secondary" busy={os.testing} onclick={() => os.testConnection()}>Tester la connexion</Button>
       {#snippet below()}
         {#if os.testResult}
           <p class="test-result" role="status">

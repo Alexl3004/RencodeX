@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Loader from "#components/Loader.svelte";
   import { Zap, Pause, Play, Square, SkipForward } from "@lucide/svelte";
   import { fmtSecs } from "./botModel";
   import { Button } from "#components/base";
@@ -65,29 +64,25 @@
 
   <div class="control-btns">
     {#if !conn.paused}
-      <Button variant="secondary" size="sm" onclick={() => conn.doAction("pause")} {disabled} title="Mettre en pause">
+      <Button variant="secondary" size="sm" onclick={() => conn.doAction("pause")} disabled={disabled && conn.actionBusy !== "pause"} busy={conn.actionBusy === "pause"} title="Mettre en pause">
         <Pause class="ico" aria-hidden="true" />
         Pause
-        {#if conn.actionBusy === "pause"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </Button>
     {:else}
-      <Button size="sm" onclick={() => conn.doAction("resume")} {disabled} title="Reprendre">
+      <Button size="sm" onclick={() => conn.doAction("resume")} disabled={disabled && conn.actionBusy !== "resume"} busy={conn.actionBusy === "resume"} title="Reprendre">
         <Play class="ico" aria-hidden="true" />
         Reprendre
-        {#if conn.actionBusy === "resume"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </Button>
     {/if}
 
-    <Button variant="secondary" size="sm" onclick={() => conn.doAction("skip")} {disabled} title="Passer au fichier suivant">
+    <Button variant="secondary" size="sm" onclick={() => conn.doAction("skip")} disabled={disabled && conn.actionBusy !== "skip"} busy={conn.actionBusy === "skip"} title="Passer au fichier suivant">
       <SkipForward class="ico" aria-hidden="true" />
       Suivant
-      {#if conn.actionBusy === "skip"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
     </Button>
 
-    <Button variant="danger" size="sm" onclick={() => conn.doAction("cancel")} {disabled} title="Annuler l'encodage">
+    <Button variant="danger" size="sm" onclick={() => conn.doAction("cancel")} disabled={disabled && conn.actionBusy !== "cancel"} busy={conn.actionBusy === "cancel"} title="Annuler l'encodage">
       <Square class="ico" aria-hidden="true" />
       Annuler
-      {#if conn.actionBusy === "cancel"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
     </Button>
   </div>
 </div>

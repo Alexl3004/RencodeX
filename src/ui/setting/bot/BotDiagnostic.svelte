@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Loader from "#components/Loader.svelte";
   import { FlaskConical, ShieldCheck } from "@lucide/svelte";
   import BotCollapsible from "./BotCollapsible.svelte";
   import { Button, Field } from "#components/base";
@@ -37,18 +36,13 @@
 
     <div class="diag-grid">
       {#each tests as t (t.key)}
-        <Button variant="secondary" size="sm" onclick={t.run} disabled={diag.busy}>
+        <Button variant="secondary" size="sm" onclick={t.run} disabled={diag.busy && diag.busyKey !== t.key} busy={diag.busyKey === t.key}>
           {t.label}
-          {#if diag.busyKey === t.key}
-            <Loader size={10} stroke={1.5} color="currentColor" />
-          {:else}
-            {@render pill(t.key)}
-          {/if}
+          {@render pill(t.key)}
         </Button>
       {/each}
-      <Button size="sm" onclick={() => diag.all()} disabled={diag.busy}>
+      <Button size="sm" onclick={() => diag.all()} disabled={diag.busy && !diag.testingAll} busy={diag.testingAll}>
         Tout tester
-        {#if diag.testingAll}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
       </Button>
     </div>
 
@@ -66,14 +60,10 @@
         onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); diag.access(); } }}
       />
       <Button variant="secondary" size="sm" onclick={() => diag.access()}
-        disabled={diag.busy || !diag.accessInput.trim()}>
+        disabled={diag.busyKey !== "access" && (diag.busy || !diag.accessInput.trim())} busy={diag.busyKey === "access"}>
         <ShieldCheck class="ico" aria-hidden="true" />
         Tester l'accès
-        {#if diag.busyKey === "access"}
-          <Loader size={10} stroke={1.5} color="currentColor" />
-        {:else}
-          {@render pill("access")}
-        {/if}
+        {@render pill("access")}
       </Button>
     </div>
   </div>
