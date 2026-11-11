@@ -47,7 +47,8 @@
   import { buildBackupsMenu, buildDisplayMenu, buildNotificationsMenu, type BackupsLoad, type NotificationToggleId } from "#lib/stores/app/settingsMenuModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { theme } from "#lib/stores/appearance/theme.svelte";
-  import type { Density } from "#lib/stores/appearance/appearanceModel";
+  import type { Density, FontScale, ListLines } from "#lib/stores/appearance/appearanceModel";
+  import type { MotionLevel, MotionSpeed } from "#lib/stores/appearance/motionModel";
   import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
@@ -57,7 +58,9 @@
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
-  import { buildFormatMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
+  import { buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
+  import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { cloneMapping } from "#lib/stores/files/langTags";
   import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { patchConfig } from "#components/setting/bot/botConfigForm.svelte";
@@ -70,6 +73,9 @@
   import { buildDetectionMenu } from "#lib/stores/app/detectionMenuModel";
   import { openSubtitlesSettings as openSubtitles } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
   import { buildOpenSubtitlesMenu } from "#lib/stores/app/opensubtitlesMenuModel";
+  import { buildFfmpegMenu } from "#lib/stores/app/ffmpegMenuModel";
+  import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { donePaths } from "#lib/fileTable/doneFiles";
   import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
@@ -131,12 +137,31 @@
     else appearance.setCodecAlert({ [id]: next });
   }
 
-  // Paramètres › Affichage ▸ : thème (mode courant) et densité, actifs même pendant un encodage.
+  // Paramètres › Apparence ▸ : thème, accent Windows, tailles, densité, lignes, arrondi et animations — mêmes setters que
+  // la fenêtre Apparence, actifs même pendant un encodage. Un choix ne ferme pas le menu (on compare en direct).
   const displayMenu = $derived(
     buildDisplayMenu({
       themes: appearance.allThemes,
       current: { bg: theme.backgroundColor, accent: theme.accent, dark: theme.dark },
       density: appearance.density,
+      uiScale: appearance.uiScale,
+      fontScale: appearance.fontScale,
+      listLines: appearance.listLines,
+      radius: appearance.radius,
+      motionLevel: appearance.motion.level,
+      motionSpeed: appearance.motion.speed,
+      systemAccent: appearance.systemAccent,
+    }),
+  );
+
+  // Paramètres › FFmpeg ▸ : état, relecture et recherche de mise à jour sans ouvrir la fenêtre (relu à l'ouverture du menu).
+  const ffmpegMenu = $derived(
+    buildFfmpegMenu({
+      detection: ffmpegSetup.detection,
+      update: ffmpegSetup.update,
+      updateChecking: ffmpegSetup.updateChecking,
+      updateError: ffmpegSetup.updateError,
+      busy: ffmpegSetup.busy,
     }),
   );
 
@@ -373,6 +398,16 @@
     const f = targetFiles[0];
     return f.content_kind_override ?? detectMediaKind(f.cleaned, isAnimeFile(f));
   });
+  // Nommage › Tags de langue ▸ : activer / désactiver une règle sans ouvrir l'éditeur (même écriture que la fenêtre).
+  const langTagsMenu = $derived(buildLangTagsMenu(prefs.langTagMapping.rules));
+  function toggleLangTagRule(id: string) {
+    const m = cloneMapping(prefs.langTagMapping);
+    const rule = m.rules.find((r) => r.id === id);
+    if (!rule) return;
+    rule.enabled = !rule.enabled;
+    prefs.setLangTagMapping(m);
+  }
+
   const templateMenu = $derived(buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind }));
   const formatMenu = $derived(
     buildFormatMenu({ titleCase: encoder.titleCase, resolutionCase: encoder.resolutionCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat }),
@@ -428,6 +463,8 @@
     name === "backups" ? backupsMenu.value
       : name === "about" ? aboutMenu.value
       : name === "display" ? displayMenu.value
+      : name === "ffmpeg" ? ffmpegMenu.value
+      : name === "naming-langtags" ? langTagsMenu.value
       : name === "discord" ? discordMenu.value
       : name === "detection" ? detectionMenu.value
       : name === "opensubtitles" ? openSubtitlesMenu.value
@@ -452,6 +489,11 @@
       [notificationsMenu.row.id]: notificationsMenu.row.label,
       "display-theme": displayMenu.themeHeading,
       "display-density": displayMenu.densityHeading,
+      "display-scale": displayMenu.uiScaleHeading,
+      "display-font": displayMenu.fontScaleHeading,
+      "display-lines": displayMenu.listLinesHeading,
+      "display-radius": displayMenu.radiusHeading,
+      "display-motion": displayMenu.motionHeading,
       "audio-preset": audioMenu.presetHeading,
       "audio-bitrate": audioMenu.bitrateHeading,
       "verify-quality": verifyMenu.qualityHeading,
@@ -522,6 +564,8 @@
   // Les ouvertures passent par le même évènement que le clavier (ShortcutManager) : mêmes gardes, un seul code.
   const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
   const failedCount = $derived(encoder.files.filter(isRetryable).length);
+  // Fichier › « Retirer les terminés (N) » : même action que le bouton de la barre d'état (annulable, Ctrl+Z).
+  const doneCount = $derived(donePaths(encoder.files).length);
   const dirName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
   const shortPath = (p: string) => (p.length <= 48 ? p : "…/" + p.split(/[\\/]/).slice(-2).join("/"));
   /** Le dossier courant est toujours dans la liste (coché), même s'il n'est pas un prédéfini. */
@@ -572,6 +616,7 @@
         void detection.refreshStats();
         void openSubtitles.load(); // état relu (import, autre fenêtre) ; une saisie en cours dans la fenêtre n'est pas écrasée
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
+        if (!ffmpegSetup.busy) void ffmpegSetup.refresh(); // état de FFmpeg (version, prêt) relu pour « FFmpeg ▸ »
       }
       if (id === "file") void cfg.load(); // chemins enregistrés et défaut relus avant d'ouvrir « Dossier de sortie ▸ »
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
@@ -767,6 +812,11 @@
         <MenuSeparator />
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => { void hide(false); runShortcut("extract-subs"); }}>Extraire les sous-titres…</MenuItem>
         <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { void hide(false); void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
+        <MenuSeparator />
+        <!-- Nettoyage rapide de la liste, sans passer par la barre d'état / la barre du tableau. -->
+        <MenuItem disabled={doneCount === 0} onclick={() => { void hide(false); encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
+        <!-- Même chemin que le raccourci et le bouton de la barre de titre : confirmation, garde pendant un encodage, annulable. -->
+        <MenuItem disabled={encoder.encoding || encoder.extractingSubs || encoder.files.length === 0} hint={shortcutLabel("clear-session") ?? undefined} onclick={() => { void hide(false); runShortcut("clear-session"); }}>Vider la session…</MenuItem>
       {/if}
 
       {#snippet fly()}
@@ -846,10 +896,45 @@
           </MenuItem>
         {:else if sub === "display"}
           {@render subEntry("display-theme", displayMenu.themeHeading, displayMenu.value)}
+          <MenuItem checked={displayMenu.systemAccent.checked} checkbox onclick={() => appearance.setSystemAccent(!displayMenu.systemAccent.checked)}>
+            <span class="preset-label">{displayMenu.systemAccent.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          {@render subEntry("display-scale", displayMenu.uiScaleHeading, checkedLabel(displayMenu.uiScales))}
+          {@render subEntry("display-font", displayMenu.fontScaleHeading, checkedLabel(displayMenu.fontScales))}
           {@render subEntry("display-density", displayMenu.densityHeading, checkedLabel(displayMenu.densities))}
+          {@render subEntry("display-lines", displayMenu.listLinesHeading, checkedLabel(displayMenu.listLines))}
+          {@render subEntry("display-radius", displayMenu.radiusHeading, displayMenu.radiusValue)}
+          <MenuSeparator />
+          {@render subEntry("display-motion", displayMenu.motionHeading, checkedLabel(displayMenu.motionLevels))}
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("settings-appearance")} onclick={() => pick("settings-appearance")}>
             <span class="preset-label">{displayMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "naming-langtags"}
+          {#each langTagsMenu.toggles as t (t.id)}
+            <MenuItem checked={t.checked} checkbox title={t.label} onclick={() => toggleLangTagRule(t.id)}>
+              <span class="preset-label">{t.label}</span>
+            </MenuItem>
+          {/each}
+          {#if langTagsMenu.emptyLine}<MenuItem readonly reserve="check"><span class="preset-label">{langTagsMenu.emptyLine}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("renaming-langtags")} onclick={() => pick("renaming-langtags")}>
+            <span class="preset-label">{langTagsMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "ffmpeg"}
+          <MenuItem readonly reserve="check"><span class="preset-label">{ffmpegMenu.statusLine}</span></MenuItem>
+          <MenuItem reserve="check" disabled={ffmpegMenu.refresh.disabled} onclick={() => void ffmpegSetup.refresh()}>
+            <span class="preset-label">{ffmpegMenu.refresh.label}</span>
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem reserve="check" disabled={ffmpegMenu.checkUpdate.disabled} onclick={() => void ffmpegSetup.checkUpdate()}>
+            <span class="preset-label">{ffmpegMenu.checkUpdate.label}</span>
+          </MenuItem>
+          {#if ffmpegMenu.updateLine}<MenuItem readonly reserve="check"><span class="preset-label">{ffmpegMenu.updateLine}</span></MenuItem>{/if}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-ffmpeg")} onclick={() => pick("settings-ffmpeg")}>
+            <span class="preset-label">{ffmpegMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-template"}
           <MenuItem checked={templateMenu.toggle.checked} checkbox onclick={() => encoder.setUseTemplate(!templateMenu.toggle.checked)}>
@@ -996,18 +1081,18 @@
               <MenuSeparator />
             {:else}
               <MenuItem checked={p.active} reserve={PIcon ? undefined : "icon"} disabled={encoder.encoding} onclick={() => pickPreset(p.id)}>
-                {#if PIcon}<PIcon class="w-3.5 h-3.5 shrink-0" />{/if}
+                {#if PIcon}<PIcon class="ico-sm shrink-0" />{/if}
                 <span class="preset-label">{p.label}</span>
               </MenuItem>
             {/if}
           {/each}
           <MenuSeparator />
           <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
-            <Plus class="w-3.5 h-3.5 shrink-0" />
+            <Plus class="ico-sm shrink-0" />
             <span class="preset-label">Créer un preset…</span>
           </MenuItem>
           <MenuItem reserve="check" aria-disabled={transfer.busy} onclick={importPreset}>
-            <Download class="w-3.5 h-3.5 shrink-0" />
+            <Download class="ico-sm shrink-0" />
             <span class="preset-label">Importer un preset…</span>
           </MenuItem>
           <MenuSeparator />
@@ -1045,6 +1130,31 @@
           {:else if sub2 === "display-density"}
             {#each displayMenu.densities as r (r.id)}
               <MenuItem checked={r.checked} onclick={() => appearance.setDensity(r.id as Density)}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "display-scale"}
+            {#each displayMenu.uiScales as r (r.id)}
+              <MenuItem checked={r.checked} onclick={() => appearance.setUiScale(Number(r.id))}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "display-font"}
+            {#each displayMenu.fontScales as r (r.id)}
+              <MenuItem checked={r.checked} onclick={() => appearance.setFontScale(r.id as FontScale)}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "display-lines"}
+            {#each displayMenu.listLines as r (r.id)}
+              <MenuItem checked={r.checked} onclick={() => appearance.setListLines(r.id as ListLines)}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "display-radius"}
+            {#each displayMenu.radii as r (r.id)}
+              <MenuItem checked={r.checked} onclick={() => appearance.setRadius(Number(r.id))}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "display-motion"}
+            {#each displayMenu.motionLevels as r (r.id)}
+              <MenuItem checked={r.checked} onclick={() => appearance.setMotion({ level: r.id as MotionLevel })}><span class="preset-label">{r.label}</span></MenuItem>
+            {/each}
+            <MenuSeparator />
+            <MenuItem readonly reserve="check"><span class="preset-label">{displayMenu.motionSpeedHeading}</span></MenuItem>
+            {#each displayMenu.motionSpeeds as r (r.id)}
+              <MenuItem checked={r.checked} disabled={displayMenu.motionSpeedDisabled} onclick={() => appearance.setMotion({ speed: r.id as MotionSpeed })}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}
           {/if}
         {:else if sub === "naming-format"}
@@ -1192,7 +1302,7 @@
     min-height: 28px;
     padding: 0 10px;
     border-color: transparent;
-    border-radius: var(--r-card);
+    border-radius: var(--r-ctl);
     font-size: var(--fs-sm);
     color: var(--color-subtext);
     white-space: nowrap;
@@ -1223,7 +1333,7 @@
   /* Sous-menu Presets : libellé tronqué si trop long (la coche et l'icône ont leur colonne dans <MenuItem>). */
   :global(.menu-fly .preset-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Action déjà en cours : atténuée comme une entrée désactivée, mais restée focalisable (le clavier du menu continue de répondre). */
-  :global(.menu-fly .menu-item[aria-disabled="true"]) { opacity: 0.38; cursor: default; }
+  :global(.menu-fly .menu-item[aria-disabled="true"]) { color: var(--color-text-disabled); }
   :global(.menu-fly .menu-item.menu-result--success:disabled) { color: var(--color-success); }
   :global(.menu-fly .menu-item.menu-result--warning:disabled) { color: var(--color-warning); }
   :global(.menu-fly .menu-item.menu-result--danger:disabled) { color: var(--color-danger); }

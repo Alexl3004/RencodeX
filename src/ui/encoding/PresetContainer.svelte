@@ -148,7 +148,7 @@
             </span>
             <ul class="format-features">
               {#each c.features as f (f)}
-                <li><Check size={11} aria-hidden="true" />{f}</li>
+                <li><Check class="ico-sm" aria-hidden="true" />{f}</li>
               {/each}
             </ul>
           </button>

@@ -121,7 +121,7 @@
   {@const open = !!expanded[key]}
   {@const hidden = hiddenTrackCount(g)}
   <div class="tg">
-    <h3 class="tg-h">
+    <h3 class="tg-h section-title">
       {g.label}{#if !isGhost && g.lines.length > 0}<span class="tg-n">{g.lines.length}</span>{/if}
     </h3>
     {#if g.lines.length === 0}
@@ -160,7 +160,7 @@
       title="Afficher la piste vidéo dans l'onglet Pistes"
       onclick={() => inspector.showTracks(v.videoStreamIndex)}
     >
-      <TriangleAlert class="w-3 h-3" /> {v.warning}
+      <TriangleAlert class="ico" /> {v.warning}
     </Button>
   {/if}
 {/snippet}
@@ -171,7 +171,7 @@
       <div class="ibar">
         <span class="min-w-0 truncate text-subtext text-body" title="Résumé de la sélection">Résumé de la sélection</span>
         <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
-          {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
         </Button>
       </div>
     {/if}
@@ -179,10 +179,10 @@
     {#if single && tracks}
       {#if encodingFile}
         <EncodingProgress file={encodingFile} />
-        <h3 class="m-0 px-3 pt-2 pb-1 text-meta font-semibold uppercase tracking-wide text-subtext2">Fichier source</h3>
+        <h3 class="section-title px-3 pt-2 pb-1">Fichier source</h3>
       {:else if reportFile}
         <ResultReport file={reportFile} />
-        <h3 class="m-0 px-3 pt-1 pb-1 text-meta font-semibold uppercase tracking-wide text-subtext2">Fichier source</h3>
+        <h3 class="section-title px-3 pt-1 pb-1">Fichier source</h3>
       {/if}
       <!-- 1. Aperçu : Durée, Taille, Conteneur / Vidéo, Audio, Débit (3 colonnes ; 1 sous 480 px) -->
       <VerdictStrip columns={3} items={buildOverview(single, tracks)} />
@@ -200,7 +200,7 @@
       <!-- 4. Actions -->
       <div class="iact">
         <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
-          {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier les infos{/if}
+          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier les infos{/if}
         </Button>
       </div>
       <!-- 5. Détails repliés : ce que la grille ne montre pas (chemin, vidéo complète), type et préréglage -->
@@ -234,7 +234,7 @@
             title="Afficher l'onglet Pistes"
             onclick={() => inspector.showTracks(null)}
           >
-            <TriangleAlert class="w-3 h-3" /> {warningsText(agg)}
+            <TriangleAlert class="ico" /> {warningsText(agg)}
           </Button></div>
         {/if}
       </div>
@@ -256,7 +256,7 @@
               <Badge tone="muted" title={v.kindLabel}>{v.kindBadge}</Badge>
               <span class="flex-1"></span>
               {#if v.warning}
-                <Badge tone="warn" title={v.warning}><TriangleAlert class="w-3 h-3" /></Badge>
+                <Badge tone="warn" title={v.warning}><TriangleAlert class="ico" /></Badge>
               {/if}
               {#if v.statusLabel}<Badge pill tone={v.statusTone}>{v.statusLabel}</Badge>{/if}
             </span>
@@ -278,7 +278,7 @@
       </div>
     </section>
     <div class="iact">
-      <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier les infos</Button>
+      <Button size="sm" variant="secondary" disabled><Copy class="ico" /> Copier les infos</Button>
     </div>
     <DetailsFold title="Détails du fichier" />
   </div>
@@ -307,7 +307,6 @@
   .tg { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
   .tg-h {
     display: flex; align-items: baseline; gap: var(--sp-3); margin: 0;
-    font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--color-subtext);
   }
   .tg-n { font-weight: 400; color: var(--color-subtext2); }
   .tg-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }

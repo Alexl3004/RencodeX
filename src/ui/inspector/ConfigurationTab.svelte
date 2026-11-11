@@ -21,7 +21,7 @@
   Logique pure : #lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, FolderLink, Menu, MenuItem, Note, Segmented } from "#components/base";
+  import { Badge, Button, FolderLink, Menu, MenuItem, Note, Segmented, Select } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -87,9 +87,8 @@
   const typeValue = $derived(file && hasOverride ? detectProfileKey(file) : AUTO);
   const typeLocked = $derived(file === null || encoder.encoding || !encoder.canSetContentKind(file));
 
-  function onType(e: Event) {
+  function onType(v: string) {
     if (!file || typeLocked) return;
-    const v = (e.currentTarget as HTMLSelectElement).value;
     const paths = [file.path];
     if (v === AUTO) {
       encoder.setContentKind(paths, null);
@@ -106,6 +105,11 @@
   // ── Préréglage du fichier ──
   const presets = $derived(encoder.allEncodePresets());
   const globalLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
+  // Options des listes « Préréglage » (fichier et sélection) : « Par défaut » puis chaque préréglage.
+  const presetOptions = $derived([
+    { value: DEFAULT_PRESET as string, label: `Par défaut (${globalLabel})` },
+    ...presets.map((p) => ({ value: p.id, label: p.label })),
+  ]);
   const presetState = $derived(file ? encoder.filePresetState(file) : ({ kind: "global" } as const));
   const presetValue = $derived(presetState.kind === "preset" ? presetState.preset.id : DEFAULT_PRESET);
   const presetLocked = $derived(file === null || encoder.encoding || !encoder.canSetFilePreset(file));
@@ -113,9 +117,8 @@
     presetState.kind !== "preset" ? "Par défaut" : file?.preset_auto ? "Auto" : "Personnalisé",
   );
 
-  function onPreset(e: Event) {
+  function onPreset(v: string) {
     if (!file || presetLocked) return;
-    const v = (e.currentTarget as HTMLSelectElement).value;
     const id = v === DEFAULT_PRESET ? null : v;
     encoder.setFilePreset([file.path], id);
     const label = id ? (presets.find((p) => p.id === id)?.label ?? id) : null;
@@ -299,8 +302,7 @@
     // Départ sur la valeur commune s'il y en a une, sinon « Auto ».
     setPending({ ...pending, typeOverride: typeAgg.values.length === 1 ? typeAgg.values[0] : AUTO });
   }
-  function onMultiType(e: Event) {
-    const v = (e.currentTarget as HTMLSelectElement).value;
+  function onMultiType(v: string) {
     const choice: TypeChoice | null = v === AUTO ? AUTO : isProfileKey(v) ? v : null;
     if (choice) setPending({ ...pending, typeOverride: choice });
   }
@@ -313,8 +315,7 @@
     }
     setPending({ ...pending, presetOverride: presetAgg.values.length === 1 ? presetAgg.values[0] : null });
   }
-  function onMultiPreset(e: Event) {
-    const v = (e.currentTarget as HTMLSelectElement).value;
+  function onMultiPreset(v: string) {
     setPending({ ...pending, presetOverride: v === DEFAULT_PRESET ? null : v });
   }
 
@@ -479,18 +480,16 @@
         onchange={(id) => setTypeMode(id === "force")}
       />
       {#if typeForced}
-        <select
-          class="ctl-input ctl-input--sm w-full"
-          transition:slide={{ duration: motionMs(120) }}
-          aria-label="Type de média imposé à la sélection"
-          value={pending.typeOverride}
-          onchange={onMultiType}
-        >
-          <option value={AUTO}>Auto (détection automatique)</option>
-          {#each TYPE_OPTIONS as o (o.value)}
-            <option value={o.value}>{o.label}</option>
-          {/each}
-        </select>
+        <div class="flex" transition:slide={{ duration: motionMs(120) }}>
+          <Select
+            size="sm"
+            class="w-full"
+            aria-label="Type de média imposé à la sélection"
+            value={pending.typeOverride as string}
+            onchange={onMultiType}
+            options={[{ value: AUTO as string, label: "Auto (détection automatique)" }, ...TYPE_OPTIONS.map((o) => ({ value: o.value as string, label: o.label }))]}
+          />
+        </div>
       {/if}
       <span class="min-w-0 truncate text-subtext text-meta" title={typeCurrent.title}>Actuels : {typeCurrent.text}</span>
     </ConfigSection>
@@ -504,18 +503,15 @@
       />
       {#if presetForced}
         <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
-          <select
-            class="ctl-input ctl-input--sm min-w-0 flex-1 basis-36"
+          <Select
+            size="sm"
+            class="min-w-0 flex-1 basis-36"
             title={presets.find((p) => p.id === pending.presetOverride)?.label ?? `Par défaut (${globalLabel})`}
             aria-label="Préréglage imposé à la sélection"
             value={pending.presetOverride ?? DEFAULT_PRESET}
             onchange={onMultiPreset}
-          >
-            <option value={DEFAULT_PRESET}>Par défaut ({globalLabel})</option>
-            {#each presets as p (p.id)}
-              <option value={p.id}>{p.label}</option>
-            {/each}
-          </select>
+            options={presetOptions}
+          />
           <Button size="sm" variant="secondary" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
             Voir le détail
           </Button>
@@ -625,14 +621,13 @@
     ]} />
 
     <ConfigSection title="Type de média">
-      <!-- Pas de <select> natif ajouté (check:style) : simple champ désactivé au même gabarit. -->
-      <div class="ctl-input ctl-input--sm flex w-full items-center text-subtext">—</div>
+      <Select size="sm" class="w-full" options={[{ value: "", label: "—" }]} value="" disabled aria-label="Type de média" />
       <span class="text-subtext text-meta">Automatique</span>
     </ConfigSection>
 
     <ConfigSection title="Préréglage du fichier">
       <div class="flex items-center gap-2">
-        <div class="ctl-input ctl-input--sm flex min-w-0 flex-1 items-center text-subtext">—</div>
+        <Select size="sm" class="min-w-0 flex-1" options={[{ value: "", label: "—" }]} value="" disabled aria-label="Préréglage du fichier" />
         <Badge tone="muted">—</Badge>
         <Button size="sm" variant="secondary" disabled>Voir le détail</Button>
       </div>
@@ -664,12 +659,15 @@
     <!-- 2. Contenu : type, préréglage, dossier (2 colonnes au-delà de 680 px d'inspecteur : ColsGrid) -->
     <ColsGrid from="lg">
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">
-      <select id="insp-cfg-type" class="ctl-input ctl-input--sm w-full" value={typeValue} disabled={typeLocked} onchange={onType}>
-        <option value={AUTO}>Auto ({PROFILE_LABELS[autoKey]})</option>
-        {#each TYPE_OPTIONS as o (o.value)}
-          <option value={o.value}>{o.label}</option>
-        {/each}
-      </select>
+      <Select
+        id="insp-cfg-type"
+        size="sm"
+        class="w-full"
+        value={typeValue as string}
+        disabled={typeLocked}
+        onchange={onType}
+        options={[{ value: AUTO as string, label: `Auto (${PROFILE_LABELS[autoKey]})` }, ...TYPE_OPTIONS.map((o) => ({ value: o.value as string, label: o.label }))]}
+      />
       <span class="text-subtext text-meta">
         {hasOverride ? `Détecté automatiquement : ${PROFILE_LABELS[autoKey]}` : "Automatique"}
       </span>
@@ -677,18 +675,16 @@
 
     <ConfigSection title="Préréglage du fichier" labelFor="insp-cfg-preset">
       <div class="flex flex-wrap items-center gap-2">
-        <select
+        <Select
           id="insp-cfg-preset"
-          class="ctl-input ctl-input--sm min-w-0 flex-1 basis-36"
+          size="sm"
+          class="min-w-0 flex-1 basis-36"
           title={presetValue === DEFAULT_PRESET ? `Par défaut (${globalLabel})` : (presets.find((p) => p.id === presetValue)?.label ?? "")}
-          value={presetValue} disabled={presetLocked}
+          value={presetValue}
+          disabled={presetLocked}
           onchange={onPreset}
-        >
-          <option value={DEFAULT_PRESET}>Par défaut ({globalLabel})</option>
-          {#each presets as p (p.id)}
-            <option value={p.id}>{p.label}</option>
-          {/each}
-        </select>
+          options={presetOptions}
+        />
         <Badge tone="muted">{presetTag}</Badge>
         <Button size="sm" variant="secondary" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
           Voir le détail

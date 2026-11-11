@@ -101,3 +101,53 @@ fn transparency_disabled() -> bool {
 fn chrome_is_opaque() -> bool {
     false
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Snap Layouts au survol du bouton Agrandir. La barre de titre est dessinée par le front (decorations: false) et
+// la zone client est couverte par la fenêtre de WebView2 : Windows ne reçoit donc jamais le `HTMAXBUTTON` qui
+// déclenche le panneau des dispositions au survol (limite connue de WebView2). Repli : le front appelle cette
+// commande après un court survol du bouton, et on simule Win+Z — le raccourci Windows qui ouvre ce même panneau.
+// Garde-fou : rien n'est envoyé si la fenêtre de l'app n'est pas au premier plan (la frappe irait ailleurs).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Ouvre le panneau Snap Layouts de Windows 11 pour la fenêtre principale (Win+Z simulé). Sans effet hors Windows.
+#[tauri::command]
+pub fn show_snap_layouts(window: tauri::WebviewWindow) {
+    #[cfg(target_os = "windows")]
+    send_win_z(&window);
+    #[cfg(not(target_os = "windows"))]
+    let _ = window;
+}
+
+#[cfg(target_os = "windows")]
+fn send_win_z(window: &tauri::WebviewWindow) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_LWIN,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+    // Comparaison par adresse : tauri et ce crate n'utilisent pas la même version de `windows` (types HWND distincts).
+    let Ok(own) = window.hwnd() else { return };
+    let fg = unsafe { GetForegroundWindow() };
+    if fg.0 as usize != own.0 as usize {
+        return;
+    }
+
+    const VK_Z: VIRTUAL_KEY = VIRTUAL_KEY(0x5A);
+    let key = |vk: VIRTUAL_KEY, up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: 0,
+                dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let inputs = [key(VK_LWIN, false), key(VK_Z, false), key(VK_Z, true), key(VK_LWIN, true)];
+    unsafe {
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+}

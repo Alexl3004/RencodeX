@@ -66,10 +66,10 @@
     container-name: frow;
     flex-shrink: 0;
     box-sizing: border-box;
-    background: var(--color-surface);
-    border-bottom: 1px solid var(--color-border);
+    background: var(--head-bg);  /* même bandeau que les onglets de l'inspecteur, en face */
+    border-bottom: 1px solid var(--head-line);
   }
-  /* Même grille que .frow (FileListRow) : liseré gauche de 3 px transparent + mêmes marges. */
+  /* Même grille que .frow (FileListRow) : liseré gauche de 2 px transparent + mêmes marges. */
   .chead {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -78,7 +78,7 @@
     box-sizing: border-box;
     height: var(--head-h);
     padding: 0 var(--sp-5);
-    border-left: 3px solid transparent;
+    border-left: 2px solid transparent;
   }
   .chead-side { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
   .chead-size { min-width: var(--col-size); display: flex; justify-content: flex-end; }
@@ -98,6 +98,7 @@
     white-space: nowrap;
   }
   .chead :global(.btn.chead-btn:hover) { color: var(--color-text); }
+  .chead :global(.btn.chead-btn:active:not(:disabled)) { color: var(--color-subtext); }
   .chead :global(.btn.chead-btn) { position: relative; }
   .chead :global(.chead-arrow-ghost) {
     position: absolute; left: 100%; top: 50%; margin: -6px 0 0 2px;

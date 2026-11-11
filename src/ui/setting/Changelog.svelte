@@ -46,7 +46,7 @@
       <span class="rel-ver">v{r.version}</span>
       {#if r.version === about.version}<span class="rel-current">installée</span>{/if}
       {#if date}<span class="rel-date">{date}</span>{/if}
-      <ChevronDown class="chev w-3.5 h-3.5" aria-hidden="true" />
+      <ChevronDown class="ico-sm chev" aria-hidden="true" />
     </summary>
     <!-- Contenu nettoyé par DOMPurify -->
     <div class="rel-body">{@html renderNotes(r.body)}</div>
@@ -62,12 +62,12 @@
 
     {#if changelog.listLoading}
       <span class="status--muted history-state">
-        <RefreshCw class="w-3.5 h-3.5 spin" aria-hidden="true" />
+        <RefreshCw class="ico-sm spin" aria-hidden="true" />
         Chargement…
       </span>
     {:else if changelog.listError}
       <span class="status--error history-state">
-        <AlertTriangle class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
         {changelog.listError}
       </span>
       <div class="actions">
@@ -76,7 +76,7 @@
           class="btn btn-secondary"
           onclick={() => changelog.loadAll(true)}
         >
-          <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />
+          <RefreshCw class="ico-sm" aria-hidden="true" />
           Réessayer
         </button>
       </div>
@@ -95,7 +95,7 @@
             <summary>
               <span class="older-label">Versions précédentes</span>
               <span class="older-count">{older.length}</span>
-              <ChevronDown class="chev w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronDown class="ico-sm chev" aria-hidden="true" />
             </summary>
             <div class="releases older-list">
               {#each older as r (r.version)}
@@ -233,6 +233,7 @@
   .older-list { padding: 0 8px 8px; }
 
   .rel-body {
+    user-select: text;
     padding: 4px 14px 12px;
     font-size: var(--fs-sm);
     line-height: 1.55;

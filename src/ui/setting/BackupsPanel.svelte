@@ -2,7 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { Download, FolderOpen, RotateCcw, Trash2, Save, Upload, CheckCircle, XCircle } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, EmptyState, Select, SettingGroup, SettingRow, Switch } from "#components/base";
   import {
     createBackup, getBackupsDir, getBackupSettings, setBackupSettings, listBackups, runAutoBackup,
     DEFAULT_BACKUP_SETTINGS,
@@ -148,35 +148,31 @@
   </SettingRow>
 
   <SettingRow title="Fréquence" for="backup-freq" disabled={!settings.enabled}>
-    <select
+    <Select
       id="backup-freq"
-      class="ctl-input"
       aria-label="Fréquence des sauvegardes automatiques"
       disabled={loading || !settings.enabled}
       value={settings.intervalHours}
-      onchange={(e) => saveSettings({ ...settings, intervalHours: Number(e.currentTarget.value) })}
-    >
-      {#each FREQUENCIES as f (f.hours)}
-        <option value={f.hours}>{f.label}</option>
-      {/each}
-      {#if !FREQUENCIES.some((f) => f.hours === settings.intervalHours)}
-        <option value={settings.intervalHours}>Toutes les {settings.intervalHours} h</option>
-      {/if}
-    </select>
+      onchange={(v) => saveSettings({ ...settings, intervalHours: v })}
+      options={[
+        ...FREQUENCIES.map((f) => ({ value: f.hours, label: f.label })),
+        ...(FREQUENCIES.some((f) => f.hours === settings.intervalHours) ? [] : [{ value: settings.intervalHours, label: `Toutes les ${settings.intervalHours} h` }]),
+      ]}
+    />
   </SettingRow>
 
   <SettingRow title="Sauvegarder maintenant">
     {#if feedback}
       <span class="fb" class:fb--ok={feedback.ok} class:fb--error={!feedback.ok} role="status">
-        {#if feedback.ok}<CheckCircle class="w-3 h-3" />{:else}<XCircle class="w-3 h-3" />{/if}
+        {#if feedback.ok}<CheckCircle class="ico-sm" />{:else}<XCircle class="ico-sm" />{/if}
         {feedback.text}
       </span>
     {/if}
     <Button variant="primary" onclick={backupNow} disabled={busy}>
-      <Save class="w-3.5 h-3.5" /> Sauvegarder maintenant
+      <Save class="ico" /> Sauvegarder maintenant
     </Button>
     <Button variant="secondary" onclick={openFolder}>
-      <FolderOpen class="w-3.5 h-3.5" /> Ouvrir le dossier
+      <FolderOpen class="ico" /> Ouvrir le dossier
     </Button>
   </SettingRow>
 </SettingGroup>
@@ -187,7 +183,7 @@
 >
   <SettingRow title="Exporter la configuration" description="Sans les chemins locaux (FFmpeg, dossiers de sortie), propres à cet ordinateur.">
     <Button variant="secondary" onclick={() => exportConfig()} disabled={transfer.busy || busy}>
-      <Download class="w-3.5 h-3.5" /> Exporter…
+      <Download class="ico" /> Exporter…
     </Button>
     <Button variant="ghost" onclick={() => exportConfig({ withPaths: true })} disabled={transfer.busy || busy}>
       Avec les chemins locaux…
@@ -195,7 +191,7 @@
   </SettingRow>
   <SettingRow title="Importer une configuration" description="Charge un export JSON RencodeX ; une confirmation précède l'import, puis l'application redémarre.">
     <Button variant="secondary" onclick={() => importConfigFromFile()} disabled={transfer.busy || busy}>
-      <Upload class="w-3.5 h-3.5" /> Choisir un fichier…
+      <Upload class="ico" /> Choisir un fichier…
     </Button>
   </SettingRow>
 </SettingGroup>
@@ -215,7 +211,7 @@
       <SettingRow title={formatDate(b.createdAt)} description={formatSize(b.size)}>
         <Badge tone={REASON_TONE[b.reason] ?? "default"}>{REASON_LABEL[b.reason] ?? b.reason}</Badge>
         <Button size="sm" onclick={() => restore(b)} disabled={busy}>
-          <RotateCcw class="w-3 h-3" /> Restaurer
+          <RotateCcw class="ico" /> Restaurer
         </Button>
         <Button
           size="sm"
@@ -224,7 +220,7 @@
           aria-label="Supprimer cette sauvegarde"
           title="Supprimer cette sauvegarde"
         >
-          <Trash2 class="w-3 h-3" />
+          <Trash2 class="ico" />
           {#if confirmDelete === b.name}Confirmer ?{/if}
         </Button>
       </SettingRow>

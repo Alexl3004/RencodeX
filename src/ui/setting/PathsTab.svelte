@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FolderInput, FolderOpen, Check, X, Star } from "@lucide/svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
-  import { SettingGroup } from "#components/base";
+  import { EmptyState, SettingGroup } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   let {
@@ -62,7 +62,7 @@
         aria-label="Parcourir"
         title="Choisir un dossier"
       >
-        <FolderInput class="w-3.5 h-3.5" />
+        <FolderInput class="ico-sm" />
       </button>
       <button
         type="button"
@@ -72,7 +72,7 @@
         aria-label="Ajouter le chemin"
         title="Ajouter"
       >
-        <Check class="w-3.5 h-3.5" />
+        <Check class="ico-sm" />
       </button>
     </div>
   </SettingGroup>
@@ -96,7 +96,7 @@
                 ? "Dossier par défaut — cliquer pour retirer"
                 : "Définir comme dossier de sortie par défaut"}
             >
-              <Star class="w-3.5 h-3.5 {isDefault ? 'star-on' : ''}" />
+              <Star class="ico-sm {isDefault ? 'star-on' : ''}" />
             </button>
             <span class="preset-path" title={preset}>{preset}</span>
             {#if isDefault}
@@ -108,13 +108,13 @@
               class="icon-btn-inline icon-btn-inline--danger shrink-0"
               aria-label="Supprimer ce chemin"
             >
-              <X class="w-3.5 h-3.5" />
+              <X class="ico-sm" />
             </button>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="empty"><FolderOpen class="w-3.5 h-3.5" /> Aucun chemin prédéfini</p>
+      <EmptyState title="Aucun chemin prédéfini" />
     {/if}
   </SettingGroup>
 </section>
@@ -156,14 +156,6 @@
   .icon-btn-inline--danger:hover { color: var(--color-danger); }
   .icon-btn-inline :global(.star-on) { color: var(--color-accent); fill: currentColor; }
 
-  .default-badge {
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); letter-spacing: 0.04em; text-transform: uppercase;
-    padding: 2px 8px; flex-shrink: 0; white-space: nowrap;
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-layer-2));
-    border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-    border-radius: var(--r-ctl);
-  }
-
-  .empty { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 18px; font-size: var(--fs-xs); color: var(--color-subtext); border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
+  /* « Défaut » : texte simple, comme les autres badges (pas de pastille teintée). */
+  .default-badge { flex-shrink: 0; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

@@ -15,7 +15,7 @@
 
 <section class="sec">
   <Button variant="ghost" class="sec-head" aria-expanded={open} aria-controls={`cmd-${uid}`} title={hint ?? title} onclick={onToggle}>
-    <ChevronDown size={14} aria-hidden="true" class={["shrink-0 text-subtext transition-transform", !open && "-rotate-90"]} />
+    <ChevronDown aria-hidden="true" class={["ico-sm text-subtext transition-transform", !open && "-rotate-90"]} />
     <span class="sec-title">{title}</span>
     {#if count !== undefined}<Badge tone="muted" pill>{count}</Badge>{/if}
   </Button>

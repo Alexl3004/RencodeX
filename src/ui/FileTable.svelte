@@ -414,6 +414,16 @@
     itemSelector: "[data-file-path]",
   });
   onDestroy(() => drag.dispose());
+  // Trait d'insertion : `reorder` retire la ligne puis l'insère à l'index de la cible, donc elle se pose APRÈS la cible
+  // en descendant et AVANT en montant. Calculé sur l'ordre affiché (le glisser est coupé quand on groupe).
+  let dropEdge = $derived.by((): "before" | "after" | null => {
+    const from = drag.draggedPath, over = drag.dragOverPath;
+    if (!drag.active || !from || !over || from === over) return null;
+    const fi = visualFiles.findIndex((f) => f.path === from);
+    const oi = visualFiles.findIndex((f) => f.path === over);
+    if (fi < 0 || oi < 0) return null;
+    return fi < oi ? "after" : "before";
+  });
 
   // « Mettre en premier / en dernier » (menu contextuel) — désactivé si un tri de
   // colonne est actif (l'ordre affiché n'est alors plus celui de la file).
@@ -895,7 +905,10 @@
        (rien à chercher, trier ni filtrer), l'état vide / l'analyse s'affichent plus bas, dans le tableau. -->
   <div class="table-bar" class:table-bar--empty={encoder.files.length === 0} inert={encoder.files.length === 0}>
       <!-- Vider le tableau -->
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
+        class="bar-btn bar-btn--clear"
         onclick={async () => {
           const paths = encoder.files.map((f) => f.path);
           if (paths.length === 0) return;
@@ -908,19 +921,18 @@
         }}
         title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)"
         aria-label="Vider la liste des fichiers"
-        class="clear-all-btn"
       >
-        <Trash2 class="w-3 h-3" aria-hidden="true" />
+        <Trash2 class="ico" aria-hidden="true" />
         <span>Vider</span>
-      </button>
-
+      </Button>
 
       <div class="bar-sep" aria-hidden="true"></div>
 
       <!-- Recherche -->
       <div class="search-field">
-        <Search class="search-icon" />
+        <Search class="search-icon" aria-hidden="true" />
         <Field class="w-full"
+          size="sm"
           bind:el={searchInput}
           data-search-field
           bind:value={filterText}
@@ -934,13 +946,15 @@
           aria-label="Rechercher dans la liste"
         />
         {#if filterText}
-          <button
-            onclick={() => (filterText = "")}
+          <Button
+            variant="ghost"
+            size="sm"
             class="search-clear"
+            onclick={() => (filterText = "")}
             aria-label="Effacer la recherche"
           >
-            <X class="w-3 h-3" />
-          </button>
+            <X class="ico-sm" aria-hidden="true" />
+          </Button>
         {/if}
       </div>
 
@@ -949,45 +963,44 @@
       <!-- Filtres par statut. « Tous » ne sert que s'il y a autre chose à filtrer : tant que tous les
            fichiers sont prêts, le nombre de fichiers est dans le titre « Fichiers N » et celui des fichiers
            à encoder dans le bouton « Encoder (N) » — une seule source chacun. -->
-      {#if statusCounts.ready !== statusCounts.all || filterStatus !== "all"}
-        <button
-          onclick={() => (filterStatus = "all")}
-          class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
-          style={filterStatus === "all"
-            ? "background: var(--color-accent); color: var(--color-on-accent);"
-            : "background: var(--color-layer-2); border: 1px solid var(--color-border); color: var(--color-subtext);"}
-          aria-pressed={filterStatus === "all"}
-          title="Afficher tous les fichiers"
-        >
-          Tous <span class="opacity-75">{statusCounts.all}</span>
-        </button>
-      {/if}
-
-      {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "cancelled", label: "Annulé", count: statusCounts.cancelled }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
-        {#if btn.count > 0}
-          <button
-            onclick={() => (filterStatus = filterStatus === btn.key ? "all" : (btn.key as typeof filterStatus))}
-            oncontextmenu={btn.key === "done" ? (e) => { e.preventDefault(); e.stopPropagation(); clearDone(); } : undefined}
-            title={btn.key === "done" ? "Clic : filtrer · Clic droit : retirer les terminés de la liste" : undefined}
-            class="tabular-nums text-meta px-1.5 py-0.5 rounded-sm flex items-center gap-1 transition-colors"
-            style={filterStatus === btn.key
-              ? "background: var(--color-accent); color: var(--color-on-accent);"
-              : "background: var(--color-layer-2); border: 1px solid var(--color-border); color: var(--color-subtext);"}
-            aria-pressed={filterStatus === btn.key}
+      <div class="bar-group" role="group" aria-label="Filtrer par statut">
+        {#if statusCounts.ready !== statusCounts.all || filterStatus !== "all"}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="bar-btn"
+            onclick={() => (filterStatus = "all")}
+            aria-pressed={filterStatus === "all"}
+            title="Afficher tous les fichiers"
           >
-            {btn.label}
-            <span class="opacity-75">{btn.count}</span>
-          </button>
+            Tous <span class="bar-count">{statusCounts.all}</span>
+          </Button>
         {/if}
-      {/each}
+
+        {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "cancelled", label: "Annulé", count: statusCounts.cancelled }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
+          {#if btn.count > 0}
+            <Button
+              variant="ghost"
+              size="sm"
+              class="bar-btn"
+              onclick={() => (filterStatus = filterStatus === btn.key ? "all" : (btn.key as typeof filterStatus))}
+              oncontextmenu={btn.key === "done" ? (e) => { e.preventDefault(); e.stopPropagation(); clearDone(); } : undefined}
+              title={btn.key === "done" ? "Clic : filtrer · Clic droit : retirer les terminés de la liste" : undefined}
+              aria-pressed={filterStatus === btn.key}
+            >
+              {btn.label} <span class="bar-count">{btn.count}</span>
+            </Button>
+          {/if}
+        {/each}
+      </div>
 
       <!-- Filtres codec / résolution / préréglage : un seul menu, valeurs présentes dans la liste -->
       {#if facetGroups.length > 0}
         <Popover positioning={{ placement: "bottom-start" }}>
-          <Popover.Trigger class="facet-btn {facetCount > 0 ? 'facet-btn--active' : ''}" title="Filtrer par codec, résolution ou préréglage">
-            <ListFilter class="w-3 h-3" />
+          <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {facetCount > 0 ? 'btn--on' : ''}" title="Filtrer par codec, résolution ou préréglage">
+            <ListFilter class="ico" aria-hidden="true" />
             <span>Filtres</span>
-            {#if facetCount > 0}<span class="facet-badge">{facetCount}</span>{/if}
+            {#if facetCount > 0}<span class="bar-count">{facetCount}</span>{/if}
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
@@ -997,24 +1010,25 @@
                     <p class="facet-title">{g.title}</p>
                     <div class="facet-options">
                       {#each g.options as o (o.value)}
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           role="radio"
                           aria-checked={g.value === o.value}
-                          class="facet-opt {g.value === o.value ? 'facet-opt--on' : ''}"
+                          class="facet-opt {g.value === o.value ? 'btn--on' : ''}"
                           onclick={() => setFacet(g.key, o.value)}
                           title={o.label}
                         >
-                          {#if g.value === o.value}<Check class="w-3 h-3" />{/if}
+                          {#if g.value === o.value}<Check class="ico-sm" aria-hidden="true" />{/if}
                           <span class="facet-opt-label">{o.label}</span>
-                        </button>
+                        </Button>
                       {/each}
                     </div>
                   </div>
                 {/each}
                 {#if facetFilterActive}
                   <div class="facet-foot">
-                    <button type="button" class="facet-clear" onclick={resetFacetFilters}>Effacer les filtres</button>
+                    <Button variant="ghost" size="sm" class="facet-clear" onclick={resetFacetFilters}>Effacer les filtres</Button>
                   </div>
                 {/if}
               </Popover.Content>
@@ -1024,29 +1038,29 @@
 
         <!-- Filtres actifs : pastilles retirables -->
         {#if filterCodec !== FACET_ALL}
-          <button type="button" class="facet-chip" onclick={() => (filterCodec = FACET_ALL)} aria-label="Retirer le filtre codec {codecLabel(filterCodec)}" title="Retirer le filtre">
-            {codecLabel(filterCodec)} <X class="w-2.5 h-2.5" />
-          </button>
+          <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filterCodec = FACET_ALL)} aria-label="Retirer le filtre codec {codecLabel(filterCodec)}" title="Retirer le filtre">
+            <span class="facet-chip-label">{codecLabel(filterCodec)}</span> <X class="ico-sm" aria-hidden="true" />
+          </Button>
         {/if}
         {#if filterResolution !== FACET_ALL}
-          <button type="button" class="facet-chip" onclick={() => (filterResolution = FACET_ALL)} aria-label="Retirer le filtre résolution {resolutionLabel(filterResolution)}" title="Retirer le filtre">
-            {resolutionLabel(filterResolution)} <X class="w-2.5 h-2.5" />
-          </button>
+          <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filterResolution = FACET_ALL)} aria-label="Retirer le filtre résolution {resolutionLabel(filterResolution)}" title="Retirer le filtre">
+            <span class="facet-chip-label">{resolutionLabel(filterResolution)}</span> <X class="ico-sm" aria-hidden="true" />
+          </Button>
         {/if}
         {#if filterPreset !== FACET_ALL}
-          <button type="button" class="facet-chip" onclick={() => (filterPreset = FACET_ALL)} aria-label="Retirer le filtre préréglage {presetFilterLabel(filterPreset)}" title="Retirer le filtre">
-            {presetFilterLabel(filterPreset)} <X class="w-2.5 h-2.5" />
-          </button>
+          <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filterPreset = FACET_ALL)} aria-label="Retirer le filtre préréglage {presetFilterLabel(filterPreset)}" title="Retirer le filtre">
+            <span class="facet-chip-label">{presetFilterLabel(filterPreset)}</span> <X class="ico-sm" aria-hidden="true" />
+          </Button>
         {/if}
       {/if}
 
       <!-- Menus Trier / Grouper : même Popover que « Filtres » -->
       <Popover positioning={{ placement: "bottom-start" }}>
-        <Popover.Trigger class="facet-btn {sort.key ? 'facet-btn--active' : ''}" title="Trier la liste">
-          <ArrowUpDown class="w-3 h-3" />
+        <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {sort.key ? 'btn--on' : ''}" title="Trier la liste">
+          <ArrowUpDown class="ico" aria-hidden="true" />
           <span>Trier : {sortTriggerLabel}</span>
           {#if sort.key}
-            {#if sort.dir === "asc"}<ArrowUp class="w-3 h-3" />{:else}<ArrowDown class="w-3 h-3" />{/if}
+            {#if sort.dir === "asc"}<ArrowUp class="ico-sm" aria-hidden="true" />{:else}<ArrowDown class="ico-sm" aria-hidden="true" />{/if}
           {/if}
         </Popover.Trigger>
         <Portal>
@@ -1060,7 +1074,7 @@
                 <p class="facet-title">Sens</p>
                 <Button size="sm" disabled={!sort.key} onclick={toggleSortDir}
                   aria-label={sort.dir === "asc" ? "Croissant : passer en décroissant" : "Décroissant : passer en croissant"}>
-                  {#if sort.dir === "asc"}<ArrowUp class="w-3 h-3" /> Croissant{:else}<ArrowDown class="w-3 h-3" /> Décroissant{/if}
+                  {#if sort.dir === "asc"}<ArrowUp class="ico-sm" aria-hidden="true" /> Croissant{:else}<ArrowDown class="ico-sm" aria-hidden="true" /> Décroissant{/if}
                 </Button>
               </div>
             </Popover.Content>
@@ -1069,8 +1083,8 @@
       </Popover>
 
       <Popover positioning={{ placement: "bottom-start" }}>
-        <Popover.Trigger class="facet-btn {groupByPref !== 'none' ? 'facet-btn--active' : ''}" title="Grouper la liste">
-          <Layers class="w-3 h-3" />
+        <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {groupByPref !== 'none' ? 'btn--on' : ''}" title="Grouper la liste">
+          <Layers class="ico" aria-hidden="true" />
           <span>Grouper : {groupTriggerLabel}</span>
         </Popover.Trigger>
         <Portal>
@@ -1110,10 +1124,11 @@
           encoder.showExtractButton &&
           encoder.files.some((f) => f.sub_langs.length > 0)}
 
-        <div class="sel-group" class:sel-group--on={selMode}>
-          <button
-            type="button"
-            class="sel-main"
+        <div class="sel-group">
+          <Button
+            variant="ghost"
+            size="sm"
+            class="bar-btn"
             aria-pressed={selMode}
             title="Mode sélection : cliquer sur les lignes pour les sélectionner (Échap pour quitter)"
             onclick={() => {
@@ -1122,21 +1137,22 @@
               if (hasExtract) encoder.setExtractSelectionMode(next);
             }}
           >
-            <ListChecks class="w-3 h-3" />
+            <ListChecks class="ico" aria-hidden="true" />
             <span>Sélection</span>
             {#if selMode && selEncCount > 0}
-              <span class="sel-count" title="{selEncCount} sélectionné{selEncCount > 1 ? 's' : ''}">{selEncCount}</span>
+              <span class="bar-count" title="{selEncCount} sélectionné{selEncCount > 1 ? 's' : ''}">{selEncCount}</span>
             {/if}
-          </button>
+          </Button>
           {#if selMode && selHidden > 0}
             <span class="sel-hidden" title="La sélection inclut les fichiers des groupes repliés (Ctrl+A, Tout…)">
               dont {selHidden} dans des groupes repliés
             </span>
           {/if}
           {#if selMode}
-            <button
-              type="button"
-              class="sel-tool"
+            <Button
+              variant="ghost"
+              size="sm"
+              class="bar-btn"
               onclick={() => {
                 encoder.setEncodeSelection(
                   encoder.files
@@ -1153,17 +1169,18 @@
                   );
               }}
               title={withShortcut("Tout sélectionner", "select-all")}
-            >Tout</button>
-            <button
-              type="button"
-              class="sel-tool"
+            >Tout</Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              class="bar-btn"
               onclick={() => {
                 encoder.clearEncodeSelection();
                 if (hasExtract) encoder.clearExtractSelection();
               }}
               disabled={selEncCount === 0 && selExtCount === 0}
               title={withShortcut("Tout désélectionner", "deselect-all")}
-            >Aucun</button>
+            >Aucun</Button>
           {/if}
         </div>
       {/if}
@@ -1220,7 +1237,7 @@
                 title={item.collapsed ? "Déplier le groupe" : "Replier le groupe"}
                 onclick={() => toggleGroup(item.group.key)}
               >
-                {#if item.collapsed}<ChevronRight class="w-3 h-3" />{:else}<ChevronDown class="w-3 h-3" />{/if}
+                {#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}
                 <span class="grp-label" title={item.group.label}>{item.group.label}</span>
                 <span class="grp-meta">{groupCountLabel(item.group.files.length)} · {formatSize(item.group.totalSizeMb)}</span>
               </Button>
@@ -1232,7 +1249,7 @@
               isCurrentEncoding={file.path === currentEncodingPath}
               isPending={pendingPaths.has(file.path)}
               isFocused={focusedPath === file.path}
-              isDragOver={drag.dragOverPath === file.path && drag.draggedPath !== file.path}
+              dropEdge={file.path === drag.dragOverPath ? dropEdge : null}
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}
               editing={editingPath === file.path}
@@ -1256,91 +1273,63 @@
   /* Liste vide : barre visible (squelette) mais grisée ; `inert` côté balise la rend non interactive. */
   .table-bar--empty { opacity: 0.38; }
   .table-bar {
-    display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: 8px;
-    padding: 4px 12px 3px;  /* 4 + 3 + filet 1 = 8 px autour du champ (--ctl-h-md) = --bar-h (40 px) */
+    display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: var(--sp-4);
+    padding: var(--sp-2) var(--sp-5);
     min-height: var(--bar-h);  /* même hauteur que l'en-tête du fichier actif (inspecteur) : les filets se prolongent de part et d'autre de la poignée */
-    background: var(--color-surface);
+    background: var(--bar-bg);
     border-bottom: 1px solid var(--color-border);
   }
-  .bar-sep { width: 1px; height: 18px; flex-shrink: 0; background: var(--color-border); }
+  .bar-sep { width: 1px; height: var(--sp-6); flex-shrink: 0; background: var(--color-border); }
 
-  /* « Vider la liste » : icône + libellé (un « × » seul se confondait avec un filtre à effacer). */
-  .clear-all-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); flex-shrink: 0;
-    height: 28px; padding: 0 var(--sp-4); font-size: var(--fs-xs);
-    color: var(--color-subtext); background: var(--color-field, var(--color-layer-2));
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
-  }
-  .clear-all-btn:hover { background: color-mix(in srgb, var(--color-danger) 12%, var(--color-layer-2)); border-color: var(--color-danger); color: var(--color-danger); }
+  /* ── Contrôles de la barre : UNE recette ──
+     <Button variant="ghost" size="sm"> (ou un déclencheur de Popover habillé des mêmes classes .btn) : texte atténué au repos,
+     clair au survol, voile neutre à l'état actif (.btn[aria-pressed] / .btn--on, app.css). Ni bordure ni accent : l'accent reste
+     au focus clavier, à la sélection de lignes et à l'action principale (Encoder). */
+  .table-bar :global(.bar-btn) { flex-shrink: 0; gap: var(--sp-2); padding: 0 var(--sp-3); font-weight: 400; color: var(--color-subtext); }
+  .table-bar :global(.bar-btn:hover:not(:disabled)),
+  .table-bar :global(.bar-btn:is([aria-pressed="true"], .btn--on)) { color: var(--color-text); }
+  .table-bar :global(.bar-btn[data-state="open"]) { background-color: var(--pressed-veil); color: var(--color-text); }
+  /* « Vider » : seule l'intention destructive se signale au survol, par la couleur du texte (la bordure ne bouge pas). */
+  .table-bar :global(.bar-btn--clear:hover:not(:disabled)) { color: var(--color-danger); }
+  .bar-count { font-variant-numeric: tabular-nums; }
+  .bar-group { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
+  .bar-group:not(:has(:global(.btn))) { display: none; }  /* aucun filtre de statut utile : pas d'écart fantôme */
+  /* Filtre actif retirable : même bouton à l'état actif, libellé tronqué. */
+  .table-bar :global(.facet-chip) { max-width: 160px; }
+  .facet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Recherche. */
   .search-field { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 130px; }
-  .search-field :global(.ctl-input) { width: 100%; padding: 0 28px; }
+  .search-field :global(.ctl-input) { width: 100%; padding: 0 var(--sp-7); }
   .search-field :global(.search-icon) {
-    position: absolute; left: 9px; width: 13px; height: 13px; pointer-events: none; color: var(--color-subtext2);
+    position: absolute; left: var(--sp-3); width: 14px; height: 14px; pointer-events: none; color: var(--color-subtext2);
     transition: color calc(0.12s * var(--motion-scale, 1));
   }
-  .search-field:focus-within :global(.search-icon) { color: var(--color-accent); }
-  .search-clear {
-    position: absolute; right: 5px; display: inline-flex; align-items: center; justify-content: center;
-    width: 18px; height: 18px; border: none; border-radius: 50%;
-    background: transparent; color: var(--color-subtext);
-    transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
+  .search-field:focus-within :global(.search-icon) { color: var(--color-subtext); }
+  .search-field :global(.btn.search-clear) {
+    position: absolute; right: var(--sp-1);
+    width: calc(var(--ctl-h-sm) - var(--sp-2)); min-height: 0; height: calc(var(--ctl-h-sm) - var(--sp-2)); padding: 0;
+    color: var(--color-subtext);
   }
-  .search-clear:hover { background: var(--color-border); color: var(--color-text); }
+  .search-field :global(.btn.search-clear:hover) { color: var(--color-text); }
 
-  :global(.facet-btn) {
-    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs);
-    border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-layer-2); color: var(--color-subtext);
-    transition: border-color 0.12s, color 0.12s, background 0.12s;
-  }
-  :global(.facet-btn:hover), :global(.facet-btn[data-state="open"]) { border-color: var(--color-accent); color: var(--color-text); }
-  :global(.facet-btn--active) {
-    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
-  }
-  .facet-badge {
-    min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-2xs); font-weight: 600;
-  }
-  .facet-chip {
-    display: inline-flex; align-items: center; gap: 4px; max-width: 160px; padding: 2px 6px;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    border-radius: var(--r-ctl);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-layer-2)); color: var(--color-accent);
-  }
-  .facet-chip:hover { background: color-mix(in srgb, var(--color-accent) 18%, var(--color-layer-2)); }
   :global(.facet-popover) {
     display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
     padding: 12px; border-radius: var(--radius-md, var(--radius-sm)); border: 1px solid var(--color-border);
     background: var(--color-layer-3); box-shadow: var(--sh-popover); z-index: 60;
   }
-  .facet-title {
-    margin: 0 0 6px; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); font-weight: 500;
-    text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-subtext2);
-  }
-  .facet-options { display: flex; flex-wrap: wrap; gap: 5px; }
-  .facet-opt {
-    display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 9px;
-    font-size: var(--fs-xs); color: var(--color-subtext);
-    border-radius: var(--r-ctl); border: 1px solid var(--color-border); background: var(--color-surface);
-    transition: border-color 0.12s, color 0.12s, background 0.12s;
-  }
-  .facet-opt:hover { border-color: var(--color-subtext2); color: var(--color-text); }
-  .facet-opt--on {
-    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border)); color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
-  }
+  /* Titre de groupe du popover : casse normale, comme un en-tête de colonne. */
+  .facet-title { margin: 0 0 var(--sp-3); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
+  .facet-options { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+  /* Options : mêmes boutons que la barre (rendu en portail, donc hors de .table-bar). */
+  :global(.facet-popover .btn.facet-opt) { max-width: 100%; gap: var(--sp-2); padding: 0 var(--sp-3); font-weight: 400; color: var(--color-subtext); }
+  :global(.facet-popover .btn.facet-opt:hover),
+  :global(.facet-popover .btn.facet-opt.btn--on) { color: var(--color-text); }
   .facet-opt-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .facet-note { margin: 0; max-width: 260px; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .facet-foot { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--color-border); }
-  .facet-clear { background: transparent; border: none; padding: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .facet-clear:hover { color: var(--color-danger); text-decoration: underline; }
+  .facet-foot { display: flex; justify-content: flex-end; padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
+  :global(.facet-popover .btn.facet-clear) { font-weight: 400; color: var(--color-subtext); }
+  :global(.facet-popover .btn.facet-clear:hover) { color: var(--color-text); }
   /* Liste de fichiers : pleine largeur, ne rétrécit pas dans la colonne flex du conteneur de défilement. */
   .file-list { flex: none; width: 100%; box-sizing: border-box; }
 
@@ -1350,7 +1339,7 @@
   .grp-wrap {
     position: sticky; top: 0; z-index: 2; box-sizing: border-box;
     height: var(--grp-h, calc(var(--ctl-h-md) + 2px));
-    background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+    background: var(--sub-head-bg); border-bottom: 1px solid var(--color-border);  /* un cran sous l'en-tête de colonnes */
   }
   .grp-wrap :global(.btn.grp-head) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-3);
@@ -1361,35 +1350,20 @@
   .grp-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .grp-meta { flex: none; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
 
-  /* Curseur « grabbing » pendant le réordonnancement d'une ligne (classe posée par RowDragController) */
+  /* Pendant le réordonnancement d'une ligne (classe posée par RowDragController) : flèche normale, comme l'Explorateur
+     (le trait d'insertion montre la destination ; pas de main « grabbing » de page web). */
   :global(body.row-dragging), :global(body.row-dragging) * {
-    cursor: grabbing !important;
+    cursor: default !important;
     user-select: none !important;
   }
 
   /* Groupes de sélection dans la barre de filtres */
-  /* Sélection : mêmes boutons que « Filtres » (.facet-btn). Tout / Aucun n'apparaissent qu'en mode sélection. */
-  .sel-group { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .sel-main, .sel-tool {
-    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
-    font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap;
-    border-radius: var(--radius-sm); border: 1px solid var(--color-border);
-    background: var(--color-layer-2); color: var(--color-subtext);
-    transition: border-color 0.12s, color 0.12s, background 0.12s;
-  }
-  .sel-main:hover, .sel-tool:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-text); }
-  .sel-group--on .sel-main {
-    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-layer-2));
-  }
-  .sel-hidden { font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
-  .sel-tool:disabled { opacity: 0.4; cursor: not-allowed; }
-  .sel-count {
-    min-width: 14px; height: 14px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 999px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--fs-2xs); font-weight: 600;
-  }
+  /* Sélection : mêmes boutons que le reste de la barre (.bar-btn). Tout / Aucun n'apparaissent qu'en mode sélection. */
+  .sel-group { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
+  .sel-hidden { padding: 0 var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
   /* ── Drop overlay ─────────────────────────────────────────────────────── */
+  /* Glisser-déposer : la liste s'estompe sous un voile du fond de contenu, cerné d'un contour d'accent net (2 px, au bord
+     de la zone). Ni flou ni pointillés ; un seul fondu court, qui répond au geste. */
   .drop-overlay {
     position: absolute;
     inset: 0;
@@ -1397,35 +1371,23 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
-    backdrop-filter: blur(2px);
+    background: color-mix(in srgb, var(--color-layer-0) 88%, transparent);
     pointer-events: none;
-    outline: 2px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
-    outline-offset: -8px;
-    animation: drop-in calc(0.16s * var(--motion-scale, 1)) ease-out backwards;
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+    animation: drop-in calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
   }
   @keyframes drop-in { from { opacity: 0; } to { opacity: 1; } }
   .drop-overlay-inner {
-    animation: drop-inner-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-3);
+    max-width: 420px;
+    padding: 0 var(--sp-6);
+    text-align: center;
   }
-  @keyframes drop-inner-in { from { opacity: 0; } to { opacity: 1; } }
-  .drop-label {
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-md);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--color-accent);
-  }
-  .drop-hint {
-    font-family: var(--font-ui), sans-serif;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    opacity: 0.7;
-    letter-spacing: 0.06em;
-  }
+  .drop-overlay-inner :global(.drop-icon) { width: 24px; height: 24px; color: var(--color-accent); }
+  .drop-label { font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .drop-hint { font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 </style>

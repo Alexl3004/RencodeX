@@ -127,11 +127,11 @@
 {#if rule}
   <SettingPage title={`Bibliothèque › ${label}`}>
     <div class="head">
-      <Button variant="ghost" size="sm" onclick={onclose}><ChevronLeft size={14} /> Types de contenu</Button>
+      <Button variant="ghost" size="sm" onclick={onclose}><ChevronLeft class="ico" /> Types de contenu</Button>
       <h2 class="title">{label}</h2>
       <span class="spacer"></span>
       <Button variant="ghost" size="sm" onclick={onclose}>Annuler</Button>
-      <Button variant="primary" size="sm" disabled={!canSave} onclick={save}><Check size={13} /> Enregistrer</Button>
+      <Button variant="primary" size="sm" disabled={!canSave} onclick={save}><Check class="ico" /> Enregistrer</Button>
     </div>
 
     <SettingGroup title="Général" description="Ces réglages ne concernent que ce type de contenu.">
@@ -153,7 +153,7 @@
           <Field size="sm" mono class="flex-1 min-w-0" value={rule.root} spellcheck="false" placeholder={draft.root || "D:\\Médias"}
             aria-label={`Dossier racine : ${label}`} invalid={!!rule.root.trim() && !isAbsoluteLibraryPath(rule.root.trim())}
             oninput={(e) => (draft = withTypeRoot(draft, typeRef, (e.target as HTMLInputElement).value))} />
-          <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browse}><FolderOpen size={14} /></Button>
+          <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browse}><FolderOpen class="ico" /></Button>
         </div>
         {#if rootProblem && rule.enabled}<Note tone="warn">{rootProblem}</Note>{/if}
       </SettingRow>
@@ -168,7 +168,7 @@
             onkeydown={(e) => onActivate(e, () => (draft = withTypeLayout(draft, typeRef, l.id as LibraryLayoutId)))}>
             <span class="card-head">
               <span class="card-title">{l.label}</span>
-              {#if on}<span class="card-check" aria-hidden="true"><Check size={14} /></span>{/if}
+              {#if on}<span class="card-check" aria-hidden="true"><Check class="ico-sm" /></span>{/if}
             </span>
             <span class="card-desc">{l.desc}</span>
             <span class="layout-demo">
@@ -221,7 +221,7 @@
             <Button variant="secondary" size="sm" title="Modèle par défaut" aria-label="Modèle par défaut"
               disabled={rule.template === DEFAULT_LIBRARY_TEMPLATES[typeRef as LibraryProfile]}
               onclick={() => (draft = withTypeTemplate(draft, typeRef, DEFAULT_LIBRARY_TEMPLATES[typeRef as LibraryProfile]))}>
-              <RotateCcw size={14} />
+              <RotateCcw class="ico" />
             </Button>
           {/if}
         </div>
@@ -256,9 +256,9 @@
                 {#if bad}<span class="msg msg--warn">{bad} Une règle vide est ignorée à l'enregistrement.</span>{/if}
               </div>
               <div class="rule-actions">
-                <Button variant="ghost" size="sm" disabled={i === 0} aria-label={`Monter la règle ${i + 1}`} onclick={() => (draft = moveAttachmentRule(draft, rid, i, -1))}><ChevronUp size={14} /></Button>
-                <Button variant="ghost" size="sm" disabled={i === custom.rules.length - 1} aria-label={`Descendre la règle ${i + 1}`} onclick={() => (draft = moveAttachmentRule(draft, rid, i, 1))}><ChevronDown size={14} /></Button>
-                <Button variant="ghost" size="sm" aria-label={`Supprimer la règle ${i + 1}`} onclick={() => (draft = removeAttachmentRule(draft, rid, i))}><Trash2 size={14} /></Button>
+                <Button variant="ghost" size="sm" disabled={i === 0} aria-label={`Monter la règle ${i + 1}`} onclick={() => (draft = moveAttachmentRule(draft, rid, i, -1))}><ChevronUp class="ico" /></Button>
+                <Button variant="ghost" size="sm" disabled={i === custom.rules.length - 1} aria-label={`Descendre la règle ${i + 1}`} onclick={() => (draft = moveAttachmentRule(draft, rid, i, 1))}><ChevronDown class="ico" /></Button>
+                <Button variant="ghost" size="sm" aria-label={`Supprimer la règle ${i + 1}`} onclick={() => (draft = removeAttachmentRule(draft, rid, i))}><Trash2 class="ico" /></Button>
               </div>
             </li>
           {/each}
@@ -266,7 +266,7 @@
         <div class="bulk">
           {#each ATTACHMENT_RULE_KINDS as k (k.id)}
             <Button variant="secondary" size="sm" title={k.desc} disabled={custom.rules.length >= LIBRARY_ATTACHMENT_RULES_MAX}
-              onclick={() => (draft = addAttachmentRule(draft, rid, k.id))}><Plus size={13} /> {k.label}</Button>
+              onclick={() => (draft = addAttachmentRule(draft, rid, k.id))}><Plus class="ico" /> {k.label}</Button>
           {/each}
         </div>
       </SettingGroup>

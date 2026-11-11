@@ -243,7 +243,7 @@
     height: var(--statusbar-h, 40px); /* porte les commandes du lot (boutons pleine taille) */
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
-    background: var(--color-layer-2);
+    background: var(--bar-bg);
   }
   .filetable-slot {
     flex: 1 1 0;

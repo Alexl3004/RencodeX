@@ -269,7 +269,7 @@
 {#snippet engineTemplate()}
   <details class="eng" bind:open={tplOpen}>
     <summary class="eng-summary">
-      <ChevronRight size={14} class="eng-chevron" aria-hidden="true" />
+      <ChevronRight class="ico-sm eng-chevron" aria-hidden="true" />
       <span class="eng-title">Mode template</span>
       <Badge tone={encoder.useTemplate ? "on" : "muted"}>{encoder.useTemplate ? "Actif" : "Inactif"}</Badge>
     </summary>
@@ -309,7 +309,7 @@
                   onpointerdown={(e) => startDrag(e, i)}
                   onkeydown={(e) => onTokKey(e, i)}
                 >
-                  <GripVertical class="w-3 h-3" />
+                  <GripVertical class="ico-sm" />
                   <span class="te-tok-text">{t.text}</span>
                 </button>
                 <button
@@ -322,7 +322,7 @@
                   {#if pure}
                     <span class="te-dot"></span>
                   {:else}
-                    <X class="w-3 h-3" />
+                    <X class="ico-sm" />
                   {/if}
                 </button>
               </div>
@@ -361,12 +361,12 @@
                   onblur={() => { if (!newBlock.trim()) addingBlock = false; }}
                 />
                 <Button size="sm" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce bloc">
-                  <Plus class="w-3 h-3" />
+                  <Plus class="ico" />
                 </Button>
               </span>
             {:else}
               <button type="button" class="te-tok te-tok--add" onclick={openAddBlock}>
-                <Plus class="w-3 h-3" />
+                <Plus class="ico-sm" />
                 <span class="te-tok-text">Texte libre</span>
               </button>
             {/if}
@@ -420,7 +420,7 @@
 {#snippet engineTags()}
   <details class="eng" bind:open={tagsOpen}>
     <summary class="eng-summary">
-      <ChevronRight size={14} class="eng-chevron" aria-hidden="true" />
+      <ChevronRight class="ico-sm eng-chevron" aria-hidden="true" />
       <span class="eng-title">Mode tags</span>
       <Badge tone={encoder.useTemplate ? "muted" : "on"}>{encoder.useTemplate ? "Inactif" : "Actif"}</Badge>
     </summary>

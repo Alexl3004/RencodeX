@@ -84,29 +84,29 @@
       {#if actions.retry.visible}
         <Button size="sm" variant="primary" disabled={!actions.retry.enabled} title={actions.retry.title}
           onclick={() => encoder.retryFailed([file.path])}>
-          <RotateCcw class="w-3 h-3" /> Réessayer
+          <RotateCcw class="ico" /> Réessayer
         </Button>
       {/if}
       {#if actions.openDestination.visible}
         <Button size="sm" variant="secondary" disabled={!actions.openDestination.path} title={actions.openDestination.title} onclick={reveal}>
-          <FolderOpen class="w-3 h-3" /> Ouvrir
+          <FolderOpen class="ico" /> Ouvrir
         </Button>
       {/if}
       {#if actions.copyPath.visible}
         <Button size="sm" variant="secondary" disabled={!actions.copyPath.path} title={actions.copyPath.title}
           onclick={() => copy("path", actions.copyPath.path)}>
-          {#if copied === "path"}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Chemin{/if}
+          {#if copied === "path"}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Chemin{/if}
         </Button>
       {/if}
       {#if view.failure && view.failure.lines.length > 0}
         <Button size="sm" variant="secondary" title="Copier les dernières lignes ffmpeg" onclick={() => copy("log", view.failure?.copyText ?? null)}>
-          {#if copied === "log"}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Journal{/if}
+          {#if copied === "log"}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Journal{/if}
         </Button>
       {/if}
       {#if actions.advanced.visible}
         <Button size="sm" variant="ghost" title="Ouvrir l'onglet Vérification : critères détaillés, ré-encodage ciblé, action sur la source"
           onclick={() => inspector.setActiveTab("verification")}>
-          <ShieldCheck class="w-3 h-3" /> Vérification
+          <ShieldCheck class="ico" /> Vérification
         </Button>
       {/if}
     </div>

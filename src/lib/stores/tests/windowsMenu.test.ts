@@ -33,13 +33,13 @@ describe("menuRows", () => {
     ]);
   });
 
-  it("Paramètres : Affichage, Notifications, Bibliothèque, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée", () => {
+  it("Paramètres : Apparence, Notifications, FFmpeg, Bibliothèque, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée", () => {
     const rows = rowsOf("settings");
-    expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "library", "detection", "opensubtitles", "discord", "backups"]);
+    expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "ffmpeg", "library", "detection", "opensubtitles", "discord", "backups"]);
     expect(rows[0]).toMatchObject({ kind: "submenu", sub: "display" });
     expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
     expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
-      .toEqual(["settings-ffmpeg", "settings-shortcuts"]);
+      .toEqual(["settings-shortcuts"]);
   });
 
   it("Fichier : « Dossiers et chemins » est portée par le sous-menu « Dossier de sortie »", () => {
@@ -57,10 +57,10 @@ describe("menuRows", () => {
     ]);
   });
 
-  it("Nommage : Modèle, Format, Team et Aperçu sont des sous-menus ; Team et Format partagent la même fenêtre", () => {
+  it("Nommage : Modèle, Tags de langue, Format, Team et Aperçu sont des sous-menus ; Team et Format partagent la même fenêtre", () => {
     const rows = rowsOf("renaming");
     expect(rows.map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
-      ["submenu", "naming-template"], ["entry", "renaming-langtags"], ["submenu", "naming-format"],
+      ["submenu", "naming-template"], ["submenu", "naming-langtags"], ["submenu", "naming-format"],
       ["submenu", "naming-team"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
     ]);
     const teamRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-team")!;

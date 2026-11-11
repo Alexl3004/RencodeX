@@ -57,7 +57,7 @@
   import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
-  import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages, Volume2, Captions } from "@lucide/svelte";
+  import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
 
   type Props = {
@@ -67,7 +67,8 @@
     /** Prêt mais déjà dans la file (après le fichier en cours). */
     isPending: boolean;
     isFocused: boolean;
-    isDragOver: boolean;
+    /** Ligne survolée pendant un réordonnancement : bord où la ligne déplacée viendra se poser (trait d'insertion). */
+    dropEdge: "before" | "after" | null;
     isBeingDragged: boolean;
     /** Aucun tri de colonne actif → le réordonnancement est possible. */
     reorderable: boolean;
@@ -82,7 +83,7 @@
     oncancelrename: () => void;
   };
   let {
-    file, isCurrentEncoding, isPending, isFocused, isDragOver, isBeingDragged,
+    file, isCurrentEncoding, isPending, isFocused, dropEdge, isBeingDragged,
     reorderable, editing,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
@@ -255,7 +256,7 @@
       {copyWarn?.tint ? 'is-copy-warn' : ''}
       {isFocused ? 'is-focused' : ''}
       {canDrag ? 'is-draggable' : ''}
-      {isDragOver ? 'is-drag-over' : ''}
+      {dropEdge === 'before' ? 'is-drop-before' : dropEdge === 'after' ? 'is-drop-after' : ''}
       {isBeingDragged ? 'is-being-dragged' : ''}"
     role="option"
     aria-selected={isSelected}
@@ -329,7 +330,6 @@
       </span>
 
       <span class="frow-lang">
-        <Volume2 class="lang-icon" aria-hidden="true" />
         {#if file.status === "analysing"}
           <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
         {:else}
@@ -338,7 +338,6 @@
       </span>
 
       <span class="frow-lang frow-lang--subs">
-        <Captions class="lang-icon" aria-hidden="true" />
         {#if file.status === "analysing"}
           <Loader variant="dots" size={24} speed={1.2} color="var(--color-accent)" />
         {:else}
@@ -376,7 +375,7 @@
             aria-label={shownSignal.label + " — " + shownSignal.message.split("\n")[0]}
             title={signalTip}
           >
-            <SignalIcon class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
+            <SignalIcon class="ico-sm status-glyph shrink-0" aria-hidden="true" />
             <span class="status-signal-label" aria-hidden="true">{shownSignal.label}</span>
           </span>
         {:else if file.status === "done" && file.result}
@@ -451,7 +450,7 @@
     max-height: var(--frow-h);
     padding: 0 var(--sp-5) 0 var(--sp-5);
     overflow: hidden;
-    border-left: 3px solid var(--frow-bar);
+    border-left: 2px solid var(--frow-bar);  /* même largeur que --sh-row-bar */
     border-bottom: 1px solid var(--row-line);
     background-image:
       linear-gradient(var(--frow-state), var(--frow-state)),
@@ -463,6 +462,9 @@
   /* ── États (priorité croissante : survol < en cours < sélection < focus < alerte copie pour le liseré) ── */
   .frow.is-clickable:hover { --frow-state: var(--row-hover); }
   .frow.is-sel-mode:hover { --frow-state: var(--row-hover); }
+  /* Appui (avant le clic qui sélectionne) : un cran au-dessus du survol. Sans effet sur une ligne déjà sélectionnée. */
+  .frow.is-clickable:active:not(.is-selected, .is-focused),
+  .frow.is-sel-mode:active:not(.is-selected, .is-focused) { --frow-state: var(--row-pressed); }
   .frow.is-encoding { --frow-base: var(--row-selected); --frow-bar: var(--color-accent); }
   .frow.is-selected { --frow-state: var(--row-selected); --frow-bar: var(--color-accent); }
   .frow.is-focused { --frow-state: var(--row-selected); --frow-bar: var(--color-accent); }
@@ -479,15 +481,19 @@
 
   /* ── Réordonnancement (pointer events, pas de drag&drop natif) ── */
   .frow.is-draggable { touch-action: none; }
-  .frow.is-drag-over { outline: 2px dashed var(--color-accent); outline-offset: -2px; }
-  .frow.is-being-dragged { opacity: 0.5; }
+  /* Trait d'insertion de 2 px (Explorateur, VS Code) sur le bord où la ligne déplacée viendra se poser, au lieu d'un
+     contour en pointillés sur la ligne cible. Ombre intérieure : aucun décalage de mise en page. */
+  .frow.is-drop-before { box-shadow: var(--sh-drop-before); }
+  .frow.is-drop-after { box-shadow: var(--sh-drop-after); }
+  /* Ligne déplacée : reste lisible (pas de fondu), marquée comme la sélection. */
+  .frow.is-being-dragged { --frow-state: var(--row-selected); }
 
   /* ── Gauche : nom + méta ── */
   .frow-main { grid-area: main; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
   .frow-name-line { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; }
   .frow-name-line > span.truncate { flex: 0 1 auto; min-width: 0; }
   .file-name { color: var(--color-text); font-size: var(--fs-md); }
-  .ep { font-weight: 700; }
+  .ep { font-weight: 600; }
   .frow-sub {
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -528,7 +534,6 @@
   .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
   .frow-size { min-width: var(--col-size); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
-  .frow-lang :global(.lang-icon) { width: 12px; height: 12px; flex: none; color: var(--color-subtext2); }
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext); }
   /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
@@ -536,7 +541,8 @@
   .frow :global(.status-chip--muted), .frow :global(.badge--muted) { color: var(--color-subtext); }
   /* Taille d'un fichier terminé : sortie en évidence, source barrée dessous. */
   .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
-  .size-to { color: var(--color-success); font-weight: 600; font-size: var(--fs-md); }
+  /* Taille de sortie en texte normal : le gain (vert) est déjà dit par la colonne État, une seule fois. */
+  .size-to { color: var(--color-text); font-size: var(--fs-md); }
   .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
 
   /* ── Mode « une ligne » (Paramètres › Apparence › Lignes de la liste) : 32 px, le nom seul. La hauteur vient de

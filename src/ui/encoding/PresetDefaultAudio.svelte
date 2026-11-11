@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Button, Field, Note, Segmented, Select, SettingGroup, SettingRow, Switch } from "#components/base";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "#lib/stores/naming";
   import {
@@ -246,19 +246,18 @@
                 draggable="true"
                 ondragstart={() => (dragFrom = i)}
                 ondragend={() => { dragFrom = null; dragOver = null; }}
-              ><GripVertical class="w-3.5 h-3.5" /></span>
+              ><GripVertical class="ico-sm" /></span>
 
               <span class="rank">{i + 1}</span>
 
               <Switch checked={rule.enabled} label="Activer la règle" onchange={() => toggleRule(i)} />
 
               <span class="word">Si</span>
-              <select class="ctl-input ctl-input--sm sel" value={rule.when.kind ?? ""}
+              <Select size="sm" value={rule.when.kind ?? ""}
                 aria-label="Type de contenu"
-                onchange={(e) => setWhen(i, "kind", e.currentTarget.value as DefaultAudioWhen["kind"] | "")}>
-                <option value="">tout fichier</option>
-                {#each MEDIA_KINDS as k (k)}<option value={k}>{MEDIA_KIND_LABELS[k]}</option>{/each}
-              </select>
+                onchange={(v) => setWhen(i, "kind", v as DefaultAudioWhen["kind"] | "")}
+                options={[{ value: "", label: "tout fichier" }, ...MEDIA_KINDS.map((k) => ({ value: k as string, label: MEDIA_KIND_LABELS[k] }))]}
+              />
 
               {#each extras as c}
                 <button type="button" class="chip-tag" onclick={() => toggleOpen(rule.id)}
@@ -267,19 +266,16 @@
 
               <span class="arrow" aria-hidden="true">→</span>
 
-              <select
-                class="ctl-input ctl-input--sm sel"
+              <Select
+                size="sm"
                 value={rule.pick.lang}
-                onchange={(e) => setPickLang(i, e.currentTarget.value)}
+                onchange={(v) => setPickLang(i, v)}
                 aria-label="Langue de la piste par défaut"
-              >
-                {#each langOrder as code (code)}
-                  <option value={code}>{langLabel(code)}</option>
-                {/each}
-                {#if !langOrder.includes(rule.pick.lang)}
-                  <option value={rule.pick.lang}>{rule.pick.lang.toUpperCase()}</option>
-                {/if}
-              </select>
+                options={[
+                  ...langOrder.map((code) => ({ value: code, label: langLabel(code) })),
+                  ...(langOrder.includes(rule.pick.lang) ? [] : [{ value: rule.pick.lang, label: rule.pick.lang.toUpperCase() }]),
+                ]}
+              />
               {#if rule.pick.region}<span class="chip-tag">{rule.pick.region}</span>{/if}
 
               <span class="rule-actions">
@@ -288,15 +284,15 @@
                 {/if}
                 <Button variant="ghost" size="sm" onclick={() => toggleOpen(rule.id)}
                   aria-expanded={openRules.has(rule.id)} aria-label="Conditions avancées" title="Conditions avancées">
-                  <SlidersHorizontal class="w-3.5 h-3.5" />
+                  <SlidersHorizontal class="ico" />
                 </Button>
                 <Button variant="ghost" size="sm" class="rule-move" disabled={i === 0} onclick={() => moveRule(i, i - 1)}
-                  aria-label="Monter" title="Monter"><ChevronUp class="w-3.5 h-3.5" /></Button>
+                  aria-label="Monter" title="Monter"><ChevronUp class="ico" /></Button>
                 <Button variant="ghost" size="sm" class="rule-move" disabled={i === audioRules.rules.length - 1}
                   onclick={() => moveRule(i, i + 1)} aria-label="Descendre" title="Descendre">
-                  <ChevronDown class="w-3.5 h-3.5" /></Button>
+                  <ChevronDown class="ico" /></Button>
                 <Button variant="ghost" size="sm" onclick={() => removeRule(i)}
-                  aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="w-3.5 h-3.5" /></Button>
+                  aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="ico" /></Button>
               </span>
             </div>
 
@@ -304,20 +300,17 @@
               <div class="rule-edit">
                 <label class="field">
                   <span>Nombre d'audios</span>
-                  <select class="ctl-input sel" value={rule.when.audioCount ?? ""}
-                    onchange={(e) => setWhen(i, "audioCount", e.currentTarget.value as "one" | "many" | "")}>
-                    <option value="">Indifférent</option>
-                    <option value="one">Un seul</option>
-                    <option value="many">Plusieurs</option>
-                  </select>
+                  <Select size="sm" value={rule.when.audioCount ?? ""}
+                    onchange={(v) => setWhen(i, "audioCount", v as "one" | "many" | "")}
+                    options={[{ value: "", label: "Indifférent" }, { value: "one", label: "Un seul" }, { value: "many", label: "Plusieurs" }]}
+                  />
                 </label>
                 <label class="field">
                   <span>Région de la piste visée</span>
-                  <select class="ctl-input sel" value={rule.pick.region ?? ""}
-                    onchange={(e) => setPickRegion(i, e.currentTarget.value)}>
-                    <option value="">Toutes</option>
-                    {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
-                  </select>
+                  <Select size="sm" value={rule.pick.region ?? ""}
+                    onchange={(v) => setPickRegion(i, v)}
+                    options={[{ value: "", label: "Toutes" }, ...REGIONS.map((r) => ({ value: r as string, label: r }))]}
+                  />
                 </label>
                 <label class="field">
                   <span>Audio contenant</span>
@@ -337,13 +330,10 @@
                 </label>
                 <label class="field">
                   <span>Nombre de sous-titres</span>
-                  <select class="ctl-input sel" value={rule.when.subsCount ?? ""}
-                    onchange={(e) => setWhen(i, "subsCount", e.currentTarget.value as "none" | "one" | "many" | "")}>
-                    <option value="">Indifférent</option>
-                    <option value="none">Aucun</option>
-                    <option value="one">Un seul</option>
-                    <option value="many">Plusieurs</option>
-                  </select>
+                  <Select size="sm" value={rule.when.subsCount ?? ""}
+                    onchange={(v) => setWhen(i, "subsCount", v as "none" | "one" | "many" | "")}
+                    options={[{ value: "", label: "Indifférent" }, { value: "none", label: "Aucun" }, { value: "one", label: "Un seul" }, { value: "many", label: "Plusieurs" }]}
+                  />
                 </label>
               </div>
             {/if}
@@ -351,7 +341,7 @@
         {/each}
       </ol>
       <div class="add">
-        <Button variant="primary" onclick={addRule}><Plus class="w-3 h-3" /> Ajouter une règle</Button>
+        <Button variant="primary" onclick={addRule}><Plus class="ico" /> Ajouter une règle</Button>
         <span class="muted">{audioRules.rules.length} règle{audioRules.rules.length > 1 ? "s" : ""}</span>
       </div>
     </SettingGroup>
@@ -372,7 +362,7 @@
     <SettingGroup title="Démarrage rapide" description="Remplace la liste de règles par un jeu prêt à l'emploi.">
       <SettingRow title="Jeux de règles prêts à l'emploi" description="{QUICK.length} propositions.">
         <Button variant="secondary" size="sm" aria-expanded={quickOpen} onclick={() => (quickOpen = !quickOpen)}>
-          <ChevronDown size={13} class={quickOpen ? "" : "chev--closed"} /> {quickOpen ? "Masquer" : "Afficher"}
+          <ChevronDown class={quickOpen ? "ico-sm" : "ico-sm chev--closed"} /> {quickOpen ? "Masquer" : "Afficher"}
         </Button>
       </SettingRow>
       {#if quickOpen}
@@ -387,7 +377,7 @@
     <!-- 2 · Aperçu -->
     <SettingGroup title="Aperçu en direct" description="Simulez des pistes pour voir laquelle serait choisie." padded>
       <Button variant="secondary" size="sm" aria-expanded={previewOpen} onclick={() => (previewOpen = !previewOpen)}>
-        <ChevronDown size={13} class={previewOpen ? "" : "chev--closed"} /> {previewOpen ? "Masquer l'aperçu" : "Afficher l'aperçu"}
+        <ChevronDown class={previewOpen ? "ico-sm" : "ico-sm chev--closed"} /> {previewOpen ? "Masquer l'aperçu" : "Afficher l'aperçu"}
       </Button>
       {#if previewOpen}
       <div class="chip-row">
@@ -420,13 +410,9 @@
           {@const chosen = pvChoice.index === i}
           <li class="track" class:track--chosen={chosen}>
             <span class="track-idx">{i + 1}</span>
-            <select class="ctl-input ctl-input--sm sel" bind:value={a.lang} aria-label="Langue">
-              {#each langOrder as code (code)}<option value={code}>{langLabel(code)}</option>{/each}
-            </select>
-            <select class="ctl-input ctl-input--sm sel" bind:value={a.region} aria-label="Région">
-              <option value="">Région —</option>
-              {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
-            </select>
+            <Select size="sm" bind:value={a.lang} aria-label="Langue" options={langOrder.map((code) => ({ value: code, label: langLabel(code) }))} />
+            <Select size="sm" bind:value={a.region} aria-label="Région"
+              options={[{ value: "", label: "Région —" }, ...REGIONS.map((r) => ({ value: r as string, label: r }))]} />
             <button type="button" class="chip" class:chip--on={a.commentary}
               aria-pressed={a.commentary} title="Piste de commentaire / audiodescription"
               onclick={() => (a.commentary = !a.commentary)}>Commentaire</button>
@@ -436,7 +422,7 @@
             {#if pvAudio.length > 1}
               <Button variant="ghost" size="sm" aria-label="Retirer la piste" title="Retirer la piste"
                 onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}>
-                <Trash2 class="w-3 h-3" />
+                <Trash2 class="ico" />
               </Button>
             {/if}
           </li>
@@ -446,7 +432,7 @@
         <Button variant="secondary" size="sm"
           onclick={() => (pvAudio = [...pvAudio, { lang: "eng", region: "", commentary: false }])}
         >
-          <Plus class="w-3 h-3" /> Ajouter une piste
+          <Plus class="ico" /> Ajouter une piste
         </Button>
       </div>
 
@@ -490,7 +476,6 @@
   }
   .chip:hover { border-color: var(--color-subtext2); color: var(--color-text); }
   .chip--on { border-color: var(--color-subtext2); background: var(--color-muted); color: var(--color-text); }
-  .sel {color-scheme: dark; }
 
   /* Aperçu */
   .pv-grid { display: grid; grid-template-columns: 84px 1fr; gap: 8px 10px; align-items: center; margin: var(--sp-5) 0 var(--sp-4); }

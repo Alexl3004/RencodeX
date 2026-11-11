@@ -32,7 +32,7 @@
     min-height: 28px;
     padding: 0 10px;
     border-color: transparent;
-    border-radius: var(--r-card);
+    border-radius: var(--r-ctl);
     font-size: var(--fs-sm);
     color: var(--color-accent);
     background: var(--color-field);

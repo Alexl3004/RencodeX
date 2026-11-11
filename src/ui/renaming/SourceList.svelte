@@ -237,6 +237,6 @@
     background: transparent;
     color: var(--color-subtext);
   }
-  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
+  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: var(--hover-veil); }
   .chip-remove:disabled { opacity: 0.4; cursor: default; }
 </style>

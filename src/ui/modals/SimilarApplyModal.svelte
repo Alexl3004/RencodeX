@@ -15,7 +15,7 @@
     CHAPTER_COPY_MODES, CHAPTER_COPY_MODE_HINTS, CHAPTER_COPY_MODE_LABELS,
     DEFAULT_CHAPTER_COPY_MODE, type ChapterCopyMode,
   } from "#lib/stores/encoding/chapterEdits";
-  import { Button, Modal } from "#components/base";
+  import { Button, Modal, Select } from "#components/base";
   import { CopyCheck, TriangleAlert } from "@lucide/svelte";
 
   type Props = {
@@ -121,7 +121,7 @@
 
   <!-- Ce qui sera recopié -->
   <div class="box">
-    <span class="box-title">Sera recopié depuis ce fichier</span>
+    <span class="section-title">Sera recopié depuis ce fichier</span>
     <ul>
       {#each labels as l (l)}<li>{l}</li>{/each}
     </ul>
@@ -136,11 +136,8 @@
       {#if copyChapters}
         <label class="opt opt--mode">
           <span class="opt-label">Replacer les chapitres</span>
-          <select bind:value={chapterMode} title={CHAPTER_COPY_MODE_HINTS[chapterMode]}>
-            {#each CHAPTER_COPY_MODES as m (m)}
-              <option value={m}>{CHAPTER_COPY_MODE_LABELS[m]}</option>
-            {/each}
-          </select>
+          <Select size="sm" class="min-w-0 flex-1" bind:value={chapterMode} title={CHAPTER_COPY_MODE_HINTS[chapterMode]}
+            options={CHAPTER_COPY_MODES.map((m) => ({ value: m, label: CHAPTER_COPY_MODE_LABELS[m] }))} />
         </label>
         <p class="muted opt-hint">{CHAPTER_COPY_MODE_HINTS[chapterMode]}</p>
       {/if}
@@ -149,7 +146,7 @@
 
   {#if overwriteCount > 0}
     <div class="warn" role="status">
-      <TriangleAlert class="w-3 h-3 shrink-0" />
+      <TriangleAlert class="ico-sm shrink-0" />
       <span>
         {overwriteCount === 1 ? "1 fichier a déjà ses propres corrections" : `${overwriteCount} fichiers ont déjà leurs propres corrections`}
         sur ces catégories : elles seront remplacées (annulable).
@@ -160,11 +157,10 @@
   <!-- Fichiers concernés -->
   {#if plan.targets.length > 0}
     <div class="list-head">
-      <span class="box-title">Fichiers concernés</span>
+      <span class="section-title">Fichiers concernés</span>
       <span class="list-tools">
-        <button type="button" class="link" onclick={selectAll} disabled={unchecked.size === 0}>Tous</button>
-        <span aria-hidden="true">·</span>
-        <button type="button" class="link" onclick={selectNone} disabled={selected.length === 0}>Aucun</button>
+        <Button variant="ghost" size="sm" onclick={selectAll} disabled={unchecked.size === 0}>Tous</Button>
+        <Button variant="ghost" size="sm" onclick={selectNone} disabled={selected.length === 0}>Aucun</Button>
       </span>
     </div>
     <ul class="files" aria-label="Fichiers concernés">
@@ -221,103 +217,47 @@
         disabled={!canConfirm}
         title={canConfirm ? "Appliquer (Ctrl+Entrée)" : disabledReason}
       >
-        <CopyCheck class="w-3 h-3" /> Appliquer{selected.length > 0 ? ` à ${filesLabel(selected.length)}` : ""}
+        <CopyCheck class="ico" /> Appliquer{selected.length > 0 ? ` à ${filesLabel(selected.length)}` : ""}
       </Button>
     </div>
   {/snippet}
 </Modal>
 
 <style>
-  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-
-  .headline strong { font-size: var(--fs-sm, var(--fs-xs)); }
-
+  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
+  .headline strong { font-size: var(--fs-sm); font-weight: 600; }
   .skipped { color: var(--color-subtext); }
 
-  .box {
-    padding: 6px 8px; border-radius: var(--radius-sm);
-    background: var(--color-surface); border: 1px solid var(--color-border);
-  }
-
-  .box-title { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-subtext); }
-
-  .box ul { margin: 3px 0 0; padding-left: 16px; line-height: 1.5; }
-
-  .opt { display: flex; align-items: center; gap: 8px; }
-
+  /* Blocs d'information : un titre de section et du texte, sans cadre. */
+  .box { padding: 0; }
+  .box ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-6); line-height: 1.5; }
+  .opt { display: flex; align-items: center; gap: var(--sp-4); }
   .opt input[type="checkbox"] { accent-color: var(--color-accent); flex-shrink: 0; }
-
-  .opt--mode { margin-top: 5px; }
-
+  .opt--mode { margin-top: var(--sp-3); }
   .opt-label { color: var(--color-subtext); white-space: nowrap; }
+  .opt-hint { margin-top: var(--sp-2); line-height: 1.4; }
 
-  .opt select {
-    flex: 1; min-width: 0; font: inherit; padding: 2px 4px; border-radius: var(--radius-xs);
-    background: var(--color-layer-2); color: var(--color-text); border: 1px solid var(--color-border);
-  }
-
-  .opt-hint { margin-top: 4px; line-height: 1.4; }
-
-  .warn {
-    display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px;
-    border-radius: var(--radius-sm); line-height: 1.4;
-    color: var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
-  }
+  /* Alerte : texte de couleur d'alerte, sans cadre ni fond teinté. */
+  .warn { display: flex; align-items: flex-start; gap: var(--sp-3); line-height: 1.4; color: var(--color-warning); }
 
   .list-head { display: flex; align-items: center; justify-content: space-between; }
+  .list-tools { display: inline-flex; align-items: center; gap: var(--sp-1); }
 
-  .list-tools { display: inline-flex; align-items: center; gap: 4px; color: var(--color-subtext); }
-
-  .link {
-    background: none; border: none; padding: 0;
-    font: inherit; font-size: var(--fs-2xs); color: var(--color-accent);
-  }
-
-  .link:disabled { opacity: 0.4; cursor: default; }
-
-  .link:hover:not(:disabled) { text-decoration: underline; }
-
-  .files {
-    list-style: none; margin: 0; padding: 0;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    min-height: 60px; overflow: auto; flex: 1;
-  }
-
-  .row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; }
-
-  .row:hover { background: var(--color-layer-1); }
-
+  .files { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); min-height: 60px; overflow: auto; flex: 1; }
+  .row { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
+  .row:hover { background: var(--hover-veil); }
   .row input { accent-color: var(--color-accent); flex-shrink: 0; }
-
   .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* « Écrase » : mention de couleur d'alerte, sans cadre. */
+  .over { flex-shrink: 0; font-size: var(--fs-xs); color: var(--color-warning); }
 
-  .over {
-    flex-shrink: 0; font-size: var(--fs-2xs); padding: 0 5px; border-radius: var(--radius-xs);
-    color: var(--color-warning);
-    border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
-  }
-
-  .state-msg { color: var(--color-subtext); opacity: 0.8; text-align: center; padding: 12px 0; margin: 0; }
-
+  .state-msg { color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; margin: 0; }
   .muted { color: var(--color-subtext); margin: 0; }
-
   .ignored { color: var(--color-subtext); }
-
-
-  .ign-group { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 0 12px; }
-
+  .ign-group { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-2) 0 0 var(--sp-5); }
   .ign-reason { font-weight: 600; color: var(--color-text); }
-
   .ign-names { word-break: break-all; line-height: 1.4; }
-
-  .hint {
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext);
-    opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-
-  .hint--warn { color: var(--color-warning); opacity: 1; }
-
-  .actions-right { display: flex; align-items: center; gap: 6px; }
+  .hint { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hint--warn { color: var(--color-warning); }
+  .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
 </style>

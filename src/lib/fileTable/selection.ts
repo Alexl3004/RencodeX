@@ -93,7 +93,7 @@ export interface NavTarget { closest(selector: string): unknown }
 // `[role="listbox"]` est traité à part (voir FILE_LIST) : la liste de fichiers EST un listbox, mais c'est elle
 // qui possède ces touches via FileTable.
 const OWN_KEYS_WIDGETS =
-  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="menu"], ' +
+  'input, textarea, select, [role="combobox"], [contenteditable="true"], [contenteditable=""], [role="menu"], ' +
   '[role="radiogroup"], [role="slider"], [role="tablist"], [role="dialog"], dialog';
 const ANY_LISTBOX = '[role="listbox"]';
 /** Attribut posé sur le conteneur role="listbox" de la liste de fichiers (FileTable). */

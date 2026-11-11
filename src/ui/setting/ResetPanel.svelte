@@ -65,7 +65,7 @@
   description="Choisissez ce qui doit revenir aux valeurs d'origine. Le reste de la configuration n'est pas touché."
 >
   <Button variant="secondary" aria-expanded={open} aria-controls="reset-parts-body" onclick={() => (open = !open)}>
-    {#if open}<ChevronDown class="w-3.5 h-3.5 shrink-0" />{:else}<ChevronRight class="w-3.5 h-3.5 shrink-0" />{/if}
+    {#if open}<ChevronDown class="ico shrink-0" />{:else}<ChevronRight class="ico shrink-0" />{/if}
     {open ? "Masquer" : "Choisir…"}
   </Button>
 </SettingRow>
@@ -86,7 +86,7 @@
     <Button variant="ghost" size="sm" onclick={() => setAll(true)}>Tout cocher</Button>
     <Button variant="ghost" size="sm" onclick={() => setAll(false)}>Tout décocher</Button>
     <Button variant={confirm ? "danger" : "default"} onclick={run} disabled={count === 0 || locked}>
-      <RotateCcw class="w-3.5 h-3.5 shrink-0" />
+      <RotateCcw class="ico shrink-0" />
       {#if busy}
         Réinitialisation…
       {:else if confirm}

@@ -121,13 +121,13 @@
               title={p.builtin ? "Profil intégré" : "Profil personnalisé"}
               onclick={() => encoder.applyAudioPreset(p.id)}
             >
-              {#if activeAudioPresetId === p.id}<Check size={12} />{/if}{p.label}
+              {#if activeAudioPresetId === p.id}<Check class="ico-sm" />{/if}{p.label}
             </button>
             {#if !p.builtin}
               <button type="button" class="pitem-act" aria-label="Renommer {p.label}" title="Renommer"
-                onclick={() => { editingId = p.id; editingLabel = p.label; }}><Pencil size={11} /></button>
+                onclick={() => { editingId = p.id; editingLabel = p.label; }}><Pencil class="ico-sm" /></button>
               <button type="button" class="pitem-act pitem-act--del" aria-label="Supprimer {p.label}" title="Supprimer"
-                onclick={() => encoder.deleteAudioPreset(p.id)}><X size={11} /></button>
+                onclick={() => encoder.deleteAudioPreset(p.id)}><X class="ico-sm" /></button>
             {/if}
           </span>
         {/if}
@@ -171,7 +171,7 @@
       {#snippet foot()}
         {#if presentList.length > 0}
           <Button variant="secondary" size="sm" aria-expanded={showOthers} onclick={() => (othersOpen = !othersOpen)}>
-            <ChevronDown size={13} class={showOthers ? "" : "chev--closed"} />
+            <ChevronDown class={showOthers ? "ico-sm" : "ico-sm chev--closed"} />
             {showOthers ? "Masquer" : "Afficher"} les autres codecs ({otherList.length})
           </Button>
         {/if}

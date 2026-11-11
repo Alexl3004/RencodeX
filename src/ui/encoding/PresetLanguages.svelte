@@ -43,7 +43,7 @@
 </script>
 
   <div class="search">
-    <Search size={13} class="search-ico" aria-hidden="true" />
+    <Search class="ico-sm search-ico" aria-hidden="true" />
     <Field class="w-full"
       bind:value={query}
       placeholder="Filtrer les langues…"
@@ -51,7 +51,7 @@
       onkeydown={(e) => { if (e.key === "Escape") query = ""; }}
     />
     {#if query}
-      <button type="button" class="search-clear" aria-label="Effacer le filtre" onclick={() => (query = "")}><X size={12} /></button>
+      <button type="button" class="search-clear" aria-label="Effacer le filtre" onclick={() => (query = "")}><X class="ico-sm" /></button>
     {/if}
   </div>
 
@@ -60,7 +60,7 @@
     <SettingGroup title={col.title} description={col.sub} padded>
       <div class="col-head">
         <span class="col-title">
-          {#if col.kind === "audio"}<Volume2 size={14} aria-hidden="true" />{:else}<Subtitles size={14} aria-hidden="true" />{/if}
+          {#if col.kind === "audio"}<Volume2 class="ico-sm" aria-hidden="true" />{:else}<Subtitles class="ico-sm" aria-hidden="true" />{/if}
           <Badge tone="muted" pill>{sel.length}/{langOrder.length}</Badge>
         </span>
         <span class="col-actions">
@@ -77,7 +77,7 @@
             {@const on = sel.includes(code)}
             <li>
               <button type="button" class="chip" class:chip--on={on} aria-pressed={on} onclick={() => toggle(col.kind, code)}>
-                {#if on}<Check size={12} aria-hidden="true" />{/if}
+                {#if on}<Check class="ico-sm" aria-hidden="true" />{/if}
                 <span class="chip-name">{langLabel(code)}</span>
                 <span class="chip-code">{code}</span>
               </button>

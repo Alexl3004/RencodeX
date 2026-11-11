@@ -7,10 +7,11 @@
 // lecture seule + « Modèle du nom… ». Format : radios Titre / Résolution / Séparateur / Année + « Format, qualité et
 // team… ». Team : team courante en lecture seule, « Aucune team », dernières utilisées + « Nom de la team… ».
 // Aperçu : copier le(s) nom(s) généré(s) du fichier sélectionné, régénérer les noms + « Aperçu des noms générés… ».
-// Dans ces sous-menus, un choix ne ferme pas le menu (comme « Affichage ▸ »).
+// Tags de langue : une case par règle (activer / désactiver sans ouvrir l'éditeur) + « Tags de langue… ».
+// Dans ces sous-menus, un choix ne ferme pas le menu (comme « Apparence ▸ »).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MediaKind, ResolutionCase, TagSeparator, TitleCaseMode, YearFormat } from "../types";
+import type { LangTagWhen, MediaKind, ResolutionCase, TagSeparator, TitleCaseMode, YearFormat } from "../types";
 import { buildRadios, type RadioChoice, type RadioRow } from "./radioMenuModel";
 
 // ─── Format ▸ ────────────────────────────────────────────────────────────────
@@ -200,5 +201,49 @@ export function buildPreviewMenu(i: PreviewInput): PreviewMenuModel {
       disabled: i.regenerableCount === 0,
     },
     manageLabel: PREVIEW_MANAGE_LABEL,
+  };
+}
+
+// ─── Tags de langue ▸ ────────────────────────────────────────────────────────
+
+export interface LangTagRuleLite {
+  id: string;
+  enabled: boolean;
+  when: LangTagWhen;
+  tag: string;
+}
+
+export interface LangTagsMenuModel {
+  /** Une case par règle, dans l'ordre d'évaluation (la première qui correspond gagne). */
+  toggles: { id: string; label: string; checked: boolean }[];
+  /** Aucune règle : ligne d'information à la place des cases. */
+  emptyLine: string | null;
+  manageLabel: string;
+  /** Valeur à droite de « Tags de langue ▸ » : « 3/5 actives ». */
+  value: string;
+}
+
+/** Condition d'une règle en clair, courte : « audio fre-CA · 1 audio · ST eng ». Sans condition : « toujours ». */
+export function describeLangTagWhen(w: LangTagWhen): string {
+  const parts: string[] = [];
+  if (w.audioLang) parts.push(`audio ${w.audioLang}${w.audioRegion ? `-${w.audioRegion}` : ""}`);
+  else if (w.audioRegion) parts.push(`audio ${w.audioRegion}`);
+  if (w.audioCount) parts.push(w.audioCount === "one" ? "1 audio" : "multi-audio");
+  if (w.subsInclude?.length) parts.push(`ST ${w.subsInclude.join(", ")}`);
+  if (w.subsCount) parts.push(w.subsCount === "none" ? "sans ST" : w.subsCount === "one" ? "1 ST" : "plusieurs ST");
+  return parts.length ? parts.join(" · ") : "toujours";
+}
+
+export function buildLangTagsMenu(rules: readonly LangTagRuleLite[]): LangTagsMenuModel {
+  const active = rules.filter((r) => r.enabled).length;
+  return {
+    toggles: rules.map((r) => ({
+      id: r.id,
+      label: `${r.tag.trim() || "Sans tag"} — ${describeLangTagWhen(r.when)}`,
+      checked: r.enabled,
+    })),
+    emptyLine: rules.length === 0 ? "Aucune règle" : null,
+    manageLabel: "Tags de langue…",
+    value: rules.length === 0 ? "Aucune" : `${active}/${rules.length} active${active > 1 ? "s" : ""}`,
   };
 }

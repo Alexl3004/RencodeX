@@ -16,9 +16,9 @@
   aria-pressed={sidebar.collapsed}
 >
   {#if sidebar.collapsed}
-    <PanelLeftOpen size={14} aria-hidden="true" />
+    <PanelLeftOpen class="ico-sm" aria-hidden="true" />
   {:else}
-    <PanelLeftClose size={14} aria-hidden="true" />
+    <PanelLeftClose class="ico-sm" aria-hidden="true" />
   {/if}
 </button>
 

@@ -521,6 +521,7 @@ function createEncoder() {
     setGlobalCodecOverride:    filesStore.setGlobalCodecOverride,
     renameFile:                filesStore.renameFile,
     recomputeNames:            filesStore.recomputeNames,
+    previewNameFor:            filesStore.previewNameFor,
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),

@@ -71,9 +71,8 @@
     >
       <span class="flex w-full min-w-0 items-center gap-2 text-left">
         <ChevronDown
-          size={14}
           aria-hidden="true"
-          class={["shrink-0 text-subtext transition-transform", !expanded && "-rotate-90"]}
+          class={["ico-sm text-subtext transition-transform", !expanded && "-rotate-90"]}
         />
         <span class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-body" title={file.filename}>{file.filename}</span>
@@ -93,7 +92,7 @@
       aria-label={`Éditer ${file.filename}`}
       onclick={onEditFile}
     >
-      <Pencil size={14} aria-hidden="true" />{#if !compact}Éditer{/if}
+      <Pencil class="ico" aria-hidden="true" />{#if !compact}Éditer{/if}
     </Button>
   </div>
 

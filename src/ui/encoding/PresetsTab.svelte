@@ -352,7 +352,7 @@
             aria-checked={iconInput === null}
             title="Aucune icône"
             onclick={() => (iconInput = null)}
-          ><X size={13} aria-hidden="true" /></button>
+          ><X class="ico-sm" aria-hidden="true" /></button>
           {#each PRESET_ICONS as ic (ic.key)}
             {@const Ico = ic.component}
             <button
@@ -364,7 +364,7 @@
               aria-label={ic.label}
               title={ic.label}
               onclick={() => (iconInput = ic.key)}
-            ><Ico size={14} aria-hidden="true" /></button>
+            ><Ico class="ico-sm" aria-hidden="true" /></button>
           {/each}
         </div>
       </SettingRow>
@@ -592,7 +592,7 @@
         <div class="spacer"></div>
         <Button disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
         <Button variant="primary" disabled={!canSave} onclick={saveChanges}>
-          <Check size={13} /> Enregistrer les modifications
+          <Check class="ico" /> Enregistrer les modifications
         </Button>
       </div>
     {/if}

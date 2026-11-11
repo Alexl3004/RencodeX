@@ -64,7 +64,7 @@
             onclick={() => ongoto(i)}
           >
             <span class="wiz-dot" aria-hidden="true">
-              {#if done}<Check size={11} />{:else}{i + 1}{/if}
+              {#if done}<Check class="ico" />{:else}{i + 1}{/if}
             </span>
             <span class="wiz-label">{s.label}</span>
             {#if done}<span class="sr-only">(vue)</span>{/if}
@@ -84,7 +84,7 @@
 
   <div class="wiz-actions">
     <Button variant="secondary" disabled={!canGoPrev(wizard)} onclick={onprev}>
-      <ChevronLeft size={13} /> Précédent
+      <ChevronLeft class="ico" /> Précédent
     </Button>
     {#if oncancel}
       <Button variant="ghost" onclick={oncancel}>Annuler</Button>
@@ -93,11 +93,11 @@
     {#if !last && problem}<span class="wiz-hint" role="status">{problem}</span>{/if}
     {#if last}
       <Button variant="primary" disabled={!canFinish(wizard, draft)} title={finishBlocked ?? undefined} onclick={onfinish}>
-        <Check size={13} /> {finishLabel(wizard)}
+        <Check class="ico" /> {finishLabel(wizard)}
       </Button>
     {:else}
       <Button variant="primary" disabled={!canGoNext(wizard, draft)} onclick={onnext}>
-        Suivant <ChevronRight size={13} />
+        Suivant <ChevronRight class="ico" />
       </Button>
     {/if}
   </div>

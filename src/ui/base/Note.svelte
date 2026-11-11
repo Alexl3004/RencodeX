@@ -13,7 +13,7 @@
 </script>
 
 <p class={["note", tone === "warn" && "note--warn", cls]} role={tone === "warn" ? "alert" : "note"}>
-  {#if tone === "warn"}<TriangleAlert size={12} aria-hidden="true" />{:else}<Info size={12} aria-hidden="true" />{/if}
+  {#if tone === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else}<Info class="ico-sm" aria-hidden="true" />{/if}
   <span>{@render children?.()}</span>
 </p>
 

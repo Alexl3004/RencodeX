@@ -11,7 +11,7 @@
   · Inspecteur > 520 px (container query « inspector ») : Langue et Nom côte à côte ; Indicateurs pleine largeur dessous.
 -->
 <script lang="ts">
-  import { Badge, Button, Field, Switch } from "#components/base";
+  import { Badge, Button, Field, Select, Switch } from "#components/base";
   import { Captions, Film, Volume2 } from "@lucide/svelte";
   import { LANG_ORDER, langName } from "#lib/stores/naming";
   import {
@@ -50,10 +50,10 @@
   const langs = $derived(langOptions(LANG_ORDER, track.lang));
   let langError = $state("");
 
-  function commitLang(e: Event & { currentTarget: HTMLSelectElement }) {
-    const v = validateLang(e.currentTarget.value);
+  function commitLang(value: string) {
+    const v = validateLang(value);
     langError = v.valid ? "" : (v.message ?? "");
-    if (v.valid) onLangChange(normalizeLangInput(e.currentTarget.value));
+    if (v.valid) onLangChange(normalizeLangInput(value));
   }
 
   // ── Nom : `null` = pas de saisie en cours (on affiche le titre de la piste) ──
@@ -101,23 +101,20 @@
   </header>
 
   <div class="block">
-    <h4 class="bt">Identité</h4>
+    <h4 class="bt section-title">Identité</h4>
     {#if editors}
       <div class="grid2">
         <div class="f">
           <label class="fl" for={`piste-${track.index}-lang`}>Langue</label>
-          <select
+          <Select
             id={`piste-${track.index}-lang`}
-            class="ctl-input w-full"
+            class="w-full"
             title={`${langName(track.lang)} (${langCode(track.lang)})`}
-            aria-invalid={langError !== "" || undefined}
+            invalid={langError !== ""}
             value={langCode(track.lang)}
             onchange={commitLang}
-          >
-            {#each langs as code (code)}
-              <option value={code}>{langName(code)} ({code})</option>
-            {/each}
-          </select>
+            options={langs.map((code) => ({ value: code, label: `${langName(code)} (${code})` }))}
+          />
           {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
         </div>
         <div class="f">
@@ -146,7 +143,7 @@
     {@const isSub = track.kind === "subtitle"}
     {@const open = isSub ? onSyncSub : onSyncAudio}
     <div class="block">
-      <h4 class="bt">Synchronisation</h4>
+      <h4 class="bt section-title">Synchronisation</h4>
       <div class="sync">
         <div class="sync-val">
           <span class="fl">{isSub ? "Décalage du sous-titre" : "Décalage audio"}</span>
@@ -168,7 +165,7 @@
 
   {#if flags.length > 0}
     <div class="block">
-      <h4 class="bt" id={`piste-${track.index}-flags`}>Indicateurs</h4>
+      <h4 class="bt section-title" id={`piste-${track.index}-flags`}>Indicateurs</h4>
       <div class="tiles" role="group" aria-labelledby={`piste-${track.index}-flags`}>
         {#each flags as flag (flag)}
           {@const def = flagDef(flag)}
@@ -210,8 +207,7 @@
 
   .block { display: flex; flex-direction: column; gap: var(--sp-2); }
   .bt {
-    margin: 0; padding-bottom: 2px; font-size: var(--fs-2xs, var(--fs-xs)); font-weight: 600; letter-spacing: 0.02em;
-    color: var(--color-subtext2); border-bottom: 1px solid var(--row-line, var(--color-border));
+    padding-bottom: 2px; border-bottom: 1px solid var(--row-line, var(--color-border));
   }
   .fl { font-size: var(--fs-xs); color: var(--color-subtext); }
   .grid2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); }

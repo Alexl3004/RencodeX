@@ -124,10 +124,10 @@
 
 {#snippet block(e: CommandEntry)}
   {#if e.error}
-    <p class="flex items-start gap-1 text-meta text-danger"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.error}</p>
+    <p class="flex items-start gap-1 text-meta text-danger"><TriangleAlert class="ico-sm shrink-0" /> {e.error}</p>
   {:else}
     {#if e.warning}
-      <p class="mb-2 flex items-start gap-1 text-meta text-warning"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.warning}</p>
+      <p class="mb-2 flex items-start gap-1 text-meta text-warning"><TriangleAlert class="ico-sm shrink-0" /> {e.warning}</p>
     {/if}
     {#if liveRunning}
       <div class="live-note"><Note>Commande en cours d'exécution (copie fidèle de ce qui a été lancé).</Note></div>
@@ -150,22 +150,22 @@
   <VerdictStrip items={monoVerdict} />
   <!-- 2. Contenu : la commande complète -->
   {#if e.error}
-    <div class="cnote cnote--danger"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.error}</div>
+    <div class="cnote cnote--danger"><TriangleAlert class="ico-sm shrink-0" /> {e.error}</div>
   {:else}
     <pre class="code ccard select-text">{liveRunning ? e.command : (e.multiline || e.command)}</pre>
     <!-- 3. États -->
-    {#if e.warning}<div class="cnote cnote--warn"><TriangleAlert class="w-3 h-3 shrink-0" /> {e.warning}</div>{/if}
+    {#if e.warning}<div class="cnote cnote--warn"><TriangleAlert class="ico-sm shrink-0" /> {e.warning}</div>{/if}
     {#if liveRunning}<div class="cnote">Commande en cours d'exécution (copie fidèle de ce qui a été lancé).</div>{/if}
   {/if}
   <!-- 4. Actions -->
   <div class="cact">
     <Button size="sm" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
       title="Copier la commande sur une seule ligne">
-      {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+      {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
     </Button>
     <Button size="sm" variant="secondary" onclick={exportBat} disabled={loading || exporting || usable.length === 0}
       title="Enregistrer un script .bat Windows">
-      <Download class="w-3 h-3" /> Exporter .bat
+      <Download class="ico" /> Exporter .bat
     </Button>
   </div>
   <!-- 5. Détail par famille, replié -->
@@ -185,11 +185,11 @@
   <div class="bar">
     <Button size="sm" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
       title={multi ? "Copier toutes les commandes (une par ligne)" : "Copier la commande sur une seule ligne"}>
-      {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> {multi ? "Tout copier" : "Copier"}{/if}
+      {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> {multi ? "Tout copier" : "Copier"}{/if}
     </Button>
     <Button size="sm" variant="secondary" onclick={exportBat} disabled={loading || exporting || usable.length === 0}
       title="Enregistrer un script .bat Windows">
-      <Download class="w-3 h-3" /> {multi ? "Tout exporter .bat" : "Exporter .bat"}
+      <Download class="ico" /> {multi ? "Tout exporter .bat" : "Exporter .bat"}
     </Button>
   </div>
 
@@ -211,8 +211,8 @@
   ]} />
   <pre class="code ccard text-subtext">—</pre>
   <div class="cact">
-    <Button size="sm" variant="secondary" disabled><Copy class="w-3 h-3" /> Copier</Button>
-    <Button size="sm" variant="secondary" disabled><Download class="w-3 h-3" /> Exporter .bat</Button>
+    <Button size="sm" variant="secondary" disabled><Copy class="ico" /> Copier</Button>
+    <Button size="sm" variant="secondary" disabled><Download class="ico" /> Exporter .bat</Button>
   </div>
   <DetailsFold title={`Détail par famille (${COMMAND_SECTION_TITLES.length})`} />
 {/if}

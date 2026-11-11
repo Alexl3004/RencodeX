@@ -45,7 +45,7 @@
         aria-label={showToken ? "Masquer le token" : "Afficher le token"}
         title={showToken ? "Masquer le token" : "Afficher le token"}
       >
-        {#if showToken}<EyeOff class="w-3.5 h-3.5" />{:else}<Eye class="w-3.5 h-3.5" />{/if}
+        {#if showToken}<EyeOff class="ico" />{:else}<Eye class="ico" />{/if}
       </Button>
     </div>
     {#snippet below()}
@@ -105,7 +105,7 @@
         aria-label="ID utilisateur Discord à autoriser"
       />
       <Button variant="secondary" onclick={() => form.addId()} disabled={!form.newId.trim()}>
-        <Plus class="w-3.5 h-3.5" /> Ajouter
+        <Plus class="ico" /> Ajouter
       </Button>
     </div>
     {#snippet below()}
@@ -131,19 +131,20 @@
                   aria-label={`Nouvel ID pour ${id}`}
                   use:focusSelect
                 />
-                <button type="button" class="access-chip-ok" onclick={() => form.commitEdit()} aria-label="Valider la modification" title="Valider (Entrée)">
-                  <Check class="w-3 h-3" />
-                </button>
-                <button type="button" class="access-chip-x" onclick={() => form.cancelEdit()} aria-label="Annuler la modification" title="Annuler (Échap)">
-                  <X class="w-3 h-3" />
-                </button>
+                <Button variant="ghost" size="sm" class="chip-btn" onclick={() => form.commitEdit()} aria-label="Valider la modification" title="Valider (Entrée)">
+                  <Check class="ico-sm" aria-hidden="true" />
+                </Button>
+                <Button variant="ghost" size="sm" class="chip-btn" onclick={() => form.cancelEdit()} aria-label="Annuler la modification" title="Annuler (Échap)">
+                  <X class="ico-sm" aria-hidden="true" />
+                </Button>
               {:else}
               {#if form.userNames[id]}
                 <span class="access-chip-name">{form.userNames[id]}</span>
               {/if}
-              <button
-                type="button"
-                class="access-chip-test"
+              <Button
+                variant="ghost"
+                size="sm"
+                class="chip-test"
                 onclick={() => diag.access(id)}
                 disabled={diag.busy}
                 title="Tester l'accès de cet ID (config sauvegardée)"
@@ -157,13 +158,13 @@
                     role="img" aria-label={diag.results[`access:${id}`] ? "Test réussi" : "Test échoué"}
                   >{diag.results[`access:${id}`] ? "✓" : "✗"}</span>
                 {/if}
-              </button>
-              <button type="button" class="access-chip-edit" onclick={() => form.startEdit(id)} aria-label={`Modifier ${id}`} title="Modifier l'ID">
-                <Pencil class="w-3 h-3" />
-              </button>
-              <button type="button" class="access-chip-x" onclick={() => form.removeId(id)} aria-label={`Retirer ${id}`} title="Retirer">
-                <X class="w-3 h-3" />
-              </button>
+              </Button>
+              <Button variant="ghost" size="sm" class="chip-btn" onclick={() => form.startEdit(id)} aria-label={`Modifier ${id}`} title="Modifier l'ID">
+                <Pencil class="ico-sm" aria-hidden="true" />
+              </Button>
+              <Button variant="ghost" size="sm" class="chip-btn chip-btn--remove" onclick={() => form.removeId(id)} aria-label={`Retirer ${id}`} title="Retirer">
+                <X class="ico-sm" aria-hidden="true" />
+              </Button>
               {/if}
             </li>
           {/each}
@@ -186,7 +187,7 @@
       disabled={form.saving || !form.dirty}
       title={form.dirty ? "Sauvegarder la configuration (sans redémarrer)" : "Aucune modification"}
     >
-      <Save class="w-3.5 h-3.5" />
+      <Save class="ico" />
       {#if form.saving}<Loader size={10} stroke={1.5} color="currentColor" />{:else}Sauvegarder{/if}
     </Button>
     {#if canRestart}
@@ -196,7 +197,7 @@
         disabled={form.saving || !form.dirty || !form.token}
         title="Sauvegarder puis redémarrer le bot"
       >
-        <RefreshCw class="w-3.5 h-3.5" /> Sauvegarder et redémarrer
+        <RefreshCw class="ico" /> Sauvegarder et redémarrer
       </Button>
     {/if}
   </SettingRow>

@@ -75,13 +75,13 @@
     <p class="state-msg">Génération de la commande…</p>
   {:else if error}
     <div class="notice notice--error">
-      <AlertTriangle class="w-3.5 h-3.5 shrink-0" />
+      <AlertTriangle class="ico-sm shrink-0" />
       <span>{error}</span>
     </div>
   {:else}
     {#if warning}
       <div class="notice notice--warn">
-        <AlertTriangle class="w-3.5 h-3.5 shrink-0" />
+        <AlertTriangle class="ico-sm shrink-0" />
         <span>{warning}</span>
       </div>
     {/if}
@@ -98,10 +98,10 @@
         title="Une option par ligne / ligne unique"
         aria-pressed={showMultiline}
       >
-        <WrapText class="w-3 h-3" /> Multi-ligne
+        <WrapText class="ico" /> Multi-ligne
       </Button>
       <Button size="sm" onclick={load} title="Régénérer avec les réglages actuels">
-        <RefreshCw class="w-3 h-3" /> Actualiser
+        <RefreshCw class="ico" /> Actualiser
       </Button>
       <Button
         size="sm"
@@ -110,28 +110,20 @@
         disabled={loading || !!error}
         title="Copier la commande sur une seule ligne"
       >
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
       </Button>
     </div>
   {/snippet}
 </Modal>
 
 <style>
-  .state-msg {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    opacity: 0.7;
-    text-align: center;
-    padding: 12px 0;
-  }
+  .state-msg { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
 
   .cmd {
     margin: 0;
     padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
+    border-radius: var(--r-ctl);
+    background: var(--color-layer-2);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     line-height: 1.55;
@@ -153,30 +145,17 @@
     display: flex;
     align-items: flex-start;
     gap: 6px;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     line-height: 1.4;
   }
 
-  .notice--warn {
-    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
-    color: var(--color-warning);
-  }
+  .notice--warn { color: var(--color-warning); }
 
-  .notice--error {
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
-    color: var(--color-danger);
-  }
+  .notice--error { color: var(--color-danger); }
 
   .hint {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
-    opacity: 0.7;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

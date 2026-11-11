@@ -220,7 +220,7 @@
             {#if work.url}
               {@const url = work.url}
               <Button variant="ghost" size="sm" title={url} onclick={() => void openTmdbPage(url)}>
-                <ExternalLink class="w-3 h-3" /> Ouvrir sur TMDB
+                <ExternalLink class="ico" /> Ouvrir sur TMDB
               </Button>
             {/if}
           </TmdbWorkCard>
@@ -233,7 +233,7 @@
               {#if work.url}
                 {@const url = work.url}
                 <Button variant="ghost" size="sm" title={url} onclick={() => void openTmdbPage(url)}>
-                  <ExternalLink class="w-3 h-3" /> Ouvrir sur TMDB
+                  <ExternalLink class="ico" /> Ouvrir sur TMDB
                 </Button>
               {/if}
             </span>
@@ -265,7 +265,7 @@
                 : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
             onclick={() => void detectNow([sf.path])}
           >
-            <RefreshCw class="w-3 h-3" /> {singleRefreshing ? "Détection…" : detectLabel(1)}
+            <RefreshCw class="ico" /> {singleRefreshing ? "Détection…" : detectLabel(1)}
           </Button>
           <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
             Ouvrir les paramètres
@@ -278,7 +278,7 @@
             title={singleEditable ? "Relancer la recherche sur TMDB (ignore le cache)" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
             onclick={() => void refreshMetadata([sf.path])}
           >
-            <RefreshCw class="w-3 h-3" /> {singleRefreshing ? "Actualisation…" : refreshLabel(1)}
+            <RefreshCw class="ico" /> {singleRefreshing ? "Actualisation…" : refreshLabel(1)}
           </Button>
         {/if}
         {#if det.overridden}
@@ -289,7 +289,7 @@
             title="Retirer la correction manuelle du type"
             onclick={() => revertDetection([sf.path])}
           >
-            <Undo2 class="w-3 h-3" /> Revenir à la détection
+            <Undo2 class="ico" /> Revenir à la détection
           </Button>
         {/if}
       </div>
@@ -331,7 +331,7 @@
             title={multiRefreshable.length === 0 ? "Aucun fichier actualisable (en file, en cours d'encodage ou terminé)" : "Relancer la recherche sur TMDB (ignore le cache)"}
             onclick={() => void refreshMetadata(multiRefreshable.map((f) => f.path))}
           >
-            <RefreshCw class="w-3 h-3" /> {multiRefreshing ? "Actualisation…" : refreshLabel(multiRefreshable.length)}
+            <RefreshCw class="ico" /> {multiRefreshing ? "Actualisation…" : refreshLabel(multiRefreshable.length)}
           </Button>
         {:else}
           <Button
@@ -345,7 +345,7 @@
                 : "Interroger TMDB pour la sélection seulement, même si la détection automatique est désactivée"}
             onclick={() => void detectNow(multiRefreshable.map((f) => f.path))}
           >
-            <RefreshCw class="w-3 h-3" /> {multiRefreshing ? "Détection…" : detectLabel(multiRefreshable.length)}
+            <RefreshCw class="ico" /> {multiRefreshing ? "Détection…" : detectLabel(multiRefreshable.length)}
           </Button>
           <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
             Ouvrir les paramètres
@@ -368,7 +368,7 @@
       { label: "Confiance", value: "—", tone: "muted" },
     ]} />
     <div class="dact">
-      <Button size="sm" variant="secondary" disabled><RefreshCw class="w-3 h-3" /> {refreshLabel(1)}</Button>
+      <Button size="sm" variant="secondary" disabled><RefreshCw class="ico" /> {refreshLabel(1)}</Button>
     </div>
   </ConfigSection>
   {@render idForm([], false)}

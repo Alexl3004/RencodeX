@@ -67,7 +67,7 @@
     <span class="hint">Sortie stderr de FFmpeg</span>
     <div class="actions-right">
       <Button size="sm" onclick={copyError} disabled={!raw && !summary}>
-        {#if copied}<Check class="w-3 h-3" /> Copié{:else}<Copy class="w-3 h-3" /> Copier{/if}
+        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
       </Button>
       <Button
         size="sm"
@@ -76,42 +76,29 @@
         disabled={!canRetry}
         title={encoder.encoding ? "Indisponible pendant un encodage" : "Relancer l'encodage de ce fichier"}
       >
-        <RotateCcw class="w-3 h-3" /> Réessayer
+        <RotateCcw class="ico" /> Réessayer
       </Button>
     </div>
   {/snippet}
 </Modal>
 
 <style>
-  .state-msg {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    opacity: 0.7;
-    text-align: center;
-    padding: 12px 0;
-  }
+  .state-msg { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
 
   .cause {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
     color: var(--color-danger);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     line-height: 1.4;
   }
 
   .err {
     margin: 0;
     padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
+    border-radius: var(--r-ctl);
+    background: var(--color-layer-2);
     font-family: var(--font-mono), monospace;
     font-size: var(--fs-xs);
     line-height: 1.55;
@@ -126,10 +113,8 @@
   }
 
   .hint {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
-    opacity: 0.7;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -3,7 +3,6 @@
   import Loader from "#components/Loader.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { buildOutputName, computeTag, computeVideoCodecTag } from "#lib/stores/naming";
   import type { AppFile, CleanedName } from "#lib/stores/types";
   import { RefreshCw, CircleCheck, Pencil } from "@lucide/svelte";
 
@@ -30,45 +29,8 @@
   let loading = $state(true);
   let cleaned = $state<CleanedName | null>(null);
 
-  let suggestedName = $derived.by(() => {
-    if (!cleaned) return "";
-    const tag = computeTag(
-      audio_langs,
-      sub_langs,
-      encoder.selAudio,
-      encoder.selSubs,
-    );
-    // Réglages effectifs du fichier (préréglage propre, sinon réglages globaux)
-    const eff = encoder.settingsFor(file.preset_id);
-    const codecTag = computeVideoCodecTag(file.streams, eff.videoMode, encoder.codecFormat, eff.videoCodec);
-    // Codec audio effectif depuis la règle __default__ — évite le hardcode "AAC"
-    const defaultAudioRule = eff.audioCodecRules["__default__"];
-    const audioCodecTag = defaultAudioRule?.action === "copy"
-      ? `${defaultAudioRule.targetCodec.toUpperCase()} copy`
-      : (defaultAudioRule?.targetCodec?.toUpperCase() ?? "AAC");
-    return buildOutputName(
-      cleaned,
-      tag,
-      encoder.seasonEpisodeFormat,
-      audioCodecTag,
-      encoder.tagOrder,
-      encoder.team,
-      {
-        disabledTags:    encoder.disabledTags,
-        resolutionCase:  encoder.resolutionCase,
-        titleCase:       encoder.titleCase,
-        codecFormat:     codecTag as import("#lib/stores/types").CodecFormat,
-        sourceCase:      encoder.sourceCase,
-        yearFormat:      encoder.yearFormat,
-        webSourceFormat: encoder.webSourceFormat,
-        tagSeparator:    encoder.tagSeparator,
-        providerCase:    encoder.providerCase,
-        keepJapaneseVer: encoder.keepJapaneseVer,
-        videoMode:       eff.videoMode,
-        videoCodec:      eff.videoCodec,
-      },
-    );
-  });
+  // Même calcul que le tableau (sélections par fichier, overrides, sous-titres externes, mapping des tags…).
+  let suggestedName = $derived(cleaned ? encoder.previewNameFor(file, cleaned) : "");
 
   $effect(() => {
     editValue = file.output_name;
@@ -129,10 +91,10 @@
     <div class="input-header">
       <span class="field-label">Nouveau nom</span>
       {#if suggestedName && editValue !== suggestedName}
-        <button onclick={() => (editValue = suggestedName)} class="reset-btn">
-          <RefreshCw class="w-3 h-3" />
+        <Button variant="ghost" size="sm" class="reset-btn" onclick={() => (editValue = suggestedName)}>
+          <RefreshCw class="ico" aria-hidden="true" />
           Réinitialiser
-        </button>
+        </Button>
       {/if}
     </div>
     <Field mono class="w-full"
@@ -151,17 +113,18 @@
         <span>Analyse en cours…</span>
       </div>
     {:else if suggestedName}
-      <button
+      <Button
+        variant="secondary"
+        class="suggestion-btn"
+        aria-pressed={editValue === suggestedName}
+        title={editValue === suggestedName ? "Nom suggéré appliqué" : "Appliquer le nom suggéré"}
         onclick={() => (editValue = suggestedName)}
-        class="suggestion-btn {editValue === suggestedName
-          ? 'suggestion-btn--applied'
-          : ''}"
       >
         {#if editValue === suggestedName}
-          <CircleCheck class="w-3.5 h-3.5 shrink-0" />
+          <CircleCheck class="ico-sm text-success" aria-hidden="true" />
         {/if}
         <span class="truncate">{suggestedName}</span>
-      </button>
+      </Button>
     {:else}
       <span class="empty-label">Aucune suggestion disponible</span>
     {/if}
@@ -171,115 +134,24 @@
     <div class="ml-auto flex items-center gap-2">
       <Button variant="secondary" onclick={onclose}>Annuler</Button>
       <Button variant="primary" onclick={confirm} disabled={!editValue.trim()}>
-        <CircleCheck class="w-3.5 h-3.5" /> Renommer
+        <CircleCheck class="ico" /> Renommer
       </Button>
     </div>
   {/snippet}
 </Modal>
 
 <style>
-  .current-name-block {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .current-name {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    word-break: break-all;
-    padding: 4px 8px;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-  }
-
-  .field-label {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    color: var(--color-subtext);
-  }
-
-  .section {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .input-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .reset-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-2xs);
-    color: var(--color-accent);
-    background: transparent;
-    border: none;
-    padding: 0;
-    opacity: 0.8;
-    transition: opacity calc(0.1s * var(--motion-scale, 1));
-  }
-
-  .reset-btn:hover {
-    opacity: 1;
-  }
-
-  .loading-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
-
-  .suggestion-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    padding: 4px 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-subtext);
-    width: 100%;
-    overflow: hidden;
-    transition:
-      background calc(0.12s * var(--motion-scale, 1)),
-      border-color calc(0.12s * var(--motion-scale, 1)),
-      color calc(0.12s * var(--motion-scale, 1));
-  }
-
-  .suggestion-btn:hover {
-    background: var(--color-layer-2);
-    border-color: var(--color-subtext2);
-    color: var(--color-text);
-  }
-
-  .suggestion-btn--applied {
-    background: color-mix(in srgb, var(--color-success) 10%, transparent);
-    border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
-    color: var(--color-success);
-  }
-
-  .suggestion-btn--applied:hover {
-    background: color-mix(in srgb, var(--color-success) 15%, transparent);
-    color: var(--color-success);
-  }
-
-  .empty-label {
-    font-size: var(--fs-xs);
-    font-style: italic;
-    color: var(--color-subtext);
-  }
+  .current-name-block { display: flex; flex-direction: column; gap: var(--sp-1); }
+  /* Nom actuel : valeur technique (mono), texte simple sans cadre. */
+  .current-name { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); word-break: break-all; }
+  /* Libellé de champ : police système, atténué (pas de mono gras). */
+  .field-label { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .section { display: flex; flex-direction: column; gap: var(--sp-1); }
+  .input-header { display: flex; align-items: center; justify-content: space-between; }
+  .input-header :global(.btn.reset-btn) { min-height: 0; padding: 0 var(--sp-2); font-weight: 400; color: var(--color-subtext); }
+  .input-header :global(.btn.reset-btn:hover) { color: var(--color-text); }
+  .loading-row { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Nom suggéré : un bouton qui l'applique ; une fois appliqué, coche verte et voile neutre (pas de fond teinté). */
+  .section :global(.btn.suggestion-btn) { width: 100%; justify-content: flex-start; overflow: hidden; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 400; }
+  .empty-label { font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

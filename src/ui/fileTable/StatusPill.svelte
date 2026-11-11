@@ -33,13 +33,13 @@
 
 <span class="status-chip status-chip--{chipTone}">
   {#if paused}
-    <Pause class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
+    <Pause class="ico-sm status-glyph shrink-0" aria-hidden="true" />
   {:else if spinner === "line"}
     <Loader size={12} stroke={2} speed={spinnerSpeed} color="var(--color-accent)" />
   {:else if spinner === "ring"}
     <Loader size={12} stroke={2} speed={spinnerSpeed} color="var(--color-accent)" />
   {:else if glyph && tone !== "accent"}
-    <Glyph class="status-glyph w-3 h-3 shrink-0" aria-hidden="true" />
+    <Glyph class="ico-sm status-glyph shrink-0" aria-hidden="true" />
   {/if}
   {@render children()}
 </span>

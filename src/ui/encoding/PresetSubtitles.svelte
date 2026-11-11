@@ -143,7 +143,7 @@
     {#if presentList.length > 0}
       <SettingRow title="Autres codecs ({otherList.length})" description="Codecs absents de vos fichiers.">
         <Button variant="secondary" size="sm" aria-expanded={showOthers} onclick={() => (othersOpen = !othersOpen)}>
-          <ChevronDown size={13} class={showOthers ? "" : "chev--closed"} />
+          <ChevronDown class={showOthers ? "ico-sm" : "ico-sm chev--closed"} />
           {showOthers ? "Masquer" : "Afficher"}
         </Button>
       </SettingRow>
@@ -176,7 +176,7 @@
               oninput={(e) => encoder.setSubExtractCustomPath((e.target as HTMLInputElement).value)}
             />
             <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browse}>
-              <FolderOpen size={14} />
+              <FolderOpen class="ico" />
             </Button>
           </div>
           {#if !encoder.subExtractCustomPath}

@@ -156,12 +156,18 @@ function createFilesStore() {
       regionOverrides: regionOverrides[f.path],
       remote:          f.remote_kind ?? null,
       remoteState:     f.remote_state ?? null,
+      externalSubLangs: (f.external_subs ?? []).map((e) => e.language),
     };
   }
 
   /** Nom de sortie d'un fichier d'après son `cleaned` et les réglages courants. */
   function _nameFor(f: AppFile): string {
     return computeFileOutputName(prefs, _nameInput(f));
+  }
+
+  /** Nom de sortie que recevrait `f` avec ce `cleaned` (mêmes règles que le tableau ; ne modifie rien). */
+  function previewNameFor(f: AppFile, cleaned: CleanedName): string {
+    return _nameFor({ ...f, cleaned });
   }
 
   function rebuildLangs() {
@@ -695,6 +701,28 @@ function createFilesStore() {
 
   // ─── Suppression ─────────────────────────────────────────────────────────
 
+  /** Oublie tout l'état propre aux fichiers retirés (sinon un fichier réajouté retrouve d'anciennes corrections). */
+  function _dropFileState(gone: ReadonlySet<string>) {
+    const dropMap = <V>(m: Map<string, V>) => {
+      if (![...gone].some((p) => m.has(p))) return m;
+      const next = new Map(m);
+      for (const p of gone) next.delete(p);
+      return next;
+    };
+    const dropRec = <V>(r: Record<string, V>) => {
+      if (![...gone].some((p) => p in r)) return r;
+      const next = { ...r };
+      for (const p of gone) delete next[p];
+      return next;
+    };
+    fileSelAudio    = dropMap(fileSelAudio);
+    fileSelSubs     = dropMap(fileSelSubs);
+    audioOverrides  = dropRec(audioOverrides);
+    subOverrides    = dropRec(subOverrides);
+    regionOverrides = dropRec(regionOverrides);
+    trackEdits      = dropRec(trackEdits);
+  }
+
   function removeFile(path: string) {
     const f = files.find((f) => f.path === path);
     if (f) _log(`Retiré : ${f.filename}`, "info");
@@ -703,6 +731,7 @@ function createFilesStore() {
     selectedForExtraction = without(selectedForExtraction, path);
     selectedForEncoding   = without(selectedForEncoding, path);
     selectedForState      = without(selectedForState, path);
+    _dropFileState(new Set([path]));
     rebuildLangs();
   }
 
@@ -731,6 +760,7 @@ function createFilesStore() {
     selectedForExtraction = prune(selectedForExtraction);
     selectedForEncoding   = prune(selectedForEncoding);
     selectedForState      = prune(selectedForState);
+    _dropFileState(gone);
 
     rebuildLangs();
     _log(removed === 1 ? "Retiré : 1 fichier" : `Retirés : ${removed} fichiers`, "info");
@@ -1164,11 +1194,13 @@ function createFilesStore() {
     // Éviter les doublons (même chemin de fichier)
     if (file.external_subs.some((s) => s.path === track.path)) return;
     files = mapFile(files, filePath, (f) => ({ ...f, external_subs: [...f.external_subs, track] }));
+    refreshOutputNames();
     _log(`Sous-titre externe ajouté : ${baseName(track.path)} (${track.language.toUpperCase()}) sur ${file.filename}`, "info");
   }
 
   function updateExternalSubLang(filePath: string, trackPath: string, lang: string) {
     files = patchExternalSub(files, filePath, trackPath, { language: lang });
+    refreshOutputNames();
   }
 
   function updateExternalSubTitle(filePath: string, trackPath: string, title: string) {
@@ -1185,6 +1217,7 @@ function createFilesStore() {
       ...f,
       external_subs: f.external_subs.filter((s) => s.path !== trackPath),
     }));
+    refreshOutputNames();
     const file = files.find((f) => f.path === filePath);
     _log(`Sous-titre externe retiré : ${baseName(trackPath)}${file ? ` de ${file.filename}` : ""}`, "info");
   }
@@ -1319,6 +1352,8 @@ function createFilesStore() {
     subLangs              = new Set();
     selAudioOverride      = null;
     selSubsOverride       = null;
+    fileSelAudio          = new Map();
+    fileSelSubs           = new Map();
     audioOverrides        = {};
     subOverrides          = {};
     regionOverrides       = {};
@@ -1422,6 +1457,7 @@ function createFilesStore() {
     takeSnapshot,
     applySnapshot,
     refreshOutputNames,
+    previewNameFor,
     recomputeNames,
     toggleAudioLang,
     toggleSubLang,

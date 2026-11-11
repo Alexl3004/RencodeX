@@ -1,7 +1,7 @@
 <script lang="ts">
-  import Loader from "#components/Loader.svelte";
   import { Zap, Pause, Play, Square, SkipForward } from "@lucide/svelte";
   import { fmtSecs } from "./botModel";
+  import { Button } from "#components/base";
   import type { BotConnection } from "./botConnection.svelte";
 
   let { conn }: { conn: BotConnection } = $props();
@@ -12,9 +12,9 @@
 
 <div class="control-panel">
   <div class="control-header">
-    <Zap class="w-3.5 h-3.5 text-accent" />
+    <Zap class="ico-sm text-subtext" aria-hidden="true" />
     <span class="control-title">Contrôle encodage</span>
-    <span class="control-badge badge-encoding">EN COURS</span>
+    <span class="control-badge badge-encoding">En cours</span>
   </div>
 
   {#if progress}
@@ -49,7 +49,7 @@
 
       {#if conn.paused}
         <div class="paused-badge">
-          <Pause class="w-3 h-3" />
+          <Pause class="ico-sm" />
           En pause
         </div>
       {/if}
@@ -64,29 +64,25 @@
 
   <div class="control-btns">
     {#if !conn.paused}
-      <button onclick={() => conn.doAction("pause")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Mettre en pause">
-        <Pause class="w-3.5 h-3.5" />
+      <Button variant="secondary" size="sm" onclick={() => conn.doAction("pause")} disabled={disabled && conn.actionBusy !== "pause"} busy={conn.actionBusy === "pause"} title="Mettre en pause">
+        <Pause class="ico" aria-hidden="true" />
         Pause
-        {#if conn.actionBusy === "pause"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-      </button>
+      </Button>
     {:else}
-      <button onclick={() => conn.doAction("resume")} {disabled} class="ctrl-btn ctrl-btn--success" title="Reprendre">
-        <Play class="w-3.5 h-3.5" />
+      <Button size="sm" onclick={() => conn.doAction("resume")} disabled={disabled && conn.actionBusy !== "resume"} busy={conn.actionBusy === "resume"} title="Reprendre">
+        <Play class="ico" aria-hidden="true" />
         Reprendre
-        {#if conn.actionBusy === "resume"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-      </button>
+      </Button>
     {/if}
 
-    <button onclick={() => conn.doAction("skip")} {disabled} class="ctrl-btn ctrl-btn--secondary" title="Passer au fichier suivant">
-      <SkipForward class="w-3.5 h-3.5" />
+    <Button variant="secondary" size="sm" onclick={() => conn.doAction("skip")} disabled={disabled && conn.actionBusy !== "skip"} busy={conn.actionBusy === "skip"} title="Passer au fichier suivant">
+      <SkipForward class="ico" aria-hidden="true" />
       Suivant
-      {#if conn.actionBusy === "skip"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-    </button>
+    </Button>
 
-    <button onclick={() => conn.doAction("cancel")} {disabled} class="ctrl-btn ctrl-btn--danger" title="Annuler l'encodage">
-      <Square class="w-3.5 h-3.5" />
+    <Button variant="danger" size="sm" onclick={() => conn.doAction("cancel")} disabled={disabled && conn.actionBusy !== "cancel"} busy={conn.actionBusy === "cancel"} title="Annuler l'encodage">
+      <Square class="ico" aria-hidden="true" />
       Annuler
-      {#if conn.actionBusy === "cancel"}<Loader size={10} stroke={1.5} color="currentColor" />{/if}
-    </button>
+    </Button>
   </div>
 </div>

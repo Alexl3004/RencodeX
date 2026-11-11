@@ -32,7 +32,7 @@
       {/each}
       {#if Object.keys(appearance.status).length}
         <Button size="sm" variant="ghost" onclick={() => appearance.clearStatus()} title="Rétablir les couleurs d'état">
-          <RotateCcw size={12} /> Rétablir
+          <RotateCcw class="ico" /> Rétablir
         </Button>
       {/if}
     </div>

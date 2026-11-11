@@ -85,5 +85,11 @@
   .setting-row--stacked .sr-text { flex-basis: 100%; }
   .setting-row--stacked .sr-control { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
 
-  .setting-row--disabled { opacity: .5; pointer-events: none; }
+  /* Désactivée : le texte s'atténue par la couleur (contraste ≥ 4,5:1, pas d'opacité) ; seuls les contrôles s'estompent. */
+  .setting-row--disabled { pointer-events: none; }
+  .setting-row--disabled .sr-title,
+  .setting-row--disabled .sr-desc,
+  .setting-row--disabled .sr-icon { color: var(--color-subtext2); }
+  .setting-row--disabled .sr-control,
+  .setting-row--disabled .sr-below { opacity: .5; }
 </style>

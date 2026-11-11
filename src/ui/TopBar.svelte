@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -8,6 +9,7 @@
   import MenuBar from "./MenuBar.svelte";
   import UpdateBadge from "./UpdateBadge.svelte";
   import { ListX, Command } from "@lucide/svelte";
+  import { Button } from "#components/base";
 
   // ── Vider la session (icône « liste barrée » : un ⟳ se lirait comme « mettre à jour ») ───────────────────────────────────────────────────────────────
   // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
@@ -43,6 +45,21 @@
   });
 
   onMount(() => { void about.init(); });
+
+  // Fenêtre inactive (focus passé à une autre app) : `data-window-inactive` sur <html> atténue la barre de titre,
+  // comme une fenêtre Windows native (styles dans app.css). Sans effet hors Tauri.
+  onMount(() => {
+    const root = document.documentElement;
+    const setFocused = (focused: boolean) => root.toggleAttribute("data-window-inactive", !focused);
+    const win = getCurrentWindow();
+    let un: (() => void) | undefined;
+    let disposed = false;
+    win.isFocused().then(setFocused).catch(() => {});
+    win.onFocusChanged(({ payload }) => setFocused(payload))
+      .then((f) => { if (disposed) f(); else un = f; })
+      .catch(() => {});
+    return () => { disposed = true; un?.(); root.removeAttribute("data-window-inactive"); };
+  });
 </script>
 
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
@@ -79,25 +96,25 @@
     <!-- Utilitaires -->
     <div class="utils-zone">
       <div class="v-sep" aria-hidden="true"></div>
-      <button
-        type="button"
-        onclick={handleRefresh}
+      <Button
+        variant="ghost"
         class="util-btn"
+        onclick={handleRefresh}
         disabled={sessionBusy}
         title={sessionBusy ? "Indisponible pendant un encodage ou une extraction" : withShortcut("Vider la session", "clear-session")}
         aria-label="Vider la session"
       >
         <ListX class="ico" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        onclick={() => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }))}
+      </Button>
+      <Button
+        variant="ghost"
         class="util-btn"
+        onclick={() => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }))}
         title={withShortcut("Palette de commandes", "command-palette")}
         aria-label="Palette de commandes"
       >
         <Command class="ico" aria-hidden="true" />
-      </button>
+      </Button>
     </div>
     <WindowControls />
   </header>
@@ -143,8 +160,8 @@
     line-height: 1;
   }
   .logo-version {
-    font-family: var(--font-mono), monospace;
     font-size: var(--fs-2xs);
+    font-variant-numeric: tabular-nums;
     color: var(--color-subtext2);
     line-height: 1;
   }
@@ -172,23 +189,13 @@
     flex-shrink: 0;
   }
   .utils-zone { margin-right: 6px; }
-  .util-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  /* Boutons-icônes de la barre de titre : <Button ghost> carré de 28 px (même hauteur que les titres de menu), voile au survol. */
+  .utils-zone :global(.btn.util-btn) {
     width: 28px;
+    min-height: 28px;
     height: 28px;
-    border-radius: var(--radius-xs);
-    border: 1px solid transparent;
-    background: transparent;
+    padding: 0;
     color: var(--color-subtext);
-    transition: background calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   }
-  .util-btn:hover {
-    background: var(--color-layer-1);
-    border-color: var(--color-border);
-    color: var(--color-text);
-  }
-  .util-btn:active { transform: translateY(1px); }
-  .util-btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
+  .utils-zone :global(.btn.util-btn:hover:not(:disabled)) { color: var(--color-text); }
 </style>

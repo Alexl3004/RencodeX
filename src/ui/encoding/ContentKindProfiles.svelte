@@ -1,6 +1,6 @@
 <script lang="ts">
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { Button, SettingGroup, SettingRow } from "#components/base";
+  import { Button, Select, SettingGroup, SettingRow } from "#components/base";
   import { Clapperboard, Film, Sparkles, Tv } from "@lucide/svelte";
   import {
     PROFILE_KEYS, PROFILE_LABELS, PROFILE_FALLBACK, type ProfileKey,
@@ -31,24 +31,23 @@
       descriptionTone="warn"
     >
       {#snippet icon()}
-        {#if kind === "anime"}<Sparkles size={14} aria-hidden="true" />
-        {:else if kind === "series" || kind === "animation_series"}<Tv size={14} aria-hidden="true" />
-        {:else if kind === "animation_movie"}<Film size={14} aria-hidden="true" />
-        {:else}<Clapperboard size={14} aria-hidden="true" />{/if}
+        {#if kind === "anime"}<Sparkles class="ico-sm" aria-hidden="true" />
+        {:else if kind === "series" || kind === "animation_series"}<Tv class="ico-sm" aria-hidden="true" />
+        {:else if kind === "animation_movie"}<Film class="ico-sm" aria-hidden="true" />
+        {:else}<Clapperboard class="ico-sm" aria-hidden="true" />{/if}
       {/snippet}
-      <select
-        class="ctl-input sel"
+      <Select
+        class="min-w-50 max-w-70"
         value={id ?? ""}
-        onchange={(e) => onPick(kind, e.currentTarget.value)}
+        onchange={(v) => onPick(kind, v)}
         aria-label="Préréglage pour {PROFILE_LABELS[kind]}"
-        aria-invalid={missing || undefined}
-      >
-        <option value="">{fallback ? `Comme « ${PROFILE_LABELS[fallback]} »` : "Aucun profil"}</option>
-        {#if missing}<option value={id}>⚠ Préréglage introuvable</option>{/if}
-        {#each presets as p (p.id)}
-          <option value={p.id}>{p.label}</option>
-        {/each}
-      </select>
+        invalid={missing}
+        options={[
+          { value: "", label: fallback ? `Comme « ${PROFILE_LABELS[fallback]} »` : "Aucun profil" },
+          ...(missing && id ? [{ value: id, label: "⚠ Préréglage introuvable" }] : []),
+          ...presets.map((p) => ({ value: p.id, label: p.label })),
+        ]}
+      />
     </SettingRow>
   {/each}
 
@@ -58,7 +57,3 @@
     </SettingRow>
   {/if}
 </SettingGroup>
-
-<style>
-  .sel { min-width: 200px; max-width: 280px; color-scheme: dark; text-overflow: ellipsis; }
-</style>
