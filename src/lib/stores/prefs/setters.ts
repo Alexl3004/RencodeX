@@ -12,6 +12,7 @@ import type {
   SubtitleCodecRules, MediaKind, LangTagMapping,
 } from "../types";
 import { OUTPUT_EXISTS_POLICIES, normalizeVideoCodec } from "../types";
+import type { AudioCodecStyle, BitDepthFormat } from "../types";
 import { defaultLangTagMapping, sanitizeLangTagMapping } from "../files/langTags";
 import { DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { sanitizeDefaultAudioRules, type DefaultAudioRules } from "../encoding/defaultAudio";
@@ -226,6 +227,9 @@ export function createSetters(
   function setProviderCase(v: ProviderCase)        { s.providerCase = v;     namingChanged(); }
   function setTeam(v: string)                      { s.team = v;             namingChanged(); }
   function setKeepJapaneseVer(v: boolean)          { s.keepJapaneseVer = v;  namingChanged(); }
+  function setStripAccents(v: boolean)             { s.stripAccents = v;     namingChanged(); }
+  function setBitDepthFormat(v: BitDepthFormat)    { s.bitDepthFormat = v;   namingChanged(); }
+  function setAudioCodecStyle(v: AudioCodecStyle)  { s.audioCodecStyle = v;  namingChanged(); }
   function setNamingTemplate(kind: MediaKind, tpl: string) {
     s.namingTemplates = { ...s.namingTemplates, [kind]: tpl };
     namingChanged();
@@ -277,7 +281,7 @@ export function createSetters(
     setAutoPresetEnabled, setAutoPresetRules, resetAutoPresetRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
     setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
-    setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer,
+    setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,
     setNamingTemplate, resetNamingTemplate, setUseTemplate,
     setDefaultAudioLangs, setDefaultSubLangs, setDefaultSubLang, setDefaultAudioRules,
     setLangOrder, setLangTagMapping, resetLangTagMapping,

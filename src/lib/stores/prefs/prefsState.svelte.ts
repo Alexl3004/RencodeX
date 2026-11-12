@@ -14,6 +14,7 @@ import type {
   MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
   EncodePreset, AudioPreset, SubtitleCodecRules, NamingTemplate, LangTagMapping,
 } from "../types";
+import type { AudioCodecStyle, BitDepthFormat } from "../types";
 import { defaultLangTagMapping } from "../files/langTags";
 import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { defaultAudioRules as makeDefaultAudioRules, type DefaultAudioRules } from "../encoding/defaultAudio";
@@ -65,6 +66,9 @@ export interface PrefsState {
   providerCase: ProviderCase;
   team: string;
   keepJapaneseVer: boolean;
+  stripAccents: boolean;
+  bitDepthFormat: BitDepthFormat;
+  audioCodecStyle: AudioCodecStyle;
   preserveDv: boolean;
   onOutputExists: OutputExistsPolicy;
   langOrder: string[];
@@ -169,6 +173,9 @@ export function createPrefsState(): PrefsState {
     providerCase: "original",
     team: "",
     keepJapaneseVer: false,
+    stripAccents: false,
+    bitDepthFormat: "10bit",
+    audioCodecStyle: "codec",
     preserveDv: false,
     // Sortie déjà existante : ignorer (défaut) | écraser | numéroter « nom (1).mkv ».
     onOutputExists: "skip",

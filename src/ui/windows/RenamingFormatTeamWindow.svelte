@@ -26,6 +26,9 @@
     seFormat={encoder.seasonEpisodeFormat}
     epFormat={encoder.episodeFormat}
     japVer={encoder.keepJapaneseVer}
+    stripAcc={encoder.stripAccents}
+    bitDepthFmt={encoder.bitDepthFormat}
+    audioStyle={encoder.audioCodecStyle}
     team={encoder.team}
   />
 </WindowBody>

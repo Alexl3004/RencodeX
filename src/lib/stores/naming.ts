@@ -384,6 +384,8 @@ export function buildTagValues(
     webSourceFormat = "WEB-DL",
     providerCase    = "upper",
     keepJapaneseVer = false,
+    bitDepthFormat  = "10bit",
+    audioCodecStyle = "codec",
     videoMode       = "encode",
     videoCodec      = "hevc",
     episodeFormat   = "EP1180",
@@ -397,6 +399,7 @@ export function buildTagValues(
       case "upper": return t.toUpperCase();
       case "lower": return t.toLowerCase();
       case "title": return t.replace(/\b\w/g, (c) => c.toUpperCase());
+      case "title_small": return smallWordsTitleCase(t);
       default:      return t;
     }
   };
@@ -430,15 +433,16 @@ export function buildTagValues(
     }
   };
 
-  const yearValue = cleaned.year
-    ? (yearFormat === "parentheses" ? `(${cleaned.year})` : cleaned.year)
-    : "";
+  const yearValue = !cleaned.year ? ""
+    : yearFormat === "parentheses" ? `(${cleaned.year})`
+    : yearFormat === "brackets" ? `[${cleaned.year}]`
+    : cleaned.year;
 
   const stripDuplicateYear = (t: string): string => {
     if (!cleaned.year) return t;
     const escapedYear = cleaned.year.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return t
-      .replace(new RegExp(`[\\s.,_-]*\\(?${escapedYear}\\)?\\s*$`), "")
+      .replace(new RegExp(`[\\s.,_-]*[([]?${escapedYear}[)\\]]?\\s*$`), "")
       .trim();
   };
 
@@ -460,13 +464,49 @@ export function buildTagValues(
     hdr: hdrOverride ?? cleaned.hdr ?? "",
     codec:      codecFormat,
     // Copie : profondeur inconnue ; H.264 NVENC : 8 bits → aucun tag « 10bit ».
-    bitdepth:   videoMode === "copy" || videoCodec === "h264" ? "" : "10bit",
-    audioCodec: audioTag,
+    bitdepth:   videoMode === "copy" || videoCodec === "h264" ? "" : bitDepthFormat,
+    audioCodec: formatAudioCodecTag(audioTag, audioCodecStyle),
     team:       team.trim(),
     japver:     keepJapaneseVer ? "(Japanese ver.)" : "",
   };
 
   return values;
+}
+
+// ─── Options de format (casse « petits mots », codecs Dolby, accents) ────────
+
+/** Petits mots laissés en minuscules par la casse « Titre (petits mots) » (français et anglais), hors premier mot. */
+const SMALL_WORDS = new Set([
+  "de", "du", "des", "la", "le", "les", "l", "d", "et", "ou", "à", "au", "aux", "en", "un", "une", "sur", "par", "pour",
+  "dans", "avec", "sans", "of", "the", "and", "or", "a", "an", "in", "on", "at", "to", "for", "by", "vs",
+]);
+
+/** « le seigneur DES anneaux » → « Le Seigneur des Anneaux » ; le premier mot garde toujours sa majuscule. */
+export function smallWordsTitleCase(t: string): string {
+  let first = true;
+  return t.replace(/[\p{L}\p{N}]+/gu, (w) => {
+    const lower = w.toLowerCase();
+    const keepSmall = !first && SMALL_WORDS.has(lower);
+    first = false;
+    return keepSmall ? lower : w.charAt(0).toUpperCase() + w.slice(1);
+  });
+}
+
+const DOLBY_NAMES: Readonly<Record<string, string>> = { AC3: "DD", EAC3: "DDP" };
+const CODEC_NAMES: Readonly<Record<string, string>> = { DD: "AC3", DDP: "EAC3" };
+
+/** « AC3-EAC3 » en style Dolby → « DD-DDP » (et l'inverse en style codec) ; les autres codecs sont inchangés. */
+export function formatAudioCodecTag(tag: string, style: "codec" | "dolby"): string {
+  const map = style === "dolby" ? DOLBY_NAMES : CODEC_NAMES;
+  return tag.split("-").map((c) => map[c.toUpperCase()] ?? c).join("-");
+}
+
+/** Retire les accents (« Pokémon » → « Pokemon ») et les ligatures (« œ » → « oe »). */
+export function stripAccents(s: string): string {
+  return s
+    .replace(/œ/g, "oe").replace(/Œ/g, "OE").replace(/æ/g, "ae").replace(/Æ/g, "AE").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC");
 }
 
 export function buildOutputName(
@@ -489,7 +529,7 @@ export function buildOutputName(
 
   const sep = tagSeparator;
   const escapedSep = sep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return tagOrder
+  const out = tagOrder
     .filter((id) => !disabledTags.has(id) && (id !== "tmdbid" || tmdbIdInName))
     .map((id) => values[id])
     .filter(Boolean)
@@ -497,6 +537,7 @@ export function buildOutputName(
     .join(sep)
     .replace(new RegExp(`${escapedSep}{2,}`, "g"), sep)
     .trim();
+  return options.stripAccents ? stripAccents(out) : out;
 }
 
 // ─── Template libre ───────────────────────────────────────────────────────────
@@ -589,7 +630,7 @@ export function buildOutputNameFromTemplate(
       .replace(/ /g, sep)
       .replace(new RegExp(`${escapedSep}{2,}`, "g"), sep);
   }
-  return out.trim();
+  return options.stripAccents ? stripAccents(out.trim()) : out.trim();
 }
 
 /** Configuration template transmise à `applySeFormat`. */
@@ -613,11 +654,13 @@ export function applySeFormat(
       file.output_name,
       options.langTagMapping ?? DEFAULT_LANG_TAG_MAPPING,
     );
-    const AUDIO_CODECS = ["AAC", "AC3", "EAC3", "DTS", "FLAC", "OPUS", "MP3", "TrueHD"];
-    const audioTag =
+    // DD / DDP (style Dolby) sont relus comme AC3 / EAC3 : le style choisi est réappliqué ensuite.
+    const AUDIO_CODECS = ["AAC", "AC3", "EAC3", "DD", "DDP", "DTS", "FLAC", "OPUS", "MP3", "TrueHD"];
+    const found =
       AUDIO_CODECS.find((c) =>
         new RegExp(`\\b${c}\\b`, "i").test(file.output_name),
       ) ?? "AAC";
+    const audioTag = formatAudioCodecTag(found, "codec");
     if (templateConfig?.enabled) {
       const kind = file.content_kind_override ?? detectMediaKind(file.cleaned, isAnimeFile(file));
       return buildOutputNameFromTemplate(

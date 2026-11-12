@@ -114,6 +114,9 @@ export type LoadedPrefs = {
   tag_separator?: string;
   provider_case?: string;
   keep_japanese_ver?: boolean;
+  strip_accents?: boolean;
+  bit_depth_format?: string;
+  audio_codec_style?: string;
   preserve_dv?: boolean;
   on_output_exists?: string;
   lang_order?: string[];
@@ -148,6 +151,9 @@ export function snapshotPrefs(s: PrefsState) {
     provider_case:           s.providerCase,
     team:                    s.team,
     keep_japanese_ver:       s.keepJapaneseVer,
+    strip_accents:           s.stripAccents,
+    bit_depth_format:        s.bitDepthFormat,
+    audio_codec_style:       s.audioCodecStyle,
     preserve_dv:             s.preserveDv,
     on_output_exists:        s.onOutputExists,
     lang_order:              s.langOrder,
@@ -236,7 +242,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   }
   if (p.resolution_case === "upper" || p.resolution_case === "lower")
     s.resolutionCase = p.resolution_case;
-  if (["original", "upper", "lower", "title"].includes(p.title_case ?? ""))
+  if (["original", "upper", "lower", "title", "title_small"].includes(p.title_case ?? ""))
     s.titleCase = p.title_case as TitleCaseMode;
   if (isTitleSource(p.title_source)) s.titleSource = p.title_source as TitleSource;
   if (typeof p.tmdb_id_in_name === "boolean") s.tmdbIdInName = p.tmdb_id_in_name;
@@ -244,18 +250,22 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.codecFormat = p.codec_format as CodecFormat;
   if (["original", "upper", "lower"].includes(p.source_case ?? ""))
     s.sourceCase = p.source_case as SourceCase;
-  if (p.year_format === "parentheses" || p.year_format === "plain")
+  if (p.year_format === "parentheses" || p.year_format === "plain" || p.year_format === "brackets")
     s.yearFormat = p.year_format;
   else if (typeof p.year_parentheses === "boolean")
     s.yearFormat = p.year_parentheses ? "parentheses" : "plain";
   if (["WEB-DL", "WEBDL", "Web-DL"].includes(p.web_source_format ?? ""))
     s.webSourceFormat = p.web_source_format as WebSourceFormat;
-  if ([" ", ".", "_"].includes(p.tag_separator ?? ""))
+  if ([" ", ".", "_", "-"].includes(p.tag_separator ?? ""))
     s.tagSeparator = p.tag_separator as TagSeparator;
   if (["original", "upper", "lower", "hidden"].includes(p.provider_case ?? ""))
     s.providerCase = p.provider_case as ProviderCase;
   if (typeof p.team === "string") s.team = p.team;
   if (typeof p.keep_japanese_ver === "boolean") s.keepJapaneseVer = p.keep_japanese_ver;
+  if (typeof p.strip_accents === "boolean") s.stripAccents = p.strip_accents;
+  if (p.bit_depth_format === "10bit" || p.bit_depth_format === "10-bit" || p.bit_depth_format === "10Bit")
+    s.bitDepthFormat = p.bit_depth_format;
+  if (p.audio_codec_style === "codec" || p.audio_codec_style === "dolby") s.audioCodecStyle = p.audio_codec_style;
   if (typeof p.preserve_dv === "boolean") s.preserveDv = p.preserve_dv;
   if ((OUTPUT_EXISTS_POLICIES as readonly string[]).includes(p.on_output_exists ?? ""))
     s.onOutputExists = p.on_output_exists as OutputExistsPolicy;

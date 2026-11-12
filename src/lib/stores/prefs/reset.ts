@@ -42,6 +42,9 @@ export function createResetMethods(
     s.providerCase        = "original";
     s.seasonEpisodeFormat = "S01E01";
     s.episodeFormat       = "EP1180";
+    s.stripAccents        = false;
+    s.bitDepthFormat      = "10bit";
+    s.audioCodecStyle     = "codec";
     io.schedule();
   }
 
@@ -94,6 +97,9 @@ export function createResetMethods(
     s.disabledTags         = new Set<TagId>(["japver"]);
     s.team                 = "";
     s.keepJapaneseVer      = false;
+    s.stripAccents         = false;
+    s.bitDepthFormat       = "10bit";
+    s.audioCodecStyle      = "codec";
     s.preserveDv           = false;
     s.onOutputExists       = "skip";
     s.subExtractFormat     = "srt";

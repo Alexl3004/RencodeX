@@ -195,6 +195,9 @@ function createEncoder() {
       tagSeparator:    prefs.tagSeparator,
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
+      stripAccents:    prefs.stripAccents,
+      bitDepthFormat:  prefs.bitDepthFormat,
+      audioCodecStyle: prefs.audioCodecStyle,
       videoMode:       fileVideoMode,
       videoCodec:      fileSettings.videoCodec,
       episodeFormat:   prefs.episodeFormat,
@@ -293,6 +296,18 @@ function createEncoder() {
   }
   function setKeepJapaneseVer(v: boolean) {
     prefs.setKeepJapaneseVer(v);
+    filesStore.refreshOutputNames();
+  }
+  function setStripAccents(v: boolean) {
+    prefs.setStripAccents(v);
+    filesStore.refreshOutputNames();
+  }
+  function setBitDepthFormat(v: import("./types").BitDepthFormat) {
+    prefs.setBitDepthFormat(v);
+    filesStore.refreshOutputNames();
+  }
+  function setAudioCodecStyle(v: import("./types").AudioCodecStyle) {
+    prefs.setAudioCodecStyle(v);
     filesStore.refreshOutputNames();
   }
   function setNamingTemplate(kind: MediaKind, tpl: string) {
@@ -624,6 +639,9 @@ function createEncoder() {
     get providerCase()         { return prefs.providerCase; },
     get team()                 { return prefs.team; },
     get keepJapaneseVer()      { return prefs.keepJapaneseVer; },
+    get stripAccents()         { return prefs.stripAccents; },
+    get bitDepthFormat()       { return prefs.bitDepthFormat; },
+    get audioCodecStyle()      { return prefs.audioCodecStyle; },
     get namingTemplates()      { return prefs.namingTemplates; },
     get useTemplate()          { return prefs.useTemplate; },
     get preserveDv()           { return prefs.preserveDv; },
@@ -741,6 +759,9 @@ function createEncoder() {
     setProviderCase,
     setTeam,
     setKeepJapaneseVer,
+    setStripAccents,
+    setBitDepthFormat,
+    setAudioCodecStyle,
     setNamingTemplate,
     resetNamingTemplate,
     setUseTemplate,

@@ -50,6 +50,7 @@ export const TITLE_CASE_CHOICES: readonly RadioChoice<TitleCaseMode>[] = [
   { id: "upper", label: "MAJUSCULES" },
   { id: "lower", label: "minuscules" },
   { id: "title", label: "Titre" },
+  { id: "title_small", label: "Titre (petits mots)" },
 ];
 export const SE_FORMAT_CHOICES: readonly RadioChoice<SeasonEpisodeFormat>[] = [
   { id: "S01E01", label: "S01E01" },
@@ -76,10 +77,12 @@ export const TAG_SEPARATOR_CHOICES: readonly RadioChoice<TagSeparator>[] = [
   { id: " ", label: "Espace" },
   { id: ".", label: "Point" },
   { id: "_", label: "Underscore" },
+  { id: "-", label: "Tiret" },
 ];
 export const YEAR_FORMAT_CHOICES: readonly RadioChoice<YearFormat>[] = [
   { id: "parentheses", label: "(2024)" },
   { id: "plain", label: "2024" },
+  { id: "brackets", label: "[2024]" },
 ];
 
 export const FORMAT_MANAGE_LABEL = "Format, qualité et team…";

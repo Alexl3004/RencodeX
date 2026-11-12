@@ -236,6 +236,9 @@
     tagSeparator:    encoder.tagSeparator,
     providerCase:    encoder.providerCase,
     keepJapaneseVer: encoder.keepJapaneseVer,
+    stripAccents:    encoder.stripAccents,
+    bitDepthFormat:  encoder.bitDepthFormat,
+    audioCodecStyle: encoder.audioCodecStyle,
     videoMode:       encoder.videoMode,
     videoCodec:      encoder.videoCodec,
   } satisfies NamingOptions);

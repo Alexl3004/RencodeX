@@ -896,7 +896,8 @@ export interface KindLookup {
 export type NamingTemplate = Record<MediaKind, string>;
 
 export type ResolutionCase  = "upper" | "lower";
-export type TitleCaseMode   = "original" | "upper" | "lower" | "title";
+/** `title_small` : comme `title`, mais les petits mots (de, la, et, of, the…) restent en minuscules hors début. */
+export type TitleCaseMode   = "original" | "upper" | "lower" | "title" | "title_small";
 /** D'où viennent le titre et l'année du nom de sortie : du nom source ou du verdict TMDB. */
 export type TitleSource     = "file" | "tmdb_exact" | "tmdb_close";
 
@@ -912,9 +913,13 @@ export type CodecFormat     = "H265" | "H.265" | "HEVC";
 export type CodecTag        = CodecFormat | "H264" | "H.264" | "AVC";
 export type SourceCase      = "original" | "upper" | "lower";
 export type WebSourceFormat = "WEB-DL" | "WEBDL" | "Web-DL";
-export type TagSeparator    = " " | "." | "_";
+export type TagSeparator    = " " | "." | "_" | "-";
 export type ProviderCase = "original" | "upper" | "lower" | "hidden";
-export type YearFormat      = "parentheses" | "plain";
+export type YearFormat      = "parentheses" | "plain" | "brackets";
+/** Écriture du tag de profondeur : « 10bit », « 10-bit » ou « 10Bit ». */
+export type BitDepthFormat  = "10bit" | "10-bit" | "10Bit";
+/** Codecs audio Dolby : noms de codec (AC3, EAC3) ou noms commerciaux courts (DD, DDP). */
+export type AudioCodecStyle = "codec" | "dolby";
 
 export interface NamingOptions {
   disabledTags?:    Set<TagId>;
@@ -931,6 +936,10 @@ export interface NamingOptions {
   tagSeparator?:    TagSeparator;
   providerCase?:    ProviderCase;
   keepJapaneseVer?: boolean;
+  /** Retire les accents du nom final (Pokémon → Pokemon, œ → oe). */
+  stripAccents?:    boolean;
+  bitDepthFormat?:  BitDepthFormat;
+  audioCodecStyle?: AudioCodecStyle;
   /** "copy" → pas de tag bitdepth (la profondeur réelle du flux source est inconnue). */
   videoMode?:       VideoMode;
   /** Codec du réencodage : en H.264, le tag codec devient « H264 » et le tag « 10bit » disparaît (8 bits). */

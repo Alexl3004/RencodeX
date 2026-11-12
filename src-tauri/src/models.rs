@@ -1279,6 +1279,15 @@ pub struct EncodingPrefs {
     pub web_source_format: String,
     #[serde(default)]
     pub keep_japanese_ver: bool,
+    /// Retire les accents du nom de sortie (Pokémon → Pokemon). Lu par le frontend seulement.
+    #[serde(default)]
+    pub strip_accents: bool,
+    /// Écriture du tag de profondeur : "10bit" (défaut) | "10-bit" | "10Bit". Frontend seulement.
+    #[serde(default = "default_bit_depth_format")]
+    pub bit_depth_format: String,
+    /// Codecs audio Dolby dans le nom : "codec" (AC3 / EAC3, défaut) | "dolby" (DD / DDP). Frontend seulement.
+    #[serde(default = "default_audio_codec_style")]
+    pub audio_codec_style: String,
     /// Préserve les métadonnées Dolby Vision lors du ré-encodage
     #[serde(default)]
     pub preserve_dv: bool,
@@ -1380,6 +1389,8 @@ fn default_source_case()       -> String { "original".to_string() }
 fn default_year_parentheses()  -> String { "parentheses".to_string() }
 fn default_web_source_format() -> String { "WEB-DL".to_string() }
 fn default_tag_separator()     -> String { " ".to_string() }
+fn default_bit_depth_format()  -> String { "10bit".to_string() }
+fn default_audio_codec_style() -> String { "codec".to_string() }
 fn default_provider_case()     -> String { "original".to_string() }
 fn default_audio_langs()       -> Vec<String> { vec!["fre".into(), "eng".into(), "jpn".into()] }
 fn default_sub_langs()         -> Vec<String> { vec!["fre".into()] }
@@ -1443,6 +1454,9 @@ impl Default for EncodingPrefs {
             year_format: default_year_parentheses(),
             web_source_format: default_web_source_format(),
             keep_japanese_ver: false,
+            strip_accents: false,
+            bit_depth_format: default_bit_depth_format(),
+            audio_codec_style: default_audio_codec_style(),
             preserve_dv: false,
             on_output_exists: default_on_output_exists(),
             lang_order: Vec::new(),

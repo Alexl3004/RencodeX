@@ -15,6 +15,8 @@
     YearFormat,
     SeasonEpisodeFormat,
     EpisodeOnlyFormat,
+    BitDepthFormat,
+    AudioCodecStyle,
   } from "#lib/stores/types";
   import { RotateCcw, X } from "@lucide/svelte";
 
@@ -32,6 +34,9 @@
     seFormat,
     epFormat,
     japVer,
+    stripAcc,
+    bitDepthFmt,
+    audioStyle,
     team,
   }: {
     previewSeries: string;
@@ -47,6 +52,10 @@
     seFormat: SeasonEpisodeFormat;
     epFormat: EpisodeOnlyFormat;
     japVer: boolean;
+    /** Retirer les accents du nom final. */
+    stripAcc: boolean;
+    bitDepthFmt: BitDepthFormat;
+    audioStyle: AudioCodecStyle;
     /** Nom de la team (ex-onglet Groupe), édité dans le groupe « Team » de cette page. */
     team: string;
   } = $props();
@@ -60,12 +69,14 @@
     { id: "upper", label: "MAJUSCULES" },
     { id: "lower", label: "minuscules" },
     { id: "title", label: "Titre" },
+    { id: "title_small", label: "Titre (petits mots)" },
   ];
   const SE_OPTIONS = SEASON_EPISODE_FORMATS.map((f) => ({ id: f.value, label: f.label }));
   const EP_OPTIONS = EPISODE_ONLY_FORMATS.map((f) => ({ id: f.value, label: f.label }));
   const YEAR_OPTIONS: { id: YearFormat; label: string }[] = [
     { id: "parentheses", label: "(2024)" },
     { id: "plain", label: "2024" },
+    { id: "brackets", label: "[2024]" },
   ];
   const JAP_OPTIONS = [
     { id: true, label: "Inclure" },
@@ -95,12 +106,26 @@
     { id: " ", label: "Espace" },
     { id: ".", label: "Point" },
     { id: "_", label: "Underscore" },
+    { id: "-", label: "Tiret" },
+  ];
+  const ACCENT_OPTIONS = [
+    { id: false, label: "Garder" },
+    { id: true, label: "Retirer" },
+  ];
+  const BITDEPTH_OPTIONS: { id: BitDepthFormat; label: string }[] = [
+    { id: "10bit", label: "10bit" },
+    { id: "10-bit", label: "10-bit" },
+    { id: "10Bit", label: "10Bit" },
+  ];
+  const AUDIO_STYLE_OPTIONS: { id: AudioCodecStyle; label: string }[] = [
+    { id: "codec", label: "AC3 · EAC3" },
+    { id: "dolby", label: "DD · DDP" },
   ];
 </script>
 
 {#snippet tabFormat()}
   <SettingGroup title="Numérotation et titre">
-    <SettingRow title="Titre">
+    <SettingRow title="Titre" description="« Titre (petits mots) » laisse de, la, et, of, the… en minuscules, sauf en début de titre.">
       <Segmented options={TITLE_CASE_OPTIONS} value={titleCase} onchange={(v) => encoder.setTitleCase(v)} label="Titre" />
     </SettingRow>
     <SettingRow title="S/E format">
@@ -124,6 +149,9 @@
     <SettingRow title="Séparateur">
       <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
     </SettingRow>
+    <SettingRow title="Accents" description="Retirer les accents pour les lecteurs ou serveurs qui les gèrent mal : Pokémon → Pokemon, œ → oe.">
+      <Segmented options={ACCENT_OPTIONS} value={stripAcc} onchange={(v) => encoder.setStripAccents(v)} label="Accents" />
+    </SettingRow>
   </SettingGroup>
 
   <SettingGroup title="Réinitialisation">
@@ -140,6 +168,12 @@
     </SettingRow>
     <SettingRow title="Codec vidéo">
       <Segmented options={CODEC_OPTIONS} value={codecFmt} onchange={(v) => encoder.setCodecFormat(v)} label="Codec vidéo" />
+    </SettingRow>
+    <SettingRow title="Profondeur" description="Tag ajouté aux encodages 10 bits.">
+      <Segmented options={BITDEPTH_OPTIONS} value={bitDepthFmt} onchange={(v) => encoder.setBitDepthFormat(v)} label="Profondeur" />
+    </SettingRow>
+    <SettingRow title="Codec audio Dolby" description="Noms de codec (AC3, EAC3) ou noms courts (DD, DDP). Les autres codecs ne changent pas.">
+      <Segmented options={AUDIO_STYLE_OPTIONS} value={audioStyle} onchange={(v) => encoder.setAudioCodecStyle(v)} label="Codec audio Dolby" />
     </SettingRow>
     <SettingRow
       title="Autres sources"
