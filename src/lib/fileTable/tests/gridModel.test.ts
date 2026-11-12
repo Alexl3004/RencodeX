@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import type { ListItem } from "#lib/fileTable/listItems";
 import type { FileGroup } from "#lib/fileTable/sortFilter";
-import { gridBlocks, gridStep, thumbAt, tileMeta } from "#lib/fileTable/gridModel";
+import { compactDuration, compactSize, gridBlocks, gridStep, thumbAt, tileMeta } from "#lib/fileTable/gridModel";
 
 const f = (path: string) => ({ path }) as AppFile;
 const g = (key: string, collapsed = false): ListItem =>
@@ -53,8 +53,15 @@ describe("tileMeta", () => {
       cleaned: { season_episode: "S02E04" },
       streams: [{ index: 0, codec_type: "video", codec_name: "h264", language: "", width: 1920, height: 1080 }],
       duration_secs: 2826,
+      size_mb: 2355,
     } as unknown as AppFile;
-    expect(tileMeta(file)).toMatch(/^S02E04 · 1080p · 47m/);
-    expect(tileMeta({ cleaned: undefined, streams: [], duration_secs: 0 } as unknown as AppFile)).toBe("");
+    expect(tileMeta(file)).toEqual({ info: "S02E04 · 1080p · 47m", size: "2,3 Go" });
+    expect(tileMeta({ cleaned: undefined, streams: [], duration_secs: 0, size_mb: 0 } as unknown as AppFile)).toEqual({ info: "", size: "" });
+  });
+  it("formats compacts", () => {
+    expect(compactDuration(3909)).toBe("1h05");
+    expect(compactDuration(20)).toBe("1m");
+    expect(compactSize(845.4)).toBe("845 Mo");
+    expect(compactSize(0)).toBe("");
   });
 });

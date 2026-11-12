@@ -3,7 +3,8 @@
     Vues : les filtres de statut de la file (ex-boutons de la barre d'outils), compteur et pastille de couleur d'état.
            Écrit `tableView.filters.status`, que FileTable lit : une seule source pour le filtre.
     Œuvres : séries détectées dans les noms ; un clic déplie le groupe et fait défiler la file jusqu'à lui
-             (évènement `queue:reveal-series`, écouté par FileTable). Ce n'est pas un filtre.
+             (évènement `queue:reveal-series`, écouté par FileTable). Ce n'est pas un filtre. Les films suivent les séries :
+             un clic sélectionne le film et le fait apparaître (`queue:reveal-movie`).
     Pied : dossier de sortie (Ctrl+clic l'ouvre dans l'Explorateur).
   Repliable (en-tête, ou barre de la file) ; repliée d'office sur une fenêtre étroite (voir queueViews).
 -->
@@ -13,7 +14,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { computePendingPaths, computeStatusCounts, seriesInfo, type StatusFilter } from "#lib/fileTable/sortFilter";
-  import { seriesViews, statusViews } from "#lib/fileTable/queueViewsModel";
+  import { statusViews, workViews, type WorkView } from "#lib/fileTable/queueViewsModel";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
 
@@ -22,16 +23,18 @@
   );
   const active = $derived(tableView.filters.status);
   const views = $derived(statusViews(computeStatusCounts(encoder.files, pending), active));
-  const series = $derived(seriesViews(encoder.files));
+  const works = $derived(workViews(encoder.files));
 
   /** Fichiers d'une série (pour son affiche). */
-  const filesOf = (norm: string) => encoder.files.filter((f) => seriesInfo(f)?.norm === norm);
+  const filesOf = (w: WorkView) =>
+    w.kind === "series" ? encoder.files.filter((f) => seriesInfo(f)?.norm === w.norm) : encoder.files.filter((f) => f.path === w.path);
 
   function setStatus(key: StatusFilter) {
     tableView.filters = { ...tableView.filters, status: key };
   }
-  function reveal(norm: string) {
-    window.dispatchEvent(new CustomEvent("queue:reveal-series", { detail: norm }));
+  function reveal(w: WorkView) {
+    if (w.kind === "series") window.dispatchEvent(new CustomEvent("queue:reveal-series", { detail: w.norm }));
+    else window.dispatchEvent(new CustomEvent("queue:reveal-movie", { detail: w.path }));
   }
 </script>
 
@@ -57,12 +60,12 @@
     {/each}
   </div>
 
-  {#if series.length > 0}
+  {#if works.length > 0}
     <div class="v-head v-head--sub"><span class="v-title">Œuvres</span></div>
     <div class="v-list v-list--scroll">
-      {#each series as s (s.norm)}
-        <Button variant="ghost" class="v-item" title="Afficher {s.title} dans la file" onclick={() => reveal(s.norm)}>
-          <WorkPoster title={s.title} files={filesOf(s.norm)} size="sm" />
+      {#each works as s (s.key)}
+        <Button variant="ghost" class="v-item" title="Afficher {s.title} dans la file" onclick={() => reveal(s)}>
+          <WorkPoster title={s.title} files={filesOf(s)} size="sm" />
           <span class="v-label">{s.title}</span>
           <span class="v-count">{s.count}</span>
         </Button>

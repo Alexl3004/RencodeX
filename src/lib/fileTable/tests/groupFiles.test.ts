@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import {
   groupFiles, resolveGroupBy, hasSeriesMeta, seriesInfo, isGroupBy, GROUP_BY_VALUES, DEFAULT_GROUP_BY,
-  NO_SERIES_LABEL, filterAndSortFiles,
+  NO_SERIES_LABEL, MOVIES_LABEL, isWorkGroupKey, filterAndSortFiles,
 } from "#lib/fileTable/sortFilter";
 
 let n = 0;
@@ -106,12 +106,21 @@ describe("groupFiles", () => {
     expect(g[0].parts.some((p) => p.startsWith("Saison"))).toBe(false);
   });
 
-  it("les fichiers sans série vont en dernier, dans « Sans série »", () => {
+  it("les films sans série vont dans « Films », après les séries", () => {
     const m = movie("Inception"), a = ep("Dark", "S01E01");
     const g = groupFiles([m, a], "season");
-    expect(labels(g).at(-1)).toBe(NO_SERIES_LABEL);
+    expect(labels(g).at(-1)).toBe(MOVIES_LABEL);
     expect(g.at(-1)!.files).toEqual([m]);
     expect(g[0].files).toEqual([a]);
+    expect(isWorkGroupKey(g.at(-1)!.key)).toBe(false);
+    expect(isWorkGroupKey(g[0].key)).toBe(true);
+  });
+
+  it("le reste sans série (ni film) va en dernier, dans « Sans série »", () => {
+    const m = movie("Inception"), x = file({ cleaned: { title: "Clip", season_episode: "" }, content_kind_override: "series" });
+    const g = groupFiles([x, m], "series");
+    expect(labels(g)).toEqual([MOVIES_LABEL, NO_SERIES_LABEL]);
+    expect(g.at(-1)!.files).toEqual([x]);
   });
 
   it("totaux : nombre de fichiers et taille cumulée", () => {

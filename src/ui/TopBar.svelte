@@ -2,8 +2,6 @@
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { windows } from "#lib/stores/app/windows.svelte";
-  import { sectionLabel, spaceOf } from "#lib/stores/app/spacesModel";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
@@ -48,12 +46,6 @@
 
   onMount(() => { void about.init(); });
 
-  // Fil d'Ariane : « File d'attente » sur l'Accueil (Logs flotte par-dessus), sinon « Espace › Section ».
-  const crumb = $derived.by(() => {
-    const id = windows.current?.id;
-    const sp = spaceOf(id);
-    return sp && id ? `${sp.label} › ${sectionLabel(id) ?? ""}` : "File d'attente";
-  });
   const paletteKey = $derived(shortcutLabel("command-palette"));
   function openPalette() {
     window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }));
@@ -79,7 +71,7 @@
 <div class="topbar-root">
   <!-- ── Rangée 1 : identité + status + utilitaires ──────────────────────── -->
   <header class="row-top" data-tauri-drag-region>
-    <!-- Logo + fil d'Ariane (version dans l'infobulle) -->
+    <!-- Logo (version dans l'infobulle). L'endroit où l'on est se lit dans le rail et l'espace, pas ici. -->
     <div class="logo-zone" data-tauri-drag-region title={about.version ? `RenCodeX v${about.version}` : "RenCodeX"}>
       <!-- Icône réelle de l'app (frames 16/24/32 px extraites de src-tauri/icons/icon.ico) : nette à 100 / 150 / 200 % -->
       <img
@@ -93,17 +85,15 @@
         draggable="false"
       />
       <span class="logo-name" data-tauri-drag-region>RenCodeX</span>
-      <span class="crumb-sep" aria-hidden="true" data-tauri-drag-region>/</span>
-      <span class="crumb" data-tauri-drag-region>{crumb}</span>
     </div>
     <!-- Menus : chaque entrée ouvre une fenêtre d'outil (remplacés par les espaces de travail au lot suivant). -->
     <MenuBar />
     <!-- Zone de déplacement de la fenêtre, avec au centre l'entrée de la palette de commandes (Studio : la recherche
          est l'entrée principale). L'état du lot et Logs sont dans la barre de rendu du bas. -->
     <div class="status-zone" data-tauri-drag-region>
-      <Button variant="ghost" class="cmd-field" onclick={openPalette} title={withShortcut("Palette de commandes", "command-palette")} aria-label="Rechercher un fichier, une commande ou un réglage">
+      <Button variant="ghost" class="cmd-field" data-palette-anchor onclick={openPalette} title={withShortcut("Palette de commandes", "command-palette")} aria-label="Rechercher une commande, un réglage ou une section">
         <Search class="ico" aria-hidden="true" />
-        <span class="cmd-text">Rechercher un fichier, une commande, un réglage…</span>
+        <span class="cmd-text">Rechercher une commande, un réglage, une section…</span>
         {#if paletteKey}<kbd class="cmd-kbd">{paletteKey}</kbd>{/if}
       </Button>
     </div>
@@ -165,8 +155,7 @@
     color: var(--color-text);
     line-height: 1;
   }
-  .crumb-sep { font-size: var(--fs-xs); color: var(--color-subtext2); line-height: 1; }
-  .crumb { font-size: var(--fs-xs); color: var(--color-text); line-height: 1; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+
   /* Zone de déplacement */
   .status-zone {
     flex: 1;

@@ -11,7 +11,11 @@ export type ThumbState = { status: "loading" } | { status: "ok"; src: string } |
 /** Produit l'image (data URI) de `path` à l'horodatage `at` (« HH:MM:SS »). */
 export type ThumbFetcher = (path: string, at: string) => Promise<string>;
 
-const tauriFetcher: ThumbFetcher = (path, at) => invoke<string>("generate_thumbnail", { path, timestamp: at });
+/** La commande renvoie le JPEG en base64 BRUT : on en fait une data URI affichable (comme l'éditeur de chapitres). */
+export const toJpegDataUri = (b64: string) => (b64.startsWith("data:") ? b64 : `data:image/jpeg;base64,${b64}`);
+
+const tauriFetcher: ThumbFetcher = async (path, at) =>
+  toJpegDataUri(await invoke<string>("generate_thumbnail", { path, timestamp: at }));
 
 export class ThumbnailStore {
   /** État par fichier (réactif). Absent = jamais demandé. */

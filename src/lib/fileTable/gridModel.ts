@@ -3,11 +3,13 @@
 //    garde son en-tête, sans tuiles. Sans groupement, un seul bloc sans en-tête.
 //  - Navigation clavier : ← / → fichier précédent / suivant, ↑ / ↓ une rangée (`cols` tuiles), bornée.
 //  - Horodatage de la vignette : vers 10 % de la durée (évite génériques et écrans noirs).
-//  - Ligne de méta d'une tuile : « S02E04 · 1080p · 47m 06s ».
+//  - Ligne de méta d'une tuile, compacte : « S02E04 · 1080p · 47m » à gauche (tronquée si besoin), « 2,3 Go » à droite
+//    (toujours visible).
 
 import type { AppFile } from "#lib/stores/types";
 import type { GroupItem, ListItem } from "./listItems";
-import { resolutionCell, shortDuration } from "./rowModel";
+import { resolutionCell } from "./rowModel";
+import { frNum } from "#lib/utils";
 
 export interface GridBlock {
   /** En-tête du bloc ; `null` quand la liste n'est pas groupée. */
@@ -54,11 +56,27 @@ export function thumbAt(durationSecs: number): string {
   return `${pad(Math.floor(sec / 3600))}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}`;
 }
 
-/** Méta d'une tuile : épisode (s'il est connu), résolution, durée — les valeurs absentes sont omises. */
-export function tileMeta(file: Pick<AppFile, "cleaned" | "streams" | "duration_secs">): string {
+const NBSP = " ";
+
+/** Durée compacte : « 47m », « 1h05 » (pas de secondes : la tuile est étroite). */
+export function compactDuration(secs: number): string {
+  if (!(secs > 0)) return "";
+  const m = Math.round(secs / 60);
+  return m >= 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}` : `${Math.max(1, m)}m`;
+}
+
+/** Taille compacte : « 2,3 Go », « 845 Mo » (une décimale en Go, aucune en Mo). */
+export function compactSize(mb: number): string {
+  if (!(mb > 0)) return "";
+  return mb >= 1024 ? `${frNum(mb / 1024, 1)}${NBSP}Go` : `${frNum(mb, 0)}${NBSP}Mo`;
+}
+
+/** Méta d'une tuile : `info` = épisode, résolution, durée (valeurs absentes omises) ; `size` = taille, affichée à part. */
+export function tileMeta(file: Pick<AppFile, "cleaned" | "streams" | "duration_secs" | "size_mb">): { info: string; size: string } {
   const ep = file.cleaned?.season_episode?.trim() ?? "";
   const res = resolutionCell(file);
-  return [ep, res === "—" ? "" : res, file.duration_secs > 0 ? shortDuration(file.duration_secs) : ""]
-    .filter(Boolean)
-    .join(" · ");
+  return {
+    info: [ep, res === "—" ? "" : res, compactDuration(file.duration_secs)].filter(Boolean).join(" · "),
+    size: compactSize(file.size_mb),
+  };
 }

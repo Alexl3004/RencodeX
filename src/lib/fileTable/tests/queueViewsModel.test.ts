@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import type { StatusCounts } from "#lib/fileTable/sortFilter";
-import { seriesViews, statusViews } from "#lib/fileTable/queueViewsModel";
+import { seriesViews, statusViews, workViews } from "#lib/fileTable/queueViewsModel";
 import { queueViewsShown, QUEUE_VIEWS_MIN_WIDTH } from "#lib/stores/app/queueViews.svelte";
 
 const counts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
@@ -37,5 +37,20 @@ describe("queueViewsShown", () => {
     expect(queueViewsShown(false, QUEUE_VIEWS_MIN_WIDTH)).toBe(true);
     expect(queueViewsShown(true, 1600)).toBe(false);
     expect(queueViewsShown(false, QUEUE_VIEWS_MIN_WIDTH - 1)).toBe(false);
+  });
+});
+
+describe("workViews", () => {
+  const ep = (title: string, se: string) =>
+    ({ path: `/v/${title}${se}.mkv`, filename: "x.mkv", output_name: title, cleaned: { title, season_episode: se }, streams: [] }) as unknown as AppFile;
+  const film = (title: string) =>
+    ({ path: `/v/${title}.mkv`, filename: "x.mkv", output_name: title, cleaned: { title, season_episode: "" }, streams: [], content_kind_override: "movie", animation_override: false }) as unknown as AppFile;
+
+  it("liste les séries puis les films, triés par titre", () => {
+    const v = workViews([film("Past Lives"), ep("Dark", "S01E01"), film("Dune"), ep("Dark", "S01E02")]);
+    expect(v.map((w) => [w.kind, w.title, w.count])).toEqual([
+      ["series", "Dark", 2], ["movie", "Dune", 1], ["movie", "Past Lives", 1],
+    ]);
+    expect(v[1]).toMatchObject({ kind: "movie", path: "/v/Dune.mkv" });
   });
 });

@@ -169,7 +169,7 @@
 </section>
 
 <style>
-  .content-section { width: 100%; max-width: 880px; box-sizing: border-box; padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
+  .content-section { width: 100%; box-sizing: border-box; padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   .key-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
   .key-line :global(input) { flex: 1 1 18rem; min-width: 12rem; }
   .value { font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }

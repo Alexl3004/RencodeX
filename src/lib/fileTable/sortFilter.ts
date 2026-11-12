@@ -245,6 +245,10 @@ export const STATUS_GROUP_LABELS: Record<string, string> = {
 
 /** Libellé du groupe qui réunit les fichiers sans série (films, noms non reconnus). */
 export const NO_SERIES_LABEL = "Sans série";
+/** Groupe des films (sans série) quand on groupe par série / saison : un film n'est pas « sans série », c'est un film. */
+export const MOVIES_LABEL = "Films";
+/** Clé des groupes qui ne sont pas une œuvre (pas d'affiche ni de monogramme d'œuvre). */
+export const isWorkGroupKey = (key: string) => !key.endsWith(":__none__") && !key.endsWith(":__movies__");
 
 export interface FileGroup {
   /** Identifiant stable, préfixé par le mode (`season:…`, `series:…`, `status:…`) : sert à mémoriser le repli. */
@@ -372,6 +376,11 @@ export function groupFiles(
       groups.push(makeGroup(`${groupBy}:${s.norm}:${season ?? "-"}`, parts.filter(Boolean), fs));
     }
   }
-  if (loose.length > 0) groups.push(makeGroup(`${groupBy}:__none__`, [NO_SERIES_LABEL], loose));
+  // Sans métadonnées de série : les films à part (« Films »), le reste en dernier (« Sans série »).
+  const isMovie = (f: AppFile) => { const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
+  const movies = loose.filter(isMovie);
+  const others = loose.filter((f) => !isMovie(f));
+  if (movies.length > 0) groups.push(makeGroup(`${groupBy}:__movies__`, [MOVIES_LABEL], movies));
+  if (others.length > 0) groups.push(makeGroup(`${groupBy}:__none__`, [NO_SERIES_LABEL], others));
   return groups;
 }

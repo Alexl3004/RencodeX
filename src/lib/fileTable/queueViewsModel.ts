@@ -1,10 +1,11 @@
 // queueViewsModel.ts — contenu de la colonne de vues de la file (QueueViews.svelte), logique pure.
 //  - Vues : les filtres de statut existants (`StatusFilter`), avec leur compteur ; une vue vide est masquée, sauf « Tous »
 //    et la vue active (on doit toujours pouvoir la voir et en sortir).
-//  - Œuvres : les séries détectées dans les noms (`seriesInfo`), dans l'ordre de première apparition.
+//  - Œuvres : les séries détectées dans les noms (`seriesInfo`), dans l'ordre de première apparition, puis les films
+//    (un film = une œuvre), triés par titre.
 
 import type { AppFile } from "#lib/stores/types";
-import { seriesInfo, type StatusCounts, type StatusFilter } from "./sortFilter";
+import { fileMediaKind, seriesInfo, type StatusCounts, type StatusFilter } from "./sortFilter";
 
 export type ViewTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
@@ -49,4 +50,21 @@ export function seriesViews(files: readonly AppFile[]): SeriesView[] {
     else out.set(s.norm, { norm: s.norm, title: s.title, count: 1 });
   }
   return [...out.values()];
+}
+
+/** Une œuvre de la colonne de vues : une série (ses épisodes) ou un film (un fichier). */
+export type WorkView =
+  | { kind: "series"; key: string; norm: string; title: string; count: number }
+  | { kind: "movie"; key: string; path: string; title: string; count: 1 };
+
+const isMovieFile = (f: AppFile) => { const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
+
+/** Séries (ordre d'apparition) puis films sans série (par titre). */
+export function workViews(files: readonly AppFile[]): WorkView[] {
+  const series: WorkView[] = seriesViews(files).map((s) => ({ kind: "series", key: `series:${s.norm}`, ...s }));
+  const movies: WorkView[] = files
+    .filter((f) => !seriesInfo(f) && isMovieFile(f))
+    .map((f) => ({ kind: "movie" as const, key: `movie:${f.path}`, path: f.path, title: f.cleaned?.title?.trim() || f.output_name, count: 1 as const }))
+    .sort((a, b) => a.title.localeCompare(b.title, "fr", { sensitivity: "base", numeric: true }));
+  return [...series, ...movies];
 }

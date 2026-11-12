@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { BAR_MENUS, QUICK_SUBMENUS, quickMenuRows } from "#lib/stores/app/quickMenus";
 
 describe("barre de menus réduite", () => {
-  it("ne garde que Encodage et Paramètres", () => {
-    expect(BAR_MENUS.map((m) => m.id)).toEqual(["encoding", "settings"]);
+  it("ne garde que Fichier, Encodage et Paramètres", () => {
+    expect(BAR_MENUS.map((m) => m.id)).toEqual(["file", "encoding", "settings"]);
+    expect(quickMenuRows("file")).toEqual([]);
   });
 
   it("place « Dossier de sortie ▸ » sous Encodage, avec la section qu'il ouvre", () => {

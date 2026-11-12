@@ -157,7 +157,6 @@
   /* Mise en page alignée sur les autres pages de réglages */
   .content-section {
     width: 100%;
-    max-width: 880px;
     box-sizing: border-box;
     padding: var(--win-pad-page, 28px 32px);
     display: flex;

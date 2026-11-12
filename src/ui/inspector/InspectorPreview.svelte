@@ -24,6 +24,7 @@
   import type { AppFile } from "#lib/stores/types";
   import { formatSize } from "#lib/utils";
   import { clampSecond, previewMode, shortTimecode, startSecond, toTimestamp } from "#lib/inspector/previewModel";
+  import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
 
   let { file }: { file: AppFile } = $props();
 
@@ -52,7 +53,7 @@
     const key = `${path}|${ts}`;
     if (cache.has(key)) return cache.get(key) ?? null;
     try {
-      const src = await invoke<string>("generate_thumbnail", { path, timestamp: ts });
+      const src = toJpegDataUri(await invoke<string>("generate_thumbnail", { path, timestamp: ts }));
       put(key, src);
       return src;
     } catch {

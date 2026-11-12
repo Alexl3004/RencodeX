@@ -272,7 +272,7 @@
   .cmp-count { font-size: var(--fs-xs); color: var(--color-subtext); }
   .cmp-only { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--color-subtext); }
 
-  .sheet-table { width: 100%; max-width: 880px; margin-top: var(--sp-4); border-collapse: collapse; font-size: var(--fs-sm); }
+  .sheet-table { width: 100%; margin-top: var(--sp-4); border-collapse: collapse; font-size: var(--fs-sm); }
   .sheet-table thead th { height: var(--head-h); padding: 0 var(--sp-4); text-align: left; font-size: var(--fs-caption); font-weight: 400; color: var(--color-subtext); border-bottom: 1px solid var(--head-line); }
   .sheet-table tbody th, .sheet-table td { height: 36px; padding: 0 var(--sp-4); text-align: left; border-bottom: 1px solid var(--row-line); }
   .sheet-table tbody th { width: 180px; font-weight: 400; color: var(--color-subtext); }

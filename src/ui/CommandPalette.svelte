@@ -12,6 +12,11 @@
   de cette section — voir paletteModel.ts) suivent les actions, avec leur fil d'Ariane sous le libellé. Les choisir
   ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; remplace la fenêtre ouverte (garde consultée).
   Requête vide : actions seules, comme avant.
+
+  Direction Studio : la palette est une liste DÉROULANTE ancrée au champ de recherche de la barre de titre
+  (`[data-palette-anchor]`). Sa ligne de saisie se pose exactement sur ce champ (une seule barre de recherche visible),
+  les résultats s'ouvrent dessous, sans voile assombrissant (un clic à côté ferme toujours). Sans ancre (barre masquée) :
+  centrée en haut, comme avant.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
@@ -142,7 +147,25 @@
     else if (e.key === "Enter")     { e.preventDefault(); void run(results[active]); }
   }
 
-  onMount(() => inputEl?.focus());
+  /** Position du champ de la barre de titre : la palette s'y superpose et s'ouvre dessous. */
+  let anchor = $state<{ top: number; left: number; width: number; height: number } | null>(null);
+  function measureAnchor() {
+    const el = document.querySelector<HTMLElement>("[data-palette-anchor]");
+    if (!el) { anchor = null; return; }
+    const r = el.getBoundingClientRect();
+    // Ouverte, la recherche s'élargit (640 px) et grandit (36 px), centrée sur le champ de la barre de titre.
+    const width = Math.min(Math.max(r.width, 640), window.innerWidth - 24);
+    const left = Math.max(12, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 12));
+    const height = Math.max(r.height, 36);
+    anchor = { top: Math.max(2, r.top - (height - r.height) / 2), left, width, height };
+  }
+
+  onMount(() => {
+    measureAnchor();
+    inputEl?.focus();
+    window.addEventListener("resize", measureAnchor);
+    return () => window.removeEventListener("resize", measureAnchor);
+  });
   /** Groupe affiché en en-tête de section (changement de groupe entre deux résultats consécutifs). */
   const groupOf = (it: (typeof results)[number]): string => {
     if (it.kind === "toggle") return "Réglages";
@@ -152,9 +175,19 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="backdrop" data-surface="modal-backdrop" role="dialog" aria-modal="true" aria-label="Palette de commandes" tabindex="-1" onclick={onclose}>
+<div class="backdrop" class:backdrop--anchored={!!anchor} data-surface="modal-backdrop" role="dialog" aria-modal="true" aria-label="Palette de commandes" tabindex="-1" onclick={onclose}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="panel" data-surface="palette" onclick={(e) => e.stopPropagation()} onkeydown={onKey}>
+  <div
+    class="panel"
+    class:panel--anchored={!!anchor}
+    data-surface="palette"
+    style:top={anchor ? `${anchor.top}px` : undefined}
+    style:left={anchor ? `${anchor.left}px` : undefined}
+    style:width={anchor ? `${anchor.width}px` : undefined}
+    style:--anchor-h={anchor ? `${anchor.height}px` : undefined}
+    onclick={(e) => e.stopPropagation()}
+    onkeydown={onKey}
+  >
     <div class="search">
       <Search size={15} aria-hidden="true" />
       <input
@@ -166,7 +199,7 @@
         aria-expanded="true"
         aria-controls="cp-list"
         aria-activedescendant={results[active] ? rowId(results[active], active) : undefined}
-        placeholder="Taper une commande ou une destination…  (> actions, @ destinations)"
+        placeholder="Rechercher une commande, un réglage, une section…"
         autocomplete="off"
         spellcheck="false"
       />
@@ -249,6 +282,11 @@
     border-bottom: 1px solid var(--color-border);
     color: var(--color-subtext);
   }
+  /* Ancrée au champ de la barre de titre : pas de voile, le panneau se pose sur le champ et s'ouvre dessous. */
+  .backdrop--anchored { display: block; padding-top: 0; background: transparent; }
+  .panel--anchored { position: fixed; max-height: min(62vh, 560px); box-shadow: var(--sh-menu-elev); }
+  .panel--anchored .search { height: var(--anchor-h, 28px); padding: 0 var(--sp-3) 0 var(--sp-4); }
+  .panel--anchored .q { font-size: var(--fs-sm); }
   .q {
     flex: 1; min-width: 0; height: 100%;
     border: none !important; background: transparent !important; box-shadow: none !important;

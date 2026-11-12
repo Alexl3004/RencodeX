@@ -28,13 +28,13 @@
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
-  import { onMount, onDestroy, untrack } from "svelte";
-  import { X, Trash2, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Plus, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { onMount, onDestroy, tick, untrack } from "svelte";
+  import { X, Trash2, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
     computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles,
-    computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo,
+    computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, isWorkGroupKey,
     type StatusFilter, type GroupBy, type SortKey,
   } from "#lib/fileTable/sortFilter";
   import {
@@ -166,10 +166,11 @@
   function presetLabelOf(f: AppFile): string {
     return filePresetCell(encoder.filePresetState(f), globalLabel).text;
   }
-  // ── Menus de la barre (lot 5b) : « Ajouter ▾ » et « ⋯ » reprennent les actions de l'ancien menu Fichier ──
+  // ── Menu « ⋯ » de la barre : actions du lot (extraire, réessayer, retirer les terminés, vider la session) ──
+  // (Ouvrir des fichiers / un dossier : menu Fichier, en haut à gauche.)
   // Mêmes chemins que le clavier (évènement app:run-shortcut → ShortcutManager) : mêmes gardes, un seul code.
-  let barMenu = $state<{ id: "add" | "more"; x: number; y: number } | null>(null);
-  function openBarMenu(id: "add" | "more", e: MouseEvent) {
+  let barMenu = $state<{ id: "more"; x: number; y: number } | null>(null);
+  function openBarMenu(id: "more", e: MouseEvent) {
     if (barMenu?.id === id) { barMenu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     barMenu = { id, x: id === "more" ? r.right : r.left, y: r.bottom + 4 };
@@ -416,19 +417,39 @@
    * Colonne de vues › Œuvres : déplie le premier groupe de la série et fait défiler la file jusqu'à lui. Sans
    * groupement par série / saison, défile jusqu'au premier épisode de la série. Aucun filtre n'est posé.
    */
-  function revealSeries(norm: string) {
+  async function revealSeries(norm: string) {
     if (!scrollEl) return;
     const prefix = `${groupBy}:${norm}:`;
     let idx = items.findIndex((it) => it.type === "group" && it.group.key.startsWith(prefix));
     if (idx >= 0) {
       const g = items[idx] as Extract<ListItem, { type: "group" }>;
       if (g.collapsed) tableView.toggleCollapsed(g.group.key);
+      if (grid) {
+        // Grille : pas de positions calculées, on vise l'en-tête du groupe dans le DOM.
+        await tick();
+        const el = scrollEl.querySelector<HTMLElement>(`[data-group-key="${CSS.escape(g.group.key)}"]`);
+        if (el) scrollEl.scrollTop += el.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top;
+        return;
+      }
     } else {
       const f = filteredFiles.find((x) => seriesInfo(x)?.norm === norm);
+      if (f && grid) { scrollTileIntoView(f.path); return; }
       idx = f ? itemIndexOfFile(items, f.path) : -1;
     }
     if (idx < 0) return;
     scrollEl.scrollTo({ top: offsets[idx], behavior: scrollBehavior() });
+  }
+
+  /** Colonne de vues › Œuvres › un film : déplie son groupe s'il est replié, le sélectionne et le fait apparaître. */
+  async function revealMovie(path: string) {
+    if (!filteredFiles.some((f) => f.path === path)) return; // masqué par un filtre : rien à montrer
+    const g = groups.find((gr) => gr.files.some((f) => f.path === path));
+    if (grouped && g && tableView.collapsed.includes(g.key)) {
+      tableView.toggleCollapsed(g.key);
+      await tick();
+    }
+    inspector.setFocusedPath(path);
+    scrollToFocused(path);
   }
 
   /** Ligne `path` si elle est montée (hors fenêtre : null). */
@@ -537,9 +558,18 @@
 
   // ── Clic sur une ligne ────────────────────────────────────────────────────
   // La décision (plage Shift, Ctrl, bascule, détail) est prise par planRowClick.
+  /**
+   * Clic sur un bouton DANS la ligne (badge, renommage…) : la ligne ne réagit pas. La tuile de la grille est elle-même un
+   * bouton portant `data-file-path` : elle n'est pas un « bouton interne » et doit sélectionner son fichier.
+   */
+  function innerButton(e: MouseEvent): boolean {
+    const btn = (e.target as HTMLElement).closest("button");
+    return !!btn && !btn.hasAttribute("data-file-path");
+  }
+
   function handleRowClick(e: MouseEvent, file: AppFile) {
     if (drag.consumeSuppressedClick()) { e.stopPropagation(); return; }
-    if ((e.target as HTMLElement).closest("button")) return;
+    if (innerButton(e)) return;
 
     const plan = planRowClick({
       file,
@@ -565,7 +595,7 @@
   }
 
   function handleRowDblClick(e: MouseEvent, file: AppFile) {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if (innerButton(e)) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     infoPath = file.path;
     infoPosition = { x: rect.right - 200, y: rect.bottom + 4 };
@@ -829,7 +859,8 @@
   // ── Events custom dispatchés par ShortcutManager + navigation clavier ──────
   onMount(() => {
     const handlers: Record<string, EventListener> = {
-      "queue:reveal-series": (e) => revealSeries(String((e as CustomEvent).detail ?? "")),
+      "queue:reveal-series": (e) => void revealSeries(String((e as CustomEvent).detail ?? "")),
+      "queue:reveal-movie": (e) => void revealMovie(String((e as CustomEvent).detail ?? "")),
       "shortcut:select-all": handleSelectAll,
       "shortcut:deselect-all": handleDeselectAll,
       "shortcut:delete-selected": handleDeleteSelected,
@@ -995,7 +1026,7 @@
         {@const title = work ? (item.group.parts[0] ?? item.group.label) : item.group.label}
         {@const rest = work ? item.group.parts.slice(1).filter(Boolean) : []}
         <span class="grp-chevron">{#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}</span>
-        {#if work}<WorkPoster {title} files={item.group.files} />{/if}
+        {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} />{/if}
         <span class="grp-text">
           <span class="grp-label" title={item.group.label}>{title}</span>
           <span class="grp-meta">{[...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}</span>
@@ -1056,7 +1087,9 @@
 
   <!-- Barre de filtres : fait partie du squelette du tableau, donc toujours affichée. Liste vide : grisée et inerte
        (rien à chercher, trier ni filtrer), l'état vide / l'analyse s'affichent plus bas, dans le tableau. -->
-  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0} inert={encoder.files.length === 0}>
+  <!-- Liste vide : seuls les contrôles sans objet (filtres, tri, recherche, sélection, Vider) sont inertes et estompés ;
+       Ajouter, la colonne de vues, Liste / Grille et « ⋯ » restent utilisables. -->
+  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0}>
       <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
       {#if !queueViews.shown && queueViews.roomy}
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Afficher la colonne de vues" aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
@@ -1068,6 +1101,7 @@
       <span class="bar-meta">{groupCountLabel(encoder.files.length)} · {formatSize(totalSizeMb)}</span>
       <div class="bar-sep" aria-hidden="true"></div>
 
+      <div class="bar-dim" inert={encoder.files.length === 0}>
       <!-- Filtres par statut : dans la colonne de vues (QueueViews). Ici, seulement le filtre actif, retirable, quand
            la colonne est masquée. -->
       {#if filterStatus !== "all" && !queueViews.shown}
@@ -1136,12 +1170,15 @@
         {/if}
       {/if}
 
+      </div>
+
       <!-- Disposition : liste (défaut) ou grille de vignettes -->
       <div class="layout-switch" role="group" aria-label="Disposition de la file">
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title="Liste" aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title="Grille" aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
       </div>
 
+      <div class="bar-dim" inert={encoder.files.length === 0}>
       <!-- Menus Trier / Grouper : même Popover que « Filtres » -->
       <Popover positioning={{ placement: "bottom-start" }}>
         <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {sort.key ? 'btn--on' : ''}" title="Trier la liste">
@@ -1198,9 +1235,12 @@
         </span>
       {/if}
 
+      </div>
+
       <!-- Spacer -->
       <div class="flex-1"></div>
 
+      <div class="bar-dim" inert={encoder.files.length === 0}>
       <!-- Recherche -->
       <div class="search-field">
         <Search class="search-icon" aria-hidden="true" />
@@ -1232,13 +1272,9 @@
       </div>
 
 
-      <!-- Ajouter des fichiers ou un dossier (ex-menu Fichier) -->
-      <Button variant="ghost" size="sm" class="bar-btn" data-tour="queue-add" aria-haspopup="menu" aria-expanded={barMenu?.id === "add"}
-        disabled={encoder.encoding} title={encoder.encoding ? "Indisponible pendant un encodage" : "Ajouter des fichiers ou un dossier"}
-        onclick={(e) => openBarMenu("add", e)}>
-        <Plus class="ico" aria-hidden="true" /><span>Ajouter</span><ChevronDown class="ico-sm" aria-hidden="true" />
-      </Button>
+      </div>
 
+      <div class="bar-dim" inert={encoder.files.length === 0}>
       <!-- ── Groupe sélection unifié (encodage + extraction) ────────────── -->
       {#if encoder.files.some((f) => f.status === "ready" || isStateSelectable(f))}
         {@const selMode =
@@ -1333,6 +1369,8 @@
         <span>Vider</span>
       </Button>
 
+      </div>
+
       <!-- Autres actions du lot (ex-menu Fichier) -->
       <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={barMenu?.id === "more"}
         onclick={(e) => openBarMenu("more", e)}>
@@ -1352,12 +1390,7 @@
     </Menu>
   {/if}
 
-  {#if barMenu?.id === "add"}
-    <Menu x={barMenu.x} y={barMenu.y} anchor="element" label="Ajouter" onclose={() => (barMenu = null)}>
-      <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => runShortcut("add-files")}>Ouvrir des fichiers…</MenuItem>
-      <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => runShortcut("scan-folder")}>Ouvrir un dossier…</MenuItem>
-    </Menu>
-  {:else if barMenu?.id === "more"}
+  {#if barMenu?.id === "more"}
     <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" onclose={() => (barMenu = null)}>
       <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
@@ -1462,7 +1495,10 @@
 <style>
   /* ── Barre au-dessus de la liste ── */
   /* Liste vide : barre visible (squelette) mais grisée ; `inert` côté balise la rend non interactive. */
-  .table-bar--empty > :not(.bar-title, .bar-meta) { opacity: 0.38; }  /* le titre reste lisible */
+  /* Groupes de contrôles sans objet quand la liste est vide : transparents pour la mise en page (display: contents),
+     estompés et inertes (attribut `inert`) tant qu'il n'y a aucun fichier. */
+  .bar-dim { display: contents; }
+  .table-bar--empty .bar-dim > :global(*) { opacity: 0.38; }
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: var(--sp-4);
     padding: var(--sp-2) var(--sp-5);
@@ -1527,8 +1563,9 @@
   /* Grille : tuiles de 168 px minimum, autant que la largeur en permet ; gouttières sur la grille de 4 px. */
   .file-grid { flex: none; width: 100%; box-sizing: border-box; padding-bottom: var(--sp-6); }
   .tile-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-    gap: var(--sp-4) var(--sp-3); padding: var(--sp-4) var(--sp-5) var(--sp-6);
+    /* Densité (Apparence) : --tile-min et --tile-gap suivent le même facteur que la hauteur des lignes. */
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 168px), 1fr));
+    gap: var(--tile-gap, 12px); padding: var(--sp-4) var(--sp-5) var(--sp-6);
   }
   .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
 

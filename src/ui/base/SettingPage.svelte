@@ -19,5 +19,5 @@
 
 <style>
   /* Largeur de lecture bornée (880 px), comme une page de Paramètres : les contrôles à droite restent près de leur libellé. */
-  .sp { width: 100%; max-width: 880px; box-sizing: border-box; padding: var(--win-pad-page, 28px 32px 40px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
+  .sp { width: 100%; box-sizing: border-box; padding: var(--win-pad-page, 28px 32px 40px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
 </style>

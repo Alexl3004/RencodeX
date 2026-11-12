@@ -65,7 +65,7 @@
 
   /**
    * Placement de Logs, calculé ici (pas par <Modal>) pour ne dépendre d'aucune mesure du DOM de la fenêtre : ancrée au bouton
-   * « Logs » de la barre d'état, bord gauche aligné sur le sien, bord bas à GAP px au-dessus de lui (panneau qui sort de la
+   * « Logs » qui l'a ouverte : barre de rendu → bord DROIT aligné sur le sien (elle s'ouvre vers la gauche), bord bas à GAP px au-dessus ; rail → collée à droite du rail (panneau qui sort de la
    * barre). La hauteur est plafonnée à la place disponible entre la barre de titre et le bouton : la fenêtre ne dépasse
    * donc jamais l'écran. Bouton introuvable (barre masquée) : centrée, juste sous la barre de titre.
    */
@@ -78,10 +78,19 @@
         height: Math.max(0, Math.min(wantedHeight, usableHeight() - top - GAP)),
       };
     }
+    // Ouverte depuis le RAIL (bouton Logs à gauche) : collée à droite du rail, bord bas aligné sur le bouton.
+    const rail = document.activeElement?.closest?.<HTMLElement>('[data-tour="rail-logs"]') ?? null;
+    if (rail) {
+      const rr = rail.getBoundingClientRect();
+      const height = Math.max(0, Math.min(wantedHeight, rr.bottom - top));
+      return { pos: { x: Math.round(rr.right + GAP), y: Math.round(rr.bottom - height) }, height };
+    }
+    // Ouverte depuis la barre de rendu (bouton à droite) : la console s'ouvre vers la GAUCHE, bord droit collé à celui
+    // du bouton, bord bas juste au-dessus de lui.
     const r = btn.getBoundingClientRect();
     const height = Math.max(0, Math.min(wantedHeight, r.top - GAP - top));
     return {
-      pos: { x: Math.max(12, Math.min(Math.round(r.left), window.innerWidth - width - 12)), y: Math.round(r.top - GAP - height) },
+      pos: { x: Math.max(12, Math.min(Math.round(r.right - width), window.innerWidth - width - 12)), y: Math.round(r.top - GAP - height) },
       height,
     };
   }

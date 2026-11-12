@@ -24,9 +24,11 @@
   import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
   import LogsButton from "#components/LogsButton.svelte";
-  import { Button } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { autoAssignEntries, buildPresetMenuItems, type AssignMode } from "#lib/stores/app/presetsMenuModel";
+  import { presetIconByKey as iconOf } from "#lib/stores/encoding/presetIcons";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
-  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
@@ -190,6 +192,28 @@
         ]),
     `Sous-titres : ${String(encoder.subExtractFormat)}`,
   ]);
+
+  // ── Sélecteur de préréglage (bouton à côté de Logs) : choisir le préréglage global, pas ouvrir l'espace ──
+  // Mêmes modèles et mêmes effets que le menu Encodage › Presets ▸ (presetsMenuModel) : choisir un preset fixe quitte
+  // l'attribution automatique ; « Automatique (Règles) » passe en mode règles.
+  let presetMenu = $state<{ x: number; y: number } | null>(null);
+  const presetMenuItems = $derived(
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, shortcutLabel("cycle-preset")),
+  );
+  const assignEntries = $derived(autoAssignEntries(encoder.assignMode));
+  function openPresetMenu(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    presetMenu = presetMenu ? null : { x: r.left, y: r.top - 4 };
+  }
+  function pickPreset(id: string) {
+    presetMenu = null;
+    encoder.applyPreset(id);
+    encoder.setAssignMode("none");
+  }
+  function pickAssignMode(mode: AssignMode) {
+    presetMenu = null;
+    if (mode !== encoder.assignMode) encoder.setAssignMode(mode);
+  }
 
   // ── Erreurs : UNE seule pastille, quel que soit l'état ──────────────────
   // En fin de lot : les échecs du résumé ; sinon : les fichiers en erreur de la liste active.
@@ -468,9 +492,12 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => onOpenEncoding?.()}
-        title={`Réglages d'encodage — ouvrir l'onglet Encodage\n${settingsLines.join("\n")}`}
-        aria-label="Réglages d'encodage : {settingsLines.join(', ')}. Ouvrir l'onglet Encodage"
+        aria-haspopup="menu"
+        aria-expanded={!!presetMenu}
+        disabled={encoder.encoding}
+        onclick={openPresetMenu}
+        title={`Préréglage — cliquer pour en choisir un autre\n${settingsLines.join("\n")}`}
+        aria-label="Préréglage : {settingsLines.join(', ')}. Choisir un autre préréglage"
       >
         <PresetIcon class="ico-sm" aria-hidden="true" />
         <span class="preset-val">{presetVal}</span>
@@ -555,6 +582,24 @@
     <LogsButton compact />
   </div>
 </div>
+
+{#if presetMenu}
+  <!-- Menu ouvert vers le HAUT (barre en bas de la fenêtre) : `Menu` borne lui-même la position dans l'écran. -->
+  <Menu x={presetMenu.x} y={presetMenu.y} anchor="cursor" label="Choisir un préréglage" onclose={() => (presetMenu = null)}>
+    {#each assignEntries as a (a.mode)}
+      <MenuItem checked={a.checked} onclick={() => pickAssignMode(a.mode)}>{a.label}</MenuItem>
+    {/each}
+    <MenuSeparator />
+    {#each presetMenuItems as it (it.id)}
+      {@const Ico = iconOf(it.iconKey)?.component}
+      <MenuItem checked={it.active} disabled={it.readOnly} hint={it.hint ?? undefined} onclick={() => { if (!it.readOnly) pickPreset(it.id); }}>
+        {#if Ico}<Ico class="ico-sm" aria-hidden="true" />{/if}{it.label}
+      </MenuItem>
+    {/each}
+    <MenuSeparator />
+    <MenuItem onclick={() => { presetMenu = null; onOpenEncoding?.(); }}>Gérer les préréglages…</MenuItem>
+  </Menu>
+{/if}
 
 <style>
   /* Barre de rendu : remplit la hauteur (fixe, --statusbar-h) du bandeau .progress-dock. */

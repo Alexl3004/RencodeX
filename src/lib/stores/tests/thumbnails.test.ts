@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
-import { ThumbnailStore } from "#lib/stores/app/thumbnails.svelte";
+import { ThumbnailStore, toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
 
 /** Fetcher contrôlable : chaque appel attend qu'on le résolve. */
 function deferredFetcher() {
@@ -55,5 +55,12 @@ describe("ThumbnailStore", () => {
     s.request("c", "x");
     await flush();
     expect([...s.states.keys()]).toEqual(["b", "c"]);
+  });
+});
+
+describe("toJpegDataUri", () => {
+  it("préfixe le base64 brut renvoyé par generate_thumbnail, laisse une data URI telle quelle", () => {
+    expect(toJpegDataUri("/9j/4AAQ")).toBe("data:image/jpeg;base64,/9j/4AAQ");
+    expect(toJpegDataUri("data:image/png;base64,xx")).toBe("data:image/png;base64,xx");
   });
 });

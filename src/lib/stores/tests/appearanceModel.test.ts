@@ -37,3 +37,11 @@ describe("listLines (lignes de la liste de fichiers)", () => {
     expect(cssVars({ ...DEFAULT_APPEARANCE, listLines: "one", density: "compact" })["--row-h-done"]).toBe("27.2px");
   });
 });
+
+describe("vue grille et densité", () => {
+  it("la taille des tuiles suit la densité", () => {
+    expect(cssVars({ ...DEFAULT_APPEARANCE, density: "normal" })["--tile-min"]).toBe("168px");
+    expect(cssVars({ ...DEFAULT_APPEARANCE, density: "compact" })["--tile-min"]).toBe("142.8px");
+    expect(cssVars({ ...DEFAULT_APPEARANCE, density: "comfortable" })["--tile-gap"]).toBe("13.8px");
+  });
+});

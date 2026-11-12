@@ -146,6 +146,6 @@
      toute la hauteur. Largeur de lecture bornée, comme une page de Paramètres. Défilement de secours sur l'hôte pour
      une section qui ne passerait pas par WindowBody. */
   .sp-scroll { flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; }
-  .sp-host { flex: 1 1 0; min-height: 0; min-width: 0; max-width: 960px; display: flex; flex-direction: column; overflow-y: auto; }
+  .sp-host { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
   .sp-host > :global(*) { flex: 1 1 0; min-height: 0; min-width: 0; }
 </style>
