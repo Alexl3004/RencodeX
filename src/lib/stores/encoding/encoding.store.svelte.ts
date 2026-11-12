@@ -258,6 +258,7 @@ function createEncodingStore() {
         subLangs:       [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
         audioOverrides: filesStore.audioOverrides[f.path] ?? {},
         subOverrides:   filesStore.subOverrides[f.path]   ?? {},
+        regionOverrides: filesStore.regionOverrides[f.path],
         trackEdits:     filesStore.trackEdits[f.path],
       },
       global: {

@@ -38,6 +38,7 @@
     isExcluded,
     kindHeads,
     langCode,
+    langLabelWithRegion,
     warningTip,
     type PisteCardMode,
     type TrackFlag,
@@ -336,12 +337,13 @@
       <span class="c-rate x-wide txt" role="gridcell" title={ex?.bitrate ?? NO_VALUE}>{ex?.bitrate ?? NO_VALUE}</span>
 
       <!-- Langue -->
-      <span class={["c-lang", "txt", dLang && "text-accent-ink", !dLang && isUnd(v.lang) && "text-subtext2"]} role="gridcell" title={isUnd(v.lang) ? "Langue non définie (und)" : v.langLabel}>
+      <!-- Région (VFF / VFQ…) accolée au code façon BCP 47 : « fre-CA ». Seule la région distingue deux pistes de même langue. -->
+      <span class={["c-lang", "txt", dLang && "text-accent-ink", !dLang && isUnd(v.lang) && !v.region && "text-subtext2"]} role="gridcell" title={isUnd(v.lang) && !v.region ? "Langue non définie (und)" : langLabelWithRegion(v.langLabel, v.region)}>
         {#if dLang}
           <span class="text-subtext line-through">{langText(fmtDelta(dLang.from))}</span> {langText(fmtDelta(dLang.to))}
         {:else}
           {langText(v.lang)}
-        {/if}
+        {/if}{#if v.region}-{v.region}{/if}
       </span>
 
       <!-- Nom (+ avertissement) : double-clic ou F2 pour renommer -->
@@ -458,7 +460,7 @@
   /* Grille commune à l'en-tête et aux lignes ; adaptée à la largeur du conteneur en bas de fichier. */
   .row {
     display: grid;
-    --cols: 40px 40px 24px minmax(48px, 0.9fr) 34px minmax(0, 1.5fr) 44px 44px;
+    --cols: 40px 40px 24px minmax(48px, 0.9fr) 48px minmax(0, 1.5fr) 44px 44px;
     grid-template-columns: var(--cols);
     align-items: center;
     column-gap: var(--sp-3);
@@ -564,17 +566,17 @@
   /* Étroit (< 400 px de tableau) : l'ID disparaît. La grille est posée sur .row (et non .tbl) pour que cette requête,
      sans nom, mesure bien le tableau. */
   @container (max-width: 399px) {
-    .row { --cols: 40px 24px minmax(44px, 0.9fr) 34px minmax(0, 1.5fr) 44px 44px; }
+    .row { --cols: 40px 24px minmax(44px, 0.9fr) 48px minmax(0, 1.5fr) 44px 44px; }
     .c-id { display: none; }
   }
   /* Inspecteur > 520 px : Canaux + Débit entre Codec et Langue. */
   @container inspector (min-width: 521px) {
     .x-wide { display: block; }
-    .row { --cols: 40px 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) 44px 44px; }
+    .row { --cols: 40px 40px 24px minmax(48px, 0.9fr) 48px 58px 48px minmax(0, 1.5fr) 44px 44px; }
   }
   /* Inspecteur > 680 px : Détails après le nom. */
   @container inspector (min-width: 681px) {
     .x-xwide { display: block; }
-    .row { --cols: 40px 40px 24px minmax(48px, 0.9fr) 48px 58px 34px minmax(0, 1.5fr) minmax(0, 0.9fr) 44px 44px; }
+    .row { --cols: 40px 40px 24px minmax(48px, 0.9fr) 48px 58px 48px minmax(0, 1.5fr) minmax(0, 0.9fr) 44px 44px; }
   }
 </style>

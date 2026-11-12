@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   aggregateTracks, bulkSummaryText, deriveTrackViews, deriveTracksForFile, kindOf, orderedRows, sharedValue,
   trackAttr, trackAutoTitle, trackDelay, trackFlag, trackLang, trackLangOverridden, trackNormalized,
-  trackOutputTech, trackSummaryLine, trackTitle, trackTitleHint, trackWarningCount,
+  trackOutputTech, trackRegion, trackSummaryLine, trackTitle, trackTitleHint, trackWarningCount,
 } from "#lib/inspector/tracksModel";
 import type { TrackSettings } from "#lib/inspector/tracksModel";
 import { EXTRAS, STREAMS, SETTINGS, ctxOf, withEdits } from "./tracksFixtures";
@@ -253,5 +253,31 @@ describe("trackOutputTech — vidéo ré-encodée", () => {
     const same = trackOutputTech(V, ctxOf({ settings: { ...enc, videoCodec: "hevc" } }));
     expect(same.text).toBe("HEVC");
     expect(same.changed).toBe(false);
+  });
+});
+
+describe("région des pistes", () => {
+  const A_CA = { ...A2, region: "CA" };
+  it("région détectée, corrigée à la main ou effacée", () => {
+    const streams = [V, A1, A_CA, S1, S2];
+    expect(trackRegion(A_CA, ctxOf({ streams }))).toBe("CA");
+    expect(trackRegion(A_CA, ctxOf({ streams, regionOv: { "2": "FR" } }))).toBe("FR");
+    expect(trackRegion(A_CA, ctxOf({ streams, regionOv: { "2": "" } }))).toBe("");
+    expect(trackRegion(A1, ctxOf({ streams }))).toBe("");
+  });
+  it("la vue porte la région et signale la correction", () => {
+    const streams = [V, A1, A_CA, S1, S2];
+    const ctx = ctxOf({ streams, regionOv: { "1": "FR" } });
+    const views = deriveTrackViews(ctx, deriveTracksForFile(ctx));
+    const byIndex = new Map(views.map((v) => [v.index, v]));
+    expect(byIndex.get(1)).toMatchObject({ region: "FR", regionOverridden: true });
+    expect(byIndex.get(2)).toMatchObject({ region: "CA", regionOverridden: false });
+    expect(byIndex.get(0)?.region).toBe("");
+  });
+  it("titre normalisé : la variante suit la région effective", () => {
+    const streams = [V, A1, { ...A_CA, channels: 6 }, S1, S2];
+    const settings: TrackSettings = { ...SETTINGS, trackTitleMode: "normalize" };
+    expect(trackAutoTitle(streams[2], ctxOf({ streams, settings }))).toBe("Français canadien 5.1");
+    expect(trackAutoTitle(streams[2], ctxOf({ streams, settings, regionOv: { "2": "FR" } }))).toBe("Français 5.1");
   });
 });

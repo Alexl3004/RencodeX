@@ -90,6 +90,7 @@
       edits: encoder.trackEdits[f.path],
       audioLangOv: encoder.audioOverrides[f.path],
       subLangOv: encoder.subOverrides[f.path],
+      regionOv: encoder.regionOverrides[f.path],
       audioSel: encoder.fileSelAudio.get(f.path) ?? encoder.selAudio,
       subSel: encoder.fileSelSubs.get(f.path) ?? encoder.selSubs,
       settings: encoder.settingsFor(f.preset_id),
@@ -216,6 +217,13 @@
       else encoder.setSubOverride(file.path, c.index, c.lang);
     }
     if (plan.changed) commit(plan.edits);
+  }
+
+  /** `null` = revenir à la région détectée ; "" = imposer « aucune région ». Audio uniquement. */
+  function changeRegion(t: TrackView, region: string | null) {
+    if (!file || readonly || t.kind !== "audio") return;
+    if (region === null) encoder.clearRegionOverride(file.path, t.index);
+    else encoder.setRegionOverride(file.path, t.index, region);
   }
 
   function changeName(t: TrackView, name: string) {
@@ -412,6 +420,8 @@
                 {mode}
                 editable={!readonly}
                 onLangChange={(lang) => changeLang(selectedTrack, lang)}
+                onRegionChange={(region) => changeRegion(selectedTrack, region)}
+                detectedRegion={(selectedBefore ?? selectedTrack).region}
                 onNameChange={(name) => changeName(selectedTrack, name)}
                 onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
                 onSyncAudio={selectedTrack.kind === "audio" && !readonly ? () => (audioSyncIndex = selectedTrack.index) : undefined}

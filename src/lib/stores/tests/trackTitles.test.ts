@@ -29,6 +29,15 @@ describe("normalizedAudioTitle", () => {
   it("langue + canaux", () => expect(normalizedAudioTitle("fre", 6)).toBe("Français 5.1"));
   it("canaux inconnus → langue seule", () => expect(normalizedAudioTitle("eng", undefined)).toBe("Anglais"));
   it("langue inconnue → null", () => expect(normalizedAudioTitle("und", 2)).toBeNull());
+  it("variante régionale nommée (miroir de regional_display_name)", () => {
+    expect(normalizedAudioTitle("fre", 6, "CA")).toBe("Français canadien 5.1");
+    expect(normalizedAudioTitle("fre", 2, "ca")).toBe("Français canadien 2.0");
+    expect(normalizedAudioTitle("fre", undefined, "CH")).toBe("Français suisse");
+  });
+  it("région sans nom propre → langue seule", () => {
+    expect(normalizedAudioTitle("fre", 6, "FR")).toBe("Français 5.1");
+    expect(normalizedAudioTitle("eng", 2, "CA")).toBe("Anglais 2.0");
+  });
 });
 
 describe("autoTrackTitle", () => {

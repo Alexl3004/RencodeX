@@ -118,16 +118,30 @@ pub fn channel_layout_label(channels: u32) -> Option<&'static str> {
     }
 }
 
-/// Titre normalisé d'une piste audio : « Français 5.1 », « Anglais 2.0 »…
+/// Nom d'une variante régionale (« fre » + « CA » → « Français canadien »), ou `None` si la
+/// région n'a pas de nom propre (FR, US…) : la langue seule est alors utilisée.
+/// Miroir de `REGIONAL_NAMES` (`trackTitles.ts`).
+pub fn regional_display_name(lang: &str, region: &str) -> Option<&'static str> {
+    match (lang, region.trim().to_ascii_uppercase().as_str()) {
+        ("fre", "CA") => Some("Français canadien"),
+        ("fre", "BE") => Some("Français belge"),
+        ("fre", "CH") => Some("Français suisse"),
+        _ => None,
+    }
+}
+
+/// Titre normalisé d'une piste audio : « Français 5.1 », « Français canadien 5.1 », « Anglais 2.0 »…
 ///
 /// - langue inconnue (`und`, code hors table) → `None` : on ne remplace pas un titre par
 ///   un libellé inventé, le titre de la source est alors conservé ;
+/// - région nommée (`regional_display_name`) → la variante remplace le nom de la langue ;
 /// - nombre de canaux inconnu (analyse ancienne) ou sans disposition usuelle → la langue seule.
-pub fn normalized_audio_title(lang: &str, channels: Option<u32>) -> Option<String> {
-    let name = crate::utils::lang_display_name(lang);
-    if name == "Inconnu" {
+pub fn normalized_audio_title(lang: &str, channels: Option<u32>, region: Option<&str>) -> Option<String> {
+    let base = crate::utils::lang_display_name(lang);
+    if base == "Inconnu" {
         return None;
     }
+    let name = region.and_then(|r| regional_display_name(lang, r)).unwrap_or(base);
     Some(match channels.and_then(channel_layout_label) {
         Some(layout) => format!("{name} {layout}"),
         None => name.to_string(),
@@ -178,11 +192,12 @@ pub fn normalized_video_title(width: Option<u32>, height: Option<u32>, codec: &s
 /// - `clear` → `title=` (valeur vide = tag SUPPRIMÉ, même mécanisme que le titre du fichier) ;
 /// - `normalize` → `title=<Langue> <canaux>` ; langue inconnue → rien (voir `normalized_audio_title`).
 ///
-/// `lang` est la langue EFFECTIVE de la piste (surcharges « und » déjà appliquées).
-pub fn audio_title_args(mode: &str, spec: &str, lang: &str, channels: Option<u32>) -> Vec<String> {
+/// `lang` est la langue EFFECTIVE de la piste (surcharges « und » déjà appliquées) ; `region`
+/// celle du flux (correction manuelle déjà appliquée par le frontend).
+pub fn audio_title_args(mode: &str, spec: &str, lang: &str, channels: Option<u32>, region: Option<&str>) -> Vec<String> {
     match mode {
         TRACK_TITLE_CLEAR => vec![format!("-metadata:s:{spec}"), "title=".into()],
-        TRACK_TITLE_NORMALIZE => match normalized_audio_title(lang, channels) {
+        TRACK_TITLE_NORMALIZE => match normalized_audio_title(lang, channels, region) {
             Some(t) => vec![format!("-metadata:s:{spec}"), format!("title={t}")],
             None => Vec::new(),
         },
@@ -565,5 +580,34 @@ mod video_title_tests {
         assert_eq!(t(Some(1920), Some(1080), "hevc").as_deref(), Some("1080p HEVC"));
         assert_eq!(t(Some(1920), Some(1080), "h264").as_deref(), Some("1080p H.264"));
         assert_eq!(t(None, None, "h264"), None); // dimensions inconnues : titre de la source conservé
+    }
+}
+
+#[cfg(test)]
+mod audio_title_tests {
+    use super::{audio_title_args, normalized_audio_title as t};
+
+    #[test]
+    fn variante_regionale_nommee() {
+        assert_eq!(t("fre", Some(6), Some("CA")).as_deref(), Some("Français canadien 5.1"));
+        assert_eq!(t("fre", Some(2), Some("ca")).as_deref(), Some("Français canadien 2.0"));
+        assert_eq!(t("fre", None, Some("BE")).as_deref(), Some("Français belge"));
+    }
+
+    #[test]
+    fn region_sans_nom_propre_garde_la_langue() {
+        assert_eq!(t("fre", Some(6), Some("FR")).as_deref(), Some("Français 5.1"));
+        assert_eq!(t("fre", Some(6), None).as_deref(), Some("Français 5.1"));
+        assert_eq!(t("eng", Some(2), Some("CA")).as_deref(), Some("Anglais 2.0"));
+        assert_eq!(t("und", Some(2), Some("CA")), None);
+    }
+
+    #[test]
+    fn arguments_ffmpeg_en_mode_normaliser() {
+        assert_eq!(
+            audio_title_args("normalize", "a:1", "fre", Some(6), Some("CA")),
+            vec!["-metadata:s:a:1".to_string(), "title=Français canadien 5.1".to_string()]
+        );
+        assert!(audio_title_args("keep", "a:1", "fre", Some(6), Some("CA")).is_empty());
     }
 }

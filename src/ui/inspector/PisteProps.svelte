@@ -3,7 +3,9 @@
   « Propriétés » de MKVToolNix GUI) : Langue, Nom et drapeaux. Logique reprise de l'ancienne PisteCard.
 
   · `track` = la vue à afficher (source en mode « avant », sinon la vue après).
-  · Valeurs émises ABSOLUES. Callbacks dédiés : `onLangChange` / `onNameChange` / `onFlagChange`.
+  · Valeurs émises ABSOLUES. Callbacks dédiés : `onLangChange` / `onRegionChange` / `onNameChange` / `onFlagChange`.
+  · Région (audio) : « Auto » = région détectée par le backend (`detectedRegion`), sinon FR / CA… imposée,
+    ou « Aucune ». Distingue deux pistes de même langue (VFF / VFQ).
   · Le nom est validé à la frappe (message + champ invalide) mais n'est APPLIQUÉ qu'à la validation
     (Entrée / sortie du champ) pour ne pas écrire dans le store à chaque touche ; Échap annule.
   · Défaut et Forcé sont aussi éditables dans le tableau : ils sont repris ici pour ne rien cacher.
@@ -19,8 +21,12 @@
     applicableFlags,
     flagDef,
     flagValue,
+    REGION_CHOICES,
     langCode,
+    langLabelWithRegion,
     langOptions,
+    langTag,
+    regionName,
     showEditors,
     type PisteCardMode,
     type TrackFlag,
@@ -33,6 +39,10 @@
     mode: PisteCardMode;
     editable: boolean;
     onLangChange: (lang: string) => void;
+    /** Région audio : `null` = revenir à la région détectée, "" = aucune, sinon "FR", "CA"… (absent = pas de champ). */
+    onRegionChange?: (region: string | null) => void;
+    /** Région lue dans la source (affichée dans l'option « Auto »). */
+    detectedRegion?: string;
     onNameChange: (name: string) => void;
     onFlagChange: (flag: TrackFlag, value: boolean) => void;
     /** Ouvre l'éditeur de calage audio (pistes audio uniquement ; absent = pas de bouton). */
@@ -41,7 +51,7 @@
     onSyncSub?: () => void;
   };
 
-  let { track, mode, editable, onLangChange, onNameChange, onFlagChange, onSyncAudio, onSyncSub }: Props = $props();
+  let { track, mode, editable, onLangChange, onRegionChange, detectedRegion = "", onNameChange, onFlagChange, onSyncAudio, onSyncSub }: Props = $props();
 
   const editors = $derived(showEditors(editable, true, mode));
   const flags = $derived(applicableFlags(track.kind));
@@ -54,6 +64,26 @@
     const v = validateLang(value);
     langError = v.valid ? "" : (v.message ?? "");
     if (v.valid) onLangChange(normalizeLangInput(value));
+  }
+
+  // ── Région (audio) : "auto" = détectée, "none" = aucune imposée, sinon le code imposé ──
+  const AUTO = "auto";
+  const NONE = "none";
+  const showRegion = $derived(track.kind === "audio" && onRegionChange !== undefined);
+  const regionValue = $derived(!track.regionOverridden ? AUTO : track.region === "" ? NONE : track.region);
+  const regionOptions = $derived.by(() => {
+    const codes: string[] = [...REGION_CHOICES];
+    if (track.region && !codes.includes(track.region)) codes.push(track.region);
+    return [
+      { value: AUTO, label: detectedRegion ? `Auto (${detectedRegion})` : "Auto (aucune)" },
+      { value: NONE, label: "Aucune" },
+      ...codes.map((c) => ({ value: c, label: `${regionName(c)} (${c})` })),
+    ];
+  });
+
+  function commitRegion(value: string) {
+    if (value === regionValue) return;
+    onRegionChange?.(value === AUTO ? null : value === NONE ? "" : value);
   }
 
   // ── Nom : `null` = pas de saisie en cours (on affiche le titre de la piste) ──
@@ -92,7 +122,7 @@
     </span>
     <div class="head-txt">
       <h3 class="title">Piste {track.index} · {KIND_LABEL[track.kind]}</h3>
-      <p class="sub">{track.langLabel} ({langCode(track.lang)}) · {track.codec}{track.title ? ` · ${track.title}` : ""}</p>
+      <p class="sub">{langLabelWithRegion(track.langLabel, track.region)} ({langTag(track.lang, track.region)}) · {track.codec}{track.title ? ` · ${track.title}` : ""}</p>
     </div>
     <ul class="pills">
       {#if track.edited}<li><Badge tone="on" title="Cette piste a des corrections manuelles">Modifiée</Badge></li>{/if}
@@ -117,7 +147,20 @@
           />
           {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
         </div>
-        <div class="f">
+        {#if showRegion}
+          <div class="f">
+            <label class="fl" for={`piste-${track.index}-region`}>Région</label>
+            <Select
+              id={`piste-${track.index}-region`}
+              class="w-full"
+              title="Variante régionale de la langue (ex. VFF = France, VFQ = Canada). « Auto » garde la région détectée dans la source."
+              value={regionValue}
+              onchange={commitRegion}
+              options={regionOptions}
+            />
+          </div>
+        {/if}
+        <div class={["f", showRegion && "f--full"]}>
           <label class="fl" for={`piste-${track.index}-name`}>Nom</label>
           <Field
             id={`piste-${track.index}-name`}
@@ -133,7 +176,7 @@
       </div>
     {:else}
       <dl class="ro m-0">
-        <div><dt class="fl">Langue</dt><dd class="m-0">{track.langLabel} ({langCode(track.lang)})</dd></div>
+        <div><dt class="fl">Langue</dt><dd class="m-0">{langLabelWithRegion(track.langLabel, track.region)} ({langTag(track.lang, track.region)})</dd></div>
         <div><dt class="fl">Nom</dt><dd class="m-0 truncate" title={track.title}>{track.title || "Sans titre"}</dd></div>
       </dl>
     {/if}
@@ -236,5 +279,7 @@
   /* Inspecteur large : Langue | Nom côte à côte (les indicateurs sont déjà 2 par ligne). */
   @container inspector (min-width: 521px) {
     .grid2, .ro { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    /* Audio : Langue | Région sur la 1ʳᵉ ligne, Nom pleine largeur dessous. */
+    .f--full { grid-column: 1 / -1; }
   }
 </style>

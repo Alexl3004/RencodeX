@@ -540,7 +540,7 @@ fn push_audio_track_args(
         Some(t) => sec.codec_args.extend(track_title_edit_args(&format!("a:{}", audio_index), t)),
         None => {
             let spec = format!("a:{}", audio_index);
-            let mut args = audio_title_args(&job.track_title_mode, &spec, eff_lang, stream.channels);
+            let mut args = audio_title_args(&job.track_title_mode, &spec, eff_lang, stream.channels, stream.region.as_deref());
             // Le titre de la source est reporté tel quel (aucun argument ci-dessus) : si la piste
             // est ré-encodée, le codec qu'il cite (« JP FLAC 2.0 ») est mis à jour (« JP AAC 2.0 »).
             if args.is_empty() && !copy {
@@ -590,6 +590,7 @@ fn push_audio_fallback(sec: &mut AudioSection, job: &EncodeJob, audio_streams: &
             &format!("a:{i}"),
             &eff_lang,
             stream.channels,
+            stream.region.as_deref(),
         ));
     }
 }

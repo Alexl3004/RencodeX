@@ -502,6 +502,8 @@ function createEncoder() {
     clearFileLangSel:          recorded("Sélection de pistes", filesStore.clearFileLangSel),
     setAudioOverride:          recorded("Langue de piste", filesStore.setAudioOverride),
     setSubOverride:            recorded("Langue de piste", filesStore.setSubOverride),
+    setRegionOverride:         recorded("Région de piste", filesStore.setRegionOverride),
+    clearRegionOverride:       recorded("Région de piste", filesStore.clearRegionOverride),
     setFileTrackEdits:         recorded("Modification de pistes", filesStore.setFileTrackEdits),
     clearFileTrackEdits:       recorded("Réinitialisation des pistes", filesStore.clearFileTrackEdits),
     setFileChapters:           recorded("Modification des chapitres", filesStore.setFileChapters),
