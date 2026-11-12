@@ -1,17 +1,60 @@
 import { describe, it, expect } from "vitest";
 import {
-  MAX_RECENT_TEAMS, NO_TEAM_LABEL, TEMPLATE_TOGGLE_LABEL, buildFormatMenu, buildLangTagsMenu, describeLangTagWhen, buildPreviewMenu, buildTeamMenu, buildTemplateMenu,
-  ellipsize, namesToClipboard, pushRecentTeam, sanitizeRecentTeams,
+  CUSTOM_TEMPLATE_ID, MAX_RECENT_TEAMS, NO_TEAM_LABEL, TEMPLATE_PRESETS, TEMPLATE_TOGGLE_LABEL, buildFormatMenu, buildLangTagsMenu,
+  buildTagsMenu, describeLangTagWhen, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, ellipsize, matchTemplatePreset,
+  namesToClipboard, pushRecentTeam, sanitizeRecentTeams, templatesToClipboard,
 } from "../app/namingMenuModel";
+import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES } from "../naming";
 
 const TPL = { movie: "{title} {year} {team}", series: "{title} {se} {audio}", anime: "{title} {se}" };
 
 describe("buildFormatMenu", () => {
-  it("quatre groupes de radios, un seul coché par groupe", () => {
-    const m = buildFormatMenu({ titleCase: "title", resolutionCase: "lower", tagSeparator: ".", yearFormat: "plain" });
-    expect(m.groups.map((g) => g.id)).toEqual(["title", "resolution", "separator", "year"]);
-    expect(m.groups.map((g) => g.radios.filter((r) => r.checked).map((r) => r.id))).toEqual([["title"], ["lower"], ["."], ["plain"]]);
-    expect(m.groups[1].radios.map((r) => r.label)).toEqual(["1080P", "1080p"]);
+  it("sept groupes de radios, un seul coché par groupe", () => {
+    const m = buildFormatMenu({
+      titleCase: "title", seasonEpisodeFormat: "1x01", resolutionCase: "lower", codecFormat: "HEVC",
+      providerCase: "hidden", tagSeparator: ".", yearFormat: "plain",
+    });
+    expect(m.groups.map((g) => g.id)).toEqual(["title", "se", "resolution", "codec", "provider", "separator", "year"]);
+    expect(m.groups.map((g) => g.radios.filter((r) => r.checked).map((r) => r.id)))
+      .toEqual([["title"], ["1x01"], ["lower"], ["HEVC"], ["hidden"], ["."], ["plain"]]);
+    expect(m.groups[2].radios.map((r) => r.label)).toEqual(["1080P", "1080p"]);
+  });
+});
+
+describe("buildTagsMenu", () => {
+  it("une case par tag dans l'ordre du nom, sans l'ID TMDB ; décochée si le tag est masqué", () => {
+    const m = buildTagsMenu(DEFAULT_TAG_ORDER, new Set(["hdr"]), false);
+    expect(m.toggles.some((t) => t.id === "tmdbid")).toBe(false);
+    expect(m.toggles.length).toBe(DEFAULT_TAG_ORDER.length - 1);
+    expect(m.toggles.find((t) => t.id === "hdr")?.checked).toBe(false);
+    expect(m.toggles.find((t) => t.id === "codec")?.checked).toBe(true);
+    expect(m.inactiveNote).toBeNull();
+  });
+  it("mode gabarit : les cases sont signalées sans effet", () => {
+    expect(buildTagsMenu(DEFAULT_TAG_ORDER, new Set(), true).inactiveNote).not.toBeNull();
+  });
+});
+
+describe("modèles prêts à l'emploi", () => {
+  it("reconnaît le modèle correspondant aux gabarits, sinon « Personnalisé » coché", () => {
+    expect(matchTemplatePreset(DEFAULT_TEMPLATES)?.id).toBe("full");
+    const def = buildTemplateMenu({ useTemplate: true, templates: DEFAULT_TEMPLATES, activeKind: null });
+    expect(def.presets.filter((r) => r.checked).map((r) => r.id)).toEqual(["full"]);
+    expect(def.presets.some((r) => r.id === CUSTOM_TEMPLATE_ID)).toBe(false);
+    const custom = buildTemplateMenu({ useTemplate: true, templates: TPL, activeKind: null });
+    expect(custom.presets.filter((r) => r.checked).map((r) => r.id)).toEqual([CUSTOM_TEMPLATE_ID]);
+  });
+  it("gabarit personnalisé mis de côté : « Personnalisé » reste proposé pour y revenir", () => {
+    const plex = TEMPLATE_PRESETS.find((p) => p.id === "plex")!.templates;
+    const m = buildTemplateMenu({ useTemplate: true, templates: plex, activeKind: null, savedCustom: TPL });
+    expect(m.presets.find((r) => r.id === CUSTOM_TEMPLATE_ID)).toEqual({ id: CUSTOM_TEMPLATE_ID, label: "Personnalisé", checked: false });
+    expect(m.presets.find((r) => r.id === "plex")?.checked).toBe(true);
+  });
+  it("copie : le gabarit du type actif, sinon les trois", () => {
+    expect(templatesToClipboard(TPL, "anime")).toBe("{title} {se}");
+    expect(templatesToClipboard(TPL, null).split("\n")).toEqual([
+      "Film : {title} {year} {team}", "Série : {title} {se} {audio}", "Anime : {title} {se}",
+    ]);
   });
 });
 

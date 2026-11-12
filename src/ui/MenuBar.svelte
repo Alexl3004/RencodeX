@@ -54,11 +54,14 @@
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { isNameLocked } from "#lib/stores/files/outputName";
   import { detectMediaKind, isAnimeFile } from "#lib/stores/naming";
-  import type { AppFile, MediaKind, QualityMetric, ResolutionCase, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
+  import type { AppFile, CodecFormat, MediaKind, ProviderCase, QualityMetric, ResolutionCase, SeasonEpisodeFormat, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
-  import { buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
+  import {
+    CUSTOM_TEMPLATE_ID, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTagsMenu, buildTeamMenu,
+    buildTemplateMenu, matchTemplatePreset, namesToClipboard, templatesToClipboard, type FormatGroupId,
+  } from "#lib/stores/app/namingMenuModel";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { cloneMapping } from "#lib/stores/files/langTags";
   import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
@@ -408,10 +411,43 @@
     prefs.setLangTagMapping(m);
   }
 
-  const templateMenu = $derived(buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind }));
-  const formatMenu = $derived(
-    buildFormatMenu({ titleCase: encoder.titleCase, resolutionCase: encoder.resolutionCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat }),
+  /** Gabarits personnalisés mis de côté quand on choisit un modèle prêt (session) : « Personnalisé » les rétablit. */
+  let savedCustomTemplates = $state<Record<MediaKind, string> | null>(null);
+  const templateMenu = $derived(
+    buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind, savedCustom: savedCustomTemplates }),
   );
+  const formatMenu = $derived(
+    buildFormatMenu({
+      titleCase: encoder.titleCase, seasonEpisodeFormat: encoder.seasonEpisodeFormat, resolutionCase: encoder.resolutionCase,
+      codecFormat: encoder.codecFormat, providerCase: encoder.providerCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat,
+    }),
+  );
+  const tagsMenu = $derived(buildTagsMenu(encoder.tagOrder, encoder.disabledTags, encoder.useTemplate));
+
+  /** « Modèle › Modèles prêts » : applique les trois gabarits et active le mode gabarit (le menu reste ouvert). */
+  function pickTemplatePreset(id: string) {
+    const current = { ...encoder.namingTemplates };
+    const target = id === CUSTOM_TEMPLATE_ID ? savedCustomTemplates : TEMPLATE_PRESETS.find((p) => p.id === id)?.templates;
+    if (!target) return;
+    // Quitter un gabarit personnalisé : on le garde de côté pour pouvoir y revenir (« Personnalisé »).
+    if (matchTemplatePreset(current) === null) savedCustomTemplates = current;
+    for (const kind of ["movie", "series", "anime"] as const) {
+      if (current[kind] !== target[kind]) encoder.setNamingTemplate(kind, target[kind]);
+    }
+    if (!encoder.useTemplate) encoder.setUseTemplate(true);
+  }
+
+  /** « Copier le gabarit » : celui du type du fichier sélectionné, sinon les trois. Ferme le menu. */
+  async function copyTemplates() {
+    const text = templatesToClipboard(encoder.namingTemplates, activeKind);
+    void hide(true);
+    try {
+      await navigator.clipboard.writeText(text);
+      encoder.log("Gabarit copié dans le presse-papiers.", "info");
+    } catch (e) {
+      encoder.log(`Copie impossible : ${e}`, "error");
+    }
+  }
   const teamMenu = $derived(buildTeamMenu(encoder.team, recentTeams.list));
   const previewMenu = $derived(
     buildPreviewMenu({
@@ -424,6 +460,9 @@
   function pickFormat(group: FormatGroupId, id: string) {
     if (formatMenu.groups.find((g) => g.id === group)?.radios.find((r) => r.id === id)?.checked) return;
     if (group === "title") encoder.setTitleCase(id as TitleCaseMode);
+    else if (group === "se") encoder.setSeasonEpisodeFormat(id as SeasonEpisodeFormat);
+    else if (group === "codec") encoder.setCodecFormat(id as CodecFormat);
+    else if (group === "provider") encoder.setProviderCase(id as ProviderCase);
     else if (group === "resolution") encoder.setResolutionCase(id as ResolutionCase);
     else if (group === "separator") encoder.setTagSeparator(id as TagSeparator);
     else encoder.setYearFormat(id as YearFormat);
@@ -513,6 +552,7 @@
       "discord-notif": discordMenu.notifHeading,
       ...Object.fromEntries(notificationsMenu.groups.map((g) => [g.id, g.label])),
       ...Object.fromEntries(formatMenu.groups.map((g) => [`format-${g.id}`, g.heading])),
+      "format-tags": tagsMenu.heading,
     };
     return labels[name];
   };
@@ -941,10 +981,16 @@
             <span class="preset-label">{templateMenu.toggle.label}</span>
           </MenuItem>
           <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.presetsHeading}</span></MenuItem>
+          {#each templateMenu.presets as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => { if (!r.checked) pickTemplatePreset(r.id); }}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
           <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.heading}</span></MenuItem>
           {#each templateMenu.lines as l (l.kind)}
             <MenuItem readonly reserve="check"><span class="preset-label">{l.label}</span></MenuItem>
           {/each}
+          <MenuItem reserve="check" onclick={() => void copyTemplates()}><span class="preset-label">{templateMenu.copyLabel}</span></MenuItem>
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
             <span class="preset-label">{templateMenu.manageLabel}</span>
@@ -953,6 +999,7 @@
           {#each formatMenu.groups as g (g.id)}
             {@render subEntry(`format-${g.id}`, g.heading, checkedLabel(g.radios))}
           {/each}
+          {@render subEntry("format-tags", tagsMenu.heading)}
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("renaming-format-team")} onclick={() => pick("renaming-format-team")}>
             <span class="preset-label">{formatMenu.manageLabel}</span>
@@ -1165,6 +1212,12 @@
               {/each}
             {/if}
           {/each}
+          {#if sub2 === "format-tags"}
+            {#if tagsMenu.inactiveNote}<MenuItem readonly reserve="check"><span class="preset-label">{tagsMenu.inactiveNote}</span></MenuItem>{/if}
+            {#each tagsMenu.toggles as t (t.id)}
+              <MenuItem checked={t.checked} checkbox onclick={() => encoder.toggleTag(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
+            {/each}
+          {/if}
         {:else if sub === "encoding-audio"}
           {#if sub2 === "audio-preset"}
             {#each audioMenu.presets as r (r.id)}
