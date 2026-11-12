@@ -28,7 +28,7 @@ export interface TrackEnv {
   /** `encoder.audioOverrides[file.path]` / `encoder.subOverrides[file.path]`. */
   audioLangOv: Readonly<Record<string, string>> | undefined;
   subLangOv: Readonly<Record<string, string>> | undefined;
-  /** `encoder.regionOverrides[file.path]` (régions audio corrigées à la main). */
+  /** `encoder.regionOverrides[file.path]` (régions corrigées à la main : audio et sous-titres). */
   regionOv?: Readonly<Record<string, string>> | undefined;
   /** Sélection propre au fichier, sinon globale (`fileSelAudio.get(path) ?? selAudio`). */
   audioSel: ReadonlySet<string>;

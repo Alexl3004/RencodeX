@@ -265,6 +265,16 @@ describe("région des pistes", () => {
     expect(trackRegion(A_CA, ctxOf({ streams, regionOv: { "2": "" } }))).toBe("");
     expect(trackRegion(A1, ctxOf({ streams }))).toBe("");
   });
+  it("sous-titres : région détectée et corrigeable, comme l'audio", () => {
+    const S_CA = { ...S1, region: "CA" };
+    const streams = [V, A1, A2, S_CA, S2];
+    expect(trackRegion(S_CA, ctxOf({ streams }))).toBe("CA");
+    expect(trackRegion(S_CA, ctxOf({ streams, regionOv: { "3": "" } }))).toBe("");
+    const ctx = ctxOf({ streams, regionOv: { "4": "FR" } });
+    const views = deriveTrackViews(ctx, deriveTracksForFile(ctx));
+    expect(views.find((v) => v.index === 4)).toMatchObject({ region: "FR", regionOverridden: true });
+    expect(trackRegion(V, ctxOf({ streams, regionOv: { "0": "FR" } }))).toBe(""); // vidéo : jamais de région
+  });
   it("la vue porte la région et signale la correction", () => {
     const streams = [V, A1, A_CA, S1, S2];
     const ctx = ctxOf({ streams, regionOv: { "1": "FR" } });

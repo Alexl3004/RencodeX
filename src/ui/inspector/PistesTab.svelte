@@ -219,9 +219,9 @@
     if (plan.changed) commit(plan.edits);
   }
 
-  /** `null` = revenir à la région détectée ; "" = imposer « aucune région ». Audio uniquement. */
+  /** `null` = revenir à la région détectée ; "" = imposer « aucune région ». Audio et sous-titres. */
   function changeRegion(t: TrackView, region: string | null) {
-    if (!file || readonly || t.kind !== "audio") return;
+    if (!file || readonly || t.kind === "video") return;
     if (region === null) encoder.clearRegionOverride(file.path, t.index);
     else encoder.setRegionOverride(file.path, t.index, region);
   }

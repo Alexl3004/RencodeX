@@ -943,7 +943,7 @@ function createFilesStore() {
       [filePath]: { ...(regionOverrides[filePath] ?? {}), [streamIndex]: region.toUpperCase() },
     };
     const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
-    _log(`Région audio stream ${streamIndex} → ${region ? region.toUpperCase() : "aucune"} sur ${name}`, "info");
+    _log(`Région de la piste ${streamIndex} → ${region ? region.toUpperCase() : "aucune"} sur ${name}`, "info");
     refreshOutputNames();
   }
 

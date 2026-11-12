@@ -121,9 +121,10 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         let width = s["width"].as_u64().map(|v| v as u32);
         let height = s["height"].as_u64().map(|v| v as u32);
         let title = s["tags"]["title"].as_str().unwrap_or("").to_string();
-        // Région : lue sur le tag langue BRUT (fr-CA) puis sur le titre (VFQ, Québec…).
-        // `language` reste le code ISO normalisé ; la région ne sert qu'au nom de fichier.
-        let region = if codec_type == "audio" {
+        // Région (audio et sous-titres) : lue sur le tag langue BRUT (fr-CA) puis sur le titre
+        // (VFQ, Québec…). `language` reste le code ISO normalisé. Audio : nom de fichier, titre
+        // normalisé, audio par défaut ; sous-titres : affichage dans l'inspecteur.
+        let region = if codec_type == "audio" || codec_type == "subtitle" {
             crate::naming::lang_tags::detect_region_global(
                 &language,
                 s["tags"]["language"].as_str().unwrap_or(""),

@@ -13,12 +13,13 @@ describe("streamsWithRegions (régions corrigées envoyées au backend)", () => 
     expect(streamsWithRegions(streams, undefined)).toBe(streams);
     expect(streamsWithRegions(streams, {})).toBe(streams);
   });
-  it("la correction remplace ou efface la région des pistes audio seulement", () => {
-    const out = streamsWithRegions(streams, { "1": "", "2": "ca", "3": "FR" });
+  it("la correction remplace ou efface la région des pistes audio et sous-titres, jamais de la vidéo", () => {
+    const out = streamsWithRegions(streams, { "0": "FR", "1": "", "2": "ca", "3": "FR" });
+    expect(out[0].region).toBeUndefined(); // vidéo : jamais corrigée
     expect(out[1].region).toBeUndefined();
     expect("region" in out[1]).toBe(false);
     expect(out[2].region).toBe("CA");
-    expect(out[3].region).toBe("CA"); // sous-titre : jamais corrigé
+    expect(out[3].region).toBe("FR"); // sous-titre corrigé
     expect(streams[2].region).toBeUndefined(); // source intacte
   });
 });

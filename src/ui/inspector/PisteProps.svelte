@@ -4,8 +4,8 @@
 
   · `track` = la vue à afficher (source en mode « avant », sinon la vue après).
   · Valeurs émises ABSOLUES. Callbacks dédiés : `onLangChange` / `onRegionChange` / `onNameChange` / `onFlagChange`.
-  · Région (audio) : « Auto » = région détectée par le backend (`detectedRegion`), sinon FR / CA… imposée,
-    ou « Aucune ». Distingue deux pistes de même langue (VFF / VFQ).
+  · Région (audio, sous-titres) : « Auto » = région détectée par le backend (`detectedRegion`), sinon FR / CA…
+    imposée, ou « Aucune ». Distingue deux pistes de même langue (VFF / VFQ, sous-titres fr / fr-CA).
   · Le nom est validé à la frappe (message + champ invalide) mais n'est APPLIQUÉ qu'à la validation
     (Entrée / sortie du champ) pour ne pas écrire dans le store à chaque touche ; Échap annule.
   · Défaut et Forcé sont aussi éditables dans le tableau : ils sont repris ici pour ne rien cacher.
@@ -39,7 +39,7 @@
     mode: PisteCardMode;
     editable: boolean;
     onLangChange: (lang: string) => void;
-    /** Région audio : `null` = revenir à la région détectée, "" = aucune, sinon "FR", "CA"… (absent = pas de champ). */
+    /** Région (audio, sous-titres) : `null` = revenir à la région détectée, "" = aucune, sinon "FR", "CA"… (absent = pas de champ). */
     onRegionChange?: (region: string | null) => void;
     /** Région lue dans la source (affichée dans l'option « Auto »). */
     detectedRegion?: string;
@@ -66,10 +66,10 @@
     if (v.valid) onLangChange(normalizeLangInput(value));
   }
 
-  // ── Région (audio) : "auto" = détectée, "none" = aucune imposée, sinon le code imposé ──
+  // ── Région (audio, sous-titres) : "auto" = détectée, "none" = aucune imposée, sinon le code imposé ──
   const AUTO = "auto";
   const NONE = "none";
-  const showRegion = $derived(track.kind === "audio" && onRegionChange !== undefined);
+  const showRegion = $derived(track.kind !== "video" && onRegionChange !== undefined);
   const regionValue = $derived(!track.regionOverridden ? AUTO : track.region === "" ? NONE : track.region);
   const regionOptions = $derived.by(() => {
     const codes: string[] = [...REGION_CHOICES];
@@ -153,7 +153,7 @@
             <Select
               id={`piste-${track.index}-region`}
               class="w-full"
-              title="Variante régionale de la langue (ex. VFF = France, VFQ = Canada). « Auto » garde la région détectée dans la source."
+              title={track.kind === "subtitle" ? "Variante régionale des sous-titres (ex. français de France ou du Canada). « Auto » garde la région détectée dans la source." : "Variante régionale de la langue (ex. VFF = France, VFQ = Canada). « Auto » garde la région détectée dans la source."}
               value={regionValue}
               onchange={commitRegion}
               options={regionOptions}

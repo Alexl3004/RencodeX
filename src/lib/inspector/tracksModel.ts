@@ -59,7 +59,7 @@ export interface TrackContext {
   /** Langues corrigées à la main, par index de flux (audio / sous-titres). */
   audioLangOv: Readonly<Record<string, string>> | undefined;
   subLangOv: Readonly<Record<string, string>> | undefined;
-  /** Régions audio corrigées à la main, par index de flux ("" = aucune région, imposé). */
+  /** Régions corrigées à la main (audio et sous-titres), par index de flux ("" = aucune région, imposé). */
   regionOv?: Readonly<Record<string, string>> | undefined;
   /** Langues cochées (sélection propre au fichier, sinon globale). */
   audioSel: ReadonlySet<string>;
@@ -91,11 +91,13 @@ export function trackLangOverridden(s: StreamInfo, ctx: TrackContext): boolean {
 }
 
 /**
- * Région EFFECTIVE d'une piste ("FR", "CA"… ou "") : correction manuelle (audio), sinon région détectée
- * par le backend. Même règle que le nommage (`effectiveLangs`) : une correction "" efface la région.
+ * Région EFFECTIVE d'une piste ("FR", "CA"… ou "") : correction manuelle (audio, sous-titres), sinon région
+ * détectée par le backend. Même règle que le nommage (`effectiveLangs`) : une correction "" efface la région.
  */
+export const hasRegion = (s: Pick<StreamInfo, "codec_type">): boolean => s.codec_type === "audio" || s.codec_type === "subtitle";
+
 export function trackRegion(s: StreamInfo, ctx: TrackContext): string {
-  const ov = s.codec_type === "audio" ? ctx.regionOv : undefined;
+  const ov = hasRegion(s) ? ctx.regionOv : undefined;
   const r = ov && String(s.index) in ov ? ov[String(s.index)] : (s.region ?? "");
   return r.trim().toUpperCase();
 }
@@ -311,7 +313,7 @@ export interface TrackView {
   langOverridden: boolean;
   /** Région effective ("FR", "CA"… ; "" = aucune) : distingue p. ex. VFF et VFQ. */
   region: string;
-  /** Région corrigée à la main (audio uniquement). */
+  /** Région corrigée à la main (audio et sous-titres). */
   regionOverridden: boolean;
   title: string;
   titleEdited: boolean;
@@ -346,7 +348,7 @@ export function deriveTrackView(s: StreamInfo, ctx: TrackContext, model: TrackMo
     langLabel: ctx.langLabel(lang),
     langOverridden: isVideo ? edit?.language !== undefined : trackLangOverridden(s, ctx),
     region: isVideo ? "" : trackRegion(s, ctx),
-    regionOverridden: !isVideo && s.codec_type === "audio" && ctx.regionOv !== undefined && String(s.index) in ctx.regionOv,
+    regionOverridden: hasRegion(s) && ctx.regionOv !== undefined && String(s.index) in ctx.regionOv,
     title: trackTitle(s, ctx),
     titleEdited: edit?.title !== undefined,
     isDefault: trackFlag(s, "default", ctx),
