@@ -9,7 +9,9 @@
     computeVideoCodecTag,
     findUnknownVariables,
     MEDIA_KIND_LABELS,
+    TEMPLATE_MODIFIERS,
     TEMPLATE_VARIABLES,
+    type TemplateExtras,
     DEFAULT_TEMPLATES,
     DEFAULT_TAG_ORDER,
   } from "#lib/stores/naming";
@@ -24,7 +26,7 @@
 
   // ── Exemples d'aperçu (un par type de média) ───────────────────────────────
 
-  const MOCKS: Record<MediaKind, { cleaned: CleanedName; audioTag: string; tag: string }> = {
+  const MOCKS: Record<MediaKind, { cleaned: CleanedName; audioTag: string; tag: string; extras: TemplateExtras }> = {
     movie: {
       cleaned: {
         title: "Inception", year: "2010", season_episode: "", edition: "IMAX",
@@ -33,6 +35,7 @@
       },
       tag: "MULTI",
       audioTag: "AAC",
+      extras: { channels: "5.1", container: "MKV", kind: MEDIA_KIND_LABELS.movie },
     },
     series: {
       cleaned: {
@@ -42,6 +45,7 @@
       },
       tag: "MULTI",
       audioTag: "EAC3",
+      extras: { channels: "5.1", container: "MKV", kind: MEDIA_KIND_LABELS.series },
     },
     anime: {
       cleaned: {
@@ -51,20 +55,29 @@
       },
       tag: "VOSTFR",
       audioTag: "AAC",
+      extras: { channels: "2.0", container: "MKV", kind: MEDIA_KIND_LABELS.anime },
     },
   };
 
   // ── Blocs : un bloc = un « mot » du template (séparé par des espaces) ──────
-  // `{title}`, `({year})`, `[{team}]` ou un texte libre comme `-`.
+  // `{title}`, `{title:upper}`, `({year})`, `[{team}]`, un texte libre comme `-`, ou un bloc optionnel `<- {edition}>`
+  // (gardé d'un seul tenant, espaces compris).
 
   type Tok = { id: number; text: string };
   let uid = 0;
 
   const parse = (tpl: string): Tok[] =>
-    tpl.split(/\s+/).filter(Boolean).map((text) => ({ id: ++uid, text }));
+    (tpl.match(/<[^>]*>?|[^\s<]+/g) ?? []).map((text) => ({ id: ++uid, text }));
   const serialize = (t: Tok[]) => t.map((x) => x.text).join(" ");
-  const varsOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-  const isPureVar = (text: string) => /^\{\w+\}$/.test(text);
+  const varsOf = (text: string) => [...text.matchAll(/\{(\w+)(?::[^{}]*)?\}/g)].map((m) => m[1]);
+  const isPureVar = (text: string) => /^\{\w+(?::[^{}]*)?\}$/.test(text);
+  /** Infobulle d'un bloc : libellé de sa variable (modificateur compris), sinon le texte. */
+  const tokTitle = (text: string) => {
+    const m = /^\{(\w+)(?::([^{}]*))?\}$/.exec(text);
+    const label = m ? TEMPLATE_VARIABLES.find((v) => v.id === m[1])?.label : undefined;
+    const mod = m?.[2] ? TEMPLATE_MODIFIERS.find((x) => x.id === m[2])?.label : undefined;
+    return label ? (mod ? `${label} · ${mod}` : label) : text;
+  };
 
   // ── État ───────────────────────────────────────────────────────────────────
 
@@ -137,14 +150,14 @@
     setTokens(tokens.filter((_, j) => j !== i), true);
   }
 
-  /** Réinsère la variable à sa place « naturelle » (ordre par défaut des tags). */
-  function activateVar(id: TagId) {
+  /** Réinsère la variable à sa place « naturelle » (ordre par défaut des tags) ; une variable propre au gabarit va à la fin. */
+  function activateVar(id: string) {
     const rankOf = (t: Tok) => {
       const v = varsOf(t.text)[0];
       return v ? DEFAULT_TAG_ORDER.indexOf(v as TagId) : -1;
     };
-    const mine = DEFAULT_TAG_ORDER.indexOf(id);
-    let at = tokens.findIndex((t) => rankOf(t) > mine);
+    const mine = DEFAULT_TAG_ORDER.indexOf(id as TagId);
+    let at = mine < 0 ? -1 : tokens.findIndex((t) => rankOf(t) > mine);
     if (at < 0) at = tokens.length;
     const next = [...tokens];
     next.splice(at, 0, { id: ++uid, text: `{${id}}` });
@@ -253,6 +266,8 @@
       m.audioTag,
       encoder.team,
       options,
+      undefined,
+      m.extras,
     );
   });
 
@@ -307,7 +322,7 @@
                 <button
                   type="button"
                   class="te-tok-body"
-                  title={pure ? (TEMPLATE_VARIABLES.find((v) => v.token === t.text)?.label ?? t.text) : t.text}
+                  title={pure ? tokTitle(t.text) : t.text}
                   aria-label="{t.text} : glisser ou utiliser les flèches gauche et droite pour déplacer"
                   onpointerdown={(e) => startDrag(e, i)}
                   onkeydown={(e) => onTokKey(e, i)}
@@ -380,7 +395,7 @@
       <SettingGroup title="Édition avancée">
         <SettingRow
           title="Éditer le template en texte brut"
-          description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Rarement nécessaire."
+          description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Sert aussi aux modificateurs et aux blocs optionnels ci-dessous."
           for="te-input"
           stacked
         >
@@ -402,15 +417,21 @@
           {#snippet below()}
             {#if unknownVars.length > 0}
               <Note tone="warn">
-                Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
+                Variable{unknownVars.length > 1 ? "s" : ""} ou modificateur{unknownVars.length > 1 ? "s" : ""} inconnu{unknownVars.length > 1 ? "s" : ""} :
                 {#each unknownVars as v, i}<code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}{/each}
                 : le texte sera conservé tel quel dans le nom.
               </Note>
             {/if}
             <Note>
               <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
-              Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés automatiquement. Une variable vide disparaît avec les
+              Les caractères <code>{': " / \\ | ? *'}</code> sont retirés du texte. Une variable vide disparaît avec les
               <code>()</code> / <code>[]</code> qui l'entourent.
+            </Note>
+            <Note>
+              Modificateurs : <code>{"{title:upper}"}</code> MAJUSCULES, <code>{"{title:lower}"}</code> minuscules,
+              <code>{"{title:title}"}</code> majuscule à chaque mot, <code>{"{edition:[]}"}</code> ou <code>{"{year:()}"}</code>
+              entoure la valeur seulement si elle existe.
+              Bloc optionnel : <code>{"<- {edition}>"}</code> disparaît entièrement quand ses variables sont vides.
             </Note>
           {/snippet}
         </SettingRow>

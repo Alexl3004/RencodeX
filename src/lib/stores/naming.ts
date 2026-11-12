@@ -3,6 +3,7 @@ import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./file
 import { resolveDetection } from "./files/resolveDetection";
 import { applyTmdbToCleaned, tmdbIdTag } from "./tmdbNaming";
 import { formatSize } from "../utils";
+import { CHANNELS } from "./encoding/trackTitles";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -542,20 +543,76 @@ export function buildOutputName(
 
 // ─── Template libre ───────────────────────────────────────────────────────────
 
-const VAR_RE = /\{(\w+)\}/g;
-const KNOWN_VARS = new Set<string>(DEFAULT_TAG_ORDER);
+/** Variable avec modificateur facultatif : `{title}`, `{title:upper}`, `{edition:[]}`. */
+const VAR_RE = /\{(\w+)(?::([^{}]*))?\}/g;
 
-/** Liste des variables disponibles dans un template (`{title}`, `{year}`…). */
-export const TEMPLATE_VARIABLES: { id: TagId; token: string; label: string }[] =
-  DEFAULT_TAG_ORDER.map((id) => ({ id, token: `{${id}}`, label: TAG_LABELS[id] }));
+/** Variables propres au gabarit (pas de tag équivalent dans le mode « tags »). */
+export type TemplateExtraId = "channels" | "container" | "kind";
+export type TemplateExtras = Partial<Record<TemplateExtraId, string>>;
+export const TEMPLATE_EXTRA_VARIABLES: readonly { id: TemplateExtraId; token: string; label: string }[] = [
+  { id: "channels",  token: "{channels}",  label: "Canaux audio (5.1, 2.0…)" },
+  { id: "container", token: "{container}", label: "Conteneur (MKV, MP4)" },
+  { id: "kind",      token: "{kind}",      label: "Type (Film, Série, Anime)" },
+];
 
-/** Variables utilisées dans le template qui n'existent pas (fautes de frappe). */
+const KNOWN_VARS = new Set<string>([...DEFAULT_TAG_ORDER, ...TEMPLATE_EXTRA_VARIABLES.map((v) => v.id)]);
+
+/**
+ * Modificateurs d'une variable : casse (`upper`, `lower`, `title`) ou habillage (`()`, `[]`) ajouté seulement
+ * si la valeur n'est pas vide. Sur `{year}`, l'habillage s'applique à l'année brute : `{year:[]}` → « [2010] ».
+ */
+export const TEMPLATE_MODIFIERS: readonly { id: string; label: string }[] = [
+  { id: "upper", label: "MAJUSCULES" },
+  { id: "lower", label: "minuscules" },
+  { id: "title", label: "Majuscule à chaque mot" },
+  { id: "()",    label: "Entre parenthèses si non vide" },
+  { id: "[]",    label: "Entre crochets si non vide" },
+];
+const KNOWN_MODIFIERS = new Set(TEMPLATE_MODIFIERS.map((m) => m.id));
+
+/** Liste des variables disponibles dans un template (`{title}`, `{year}`…, puis celles propres au gabarit). */
+export const TEMPLATE_VARIABLES: { id: TagId | TemplateExtraId; token: string; label: string }[] = [
+  ...DEFAULT_TAG_ORDER.map((id) => ({ id, token: `{${id}}`, label: TAG_LABELS[id] })),
+  ...TEMPLATE_EXTRA_VARIABLES,
+];
+
+/**
+ * Variables (ou modificateurs) inconnus du template : `titel` pour `{titel}`, `title:gras` pour `{title:gras}`.
+ * Ils restent visibles tels quels dans le nom, pour que l'erreur se voie.
+ */
 export function findUnknownVariables(template: string): string[] {
   const unknown = new Set<string>();
   for (const m of template.matchAll(VAR_RE)) {
     if (!KNOWN_VARS.has(m[1])) unknown.add(m[1]);
+    else if (m[2] !== undefined && !KNOWN_MODIFIERS.has(m[2])) unknown.add(`${m[1]}:${m[2]}`);
   }
   return [...unknown];
+}
+
+/** Valeur d'une variable après modificateur ; `null` = modificateur inconnu (le jeton reste affiché). */
+function applyTemplateModifier(value: string, mod: string | undefined, raw: string): string | null {
+  switch (mod) {
+    case undefined: return value;
+    case "upper":   return value.toUpperCase();
+    case "lower":   return value.toLowerCase();
+    case "title":   return value.replace(/(^|[\s.\-_])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
+    case "()":      return raw ? `(${raw})` : "";
+    case "[]":      return raw ? `[${raw}]` : "";
+    default:        return null;
+  }
+}
+
+/** Valeurs propres au gabarit pour un fichier : canaux (piste audio la plus riche), conteneur, type. */
+export function templateExtrasOf(
+  file: Pick<AppFile, "streams" | "output_ext">,
+  kind: MediaKind,
+): TemplateExtras {
+  const maxChannels = Math.max(0, ...(file.streams ?? []).filter((s) => s.codec_type === "audio").map((s) => s.channels ?? 0));
+  return {
+    channels: CHANNELS[maxChannels] ?? "",
+    container: (file.output_ext ?? "").replace(/^\./, "").toUpperCase(),
+    kind: MEDIA_KIND_LABELS[kind],
+  };
 }
 
 /**
@@ -590,9 +647,13 @@ export function detectMediaKind(
  * - variable vide → remplacée par "" ; espaces doublons et délimiteurs vides
  *   (`()`, `[]`) nettoyés, séparateurs orphelins de fin retirés ;
  * - `({year})` écrit à la main force des parenthèses autour de l'année brute ;
- * - variable inconnue (`{titel}`) laissée telle quelle pour que l'erreur soit visible ;
- * - caractères interdits dans un nom de fichier retirés du texte du template ;
- * - `tagSeparator` s'applique aux espaces du template et des valeurs.
+ * - modificateurs : `{title:upper}`, `{title:lower}`, `{title:title}`, `{edition:[]}`, `{year:()}` ;
+ * - bloc optionnel `<…>` : tout son texte disparaît si toutes ses variables sont vides
+ *   (`<- {edition}>`), sinon il est gardé sans les chevrons ;
+ * - variable (ou modificateur) inconnue laissée telle quelle pour que l'erreur soit visible ;
+ * - caractères interdits dans un nom de fichier retirés du texte du template (hors variables) ;
+ * - `tagSeparator` s'applique aux espaces du template et des valeurs ;
+ * - `extras` : variables propres au gabarit (`{channels}`, `{container}`, `{kind}`).
  */
 export function buildOutputNameFromTemplate(
   template: string,
@@ -603,23 +664,42 @@ export function buildOutputNameFromTemplate(
   team: string = "",
   options: NamingOptions = {},
   hdrOverride?: string,
+  extras: TemplateExtras = {},
 ): string {
   const sep = options.tagSeparator ?? " ";
+  const rawYear = applyTmdbToCleaned(cleaned, options.tmdb).year ?? "";
   const values: Record<string, string> = {
     ...buildTagValues(cleaned, tag, seFormat, audioTag, team, options, hdrOverride),
-    __yearParen: applyTmdbToCleaned(cleaned, options.tmdb).year ? `(${applyTmdbToCleaned(cleaned, options.tmdb).year})` : "",
+    channels: extras.channels ?? "",
+    container: extras.container ?? "",
+    kind: extras.kind ?? "",
+    __yearParen: rawYear ? `(${rawYear})` : "",
+  };
+
+  const fillValue = (v: string) => (sep === " " ? v : v.replace(/\s+/g, sep));
+  /** Valeur finale d'un jeton `{key:mod}`, ou `null` s'il est inconnu (laissé tel quel). */
+  const resolve = (key: string, mod: string | undefined): string | null => {
+    if (!(key in values)) return null;
+    const v = applyTemplateModifier(values[key], mod, key === "year" ? rawYear : values[key]);
+    return v === null ? null : fillValue(v);
   };
 
   const tpl = template
-    .replace(/[<>:"/\\|?*]/g, "")
-    .replace(/\(\s*\{year\}\s*\)/g, "{__yearParen}");
-
-  const fillValue = (v: string) => (sep === " " ? v : v.replace(/\s+/g, sep));
+    .replace(/\(\s*\{year\}\s*\)/g, "{__yearParen}")
+    // Blocs optionnels : supprimés si toutes leurs variables sont vides (une variable inconnue compte comme remplie).
+    .replace(/<([^<>]*)>/g, (_, inner: string) => {
+      const vars = [...inner.matchAll(VAR_RE)];
+      if (vars.length === 0) return inner;
+      return vars.some((m) => resolve(m[1], m[2]) !== "") ? inner : "";
+    })
+    // Caractères interdits retirés du texte libre, jamais des variables (« : » y sépare le modificateur).
+    .replace(/(\{\w+(?::[^{}]*)?\})|[<>:"/\\|?*]/g, (_, token: string | undefined) => token ?? "");
 
   let out = tpl
-    .replace(/\{(\w+)\}/g, (whole, key: string) =>
-      key in values ? fillValue(values[key]) : whole,
-    )
+    .replace(VAR_RE, (whole, key: string, mod: string | undefined) => resolve(key, mod) ?? whole)
+    // Une variable vide en tête / fin de délimiteur ne laisse pas d'espace : « [ HDR10] » → « [HDR10] ».
+    .replace(/([([])\s+/g, "$1")
+    .replace(/\s+([)\]])/g, "$1")
     .replace(/\(\s*\)|\[\s*\]/g, "")
     .replace(/\s{2,}/g, " ")
     .replace(/^[\s._-]+|[\s._-]+$/g, "");
@@ -672,6 +752,7 @@ export function applySeFormat(
         team,
         options,
         file.hdr_format,
+        templateExtrasOf(file, kind),
       );
     }
     return buildOutputName(
