@@ -127,7 +127,8 @@
      Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
   --bar-h: calc(var(--ctl-h-md) + 8px);                   /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris (40 px). = champ (--ctl-h-md) + 2 × 4 px de marge, filet 1 px compris : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
-  --col-size: 64px;                                      /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête) */
+  --col-size: 112px;                                     /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête). Taille : « source barrée → sortie » sur une ligne */
+  --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */
   --col-lang: 64px;
   --col-state: 112px;
   --head-bg: var(--color-layer-2);
@@ -177,7 +178,9 @@
   /* Fenêtre Mica : barre de titre et navigation translucides, contenu opaque. */
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
-  --statusbar-h: 40px; /* barre d'état du bas (.progress-dock) : les fenêtres d'outils ne la recouvrent jamais */
+  --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
+  --views-w: 216px;   /* colonne de vues de la file (Vues, Œuvres, Sortie), repliable */
+  --statusbar-h: 56px; /* barre de rendu du bas (.progress-dock, direction Studio : commandes + texte + barre segmentée) : les fenêtres d'outils ne la recouvrent jamais */
 }
 
 /* Repli opaque de Mica (audit design §3.8) : sans effet Mica (Windows 10, Windows 11 avant 22H2, économiseur de batterie, transparence
@@ -188,12 +191,13 @@ html[data-chrome="opaque"] { --chrome-bg: var(--color-surface); }
   :root { --chrome-bg: var(--color-surface); }
 }
 
-/* ── Densité compacte des FENÊTRES d'outils (AppWindow pose data-surface="window" sur son hôte) ──
+/* ── Sections des ESPACES de travail (SpaceView pose data-surface="window" sur son hôte ; la console Logs aussi) ──
    Uniquement ces variables : le reste de l'app (Accueil, inspecteur, modales) garde les valeurs par défaut des composants.
-   24→16 : paddings de page · 24→16 : marge entre groupes · SettingRow 48→40. */
+   Direction Studio : la section a toute la place de l'espace → marges de page d'une page de Paramètres Windows 11
+   (24 / 32 px), 32 px entre groupes ; lignes de réglages 40 px. */
 [data-surface="window"] {
-  --win-pad-page: 12px 16px;
-  --win-gap: 16px;
+  --win-pad-page: 24px 32px 40px;
+  --win-gap: 32px;
   --sr-min-h: 40px;
   --win-search-px: 16px;
 }
@@ -321,19 +325,20 @@ a[href] { cursor: pointer; }
   --tint-neutral: color-mix(in srgb, var(--color-text)     7%, transparent);
 }
 .status-chip {
+  /* Direction Studio : un état se lit comme du texte (glyphe + mot, couleur sémantique), jamais comme une pastille teintée.
+     La colonne État reste ainsi lisible verticalement et la couleur reste rare. */
   display: inline-flex; align-items: center; gap: 5px;
-  box-sizing: border-box; height: 22px; padding: 0 9px;
-  border-radius: var(--radius-sm);
-  font-family: inherit; font-size: var(--fs-xs); font-weight: 500; line-height: 1;
+  box-sizing: border-box; height: 22px; padding: 0;
+  font-family: inherit; font-size: var(--fs-xs); font-weight: 400; line-height: 1;
   white-space: nowrap; font-variant-numeric: tabular-nums;
-  color: var(--color-subtext); background: var(--tint-neutral);
+  color: var(--color-subtext); background: transparent;
 }
-.status-chip--accent  { color: var(--color-accent);  background: var(--tint-accent); }
-.status-chip--success { color: var(--color-success); background: transparent; }  /* état nominal : texte + glyphe, sans fond */
-.status-chip--warn    { color: var(--color-warning); background: var(--tint-warning); }
-.status-chip--danger  { color: var(--color-danger);  background: var(--tint-danger); }
-.status-chip--muted   { color: var(--color-subtext2); background: transparent; }
-.status-chip--soft    { color: var(--color-subtext);  background: transparent; font-weight: 400; }
+.status-chip--accent  { color: var(--color-text); }
+.status-chip--success { color: var(--color-success); }
+.status-chip--warn    { color: var(--color-warning); }
+.status-chip--danger  { color: var(--color-danger); }
+.status-chip--muted   { color: var(--color-subtext2); }
+.status-chip--soft    { color: var(--color-subtext); }
 
 .btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
 

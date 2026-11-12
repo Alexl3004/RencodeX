@@ -1,5 +1,5 @@
 <!--
-  StatsDashboard.svelte — corps de la modale Statistiques : trois onglets (Vue d'ensemble · Qualité · Réglages et fichiers).
+  StatsDashboard.svelte — tableau de bord de Statistiques › Encodage (espace Statistiques) : trois onglets (Vue d'ensemble · Qualité · Réglages et fichiers).
 
   Ce composant ne calcule rien d'autre que des choix d'affichage : tous les chiffres viennent de `dashboardModel.ts`
   (pur, testé). Période et codec sont ceux de `statsView` (partagés avec les autres fenêtres Statistiques) ; les écarts

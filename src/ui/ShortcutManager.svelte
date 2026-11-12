@@ -16,6 +16,7 @@
   import { openPresetCreator } from "#lib/stores/app/presetsCreate";
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
@@ -51,6 +52,15 @@
     if (encoder.encoding) return;
     const folder = await open({ directory: true });
     if (!folder || typeof folder !== "string") return;
+    await scanFolder(folder);
+  }
+
+  /**
+   * Scanne `folder` et ajoute ses vidéos à la file (chemin unique : « Ajouter un dossier », dossiers récents de l'état
+   * vide). Le dossier est retenu dans les dossiers récents s'il contient des vidéos ; introuvable, il en est retiré.
+   */
+  async function scanFolder(folder: string) {
+    if (encoder.encoding) return;
     try {
       const paths = await invoke<string[]>("scan_folder", {
         folder,
@@ -61,10 +71,18 @@
         encoder.log(`Aucun fichier vidéo dans : ${folder}`, "warn");
         return;
       }
+      recentFolders.remember(folder, paths.length);
       await encoder.addFiles(paths);
     } catch (e) {
+      recentFolders.forget(folder);
       encoder.log(`Erreur scan dossier : ${e}`, "error");
     }
+  }
+
+  // État vide › Dossiers récents : `app:scan-folder` (detail = chemin) rescanne ce dossier.
+  function onScanFolder(e: Event) {
+    const path = (e as CustomEvent).detail;
+    if (typeof path === "string" && path) void scanFolder(path);
   }
 
   // Expose les pickers pour que d'autres composants puissent les appeler
@@ -357,6 +375,7 @@
     window.addEventListener("keydown", handleEscapeKey, true);
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("app:run-shortcut", onRunShortcut);
+    window.addEventListener("app:scan-folder", onScanFolder);
   });
 
   // Même référence de fonction qu'à l'ajout → le retrait fonctionne réellement
@@ -366,6 +385,7 @@
     window.removeEventListener("keydown", handleEscapeKey, true);
     window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("app:run-shortcut", onRunShortcut);
+    window.removeEventListener("app:scan-folder", onScanFolder);
   });
 </script>
 

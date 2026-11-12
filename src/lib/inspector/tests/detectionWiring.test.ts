@@ -54,10 +54,12 @@ describe("DetectionTab", () => {
 
 describe("DetectionTab", () => {
   const src = read("/src/ui/setting/DetectionTab.svelte");
-  it("2 onglets (Réglages, Historique) via WINDOW_TABS et TabView", () => {
-    expect(src).toMatch(/<TabView/);
-    expect(src).toMatch(/WINDOW_TABS\["settings-detection"\]\[0\]/);
-    expect(src).toMatch(/WINDOW_TABS\["settings-detection"\]\[1\]/);
+  it("une seule page (direction Studio) : Réglages puis Historique, sans onglets internes", () => {
+    expect(src).not.toMatch(/<TabView/);
+    const settingsAt = src.indexOf("{@render tabSettings()}");
+    const historyAt = src.indexOf("{@render tabHistory()}");
+    expect(settingsAt).toBeGreaterThan(-1);
+    expect(historyAt).toBeGreaterThan(settingsAt);
   });
   it("l'historique est dans son propre onglet ; activation, clé, cache, mesure et attribution dans Réglages", () => {
     const history = src.slice(src.indexOf("{#snippet tabHistory()}"), src.indexOf("<section"));

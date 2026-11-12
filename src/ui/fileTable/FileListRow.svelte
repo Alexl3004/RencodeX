@@ -6,7 +6,9 @@
     (fileEditParts / fileEditTitle), badge de vérification des fichiers terminés (VerifyBadge → inspector.showVerification).
   - Ligne 2 (atténuée, rowModel.sublineText) : type de média + marqueur de détection (detectionMarker), SxxExx, résolution,
     codec vidéo, durée, conteneur · codec audio ; masquée pendant le renommage.
-  - Pastilles : Taille (« sortie / source barrée » si terminé, « — » si inconnue), Audio et Sous-titres (« fre +7 »,
+  - Mode « une ligne » (direction Studio) : la ligne devient une ligne de tableau, avec une colonne Résolution
+    (resolutionCell) alignée sur l'en-tête ; la sous-ligne est reprise dans l'infobulle du nom.
+  - Pastilles : Taille (« source barrée → sortie » si terminé, « — » si inconnue), Audio et Sous-titres (« fre +7 »,
     infobulle = toutes les langues, grisée/barrée si exclue de la sortie, « — » si aucune, Loader pendant l'analyse).
   - Zone d'état : progression d'encodage (%, ETA, barre, pause), analyse, extraction de sous-titres, signal d'alerte UNIQUE
     par priorité (pickStatusSignal) rendu en pastille « icône + mot court » (infobulle = détail), gain « ✓ -75.8% » + temps d'encodage, fichier ignoré (raison), StatusPill sinon.
@@ -45,7 +47,7 @@
     import {
     detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, type StatusSignalKind,
   } from "#lib/fileTable/rowSignals";
-  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, SUBLINE_SEP } from "#lib/fileTable/rowModel";
+  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
   import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
   import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
@@ -189,6 +191,7 @@
     return `${base}\n${subText}${kindMarker ? ` — ${kindMarker.label}` : ""}`;
   });
   let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
+  let resolution = $derived(resolutionCell(file));
 
   // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
   let audioLangs = $derived(effectiveLangs(file, "audio", encoder.audioOverrides, encoder.subOverrides));
@@ -295,7 +298,7 @@
                 {#if isSelected}<Check class="sel-box-ico" />{/if}
               </span>
             {/if}
-            {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}{file.output_ext}
+            {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
           </span>
           <!-- Point « modifié » : hors du span tronqué, il reste visible même si le nom est coupé. -->
           {#if editParts.length > 0}
@@ -316,13 +319,15 @@
       {/if}
     </div>
 
-    <!-- Droite : Taille · Audio · Sous-titres · état (progression / signal / statut). -->
+    <!-- Droite : Résolution (une ligne) · Taille · Audio · Sous-titres · état (progression / signal / statut). -->
     <div class="frow-side">
+      <span class="frow-res">{resolution}</span>
       <span class="frow-size">
         {#if file.status === "done" && file.result && file.result.encoded_mb > 0}
-          <span class="size-stack" title={`Source : ${formatSize(file.result.original_mb)} → sortie : ${formatSize(file.result.encoded_mb)}`}>
-            <span class="size-to">{formatSize(file.result.encoded_mb)}</span>
+          <span class="size-pair" title={`Source : ${formatSize(file.result.original_mb)} → sortie : ${formatSize(file.result.encoded_mb)}`}>
             <span class="size-from">{formatSize(file.result.original_mb)}</span>
+            <span class="size-arrow" aria-hidden="true">→</span>
+            <span class="size-to">{formatSize(file.result.encoded_mb)}</span>
           </span>
         {:else}
           {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
@@ -494,6 +499,7 @@
   .frow-name-line > span.truncate { flex: 0 1 auto; min-width: 0; }
   .file-name { color: var(--color-text); font-size: var(--fs-md); }
   .ep { font-weight: 600; }
+  .ext { color: var(--color-subtext); }
   .frow-sub {
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -533,36 +539,40 @@
   /* ── Droite : pastilles + état ── */
   .frow-side { grid-area: side; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
   .frow-size { min-width: var(--col-size); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  /* Résolution : colonne du mode « une ligne » seulement (en deux lignes, elle est déjà dans la sous-ligne). */
+  .frow-res { display: none; width: var(--col-res); flex: none; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  :global(html.list-one-line) .frow-res { display: block; }
   .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext); }
   /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
      donc le texte atténué de la ligne utilise --color-subtext. Valable aussi pour les pastilles « muted » posées dans la ligne. */
   .frow :global(.status-chip--muted), .frow :global(.badge--muted) { color: var(--color-subtext); }
-  /* Taille d'un fichier terminé : sortie en évidence, source barrée dessous. */
-  .size-stack { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
-  /* Taille de sortie en texte normal : le gain (vert) est déjà dit par la colonne État, une seule fois. */
-  .size-to { color: var(--color-text); font-size: var(--fs-md); }
-  .size-from { font-size: var(--fs-xs); color: var(--color-subtext); text-decoration: line-through; }
+  /* Taille d'un fichier terminé, sur une ligne : « source barrée → sortie ». La sortie en texte normal : le gain (vert)
+     est déjà dit par la colonne État, une seule fois. */
+  .size-pair { display: inline-flex; align-items: baseline; gap: var(--sp-2); }
+  .size-to { color: var(--color-text); }
+  .size-from { color: var(--color-subtext); text-decoration: line-through; }
+  .size-arrow { color: var(--color-subtext); }
 
   /* ── Mode « une ligne » (Paramètres › Apparence › Lignes de la liste) : 32 px, le nom seul. La hauteur vient de
      `--row-h-done` (appearanceModel) ; ici on retire seulement ce qui ne tient plus : ligne de détails et taille source. ── */
   :global(html.list-one-line) .frow-sub { display: none; }
-  :global(html.list-one-line) .size-from { display: none; }
   :global(html.list-one-line) .status-stack { flex-direction: row; gap: var(--sp-3); }
-  :global(html.list-one-line) .prog-bar-wrap { width: 48px; }
+  :global(html.list-one-line) .prog-bar-wrap { width: 56px; }
 
   /* ── État (reprise de la colonne Statut) ── */
   /* Badge centré dans sa colonne (largeur fixe : les lignes restent alignées) et rapproché de la pastille Sous-titres :
      le gap de .frow-side est ramené à --sp-3. Même rendu en mode étroit : le badge suit les pastilles, pas le bord droit. */
-  .frow-status { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-width: var(--col-state); margin-left: calc(var(--sp-3) - var(--sp-6)); white-space: nowrap; overflow: hidden; }
+  /* Colonne État alignée à gauche : les états se lisent verticalement, comme une colonne de tableau. */
+  .frow-status { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-3); min-width: var(--col-state); max-width: var(--col-state); white-space: nowrap; overflow: hidden; }
   .status-signal { max-width: 100%; min-width: 0; cursor: help; }
   .status-signal-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .status-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-  .status-inline { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: var(--sp-3); max-width: 100%; }
+  .status-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .status-inline { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: var(--sp-3); max-width: 100%; }
   /* container-type: inline-size annule la largeur intrinsèque : sans flex:1 la cellule faisait 0 px et la pastille
      (encodage / terminé) débordait à droite, hors de la ligne. */
-  .status-cell { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+  .status-cell { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-start; }
   .time-short { display: none; }
   @container (max-width: 130px) {
     .time-full { display: none; }
@@ -575,10 +585,11 @@
   .status-time { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   @container (max-width: 90px) { .status-eta { display: none; } }
-  .prog-bar-wrap { width: min(100%, 120px); height: 8px; border-radius: 999px; background: var(--tint-accent); overflow: hidden; }
+  /* Barre de progression plate : 4 px, piste neutre, remplissage d'accent uni (pas de dégradé). */
+  .prog-bar-wrap { width: min(100%, 96px); height: 4px; border-radius: 2px; background: var(--color-border2); overflow: hidden; }
   .prog-bar-fill {
-    height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, var(--color-accent2), var(--color-accent));
+    height: 100%; border-radius: 2px;
+    background: var(--color-accent);
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }

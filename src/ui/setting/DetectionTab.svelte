@@ -3,8 +3,7 @@
      Les retours d'action vont dans le journal ; le résultat du test de connexion reste affiché sous la clé. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, EmptyState, Field, Note, SettingGroup, SettingRow, Switch, TabView } from "#components/base";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { Button, EmptyState, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
   import TmdbAttribution from "./TmdbAttribution.svelte";
   import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
   import { activationStatus, formatCacheSize, formatEntries, formatTtl } from "#lib/stores/prefs/detectionModel";
@@ -165,17 +164,12 @@
 {/snippet}
 
 <section class="content-section" data-anchor-root>
-  <TabView
-    label="Sections de la détection"
-    tabs={[
-      { ...WINDOW_TABS["settings-detection"][0], content: tabSettings },
-      { ...WINDOW_TABS["settings-detection"][1], content: tabHistory },
-    ]}
-  />
+  {@render tabSettings()}
+  {@render tabHistory()}
 </section>
 
 <style>
-  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
+  .content-section { width: 100%; max-width: 880px; box-sizing: border-box; padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   .key-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
   .key-line :global(input) { flex: 1 1 18rem; min-width: 12rem; }
   .value { font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }

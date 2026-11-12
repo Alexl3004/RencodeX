@@ -1,4 +1,5 @@
-<!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. -->
+<!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. Direction Studio : UNE page, un
+     groupe titré par catégorie ; le filtre réduit la liste (plus d'onglets ni d'onglet « Résultats filtrés »). -->
 <script lang="ts">
   import { RotateCcw, Pencil, Check, X, Search } from "@lucide/svelte";
   import {
@@ -8,9 +9,7 @@
     type ShortcutId,
     type Binding,
   } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, Field, SettingGroup, SettingRow, TabView } from "#components/base";
-  import { SHORTCUTS_FILTER_TAB, WINDOW_TABS } from "#lib/ui/windowTabs";
-  import { shortcutTabOf } from "#lib/ui/shortcutsTabs";
+  import { Button, Field, SettingGroup, SettingRow } from "#components/base";
   import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -44,10 +43,6 @@
       .filter((g) => g.shortcuts.length > 0),
   );
 
-  /** Filtre actif : un seul onglet « Résultats filtrés » remplace les onglets (le panneau sélectionné d'avant est restauré à l'effacement). */
-  const filtering = $derived(terms.length > 0);
-  const groupsOf = (tab: string) => groups.filter((g) => shortcutTabOf(g.label) === tab);
-
   const total = $derived(shortcutsStore.shortcuts.length);
   const shown = $derived(groups.reduce((n, g) => n + g.shortcuts.length, 0));
 
@@ -78,7 +73,7 @@
   }
 </script>
 
-<!-- Un groupe de raccourcis = une SettingGroup ; chaque onglet montre les groupes qui lui sont attribués (shortcutsTabs.ts). -->
+<!-- Un groupe de raccourcis = une SettingGroup, dans l'ordre du store. -->
 {#snippet groupList(list: typeof groups)}
   {#each list as group (group.label)}
     <SettingGroup title={group.label}>
@@ -119,17 +114,6 @@
   {/each}
 {/snippet}
 
-{#snippet tabNav()}{@render groupList(groupsOf("nav"))}{/snippet}
-{#snippet tabFiles()}{@render groupList(groupsOf("files"))}{/snippet}
-{#snippet tabEncoding()}{@render groupList(groupsOf("encoding"))}{/snippet}
-{#snippet tabKeyboard()}{@render groupList(groupsOf("keyboard"))}{/snippet}
-{#snippet tabInspector()}{@render groupList(groupsOf("inspector"))}{/snippet}
-{#snippet tabResults()}
-  {#if groups.length === 0}
-    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
-  {/if}
-  {@render groupList(groups)}
-{/snippet}
 
 <section class="content-section">
   <header class="section-header">
@@ -163,23 +147,18 @@
     </span>
   </div>
 
-  <TabView
-    label="Sections des raccourcis"
-    tabs={filtering
-      ? [{ ...SHORTCUTS_FILTER_TAB, content: tabResults }]
-      : [
-          { ...WINDOW_TABS["settings-shortcuts"][0], content: tabNav },
-          { ...WINDOW_TABS["settings-shortcuts"][1], content: tabFiles },
-          { ...WINDOW_TABS["settings-shortcuts"][2], content: tabEncoding },
-          { ...WINDOW_TABS["settings-shortcuts"][3], content: tabKeyboard },
-          { ...WINDOW_TABS["settings-shortcuts"][4], content: tabInspector },
-        ]}
-  />
+  {#if groups.length === 0}
+    <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
+  {/if}
+  {@render groupList(groups)}
 </section>
 
 <style>
   /* Mise en page alignée sur les autres pages de réglages */
   .content-section {
+    width: 100%;
+    max-width: 880px;
+    box-sizing: border-box;
     padding: var(--win-pad-page, 28px 32px);
     display: flex;
     flex-direction: column;

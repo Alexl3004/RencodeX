@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "#lib/stores/naming";
@@ -250,14 +249,9 @@
 
   <!-- Aperçu en direct : AU-DESSUS des onglets, visible quel que soit l'onglet (la note de « Team » le désigne : « l'aperçu ci-dessus »).
      Réinitialisation : dans « Format » — elle remet casse et formats (Format + Qualité et source), pas le nom de la team. -->
-  <TabView
-    label="Sections du format"
-    tabs={[
-      { ...WINDOW_TABS["renaming-format-team"][0], content: tabFormat },
-      { ...WINDOW_TABS["renaming-format-team"][1], content: tabQuality },
-      { ...WINDOW_TABS["renaming-format-team"][2], content: tabTeam },
-    ]}
-  />
+  {@render tabFormat()}
+  {@render tabQuality()}
+  {@render tabTeam()}
 </SettingPage>
 
 <style>

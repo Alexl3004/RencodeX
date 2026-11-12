@@ -21,7 +21,6 @@
 
 import { requestPresetsEditor } from "./presetsEditor.svelte";
 import { tour } from "./tour.svelte";
-import { statsModalUi } from "./statsModalUi.svelte";
 import {
   INITIAL_WINDOWS_STATE, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isOpen,
   isOverlayWindow, isWindowId, openWindow, resolveAnchor, resolveSub,
@@ -63,9 +62,7 @@ function createWindows() {
    */
   async function open(req: WindowRequest): Promise<boolean> {
     if (!isWindowId(req.id)) return false;
-    // Statistiques › Encodage : tableau de bord en modale (et non en fenêtre d'outil). L'id reste dans le registre
-    // (menu, palette, raccourci) ; la fenêtre `StatsEncodingWindow` n'est plus ouverte par ce chemin.
-    if (req.id === "stats-encoding") { statsModalUi.open(); return true; }
+    // Statistiques › Encodage : affichée dans l'espace Statistiques comme les autres sections (direction Studio).
     if (isOverlayWindow(req.id)) {
       if (!(await requestClose())) return false;
       tour.start();

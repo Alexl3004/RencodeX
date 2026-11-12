@@ -21,11 +21,12 @@ describe("sanitizeAppearance › systemAccent (accent « couleur de Windows »)"
 });
 
 describe("listLines (lignes de la liste de fichiers)", () => {
-  it("deux lignes par défaut ; seule la valeur « one » est reprise", () => {
-    expect(DEFAULT_APPEARANCE.listLines).toBe("two");
-    expect(sanitizeAppearance(null).listLines).toBe("two");
+  it("une ligne par défaut ; une valeur enregistrée « one » ou « two » est reprise", () => {
+    expect(DEFAULT_APPEARANCE.listLines).toBe("one");
+    expect(sanitizeAppearance(null).listLines).toBe("one");
     expect(sanitizeAppearance({ listLines: "one" }).listLines).toBe("one");
-    for (const v of ["", "single", 1, null, {}]) expect(sanitizeAppearance({ listLines: v }).listLines).toBe("two");
+    expect(sanitizeAppearance({ listLines: "two" }).listLines).toBe("two");
+    for (const v of ["", "single", 1, null, {}]) expect(sanitizeAppearance({ listLines: v }).listLines).toBe("one");
   });
 
   it("pilote la hauteur d'une ligne, combinée à la densité", () => {

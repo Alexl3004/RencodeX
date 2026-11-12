@@ -1,14 +1,20 @@
 <!--
-  EmptyState (table) — « empty » : invite centrée dans toute la zone de la liste (qui est aussi la zone de dépôt, FileTable).
-  Un titre, une ligne d'aide, les deux actions côte à côte avec leur raccourci ACTUEL (personnalisable) en touches sous le
-  bouton, puis les formats. Pas de cadre en pointillés, de teinte ni d'icône décorative : la destination et le préréglage
-  sont déjà dans la barre d'état.
+  EmptyState (table) — « empty » (direction Studio, écran « vide ») : premier écran au lancement, centré dans la zone de
+  la liste (qui est aussi la zone de dépôt, FileTable).
+    · Zone de dépôt encadrée (filet pointillé) : icône, titre, formats, « Ajouter des fichiers » (accent) et « Ajouter un
+      dossier » ;
+    · Dossiers récents (#lib/stores/app/recentFolders) : un clic rescanne le dossier (évènement `app:scan-folder`, même
+      chemin que « Ajouter un dossier », voir ShortcutManager) ;
+    · Raccourcis ACTUELS (personnalisables) : Ajouter, Commandes, et le lien « Visite guidée ».
   « no-results » : des fichiers existent mais la recherche / les filtres les masquent — dit lesquels. Même centrage.
 -->
 <script lang="ts">
+  import { Download, Folder, FolderPlus, Plus } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */
@@ -24,10 +30,13 @@
   function run(id: "add-files" | "scan-folder") {
     window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
   }
+  function rescan(path: string) {
+    window.dispatchEvent(new CustomEvent("app:scan-folder", { detail: path }));
+  }
 
   // Raccourcis lus dans le store : suivent les personnalisations, absents s'ils sont retirés.
   let addKeys = $derived(shortcutKeys("add-files"));
-  let scanKeys = $derived(shortcutKeys("scan-folder"));
+  let paletteKeys = $derived(shortcutKeys("command-palette"));
   const formats = VIDEO_EXTENSIONS.map((e) => e.toUpperCase()).join(" · ");
 </script>
 
@@ -43,19 +52,35 @@
 <div class="empty-state-full">
   <div class="empty-state" role="status">
     {#if variant === "empty"}
-      <p class="empty-title">Glissez vos vidéos ici</p>
-      <p class="empty-hint">Fichiers ou dossiers, n'importe où dans la liste</p>
-      <div class="empty-actions">
-        <div class="empty-action">
-          <Button variant="primary" onclick={() => run("add-files")}>Ajouter des fichiers…</Button>
-          {@render keys(addKeys)}
-        </div>
-        <div class="empty-action">
-          <Button variant="secondary" onclick={() => run("scan-folder")}>Ajouter un dossier…</Button>
-          {@render keys(scanKeys)}
+      <!-- Zone de dépôt : le dépôt fonctionne partout dans la liste, ce cadre ne fait que le montrer. -->
+      <div class="drop-zone">
+        <Download class="drop-ico" aria-hidden="true" />
+        <p class="empty-title">Déposez des vidéos ou un dossier</p>
+        <p class="empty-hint">{formats} · les séries sont regroupées automatiquement</p>
+        <div class="empty-actions">
+          <Button variant="primary" size="lg" onclick={() => run("add-files")}><Plus class="ico" aria-hidden="true" />Ajouter des fichiers</Button>
+          <Button variant="secondary" size="lg" onclick={() => run("scan-folder")}><FolderPlus class="ico" aria-hidden="true" />Ajouter un dossier</Button>
         </div>
       </div>
-      <p class="empty-meta">{formats}</p>
+
+      {#if recentFolders.list.length > 0}
+        <div class="recent">
+          <p class="recent-title">Dossiers récents</p>
+          {#each recentFolders.list as f (f.path)}
+            <Button variant="ghost" class="recent-row" title="Ajouter les vidéos de {f.path}" onclick={() => rescan(f.path)}>
+              <Folder class="ico" aria-hidden="true" />
+              <span class="recent-path">{f.path}</span>
+              <span class="recent-count">{f.count} fichier{f.count > 1 ? "s" : ""}</span>
+            </Button>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="empty-keys">
+        {#if addKeys && addKeys.length > 0}<span class="key-item">{@render keys(addKeys)} Ajouter</span>{/if}
+        {#if paletteKeys && paletteKeys.length > 0}<span class="key-item">{@render keys(paletteKeys)} Commandes</span>{/if}
+        <Button variant="ghost" size="sm" class="tour-link" onclick={() => void windows.open({ id: "help-tour" })}>Visite guidée</Button>
+      </div>
     {:else}
       <p class="empty-title empty-title--sm">Aucun fichier ne correspond</p>
       {#if activeFilters.length > 0}
@@ -93,7 +118,7 @@
     flex-direction: column;
     align-items: center;
     gap: var(--sp-2);
-    max-width: 480px;
+    width: min(560px, 100%);
     text-align: center;
   }
   .empty-title {
@@ -108,21 +133,53 @@
     font-size: var(--fs-body);
     color: var(--color-subtext);
   }
-  /* Deux actions côte à côte, chacune avec sa touche dessous ; repassent l'une sous l'autre si la liste est étroite. */
+  /* Deux actions côte à côte ; repassent l'une sous l'autre si la liste est étroite. */
   .empty-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    align-items: flex-start;
-    gap: var(--sp-4) var(--sp-5);
+    align-items: center;
+    gap: var(--sp-4);
     margin-top: var(--sp-6);
   }
   .empty-actions--sm { margin-top: var(--sp-4); }
-  .empty-action { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
-  .empty-meta {
-    margin: var(--sp-7) 0 0;
-    font-size: var(--fs-caption);
-    line-height: 1.5;
-    color: var(--color-subtext);
+
+  /* Zone de dépôt : filet pointillé de 1 px, rayon des groupes ; ni fond ni ombre (contenu posé). */
+  .drop-zone {
+    box-sizing: border-box;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-7) var(--sp-6);
+    border: 1px dashed var(--color-border2);
+    border-radius: var(--r-card);
   }
+  .drop-zone :global(.drop-ico) { width: 32px; height: 32px; margin-bottom: var(--sp-2); color: var(--color-subtext); }
+  .drop-zone .empty-actions { margin-top: var(--sp-4); }
+  .drop-zone :global(.btn) { gap: var(--sp-3); }
+
+  /* Dossiers récents : lignes de liste, pas de cartes. */
+  .recent { width: 100%; display: flex; flex-direction: column; margin-top: var(--sp-6); text-align: left; }
+  .recent-title { margin: 0 0 var(--sp-2); padding: 0 var(--sp-4); font-size: var(--fs-caption); color: var(--color-subtext); }
+  .recent :global(.btn.recent-row) {
+    display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
+    width: 100%; height: var(--ctl-h-md); min-height: 0; padding: 0 var(--sp-4);
+    border: 0; border-bottom: 1px solid var(--row-line); border-radius: 0;
+    font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); text-align: left;
+  }
+  .recent :global(.btn.recent-row .ico) { flex: none; color: var(--color-subtext); }
+  /* Chemin tronqué par le DÉBUT : la fin (le nom du dossier) reste lisible. */
+  .recent-path { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .recent-count { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+
+  /* Raccourcis sur une ligne, sous le reste. */
+  .empty-keys {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-3) var(--sp-6);
+    margin-top: var(--sp-6); font-size: var(--fs-caption); color: var(--color-subtext);
+  }
+  .key-item { display: inline-flex; align-items: center; gap: var(--sp-3); }
+  .empty-keys :global(.btn.tour-link) { font-size: var(--fs-caption); font-weight: 400; color: var(--color-subtext); }
+  .empty-keys :global(.btn.tour-link:hover) { color: var(--color-text); }
 </style>

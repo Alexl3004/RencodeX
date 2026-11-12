@@ -3,6 +3,8 @@ import {
   audioCodecLabel,
   containerLabel,
   langSummaryLabel,
+  monogram,
+  resolutionCell,
   shortDuration,
   splitNameForEpisode,
   sublineParts,
@@ -170,5 +172,22 @@ describe("splitNameForEpisode", () => {
   });
   it("season_episode absent du nom : repli sur la détection", () => {
     expect(splitNameForEpisode("Show S01E03", "S09E09")[1].text).toBe("S01E03");
+  });
+});
+
+describe("resolutionCell", () => {
+  it("donne la famille de résolution de la source", () => {
+    expect(resolutionCell({ streams: [video("hevc", 3840, 2160)] })).toBe("2160p");
+    expect(resolutionCell({ streams: [video("h264", 1920, 800)] })).toBe("1080p");
+    expect(resolutionCell({ streams: [audio("aac")] })).toBe("—");
+  });
+});
+
+describe("monogram", () => {
+  it("prend les initiales des deux premiers mots, ou deux lettres d'un mot seul", () => {
+    expect(monogram("Breaking Bad")).toBe("BB");
+    expect(monogram("Dune")).toBe("DU");
+    expect(monogram("Élite")).toBe("EL");
+    expect(monogram("  ")).toBe("?");
   });
 });

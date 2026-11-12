@@ -7,6 +7,7 @@
   `gutter` = largeur de la barre de défilement de la liste, compensée pour garder l'alignement.
   `disabled` : liste vide (squelette seul, l'état vide ou l'analyse s'affichent dessous) — titres grisés, aucun tri possible.
   Les colonnes Taille et Sous-titres disparaissent aux mêmes largeurs que dans les lignes (requêtes de conteneur).
+  Résolution : titre fixe (pas de clé de tri), affiché seulement en mode « une ligne », comme la colonne de FileListRow.
 -->
 <script lang="ts">
   import { ArrowUp, ArrowDown } from "@lucide/svelte";
@@ -53,6 +54,7 @@
   <div class="chead" role="row">
     {@render head(nameCol)}
     <div class="chead-side" role="none">
+      <div class="chead-cell chead-res" role="columnheader"><span class="chead-static">Résolution</span></div>
       {#each sideCols as col (col.id)}
         {@render head(col)}
       {/each}
@@ -83,8 +85,12 @@
   .chead-side { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
   .chead-size { min-width: var(--col-size); display: flex; justify-content: flex-end; }
   .chead-audio, .chead-subs { min-width: var(--col-lang); display: flex; justify-content: flex-start; }
-  /* Même décalage que .frow-status : le badge d'état est rapproché de la colonne Sous-titres. */
-  .chead-status { min-width: var(--col-state); display: flex; justify-content: center; margin-left: calc(var(--sp-3) - var(--sp-6)); }
+  /* Même cadrage que .frow-status : colonne État alignée à gauche. */
+  .chead-status { min-width: var(--col-state); max-width: var(--col-state); display: flex; justify-content: flex-start; }
+  .chead-status :global(.btn.chead-btn) { margin-left: calc(var(--sp-2) * -1); }
+  .chead-res { display: none; width: var(--col-res); flex: none; }
+  :global(html.list-one-line) .chead-res { display: flex; }
+  .chead-static { font-size: var(--fs-caption); color: var(--color-subtext); white-space: nowrap; }
   @container frow (width < 760px) { .chead-size { display: none; } }
   @container frow (width < 640px) { .chead-subs { display: none; } }
 

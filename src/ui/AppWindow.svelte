@@ -33,43 +33,8 @@
   import { WINDOWS_CONTENT, WINDOW_META, menuOf, splitCrumb, type MenuId, type WindowContentKey, type WindowId } from "#lib/stores/app/windowsModel";
   import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { goToAnchor } from "#lib/searchHighlight";
-  import EncodingPresetsWindow from "#components/windows/EncodingPresetsWindow.svelte";
-  import EncodingAudioWindow from "#components/windows/EncodingAudioWindow.svelte";
-  import EncodingVerifyWindow from "#components/windows/EncodingVerifyWindow.svelte";
-  import RenamingTemplateWindow from "#components/windows/RenamingTemplateWindow.svelte";
-  import RenamingLangtagsWindow from "#components/windows/RenamingLangtagsWindow.svelte";
-  import RenamingFormatTeamWindow from "#components/windows/RenamingFormatTeamWindow.svelte";
-  import EncodingPresetEditorWindow from "#components/windows/EncodingPresetEditorWindow.svelte";
-  import EncodingAutoAssignWindow from "#components/windows/EncodingAutoAssignWindow.svelte";
-  import RenamingExclusionsWindow from "#components/windows/RenamingExclusionsWindow.svelte";
-  import RenamingPreviewWindow from "#components/windows/RenamingPreviewWindow.svelte";
-  import StatsEncodingWindow from "#components/windows/StatsEncodingWindow.svelte";
-  import StatsExtractionWindow from "#components/windows/StatsExtractionWindow.svelte";
-  import StatsHistoryWindow from "#components/windows/StatsHistoryWindow.svelte";
-  import StatsFilesWindow from "#components/windows/StatsFilesWindow.svelte";
-  import SettingsAppearanceWindow from "#components/windows/SettingsAppearanceWindow.svelte";
-  import SettingsNotificationsWindow from "#components/windows/SettingsNotificationsWindow.svelte";
-  import SettingsFfmpegWindow from "#components/windows/SettingsFfmpegWindow.svelte";
-  import SettingsPathsWindow from "#components/windows/SettingsPathsWindow.svelte";
-  import SettingsLibraryWindow from "#components/windows/SettingsLibraryWindow.svelte";
-  import SettingsDetectionWindow from "#components/windows/SettingsDetectionWindow.svelte";
-  import SettingsOpenSubtitlesWindow from "#components/windows/SettingsOpenSubtitlesWindow.svelte";
-  import SettingsShortcutsWindow from "#components/windows/SettingsShortcutsWindow.svelte";
-  import SettingsDiscordWindow from "#components/windows/SettingsDiscordWindow.svelte";
-  import SettingsBackupsWindow from "#components/windows/SettingsBackupsWindow.svelte";
-  import HelpAboutWindow from "#components/windows/HelpAboutWindow.svelte";
-  import HelpChangelogWindow from "#components/windows/HelpChangelogWindow.svelte";
-  import LogConsole from "#components/Log/LogConsole.svelte";
-
-  /** Composant de chaque clé de `WINDOWS_CONTENT` (« tour » : recouvrement, jamais monté ici). */
-  const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any>> = {
-    EncodingPresetsWindow, EncodingPresetEditorWindow, EncodingAutoAssignWindow, EncodingAudioWindow, EncodingVerifyWindow,
-    RenamingTemplateWindow, RenamingLangtagsWindow, RenamingFormatTeamWindow, RenamingExclusionsWindow, RenamingPreviewWindow,
-    StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
-    SettingsAppearanceWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsPathsWindow, SettingsLibraryWindow,
-    SettingsDetectionWindow, SettingsOpenSubtitlesWindow, SettingsShortcutsWindow, SettingsDiscordWindow, SettingsBackupsWindow,
-    HelpAboutWindow, HelpChangelogWindow, LogConsole,
-  };
+  import { spaceOf } from "#lib/stores/app/spacesModel";
+  import { COMPONENTS } from "#components/windows/windowComponents";
 
   /** Icône par menu d'origine de la section ; Logs n'a pas de menu. */
   const MENU_ICONS: Record<MenuId, Component<any>> = {
@@ -162,7 +127,9 @@
   });
 </script>
 
-{#if cur}
+<!-- Direction Studio : seule la console Logs reste une fenêtre flottante ; les autres sections s'affichent EN PLACE dans
+     leur espace de travail (SpaceView). -->
+{#if cur && !spaceOf(cur.id)}
   {@const id = cur.id}
   {@const meta = WINDOW_META[id]}
   {@const key = WINDOWS_CONTENT[id]}

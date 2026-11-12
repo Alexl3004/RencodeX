@@ -1,4 +1,5 @@
-<!-- AppearanceTab.svelte — Paramètres › Apparence (ex-Interface + ex-Animations).
+<!-- AppearanceTab.svelte — Paramètres › Apparence (ex-Interface + ex-Animations). Direction Studio : UNE page qui
+     défile, sans onglets internes (l'espace Paramètres a déjà sa navigation à gauche).
      Ordre des groupes : du plus visible au plus fin, puis le moins fréquent.
        Thème → Taille & densité → Navigation → Couleurs d'état → Animations → Réinitialisation.
      Le thème (palette, mode) donne l'identité ; la taille et la densité règlent la lisibilité ; la navigation et
@@ -7,8 +8,7 @@
      Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { Button, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import ThemePicker from "./ThemePicker.svelte";
@@ -91,13 +91,8 @@
   title="Apparence"
   description="Personnalisez l'aspect de l'application : couleurs, tailles et animations."
 >
-  <TabView
-    label="Sections de l'apparence"
-    tabs={[
-      { ...WINDOW_TABS["settings-appearance"][0], content: tabTheme },
-      { ...WINDOW_TABS["settings-appearance"][1], content: tabInterface },
-      { ...WINDOW_TABS["settings-appearance"][2], content: tabMotion },
-      { ...WINDOW_TABS["settings-appearance"][3], content: tabReset },
-    ]}
-  />
+  {@render tabTheme()}
+  {@render tabInterface()}
+  {@render tabMotion()}
+  {@render tabReset()}
 </SettingPage>

@@ -1,5 +1,10 @@
 <!--
-  MenuBar.svelte — barre de menus (Encodage · Nommage · Statistiques · Paramètres · Aide), dans la barre de titre.
+  MenuBar.svelte — barre de menus RÉDUITE (direction « Studio », lot 5b) : Encodage · Paramètres, dans la barre de titre.
+  La navigation passe par le rail et les espaces de travail ; la barre ne garde que des RÉGLAGES RAPIDES (#lib/stores/app/
+  quickMenus) : Encodage › Presets ▸, Attribution automatique ▸, Dossier de sortie ▸ ; Paramètres › Apparence ▸,
+  Notifications ▸, Bibliothèque ▸, Détection ▸, OpenSubtitles ▸, FFmpeg ▸, Bot Discord ▸, Sauvegardes ▸. Les actions de
+  l'ancien menu Fichier sont dans la barre de la file (« Ajouter ▾ », « ⋯ ») et la palette. La description ci-dessous
+  reste valable pour les sous-menus gardés (les autres restent dans le code, sans déclencheur dans la barre).
 
   Chaque entrée porte le `WindowId` d'UNE section (une fenêtre = une section, voir windowsModel.ts) et l'ouvre via
   windows.open ; « Visite guidée » (`help-tour`) lance la visite, aussi via windows.open. Les menus sont des <Menu>
@@ -29,7 +34,6 @@
   import { Download, Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
   import type { OutputExistsPolicy } from "#lib/stores/types";
@@ -78,15 +82,15 @@
   import { buildOpenSubtitlesMenu } from "#lib/stores/app/opensubtitlesMenuModel";
   import { buildFfmpegMenu } from "#lib/stores/app/ffmpegMenuModel";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
-  import { donePaths } from "#lib/fileTable/doneFiles";
-  import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { INLINE_SUBMENU_LABELS, PRESETS_SUBMENU_LABEL, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { BAR_MENUS, quickMenuRows } from "#lib/stores/app/quickMenus";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
   const isOpen = $derived(openMenu !== null);
   /** Nouvelle version disponible : point sur « Aide » et pastille sur « À propos » (plus de notification). */
   const updateAvailable = $derived(about.status === "available");
-  const def = $derived(openMenu ? MENUS.find((m) => m.id === openMenu!.id) ?? null : null);
+  const def = $derived(openMenu ? BAR_MENUS.find((m) => m.id === openMenu!.id) ?? null : null);
   /** Sous-menu latéral ouvert (nom de l'entrée parente, `bind:sub` de <Menu>). */
   let sub = $state<string | null>(null);
   /** Sous-sous-menu ouvert (2ᵉ niveau, ex. Notifications › Windows), `bind:sub2` de <Menu>. */
@@ -103,7 +107,7 @@
   const autoAssignValue = $derived(AUTO_ASSIGN_VALUE[encoder.assignMode]);
 
   /** Lignes génériques du menu ouvert (entrées simples + déclencheurs des sous-menus en ligne), dans l'ordre. */
-  const rows = $derived(def ? menuRows(def) : []);
+  const rows = $derived(def ? quickMenuRows(def.id) : []);
 
   // Aide › À propos ▸ : état en direct de `about` (la vérification peut se terminer menu ouvert).
   const aboutMenu = $derived(
@@ -600,12 +604,7 @@
     return (id && shortcutLabel(id)) || undefined;
   };
 
-  // ── Fichier : ouvrir, dossier de sortie, extraction (ex-FileToolbar) ──
-  // Les ouvertures passent par le même évènement que le clavier (ShortcutManager) : mêmes gardes, un seul code.
-  const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
-  const failedCount = $derived(encoder.files.filter(isRetryable).length);
-  // Fichier › « Retirer les terminés (N) » : même action que le bouton de la barre d'état (annulable, Ctrl+Z).
-  const doneCount = $derived(donePaths(encoder.files).length);
+  // ── Dossier de sortie ▸ (Encodage) ──
   const dirName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
   const shortPath = (p: string) => (p.length <= 48 ? p : "…/" + p.split(/[\\/]/).slice(-2).join("/"));
   /** Le dossier courant est toujours dans la liste (coché), même s'il n'est pas un prédéfini. */
@@ -658,7 +657,7 @@
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
         if (!ffmpegSetup.busy) void ffmpegSetup.refresh(); // état de FFmpeg (version, prêt) relu pour « FFmpeg ▸ »
       }
-      if (id === "file") void cfg.load(); // chemins enregistrés et défaut relus avant d'ouvrir « Dossier de sortie ▸ »
+      if (id === "encoding") void cfg.load(); // chemins enregistrés et défaut relus avant d'ouvrir « Dossier de sortie ▸ »
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
     }
   }
@@ -723,15 +722,15 @@
   }
 
   function neighbour(id: MenuId, delta: number): MenuId {
-    const i = MENUS.findIndex((m) => m.id === id);
-    return MENUS[(i + delta + MENUS.length) % MENUS.length].id;
+    const i = BAR_MENUS.findIndex((m) => m.id === id);
+    return BAR_MENUS[(i + delta + BAR_MENUS.length) % BAR_MENUS.length].id;
   }
 
   // Menu ouvert : bascule au survol d'un autre titre et aux flèches ← / → (phase de capture : <Menu> consomme les flèches).
   $effect(() => {
     if (!isOpen) return;
     const onMove = (e: PointerEvent) => {
-      for (const m of MENUS) {
+      for (const m of BAR_MENUS) {
         const r = trigger(m.id)?.getBoundingClientRect();
         if (!r) continue;
         if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
@@ -790,7 +789,7 @@
 </script>
 
 <nav class="menubar" aria-label="Menus" bind:this={barEl}>
-  {#each MENUS as m (m.id)}
+  {#each BAR_MENUS as m (m.id)}
     <Button
       variant="ghost"
       size="sm"
@@ -816,10 +815,6 @@
 {#if openMenu && def}
   {#key openMenu.id}
     <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub bind:sub2 flyRole="menu" flyLabel={flyLabelOf(sub)} fly2Label={fly2LabelOf(sub2)}>
-      {#if openMenu.id === "file"}
-        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ouvrir des fichiers…</MenuItem>
-        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ouvrir un dossier…</MenuItem>
-      {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
           {PRESETS_SUBMENU_LABEL}
@@ -848,16 +843,6 @@
           <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
-      {#if openMenu.id === "file"}
-        <MenuSeparator />
-        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => { void hide(false); runShortcut("extract-subs"); }}>Extraire les sous-titres…</MenuItem>
-        <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { void hide(false); void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
-        <MenuSeparator />
-        <!-- Nettoyage rapide de la liste, sans passer par la barre d'état / la barre du tableau. -->
-        <MenuItem disabled={doneCount === 0} onclick={() => { void hide(false); encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
-        <!-- Même chemin que le raccourci et le bouton de la barre de titre : confirmation, garde pendant un encodage, annulable. -->
-        <MenuItem disabled={encoder.encoding || encoder.extractingSubs || encoder.files.length === 0} hint={shortcutLabel("clear-session") ?? undefined} onclick={() => { void hide(false); runShortcut("clear-session"); }}>Vider la session…</MenuItem>
-      {/if}
 
       {#snippet fly()}
         {#if sub === "output"}

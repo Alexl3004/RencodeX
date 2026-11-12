@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   /**
    * Onglet « Langues » : règles ordonnées (la première qui correspond gagne),
    * alias de région, aperçu en direct, restauration des défauts.
@@ -360,13 +359,8 @@
   title="Tags de langue"
   description="La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; les métadonnées du fichier encodé ne sont jamais modifiées."
 >
-  <TabView
-    label="Sections des tags de langue"
-    tabs={[
-      { ...WINDOW_TABS["renaming-langtags"][0], content: tabRules },
-      { ...WINDOW_TABS["renaming-langtags"][1], content: tabAliases },
-    ]}
-  />
+  {@render tabRules()}
+  {@render tabAliases()}
 </SettingPage>
 
 <style>

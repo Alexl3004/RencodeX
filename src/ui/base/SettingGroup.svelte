@@ -1,16 +1,15 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import Card from "./Card.svelte";
 
   interface Props {
     title: string;
     description?: string;
     /** « danger » : titre en couleur d'erreur (remise à zéro…). */
     tone?: "default" | "danger";
-    /** Carte avec marges internes (contenu libre) ; sinon sans marges, pour une suite de <SettingRow>. */
+    /** Contenu libre (aperçu, vignettes…) : simple espacement ; sinon une suite de <SettingRow> séparées par des filets. */
     padded?: boolean;
     class?: string;
-    /** Barre d'outils entre l'en-tête et la carte (filtres, menus) : hors de la carte, donc ses menus ne sont pas rognés. */
+    /** Barre d'outils entre l'en-tête et le contenu (filtres, menus). */
     toolbar?: Snippet;
     children?: Snippet;
   }
@@ -18,21 +17,27 @@
   let { title, description, tone = "default", padded = false, class: cls = "", toolbar, children }: Props = $props();
 </script>
 
-<!-- Groupe de réglages façon Windows 11 : titre et description AU-DESSUS, puis une carte de lignes. -->
+<!-- Groupe de réglages (direction Studio) : titre et description, un filet, puis les lignes séparées par des filets fins.
+     Pas de carte : la séparation vient des filets et de la typographie (règle du skill rencodex-design). Les lignes n'ont
+     pas de marge horizontale (`--sr-pad-x: 0`) : elles s'alignent sur le titre. -->
 <section class={["sg", tone === "danger" && "sg--danger", cls]}>
   <header class="sg-head">
     <h3 class="sg-title">{title}</h3>
     {#if description}<p class="sg-desc">{description}</p>{/if}
   </header>
   {#if toolbar}<div class="sg-toolbar">{@render toolbar()}</div>{/if}
-  <Card flush={!padded}>{@render children?.()}</Card>
+  <div class={["sg-body", padded && "sg-body--padded"]}>{@render children?.()}</div>
 </section>
 
 <style>
-  .sg { display: flex; flex-direction: column; gap: var(--sp-4); }
-  .sg-head { padding: 0 var(--sp-1); }
-  .sg-title { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .sg { --sr-pad-x: 0px; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .sg-head { padding-bottom: var(--sp-3); border-bottom: 1px solid var(--color-border); }
+  .sg-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .sg-desc { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .sg-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+  .sg-head + .sg-body { margin-top: calc(var(--sp-3) * -1); }  /* les lignes commencent juste sous le filet */
+  .sg-body--padded { padding-top: var(--sp-4); }
+  /* Lignes de réglages empilées : filet fin entre deux lignes. */
+  .sg-body > :global(.setting-row + .setting-row) { border-top: 1px solid var(--row-line); }
   .sg--danger .sg-title { color: var(--color-danger); }
 </style>

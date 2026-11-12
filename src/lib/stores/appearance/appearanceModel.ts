@@ -104,7 +104,7 @@ export const DEFAULT_STATUS = {
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   uiScale: 100,
   density: "normal",
-  listLines: "two",
+  listLines: "one",  // direction Studio : tableau dense de 32 px par défaut ; « two » = mode Confort
   fontScale: "normal",
   radius: RADIUS_RANGE.default,
   sidebarWidth: SIDEBAR_RANGE.default,
@@ -223,7 +223,8 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   return {
     uiScale: clamp(Math.round(scale), UI_SCALES[0], UI_SCALES[UI_SCALES.length - 1]),
     density: r.density === "compact" || r.density === "comfortable" ? r.density : "normal",
-    listLines: r.listLines === "one" ? "one" : "two",
+    // Valeur enregistrée conservée telle quelle ; absente ou invalide → défaut (une ligne).
+    listLines: r.listLines === "one" || r.listLines === "two" ? r.listLines : d.listLines,
     fontScale: r.fontScale === "small" || r.fontScale === "large" || r.fontScale === "xlarge" ? r.fontScale : "normal",
     radius: clamp(Math.round(num(r.radius, d.radius)), RADIUS_RANGE.min, RADIUS_RANGE.max),
     sidebarWidth: clamp(Math.round(num(r.sidebarWidth, d.sidebarWidth)), SIDEBAR_RANGE.min, SIDEBAR_RANGE.max),

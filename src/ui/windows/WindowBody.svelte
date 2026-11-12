@@ -30,13 +30,13 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    background: var(--color-surface);
+    background: var(--color-layer-0);  /* même plan que l'espace qui l'accueille (direction Studio) */
   }
   /* Densité « dense » (lot 2) : opt-in par fenêtre, jamais global. Lignes 40→32 px, marges entre groupes 16→10 px,
      padding de page 12/16→8/12 px, espace titre de groupe ↔ carte 8→4 px. Les autres fenêtres gardent la densité de app.css. */
   .win--dense {
-    --win-pad-page: 8px 12px;
-    --win-gap: 10px;
+    --win-pad-page: 16px 24px 24px;  /* dans un espace : un peu moins que la page normale, jamais collé aux bords */
+    --win-gap: 16px;
     --sr-min-h: 32px;
     --win-list-max: 180px;  /* listes de chips bornées (Exclusions) : 280 → 180 px */
     --win-rules-max: 220px; /* liste de règles audio par défaut : 340 → 220 px */

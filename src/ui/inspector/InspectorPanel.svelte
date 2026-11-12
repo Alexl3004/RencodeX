@@ -3,21 +3,22 @@
   Largeur pilotée par le parent (`inspector.width`, via le Splitter) : ce composant remplit la zone reçue.
   Même plan de contenu que le tableau : pas de carte, seulement un filet de 1 px à gauche (voir routes/+page.svelte).
 
-  Structure : en-tête fixe (InspectorHeader : nom + « type · taille · durée », ou « N fichiers sélectionnés » + totaux,
-  ou invite fantôme) · liste d'onglets · panneau (tabpanel, seul à défiler : indépendant de la liste de fichiers).
-  Onglets, ordre figé : Pistes, Nom de sortie (id « apercu »), Infos, Détection, Vérification, Chapitre, Commande, Configuration.
-  Affichage : Chapitre, Commande et Configuration sont regroupés sous l'entrée « Avancé » (sélecteur compact sous la barre) ;
-  les ids d'onglet, le store et les raccourcis restent ceux des 8 onglets (voir `inspectorNav`).
+  Structure (direction « Studio ») : en-tête fixe de 40 px (InspectorHeader : nom du fichier ou « N fichiers
+  sélectionnés ») · SECTIONS empilées en accordéon (InspectorSection, une seule ouverte, seule à défiler) · barre d'actions.
+  Sections (#lib/inspector/inspectorSections) : Infos (+ Détection) · Pistes (+ Sous-titres) · Sortie (Nom de sortie) ·
+  Vérification · Avancé (Chapitre, Commande, Configuration, sélecteur compact en tête de section).
+  Les ids d'onglet, le store, les raccourcis et `focusTab` restent ceux des 9 onglets : la section ouverte est celle qui
+  contient l'onglet actif, et chaque onglet garde son conteneur `panelDomId` (focus, défilement vers la sous-partie).
   Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,
   Détection seulement si un fichier est analysé. Si l'onglet mémorisé disparaît (ex. Vérification sur un fichier en file),
   le panneau affiche Pistes sans écraser la mémoire du store : l'onglet revient avec un fichier terminé.
-  Sans cible : tous les onglets restent actifs ; l'onglet courant est rendu en « fantôme » (prop `ghost` de chaque onglet :
-  vraie structure, valeurs « — », contrôles désactivés) dans un conteneur `inert` + `aria-hidden`.
+  Sans cible : un seul message centré à la place des sections.
   Tous réels : Pistes (PistesTab — B2b-3a/3b), Infos, Vérification, Commande, Nom de sortie (B1), Chapitre et Configuration
   (B3 ; mono et multi, C). États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
-  import { EmptyState, Segmented, Select, Tabs } from "#components/base";
+  import { tick } from "svelte";
+  import { EmptyState, Segmented, Select } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -26,14 +27,16 @@
   import { presetLabel } from "#lib/stores/encoding/progressView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { INSPECTOR_TAB_LABELS, isAdvancedTab, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
   import {
-    ADVANCED_GROUP_ID, ADVANCED_GROUP_LABEL, INSPECTOR_TABS, INSPECTOR_TAB_LABELS, inspectorNav, isAdvancedTab, isInspectorTab,
-    navIdOf, visibleInspectorTabs, type InspectorNavId, type InspectorTab,
-  } from "#lib/inspector/inspectorModel";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
+    INSPECTOR_SECTIONS, SECTION_LABELS, sectionOf, sectionSummary, sectionTabs, tabToOpen, type InspectorSectionId,
+  } from "#lib/inspector/inspectorSections";
+  import { panelDomId } from "#lib/ui/tabsModel";
+  import InspectorSection from "./InspectorSection.svelte";
+  import InspectorPreview from "./InspectorPreview.svelte";
+  import EncodingProgress from "./EncodingProgress.svelte";
+  import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
   import { Button } from "#components/base";
-  import { formatSize } from "#lib/utils";
-  import { formatDuration } from "#lib/stores/naming";
   import InspectorHeader from "./InspectorHeader.svelte";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
@@ -65,22 +68,6 @@
   );
   // Fichier unique : chemin pour les actions rapides de l'en-tête.
   const headerFile = $derived(header.kind === "single" ? (targetFiles[0] ?? null) : null);
-  // Carte du fichier unique (proposition B) : faits clés + nom de sortie, décidés ici à partir du fichier résolu.
-  const headerCard = $derived.by(() => {
-    const f = headerFile;
-    const dash = "—";
-    if (!f) return null;
-    const outName = f.output_name ? `${f.output_name}${f.output_ext ? (f.output_ext.startsWith(".") ? f.output_ext : `.${f.output_ext}`) : ""}` : null;
-    return {
-      facts: [
-        { label: "Type", value: PROFILE_LABELS[detectProfileKey(f)] },
-        { label: "Taille", value: f.size_mb > 0 ? formatSize(f.size_mb) : dash },
-        { label: "Durée", value: f.duration_secs > 0 ? formatDuration(f.duration_secs) : dash },
-        { label: "Conteneur", value: f.container ? f.container.toUpperCase() : dash },
-      ],
-      outputName: outName,
-    };
-  });
   // Barre d'actions fixe (mono) : sélecteur de préréglage du fichier (même écriture que l'onglet Configuration :
   // `encoder.setFilePreset`), « Voir la commande » → Commande.
   const DEFAULT_PRESET = "";
@@ -101,37 +88,37 @@
     encoder.log(label ? `Préréglage « ${label} » appliqué` : "Réglages globaux rétablis", "success");
   }
   const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
-  // Barre d'onglets : Chapitre / Commande / Configuration regroupés sous « Avancé » (ids d'onglet inchangés).
-  const navLabel = (id: InspectorNavId) => (id === ADVANCED_GROUP_ID ? ADVANCED_GROUP_LABEL : INSPECTOR_TAB_LABELS[id]);
-  // Onglets toujours présents, grisés quand ils n'ont pas de sens pour la sélection (Vérification avant la fin d'un
-  // encodage, Détection avant l'analyse) : la barre ne se décale plus entre la vue vide et un fichier sélectionné.
-  // `tab` est toujours dans `visibleTabs` : l'onglet actif n'est jamais grisé.
-  const tabs = $derived(
-    inspectorNav(INSPECTOR_TABS).map((id) => ({
-      id,
-      label: navLabel(id),
-      disabled: id !== ADVANCED_GROUP_ID && !visibleTabs.includes(id as InspectorTab),
-    })),
-  );
   const advancedTabs = $derived(visibleTabs.filter(isAdvancedTab));
 
-  // Tab « Avancé » : on revient à la dernière section avancée utilisée.
+  // Section « Avancé » : on revient au dernier sous-onglet utilisé.
   let lastAdvanced = $state<InspectorTab>("configuration");
 
-  function onChange(id: string) {
-    if (id === ADVANCED_GROUP_ID) {
-      inspector.setActiveTab(advancedTabs.includes(lastAdvanced) ? lastAdvanced : advancedTabs[0]);
-    } else if (isInspectorTab(id)) {
-      inspector.setActiveTab(id);
-    }
+  /** Ouvre une section : active son premier onglet visible (ou le dernier sous-onglet avancé). */
+  function openSection(section: InspectorSectionId) {
+    const t = tabToOpen(section, visibleTabs, lastAdvanced);
+    if (t) inspector.setActiveTab(t);
   }
 
   // Onglet mémorisé masqué par le statut → repli sur Pistes (ou le premier visible), sans toucher au store.
   const tab = $derived<InspectorTab>(
     visibleTabs.includes(inspector.activeTab) ? inspector.activeTab : visibleTabs.includes("pistes") ? "pistes" : visibleTabs[0],
   );
-  const navActive = $derived(navIdOf(tab));
+  const openId = $derived(sectionOf(tab));
   $effect(() => { if (isAdvancedTab(tab)) lastAdvanced = tab; });
+
+  // Section qui fusionne plusieurs onglets (Infos + Détection, Pistes + Sous-titres) : activer un onglet (raccourci,
+  // lien, Ctrl+Tab) fait défiler jusqu'à sa partie ; le premier onglet de la section ramène en haut.
+  $effect(() => {
+    const t = tab;
+    if (isAdvancedTab(t)) return;
+    void tick().then(() => {
+      // Défilement du SEUL corps de section (scrollIntoView ferait aussi glisser les ancêtres en overflow: hidden).
+      const el = document.getElementById(panelDomId(ID_PREFIX, t));
+      const body = el?.closest<HTMLElement>(".sec-body");
+      if (!el || !body) return;
+      body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    });
+  });
 
   // Premier import : on cible le premier fichier au lieu de laisser la vue fantôme vide à côté d'une liste pleine.
   // Seulement à la transition « liste vide → liste remplie » : désélectionner ensuite reste possible sans qu'on resélectionne.
@@ -147,6 +134,12 @@
     inspector.targets.length === 1 ? (encoder.files.find((f) => f.path === inspector.targets[0]) ?? null) : null,
   );
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
+  /** État vide propre à un onglet d'une section fusionnée (ex. Pistes sans piste, mais Sous-titres affichable). */
+  const emptyFor = (t: InspectorTab) => inspectorEmpty(t, inspector.targets.length, monoFile);
+  /** Onglets rendus dans la section ouverte : tous ceux visibles, sauf « Avancé » (un seul, choisi par le sélecteur). */
+  const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs));
+  /** Résumés d'en-tête : fichier unique déjà analysé seulement. */
+  const summaryFile = $derived(monoFile && monoFile.status !== "pending" && monoFile.status !== "analysing" ? monoFile : null);
 
   // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent, seulement quand le focus est DANS l'inspecteur
   // (les fenêtres d'outils sont sur Ctrl+Maj+E / N / S : aucun conflit).
@@ -164,84 +157,92 @@
 <svelte:window onkeydown={onKeydown} />
 
 <aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null} card={headerCard} />
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null} />
 
-  <!-- Sans cible : la barre d'onglets reste en place (pas de saut à la sélection) mais inerte. -->
-  <div class="contents" inert={empty === "ghost"}>
-    <Tabs
-      {tabs}
-      activeId={navActive}
-      {onChange}
-      band
-      label="Sections de l'inspecteur"
-      idPrefix={ID_PREFIX}
-    />
-  </div>
+  <!-- Aperçu image (fichier unique analysé) : masquable depuis l'en-tête. -->
+  {#if monoFile && inspectorPreview.shown && empty !== "ghost"}<InspectorPreview file={monoFile} />{/if}
+  <!-- Encodage en cours (fichier unique) : hors de l'accordéon, visible quelle que soit la section ouverte. -->
+  {#if monoFile?.status === "encoding" && empty !== "ghost"}<EncodingProgress file={monoFile} />{/if}
 
-  <!-- Sous-sections de « Avancé » : un sélecteur compact sous la barre d'onglets. -->
-  {#if navActive === ADVANCED_GROUP_ID && advancedTabs.length > 1}
-    <div class="adv-bar">
-      <Segmented
-        compact
-        label="Sections avancées"
-        options={advancedTabs.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }))}
-        value={tab}
-        onchange={(id) => inspector.setActiveTab(id)}
-      />
+  {#if empty === "ghost"}
+    <!-- Aucune cible : un seul message centré à la place des sections, qui répond à l'état vide du tableau. -->
+    <div class="insp-empty" role="status">
+      <p class="insp-empty-title">Aucun fichier sélectionné</p>
+      <p class="insp-empty-hint">
+        {encoder.files.length === 0
+          ? "Les pistes, le nom de sortie et les réglages du fichier s'afficheront ici."
+          : "Sélectionnez une ligne de la liste pour voir ses pistes et ses réglages."}
+      </p>
+    </div>
+  {:else}
+    <!-- Sections empilées : une seule ouverte (celle de l'onglet actif), seule à défiler. -->
+    <div class="sections">
+      {#each INSPECTOR_SECTIONS as sid (sid)}
+        {@const off = sectionTabs(sid, visibleTabs).length === 0}
+        <InspectorSection
+          id={sid}
+          label={SECTION_LABELS[sid]}
+          summary={off && sid === "verification" ? "Après l'encodage" : sectionSummary(sid, summaryFile)}
+          expanded={openId === sid}
+          disabled={off}
+          disabledTitle={sid === "verification" ? "Disponible quand un fichier est terminé" : "Disponible après l'analyse"}
+          onopen={() => openSection(sid)}
+        >
+          {#key sid}
+            <div class="panel-in">
+              {#if sid === "avance" && advancedTabs.length > 1}
+                <div class="adv-bar">
+                  <Segmented
+                    compact
+                    label="Sections avancées"
+                    options={advancedTabs.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }))}
+                    value={tab}
+                    onchange={(id) => inspector.setActiveTab(id)}
+                  />
+                </div>
+              {/if}
+              {#each shownTabs as t (t)}
+                {@const e = emptyFor(t)}
+                <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
+                  {#if shownTabs.length > 1 && t !== shownTabs[0]}
+                    <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
+                  {/if}
+                  {#if e === "loading"}
+                    <EmptyState title="Analyse en cours…" busy delay={200} />
+                  {:else if e === "error"}
+                    <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+                  {:else if e === "no-tracks"}
+                    <EmptyState title="Aucune piste détectée" />
+                  {:else if t === "pistes"}
+                    <PistesTab />
+                  {:else if t === "infos"}
+                    <InfosTab />
+                  {:else if t === "detection"}
+                    <DetectionTab />
+                  {:else if t === "soustitres"}
+                    <SubtitlesTab />
+                  {:else if t === "verification"}
+                    <VerificationTab />
+                  {:else if t === "chapitre"}
+                    <ChapitreTab />
+                  {:else if t === "commande"}
+                    <CommandeTab />
+                  {:else if t === "apercu"}
+                    <ApercuTab />
+                  {:else if t === "configuration"}
+                    <ConfigurationTab />
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/key}
+        </InspectorSection>
+      {/each}
     </div>
   {/if}
 
-  <!-- E3 : le panneau est recréé à chaque changement d'onglet → fondu + léger glissement (120 ms). Remonte aussi le défilement à 0. -->
-  {#key tab}
-    <div
-      class="panel-in min-h-0 flex-1 overflow-auto"
-      role="tabpanel"
-      id={panelDomId(ID_PREFIX, tab)}
-      aria-labelledby={tabDomId(ID_PREFIX, navActive)}
-      aria-label={empty === "ghost" ? "Aucun fichier sélectionné" : undefined}
-      tabindex={empty === "ghost" || tab === "pistes" ? -1 : 0}
-    >
-      {#if empty === "ghost"}
-        <!-- Aucune cible : un seul message centré (plus de vue fantôme remplie de « — »), qui répond à l'état vide du tableau. -->
-        <div class="insp-empty" role="status">
-          <p class="insp-empty-title">Aucun fichier sélectionné</p>
-          <p class="insp-empty-hint">
-            {encoder.files.length === 0
-              ? "Les pistes, le nom de sortie et les réglages du fichier s'afficheront ici."
-              : "Sélectionnez une ligne de la liste pour voir ses pistes et ses réglages."}
-          </p>
-        </div>
-      {:else if empty === "loading"}
-        <EmptyState title="Analyse en cours…" busy delay={200} />
-      {:else if empty === "error"}
-        <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
-      {:else if empty === "no-tracks"}
-        <EmptyState title="Aucune piste détectée" />
-      {:else if tab === "pistes"}
-        <!-- PistesTab : cible, résumé du résultat (fichier terminé / en erreur) et placeholder multi inclus. -->
-        <PistesTab />
-      {:else if tab === "infos"}
-        <InfosTab />
-      {:else if tab === "detection"}
-        <DetectionTab />
-      {:else if tab === "soustitres"}
-        <SubtitlesTab />
-      {:else if tab === "verification"}
-        <VerificationTab />
-      {:else if tab === "chapitre"}
-        <ChapitreTab />
-      {:else if tab === "commande"}
-        <CommandeTab />
-      {:else if tab === "apercu"}
-        <ApercuTab />
-      {:else if tab === "configuration"}
-        <ConfigurationTab />
-      {/if}
-    </div>
-  {/key}
-
   <!-- Barre d'actions (mono, hors fantôme / états vides) : toujours visible, hors zone de défilement. -->
-  {#if headerFile && empty === null}
+  {#if headerFile && empty !== "ghost"}
     <div class="act-bar">
       <Select
         id="insp-act-preset"
@@ -280,12 +281,18 @@
   .insp-empty-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-subtext); }
   .insp-empty-hint { margin: 0; max-width: 280px; font-size: var(--fs-caption); line-height: 1.5; color: var(--color-subtext); }
   .act-bar :global(.act-select) { flex: 1 1 0; min-width: 0; }
+  /* Pile de sections : la section ouverte prend la hauteur restante (voir InspectorSection). */
+  .sections { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   .adv-bar {
-    flex-shrink: 0;
+    position: sticky; top: 0; z-index: 1;
     padding: var(--sp-3) var(--sp-5);
     background: var(--color-layer-0);
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--row-line);
   }
+  /* Partie d'une section fusionnée (ex. Détection sous Infos) : titre discret sous un filet, pas de carte. */
+  .sub { outline: none; }
+  .sub + .sub { border-top: 1px solid var(--color-border); }
+  .sub-title { margin: 0; padding: var(--sp-5) var(--sp-5) var(--sp-2); font-size: var(--fs-caption); font-weight: 600; color: var(--color-subtext); }
   /* Bascule d'onglet : état, pas saisie. 120 ms, ease Windows 11, déplacement de 3 px (« Réduit » : fondu seul). */
   .panel-in {
     animation: panel-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;

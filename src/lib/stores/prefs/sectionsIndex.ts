@@ -29,8 +29,8 @@ const PS = `${P} › Sous-titres`;
 
 const ENCODING_RAW: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
-  { window: "encoding-presets", label: "Presets modifiés",       section: P, anchor: "Modifications", keywords: "presets préréglages personnels intégrés modifiés liste tri nom date défaut" },
-  { window: "encoding-presets", label: "Comparer deux presets",  section: P, anchor: "Comparaison", keywords: "presets préréglages comparer comparaison différences côte à côte" },
+  { window: "encoding-presets", label: "Bibliothèque des presets", section: P, keywords: "presets préréglages personnels intégrés modifiés liste bibliothèque défaut utiliser" },
+  { window: "encoding-presets", label: "Comparer deux presets",  section: P, anchor: "Comparer avec", keywords: "presets préréglages comparer comparaison différences côte à côte" },
   { window: "encoding-preset-editor", editor: true, label: "Créer un préréglage",    section: P, anchor: "Nouveau préréglage", keywords: "nouveau dupliquer supprimer éditeur nom" },
   { window: "encoding-preset-editor", editor: true, label: "Mode vidéo du préréglage", section: P, anchor: "Mode vidéo", keywords: "encoder copier remux codec vidéo h265 hevc h264 avc nvenc réencodage" },
   { window: "encoding-preset-editor", editor: true, label: "Codec vidéo (H.265 / H.264)", section: P, anchor: "Codec", keywords: "codec vidéo h265 hevc h264 avc hevc_nvenc h264_nvenc 8 bits 10 bits compatibilité" },

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, Select, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
-  import { tick } from "svelte";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { Badge, Button, Field, Note, Segmented, Select, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "#lib/stores/encoding/verify";
   import type { VerifyCheckId, VerifyCheckOverride } from "#lib/stores/types";
@@ -42,13 +40,8 @@
     { id: "step-guard", label: "Taille", value: SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.label ?? "—", tone: sizeGuard === "off" ? "off" : sizeGuard === "discard" ? "warn" : "on" },
     { id: "step-source", label: "Source", value: SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction)?.label ?? "—", tone: sourceAction === "keep" ? "off" : "warn" },
   ]);
-  /** Onglet qui porte chaque étape (contrôle + mesures d'un côté, garde-fou + source de l'autre). */
-  const STEP_TAB: Record<string, string> = { "step-check": "check", "step-measure": "check", "step-guard": "size", "step-source": "size" };
-  let tab = $state("check");
-  /** Une pastille de synthèse mène à son étape : on affiche d'abord son onglet, puis on défile. */
-  async function jump(id: string) {
-    tab = STEP_TAB[id] ?? tab;
-    await tick();
+  /** Une pastille de synthèse mène à son étape (page unique, direction Studio : plus d'onglet à afficher d'abord). */
+  function jump(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -365,14 +358,8 @@
     {/each}
   </nav>
 
-  <TabView
-    label="Sections de la vérification"
-    tabs={[
-      { ...WINDOW_TABS["encoding-verify"][0], content: tabCheck },
-      { ...WINDOW_TABS["encoding-verify"][1], content: tabSize },
-    ]}
-    bind:active={tab}
-  />
+  {@render tabCheck()}
+  {@render tabSize()}
 </SettingPage>
 
 <style>
