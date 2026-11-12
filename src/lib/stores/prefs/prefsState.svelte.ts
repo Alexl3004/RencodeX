@@ -27,7 +27,6 @@ import {
   DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
-import { defaultContentProfiles, type ContentProfiles } from "../encoding/contentProfiles";
 import { AUDIO_RULES_SMART, SUB_RULES_DEFAULT } from "./builtinPresets";
 import {
   loadBuiltinOverrides, loadCustomEncodePresets, loadHiddenBuiltinIds,
@@ -135,10 +134,8 @@ export interface PrefsState {
 
   // Attribution automatique des préréglages
   autoPresetEnabled: boolean;
+  /** Liste unique : type de contenu et source (les anciens « profils par type » y sont migrés). */
   autoPresetRules: AutoPresetRule[];
-  contentProfilesEnabled: boolean;
-  contentProfilesFirst: boolean;
-  contentProfiles: ContentProfiles;
 }
 
 /** Crée l'état réactif avec les valeurs de départ (préférences localStorage déjà relues). */
@@ -241,10 +238,6 @@ export function createPrefsState(): PrefsState {
 
     autoPresetEnabled: true,
     autoPresetRules: defaultAutoRules(),
-    // Profils par type de contenu : mécanisme séparé des règles source ci-dessus.
-    contentProfilesEnabled: false,
-    contentProfilesFirst: true,
-    contentProfiles: defaultContentProfiles(),
   });
   return s;
 }

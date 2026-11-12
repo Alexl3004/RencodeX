@@ -27,7 +27,6 @@ import {
   isTitleMode, isTrackTitleMode,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
-import { defaultContentProfiles, type ProfileKey } from "../encoding/contentProfiles";
 import { pushLangTagMapping } from "./serialization.svelte";
 import type { PrefsState } from "./prefsState.svelte";
 
@@ -200,7 +199,6 @@ export function createSetters(
 
   function setAutoPresetEnabled(v: boolean) {
     s.autoPresetEnabled = v;
-    if (v) s.contentProfilesEnabled = false;
     schedule();
   }
   function setAutoPresetRules(rules: AutoPresetRule[]) {
@@ -209,20 +207,6 @@ export function createSetters(
   }
   function resetAutoPresetRules()                      { s.autoPresetRules = defaultAutoRules(); schedule(); }
 
-  function setContentProfilesEnabled(v: boolean) {
-    s.contentProfilesEnabled = v;
-    if (v) s.autoPresetEnabled = false;
-    schedule();
-  }
-  function setContentProfilesFirst(v: boolean)         { s.contentProfilesFirst = v;   schedule(); }
-  /** Définit (ou retire, avec `presetId` null) le profil d'un type de contenu. */
-  function setContentProfile(kind: ProfileKey, presetId: string | null) {
-    const next = { ...s.contentProfiles };
-    if (presetId) next[kind] = presetId; else delete next[kind];
-    s.contentProfiles = next;
-    schedule();
-  }
-  function resetContentProfiles()                      { s.contentProfiles = defaultContentProfiles(); schedule(); }
 
   // ─── Nommage ──────────────────────────────────────────────────────────────
 
@@ -291,7 +275,6 @@ export function createSetters(
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
     setShowExtractButton, setBatchSummaryAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
     setAutoPresetEnabled, setAutoPresetRules, resetAutoPresetRules,
-    setContentProfilesEnabled, setContentProfilesFirst, setContentProfile, resetContentProfiles,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
     setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer,

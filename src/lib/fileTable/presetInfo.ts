@@ -1,7 +1,7 @@
 // presetInfo.ts — segment « codec · CRF » de la barre d'outils (lecture seule). Pur → testable seul.
 //
 // Sémantique (vérifiée dans le code) : `encoder.assignMode` vaut « none » (un préréglage global, réglages
-// globaux = ce préréglage) ou « profiles » / « rules » (chaque fichier reçoit son préréglage : il n'y a
+// globaux = ce préréglage) ou « rules » (chaque fichier reçoit son préréglage : il n'y a
 // donc pas UN CRF, mais une distribution sur la liste). Le tag « Auto » de la barre = « mode d'attribution
 // automatique », pas « préréglage choisi automatiquement ».
 // Le CRF affiché est celui du préréglage résolu, tel qu'enregistré : `crfScale` (bandes de qualité par codec)
@@ -10,7 +10,7 @@
 import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
 import type { EncodeSettings } from "#lib/stores/encoding/filePreset";
 
-export type AssignMode = "none" | "profiles" | "rules";
+export type AssignMode = "none" | "rules";
 export type VideoInfo = Pick<EncodeSettings, "videoMode" | "videoCodec" | "crf">;
 
 /** Plage de CRF au-delà de laquelle la fourchette n'est plus lisible. */

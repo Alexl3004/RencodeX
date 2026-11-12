@@ -251,18 +251,14 @@ describe("setContentKind — correction du type de contenu", () => {
     makeFile({ path: "ep", streams: videoStreams, cleaned: makeCleaned({ season_episode: "S01E01" }), ...over });
 
   beforeEach(() => {
-    // Règles source vides : seul le profil par type de contenu peut attribuer un préréglage.
-    prefs.setAutoPresetRules([]);
+    // Une seule règle « Type = Animé → remux » : seul le type de contenu peut attribuer un préréglage.
+    prefs.setAutoPresetRules([{ id: "t-anime", enabled: true, presetId: "remux", conditions: [{ kind: "contentKind", value: "anime" }] }]);
     prefs.setAutoPresetEnabled(true);
-    prefs.resetContentProfiles();
-    prefs.setContentProfilesEnabled(true);
-    prefs.setContentProfile("anime", "remux");
   });
 
   afterAll(() => {
     prefs.resetAutoPresetRules();
     prefs.setAutoPresetEnabled(true);
-    prefs.resetContentProfiles();
   });
 
   it("ignore les fichiers en file, en cours, terminés ou pas encore analysés", () => {

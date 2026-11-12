@@ -675,24 +675,13 @@ function createEncoder() {
     setAutoPresetEnabled:      (v: boolean) => { prefs.setAutoPresetEnabled(v); filesStore.reapplyAutoPresets(); },
     setAutoPresetRules:        (r: import("./encoding/autoPreset").AutoPresetRule[]) => { prefs.setAutoPresetRules(r); filesStore.reapplyAutoPresets(); },
     resetAutoPresetRules:      () => { prefs.resetAutoPresetRules(); filesStore.reapplyAutoPresets(); },
-    // Profils par type de contenu (séparés des règles source)
-    get contentProfilesEnabled() { return prefs.contentProfilesEnabled; },
-    get contentProfilesFirst()   { return prefs.contentProfilesFirst; },
-    get contentProfiles()        { return prefs.contentProfiles; },
-    setContentProfilesEnabled: (v: boolean) => { prefs.setContentProfilesEnabled(v); filesStore.reapplyAutoPresets(); },
-    setContentProfilesFirst:   (v: boolean) => prefs.setContentProfilesFirst(v),
-    setContentProfile:         (k: import("./encoding/contentProfiles").ProfileKey, id: string | null) => { prefs.setContentProfile(k, id); filesStore.reapplyAutoPresets(); },
-    resetContentProfiles:      () => { prefs.resetContentProfiles(); filesStore.reapplyAutoPresets(); },
-    // Mode d'attribution choisi dans le sélecteur « Préréglage » de la barre d'outils :
-    // "profiles" = suivre les profils par type de contenu, "rules" = suivre les règles selon la source,
-    // "none" = préréglage fixe (celui du sélecteur). Les deux modes sont exclusifs.
-    get assignMode(): "profiles" | "rules" | "none" {
-      return prefs.contentProfilesEnabled ? "profiles" : prefs.autoPresetEnabled ? "rules" : "none";
+    // Mode d'attribution : "rules" = chaque fichier suit la liste de règles (type de contenu, source),
+    // "none" = préréglage fixe (celui du sélecteur « Préréglage »).
+    get assignMode(): "rules" | "none" {
+      return prefs.autoPresetEnabled ? "rules" : "none";
     },
-    setAssignMode: (m: "profiles" | "rules" | "none") => {
-      if (m === "profiles") prefs.setContentProfilesEnabled(true);
-      else if (m === "rules") prefs.setAutoPresetEnabled(true);
-      else { prefs.setContentProfilesEnabled(false); prefs.setAutoPresetEnabled(false); }
+    setAssignMode: (m: "rules" | "none") => {
+      prefs.setAutoPresetEnabled(m === "rules");
       filesStore.reapplyAutoPresets();
     },
     get activePresetId()       { return prefs.activePresetId; },

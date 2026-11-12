@@ -44,8 +44,7 @@ const ENCODING_RAW: EncodingEntry[] = [
 
   // ── Profil › Attribution automatique (fenêtre dédiée) ──────────────────
   { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Méthode d'attribution", keywords: "attribution automatique preset aucune type de contenu source film série animé" },
-  { window: "encoding-auto-assign", label: "Profils par type de contenu", section: "Attribution automatique", keywords: "attribution automatique film série animé preset par type" },
-  { window: "encoding-auto-assign", label: "Règles selon la source", section: "Attribution automatique", keywords: "attribution automatique résolution codec vidéo audio règles preset" },
+  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { window: "encoding-audio", label: "Préréglages audio",       section: "Règles audio", anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },

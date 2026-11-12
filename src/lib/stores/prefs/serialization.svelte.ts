@@ -40,12 +40,8 @@ import {
   sanitizeTitleMode,
   sanitizeTrackTitleMode,
 } from "../encoding/outputMetadata";
-import { defaultAutoRules, sanitizeAutoRules } from "../encoding/autoPreset";
-import {
-  profilesFromLegacyRules,
-  sanitizeContentProfiles,
-  stripLegacyKindRules,
-} from "../encoding/contentProfiles";
+import { defaultAutoRules, migrateLegacyProfiles, sanitizeAutoRules } from "../encoding/autoPreset";
+import { sanitizeContentProfiles } from "../encoding/contentProfiles";
 import type { PrefsState } from "./prefsState.svelte";
 
 /** Transmet le mapping au backend (tag suggéré, détection de région, nettoyage des titres). */
@@ -201,9 +197,11 @@ export function snapshotPrefs(s: PrefsState) {
     native_notify_batch:     s.nativeNotifyBatch,
     auto_preset_enabled:     s.autoPresetEnabled,
     auto_preset_rules:       s.autoPresetRules.map((r) => ({ ...r })),
-    content_profiles_enabled: s.contentProfilesEnabled,
-    content_profiles_first:   s.contentProfilesFirst,
-    content_profiles:         { ...s.contentProfiles },
+    // Anciens profils par type : migrés dans `auto_preset_rules` au chargement. Écrits vides (et
+    // désactivés explicitement : le défaut côté Rust est « activé ») pour que la migration ne rejoue pas.
+    content_profiles_enabled: false,
+    content_profiles_first:   true,
+    content_profiles:         {},
     // null = pas encore migré/lu : le backend garde « jamais migré » (None).
     audio_presets: s.audioPresetsReady
       ? s.customAudioPresets.map((p) => ({ id: p.id, label: p.label, rules: { ...p.rules } }))
@@ -373,21 +371,20 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.nativeNotifyFile = p.native_notify_file;
   if (typeof p.native_notify_batch === "boolean")
     s.nativeNotifyBatch = p.native_notify_batch;
-  if (typeof p.auto_preset_enabled === "boolean")
-    s.autoPresetEnabled = p.auto_preset_enabled;
   {
-    // null/absent = jamais personnalisées → règles par défaut
-    const rules = sanitizeAutoRules(stripLegacyKindRules(p.auto_preset_rules));
-    s.autoPresetRules = rules ?? defaultAutoRules();
-  }
-  if (typeof p.content_profiles_enabled === "boolean")
-    s.contentProfilesEnabled = p.content_profiles_enabled;
-  if (typeof p.content_profiles_first === "boolean")
-    s.contentProfilesFirst = p.content_profiles_first;
-  // null/absent = jamais personnalisés → migration éventuelle depuis les règles « type » de la v1.
-  s.contentProfiles = sanitizeContentProfiles(p.content_profiles) ?? profilesFromLegacyRules(p.auto_preset_rules);
-  // Un seul mode d'attribution à la fois (ancienne config avec les deux actifs : l'ancienne priorité décide).
-  if (s.autoPresetEnabled && s.contentProfilesEnabled) {
-    if (s.contentProfilesFirst) s.autoPresetEnabled = false; else s.contentProfilesEnabled = false;
+    // null/absent = jamais personnalisées → règles par défaut. Les règles « Type » de la v1
+    // (`contentKind` : movie / series / anime) restent valides telles quelles.
+    const rules = sanitizeAutoRules(p.auto_preset_rules) ?? defaultAutoRules();
+    // Les anciens « profils par type » (mode séparé) rejoignent la liste unique sans changer
+    // le préréglage obtenu ; l'interrupteur unique reprend l'ancien mode actif.
+    const merged = migrateLegacyProfiles({
+      rules,
+      rulesEnabled: typeof p.auto_preset_enabled === "boolean" ? p.auto_preset_enabled : s.autoPresetEnabled,
+      profiles: sanitizeContentProfiles(p.content_profiles) ?? {},
+      profilesEnabled: p.content_profiles_enabled === true,
+      profilesFirst: p.content_profiles_first !== false,
+    });
+    s.autoPresetRules = merged.rules;
+    s.autoPresetEnabled = merged.enabled;
   }
 }

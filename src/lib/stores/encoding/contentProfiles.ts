@@ -1,16 +1,14 @@
 // contentProfiles.ts
-// Profils d'encodage par type de contenu : un préréglage par défaut pour les films,
-// un autre pour les séries, un autre pour les animés.
+// Types de contenu (film, série, animé, animation) : détection et libellés.
 //
-// Distinct des « règles automatiques » (autoPreset.ts), qui regardent la SOURCE
-// (résolution, codec). Les deux mécanismes ont chacun leur interrupteur et sont
-// combinés par `pickPreset` selon une priorité réglable.
+// Le choix du préréglage par type passe désormais par les règles d'attribution (autoPreset.ts,
+// critère « Type de contenu »). Les anciens « profils par type » (`ContentProfiles`) ne servent plus
+// qu'à la migration des préférences (`migrateLegacyProfiles`).
 // Pur (aucune dépendance Svelte / Tauri) → testable seul.
 
 import type {
-  EncodePreset, LibraryAttachmentRule, LibraryCustomType, LibraryTypeRef, MediaKind, StreamInfo,
+  LibraryAttachmentRule, LibraryCustomType, LibraryTypeRef, MediaKind,
 } from "../types";
-import { pickAutoPreset, type AutoPresetRule } from "./autoPreset";
 import { isMediaKind, looksLikeEpisode, type KindInput } from "../files/mediaKind";
 import { resolveDetection } from "../files/resolveDetection";
 
@@ -42,7 +40,7 @@ export const PROFILE_FALLBACK: Partial<Record<ProfileKey, ProfileKey>> = {
   animation_series: "series",
 };
 
-/** Préréglage par profil. Clé absente = pas de profil (les règles source / réglages globaux s'appliquent). */
+/** Anciens profils par type (préférences d'avant la liste unique) : lus seulement pour la migration. */
 export type ContentProfiles = Partial<Record<ProfileKey, string>>;
 
 export const isContentKind = (v: unknown): v is MediaKind => v === "movie" || v === "series" || v === "anime";
@@ -216,10 +214,6 @@ export function detectProfileKey(file: KindInput, ctx?: LibraryTypeContext): Lib
     : detectBuiltinProfileKey(file);
 }
 
-export function defaultContentProfiles(): ContentProfiles {
-  return {};
-}
-
 /** Assainit des profils lus depuis le disque : types inconnus et ids vides écartés. Null si pas un objet. */
 export function sanitizeContentProfiles(raw: unknown): ContentProfiles | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -230,75 +224,3 @@ export function sanitizeContentProfiles(raw: unknown): ContentProfiles | null {
   return out;
 }
 
-/**
- * Migration : une première version rangeait ces profils dans les règles automatiques, sous forme de
- * règles `{ kind: "contentKind", value }`. Retourne les profils qu'on peut en tirer (règles à une seule
- * condition de type) ; la première règle d'un type l'emporte, comme à l'époque.
- */
-export function profilesFromLegacyRules(raw: unknown): ContentProfiles {
-  const out: ContentProfiles = {};
-  if (!Array.isArray(raw)) return out;
-  for (const r of raw) {
-    if (!r || typeof r !== "object") continue;
-    const o = r as Record<string, unknown>;
-    if (o.enabled === false || typeof o.presetId !== "string" || !o.presetId) continue;
-    const conds = Array.isArray(o.conditions) ? o.conditions : [];
-    if (conds.length !== 1) continue;
-    const c = conds[0] as Record<string, unknown> | null;
-    if (c?.kind === "contentKind" && isContentKind(c.value) && !out[c.value]) out[c.value] = o.presetId;
-  }
-  return out;
-}
-
-/**
- * Retire des règles automatiques lues du disque toute règle portant un critère `contentKind` (v1).
- * À faire AVANT `sanitizeAutoRules`, qui se contenterait d'écarter la condition et élargirait la règle
- * (« série ET 1080p » deviendrait « 1080p »).
- */
-export function stripLegacyKindRules(raw: unknown): unknown {
-  if (!Array.isArray(raw)) return raw;
-  return raw.filter((r) => {
-    const conds = (r as { conditions?: unknown } | null)?.conditions;
-    return !(Array.isArray(conds) && conds.some((c) => (c as { kind?: unknown } | null)?.kind === "contentKind"));
-  });
-}
-
-/**
- * Préréglage du profil donné, ou null (pas de profil, ou préréglage supprimé depuis).
- * Un profil d'animation absent ou invalide retombe sur celui du film / de la série.
- */
-export function pickContentProfile(
-  kind: ProfileKey | null,
-  profiles: ContentProfiles,
-  presets: readonly Pick<EncodePreset, "id">[],
-): string | null {
-  for (let k: ProfileKey | undefined = kind ?? undefined; k; k = PROFILE_FALLBACK[k]) {
-    const id = profiles[k];
-    if (id && presets.some((p) => p.id === id)) return id;
-  }
-  return null;
-}
-
-export interface PickPresetInput {
-  streams: readonly StreamInfo[];
-  kind: ProfileKey | null;
-  presets: readonly Pick<EncodePreset, "id">[];
-  /** Règles automatiques basées sur la source. */
-  rules: readonly AutoPresetRule[];
-  rulesEnabled: boolean;
-  /** Profils par type de contenu. */
-  profiles: ContentProfiles;
-  profilesEnabled: boolean;
-  /** true = le profil du type passe avant les règles source ; false = l'inverse. */
-  profilesFirst: boolean;
-}
-
-/**
- * Préréglage à attribuer automatiquement à un fichier, ou null (= réglages globaux).
- * Les deux mécanismes sont indépendants ; si les deux ont une réponse, `profilesFirst` tranche.
- */
-export function pickPreset(i: PickPresetInput): string | null {
-  const fromProfile = () => (i.profilesEnabled ? pickContentProfile(i.kind, i.profiles, i.presets) : null);
-  const fromRules = () => (i.rulesEnabled ? pickAutoPreset(i.streams, i.rules, i.presets) : null);
-  return i.profilesFirst ? (fromProfile() ?? fromRules()) : (fromRules() ?? fromProfile());
-}

@@ -892,7 +892,7 @@ function createFilesStore() {
   }
 
   /**
-   * Rejoue l'attribution automatique (profils par type de contenu / règles selon la source) sur les
+   * Rejoue l'attribution automatique (liste de règles : type de contenu, source) sur les
    * fichiers déjà dans la liste. À appeler quand un réglage d'attribution change, pour que le tableau
    * reflète tout de suite le nouveau résultat. Ne touche ni aux préréglages choisis à la main, ni aux
    * fichiers en file / en cours / terminés. Retourne le nombre de fichiers dont le préréglage a changé.

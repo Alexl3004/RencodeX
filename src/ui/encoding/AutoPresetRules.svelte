@@ -1,3 +1,8 @@
+<!--
+  AutoPresetRules — liste unique des règles d'attribution : « Si Type = Série et Résolution = 1080p → Préréglage ».
+  Lue de haut en bas, la première règle qui correspond gagne ; la ligne « Sinon » rappelle ce qui s'applique
+  quand aucune ne correspond (les réglages actuels de la barre d'outils).
+-->
 <script lang="ts">
   import { Button, Note, Select, SettingGroup, Switch } from "#components/base";
   import { tick } from "svelte";
@@ -5,7 +10,7 @@
   import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, X } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
-    AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS, KIND_HINTS,
+    AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS, KIND_HINTS, CONTENT_KIND_OPTIONS,
     newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor, defaultAutoRules,
     shadowedBy, sameRules, moveRule,
     type AutoPresetRule, type AutoCondition, type AutoRuleKind,
@@ -14,10 +19,13 @@
   let rules = $derived(encoder.autoPresetRules);
   let presets = $derived(encoder.allEncodePresets());
   let isDefault = $derived(sameRules(rules, defaultAutoRules()));
+  /** Ce qui s'applique quand aucune règle ne correspond : les réglages globaux (préréglage de la barre d'outils). */
+  let fallbackLabel = $derived(presets.find((p) => p.id === encoder.activePresetId)?.label ?? "Personnalisé");
 
   /* ── Édition d'une règle ─────────────────────────────────────────────── */
 
-  function valueOptions(kind: AutoRuleKind): { value: string; label: string }[] {
+  function valueOptions(kind: AutoRuleKind): readonly { value: string; label: string }[] {
+    if (kind === "contentKind") return CONTENT_KIND_OPTIONS;
     if (kind === "resolution") return RESOLUTION_BUCKETS.map((v) => ({ value: v, label: RESOLUTION_LABELS[v] }));
     if (kind === "codec") return CODEC_BUCKETS.map((v) => ({ value: v, label: CODEC_LABELS[v] }));
     return AUDIO_CODEC_BUCKETS.map((v) => ({ value: v, label: AUDIO_CODEC_LABELS[v] }));
@@ -63,18 +71,21 @@
 
   /* ── Liste : ajout, suppression, ordre ───────────────────────────────── */
 
+  /** Valeurs déjà prises par une règle à condition unique de ce critère (pour proposer autre chose). */
+  const takenValues = (kind: AutoRuleKind) =>
+    new Set(rules.filter((r) => r.conditions.length === 1 && r.conditions[0].kind === kind).map((r) => r.conditions[0].value));
+
   function add() {
     const presetId = presets.find((p) => p.id === "quality")?.id ?? presets[0]?.id;
     if (!presetId) return;
-    // Propose une résolution pas encore couverte, pour éviter un doublon d'emblée.
-    const taken = new Set(
-      rules.filter((r) => r.conditions.length === 1 && r.conditions[0].kind === "resolution").map((r) => r.conditions[0].value),
-    );
-    const value = RESOLUTION_BUCKETS.find((v) => !taken.has(v)) ?? "1080p";
-    encoder.setAutoPresetRules([
-      ...rules,
-      { id: newAutoRuleId(), enabled: true, conditions: [{ kind: "resolution", value }], presetId },
-    ]);
+    // Propose d'abord un type de contenu pas encore couvert, sinon une résolution : pas de doublon d'emblée.
+    const types = takenValues("contentKind");
+    const type = CONTENT_KIND_OPTIONS.find((o) => !types.has(o.value))?.value;
+    const res = takenValues("resolution");
+    const cond: AutoCondition = type
+      ? { kind: "contentKind", value: type }
+      : { kind: "resolution", value: RESOLUTION_BUCKETS.find((v) => !res.has(v)) ?? "1080p" };
+    encoder.setAutoPresetRules([...rules, { id: newAutoRuleId(), enabled: true, conditions: [cond], presetId }]);
   }
 
   const remove = (id: string) => encoder.setAutoPresetRules(rules.filter((r) => r.id !== id));
@@ -115,12 +126,12 @@
 </script>
 
 <SettingGroup
-  title="Règles selon la source"
-  description="La première règle qui correspond à la source du fichier (résolution, codec) lui attribue son préréglage. Les règles sont lues de haut en bas : glissez-les ou utilisez les flèches pour changer leur priorité."
+  title="Règles d'attribution"
+  description="Lues de haut en bas : la première règle qui correspond au fichier lui donne son préréglage. Glissez une règle (ou utilisez les flèches) pour changer sa priorité."
   padded
 >
   {#if rules.length === 0}
-    <p class="empty">Aucune règle. Cliquez sur « Ajouter une règle » pour attribuer un préréglage selon la résolution ou le codec.</p>
+    <p class="empty">Aucune règle. Ajoutez-en une pour choisir un préréglage selon le type (film, série, animé…) ou la source (résolution, codec).</p>
   {:else}
     <ol class="rules" aria-label="Règles, par ordre de priorité">
       {#each rules as rule, i (rule.id)}
@@ -230,6 +241,13 @@
     </ol>
   {/if}
 
+  <!-- Repli : aucune règle ne correspond → réglages globaux. Aligné sur le corps des règles, sans contrôle. -->
+  <p class="fallback" title="Préréglage choisi dans la barre d'outils (menu Préréglage)">
+    <span class="word">Sinon</span>
+    <span class="arrow" aria-hidden="true">→</span>
+    <span>réglages actuels · <span class="fallback-name">{fallbackLabel}</span></span>
+  </p>
+
   <div class="foot">
     <Button variant="primary" disabled={presets.length === 0} onclick={add}>
       <Plus class="ico" /> Ajouter une règle
@@ -278,6 +296,14 @@
   .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
 
   .rule-note { padding: 0 10px 7px 38px; }
+
+  /* « Sinon » : aligné sur « Si » des règles = liseré 3 px + marge 8 + (poignée 14 + 6 + rang 12 + 6 + interrupteur 36) + 8. */
+  .fallback {
+    display: flex; align-items: center; gap: 6px; margin: 0 0 var(--sp-4);
+    padding: 0 8px 0 calc(3px + 8px + 74px + 8px);
+    min-height: var(--ctl-h-sm); font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .fallback-name { color: var(--color-text); }
 
   .foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
   .count { font-size: var(--fs-xs); color: var(--color-subtext2); }

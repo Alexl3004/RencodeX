@@ -4,11 +4,11 @@
 //
 // Ordre = celui de `encoder.allEncodePresets()` (intégrés effectifs, puis personnalisés). La coche suit
 // `activePresetId`, mais SEULEMENT en mode « préréglage fixe » (`assignMode === "none"`) : en mode automatique
-// (profils / règles) aucun preset fixe n'est actif, une coche serait trompeuse (même règle que l'ancien sélecteur).
+// (règles d'attribution) aucun preset fixe n'est actif, une coche serait trompeuse (même règle que l'ancien sélecteur).
 // Le binding de « changer de preset » (Ctrl+P par défaut) s'affiche sur l'entrée active.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type AssignMode = "profiles" | "rules" | "none";
+export type AssignMode = "rules" | "none";
 
 export interface PresetMenuSource {
   id: string;
@@ -57,31 +57,30 @@ export function presetsEntryValue(items: readonly PresetMenuItem[]): string | nu
   return items.find((i) => i.active)?.label ?? null;
 }
 
-/** Valeur courte du bouton / de l'état vide : « Auto · Profils » en mode automatique, sinon le préréglage actif (ou « Personnalisé »). */
+/** Valeur courte du bouton / de l'état vide : « Auto · Règles » en mode automatique, sinon le préréglage actif (ou « Personnalisé »). */
 export function presetButtonLabel(assignMode: AssignMode, items: readonly PresetMenuItem[]): string {
   if (assignMode !== "none") return `Auto · ${AUTO_ASSIGN_VALUE[assignMode]}`;
   return presetsEntryValue(items) ?? CUSTOM_PRESET_LABEL;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// « Attribution automatique ▸ » (lot 3) — sous-sous-menu radio exclusif, calqué sur `encoder.assignMode`.
+// « Attribution automatique ▸ » — sous-sous-menu radio (préréglage fixe / règles), calqué sur `encoder.assignMode`.
 // Pas de badge sur l'entrée parente (décision validée) : l'état n'est visible que dans le sous-sous-menu.
-// « Configurer… » n'existe que pour un mode automatique et ouvre la section correspondante de Préréglages ;
+// « Configurer… » n'existe qu'en mode automatique et ouvre la liste de règles ;
 // l'ancre est le titre du SettingGroup (même règle que la palette : texte de la ligne, voir windowsModel).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const AUTO_ASSIGN_LABEL = "Attribution automatique";
 
-/** Titres des groupes de PresetsTab (ContentKindProfiles / AutoPresetRules) : ancres de « Configurer… ». */
+/** Titre du groupe de la liste de règles (AutoPresetRules) : ancre de « Configurer… ». */
 export const AUTO_ASSIGN_ANCHORS = {
-  profiles: "Profils par type de contenu",
-  rules: "Règles selon la source",
+  rules: "Règles d'attribution",
 } as const;
 
 export interface AutoAssignRadio {
   mode: AssignMode;
   label: string;
-  /** Radio coché : exactement un (modes exclusifs). */
+  /** Radio coché : exactement un. */
   checked: boolean;
 }
 
@@ -99,37 +98,32 @@ export interface AutoAssignModel {
 
 const AUTO_ASSIGN_RADIOS: ReadonlyArray<{ mode: AssignMode; label: string }> = [
   { mode: "none", label: "Aucune" },
-  { mode: "profiles", label: "Profils par type de contenu" },
-  { mode: "rules", label: "Règles selon la source" },
+  { mode: "rules", label: "Selon les règles" },
 ];
 
 /** Valeur courante affichée à droite de « Attribution automatique ▸ » (version courte des libellés des radios). */
-export const AUTO_ASSIGN_VALUE: Readonly<Record<AssignMode, string>> = { none: "Aucune", profiles: "Profils", rules: "Règles" };
+export const AUTO_ASSIGN_VALUE: Readonly<Record<AssignMode, string>> = { none: "Aucune", rules: "Règles" };
 
 export function buildAutoAssignMenu(assignMode: AssignMode): AutoAssignModel {
   const radios = AUTO_ASSIGN_RADIOS.map((r) => ({ ...r, checked: r.mode === assignMode }));
   const configure: AutoAssignConfigure | null =
-    assignMode === "profiles"
-      ? { label: "Configurer les profils…", anchor: AUTO_ASSIGN_ANCHORS.profiles }
-      : assignMode === "rules"
-        ? { label: "Configurer les règles…", anchor: AUTO_ASSIGN_ANCHORS.rules }
-        : null;
+    assignMode === "rules" ? { label: "Configurer les règles…", anchor: AUTO_ASSIGN_ANCHORS.rules } : null;
   return { radios, configure };
 }
 
 export interface AutoAssignEntry {
   mode: Exclude<AssignMode, "none">;
-  /** « Automatique (Profils) » / « Automatique (Règles) ». */
+  /** « Automatique (Règles) ». */
   label: string;
   checked: boolean;
 }
 
 /**
  * Entrées « Automatique (…) » placées en tête du menu du bouton Préréglage, avant les préréglages fixes :
- * le mode courant y est coché, comme un préréglage actif (le bouton affiche « Auto · Profils »).
+ * le mode courant y est coché, comme un préréglage actif (le bouton affiche « Auto · Règles »).
  */
 export function autoAssignEntries(assignMode: AssignMode): AutoAssignEntry[] {
-  return (["profiles", "rules"] as const).map((mode) => ({
+  return (["rules"] as const).map((mode) => ({
     mode,
     label: `Automatique (${AUTO_ASSIGN_VALUE[mode]})`,
     checked: assignMode === mode,

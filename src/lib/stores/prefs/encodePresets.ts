@@ -7,7 +7,8 @@ import { normalizeVideoCodec } from "../types";
 import { cloneDefaultAudioRules } from "../encoding/defaultAudio";
 import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import { hasMetadataSettings } from "../encoding/outputMetadata";
-import { pickPreset, type ProfileKey } from "../encoding/contentProfiles";
+import type { ProfileKey } from "../encoding/contentProfiles";
+import { pickAutoPreset } from "../encoding/autoPreset";
 import { mergePresets, type ConflictStrategy, type MergeResult } from "./configTransfer";
 import { planPresetImport, toExisting, type PresetImportPlan, type PresetImportStrategy } from "./presetTransfer";
 import { BUILTIN_PRESETS, FACTORY_DEFAULT_PRESET_ID } from "./builtinPresets";
@@ -414,16 +415,8 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     streams: StreamInfo[],
     contentKind: ProfileKey | null = null,
   ): string | null {
-    return pickPreset({
-      streams,
-      kind: contentKind,
-      presets: allEncodePresets(),
-      rules: s.autoPresetRules,
-      rulesEnabled: s.autoPresetEnabled,
-      profiles: s.contentProfiles,
-      profilesEnabled: s.contentProfilesEnabled,
-      profilesFirst: s.contentProfilesFirst,
-    });
+    if (!s.autoPresetEnabled) return null;
+    return pickAutoPreset(streams, s.autoPresetRules, allEncodePresets(), contentKind);
   }
 
   return {

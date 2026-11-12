@@ -19,21 +19,20 @@ describe("presetButtonLabel", () => {
     const items = buildPresetMenuItems(PRESETS, "disparu", "none", null);
     expect(presetButtonLabel("none", items)).toBe("Personnalisé");
   });
-  it("mode automatique : « Auto · Profils » / « Auto · Règles »", () => {
-    const items = buildPresetMenuItems(PRESETS, "balanced", "profiles", null);
-    expect(presetButtonLabel("profiles", items)).toBe("Auto · Profils");
+  it("mode automatique : « Auto · Règles », aucun préréglage fixe coché", () => {
+    const items = buildPresetMenuItems(PRESETS, "balanced", "rules", null);
+    expect(items.some((i) => i.active)).toBe(false);
     expect(presetButtonLabel("rules", items)).toBe("Auto · Règles");
   });
 });
 
 describe("autoAssignEntries", () => {
-  it("deux entrées « Automatique (…) », aucune cochée en mode fixe", () => {
+  it("une entrée « Automatique (Règles) », non cochée en mode fixe", () => {
     const e = autoAssignEntries("none");
-    expect(e.map((x) => x.label)).toEqual(["Automatique (Profils)", "Automatique (Règles)"]);
+    expect(e.map((x) => x.label)).toEqual(["Automatique (Règles)"]);
     expect(e.some((x) => x.checked)).toBe(false);
   });
-  it("coche l'entrée du mode courant", () => {
+  it("coche l'entrée en mode automatique", () => {
     expect(autoAssignEntries("rules").find((x) => x.checked)?.mode).toBe("rules");
-    expect(autoAssignEntries("profiles").find((x) => x.checked)?.mode).toBe("profiles");
   });
 });

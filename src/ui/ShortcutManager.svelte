@@ -165,17 +165,12 @@
       if (encoder.encoding) return false;
       const presets = encoder.allEncodePresets();
       if (presets.length === 0) return false;
-      // Cycle : profils par type → règles selon la source → préréglages fixes → retour aux profils.
+      // Cycle : règles d'attribution → préréglages fixes → retour aux règles.
       const mode = encoder.assignMode;
-      if (mode === "profiles") {
-        encoder.setAssignMode("rules");
-        encoder.log("Préréglage : règles selon la source", "info");
-        return;
-      }
       const idx = mode === "rules" ? -1 : presets.findIndex((p) => p.id === encoder.activePresetId);
       if (mode === "none" && idx === presets.length - 1) {
-        encoder.setAssignMode("profiles");
-        encoder.log("Préréglage : profils par type de contenu", "info");
+        encoder.setAssignMode("rules");
+        encoder.log("Préréglage : selon les règles d'attribution", "info");
         return;
       }
       const next = presets[idx + 1]; // « règles » (idx -1) ou « Personnalisé » → 1er préréglage
