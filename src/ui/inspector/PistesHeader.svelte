@@ -8,9 +8,11 @@
   Composant de présentation : aucun accès aux stores, tout arrive par les props.
   Écart avec la spec (additions) : `languages` (langues proposées par le filtre), `sameStructureTitle`
   (raison de l'état désactivé) ; `onApplySameStructure` reçoit le point d'ancrage de l'aperçu.
+  « Synchroniser » (mono, si `onSync` est fourni) : menu des pistes audio / sous-titres à caler, décalage en cours à droite ;
+  `syncDisabledTitle` = raison de l'état désactivé.
 -->
 <script lang="ts">
-  import { Check, ChevronsDownUp, ChevronsUpDown, CopyCheck, ListFilter } from "@lucide/svelte";
+  import { Check, ChevronsDownUp, ChevronsUpDown, CopyCheck, ListFilter, Timer } from "@lucide/svelte";
   import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented, Select } from "#components/base";
   import { langName } from "#lib/stores/naming";
   import type { PisteCardMode } from "#lib/inspector/pisteCardModel";
@@ -43,12 +45,17 @@
     onApplySameStructure: (anchor: { x: number; y: number }) => void;
     /** Aperçu fantôme (aucune cible) : boutons visibles mais désactivés. */
     disabled?: boolean;
+    /** Pistes à caler (libellé, décalage en cours déjà formaté). */
+    syncItems?: readonly { key: string; label: string; value?: string }[];
+    syncDisabledTitle?: string | null;
+    onSync?: (key: string) => void;
   };
 
   let {
     mode, onModeChange, trackCount, langCount, warningCount, showExpand = true, showSummary = true, onExpandAll = () => {}, onCollapseAll = () => {},
     filter, onFilterChange, languages, mono, sameStructureAvailable, sameStructureTitle, onApplySameStructure,
     fileFilter = null, fileFilterOptions = [], onFileFilterChange = () => {}, disabled = false,
+    syncItems = [], syncDisabledTitle = null, onSync,
   }: Props = $props();
 
   const MODES = [
@@ -99,6 +106,14 @@
     { id: "subtitle", label: "Sous-titres" },
   ];
 
+  // ── Synchroniser ──
+  let syncMenu = $state<{ x: number; y: number } | null>(null);
+  function openSync(e: MouseEvent) {
+    if (syncMenu) { syncMenu = null; return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    syncMenu = { x: r.right, y: r.bottom + 2 };
+  }
+
   function applySame(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     onApplySameStructure({ x: r.left, y: r.bottom + 2 });
@@ -129,6 +144,20 @@
         </Button>
         <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={onCollapseAll}>
           <ChevronsDownUp class="ico" aria-hidden="true" />{#if !compact}Tout replier{/if}
+        </Button>
+      {/if}
+      {#if onSync}
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={disabled || !!syncDisabledTitle}
+          title={syncDisabledTitle ?? "Caler une piste audio ou un sous-titre sur la vidéo"}
+          aria-label="Synchroniser une piste"
+          aria-haspopup="menu"
+          aria-expanded={syncMenu !== null}
+          onclick={openSync}
+        >
+          <Timer class="ico" aria-hidden="true" />{#if !compact}Synchroniser{/if}
         </Button>
       {/if}
       <Button
@@ -196,5 +225,13 @@
       <MenuSeparator />
       <MenuItem onclick={() => onFilterChange(emptyFilter())}>Réinitialiser le filtre</MenuItem>
     {/if}
+  </Menu>
+{/if}
+
+{#if syncMenu && onSync}
+  <Menu x={syncMenu.x} y={syncMenu.y} alignEnd label="Synchroniser une piste" onclose={() => (syncMenu = null)}>
+    {#each syncItems as it (it.key)}
+      <MenuItem value={it.value} title={it.label} onclick={() => { syncMenu = null; onSync(it.key); }}>{it.label}</MenuItem>
+    {/each}
   </Menu>
 {/if}

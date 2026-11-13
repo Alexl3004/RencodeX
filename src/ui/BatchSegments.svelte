@@ -3,6 +3,7 @@
   (voir #lib/stores/encoding/batchSegments) ; au-delà de ~160 fichiers, un segment par état, de largeur proportionnelle.
   Purement visuel : la valeur accessible (role="progressbar") est l'avancement du lot calculé par ProgressStrip.
   `percent` sans fichiers (extraction de sous-titres) : barre continue.
+  `runPercent` : avancement du fichier EN COURS ; son segment se remplit progressivement au lieu d'être plein dès le début.
 -->
 <script lang="ts">
   import type { AppFile } from "#lib/stores/types";
@@ -14,6 +15,7 @@
     paused = false,
     continuous = false,
     label = "Progression du lot",
+    runPercent = null,
   }: {
     files: readonly Pick<AppFile, "status">[];
     percent?: number;
@@ -21,6 +23,8 @@
     /** Barre continue (avancement seul) au lieu des segments par fichier. */
     continuous?: boolean;
     label?: string;
+    /** Avancement (0–100) du fichier en cours : remplit son segment ; `null` = segment plein. */
+    runPercent?: number | null;
   } = $props();
 
   let segs = $derived(continuous ? [] : batchSegments(files));
@@ -42,7 +46,11 @@
     <span class="seg seg--track"><span class="fill" style:width="{percent}%"></span></span>
   {:else}
     {#each segs as s, i (i)}
-      <span class="seg seg--{s.kind}" style:flex-grow={s.weight}></span>
+      {#if s.kind === "run" && runPercent !== null}
+        <span class="seg seg--track" style:flex-grow={s.weight}><span class="fill" style:width="{Math.max(0, Math.min(100, runPercent))}%"></span></span>
+      {:else}
+        <span class="seg seg--{s.kind}" style:flex-grow={s.weight}></span>
+      {/if}
     {/each}
   {/if}
 </div>

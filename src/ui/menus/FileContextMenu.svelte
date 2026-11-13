@@ -27,8 +27,11 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions,
+    FileDown, FolderSearch, RefreshCw, Captions, Timer,
   } from "@lucide/svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
+  import { langName } from "#lib/stores/naming";
 
   import "./fileContext/fileContextMenu.css";
   import { extractSE } from "./fileContext/contextHelpers";
@@ -247,6 +250,17 @@
     return undefined;
   });
 
+  // ── Synchroniser une piste (sous-menu) : ouvre le calage en place dans la zone centrale ──
+  let sub = $state<string | null>(null);
+  // Nouveau menu (autre fichier, autre clic) : sous-menu refermé.
+  $effect(() => { void menu; sub = null; });
+  const syncList = $derived(menu ? syncEntries(menu.file, encoder.trackEdits[menu.file.path], langName) : []);
+  const syncReason = $derived(menu ? syncUnavailableReason(menu.file, syncList) : null);
+  function openSync(e: (typeof syncList)[number]) {
+    onclose();
+    syncView.open(e.request);
+  }
+
   let addSubReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
     if (isBatchMode) return "Un seul fichier à la fois";
@@ -317,6 +331,8 @@
     y={menu.y}
     {onclose}
     class="ctx-menu"
+    {sub}
+    flyLabel="Synchroniser une piste"
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ». -->
     <div class="ctx-filename">
@@ -395,6 +411,18 @@
       {subSearchLabel}
     </MenuItem>
 
+    <MenuItem
+      sub="sync"
+      expanded={sub === "sync"}
+      disabled={!!syncReason}
+      note={syncReason ?? undefined}
+      title={syncReason ?? "Caler une piste audio ou un sous-titre sur la vidéo"}
+      onclick={() => (sub = "sync")}
+    >
+      <Timer class="ico-sm shrink-0" />
+      Synchroniser
+    </MenuItem>
+
     {#if mediaInfo}
       <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason} title={refreshDisabledReason ?? "Relancer la recherche sur TMDB (ignore le cache)"} onclick={runRefresh}>
         <RefreshCw class="ico-sm shrink-0" />
@@ -440,5 +468,11 @@
       Supprimer
       <ShortcutKbd id="delete-selected" />
     </MenuItem>
+
+    {#snippet fly()}
+      {#each syncList as e (e.key)}
+        <MenuItem value={e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined} title={e.label} onclick={() => openSync(e)}>{e.label}</MenuItem>
+      {/each}
+    {/snippet}
   </Menu>
 {/if}

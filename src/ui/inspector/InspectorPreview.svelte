@@ -154,6 +154,8 @@
   .pv-view:has(.pv-range:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
   .pv-scrub { display: flex; align-items: center; gap: var(--sp-4); margin-top: var(--sp-3); }
+  /* Aperçu compact : image et curseur bornés et centrés (la fiche reste visible sans défiler). */
+  .pv-view, .pv-scrub { width: min(100%, 360px); margin-inline: auto; }
   .pv-time { flex: none; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .pv-pos { flex: 1 1 0; min-width: 0; height: 16px; margin: 0; accent-color: var(--color-accent); }
 </style>

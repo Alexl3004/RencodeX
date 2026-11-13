@@ -22,8 +22,8 @@
   import { X } from "@lucide/svelte";
   import { Badge, Button, Note } from "#components/base";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
-  import AudioSyncModal from "#components/modals/AudioSyncModal.svelte";
-  import SubtitleDelayModal from "#components/modals/SubtitleDelayModal.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
     import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
   import PisteGroup from "./PisteGroup.svelte";
@@ -61,12 +61,18 @@
   let mode = $state<PisteCardMode>("after");
   let filter = $state<TrackFilter>(emptyFilter());
   let similar = $state<{ x: number; y: number } | null>(null);
-  /** Index de flux de la piste audio en cours de calage (fenêtre `AudioSyncModal`), sinon `null`. */
-  let audioSyncIndex = $state<number | null>(null);
-  /** Index de flux du sous-titre interne en cours de calage (fenêtre `SubtitleDelayModal`), sinon `null`. */
-  let subSyncIndex = $state<number | null>(null);
-  /** Chemin du sous-titre externe en cours de calage (même fenêtre `SubtitleDelayModal`), sinon `null`. */
-  let extSyncPath = $state<string | null>(null);
+  // Calage d'une piste : affiché en place dans la zone centrale (store `syncView`, voir SyncHost).
+  const syncAudio = (f: AppFile, streamIndex: number) => syncView.open({ kind: "audio", path: f.path, streamIndex });
+  const syncSub = (f: AppFile, streamIndex: number) => syncView.open({ kind: "subtitle", path: f.path, streamIndex });
+  const syncExternal = (f: AppFile, externalPath: string) => syncView.open({ kind: "external", path: f.path, externalPath });
+  // Bouton « Synchroniser » de l'en-tête : toutes les pistes calables du fichier (audio, sous-titres internes et externes).
+  const syncList = $derived(file ? syncEntries(file, encoder.trackEdits[file.path], langName) : []);
+  const syncItems = $derived(syncList.map((e) => ({ key: e.key, label: e.label, value: e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined })));
+  const syncReason = $derived(file ? syncUnavailableReason(file, syncList) : null);
+  function syncByKey(key: string) {
+    const e = syncList.find((x) => x.key === key);
+    if (e) syncView.open(e.request);
+  }
 
   // Filtre, dépliage et aperçu repartent de zéro quand le fichier cible change. Le filtre de piste
   // posé par l'onglet Infos n'est effacé qu'au CHANGEMENT de cible (pas au 1er affichage de l'onglet).
@@ -78,9 +84,6 @@
     lastPath = p;
     filter = emptyFilter();
     similar = null;
-    audioSyncIndex = null;
-    subSyncIndex = null;
-    extSyncPath = null;
     if (hadPrevious) inspector.clearTrackFilter();
   });
 
@@ -381,6 +384,9 @@
           sameStructureAvailable={sameAvailable}
           sameStructureTitle={sameTitle}
           onApplySameStructure={(pos) => (similar = pos)}
+          {syncItems}
+          syncDisabledTitle={syncReason}
+          onSync={syncByKey}
         />
 
         {#if file && lockedNote(file.status)}
@@ -424,35 +430,17 @@
                 detectedRegion={(selectedBefore ?? selectedTrack).region}
                 onNameChange={(name) => changeName(selectedTrack, name)}
                 onFlagChange={(flag, value) => changeFlag(selectedTrack, flag, value)}
-                onSyncAudio={selectedTrack.kind === "audio" && !readonly ? () => (audioSyncIndex = selectedTrack.index) : undefined}
-                onSyncSub={selectedTrack.kind === "subtitle" && !readonly ? () => (subSyncIndex = selectedTrack.index) : undefined}
+                onSyncAudio={file && selectedTrack.kind === "audio" && !readonly ? () => syncAudio(file, selectedTrack.index) : undefined}
+                onSyncSub={file && selectedTrack.kind === "subtitle" && !readonly ? () => syncSub(file, selectedTrack.index) : undefined}
               />
           {/if}
         {/key}
-        <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly ? undefined : (p) => (extSyncPath = p)} />
+        <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly || !file ? undefined : (p) => syncExternal(file, p)} />
       </div>
     {/if}
   </div>
 
   {#if similar}
     <SimilarApplyModal {file} position={similar} onclose={() => (similar = null)} />
-  {/if}
-
-  {#if file && audioSyncIndex !== null}
-    {#key `${file.path}:${audioSyncIndex}`}
-      <AudioSyncModal {file} streamIndex={audioSyncIndex} onclose={() => (audioSyncIndex = null)} />
-    {/key}
-  {/if}
-
-  {#if file && subSyncIndex !== null}
-    {#key `${file.path}:${subSyncIndex}`}
-      <SubtitleDelayModal {file} streamIndex={subSyncIndex} onclose={() => (subSyncIndex = null)} />
-    {/key}
-  {/if}
-
-  {#if file && extSyncPath !== null}
-    {#key `${file.path}:ext:${extSyncPath}`}
-      <SubtitleDelayModal {file} externalPath={extSyncPath} onclose={() => (extSyncPath = null)} />
-    {/key}
   {/if}
 {/if}

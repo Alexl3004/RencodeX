@@ -2,11 +2,11 @@
   SubtitlesTab — onglet « Sous-titres » de l'inspecteur : recherche et téléchargement OpenSubtitles.
   Mono : état (désactivé / repos / recherche / résultats / vide / erreur / quota épuisé) décidé par `subtitlesView`
   (modèle pur, testé) ; filtres (langue, malentendants, traductions automatiques) ; une carte par résultat, triée par
-  pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre `SubtitleSyncModal` (fenêtre non modale ; fermée, elle est rouvrable via « Reprendre le calage »).
+  pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre le calage EN PLACE dans la zone centrale (`syncView`, voir SyncHost) ; quitté, il se reprend via « Reprendre le calage ».
   Multi : « Rechercher (N) » lance une recherche par fichier, en séquence ; les résultats se lisent fichier par fichier.
   Aucune cible : fantôme (prop `ghost`), inerte.
   Gabarit commun des onglets : verdict (intégrés · externes · quota) → sous-titres externes du fichier → actions (rechercher,
-  « Ajouter un sous-titre… » = fichier local, même fenêtre d'aperçu vidéo / calage) → état → filtres → résultats → quota replié.
+  « Ajouter un sous-titre… » = fichier local, même calage avec aperçu vidéo) → état → filtres → résultats → quota replié.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -32,7 +32,7 @@
   import { QUOTA_NOTE, subtitlesView } from "#lib/inspector/subtitlesViewModel";
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
-  import SubtitleSyncModal from "#components/modals/SubtitleSyncModal.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
   import { hasSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
 
   let { ghost = false }: { ghost?: boolean } = $props();
@@ -93,19 +93,16 @@
   });
 
   const run = () => void search.startSearches(files);
-  /** Résultat téléchargé dont on ouvre la fenêtre de calage (un seul à la fois). On garde le CHEMIN, pas l'AppFile :
-   *  la fenêtre est non modale, le fichier peut changer derrière (sous-titre ajouté, encodage…) et doit rester à jour. */
-  let syncTarget = $state<{ filePath: string; result: SubtitleSearchResult | null; path: string } | null>(null);
-  let syncFile = $derived(syncTarget ? (encoder.files.find((f) => f.path === syncTarget!.filePath) ?? null) : null);
-  // Fichier retiré de la liste pendant que la fenêtre est ouverte : elle se ferme.
-  $effect(() => { if (syncTarget && !syncFile) syncTarget = null; });
+  /** Calage d'un sous-titre téléchargé ou local : affiché en place dans la zone centrale (un seul à la fois). */
+  const openSync = (filePath: string, result: SubtitleSearchResult | null, srtPath: string) =>
+    syncView.open({ kind: "download", path: filePath, result, srtPath });
 
   /** « Ajouter un sous-titre » : choisit un .srt / .ass local puis ouvre le même aperçu vidéo / calage que pour un résultat téléchargé. */
   async function addLocal() {
     if (!single) return;
     const dialog = await import("@tauri-apps/plugin-dialog");
     const selected = await dialog.open({ filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }], multiple: false });
-    if (selected && typeof selected === "string") syncTarget = { filePath: single.path, result: null, path: selected };
+    if (selected && typeof selected === "string") openSync(single.path, null, selected);
   }
 
   const removeExternal = (trackPath: string) => { if (single && editable) filesStore.removeExternalSub(single.path, trackPath); };
@@ -202,7 +199,7 @@
                   {:else if dl?.state === "done"}
                     {@const resumable = !!single && hasSession(sessionKey(single.path, r.file_id))}
                     <Badge tone="success">Téléchargé</Badge>
-                    <Button size="sm" variant="secondary" disabled={!single} title={resumable ? "Rouvrir le calage là où vous l'aviez laissé" : "Prévisualiser et caler ce sous-titre"} onclick={() => { if (single) syncTarget = { filePath: single.path, result: r, path: dl.path }; }}>{resumable ? "Reprendre le calage" : "Prévisualiser / Caler"}</Button>
+                    <Button size="sm" variant="secondary" disabled={!single} title={resumable ? "Rouvrir le calage là où vous l'aviez laissé" : "Prévisualiser et caler ce sous-titre"} onclick={() => { if (single) openSync(single.path, r, dl.path); }}>{resumable ? "Reprendre le calage" : "Prévisualiser / Caler"}</Button>
                   {:else}
                     <Button size="sm" variant="secondary" disabled={view.downloadsDisabled} onclick={() => void search.download(r.file_id)}>
                       {dl?.state === "error" && !view.downloadsDisabled ? "Réessayer" : "Télécharger"}
@@ -243,15 +240,6 @@
     {/if}
   {/if}
 </div>
-
-{#if syncTarget && syncFile}
-  <SubtitleSyncModal
-    file={syncFile}
-    result={syncTarget.result}
-    srtPath={syncTarget.path}
-    onclose={() => (syncTarget = null)}
-  />
-{/if}
 
 <style>
   /* Mêmes gabarits qu'Infos / Nom de sortie : filets fins, étiquette à gauche, titres de section discrets. */

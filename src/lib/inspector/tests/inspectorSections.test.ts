@@ -12,8 +12,9 @@ describe("sections de l'inspecteur", () => {
     }
   });
 
-  it("fusionne Détection dans Infos et Sous-titres dans Pistes", () => {
-    expect(sectionOf("detection")).toBe("infos");
+  it("isole Détection, range Infos dans Avancé et Sous-titres dans Pistes", () => {
+    expect(sectionOf("detection")).toBe("detection");
+    expect(sectionOf("infos")).toBe("avance");
     expect(sectionOf("soustitres")).toBe("pistes");
     expect(sectionOf("apercu")).toBe("sortie");
     expect(sectionOf("commande")).toBe("avance");
@@ -21,14 +22,16 @@ describe("sections de l'inspecteur", () => {
 
   it("ne garde que les onglets visibles d'une section", () => {
     const visible: InspectorTab[] = ["infos", "pistes", "soustitres", "apercu"];
-    expect(sectionTabs("infos", visible)).toEqual(["infos"]);
+    expect(sectionTabs("avance", visible)).toEqual(["infos"]);
+    expect(sectionTabs("detection", visible)).toEqual([]);
     expect(sectionTabs("verification", visible)).toEqual([]);
   });
 
   it("ouvre le dernier sous-onglet avancé s'il est visible, sinon le premier", () => {
     expect(tabToOpen("avance", INSPECTOR_TABS, "commande")).toBe("commande");
     expect(tabToOpen("avance", ["chapitre", "configuration"], "commande")).toBe("chapitre");
-    expect(tabToOpen("infos", INSPECTOR_TABS)).toBe("infos");
+    expect(tabToOpen("detection", INSPECTOR_TABS)).toBe("detection");
+    expect(tabToOpen("avance", INSPECTOR_TABS)).toBe("infos");
     expect(tabToOpen("verification", ["infos"])).toBeNull();
   });
 });
@@ -56,7 +59,7 @@ describe("résumés", () => {
   });
 
   it("donne un résumé par section", () => {
-    expect(sectionSummary("infos", file)).toContain("1080p");
+    expect(sectionSummary("detection", file)).toBe("");
     expect(sectionSummary("sortie", file)).toBe("Show.S01E01.1080p.HEVC.mkv");
     expect(sectionSummary("verification", file)).toBe("Après l'encodage");
     expect(sectionSummary("verification", { ...file, status: "done" })).toBe("Non vérifié");

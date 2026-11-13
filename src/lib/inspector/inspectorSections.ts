@@ -1,23 +1,22 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // inspectorSections.ts — sections empilées de l'inspecteur (direction « Studio »), logique pure.
 //
-// L'inspecteur n'a plus de barre d'onglets : ses onglets sont rangés dans 5 SECTIONS en accordéon (une seule ouverte).
-//   Infos (Infos + Détection) · Pistes (Pistes + Sous-titres) · Sortie (Nom de sortie) · Vérification · Avancé
-//   (Chapitre, Commande, Configuration).
+// L'inspecteur n'a plus de barre d'onglets : ses onglets sont rangés dans 5 SECTIONS (une seule ouverte).
+//   Détection · Pistes (Pistes + Sous-titres) · Sortie (Nom de sortie) · Vérification · Avancé
+//   (Infos, Chapitre, Commande, Configuration).
 // Les ids d'onglet (store, raccourcis, préférences, `focusTab`) ne changent pas : la section ouverte est celle qui
 // contient l'onglet actif. Seul l'affichage regroupe, comme le faisait déjà « Avancé ».
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { AppFile } from "#lib/stores/types";
-import { fileTechLine } from "#lib/fileTable/techLine";
 import { VERIFY_STATUS_LABEL } from "#lib/stores/encoding/verify";
 import { ADVANCED_TABS, type InspectorTab } from "./inspectorModel";
 
-export const INSPECTOR_SECTIONS = ["infos", "pistes", "sortie", "verification", "avance"] as const;
+export const INSPECTOR_SECTIONS = ["detection", "pistes", "sortie", "verification", "avance"] as const;
 export type InspectorSectionId = (typeof INSPECTOR_SECTIONS)[number];
 
 export const SECTION_LABELS: Record<InspectorSectionId, string> = {
-  infos: "Infos",
+  detection: "Détection",
   pistes: "Pistes",
   sortie: "Sortie",
   verification: "Vérification",
@@ -26,7 +25,7 @@ export const SECTION_LABELS: Record<InspectorSectionId, string> = {
 
 /** Onglets de chaque section, dans l'ordre d'affichage (le premier est celui qu'on ouvre par défaut). */
 export const SECTION_TABS: Record<InspectorSectionId, readonly InspectorTab[]> = {
-  infos: ["infos", "detection"],
+  detection: ["detection"],
   pistes: ["pistes", "soustitres"],
   sortie: ["apercu"],
   verification: ["verification"],
@@ -81,8 +80,8 @@ export type SummaryFile = Pick<AppFile, "filename" | "container" | "streams" | "
 export function sectionSummary(section: InspectorSectionId, file: SummaryFile | null): string {
   if (!file) return "";
   switch (section) {
-    case "infos":
-      return fileTechLine(file);
+    case "detection":
+      return "";
     case "pistes":
       return streamsSummary(file.streams);
     case "sortie": {
@@ -96,6 +95,6 @@ export function sectionSummary(section: InspectorSectionId, file: SummaryFile | 
       return file.status === "done" ? "Non vérifié" : "Après l'encodage";
     }
     case "avance":
-      return "Chapitres · Commande · Configuration";
+      return "Infos · Chapitres · Commande · Configuration";
   }
 }

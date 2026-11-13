@@ -94,6 +94,7 @@
   --sh-menu: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 6px 20px color-mix(in srgb, var(--shadow-color) 45%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
   --sh-popover: 0 8px 24px color-mix(in srgb, var(--shadow-color) 30%, transparent);   /* popovers de filtres, tâches, préflight */
   --sh-tooltip: 0 4px 14px color-mix(in srgb, var(--shadow-color) 28%, transparent);
+  --sh-badge: 0 1px 4px color-mix(in srgb, var(--shadow-color) 10%, transparent);  /* pastille posée sur une image (vignette de la grille) : détache la pastille d'une image très claire, sans assombrir */
   /* Menus (barre de menus, contextuels, sous-menus) : contact + diffuse. `--sh-menu` reste pour les autres popovers. */
   --sh-menu-elev: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 2px 4px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 8px 24px color-mix(in srgb, var(--shadow-color) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
   /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-layer-3). */

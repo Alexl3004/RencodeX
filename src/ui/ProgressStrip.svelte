@@ -456,7 +456,7 @@
   {#if mode === "extracting"}
     <BatchSegments files={[]} continuous percent={linePct} paused={isPaused} label={lineLabel} />
   {:else if activeFiles.length > 0}
-    <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} />
+    <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
   {/if}
 
   {#if detailOpen && mode === "encoding"}

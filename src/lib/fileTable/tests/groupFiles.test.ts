@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import {
   groupFiles, resolveGroupBy, hasSeriesMeta, seriesInfo, isGroupBy, GROUP_BY_VALUES, DEFAULT_GROUP_BY,
-  NO_SERIES_LABEL, MOVIES_LABEL, isWorkGroupKey, filterAndSortFiles,
+  NO_SERIES_LABEL, isWorkGroupKey, filterAndSortFiles,
 } from "#lib/fileTable/sortFilter";
 
 let n = 0;
@@ -106,21 +106,28 @@ describe("groupFiles", () => {
     expect(g[0].parts.some((p) => p.startsWith("Saison"))).toBe(false);
   });
 
-  it("les films sans série vont dans « Films », après les séries", () => {
-    const m = movie("Inception"), a = ep("Dark", "S01E01");
-    const g = groupFiles([m, a], "season");
-    expect(labels(g).at(-1)).toBe(MOVIES_LABEL);
-    expect(g.at(-1)!.files).toEqual([m]);
-    expect(g[0].files).toEqual([a]);
-    expect(isWorkGroupKey(g.at(-1)!.key)).toBe(false);
-    expect(isWorkGroupKey(g[0].key)).toBe(true);
+  it("chaque film est une œuvre titrée, après les séries", () => {
+    const m = movie("Inception"), d = movie("Dune"), a = ep("Dark", "S01E01");
+    const g = groupFiles([m, a, d], "season");
+    expect(g.map((x) => x.parts[0])).toEqual(["Dark", "Inception", "Dune"]);
+    expect(g[1].files).toEqual([m]);
+    expect(g[1].key.startsWith("season:movie:")).toBe(true);
+    expect(isWorkGroupKey(g[1].key)).toBe(true);
+  });
+
+  it("deux fichiers du même film restent ensemble", () => {
+    const m1 = movie("Inception"), m2 = movie("Inception");
+    const g = groupFiles([m1, m2], "series");
+    expect(g).toHaveLength(1);
+    expect(g[0].files).toEqual([m1, m2]);
   });
 
   it("le reste sans série (ni film) va en dernier, dans « Sans série »", () => {
     const m = movie("Inception"), x = file({ cleaned: { title: "Clip", season_episode: "" }, content_kind_override: "series" });
     const g = groupFiles([x, m], "series");
-    expect(labels(g)).toEqual([MOVIES_LABEL, NO_SERIES_LABEL]);
+    expect(g.map((y) => y.parts[0])).toEqual(["Inception", NO_SERIES_LABEL]);
     expect(g.at(-1)!.files).toEqual([x]);
+    expect(isWorkGroupKey(g.at(-1)!.key)).toBe(false);
   });
 
   it("totaux : nombre de fichiers et taille cumulée", () => {

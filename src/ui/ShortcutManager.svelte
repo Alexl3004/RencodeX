@@ -142,8 +142,8 @@
     return detail.handled ? undefined : false;
   }
 
-  // Raccourcis de la modale de calage : traités par `SubtitleSyncModal` (écouteur en capture, actif seulement tant
-  // qu'elle est ouverte). Ici : jamais consommés (`false`), donc Espace / Ctrl+Entrée gardent leur sens global.
+  // Raccourcis du calage des pistes : traités par les vues de calage (src/ui/sync, écouteur en capture, actif seulement tant
+  // que le calage est affiché). Ici : jamais consommés (`false`), donc Espace / Ctrl+Entrée gardent leur sens global.
   const modalOnly = (): boolean => false;
 
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {

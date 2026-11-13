@@ -8,6 +8,8 @@
   import TopBar from "#components/TopBar.svelte";
   import AppRail from "#components/AppRail.svelte";
   import SpaceView from "#components/SpaceView.svelte";
+  import SyncHost from "#components/sync/SyncHost.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
   import { spaceOf } from "#lib/stores/app/spacesModel";
   import QueueViews from "#components/QueueViews.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
@@ -66,7 +68,7 @@
   function focusZone(z: ZoneId) {
     const root = zoneEl(z);
     const target = z === "inspector"
-      ? (root?.querySelector<HTMLElement>('.sec-head[aria-expanded="true"]') ?? root?.querySelector<HTMLElement>(FOCUSABLE))
+      ? (root?.querySelector<HTMLElement>('.detail-back, [data-summary-row]') ?? root?.querySelector<HTMLElement>(FOCUSABLE))
       : root?.querySelector<HTMLElement>(FOCUSABLE);
     target?.focus();
   }
@@ -143,11 +145,16 @@
       <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id)} aria-label="Accueil">
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
         <div class="workspace">
-          <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
-          {#if queueViews.shown}<QueueViews />{/if}
-          <section class="filetable-slot">
-            <div class="filetable-wrap"><FileTable /></div>
-          </section>
+          <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
+               l'inspecteur reste visible à droite, sur le fichier calé. -->
+          {#if syncView.current}<SyncHost />{/if}
+          <div class="center" class:center--hidden={!!syncView.current}>
+            <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
+            {#if queueViews.shown}<QueueViews />{/if}
+            <section class="filetable-slot">
+              <div class="filetable-wrap"><FileTable /></div>
+            </section>
+          </div>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -254,6 +261,9 @@
     border-top: 1px solid var(--color-border);
     background: var(--bar-bg);
   }
+  /* Colonne centrale (vues + liste) : transparente pour la mise en page ; masquée (mais montée) pendant un calage. */
+  .center { display: contents; }
+  .center--hidden { display: none; }
   .filetable-slot {
     flex: 1 1 0;
     min-width: 0;
