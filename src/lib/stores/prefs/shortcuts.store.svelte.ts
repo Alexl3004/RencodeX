@@ -59,7 +59,9 @@ export type ShortcutId =
   | "sub-offset-minus-1s"
   | "sub-offset-plus-1s"
   | "sub-save"
-  | "sub-add";
+  | "sub-add"
+  | "sub-undo"
+  | "sub-redo";
 
 /** Groupe des raccourcis de la modale de calage : actifs UNIQUEMENT quand elle est ouverte (écouteur de la modale). */
 export const SUBTITLE_MODAL_GROUP = "Sous-titres (modale)";
@@ -131,6 +133,8 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "sub-offset-plus-1s",   group: SUBTITLE_MODAL_GROUP, description: "Décalage +1 s",                     binding: { ctrl: true, key: "ArrowRight" } },
   { id: "sub-save",             group: SUBTITLE_MODAL_GROUP, description: "Enregistrer le sous-titre calé",    binding: { ctrl: true, key: "s" } },
   { id: "sub-add",              group: SUBTITLE_MODAL_GROUP, description: "Ajouter le sous-titre au fichier",  binding: { ctrl: true, key: "Enter" } },
+  { id: "sub-undo",             group: SUBTITLE_MODAL_GROUP, description: "Annuler la modification des répliques", binding: { ctrl: true, key: "z" } },
+  { id: "sub-redo",             group: SUBTITLE_MODAL_GROUP, description: "Rétablir la modification des répliques", binding: { ctrl: true, key: "y" } },
   { id: "command-palette", group: "Interface",  description: "Palette de commandes",                       binding: { ctrl: true, key: "k" } },
 ];
 

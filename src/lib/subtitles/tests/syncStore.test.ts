@@ -291,3 +291,77 @@ describe("enregistrement disque (Phase 7)", () => {
     expect(calls.some((c) => c.cmd === "save_synced_subtitle")).toBe(false);
   });
 });
+
+describe("édition des répliques", () => {
+  it("modifie, annule, rétablit ; « modifié » suit l'historique", async () => {
+    await openOk();
+    expect(s.edited).toBe(false);
+    expect(s.editCueText(1, "Deux bis")).toBeNull();
+    expect(s.edited).toBe(true);
+    expect(s.dirty).toBe(true);
+    expect(s.canAdd).toBe(false);
+    expect(s.currentTrack.cues[1].text).toBe("Deux bis");
+    s.undo();
+    expect(s.edited).toBe(false);
+    expect(s.currentTrack.cues[1].text).toBe("Deux");
+    s.redo();
+    expect(s.currentTrack.cues[1].text).toBe("Deux bis");
+  });
+
+  it("regroupe les frappes successives d'une même réplique en une étape", async () => {
+    await openOk();
+    s.editCueText(0, "U");
+    s.editCueText(0, "Un.");
+    s.undo();
+    expect(s.canUndo).toBe(false);
+    expect(s.originalTrack.cues[0].text).toBe("Un");
+  });
+
+  it("les temps reçus sont calés : convertis vers la piste d'origine", async () => {
+    await openOk();
+    s.setOffset(1000);
+    expect(s.setCueTimes(0, 3000, 4000)).toBeNull();
+    expect(s.originalTrack.cues[0]).toMatchObject({ startMs: 2000, endMs: 3000 });
+    expect(s.currentTrack.cues[0]).toMatchObject({ startMs: 3000, endMs: 4000 });
+  });
+
+  it("coupe, insère, fusionne et supprime à la position de lecture", async () => {
+    await openOk();
+    s.selectCue(1);
+    s.setTimeMs(6000);
+    expect(s.splitSelectedAtPlayhead()).toBeNull();
+    expect(s.originalTrack.cues).toHaveLength(6);
+    expect(s.selectedCueIndex).toBe(2);
+    expect(s.mergeSelectedWithNext()).toBeNull();
+    expect(s.deleteSelected()).toBeNull();
+    s.setTimeMs(40_000);
+    expect(s.insertCueAtPlayhead("Fin")).toBeNull();
+    expect(s.originalTrack.cues.at(-1)).toMatchObject({ startMs: 40_000, text: "Fin" });
+  });
+
+  it("nettoyage : nombre de répliques modifiées, rien si rien à faire", async () => {
+    await openOk();
+    expect(s.replaceAll("deux", "2")).toBe(1);
+    expect(s.removeSdh()).toBe(0);
+    expect(s.canUndo).toBe(true);
+  });
+
+  it("brouillon : restauré sur le même fichier", async () => {
+    await openOk();
+    s.editCueText(0, "Changé");
+    const snap = s.editSnapshot();
+    const other = mod.createSyncStore();
+    await other.open({ videoPath: "C:\v\film.mkv", fileId: 42 });
+    expect(other.restoreEdits(snap)).toBe(true);
+    expect(other.currentTrack.cues[0].text).toBe("Changé");
+    expect(other.canUndo).toBe(true);
+  });
+
+  it("l'enregistrement écrit les répliques modifiées", async () => {
+    await openOk();
+    s.editCueText(0, "Modifié");
+    await s.saveToDisk({ language: "fr", forced: false, sdh: false, outputPath: "next-to-video", customDir: "", overwrite: false } as never);
+    const save = calls.find((c) => c.cmd === "save_synced_subtitle");
+    expect(save?.args.content).toContain("Modifié");
+  });
+});

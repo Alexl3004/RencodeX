@@ -447,6 +447,8 @@ input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"] { bo
 input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { color: var(--color-text-disabled); }
 .ctl-input--sm { min-height: var(--ctl-h-sm); }
 .ctl-input--lg { min-height: var(--ctl-h-lg); }
+/* Field multiline : marges verticales, hauteur par `rows`, redimensionnable en hauteur seulement. */
+textarea.ctl-input--multi { display: block; width: 100%; padding: var(--sp-3) var(--sp-4); line-height: 1.4; resize: vertical; }
 input[type="text"]:focus,
 input[type="email"]:focus,
 input[type="password"]:focus { box-shadow: var(--shadow-focus); }

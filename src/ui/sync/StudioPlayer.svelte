@@ -30,7 +30,7 @@
   let {
     host, video, path, resumeMs = null, durationMs = 0, fps = 0,
     overlay = null, display = DISPLAY_DEFAULTS, startAtMs = null, audioDelayMs = null, badge = "",
-    before = null, after = null, selected = null, onpick, markers = [],
+    before = null, after = null, selected = null, onpick, markers = [], onretime,
     loop = $bindable(null),
   }: {
     host: PlayerHost;
@@ -51,6 +51,8 @@
     after?: readonly Cue[] | null;
     selected?: number | null;
     onpick?: (index: number) => void;
+    /** Édition : bords de la réplique sélectionnée à tirer sur la frise (temps calés). */
+    onretime?: (index: number, startMs: number, endMs: number) => void;
     markers?: readonly { ms: number; label: string }[];
     loop?: { startMs: number; endMs: number } | null;
   } = $props();
@@ -274,7 +276,7 @@
     </Button>
   </div>
 
-  <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {markers} {loop} {ranges} />
+  <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} />
 </div>
 
 <style>

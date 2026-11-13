@@ -4,6 +4,8 @@
   piste zoomée centrée sur la tête de lecture (10 s · 30 s · 2 min · tout) : graduations, répliques d'ORIGINE en
   fantôme et répliques CALÉES en accent (sous-titres), repères (audio), zone de boucle.
   Clic ou glisser = se déplacer (la fenêtre reste figée pendant le glisser) ; clic sur une réplique = la sélectionner.
+  Édition (`onretime`) : poignées aux bords de la réplique sélectionnée, à tirer pour régler son début ou sa fin
+  (aperçu pendant le glisser, une seule modification au relâcher).
   Clavier (curseur) : ← / → ±1 s, Maj ±10 s, Début / Fin. Logique pure : #lib/sync/timelineModel.
 -->
 <script lang="ts">
@@ -14,7 +16,7 @@
   type Cue = { startMs: number; endMs: number };
   let {
     durationMs, posMs, onseek, before = null, after = null, selected = null, onpick,
-    markers = [], loop = null, ranges = null,
+    markers = [], loop = null, ranges = null, onretime,
   }: {
     durationMs: number;
     posMs: number;
@@ -29,7 +31,16 @@
     loop?: { startMs: number; endMs: number } | null;
     /** Plages lisibles (aperçu converti par extraits) ; `null` = tout le fichier. */
     ranges?: readonly { startMs: number; endMs: number }[] | null;
+    /** Bords de la réplique sélectionnée modifiables (temps calés, ms). Absent = frise en lecture seule. */
+    onretime?: (index: number, startMs: number, endMs: number) => void;
   } = $props();
+
+  /** Plus courte réplique qu'on peut obtenir en tirant un bord. */
+  const MIN_EDGE_MS = 100;
+  let drag = $state<{ index: number; edge: "start" | "end"; startMs: number; endMs: number; moved: boolean } | null>(null);
+  const afterView = $derived(
+    drag && after ? after.map((c, k) => (k === drag!.index ? { ...c, startMs: drag!.startMs, endMs: drag!.endMs } : c)) : after,
+  );
 
   let zoom = $state<ZoomId>("30");
   const spanMs = $derived(ZOOMS.find((z) => z.id === zoom)?.spanMs ?? 30_000);
@@ -40,7 +51,7 @@
   const full = $derived<TimeWindow>({ startMs: 0, endMs: dur });
   const ticks = $derived(ticksFor(win));
   const beforeBlocks = $derived(before ? blocksIn(before, win) : []);
-  const afterBlocks = $derived(after ? blocksIn(after, win) : []);
+  const afterBlocks = $derived(afterView ? blocksIn(afterView, win) : []);
   const head = $derived(pctOf(posMs, win));
   const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
 
@@ -55,6 +66,14 @@
 
   function laneDown(e: PointerEvent) {
     if (e.button !== 0) return;
+    const edge = (e.target as HTMLElement).closest<HTMLElement>("[data-edge]");
+    if (edge && onretime && after && selected !== null && after[selected]) {
+      const c = after[selected];
+      drag = { index: selected, edge: edge.dataset.edge === "end" ? "end" : "start", startMs: c.startMs, endMs: c.endMs, moved: false };
+      frozen = win;
+      laneEl?.setPointerCapture(e.pointerId);
+      return;
+    }
     const cue = (e.target as HTMLElement).closest<HTMLElement>("[data-cue]");
     if (cue && onpick) {
       const i = Number(cue.dataset.cue);
@@ -65,11 +84,25 @@
     laneEl?.setPointerCapture(e.pointerId);
     seekFrom(e, laneEl, frozen);
   }
-  function laneMove(e: PointerEvent) { if (frozen) seekFrom(e, laneEl, frozen); }
+  function laneMove(e: PointerEvent) {
+    if (!frozen) return;
+    if (drag && laneEl) {
+      const r = laneEl.getBoundingClientRect();
+      const ms = Math.round(msAt(e.clientX - r.left, r.width, frozen));
+      drag = drag.edge === "start"
+        ? { ...drag, startMs: Math.max(0, Math.min(ms, drag.endMs - MIN_EDGE_MS)), moved: true }
+        : { ...drag, endMs: Math.max(ms, drag.startMs + MIN_EDGE_MS), moved: true };
+      return;
+    }
+    seekFrom(e, laneEl, frozen);
+  }
   function laneUp(e: PointerEvent) {
     if (!frozen) return;
     laneEl?.releasePointerCapture(e.pointerId);
     frozen = null;
+    const d = drag;
+    drag = null;
+    if (d && d.moved && e.type === "pointerup") onretime?.(d.index, d.startMs, d.endMs);
   }
 
   let overDrag = false;
@@ -146,7 +179,12 @@
     {#if after}
       <div class="row row--after">
         {#each afterBlocks as b (b.index)}
-          <span class="cue cue--after" class:cue--sel={b.index === selected} data-cue={b.index} style:left="{b.left}%" style:width="{b.width}%" aria-hidden="true"></span>
+          <span class="cue cue--after" class:cue--sel={b.index === selected} data-cue={b.index} style:left="{b.left}%" style:width="{b.width}%" aria-hidden="true">
+            {#if onretime && b.index === selected}
+              <span class="edge edge--start" data-edge="start" title="Tirer pour régler le début"></span>
+              <span class="edge edge--end" data-edge="end" title="Tirer pour régler la fin"></span>
+            {/if}
+          </span>
         {/each}
       </div>
     {/if}
@@ -189,6 +227,11 @@
   .cue--before { background: var(--color-border2); }
   .cue--after { background: var(--color-accent); opacity: 0.85; }
   .cue--sel { opacity: 1; outline: 1px solid var(--color-text); outline-offset: 0; }
+  /* Poignées de bord (édition) : zone de prise de 8 px, trait visible au centre. */
+  .edge { position: absolute; top: -4px; bottom: -4px; width: 8px; cursor: ew-resize; }
+  .edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--color-text); }
+  .edge--start { left: -4px; }
+  .edge--end { right: -4px; }
   .loop { position: absolute; top: 18px; bottom: 0; background: var(--pressed-veil); border-inline: 1px solid var(--color-warning); }
   .mark { position: absolute; top: 18px; bottom: 0; width: 0; border-left: 2px solid var(--color-warning); }
   .mark-label { position: absolute; bottom: 2px; left: var(--sp-2); font-size: var(--fs-2xs); color: var(--color-warning); white-space: nowrap; }

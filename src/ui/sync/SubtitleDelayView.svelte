@@ -8,6 +8,9 @@
     (`saveToDisk`, comme pour un sous-titre téléchargé) et l'ajoute au fichier comme sous-titre externe
     (`addExternalSub`) ; un externe calé ainsi REMPLACE l'ancien. Pour une piste interne, l'originale reste cochée :
     à décocher dans Pistes.
+  - Édition des répliques (CueEditor, frise, CleanupTools) : texte, temps, ajout, coupe, fusion, suppression, nettoyage.
+    Des répliques modifiées ne peuvent pas passer par `-itsoffset` : même chemin que l'échelle (sous-titre externe).
+    Le brouillon d'édition est conservé si l'on quitte le calage sans annuler (`setSubtitleEdits`).
   - Aperçu : interne extrait en SRT (`extract_embedded_subtitle`, cache disque), externe lu tel quel ; texte en surimpression,
     frise « origine / calé ». Sous-titre image (PGS, VobSub) : réglage du décalage à l'aveugle (valeur numérique).
   - ← File d'attente / Échap reviennent à la file sans rien perdre (`audioSyncSessions`).
@@ -27,7 +30,7 @@
   import { eventKey, shortcutsStore, bindingEquals, SUBTITLE_MODAL_GROUP, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { clampDelayMs, describeDelay, subtitleRankOf } from "#lib/subtitles/trackDelayModel";
-  import { dropAudioSession, externalSubDelaySessionKey, getAudioSession, subtitleDelaySessionKey } from "#lib/audio/audioSyncSessions.svelte";
+  import { dropAudioSession, externalSubDelaySessionKey, getAudioSession, getSubtitleEdits, setSubtitleEdits, subtitleDelaySessionKey } from "#lib/audio/audioSyncSessions.svelte";
   import { createSyncStore } from "#lib/subtitles/syncStore.svelte";
   import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import { buildSaveOptions } from "#lib/subtitles/syncModel";
@@ -41,6 +44,8 @@
   import SubtitleTools from "./SubtitleTools.svelte";
   import SubtitleFileForm from "./SubtitleFileForm.svelte";
   import CueBrowser from "./CueBrowser.svelte";
+  import CueEditor from "./CueEditor.svelte";
+  import CleanupTools from "./CleanupTools.svelte";
   import PreviewDisplay from "./PreviewDisplay.svelte";
   import SyncShortcuts from "./SyncShortcuts.svelte";
 
@@ -77,7 +82,10 @@
   let extracting = $state(true);
   const textReady = $derived(sync.status === "ready" && !previewError);
   const scaled = $derived(textReady && sync.scale !== 1);
-  const dirty = $derived(session.delayMs !== savedMs || scaled);
+  const edited = $derived(textReady && sync.edited);
+  /** Échelle ou répliques modifiées : il faut un nouveau fichier de sous-titre (externe). */
+  const needsFile = $derived(scaled || edited);
+  const dirty = $derived(session.delayMs !== savedMs || needsFile);
 
   onMount(() => {
     void video.open(file.path, webViewCanPlay);
@@ -87,6 +95,7 @@
         const srtPath = ext ? ext.path : await invoke<string>("extract_embedded_subtitle", { sourcePath: file.path, subRank: rank });
         await sync.open({ videoPath: file.path, fileId: 0, knownPath: srtPath });
         if (sync.status === "error") previewError = sync.error ?? "Sous-titre illisible.";
+        else sync.restoreEdits(getSubtitleEdits(key));
       } catch (e) {
         previewError = e instanceof Error ? e.message : String(e);
       } finally {
@@ -96,6 +105,7 @@
   });
   onDestroy(() => {
     session.resumeMs = sync.currentTimeMs > 0 ? sync.currentTimeMs : null;
+    if (!finished) setSubtitleEdits(key, sync.editSnapshot());
     sync.close();
     void video.close();
   });
@@ -107,12 +117,15 @@
     untrack(() => { if (sync.offsetMs !== ms) sync.setOffset(ms); });
   });
 
+  /** Vrai après Appliquer / Annuler / Créer : la session est close, aucun brouillon d'édition à garder. */
+  let finished = false;
+
   function setDelay(ms: number) { session.delayMs = clampDelayMs(ms); }
   /** Une méthode de calage a fixé le décalage dans le store : le brouillon le reprend. */
   function fromTools() { session.delayMs = clampDelayMs(sync.offsetMs); }
 
   function apply() {
-    if (!target || scaled) return;
+    if (!target || needsFile) return;
     if (ext) {
       filesStore.updateExternalSubOffset(file.path, ext.path, session.delayMs);
     } else {
@@ -121,6 +134,7 @@
       encoder.setFileTrackEdits(file.path, normalizeTrackEdits(setTrackDelay(base, streamIndex, "subtitle", session.delayMs), file.streams));
     }
     notice.show(session.delayMs === 0 ? "Décalage du sous-titre retiré." : `Décalage du sous-titre appliqué : ${describeDelay(session.delayMs)}.`);
+    finished = true;
     dropAudioSession(key);
     onclose();
   }
@@ -170,6 +184,7 @@
       filesStore.addExternalSub(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: "subrip", offset_ms: 0 });
       const current = filesStore.fileSelSubs.get(file.path) ?? filesStore.selSubs;
       if (!current.has(form.lang)) filesStore.setFileLangSel(file.path, null, new Set([...current, form.lang]));
+      finished = true;
       dropAudioSession(key);
       notice.show(
         ext ? `Sous-titre calé : ${fileNameOf(r.path)} remplace l'ancien.` : `Sous-titre calé ajouté : ${fileNameOf(r.path)}. Décochez la piste d'origine dans Pistes.`,
@@ -192,6 +207,7 @@
   }
   async function cancel() {
     if (dirty && !(await confirmDiscard())) return;
+    finished = true;
     dropAudioSession(key);
     onclose();
   }
@@ -212,9 +228,11 @@
     "sub-offset-plus-100": () => nudge(100),
     "sub-offset-minus-1s": () => nudge(-1000),
     "sub-offset-plus-1s": () => nudge(1000),
-    "sub-add": apply,
+    "sub-add": () => (needsFile ? void convert() : apply()),
+    "sub-undo": () => sync.undo(),
+    "sub-redo": () => sync.redo(),
   };
-  const SHORTCUT_IDS: ShortcutId[] = ["sub-play-pause", "sub-back-5s", "sub-forward-5s", "sub-offset-minus-100", "sub-offset-plus-100", "sub-offset-minus-1s", "sub-offset-plus-1s", "sub-add"];
+  const SHORTCUT_IDS: ShortcutId[] = ["sub-play-pause", "sub-back-5s", "sub-forward-5s", "sub-offset-minus-100", "sub-offset-plus-100", "sub-offset-minus-1s", "sub-offset-plus-1s", "sub-add", "sub-undo", "sub-redo"];
 
   function onKeydown(e: KeyboardEvent) {
     if (e.repeat && e.key === "Enter") return;
@@ -227,6 +245,7 @@
     if (!run) return;
     const typing = isEditableTarget(e.target);
     if (typing && !pressed.ctrl) return;
+    if (typing && (hit.id === "sub-undo" || hit.id === "sub-redo")) return; // annulation native du champ
     if (typing && (pressed.key === "ArrowLeft" || pressed.key === "ArrowRight")) return;
     if ((e.target as HTMLElement | null)?.closest?.("[role='slider'], [role='listbox']") && (pressed.key === "ArrowLeft" || pressed.key === "ArrowRight")) return;
     if (!pressed.ctrl && (e.target as HTMLElement | null)?.closest?.("button, [role='tab'], [role='switch']") && pressed.key === " ") return;
@@ -245,8 +264,8 @@
 <SyncShell title="Caler le sous-titre" {file} {trackKey} icon={Captions} class="sub-delay-view" {onclose}>
   {#snippet actions()}
     <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    {#if scaled}
-      <Button size="sm" variant="primary" busy={converting} onclick={() => void convert()} title="Enregistrer le sous-titre corrigé et l'ajouter au fichier comme sous-titre externe">Créer un sous-titre externe calé</Button>
+    {#if needsFile}
+      <Button size="sm" variant="primary" busy={converting} onclick={() => void convert()} title="Enregistrer le sous-titre corrigé et l'ajouter au fichier comme sous-titre externe (Ctrl+Entrée)">Créer un sous-titre externe</Button>
     {:else}
       <Button size="sm" variant="primary" disabled={!target || !dirty} onclick={apply} title="Écrire le décalage (Ctrl+Entrée)">Appliquer</Button>
     {/if}
@@ -265,11 +284,12 @@
       fps={file.fps}
       overlay={textReady ? sync.currentTrack : null}
       display={sync.display}
-      badge={scaled ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(session.delayMs)}`}
+      badge={`${edited ? "Modifié · " : ""}${scaled ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(session.delayMs)}`}`}
       before={textReady ? sync.originalTrack.cues : null}
       after={textReady ? sync.currentTrack.cues : null}
       selected={sync.selectedCueIndex}
       onpick={(i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); }}
+      onretime={textReady ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined}
     />
   {/if}
 
@@ -292,12 +312,19 @@
           {/snippet}
         </SubtitleTools>
       </SyncSection>
-      {#if scaled}
-        <SyncSection title="Sous-titre externe calé">
+      <SyncSection title="Édition" aside={edited ? "Modifié" : ""}>
+        <CueEditor {sync} />
+        {#if edited}
+          <Note tone="info">Des répliques modifiées ne peuvent pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe » enregistre le SRT modifié et l'ajoute au fichier{isExternal ? " à la place de l'ancien" : " (décochez ensuite la piste d'origine)"}.</Note>
+        {/if}
+      </SyncSection>
+      {#if needsFile}
+        <SyncSection title="Sous-titre externe">
           <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
         </SyncSection>
       {/if}
       <SyncSection title="Répliques" aside={`${sync.currentTrack.cues.length}`}><CueBrowser {sync} /></SyncSection>
+      <SyncSection title="Nettoyage"><CleanupTools {sync} /></SyncSection>
       <SyncSection title="Aperçu du texte"><PreviewDisplay display={sync.display} onchange={(p) => sync.setDisplay(p)} /></SyncSection>
     {/if}
     <SyncSection title="Raccourcis"><SyncShortcuts ids={SHORTCUT_IDS} /></SyncSection>

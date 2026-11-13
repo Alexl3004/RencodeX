@@ -150,7 +150,7 @@
     "sub-play-pause": modalOnly, "sub-back-5s": modalOnly, "sub-forward-5s": modalOnly,
     "sub-offset-minus-100": modalOnly, "sub-offset-plus-100": modalOnly,
     "sub-offset-minus-1s": modalOnly, "sub-offset-plus-1s": modalOnly,
-    "sub-save": modalOnly, "sub-add": modalOnly,
+    "sub-save": modalOnly, "sub-add": modalOnly, "sub-undo": modalOnly, "sub-redo": modalOnly,
     "command-palette": () => { showPalette = !showPalette; },
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },
