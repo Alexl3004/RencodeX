@@ -1,7 +1,9 @@
 <!--
   StudioPlayer — visionneuse du calage (direction Studio) : vidéo sur toute la hauteur disponible (fond des visionneuses),
-  barre de lecture, frise temporelle. Même moteur que le lecteur des anciennes fenêtres (`videoStore`, direct ou proxy,
-  position par `requestVideoFrameCallback`, audio compagnon recalé quand `audioDelayMs` est fourni) ; s'y ajoutent :
+  barre de lecture, frise temporelle. Moteur `videoStore` : lecture directe, sinon aperçu À LA DEMANDE (flux encodé sur la
+  carte graphique depuis n'importe quelle position, Media Source), sinon proxy à extraits ; position par
+  `requestVideoFrameCallback` ; audio compagnon recalé quand `audioDelayMs` est fourni (en aperçu à la demande, il a son
+  propre flux audio : il peut être loin de la vidéo). La vue ouvre le store (`video.open`) ; s'y ajoutent :
     · image précédente / suivante (pas d'une image, d'après la cadence du fichier) ;
     · boucle de réécoute de 5 s autour de la position (`loop`, liée pour que la vue l'affiche) ;
     · surimpression d'un sous-titre (`overlay` : piste calée, ou sous-titre de référence pendant un calage audio) ;
@@ -17,7 +19,8 @@
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
   import { planPreviewSync } from "#lib/audio/audioSyncModel";
   import { SPEEDS, type PlayerHost, type Speed } from "#lib/subtitles/playbackModel";
-  import { webViewCanPlay, type VideoStore } from "#lib/subtitles/videoStore.svelte";
+  import type { VideoStore } from "#lib/subtitles/videoStore.svelte";
+  import type { StreamEngine } from "#lib/sync/streamEngine";
   import { DISPLAY_DEFAULTS, cueLines, formatTimestamp, type DisplaySettings } from "#lib/subtitles/syncModel";
   import { loopAround } from "#lib/sync/audioMarkers";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
@@ -73,7 +76,32 @@
 
   onMount(() => {
     host.attachPlayback((ms) => void video.seekReal(ms));
-    if (video.status === "idle") void video.open(path, webViewCanPlay);
+  });
+
+  // Aperçu à la demande : le moteur suit les déplacements et la lecture de l'élément vidéo.
+  $effect(() => {
+    if (!el || video.mode !== "stream") return;
+    const node = el;
+    video.bindElement(node);
+    return () => video.bindElement(null);
+  });
+
+  // Écoute décalée en aperçu à la demande : flux audio à part, branché sur l'élément audio compagnon.
+  let companion: StreamEngine | null = null;
+  $effect(() => {
+    if (!aud || !shifted || video.mode !== "stream" || !video.src) return;
+    const node = aud;
+    const c = untrack(() => video.createCompanion());
+    if (!c) return;
+    companion = c;
+    c.attach(node);
+    node.src = c.url;
+    return () => {
+      companion = null;
+      c.destroy();
+      node.pause();
+      node.removeAttribute("src");
+    };
   });
 
   onDestroy(() => {
@@ -135,7 +163,12 @@
 
   // ── Audio compagnon : recalé sur « position vidéo − décalage » ─────────────
   function syncAudio() {
-    if (!shifted || !el || !aud || aud.readyState < 1) return;
+    if (!shifted || !el || !aud) return;
+    if (aud.readyState < 1) {
+      // Flux audio pas encore lancé : il part à la position que l'audio doit avoir (vidéo − décalage).
+      companion?.request(Math.max(0, el.currentTime - (audioDelayMs ?? 0) / 1000));
+      return;
+    }
     const plan = planPreviewSync(el.currentTime, audioDelayMs ?? 0, aud.currentTime, aud.duration);
     if (plan.kind === "silent") {
       if (!aud.paused) aud.pause();
@@ -198,7 +231,7 @@
       ontimeupdate={() => { if (el && frameHandle === null) publish(el.currentTime); }}
     ><track kind="captions" /></video>
     {#if shifted && video.src}
-      <audio bind:this={aud} src={video.src} preload="auto" onloadedmetadata={() => syncAudio()} onerror={() => {}}></audio>
+      <audio bind:this={aud} src={video.mode === "stream" ? undefined : video.src} preload="auto" onloadedmetadata={() => syncAudio()} onerror={() => {}}></audio>
     {/if}
 
     {#if lines.length > 0}
@@ -209,6 +242,9 @@
 
     <span class="chip chip--tc">{ts(host.currentTimeMs)}</span>
     {#if badge}<span class="chip chip--badge">{badge}</span>{/if}
+    {#if video.mode === "stream" && video.buffering}
+      <span class="chip chip--proxy" role="status"><Loader size={10} stroke={2} color="var(--color-text)" speed={0.8} /> Chargement de l'aperçu…</span>
+    {/if}
     {#if video.mode === "proxy" && video.proxyState === "ready"}
       <span class="chip chip--proxy" title="L'aperçu converti ne couvre que des extraits ; le lecteur saute à l'extrait le plus proche.">
         {#if video.backgroundBusy}<Loader size={10} stroke={2} color="var(--color-text)" speed={0.8} />{/if}

@@ -20,3 +20,4 @@ pub mod subtitles_save;
 
 pub mod asset_scope;
 pub mod proxy;
+pub mod preview_stream;
