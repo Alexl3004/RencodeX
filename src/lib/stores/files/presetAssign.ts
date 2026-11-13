@@ -149,6 +149,32 @@ export function reapplyAuto(
 }
 
 /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
+/** Fichiers qui utilisent `presetId` (et si l'attribution était automatique), pour pouvoir annuler sa suppression. */
+export interface PresetRef { path: string; auto: boolean }
+export function presetRefsOf(files: AppFile[], presetId: string): PresetRef[] {
+  return files.filter((f) => f.preset_id === presetId).map((f) => ({ path: f.path, auto: !!f.preset_auto }));
+}
+
+/**
+ * Annulation de dropPresetRefs : redonne `presetId` aux fichiers `refs` encore présents et toujours sans préréglage
+ * (un fichier réattribué entre-temps garde son nouveau choix).
+ */
+export function restorePresetRefs(
+  files: AppFile[],
+  presetId: string,
+  refs: PresetRef[],
+): { files: AppFile[]; changed: number } {
+  const byPath = new Map(refs.map((r) => [r.path, r.auto]));
+  let changed = 0;
+  const out = files.map((f) => {
+    const auto = byPath.get(f.path);
+    if (auto === undefined || f.preset_id) return f;
+    changed++;
+    return auto ? { ...f, preset_id: presetId, preset_auto: true } : { ...f, preset_id: presetId };
+  });
+  return { files: out, changed };
+}
+
 export function dropPresetRefs(
   files: AppFile[],
   presetId: string,

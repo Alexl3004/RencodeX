@@ -31,7 +31,7 @@
     vmafOf, weeklySeries, type Summary,
   } from "#lib/stores/app/dashboardModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
-  import { formatSize, formatTime, frNum } from "#lib/utils";
+  import { formatSize, formatTime, formatVariation, frNum } from "#lib/utils";
 
   const PREFIX = "stats-dash";
 
@@ -204,7 +204,7 @@
                     <tr>
                       <td class="dt-text">{sessionDate(x.date)}</td>
                       <td class="dt-r">{x.files}</td>
-                      <td class="dt-r">−{frNum(x.ratio_pct, 1)} %</td>
+                      <td class="dt-r">{formatVariation(x.ratio_pct)}</td>
                       <td class="dt-r">{formatTime(x.encode_secs)}</td>
                       <td class="dt-r">{formatSize(x.saved_mb, 0)}</td>
                       <td class="dt-r">{x.quality_metric === "vmaf" && x.quality_score !== undefined ? frNum(x.quality_score, 1) : "—"}</td>

@@ -8,6 +8,7 @@
   import { Button, Note, Select, SettingGroup, Switch } from "#components/base";
   import { tick } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
   import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, TriangleAlert } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
@@ -93,7 +94,19 @@
     encoder.setAutoPresetRules([...rules, { id: newAutoRuleId(), enabled: true, conditions: [cond], presetId }]);
   }
 
-  const remove = (id: string) => encoder.setAutoPresetRules(rules.filter((r) => r.id !== id));
+  function remove(id: string) {
+    const i = rules.findIndex((r) => r.id === id);
+    if (i < 0) return;
+    const removed = rules[i];
+    encoder.setAutoPresetRules(rules.filter((r) => r.id !== id));
+    showUndo(`Règle ${i + 1} supprimée`, () => {
+      const cur = encoder.autoPresetRules;
+      if (cur.some((r) => r.id === id)) return;
+      const next = [...cur];
+      next.splice(Math.min(i, next.length), 0, removed);
+      encoder.setAutoPresetRules(next);
+    });
+  }
   const reorder = (from: number, to: number) => encoder.setAutoPresetRules(moveRule(rules, from, to));
 
   let dragFrom = $state<number | null>(null);
@@ -233,7 +246,7 @@
             aria-label="Monter la règle {i + 1}" title="Monter (priorité plus haute)"><ArrowUp class="ico-sm" /></Button>
           <Button variant="ghost" size="sm" disabled={i === rules.length - 1} data-down={rule.id} onclick={() => move(i, 1, rule.id, "data-down")}
             aria-label="Descendre la règle {i + 1}" title="Descendre (priorité plus basse)"><ArrowDown class="ico-sm" /></Button>
-          <Button variant="ghost" size="sm" onclick={() => remove(rule.id)} aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 class="ico" /></Button>
+          <Button variant="ghost" size="sm" class="btn-del" onclick={() => remove(rule.id)} aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 class="ico" /></Button>
         </span>
       </div>
     {/each}
@@ -266,6 +279,12 @@
   .grip:hover { color: var(--color-text); }
   .c-rank { text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
   .c-crit--any :global(.select-value) { color: var(--color-subtext2); }
+  /* Critère ignoré (« Tous ») : la liste ne montre son cadre qu'au survol de la règle, au focus ou ouverte ; seuls les
+     critères réellement posés restent encadrés, la règle se lit d'un coup d'œil. */
+  .rule:not(:hover) .c-crit--any :global(.select:not(:focus-visible):not(.select--open)) {
+    background-color: transparent; border-color: transparent; box-shadow: none;
+  }
+  .rule:not(:hover) .c-crit--any :global(.select:not(:focus-visible):not(.select--open) .select-chevron) { visibility: hidden; }
   .c-act { display: inline-flex; align-items: center; justify-content: flex-end; }
   .warn { display: inline-flex; padding: 0 var(--sp-2); color: var(--color-warning); }
   .rt-fallback { border-bottom: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

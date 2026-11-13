@@ -27,6 +27,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { appLog, appLogFail } from "#lib/stores/app/appLog";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
   import { Plus, X, Search, Check, ArrowRight } from "@lucide/svelte";
 
   let {
@@ -102,10 +103,20 @@
     busy = true;
     try {
       custom = await invoke<string[]>(config.removeCmd, { name });
+      showUndo(`${cap(config.singular)} « ${name} » supprimé`, () => void restore(name));
     } catch (e) {
       appLogFail(e, "Suppression impossible");
     } finally {
       busy = false;
+    }
+  }
+
+  /** Annulation d'une suppression : on rajoute le même élément. */
+  async function restore(name: string) {
+    try {
+      custom = await invoke<string[]>(config.addCmd, { name });
+    } catch (e) {
+      appLogFail(e, "Annulation impossible");
     }
   }
 
@@ -185,16 +196,16 @@
       {#each custom as c (c)}
         <li class="chip chip--custom font-mono">
           <span>{c}</span>
-          <button
-            type="button"
-            class="chip-remove"
+          <Button
+            variant="ghost"
+            class="btn-chip-x btn-del"
             onclick={() => remove(c)}
             disabled={busy}
             aria-label={`Supprimer ${c}`}
             title="Supprimer"
           >
             <X class="ico-sm" />
-          </button>
+          </Button>
         </li>
       {/each}
     </ul>
@@ -324,19 +335,6 @@
     user-select: text;
   }
   .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
-  .chip-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: var(--r-ctl);
-    border: none;
-    background: transparent;
-    color: var(--color-subtext);
-  }
-  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: var(--hover-veil); }
-  .chip-remove:disabled { opacity: 0.4; cursor: default; }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */
   .chip--toggle {color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { analysisConcurrency, runWithConcurrency } from "../files/concurrency";
 import { toggled, without, reorder, patchExternalSub, normalizeOffsetMs, baseName } from "../files/fileOps";
 import {
-  assignFilePreset, assignContentKind, assignAnimation, reapplyAuto, dropPresetRefs,
+  assignFilePreset, assignContentKind, assignAnimation, reapplyAuto, dropPresetRefs, presetRefsOf, restorePresetRefs,
   canSetFilePreset, canSetContentKind,
 } from "../files/presetAssign";
 import {
@@ -100,6 +100,18 @@ describe("presetAssign", () => {
     expect(r.changed).toBe(1);
     expect(r.files[0].preset_id).toBeUndefined();
     expect(r.files[1].preset_id).toBe("q");
+  });
+  it("restorePresetRefs annule dropPresetRefs (sauf fichier réattribué entre-temps)", () => {
+    const before = [file({ preset_id: "p", preset_auto: true }), file({ path: "b", preset_id: "p" }), file({ path: "c" })];
+    const refs = presetRefsOf(before, "p");
+    expect(refs).toEqual([{ path: before[0].path, auto: true }, { path: "b", auto: false }]);
+    const dropped = dropPresetRefs(before, "p").files;
+    dropped[1] = { ...dropped[1], preset_id: "q" };
+    const r = restorePresetRefs(dropped, "p", refs);
+    expect(r.changed).toBe(1);
+    expect(r.files[0]).toMatchObject({ preset_id: "p", preset_auto: true });
+    expect(r.files[1].preset_id).toBe("q");
+    expect(r.files[2].preset_id).toBeUndefined();
   });
   it("gardes d'éligibilité", () => {
     expect(canSetFilePreset(file({ status: "queued" }))).toBe(false);

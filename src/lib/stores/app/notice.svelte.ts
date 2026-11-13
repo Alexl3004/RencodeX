@@ -88,3 +88,8 @@ export const notice = {
     startTimer(Math.max(remaining, NOTICE_RESUME_MIN_MS));
   },
 };
+
+/** Retour d'une suppression : « Règle 3 supprimée · Annuler » (8 s). On supprime sans demander, on peut revenir. */
+export function showUndo(text: string, undo: () => void): void {
+  notice.show(text, { action: { label: "Annuler", run: undo } });
+}

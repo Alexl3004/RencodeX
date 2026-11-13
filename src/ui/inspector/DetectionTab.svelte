@@ -31,12 +31,13 @@
   import { windows } from "#lib/stores/app/windows.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
-    DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
+    DETECTION_DISABLED_KEPT_TEXT, DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
     detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView,
   } from "#lib/inspector/detectionView";
   import { confirmIdentification, detectNow, openTmdbPage, previewById, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
   import { TMDB_ID_INVALID_TEXT, TMDB_ID_PLACEHOLDER, parseTmdbIdInput } from "#lib/inspector/tmdbIdInput";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import type { AppFile, RemoteMediaType } from "#lib/stores/types";
 
@@ -104,12 +105,23 @@
   // ── Identifier par ID TMDB (recherche → aperçu → confirmation) ──
   const ID_TYPES = [{ id: "tv", label: "Série" }, { id: "movie", label: "Film" }] as const;
   let idInput = $state("");
-  let idType = $state<RemoteMediaType>("tv");
+  // Type proposé : celui de la fiche déjà associée, sinon celui détecté (film / série) ; un choix explicite l'emporte
+  // jusqu'au changement de sélection.
+  let idTypeChoice = $state<RemoteMediaType | null>(null);
+  let idSuggestedType = $derived.by<RemoteMediaType>(() => {
+    const f = files[0];
+    if (!f) return "tv";
+    if (f.remote_kind?.media_type === "movie" || f.remote_kind?.media_type === "tv") return f.remote_kind.media_type;
+    const k = detectProfileKey(f);
+    return k === "movie" || k === "animation_movie" ? "movie" : "tv";
+  });
+  let idType = $derived<RemoteMediaType>(idTypeChoice ?? idSuggestedType);
+  $effect(() => { void inspector.targets.join("|"); idTypeChoice = null; });
   let idBusy = $state(false);
   let idPreview = $state<TmdbPreview | null>(null);
   let idResult = $state<{ ok: boolean; message: string } | null>(null);
   let idParsed = $derived(parseTmdbIdInput(idInput));
-  // Un lien themoviedb.org impose le type (/tv/ ou /movie/) ; un nombre seul laisse le choix (Série par défaut).
+  // Un lien themoviedb.org impose le type (/tv/ ou /movie/) ; un nombre seul laisse le choix (type du fichier par défaut).
   let idEffectiveType = $derived<RemoteMediaType>(idParsed?.mediaType ?? idType);
 
   /** Toute modification de la saisie ou du type invalide l'aperçu affiché (on ne confirme jamais une autre fiche). */
@@ -169,7 +181,7 @@
         label="Type d'œuvre"
         options={ID_TYPES}
         value={idEffectiveType}
-        onchange={(t) => { idType = t; resetId(); }}
+        onchange={(t) => { idTypeChoice = t; resetId(); }}
         disabled={!editable || idParsed?.mediaType != null}
       />
       <Button
@@ -243,7 +255,7 @@
 
       <!-- 3. États : seulement s'il y a quelque chose à dire -->
       {#if det.disabled}
-        <ConfigRow label="État" value={DETECTION_DISABLED_TEXT} muted />
+        <ConfigRow label="État" value={work ? DETECTION_DISABLED_KEPT_TEXT : DETECTION_DISABLED_TEXT} muted />
       {:else if det.unreachable}
         <ConfigRow label="État" value={DETECTION_UNREACHABLE_TEXT} />
       {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button, Field, Note, Segmented, Select, SettingGroup, SettingRow, Switch } from "#components/base";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
   import { LANG_NAMES } from "#lib/stores/naming";
   import {
     ChevronDown, ChevronUp, GripVertical, Trash2, Plus, Play, SlidersHorizontal,
@@ -82,7 +83,17 @@
 
   // ── Édition des règles ──
   function toggleRule(i: number) { commit((r) => { r.rules[i].enabled = !r.rules[i].enabled; }); }
-  function removeRule(i: number) { commit((r) => { r.rules.splice(i, 1); }); }
+  function removeRule(i: number) {
+    const removed = cloneDefaultAudioRules(audioRules).rules[i];
+    if (!removed) return;
+    commit((r) => { r.rules.splice(i, 1); });
+    // L'annulation relit l'état courant (la section a pu être fermée entre-temps).
+    showUndo(`Règle audio ${i + 1} supprimée`, () => {
+      const next = cloneDefaultAudioRules(prefs.defaultAudioRules);
+      next.rules.splice(Math.min(i, next.rules.length), 0, removed);
+      prefs.setDefaultAudioRules(next);
+    });
+  }
   function moveRule(from: number, to: number) {
     if (from === to || to < 0 || to >= audioRules.rules.length) return;
     commit((r) => {
@@ -291,7 +302,7 @@
                 <Button variant="ghost" size="sm" class="rule-move" disabled={i === audioRules.rules.length - 1}
                   onclick={() => moveRule(i, i + 1)} aria-label="Descendre" title="Descendre">
                   <ChevronDown class="ico" /></Button>
-                <Button variant="ghost" size="sm" onclick={() => removeRule(i)}
+                <Button variant="ghost" size="sm" class="btn-del" onclick={() => removeRule(i)}
                   aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="ico" /></Button>
               </span>
             </div>
@@ -420,7 +431,7 @@
               {#if chosen}<Play class="w-2.5 h-2.5" /> Par défaut{/if}
             </span>
             {#if pvAudio.length > 1}
-              <Button variant="ghost" size="sm" aria-label="Retirer la piste" title="Retirer la piste"
+              <Button variant="ghost" size="sm" class="btn-del" aria-label="Retirer la piste" title="Retirer la piste"
                 onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}>
                 <Trash2 class="ico" />
               </Button>

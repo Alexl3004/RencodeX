@@ -348,6 +348,9 @@ a[href] { cursor: pointer; }
 /* Désactivé : la couleur sémantique quitte aussi la bordure (un bouton inactif n'alerte pas). */
 .btn-danger:disabled, .btn-warn:disabled { border-color: var(--color-border); }
 .btn-ghost { background: transparent; border-color: transparent; }
+/* Suppression : même geste partout, discrète au repos, rouge au survol. `btn-chip-x` = petit × dans une puce. */
+.btn.btn-del:hover:not(:disabled) { color: var(--color-danger); }
+.btn.btn-chip-x { min-height: 0; width: 18px; height: 18px; padding: 0; color: var(--color-subtext); }
 
 .btn-secondary { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
 .btn-secondary:hover:not(:disabled) { color: var(--color-text); }

@@ -722,9 +722,13 @@ function createEncoder() {
                              },
     renameEncodePreset:      (id: string, label: string) => prefs.renameEncodePreset(id, label),
     setEncodePresetIcon:     (id: string, icon: string | null) => prefs.setEncodePresetIcon(id, icon),
-    deleteEncodePreset:      (id: string) => {
-                               prefs.deleteEncodePreset(id);
+    /** Retourne de quoi annuler la suppression (préréglage et fichiers qui l'utilisaient), ou null. */
+    deleteEncodePreset:      (id: string): (() => void) | null => {
+                               const refs = filesStore.presetRefs(id);
+                               const undo = prefs.deleteEncodePreset(id);
                                filesStore.clearPresetRefs(id);    // les fichiers qui l'utilisaient repassent en global
+                               if (!undo) return null;
+                               return () => { undo(); filesStore.restorePresetRefs(id, refs); };
                              },
     duplicateEncodePreset:   (id: string) => prefs.duplicateEncodePreset(id),
     importEncodePreset:      (p: EncodePreset, strategy: PresetImportStrategy) => {

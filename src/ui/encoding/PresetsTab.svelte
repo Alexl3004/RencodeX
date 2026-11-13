@@ -6,7 +6,7 @@
   import { revealElement } from "#lib/searchHighlight";
   import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
-  import { ask } from "@tauri-apps/plugin-dialog";
+  import { ask, message } from "@tauri-apps/plugin-dialog";
   import {
     initialWizard, visitSteps, canCreate, canAbandon,
     type WizardContext,
@@ -179,10 +179,59 @@
     });
   const mayAbandon = (): Promise<boolean> => canAbandon(wizardActive, wiz, wizCtx, confirmAbandon);
 
-  // Fermer la fenêtre (×, Échap, menus) = abandonner : la garde est consultée AVANT la fermeture ; refus → on reste.
+  // ── Modifications non enregistrées (modification d'un préréglage) ────────
+  // Empreinte des réglages de chaque section, prise à l'ouverture du préréglage ; une section dont l'empreinte a changé
+  // est « modifiée » (point dans la navigation). Les sous-titres sont des réglages globaux, hors préréglage : non suivis.
+  type SectionPrint = Record<SectionId, string>;
+  /** JSON à clés triées : l'ordre des clés d'un objet modifié ne compte pas comme une modification. */
+  function stable(v: unknown): string {
+    return JSON.stringify(v, (_k, x) =>
+      x && typeof x === "object" && !Array.isArray(x)
+        ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]]))
+        : x,
+    );
+  }
+  function sectionPrint(): SectionPrint {
+    const c = encoder.settingsFor(null);
+    return {
+      general:   stable([nameInput.trim(), iconInput, includeNaming]),
+      video:     stable([c.videoMode, c.videoCodec, c.preserveDv, c.audioCodecRules, c.audioBitrate]),
+      quality:   stable([c.crf, c.preset, c.spatialAq, c.temporalAq, c.aqStrength, c.multipass]),
+      container: stable([includeContainer, includeMetadata, c.container, c.titleMode, c.encoderTag, c.trackTitleMode, c.chaptersMode, c.metadataMode, c.attachmentsMode]),
+      tracks:    stable([includeLangs, encoder.defaultAudioLangs, encoder.defaultSubLangs, c.defaultSubLang]),
+      audiodef:  stable([c.defaultAudioRules]),
+      subs:      "",
+    };
+  }
+  let baseline = $state<SectionPrint | null>(null);
+  let dirtySections = $derived.by(() => {
+    if (wizardActive || !baseline) return new Set<SectionId>();
+    const now = sectionPrint();
+    const b = baseline;
+    return new Set(SECTIONS.filter((x) => now[x.id] !== b[x.id]).map((x) => x.id));
+  });
+  let isDirty = $derived(dirtySections.size > 0);
+
+  /** Quitter une modification entamée : Enregistrer / Ignorer / Rester. */
+  async function mayLeaveEdit(): Promise<boolean> {
+    if (!isDirty || !editTargetId) return true;
+    const SAVE = "Enregistrer", DISCARD = "Ignorer", STAY = "Rester";
+    const r = await message(
+      canSave
+        ? `Les modifications de « ${editTarget?.label ?? trimmedName} » ne sont pas enregistrées.`
+        : "Les modifications ne sont pas enregistrées, et le nom actuel ne permet pas de les enregistrer.",
+      { title: "Modifications non enregistrées", kind: "warning", buttons: canSave ? { yes: SAVE, no: DISCARD, cancel: STAY } : { ok: DISCARD, cancel: STAY } },
+    );
+    if (canSave && (r === "Yes" || r === SAVE)) { persistChanges(); return true; }
+    if (r === "No" || r === DISCARD || (!canSave && (r === "Ok"))) { discardChanges(); return true; }
+    return false;
+  }
+  const mayLeave = (): Promise<boolean> => (wizardActive ? mayAbandon() : mayLeaveEdit());
+
+  // Fermer la fenêtre (×, Échap, menus) : la garde est consultée AVANT la fermeture ; refus → on reste.
   onMount(() => {
-    windows.registerGuard("encoding-preset-editor", mayAbandon);
-    return () => windows.unregisterGuard("encoding-preset-editor", mayAbandon);
+    windows.registerGuard("encoding-preset-editor", mayLeave);
+    return () => windows.unregisterGuard("encoding-preset-editor", mayLeave);
   });
 
   // ── Audio du préréglage (édité directement ici, synchronisé avec l'onglet Audio) ──
@@ -244,7 +293,7 @@
 
   /** Ouvre l'assistant de création à partir des réglages actuels (confirmation si un assistant entamé serait écrasé). */
   async function startNew() {
-    if (!(await mayAbandon())) return;
+    if (!(await mayLeave())) return;
     beginNew();
     void revealEditor();
   }
@@ -262,11 +311,13 @@
     includeNaming = false;
     section = "general";
     wiz = initialWizard();
+    baseline = null;
     editorOpen = true;
   }
 
   /** Charge un préréglage dans l'éditeur pour le modifier (intégré ou créé). */
-  function startEdit(p: EncodePreset) {
+  async function startEdit(p: EncodePreset) {
+    if (editTargetId !== p.id && !(await mayLeave())) return;
     beginEdit(p);
     void revealEditor();
   }
@@ -284,12 +335,18 @@
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     section = "general";
     editorOpen = true;
+    baseline = sectionPrint();
   }
 
   /** Bouton « Annuler » de la MODIFICATION (la création n'en a pas : fermer la fenêtre l'abandonne). */
-  function cancelEditor() {
-    // On revient aux valeurs enregistrées du préréglage.
+  /** Ignorer les modifications : retour aux valeurs enregistrées du préréglage. */
+  function discardChanges() {
     if (editTargetId && editTarget) encoder.applyPreset(editTargetId);
+    baseline = null;
+  }
+
+  function cancelEditor() {
+    discardChanges();
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
@@ -311,14 +368,22 @@
     editTargetId = null;
     nameInput = "";
     wiz = initialWizard();
+    baseline = null;
     windows.close("encoding-preset-editor");
   }
 
-  function saveChanges() {
+  /** Enregistre la modification (sans fermer : la garde de fermeture s'en sert aussi). */
+  function persistChanges() {
     if (!canSave || !editTargetId) return;
     encoder.renameEncodePreset(editTargetId, trimmedName);
     encoder.setEncodePresetIcon(editTargetId, iconInput);
     encoder.overwriteEncodePreset(editTargetId, currentExtraOpts());
+    baseline = null;
+  }
+
+  function saveChanges() {
+    if (!canSave || !editTargetId) return;
+    persistChanges();
     editorOpen = false;
     editTargetId = null;
     nameInput = "";
@@ -597,7 +662,8 @@
           else nextSection(); // création : Entrée = section suivante tant que « Créer » n'est pas possible
         }}
       />
-      {#if nameTaken}<span class="ped-warn" role="alert">Un préréglage porte déjà ce nom.</span>{/if}
+      {#if nameTaken}<span class="ped-warn" role="alert">Un préréglage porte déjà ce nom.</span>
+      {:else if isDirty}<span class="ped-dirty" aria-live="polite"><span class="ped-dot" aria-hidden="true"></span>Modifications non enregistrées</span>{/if}
       <span class="ped-gap"></span>
       {#if wizardActive}
         {#if sectionIndex < SECTIONS.length - 1}
@@ -629,6 +695,7 @@
             {/if}
             <span class="ped-lbl">{x.label}</span>
             {#if wizardActive && x.steps.length === 0}<span class="ped-opt">facultatif</span>{/if}
+            {#if dirtySections.has(x.id)}<span class="ped-dot" title="Modifiée, non enregistrée"></span><span class="sr-only">(modifiée)</span>{/if}
           </Button>
         {/each}
         {#if wizardActive}
@@ -693,6 +760,10 @@
   .ped-mark--done { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
   .ped-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ped-opt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  /* Modifié, non enregistré : point d'accent (navigation, en-tête). */
+  .ped-dot { flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--color-accent); }
+  .ped-dirty { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ped-dirty .ped-dot { margin-left: 0; }
   .ped-help { margin: var(--sp-4) 0 0; padding-top: var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .ped-panels { min-width: 0; min-height: 0; }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Chart, Svg, Spline } from "layerchart";
-  import { formatSize, frPct } from "#lib/utils";
+  import { formatSize, formatVariation, frPct } from "#lib/utils";
   import { Badge, SettingGroup, SettingRow } from "#components/base";
   import DashPage from "./parts/DashPage.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
@@ -114,7 +114,7 @@
             <div class="ls-divider"></div>
             <div class="ls-stat">
               <span class="ls-label">Compression</span>
-              <span class="ls-value ls-value--accent">−{frPct(lastSession.ratio_pct)}</span>
+              <span class="ls-value ls-value--accent">{formatVariation(lastSession.ratio_pct)}</span>
             </div>
             <div class="ls-divider"></div>
             <div class="ls-stat">
@@ -201,7 +201,7 @@
                   <td class="dt-muted">{shortDate(s.date)}</td>
                   <td class="dt-r">{s.files} fichier{s.files > 1 ? "s" : ""}</td>
                   <td class="dt-r dt-ok">{formatSize(s.saved_mb)}</td>
-                  <td class="dt-r dt-strong">−{frPct(s.ratio_pct)}</td>
+                  <td class="dt-r dt-strong">{formatVariation(s.ratio_pct)}</td>
                   <td class="dt-r dt-muted">{formatDuration(s.encode_secs)}</td>
                 </tr>
               {/each}

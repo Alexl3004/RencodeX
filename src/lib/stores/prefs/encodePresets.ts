@@ -188,8 +188,14 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
    * Supprime un préréglage. Un préréglage créé est retiré définitivement ; un
    * préréglage intégré est simplement masqué (récupérable via « Restaurer »).
    * S'il était actif, on garde les valeurs en mode avancé.
+   * Retourne de quoi annuler (remise à la même place, même identifiant, actif / par défaut comme avant), ou null.
    */
-  function deleteEncodePreset(id: string) {
+  function deleteEncodePreset(id: string): (() => void) | null {
+    const customIdx = s.customPresets.findIndex((p) => p.id === id);
+    const custom = customIdx >= 0 ? s.customPresets[customIdx] : null;
+    const override = s.builtinOverrides[id];
+    const wasActive = s.activePresetId === id;
+    const wasDefault = s.defaultPresetId === id;
     if (s.customPresets.some((p) => p.id === id)) {
       s.customPresets = s.customPresets.filter((p) => p.id !== id);
       saveCustomEncodePresets(s.customPresets);
@@ -203,10 +209,30 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
         saveBuiltinOverrides(s.builtinOverrides);
       }
     } else {
-      return;
+      return null;
     }
     if (s.activePresetId === id) markCustom();
     if (s.defaultPresetId === id) resetDefaultPreset();
+    return () => {
+      if (custom) {
+        if (s.customPresets.some((p) => p.id === id)) return;
+        const next = [...s.customPresets];
+        next.splice(Math.min(customIdx, next.length), 0, custom);
+        s.customPresets = next;
+        saveCustomEncodePresets(s.customPresets);
+      } else {
+        const hidden = new Set(s.hiddenBuiltinIds);
+        hidden.delete(id);
+        s.hiddenBuiltinIds = hidden;
+        saveHiddenBuiltinIds(s.hiddenBuiltinIds);
+        if (override) {
+          s.builtinOverrides = { ...s.builtinOverrides, [id]: override };
+          saveBuiltinOverrides(s.builtinOverrides);
+        }
+      }
+      if (wasActive) restoreActivePreset(id);
+      if (wasDefault) setDefaultPreset(id);
+    };
   }
 
   /** Duplique un préréglage (intégré ou créé) en un nouveau préréglage personnel indépendant. */

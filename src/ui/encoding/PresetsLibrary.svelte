@@ -13,6 +13,7 @@
   import { ArrowLeftRight, Check, Copy, Ellipsis, Pencil, Plus, Search, Star, Upload } from "@lucide/svelte";
   import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Select, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
   import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import type { EncodePreset } from "#lib/stores/types";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
@@ -60,16 +61,11 @@
     if (r.isDefault) encoder.resetDefaultPreset();
     else encoder.setDefaultPreset(r.preset.id);
   }
-  async function remove(r: LibraryRow) {
+  // Sans confirmation : la suppression se défait depuis le message « … · Annuler » (préréglage, défaut, fichiers).
+  function remove(r: LibraryRow) {
     more = null;
-    const builtin = r.origin === "builtin";
-    const ok = await ask(
-      builtin
-        ? `« ${r.preset.label} » sera masqué. Vous pourrez le retrouver avec « Réinitialiser les presets intégrés ».`
-        : `« ${r.preset.label} » sera supprimé définitivement.`,
-      { title: "Supprimer ce preset ?", kind: "warning", okLabel: "Supprimer", cancelLabel: "Annuler" },
-    );
-    if (ok) encoder.deleteEncodePreset(r.preset.id);
+    const undo = encoder.deleteEncodePreset(r.preset.id);
+    if (undo) showUndo(`« ${r.preset.label} » ${r.origin === "builtin" ? "masqué" : "supprimé"}`, undo);
   }
   async function resetBuiltins() {
     more = null;
@@ -221,7 +217,7 @@
     <MenuItem onclick={() => exportShown(shownRow.preset)}>Exporter…</MenuItem>
     <MenuItem onclick={() => toggleDefault(shownRow)}>{shownRow.isDefault ? "Ne plus utiliser par défaut" : "Définir par défaut"}</MenuItem>
     <MenuSeparator />
-    <MenuItem onclick={() => void remove(shownRow)}>{shownRow.origin === "builtin" ? "Masquer…" : "Supprimer…"}</MenuItem>
+    <MenuItem onclick={() => remove(shownRow)}>{shownRow.origin === "builtin" ? "Masquer" : "Supprimer"}</MenuItem>
     <MenuItem onclick={() => void resetBuiltins()}>Réinitialiser les presets intégrés…</MenuItem>
   </Menu>
 {/if}

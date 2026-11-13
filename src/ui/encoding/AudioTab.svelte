@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button, Field, Note, Segmented, SettingColumn, SettingGroup, SettingPage } from "#components/base";
   import AudioCodecTable from "./AudioCodecTable.svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { AudioCodec } from "#lib/stores/types";
   import {
@@ -88,6 +89,10 @@
     const re = summarySrcs.length - copy;
     return `${copy} conservé${copy > 1 ? "s" : ""} · ${re} réencodé${re > 1 ? "s" : ""}`;
   }
+  function removeProfile(id: string, label: string) {
+    const undo = encoder.deleteAudioPreset(id);
+    if (undo) showUndo(`Profil « ${label} » supprimé`, undo);
+  }
   function confirmRename() {
     if (editingId && editingLabel.trim())
       encoder.renameAudioPreset(editingId, editingLabel.trim());
@@ -158,7 +163,7 @@
               {#if !p.builtin}
                 <span class="prof-acts">
                   <Button variant="ghost" size="sm" aria-label="Renommer {p.label}" title="Renommer" onclick={() => { editingId = p.id; editingLabel = p.label; }}><Pencil class="ico-sm" /></Button>
-                  <Button variant="ghost" size="sm" class="prof-del" aria-label="Supprimer {p.label}" title="Supprimer" onclick={() => encoder.deleteAudioPreset(p.id)}><X class="ico-sm" /></Button>
+                  <Button variant="ghost" size="sm" class="btn-del" aria-label="Supprimer {p.label}" title="Supprimer" onclick={() => removeProfile(p.id, p.label)}><X class="ico-sm" /></Button>
                 </span>
               {/if}
             {/if}
@@ -213,7 +218,6 @@
   .prof-sum { font-size: var(--fs-xs); color: var(--color-subtext); }
   .prof--custom .prof-name { font-style: italic; }
   .prof-acts { flex: none; display: inline-flex; padding-right: var(--sp-2); }
-  .prof-acts :global(.btn.prof-del:hover) { color: var(--color-danger); }
   .prof :global(.prof-edit) { flex: 1 1 auto; margin: var(--sp-3); }
   .psave { display: flex; align-items: center; gap: var(--sp-3); width: 100%; }
   .psave :global(.prow-edit) { flex: 1 1 auto; }

@@ -9,6 +9,8 @@
   - Pendant le survol, `title` est mis de côté (`data-tip`) pour supprimer l'infobulle native,
     puis restauré à la sortie.
   - Masquée au clic, au scroll, à la frappe et à la sortie de l'élément.
+  - Masquée aussi si l'élément survolé disparaît du DOM (changement d'écran, ligne retirée) : aucun
+    `mouseout` n'est émis dans ce cas, d'où une vérification périodique tant qu'elle est visible.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
@@ -128,11 +130,19 @@
     hide();
   }
 
+  // L'élément survolé a été retiré du DOM sans que la souris bouge : plus rien ne masquerait l'infobulle.
+  $effect(() => {
+    if (!visible) return;
+    const id = setInterval(() => { if (current && !current.isConnected) hide(); }, 250);
+    return () => clearInterval(id);
+  });
+
   onMount(() => {
     document.addEventListener("mouseover", onOver, true);
     document.addEventListener("mousemove", onMove, true);
     document.addEventListener("mouseout", onOut, true);
     document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("click", dismiss, true);
     document.addEventListener("keydown", dismiss, true);
     document.addEventListener("scroll", dismiss, true);
     window.addEventListener("blur", hide);
@@ -141,6 +151,7 @@
       document.removeEventListener("mousemove", onMove, true);
       document.removeEventListener("mouseout", onOut, true);
       document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("click", dismiss, true);
       document.removeEventListener("keydown", dismiss, true);
       document.removeEventListener("scroll", dismiss, true);
       window.removeEventListener("blur", hide);

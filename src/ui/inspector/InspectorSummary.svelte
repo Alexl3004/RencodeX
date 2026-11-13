@@ -7,7 +7,8 @@
   ligne, infos TMDB en une ligne (type, VO, pays, fiabilité de la fiche).
   Valeurs : mêmes fonctions que la file (langues conservées, ligne technique, vérification) ; ordre et libellés :
   #lib/inspector/inspectorSummary. Multi-sélection : valeurs agrégées (« Mixte », « 3 fichiers »…).
-  Nom de sortie (fichier unique) : champ modifiable, extension fixe à côté ; Entrée ou sortie du champ = valider, Échap =
+  Nom de sortie (fichier unique) : champ sous son libellé, sur toute la largeur et sur plusieurs lignes (le nom entier
+  reste lisible), extension fixe à côté ; Entrée ou sortie du champ = valider, Échap =
   annuler. Même action que le renommage du tableau (`encoder.renameFile` : le nom manuel survit aux changements de
   réglages) ; tout ce qui affiche le nom (tableau, grille, bloc d'infos, onglet Nom de sortie, doublons) lit ce même
   `output_name`. Verrouillé pendant l'encodage du fichier et une fois terminé (`isNameLocked`). › ouvre le détail.
@@ -150,14 +151,15 @@
   function commitOut() {
     outEditing = false;
     if (!single || outLocked) return;
-    let next = outDraft.trim();
+    // Le champ est multiligne pour l'affichage : un retour à la ligne collé n'a pas sa place dans un nom de fichier.
+    let next = outDraft.replace(/\s*[\r\n]+\s*/g, " ").trim();
     // Extension retapée à la main : on la retire (elle est fixe, affichée à côté).
     if (outExt && next.toLowerCase().endsWith(outExt.toLowerCase())) next = next.slice(0, -outExt.length).trim();
     if (next && next !== single.output_name) encoder.renameFile(single.path, next);
     outDraft = single.output_name;
   }
   function onOutKey(e: KeyboardEvent) {
-    const input = e.currentTarget as HTMLInputElement;
+    const input = e.currentTarget as HTMLTextAreaElement;
     if (e.key === "Enter") { e.preventDefault(); input.blur(); }
     else if (e.key === "Escape") {
       e.preventDefault();
@@ -244,10 +246,17 @@
       {:else if r.id === "output" && single && r.tab}
         {@const tab = r.tab}
         <div class="sum-row sum-row--static sum-row--out">
-          <span class="sum-label">{r.label}</span>
+          <div class="out-head">
+            <span class="sum-label">{r.label}</span>
+            <Button variant="ghost" size="sm" class="out-more" data-summary-row={r.id} aria-label="Détails du nom de sortie" title="Détails du nom de sortie (doublons, titre TMDB)" onclick={() => onopen(tab, r.id)}>
+              <ChevronRight class="ico-sm" aria-hidden="true" />
+            </Button>
+          </div>
           <span class="out-field" class:out-field--locked={outLocked}>
             <Field
               size="sm"
+              multiline
+              rows={1}
               class="out-input"
               aria-label="Nom du fichier de sortie"
               title={outLocked ? (single.output_name ? "Nom verrouillé : fichier en cours d'encodage ou terminé" : "Disponible après l'analyse") : single.output_name + outExt}
@@ -261,9 +270,6 @@
             />
             {#if outExt}<span class="out-ext">{outExt}</span>{/if}
           </span>
-          <Button variant="ghost" size="sm" class="out-more" data-summary-row={r.id} aria-label="Détails du nom de sortie" title="Détails du nom de sortie (doublons, titre TMDB)" onclick={() => onopen(tab, r.id)}>
-            <ChevronRight class="ico-sm" aria-hidden="true" />
-          </Button>
         </div>
       {:else if r.tab}
         {@const tab = r.tab}
@@ -311,11 +317,16 @@
   .sum-value--muted { color: var(--color-subtext); }
   .sum :global(.sum-chev) { flex: none; color: var(--color-subtext2); }
   .sum-row--static :global(.sum-select) { flex: 1 1 auto; min-width: 0; }
-  /* Nom de sortie : champ + extension fixe, puis › vers le détail. */
-  .sum-row--out { padding-right: var(--sp-2); }
-  .out-field { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
-  .out-field :global(.out-input) { flex: 1 1 auto; min-width: 0; font-variant-numeric: tabular-nums; }
+  /* Nom de sortie : libellé et › sur une ligne, puis le champ sur toute la largeur ; il grandit avec le nom (plusieurs
+     lignes) pour que le nom entier reste lisible. Extension fixe alignée sur la dernière ligne. */
+  .sum-row--out { flex-direction: column; align-items: stretch; gap: var(--sp-2); padding-top: var(--sp-3); padding-bottom: var(--sp-4); }
+  .out-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+  .out-field { min-width: 0; display: flex; align-items: flex-end; gap: var(--sp-2); }
+  .out-field :global(.out-input) {
+    flex: 1 1 auto; min-width: 0; min-height: var(--ctl-h-sm); resize: none; field-sizing: content;
+    overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+  }
   .out-field--locked :global(.out-input) { color: var(--color-subtext); }
-  .out-ext { flex: none; font-size: var(--fs-sm); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .sum-row--out :global(.out-more) { flex: none; padding-inline: var(--sp-2); color: var(--color-subtext2); }
+  .out-ext { flex: none; padding-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .sum-row--out :global(.out-more) { flex: none; margin-right: calc(-1 * var(--sp-2)); padding-inline: var(--sp-2); color: var(--color-subtext2); }
 </style>

@@ -37,6 +37,9 @@ import {
   assignAnimation,
   reapplyAuto,
   dropPresetRefs,
+  presetRefsOf,
+  restorePresetRefs as restorePresetRefsPure,
+  type PresetRef,
   canSetFilePreset,
   canSetContentKind,
 } from "./presetAssign";
@@ -905,6 +908,16 @@ function createFilesStore() {
   }
 
   /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
+  /** Fichiers qui utilisent `presetId` (à garder pour annuler une suppression de préréglage). */
+  function presetRefs(presetId: string): PresetRef[] { return presetRefsOf(files, presetId); }
+  /** Annule clearPresetRefs (voir restorePresetRefs). */
+  function restorePresetRefs(presetId: string, refs: PresetRef[]): number {
+    const r = restorePresetRefsPure(files, presetId, refs);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
   function clearPresetRefs(presetId: string): number {
     const r = dropPresetRefs(files, presetId);
     files = r.files;
@@ -1475,6 +1488,8 @@ function createFilesStore() {
     setAnimation,
     reapplyAutoPresets,
     clearPresetRefs,
+    presetRefs,
+    restorePresetRefs,
     clearFileLangSel,
     setAudioOverride,
     setSubOverride,

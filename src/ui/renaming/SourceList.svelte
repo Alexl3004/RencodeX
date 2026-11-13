@@ -16,6 +16,7 @@
   // Squelette calqué sur ExclusionList (filtre, chips, erreurs, busy).
   import { invoke } from "@tauri-apps/api/core";
   import { Search, X } from "@lucide/svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
 
   // État partagé avec GroupsTab (chargé par get_sources, badge de l'onglet).
   let { data = $bindable() }: { data: Sources } = $props();
@@ -65,11 +66,16 @@
     if (await run("set_source_aliases", { label, aliases: next })) aliasDraft[label] = "";
   }
 
-  const removeAlias = (label: string, alias: string, custom?: SourceDef) =>
-    run("set_source_aliases", {
-      label,
-      aliases: userAliases(label, custom).filter((a) => a !== alias),
-    });
+  async function removeAlias(label: string, alias: string, custom?: SourceDef) {
+    const before = [...userAliases(label, custom)];
+    if (await run("set_source_aliases", { label, aliases: before.filter((a) => a !== alias) }))
+      showUndo(`Alias « ${alias} » retiré de ${label}`, () => void run("set_source_aliases", { label, aliases: before }));
+  }
+  async function removeSource(c: SourceDef) {
+    const aliases = [...c.aliases];
+    if (await run("remove_custom_source", { label: c.label }))
+      showUndo(`Source « ${c.label} » supprimée`, () => void run("add_custom_source", { label: c.label, aliases }));
+  }
 </script>
 
 <!-- Filtre en tête (il agit sur les deux listes), puis deux colonnes : ajout et sources personnalisées à gauche, sources
@@ -119,11 +125,11 @@
         <div class="item">
           <div class="item-head">
             <strong class="item-label font-mono">{c.label}</strong>
-            <Button variant="secondary" size="sm" onclick={() => run("remove_custom_source", { label: c.label })} disabled={busy}>Supprimer</Button>
+            <Button variant="secondary" size="sm" class="btn-del" onclick={() => removeSource(c)} disabled={busy}>Supprimer</Button>
           </div>
           <div class="chips">
             {#each c.aliases as a (a)}
-              <span class="chip chip--custom font-mono">{a}<button type="button" class="chip-remove" aria-label="Retirer {a}" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></button></span>
+              <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></Button></span>
             {/each}
           </div>
           <Field
@@ -164,7 +170,7 @@
         <div class="chips">
           {#each b.aliases as a (a)}<span class="chip font-mono">{a}</span>{/each}
           {#each userAliases(b.label) as a (a)}
-            <span class="chip chip--custom font-mono">{a}<button type="button" class="chip-remove" aria-label="Retirer {a}" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></button></span>
+            <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></Button></span>
           {/each}
         </div>
         <Field
@@ -232,18 +238,4 @@
     font-size: var(--fs-xs);
   }
   .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
-  .chip-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border-radius: var(--r-ctl);
-    border: none;
-    background: transparent;
-    color: var(--color-subtext);
-  }
-  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: var(--hover-veil); }
-  .chip-remove:disabled { opacity: 0.4; cursor: default; }
 </style>

@@ -7,6 +7,7 @@
    * + transmis au backend).
    */
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
   import {
     computeLangTag,
     collapseByLang,
@@ -14,7 +15,7 @@
     normalizeAliasKey,
   } from "#lib/stores/files/langTags";
   import type { LangTagMapping, LangTagWhen } from "#lib/stores/types";
-  import { GripVertical, Trash2, Plus, RotateCcw, ChevronDown, ChevronUp, Headphones, MessageSquare } from "@lucide/svelte";
+  import { GripVertical, Trash2, X, Plus, RotateCcw, ChevronDown, ChevronUp, Headphones, MessageSquare } from "@lucide/svelte";
 
   const LANGS = [
     "fre",
@@ -73,8 +74,16 @@
     });
   }
   function remove(i: number) {
+    const removed = cloneMapping(mapping).rules[i];
+    if (!removed) return;
     commit((m) => {
       m.rules.splice(i, 1);
+    });
+    showUndo(`Règle « ${removed.tag || "sans tag"} » supprimée`, () => {
+      const m = cloneMapping(prefs.langTagMapping);
+      if (m.rules.some((r) => r.id === removed.id)) return;
+      m.rules.splice(Math.min(i, m.rules.length), 0, removed);
+      prefs.setLangTagMapping(m);
     });
   }
   function move(from: number, to: number) {
@@ -123,8 +132,16 @@
     newAlias.key = "";
   }
   function removeAlias(key: string) {
+    const removed = cloneMapping(mapping).aliases[key];
+    if (!removed) return;
     commit((m) => {
       delete m.aliases[key];
+    });
+    showUndo(`Alias « ${key} » supprimé`, () => {
+      const m = cloneMapping(prefs.langTagMapping);
+      if (m.aliases[key]) return;
+      m.aliases[key] = removed;
+      prefs.setLangTagMapping(m);
     });
   }
 
@@ -169,7 +186,7 @@
             <Select size="sm" bind:value={a.lang} aria-label="Langue" options={LANG_OPTIONS} />
             <Select size="sm" bind:value={a.region} aria-label="Région" options={[NONE, ...REGION_OPTIONS]} />
             {#if pvAudio.length > 1}
-              <Button variant="ghost" size="sm" onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))} aria-label="Retirer la piste">
+              <Button variant="ghost" size="sm" class="btn-del" onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))} aria-label="Retirer la piste">
                 <Trash2 class="ico-sm" />
               </Button>
             {/if}
@@ -297,7 +314,7 @@
             <span class="c-act">
               <Button variant="ghost" size="sm" disabled={i === 0} onclick={() => move(i, i - 1)} aria-label="Monter la règle" title="Monter"><ChevronUp class="ico-sm" /></Button>
               <Button variant="ghost" size="sm" disabled={i === mapping.rules.length - 1} onclick={() => move(i, i + 1)} aria-label="Descendre la règle" title="Descendre"><ChevronDown class="ico-sm" /></Button>
-              <Button variant="ghost" size="sm" onclick={() => remove(i)} aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="ico-sm" /></Button>
+              <Button variant="ghost" size="sm" class="btn-del" onclick={() => remove(i)} aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="ico-sm" /></Button>
             </span>
           </li>
         {/each}
@@ -329,7 +346,7 @@
           <span class="alias">
             <code>{key}</code>
             <Badge tone="muted">{a.lang.toUpperCase()}{a.region ? ` · ${a.region}` : ""}</Badge>
-            <button type="button" class="alias-x" onclick={() => removeAlias(key)} aria-label={`Supprimer l'alias ${key}`}>×</button>
+            <Button variant="ghost" class="btn-chip-x btn-del" onclick={() => removeAlias(key)} aria-label={`Supprimer l'alias ${key}`} title="Supprimer"><X class="ico-sm" /></Button>
           </span>
         {/each}
       </div>
@@ -438,18 +455,5 @@
     border: 1px solid var(--color-border2);
     font-size: var(--fs-xs);
   }
-  .alias-x {
-    width: 18px;
-    height: 18px;
-    line-height: 16px;
-    padding: 0;
-    text-align: center;
-    border-radius: var(--r-ctl);
-    border: none;
-    background: transparent;
-    color: var(--color-subtext);
-    font-size: var(--fs-md);
-  }
-  .alias-x:hover { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 10%, transparent); }
   .alias-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 </style>

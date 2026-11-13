@@ -173,12 +173,18 @@
     presetIconByKey(encoder.allEncodePresets().find((x) => x.id === encoder.activePresetId)?.icon),
   );
   let PresetIcon = $derived(activePresetIcon?.component ?? Zap);
-  let presetVal = $derived(
-    // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
-    (encoder.assignMode !== "none"
+  // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
+  let presetBase = $derived(
+    encoder.assignMode !== "none"
       ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
-      : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé")) +
-      (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage propre` : ""),
+      : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé"),
+  );
+  // Libellé complet (infobulle, lecteur d'écran) ; le bouton affiche la version courte, qui tient dans la barre.
+  let presetVal = $derived(
+    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage propre` : ""),
+  );
+  let presetShort = $derived(
+    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} propre${ownPresetCount > 1 ? "s" : ""}` : ""),
   );
   // Détail complet dans l'infobulle (vidéo / audio / conteneur dépendent du preset de CHAQUE fichier en mode auto).
   let settingsLines = $derived([
@@ -500,7 +506,7 @@
         aria-label="Préréglage : {settingsLines.join(', ')}. Choisir un autre préréglage"
       >
         <PresetIcon class="ico-sm" aria-hidden="true" />
-        <span class="preset-val">{presetVal}</span>
+        <span class="preset-val">{presetShort}</span>
       </Button>
     {:else if mode === "extracting"}
       <Button
