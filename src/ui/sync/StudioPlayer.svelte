@@ -32,7 +32,7 @@
     host, video, path, resumeMs = null, durationMs = 0, fps = 0,
     overlay = null, display = DISPLAY_DEFAULTS, startAtMs = null, audioDelayMs = null, badge = "",
     before = null, after = null, selected = null, onpick, markers = [], onretime,
-    loop = $bindable(null),
+    loop = $bindable(null), controls,
   }: {
     host: PlayerHost;
     video: VideoStore;
@@ -56,6 +56,8 @@
     onretime?: (index: number, startMs: number, endMs: number) => void;
     markers?: readonly { ms: number; label: string }[];
     loop?: { startMs: number; endMs: number } | null;
+    /** Barre de calage (décalage, méthodes), entre la lecture et la frise : toujours visible sous la vidéo. */
+    controls?: import("svelte").Snippet;
   } = $props();
 
   let el = $state<HTMLVideoElement | null>(null);
@@ -319,6 +321,8 @@
       {#if muted}<VolumeX class="ico" aria-hidden="true" />{:else}<Volume2 class="ico" aria-hidden="true" />{/if}
     </Button>
   </div>
+
+  {#if controls}{@render controls()}{/if}
 
   <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} />
 </div>

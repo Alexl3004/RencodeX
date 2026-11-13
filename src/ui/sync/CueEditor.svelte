@@ -7,11 +7,16 @@
 -->
 <script lang="ts">
   import { Button, Field, Note, Select } from "#components/base";
-  import { Merge, Plus, Redo2, Scissors, Trash2, Undo2 } from "@lucide/svelte";
+  import { Merge, Plus, Redo2, Scissors, Trash2, Undo2, X } from "@lucide/svelte";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { formatTimestamp, parseTimeInput } from "#lib/subtitles/syncModel";
 
-  let { sync }: { sync: SyncStore } = $props();
+  let { sync, inline = false, onclose }: {
+    sync: SyncStore;
+    /** Ouvert sous sa ligne dans la liste (CueList) : ni en-tête, ni « Nouvelle ici », ni aide ; un bouton Fermer. */
+    inline?: boolean;
+    onclose?: () => void;
+  } = $props();
 
   const i = $derived(sync.selectedCueIndex);
   const cue = $derived(i !== null ? (sync.currentTrack.cues[i] ?? null) : null);
@@ -60,13 +65,15 @@
   };
 </script>
 
-<div class="ce">
+<div class="ce" class:ce--inline={inline}>
+  {#if !inline}
   <div class="ce-head">
     <span class="ce-title">{cue && i !== null ? `Réplique ${i + 1} / ${count}` : "Aucune réplique sélectionnée"}</span>
     <span class="ce-gap"></span>
     <Button size="sm" variant="ghost" aria-label="Annuler la modification" title="Annuler (Ctrl+Z)" disabled={!sync.canUndo} onclick={() => { sync.undo(); message = null; }}><Undo2 class="ico" aria-hidden="true" /></Button>
     <Button size="sm" variant="ghost" aria-label="Rétablir la modification" title="Rétablir (Ctrl+Y)" disabled={!sync.canRedo} onclick={() => { sync.redo(); message = null; }}><Redo2 class="ico" aria-hidden="true" /></Button>
   </div>
+  {/if}
 
   {#if cue && i !== null}
     <Field
@@ -97,24 +104,26 @@
   {/if}
 
   <div class="ce-actions">
-    <Button size="sm" variant="secondary" onclick={() => run(() => sync.insertCueAtPlayhead())} title="Nouvelle réplique de 2 s à la position de lecture"><Plus class="ico" aria-hidden="true" />Nouvelle ici</Button>
+    {#if !inline}<Button size="sm" variant="secondary" onclick={() => run(() => sync.insertCueAtPlayhead())} title="Nouvelle réplique de 2 s à la position de lecture"><Plus class="ico" aria-hidden="true" />Nouvelle ici</Button>{/if}
     <Button size="sm" variant="secondary" disabled={!cue} onclick={() => run(() => sync.splitSelectedAtPlayhead())} title="Couper la réplique à la position de lecture"><Scissors class="ico" aria-hidden="true" />Couper ici</Button>
     <Button size="sm" variant="secondary" disabled={!cue || i === count - 1} onclick={() => run(() => sync.mergeSelectedWithNext())} title="Réunir avec la réplique suivante"><Merge class="ico" aria-hidden="true" />Fusionner</Button>
     <Button size="sm" variant="ghost" disabled={!cue} onclick={() => run(() => sync.deleteSelected())} title="Supprimer la réplique"><Trash2 class="ico" aria-hidden="true" />Supprimer</Button>
+    {#if inline && onclose}<span class="ce-gap"></span><Button size="sm" variant="ghost" aria-label="Fermer l'édition" title="Fermer (Échap)" onclick={onclose}><X class="ico" aria-hidden="true" /></Button>{/if}
   </div>
 
   {#if message}<Note tone="warn">{message}</Note>{/if}
-  {#if sync.edited}
+  {#if sync.edited && !inline}
     <div class="ce-edited">
       <span>Répliques modifiées.</span>
       <Button size="sm" variant="ghost" onclick={() => { sync.discardEdits(); message = null; }} title="Revenir aux répliques du fichier (annulable)">Revenir au fichier</Button>
     </div>
   {/if}
-  <p class="ce-help">Les modifications portent sur les répliques ; le décalage et l'échelle s'appliquent par-dessus. Bords de la réplique sélectionnée : à tirer sur la frise.</p>
+  {#if !inline}<p class="ce-help">Les modifications portent sur les répliques ; le décalage et l'échelle s'appliquent par-dessus. Bords de la réplique sélectionnée : à tirer sur la frise.</p>{/if}
 </div>
 
 <style>
   .ce { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .ce--inline { padding: var(--sp-3) var(--sp-4) var(--sp-4); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border); box-shadow: var(--sh-row-bar-strong); }
   .ce-head { display: flex; align-items: center; gap: var(--sp-2); }
   .ce-title { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .ce-gap { flex: 1 1 auto; }

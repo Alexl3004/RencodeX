@@ -3,12 +3,12 @@
   ajouté (`externalPath`). Affiché EN PLACE dans la colonne centrale (SyncShell, direction Studio).
   - Décalage seul (cas courant) : interne → corrections de pistes (`sub_delay_ms`) ; externe → `offset_ms`
     (`updateExternalSubOffset`). Le Rust l'applique à l'encodage par `-itsoffset`. « Appliquer » l'écrit.
-  - Méthodes (SubtitleTools) : caler sur une réplique (décalage), deux points et cadence (échelle).
+  - Méthodes (SubtitleMethods, sous la vidéo) : caler sur une réplique (décalage), deux points et cadence (échelle).
   - Échelle ≠ 1 : `-itsoffset` ne sait pas étirer une piste. « Créer un sous-titre externe calé » enregistre le SRT corrigé
     (`saveToDisk`, comme pour un sous-titre téléchargé) et l'ajoute au fichier comme sous-titre externe
     (`addExternalSub`) ; un externe calé ainsi REMPLACE l'ancien. Pour une piste interne, l'originale reste cochée :
     à décocher dans Pistes.
-  - Édition des répliques (CueEditor, frise, CleanupTools) : texte, temps, ajout, coupe, fusion, suppression, nettoyage.
+  - Édition des répliques (liste des répliques, frise, nettoyage) : texte, temps, ajout, coupe, fusion, suppression, nettoyage.
     Des répliques modifiées ne peuvent pas passer par `-itsoffset` : même chemin que l'échelle (sous-titre externe).
     Le brouillon d'édition est conservé si l'on quitte le calage sans annuler (`setSubtitleEdits`).
   - Aperçu : interne extrait en SRT (`extract_embedded_subtitle`, cache disque), externe lu tel quel ; texte en surimpression,
@@ -17,9 +17,9 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Note } from "#components/base";
+  import { Button, Flyout, Note } from "#components/base";
   import Loader from "#components/Loader.svelte";
-  import { Captions } from "@lucide/svelte";
+  import { Captions, ChevronDown } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
@@ -38,17 +38,11 @@
   import { defaultSubTitle } from "#lib/stores/files/externalSub";
   import type { AppFile } from "#lib/stores/types";
   import SyncShell from "./SyncShell.svelte";
-  import SyncSection from "./SyncSection.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
-  import DelayControl from "./DelayControl.svelte";
-  import SubtitleTools from "./SubtitleTools.svelte";
+  import DelayBar from "./DelayBar.svelte";
+  import SubtitleMethods from "./SubtitleMethods.svelte";
   import SubtitleFileForm from "./SubtitleFileForm.svelte";
-  import CueBrowser from "./CueBrowser.svelte";
-  import CueEditor from "./CueEditor.svelte";
-  import CleanupTools from "./CleanupTools.svelte";
-  import StyleEditor from "./StyleEditor.svelte";
-  import PreviewDisplay from "./PreviewDisplay.svelte";
-  import SyncShortcuts from "./SyncShortcuts.svelte";
+  import CueList from "./CueList.svelte";
 
   interface Props {
     file: AppFile;
@@ -156,6 +150,7 @@
   });
   const outputDir = $derived((settingsConfig.form.default_output_dir ?? "").trim());
   let converting = $state(false);
+  let createOpen = $state(false);
 
   async function pickDir(): Promise<boolean> {
     try {
@@ -264,11 +259,18 @@
   const firstCueMs = $derived(sync.originalTrack.cues[0]?.startMs ?? 0);
 </script>
 
-<SyncShell title="Caler le sous-titre" {file} {trackKey} icon={Captions} class="sub-delay-view" {onclose}>
+<SyncShell title="Caler le sous-titre" {file} {trackKey} icon={Captions} class="sub-delay-view" help={SHORTCUT_IDS} {onclose}>
   {#snippet actions()}
     <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
     {#if needsFile}
-      <Button size="sm" variant="primary" busy={converting} onclick={() => void convert()} title="Enregistrer le sous-titre corrigé et l'ajouter au fichier comme sous-titre externe (Ctrl+Entrée)">Créer un sous-titre externe</Button>
+      <Flyout label="Créer un sous-titre externe" bind:open={createOpen} variant="primary" placement="bottom-end" width={380} title="Vérifier la langue, le titre et la destination du sous-titre corrigé (Ctrl+Entrée le crée directement)">
+        {#snippet trigger()}Créer un sous-titre externe<ChevronDown class="ico" aria-hidden="true" />{/snippet}
+        <Note tone="info">{edited ? "Des répliques modifiées" : "Une échelle"} ne peu{edited ? "vent" : "t"} pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : le sous-titre corrigé est enregistré puis ajouté au fichier{isExternal ? " à la place de l'ancien" : " (décochez ensuite la piste d'origine dans Pistes)"}.</Note>
+        <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
+        <div class="add-foot">
+          <Button size="sm" variant="primary" busy={converting} onclick={() => { createOpen = false; void convert(); }} title="Enregistrer le sous-titre corrigé et l'ajouter au fichier (Ctrl+Entrée)">Créer et ajouter</Button>
+        </div>
+      </Flyout>
     {:else}
       <Button size="sm" variant="primary" disabled={!target || !dirty} onclick={apply} title="Écrire le décalage (Ctrl+Entrée)">Appliquer</Button>
     {/if}
@@ -293,53 +295,37 @@
       selected={sync.selectedCueIndex}
       onpick={(i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); }}
       onretime={textReady ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined}
+      controls={delayBar}
     />
   {/if}
 
-  {#snippet panel()}
+  {#snippet side()}
     {#if extracting}
       <p class="state" role="status"><Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} /> Lecture du sous-titre…</p>
-    {/if}
-    <SyncSection title="Décalage" aside={dirty ? "Modifié" : ""}>
-      <DelayControl kind="subtitle" delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay} />
-    </SyncSection>
-    {#if previewError}
-      <SyncSection title="Calage">
-        <Note tone="warn">{previewError} Le décalage reste réglable (valeur numérique) et sera appliqué à l'encodage.</Note>
-      </SyncSection>
+    {:else if previewError}
+      <div class="state"><Note tone="warn">{previewError} Le décalage reste réglable (valeur numérique, sous la vidéo) et sera appliqué à l'encodage.</Note></div>
     {:else if textReady}
-      <SyncSection title="Calage">
-        <SubtitleTools {sync} onapplied={fromTools}>
-          {#snippet scaleNote()}
-            <Note tone="info">Une échelle ne peut pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe calé » enregistre le SRT corrigé et l'ajoute au fichier{isExternal ? " à la place de l'ancien" : " (décochez ensuite la piste d'origine)"}.</Note>
-          {/snippet}
-        </SubtitleTools>
-      </SyncSection>
-      <SyncSection title="Édition" aside={edited ? "Modifié" : ""}>
-        <CueEditor {sync} />
-        {#if edited}
-          <Note tone="info">Des répliques modifiées ne peuvent pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe » enregistre le sous-titre modifié et l'ajoute au fichier{isExternal ? " à la place de l'ancien" : " (décochez ensuite la piste d'origine)"}.</Note>
-        {/if}
-      </SyncSection>
-      <SyncSection title="Style" aside={sync.styled ? "ASS" : ""}>
-        <StyleEditor {sync} mp4={encoder.container === "mp4"} />
-      </SyncSection>
-      {#if needsFile}
-        <SyncSection title="Sous-titre externe">
-          <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
-        </SyncSection>
-      {/if}
-      <SyncSection title="Répliques" aside={`${sync.currentTrack.cues.length}`}><CueBrowser {sync} /></SyncSection>
-      <SyncSection title="Nettoyage"><CleanupTools {sync} /></SyncSection>
-      <SyncSection title="Aperçu du texte"><PreviewDisplay display={sync.display} onchange={(p) => sync.setDisplay(p)} /></SyncSection>
+      <CueList {sync} mp4={encoder.container === "mp4"} />
     {/if}
-    <SyncSection title="Raccourcis"><SyncShortcuts ids={SHORTCUT_IDS} /></SyncSection>
     <p class="hint">{isExternal ? "Enregistré avec le sous-titre externe ; appliqué à l'encodage." : "Écrit dans les corrections du fichier ; appliqué à l'encodage (copie ou ré-encodage)."}</p>
   {/snippet}
 </SyncShell>
 
+{#snippet delayBar()}
+  <DelayBar kind="subtitle" delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay}>
+    {#if textReady}
+      <SubtitleMethods {sync} onapplied={fromTools}>
+        {#snippet scaleNote()}
+          <Note tone="info">Une échelle ne peut pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe » enregistre le sous-titre corrigé et l'ajoute au fichier.</Note>
+        {/snippet}
+      </SubtitleMethods>
+    {/if}
+  </DelayBar>
+{/snippet}
+
 <style>
   .gone { padding: var(--sp-6); }
+  .add-foot { display: flex; justify-content: flex-end; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
   .state { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
-  .hint { margin: 0; padding: var(--sp-4) var(--sp-5) var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .hint { flex: none; margin: 0; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext2); }
 </style>

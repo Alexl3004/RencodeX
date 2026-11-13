@@ -2,15 +2,18 @@
   SyncShell — cadre du calage affiché EN PLACE dans la colonne centrale (direction Studio) ; l'inspecteur reste visible.
     Barre de tête (hauteur des barres) : « ← File d'attente », titre, fichier, sélecteur de piste (passer d'une piste à
     l'autre sans ressortir : le brouillon de chaque piste est gardé), actions à droite (Annuler, Appliquer…).
-    Corps : scène (visionneuse, lecture, frise) à gauche, panneau de réglages à droite (sections à filets, comme
-    l'inspecteur) ; sous 760 px de large, le panneau passe sous la scène.
-  Retour à la file : bouton, ou Échap depuis le calage hors champ de saisie / menu / modale (session conservée).
+    « ? » : aide-mémoire des raccourcis de la vue (`help`), dans un volet.
+    Corps : scène (visionneuse, barre de calage, frise) à gauche, colonne de travail à droite (`side` : liste des
+    répliques, ou outils audio) ; sous 760 px de large, la colonne passe sous la scène.
+  Retour à la file : bouton, ou Échap depuis le calage hors champ de saisie / menu / volet / modale (session conservée).
   `class` est posé sur la racine : les vues s'en servent pour limiter leurs raccourcis au calage affiché.
 -->
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
-  import { ArrowLeft } from "@lucide/svelte";
-  import { Button, Select } from "#components/base";
+  import { ArrowLeft, Keyboard } from "@lucide/svelte";
+  import { Button, Flyout, Select } from "#components/base";
+  import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import SyncShortcuts from "./SyncShortcuts.svelte";
   import { isEditableTarget } from "#lib/ui/focusZones";
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -18,7 +21,7 @@
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { syncEntries } from "#lib/inspector/syncEntries";
 
-  let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, children, panel, actions }: {
+  let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, children, side, help = [], actions }: {
     title: string;
     file: AppFile;
     /** Piste calée (clé de `syncEntries`) : affiche le sélecteur de piste ; `null` = libellé fixe (`trackLabel`). */
@@ -30,8 +33,10 @@
     onclose: () => void;
     /** Scène : visionneuse, lecture, frise. */
     children: Snippet;
-    /** Panneau de réglages (sections). */
-    panel: Snippet;
+    /** Colonne de travail à droite (liste des répliques, outils audio). */
+    side: Snippet;
+    /** Raccourcis montrés par « ? » (ceux qui ont un sens dans la vue). */
+    help?: readonly ShortcutId[];
     /** Actions de la barre de tête (à droite). */
     actions?: Snippet;
   } = $props();
@@ -48,7 +53,8 @@
     if (e.key !== "Escape" || e.defaultPrevented || isEditableTarget(e.target)) return;
     const t = e.target as Node | null;
     if (t && t !== document.body && !rootEl?.contains(t)) return;
-    if (document.querySelector('[role="menu"], [aria-modal="true"], [data-surface="palette"]')) return;
+    if ((t as Element | null)?.closest?.('[data-surface="flyout"]')) return;
+    if (document.querySelector('[role="menu"], [aria-modal="true"], [data-surface="palette"], [data-surface="flyout"][data-state="open"]')) return;
     e.preventDefault();
     onclose();
   }
@@ -81,11 +87,17 @@
       <span class="sv-track-label" title={trackLabel}>{trackLabel}</span>
     {/if}
     <span class="sv-gap"></span>
+    {#if help.length > 0}
+      <Flyout label="Raccourcis du calage" variant="ghost" placement="bottom-end" width={300}>
+        {#snippet trigger()}<Keyboard class="ico" aria-hidden="true" /><span class="sv-help-q" aria-hidden="true">?</span>{/snippet}
+        <SyncShortcuts ids={help} />
+      </Flyout>
+    {/if}
     {#if actions}<div class="sv-actions">{@render actions()}</div>{/if}
   </header>
   <div class="sv-body">
     <div class="sv-stage">{@render children()}</div>
-    <aside class="sv-panel" aria-label="Réglages du calage">{@render panel()}</aside>
+    <aside class="sv-side" aria-label="Répliques et outils du calage">{@render side()}</aside>
   </div>
 </section>
 
@@ -109,15 +121,16 @@
 
   .sv-body { flex: 1 1 0; min-height: 0; display: flex; }
   .sv-stage { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  .sv-panel {
-    flex: none; width: 340px; min-height: 0; overflow-y: auto;
+  .sv-help-q { font-size: var(--fs-xs); font-weight: 600; }
+  .sv-side {
+    flex: none; width: 420px; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
     background: var(--color-layer-1); border-left: 1px solid var(--color-border);
   }
-  /* Colonne étroite : le panneau passe sous la scène, l'ensemble défile. */
+  /* Colonne étroite : la colonne passe sous la scène, l'ensemble défile. */
   @container sync (max-width: 760px) {
     .sv-body { flex-direction: column; overflow-y: auto; }
     .sv-stage { flex: none; min-height: 420px; }
-    .sv-panel { width: auto; overflow: visible; border-left: 0; border-top: 1px solid var(--color-border); }
+    .sv-side { width: auto; height: 480px; flex: none; border-left: 0; border-top: 1px solid var(--color-border); }
     .sv-file { display: none; }
   }
 </style>

@@ -20,3 +20,4 @@ export { default as Tabs } from "./Tabs.svelte";
 export { default as TabView } from "./TabView.svelte";
 export { default as Splitter } from "./Splitter.svelte";
 export { default as EmptyState } from "./EmptyState.svelte";
+export { default as Flyout } from "./Flyout.svelte";

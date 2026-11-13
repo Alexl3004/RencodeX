@@ -30,11 +30,9 @@
   import { langName } from "#lib/stores/naming";
   import type { AppFile } from "#lib/stores/types";
   import SyncShell from "./SyncShell.svelte";
-  import SyncSection from "./SyncSection.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
-  import DelayControl from "./DelayControl.svelte";
+  import DelayBar from "./DelayBar.svelte";
   import AudioTools from "./AudioTools.svelte";
-  import SyncShortcuts from "./SyncShortcuts.svelte";
 
   interface Props {
     file: AppFile;
@@ -199,7 +197,7 @@
   });
 </script>
 
-<SyncShell title="Caler l'audio" {file} trackKey={`audio:${streamIndex}`} icon={Volume2} class="audio-sync-view" {onclose}>
+<SyncShell title="Caler l'audio" {file} trackKey={`audio:${streamIndex}`} icon={Volume2} class="audio-sync-view" help={SHORTCUT_IDS} {onclose}>
   {#snippet actions()}
     <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
     <Button size="sm" variant="primary" disabled={!stream || !dirty} onclick={apply} title="Écrire le décalage dans les corrections du fichier (Ctrl+Entrée)">Appliquer</Button>
@@ -221,14 +219,12 @@
       after={refTrack?.cues ?? null}
       markers={markerList}
       bind:loop
+      controls={delayBar}
     />
   {/if}
 
-  {#snippet panel()}
-    <SyncSection title="Décalage" aside={dirty ? "Modifié" : ""}>
-      <DelayControl delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay} />
-    </SyncSection>
-    <SyncSection title="Outils">
+  {#snippet side()}
+    <div class="tools">
       <AudioTools
         delayMs={session.delayMs}
         positionMs={currentTimeMs}
@@ -241,13 +237,17 @@
         {refLoading}
         {refError}
       />
-    </SyncSection>
-    <SyncSection title="Raccourcis"><SyncShortcuts ids={SHORTCUT_IDS} /></SyncSection>
+    </div>
     <p class="hint">Écrit dans les corrections du fichier ; appliqué à l'encodage (copie ou ré-encodage).</p>
   {/snippet}
 </SyncShell>
 
+{#snippet delayBar()}
+  <DelayBar delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay} />
+{/snippet}
+
 <style>
   .gone { padding: var(--sp-6); }
-  .hint { margin: 0; padding: var(--sp-4) var(--sp-5) var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .tools { flex: 1 1 auto; padding: var(--sp-4) var(--sp-5); }
+  .hint { flex: none; margin: 0; padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext2); }
 </style>

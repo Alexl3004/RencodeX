@@ -3,7 +3,7 @@
   Affiché EN PLACE dans la colonne centrale (SyncShell, direction Studio). Logique inchangée :
   - « Ajouter au fichier » réutilise le flux existant (`filesStore.addExternalSub`) avec le SRT en cache et le décalage en
     `offset_ms` ; une échelle (deux points, cadence) n'y est pas exprimable → « Enregistrer » la prend en charge.
-  - Échelle ou répliques modifiées (CueEditor, frise, CleanupTools) : le SRT en cache ne les contient pas ; « Ajouter au
+  - Échelle ou répliques modifiées (liste des répliques, frise, nettoyage) : le SRT en cache ne les contient pas ; « Ajouter au
     fichier » enregistre d'abord le SRT corrigé (destination choisie) puis ajoute CE fichier, sans décalage.
   - « Enregistrer » écrit le SRT calé (`sync.saveToDisk`) à côté de la vidéo, dans le dossier de sortie ou un dossier choisi.
   - La vidéo (direct, sinon proxy ffmpeg progressif) se prépare dès l'ouverture, en parallèle du téléchargement du SRT.
@@ -12,9 +12,9 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Note } from "#components/base";
+  import { Button, Flyout, Note } from "#components/base";
   import Loader from "#components/Loader.svelte";
-  import { Captions } from "@lucide/svelte";
+  import { Captions, ChevronDown } from "@lucide/svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { notice } from "#lib/stores/app/notice.svelte";
@@ -31,18 +31,12 @@
   import { dropSession, getSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
   import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import SyncShell from "./SyncShell.svelte";
-  import SyncSection from "./SyncSection.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
-  import DelayControl from "./DelayControl.svelte";
-  import SubtitleTools from "./SubtitleTools.svelte";
+  import DelayBar from "./DelayBar.svelte";
+  import SubtitleMethods from "./SubtitleMethods.svelte";
   import SubtitleFileForm from "./SubtitleFileForm.svelte";
-  import CueBrowser from "./CueBrowser.svelte";
-  import CueEditor from "./CueEditor.svelte";
-  import CleanupTools from "./CleanupTools.svelte";
-  import StyleEditor from "./StyleEditor.svelte";
+  import CueList from "./CueList.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import PreviewDisplay from "./PreviewDisplay.svelte";
-  import SyncShortcuts from "./SyncShortcuts.svelte";
 
   interface Props {
     file: AppFile;
@@ -80,6 +74,7 @@
     return null;
   });
   let adding = $state(false);
+  let addOpen = $state(false);
 
   onMount(() => {
     // Session rouverte : le sous-titre est déjà chargé et calé, on ne le relit pas (un chargement interrompu reprend).
@@ -218,11 +213,19 @@
   const firstCueMs = $derived(sync.originalTrack.cues[0]?.startMs ?? 0);
 </script>
 
-<SyncShell title="Caler le sous-titre" {file} trackLabel={sourceLabel} icon={Captions} class="sub-sync-view" onclose={onclose}>
+<SyncShell title="Caler le sous-titre" {file} trackLabel={sourceLabel} icon={Captions} class="sub-sync-view" help={SHORTCUT_IDS} onclose={onclose}>
   {#snippet actions()}
     <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    <Button size="sm" variant="secondary" disabled={!ready} busy={sync.saveState.state === "saving"} onclick={() => void save()} title="Enregistrer le sous-titre calé (Ctrl+S)">Enregistrer</Button>
-    <Button size="sm" variant="primary" disabled={!canAddNow} busy={adding} onclick={() => void add()} title={addBlockedReason ?? (needsFile ? "Enregistrer le sous-titre corrigé puis l'ajouter au fichier (Ctrl+Entrée)" : "Ajouter au fichier (Ctrl+Entrée)")}>Ajouter au fichier</Button>
+    <Flyout label="Ajouter au fichier" bind:open={addOpen} variant="primary" placement="bottom-end" width={380} disabled={!ready} title={addBlockedReason ?? "Vérifier la langue, le titre et la destination, puis ajouter (Ctrl+Entrée ajoute directement)"}>
+      {#snippet trigger()}Ajouter au fichier<ChevronDown class="ico" aria-hidden="true" />{/snippet}
+      <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
+      {#if addBlockedReason}<Note tone="warn">{addBlockedReason}</Note>
+      {:else if needsFile}<Note tone="info">Échelle, répliques ou style modifiés : le sous-titre corrigé ({sync.styled ? ".ass" : ".srt"}) est d'abord enregistré à cette destination, puis ajouté.</Note>{/if}
+      <div class="add-foot">
+        <Button size="sm" variant="secondary" busy={sync.saveState.state === "saving"} onclick={() => void save()} title="Enregistrer le sous-titre calé sans l'ajouter (Ctrl+S)">Enregistrer seulement</Button>
+        <Button size="sm" variant="primary" disabled={!canAddNow} busy={adding} onclick={() => { addOpen = false; void add(); }} title={addBlockedReason ?? "Ajouter au fichier (Ctrl+Entrée)"}>Ajouter</Button>
+      </div>
+    </Flyout>
   {/snippet}
 
   <StudioPlayer
@@ -241,9 +244,10 @@
     selected={sync.selectedCueIndex}
     onpick={(i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); }}
     onretime={ready ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined}
+    controls={ready ? delayBar : undefined}
   />
 
-  {#snippet panel()}
+  {#snippet side()}
     {#if sync.status === "loading" || sync.status === "idle"}
       <p class="state" role="status"><Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} /> Chargement du sous-titre…</p>
     {:else if sync.status === "error"}
@@ -252,26 +256,18 @@
       {#if !sync.utf8}
         <div class="state"><Note tone="warn">Le fichier n'est pas en UTF-8 : FFmpeg lit les sous-titres en UTF-8, les accents risquent d'être abîmés dans la sortie.</Note></div>
       {/if}
-      <SyncSection title="Décalage" aside={sync.dirty ? "Modifié" : ""}>
-        <DelayControl kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} />
-        {#if offsetMessage}<Note tone="warn">{offsetMessage}</Note>{/if}
-      </SyncSection>
-      <SyncSection title="Calage"><SubtitleTools {sync} /></SyncSection>
-      <SyncSection title="Édition" aside={sync.edited ? "Modifié" : ""}><CueEditor {sync} /></SyncSection>
-      <SyncSection title="Style" aside={sync.styled ? "ASS" : ""}><StyleEditor {sync} mp4={encoder.container === "mp4"} /></SyncSection>
-      <SyncSection title="Ajout au fichier">
-        <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
-        {#if addBlockedReason}<Note tone="warn">{addBlockedReason}</Note>
-        {:else if needsFile}<Note tone="info">Échelle, répliques ou style modifiés : « Ajouter au fichier » enregistre d'abord le sous-titre corrigé ({sync.styled ? ".ass" : ".srt"}) à cette destination, puis l'ajoute.</Note>{/if}
-      </SyncSection>
-      <SyncSection title="Répliques" aside={`${sync.currentTrack.cues.length}`}><CueBrowser {sync} /></SyncSection>
-      <SyncSection title="Nettoyage"><CleanupTools {sync} /></SyncSection>
-      <SyncSection title="Aperçu du texte"><PreviewDisplay display={sync.display} onchange={(p) => sync.setDisplay(p)} /></SyncSection>
+      <CueList {sync} mp4={encoder.container === "mp4"} />
     {/if}
-    <SyncSection title="Raccourcis"><SyncShortcuts ids={SHORTCUT_IDS} /></SyncSection>
   {/snippet}
 </SyncShell>
 
+{#snippet delayBar()}
+  <DelayBar kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} message={offsetMessage}>
+    <SubtitleMethods {sync} />
+  </DelayBar>
+{/snippet}
+
 <style>
+  .add-foot { display: flex; justify-content: flex-end; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
   .state { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
 </style>
