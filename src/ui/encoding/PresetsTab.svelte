@@ -1,15 +1,14 @@
 <script lang="ts">
   import { tick, onMount } from "svelte";
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, TabView } from "#components/base";
-  import { PRESET_EDITOR_TABS } from "#lib/ui/windowTabs";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { REVEAL_TAB_EVENT } from "#lib/ui/tabsModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { revealElement } from "#lib/searchHighlight";
   import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import PresetWizard from "./PresetWizard.svelte";
   import {
-    initialWizard, goNext, goPrev, goTo, canCreate, canAbandon,
+    initialWizard, visitSteps, canCreate, canAbandon,
     type WizardContext,
   } from "#lib/stores/app/presetWizardModel";
   import PresetContainer from "./PresetContainer.svelte";
@@ -17,7 +16,7 @@
   import PresetSubtitles from "./PresetSubtitles.svelte";
   import PresetDefaultAudio from "./PresetDefaultAudio.svelte";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "#lib/stores/types";
-  import { Check, X } from "@lucide/svelte";
+  import { Check, ChevronRight, Plus, X } from "@lucide/svelte";
   import { PRESET_ICONS } from "#lib/stores/encoding/presetIcons";
   import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "#lib/stores/encoding/crfScale";
   import { hasMetadataSettings } from "#lib/stores/encoding/outputMetadata";
@@ -105,8 +104,21 @@
     encoder.files.some((f) => f.hdr_format?.includes("DV") || f.hdr_format?.includes("Dolby")),
   );
 
-  // Onglet courant de l'éditeur (« Général » à l'ouverture).
-  let edTab = $state("");
+  // ── Sections de l'éditeur : création ET modification sur le même écran ───
+  // Une section à la fois (pas de défilement) ; `steps` = étapes de l'assistant qu'elle couvre (création : « Créer »
+  // attend que toutes aient été vues). Les sections sans étape sont facultatives (mémorisées si leur interrupteur
+  // « Mémoriser avec ce préréglage » est activé).
+  type SectionId = "general" | "video" | "quality" | "container" | "tracks" | "audiodef" | "subs";
+  const SECTIONS: readonly { id: SectionId; label: string; steps: readonly number[] }[] = [
+    { id: "general", label: "Général", steps: [0, 5] },
+    { id: "video", label: "Vidéo & audio", steps: [1, 2] },
+    { id: "quality", label: "Qualité", steps: [3, 4] },
+    { id: "container", label: "Conteneur", steps: [] },
+    { id: "tracks", label: "Pistes", steps: [] },
+    { id: "audiodef", label: "Audio par défaut", steps: [] },
+    { id: "subs", label: "Sous-titres", steps: [] },
+  ];
+  let section = $state<SectionId>("general");
 
   // ── Options additionnelles embarquées dans le préréglage ─────────────────
   let includeContainer = $state(false);
@@ -131,9 +143,31 @@
   let wizardActive = $derived(editorOpen && editTargetId === null);
   let wizCtx = $derived<WizardContext>({ name: nameInput, nameTaken, icon: iconInput });
 
-  function wizNext() { wiz = goNext(wiz, wizCtx); }
-  function wizPrev() { wiz = goPrev(wiz); }
-  function wizGoto(i: number) { wiz = goTo(wiz, i); }
+  const sectionOf = (id: SectionId) => SECTIONS.find((x) => x.id === id) ?? SECTIONS[0];
+  const sectionSeen = (id: SectionId) => sectionOf(id).steps.every((i) => wiz.visited[i]);
+  let sectionIndex = $derived(SECTIONS.findIndex((x) => x.id === section));
+  /** Ouvre une section ; en création, celle qu'on quitte et celle qu'on ouvre sont « vues ». */
+  function openSection(id: SectionId) {
+    if (wizardActive) {
+      // « Avancé » (étape 5) est dans « Général » : vu quand on quitte « Général » (sinon un écran tout juste ouvert
+      // demanderait confirmation à la fermeture). Les autres étapes sont vues dès l'ouverture de leur section.
+      const leaving = section === "general" && id !== "general" ? [5] : [];
+      wiz = visitSteps(wiz, [...leaving, ...sectionOf(id).steps.filter((i) => i !== 5)]);
+    }
+    section = id;
+  }
+  function nextSection() {
+    const next = SECTIONS[sectionIndex + 1];
+    if (next) openSection(next.id);
+  }
+  let missingSections = $derived(wizardActive ? SECTIONS.filter((x) => x.steps.length > 0 && !sectionSeen(x.id) && x.id !== section) : []);
+  let canCreateNow = $derived(wizardActive && canSave && canCreate(visitSteps(wiz, sectionOf(section).steps), wizCtx));
+  let createReason = $derived.by(() => {
+    if (!trimmedName) return "Donnez un nom au préréglage (en haut).";
+    if (nameTaken) return "Un préréglage porte déjà ce nom.";
+    if (missingSections.length > 0) return `À parcourir avant de créer : ${missingSections.map((x) => x.label).join(", ")}.`;
+    return null;
+  });
 
   /** « Abandonner la création ? » — seule confirmation, partagée par la fermeture de la fenêtre et une nouvelle demande de création. */
   const confirmAbandon = (): Promise<boolean> =>
@@ -169,7 +203,7 @@
   // L'éditeur s'affiche sous les listes de préréglages : sans ce scroll, « Modifier » semble ne rien faire.
   let editorEl = $state<HTMLDivElement | null>(null);
 
-  /** Amène l'éditeur à l'écran (onglet « Général », 1er groupe surligné) ; focus sur « Nom » sauf saisie en cours ailleurs. */
+  /** Amène l'éditeur à l'écran (section « Général », 1er groupe surligné) ; focus sur « Nom » sauf saisie en cours ailleurs. */
   async function revealEditor() {
     await tick();
     const first = editorEl?.querySelector<HTMLElement>("section");
@@ -226,7 +260,7 @@
     includeMetadata = false;
     includeLangs = false;
     includeNaming = false;
-    edTab = "general";
+    section = "general";
     wiz = initialWizard();
     editorOpen = true;
   }
@@ -248,7 +282,7 @@
     includeMetadata = hasMetadataSettings(p);
     includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
-    edTab = "general";
+    section = "general";
     editorOpen = true;
   }
 
@@ -269,7 +303,7 @@
   function saveAsNew() {
     if (!canSave) return;
     // Création : toutes les étapes de l'assistant doivent avoir été visitées (« Enregistrer comme nouveau » en modification : non concerné).
-    if (wizardActive && !canCreate(wiz, wizCtx)) return;
+    if (wizardActive && !canCreateNow) return;
     const created = encoder.saveEncodePreset(trimmedName, currentExtraOpts());
     if (created && iconInput) encoder.setEncodePresetIcon(created.id, iconInput);
     iconInput = null;
@@ -306,41 +340,36 @@
       ? (AUDIO_PRESET_HINTS[activeAudioPresetId as string] ?? "règles personnalisées")
       : "règles personnalisées",
   );
-  // ── Onglets ──────────────────────────────────────────────────────────────
-  // Liste : ids/libellés dans WINDOW_TABS["encoding-presets"] ; éditeur : PRESET_EDITOR_TABS (« Qualité » masqué en mode copie).
-  // Les snippets sont déclarés dans le gabarit : on ne les lit que dans ce $derived (évalué au rendu), jamais à l'initialisation du script.
-  let edTabs = $derived.by(() => {
-    const content = {
-      general: edGeneral, video: edVideo, quality: edQuality, format: edFormat, metadata: edMetadata,
-      tracks: edTracks, audiorules: edAudioRules, audiostart: edAudioStart, subs: edSubs,
-    };
-    return PRESET_EDITOR_TABS.filter((t) => t.id !== "quality" || encoder.videoMode !== "copy").map((t) => ({ ...t, content: content[t.id] }));
+  // Changement de section : le focus passe au panneau (lecteurs d'écran), jamais au premier rendu.
+  let shownSection: SectionId | null = null;
+  $effect(() => {
+    const id = section;
+    const first = shownSection === null;
+    if (id === shownSection) return;
+    shownSection = id;
+    if (first) return;
+    void tick().then(() => editorEl?.querySelector<HTMLElement>(`[data-tab-panel="${id}"]`)?.focus({ preventScroll: true }));
+  });
+  // Recherche / palette : une ancre dans une section cachée ouvre cette section (même contrat que TabView).
+  $effect(() => {
+    const root = editorEl;
+    if (!root) return;
+    const panels = [...root.querySelectorAll<HTMLElement>("[data-tab-panel]")];
+    const offs = panels.map((el) => {
+      const on = () => openSection(el.dataset.tabPanel as SectionId);
+      el.addEventListener(REVEAL_TAB_EVENT, on);
+      return () => el.removeEventListener(REVEAL_TAB_EVENT, on);
+    });
+    return () => offs.forEach((off) => off());
   });
 </script>
 
-<!-- ── Vue éditeur : un onglet par thème ; la barre d'actions reste visible sous les onglets. ── -->
+<!-- ── Vue éditeur : une section par thème, toutes sur la même page (sommaire à gauche). ── -->
 {#snippet grpIdentity()}
     <SettingGroup
       title={editTarget ? `Modifier « ${editTarget.label} »` : "Nouveau préréglage"}
       description="Les changements s'appliquent tout de suite à l'encodage. Enregistrez-les pour les retrouver plus tard."
     >
-      <SettingRow title="Nom" for="preset-name" stacked>
-        <Field size="lg" invalid={nameTaken} class="w-full"
-          id="preset-name"
-          bind:value={nameInput}
-          maxlength={40}
-          placeholder="Ex : Anime 1080p, Séries légères…"
-          onkeydown={(e) => {
-            if (e.key !== "Enter") return;
-            if (editTarget) saveChanges();
-            else wizNext(); // création : Entrée = « Suivant » (jamais de création directe sans avoir visité les étapes)
-          }}
-        />
-        {#snippet below()}
-          {#if nameTaken}<Note tone="warn">Un préréglage porte déjà ce nom.</Note>{/if}
-        {/snippet}
-      </SettingRow>
-
       <!-- Icône (colonne « Préréglage » du tableau) -->
       <SettingRow title="Icône" description="Affichée dans la colonne « Préréglage » du tableau." stacked>
         <div class="icon-grid" role="radiogroup" aria-label="Icône du préréglage">
@@ -382,16 +411,6 @@
         <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
       </SettingRow>
     </SettingGroup>
-{/snippet}
-{#snippet edGeneral()}
-    {@render grpIdentity()}
-    {@render grpAdvanced()}
-    <Note>
-      Le préréglage enregistre le mode vidéo choisi ci-dessus, ainsi que les règles audio et le bitrate audio en cours (onglet Audio).
-      Les réglages « globaux » (règles par codec et extraction des sous-titres) et ceux d'un groupe dont « Mémoriser avec ce préréglage » est coupé
-      s'appliquent immédiatement et ne sont pas annulés par « Annuler ».
-    </Note>
-
 {/snippet}
 {#snippet grpVideoMode()}
     <SettingGroup title="Mode vidéo">
@@ -438,7 +457,7 @@
     </SettingGroup>
 {/snippet}
 {#snippet grpAudio()}
-    <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans l'onglet Audio.">
+    <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans la section Règles audio.">
       <SettingRow title="Traitement de l'audio" description={audioHint}>
         <Segmented options={audioSegOptions} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} label="Traitement de l'audio" />
       </SettingRow>
@@ -448,10 +467,6 @@
         </SettingRow>
             {/if}
     </SettingGroup>
-{/snippet}
-{#snippet edVideo()}
-    {@render grpVideoMode()}
-    {@render grpAudio()}
 {/snippet}
 {#snippet grpQuality()}
       <SettingGroup title="Qualité vidéo">
@@ -516,92 +531,124 @@
         </SettingRow>
       </SettingGroup>
 {/snippet}
-{#snippet edQuality()}
-      {@render grpQuality()}
-      {@render grpAq()}
-      {@render grpMultipass()}
-{/snippet}
-{#snippet edFormat()}
-    <PresetContainer bind:includeContainer bind:includeMetadata part="format" />
-{/snippet}
-{#snippet edMetadata()}
-    <PresetContainer bind:includeContainer bind:includeMetadata part="metadata" />
-{/snippet}
-{#snippet edTracks()}
+<!-- ── Contenu de chaque section (deux colonnes quand deux groupes vont ensemble). ── -->
+{#snippet sectionBody(id: SectionId)}
+  {#if id === "general"}
+    <div class="ped-cols">
+      <div class="ped-col">{@render grpIdentity()}</div>
+      <div class="ped-col">
+        {@render grpAdvanced()}
+        <Note>
+          Le préréglage enregistre le mode vidéo, les règles audio et le bitrate audio en cours (section Règles audio pour le détail).
+          Les réglages « globaux » (règles par codec, extraction des sous-titres) et ceux d'un groupe dont « Mémoriser avec ce préréglage »
+          est coupé s'appliquent immédiatement et ne sont pas annulés par « Annuler ».
+        </Note>
+      </div>
+    </div>
+  {:else if id === "video"}
+    <div class="ped-cols">
+      <div class="ped-col">{@render grpVideoMode()}</div>
+      <div class="ped-col">{@render grpAudio()}</div>
+    </div>
+  {:else if id === "quality"}
+    {#if encoder.videoMode === "copy"}
+      <Note>Mode copie : la vidéo est copiée telle quelle ; qualité (CRF), vitesse, AQ et multipass ne s'appliquent pas.</Note>
+    {:else}
+      <div class="ped-cols">
+        <div class="ped-col">{@render grpQuality()}</div>
+        <div class="ped-col">{@render grpAq()}{@render grpMultipass()}</div>
+      </div>
+    {/if}
+  {:else if id === "container"}
+    <div class="ped-cols">
+      <div class="ped-col"><PresetContainer bind:includeContainer bind:includeMetadata part="format" /></div>
+      <div class="ped-col"><PresetContainer bind:includeContainer bind:includeMetadata part="metadata" /></div>
+    </div>
+  {:else if id === "tracks"}
     <PresetTracks bind:includeLangs />
-{/snippet}
-{#snippet edAudioRules()}
-    <PresetDefaultAudio part="rules" />
-{/snippet}
-{#snippet edAudioStart()}
-    <PresetDefaultAudio part="start" />
-{/snippet}
-{#snippet edSubs()}
-    <PresetSubtitles />
-{/snippet}
-
-<!-- ── Assistant de création : une étape = un groupe de l'éditeur (mêmes snippets, même structure). ── -->
-{#snippet wizBody(i: number)}
-  {#if i === 0}
-    {@render grpIdentity()}
-  {:else if i === 1}
-    {@render grpVideoMode()}
-  {:else if i === 2}
-    {@render grpAudio()}
-  {:else if i === 3}
-    <!-- Mode copie : CRF, vitesse, AQ et multipass sont ignorés (l'éditeur classique masque l'onglet « Qualité »). L'étape reste à visiter. -->
-    {#if encoder.videoMode === "copy"}
-      <Note>Mode copie : la vidéo est copiée telle quelle, la qualité (CRF) et la vitesse ne s'appliquent pas. Passez à l'étape suivante.</Note>
-    {:else}
-      {@render grpQuality()}
-    {/if}
-  {:else if i === 4}
-    {#if encoder.videoMode === "copy"}
-      <Note>Mode copie : l'AQ et le multipass ne s'appliquent pas. Passez à l'étape suivante.</Note>
-    {:else}
-      {@render grpAq()}
-      {@render grpMultipass()}
-    {/if}
+  {:else if id === "audiodef"}
+    <div class="ped-cols">
+      <div class="ped-col"><PresetDefaultAudio part="rules" /></div>
+      <div class="ped-col"><PresetDefaultAudio part="start" /></div>
+    </div>
   {:else}
-    {@render grpAdvanced()}
-    <Note>
-      Conteneur, métadonnées, langues et pistes se mémorisent depuis l'édition du préréglage une fois créé.
-      Les réglages choisis s'appliquent tout de suite à l'encodage, même si la création est abandonnée.
-    </Note>
+    <PresetSubtitles />
   {/if}
 {/snippet}
 
-<SettingPage title="Créer / modifier un preset" description="Réglages d'encodage prêts à l'emploi : l'assistant crée un nouveau preset, l'éditeur modifie un preset existant.">
-  <div class="editor" bind:this={editorEl}>
-    {#if wizardActive}
-      <!-- Création : assistant par étapes, sans « Annuler » (fermer la fenêtre abandonne, avec confirmation). -->
-      <PresetWizard
-        wizard={wiz}
-        ctx={wizCtx}
-        onprev={wizPrev}
-        onnext={wizNext}
-        ongoto={wizGoto}
-        oncreate={saveAsNew}
-        body={wizBody}
+<!-- Création et modification : le même écran. En tête, le nom et les actions ; à gauche, les sections (en création :
+     numérotées, cochées une fois vues, les facultatives signalées) ; à droite, UNE section à la fois, sans défilement. -->
+<SettingPage title="Créer / modifier un preset" description="Réglages d'encodage prêts à l'emploi : création d'un nouveau preset ou modification d'un preset existant." fit cols={1}>
+  <div class="ped" bind:this={editorEl}>
+    <header class="ped-head">
+      <span class="ped-kind">{wizardActive ? "Nouveau préréglage" : "Modifier"}</span>
+      <Field
+        id="preset-name"
+        class="ped-name"
+        invalid={nameTaken}
+        bind:value={nameInput}
+        maxlength={40}
+        placeholder="Nom du préréglage (ex : Anime 1080p)"
+        aria-label="Nom du préréglage"
+        onkeydown={(e) => {
+          if (e.key !== "Enter") return;
+          if (!wizardActive) saveChanges();
+          else if (canCreateNow) saveAsNew();
+          else nextSection(); // création : Entrée = section suivante tant que « Créer » n'est pas possible
+        }}
       />
-    {:else}
-      <!-- Modification d'un préréglage existant : éditeur classique, inchangé. -->
-      <TabView label="Sections de l'éditeur de préréglage" tabs={edTabs} bind:active={edTab} />
-      <div class="editor-actions">
-        <Button variant="secondary" onclick={cancelEditor}>Annuler</Button>
-        <div class="spacer"></div>
-        <Button disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
-        <Button variant="primary" disabled={!canSave} onclick={saveChanges}>
-          <Check class="ico" /> Enregistrer les modifications
+      {#if nameTaken}<span class="ped-warn" role="alert">Un préréglage porte déjà ce nom.</span>{/if}
+      <span class="ped-gap"></span>
+      {#if wizardActive}
+        {#if sectionIndex < SECTIONS.length - 1}
+          <Button size="sm" variant="secondary" onclick={nextSection}>Suivant<ChevronRight class="ico" aria-hidden="true" /></Button>
+        {/if}
+        <Button size="sm" variant="primary" disabled={!canCreateNow} title={createReason ?? "Créer le préréglage"} onclick={saveAsNew}>
+          <Plus class="ico" aria-hidden="true" />Créer le préréglage
         </Button>
+      {:else}
+        <Button size="sm" variant="ghost" onclick={cancelEditor}>Annuler</Button>
+        <Button size="sm" variant="secondary" disabled={!canSave} onclick={saveAsNew}>Enregistrer comme nouveau</Button>
+        <Button size="sm" variant="primary" disabled={!canSave} onclick={saveChanges}><Check class="ico" aria-hidden="true" />Enregistrer</Button>
+      {/if}
+    </header>
+
+    <div class="ped-body">
+      <nav class="ped-nav" aria-label="Sections du préréglage">
+        {#each SECTIONS as x, i (x.id)}
+          {@const seen = wizardActive && x.steps.length > 0 && (sectionSeen(x.id) || x.id === section)}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="ped-item {section === x.id ? 'ped-item--on' : ''}"
+            aria-current={section === x.id ? "page" : undefined}
+            onclick={() => openSection(x.id)}
+          >
+            {#if wizardActive}
+              <span class="ped-mark" class:ped-mark--done={seen} aria-hidden="true">{#if seen}<Check class="ico-sm" />{:else if x.steps.length > 0}{i + 1}{/if}</span>
+            {/if}
+            <span class="ped-lbl">{x.label}</span>
+            {#if wizardActive && x.steps.length === 0}<span class="ped-opt">facultatif</span>{/if}
+          </Button>
+        {/each}
+        {#if wizardActive}
+          <p class="ped-help" aria-live="polite">{createReason ?? "Prêt : « Créer le préréglage » l'enregistre avec ces réglages."}</p>
+        {/if}
+      </nav>
+
+      <div class="ped-panels">
+        {#each SECTIONS as x (x.id)}
+          <div class="ped-panel" data-tab-panel={x.id} hidden={section !== x.id} role="group" aria-label={x.label} tabindex="-1">
+            {@render sectionBody(x.id)}
+          </div>
+        {/each}
       </div>
-    {/if}
+    </div>
   </div>
 </SettingPage>
 <style>
-  .editor { display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   /* ── Éditeur ────────────────────────────────────────────────────────────── */
-  .icon-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .icon-grid { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
   .icon-choice {
     display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-md); height: var(--ctl-h-md);
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
@@ -613,16 +660,55 @@
   .slider-row { display: flex; align-items: center; gap: var(--sp-5); width: 280px; max-width: 100%; }
   .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }
   .slider-val {
-    min-width: 52px; padding: 2px var(--sp-4); text-align: center; white-space: nowrap;
+    min-width: 52px; padding: var(--sp-1) var(--sp-4); text-align: center; white-space: nowrap;
     font-size: var(--fs-xs); color: var(--color-text);
     background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
   }
   .band { border-left: 3px solid var(--c); }
 
-  /* Toujours visible en bas de la zone qui défile, sous les onglets. */
-  .editor-actions {
-    position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-    padding: 8px 0; background: var(--color-surface); border-top: 1px solid var(--color-border);
+  /* ── Écran du préréglage : tête (nom + actions), sections à gauche, une section à droite ── */
+  .ped { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-6); container: preset-editor / inline-size; }
+  .ped-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); padding-bottom: var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .ped-kind { flex: none; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .ped-head :global(input.ped-name) { flex: 0 1 22rem; min-width: 12rem; }
+  .ped-warn { font-size: var(--fs-xs); color: var(--color-warning); }
+  .ped-gap { flex: 1 1 0; }
+  .ped-head :global(.btn) { gap: var(--sp-2); }
+
+  .ped-body { min-height: 0; display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--sp-7); }
+  .ped-nav { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .ped-nav :global(.btn.ped-item) {
+    position: relative; justify-content: flex-start; gap: var(--sp-3); width: 100%; height: var(--ctl-h-md); padding: 0 var(--sp-4);
+    font-weight: 400; color: var(--color-subtext); text-align: left;
   }
-  .editor-actions .spacer { flex: 1; }
+  .ped-nav :global(.btn.ped-item:hover) { color: var(--color-text); }
+  .ped-nav :global(.btn.ped-item--on) { color: var(--color-text); background-color: var(--pressed-veil); }
+  .ped-nav :global(.btn.ped-item--on::before) {
+    content: ""; position: absolute; left: 0; top: var(--sp-3); bottom: var(--sp-3); width: 3px; border-radius: 2px; background: var(--color-accent);
+  }
+  .ped-mark {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
+    border: 1px solid var(--color-border2); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; color: var(--color-subtext);
+  }
+  .ped-mark--done { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+  .ped-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ped-opt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .ped-help { margin: var(--sp-4) 0 0; padding-top: var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
+
+  .ped-panels { min-width: 0; min-height: 0; }
+  /* Une section tient à l'écran ; si la fenêtre est trop basse, elle seule défile (jamais la page). */
+  .ped-panel { height: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
+  .ped-panel[hidden] { display: none; }
+  .ped-panel:focus-visible { outline: none; }
+  .ped-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-7); align-items: start; }
+  .ped-col { min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
+  @container preset-editor (max-width: 900px) {
+    .ped-cols { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container preset-editor (max-width: 640px) {
+    .ped-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .ped-nav { flex-direction: row; flex-wrap: wrap; }
+    .ped-nav :global(.btn.ped-item) { width: auto; }
+    .ped-help { flex-basis: 100%; }
+  }
 </style>

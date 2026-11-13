@@ -4,6 +4,6 @@
   import VerifyTab from "#components/encoding/VerifyTab.svelte";
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
   <VerifyTab />
 </WindowBody>

@@ -4,6 +4,6 @@
   import GroupsTab from "#components/renaming/GroupsTab.svelte";
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
   <GroupsTab />
 </WindowBody>

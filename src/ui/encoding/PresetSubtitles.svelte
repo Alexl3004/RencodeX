@@ -232,9 +232,9 @@
   </SettingGroup>
 
 <style>
-  .ctl { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; }
+  .ctl { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-4) var(--sp-5); }
   .muted { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .path { display: flex; align-items: center; gap: 6px; }
+  .path { display: flex; align-items: center; gap: var(--sp-3); }
   .style-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
   @media (max-width: 1000px) { .style-edit { grid-template-columns: minmax(0, 1fr); } }
   :global(.chev--closed) { transform: rotate(-90deg); }

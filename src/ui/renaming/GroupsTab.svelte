@@ -1,8 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Note, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
+  import { Button, Note, SettingGroup, SettingPage } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import { onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
@@ -36,7 +35,7 @@
   // ── Configuration des trois listes ──────────────────────────────────────────
   // Une seule source de vérité pour les textes : le composant de liste est
   // identique pour les trois types, seuls le texte et les commandes changent.
-  // Les libellés d'onglet viennent de WINDOW_TABS ; « Sources » est rendu par SourceList.
+  // « Sources » est rendu par SourceList.
   // `note` n'est renseignée que si elle apporte plus que la règle et l'exemple
   // (tags / providers : le cas « mot entier » est déjà dit par la règle).
 
@@ -97,7 +96,15 @@
     },
   };
 
-  const TABS = WINDOW_TABS["renaming-exclusions"];
+  // ── Types (colonne de gauche) ───────────────────────────────────────────────
+  type TypeId = ListMode | "sources";
+  let active = $state<TypeId>("groups");
+  const types = $derived<{ id: TypeId; label: string; count: number }[]>([
+    { id: "groups", label: "Groupes", count: gBuiltin.length + gCustom.length },
+    { id: "tags", label: "Tags", count: tBuiltin.length + tCustom.length },
+    { id: "providers", label: "Providers", count: pBuiltin.length + pCustom.length },
+    { id: "sources", label: "Sources", count: sData.builtin.length + sData.custom.length },
+  ]);
 
   // ── Chargement ──────────────────────────────────────────────────────────────
 
@@ -152,23 +159,13 @@
   onMount(load);
 </script>
 
-<!-- Un panneau par type. Les panneaux restent montés (TabView) : le filtre de chaque liste survit au changement d'onglet. -->
-{#snippet tabGroups()}
-  <ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} />
-{/snippet}
-{#snippet tabTags()}
-  <ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} />
-{/snippet}
-{#snippet tabProviders()}
-  <ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} />
-{/snippet}
-{#snippet tabSources()}
-  <SourceList bind:data={sData} />
-{/snippet}
-
+<!-- Deux colonnes : les types à gauche (toujours visibles, avec l'action sur les fichiers chargés), la liste du type
+     choisi à droite, sur toute la hauteur. Les quatre listes restent montées : le filtre de chacune survit au changement. -->
 <SettingPage
   title="Exclusions"
-  description="Éléments retirés du titre quand un fichier est analysé. Un onglet par type : ajoutez ceux qui manquent."
+  description="Éléments retirés du titre quand un fichier est analysé. Un type à la fois : ajoutez ceux qui manquent."
+  fit
+  cols={1}
 >
   {#if loading}
     <SettingGroup title="Chargement" padded>
@@ -184,27 +181,52 @@
       <Button size="sm" onclick={load}>Réessayer</Button>
     </Note>
   {:else}
-    <TabView
-      label="Types d'exclusion"
-      tabs={[
-        { ...TABS[0], content: tabGroups },
-        { ...TABS[1], content: tabTags },
-        { ...TABS[2], content: tabProviders },
-        { ...TABS[3], content: tabSources },
-      ]}
-    />
-    <SettingGroup title="Fichiers déjà chargés">
-      <SettingRow
-        title="Appliquer aux fichiers chargés"
-        description="Les exclusions s'appliquent aux fichiers ajoutés ensuite. Relancez le nettoyage du nom des fichiers déjà en liste (les noms modifiés à la main sont conservés)."
-      >
-        <Button variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>
-          Appliquer aux fichiers chargés
-        </Button>
-        {#snippet below()}
+    <div class="ex">
+      <aside class="ex-side">
+        <nav class="ex-types" aria-label="Types d'exclusion">
+          {#each types as t (t.id)}
+            <Button variant="ghost" size="sm" class="ex-type {active === t.id ? 'ex-type--on' : ''}" aria-current={active === t.id ? "page" : undefined} onclick={() => (active = t.id)}>
+              <span class="ex-type-lbl">{t.label}</span><span class="ex-type-n">{t.count}</span>
+            </Button>
+          {/each}
+        </nav>
+        <div class="ex-apply">
+          <p class="ex-apply-txt">Les exclusions s'appliquent aux fichiers ajoutés ensuite. Pour ceux déjà en liste, relancez le nettoyage du nom (les noms modifiés à la main sont conservés).</p>
+          <Button size="sm" variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>Appliquer aux fichiers chargés</Button>
           {#if applyResult}<Note>{applyResult}</Note>{/if}
-        {/snippet}
-      </SettingRow>
-    </SettingGroup>
+        </div>
+      </aside>
+      <div class="ex-detail">
+        <div class="ex-panel" hidden={active !== "groups"}><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></div>
+        <div class="ex-panel" hidden={active !== "tags"}><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></div>
+        <div class="ex-panel" hidden={active !== "providers"}><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></div>
+        <div class="ex-panel" hidden={active !== "sources"}><SourceList bind:data={sData} /></div>
+      </div>
+    </div>
   {/if}
 </SettingPage>
+
+<style>
+  .ex { height: 100%; min-height: 0; display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--sp-7); align-items: stretch; container: exclusions / inline-size; }
+  .ex-side { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
+  .ex-types { display: flex; flex-direction: column; gap: var(--sp-1); }
+  .ex-types :global(.btn.ex-type) {
+    position: relative; justify-content: flex-start; gap: var(--sp-4); width: 100%; padding: 0 var(--sp-4);
+    font-weight: 400; color: var(--color-subtext); text-align: left;
+  }
+  .ex-types :global(.btn.ex-type:hover) { color: var(--color-text); }
+  .ex-types :global(.btn.ex-type--on) { color: var(--color-text); background-color: var(--pressed-veil); }
+  .ex-types :global(.btn.ex-type--on::before) {
+    content: ""; position: absolute; left: 0; top: var(--sp-3); bottom: var(--sp-3); width: 3px; border-radius: 2px; background: var(--color-accent);
+  }
+  .ex-type-lbl { flex: 1 1 auto; }
+  .ex-type-n { font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
+  .ex-apply { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .ex-apply-txt { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ex-detail { min-width: 0; min-height: 0; }
+  .ex-panel { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
+  .ex-panel[hidden] { display: none; }
+  @container exclusions (max-width: 640px) {
+    .ex { grid-template-columns: minmax(0, 1fr); height: auto; }
+  }
+</style>

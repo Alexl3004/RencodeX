@@ -87,6 +87,17 @@ function visit(s: WizardState, index: number): WizardState {
   return { step: index, visited: s.visited.map((v, i) => v || i === index) };
 }
 
+/**
+ * Écran unique création / modification : ouvrir une section de l'éditeur marque comme vues les étapes qu'elle couvre
+ * (navigation libre, sans « sauter » une étape requise : « Créer » attend toujours que toutes aient été vues).
+ * Indices hors bornes ignorés ; rien de nouveau → même objet.
+ */
+export function visitSteps(s: WizardState, indices: readonly number[]): WizardState {
+  const valid = indices.filter((i) => Number.isInteger(i) && i >= 0 && i <= WIZARD_LAST);
+  if (valid.every((i) => s.visited[i])) return s;
+  return { ...s, visited: s.visited.map((v, i) => v || valid.includes(i)) };
+}
+
 /** Étapes jamais atteintes. */
 export const unvisitedSteps = (s: WizardState): number[] =>
   WIZARD_STEPS.flatMap((_, i) => (s.visited[i] ? [] : [i]));

@@ -78,5 +78,5 @@
   .act .muted { color: var(--color-subtext2); }
   .act td.off { opacity: .5; }
   .act .foot td { height: 28px; padding: 0 var(--sp-5); }
-  .dot { display: inline-block; width: 5px; height: 5px; margin-right: 6px; border-radius: 50%; background: var(--color-accent); vertical-align: middle; }
+  .dot { display: inline-block; width: 5px; height: 5px; margin-right: var(--sp-3); border-radius: 50%; background: var(--color-accent); vertical-align: middle; }
 </style>

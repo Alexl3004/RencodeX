@@ -11,10 +11,15 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { header, footer, dense = false, children }: { header?: Snippet; footer?: Snippet; dense?: boolean; children?: Snippet } = $props();
+  let { header, footer, dense = false, fit = false, children }: {
+    header?: Snippet; footer?: Snippet; dense?: boolean;
+    /** Section « desktop » : pas de défilement de page (la SettingPage `fit` occupe toute la hauteur). */
+    fit?: boolean;
+    children?: Snippet;
+  } = $props();
 </script>
 
-<div class="win" class:win--dense={dense}>
+<div class="win" class:win--dense={dense} class:win--fit={fit}>
   {#if header}{@render header()}{/if}
   <div class="win-scroll" data-anchor-root>
     {@render children?.()}
@@ -32,15 +37,12 @@
     overflow: hidden;
     background: var(--color-layer-0);  /* même plan que l'espace qui l'accueille (direction Studio) */
   }
-  /* Densité « dense » (lot 2) : opt-in par fenêtre, jamais global. Lignes 40→32 px, marges entre groupes 16→10 px,
-     padding de page 12/16→8/12 px, espace titre de groupe ↔ carte 8→4 px. Les autres fenêtres gardent la densité de app.css. */
+  /* Densité « dense » : opt-in par section, jamais global. Lignes 40→32 px, marges entre groupes resserrées,
+     espace titre de groupe ↔ carte 8→4 px. Les listes ne sont plus plafonnées : la section défile en place. */
   .win--dense {
     --win-pad-page: 16px 24px 24px;  /* dans un espace : un peu moins que la page normale, jamais collé aux bords */
     --win-gap: 16px;
     --sr-min-h: 32px;
-    --win-list-max: 180px;  /* listes de chips bornées (Exclusions) : 280 → 180 px */
-    --win-rules-max: 220px; /* liste de règles audio par défaut : 340 → 220 px */
-    --win-rows-max: 260px;  /* listes de lignes bornées (Sources, cartes de préréglages) : 420 → 260 px */
   }
   .win--dense :global(.sg) { gap: var(--sp-2); }
   .win--dense :global(.setting-row) { padding-block: var(--sp-2); }
@@ -48,6 +50,13 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    container: win / inline-size;
+  }
+  .win--fit .win-scroll { overflow: hidden; display: flex; flex-direction: column; }
+  .win--fit .win-scroll > :global(*) { flex: 1 1 0; min-height: 0; }
+  /* Colonne trop étroite pour les colonnes côte à côte : elles s'empilent et la section défile (repli). */
+  @container win (max-width: 760px) {
+    .win--fit .win-scroll { overflow-y: auto; display: block; }
   }
   .win-footer {
     flex-shrink: 0;

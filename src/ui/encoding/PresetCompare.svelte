@@ -87,23 +87,23 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    margin-top: 16px;
-    padding: 14px 16px;
+    margin-top: var(--sp-6);
+    padding: var(--sp-5) var(--sp-6);
     background: var(--color-layer-2);
     border: 1px solid var(--color-border);
     border-radius: var(--r-card);
   }
-  .cmp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .cmp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-4); }
   .cmp-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-  .cmp-pick { display: flex; align-items: center; gap: 8px; }
+  .cmp-pick { display: flex; align-items: center; gap: var(--sp-4); }
 
-  .cmp-bar { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
+  .cmp-bar { display: flex; align-items: center; justify-content: space-between; margin: var(--sp-5) 0 var(--sp-3); }
   .cmp-count { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .cmp-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .cmp-check { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .cmp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-xs); }
   .cmp-table th, .cmp-table td {
-    padding: 7px 8px; text-align: left; vertical-align: top;
+    padding: var(--sp-4) var(--sp-4); text-align: left; vertical-align: top;
     border-top: 1px solid var(--color-border); overflow-wrap: anywhere;
   }
   .cmp-table thead th { border-top: none; color: var(--color-text); font-weight: 600; }
@@ -112,14 +112,14 @@
   .cmp-diff td { color: var(--color-text); background: var(--color-muted); }
   .cmp-diff th { color: var(--color-text); }
 
-  .cmp-bar { flex-wrap: wrap; gap: 6px 12px; }
+  .cmp-bar { flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
 
   /* ── Étroit : on garde A et B côte à côte, on compacte ─────────────────── */
   @container (max-width: 520px) {
-    .cmp { padding: 12px; }
-    .cmp-pick { gap: 6px; }
+    .cmp { padding: var(--sp-5); }
+    .cmp-pick { gap: var(--sp-3); }
     .cmp-table { font-size: var(--fs-xs); }
-    .cmp-table th, .cmp-table td { padding: 6px 5px; }
+    .cmp-table th, .cmp-table td { padding: var(--sp-3) var(--sp-2); }
     .cmp-table tbody th { width: 24%; }
   }
 
@@ -145,5 +145,5 @@
     .cmp-diff th { background: var(--color-muted); }
   }
 
-  .cmp-empty { margin: 12px 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .cmp-empty { margin: var(--sp-5) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

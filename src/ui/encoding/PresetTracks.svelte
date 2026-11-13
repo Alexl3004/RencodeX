@@ -22,7 +22,7 @@
 </script>
 
 <!-- Pistes du préréglage (ex-onglet Encodage › Pistes) : langues conservées, sous-titres par défaut. L'audio par défaut a
-     ses deux onglets (PresetDefaultAudio, rendu par PresetsTab).
+     ses deux sections (PresetDefaultAudio, rendu par PresetsTab).
      Ces réglages sont globaux ; « Mémoriser avec ce préréglage » les embarque dans le préréglage
      (EncodePreset.defaultAudioLangs / defaultSubLangs / defaultSubLang / defaultAudioRules). -->
 <SettingGroup

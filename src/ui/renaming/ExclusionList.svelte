@@ -130,11 +130,13 @@
   }
 </script>
 
-<!-- Fragment de groupes : à poser dans un <SettingPage>.
-     « Ajouter » porte aussi l'explication (règle en description, exemple avant / après en ligne). -->
+<!-- Deux colonnes sur toute la hauteur : « Ajouter » (règle + exemple) et vos éléments à gauche, la liste intégrée à
+     droite (seule sa grille de puces défile si elle dépasse). -->
+<div class="el">
+<div class="el-col">
 <SettingGroup
   title="Ajouter un {config.singular}"
-  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite (bouton « Appliquer aux fichiers chargés » en bas de la fenêtre)."
+  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite (« Appliquer aux fichiers chargés », dans la colonne de gauche)."
   padded
 >
   <div class="add">
@@ -171,6 +173,7 @@
 </SettingGroup>
 
 <SettingGroup
+  fill
   title="Vos {config.plural}"
   description={custom.length === 0 ? undefined : `${custom.length} ajouté${custom.length > 1 ? "s" : ""}`}
   padded
@@ -198,7 +201,10 @@
   {/if}
 </SettingGroup>
 
+</div>
+<div class="el-col">
 <SettingGroup
+  fill
   title="{cap(config.plural)} intégrés"
   description={toggleable
     ? `${activeCount}/${uniqueBuiltin.length} retirés du titre. Cliquez sur un élément pour le basculer.`
@@ -274,15 +280,20 @@
     {/if}
   </div>
 </SettingGroup>
+</div>
+</div>
 
 <style>
+  .el { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-7); }
+  .el-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); }
+  @container win (max-width: 1000px) { .el { grid-template-columns: minmax(0, 1fr); height: auto; } }
   code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* ── Exemple avant / après (dans « Ajouter ») ──────────────────────────── */
   .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
   .ex-label { font-size: var(--fs-xs); color: var(--color-subtext); }
   .ex {
-    padding: 2px var(--sp-4);
+    padding: var(--sp-1) var(--sp-4);
     border-radius: var(--r-ctl);
     background: var(--color-field);
     border: 1px solid var(--color-border2);
@@ -304,7 +315,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-3);
-    padding: 2px 10px;
+    padding: var(--sp-1) var(--sp-4);
     border-radius: var(--r-ctl);
     border: 1px solid var(--color-border2);
     background: var(--color-field);
@@ -312,7 +323,7 @@
     font-size: var(--fs-xs);
     user-select: text;
   }
-  .chip--custom { padding: 2px 4px 2px 10px; color: var(--color-text); background: var(--color-muted); }
+  .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
   .chip-remove {
     display: inline-flex;
     align-items: center;
@@ -339,7 +350,7 @@
   .legend-item { display: inline-flex; align-items: center; gap: var(--sp-4); }
 
   /* ── Liste intégrée ────────────────────────────────────────────────────── */
-  .builtin { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .builtin { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
   .search-wrap { position: relative; }
   .search-wrap :global(.ctl-input) { padding-left: 30px; }
   :global(.search-icon) {
@@ -350,9 +361,10 @@
     color: var(--color-subtext2);
     pointer-events: none;
   }
-  /* Plafond de la liste intégrée : 280 px par défaut ; --win-list-max (WindowBody dense) le réduit. */
+  /* Liste intégrée : pleine hauteur (la section défile en place ; le filtre au-dessus réduit la liste). */
   .builtin-box {
-    max-height: var(--win-list-max, 280px);
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     padding: var(--sp-5);
     border-radius: var(--r-ctl);

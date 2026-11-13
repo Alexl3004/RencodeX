@@ -11,7 +11,7 @@
   let previewMovie = $derived(previewName("movie"));
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
   <FormatTab
     {previewSeries}
     {previewMovie}

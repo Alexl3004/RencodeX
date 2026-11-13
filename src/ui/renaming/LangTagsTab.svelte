@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, Select, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   /**
    * Onglet « Langues » : règles ordonnées (la première qui correspond gagne),
    * alias de région, aperçu en direct, restauration des défauts.
@@ -197,6 +197,7 @@
 
   <!-- ── Règles ──────────────────────────────────────────────────────────── -->
   <SettingGroup
+    fill
     title="Règles"
     description="{mapping.rules.length} règle{mapping.rules.length > 1 ? 's' : ''} · la première qui correspond gagne."
   >
@@ -313,6 +314,7 @@
 {#snippet tabAliases()}
   <!-- ── Alias ───────────────────────────────────────────────────────────── -->
   <SettingGroup
+    fill
     title="Alias de région"
     description="{aliasEntries.length} alias"
     padded
@@ -355,12 +357,16 @@
   </SettingGroup>
 {/snippet}
 
+<!-- Sans défilement : aperçu et règles (tableau large) sur deux tiers, alias et réinitialisation sur le dernier tiers.
+     Les listes (règles, alias) défilent dans leur cadre si elles dépassent. -->
 <SettingPage
   title="Tags de langue"
   description="La région (FR, CA) est lue sur le tag langue ou le titre de la piste ; les métadonnées du fichier encodé ne sont jamais modifiées."
+  fit
+  cols={3}
 >
-  {@render tabRules()}
-  {@render tabAliases()}
+  <SettingColumn span={2}>{@render tabRules()}</SettingColumn>
+  <SettingColumn>{@render tabAliases()}</SettingColumn>
 </SettingPage>
 
 <style>
@@ -375,7 +381,7 @@
   .pv-result-label { font-size: var(--fs-xs); color: var(--color-subtext); }
   .pv-example { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pill {
-    padding: 2px 10px;
+    padding: var(--sp-1) var(--sp-4);
     min-height: var(--ctl-h-sm);
     font-family: inherit;
     font-size: var(--fs-xs);
@@ -426,7 +432,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-3);
-    padding: 2px 4px 2px 9px;
+    padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
     border-radius: var(--r-ctl);
     background: var(--color-field);
     border: 1px solid var(--color-border2);

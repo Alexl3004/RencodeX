@@ -8,19 +8,21 @@
     tone?: "default" | "danger";
     /** Contenu libre (aperçu, vignettes…) : simple espacement ; sinon une suite de <SettingRow> séparées par des filets. */
     padded?: boolean;
+    /** Occupe la hauteur restante de sa colonne (page `fit`) ; son contenu (liste) défile dans son cadre. */
+    fill?: boolean;
     class?: string;
     /** Barre d'outils entre l'en-tête et le contenu (filtres, menus). */
     toolbar?: Snippet;
     children?: Snippet;
   }
 
-  let { title, description, tone = "default", padded = false, class: cls = "", toolbar, children }: Props = $props();
+  let { title, description, tone = "default", padded = false, fill = false, class: cls = "", toolbar, children }: Props = $props();
 </script>
 
 <!-- Groupe de réglages (direction Studio) : titre et description, un filet, puis les lignes séparées par des filets fins.
      Pas de carte : la séparation vient des filets et de la typographie (règle du skill rencodex-design). Les lignes n'ont
      pas de marge horizontale (`--sr-pad-x: 0`) : elles s'alignent sur le titre. -->
-<section class={["sg", tone === "danger" && "sg--danger", cls]}>
+<section class={["sg", tone === "danger" && "sg--danger", fill && "sg--fill", cls]}>
   <header class="sg-head">
     <h3 class="sg-title">{title}</h3>
     {#if description}<p class="sg-desc">{description}</p>{/if}
@@ -40,4 +42,6 @@
   /* Lignes de réglages empilées : filet fin entre deux lignes. */
   .sg-body > :global(.setting-row + .setting-row) { border-top: 1px solid var(--row-line); }
   .sg--danger .sg-title { color: var(--color-danger); }
+  .sg--fill { flex: 1 1 0; min-height: 0; }
+  .sg--fill > .sg-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 </style>

@@ -10,6 +10,7 @@ export { default as SettingGroup } from "./SettingGroup.svelte";
 export { default as Segmented } from "./Segmented.svelte";
 export { default as Switch } from "./Switch.svelte";
 export { default as SettingPage } from "./SettingPage.svelte";
+export { default as SettingColumn } from "./SettingColumn.svelte";
 export { default as Note } from "./Note.svelte";
 export { default as FolderLink } from "./FolderLink.svelte";
 export { default as Modal } from "./Modal.svelte";

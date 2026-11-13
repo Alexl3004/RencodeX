@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Badge, Field, Note, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { Badge, Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { formatSeasonEpisode } from "#lib/stores/naming";
@@ -68,7 +67,6 @@
   // nommage courants. Aucun fichier n'a besoin d'être importé.
 
   /** Onglet ouvert par défaut : « Noms générés » (l'aperçu), pas le bac à sable « Test ». */
-  let activeTab = $state("names");
 
   let testInput = $state("");
   let testCleaned = $state<CleanedName | null>(null);
@@ -244,15 +242,10 @@
   </SettingGroup>
 {/snippet}
 
-<SettingPage title="Aperçu du nom" description="Nom de fichier généré avec les paramètres actuels, sur le fichier sélectionné (ou un exemple neutre si aucun).">
-  <TabView
-    label="Sections de l'aperçu"
-    bind:active={activeTab}
-    tabs={[
-      { ...WINDOW_TABS["renaming-preview"][0], content: tabTest },
-      { ...WINDOW_TABS["renaming-preview"][1], content: tabNames },
-    ]}
-  />
+<!-- Sans défilement : le test sur un nom de fichier à gauche, les noms générés et les réglages appliqués à droite. -->
+<SettingPage title="Aperçu du nom" description="Nom de fichier généré avec les paramètres actuels, sur le fichier sélectionné (ou un exemple neutre si aucun)." fit cols={2}>
+  <SettingColumn>{@render tabTest()}</SettingColumn>
+  <SettingColumn>{@render tabNames()}</SettingColumn>
 </SettingPage>
 
 <style>

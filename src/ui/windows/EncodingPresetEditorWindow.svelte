@@ -4,6 +4,6 @@
   import PresetsTab from "#components/encoding/PresetsTab.svelte";
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
   <PresetsTab />
 </WindowBody>

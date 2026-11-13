@@ -10,7 +10,7 @@
   let previewSource = $derived(previewSourceLabel());
 </script>
 
-<WindowBody>
+<WindowBody dense fit>
   <PreviewTab
     {previewSeries}
     {previewMovie}

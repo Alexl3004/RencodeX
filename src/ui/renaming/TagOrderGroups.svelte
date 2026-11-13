@@ -128,20 +128,14 @@
   }
 </script>
 
-{#if useTemplate}
-  <Note tone="warn">
-    Le template est actif : l'ordre et l'activation des tags sont ignorés. Désactivez « Utiliser le template » pour les appliquer.
-  </Note>
-{/if}
-
-<SettingGroup title="Aperçu du mode tags" description="Nom généré par l'ordre des tags ci-dessous." class={useTemplate ? "opacity-50" : ""} padded>
+<!-- Template actif : l'en-tête du moteur (TemplateEditor) le dit et propose « Utiliser ce mode » ; le moteur est atténué. -->
+<SettingGroup title="Aperçu du mode tags" description="Nom généré par l'ordre des tags ci-dessous." padded>
   <div class="pv-name font-mono">{preview || "—"}</div>
 </SettingGroup>
 
 <SettingGroup
   title="Ordre des tags"
   description="Glissez les tags pour réorganiser leur ordre dans le nom de fichier ; désactivez ceux que vous ne souhaitez pas inclure. {activeCount} / {tagOrder.length} actifs. Les tags vides (ex : team non définie) sont ignorés même s'ils sont activés."
-  class={useTemplate ? "opacity-50" : ""}
 >
   <ol
     class="rules"

@@ -5,7 +5,7 @@
     Droite : fiche du preset affiché — nom, badges, actions (Utiliser · Modifier · Dupliquer · ⋯), tableau des réglages
              (presetDetailRows). « Comparer avec » ajoute une seconde colonne ; les valeurs qui diffèrent portent le repère
              « modifié » (--sh-mark), « Seulement les différences » masque le reste.
-  Actions : mêmes méthodes et confirmations que l'ancienne liste (PresetsList) — aucune nouvelle logique de preset.
+  Actions : mêmes méthodes et confirmations que l'ancienne liste — aucune nouvelle logique de preset.
   L'éditeur reste la section « Créer un preset » (`onedit` / `oncreate`, fournis par la fenêtre).
 -->
 <script lang="ts">

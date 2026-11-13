@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { tick, untrack } from "svelte";
-  import { GripVertical, X, RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
+  import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TagOrderGroups from "./TagOrderGroups.svelte";
   import {
@@ -271,26 +271,24 @@
     );
   });
 
-  // ── Accordéon des deux moteurs (template / tags) ───────────────────────────
-  // Les deux restent MONTÉS (rien n'est supprimé, la recherche et la palette retrouvent chaque ligne : `revealElement` déplie
-  // le <details> avant de scroller). Seul le moteur INACTIF est replié ; changer « Utiliser le template » ouvre l'actif et replie
-  // l'autre. Un moteur replié à la main (ou déplié) le reste jusqu'au prochain changement d'interrupteur.
-  let tplOpen = $state(encoder.useTemplate);
-  let tagsOpen = $state(!encoder.useTemplate);
-  $effect(() => {
-    const on = encoder.useTemplate;
-    tplOpen = on;
-    tagsOpen = !on;
-  });
+  // ── Les deux moteurs côte à côte (tags à gauche, template à droite) ─────────
+  // Les deux restent visibles et modifiables ; l'en-tête de chacun dit s'il est actif ou permet de l'activer
+  // (« Utiliser ce mode » = l'ancien interrupteur « Utiliser le template »). Le moteur inactif est atténué.
 </script>
 
 {#snippet engineTemplate()}
-  <details class="eng" bind:open={tplOpen}>
-    <summary class="eng-summary">
-      <ChevronRight class="ico-sm eng-chevron" aria-hidden="true" />
-      <span class="eng-title">Mode template</span>
-      <Badge tone={encoder.useTemplate ? "on" : "muted"}>{encoder.useTemplate ? "Actif" : "Inactif"}</Badge>
-    </summary>
+  <div class="eng" class:eng--off={!(encoder.useTemplate)}>
+    <header class="eng-head">
+      <div class="eng-text">
+        <span class="eng-title">Mode template</span>
+        <span class="eng-hint">Un modèle libre par type de média.</span>
+      </div>
+      {#if encoder.useTemplate}
+        <Badge tone="on">Actif</Badge>
+      {:else}
+        <Button size="sm" variant="secondary" onclick={() => encoder.setUseTemplate(true)}>Utiliser ce mode</Button>
+      {/if}
+    </header>
     <div class="eng-body">
       <SettingGroup title="Modèle" description="Un template par type de média. Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.">
         <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
@@ -438,67 +436,52 @@
       </SettingGroup>
 
     </div>
-  </details>
+  </div>
 {/snippet}
 
 {#snippet engineTags()}
-  <details class="eng" bind:open={tagsOpen}>
-    <summary class="eng-summary">
-      <ChevronRight class="ico-sm eng-chevron" aria-hidden="true" />
-      <span class="eng-title">Mode tags</span>
-      <Badge tone={encoder.useTemplate ? "muted" : "on"}>{encoder.useTemplate ? "Inactif" : "Actif"}</Badge>
-    </summary>
+  <div class="eng" class:eng--off={!(!encoder.useTemplate)}>
+    <header class="eng-head">
+      <div class="eng-text">
+        <span class="eng-title">Mode tags</span>
+        <span class="eng-hint">Les tags dans l'ordre choisi (par défaut).</span>
+      </div>
+      {#if !encoder.useTemplate}
+        <Badge tone="on">Actif</Badge>
+      {:else}
+        <Button size="sm" variant="secondary" onclick={() => encoder.setUseTemplate(false)}>Utiliser ce mode</Button>
+      {/if}
+    </header>
     <div class="eng-body">
       <TagOrderGroups />
     </div>
-  </details>
+  </div>
 {/snippet}
 
+<!-- Sans défilement : les deux façons de composer le nom côte à côte ; l'en-tête de chacune l'active. -->
 <SettingPage
   title="Template de nommage"
-  description="Deux façons de composer le nom : l'ordre des tags (par défaut) ou un template libre. La casse et le séparateur de l'onglet Format s'appliquent dans les deux cas."
+  description="Deux façons de composer le nom : l'ordre des tags (par défaut) ou un template libre. La casse et le séparateur de la section Format s'appliquent dans les deux cas."
+  fit
+  cols={2}
 >
-  <SettingGroup title="Activation">
-    <SettingRow
-      title="Utiliser le template"
-      description={encoder.useTemplate
-        ? "Template actif : il remplace l'ordre et l'activation des tags (groupe « Ordre des tags », en bas de page)."
-        : "Template désactivé : les noms suivent l'ordre des tags (groupe « Ordre des tags », ci-dessous)."}
-    >
-      <Switch
-        checked={encoder.useTemplate}
-        onchange={(v) => encoder.setUseTemplate(v)}
-        label="Utiliser le template"
-      />
-    </SettingRow>
-  </SettingGroup>
-
-
-  <!-- Actif d'abord : même ordre qu'avant (tags avant le modèle quand le template est inactif, après sinon). -->
-  {#if encoder.useTemplate}
-    {@render engineTemplate()}
-    {@render engineTags()}
-  {:else}
-    {@render engineTags()}
-    {@render engineTemplate()}
-  {/if}
+  <SettingColumn>{@render engineTags()}</SettingColumn>
+  <SettingColumn>{@render engineTemplate()}</SettingColumn>
 </SettingPage>
 
 <style>
-  /* Accordéon des moteurs : <details> (comme Animations › Réglages par famille). Le corps est un bloc flex à part : `display: flex`
-     sur <details> lui-même est évité (comportement du contenu replié variable selon le moteur). */
-  .eng-summary {
-    display: flex; align-items: center; gap: var(--sp-4);
-    min-height: min(var(--sr-min-h, 36px), 36px); padding: var(--sp-3) var(--sp-4);
-    list-style: none; user-select: none;
-    border-bottom: 1px solid var(--color-border);
+  /* Moteurs côte à côte : en-tête (titre, rôle, état ou « Utiliser ce mode »), puis le contenu. L'inactif est atténué. */
+  .eng { display: flex; flex-direction: column; min-height: 0; }
+  .eng-head {
+    display: flex; align-items: center; gap: var(--sp-4); min-height: var(--bar-h);
+    padding-bottom: var(--sp-3); border-bottom: 1px solid var(--color-border);
   }
-  .eng-summary::-webkit-details-marker { display: none; }
-  .eng-summary:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
-  .eng-title { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .eng-summary :global(.eng-chevron) { flex-shrink: 0; color: var(--color-subtext); transition: transform calc(0.15s * var(--motion-scale, 1)); }
-  .eng[open] > .eng-summary :global(.eng-chevron) { transform: rotate(90deg); }
-  .eng-body { display: flex; flex-direction: column; gap: var(--win-gap, 24px); padding-top: var(--win-gap, 24px); }
+  .eng-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .eng-title { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .eng-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .eng--off .eng-body { opacity: 0.6; transition: opacity calc(0.15s * var(--motion-scale, 1)) var(--ease); }
+  .eng--off .eng-body:hover, .eng--off .eng-body:focus-within { opacity: 1; }
+  .eng-body { display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); padding-top: var(--win-gap, var(--sp-7)); }
 
   .te-preview-name {
     width: 100%;
@@ -550,25 +533,25 @@
     font-size: var(--fs-xs);
   }
   .te-tok-body {
-    padding: 4px 4px 4px 8px;
+    padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
     cursor: grab;
     touch-action: none;
     user-select: none;
     color: var(--color-text);
   }
-  .te-tok-toggle { padding: 4px 9px 4px 5px; color: var(--color-subtext); }
+  .te-tok-toggle { padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2); color: var(--color-subtext); }
   .te-tok-toggle:hover { color: var(--color-text); }
 
   .te-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text); flex-shrink: 0; }
   .te-dot--off { background: var(--color-subtext2); }
 
   /* Blocs inactifs */
-  .te-tok--off { gap: var(--sp-3); align-items: center; padding: 4px 9px; opacity: 0.6; }
+  .te-tok--off { gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-4); opacity: 0.6; }
   .te-tok--off .te-tok-text { text-decoration: line-through; }
   .te-tok--off:hover { opacity: 1; }
 
   /* « Texte libre » + champ inline */
-  .te-tok--add { gap: var(--sp-3); align-items: center; padding: 4px 9px; border-style: dashed; background: transparent; }
+  .te-tok--add { gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-4); border-style: dashed; background: transparent; }
   .te-tok--add:hover { color: var(--color-text); }
   .te-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
 

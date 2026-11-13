@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Field, Note, Segmented, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "#lib/stores/naming";
@@ -143,7 +143,9 @@
       <Segmented options={JAP_OPTIONS} value={japVer} onchange={(v) => encoder.setKeepJapaneseVer(v)} label="(Japanese ver.)" />
     </SettingRow>
   </SettingGroup>
+{/snippet}
 
+{#snippet tabAssembly()}
   <SettingGroup title="Assemblage">
     <SettingRow title="Séparateur">
       <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
@@ -152,7 +154,9 @@
       <Segmented options={ACCENT_OPTIONS} value={stripAcc} onchange={(v) => encoder.setStripAccents(v)} label="Accents" />
     </SettingRow>
   </SettingGroup>
+{/snippet}
 
+{#snippet tabReset()}
   <SettingGroup title="Réinitialisation">
     <SettingRow title="Valeurs par défaut" description="Casse et formats de cette page (le nom de la team n'est pas touché).">
       <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser Format et Qualité</Button>
@@ -223,17 +227,21 @@
       {/if}
       {#snippet below()}
         {#if !team}
-          <Note>Aucune team définie : le tag est ignoré même s'il est activé dans l'ordre. L'aperçu ci-dessus montre l'effet dès qu'un nom est saisi.</Note>
+          <Note>Aucune team définie : le tag est ignoré même s'il est activé dans l'ordre. L'aperçu en haut à gauche montre l'effet dès qu'un nom est saisi.</Note>
         {/if}
       {/snippet}
     </SettingRow>
   </SettingGroup>
 {/snippet}
 
+<!-- Trois colonnes, sans défilement : aperçu + numérotation | qualité et source | assemblage, team, réinitialisation. -->
 <SettingPage
   title="Format"
   description="Personnalisez la casse et le format de chaque composant du nom de fichier."
+  fit
+  cols={3}
 >
+  <SettingColumn>
   <SettingGroup title="Aperçu en direct" padded>
     <div class="fp-rows">
       <div class="fp-row">
@@ -247,11 +255,15 @@
     </div>
   </SettingGroup>
 
-  <!-- Aperçu en direct : AU-DESSUS des onglets, visible quel que soit l'onglet (la note de « Team » le désigne : « l'aperçu ci-dessus »).
-     Réinitialisation : dans « Format » — elle remet casse et formats (Format + Qualité et source), pas le nom de la team. -->
-  {@render tabFormat()}
-  {@render tabQuality()}
-  {@render tabTeam()}
+    {@render tabFormat()}
+  </SettingColumn>
+  <SettingColumn>{@render tabQuality()}</SettingColumn>
+  <SettingColumn>
+    {@render tabAssembly()}
+    {@render tabTeam()}
+    <!-- Réinitialisation : casse et formats (Format + Qualité et source), pas le nom de la team. -->
+    {@render tabReset()}
+  </SettingColumn>
 </SettingPage>
 
 <style>

@@ -24,7 +24,7 @@
     includeMetadata = $bindable(false),
     part = "all",
   }: {
-    /** « format » : Format de sortie seul ; « metadata » : Métadonnées seules ; « all » : les deux (éditeur en onglets : un onglet chacun). */
+    /** « format » : Format de sortie seul ; « metadata » : Métadonnées seules ; « all » : les deux (éditeur : une section chacun). */
     part?: "all" | "format" | "metadata";
     /** Mémoriser le conteneur de sortie avec le préréglage. */
     includeContainer?: boolean;
@@ -186,21 +186,21 @@
 <style>
   .current { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
-  .formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); width: 100%; }
   .format {
-    display: flex; flex-direction: column; gap: 10px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-5);
     text-align: left; font-family: inherit;
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .format:hover:not(.format--on) { border-color: var(--color-subtext2); }
   .format--on { border-color: var(--color-accent); background: var(--color-muted); }
-  .format-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .format-top { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; }
   .format-name { font-size: var(--fs-lg); font-weight: 700; line-height: 1; color: var(--color-subtext); }
   .format--on .format-name { color: var(--color-text); }
   .format-sub { flex: 1; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .format-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .format-features li { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .format-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+  .format-features li { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
   .format-features :global(svg) { flex-shrink: 0; color: var(--color-subtext2); }
   .format--on .format-features :global(svg) { color: var(--color-text); }
 

@@ -1,20 +1,23 @@
 <!--
-  AutoPresetRules — liste unique des règles d'attribution : « Si Type = Série et Résolution = 1080p → Préréglage ».
-  Lue de haut en bas, la première règle qui correspond gagne ; la ligne « Sinon » rappelle ce qui s'applique
-  quand aucune ne correspond (les réglages actuels de la barre d'outils).
+  AutoPresetRules — tableau des règles d'attribution : une ligne par règle, une colonne par critère (Type, Résolution,
+  Codec vidéo, Codec audio ; « Tous » = critère ignoré), puis le préréglage attribué. Lu de haut en bas : la première
+  règle qui correspond gagne ; la ligne « Sinon » rappelle ce qui s'applique quand aucune ne correspond.
+  `active` = false : mode « un seul préréglage » (les règles restent modifiables mais ne s'appliquent pas).
 -->
 <script lang="ts">
   import { Button, Note, Select, SettingGroup, Switch } from "#components/base";
   import { tick } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, X } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2, TriangleAlert } from "@lucide/svelte";
   import {
     RESOLUTION_BUCKETS, RESOLUTION_LABELS, CODEC_BUCKETS, CODEC_LABELS,
     AUDIO_CODEC_BUCKETS, AUDIO_CODEC_LABELS, AUTO_RULE_KINDS, KIND_LABELS, KIND_HINTS, CONTENT_KIND_OPTIONS,
-    newAutoRuleId, codecBucket, audioCodecBucket, defaultValueFor, defaultAutoRules,
+    newAutoRuleId, codecBucket, audioCodecBucket, defaultAutoRules,
     shadowedBy, sameRules, moveRule,
     type AutoPresetRule, type AutoCondition, type AutoRuleKind,
   } from "#lib/stores/encoding/autoPreset";
+
+  let { active = true }: { active?: boolean } = $props();
 
   let rules = $derived(encoder.autoPresetRules);
   let presets = $derived(encoder.allEncodePresets());
@@ -43,31 +46,33 @@
   function patch(id: string, change: Partial<AutoPresetRule>) {
     encoder.setAutoPresetRules(rules.map((r) => (r.id === id ? { ...r, ...change } : r)));
   }
-  function patchCond(rule: AutoPresetRule, ci: number, change: Partial<AutoCondition>) {
-    patch(rule.id, { conditions: rule.conditions.map((c, i) => (i === ci ? { ...c, ...change } : c)) });
+
+  /* ── Une colonne par critère ─────────────────────────────────────────── */
+  const ANY = "";
+  const condOf = (rule: AutoPresetRule, kind: AutoRuleKind) => rule.conditions.find((c) => c.kind === kind) ?? null;
+  /** Options d'une cellule : « Tous » (critère ignoré ; impossible pour le seul critère de la règle) + valeurs. */
+  function cellOptions(rule: AutoPresetRule, kind: AutoRuleKind) {
+    const c = condOf(rule, kind);
+    const only = !!c && rule.conditions.length === 1;
+    return [
+      { value: ANY, label: "Tous", disabled: only, title: only ? "Une règle garde au moins un critère" : undefined },
+      ...(c && !knownValue(c) ? [{ value: c.value, label: c.value }] : []),
+      ...valueOptions(kind).map((o) => ({ value: o.value, label: o.label })),
+    ];
   }
-  function changeKind(rule: AutoPresetRule, ci: number, kind: AutoRuleKind) {
-    if (kind === rule.conditions[ci].kind) return;
-    patchCond(rule, ci, { kind, value: defaultValueFor(kind) });
+  function setCriterion(rule: AutoPresetRule, kind: AutoRuleKind, v: string | null) {
+    const value = v ?? ANY;
+    const c = condOf(rule, kind);
+    if (value === ANY) {
+      if (!c || rule.conditions.length <= 1) return;
+      patch(rule.id, { conditions: rule.conditions.filter((x) => x.kind !== kind) });
+    } else if (c) {
+      patch(rule.id, { conditions: rule.conditions.map((x) => (x.kind === kind ? { ...x, value } : x)) });
+    } else {
+      patch(rule.id, { conditions: [...rule.conditions, { kind, value }] });
+    }
   }
 
-  /** Un critère n'est proposé qu'une fois par règle (sauf celui de la condition éditée). */
-  function kindsFor(rule: AutoPresetRule, ci: number): AutoRuleKind[] {
-    const used = new Set(rule.conditions.filter((_, i) => i !== ci).map((c) => c.kind));
-    return AUTO_RULE_KINDS.filter((k) => !used.has(k));
-  }
-  const canAddCond = (rule: AutoPresetRule) => rule.conditions.length < AUTO_RULE_KINDS.length;
-
-  function addCond(rule: AutoPresetRule) {
-    const used = new Set(rule.conditions.map((c) => c.kind));
-    const kind = AUTO_RULE_KINDS.find((k) => !used.has(k));
-    if (!kind) return;
-    patch(rule.id, { conditions: [...rule.conditions, { kind, value: defaultValueFor(kind) }] });
-  }
-  function removeCond(rule: AutoPresetRule, ci: number) {
-    if (rule.conditions.length <= 1) return;
-    patch(rule.id, { conditions: rule.conditions.filter((_, i) => i !== ci) });
-  }
 
   /* ── Liste : ajout, suppression, ordre ───────────────────────────────── */
 
@@ -126,187 +131,151 @@
 </script>
 
 <SettingGroup
+  fill
   title="Règles d'attribution"
-  description="Lues de haut en bas : la première règle qui correspond au fichier lui donne son préréglage. Glissez une règle (ou utilisez les flèches) pour changer sa priorité."
-  padded
+  description="Lues de haut en bas : la première règle qui correspond au fichier lui donne son préréglage. « Tous » = critère ignoré. Glissez une ligne (ou utilisez les flèches) pour changer sa priorité."
 >
-  {#if rules.length === 0}
-    <p class="empty">Aucune règle. Ajoutez-en une pour choisir un préréglage selon le type (film, série, animé…) ou la source (résolution, codec).</p>
-  {:else}
-    <ol class="rules" aria-label="Règles, par ordre de priorité">
-      {#each rules as rule, i (rule.id)}
-        {@const missing = !presetExists(rule.presetId)}
-        {@const shadow = shadowedBy(rules, i, presets)}
-        <li
-          class="rule"
-          class:rule--off={!rule.enabled}
-          class:rule--warn={missing || shadow >= 0}
-          class:rule--over={dragOver === i && dragFrom !== i}
-          class:rule--dragging={dragFrom === i}
-          ondragover={(e) => { e.preventDefault(); dragOver = i; }}
-          ondrop={() => onDrop(i)}
-        >
-          <div class="rule-main">
-            <span class="lead">
-              <span
-                class="grip"
-                role="button"
-                tabindex="0"
-                data-grip={rule.id}
-                aria-label="Réordonner la règle {i + 1} (glisser, ou flèches haut et bas)"
-                title="Glisser pour réordonner"
-                draggable="true"
-                ondragstart={() => (dragFrom = i)}
-                ondragend={() => { dragFrom = null; dragOver = null; }}
-                onkeydown={(e) => onGripKey(e, i, rule.id)}
-              ><GripVertical class="ico-sm" /></span>
-              <span class="rank" aria-hidden="true">{i + 1}</span>
-              <Switch checked={rule.enabled} label="Activer la règle {i + 1}" onchange={(v) => patch(rule.id, { enabled: v })} />
-            </span>
+  {#snippet toolbar()}
+    <div class="foot">
+      <Button variant="primary" size="sm" disabled={presets.length === 0} onclick={add}><Plus class="ico" aria-hidden="true" />Ajouter une règle</Button>
+      {#if !active}<span class="inactive">Inactives : choisissez « Selon des règles » pour les appliquer.</span>{/if}
+      {#if confirmReset}
+        <span class="confirm" role="alert">
+          Remplacer vos règles par celles par défaut ?
+          <Button variant="danger" size="sm" onclick={doReset}>Remplacer</Button>
+          <Button variant="secondary" size="sm" onclick={() => (confirmReset = false)}>Annuler</Button>
+        </span>
+      {:else if !isDefault}
+        <Button variant="ghost" size="sm" class="foot-reset" onclick={() => (confirmReset = true)}>Rétablir les règles par défaut</Button>
+      {/if}
+    </div>
+  {/snippet}
 
-            <div class="body">
-              <div class="conds">
-                {#each rule.conditions as cond, ci (ci)}
-                  <span class="cond">
-                    <span class="word">{ci === 0 ? "Si" : "et"}</span>
-                    <Select
-                      size="sm"
-                      class="min-w-0"
-                      value={cond.kind}
-                      title={KIND_HINTS[cond.kind]}
-                      onchange={(v) => changeKind(rule, ci, v)}
-                      aria-label="Critère"
-                      options={kindsFor(rule, ci).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
-                    />
-                    <Select
-                      size="sm"
-                      class="min-w-0"
-                      value={shownValue(cond)}
-                      onchange={(v) => patchCond(rule, ci, { value: v })}
-                      aria-label="Valeur"
-                      options={[
-                        ...(knownValue(cond) ? [] : [{ value: cond.value, label: cond.value }]),
-                        ...valueOptions(cond.kind).map((o) => ({ value: o.value, label: o.label })),
-                      ]}
-                    />
-                    {#if rule.conditions.length > 1}
-                      <Button variant="ghost" size="sm" onclick={() => removeCond(rule, ci)}
-                        aria-label="Retirer cette condition" title="Retirer la condition"><X class="ico" /></Button>
-                    {/if}
-                  </span>
-                {/each}
-                {#if canAddCond(rule)}
-                  <Button variant="ghost" size="sm" onclick={() => addCond(rule)} title="Exiger aussi un autre critère">
-                    <Plus class="ico" /> critère
-                  </Button>
-                {/if}
-              </div>
+  <div class="rt" role="table" aria-label="Règles, par ordre de priorité">
+    <div class="rt-row rt-head" role="row">
+      <span role="columnheader" class="c-grip"><span class="sr-only">Ordre</span></span>
+      <span role="columnheader" class="c-rank">#</span>
+      <span role="columnheader">Active</span>
+      {#each AUTO_RULE_KINDS as k (k)}<span role="columnheader" title={KIND_HINTS[k]}>{KIND_LABELS[k]}</span>{/each}
+      <span role="columnheader">Préréglage attribué</span>
+      <span role="columnheader" class="c-act"><span class="sr-only">Actions</span></span>
+    </div>
 
-              <div class="target">
-                <span class="arrow" aria-hidden="true">→</span>
-                <Select
-                  size="sm"
-                  class="min-w-0 flex-1"
-                  value={rule.presetId}
-                  invalid={missing}
-                  onchange={(v) => patch(rule.id, { presetId: v })}
-                  aria-label="Préréglage à attribuer"
-                  options={[
-                    ...(missing ? [{ value: rule.presetId, label: "⚠ Préréglage introuvable" }] : []),
-                    ...presets.map((p) => ({ value: p.id, label: p.label })),
-                  ]}
-                />
-              </div>
-            </div>
-
-            <span class="order-btns">
-              <Button variant="ghost" size="sm" disabled={i === 0} data-up={rule.id}
-                onclick={() => move(i, -1, rule.id, "data-up")}
-                aria-label="Monter la règle {i + 1}" title="Monter (priorité plus haute)"><ArrowUp class="ico-sm" /></Button>
-              <Button variant="ghost" size="sm" disabled={i === rules.length - 1} data-down={rule.id}
-                onclick={() => move(i, 1, rule.id, "data-down")}
-                aria-label="Descendre la règle {i + 1}" title="Descendre (priorité plus basse)"><ArrowDown class="ico-sm" /></Button>
-            </span>
-            <Button variant="ghost" size="sm" onclick={() => remove(rule.id)}
-              aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 class="ico" /></Button>
-          </div>
-
-          {#if missing}
-            <div class="rule-note"><Note tone="warn">Ce préréglage n'existe plus : la règle est ignorée.</Note></div>
-          {:else if shadow >= 0}
-            <div class="rule-note"><Note tone="warn">Jamais appliquée : la règle {shadow + 1} couvre déjà ces cas.</Note></div>
-          {/if}
-        </li>
-      {/each}
-    </ol>
-  {/if}
-
-  <!-- Repli : aucune règle ne correspond → réglages globaux. Aligné sur le corps des règles, sans contrôle. -->
-  <p class="fallback" title="Préréglage choisi dans la barre d'outils (menu Préréglage)">
-    <span class="word">Sinon</span>
-    <span class="arrow" aria-hidden="true">→</span>
-    <span>réglages actuels · <span class="fallback-name">{fallbackLabel}</span></span>
-  </p>
-
-  <div class="foot">
-    <Button variant="primary" disabled={presets.length === 0} onclick={add}>
-      <Plus class="ico" /> Ajouter une règle
-    </Button>
-    {#if rules.length > 0}<span class="count">{rules.length} règle{rules.length > 1 ? "s" : ""}</span>{/if}
-
-    {#if confirmReset}
-      <span class="confirm" role="alert">
-        Remplacer vos règles par celles par défaut ?
-        <Button variant="danger" size="sm" onclick={doReset}>Remplacer</Button>
-        <Button variant="secondary" size="sm" onclick={() => (confirmReset = false)}>Annuler</Button>
-      </span>
-    {:else if !isDefault}
-      <Button variant="secondary" class="foot-reset" onclick={() => (confirmReset = true)}>Rétablir les règles par défaut</Button>
+    {#if rules.length === 0}
+      <p class="empty">Aucune règle. Ajoutez-en une pour choisir un préréglage selon le type (film, série, animé…) ou la source (résolution, codec).</p>
     {/if}
+
+    {#each rules as rule, i (rule.id)}
+      {@const missing = !presetExists(rule.presetId)}
+      {@const shadow = shadowedBy(rules, i, presets)}
+      <div
+        class="rt-row rule"
+        role="row"
+        tabindex="-1"
+        class:rule--off={!rule.enabled}
+        class:rule--warn={missing || shadow >= 0}
+        class:rule--over={dragOver === i && dragFrom !== i}
+        class:rule--dragging={dragFrom === i}
+        ondragover={(e) => { e.preventDefault(); dragOver = i; }}
+        ondrop={() => onDrop(i)}
+      >
+        <span role="cell" class="c-grip">
+          <span
+            class="grip"
+            role="button"
+            tabindex="0"
+            data-grip={rule.id}
+            aria-label="Réordonner la règle {i + 1} (glisser, ou flèches haut et bas)"
+            title="Glisser pour réordonner"
+            draggable="true"
+            ondragstart={() => (dragFrom = i)}
+            ondragend={() => { dragFrom = null; dragOver = null; }}
+            onkeydown={(e) => onGripKey(e, i, rule.id)}
+          ><GripVertical class="ico-sm" /></span>
+        </span>
+        <span role="cell" class="c-rank">{i + 1}</span>
+        <span role="cell"><Switch checked={rule.enabled} label="Activer la règle {i + 1}" onchange={(v) => patch(rule.id, { enabled: v })} /></span>
+        {#each AUTO_RULE_KINDS as k (k)}
+          {@const c = condOf(rule, k)}
+          <span role="cell" class="c-crit" class:c-crit--any={!c}>
+            <Select
+              size="sm"
+              class="min-w-0 w-full"
+              value={c ? shownValue(c) : ANY}
+              onchange={(v) => setCriterion(rule, k, v)}
+              aria-label="{KIND_LABELS[k]} — règle {i + 1}"
+              options={cellOptions(rule, k)}
+            />
+          </span>
+        {/each}
+        <span role="cell" class="c-target">
+          <Select
+            size="sm"
+            class="min-w-0 w-full"
+            value={rule.presetId}
+            invalid={missing}
+            onchange={(v) => patch(rule.id, { presetId: v })}
+            aria-label="Préréglage attribué par la règle {i + 1}"
+            options={[
+              ...(missing ? [{ value: rule.presetId, label: "⚠ Préréglage introuvable" }] : []),
+              ...presets.map((p) => ({ value: p.id, label: p.label })),
+            ]}
+          />
+        </span>
+        <span role="cell" class="c-act">
+          {#if missing || shadow >= 0}
+            <span class="warn" title={missing ? "Ce préréglage n'existe plus : la règle est ignorée." : `Jamais appliquée : la règle ${shadow + 1} couvre déjà ces cas.`}>
+              <TriangleAlert class="ico-sm" aria-hidden="true" />
+              <span class="sr-only">{missing ? "Préréglage introuvable : règle ignorée." : `Jamais appliquée : la règle ${shadow + 1} couvre déjà ces cas.`}</span>
+            </span>
+          {/if}
+          <Button variant="ghost" size="sm" disabled={i === 0} data-up={rule.id} onclick={() => move(i, -1, rule.id, "data-up")}
+            aria-label="Monter la règle {i + 1}" title="Monter (priorité plus haute)"><ArrowUp class="ico-sm" /></Button>
+          <Button variant="ghost" size="sm" disabled={i === rules.length - 1} data-down={rule.id} onclick={() => move(i, 1, rule.id, "data-down")}
+            aria-label="Descendre la règle {i + 1}" title="Descendre (priorité plus basse)"><ArrowDown class="ico-sm" /></Button>
+          <Button variant="ghost" size="sm" onclick={() => remove(rule.id)} aria-label="Supprimer la règle {i + 1}" title="Supprimer"><Trash2 class="ico" /></Button>
+        </span>
+      </div>
+    {/each}
+
+    <!-- Repli : aucune règle ne correspond → réglages globaux (préréglage de la barre d'outils). -->
+    <div class="rt-row rt-fallback" role="row" title="Préréglage choisi dans la barre d'outils (menu Préréglage)">
+      <span role="cell" class="c-fallback-lbl">Sinon</span>
+      <span role="cell" class="c-target">réglages actuels · <span class="fallback-name">{fallbackLabel}</span></span>
+    </div>
   </div>
 </SettingGroup>
 
 <style>
   .empty {
-    margin: 0 0 var(--sp-4); padding: 14px 10px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext);
+    margin: 0 0 var(--sp-4); padding: var(--sp-5) var(--sp-4); text-align: center; font-size: var(--fs-xs); color: var(--color-subtext);
     border: 1px dashed var(--color-border2); border-radius: var(--r-ctl);
   }
 
-  .rules { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .rule {
-    border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--r-ctl);
-    background: var(--color-field); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
-  }
+  /* Tableau : poignée | # | active | 4 critères | préréglage | actions. */
+  .rt { --rt-cols: 16px 1.5rem 3rem repeat(4, minmax(5.5rem, 1fr)) minmax(8rem, 1.4fr) auto; min-width: 0; }
+  .rt-row { display: grid; grid-template-columns: var(--rt-cols); align-items: center; gap: var(--sp-3); min-height: 40px; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--row-line); }
+  .rt-head { position: sticky; top: 0; z-index: 1; min-height: 32px; background: var(--color-layer-0); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rule { border-left: 3px solid transparent; transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease); }
+  .rule:hover { background: var(--row-hover); }
   .rule--off { opacity: 0.5; }
   .rule--warn { border-left-color: var(--color-warning); }
-  .rule--over { border-color: var(--color-subtext); }
+  .rule--over { box-shadow: var(--sh-row-bar); }
   .rule--dragging { opacity: 0.4; }
-  .rule-main { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; }
-  .lead { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-h-sm); flex-shrink: 0; }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext2); border-radius: var(--r-ctl); }
   .grip:hover { color: var(--color-text); }
-  .order-btns { display: inline-flex; flex-shrink: 0; }
-  .rank { width: 12px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
-
-  .body { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-  .conds { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-  .cond { display: inline-flex; align-items: center; gap: 6px; }
-  .word { min-width: 12px; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .target { display: flex; align-items: center; gap: 6px; flex: 1 1 170px; min-width: 0; }
-  .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
-
-  .rule-note { padding: 0 10px 7px 38px; }
-
-  /* « Sinon » : aligné sur « Si » des règles = liseré 3 px + marge 8 + (poignée 14 + 6 + rang 12 + 6 + interrupteur 36) + 8. */
-  .fallback {
-    display: flex; align-items: center; gap: 6px; margin: 0 0 var(--sp-4);
-    padding: 0 8px 0 calc(3px + 8px + 74px + 8px);
-    min-height: var(--ctl-h-sm); font-size: var(--fs-xs); color: var(--color-subtext);
-  }
+  .c-rank { text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
+  .c-crit--any :global(.select-value) { color: var(--color-subtext2); }
+  .c-act { display: inline-flex; align-items: center; justify-content: flex-end; }
+  .warn { display: inline-flex; padding: 0 var(--sp-2); color: var(--color-warning); }
+  .rt-fallback { border-bottom: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .c-fallback-lbl { grid-column: 1 / 8; text-align: right; color: var(--color-subtext2); }
+  .rt-fallback .c-target { grid-column: 8 / -1; }
   .fallback-name { color: var(--color-text); }
 
-  .foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-  .count { font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); width: 100%; }
+  .foot :global(.btn) { gap: var(--sp-2); }
+  .inactive { font-size: var(--fs-xs); color: var(--color-subtext); }
   .foot :global(.foot-reset) { margin-left: auto; }
-  .confirm { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .confirm { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

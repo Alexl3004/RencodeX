@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, Select, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, Segmented, Select, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { parseTolerance, VERIFY_OVERRIDE_VALUES, VERIFY_OVERRIDE_LABEL } from "#lib/stores/encoding/verify";
   import type { VerifyCheckId, VerifyCheckOverride } from "#lib/stores/types";
@@ -347,8 +347,12 @@
 <SettingPage
   title="Vérification"
   description="Après chaque encodage, le fichier produit est relu avec ffprobe et comparé à vos réglages. Le résultat s'affiche en badge dans la liste ; cliquez dessus pour ouvrir le rapport détaillé."
+  fit
+  cols={2}
 >
-  <!-- État des quatre étapes, cliquable -->
+  <!-- Sans défilement : contrôle et mesures à gauche ; résumé des quatre étapes, garde-fou et suite à droite. -->
+  <SettingColumn>{@render tabCheck()}</SettingColumn>
+  <SettingColumn>
   <nav class="recap" aria-label="Résumé des réglages de vérification">
     {#each recap as r (r.id)}
       <button type="button" class="recap-item recap-item--{r.tone}" onclick={() => jump(r.id)}>
@@ -357,9 +361,8 @@
       </button>
     {/each}
   </nav>
-
-  {@render tabCheck()}
   {@render tabSize()}
+  </SettingColumn>
 </SettingPage>
 
 <style>
@@ -369,20 +372,19 @@
   .current { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
   /* Récap cliquable */
-  .recap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  @media (max-width: 560px) { .recap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .recap-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; text-align: left; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
+  .recap { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+  .recap-item { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4) var(--sp-4); text-align: left; font-family: inherit; border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease); }
   .recap-item:hover { border-color: var(--color-subtext2); }
   .recap-k { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .recap-v { font-size: var(--fs-sm); font-weight: 600; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .recap-item--on .recap-v { color: var(--color-text); }
   .recap-item--warn .recap-v { color: var(--color-warning); }
 
-  .tol { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
-  .tol-item { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .tol { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-4); }
+  .tol-item { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-subtext); }
   .or { font-size: var(--fs-xs); color: var(--color-subtext2); }
 
-  .path { display: flex; align-items: center; gap: 6px; }
+  .path { display: flex; align-items: center; gap: var(--sp-3); }
 
   /* Liste des critères */
   .checks { border-top: 1px solid var(--color-border); padding-top: var(--sp-4); }
@@ -392,7 +394,7 @@
   .groups { display: flex; flex-direction: column; gap: var(--sp-5); margin-bottom: var(--sp-4); }
   .group-title { margin: 0 0 var(--sp-2); }
   .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .row { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) 0; border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
   .row:first-child { border-top: 0; }
   .row--off .row-main { opacity: 0.5; }
   .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.4; }

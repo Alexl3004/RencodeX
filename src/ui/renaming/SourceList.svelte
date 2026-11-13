@@ -72,7 +72,14 @@
     });
 </script>
 
-<!-- Fragment de groupes : à poser dans un <SettingPage>. -->
+<!-- Filtre en tête (il agit sur les deux listes), puis deux colonnes : ajout et sources personnalisées à gauche, sources
+     intégrées à droite. Chaque liste défile dans son cadre si elle dépasse. -->
+<div class="sl">
+<div class="sl-search search-wrap">
+  <Search class="ico-sm search-icon" />
+  <Field mono class="w-full" type="search" data-search-field placeholder="Filtrer les sources…" aria-label="Filtrer les sources" bind:value={filter} />
+</div>
+<div class="sl-col">
 <SettingGroup
   title="Nouvelle source"
   description="Plusieurs graphies en entrée, un seul libellé en sortie. « WEB-HR » reconnaît aussi WEB.HR, WEB HR et WEBHR."
@@ -105,14 +112,9 @@
   </div>
 </SettingGroup>
 
-<div class="search-wrap">
-  <Search class="ico-sm search-icon" />
-  <Field mono class="w-full" type="search" data-search-field placeholder="Filtrer les sources…" aria-label="Filtrer les sources" bind:value={filter} />
-</div>
-
 {#if data.custom.length}
-  <SettingGroup title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
-    <div class="items items--scroll items--custom" use:listAnimate>
+  <SettingGroup fill title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
+    <div class="items" use:listAnimate>
       {#each data.custom.filter((c) => match(c.label, c.aliases)) as c (c.label)}
         <div class="item">
           <div class="item-head">
@@ -139,12 +141,14 @@
     </div>
   </SettingGroup>
 {/if}
-
+</div>
+<div class="sl-col">
 <SettingGroup
+  fill
   title="Sources intégrées"
   description="{data.builtin.filter(enabled).length}/{data.builtin.length} actives. Désactivée, une source n'est plus reconnue dans les noms."
 >
-  <div class="items items--scroll">
+  <div class="items">
     {#each data.builtin.filter((b) => match(b.label, b.aliases)) as b (b.label)}
       {@const on = enabled(b)}
       <div class="item" class:item--off={!on}>
@@ -177,8 +181,14 @@
     {/each}
   </div>
 </SettingGroup>
+</div>
+</div>
 
 <style>
+  .sl { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-5) var(--sp-7); }
+  .sl-search { grid-column: 1 / -1; }
+  .sl-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); }
+  @container win (max-width: 1000px) { .sl { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; } }
   .add { display: flex; flex-direction: column; gap: var(--sp-4); }
   .row { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
   .search-wrap { position: relative; }
@@ -194,10 +204,7 @@
 
   /* ── Lignes ────────────────────────────────────────────────────────────── */
   .items { display: flex; flex-direction: column; }
-  /* Listes bornées (comme .builtin-box d'ExclusionList) : la fenêtre ne grandit plus avec le nombre de sources.
-     --win-rows-max : 420 px par défaut ; WindowBody dense le réduit. Les sources perso ont la moitié de la place. */
-  .items--scroll { max-height: var(--win-rows-max, 420px); overflow-y: auto; }
-  .items--custom { max-height: calc(var(--win-rows-max, 420px) * 0.5); }
+  /* Listes pleine hauteur (comme .builtin-box d'ExclusionList) : la section défile en place. */
   .item {
     display: flex;
     flex-direction: column;
@@ -217,14 +224,14 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-3);
-    padding: 2px 10px;
+    padding: var(--sp-1) var(--sp-4);
     border-radius: var(--r-ctl);
     border: 1px solid var(--color-border2);
     background: var(--color-field);
     color: var(--color-subtext);
     font-size: var(--fs-xs);
   }
-  .chip--custom { padding: 2px 4px 2px 10px; color: var(--color-text); background: var(--color-muted); }
+  .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
   .chip-remove {
     display: inline-flex;
     align-items: center;

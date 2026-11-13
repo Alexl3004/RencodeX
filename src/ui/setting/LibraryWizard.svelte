@@ -1,7 +1,7 @@
 <!-- LibraryWizard.svelte — coque de l'assistant de configuration de la bibliothèque : barre de progression, question de l'étape
      (titre + une phrase d'aide) et pied « Précédent / Suivant / Terminer ».
      Présentationnelle : l'état et les règles vivent dans libraryWizardModel.ts, le contenu des étapes est fourni par
-     LibraryTab via `body`. Même habillage que l'assistant de création de préréglage (PresetWizard). -->
+     LibraryTab via `body`. Même habillage que l'ancien assistant de création de préréglage. -->
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
   import { Button } from "#components/base";
