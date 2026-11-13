@@ -370,6 +370,8 @@ export interface EncodeJob {
   quality_threshold_mode: QualityThresholdMode;
   /** Contrôle du volume de chaque piste audio de sortie (muette, écrêtage). `false` (défaut) = aucun contrôle. */
   audio_check_enabled: boolean;
+  /** Style appliqué aux sous-titres SRT (sortie MKV). Absent = pistes laissées telles quelles. */
+  subtitle_style?: import("../subtitles/subtitleStyle").SubtitleStyle;
 }
 
 export interface ProgressEvent {

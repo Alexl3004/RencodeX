@@ -46,6 +46,7 @@
   import CueBrowser from "./CueBrowser.svelte";
   import CueEditor from "./CueEditor.svelte";
   import CleanupTools from "./CleanupTools.svelte";
+  import StyleEditor from "./StyleEditor.svelte";
   import PreviewDisplay from "./PreviewDisplay.svelte";
   import SyncShortcuts from "./SyncShortcuts.svelte";
 
@@ -92,7 +93,9 @@
     if (!target) { extracting = false; return; }
     void (async () => {
       try {
-        const srtPath = ext ? ext.path : await invoke<string>("extract_embedded_subtitle", { sourcePath: file.path, subRank: rank });
+        // Piste ASS/SSA : extraite telle quelle (styles conservés, éditables) ; les autres en SRT.
+        const keepAss = /^(ass|ssa)$/i.test(stream?.codec_name ?? "");
+        const srtPath = ext ? ext.path : await invoke<string>("extract_embedded_subtitle", { sourcePath: file.path, subRank: rank, keepAss });
         await sync.open({ videoPath: file.path, fileId: 0, knownPath: srtPath });
         if (sync.status === "error") previewError = sync.error ?? "Sous-titre illisible.";
         else sync.restoreEdits(getSubtitleEdits(key));
@@ -181,7 +184,7 @@
       const r = await sync.saveToDisk(buildSaveOptions(form), { outputDir, outputName: file.output_name, confirmReplace });
       if (!r.ok) { notice.show(`Création impossible : ${r.error}`, { ms: 8000 }); return; }
       if (ext) filesStore.removeExternalSub(file.path, ext.path);
-      filesStore.addExternalSub(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: "subrip", offset_ms: 0 });
+      filesStore.addExternalSub(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: /\.ass$/i.test(r.path) ? "ass" : "subrip", offset_ms: 0 });
       const current = filesStore.fileSelSubs.get(file.path) ?? filesStore.selSubs;
       if (!current.has(form.lang)) filesStore.setFileLangSel(file.path, null, new Set([...current, form.lang]));
       finished = true;
@@ -315,8 +318,11 @@
       <SyncSection title="Édition" aside={edited ? "Modifié" : ""}>
         <CueEditor {sync} />
         {#if edited}
-          <Note tone="info">Des répliques modifiées ne peuvent pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe » enregistre le SRT modifié et l'ajoute au fichier{isExternal ? " à la place de l'ancien" : " (décochez ensuite la piste d'origine)"}.</Note>
+          <Note tone="info">Des répliques modifiées ne peuvent pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe » enregistre le sous-titre modifié et l'ajoute au fichier{isExternal ? " à la place de l'ancien" : " (décochez ensuite la piste d'origine)"}.</Note>
         {/if}
+      </SyncSection>
+      <SyncSection title="Style" aside={sync.styled ? "ASS" : ""}>
+        <StyleEditor {sync} mp4={encoder.container === "mp4"} />
       </SyncSection>
       {#if needsFile}
         <SyncSection title="Sous-titre externe">

@@ -2,6 +2,7 @@
 // (`save_encoding_prefs` / `load_encoding_prefs`). Reçoit l'état en paramètre.
 
 import { invoke } from "@tauri-apps/api/core";
+import { sanitizeSubtitleStyle, type SubtitleStyle } from "../../subtitles/subtitleStyle";
 import type {
   AudioCodec, AudioCodecRules, CodecFormat, EpisodeOnlyFormat, MediaKind, NamingTemplate,
   OutputExistsPolicy, ProviderCase, SeasonEpisodeFormat, SourceCase,
@@ -87,6 +88,7 @@ export type LoadedPrefs = {
   quality_threshold_mode?: string;
   quality_threshold?: number;
   audio_check_enabled?: boolean;
+  subtitle_style?: SubtitleStyle;
   sub_extract_format?: string;
   sub_extract_naming?: string;
   sub_extract_path_mode?: string;
@@ -192,6 +194,7 @@ export function snapshotPrefs(s: PrefsState) {
     quality_threshold_mode:  s.qualityThresholdMode,
     quality_threshold:       s.qualityThreshold,
     audio_check_enabled:     s.audioCheckEnabled,
+    subtitle_style:          $state.snapshot(s.subtitleStyle),
     sub_extract_format:      s.subExtractFormat,
     sub_extract_naming:      s.subExtractNaming,
     sub_extract_path_mode:   s.subExtractPathMode,
@@ -359,6 +362,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   s.qualityThresholdMode  = sanitizeQualityThresholdMode(p.quality_threshold_mode);
   s.qualityThreshold      = sanitizeQualityThreshold(p.quality_threshold);
   s.audioCheckEnabled     = p.audio_check_enabled === true;
+  s.subtitleStyle         = sanitizeSubtitleStyle(p.subtitle_style);
   if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
     s.subExtractFormat = p.sub_extract_format;
   if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")

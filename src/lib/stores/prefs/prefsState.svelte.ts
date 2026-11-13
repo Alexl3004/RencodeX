@@ -16,6 +16,7 @@ import type {
 } from "../types";
 import type { AudioCodecStyle, BitDepthFormat } from "../types";
 import { defaultLangTagMapping } from "../files/langTags";
+import { DEFAULT_SUBTITLE_STYLE, type SubtitleStyle } from "../../subtitles/subtitleStyle";
 import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { defaultAudioRules as makeDefaultAudioRules, type DefaultAudioRules } from "../encoding/defaultAudio";
 import { DEFAULT_VERIFY_TOL_PCT, DEFAULT_VERIFY_TOL_SECS } from "../encoding/verify";
@@ -113,6 +114,8 @@ export interface PrefsState {
   qualityThresholdMode: QualityThresholdMode;
   qualityThreshold: number;
   audioCheckEnabled: boolean;
+  /** Style appliqué aux sous-titres SRT à l'encodage (global, hors préréglages). Désactivé par défaut. */
+  subtitleStyle: SubtitleStyle;
 
   // Préréglages créés par l'utilisateur
   customPresets: EncodePreset[];
@@ -225,6 +228,7 @@ export function createPrefsState(): PrefsState {
     qualityThreshold: 0,
     // Contrôle du volume audio de sortie. Désactivé par défaut : décode tout l'audio.
     audioCheckEnabled: false,
+    subtitleStyle: { ...DEFAULT_SUBTITLE_STYLE },
 
     customPresets: typeof localStorage !== "undefined" ? loadCustomEncodePresets() : [],
     customAudioPresets: [],

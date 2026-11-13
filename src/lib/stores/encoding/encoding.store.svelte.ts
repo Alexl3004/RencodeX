@@ -279,6 +279,8 @@ function createEncodingStore() {
         quality_threshold_mode:   prefs.qualityThresholdMode,
         quality_threshold:        prefs.qualityThreshold,
         audio_check_enabled:      prefs.audioCheckEnabled,
+        // Style des sous-titres SRT : envoyé seulement s'il est actif (absent = pistes laissées telles quelles).
+        subtitle_style:           prefs.subtitleStyle.enabled ? $state.snapshot(prefs.subtitleStyle) : undefined,
       },
     });
   }

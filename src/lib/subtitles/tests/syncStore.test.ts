@@ -365,3 +365,36 @@ describe("édition des répliques", () => {
     expect(save?.args.content).toContain("Modifié");
   });
 });
+
+describe("styles", () => {
+  it("convertit un SRT en ASS, modifie le style et enregistre un .ass", async () => {
+    await openOk();
+    expect(s.styled).toBe(false);
+    expect(s.convertToAss("yellow")).toBeNull();
+    expect(s.styled).toBe(true);
+    expect(s.edited).toBe(true);
+    expect(s.originalTrack.ass?.styles[0].primaryColour).toBe("&H0000FFFF");
+    s.updateStyle("Default", { fontsize: 60 });
+    s.updateStyle("Default", { fontsize: 64 }); // même style, frappes rapprochées → une seule étape
+    s.undo();
+    expect(s.originalTrack.ass?.styles[0].fontsize).toBe(72);
+    s.redo();
+    const added = s.addStyle("Default");
+    expect(added).toEqual({ name: "Default copie" });
+    expect(s.setCueStyle(1, "Default copie")).toBeNull();
+    const r = await s.saveToDisk({ language: "fr", title: "", forced: false, sdh: false, outputPath: "next-to-video", overwrite: false });
+    expect(r.ok).toBe(true);
+    const call = calls.find((c) => c.cmd === "save_synced_subtitle")!;
+    expect(call.args.path).toBe("C:\\v\\film.fre.ass");
+    expect(call.args.content).toContain("[V4+ Styles]");
+    expect(call.args.content).toContain("Dialogue: 0,0:00:05.00,0:00:07.00,Default copie,,0,0,0,,Deux");
+  });
+
+  it("annuler la conversion revient au SRT", async () => {
+    await openOk();
+    s.convertToAss();
+    s.undo();
+    expect(s.styled).toBe(false);
+    expect(s.edited).toBe(false);
+  });
+});

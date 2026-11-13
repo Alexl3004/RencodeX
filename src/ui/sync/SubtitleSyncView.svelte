@@ -39,6 +39,8 @@
   import CueBrowser from "./CueBrowser.svelte";
   import CueEditor from "./CueEditor.svelte";
   import CleanupTools from "./CleanupTools.svelte";
+  import StyleEditor from "./StyleEditor.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
   import PreviewDisplay from "./PreviewDisplay.svelte";
   import SyncShortcuts from "./SyncShortcuts.svelte";
 
@@ -117,7 +119,7 @@
         const options = buildSaveOptions({ lang: form.lang, title: form.title, forced: form.forced, sdh: form.sdh, outputPath: form.outputPath, customDir: form.customDir });
         const r = await sync.saveToDisk(options, { outputDir, outputName: file.output_name, confirmReplace });
         if (!r.ok) { notice.show(`Ajout impossible : ${r.error}`, { ms: 8000 }); return; }
-        entry = { path: r.path, codec: "subrip", offset_ms: 0 };
+        entry = { path: r.path, codec: /\.ass$/i.test(r.path) ? "ass" : "subrip", offset_ms: 0 };
       } finally {
         adding = false;
       }
@@ -256,10 +258,11 @@
       </SyncSection>
       <SyncSection title="Calage"><SubtitleTools {sync} /></SyncSection>
       <SyncSection title="Édition" aside={sync.edited ? "Modifié" : ""}><CueEditor {sync} /></SyncSection>
+      <SyncSection title="Style" aside={sync.styled ? "ASS" : ""}><StyleEditor {sync} mp4={encoder.container === "mp4"} /></SyncSection>
       <SyncSection title="Ajout au fichier">
         <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
         {#if addBlockedReason}<Note tone="warn">{addBlockedReason}</Note>
-        {:else if needsFile}<Note tone="info">Échelle ou répliques modifiées : « Ajouter au fichier » enregistre d'abord le SRT corrigé à cette destination, puis l'ajoute.</Note>{/if}
+        {:else if needsFile}<Note tone="info">Échelle, répliques ou style modifiés : « Ajouter au fichier » enregistre d'abord le sous-titre corrigé ({sync.styled ? ".ass" : ".srt"}) à cette destination, puis l'ajoute.</Note>{/if}
       </SyncSection>
       <SyncSection title="Répliques" aside={`${sync.currentTrack.cues.length}`}><CueBrowser {sync} /></SyncSection>
       <SyncSection title="Nettoyage"><CleanupTools {sync} /></SyncSection>

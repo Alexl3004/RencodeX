@@ -241,14 +241,14 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     // ⚠️ Ordre critique : tous les -i doivent précéder les -map.
     // Input 0 = fichier principal, inputs 1..N = sous-titres externes, puis le fichier principal
     // relu une fois par piste audio décalée, puis une fois par sous-titre interne décalé.
-    let mut extra_offsets = audio.extra_inputs.clone();
-    extra_offsets.extend(subs.extra_inputs.iter().copied());
-    let mut cmd_args = input_args(job, &extra_offsets);
+    let mut extra_inputs: Vec<ExtraInput> = audio.extra_inputs.iter().map(|&offset_ms| ExtraInput { path: None, offset_ms }).collect();
+    extra_inputs.extend(subs.extra_inputs.iter().cloned());
+    let mut cmd_args = input_args(job, &extra_inputs);
 
     // Chapitres édités à la main : fichier FFMETADATA relu comme DERNIÈRE entrée (il ne décale donc
     // aucun index de flux) ; `-map_chapters` le désigne en fin de commande. Le fichier est écrit par
     // l'appelant avant le lancement (`ChaptersFile::create`).
-    let chapters_input = 1 + job.external_subs.len() + extra_offsets.len();
+    let chapters_input = 1 + job.external_subs.len() + extra_inputs.len();
     if active_custom_chapters(&job.chapters_mode, &job.custom_chapters).is_some() {
         cmd_args.extend([
             "-f".into(), "ffmetadata".into(),
@@ -294,7 +294,8 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
 /// les sous-titres internes.
 ///
 /// `-itsoffset` est une option d'entrée : il doit précéder immédiatement son `-i`.
-fn input_args(job: &EncodeJob, extra_offsets: &[i64]) -> Vec<String> {
+/// Un sous-titre interne stylé (`styled_subs`) est lu depuis son fichier ASS (entrée supplémentaire, `path`).
+fn input_args(job: &EncodeJob, extra_inputs: &[ExtraInput]) -> Vec<String> {
     let mut args: Vec<String> = vec!["-i".into(), job.input_path.clone()];
     for ext in &job.external_subs {
         if ext.offset_ms != 0 {
@@ -302,10 +303,21 @@ fn input_args(job: &EncodeJob, extra_offsets: &[i64]) -> Vec<String> {
         }
         args.extend(["-i".into(), ext.path.clone()]);
     }
-    for &offset_ms in extra_offsets {
-        args.extend(["-itsoffset".into(), format_offset_secs(offset_ms), "-i".into(), job.input_path.clone()]);
+    for x in extra_inputs {
+        if x.offset_ms != 0 || x.path.is_none() {
+            args.extend(["-itsoffset".into(), format_offset_secs(x.offset_ms)]);
+        }
+        args.extend(["-i".into(), x.path.clone().unwrap_or_else(|| job.input_path.clone())]);
     }
     args
+}
+
+/// Entrée FFmpeg supplémentaire : le fichier principal relu avec un décalage (`path: None`), ou le fichier ASS stylé
+/// d'un sous-titre interne (`path`, décalage éventuel de la piste).
+#[derive(Clone, Debug)]
+struct ExtraInput {
+    path: Option<String>,
+    offset_ms: i64,
 }
 
 /// Décalage de synchronisation (ms) imposé à une piste audio ; 0 = aucun.
@@ -630,9 +642,9 @@ struct SubtitleSection {
     disposition_args: Vec<String>,
     /// Nombre de pistes de sortie (= rang du prochain `s:N`).
     count: usize,
-    /// Décalages (ms) des entrées SUPPLÉMENTAIRES du fichier principal, une par sous-titre interne
-    /// décalé. L'entrée `k` (0-based dans cette liste) porte l'index `input_base + k`.
-    extra_inputs: Vec<i64>,
+    /// Entrées SUPPLÉMENTAIRES, une par sous-titre interne décalé (fichier principal) ou stylé (fichier ASS).
+    /// L'entrée `k` (0-based dans cette liste) porte l'index `input_base + k`.
+    extra_inputs: Vec<ExtraInput>,
 }
 
 /// Règle par défaut : copier, ou convertir selon le container si non spécifié.
@@ -642,6 +654,33 @@ fn default_subtitle_rule(container: &str) -> StreamSubtitleRule {
     } else {
         StreamSubtitleRule { action: "copy".to_string(), target_codec: "srt".to_string() }
     }
+}
+
+/// Pistes de sous-titres INTERNES à styler à l'encodage (`EncodeJob::subtitle_style`) : (index du flux, rang parmi
+/// les sous-titres du fichier pour `-map 0:s:N`). Retenues : style actif, sortie MKV, piste SRT incluse dans la sortie
+/// et copiée (ou convertie en ASS) — une conversion demandée vers SRT ou mov_text est respectée.
+pub fn styleable_internal_subs(job: &EncodeJob) -> Vec<(u32, usize)> {
+    if !job.subtitle_style.as_ref().is_some_and(|s| s.enabled) || job.container == "mp4" {
+        return Vec::new();
+    }
+    let default_rule = default_subtitle_rule(&job.container);
+    job.streams
+        .iter()
+        .filter(|s| s.codec_type == "subtitle")
+        .enumerate()
+        .filter(|(_, s)| matches!(s.codec_name.to_lowercase().as_str(), "subrip" | "srt"))
+        .filter(|(_, s)| {
+            manual_include(job, s).unwrap_or_else(|| job.sub_langs.contains(&effective_lang(&job.sub_overrides, s)))
+        })
+        .filter(|(_, s)| {
+            let rule = job.stream_subtitle_rules
+                .get(&s.index.to_string())
+                .or_else(|| job.stream_subtitle_rules.get(&s.codec_name.to_lowercase()))
+                .unwrap_or(&default_rule);
+            rule.action == "copy" || rule.target_codec == "ass"
+        })
+        .map(|(rank, s)| (s.index, rank))
+        .collect()
 }
 
 /// `input_base` = index FFmpeg de la première entrée « décalée » disponible pour les sous-titres
@@ -675,11 +714,16 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
         let sub_index = sec.count;
         sec.maps.push("-map".into());
         // Sous-titre décalé : lu depuis une entrée supplémentaire du même fichier, précédée de
-        // `-itsoffset` (marche aussi en copie).
+        // `-itsoffset` (marche aussi en copie). Sous-titre stylé : lu depuis son fichier ASS (même décalage).
         let delay_ms = sub_delay_ms(job, stream);
-        if delay_ms != 0 {
+        let styled = job.styled_subs.get(&stream.index.to_string());
+        if let Some(path) = styled {
             let input_index = input_base + sec.extra_inputs.len();
-            sec.extra_inputs.push(delay_ms);
+            sec.extra_inputs.push(ExtraInput { path: Some(path.clone()), offset_ms: delay_ms });
+            sec.maps.push(format!("{}:s:0", input_index));
+        } else if delay_ms != 0 {
+            let input_index = input_base + sec.extra_inputs.len();
+            sec.extra_inputs.push(ExtraInput { path: None, offset_ms: delay_ms });
             sec.maps.push(format!("{}:{}", input_index, stream.index));
         } else {
             sec.maps.push(format!("0:{}", stream.index));
@@ -707,7 +751,16 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
                     .unwrap_or(&default_rule)
             });
 
-        if rule.action == "copy" {
+        if styled.is_some() {
+            // ASS généré par RenCodeX (style des sous-titres) : copié tel quel, marqué comme encodé.
+            sec.codec_args.extend([format!("-c:s:{}", sub_index), "copy".into()]);
+            sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
+            if !has_edit_title {
+                if let Some(t) = refresh_codec_in_title(&stream.title, &stream.codec_name, "ass") {
+                    sec.meta.extend(track_title_edit_args(&format!("s:{}", sub_index), &sanitize_metadata_text(&t)));
+                }
+            }
+        } else if rule.action == "copy" {
             sec.codec_args.extend([
                 format!("-c:s:{}", sub_index), "copy".into(),
             ]);

@@ -164,6 +164,7 @@ function createPrefsStore() {
     get qualityThresholdMode() { return s.qualityThresholdMode; },
     get qualityThreshold() { return s.qualityThreshold; },
     get audioCheckEnabled() { return s.audioCheckEnabled; },
+    get subtitleStyle() { return s.subtitleStyle; },
     get subExtractFormat() { return s.subExtractFormat; },
     get subExtractNaming() { return s.subExtractNaming; },
     get subExtractPathMode() { return s.subExtractPathMode; },

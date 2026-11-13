@@ -2,6 +2,7 @@
 // Reçoit l'état en paramètre (voir prefsState.svelte.ts).
 
 import { defaultLangTagMapping } from "../files/langTags";
+import { DEFAULT_SUBTITLE_STYLE } from "../../subtitles/subtitleStyle";
 import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { cloneDefaultAudioRules, defaultAudioRules as makeDefaultAudioRules } from "../encoding/defaultAudio";
 import { DEFAULT_VERIFY_TOL_PCT, DEFAULT_VERIFY_TOL_SECS } from "../encoding/verify";
@@ -90,6 +91,7 @@ export function createResetMethods(
     s.qualityThresholdMode  = DEFAULT_QUALITY_THRESHOLD_MODE;
     s.qualityThreshold      = 0;
     s.audioCheckEnabled     = false;
+    s.subtitleStyle         = { ...DEFAULT_SUBTITLE_STYLE };
 
     s.seasonEpisodeFormat  = "S01E01";
     s.episodeFormat        = "EP1180";

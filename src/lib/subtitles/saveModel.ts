@@ -35,6 +35,8 @@ export interface SaveContext {
   outputName?: string;
   forced?: boolean;
   sdh?: boolean;
+  /** Extension écrite : « srt » (défaut) ou « ass » (sous-titre stylé). */
+  ext?: "srt" | "ass";
 }
 
 /** Nombre de variantes testées par `savePathCandidates` (le premier chemin libre parmi elles est retenu). */
@@ -106,7 +108,7 @@ export function desiredPath(
   let name = `${base}.${isoToLangCode(language)}`;
   if (ctx.forced) name += ".forced";
   if (ctx.sdh) name += ".sdh";
-  return joinDir(dir, `${name}.srt`);
+  return joinDir(dir, `${name}.${ctx.ext ?? "srt"}`);
 }
 
 /** `nom.fre.srt` → `nom.fre.2.srt`. */

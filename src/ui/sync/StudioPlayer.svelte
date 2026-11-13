@@ -21,6 +21,7 @@
   import { SPEEDS, type PlayerHost, type Speed } from "#lib/subtitles/playbackModel";
   import type { VideoStore } from "#lib/subtitles/videoStore.svelte";
   import type { StreamEngine } from "#lib/sync/streamEngine";
+  import { previewCue, type StyledCuePreview } from "#lib/subtitles/assModel";
   import { DISPLAY_DEFAULTS, cueLines, formatTimestamp, type DisplaySettings } from "#lib/subtitles/syncModel";
   import { loopAround } from "#lib/sync/audioMarkers";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
@@ -70,7 +71,40 @@
 
   const totalMs = $derived(video.mode === "direct" && mediaDurationMs > 0 ? mediaDurationMs : durationMs);
   const frameMs = $derived(1000 / (fps > 0 ? fps : 25));
-  const lines = $derived(overlay ? activeCues(overlay, host.currentTimeMs).flatMap((c) => cueLines(c.text)) : []);
+  const lines = $derived(overlay && !overlay.ass ? activeCues(overlay, host.currentTimeMs).flatMap((c) => cueLines(c.text)) : []);
+
+  // Sous-titre stylé (ASS) : rendu au style du script, sur le rectangle réellement occupé par l'image (object-fit: contain).
+  let frameW = $state(0);
+  let frameH = $state(0);
+  let vidW = $state(0);
+  let vidH = $state(0);
+  const vbox = $derived.by(() => {
+    if (frameW <= 0 || frameH <= 0) return null;
+    const ar = vidW > 0 && vidH > 0 ? vidW / vidH : 16 / 9;
+    let w = frameW;
+    let h = frameW / ar;
+    if (h > frameH) { h = frameH; w = frameH * ar; }
+    return { left: (frameW - w) / 2, top: (frameH - h) / 2, w, h };
+  });
+  /** Répliques actives regroupées par position (pavé numérique), empilées comme le ferait libass. */
+  const styledGroups = $derived.by(() => {
+    if (!overlay?.ass || !vbox) return [];
+    const groups = new Map<number, StyledCuePreview[]>();
+    for (const c of activeCues(overlay, host.currentTimeMs)) {
+      const p = previewCue(overlay, c, vbox.h);
+      groups.set(p.alignment, [...(groups.get(p.alignment) ?? []), p]);
+    }
+    return [...groups].map(([alignment, cues]) => ({
+      alignment,
+      row: alignment >= 7 ? "top" : alignment >= 4 ? "middle" : "bottom",
+      col: (alignment - 1) % 3 === 0 ? "left" : (alignment - 1) % 3 === 1 ? "center" : "right",
+      cues,
+    }));
+  });
+  const textStyle = (p: StyledCuePreview) =>
+    `font-family: "${p.fontFamily.replace(/"/g, "")}", var(--font-ui); font-size: ${p.fontSize}px; font-weight: ${p.fontWeight}; font-style: ${p.fontStyle}; color: ${p.color}; ` +
+    `-webkit-text-stroke: ${p.strokeWidth}px ${p.strokeColor}; text-shadow: ${p.shadow}; ` +
+    (p.box ? `background: ${p.box.color}; padding: 0 ${p.box.pad}px;` : "");
   const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
   const ranges = $derived(
     video.mode === "proxy" ? video.extracts.map((x) => ({ startMs: x.t_start_ms, endMs: x.t_start_ms + x.duration_ms })) : null,
@@ -203,7 +237,7 @@
 </script>
 
 <div class="sp">
-  <div class="frame">
+  <div class="frame" bind:clientWidth={frameW} bind:clientHeight={frameH}>
     {#if video.status === "error"}
       <div class="msg"><Note tone="warn">{video.error}</Note></div>
     {:else if video.status === "probing" || video.status === "idle"}
@@ -223,7 +257,7 @@
       src={video.src ?? undefined}
       preload="metadata"
       playsinline
-      onloadedmetadata={() => { mediaDurationMs = Math.round((el?.duration ?? 0) * 1000); applySeek(); }}
+      onloadedmetadata={() => { mediaDurationMs = Math.round((el?.duration ?? 0) * 1000); vidW = el?.videoWidth ?? 0; vidH = el?.videoHeight ?? 0; applySeek(); }}
       onplay={onVideoPlay}
       onpause={onVideoPause}
       onended={onVideoPause}
@@ -234,6 +268,16 @@
     ><track kind="captions" /></video>
     {#if shifted && video.src}
       <audio bind:this={aud} src={video.mode === "stream" ? undefined : video.src} preload="auto" onloadedmetadata={() => syncAudio()} onerror={() => {}}></audio>
+    {/if}
+
+    {#if styledGroups.length > 0 && vbox}
+      <div class="ass" style="left: {vbox.left}px; top: {vbox.top}px; width: {vbox.w}px; height: {vbox.h}px;" aria-live="off">
+        {#each styledGroups as g (g.alignment)}
+          <div class="ass-group" data-row={g.row} data-col={g.col} style="--ml: {g.cues[0].marginL}px; --mr: {g.cues[0].marginR}px; --mv: {g.cues[0].marginV}px;">
+            {#each g.cues as c, i (i)}<span class="ass-text" style={textStyle(c)}>{c.text}</span>{/each}
+          </div>
+        {/each}
+      </div>
     {/if}
 
     {#if lines.length > 0}
@@ -321,6 +365,16 @@
   .ovl[data-color="yellow"] { color: yellow; }
   .ovl[data-color="cyan"] { color: cyan; }
   .ovl[data-color="red"] { color: red; }
+  /* Sous-titre stylé : tailles et couleurs viennent du script (styles dynamiques), la mise en place d'ici. */
+  .ass { position: absolute; z-index: 1; pointer-events: none; overflow: hidden; }
+  .ass-group { position: absolute; left: var(--ml); right: var(--mr); display: flex; flex-direction: column; gap: 0; }
+  .ass-group[data-row="bottom"] { bottom: var(--mv); }
+  .ass-group[data-row="top"] { top: var(--mv); }
+  .ass-group[data-row="middle"] { top: 50%; transform: translateY(-50%); }
+  .ass-group[data-col="left"] { align-items: flex-start; text-align: left; }
+  .ass-group[data-col="center"] { align-items: center; text-align: center; }
+  .ass-group[data-col="right"] { align-items: flex-end; text-align: right; }
+  .ass-text { white-space: pre-line; line-height: 1.2; paint-order: stroke fill; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .ovl-line { padding: 0 6px; border-radius: 2px; line-height: 1.25; }
   .ovl[data-bg="soft"] .ovl-line { background: rgb(0 0 0 / 0.6); }
   .ovl[data-bg="solid"] .ovl-line { background: black; }

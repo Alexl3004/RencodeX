@@ -1,8 +1,12 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow } from "#components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { SubExtractFormat, SubExtractNaming, SubExtractPathMode, SubtitleTargetCodec } from "#lib/stores/types";
   import { ChevronDown, FolderOpen } from "@lucide/svelte";
+  import { STYLE_PRESETS } from "#lib/subtitles/assModel";
+  import { fromAssPatch, presetStyle, toAssStyle } from "#lib/subtitles/subtitleStyle";
+  import StyleFields from "../sync/StyleFields.svelte";
+  import StylePreview from "../sync/StylePreview.svelte";
 
   let subtitleCodecRules = $derived(encoder.subtitleCodecRules);
   let container          = $derived(encoder.container);
@@ -72,6 +76,15 @@
   let summarySrcs = $derived(presentList.length > 0 ? presentList : [...KNOWN_SUB_CODECS, DEFAULT_SRC]);
   let convertCount = $derived(summarySrcs.filter((s) => !IMAGE_BASED.has(s.id) && getRule(s.id).action === "convert").length);
   let copyCount    = $derived(summarySrcs.length - convertCount);
+
+  /* ── Style à l'encodage ─────────────────────────────────────────────────── */
+
+  let subStyle = $derived(encoder.subtitleStyle);
+  let assStyle = $derived(toAssStyle(subStyle));
+  function applyStylePreset(id: string) {
+    const p = presetStyle(id);
+    if (p) encoder.setSubtitleStyle(p);
+  }
 
   /* ── Extraction ─────────────────────────────────────────────────────────── */
 
@@ -154,6 +167,37 @@
     {/if}
   </SettingGroup>
 
+  <!-- ── Style à l'encodage ────────────────────────────────────────────────── -->
+  <SettingGroup
+    title="Style des sous-titres"
+    description="Les pistes SRT incluses (internes copiées et externes) sont converties en ASS avec ce style à l'encodage. Réglage global, commun à tous les préréglages."
+  >
+    <SettingRow
+      title="Appliquer un style aux sous-titres SRT"
+      description={container === "mp4" ? "Sans effet en MP4 : les sous-titres y sont en mov_text, sans style." : "Les pistes ASS gardent leurs propres styles."}
+      descriptionTone={container === "mp4" && subStyle.enabled ? "warn" : "default"}
+    >
+      <Switch checked={subStyle.enabled} onchange={(v: boolean) => encoder.setSubtitleStyle({ enabled: v })} label="Appliquer un style aux sous-titres SRT" />
+    </SettingRow>
+    {#if subStyle.enabled}
+      <SettingRow title="Préréglage">
+        <div class="ctl" role="group" aria-label="Préréglages de style">
+          {#each STYLE_PRESETS as p (p.id)}
+            <Button size="sm" variant="secondary" onclick={() => applyStylePreset(p.id)}>{p.label}</Button>
+          {/each}
+        </div>
+      </SettingRow>
+      <SettingRow title="Réglages" description="Tailles en pixels d'une image 1080p, ramenées à la définition de la vidéo par le lecteur. Préférez une police courante : une police absente du lecteur est remplacée." stacked>
+        {#snippet below()}
+          <div class="style-edit">
+            <StyleFields style={assStyle} onchange={(patch) => encoder.setSubtitleStyle(fromAssPatch(patch))} />
+            <StylePreview style={assStyle} />
+          </div>
+        {/snippet}
+      </SettingRow>
+    {/if}
+  </SettingGroup>
+
   <!-- ── Extraction ────────────────────────────────────────────────────────── -->
   <SettingGroup title="Extraction des sous-titres" description="Réglages de l'extraction des sous-titres intégrés. Globaux : communs à tous les préréglages et à l'extraction depuis le tableau.">
     <SettingRow title="Format des sous-titres extraits">
@@ -191,5 +235,7 @@
   .ctl { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; }
   .muted { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .path { display: flex; align-items: center; gap: 6px; }
+  .style-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+  @media (max-width: 1000px) { .style-edit { grid-template-columns: minmax(0, 1fr); } }
   :global(.chev--closed) { transform: rotate(-90deg); }
 </style>

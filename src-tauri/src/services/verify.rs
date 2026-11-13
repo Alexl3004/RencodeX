@@ -499,6 +499,9 @@ pub fn plan_from_args(job: &EncodeJob, args: &[String]) -> OutputPlan {
     let mut plan = OutputPlan::default();
     let planned = |lang: &str| PlannedTrack { lang: normalize_lang(lang), ..Default::default() };
 
+    // Chemin de chaque entrée FFmpeg, dans l'ordre des `-i` (index d'entrée = rang).
+    let inputs: Vec<&String> = args.windows(2).filter(|w| w[0] == "-i").map(|w| &w[1]).collect();
+
     // 1. Pistes de sortie, dans l'ordre des `-map` (= l'ordre d'écriture de FFmpeg).
     for w in args.windows(2).filter(|w| w[0] == "-map") {
         let m = w[1].as_str();
@@ -519,6 +522,12 @@ pub fn plan_from_args(job: &EncodeJob, args: &[String]) -> OutputPlan {
             // Sous-titre externe : entrée `k` = `external_subs[k - 1]`.
             if let Some(ext) = k.checked_sub(1).and_then(|i| job.external_subs.get(i)) {
                 plan.subs.push(planned(&ext.language));
+            } else if let Some(s) = inputs.get(k).and_then(|path| {
+                // Sous-titre interne stylé : entrée = son fichier ASS (`styled_subs`), langue du flux source.
+                job.styled_subs.iter().find(|(_, p)| p == path)
+                    .and_then(|(idx, _)| job.streams.iter().find(|s| s.index.to_string() == *idx))
+            }) {
+                plan.subs.push(planned(&s.language));
             }
         } else if let Some((k, idx)) = m.split_once(':').and_then(|(k, n)| {
             Some((k.parse::<usize>().ok()?, n.parse::<u32>().ok()?))

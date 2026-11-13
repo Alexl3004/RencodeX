@@ -70,7 +70,7 @@ pub fn allowed_dirs(video_path: &str, output_dir: &str) -> Vec<PathBuf> {
     out
 }
 
-/// Valide `path` : absolu, sans `..`, extension `.srt`, dossier parent existant ET autorisé.
+/// Valide `path` : absolu, sans `..`, extension `.srt` ou `.ass`, dossier parent existant ET autorisé.
 pub fn check_target(path: &str, allowed: &[PathBuf]) -> Result<PathBuf, String> {
     let p = Path::new(path);
     if !p.is_absolute() {
@@ -79,9 +79,9 @@ pub fn check_target(path: &str, allowed: &[PathBuf]) -> Result<PathBuf, String> 
     if p.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err("Chemin de destination invalide (« .. » interdit).".into());
     }
-    let is_srt = p.extension().map_or(false, |e| e.eq_ignore_ascii_case("srt"));
-    if !is_srt || p.file_name().is_none() {
-        return Err("Seuls les fichiers .srt peuvent être enregistrés.".into());
+    let is_sub = p.extension().map_or(false, |e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("ass"));
+    if !is_sub || p.file_name().is_none() {
+        return Err("Seuls les fichiers .srt et .ass peuvent être enregistrés.".into());
     }
     let parent = p.parent().ok_or("Chemin de destination invalide.")?;
     let parent = canon(parent).filter(|c| c.is_dir()).ok_or("Le dossier de destination est introuvable.")?;

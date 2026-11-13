@@ -181,6 +181,47 @@ pub struct ExternalSubtitleTrack {
     pub offset_ms: i64,
 }
 
+/// Style appliqué aux sous-titres SRT à l'encodage (Paramètres › Sous-titres) : chaque piste SRT incluse (interne
+/// copiée, ou externe) est convertie en ASS avec ce style (`services::subtitles::ass_style`). Tailles en pixels d'une
+/// image 1080p (`PlayResY: 1080`). Couleurs au format ASS `&HAABBGGRR`. Sans effet en MP4 (mov_text, sans style).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct SubtitleStyle {
+    pub enabled: bool,
+    pub font: String,
+    pub size: f64,
+    pub bold: bool,
+    pub italic: bool,
+    pub primary_colour: String,
+    pub outline_colour: String,
+    pub outline: f64,
+    pub shadow: f64,
+    /// Fond opaque (`BorderStyle: 3`, couleur = `outline_colour`).
+    pub opaque_box: bool,
+    /// Pavé numérique : 2 = bas centre, 8 = haut centre…
+    pub alignment: u8,
+    pub margin_v: f64,
+}
+
+impl Default for SubtitleStyle {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            font: "Arial".into(),
+            size: 72.0,
+            bold: false,
+            italic: false,
+            primary_colour: "&H00FFFFFF".into(),
+            outline_colour: "&H00000000".into(),
+            outline: 3.0,
+            shadow: 1.0,
+            opaque_box: false,
+            alignment: 2,
+            margin_v: 50.0,
+        }
+    }
+}
+
 /// Conditions d'une règle « audio par défaut ». Tous les critères renseignés doivent être
 /// vrais (ET) ; un critère absent est ignoré. Même principe que `LangTagWhen` (onglet
 /// « Langues » du nommage).
@@ -544,6 +585,13 @@ pub struct EncodeJob {
     /// `services::audio_levels`). `false` (défaut) = aucun décodage supplémentaire.
     #[serde(default)]
     pub audio_check_enabled: bool,
+    /// Style des sous-titres SRT (réglage global). `None` ou désactivé = pistes laissées telles quelles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitle_style: Option<SubtitleStyle>,
+    /// Rempli par le backend juste avant l'encodage (jamais par le front) : index de flux source → fichier ASS stylé
+    /// qui remplace la piste SRT interne (entrée FFmpeg supplémentaire).
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub styled_subs: HashMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -1231,6 +1279,9 @@ pub struct EncodingPrefs {
     /// Contrôle du volume audio de sortie (voir `EncodeJob::audio_check_enabled`).
     #[serde(default)]
     pub audio_check_enabled: bool,
+    /// Style appliqué aux sous-titres SRT à l'encodage (voir `SubtitleStyle`).
+    #[serde(default)]
+    pub subtitle_style: SubtitleStyle,
     #[serde(default = "default_sub_extract_format")]
     pub sub_extract_format: String,
     #[serde(default = "default_sub_extract_naming")]
@@ -1433,6 +1484,7 @@ impl Default for EncodingPrefs {
             quality_threshold: None,
             quality_threshold_mode: default_quality_threshold_mode(),
             audio_check_enabled: false,
+            subtitle_style: SubtitleStyle::default(),
             sub_extract_format: default_sub_extract_format(),
             sub_extract_naming: default_sub_extract_naming(),
             sub_extract_path_mode: default_sub_extract_path_mode(),

@@ -27,7 +27,7 @@ pub use analyze::{
 pub use ffmpeg_args::{
     DEFAULT_SUB_NONE, quote_arg, format_command_line, format_command_multiline,
     is_forced_or_sdh_title, format_offset_secs, pick_default_subtitle,
-    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args,
+    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args, styleable_internal_subs,
 };
 
 #[allow(unused_imports)]
@@ -371,6 +371,18 @@ pub async fn start_encoding(
                 continue;
             }
         };
+
+        // Style des sous-titres (réglage global) : ASS stylés écrits avant FFmpeg, supprimés à la fin de
+        // l'itération. Le job modifié sert ensuite à tout (arguments, vérification), pour rester cohérent.
+        let (_styled_files, styled_job, style_warnings) = crate::services::subtitles::ass_style::prepare(job).await;
+        for message in style_warnings {
+            let _ = app.emit("encode-warning", serde_json::json!({
+                "job_id":  job.job_id,
+                "file":    job.input_path,
+                "message": message,
+            }));
+        }
+        let job = styled_job.as_ref().unwrap_or(job);
 
         // Build FFmpeg args (logique partagée avec l'aperçu de commande)
         let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(job);

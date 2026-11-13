@@ -20,6 +20,10 @@ import {
   deleteCue, fixTiming, insertCue, mergeWithNext, removeHearingImpaired, replaceAll as replaceAllCues, snapshotMatches, splitCue,
   stripTags as stripCueTags, toTrackTime, updateCueText, updateCueTimes, type CleanResult, type EditResult, type EditSnapshot,
 } from "./cueEdits";
+import {
+  STYLE_PRESETS, addStyle as addAssStyle, deleteStyle as deleteAssStyle, presetPatch, renameStyle as renameAssStyle,
+  serializeAss, setCueStyle as setAssCueStyle, toAss, updateStyle as updateAssStyle, type AssStyle, type StyleResult,
+} from "./assModel";
 import { buildSavePlan, fileNameOf, savePathCandidates, type SaveContext, type SaveOptions } from "./saveModel";
 import {
   DISPLAY_DEFAULTS,
@@ -95,8 +99,8 @@ export function createSyncStore() {
   let originalTrack = $state.raw<SubtitleTrack>(EMPTY);
   let past = $state.raw<SubtitleTrack[]>([]);
   let future = $state.raw<SubtitleTrack[]>([]);
-  /** Dernière frappe (réplique, instant) : regroupement des étapes d'annulation. */
-  let lastText: { index: number; at: number } | null = null;
+  /** Dernière frappe (réplique ou style, instant) : regroupement des étapes d'annulation. */
+  let lastText: { key: number | string; at: number } | null = null;
   let currentTrack = $state.raw<SubtitleTrack>(EMPTY);
   let srtPath = $state<string | null>(null);
   let utf8 = $state(true);
@@ -323,13 +327,13 @@ export function createSyncStore() {
 
   const toTrack = (realMs: number) => toTrackTime(realMs, scale, offsetMs);
 
-  function commit(r: EditResult, coalesceText: number | null = null): string | null {
+  function commit(r: EditResult, coalesce: number | string | null = null): string | null {
     if ("error" in r) return r.error;
     const now = Date.now();
-    const merge = coalesceText !== null && lastText?.index === coalesceText && now - lastText.at < TEXT_COALESCE_MS && past.length > 0;
+    const merge = coalesce !== null && lastText?.key === coalesce && now - lastText.at < TEXT_COALESCE_MS && past.length > 0;
     if (!merge) past = [...past.slice(-(HISTORY_MAX - 1)), originalTrack];
     future = [];
-    lastText = coalesceText !== null ? { index: r.index ?? coalesceText, at: now } : null;
+    lastText = coalesce !== null ? { key: coalesce, at: now } : null;
     originalTrack = r.track;
     selectedCueIndex = r.index;
     recompute();
@@ -380,6 +384,43 @@ export function createSyncStore() {
   const removeSdh = () => clean(removeHearingImpaired(originalTrack));
   const stripTags = () => clean(stripCueTags(originalTrack));
   const fixDurations = () => clean(fixTiming(originalTrack));
+
+  // ── Styles (ASS) : un SRT est d'abord converti (`convertToAss`) ; tout est annulable ─────────────────────
+
+  const styled = (r: StyleResult, coalesce: string | null = null): string | null =>
+    "error" in r ? r.error : commit({ track: r.track, index: selectedCueIndex }, coalesce);
+
+  /** SRT → ASS avec un style « Default » (préréglage `presetId`, classique par défaut). Déjà ASS → rien. */
+  function convertToAss(presetId = "classic"): string | null {
+    if (originalTrack.ass) return null;
+    const preset = STYLE_PRESETS.find((p) => p.id === presetId) ?? STYLE_PRESETS[0];
+    const track = toAss(originalTrack);
+    const r = updateAssStyle(track, "Default", presetPatch(track, preset));
+    return styled("error" in r ? { track } : r);
+  }
+
+  /** Modifie un style ; les réglages successifs d'un même style (curseur, couleur) forment une seule étape. */
+  function updateStyle(name: string, patch: Partial<Omit<AssStyle, "name">>): string | null {
+    return styled(updateAssStyle(originalTrack, name, patch), `style:${name}`);
+  }
+
+  function applyPreset(name: string, presetId: string): string | null {
+    const preset = STYLE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return "Préréglage inconnu.";
+    return styled(updateAssStyle(originalTrack, name, presetPatch(originalTrack, preset)));
+  }
+
+  /** Nouveau style copié de `from` : `{ name }` du style créé, ou `{ error }`. */
+  function addStyle(from?: string): { name: string } | { error: string } {
+    const r = addAssStyle(originalTrack, from);
+    if ("error" in r) return { error: r.error };
+    styled(r);
+    return { name: r.name ?? "" };
+  }
+
+  const renameStyle = (from: string, to: string) => styled(renameAssStyle(originalTrack, from, to));
+  const deleteStyle = (name: string) => styled(deleteAssStyle(originalTrack, name));
+  const setCueStyle = (index: number, name: string) => styled(setAssCueStyle(originalTrack, index, name));
 
   function step(from: SubtitleTrack[], to: SubtitleTrack[]): [SubtitleTrack[], SubtitleTrack[]] | null {
     const prev = from[from.length - 1];
@@ -435,7 +476,8 @@ export function createSyncStore() {
     if (saveState.state === "saving") return { ok: false, error: "Enregistrement déjà en cours." };
     saveState = { state: "saving" };
     try {
-      const ctx: SaveContext = { ...req, forced: options.forced, sdh: options.sdh };
+      const ass = !!originalTrack.ass;
+      const ctx: SaveContext = { ...req, forced: options.forced, sdh: options.sdh, ext: ass ? "ass" : "srt" };
       const candidates = savePathCandidates(videoPath, options.language, options.outputPath, options.customDir, ctx);
       const existing = (await invoke<string[] | undefined>("check_paths_exist", { paths: candidates })) ?? [];
       let overwrite = options.overwrite;
@@ -449,7 +491,7 @@ export function createSyncStore() {
       }
       const r = await invoke<{ path: string; overwritten: boolean }>("save_synced_subtitle", {
         path: plan.targetPath,
-        content: serializeSrt(currentTrack),
+        content: ass ? serializeAss(currentTrack) : serializeSrt(currentTrack),
         overwrite: overwrite && plan.willOverwrite,
         videoPath,
       });
@@ -494,6 +536,8 @@ export function createSyncStore() {
     get canUndo() { return past.length > 0; },
     get canRedo() { return future.length > 0; },
     get baseTrack() { return baseTrack; },
+    /** Sous-titre stylé (ASS, ou SRT converti) : styles éditables, enregistré en `.ass`. */
+    get styled() { return !!originalTrack.ass; },
     get dirty() { return isDirty(offsetMs, scale) || originalTrack !== baseTrack; },
     /** Ajout au fichier par simple décalage : impossible avec une échelle ou des répliques modifiées (le fichier d'origine ne les contient pas). */
     get canAdd() { return status === "ready" && !!srtPath && originalTrack === baseTrack && canAddToFile(offsetMs, scale); },
@@ -530,6 +574,13 @@ export function createSyncStore() {
     discardEdits,
     editSnapshot,
     restoreEdits,
+    convertToAss,
+    updateStyle,
+    applyPreset,
+    addStyle,
+    renameStyle,
+    deleteStyle,
+    setCueStyle,
     saveToDisk,
     close,
   };

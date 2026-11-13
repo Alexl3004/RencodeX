@@ -6,7 +6,7 @@
   le décalage et l'échelle s'appliquent ensuite. Logique : `syncStore` + #lib/subtitles/cueEdits.
 -->
 <script lang="ts">
-  import { Button, Field, Note } from "#components/base";
+  import { Button, Field, Note, Select } from "#components/base";
   import { Merge, Plus, Redo2, Scissors, Trash2, Undo2 } from "@lucide/svelte";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { formatTimestamp, parseTimeInput } from "#lib/subtitles/syncModel";
@@ -17,6 +17,7 @@
   const cue = $derived(i !== null ? (sync.currentTrack.cues[i] ?? null) : null);
   const text = $derived(i !== null ? (sync.originalTrack.cues[i]?.text ?? "") : "");
   const count = $derived(sync.currentTrack.cues.length);
+  const styleOptions = $derived((sync.originalTrack.ass?.styles ?? []).map((s) => ({ value: s.name, label: s.name })));
   const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
   const secs = (ms: number) => `${(ms / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
 
@@ -76,6 +77,12 @@
       placeholder="Texte de la réplique"
       oninput={(e) => run(() => sync.editCueText(i, e.currentTarget.value))}
     />
+    {#if sync.styled}
+      <div class="ce-style">
+        <span class="ce-lbl">Style</span>
+        <Select size="sm" aria-label="Style de la réplique" value={cue.ass?.style ?? "Default"} options={styleOptions} onchange={(v) => run(() => sync.setCueStyle(i, v))} />
+      </div>
+    {/if}
     <div class="ce-times">
       <span class="ce-lbl">Début</span>
       <Field size="sm" mono aria-label="Début de la réplique" bind:value={startDraft} onblur={() => commitTime("start")} onkeydown={(e) => timeKey(e, "start")} />
@@ -113,6 +120,7 @@
   .ce-gap { flex: 1 1 auto; }
   .ce-times { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2) var(--sp-3); }
   .ce-times :global(input.ctl-input) { width: 100%; min-width: 0; }
+  .ce-style { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
   .ce-lbl { font-size: var(--fs-xs); color: var(--color-subtext); }
   .ce-dur, .ce-empty, .ce-help { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .ce-help { color: var(--color-subtext2); }

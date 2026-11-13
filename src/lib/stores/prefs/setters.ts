@@ -2,6 +2,7 @@
 // automatique, nommage, langues). Chaque setter modifie l'état reçu puis planifie la
 // sauvegarde ; ceux qui touchent aux réglages d'un préréglage le marquent « personnalisé ».
 
+import { sanitizeSubtitleStyle, type SubtitleStyle } from "../../subtitles/subtitleStyle";
 import type {
   VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, LibrarySortConfig, LibraryProfile, LibraryRule, QualityMetric,
   QualityThresholdMode, VerifyCheckId, VerifyCheckOverride,
@@ -134,6 +135,11 @@ export function createSetters(
   /** `0` = seuil par défaut de la métrique. Toute valeur non finie / négative est ramenée à 0. */
   function setQualityThreshold(v: number) {
     s.qualityThreshold = sanitizeQualityThreshold(v);
+    schedule();
+  }
+  /** Style des sous-titres à l'encodage : champs modifiés seulement, valeur nettoyée. */
+  function setSubtitleStyle(patch: Partial<SubtitleStyle>) {
+    s.subtitleStyle = sanitizeSubtitleStyle({ ...s.subtitleStyle, ...patch });
     schedule();
   }
   function setAudioCheckEnabled(v: boolean) {
@@ -275,7 +281,7 @@ export function createSetters(
     setVerifyCheckOverride, resetVerifyCheckOverrides, setVerifyEnabled,
     setVerifyDurationTolSecs, setVerifyDurationTolPct,
     setQualityMetric, setQualityThresholdMode, setQualityThreshold,
-    setAudioCheckEnabled, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setOnOutputExists,
+    setAudioCheckEnabled, setSubtitleStyle, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setOnOutputExists,
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
     setShowExtractButton, setBatchSummaryAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
     setAutoPresetEnabled, setAutoPresetRules, resetAutoPresetRules,

@@ -12,6 +12,10 @@
 #[path = "tests_build_ffmpeg_args.rs"]
 mod tests_build_ffmpeg_args;
 
+// Style des sous-titres à l'encodage : conversion SRT → ASS et arguments FFmpeg (pur, sans global).
+#[path = "tests_ass_style.rs"]
+mod tests_ass_style;
+
 #[path = "tests_crash_recovery.rs"]
 mod tests_crash_recovery;
 

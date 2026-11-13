@@ -65,7 +65,7 @@ export type GlobalJobSettings = Pick<
   EncodeJob,
   | "verify_enabled" | "verify_duration_tol_secs" | "verify_duration_tol_pct" | "verify_check_overrides"
   | "size_guard_mode" | "source_action" | "source_move_dir"
-  | "quality_metric" | "quality_threshold_mode" | "quality_threshold" | "audio_check_enabled"
+  | "quality_metric" | "quality_threshold_mode" | "quality_threshold" | "audio_check_enabled" | "subtitle_style"
 >;
 
 /** Sélections propres au fichier (langues cochées, overrides, corrections de pistes). */

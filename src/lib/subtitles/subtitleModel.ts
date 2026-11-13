@@ -9,6 +9,7 @@
 // - Le décodage d'octets est celui de `externalSub.ts` (UTF-8 strict, sinon Windows-1252).
 
 import { decodeSubtitleBytes } from "../stores/files/externalSub";
+import type { AssDoc, AssStyle, CueAss } from "./assTypes";
 
 export interface SubtitleCue {
   /** Numéro tel que lu (ou position dans le fichier si absent) ; regénéré à la sérialisation. */
@@ -19,6 +20,8 @@ export interface SubtitleCue {
   endMs: number;
   /** Texte ; retours à la ligne = `\n`. Les balises SRT (`<i>`, `{\an8}`…) sont conservées. */
   text: string;
+  /** Réplique d'un ASS : style, colonnes et texte brut (absent pour un SRT). */
+  ass?: CueAss;
 }
 
 export interface SubtitleTrack {
@@ -28,6 +31,8 @@ export interface SubtitleTrack {
   format: "srt" | "ass" | "ssa";
   /** « utf-8 » ou « windows-1252 » (repli de `decodeSubtitleBytes`). */
   encoding: string;
+  /** Présent pour un ASS / SSA (ou un SRT stylé) : en-tête et styles. Réécrit par `serializeAss` (assModel.ts). */
+  ass?: AssDoc;
 }
 
 /** Échelle acceptée pour un re-minutage (±10 %). */
@@ -190,52 +195,174 @@ function cleanAssText(raw: string): string {
 }
 
 /**
- * Lit les `Dialogue:` de `[Events]` (texte seul : styles, polices et dessins sont ignorés).
- * Les colonnes suivent la ligne `Format:` si elle existe, sinon l'ordre standard. `format` vaut
- * « ssa » si l'en-tête contient `ScriptType: v4.00` (sans `+`), « ass » sinon. Les `Comment:` et les
- * dialogues sans minutage lisible ou sans texte sont ignorés.
+ * Lit un ASS / SSA. Les `Dialogue:` de `[Events]` deviennent des répliques (texte nettoyé dans `text`, colonnes et
+ * texte brut dans `cue.ass`) ; le reste du fichier (en-tête, styles, commentaires, dessins, autres sections) va dans
+ * `track.ass`, pour une réécriture sans perte (`serializeAss`, assModel.ts). Les colonnes suivent la ligne
+ * `Format:` si elle existe, sinon l'ordre standard. `format` vaut « ssa » si l'en-tête contient `ScriptType: v4.00`
+ * (sans `+`), « ass » sinon ; les styles SSA sont ramenés à la forme ASS (alignement, colonnes).
  */
 export function parseAss(input: string | Uint8Array): SubtitleTrack {
   const { text, encoding } = readInput(input);
   const format: "ass" | "ssa" = /^\s*ScriptType:\s*v4\.00(?!\+)/im.test(text) ? "ssa" : "ass";
 
   const cues: SubtitleCue[] = [];
-  let inEvents = false;
+  const doc: AssDoc = { info: [], styles: [], passthrough: [], extra: [] };
+  let section = "";
   let columns = ASS_DEFAULT_COLUMNS;
+  let styleColumns: string[] = [];
 
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    const section = /^\[(.+)\]$/.exec(line);
-    if (section) {
-      inEvents = section[1].trim().toLowerCase() === "events";
+    const head = /^\[(.+)\]$/.exec(line);
+    if (head) {
+      section = head[1].trim().toLowerCase();
+      if (!KNOWN_SECTIONS.has(section)) doc.extra.push(line);
       continue;
     }
-    if (!inEvents) continue;
+    if (section === "script info") {
+      if (line !== "" && !line.startsWith(";")) doc.info.push(line);
+      continue;
+    }
+    if (section === "v4+ styles" || section === "v4 styles" || section === "v4 styles+") {
+      const fmt = /^Format:\s*(.*)$/i.exec(line);
+      if (fmt) { styleColumns = fmt[1].split(",").map((c) => c.trim().toLowerCase()); continue; }
+      const st = /^Style:\s*(.*)$/i.exec(line);
+      if (st) doc.styles.push(readStyle(st[1], styleColumns, format));
+      continue;
+    }
+    if (section !== "events") {
+      if (section !== "") doc.extra.push(raw.replace(/\s+$/, ""));
+      continue;
+    }
 
     const fmt = /^Format:\s*(.*)$/i.exec(line);
     if (fmt) {
       columns = fmt[1].split(",").map((c) => c.trim().toLowerCase());
       continue;
     }
-    const dlg = /^Dialogue:\s*(.*)$/i.exec(line);
-    if (!dlg) continue;
+    const ev = /^(Dialogue|Comment):\s*(.*)$/i.exec(line);
+    if (!ev) continue;
 
     const iStart = columns.indexOf("start");
     const iEnd = columns.indexOf("end");
     const iText = columns.indexOf("text");
     if (iStart < 0 || iEnd < 0 || iText < 0) continue;
 
-    const parts = splitN(dlg[1], ",", columns.length);
+    const parts = splitN(ev[2], ",", columns.length);
     const startMs = assTimeToMs(parts[iStart]);
     const endMs = assTimeToMs(parts[iEnd]);
-    const cueText = cleanAssText(parts[iText] ?? "");
-    if (startMs === null || endMs === null || cueText === "") continue;
-    cues.push({ index: 0, startMs, endMs: Math.max(startMs, endMs), text: cueText });
+    if (startMs === null || endMs === null) continue;
+    const col = (name: string) => (columns.indexOf(name) >= 0 ? (parts[columns.indexOf(name)] ?? "").trim() : "");
+    const rawText = parts[iText] ?? "";
+    const meta = {
+      layer: int(col("layer")),
+      style: col("style").replace(/^\*/, "") || "Default",
+      name: col("name") || col("actor"),
+      marginL: int(col("marginl")),
+      marginR: int(col("marginr")),
+      marginV: int(col("marginv")),
+      effect: col("effect"),
+      raw: rawText,
+    };
+    const cueText = cleanAssText(rawText);
+    const isDialogue = ev[1].toLowerCase() === "dialogue";
+    // Commentaires, dessins (`\p1`) et textes vides : conservés tels quels, jamais édités.
+    if (!isDialogue || cueText === "" || /\\p[1-9]/.test(rawText)) {
+      doc.passthrough.push({ kind: isDialogue ? "Dialogue" : "Comment", startMs, endMs: Math.max(startMs, endMs), ...meta });
+      continue;
+    }
+    cues.push({ index: 0, startMs, endMs: Math.max(startMs, endMs), text: cueText, ass: { ...meta, clean: cueText } });
   }
 
+  if (doc.styles.length === 0) doc.styles.push(defaultAssStyle());
+  while (doc.extra.length > 0 && doc.extra[doc.extra.length - 1] === "") doc.extra.pop();
   cues.sort(byStart);
   cues.forEach((c, k) => (c.index = k + 1));
-  return { cues, format, encoding };
+  return { cues, format, encoding, ass: doc };
+}
+
+const KNOWN_SECTIONS = new Set(["script info", "v4+ styles", "v4 styles", "v4 styles+", "events"]);
+
+const int = (s: string): number => {
+  const n = Number.parseInt(s, 10);
+  return Number.isFinite(n) ? n : 0;
+};
+const num = (s: string | undefined, fallback: number): number => {
+  const n = Number.parseFloat(s ?? "");
+  return Number.isFinite(n) ? n : fallback;
+};
+
+/** Couleur ASS (`&HAABBGGRR`, `&HBBGGRR`, ou entier décimal SSA) → `&HAABBGGRR` sur 8 chiffres. */
+export function normalizeAssColour(s: string | undefined, fallback = "&H00FFFFFF"): string {
+  const v = (s ?? "").trim().replace(/&$/, "");
+  let n: number | null = null;
+  const hex = /^&H([0-9a-f]{1,8})$/i.exec(v);
+  if (hex) n = Number.parseInt(hex[1], 16);
+  else if (/^-?\d+$/.test(v)) n = Number(v) >>> 0;
+  if (n === null || !Number.isFinite(n)) return fallback;
+  return `&H${(n >>> 0).toString(16).toUpperCase().padStart(8, "0")}`;
+}
+
+/** Style par défaut sur une base 1080p (`PlayResY: 1080`) : texte blanc, contour noir, en bas au centre. */
+export function defaultAssStyle(name = "Default"): AssStyle {
+  return {
+    name, fontname: "Arial", fontsize: 72,
+    primaryColour: "&H00FFFFFF", secondaryColour: "&H000000FF", outlineColour: "&H00000000", backColour: "&H80000000",
+    bold: false, italic: false, underline: false, strikeOut: false,
+    scaleX: 100, scaleY: 100, spacing: 0, angle: 0,
+    borderStyle: 1, outline: 3, shadow: 1, alignment: 2,
+    marginL: 60, marginR: 60, marginV: 50, encoding: 1,
+  };
+}
+
+const ASS_STYLE_COLUMNS = [
+  "name", "fontname", "fontsize", "primarycolour", "secondarycolour", "outlinecolour", "backcolour", "bold", "italic",
+  "underline", "strikeout", "scalex", "scaley", "spacing", "angle", "borderstyle", "outline", "shadow", "alignment",
+  "marginl", "marginr", "marginv", "encoding",
+];
+
+/** Alignement SSA (1-3 bas, 5-7 haut, 9-11 milieu) → pavé numérique ASS. */
+function ssaAlignment(a: number): number {
+  if (a >= 9 && a <= 11) return a - 5;
+  if (a >= 5 && a <= 7) return a + 2;
+  return a >= 1 && a <= 3 ? a : 2;
+}
+
+function readStyle(body: string, columns: string[], format: "ass" | "ssa"): AssStyle {
+  const cols = columns.length > 0 ? columns : ASS_STYLE_COLUMNS;
+  const parts = body.split(",").map((p) => p.trim());
+  const get = (name: string): string | undefined => {
+    const k = cols.indexOf(name);
+    return k >= 0 ? parts[k] : undefined;
+  };
+  const d = defaultAssStyle(get("name") || "Default");
+  const flag = (name: string) => { const v = get(name); return v !== undefined && v !== "" && v !== "0"; };
+  const alignment = Math.round(num(get("alignment"), d.alignment));
+  return {
+    name: d.name,
+    fontname: get("fontname") || d.fontname,
+    fontsize: num(get("fontsize"), d.fontsize),
+    primaryColour: normalizeAssColour(get("primarycolour"), d.primaryColour),
+    secondaryColour: normalizeAssColour(get("secondarycolour"), d.secondaryColour),
+    outlineColour: normalizeAssColour(get("outlinecolour") ?? get("tertiarycolour"), d.outlineColour),
+    backColour: normalizeAssColour(get("backcolour"), d.backColour),
+    bold: flag("bold"),
+    italic: flag("italic"),
+    underline: flag("underline"),
+    strikeOut: flag("strikeout"),
+    scaleX: num(get("scalex"), 100),
+    scaleY: num(get("scaley"), 100),
+    spacing: num(get("spacing"), 0),
+    angle: num(get("angle"), 0),
+    borderStyle: num(get("borderstyle"), 1) === 3 ? 3 : 1,
+    outline: num(get("outline"), d.outline),
+    shadow: num(get("shadow"), d.shadow),
+    alignment: format === "ssa" ? ssaAlignment(alignment) : (alignment >= 1 && alignment <= 9 ? alignment : 2),
+    marginL: num(get("marginl"), d.marginL),
+    marginR: num(get("marginr"), d.marginR),
+    marginV: num(get("marginv"), d.marginV),
+    encoding: num(get("encoding"), 1),
+  };
 }
 
 // ─── Re-minutage ─────────────────────────────────────────────────────────────
