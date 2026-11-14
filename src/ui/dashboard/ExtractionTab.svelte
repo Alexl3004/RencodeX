@@ -1,7 +1,6 @@
 <script lang="ts">
   import Num from "#components/Num.svelte";
   import { SettingGroup } from "#components/base";
-  import { Subtitles, FileCheck2 } from "@lucide/svelte";
   import { Chart, Svg, Spline } from "layerchart";
   import DashPage from "./parts/DashPage.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
@@ -89,7 +88,6 @@
     <StatGrid min={150}>
       <StatCard
         tone="accent"
-        icon={Subtitles}
         label="Pistes extraites"
         sub="{totalExtractedFiles} fichier{totalExtractedFiles > 1 ? 's' : ''} traité{totalExtractedFiles > 1 ? 's' : ''}"
       >
@@ -97,14 +95,13 @@
       </StatCard>
       {#if showSuccess}
         <StatCard
-          icon={FileCheck2}
           label="Taux de succès"
           sub="{totalExtractedFiles} / {totalExtractLaunched} fichiers"
         >
           {successRate}%
         </StatCard>
       {/if}
-      <StatCard icon={Subtitles} label="Moy. pistes / fichier">
+      <StatCard label="Moy. pistes / fichier">
         <Num value={avgTracksPerFile} decimals={1} countUp />
       </StatCard>
     </StatGrid>

@@ -1,8 +1,8 @@
 <!--
   StatsEncodingWindow.svelte — Statistiques › Encodage, affichée dans l'espace Statistiques (direction Studio).
   Contenu : le tableau de bord complet (StatsDashboard : Vue d'ensemble · Qualité · Réglages et fichiers), autrefois
-  dans la modale StatsModal, posé dans le cadre commun des statistiques (StatsFrame : période, codec, « aucune donnée »,
-  réinitialisation), avec l'export CSV des sessions que portait la modale.
+  dans la modale StatsModal, posé dans le cadre commun des statistiques (StatsFrame : barre d'outils période, codec, export CSV des sessions,
+  réinitialisation ; « aucune donnée »).
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
@@ -31,12 +31,8 @@
 </script>
 
 <StatsFrame section="encodage">
+  {#snippet actions()}
+    <Button size="sm" variant="ghost" title="Exporter les sessions au format CSV" onclick={exportCsv}>Exporter CSV</Button>
+  {/snippet}
   <StatsDashboard />
-  <div class="export-bar">
-    <Button size="sm" variant="secondary" onclick={exportCsv}>Exporter CSV</Button>
-  </div>
 </StatsFrame>
-
-<style>
-  .export-bar { display: flex; justify-content: flex-end; padding: var(--sp-4) var(--sp-6) 0; }
-</style>

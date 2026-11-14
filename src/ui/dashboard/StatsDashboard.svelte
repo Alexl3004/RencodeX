@@ -238,7 +238,7 @@
         </div>
       </div>
     {:else}
-      <StatPanel title="Par réglages" sub="les {groups.length} plus utilisés">
+      <div class="solo"><StatPanel title="Par réglages" sub="les {groups.length} plus utilisés">
         {#if groups.length}
           <div class="dt-wrap">
             <table class="dt">
@@ -265,7 +265,7 @@
         {:else}
           <p class="none">Pas encore de fichier avec CRF et préréglage enregistrés sur cette période.</p>
         {/if}
-      </StatPanel>
+      </StatPanel></div>
       <div class="row row--lists">
         <StatPanel title="Top {top.length} des fichiers les plus économes" sub="espace économisé">
           <ol class="rank">
@@ -300,23 +300,27 @@
 </div>
 
 <style>
-  .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-surface); }
-  .sd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .row { display: grid; gap: 8px; min-width: 0; }
+  /* Direction Studio : pas de cartes. Bandeau de chiffres et blocs sont posés sur la page, séparés par des filets de
+     1 px (grilles à écart de 1 px sur fond de bordure). */
+  .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-layer-0); }
+  .sd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  .kpis, .row, .col, .solo { gap: 1px; background: var(--color-border); border-bottom: 1px solid var(--color-border); }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .row { display: grid; min-width: 0; }
+  .col { display: flex; flex-direction: column; min-width: 0; border-bottom: 0; }
+  .col > :global(.sp:last-child) { flex: 1 1 auto; }
   .day-slot { width: 0; min-width: 100%; }
   .row--activity { grid-template-columns: auto minmax(0, 1fr); }
   .row--vol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .row--quality { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+  .row--quality { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .row--lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .blocks { display: flex; flex-direction: column; gap: 10px; }
-  .block-head { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); margin-bottom: 4px; color: var(--color-text); }
+  .blocks { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .block-head { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); margin-bottom: var(--sp-2); color: var(--color-text); }
   .block-head b { font-weight: 600; }
   .block-head span { color: var(--color-subtext2); font-size: var(--fs-2xs); }
-  .legend { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .legend { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2); font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .legend-gap { flex: 1; text-align: center; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-left: 6px; }
+  .dot { display: inline-block; width: var(--sp-4); height: var(--sp-4); border-radius: var(--sp-1); margin-left: var(--sp-3); }
   .dot:first-child { margin-left: 0; }
   .dot--muted { background: var(--color-muted); }
   .dot--accent { background: var(--color-accent); }
@@ -324,14 +328,15 @@
   .dot--warn { background: var(--color-warning); }
   .block--records .rec { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .none { margin: 0; padding: var(--sp-4) 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .rank, .lowlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .rank li { display: grid; grid-template-columns: 20px minmax(0, 1fr) 150px 48px; align-items: center; gap: var(--sp-4); font-size: var(--fs-xs); }
+  .rank, .lowlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .rank li { display: grid; grid-template-columns: var(--sp-6) minmax(0, 1fr) 150px 48px; align-items: center; gap: var(--sp-4); font-size: var(--fs-xs); }
   .rank-n { color: var(--color-subtext2); text-align: right; }
   .rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
   .rank-gain { text-align: right; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .lowlist li { display: grid; grid-template-columns: minmax(0, 1fr) 52px 72px; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .lowlist li > :nth-child(n + 2) { text-align: right; }
-  .idea { margin: 10px 0 0; padding: 8px 10px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-layer-3); border: 1px solid var(--color-border2); border-radius: var(--r-card); }
-  .idea span { display: block; margin-top: 2px; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  /* Piste d'amélioration : simple note sous la liste, séparée par un filet (pas d'encadré). */
+  .idea { margin: var(--sp-5) 0 0; padding-top: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); border-top: 1px solid var(--color-border); }
+  .idea span { display: block; margin-top: var(--sp-1); font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .dt-wrap { max-height: none; }
 </style>

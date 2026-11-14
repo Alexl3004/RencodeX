@@ -11,10 +11,6 @@
   import StatGrid from "./parts/StatGrid.svelte";
   import SortButton from "./parts/SortButton.svelte";
   import {
-    FileVideo,
-    Gauge,
-    SlidersHorizontal,
-    Award,
     Search,
     ListPlus,
     Check,
@@ -140,7 +136,6 @@
   {:else}
     <StatGrid min={200}>
       <StatCard
-        icon={FileVideo}
         label="Fichiers enregistrés"
         size="lg"
         sub={summary.legacyCount > 0 ? `dont ${summary.legacyCount} sans réglages` : undefined}
@@ -148,18 +143,17 @@
       >
         {summary.count}
       </StatCard>
-      <StatCard icon={Gauge} label="Vitesse moyenne" size="lg" sub="temps réel · hors copie">
+      <StatCard label="Vitesse moyenne" size="lg" sub="temps réel · hors copie">
         {formatSpeed(summary.avgSpeedX)}
       </StatCard>
       <StatCard
-        icon={SlidersHorizontal}
         label="Réglage le plus utilisé"
         size="text"
         sub={summary.mostUsed ? `${summary.mostUsed.count} fichier${summary.mostUsed.count > 1 ? "s" : ""}` : undefined}
       >
         {summary.mostUsed?.label ?? "—"}
       </StatCard>
-      <StatCard icon={Award} label="Meilleur gain moyen" size="text" sub={bestSub}>
+      <StatCard label="Meilleur gain moyen" size="text" sub={bestSub}>
         {summary.bestGroup?.label ?? "—"}
       </StatCard>
     </StatGrid>
@@ -343,7 +337,7 @@
   .name-sub { display: none; }
   /* Défilement horizontal : en-tête collant (global) et colonne « Fichier » collante, pour garder le nom sous les yeux. */
   .dt--files th:first-child,
-  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-surface); }
+  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-layer-0); }
   .dt--files thead th:first-child { z-index: 2; background: var(--color-layer-2); }
   .dt--files tbody tr:hover td:first-child { background: var(--color-layer-1); }
   .td-empty { padding: 18px 0; text-align: center; color: var(--color-subtext2); }

@@ -1,4 +1,4 @@
-<!-- KpiCard.svelte — carte KPI : valeur, écart avec la période précédente et tendance sur 13 semaines. -->
+<!-- KpiCard.svelte — chiffre clé (cellule du bandeau, sans carte) : valeur, écart avec la période précédente et tendance sur 13 semaines. -->
 <script lang="ts">
   import Sparkline from "./Sparkline.svelte";
 
@@ -31,13 +31,14 @@
 </div>
 
 <style>
+  /* Cellule du bandeau de chiffres (pas de carte) : le filet vient de la grille parente. */
   .kpi {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-width: 0;
-    padding: 6px 10px; background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card);
+    padding: var(--sp-4) var(--sp-6); background: var(--color-layer-0);
   }
   .kpi-main { min-width: 0; }
   .kpi-label { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kpi-value { font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kpi-value { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .kpi-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }
   .kpi-delta { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext2); white-space: nowrap; }
   .kpi-delta--up { color: var(--color-success); }

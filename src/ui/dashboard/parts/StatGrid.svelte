@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
 
   interface Props {
-    /** Largeur minimale d'une carte, en px : le nombre de colonnes s'adapte à la largeur disponible. */
+    /** Largeur minimale d'une cellule, en px : le nombre de colonnes s'adapte à la largeur disponible. */
     min?: number;
     children?: Snippet;
   }
@@ -16,7 +16,9 @@
   .stat-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(var(--min), 100%), 1fr));
-    /* Lit --win-gap (10 px en dense) mais ne dépasse jamais l'ancien écart de 12 px (--win-gap vaut 16 px hors dense). */
-    gap: min(var(--win-gap, var(--sp-5)), var(--sp-5));
+    /* Bandeau de chiffres (direction Studio) : cellules séparées par des filets de 1 px (écart sur fond de bordure). */
+    gap: 1px;
+    background: var(--color-border);
+    border-block: 1px solid var(--color-border);
   }
 </style>
