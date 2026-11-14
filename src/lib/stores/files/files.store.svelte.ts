@@ -36,6 +36,7 @@ import {
   assignContentKind,
   assignAnimation,
   reapplyAuto,
+  releaseToAuto,
   dropPresetRefs,
   presetRefsOf,
   restorePresetRefs as restorePresetRefsPure,
@@ -827,6 +828,14 @@ function createFilesStore() {
     return r.changed;
   }
 
+  /** « Rendre aux règles » : les préréglages choisis à la main de `paths` repassent sous l'attribution automatique. */
+  function releaseFilePresets(paths: string[]): number {
+    const r = releaseToAuto(files, paths, autoPresetFor);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
   // ─── Dossier de sortie par fichier ────────────────────────────────────────
 
   /** Dossier de sortie propre aux fichiers `paths` (null = dossier global). Retourne le nombre de fichiers modifiés. */
@@ -1487,6 +1496,7 @@ function createFilesStore() {
     setContentKind,
     setAnimation,
     reapplyAutoPresets,
+    releaseFilePresets,
     clearPresetRefs,
     presetRefs,
     restorePresetRefs,

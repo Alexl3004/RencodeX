@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { analysisConcurrency, runWithConcurrency } from "../files/concurrency";
 import { toggled, without, reorder, patchExternalSub, normalizeOffsetMs, baseName } from "../files/fileOps";
 import {
-  assignFilePreset, assignContentKind, assignAnimation, reapplyAuto, dropPresetRefs, presetRefsOf, restorePresetRefs,
+  assignFilePreset, releaseToAuto, assignContentKind, assignAnimation, reapplyAuto, dropPresetRefs, presetRefsOf, restorePresetRefs,
   canSetFilePreset, canSetContentKind,
 } from "../files/presetAssign";
 import {
@@ -191,5 +191,23 @@ describe("outputName", () => {
     expect(isNameLocked({ status: "encoding" })).toBe(true);
     expect(isNameLocked({ status: "done" })).toBe(true);
     expect(isNameLocked({ status: "ready" })).toBe(false);
+  });
+});
+
+describe("releaseToAuto", () => {
+  it("rend aux règles les seuls préréglages choisis à la main, sur les fichiers modifiables", () => {
+    const l = [
+      file({ path: "1", preset_id: "manual" }),
+      file({ path: "2", preset_id: "auto", preset_auto: true }),
+      file({ path: "3", preset_id: "manual", status: "done" }),
+      file({ path: "4", preset_id: "manual" }),
+    ];
+    const r = releaseToAuto(l, ["1", "2", "3", "4"], (_s, _k) => null);
+    expect(r.changed).toBe(2);
+    expect(r.files[0].preset_id).toBeUndefined();            // aucune règle : réglages globaux
+    expect(r.files[1]).toBe(l[1]);                           // déjà automatique : inchangé
+    expect(r.files[2]).toBe(l[2]);                           // terminé : verrouillé
+    const viaRule = releaseToAuto(l, ["4"], () => "remux").files[3];
+    expect(viaRule).toMatchObject({ preset_id: "remux", preset_auto: true });
   });
 });

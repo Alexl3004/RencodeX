@@ -211,6 +211,31 @@ export function sanitizeAutoRules(raw: unknown): AutoPresetRule[] | null {
   return out;
 }
 
+/**
+ * « Sinon » : préréglage donné quand aucune règle ne correspond (null = réglages globaux, comportement historique).
+ * Rangé dans la même liste JSON que les règles, sous la forme d'un élément sans condition marqué `fallback` :
+ * `sanitizeAutoRules` l'ignore (aucune condition), et une ancienne version de l'app aussi.
+ */
+export const AUTO_FALLBACK_ID = "auto-fallback";
+
+/** Préréglage « Sinon » lu dans la liste JSON enregistrée, ou null. */
+export function sanitizeAutoFallback(raw: unknown): string | null {
+  if (!Array.isArray(raw)) return null;
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    if (o.fallback === true && typeof o.presetId === "string" && o.presetId) return o.presetId;
+  }
+  return null;
+}
+
+/** Liste JSON enregistrée : les règles, puis l'élément « Sinon » s'il désigne un préréglage. */
+export function serializeAutoRules(rules: readonly AutoPresetRule[], fallbackId: string | null): unknown[] {
+  const out: unknown[] = rules.map((r) => ({ ...r, conditions: r.conditions.map((c) => ({ ...c })) }));
+  if (fallbackId) out.push({ id: AUTO_FALLBACK_ID, fallback: true, presetId: fallbackId });
+  return out;
+}
+
 export function newAutoRuleId(): string {
   return `auto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -237,12 +262,14 @@ export function ruleMatches(rule: AutoPresetRule, info: SourceInfo): boolean {
  * Id du préréglage à attribuer à un fichier, ou null (= réglages globaux).
  * La première règle activée qui correspond ET dont le préréglage existe l'emporte.
  * `profileKey` : type de contenu détecté (null = inconnu : aucune condition « Type » ne correspond).
+ * `fallbackId` : préréglage « Sinon » quand aucune règle ne correspond (null ou supprimé = réglages globaux).
  */
 export function pickAutoPreset(
   streams: readonly StreamInfo[],
   rules: readonly AutoPresetRule[],
   presets: readonly Pick<EncodePreset, "id">[],
   profileKey: ProfileKey | null = null,
+  fallbackId: string | null = null,
 ): string | null {
   const info = sourceInfo(streams, profileKey);
   const known = new Set(presets.map((p) => p.id));
@@ -250,7 +277,8 @@ export function pickAutoPreset(
     if (!r.enabled || !known.has(r.presetId)) continue;
     if (ruleMatches(r, info)) return r.presetId;
   }
-  return null;
+  // « Sinon » : son préréglage s'il existe encore, sinon les réglages globaux.
+  return fallbackId && known.has(fallbackId) ? fallbackId : null;
 }
 
 /** Clé canonique d'une condition (alias de codec normalisés) pour comparer deux conditions. */

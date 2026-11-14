@@ -176,6 +176,7 @@ function createPrefsStore() {
     get nativeNotifyBatch() { return s.nativeNotifyBatch; },
     get autoPresetEnabled() { return s.autoPresetEnabled; },
     get autoPresetRules() { return s.autoPresetRules; },
+    get autoFallbackPresetId() { return s.autoFallbackPresetId; },
     get customAudioPresets() { return s.customAudioPresets; },
     get customPresets() { return s.customPresets; },
     get builtinsCustomized()   { return s.hiddenBuiltinIds.size > 0 || Object.keys(s.builtinOverrides).length > 0; },

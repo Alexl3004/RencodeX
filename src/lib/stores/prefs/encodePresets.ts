@@ -442,7 +442,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     contentKind: ProfileKey | null = null,
   ): string | null {
     if (!s.autoPresetEnabled) return null;
-    return pickAutoPreset(streams, s.autoPresetRules, allEncodePresets(), contentKind);
+    return pickAutoPreset(streams, s.autoPresetRules, allEncodePresets(), contentKind, s.autoFallbackPresetId);
   }
 
   return {

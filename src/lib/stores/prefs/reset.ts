@@ -115,6 +115,7 @@ export function createResetMethods(
     s.nativeNotifyBatch    = true;
     s.autoPresetEnabled    = true;
     s.autoPresetRules      = defaultAutoRules();
+    s.autoFallbackPresetId = null;
     s.resolutionCase       = "upper";
     s.titleCase            = "original";
     s.titleSource          = "file";

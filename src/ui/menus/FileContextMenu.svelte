@@ -27,7 +27,7 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions, Timer,
+    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2,
   } from "@lucide/svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
@@ -238,6 +238,16 @@
   }
   let isBatchMode = $derived(batch.isBatchMode);
 
+  // « Rendre aux règles » : fichiers (sélection comprise) dont le préréglage a été choisi à la main, encore modifiables.
+  // Hors mode règles, l'action ramène simplement au préréglage global.
+  const releasable = $derived(batch.targets.filter((f) => !!f.preset_id && !f.preset_auto && encoder.canSetFilePreset(f)));
+  const releaseLabel = $derived(encoder.assignMode === "rules" ? "Rendre aux règles" : "Revenir au préréglage global");
+  function releasePresets() {
+    const n = encoder.releaseFilePresets(releasable.map((f) => f.path));
+    encoder.log(`${releaseLabel} : ${n} fichier${n > 1 ? "s" : ""}`, "success");
+    onclose();
+  }
+
   // « Actualiser les métadonnées » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
   // dont le type peut encore être recalculé (hors file / encodage / terminés) et qui ne sont pas déjà en cours.
   let refreshTargets = $derived.by<AppFile[]>(() =>
@@ -371,6 +381,16 @@
       Renommer
       <ShortcutKbd id="file-rename" />
     </MenuItem>
+
+    {#if releasable.length > 0 && !encoder.encoding}
+      <MenuItem
+        title="Le préréglage de ce fichier a été choisi à la main : il repasse sous l'attribution automatique."
+        onclick={releasePresets}
+      >
+        <Undo2 class="ico-sm shrink-0" />
+        {releaseLabel}{releasable.length > 1 ? ` (${releasable.length})` : ""}
+      </MenuItem>
+    {/if}
 
     {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
       <MenuItem onclick={extractSubs}>

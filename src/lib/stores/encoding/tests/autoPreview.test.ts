@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewAssignments, type PreviewFile } from "../autoPreview";
+import { presetOriginLabel, previewAssignments, type PreviewFile } from "../autoPreview";
 import type { AutoPresetRule } from "../autoPreset";
 
 const hevc1080: PreviewFile = {
@@ -38,5 +38,19 @@ describe("aperçu de l'attribution automatique", () => {
       const out = previewAssignments([hevc1080, manual], rules, presets, key, false);
       expect(out.map((o) => o.outcome.kind)).toEqual(["fallback", "manual"]);
     }
+  });
+});
+
+describe("« Sinon » et origine du préréglage", () => {
+  const other: PreviewFile = { path: "c.avi", filename: "c.avi", streams: [{ index: 0, codec_type: "video", codec_name: "mpeg4", language: "", width: 640, height: 360 }] };
+  it("« Sinon » porte son préréglage s'il existe", () => {
+    expect(previewAssignments([other], rules, presets, key, true, "light")[0].outcome).toEqual({ kind: "fallback", presetId: "light" });
+    expect(previewAssignments([other], rules, presets, key, true, "disparu")[0].outcome).toEqual({ kind: "fallback" });
+  });
+  it("dit d'où vient le préréglage d'un fichier", () => {
+    expect(presetOriginLabel(hevc1080, false, rules, presets, key)).toBe("Global");
+    expect(presetOriginLabel({ ...hevc1080, preset_id: "light" }, true, rules, presets, key)).toBe("Choisi à la main");
+    expect(presetOriginLabel({ ...hevc1080, preset_id: "remux", preset_auto: true }, true, rules, presets, key)).toBe("Règle 1");
+    expect(presetOriginLabel({ ...other, preset_id: "light", preset_auto: true }, true, rules, presets, key, "light")).toBe("Sinon");
   });
 });

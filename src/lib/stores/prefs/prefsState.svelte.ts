@@ -143,6 +143,8 @@ export interface PrefsState {
   autoPresetEnabled: boolean;
   /** Liste unique : type de contenu et source (les anciens « profils par type » y sont migrés). */
   autoPresetRules: AutoPresetRule[];
+  /** Préréglage « Sinon » (aucune règle ne correspond) ; null = réglages globaux. */
+  autoFallbackPresetId: string | null;
 }
 
 /** Crée l'état réactif avec les valeurs de départ (préférences localStorage déjà relues). */
@@ -249,6 +251,7 @@ export function createPrefsState(): PrefsState {
 
     autoPresetEnabled: true,
     autoPresetRules: defaultAutoRules(),
+    autoFallbackPresetId: null,
   });
   return s;
 }

@@ -542,6 +542,8 @@ function createEncoder() {
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
+    /** « Rendre aux règles » : préréglages choisis à la main → attribution automatique. Retourne le nombre de fichiers. */
+    releaseFilePresets:        (paths: string[]) => filesStore.releaseFilePresets(paths),
     // Dossier de sortie par fichier (onglet Configuration)
     canSetFileOutputDir:       filesStore.canSetFileOutputDir,
     setFileOutputDir:          (paths: string[], dir: string | null) => filesStore.setFileOutputDir(paths, dir),
@@ -694,6 +696,9 @@ function createEncoder() {
     setAutoPresetEnabled:      (v: boolean) => { prefs.setAutoPresetEnabled(v); filesStore.reapplyAutoPresets(); },
     setAutoPresetRules:        (r: import("./encoding/autoPreset").AutoPresetRule[]) => { prefs.setAutoPresetRules(r); filesStore.reapplyAutoPresets(); },
     resetAutoPresetRules:      () => { prefs.resetAutoPresetRules(); filesStore.reapplyAutoPresets(); },
+    /** Préréglage « Sinon » (aucune règle ne correspond) ; null = réglages globaux. */
+    get autoFallbackPresetId() { return prefs.autoFallbackPresetId; },
+    setAutoFallbackPreset:     (id: string | null) => { prefs.setAutoFallbackPreset(id); filesStore.reapplyAutoPresets(); },
     // Mode d'attribution : "rules" = chaque fichier suit la liste de règles (type de contenu, source),
     // "none" = préréglage fixe (celui du sélecteur « Préréglage »).
     get assignMode(): "rules" | "none" {

@@ -45,8 +45,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Options avancées",       section: P, keywords: "renommage en masse nommage mémoriser" },
 
   // ── Profil › Attribution automatique (fenêtre dédiée) ──────────────────
-  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Méthode d'attribution", keywords: "attribution automatique preset aucune type de contenu source film série animé" },
-  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source" },
+  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Préréglage des nouveaux fichiers", keywords: "attribution automatique preset mode un seul préréglage selon des règles type de contenu source film série animé" },
+  { window: "encoding-auto-assign", label: "Préréglage quand aucune règle ne correspond (Sinon)", section: "Attribution automatique", anchor: "Sinon", keywords: "attribution automatique sinon repli défaut aucune règle préréglage global rendre aux règles choisi à la main" },
+  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles · par priorité", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
   { window: "encoding-audio", label: "Préréglages audio",       section: "Règles audio", anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },

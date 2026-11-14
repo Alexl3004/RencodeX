@@ -60,6 +60,25 @@ export function assignFilePreset(
 }
 
 /**
+ * « Rendre aux règles » : les fichiers `paths` dont le préréglage a été choisi à la main repassent sous l'attribution
+ * automatique (règles rejouées tout de suite ; aucune règle et pas de « Sinon » → réglages globaux).
+ */
+export function releaseToAuto(
+  files: AppFile[],
+  paths: string[],
+  autoPresetFor: AutoPresetFor,
+): { files: AppFile[]; changed: number } {
+  const wanted = new Set(paths);
+  let changed = 0;
+  const out = files.map((f) => {
+    if (!wanted.has(f.path) || !canSetFilePreset(f) || !f.preset_id || f.preset_auto) return f;
+    changed++;
+    return replayAuto(withoutPreset(f), autoPresetFor).file;
+  });
+  return { files: out, changed };
+}
+
+/**
  * Force le type de contenu de `paths` (null = détection automatique). Les règles
  * automatiques sont rejouées avec le nouveau type ; un préréglage manuel n'est jamais touché.
  */

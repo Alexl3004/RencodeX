@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolutionBucket, sourceVideoInfo, pickAutoPreset, sanitizeAutoRules, defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
+import { resolutionBucket, sourceVideoInfo, pickAutoPreset, sanitizeAutoRules, sanitizeAutoFallback, serializeAutoRules, defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
 import type { StreamInfo } from "../types";
 
 const video = (codec_name: string, width: number, height: number, audio: string[] = ["aac"]): StreamInfo[] => [
@@ -112,3 +112,22 @@ describe("sanitizeAutoRules", () => {
 });
 
 
+
+describe("préréglage « Sinon »", () => {
+  const rules = [rule("hevc", "remux", { kind: "codec", value: "hevc" })];
+  it("s'applique quand aucune règle ne correspond, jamais avant une règle", () => {
+    expect(pickAutoPreset(video("h264", 1920, 1080), rules, presets, null, "fast")).toBe("fast");
+    expect(pickAutoPreset(video("hevc", 1920, 1080), rules, presets, null, "fast")).toBe("remux");
+  });
+  it("revient aux réglages globaux si le préréglage n'existe plus ou n'est pas choisi", () => {
+    expect(pickAutoPreset(video("h264", 1920, 1080), rules, presets, null, "supprimé")).toBeNull();
+    expect(pickAutoPreset(video("h264", 1920, 1080), rules, presets, null, null)).toBeNull();
+  });
+  it("s'enregistre dans la liste des règles sans la perturber", () => {
+    const raw = serializeAutoRules(rules, "fast");
+    expect(sanitizeAutoFallback(raw)).toBe("fast");
+    expect(sanitizeAutoRules(raw)).toEqual(rules);
+    expect(sanitizeAutoFallback(serializeAutoRules(rules, null))).toBeNull();
+    expect(serializeAutoRules(rules, null)).toHaveLength(1);
+  });
+});

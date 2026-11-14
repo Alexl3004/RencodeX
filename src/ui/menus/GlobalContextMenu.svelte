@@ -42,7 +42,7 @@
 
   // Presets / attribution automatique : mêmes modèles que MenuBar (coche sur l'actif, « Personnalisé » si modifié à la main).
   const presetItems = $derived(
-    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, null),
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, null),
   );
   const presetsValue = $derived(presetsEntryValue(presetItems) ?? undefined);
   const autoAssign = $derived(buildAutoAssignMenu(encoder.assignMode));
@@ -125,7 +125,6 @@
   function pickPreset(id: string) {
     close();
     encoder.applyPreset(id);
-    encoder.setAssignMode("none"); // un preset fixe quitte les modes automatiques (comme la barre de menus)
   }
   function pickAssignMode(mode: AssignMode) {
     close();

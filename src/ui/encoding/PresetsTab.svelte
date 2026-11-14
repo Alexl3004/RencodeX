@@ -7,7 +7,7 @@
   Enregistrer, Annuler ou Créer ramènent à la lecture. Logique de preset inchangée (mêmes méthodes de l'encodeur).
 -->
 <script lang="ts">
-  import { tick, onMount, type Snippet } from "svelte";
+  import { tick, onDestroy, onMount, type Snippet } from "svelte";
   import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
   import PresetRecap, { type RecapSection } from "./PresetRecap.svelte";
   import type { WindowId } from "#lib/stores/app/windowsModel";
@@ -344,7 +344,27 @@
     void revealEditor();
   }
 
+  /**
+   * Préréglage global d'avant la modification ou la création (`undefined` = rien à rétablir). L'éditeur travaille sur
+   * les réglages globaux ; en sortant, le préréglage global d'avant est rétabli, pour que modifier un preset dans la
+   * bibliothèque ne change ni le préréglage global ni le « Sinon » des règles qui le suit. Limite : des réglages globaux
+   * modifiés à la main (aucun preset actif) ne peuvent pas être rétablis ; ils gardent les valeurs de l'éditeur.
+   */
+  let globalBefore: string | null | undefined = undefined;
+  function rememberGlobal() {
+    if (!editorOpen) globalBefore = encoder.activePresetId;
+  }
+  function restoreGlobal() {
+    const id = globalBefore;
+    globalBefore = undefined;
+    if (id && encoder.allEncodePresets().some((p) => p.id === id)) encoder.applyPreset(id);
+  }
+
+  // Fenêtre fermée en pleine modification (après la garde) : le préréglage global d'avant est rétabli aussi.
+  onDestroy(() => { if (editorOpen) restoreGlobal(); });
+
   function beginNew() {
+    rememberGlobal();
     if (activeId !== null) encoder.markCustom();
     editTargetId = null;
     nameInput = "";
@@ -369,6 +389,7 @@
   }
 
   function beginEdit(p: EncodePreset, tab: TabId = "general") {
+    rememberGlobal();
     encoder.applyPreset(p.id);
     editTargetId = p.id;
     nameInput = p.label;
@@ -386,6 +407,7 @@
 
   /** Retour à la lecture (après Enregistrer, Annuler ou Créer, ou quand la bibliothèque change de preset). */
   function toView() {
+    if (editorOpen) restoreGlobal();
     editorOpen = false;
     editTargetId = null;
     nameInput = "";

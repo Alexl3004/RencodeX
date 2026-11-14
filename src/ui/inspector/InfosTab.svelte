@@ -34,6 +34,7 @@
   import { codecShortLabel, mediaKindBadge } from "#lib/fileTable/rowSignals";
   import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import type { AppFile } from "#lib/stores/types";
+  import { presetOriginLabel } from "#lib/stores/encoding/autoPreview";
   import {
     INFO_KIND_LABEL, INFO_PRESET_LABEL,
     aggregateDistinctRows, aggregateInfos, buildOverview, buildTracks, copyWarningMessage, detailRows, ghostOverview,
@@ -64,7 +65,7 @@
       kindBadge: mediaKindBadge(key).label,
       kindLabel: PROFILE_LABELS[key],
       presetLabel: filePresetCell(presetState, globalPresetLabel, null).text,
-      presetTag: presetState.kind !== "preset" ? "Par défaut" : file.preset_auto ? "Auto" : "Personnalisé",
+      presetTag: presetOriginLabel(file, presetState.kind === "preset", encoder.autoPresetRules, encoder.allEncodePresets(), (f) => detectProfileKey(f as AppFile), encoder.autoFallbackPresetId),
       warning: warn ? copyWarningMessage(alert.codec as string, settings.videoCodec) : null,
       statusLabel: getStatusLabel(file.status, encoder.paused, false),
       statusTone: tone === "accent" ? "on" : tone,

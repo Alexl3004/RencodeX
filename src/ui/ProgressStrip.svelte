@@ -20,12 +20,11 @@
 <script lang="ts">
   import BatchSegments from "#components/BatchSegments.svelte";
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
-  import { AUTO_ASSIGN_VALUE } from "#lib/stores/app/presetsMenuModel";
-  import Num from "#components/Num.svelte";
+    import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
   import LogsButton from "#components/LogsButton.svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
-  import { autoAssignEntries, buildPresetMenuItems, type AssignMode } from "#lib/stores/app/presetsMenuModel";
+  import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel, type AssignMode } from "#lib/stores/app/presetsMenuModel";
   import { presetIconByKey as iconOf } from "#lib/stores/encoding/presetIcons";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -157,7 +156,8 @@
   });
 
   // ── Segment « préréglage » (repos) ──────────────────────────────────────
-  let ownPresetCount = $derived(activeFiles.filter((f) => f.status === "ready" && f.preset_id).length);
+  // Fichiers dont le préréglage a été choisi à la main (ceux des règles n'en font pas partie).
+  let ownPresetCount = $derived(activeFiles.filter((f) => f.status === "ready" && f.preset_id && !f.preset_auto).length);
   let readyCount = $derived(activeFiles.filter((f) => f.status === "ready").length);
   // Au repos, « Prêt » ne doit pas s'afficher quand « Lancer » est indisponible : on dit pourquoi.
   let blockReason = $derived(
@@ -173,18 +173,20 @@
     presetIconByKey(encoder.allEncodePresets().find((x) => x.id === encoder.activePresetId)?.icon),
   );
   let PresetIcon = $derived(activePresetIcon?.component ?? Zap);
-  // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
-  let presetBase = $derived(
-    encoder.assignMode !== "none"
-      ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
-      : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé"),
+  const presetMenuItems = $derived(
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, shortcutLabel("cycle-preset")),
   );
+  // Mode « un seul préréglage » : le préréglage global ; mode règles : « Règles · sinon X » (X = préréglage de « Sinon »).
+  let fallbackPresetLabel = $derived(
+    encoder.autoFallbackPresetId ? (encoder.allEncodePresets().find((p) => p.id === encoder.autoFallbackPresetId)?.label ?? null) : null,
+  );
+  let presetBase = $derived(presetButtonLabel(encoder.assignMode, presetMenuItems, fallbackPresetLabel));
   // Libellé complet (infobulle, lecteur d'écran) ; le bouton affiche la version courte, qui tient dans la barre.
   let presetVal = $derived(
-    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage propre` : ""),
+    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage choisi à la main` : ""),
   );
   let presetShort = $derived(
-    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} propre${ownPresetCount > 1 ? "s" : ""}` : ""),
+    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} à la main` : ""),
   );
   // Détail complet dans l'infobulle (vidéo / audio / conteneur dépendent du preset de CHAQUE fichier en mode auto).
   let settingsLines = $derived([
@@ -200,12 +202,9 @@
   ]);
 
   // ── Sélecteur de préréglage (bouton à côté de Logs) : choisir le préréglage global, pas ouvrir l'espace ──
-  // Mêmes modèles et mêmes effets que le menu Encodage › Presets ▸ (presetsMenuModel) : choisir un preset fixe quitte
-  // l'attribution automatique ; « Automatique (Règles) » passe en mode règles.
+  // Mêmes modèles et mêmes effets que le menu Encodage › Presets ▸ (presetsMenuModel) : les deux modes en tête, puis
+  // le préréglage global (le choisir ne change pas le mode).
   let presetMenu = $state<{ x: number; y: number } | null>(null);
-  const presetMenuItems = $derived(
-    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, shortcutLabel("cycle-preset")),
-  );
   const assignEntries = $derived(autoAssignEntries(encoder.assignMode));
   function openPresetMenu(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -214,7 +213,6 @@
   function pickPreset(id: string) {
     presetMenu = null;
     encoder.applyPreset(id);
-    encoder.setAssignMode("none");
   }
   function pickAssignMode(mode: AssignMode) {
     presetMenu = null;

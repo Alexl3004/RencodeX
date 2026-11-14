@@ -212,7 +212,15 @@ export function createSetters(
     s.autoPresetRules = rules.map((r) => ({ ...r }));
     schedule();
   }
-  function resetAutoPresetRules()                      { s.autoPresetRules = defaultAutoRules(); schedule(); }
+  function setAutoFallbackPreset(id: string | null) {
+    s.autoFallbackPresetId = id || null;
+    schedule();
+  }
+  function resetAutoPresetRules() {
+    s.autoPresetRules = defaultAutoRules();
+    s.autoFallbackPresetId = null;
+    schedule();
+  }
 
 
   // ─── Nommage ──────────────────────────────────────────────────────────────
@@ -284,7 +292,7 @@ export function createSetters(
     setAudioCheckEnabled, setSubtitleStyle, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setOnOutputExists,
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
     setShowExtractButton, setBatchSummaryAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
-    setAutoPresetEnabled, setAutoPresetRules, resetAutoPresetRules,
+    setAutoPresetEnabled, setAutoPresetRules, setAutoFallbackPreset, resetAutoPresetRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
     setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,

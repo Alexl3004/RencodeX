@@ -41,7 +41,7 @@ import {
   sanitizeTitleMode,
   sanitizeTrackTitleMode,
 } from "../encoding/outputMetadata";
-import { defaultAutoRules, migrateLegacyProfiles, sanitizeAutoRules } from "../encoding/autoPreset";
+import { defaultAutoRules, migrateLegacyProfiles, sanitizeAutoFallback, sanitizeAutoRules, serializeAutoRules } from "../encoding/autoPreset";
 import { sanitizeContentProfiles } from "../encoding/contentProfiles";
 import type { PrefsState } from "./prefsState.svelte";
 
@@ -205,7 +205,7 @@ export function snapshotPrefs(s: PrefsState) {
     native_notify_file:      s.nativeNotifyFile,
     native_notify_batch:     s.nativeNotifyBatch,
     auto_preset_enabled:     s.autoPresetEnabled,
-    auto_preset_rules:       s.autoPresetRules.map((r) => ({ ...r })),
+    auto_preset_rules:       serializeAutoRules(s.autoPresetRules, s.autoFallbackPresetId),
     // Anciens profils par type : migrés dans `auto_preset_rules` au chargement. Écrits vides (et
     // désactivés explicitement : le défaut côté Rust est « activé ») pour que la migration ne rejoue pas.
     content_profiles_enabled: false,
@@ -400,5 +400,6 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     });
     s.autoPresetRules = merged.rules;
     s.autoPresetEnabled = merged.enabled;
+    s.autoFallbackPresetId = sanitizeAutoFallback(p.auto_preset_rules);
   }
 }

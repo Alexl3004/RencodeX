@@ -184,18 +184,11 @@
       if (encoder.encoding) return false;
       const presets = encoder.allEncodePresets();
       if (presets.length === 0) return false;
-      // Cycle : règles d'attribution → préréglages fixes → retour aux règles.
-      const mode = encoder.assignMode;
-      const idx = mode === "rules" ? -1 : presets.findIndex((p) => p.id === encoder.activePresetId);
-      if (mode === "none" && idx === presets.length - 1) {
-        encoder.setAssignMode("rules");
-        encoder.log("Préréglage : selon les règles d'attribution", "info");
-        return;
-      }
-      const next = presets[idx + 1]; // « règles » (idx -1) ou « Personnalisé » → 1er préréglage
+      // Préréglage global suivant (« Réglages modifiés » ou id inconnu → le premier) ; le mode d'attribution ne change pas.
+      const idx = presets.findIndex((p) => p.id === encoder.activePresetId);
+      const next = presets[(idx + 1) % presets.length];
       encoder.applyPreset(next.id);
-      encoder.setAssignMode("none");
-      encoder.log(`Préréglage : ${next.label}`, "info");
+      encoder.log(`Préréglage global : ${next.label}`, "info");
     },
     "cycle-output":   () => {
       // Parcourt les dossiers de sortie prédéfinis (verrouillé pendant l'encodage, comme le bouton).

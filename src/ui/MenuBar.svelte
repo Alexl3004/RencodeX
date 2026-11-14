@@ -15,7 +15,7 @@
   Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
   (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… », « Importer un preset… » (fichier de
   preset seul, avec aperçu des conflits de nom avant d'écrire) et « Bibliothèque des presets… » (où chaque preset s'exporte et se modifie). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
-  juste après « Presets ▸ » : 2 radios (Aucune / Selon les règles) calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
+  juste après « Presets ▸ » : 2 radios (Un seul préréglage / Selon des règles) calqués sur `encoder.assignMode`, + « Configurer les règles… ».
   Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Détection ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
   tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
@@ -98,7 +98,7 @@
   /** Sous-menu « Presets » : seulement dans le menu qui porte des entrées `parent: "presets"` (Encodage). */
   const presetsSubEntries = $derived(def ? submenuEntries(def, "presets") : []);
   const presetItems = $derived(
-    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, shortcutLabel("cycle-preset")),
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, shortcutLabel("cycle-preset")),
   );
 
   const autoAssign = $derived(buildAutoAssignMenu(encoder.assignMode));
@@ -684,12 +684,11 @@
     void windows.open(anchor ? { id, anchor } : { id });
   }
 
-  /** Choisir un preset fixe quitte les modes automatiques (comme l'ancien sélecteur de la barre d'outils) ; ferme le menu. */
+  /** Choisit le préréglage global (le mode d'attribution ne change pas) ; ferme le menu. */
   function pickPreset(id: string) {
     openMenu = null;
     sub = null;
     encoder.applyPreset(id);
-    encoder.setAssignMode("none");
   }
 
   /**
