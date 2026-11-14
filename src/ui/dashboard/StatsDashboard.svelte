@@ -9,7 +9,9 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Tabs } from "#components/base";
+  import { Button, Tabs } from "#components/base";
+  import { ChevronRight } from "@lucide/svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
@@ -66,22 +68,33 @@
   const avgIn = (x: Summary) => (x.files ? x.originalMb / x.files : 0);
   const avgOut = (x: Summary) => (x.files ? x.encodedMb / x.files : 0);
 
-  const kpis = $derived([
+  interface KpiItem { label: string; value: string; note?: string; delta?: string; tone?: "up" | "down" | "flat"; deltaTitle?: string; spark: number[] }
+  const kpis = $derived<KpiItem[]>([
     { label: "Fichiers encodés", value: String(s.files), note: s.copies ? `${s.copies} copie${s.copies > 1 ? "s" : ""}` : undefined, ...delta(s.files, pc(prev, (x) => x.files), "up"), spark: week((x) => x.files) },
     { label: "Espace économisé", value: formatSize(s.savedMb, 0), note: `sur ${formatSize(s.originalMb, 0)}`, ...delta(s.savedMb, pc(prev, (x) => x.savedMb), "up"), spark: week((x) => x.savedMb) },
     { label: "Gain moyen", value: fmtPct(s.avgGain), note: s.medianGain !== null ? `méd. ${fmtPct(s.medianGain)}` : undefined, ...delta(s.avgGain, pc(prev, (x) => x.avgGain), "up", "pt"), spark: week((x) => x.avgGain) },
     { label: "Durée totale", value: s.totalSecs ? formatTime(s.totalSecs) : "—", ...delta(s.totalSecs, pc(prev, (x) => x.totalSecs), "none"), spark: week((x) => x.totalSecs) },
     { label: "Temps moyen / fichier", value: s.avgSecs !== null ? formatTime(s.avgSecs) : "—", ...delta(s.avgSecs, pc(prev, (x) => x.avgSecs), "down"), spark: week((x) => x.avgSecs) },
     { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `×${frNum(s.avgSpeed, 1)}` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },
-    { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "—", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${s.vmafCount} notés` : "aucun fichier noté", ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
+    { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "non mesuré", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${s.vmafCount} notés` : undefined, ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
     { label: "Taille moyenne", value: s.files ? formatSize(avgIn(s), 0) : "—", note: s.files ? `→ ${formatSize(avgOut(s), 0)}` : undefined, ...delta(avgIn(s) || null, pc(prev, (x) => avgIn(x) || null), "none"), spark: week((x) => avgIn(x)) },
   ]);
+
+  /** Bandeau : les 4 premiers chiffres en grand, les 4 autres sur une ligne compacte. */
+  const heroKpis = $derived(kpis.slice(0, 4));
+  const minorKpis = $derived(kpis.slice(4));
 
   // ── Vue d'ensemble ──
   const heat = $derived(heatmap(all, now));
   const cum = $derived(cumulative(all, now));
   // Jour choisi dans le calendrier d'activité → détail sous le graphique cumulé + repère sur la courbe.
   let selDay = $state<string | null>(null);
+  /** Case du jour choisi : le détail s'ouvre en volet flottant à côté (rien ne bouge dans la page). */
+  let dayAnchor = $state<DOMRect | null>(null);
+  /** Hauteurs mesurées des zones `.fill` : les graphiques prennent la place disponible. */
+  let cumH = $state(0);
+  let scatterH = $state(0);
+  let histH = $state(0);
   const dayInfo = $derived(selDay ? dayDetail(all, selDay, now) : null);
   const dayMarker = $derived(dayInfo && dayInfo.cumulativeGb !== null ? { day: dayInfo.day, gb: dayInfo.cumulativeGb } : null);
   const split2 = $derived(codecSplit(cur));
@@ -90,7 +103,16 @@
   const belowThreshold = $derived(vmafs.filter((x) => x < VMAF_THRESHOLD).length);
   const heaviest = $derived(cur.filter(isEncoded).reduce<(typeof cur)[number] | null>((a, r) => (!a || r.original_mb > a.original_mb ? r : a), null));
   const bestGain = $derived(cur.filter(isEncoded).reduce<(typeof cur)[number] | null>((a, r) => (!a || r.ratio_pct > a.ratio_pct ? r : a), null));
-  const sessions = $derived(v.encodeSessions.slice(0, 6));
+  const sessions = $derived(v.encodeSessions);
+  const sessionsMaxSaved = $derived(Math.max(1, ...sessions.map((x) => x.saved_mb)));
+  /** Colonne VMAF seulement si au moins une session affichée est notée. */
+  const sessionsVmaf = $derived(sessions.some((x) => x.quality_metric === "vmaf" && x.quality_score !== undefined));
+  /** Segments de la répartition ; ceux à zéro passent en mention discrète (« aucun H.264 »). */
+  const splitParts = $derived([
+    { label: "H.265", n: split2.hevc, tone: "accent2" as const, none: "aucun H.265" },
+    { label: "H.264", n: split2.h264, tone: "warn" as const, none: "aucun H.264" },
+    { label: "Copies", n: split2.copy, tone: "muted" as const, none: "aucune copie" },
+  ]);
   const sessionDate = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   const codecLabel = (c?: string) => (c === "mixed" ? "mixte" : c === "h264" ? "H.264" : "H.265");
 
@@ -112,9 +134,10 @@
 
   // ── Réglages et fichiers ──
   const groups = $derived(settingsGroups(cur, 8));
-  const top = $derived(topSaved(cur, 6));
+  const top = $derived(topSaved(cur, 20));
   const low = $derived(lowGainFiles(cur));
   const maxSaved = $derived(top.length ? savedOf(top[0]) : 1);
+  const groupsVmaf = $derived(groups.some((g) => g.avgVmaf !== null));
   const maxSpeed = $derived(Math.max(3.5, ...groups.map((g) => g.avgSpeed ?? 0)));
 
   const active = $derived(statsModalUi.tab);
@@ -144,75 +167,89 @@
       />
     {:else if active === "overview"}
       <div class="kpis">
-        {#each kpis as k (k.label)}
-          <KpiCard {...k} />
+        {#each heroKpis as k (k.label)}
+          <KpiCard {...k} hero />
         {/each}
       </div>
+      <div class="minor">
+        {#each minorKpis as k (k.label)}
+          <span class="mi">
+            <span class="mi-l">{k.label}</span>
+            <span class="mi-v" class:mi-v--idle={k.value === "—" || k.value === "non mesuré"}>{k.value}</span>
+            {#if k.note}<span class="mi-n">{k.note}</span>{/if}
+            {#if k.delta}<span class={["mi-d", `mi-d--${k.tone}`]} title={k.deltaTitle}>{k.delta}</span>{/if}
+          </span>
+        {/each}
+        <span class="mi-foot">{compare ? `écarts vs les ${days} jours précédents · ` : ""}courbes : 13 semaines</span>
+      </div>
       <div class="row row--activity">
-        <StatPanel title="Activité" sub="Go économisés par jour">
-          <ActivityHeatmap model={heat} selected={selDay} onselect={(d) => (selDay = d)} />
-          <!-- width 0 + min-width 100 % : le détail prend la largeur du calendrier sans l'élargir (colonne « auto »). -->
-          <div class="day-slot"><DayDetailPanel detail={dayInfo} onclose={() => (selDay = null)} /></div>
+        <StatPanel title="Activité" sub="Go économisés par jour · cliquez un jour pour son détail">
+          <ActivityHeatmap model={heat} selected={selDay} onselect={(d, a) => { selDay = d; dayAnchor = a; }} />
         </StatPanel>
-        <StatPanel title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours · ≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go">
-          <CumulativeChart model={cum} marker={dayMarker} />
+        <StatPanel fill title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours · ≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go">
+          <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} height={Math.max(140, cumH)} /></div></div>
         </StatPanel>
       </div>
+      <DayDetailPanel detail={dayInfo} anchor={dayAnchor} onclose={() => { selDay = null; dayAnchor = null; }} />
       <div class="row row--vol">
         <StatPanel title="Volume et qualité" sub={days ? `${v.periodLabel.toLowerCase()}` : "tout l'historique"}>
           <div class="blocks">
             <div class="block">
               <div class="block-head"><b>Volume traité</b><span>{formatSize(s.originalMb, 0)} → {formatSize(s.encodedMb, 0)}</span></div>
               <StackedBar label="Volume conservé et économisé" segments={[{ pct: keptPct, tone: "muted" }, { pct: 100 - keptPct, tone: "accent" }]} />
-              <div class="legend"><i class="dot dot--muted"></i>Conservé<i class="dot dot--accent"></i>Économisé {frNum(100 - keptPct, 1)} %</div>
+              <div class="legend legend--split"><span>gardé {frNum(keptPct, 1)} %</span><span>économisé <b>{frNum(100 - keptPct, 1)} %</b></span></div>
             </div>
             <div class="block">
               <div class="block-head"><b>Répartition</b><span>{split2.total} fichiers</span></div>
-              <StackedBar
-                label="Répartition HEVC, H.264 et copies"
-                segments={[
-                  { pct: (split2.hevc / split2.total) * 100, tone: "accent2", label: "H.265" },
-                  { pct: (split2.h264 / split2.total) * 100, tone: "warn", label: "H.264" },
-                  { pct: (split2.copy / split2.total) * 100, tone: "muted", label: "Copie" },
-                ]}
-              />
-              <div class="legend"><i class="dot dot--accent2"></i>H.265 {split2.hevc}<i class="dot dot--warn"></i>H.264 {split2.h264}<i class="dot dot--muted"></i>Copie {split2.copy}</div>
+              <StackedBar label="Répartition HEVC, H.264 et copies" segments={splitParts.map((p) => ({ pct: (p.n / split2.total) * 100, tone: p.tone, label: p.label }))} />
+              <div class="legend">
+                {#each splitParts.filter((p) => p.n > 0) as p (p.label)}<span class="lg-item"><i class="dot dot--{p.tone}"></i>{p.label} <b>{p.n}</b></span>{/each}
+                {#each splitParts.filter((p) => p.n === 0) as p (p.label)}<span class="lg-none">{p.none}</span>{/each}
+              </div>
             </div>
             <div class="block">
-              <div class="block-head"><b>Qualité VMAF</b><span>{vmafs.length ? `${belowThreshold} sous ${VMAF_THRESHOLD} sur ${vmafs.length}` : "aucun fichier noté"}</span></div>
-              <StackedBar
-                label="Bande de qualité VMAF"
-                segments={[{ pct: (5 / 15) * 100, tone: "danger" }, { pct: (3 / 15) * 100, tone: "warn" }, { pct: (7 / 15) * 100, tone: "success" }]}
-                marker={s.avgVmaf !== null ? ((Math.max(85, Math.min(100, s.avgVmaf)) - 85) / 15) * 100 : undefined}
-              />
-              <div class="legend"><span>85</span><span class="legend-gap">90 · {VMAF_THRESHOLD}</span><span>100</span></div>
+              <div class="block-head"><b>Qualité VMAF</b>{#if vmafs.length}<span>{belowThreshold} sous {VMAF_THRESHOLD} sur {vmafs.length}</span>{/if}</div>
+              {#if vmafs.length}
+                <StackedBar
+                  label="Bande de qualité VMAF"
+                  segments={[{ pct: (5 / 15) * 100, tone: "danger" }, { pct: (3 / 15) * 100, tone: "warn" }, { pct: (7 / 15) * 100, tone: "success" }]}
+                  marker={s.avgVmaf !== null ? ((Math.max(85, Math.min(100, s.avgVmaf)) - 85) / 15) * 100 : undefined}
+                />
+                <div class="legend"><span>85</span><span class="legend-gap">90 · {VMAF_THRESHOLD}</span><span>100</span></div>
+              {:else}
+                <p class="vq-none">Aucun fichier noté sur la période. <span>Le score se règle dans Encodage › Vérification des encodages.</span></p>
+              {/if}
             </div>
-            <div class="block block--records">
-              <div class="block-head"><b>Records</b></div>
-              {#if heaviest}<div class="rec"><span>Plus lourd</span><span>{formatSize(heaviest.original_mb)} → {formatSize(heaviest.encoded_mb)}</span></div>{/if}
-              {#if bestGain}<div class="rec"><span>Meilleur gain</span><span>−{frNum(bestGain.ratio_pct, 1)} %</span></div>{/if}
-            </div>
+            {#if heaviest || bestGain}
+              <div class="records">
+                {#if heaviest}<div class="rec"><span class="rec-l">Record · plus lourd</span><span class="rec-v">{formatSize(heaviest.original_mb)}</span><span class="rec-s">→ {formatSize(heaviest.encoded_mb)}</span></div>{/if}
+                {#if bestGain}<div class="rec"><span class="rec-l">Record · meilleur gain</span><span class="rec-v">−{frNum(bestGain.ratio_pct, 1)} %</span><span class="rec-s" title={bestGain.name}>{bestGain.name}</span></div>{/if}
+              </div>
+            {/if}
           </div>
         </StatPanel>
-        <StatPanel title="Dernières sessions" sub="les plus récentes">
+        <StatPanel fill title="Dernières sessions" sub="les plus récentes · sans gain : grisées">
           {#if sessions.length}
-            <div class="dt-wrap">
+            <div class="dt-wrap fill-scroll">
               <table class="dt">
-                <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="dt-r">Gain</th><th class="dt-r">Durée</th><th class="dt-r">Économisé</th><th class="dt-r">VMAF</th><th class="dt-r">Codec</th></tr></thead>
+                <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="ses-bar">Économisé</th><th class="dt-r">Gain</th><th class="dt-r">Durée</th>{#if sessionsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Codec</th></tr></thead>
                 <tbody>
-                  {#each sessions as x (x.date)}
-                    <tr>
+                  {#each sessions as x, i (x.date + i)}
+                    <tr class:ses-idle={x.saved_mb <= 0}>
                       <td class="dt-text">{sessionDate(x.date)}</td>
                       <td class="dt-r">{x.files}</td>
+                      <td class="ses-bar"><BarCell pct={(Math.max(0, x.saved_mb) / sessionsMaxSaved) * 100} label={formatSize(x.saved_mb, 0)} /></td>
                       <td class="dt-r">{formatVariation(x.ratio_pct)}</td>
                       <td class="dt-r">{formatTime(x.encode_secs)}</td>
-                      <td class="dt-r">{formatSize(x.saved_mb, 0)}</td>
-                      <td class="dt-r">{x.quality_metric === "vmaf" && x.quality_score !== undefined ? frNum(x.quality_score, 1) : "—"}</td>
+                      {#if sessionsVmaf}<td class="dt-r">{x.quality_metric === "vmaf" && x.quality_score !== undefined ? frNum(x.quality_score, 1) : "—"}</td>{/if}
                       <td class="dt-r">{codecLabel(x.video_codec)}</td>
                     </tr>
                   {/each}
                 </tbody>
               </table>
+            </div>
+            <div class="ses-foot">
+              <Button variant="ghost" size="sm" onclick={() => windows.open({ id: "stats-history" })}>Historique complet <ChevronRight class="ico-sm" aria-hidden="true" /></Button>
             </div>
           {:else}
             <p class="none">Aucune session sur cette période.</p>
@@ -220,55 +257,85 @@
         </StatPanel>
       </div>
     {:else if active === "quality"}
-      <div class="row row--quality">
-        <StatPanel title="CRF ↔ qualité (VMAF)" sub="{points.length} fichier{points.length > 1 ? 's' : ''} noté{points.length > 1 ? 's' : ''}">
-          {#if points.length}
-            <QualityScatter {points} {fit} {note} height={500} />
-          {:else}
-            <p class="none">Aucun fichier noté en VMAF. Activez le score de qualité dans Encodage › Vérification.</p>
-          {/if}
+      <div class="minor">
+        {#if vmafs.length}
+          <span class="mi"><span class="mi-l">Fichiers notés</span><span class="mi-v">{vmafs.length}</span><span class="mi-n">sur {s.files}</span></span>
+          <span class="mi"><span class="mi-l">VMAF moyen</span><span class="mi-v">{s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "—"}</span></span>
+          <span class="mi"><span class="mi-l">Minimum</span><span class="mi-v">{s.minVmaf !== null ? frNum(s.minVmaf, 1) : "—"}</span></span>
+          <span class="mi"><span class="mi-l">Sous {VMAF_THRESHOLD}</span><span class="mi-v">{belowThreshold}</span></span>
+        {:else}
+          <span class="mi"><span class="mi-l">Qualité VMAF</span><span class="mi-v mi-v--idle">aucun fichier noté</span></span>
+        {/if}
+        <span class="mi"><span class="mi-l">Gain moyen</span><span class="mi-v">{fmtPct(s.avgGain)}</span>{#if s.medianGain !== null}<span class="mi-n">méd. {fmtPct(s.medianGain)}</span>{/if}</span>
+        <span class="mi-foot">{days ? v.periodLabel.toLowerCase() : "tout l'historique"}</span>
+      </div>
+      {#if !points.length}
+        <!-- Sans fichier noté : la distribution des gains (indépendante du VMAF) prend la grande colonne. -->
+        <div class="row row--quality grow">
+          <StatPanel fill title="Distribution des gains" sub={hist.mean !== null ? `moy. ${frNum(hist.mean, 1)} %` : undefined}>
+            <div class="fill" bind:clientHeight={histH}><div><GainHistogram model={hist} height={Math.max(160, histH)} /></div></div>
+          </StatPanel>
+          <StatPanel fill title="CRF ↔ qualité (VMAF)">
+            <div class="q-empty">
+              <b>Aucun fichier noté en VMAF</b>
+              <span>Activez le score de qualité pour comparer CRF et qualité perçue, et voir le VMAF par préréglage et par codec.</span>
+              <Button variant="secondary" size="sm" onclick={() => windows.open({ id: "encoding-verify" })}>Ouvrir la vérification des encodages</Button>
+            </div>
+          </StatPanel>
+        </div>
+      {:else}
+      <div class="row row--quality grow">
+        <StatPanel fill title="CRF ↔ qualité (VMAF)" sub="{points.length} fichier{points.length > 1 ? 's' : ''} noté{points.length > 1 ? 's' : ''}">
+          <div class="fill" bind:clientHeight={scatterH}><div><QualityScatter {points} {fit} {note} height={Math.max(240, scatterH)} /></div></div>
         </StatPanel>
         <div class="col">
-          <StatPanel title="Distribution des gains" sub={hist.mean !== null ? `moy. ${frNum(hist.mean, 1)} %` : undefined}>
-            <GainHistogram model={hist} height={220} />
+          <StatPanel fill title="Distribution des gains" sub={hist.mean !== null ? `moy. ${frNum(hist.mean, 1)} %` : undefined}>
+            <div class="fill" bind:clientHeight={histH}><div><GainHistogram model={hist} height={Math.max(160, histH)} /></div></div>
           </StatPanel>
           <StatPanel title="VMAF par préréglage et par codec" sub="boîte Q1–Q3 · médiane · nombre">
-            <BoxPlots rows={[...boxes.byPreset, ...boxes.byCodec]} rowHeight={32} />
+            {#if boxes.byPreset.length + boxes.byCodec.length}
+              <BoxPlots rows={[...boxes.byPreset, ...boxes.byCodec]} rowHeight={32} />
+            {:else}
+              <p class="none">Apparaît dès que des fichiers sont notés.</p>
+            {/if}
           </StatPanel>
         </div>
       </div>
+      {/if}
     {:else}
-      <div class="solo"><StatPanel title="Par réglages" sub="les {groups.length} plus utilisés">
-        {#if groups.length}
-          <div class="dt-wrap">
-            <table class="dt">
-              <thead>
-                <tr><th>Réglage</th><th class="dt-r">Fichiers</th><th>Gain moyen</th><th>Vitesse</th><th class="dt-r">Source moy.</th><th class="dt-r">Sortie moy.</th><th class="dt-r">Économisé</th><th class="dt-r">VMAF</th><th class="dt-r">Durée moy.</th></tr>
-              </thead>
-              <tbody>
-                {#each groups as g (g.key)}
-                  <tr>
-                    <td class="dt-text">{g.codec === "hevc" ? "H.265" : "H.264"} · CRF {g.crf} · {g.preset}</td>
-                    <td class="dt-r">{g.files}</td>
-                    <td><BarCell pct={(g.avgGain / 80) * 100} label="{frNum(g.avgGain, 1)} %" /></td>
-                    <td>{#if g.avgSpeed !== null}<BarCell tone="accent2" pct={(g.avgSpeed / maxSpeed) * 100} label="×{frNum(g.avgSpeed, 1)}" />{:else}—{/if}</td>
-                    <td class="dt-r">{formatSize(g.avgOriginalMb, 0)}</td>
-                    <td class="dt-r">{formatSize(g.avgEncodedMb, 0)}</td>
-                    <td class="dt-r">{formatSize(g.savedMb, 0)}</td>
-                    <td class="dt-r">{g.avgVmaf !== null ? frNum(g.avgVmaf, 1) : "—"}</td>
-                    <td class="dt-r">{g.avgSecs !== null ? `${Math.round(g.avgSecs / 60)} min` : "—"}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
-        {:else}
-          <p class="none">Pas encore de fichier avec CRF et préréglage enregistrés sur cette période.</p>
-        {/if}
-      </StatPanel></div>
-      <div class="row row--lists">
-        <StatPanel title="Top {top.length} des fichiers les plus économes" sub="espace économisé">
-          <ol class="rank">
+      <div class="row row--settings grow">
+        <StatPanel fill title="Par réglages" sub="les {groups.length} plus utilisés">
+          {#if groups.length}
+            <div class="dt-wrap fill-scroll">
+              <table class="dt">
+                <thead>
+                  <tr><th>Réglage</th><th class="dt-r">Fichiers</th><th class="ses-bar">Gain moyen</th><th class="ses-bar">Vitesse</th><th class="dt-r">Source moy.</th><th class="dt-r">Sortie moy.</th><th class="dt-r">Économisé</th>{#if groupsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Durée moy.</th></tr>
+                </thead>
+                <tbody>
+                  {#each groups as g (g.key)}
+                    <tr>
+                      <td class="dt-text">{g.codec === "hevc" ? "H.265" : "H.264"} · CRF {g.crf} · {g.preset}</td>
+                      <td class="dt-r">{g.files}</td>
+                      <td><BarCell pct={(g.avgGain / 80) * 100} label="{frNum(g.avgGain, 1)} %" /></td>
+                      <td>{#if g.avgSpeed !== null}<BarCell tone="accent2" pct={(g.avgSpeed / maxSpeed) * 100} label="×{frNum(g.avgSpeed, 1)}" />{:else}—{/if}</td>
+                      <td class="dt-r">{formatSize(g.avgOriginalMb, 0)}</td>
+                      <td class="dt-r">{formatSize(g.avgEncodedMb, 0)}</td>
+                      <td class="dt-r">{formatSize(g.savedMb, 0)}</td>
+                      {#if groupsVmaf}<td class="dt-r">{g.avgVmaf !== null ? frNum(g.avgVmaf, 1) : "—"}</td>{/if}
+                      <td class="dt-r">{g.avgSecs !== null ? `${Math.round(g.avgSecs / 60)} min` : "—"}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {:else}
+            <p class="none">Pas encore de fichier avec CRF et préréglage enregistrés sur cette période.</p>
+          {/if}
+        </StatPanel>
+      </div>
+      <div class="row row--lists grow">
+        <StatPanel fill title="Les plus économes" sub="espace économisé · top {top.length}">
+          <ol class="rank fill-scroll">
             {#each top as r, i (r.name + r.encoded_at)}
               <li>
                 <span class="rank-n">{i + 1}</span>
@@ -279,15 +346,15 @@
             {/each}
           </ol>
         </StatPanel>
-        <StatPanel title="Fichiers à faible gain" sub="{low.count} sous 15 %">
+        <StatPanel fill title="Fichiers à faible gain" sub="{low.count} sous 15 %">
           {#if low.count}
-            <ul class="lowlist">
-              {#each low.files.slice(0, 5) as r (r.name + r.encoded_at)}
+            <ul class="lowlist fill-scroll">
+              {#each low.files as r (r.name + r.encoded_at)}
                 <li><span class="rank-name" title={r.name}>{r.name}</span><span>−{frNum(r.ratio_pct, 0)} %</span><span>{formatSize(r.original_mb)}</span></li>
               {/each}
             </ul>
             <p class="idea">
-              <b>Piste :</b> copier au lieu d'encoder quand le gain estimé est sous 15 %.
+              Piste : copier au lieu d'encoder quand le gain estimé est sous 15 %.
               <span>{low.count} fichier{low.count > 1 ? "s" : ""} · ≈ {frNum(low.encodeHours, 1)} h d'encodage sur la période</span>
             </p>
           {:else}
@@ -308,8 +375,9 @@
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row { display: grid; min-width: 0; }
   .col { display: flex; flex-direction: column; min-width: 0; border-bottom: 0; }
-  .col > :global(.sp:last-child) { flex: 1 1 auto; }
-  .day-slot { width: 0; min-width: 100%; }
+  /* Colonne de droite (Qualité) : le premier bloc (histogramme) prend la hauteur, le second garde la sienne. */
+  .col > :global(.sp:first-child) { flex: 1 1 0; }
+  .row--settings { grid-template-columns: minmax(0, 1fr); }
   .row--activity { grid-template-columns: auto minmax(0, 1fr); }
   .row--vol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .row--quality { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
@@ -326,7 +394,62 @@
   .dot--accent { background: var(--color-accent); }
   .dot--accent2 { background: var(--color-accent2); }
   .dot--warn { background: var(--color-warning); }
-  .block--records .rec { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  /* Vue d'ensemble : les bandeaux gardent leur hauteur, la dernière rangée prend le reste de la fenêtre. */
+  .kpis, .minor, .row--activity { flex: none; }
+  /* Rangées qui se partagent la hauteur restante ; sous leur minimum, la page défile (petite fenêtre). */
+  .row--vol, .grow { flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 9); grid-template-rows: minmax(0, 1fr); }
+  /* Réglages : le tableau prend sa hauteur réelle (et défile au-delà de la moitié) ; les listes prennent le reste. */
+  .row--settings.grow { flex: 0 1 auto; min-height: calc(var(--ctl-h-md) * 5); max-height: 55%; }
+  .row--lists.grow { min-height: calc(var(--ctl-h-md) * 7); }
+
+  /* Zone qui prend le reste d'un bloc `fill` : sa hauteur vient de la mise en page (enfant en absolu), jamais du
+     graphique qu'elle contient — d'où une mesure stable, passée au graphique. */
+  .fill { position: relative; flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 4); }
+  .fill > div { position: absolute; inset: 0; }
+  /* Liste ou tableau qui défile dans son bloc au lieu d'allonger la page. */
+  .fill-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .dt-wrap.fill-scroll { max-height: none; }
+  .q-empty {
+    flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3);
+    text-align: center; font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .q-empty b { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .q-empty :global(.btn) { margin-top: var(--sp-3); }
+
+  /* Chiffres secondaires : une ligne compacte sous les 4 chiffres principaux. */
+  .minor {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3) var(--sp-7);
+    padding: var(--sp-3) var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border);
+    font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
+  }
+  .mi { display: inline-flex; align-items: baseline; gap: var(--sp-3); white-space: nowrap; }
+  .mi-l { color: var(--color-subtext); }
+  .mi-v { font-weight: 600; color: var(--color-text); }
+  .mi-v--idle { font-weight: 400; color: var(--color-subtext2); }
+  .mi-n, .mi-d, .mi-foot { color: var(--color-subtext2); }
+  .mi-d--up { color: var(--color-success); }
+  .mi-d--down { color: var(--color-danger); }
+  .mi-foot { margin-left: auto; font-size: var(--fs-2xs); }
+
+  .legend b { font-weight: 600; color: var(--color-text); }
+  .legend--split { justify-content: space-between; font-size: var(--fs-xs); }
+  .legend--split span:first-child { color: var(--color-subtext); }
+  .lg-item { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .lg-item .dot { margin-left: 0; }
+  .lg-none { font-size: var(--fs-xs); color: var(--color-subtext2); margin-right: var(--sp-4); }
+  .vq-none { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .vq-none span { color: var(--color-subtext2); }
+  .records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .rec { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-variant-numeric: tabular-nums; }
+  .rec-l { font-size: var(--fs-2xs); color: var(--color-subtext); }
+  .rec-v { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .rec-s { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Dernières sessions : économisé en barre, sessions sans gain (copies) en retrait. */
+  .ses-bar { width: 32%; min-width: calc(var(--ctl-h-md) * 4); }
+  .ses-idle td { color: var(--color-subtext2); }
+  .ses-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
+  .ses-foot :global(.btn) { gap: var(--sp-2); }
   .none { margin: 0; padding: var(--sp-4) 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
   .rank, .lowlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
   .rank li { display: grid; grid-template-columns: var(--sp-6) minmax(0, 1fr) 150px 48px; align-items: center; gap: var(--sp-4); font-size: var(--fs-xs); }
