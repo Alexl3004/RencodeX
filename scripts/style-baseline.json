@@ -13,7 +13,6 @@
     "src/ui/encoding/PresetDefaultSubs.svelte": 3,
     "src/ui/encoding/PresetLanguages.svelte": 2,
     "src/ui/encoding/PresetsTab.svelte": 2,
-    "src/ui/encoding/VerifyTab.svelte": 1,
     "src/ui/fileTable/ChapterTimeEdit.svelte": 1,
     "src/ui/fileTable/ChapterTitleEdit.svelte": 1,
     "src/ui/inspector/PisteTable.svelte": 1,
