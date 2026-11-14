@@ -14,7 +14,7 @@
     - Échap / clic en dehors referme et rend le focus au titre.
   Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
   (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… », « Importer un preset… » (fichier de
-  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Liste des presets… » (où chaque preset s'exporte). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
+  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Bibliothèque des presets… » (où chaque preset s'exporte et se modifie). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
   juste après « Presets ▸ » : 2 radios (Aucune / Selon les règles) calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
   Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Détection ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,

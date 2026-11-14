@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// presetsCreate.ts — « Encodage › Presets › Créer un preset… » : ouvre la section Préréglages (encoding-presets) avec
+// presetsCreate.ts — « Encodage › Presets › Créer un preset… » : ouvre la Bibliothèque des presets (encoding-presets) avec
 // l'éditeur en création. Logique pure : le store des fenêtres est injecté (testable sans Svelte ni Tauri).
 //
 //   1. une AUTRE fenêtre est ouverte → on la ferme par `requestClose` (sa garde est consultée) ; refus → rien ne change ;
@@ -17,10 +17,10 @@ export interface WindowsPort {
   open(req: WindowRequest): Promise<boolean>;
 }
 
-/** Fenêtre « Liste des presets » (liste + comparaison, rien d'autre). */
+/** Fenêtre « Bibliothèque des presets » : liste + fiche du preset (Récap, édition, création). */
 export const PRESETS_WINDOW: WindowId = "encoding-presets";
-/** Fenêtre de l'éditeur : « Créer un preset… » (assistant) et « Modifier » (éditeur classique). */
-export const PRESET_EDITOR_WINDOW: WindowId = "encoding-preset-editor";
+/** L'éditeur (« Créer un preset… », « Modifier ») vit dans la fiche de la bibliothèque : même fenêtre. */
+export const PRESET_EDITOR_WINDOW: WindowId = PRESETS_WINDOW;
 /** Fenêtre des réglages d'« Attribution automatique ». */
 export const AUTO_ASSIGN_WINDOW: WindowId = "encoding-auto-assign";
 

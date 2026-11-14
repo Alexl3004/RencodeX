@@ -178,7 +178,7 @@ const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480
 
 // Titre = « Groupe › Section » (même fil d'Ariane que la palette). Dimensions inchangées par ce lot (à ajuster au 3/3).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
-  "encoding-presets":     { title: "Encodage › Liste des presets",     ...TOOL },
+  "encoding-presets":     { title: "Encodage › Bibliothèque des presets", ...TOOL },
   "encoding-preset-editor": { title: "Encodage › Créer / modifier un preset", ...TOOL },
   "encoding-auto-assign": { title: "Encodage › Attribution automatique", ...TOOL },
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
@@ -242,6 +242,13 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
 
 /** `true` pour les ids qui ne sont pas des fenêtres mais des recouvrements (visite guidée). */
 export const isOverlayWindow = (id: WindowId): boolean => WINDOWS_CONTENT[id] === "tour";
+
+/**
+ * Fenêtres-alias : leur ouverture affiche une autre fenêtre (windows.svelte.ts) et elles ne sont pas une section de leur
+ * espace (spacesModel.ts). « Créer / modifier un preset » vit désormais dans la fiche de la Bibliothèque des presets :
+ * l'entrée reste (menus, palette, recherche) mais ouvre la bibliothèque, l'éditeur en création ou en modification.
+ */
+export const WINDOW_ALIASES: Partial<Record<WindowId, WindowId>> = { "encoding-preset-editor": "encoding-presets" };
 
 /** Ancre appliquée quand la demande n'en porte pas. Le Journal est désormais sa propre fenêtre : l'ancre ne fait plus que surligner son titre. */
 export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> = {
@@ -338,7 +345,7 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
-      item("Liste des presets…", "encoding-presets", "presets"),
+      item("Bibliothèque des presets…", "encoding-presets", "presets"),
       item("Créer un preset…", "encoding-preset-editor", "presets-actions"),
       item("Attribution automatique…", "encoding-auto-assign", "presets-actions"),
       item("Règles audio", "encoding-audio", "encoding-audio"),

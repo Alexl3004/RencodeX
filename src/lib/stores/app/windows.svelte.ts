@@ -19,11 +19,11 @@
 // `help-tour` n'est pas une fenêtre : `open` ferme la fenêtre courante (garde consultée) puis lance la visite.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { requestPresetsEditor } from "./presetsEditor.svelte";
+import { requestNewPreset, requestPresetsEditor } from "./presetsEditor.svelte";
 import { tour } from "./tour.svelte";
 import {
   INITIAL_WINDOWS_STATE, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isOpen,
-  isOverlayWindow, isWindowId, openWindow, resolveAnchor, resolveSub,
+  WINDOW_ALIASES, isOverlayWindow, isWindowId, openWindow, resolveAnchor, resolveSub,
   type CloseGuard, type WindowId, type WindowRequest, type WindowsState,
 } from "./windowsModel";
 
@@ -62,6 +62,14 @@ function createWindows() {
    */
   async function open(req: WindowRequest): Promise<boolean> {
     if (!isWindowId(req.id)) return false;
+    // Fenêtre-alias (« Créer / modifier un preset ») : on ouvre sa cible ; l'éditeur y est demandé une fois ouverte.
+    const target = WINDOW_ALIASES[req.id];
+    if (target) {
+      const opened = await open({ ...req, id: target, editor: false });
+      // Recherche (ancre de l'éditeur) : modification du preset courant ; menu, palette : création.
+      if (opened) (req.editor ? requestPresetsEditor : requestNewPreset)();
+      return opened;
+    }
     // Statistiques › Encodage : affichée dans l'espace Statistiques comme les autres sections (direction Studio).
     if (isOverlayWindow(req.id)) {
       if (!(await requestClose())) return false;
@@ -82,7 +90,6 @@ function createWindows() {
     const next = openWindow(state, req, shownSub);
     if (next !== state) state = next;
     // L'éditeur de préréglage est ouvert par sa fenêtre (montée ou non au moment de l'appel).
-    if (req.editor && req.id === "encoding-preset-editor") requestPresetsEditor();
     // Navigation explicite (ancre, sous-onglet) ou fenêtre déjà affichée que l'on redemande : elle se positionne
     // (ancre, ou haut de la fenêtre), même si l'état est inchangé.
     if (resolveAnchor(req) !== undefined || resolveSub(req.id, req.sub) !== undefined || reopened) {

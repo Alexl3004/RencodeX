@@ -1,9 +1,7 @@
-<!-- EncodingPresetEditorWindow.svelte — Encodage › Créer / modifier un preset : assistant de création ou éditeur classique, sans la liste. -->
+<!-- EncodingPresetEditorWindow.svelte — Encodage › Créer / modifier un preset : alias de la Bibliothèque des presets
+     (l'éditeur vit dans la fiche du preset). Normalement jamais monté : l'ouverture est redirigée (windowsModel.ts). -->
 <script lang="ts">
-  import WindowBody from "./WindowBody.svelte";
-  import PresetsTab from "#components/encoding/PresetsTab.svelte";
+  import EncodingPresetsWindow from "./EncodingPresetsWindow.svelte";
 </script>
 
-<WindowBody dense fit>
-  <PresetsTab />
-</WindowBody>
+<EncodingPresetsWindow />

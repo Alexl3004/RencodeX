@@ -1,37 +1,29 @@
 <!--
-  PresetsLibrary — espace Préréglages › Liste des presets (direction « Studio »).
+  PresetsLibrary — espace Préréglages › Bibliothèque des presets (direction A « Bibliothèque »).
     Gauche : bibliothèque (filtre ; « Mes préréglages » puis « Intégrés », intacts compris) — icône, nom, résumé, étoile
              du preset par défaut, coche du preset actif. Un clic AFFICHE la fiche ; double-clic ou « Utiliser » ACTIVE.
-    Droite : fiche du preset affiché — nom, badges, actions (Utiliser · Modifier · Dupliquer · ⋯), tableau des réglages
-             (presetDetailRows). « Comparer avec » ajoute une seconde colonne ; les valeurs qui diffèrent portent le repère
-             « modifié » (--sh-mark), « Seulement les différences » masque le reste.
-  Actions : mêmes méthodes et confirmations que l'ancienne liste — aucune nouvelle logique de preset.
-  L'éditeur reste la section « Créer un preset » (`onedit` / `oncreate`, fournis par la fenêtre).
+    Droite : la fiche EST l'éditeur (PresetsTab) — onglet « Récap » (tout le preset sur une page, comparaison), puis les
+             onglets d'édition. « + » crée (assistant dans la fiche), « Modifier » ou un onglet modifie.
+  Changer de preset pendant une modification ou une création passe par la garde de l'éditeur (Enregistrer / Ignorer /
+  Rester). Actions : mêmes méthodes et confirmations que l'ancienne liste — aucune nouvelle logique de preset.
 -->
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { ArrowLeftRight, Check, Copy, Ellipsis, Pencil, Plus, Search, Star, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Select, Switch } from "#components/base";
+  import { Check, Copy, Ellipsis, Pencil, Plus, Search, Star, Upload } from "@lucide/svelte";
+  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import type { EncodePreset } from "#lib/stores/types";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
-  import { comparePresets } from "#lib/stores/encoding/presetCompare";
   import { buildLibrary, type LibraryRow } from "#lib/stores/encoding/presetsListModel";
-
-  let { onedit, oncreate }: {
-    /** Ouvre l'éditeur sur ce preset. */
-    onedit: (p: EncodePreset) => void;
-    /** Ouvre l'éditeur en création. */
-    oncreate: () => void;
-  } = $props();
+  import PresetsTab from "./PresetsTab.svelte";
 
   let filter = $state("");
   let viewId = $state<string | null>(null);
-  let cmpId = $state<string | null>(null);
-  let onlyDiff = $state(false);
   let more = $state<{ x: number; y: number } | null>(null);
+  /** La fiche (lecture / modification / création) : la bibliothèque lui demande de quitter avant de changer de preset. */
+  let sheet = $state<ReturnType<typeof PresetsTab> | null>(null);
 
   const presets = $derived(encoder.allEncodePresets());
   const lib = $derived(buildLibrary({ presets, activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId, filter }));
@@ -47,10 +39,13 @@
   // Ligne du preset affiché, calculée à part : il peut être masqué de la liste par le filtre.
   const shownLib = $derived(shown ? buildLibrary({ presets: [shown], activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId }) : null);
   const shownRow = $derived(shownLib ? (shownLib.custom[0] ?? shownLib.builtin[0] ?? null) : null);
-  const other = $derived(cmpId && cmpId !== shownId ? (presets.find((p) => p.id === cmpId) ?? null) : null);
-  const rows = $derived(shown ? comparePresets(shown, other ?? shown) : []);
-  const visibleRows = $derived(rows.filter((r) => (other ? !onlyDiff || r.diff : r.a !== "—")));
-  const diffCount = $derived(other ? rows.filter((r) => r.diff).length : 0);
+
+  /** Affiche un autre preset : une modification ou une création en cours est d'abord quittée (garde). */
+  async function show(id: string) {
+    if (id === shownId) return;
+    if (sheet && !(await sheet.leave())) return;
+    viewId = id;
+  }
 
   // ── Actions (mêmes chemins que l'ancienne liste) ──────────────────────────
   function use(p: EncodePreset) { encoder.applyPreset(p.id); }
@@ -79,12 +74,6 @@
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     more = more ? null : { x: r.right, y: r.bottom + 4 };
   }
-  function swap() {
-    if (!other || !shown) return;
-    const a = shown.id;
-    viewId = other.id;
-    cmpId = a;
-  }
 
   // ↑ / ↓ dans la bibliothèque : ligne précédente / suivante (affiche, n'active pas). Écouteur posé en code : la liste
   // n'est pas un élément interactif (pas d'attribut onkeydown sans avertissement a11y).
@@ -101,8 +90,7 @@
     const next = allRows[Math.max(0, Math.min(allRows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
     if (!next) return;
     e.preventDefault();
-    viewId = next.preset.id;
-    listEl?.querySelector<HTMLElement>(`[data-preset-id="${next.preset.id}"]`)?.focus();
+    void show(next.preset.id).then(() => listEl?.querySelector<HTMLElement>(`[data-preset-id="${shownId}"]`)?.focus());
   }
 </script>
 
@@ -114,7 +102,7 @@
     data-preset-id={r.preset.id}
     aria-current={r.preset.id === shownId ? "true" : undefined}
     title={r.active ? `${r.preset.label} — preset actif` : `${r.preset.label} — double-clic pour l'utiliser`}
-    onclick={() => (viewId = r.preset.id)}
+    onclick={() => void show(r.preset.id)}
     ondblclick={() => use(r.preset)}
   >
     <span class="lib-ico" aria-hidden="true">{#if Ico}<Ico class="ico" />{/if}</span>
@@ -135,7 +123,7 @@
         <Search class="ico-sm lib-search-ico" aria-hidden="true" />
         <Field size="sm" class="w-full" bind:value={filter} placeholder="Filtrer les préréglages" aria-label="Filtrer les préréglages" />
       </div>
-      <Button variant="ghost" size="sm" class="lib-tool" title="Créer un preset" aria-label="Créer un preset" onclick={oncreate}><Plus class="ico" /></Button>
+      <Button variant="ghost" size="sm" class="lib-tool" title="Créer un preset" aria-label="Créer un preset" onclick={() => sheet?.create()}><Plus class="ico" /></Button>
       <Button variant="ghost" size="sm" class="lib-tool" title="Importer un preset" aria-label="Importer un preset" onclick={() => void importPresetFromFile()}><Upload class="ico" /></Button>
     </div>
     <!-- Liste : ↑ / ↓ parcourent les presets (le clavier passe par les boutons de ligne). -->
@@ -152,60 +140,33 @@
     </div>
   </div>
 
-  <!-- ── Fiche ── -->
+  <!-- ── Fiche : Récap + onglets d'édition (PresetsTab) ── -->
   <div class="sheet">
-    {#if shown && shownRow}
-      <div class="sheet-head">
-        <h2 class="sheet-title">{shown.label}</h2>
-        {#if shownRow.active}<Badge tone="on">Actif</Badge>{/if}
-        {#if shownRow.isDefault}<Badge tone="muted">Par défaut</Badge>{/if}
-        {#if shownRow.modified}<Badge tone="muted">Modifié</Badge>{/if}
-        <span class="sheet-gap"></span>
-        {#if !shownRow.active}
-          <Button variant="primary" size="sm" onclick={() => use(shown)}>Utiliser</Button>
-        {/if}
-        <Button variant="secondary" size="sm" onclick={() => onedit(shown)}><Pencil class="ico-sm" aria-hidden="true" />Modifier</Button>
-        <Button variant="ghost" size="sm" onclick={() => duplicate(shown)}><Copy class="ico-sm" aria-hidden="true" />Dupliquer</Button>
-        <Button variant="ghost" size="sm" class="sheet-more" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={!!more} onclick={openMore}>
-          <Ellipsis class="ico" aria-hidden="true" />
-        </Button>
-      </div>
-      {#if shown.description}<p class="sheet-desc">{shown.description}</p>{/if}
-
-      <div class="sheet-cmp">
-        <Select
-          size="sm"
-          class="cmp-select"
-          aria-label="Comparer avec un autre préréglage"
-          value={other?.id ?? null}
-          onchange={(v) => (cmpId = v)}
-          options={[{ value: null, label: "Comparer avec…" }, ...presets.filter((p) => p.id !== shownId).map((p) => ({ value: p.id, label: p.label }))]}
-        />
-        {#if other}
-          <Button variant="ghost" size="sm" class="cmp-tool" aria-label="Inverser les deux préréglages" title="Inverser" onclick={swap}><ArrowLeftRight class="ico" /></Button>
-          <span class="cmp-count" role="status">{diffCount === 0 ? "Aucune différence" : `${diffCount} différence${diffCount > 1 ? "s" : ""}`}</span>
-          <span class="sheet-gap"></span>
-          <span class="cmp-only">Seulement les différences <Switch checked={onlyDiff} onchange={(v) => (onlyDiff = v)} label="Seulement les différences" /></span>
-        {/if}
-      </div>
-
-      <table class="sheet-table">
-        <caption class="sr-only">Réglages de {shown.label}{other ? `, comparés à ${other.label}` : ""}</caption>
-        {#if other}
-          <thead>
-            <tr><th scope="col"><span class="sr-only">Réglage</span></th><th scope="col">{shown.label}</th><th scope="col">{other.label}</th></tr>
-          </thead>
-        {/if}
-        <tbody>
-          {#each visibleRows as r (r.id)}
-            <tr class:is-diff={!!other && r.diff}>
-              <th scope="row">{r.label}</th>
-              <td>{r.a}</td>
-              {#if other}<td class="c-b">{r.b}{#if r.diff}<span class="sr-only"> (différent)</span>{/if}</td>{/if}
-            </tr>
-          {/each}
-        </tbody>
-      </table>
+    {#if shown || presets.length > 0}
+      <PresetsTab bind:this={sheet} {shown} onfocus={(id) => { if (id) viewId = id; }}>
+        {#snippet viewHead()}
+          {#if shown && shownRow}
+            {@const Ico = presetIconByKey(shown.icon)?.component}
+            <div class="sheet-head">
+              {#if Ico}<span class="sheet-ico" aria-hidden="true"><Ico class="ico" /></span>{/if}
+              <h2 class="sheet-title">{shown.label}</h2>
+              {#if shownRow.active}<Badge tone="on">Actif</Badge>{/if}
+              {#if shownRow.isDefault}<Badge tone="muted">Par défaut</Badge>{/if}
+              {#if shownRow.modified}<Badge tone="muted">Modifié</Badge>{/if}
+              <span class="sheet-gap"></span>
+              {#if !shownRow.active}
+                <Button variant="primary" size="sm" onclick={() => use(shown)}>Utiliser</Button>
+              {/if}
+              <Button variant="secondary" size="sm" onclick={() => sheet?.edit(shown)}><Pencil class="ico-sm" aria-hidden="true" />Modifier</Button>
+              <Button variant="ghost" size="sm" onclick={() => duplicate(shown)}><Copy class="ico-sm" aria-hidden="true" />Dupliquer</Button>
+              <Button variant="ghost" size="sm" class="sheet-more" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={!!more} onclick={openMore}>
+                <Ellipsis class="ico" aria-hidden="true" />
+              </Button>
+            </div>
+            {#if shown.description}<p class="sheet-desc">{shown.description}</p>{/if}
+          {/if}
+        {/snippet}
+      </PresetsTab>
     {:else}
       <p class="lib-empty" role="status">Aucun préréglage</p>
     {/if}
@@ -253,28 +214,13 @@
   .lib-list :global(.lib-check) { flex: none; color: var(--color-accent); }
   .lib-empty { margin: var(--sp-6) 0; text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
 
-  /* Fiche : hiérarchie par la typographie ; le tableau est séparé par des filets. */
-  .sheet { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--sp-6) var(--sp-7) var(--sp-7); }
-  .sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+  /* Fiche : la tête (nom, badges, actions), puis les onglets de PresetsTab ; seul l'onglet affiché défile. */
+  .sheet { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--sp-6) var(--sp-7) var(--sp-6); }
+  .sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-lg); }
+  .sheet-ico { display: inline-flex; color: var(--color-subtext); }
   .sheet-title { margin: 0 var(--sp-2) 0 0; min-width: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
   .sheet-gap { flex: 1 1 0; }
   .sheet-head :global(.btn) { gap: var(--sp-2); }
   .sheet-head :global(.btn.sheet-more) { padding: var(--sp-2); min-width: 0; }
   .sheet-desc { margin: var(--sp-3) 0 0; max-width: 640px; font-size: var(--fs-sm); color: var(--color-subtext); }
-
-  .sheet-cmp { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin-top: var(--sp-6); }
-  .sheet-cmp :global(.cmp-select) { width: 240px; }
-  .sheet-cmp :global(.btn.cmp-tool) { padding: var(--sp-2); min-width: 0; }
-  .cmp-count { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .cmp-only { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--color-subtext); }
-
-  .sheet-table { width: 100%; margin-top: var(--sp-4); border-collapse: collapse; font-size: var(--fs-sm); }
-  .sheet-table thead th { height: var(--head-h); padding: 0 var(--sp-4); text-align: left; font-size: var(--fs-caption); font-weight: 400; color: var(--color-subtext); border-bottom: 1px solid var(--head-line); }
-  .sheet-table tbody th, .sheet-table td { height: 36px; padding: 0 var(--sp-4); text-align: left; border-bottom: 1px solid var(--row-line); }
-  .sheet-table tbody th { width: 180px; font-weight: 400; color: var(--color-subtext); }
-  .sheet-table td { color: var(--color-text); font-variant-numeric: tabular-nums; }
-  .sheet-table .c-b { border-left: 1px solid var(--color-border); }
-  /* Valeur qui diffère : liseré d'accent à gauche de la ligne (token de repère de ligne), pas de fond teinté. */
-  .sheet-table tr.is-diff th { box-shadow: var(--sh-row-bar-strong); }
-  .sheet-table tr.is-diff th { color: var(--color-text); }
 </style>

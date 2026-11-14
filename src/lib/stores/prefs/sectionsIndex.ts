@@ -30,6 +30,7 @@ const PS = `${P} › Sous-titres`;
 const ENCODING_RAW: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
   { window: "encoding-presets", label: "Bibliothèque des presets", section: P, keywords: "presets préréglages personnels intégrés modifiés liste bibliothèque défaut utiliser" },
+  { window: "encoding-presets", label: "Récap du preset",        section: P, anchor: "Récap", keywords: "presets préréglages récapitulatif résumé tous les réglages fiche vue d'ensemble" },
   { window: "encoding-presets", label: "Comparer deux presets",  section: P, anchor: "Comparer avec", keywords: "presets préréglages comparer comparaison différences côte à côte" },
   { window: "encoding-preset-editor", editor: true, label: "Créer un préréglage",    section: P, anchor: "Nouveau préréglage", keywords: "nouveau dupliquer supprimer éditeur nom" },
   { window: "encoding-preset-editor", editor: true, label: "Mode vidéo du préréglage", section: P, anchor: "Mode vidéo", keywords: "encoder copier remux codec vidéo h265 hevc h264 avc nvenc réencodage" },

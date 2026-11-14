@@ -1,6 +1,16 @@
+<!--
+  PresetsTab — fiche d'un preset dans Préréglages › Bibliothèque (PresetsLibrary) : onglets « Récap » (tout le preset sur une
+  page, PresetRecap) puis les sections d'édition. Trois modes, sur le même écran :
+    - lecture : le preset choisi dans la bibliothèque (`shown`), en-tête fourni par la bibliothèque (`viewHead`) ;
+    - modification : ouvrir un onglet d'édition (ou « Modifier ») charge le preset dans les réglages en cours, comme avant ;
+    - création : assistant par étapes (sections numérotées, cochées une fois vues).
+  Enregistrer, Annuler ou Créer ramènent à la lecture. Logique de preset inchangée (mêmes méthodes de l'encodeur).
+-->
 <script lang="ts">
-  import { tick, onMount } from "svelte";
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { tick, onMount, type Snippet } from "svelte";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
+  import PresetRecap, { type RecapSection } from "./PresetRecap.svelte";
+  import type { WindowId } from "#lib/stores/app/windowsModel";
   import { REVEAL_TAB_EVENT } from "#lib/ui/tabsModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { revealElement } from "#lib/searchHighlight";
@@ -20,6 +30,17 @@
   import { PRESET_ICONS } from "#lib/stores/encoding/presetIcons";
   import { crfScale, crfBandIndex, H264_CRF_OFFSET } from "#lib/stores/encoding/crfScale";
   import { hasMetadataSettings } from "#lib/stores/encoding/outputMetadata";
+
+  let { shown = null, viewHead, guardId = "encoding-presets", onfocus }: {
+    /** Preset affiché en lecture (choisi dans la bibliothèque). */
+    shown?: EncodePreset | null;
+    /** En-tête de la lecture (nom, badges, actions), fourni par la bibliothèque. */
+    viewHead?: Snippet;
+    /** Fenêtre hôte : sa fermeture consulte la garde des modifications non enregistrées. */
+    guardId?: WindowId;
+    /** Le preset édité (id) ou la création (null) commence : la bibliothèque le sélectionne. */
+    onfocus?: (id: string | null) => void;
+  } = $props();
 
 
   /** Couleurs des tranches de qualité (mêmes 5 teintes pour tous les codecs, du meilleur au plus compact). */
@@ -83,10 +104,8 @@
   });
 
   // ── État local de l'éditeur ──────────────────────────────────────────────
-  // Cette fenêtre ne montre que l'éditeur : il est toujours ouvert (création par défaut, ou modification d'un preset).
-  let editorOpen = $state(true);
-  /** `true` dès que `beginNew` / `beginEdit` ont initialisé l'éditeur (une demande ultérieure ne l'écrase pas). */
-  let started = false;
+  // Fermé = lecture du preset choisi ; ouvert = modification (`editTargetId`) ou création (assistant).
+  let editorOpen = $state(false);
   let editTargetId = $state<string | null>(null); // préréglage en cours de modification
   let nameInput = $state("");
   let iconInput = $state<string | null>(null); // icône choisie dans l'éditeur (null = aucune)
@@ -118,7 +137,9 @@
     { id: "audiodef", label: "Audio par défaut", steps: [] },
     { id: "subs", label: "Sous-titres", steps: [] },
   ];
-  let section = $state<SectionId>("general");
+  /** Onglet affiché : « Récap » ou une section d'édition. */
+  type TabId = SectionId | "recap";
+  let section = $state<TabId>("recap");
 
   // ── Options additionnelles embarquées dans le préréglage ─────────────────
   let includeContainer = $state(false);
@@ -144,24 +165,31 @@
   let wizCtx = $derived<WizardContext>({ name: nameInput, nameTaken, icon: iconInput });
 
   const sectionOf = (id: SectionId) => SECTIONS.find((x) => x.id === id) ?? SECTIONS[0];
+  /** Étapes de l'assistant couvertes par un onglet (« Récap » : aucune). */
+  const stepsOf = (id: TabId): readonly number[] => (id === "recap" ? [] : sectionOf(id).steps);
   const sectionSeen = (id: SectionId) => sectionOf(id).steps.every((i) => wiz.visited[i]);
   let sectionIndex = $derived(SECTIONS.findIndex((x) => x.id === section));
-  /** Ouvre une section ; en création, celle qu'on quitte et celle qu'on ouvre sont « vues ». */
-  function openSection(id: SectionId) {
+  /** Ouvre un onglet ; en création, la section qu'on quitte et celle qu'on ouvre sont « vues ». */
+  function openSection(id: TabId) {
     if (wizardActive) {
       // « Avancé » (étape 5) est dans « Général » : vu quand on quitte « Général » (sinon un écran tout juste ouvert
       // demanderait confirmation à la fermeture). Les autres étapes sont vues dès l'ouverture de leur section.
       const leaving = section === "general" && id !== "general" ? [5] : [];
-      wiz = visitSteps(wiz, [...leaving, ...sectionOf(id).steps.filter((i) => i !== 5)]);
+      wiz = visitSteps(wiz, [...leaving, ...stepsOf(id).filter((i) => i !== 5)]);
     }
     section = id;
+  }
+  /** Onglet choisi : en lecture, un onglet d'édition commence la modification du preset affiché. */
+  function pickTab(id: TabId) {
+    if (editorOpen || id === "recap") openSection(id);
+    else if (shown) void startEdit(shown, id);
   }
   function nextSection() {
     const next = SECTIONS[sectionIndex + 1];
     if (next) openSection(next.id);
   }
   let missingSections = $derived(wizardActive ? SECTIONS.filter((x) => x.steps.length > 0 && !sectionSeen(x.id) && x.id !== section) : []);
-  let canCreateNow = $derived(wizardActive && canSave && canCreate(visitSteps(wiz, sectionOf(section).steps), wizCtx));
+  let canCreateNow = $derived(wizardActive && canSave && canCreate(visitSteps(wiz, stepsOf(section)), wizCtx));
   let createReason = $derived.by(() => {
     if (!trimmedName) return "Donnez un nom au préréglage (en haut).";
     if (nameTaken) return "Un préréglage porte déjà ce nom.";
@@ -230,9 +258,36 @@
 
   // Fermer la fenêtre (×, Échap, menus) : la garde est consultée AVANT la fermeture ; refus → on reste.
   onMount(() => {
-    windows.registerGuard("encoding-preset-editor", mayLeave);
-    return () => windows.unregisterGuard("encoding-preset-editor", mayLeave);
+    const id = guardId;
+    windows.registerGuard(id, mayLeave);
+    return () => windows.unregisterGuard(id, mayLeave);
   });
+
+  /** Brouillon : les réglages en cours vus comme un preset (onglet « Récap » pendant la modification ou la création). */
+  let draft = $derived.by((): EncodePreset => {
+    const c = encoder.settingsFor(null);
+    return {
+      id: editTargetId ?? "draft",
+      label: trimmedName || "Nouveau préréglage",
+      crf: c.crf, preset: c.preset, videoMode: c.videoMode, videoCodec: c.videoCodec,
+      audioCodecRules: c.audioCodecRules, audioBitrate: c.audioBitrate,
+      spatialAq: c.spatialAq, temporalAq: c.temporalAq, aqStrength: c.aqStrength, multipass: c.multipass,
+      preserveDv: c.preserveDv,
+      container: includeContainer ? c.container : undefined,
+      titleMode: includeMetadata ? c.titleMode : undefined,
+      encoderTag: includeMetadata ? c.encoderTag : undefined,
+      trackTitleMode: includeMetadata ? c.trackTitleMode : undefined,
+      chaptersMode: includeMetadata ? c.chaptersMode : undefined,
+      metadataMode: includeMetadata ? c.metadataMode : undefined,
+      attachmentsMode: includeMetadata ? c.attachmentsMode : undefined,
+      defaultAudioLangs: includeLangs ? [...encoder.defaultAudioLangs] : undefined,
+      defaultSubLangs: includeLangs ? [...encoder.defaultSubLangs] : undefined,
+      defaultSubLang: includeLangs ? c.defaultSubLang : undefined,
+      defaultAudioRules: includeLangs ? c.defaultAudioRules : undefined,
+      useTemplate: includeNaming ? encoder.useTemplate : undefined,
+    };
+  });
+  let recapPreset = $derived(editorOpen ? draft : shown);
 
   // ── Audio du préréglage (édité directement ici, synchronisé avec l'onglet Audio) ──
   let audioPresets = $derived(encoder.allAudioPresets());
@@ -248,31 +303,27 @@
     Object.values(encoder.audioCodecRules).some((r) => r.action === "reencode"),
   );
 
-  // ── Éditeur : scroll + surbrillance ──────────────────────────────────────
-  // L'éditeur s'affiche sous les listes de préréglages : sans ce scroll, « Modifier » semble ne rien faire.
   let editorEl = $state<HTMLDivElement | null>(null);
 
-  /** Amène l'éditeur à l'écran (section « Général », 1er groupe surligné) ; focus sur « Nom » sauf saisie en cours ailleurs. */
+  /** Création : 1er groupe de « Général » surligné, focus sur « Nom » sauf saisie en cours ailleurs. */
   async function revealEditor() {
     await tick();
-    const first = editorEl?.querySelector<HTMLElement>("section");
+    const first = editorEl?.querySelector<HTMLElement>('[data-tab-panel="general"] section');
     if (!first) return;
     revealElement(first, { block: "start", focus: editorEl?.querySelector<HTMLElement>("#preset-name") });
   }
 
   /** Ouvre l'éditeur à la demande d'une recherche (groupes Audio / Conteneur) : sans changer le préréglage actif. */
   function openEditorForCurrent() {
-    if (started) return; // éditeur déjà initialisé (création ou modification en cours)
+    if (editorOpen) return; // modification ou création déjà en cours
     const current = activeId ? allPresetsFlat.find((p) => p.id === activeId) : undefined;
     if (current) beginEdit(current);
     else beginNew();
   }
 
-  let requested = false; // une demande a été traitée au montage : pas d'assistant par défaut en plus
   $effect(() => {
     if (!presetsEditorRequest.pending) return;
     const { create, editId } = presetsEditorRequest;
-    requested = true;
     presetsEditorRequest.pending = false;
     presetsEditorRequest.create = false;
     presetsEditorRequest.editId = null;
@@ -286,11 +337,6 @@
     else openEditorForCurrent();
   });
 
-  // Ouverture sans demande (palette, raccourci) : assistant de création. Une demande en attente est traitée par l'effet ci-dessus.
-  onMount(() => {
-    if (!started && !requested && !presetsEditorRequest.pending) beginNew();
-  });
-
   /** Ouvre l'assistant de création à partir des réglages actuels (confirmation si un assistant entamé serait écrasé). */
   async function startNew() {
     if (!(await mayLeave())) return;
@@ -299,7 +345,6 @@
   }
 
   function beginNew() {
-    started = true;
     if (activeId !== null) encoder.markCustom();
     editTargetId = null;
     nameInput = "";
@@ -313,17 +358,17 @@
     wiz = initialWizard();
     baseline = null;
     editorOpen = true;
+    onfocus?.(null);
   }
 
   /** Charge un préréglage dans l'éditeur pour le modifier (intégré ou créé). */
-  async function startEdit(p: EncodePreset) {
-    if (editTargetId !== p.id && !(await mayLeave())) return;
-    beginEdit(p);
-    void revealEditor();
+  async function startEdit(p: EncodePreset, tab: TabId = "general") {
+    if (editTargetId === p.id && editorOpen) { openSection(tab); return; }
+    if (!(await mayLeave())) return;
+    beginEdit(p, tab);
   }
 
-  function beginEdit(p: EncodePreset) {
-    started = true;
+  function beginEdit(p: EncodePreset, tab: TabId = "general") {
     encoder.applyPreset(p.id);
     editTargetId = p.id;
     nameInput = p.label;
@@ -333,10 +378,35 @@
     includeMetadata = hasMetadataSettings(p);
     includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
-    section = "general";
+    section = tab;
     editorOpen = true;
     baseline = sectionPrint();
+    onfocus?.(p.id);
   }
+
+  /** Retour à la lecture (après Enregistrer, Annuler ou Créer, ou quand la bibliothèque change de preset). */
+  function toView() {
+    editorOpen = false;
+    editTargetId = null;
+    nameInput = "";
+    iconInput = null;
+    wiz = initialWizard();
+    baseline = null;
+    section = "recap";
+  }
+
+  // ── Commandes de la bibliothèque (via bind:this) ──────────────────────────
+  /** Quitte la modification ou la création (garde : Enregistrer / Ignorer / Rester, ou Abandonner) ; `false` = on reste. */
+  export async function leave(): Promise<boolean> {
+    if (!editorOpen) return true;
+    if (!(await mayLeave())) return false;
+    toView();
+    return true;
+  }
+  /** « Modifier » : modification du preset `p`, onglet Général. */
+  export function edit(p: EncodePreset): void { void startEdit(p); }
+  /** « + Nouveau » : assistant de création. */
+  export function create(): void { void startNew(); }
 
   /** Bouton « Annuler » de la MODIFICATION (la création n'en a pas : fermer la fenêtre l'abandonne). */
   /** Ignorer les modifications : retour aux valeurs enregistrées du préréglage. */
@@ -347,10 +417,7 @@
 
   function cancelEditor() {
     discardChanges();
-    editorOpen = false;
-    editTargetId = null;
-    nameInput = "";
-    windows.close("encoding-preset-editor");
+    toView();
   }
 
   function currentExtraOpts() {
@@ -363,13 +430,8 @@
     if (wizardActive && !canCreateNow) return;
     const created = encoder.saveEncodePreset(trimmedName, currentExtraOpts());
     if (created && iconInput) encoder.setEncodePresetIcon(created.id, iconInput);
-    iconInput = null;
-    editorOpen = false;
-    editTargetId = null;
-    nameInput = "";
-    wiz = initialWizard();
-    baseline = null;
-    windows.close("encoding-preset-editor");
+    toView();
+    if (created) onfocus?.(created.id);
   }
 
   /** Enregistre la modification (sans fermer : la garde de fermeture s'en sert aussi). */
@@ -383,11 +445,10 @@
 
   function saveChanges() {
     if (!canSave || !editTargetId) return;
+    const id = editTargetId;
     persistChanges();
-    editorOpen = false;
-    editTargetId = null;
-    nameInput = "";
-    windows.close("encoding-preset-editor");
+    toView();
+    onfocus?.(id);
   }
 
   function removePreset(id: string) {
@@ -406,7 +467,7 @@
       : "règles personnalisées",
   );
   // Changement de section : le focus passe au panneau (lecteurs d'écran), jamais au premier rendu.
-  let shownSection: SectionId | null = null;
+  let shownSection: TabId | null = null;
   $effect(() => {
     const id = section;
     const first = shownSection === null;
@@ -421,7 +482,11 @@
     if (!root) return;
     const panels = [...root.querySelectorAll<HTMLElement>("[data-tab-panel]")];
     const offs = panels.map((el) => {
-      const on = () => openSection(el.dataset.tabPanel as SectionId);
+      const on = () => {
+        const id = el.dataset.tabPanel as TabId;
+        if (editorOpen || id === "recap") openSection(id);
+        else { openEditorForCurrent(); openSection(id); }
+      };
       el.addEventListener(REVEAL_TAB_EVENT, on);
       return () => el.removeEventListener(REVEAL_TAB_EVENT, on);
     });
@@ -641,10 +706,12 @@
   {/if}
 {/snippet}
 
-<!-- Création et modification : le même écran. En tête, le nom et les actions ; à gauche, les sections (en création :
-     numérotées, cochées une fois vues, les facultatives signalées) ; à droite, UNE section à la fois, sans défilement. -->
-<SettingPage title="Créer / modifier un preset" description="Réglages d'encodage prêts à l'emploi : création d'un nouveau preset ou modification d'un preset existant." fit cols={1}>
-  <div class="ped" bind:this={editorEl}>
+<!-- Lecture, modification et création : le même écran. En tête, le nom et les actions ; dessous, les onglets (« Récap »
+     puis les sections ; en création : numérotées, cochées une fois vues, les facultatives signalées) ; un onglet à la fois. -->
+<div class="ped" bind:this={editorEl}>
+  {#if !editorOpen}
+    {@render viewHead?.()}
+  {:else}
     <header class="ped-head">
       <span class="ped-kind">{wizardActive ? "Nouveau préréglage" : "Modifier"}</span>
       <Field
@@ -666,6 +733,7 @@
       {:else if isDirty}<span class="ped-dirty" aria-live="polite"><span class="ped-dot" aria-hidden="true"></span>Modifications non enregistrées</span>{/if}
       <span class="ped-gap"></span>
       {#if wizardActive}
+        <Button size="sm" variant="ghost" onclick={() => void leave()}>Annuler</Button>
         {#if sectionIndex < SECTIONS.length - 1}
           <Button size="sm" variant="secondary" onclick={nextSection}>Suivant<ChevronRight class="ico" aria-hidden="true" /></Button>
         {/if}
@@ -678,41 +746,56 @@
         <Button size="sm" variant="primary" disabled={!canSave} onclick={saveChanges}><Check class="ico" aria-hidden="true" />Enregistrer</Button>
       {/if}
     </header>
+  {/if}
 
-    <div class="ped-body">
-      <nav class="ped-nav" aria-label="Sections du préréglage">
-        {#each SECTIONS as x, i (x.id)}
-          {@const seen = wizardActive && x.steps.length > 0 && (sectionSeen(x.id) || x.id === section)}
-          <Button
-            variant="ghost"
-            size="sm"
-            class="ped-item {section === x.id ? 'ped-item--on' : ''}"
-            aria-current={section === x.id ? "page" : undefined}
-            onclick={() => openSection(x.id)}
-          >
-            {#if wizardActive}
-              <span class="ped-mark" class:ped-mark--done={seen} aria-hidden="true">{#if seen}<Check class="ico-sm" />{:else if x.steps.length > 0}{i + 1}{/if}</span>
-            {/if}
-            <span class="ped-lbl">{x.label}</span>
-            {#if wizardActive && x.steps.length === 0}<span class="ped-opt">facultatif</span>{/if}
-            {#if dirtySections.has(x.id)}<span class="ped-dot" title="Modifiée, non enregistrée"></span><span class="sr-only">(modifiée)</span>{/if}
-          </Button>
-        {/each}
+  <nav class="ped-tabs" aria-label="Onglets du préréglage">
+    <Button
+      variant="ghost"
+      size="sm"
+      class="ped-tab {section === 'recap' ? 'ped-tab--on' : ''}"
+      aria-current={section === "recap" ? "page" : undefined}
+      onclick={() => pickTab("recap")}
+    ><span class="ped-lbl">Récap</span></Button>
+    {#each SECTIONS as x, i (x.id)}
+      {@const seen = wizardActive && x.steps.length > 0 && (sectionSeen(x.id) || x.id === section)}
+      <Button
+        variant="ghost"
+        size="sm"
+        class="ped-tab {section === x.id ? 'ped-tab--on' : ''}"
+        aria-current={section === x.id ? "page" : undefined}
+        onclick={() => pickTab(x.id)}
+      >
         {#if wizardActive}
-          <p class="ped-help" aria-live="polite">{createReason ?? "Prêt : « Créer le préréglage » l'enregistre avec ces réglages."}</p>
+          <span class="ped-mark" class:ped-mark--done={seen} aria-hidden="true">{#if seen}<Check class="ico-sm" />{:else if x.steps.length > 0}{i + 1}{/if}</span>
         {/if}
-      </nav>
+        <span class="ped-lbl">{x.label}</span>
+        {#if wizardActive && x.steps.length === 0}<span class="ped-opt">facultatif</span>{/if}
+        {#if dirtySections.has(x.id)}<span class="ped-dot" title="Modifiée, non enregistrée"></span><span class="sr-only">(modifiée)</span>{/if}
+      </Button>
+    {/each}
+  </nav>
+  {#if wizardActive}
+    <p class="ped-help" aria-live="polite">{createReason ?? "Prêt : « Créer le préréglage » l'enregistre avec ces réglages."}</p>
+  {/if}
 
-      <div class="ped-panels">
-        {#each SECTIONS as x (x.id)}
-          <div class="ped-panel" data-tab-panel={x.id} hidden={section !== x.id} role="group" aria-label={x.label} tabindex="-1">
-            {@render sectionBody(x.id)}
-          </div>
-        {/each}
-      </div>
+  <div class="ped-panels">
+    <div class="ped-panel" data-tab-panel="recap" hidden={section !== "recap"} role="group" aria-label="Récap" tabindex="-1">
+      {#if recapPreset}
+        <PresetRecap
+          preset={recapPreset}
+          presets={allPresetsFlat}
+          onsection={(id: RecapSection) => pickTab(id)}
+          onswap={editorOpen ? undefined : (id) => onfocus?.(id)}
+        />
+      {/if}
     </div>
+    {#each SECTIONS as x (x.id)}
+      <div class="ped-panel" data-tab-panel={x.id} hidden={section !== x.id} role="group" aria-label={x.label} tabindex="-1">
+        {@render sectionBody(x.id)}
+      </div>
+    {/each}
   </div>
-</SettingPage>
+</div>
 <style>
   /* ── Éditeur ────────────────────────────────────────────────────────────── */
   .icon-grid { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -733,41 +816,39 @@
   }
   .band { border-left: 3px solid var(--c); }
 
-  /* ── Écran du préréglage : tête (nom + actions), sections à gauche, une section à droite ── */
-  .ped { height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-6); container: preset-editor / inline-size; }
-  .ped-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); padding-bottom: var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  /* ── Fiche : tête (nom + actions), onglets, un onglet à la fois ── */
+  .ped { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: preset-editor / inline-size; }
+  .ped-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); min-height: var(--ctl-h-lg); }
   .ped-kind { flex: none; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .ped-head :global(input.ped-name) { flex: 0 1 22rem; min-width: 12rem; }
   .ped-warn { font-size: var(--fs-xs); color: var(--color-warning); }
   .ped-gap { flex: 1 1 0; }
   .ped-head :global(.btn) { gap: var(--sp-2); }
 
-  .ped-body { min-height: 0; display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--sp-7); }
-  .ped-nav { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .ped-nav :global(.btn.ped-item) {
-    position: relative; justify-content: flex-start; gap: var(--sp-3); width: 100%; height: var(--ctl-h-md); padding: 0 var(--sp-4);
-    font-weight: 400; color: var(--color-subtext); text-align: left;
+  .ped-tabs { flex: none; display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin-top: var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .ped-tabs :global(.btn.ped-tab) {
+    position: relative; gap: var(--sp-3); height: var(--ctl-h-md); padding: 0 var(--sp-1); border: 0; border-radius: 0;
+    background-color: transparent; font-weight: 400; color: var(--color-subtext);
   }
-  .ped-nav :global(.btn.ped-item:hover) { color: var(--color-text); }
-  .ped-nav :global(.btn.ped-item--on) { color: var(--color-text); background-color: var(--pressed-veil); }
-  .ped-nav :global(.btn.ped-item--on::before) {
-    content: ""; position: absolute; left: 0; top: var(--sp-3); bottom: var(--sp-3); width: 3px; border-radius: 2px; background: var(--color-accent);
+  .ped-tabs :global(.btn.ped-tab:hover) { color: var(--color-text); }
+  .ped-tabs :global(.btn.ped-tab--on) { color: var(--color-text); }
+  .ped-tabs :global(.btn.ped-tab--on::after) {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--color-accent);
   }
   .ped-mark {
     flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
     border: 1px solid var(--color-border2); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; color: var(--color-subtext);
   }
   .ped-mark--done { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
-  .ped-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ped-lbl { white-space: nowrap; }
   .ped-opt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  /* Modifié, non enregistré : point d'accent (navigation, en-tête). */
-  .ped-dot { flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--color-accent); }
+  /* Modifié, non enregistré : point d'accent (onglets, en-tête). */
+  .ped-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
   .ped-dirty { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ped-dirty .ped-dot { margin-left: 0; }
-  .ped-help { margin: var(--sp-4) 0 0; padding-top: var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ped-help { flex: none; margin: var(--sp-3) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .ped-panels { min-width: 0; min-height: 0; }
-  /* Une section tient à l'écran ; si la fenêtre est trop basse, elle seule défile (jamais la page). */
+  .ped-panels { flex: 1 1 0; min-width: 0; min-height: 0; padding-top: var(--sp-6); }
+  /* Un onglet tient à l'écran ; si la fenêtre est trop basse, lui seul défile (jamais la page). */
   .ped-panel { height: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
   .ped-panel[hidden] { display: none; }
   .ped-panel:focus-visible { outline: none; }
@@ -775,11 +856,5 @@
   .ped-col { min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
   @container preset-editor (max-width: 900px) {
     .ped-cols { grid-template-columns: minmax(0, 1fr); }
-  }
-  @container preset-editor (max-width: 640px) {
-    .ped-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .ped-nav { flex-direction: row; flex-wrap: wrap; }
-    .ped-nav :global(.btn.ped-item) { width: auto; }
-    .ped-help { flex-basis: 100%; }
   }
 </style>
