@@ -1563,12 +1563,13 @@
   :global(.facet-popover .btn.facet-clear:hover) { color: var(--color-text); }
   /* Liste de fichiers : pleine largeur, ne rétrécit pas dans la colonne flex du conteneur de défilement. */
   .file-list { flex: none; width: 100%; box-sizing: border-box; }
-  /* Grille : tuiles de 168 px minimum, autant que la largeur en permet ; gouttières sur la grille de 4 px. */
+  /* Grille : trame de cellules jointives, sans filets (seule la cellule active a une bordure) ; autant de colonnes de
+     --cell-min que la largeur en permet. */
   .file-grid { flex: none; width: 100%; box-sizing: border-box; padding-bottom: var(--sp-6); }
   .tile-grid {
-    /* Densité (Apparence) : --tile-min et --tile-gap suivent le même facteur que la hauteur des lignes. */
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-min, 168px), 1fr));
-    gap: var(--tile-gap, 12px); padding: var(--sp-4) var(--sp-5) var(--sp-6);
+    /* Densité (Apparence) : --cell-min et --cell-thumb suivent le même facteur que la hauteur des lignes. */
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell-min, 300px), 1fr));
+    padding: var(--sp-2) var(--sp-3);
   }
   .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
 

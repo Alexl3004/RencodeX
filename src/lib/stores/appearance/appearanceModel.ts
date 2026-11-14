@@ -261,9 +261,9 @@ export function cssVars(s: AppearanceSettings): Record<string, string | null> {
     "--nav-item-h": px(48 * f),
     "--row-h": px(44 * f),
     "--row-h-done": px(LIST_ROW_BASE[s.listLines] * f),
-    // Vue grille de la file : largeur minimale des tuiles et écart entre elles suivent la densité.
-    "--tile-min": px(168 * f),
-    "--tile-gap": px(12 * f),
+    // Vue grille de la file (cellules jointives) : largeur minimale d'une cellule et largeur de sa vignette suivent la densité.
+    "--cell-min": px(300 * f),
+    "--cell-thumb": px(96 * f),
     "--font-ui":   s.fontUi   ? `"${s.fontUi}", ${DEFAULT_FONT_UI}`     : null,
     "--font-mono": s.fontMono ? `"${s.fontMono}", ${DEFAULT_FONT_MONO}` : null,
     "--color-success": s.status.success ?? null,
