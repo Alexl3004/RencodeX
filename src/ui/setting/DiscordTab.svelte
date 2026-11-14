@@ -120,6 +120,9 @@
 </script>
 
 <section class="content-section">
+  <!-- Notifications : compteur, une ligne dépliable par type, puis le test (une section de la navigation de la page). -->
+  <SettingGroup title="Notifications Discord" padded>
+  <div class="notif-stack">
   <!-- ── En-tête : nombre de notifications activées ─────────────────────────── -->
   <header class="section-header">
     {#if !ready}
@@ -181,6 +184,39 @@
     {/if}
   </div>
 
+  <!-- ── Test ────────────────────────────────────────────────────────────── -->
+  {#if !ready}
+    <span class="skeleton skel-btn"></span>
+  {:else}
+    <div class="test-row">
+      <Button
+        variant="secondary"
+        class={testResult === "ok" ? "test-btn test-btn--ok" : testResult === "error" ? "test-btn test-btn--err" : "test-btn"}
+        onclick={onTestDiscord}
+        disabled={testing || !canTest || activeCount === 0}
+        title={activeCount === 0
+          ? "Activez au moins un type de notification"
+          : "Poste dans le salon de logs un exemple de chaque notification activée"}
+      >
+        {#if testing}
+          <Loader variant="dots" size={18} speed={1.1} color="currentColor" />
+          <span>Envoi en cours…</span>
+        {:else if testResult === "ok"}
+          <Check class="ico" aria-hidden="true" /><span>Test envoyé</span>
+        {:else if testResult === "error"}
+          <X class="ico" aria-hidden="true" /><span>Échec de l'envoi</span>
+        {:else}
+          <Send class="ico" aria-hidden="true" /><span>Tester les notifications activées</span>
+        {/if}
+      </Button>
+      {#if testMessage}
+        <p class="test-message" class:test-message--err={testResult === "error"} role="status">{testMessage}</p>
+      {/if}
+    </div>
+  {/if}
+  </div>
+  </SettingGroup>
+
   <!-- ── Mentions ────────────────────────────────────────────────────────── -->
   {#if ready}
     <SettingGroup title="Mentions" description="Ping uniquement sur les erreurs et/ou le résumé." padded>
@@ -237,36 +273,6 @@
     </SettingGroup>
   {/if}
 
-  <!-- ── Test ────────────────────────────────────────────────────────────── -->
-  {#if !ready}
-    <span class="skeleton skel-btn"></span>
-  {:else}
-    <div class="test-row">
-      <Button
-        variant="secondary"
-        class={testResult === "ok" ? "test-btn test-btn--ok" : testResult === "error" ? "test-btn test-btn--err" : "test-btn"}
-        onclick={onTestDiscord}
-        disabled={testing || !canTest || activeCount === 0}
-        title={activeCount === 0
-          ? "Activez au moins un type de notification"
-          : "Poste dans le salon de logs un exemple de chaque notification activée"}
-      >
-        {#if testing}
-          <Loader variant="dots" size={18} speed={1.1} color="currentColor" />
-          <span>Envoi en cours…</span>
-        {:else if testResult === "ok"}
-          <Check class="ico" aria-hidden="true" /><span>Test envoyé</span>
-        {:else if testResult === "error"}
-          <X class="ico" aria-hidden="true" /><span>Échec de l'envoi</span>
-        {:else}
-          <Send class="ico" aria-hidden="true" /><span>Tester les notifications activées</span>
-        {/if}
-      </Button>
-      {#if testMessage}
-        <p class="test-message" class:test-message--err={testResult === "error"} role="status">{testMessage}</p>
-      {/if}
-    </div>
-  {/if}
 </section>
 
 <style>
@@ -330,6 +336,7 @@
   }
 
   /* Test : bouton secondaire ; le résultat ne colore que le texte. */
+  .notif-stack { display: flex; flex-direction: column; gap: var(--sp-5); }
   .test-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
   .test-row :global(.btn.test-btn--ok) { color: var(--color-success); }
   .test-row :global(.btn.test-btn--err) { color: var(--color-danger); }

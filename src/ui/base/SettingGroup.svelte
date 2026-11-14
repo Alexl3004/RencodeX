@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { useNavSection } from "#lib/ui/settingNav.svelte";
 
   interface Props {
     title: string;
@@ -17,12 +18,22 @@
   }
 
   let { title, description, tone = "default", padded = false, fill = false, class: cls = "", toolbar, children }: Props = $props();
+
+  // Page à navigation (SettingPage `nav`) : le groupe est une section de la liste ; caché tant qu'il n'est pas choisi.
+  const section = useNavSection(() => title);
 </script>
 
 <!-- Groupe de réglages (direction Studio) : titre et description, un filet, puis les lignes séparées par des filets fins.
      Pas de carte : la séparation vient des filets et de la typographie (règle du skill rencodex-design). Les lignes n'ont
      pas de marge horizontale (`--sr-pad-x: 0`) : elles s'alignent sur le titre. -->
-<section class={["sg", tone === "danger" && "sg--danger", fill && "sg--fill", cls]}>
+<section
+  class={["sg", tone === "danger" && "sg--danger", fill && "sg--fill", cls]}
+  hidden={section.hidden}
+  data-tab-panel={section.inNav ? "" : undefined}
+  role={section.inNav ? "tabpanel" : undefined}
+  aria-label={section.inNav ? title : undefined}
+  use:section.panel
+>
   <header class="sg-head">
     <h3 class="sg-title">{title}</h3>
     {#if description}<p class="sg-desc">{description}</p>{/if}
@@ -33,6 +44,7 @@
 
 <style>
   .sg { --sr-pad-x: 0px; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .sg[hidden] { display: none; }
   .sg-head { padding-bottom: var(--sp-3); border-bottom: 1px solid var(--color-border); }
   .sg-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .sg-desc { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }

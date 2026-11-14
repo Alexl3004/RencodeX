@@ -12,6 +12,7 @@
   import BotCommandsRef from "./bot/BotCommandsRef.svelte";
   import BotDiagnostic from "./bot/BotDiagnostic.svelte";
   import BotLog from "./bot/BotLog.svelte";
+  import { SettingGroup } from "#components/base";
 
   type Props = {
     discordEnabled: boolean;
@@ -89,11 +90,13 @@
 
 <section class="bot-tab">
 
-  <BotStatusCard {conn} token={form.token} cmdChannel={form.cmd} />
+  <SettingGroup title="Connexion" padded>
+    <BotStatusCard {conn} token={form.token} cmdChannel={form.cmd} />
+    {#if conn.encoding}
+      <BotControlPanel {conn} />
+    {/if}
+  </SettingGroup>
   <BotConfig {form} {diag} {envToken} {envCmd} {envLog} canRestart={canRestartAfterSave(conn.status)} onSaveRestart={saveAndRestart} />
-  {#if conn.encoding}
-    <BotControlPanel {conn} />
-  {/if}
   <BotCommandsRef />
   <BotDiagnostic {diag} />
   <BotLog {log} />

@@ -42,10 +42,11 @@
   }
 </script>
 
-<!-- Sans conteneur : la fenêtre place ces groupes dans sa colonne (page en colonnes). -->
+<!-- Une seule section : le champ d'ajout en barre d'outils, puis la liste (on voit tout de suite le chemin ajouté). -->
 
-  <!-- Champ d'ajout -->
-  <SettingGroup title="Ajouter un chemin" padded>
+  <!-- Liste des chemins : lignes séparées par des filets (pas de cadres) ; le défaut est marqué par l'étoile et « Défaut ». -->
+  <SettingGroup title={presets.length > 0 ? `Chemins enregistrés (${presets.length})` : "Chemins enregistrés"}>
+    {#snippet toolbar()}
     <div class="add-row">
       <Field
         bind:value={newPreset}
@@ -62,10 +63,7 @@
         <Check class="ico" aria-hidden="true" />
       </Button>
     </div>
-  </SettingGroup>
-
-  <!-- Liste des chemins : lignes séparées par des filets (pas de cadres) ; le défaut est marqué par l'étoile et « Défaut ». -->
-  <SettingGroup title={presets.length > 0 ? `Chemins enregistrés (${presets.length})` : "Chemins enregistrés"}>
+    {/snippet}
     {#if presets.length > 0}
       <ul class="preset-list" aria-label="Chemins prédéfinis" use:listAnimate>
         {#each [...new Set(presets)] as preset (preset)}
@@ -102,7 +100,7 @@
   </SettingGroup>
 
 <style>
-  .add-row { display: flex; gap: var(--sp-3); }
+  .add-row { flex: 1 1 auto; display: flex; gap: var(--sp-3); }
   .add-row :global(.add-input) { flex: 1 1 auto; min-width: 0; }
 
   .preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

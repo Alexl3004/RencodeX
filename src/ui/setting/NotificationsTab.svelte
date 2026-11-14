@@ -12,8 +12,8 @@
 
 </script>
 
-<!-- Page « desktop » : les trois vues côte à côte (Application · Windows · Alertes codec), plus d'onglets. -->
-<SettingPage title="Notifications" fit cols={3}>
+<!-- Page à navigation : une section à la fois (avant et après l'encodage · Windows · alertes codec). -->
+<SettingPage title="Notifications" nav>
   <SettingColumn>
     <SettingGroup title="Avant et après l'encodage">
       <SettingRow

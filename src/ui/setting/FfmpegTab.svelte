@@ -66,7 +66,7 @@
   });
 </script>
 
-<SettingPage title="FFmpeg" fit cols={3}>
+<SettingPage title="FFmpeg" nav>
 
   <SettingColumn>
   <SettingGroup title="Binaire FFmpeg">

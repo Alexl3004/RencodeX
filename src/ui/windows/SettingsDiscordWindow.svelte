@@ -70,9 +70,9 @@
   });
 </script>
 
-<!-- Page « desktop » : connexion du bot à gauche, notifications Discord à droite (plus d'onglets). -->
+<!-- Page à navigation : connexion, identifiants, accès, commandes, diagnostic, journal, notifications, mentions. -->
 <WindowBody dense fit>
-  <SettingPage title="Bot Discord" fit cols={2}>
+  <SettingPage title="Bot Discord" nav>
     <SettingColumn>
       <BotTab
         discordEnabled={cfg.form.discord_enabled}

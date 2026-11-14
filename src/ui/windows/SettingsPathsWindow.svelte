@@ -11,9 +11,9 @@
   onMount(() => cfg.load());
 </script>
 
-<!-- Page en colonnes : dossiers de sortie à gauche, « Si la sortie existe déjà » à droite. -->
+<!-- Page à navigation : chemins enregistrés (ajout compris) et « Si la sortie existe déjà ». -->
 <WindowBody fit>
-  <SettingPage title="Dossiers et chemins" fit cols={2}>
+  <SettingPage title="Dossiers et chemins" nav>
     <SettingColumn>
       <PathsTab
         presets={cfg.form.output_dir_presets}

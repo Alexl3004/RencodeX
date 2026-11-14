@@ -8,7 +8,7 @@
      Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import ThemePicker from "./ThemePicker.svelte";
@@ -86,14 +86,15 @@
   </SettingGroup>
 {/snippet}
 
-<!-- Page « desktop » : trois colonnes sur toute la largeur (thème · taille et densité · état, animations et remise à zéro). -->
+<!-- Page à navigation : une section à la fois (thème · taille et densité · couleurs d'état · animations · remise à zéro). -->
 <SettingPage
   title="Apparence"
   description="Personnalisez l'aspect de l'application : couleurs, tailles et animations."
-  fit
-  cols={3}
+  nav
 >
-  <SettingColumn>{@render tabTheme()}</SettingColumn>
-  <SettingColumn>{@render tabInterface()}</SettingColumn>
-  <SettingColumn><AppearanceStatusGroup />{@render tabMotion()}{@render tabReset()}</SettingColumn>
+  {@render tabTheme()}
+  {@render tabInterface()}
+  <AppearanceStatusGroup />
+  {@render tabMotion()}
+  {@render tabReset()}
 </SettingPage>

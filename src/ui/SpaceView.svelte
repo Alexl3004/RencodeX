@@ -7,6 +7,8 @@
     Gauche : nom de l'espace + ses sections (comme les Paramètres de Windows 11) ; l'Aide y ajoute « Visite guidée ».
     Droite : barre de tête (« ← File d'attente », titre de la section) + contenu de la section (composant existant de
              `src/ui/windows/`, inchangé), seul à défiler.
+  Paramètres (direction C) : pas de navigation à gauche. L'accueil « Vue d'ensemble » (settings-home) liste l'état des
+  services et toutes les sections ; une section affiche « ← Paramètres › Famille › Section » et y revient (bouton, Échap).
   Retour à la file : bouton, ou Échap hors champ de saisie / menu / modale (garde de fermeture consultée).
   Ancres (`windows.pendingAnchor`) : appliquées au contenu une fois monté, comme dans l'ancienne fenêtre d'outil.
 -->
@@ -16,7 +18,7 @@
   import { Button } from "#components/base";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { WINDOWS_CONTENT, type WindowId } from "#lib/stores/app/windowsModel";
-  import { sectionLabel, spaceOf } from "#lib/stores/app/spacesModel";
+  import { sectionGroup, sectionLabel, spaceOf } from "#lib/stores/app/spacesModel";
   import { goToAnchor } from "#lib/searchHighlight";
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { COMPONENTS } from "#components/windows/windowComponents";
@@ -29,11 +31,18 @@
   function open(id: WindowId) {
     if (id !== cur?.id) void windows.open({ id });
   }
+  /** Paramètres (direction C) : pas de navigation latérale ; une section revient à l'accueil « Vue d'ensemble ». */
+  const SETTINGS_HOME: WindowId = "settings-home";
+  const isSettings = $derived(space?.id === "settings");
+  const inSettingsDetail = $derived(isSettings && cur?.id !== SETTINGS_HOME);
+
   function back() {
-    if (cur) void windows.requestClose(cur.id);
+    if (!cur) return;
+    if (inSettingsDetail) void windows.open({ id: SETTINGS_HOME });
+    else void windows.requestClose(cur.id);
   }
 
-  // Échap : retour à la file, seulement si rien d'autre ne le traite (champ, menu, modale, palette).
+  // Échap : retour (accueil des Paramètres, ou file), seulement si rien d'autre ne le traite (champ, menu, modale, palette).
   function onKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || !space || e.defaultPrevented || isEditableTarget(e.target)) return;
     if (document.querySelector('[role="menu"], [aria-modal="true"], [data-surface="palette"]')) return;
@@ -64,6 +73,7 @@
   {@const key = WINDOWS_CONTENT[id]}
   {@const Content = key === "tour" ? null : COMPONENTS[key]}
   <div class="space" data-space={space.id}>
+    {#if !isSettings}
     <nav class="sp-nav" aria-label="Sections — {space.label}">
       <div class="sp-nav-head"><h2 class="sp-nav-title">{space.label}</h2></div>
       <div class="sp-nav-list">
@@ -82,14 +92,24 @@
         {/if}
       </div>
     </nav>
+    {/if}
 
     <section class="sp-main" aria-label={sectionLabel(id) ?? space.label}>
       <header class="sp-head">
-        <Button variant="ghost" size="sm" class="sp-back" title="Revenir à la file d'attente (Échap)" onclick={back}>
-          <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
-        </Button>
-        <span class="sp-sep" aria-hidden="true"></span>
-        <h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>
+        {#if inSettingsDetail}
+          <Button variant="ghost" size="sm" class="sp-back" title="Revenir à la vue d'ensemble des paramètres (Échap)" onclick={back}>
+            <ArrowLeft class="ico" aria-hidden="true" /><span>Paramètres</span>
+          </Button>
+          <span class="sp-sep" aria-hidden="true"></span>
+          {#if sectionGroup(id)}<span class="sp-crumb">{sectionGroup(id)}</span><span class="sp-crumb-sep" aria-hidden="true">›</span>{/if}
+          <h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>
+        {:else}
+          <Button variant="ghost" size="sm" class="sp-back" title="Revenir à la file d'attente (Échap)" onclick={back}>
+            <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
+          </Button>
+          <span class="sp-sep" aria-hidden="true"></span>
+          <h1 class="sp-title">{isSettings ? space.label : (sectionLabel(id) ?? space.label)}</h1>
+        {/if}
       </header>
       <div class="sp-scroll">
         <div class="sp-host" role="region" aria-label={sectionLabel(id) ?? space.label} data-app-window={id} data-surface="window" bind:this={hostEl}>
@@ -140,6 +160,8 @@
   .sp-head :global(.btn.sp-back) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
   .sp-head :global(.btn.sp-back:hover) { color: var(--color-text); }
   .sp-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
+  .sp-crumb { flex: none; font-size: var(--fs-md); color: var(--color-subtext); white-space: nowrap; }
+  .sp-crumb-sep { flex: none; margin: 0 calc(var(--sp-2) * -1); color: var(--color-subtext2); }
   .sp-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
 
   /* Contenu : la section (WindowBody) défile elle-même et garde son pied fixe (Sauvegarder…) ; l'espace lui donne

@@ -113,8 +113,8 @@
     {/key}
   </div>
 {:else}
-  <!-- Page « desktop » : activation et types · réglages communs à tous les types (affichés, plus repliés). -->
-  <SettingPage title="Bibliothèque" fit cols={2}>
+  <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
+  <SettingPage title="Bibliothèque" nav>
     <SettingColumn>
     <SettingGroup title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">

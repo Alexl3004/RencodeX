@@ -40,7 +40,7 @@ export const WINDOW_SHORTCUT_TARGETS = {
   "open-renaming": { id: "renaming-template" },
   "open-stats":    { id: "stats-encoding" },
   "open-help":     { id: "help-about" },
-  "goto-settings": { id: "settings-appearance" },
+  "goto-settings": { id: "settings-home" },
   "goto-logs":     { id: "logs" },
 } as const satisfies Record<string, WindowRequest>;
 

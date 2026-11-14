@@ -28,7 +28,8 @@
   const passPlaceholder = $derived(os.hasPassword ? `${SECRET_MASK} (enregistré)` : "Mot de passe");
 </script>
 
-<SettingPage title="OpenSubtitles" fit cols={2}>
+<!-- Page à navigation : une section à la fois (activation, identifiants, langues, quota, attribution). -->
+<SettingPage title="OpenSubtitles" nav>
   <SettingColumn>
   <SettingGroup title="Activation">
     <SettingRow
@@ -107,18 +108,6 @@
   </SettingColumn>
 
   <SettingColumn>
-  <SettingGroup title="Quota">
-    <SettingRow
-      title="Quota restant"
-      description={reset ? `Réinitialisation : ${reset}.` : "L'heure de remise à zéro n'est connue qu'après un refus pour quota épuisé."}
-    >
-      <span class="value">{os.quotaLoading ? "…" : quotaLine(os.quota)}</span>
-      <Button variant="secondary" disabled={os.quotaLoading || !os.configured} onclick={() => os.refreshQuota()}>Actualiser</Button>
-    </SettingRow>
-    {#if os.quotaError}<Note tone="warn">{os.quotaError}</Note>{/if}
-    <Note>Un téléchargement consomme 1 unité de quota, même en cas d'échec.</Note>
-  </SettingGroup>
-
   <SettingGroup title="Langues préférées">
     {#each entries as l (l.code)}
       {@const rank = ranked.indexOf(l.code)}
@@ -131,6 +120,20 @@
       </SettingRow>
     {/each}
     <Note>Les langues sont envoyées à l'API pour filtrer les résultats.</Note>
+  </SettingGroup>
+  </SettingColumn>
+
+  <SettingColumn>
+  <SettingGroup title="Quota">
+    <SettingRow
+      title="Quota restant"
+      description={reset ? `Réinitialisation : ${reset}.` : "L'heure de remise à zéro n'est connue qu'après un refus pour quota épuisé."}
+    >
+      <span class="value">{os.quotaLoading ? "…" : quotaLine(os.quota)}</span>
+      <Button variant="secondary" disabled={os.quotaLoading || !os.configured} onclick={() => os.refreshQuota()}>Actualiser</Button>
+    </SettingRow>
+    {#if os.quotaError}<Note tone="warn">{os.quotaError}</Note>{/if}
+    <Note>Un téléchargement consomme 1 unité de quota, même en cas d'échec.</Note>
   </SettingGroup>
 
   <SettingGroup title="Attribution" padded>

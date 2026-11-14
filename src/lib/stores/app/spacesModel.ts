@@ -17,6 +17,8 @@ export type SpaceId = "presets" | "naming" | "stats" | "settings" | "help";
 export interface SpaceSection {
   windowId: WindowId;
   label: string;
+  /** Famille affichée en intertitre dans la navigation de l'espace (Paramètres seulement). */
+  group?: string;
 }
 
 export interface SpaceDef {
@@ -25,14 +27,37 @@ export interface SpaceDef {
   sections: SpaceSection[];
 }
 
-/** Espace → menus d'où viennent ses sections (dans l'ordre). */
-const SOURCES: readonly { id: SpaceId; label: string; menus: readonly string[] }[] = [
+type SectionGroup = { label: string; ids: readonly WindowId[] };
+
+/** Familles des Paramètres (navigation en intertitres). Une section absente d'ici reste à la fin, sans famille. */
+const SETTINGS_GROUPS: readonly SectionGroup[] = [
+  { label: "Interface", ids: ["settings-appearance", "settings-shortcuts", "settings-notifications"] },
+  { label: "Encodage", ids: ["settings-ffmpeg", "settings-paths"] },
+  { label: "Services en ligne", ids: ["settings-detection", "settings-opensubtitles", "settings-discord"] },
+  { label: "Médiathèque et données", ids: ["settings-library", "settings-backups"] },
+];
+
+/** Espace → menus d'où viennent ses sections (dans l'ordre), et familles éventuelles (qui imposent l'ordre). */
+const SOURCES: readonly { id: SpaceId; label: string; menus: readonly string[]; groups?: readonly SectionGroup[] }[] = [
   { id: "presets", label: "Préréglages", menus: ["encoding"] },
   { id: "naming", label: "Nommage", menus: ["renaming"] },
   { id: "stats", label: "Statistiques", menus: ["stats"] },
-  { id: "settings", label: "Paramètres", menus: ["settings", "file"] },
+  { id: "settings", label: "Paramètres", menus: ["settings", "file"], groups: SETTINGS_GROUPS },
   { id: "help", label: "Aide", menus: ["help"] },
 ];
+
+/** Range les sections par famille (ordre des familles, puis ordre interne) ; les autres suivent, dans leur ordre. */
+function applyGroups(sections: SpaceSection[], groups: readonly SectionGroup[]): SpaceSection[] {
+  const grouped: SpaceSection[] = [];
+  for (const g of groups) {
+    for (const id of g.ids) {
+      const s = sections.find((x) => x.windowId === id);
+      if (s) grouped.push({ ...s, group: g.label });
+    }
+  }
+  const rest = sections.filter((s) => !grouped.some((x) => x.windowId === s.windowId));
+  return [...grouped, ...rest];
+}
 
 function buildSpaces(): SpaceDef[] {
   return SOURCES.map((src) => {
@@ -48,7 +73,7 @@ function buildSpaces(): SpaceDef[] {
         sections.push({ windowId: e.windowId, label: e.label.replace(/…$/, "") });
       }
     }
-    return { id: src.id, label: src.label, sections };
+    return { id: src.id, label: src.label, sections: src.groups ? applyGroups(sections, src.groups) : sections };
   });
 }
 
@@ -58,6 +83,11 @@ export const SPACES: readonly SpaceDef[] = buildSpaces();
 export function spaceOf(id: WindowId | null | undefined): SpaceDef | null {
   if (!id) return null;
   return SPACES.find((s) => s.sections.some((x) => x.windowId === id)) ?? null;
+}
+
+/** Famille de la section dans son espace (« Encodage »), ou `null`. */
+export function sectionGroup(id: WindowId): string | null {
+  return spaceOf(id)?.sections.find((x) => x.windowId === id)?.group ?? null;
 }
 
 /** Libellé de la section dans son espace (« Liste des presets »), ou `null`. */

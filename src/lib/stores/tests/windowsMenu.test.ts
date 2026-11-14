@@ -37,14 +37,15 @@ describe("menuRows", () => {
         ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-changelog"],
       ]);
     }
-    // Paramètres : Apparence, Notifications, FFmpeg, Bibliothèque, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée
+    // Paramètres : « Vue d'ensemble » en tête (entrée simple), puis Apparence, Notifications, FFmpeg, Bibliothèque, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée
     {
       const rows = rowsOf("settings");
       expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "ffmpeg", "library", "detection", "opensubtitles", "discord", "backups"]);
-      expect(rows[0]).toMatchObject({ kind: "submenu", sub: "display" });
+      expect(rows[0]).toMatchObject({ kind: "entry", entry: { windowId: "settings-home" } });
+      expect(rows[1]).toMatchObject({ kind: "submenu", sub: "display" });
       expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
       expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
-        .toEqual(["settings-shortcuts"]);
+        .toEqual(["settings-home", "settings-shortcuts"]);
     }
     // Fichier : « Dossiers et chemins » est portée par le sous-menu « Dossier de sortie »
     {

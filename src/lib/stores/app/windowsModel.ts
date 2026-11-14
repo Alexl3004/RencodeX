@@ -26,7 +26,7 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
+  "settings-home", "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
@@ -34,7 +34,7 @@ export const WINDOW_IDS = [
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Les 10 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
+/** Les fenêtres Paramètres (accueil compris). La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -192,6 +192,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "stats-extraction":     { title: "Statistiques › Extraction",  ...TOOL },
   "stats-history":        { title: "Statistiques › Historique des encodages",  ...TOOL },
   "stats-files":          { title: "Statistiques › Historique par fichier", ...TOOL },
+  "settings-home":          { title: "Paramètres",                 ...TOOL },
   "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
@@ -220,7 +221,7 @@ export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
-  | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
+  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
@@ -231,7 +232,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
-  "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
+  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
@@ -368,7 +369,8 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "settings", label: "Paramètres", dataTour: "menu-settings",
     entries: [
-      item("Apparence", "settings-appearance", "display"),
+      item("Vue d'ensemble", "settings-home"),
+      afterSeparator(item("Apparence", "settings-appearance", "display")),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg", "ffmpeg"),
       item("Bibliothèque", "settings-library", "library"),

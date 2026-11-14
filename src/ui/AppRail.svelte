@@ -35,7 +35,7 @@
   const BOTTOM: RailItem[] = [
     { id: "logs", label: "Logs", icon: Terminal, window: "logs" },
     { id: "help", label: "Aide", icon: CircleHelp, window: "help-about", space: "help" },
-    { id: "settings", label: "Paramètres", icon: Settings, window: "settings-appearance", space: "settings" },
+    { id: "settings", label: "Paramètres", icon: Settings, window: "settings-home", space: "settings" },
   ];
 
   const readyCount = $derived(encoder.files.filter((f) => f.status === "ready").length);

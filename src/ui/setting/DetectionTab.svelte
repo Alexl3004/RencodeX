@@ -165,8 +165,8 @@
   </SettingGroup>
 {/snippet}
 
-<!-- Page « desktop » : activation et clé · cache, mesure et attribution · historique (la liste défile dans sa colonne). -->
-<SettingPage title="Détection" fit cols={3}>
+<!-- Page à navigation : une section à la fois (activation, clé, cache, mesure, attribution, historique). -->
+<SettingPage title="Détection" nav>
   <SettingColumn>{@render tabSettings()}</SettingColumn>
   <SettingColumn>{@render tabCache()}</SettingColumn>
   <SettingColumn>{@render tabHistory()}</SettingColumn>

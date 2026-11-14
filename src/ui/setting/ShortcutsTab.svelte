@@ -1,5 +1,5 @@
-<!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. Direction Studio : UNE page, un
-     groupe titré par catégorie ; le filtre réduit la liste (plus d'onglets ni d'onglet « Résultats filtrés »). -->
+<!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. Page à navigation : une
+     catégorie par section ; le filtre réduit la liste et affiche toutes les catégories qui correspondent. -->
 <script lang="ts">
   import { RotateCcw, Pencil, Check, X, Search } from "@lucide/svelte";
   import {
@@ -9,7 +9,7 @@
     type ShortcutId,
     type Binding,
   } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, Field, SettingGroup, SettingRow } from "#components/base";
+  import { Button, Field, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -115,7 +115,9 @@
 {/snippet}
 
 
-<section class="content-section">
+<!-- Page à navigation : une catégorie à la fois ; le filtre cherche dans toutes les catégories (toutes visibles). -->
+<SettingPage title="Raccourcis" nav showAll={filter.trim() !== ""}>
+  {#snippet toolbar()}
   <div class="search-block">
     <div class="search-wrap">
       <Search class="ico-sm search-icon" />
@@ -144,31 +146,21 @@
     </Button>
   </div>
 
+  {/snippet}
   {#if groups.length === 0}
     <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
   {/if}
-  <!-- Toute la largeur : les catégories se répartissent en colonnes (3 sur un écran large), sans être coupées. -->
-  <div class="groups">{@render groupList(groups)}</div>
-</section>
+  {@render groupList(groups)}
+</SettingPage>
 
 <style>
-  /* Mise en page alignée sur les autres pages de réglages */
-  .content-section {
-    width: 100%;
-    box-sizing: border-box;
-    padding: var(--win-pad-page, 28px 32px);
-    display: flex;
-    flex-direction: column;
-    gap: var(--win-gap, 24px);
-  }
-  .groups { columns: 3 22rem; column-gap: var(--sp-7); }
-  .groups > :global(.sg) { break-inside: avoid; margin-bottom: var(--win-gap, var(--sp-7)); }
   /* Boutons-icônes des lignes (<Button ghost>) : carrés de 24 px, texte atténué au repos. */
   :global(.btn.sc-icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   :global(.btn.sc-icon-btn:hover:not(:disabled)) { color: var(--color-text); }
 
   /* Filtre */
   .search-block {
+    flex: 1 1 auto;
     display: flex;
     align-items: center;
     gap: var(--sp-5);

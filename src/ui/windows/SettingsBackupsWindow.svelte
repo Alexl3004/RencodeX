@@ -8,7 +8,7 @@
 </script>
 
 <WindowBody fit>
-  <SettingPage title="Sauvegardes" fit cols={2}>
+  <SettingPage title="Sauvegardes" nav>
     <BackupsPanel onRestore={restoreBackupJson} />
   </SettingPage>
 </WindowBody>

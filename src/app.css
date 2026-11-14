@@ -183,6 +183,10 @@
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
   --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
+  --settings-home-w: 1120px;        /* Paramètres › Vue d'ensemble : largeur max de la page (centrée) */
+  --settings-home-name-w: 120px;    /* … colonne « service » de l'état des outils */
+  --settings-home-state-w: 140px;   /* … colonne « état » (pastille + libellé) */
+  --settings-home-action-w: 200px;  /* … colonne de l'action rapide */
   --views-w: 216px;   /* colonne de vues de la file (Vues, Œuvres, Sortie), repliable */
   --statusbar-h: 56px; /* barre de rendu du bas (.progress-dock, direction Studio : commandes + texte + barre segmentée) : les fenêtres d'outils ne la recouvrent jamais */
 }

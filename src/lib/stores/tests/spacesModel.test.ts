@@ -18,6 +18,17 @@ describe("espaces de travail", () => {
       const naming = SPACES.find((s) => s.id === "naming")!;
       expect(naming.sections.filter((x) => x.windowId === "renaming-format-team")).toHaveLength(1);
     }
+    // range les Paramètres en familles, dans l'ordre des familles
+    {
+      const settings = SPACES.find((s) => s.id === "settings")!;
+      // toutes les sections ont une famille, sauf l'accueil « Vue d'ensemble »
+      expect(settings.sections.filter((x) => !x.group).map((x) => x.windowId)).toEqual(["settings-home"]);
+      expect(settings.sections.map((x) => x.windowId).slice(0, 5)).toEqual([
+        "settings-appearance", "settings-shortcuts", "settings-notifications", "settings-ffmpeg", "settings-paths",
+      ]);
+      expect(settings.sections.find((x) => x.windowId === "settings-discord")?.group).toBe("Services en ligne");
+      expect(SPACES.find((s) => s.id === "stats")!.sections.some((x) => x.group)).toBe(false);
+    }
     // donne le libellé de section sans points de suspension
     {
       expect(sectionLabel("encoding-presets")).toBe("Liste des presets");
