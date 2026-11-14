@@ -6,15 +6,15 @@
      (messages envoyés sur Discord). Textes volontairement courts : une ligne d'explication par réglage. -->
 <script lang="ts">
   import CodecAlertSettings from "./CodecAlertSettings.svelte";
-  import { SettingGroup, SettingRow, Switch } from "#components/base";
+  import { SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
 
-  let { view = "app" }: { view?: "app" | "windows" | "codec" } = $props();
 </script>
 
-<section class="content-section">
-  {#if view === "app"}
+<!-- Page « desktop » : les trois vues côte à côte (Application · Windows · Alertes codec), plus d'onglets. -->
+<SettingPage title="Notifications" fit cols={3}>
+  <SettingColumn>
     <SettingGroup title="Avant et après l'encodage">
       <SettingRow
         title="Récapitulatif avant le lot"
@@ -47,7 +47,8 @@
         />
       </SettingRow>
     </SettingGroup>
-  {:else if view === "windows"}
+  </SettingColumn>
+  <SettingColumn>
     <SettingGroup title="Notifications Windows">
       <SettingRow
         title="À la fin d'un lot"
@@ -70,11 +71,11 @@
         />
       </SettingRow>
     </SettingGroup>
-  {:else}
+  </SettingColumn>
+  <SettingColumn>
     <CodecAlertSettings />
-  {/if}
-</section>
+  </SettingColumn>
+</SettingPage>
 
 <style>
-  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
 </style>

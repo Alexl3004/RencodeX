@@ -87,7 +87,7 @@
 
 <svelte:window onbeforeunload={onBeforeUnload} />
 
-<section class="content-section bot-tab">
+<section class="bot-tab">
 
   <BotStatusCard {conn} token={form.token} cmdChannel={form.cmd} />
   <BotConfig {form} {diag} {envToken} {envCmd} {envLog} canRestart={canRestartAfterSave(conn.status)} onSaveRestart={saveAndRestart} />
@@ -98,3 +98,8 @@
   <BotDiagnostic {diag} />
   <BotLog {log} />
 </section>
+
+<style>
+  /* Sans boîte propre : ses blocs se rangent directement dans la colonne de la fenêtre (page en colonnes). */
+  .bot-tab { display: contents; }
+</style>

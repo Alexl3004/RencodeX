@@ -24,7 +24,6 @@
     "src/ui/renaming/TemplateEditor.svelte": 4,
     "src/ui/setting/AboutTab.svelte": 2,
     "src/ui/setting/Changelog.svelte": 1,
-    "src/ui/setting/PathsTab.svelte": 4,
     "src/ui/SidebarToggle.svelte": 1,
     "src/ui/verify/VerifyBadge.svelte": 1,
     "src/ui/WindowControls.svelte": 3

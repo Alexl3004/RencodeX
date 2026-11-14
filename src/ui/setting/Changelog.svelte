@@ -5,6 +5,7 @@
   Les notes viennent du réseau : toujours nettoyées par DOMPurify avant affichage.
 -->
 <script lang="ts">
+  import { SettingColumn, SettingPage } from "#components/base";
   import { onMount } from "svelte";
   import { RefreshCw, AlertTriangle, ChevronDown } from "@lucide/svelte";
   import { about } from "#lib/stores/app/about.svelte";
@@ -53,7 +54,9 @@
   </details>
 {/snippet}
 
-<section class="content-section" data-anchor-root>
+<!-- Page « desktop » : versions récentes à gauche, versions précédentes à droite (affichées, la colonne défile). -->
+<SettingPage title="Journal des modifications" fit cols={2}>
+  <SettingColumn>
   <!-- ── Journal des modifications ─────────────────────────────────────────── -->
   <div class="card">
     <div class="card-head">
@@ -89,33 +92,29 @@
         {#each recent as r (r.version)}
           {@render release(r, r.version === about.version)}
         {/each}
-        {#if older.length > 0}
-          <!-- Versions plus anciennes : repliées (un accordéon de 20 versions fait défiler toute la fenêtre). Ouvert d'office si la version installée s'y trouve. -->
-          <details class="older" open={older.some((r) => r.version === about.version)}>
-            <summary>
-              <span class="older-label">Versions précédentes</span>
-              <span class="older-count">{older.length}</span>
-              <ChevronDown class="ico-sm chev" aria-hidden="true" />
-            </summary>
-            <div class="releases older-list">
-              {#each older as r (r.version)}
-                {@render release(r, r.version === about.version)}
-              {/each}
-            </div>
-          </details>
-        {/if}
       </div>
     {/if}
   </div>
-</section>
+  </SettingColumn>
+
+  <SettingColumn>
+    {#if !changelog.listLoading && !changelog.listError && older.length > 0}
+      <div class="card">
+        <div class="card-head">
+          <span class="section-label">Versions précédentes</span>
+          <span class="older-count">{older.length}</span>
+        </div>
+        <div class="releases">
+          {#each older as r (r.version)}
+            {@render release(r, r.version === about.version)}
+          {/each}
+        </div>
+      </div>
+    {/if}
+  </SettingColumn>
+</SettingPage>
 
 <style>
-  .content-section {
-    padding: var(--win-pad-page, 28px 32px);
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
   .card {
     display: flex;
     flex-direction: column;
@@ -210,27 +209,7 @@
     color: var(--color-subtext);
   }
 
-  /* « Versions précédentes » : même gabarit qu'une version, en plus discret. */
-  .older {
-    border: 1px dashed var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-  .older > summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    list-style: none;
-    user-select: none;
-    color: var(--color-subtext);
-    font-size: var(--fs-sm);
-  }
-  .older > summary::-webkit-details-marker { display: none; }
-  .older > summary:hover { color: var(--color-text); background: var(--color-layer-2); }
-  .older > summary :global(.chev) { margin-left: auto; transition: transform calc(0.12s * var(--motion-scale, 1)) ease; }
-  .older[open] > summary :global(.chev) { transform: rotate(180deg); }
   .older-count { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .older-list { padding: 0 8px 8px; }
 
   .rel-body {
     user-select: text;

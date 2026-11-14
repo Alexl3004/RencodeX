@@ -357,9 +357,10 @@
   .mini-pill { display: block; height: 14%; min-height: 4px; width: 38%; margin-top: 4%; border-radius: var(--r-ctl); }
 
   /* ── Thème actuel ── */
+  /* Posé sur la page (pas d'encadré) : un filet le sépare de la grille des thèmes. */
   .current {
-    display: flex; gap: 16px; align-items: flex-start; padding: 12px;
-    background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    display: flex; gap: var(--sp-6); align-items: flex-start; padding-bottom: var(--sp-6);
+    border-bottom: 1px solid var(--color-border);
   }
   .current-prev { width: 150px; flex-shrink: 0; }
   .current-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -386,7 +387,7 @@
   .swatch input { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); opacity: 0; border: none; padding: 0; }
   .hex, .name-input {
     min-width: 0; padding: 6px 8px; font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
-    color: var(--color-text); background: var(--color-surface);
+    color: var(--color-text); background: var(--color-layer-0);
     border: 1px solid var(--color-border); border-radius: var(--radius-sm);
     transition: border-color calc(0.12s * var(--motion-scale, 1));
   }
@@ -410,7 +411,7 @@
   .seg-btn {
     display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px;
     font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext);
-    background: var(--color-surface); border: 1px solid var(--color-border);
+    background: var(--color-layer-0); border: 1px solid var(--color-border);
     border-radius: var(--radius-sm); transition: border-color calc(0.12s * var(--motion-scale, 1)), color calc(0.12s * var(--motion-scale, 1)), background calc(0.12s * var(--motion-scale, 1));
   }
   .seg-btn:hover { border-color: var(--color-accent); color: var(--color-text); }
@@ -423,7 +424,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
   .card {
     position: relative; display: flex; flex-direction: column;
-    background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-layer-0); border: 1px solid var(--color-border); border-radius: var(--radius-md);
   }
   /* Ni soulèvement ni changement de bordure au survol : le voile du bouton suffit. */
   /* La carte dont le menu est ouvert (ou survolée) passe au-dessus des suivantes,

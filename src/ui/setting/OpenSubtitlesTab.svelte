@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ChevronDown, ChevronUp } from "@lucide/svelte";
-  import { Badge, Button, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import OpenSubtitlesAttribution from "./OpenSubtitlesAttribution.svelte";
   import { openSubtitlesSettings as os } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
   import { SECRET_MASK, activationStatus, languageEntries, quotaLine, resetIn } from "#lib/stores/prefs/opensubtitlesModel";
@@ -28,7 +28,8 @@
   const passPlaceholder = $derived(os.hasPassword ? `${SECRET_MASK} (enregistré)` : "Mot de passe");
 </script>
 
-<section class="content-section" data-anchor-root>
+<SettingPage title="OpenSubtitles" fit cols={2}>
+  <SettingColumn>
   <SettingGroup title="Activation">
     <SettingRow
       title="Activer la recherche OpenSubtitles"
@@ -103,7 +104,9 @@
     </SettingRow>
     <Note>Créez un compte gratuit et une clé API sur opensubtitles.com.</Note>
   </SettingGroup>
+  </SettingColumn>
 
+  <SettingColumn>
   <SettingGroup title="Quota">
     <SettingRow
       title="Quota restant"
@@ -133,10 +136,10 @@
   <SettingGroup title="Attribution" padded>
     <OpenSubtitlesAttribution />
   </SettingGroup>
-</section>
+  </SettingColumn>
+</SettingPage>
 
 <style>
-  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
   .line :global(input) { flex: 1 1 18rem; min-width: 12rem; }
   .value { font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }

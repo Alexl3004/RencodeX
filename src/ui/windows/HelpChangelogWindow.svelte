@@ -4,6 +4,6 @@
   import Changelog from "#components/setting/Changelog.svelte";
 </script>
 
-<WindowBody>
+<WindowBody fit>
   <Changelog />
 </WindowBody>

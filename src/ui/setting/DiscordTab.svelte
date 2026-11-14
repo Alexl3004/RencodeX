@@ -1,6 +1,6 @@
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
-  import { Check, X, Send, ChevronDown, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert } from "@lucide/svelte";
+  import { Check, X, Send, ChevronDown } from "@lucide/svelte";
   import { Button, Field, Note, SettingGroup, Switch } from "#components/base";
   import { invoke } from "@tauri-apps/api/core";
   import NotifRow from "./NotifRow.svelte";
@@ -38,14 +38,13 @@
     notifType: string;
     label: string;
     desc: string;
-    icon: typeof Check;
     embedTitle: string;
   }> = [
-    { key: "discord_notify_start",     notifType: "start",     label: "Démarrage",   desc: "Au lancement",          icon: Clapperboard, embedTitle: "Encodage démarré"  },
-    { key: "discord_notify_file_done", notifType: "file_done", label: "Fichier",     desc: "Après chaque fichier",  icon: CircleCheck, embedTitle: "Fichier encodé"    },
-    { key: "discord_notify_progress",  notifType: "progress",  label: "Progression", desc: "Mise à jour périodique",icon: TrendingUp, embedTitle: "Encodage en cours" },
-    { key: "discord_notify_summary",   notifType: "summary",   label: "Résumé",      desc: "Bilan de session",      icon: Flag, embedTitle: "Encodage terminé"  },
-    { key: "discord_notify_error",     notifType: "error",     label: "Erreur",      desc: "En cas d'échec",        icon: TriangleAlert, embedTitle: "Erreur d'encodage" },
+    { key: "discord_notify_start",     notifType: "start",     label: "Démarrage",   desc: "Au lancement", embedTitle: "Encodage démarré"  },
+    { key: "discord_notify_file_done", notifType: "file_done", label: "Fichier",     desc: "Après chaque fichier", embedTitle: "Fichier encodé"    },
+    { key: "discord_notify_progress",  notifType: "progress",  label: "Progression", desc: "Mise à jour périodique", embedTitle: "Encodage en cours" },
+    { key: "discord_notify_summary",   notifType: "summary",   label: "Résumé",      desc: "Bilan de session", embedTitle: "Encodage terminé"  },
+    { key: "discord_notify_error",     notifType: "error",     label: "Erreur",      desc: "En cas d'échec", embedTitle: "Erreur d'encodage" },
   ];
 
   let {
@@ -151,7 +150,6 @@
               <Switch checked={isOn} onchange={() => { (form as any)[row.key] = !isOn; }} label={row.label} />
             </span>
             <Button variant="ghost" class="row-expand" onclick={() => toggleRow(row.notifType)} aria-expanded={isOpen}>
-              <row.icon class="ico row-icon" aria-hidden="true" />
               <span class="row-label" class:label-on={isOn}>{row.label}</span>
               <span class="row-desc">{row.desc}</span>
               <ChevronDown class="ico-sm row-chevron {isOpen ? 'chevron-open' : ''}" aria-hidden="true" />
@@ -272,12 +270,8 @@
 </section>
 
 <style>
-  .content-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--win-gap, 24px);
-    padding: var(--win-pad-page, 24px 28px);
-  }
+  /* Sans boîte propre : ses groupes se rangent directement dans la colonne de la fenêtre (page en colonnes). */
+  .content-section { display: contents; }
 
   /* En-tête : simple ligne de texte atténué, alignée à droite (pas de pastille). */
   .section-header {
@@ -316,7 +310,6 @@
     font-weight: 400;
     text-align: left;
   }
-  .row-header :global(.row-icon) { color: var(--color-subtext); }
   .row-label { flex-shrink: 0; font-size: var(--fs-md); white-space: nowrap; color: var(--color-subtext); }
   .row-label.label-on { color: var(--color-text); }
   .row-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }

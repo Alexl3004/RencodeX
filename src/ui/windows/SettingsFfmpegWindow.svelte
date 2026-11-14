@@ -25,7 +25,7 @@
   });
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
   <FfmpegTab
     bind:ffmpegPath={cfg.form.ffmpeg_path}
     envOverride={cfg.envSource.ffmpeg}

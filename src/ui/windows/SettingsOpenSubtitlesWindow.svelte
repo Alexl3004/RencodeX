@@ -37,7 +37,7 @@
   });
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
   <OpenSubtitlesTab />
   {#snippet footer()}
     <div class="os-footer">

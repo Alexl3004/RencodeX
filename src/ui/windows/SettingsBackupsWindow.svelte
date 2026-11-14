@@ -7,8 +7,8 @@
   import { restoreBackupJson } from "#lib/actions/configTransfer.svelte";
 </script>
 
-<WindowBody>
-  <SettingPage title="Sauvegardes">
+<WindowBody fit>
+  <SettingPage title="Sauvegardes" fit cols={2}>
     <BackupsPanel onRestore={restoreBackupJson} />
   </SettingPage>
 </WindowBody>

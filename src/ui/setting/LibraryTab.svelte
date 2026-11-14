@@ -7,7 +7,7 @@
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
   import { ChevronDown, ChevronUp, Download, FolderOpen, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { LibraryExistsPolicy, LibraryReviewMode, LibraryTypeRef, NoSeasonPolicy, TitleSource } from "#lib/stores/types";
   import {
@@ -106,11 +106,16 @@
 </script>
 
 {#if editing}
-  {#key editing}
-    <LibraryTypeEditor typeRef={editing} onclose={() => (editing = null)} />
-  {/key}
+  <!-- Éditeur d'un type : page qui défile seule (la fenêtre est une page « desktop » sans défilement). -->
+  <div class="lib-editor">
+    {#key editing}
+      <LibraryTypeEditor typeRef={editing} onclose={() => (editing = null)} />
+    {/key}
+  </div>
 {:else}
-  <SettingPage title="Bibliothèque">
+  <!-- Page « desktop » : activation et types · réglages communs à tous les types (affichés, plus repliés). -->
+  <SettingPage title="Bibliothèque" fit cols={2}>
+    <SettingColumn>
     <SettingGroup title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
         <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
@@ -198,9 +203,8 @@
       {/if}
     </SettingGroup>
 
-    <details class="adv">
-      <summary>Réglages communs à tous les types</summary>
-      <div class="adv-body">
+    </SettingColumn>
+    <SettingColumn>
         <SettingGroup title="Cas particuliers">
           {#if asksAboutSeason(cfg)}
             <SettingRow title="Si la saison est introuvable" description="Par exemple un épisode absolu (EP1180) sans numéro de saison." stacked>
@@ -230,8 +234,7 @@
             <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
           </SettingRow>
         </SettingGroup>
-      </div>
-    </details>
+    </SettingColumn>
   </SettingPage>
 {/if}
 
@@ -278,6 +281,5 @@
   .c-path { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
   .c-path :global(.badge) { margin-left: 6px; }
 
-  .adv > summary { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); padding: 0 var(--sp-1); }
-  .adv-body { display: flex; flex-direction: column; gap: var(--win-gap, 24px); padding-top: var(--sp-4); }
+  .lib-editor { height: 100%; min-height: 0; overflow-y: auto; }
 </style>

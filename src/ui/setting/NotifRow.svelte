@@ -1,6 +1,6 @@
 <!-- style-allow-file: couleurs de marque Discord (aperçu fidèle du message) ; color="#fff" de l'icône Check inclus -->
 <script lang="ts">
-  import { Check, Send, X, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert, StickyNote, Film } from "@lucide/svelte";
+  import { Check, Send, X, StickyNote, Film } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Field, Switch } from "#components/base";
   import {
@@ -17,14 +17,6 @@
     desc: string;
     icon?: unknown;
     embedTitle: string;
-  };
-
-  const NOTIF_ICONS: Record<string, typeof Check> = {
-    start: Clapperboard,
-    file_done: CircleCheck,
-    progress: TrendingUp,
-    summary: Flag,
-    error: TriangleAlert,
   };
 
   const NOTIF_VARS: Record<string, string[]> = {
@@ -120,7 +112,6 @@
     return catalog[notifType]?.length ?? 0;
   }
 
-  let Icon = $derived(NOTIF_ICONS[row.notifType]);
   let hasFields = $derived((catalog[row.notifType] ?? []).length > 0);
   let active = $derived(activeFieldCount(row.notifType));
   let total = $derived(totalFieldCount(row.notifType));
@@ -178,9 +169,6 @@
   <!-- En-tête -->
   <div class="discord-card-header">
     <div class="discord-card-header-main">
-      <span class="discord-card-icon" aria-hidden="true">
-        {#if Icon}<Icon class="w-4 h-4" />{/if}
-      </span>
       <div class="min-w-0">
         <span class="discord-card-title">{row.label}</span>
         <p class="discord-card-desc">{row.desc}</p>
@@ -384,7 +372,6 @@
   .discord-card { min-width: 0; }
   .discord-card--off .discord-card-title,
   .discord-card--off .discord-card-desc,
-  .discord-card--off .discord-card-icon { color: var(--color-subtext2); }
 
   .discord-card-header {
     display: flex;
@@ -394,7 +381,6 @@
     padding: 0 0 var(--sp-4);
   }
   .discord-card-header-main { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
-  .discord-card-icon { display: inline-flex; flex-shrink: 0; color: var(--color-subtext); }
   .discord-card-title { display: block; font-size: var(--fs-sm); color: var(--color-text); }
   .discord-card-desc { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .discord-card-header-actions { display: flex; align-items: center; gap: var(--sp-4); flex-shrink: 0; }

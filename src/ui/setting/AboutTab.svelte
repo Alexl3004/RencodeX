@@ -10,7 +10,7 @@
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TmdbAttribution from "./TmdbAttribution.svelte";
-  import { Button, SettingGroup, SettingRow } from "#components/base";
+  import { Button, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
 
@@ -57,8 +57,10 @@
 
 </script>
 
-<section class="content-section" data-anchor-root>
+<!-- Page « desktop » : version et mises à jour · données TMDB et assistants. -->
+<SettingPage title="À propos" fit cols={2}>
 
+  <SettingColumn>
   <!-- ── Version installée ───────────────────────────────────────────────── -->
   <div class="card">
     <div class="app-line">
@@ -193,7 +195,9 @@
       {/if}
     </div>
   </div>
+  </SettingColumn>
 
+  <SettingColumn>
   <!-- ── Attribution TMDB (même bloc que Paramètres › Détection) ─────────── -->
   <div class="card">
     <div class="card-head">
@@ -211,15 +215,10 @@
       <Button variant="secondary" onclick={() => tour.start()}>Revoir la visite guidée</Button>
     </SettingRow>
   </SettingGroup>
-</section>
+  </SettingColumn>
+</SettingPage>
 
 <style>
-  .content-section {
-    padding: var(--win-pad-page, 28px 32px);
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
 
   .card {
     display: flex;

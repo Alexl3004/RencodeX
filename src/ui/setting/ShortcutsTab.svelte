@@ -116,12 +116,6 @@
 
 
 <section class="content-section">
-  <header class="section-header">
-    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
-      <RotateCcw class="ico shrink-0" /> Réinitialiser tout
-    </Button>
-  </header>
-
   <div class="search-block">
     <div class="search-wrap">
       <Search class="ico-sm search-icon" />
@@ -145,12 +139,16 @@
     <span class="search-count" aria-live="polite">
       {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
     </span>
+    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
+      <RotateCcw class="ico shrink-0" /> Réinitialiser tout
+    </Button>
   </div>
 
   {#if groups.length === 0}
     <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
   {/if}
-  {@render groupList(groups)}
+  <!-- Toute la largeur : les catégories se répartissent en colonnes (3 sur un écran large), sans être coupées. -->
+  <div class="groups">{@render groupList(groups)}</div>
 </section>
 
 <style>
@@ -163,12 +161,8 @@
     flex-direction: column;
     gap: var(--win-gap, 24px);
   }
-  .section-header {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-  }
+  .groups { columns: 3 22rem; column-gap: var(--sp-7); }
+  .groups > :global(.sg) { break-inside: avoid; margin-bottom: var(--win-gap, var(--sp-7)); }
   /* Boutons-icônes des lignes (<Button ghost>) : carrés de 24 px, texte atténué au repos. */
   :global(.btn.sc-icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   :global(.btn.sc-icon-btn:hover:not(:disabled)) { color: var(--color-text); }
@@ -177,11 +171,12 @@
   .search-block {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--sp-5);
   }
+  .search-block > :global(.btn) { margin-left: auto; }
   .search-wrap {
     position: relative;
-    flex: 1;
+    flex: 0 1 32rem;
     min-width: 0;
   }
   :global(.search-wrap .search-icon) {

@@ -29,6 +29,6 @@
   }
 </script>
 
-<WindowBody>
+<WindowBody fit>
   <AppearanceTab {confirmReset} {resetting} onReset={handleReset} onResetPartDone={cfg.load} />
 </WindowBody>

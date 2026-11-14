@@ -2,7 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { Download, FolderOpen, RotateCcw, Trash2, Save, Upload, CheckCircle, XCircle } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, Select, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, EmptyState, Select, SettingColumn, SettingGroup, SettingRow, Switch } from "#components/base";
   import {
     createBackup, getBackupsDir, getBackupSettings, setBackupSettings, listBackups, runAutoBackup,
     DEFAULT_BACKUP_SETTINGS,
@@ -131,6 +131,8 @@
   }
 </script>
 
+<!-- Deux colonnes (la fenêtre est une page en colonnes) : réglages et export/import · sauvegardes disponibles. -->
+<SettingColumn>
 <SettingGroup
   title="Sauvegardes de la configuration"
   description="Une sauvegarde est créée automatiquement avant chaque import et chaque réinitialisation, et périodiquement si elle est activée. Les 5 dernières de chaque type sont conservées. « Restaurer » demande confirmation, puis applique toutes les sections sauf les chemins locaux."
@@ -195,8 +197,10 @@
     </Button>
   </SettingRow>
 </SettingGroup>
+</SettingColumn>
 
-<SettingGroup title="Sauvegardes disponibles">
+<SettingColumn>
+<SettingGroup title="Sauvegardes disponibles" fill>
   {#if loading}
     <EmptyState title="Chargement…" busy delay={200} />
   {:else if backups.length === 0}
@@ -227,6 +231,7 @@
     {/each}
   {/if}
 </SettingGroup>
+</SettingColumn>
 
 <style>
   .fb { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); }

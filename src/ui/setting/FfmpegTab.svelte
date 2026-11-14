@@ -3,7 +3,7 @@
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
-  import { Button, Field, Note, SettingGroup, SettingRow } from "#components/base";
+  import { Button, Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   type FfmpegCheckResult = {
@@ -66,8 +66,9 @@
   });
 </script>
 
-<section class="content-section">
+<SettingPage title="FFmpeg" fit cols={3}>
 
+  <SettingColumn>
   <SettingGroup title="Binaire FFmpeg">
     <SettingRow title="Chemin vers ffmpeg.exe" for="ffmpeg-path" stacked>
       <div class="path-line">
@@ -131,7 +132,9 @@
       </Button>
     </SettingRow>
   </SettingGroup>
+  </SettingColumn>
 
+  <SettingColumn>
   <!-- Test de l'encodeur : 1 s d'encodage (hevc_nvenc ou h264_nvenc), pour détecter un pilote NVIDIA manquant -->
   <SettingGroup title="Encodeur vidéo (NVENC)">
     <SettingRow title="Tester l'encodeur" description="Encode 1 s (hevc_nvenc / h264_nvenc) pour détecter un pilote NVIDIA manquant.">
@@ -175,7 +178,9 @@
       {/snippet}
     </SettingRow>
   </SettingGroup>
+  </SettingColumn>
 
+  <SettingColumn>
   <!-- Mise à jour du FFmpeg utilisé (externe ou installé par RenCodeX) -->
   <SettingGroup title="Mise à jour">
     <SettingRow title="Version de FFmpeg" description={ffmpegCheck?.exists && ffmpegCheck.version ? ffmpegCheck.version : undefined}>
@@ -259,15 +264,10 @@
       {/snippet}
     </SettingRow>
   </SettingGroup>
-</section>
+  </SettingColumn>
+</SettingPage>
 
 <style>
-  .content-section {
-    padding: var(--win-pad-page, 28px 32px);
-    display: flex;
-    flex-direction: column;
-    gap: var(--win-gap, 24px);
-  }
 
   .path-line { display: flex; gap: var(--sp-3); width: 100%; }
   .path-line :global(.flex-1) { flex: 1; min-width: 0; }
