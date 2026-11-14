@@ -293,9 +293,10 @@
     font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; line-height: 1.3; color: var(--color-text);
   }
   .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3) var(--sp-6); margin: 0; }
-  .fact { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: baseline; gap: var(--sp-4); min-width: 0; }
+  .fact { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: baseline; gap: var(--sp-4); min-width: 0; }
   .fact dt { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .fact dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }
+  /* Valeurs groupées (4 lignes) : elles passent à la ligne plutôt que d'être coupées. */
+  .fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: 1.35; color: var(--color-text); font-variant-numeric: tabular-nums; }
   /* Inspecteur large : deux paires par ligne. */
   @container inspector (min-width: 460px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .info-sub { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }

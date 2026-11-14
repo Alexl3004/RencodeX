@@ -71,16 +71,16 @@ describe("fileFacts", () => {
         external_subs: [{}], chapters: [{}, {}], cleaned: { source: "WEB-DL", edition: "", provider: "NF" },
       } as unknown as AppFile;
       const facts = Object.fromEntries(fileFacts(f).map((x) => [x.label, x.value]));
-      expect(Object.keys(facts)).toEqual(["Durée", "Taille", "Conteneur", "Débit", "Vidéo", "HDR", "Audio", "Sous-titres", "Chapitres", "Source"]);
-      expect(facts["Vidéo"]).toMatch(/3840×2160 · 23,976 fps/);
-      expect(facts["Audio"]).toMatch(/^1 piste · .*5\.1$/);
-      expect(facts["Sous-titres"]).toBe("1 piste + 1 externe");
+      expect(Object.keys(facts)).toEqual(["Fichier", "Vidéo", "Contenu", "Source"]);
+      expect(facts["Fichier"]).toMatch(/^47m.* · .*Go · .*b\/s · /);
+      expect(facts["Vidéo"]).toMatch(/3840×2160 · 23,976 fps · HDR10$/);
+      expect(facts["Contenu"]).toMatch(/^1 audio .*5\.1 · 1 sous-titre \+ 1 externe · 2 chapitres$/);
       expect(facts["Source"]).toBe("WEB-DL · NF");
     }
     // omet les infos absentes
     {
       const f = { filename: "x.mkv", duration_secs: 0, size_mb: 0, fps: 0, streams: [], external_subs: [] } as unknown as AppFile;
-      expect(fileFacts(f).map((x) => x.label)).toEqual(["Conteneur"]);
+      expect(fileFacts(f).map((x) => x.label)).toEqual(["Fichier"]);
     }
   });
 });

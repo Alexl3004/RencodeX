@@ -22,8 +22,10 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX } from "@lucide/svelte";
-  import { Button, Note, Segmented, Select } from "#components/base";
+  import {
+    AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX,
+  } from "@lucide/svelte";
+  import { Button, Menu, MenuItem, Note, Segmented, Select } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
   import type { AppFile } from "#lib/stores/types";
@@ -271,6 +273,14 @@
     return () => { alive = false; clearTimeout(timer); };
   });
 
+  // Mini : pistes en menus depuis la barre (pas de ligne de listes sous le lecteur).
+  let trackMenu = $state<{ kind: "audio" | "sub"; x: number; y: number } | null>(null);
+  function openTrackMenu(e: MouseEvent, kind: "audio" | "sub") {
+    if (trackMenu?.kind === kind) { trackMenu = null; return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    trackMenu = { kind, x: r.right, y: r.bottom + 4 };
+  }
+
   const busy = $derived(opened && (video.status === "probing" || (video.mode === "stream" && video.buffering)));
   const showAudio = $derived(audioOptions.length > 1);
   const showSubs = $derived(subOptions.length > 1);
@@ -347,7 +357,16 @@
     {/if}
     <span class="mp-time">{playerTimecode(currentMs)}<span class="mp-dur">{` / ${playerTimecode(totalMs)}`}</span></span>
     <span class="mp-gap"></span>
-    {#if variant === "full"}{@render tracks()}{/if}
+    {#if variant === "full"}{@render tracks()}{:else}
+      {#if showAudio}
+        <Button size="sm" variant="ghost" aria-label="Piste audio" title="Piste audio : {audioOptions.find((o) => o.value === audio)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "audio"} onclick={(e) => openTrackMenu(e, "audio")}><AudioLines class="ico" aria-hidden="true" /></Button>
+      {/if}
+      {#if showSubs}
+        <Button size="sm" variant={sub === "none" ? "ghost" : "secondary"} aria-label="Sous-titre" title="Sous-titre : {subOptions.find((o) => o.value === sub)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "sub"} onclick={(e) => openTrackMenu(e, "sub")}>
+          {#if subLoading}<Loader size={14} stroke={2} color="var(--color-subtext)" speed={0.8} />{:else if sub === "none"}<CaptionsOff class="ico" aria-hidden="true" />{:else}<Captions class="ico" aria-hidden="true" />{/if}
+        </Button>
+      {/if}
+    {/if}
     {#if outPath}
       <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={[{ id: "source", label: "Source" }, { id: "output", label: "Sortie" }]} />
     {/if}
@@ -361,8 +380,21 @@
     {/if}
   </div>
 
-  {#if variant === "mini"}{@render tracks()}{/if}
 </div>
+
+{#if trackMenu}
+  <Menu x={trackMenu.x} y={trackMenu.y} anchor="element" alignEnd label={trackMenu.kind === "audio" ? "Piste audio" : "Sous-titre"} onclose={() => (trackMenu = null)}>
+    {#if trackMenu.kind === "audio"}
+      {#each audioOptions as o (o.value)}
+        <MenuItem checked={o.value === audio} title={o.title} onclick={() => { trackMenu = null; void pickAudio(o.value); }}>{o.label}</MenuItem>
+      {/each}
+    {:else}
+      {#each subOptions as o (o.value)}
+        <MenuItem checked={o.value === sub} disabled={o.disabled} title={o.title} onclick={() => { trackMenu = null; pickSub(o.value); }}>{o.label}</MenuItem>
+      {/each}
+    {/if}
+  </Menu>
+{/if}
 
 {#snippet tracks()}
   {#if showAudio || showSubs}

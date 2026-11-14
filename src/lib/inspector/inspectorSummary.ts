@@ -132,17 +132,29 @@ export function fileFacts(f: AppFile): FileFact[] {
     const ch = s.channels ? CHANNELS[s.channels] ?? `${s.channels} can.` : "";
     return [c, ch].filter(Boolean).join(" ");
   }))];
+  const join = (parts: readonly (string | null | undefined)[]) => parts.map((x) => x?.trim() ?? "").filter(Boolean).join(" · ");
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+  // Quatre lignes (fiche sans défilement) : le fichier, l'image, les pistes, la provenance.
   const facts: FileFact[] = [
-    { label: "Durée", value: f.duration_secs > 0 ? formatDuration(f.duration_secs) : "" },
-    { label: "Taille", value: f.size_mb > 0 ? formatSize(f.size_mb) : "" },
-    { label: "Conteneur", value: containerLabel(f) },
-    { label: "Débit", value: formatBitrate(f.bit_rate) },
-    { label: "Vidéo", value: video ? [videoCodecLabel(video.codec_name), video.width && video.height ? `${video.width}×${video.height}` : "", formatFps(f.fps)].filter(Boolean).join(" · ") : "" },
-    { label: "HDR", value: [f.hdr_format ?? "", dv].filter(Boolean).join(" · ") },
-    { label: "Audio", value: audio.length ? `${audio.length} piste${audio.length > 1 ? "s" : ""} · ${audioCodecs.join(", ")}` : "" },
-    { label: "Sous-titres", value: subs.length + ext > 0 ? [subs.length ? `${subs.length} piste${subs.length > 1 ? "s" : ""}` : "", ext ? `${ext} externe${ext > 1 ? "s" : ""}` : ""].filter(Boolean).join(" + ") : "" },
-    { label: "Chapitres", value: chapters > 0 ? String(chapters) : "" },
-    { label: "Source", value: [f.cleaned?.source, f.cleaned?.edition, f.cleaned?.provider].map((x) => x?.trim() ?? "").filter(Boolean).join(" · ") },
+    {
+      label: "Fichier",
+      value: join([f.duration_secs > 0 ? formatDuration(f.duration_secs) : "", f.size_mb > 0 ? formatSize(f.size_mb) : "", formatBitrate(f.bit_rate), containerLabel(f)]),
+    },
+    {
+      label: "Vidéo",
+      value: video
+        ? join([videoCodecLabel(video.codec_name), video.width && video.height ? `${video.width}×${video.height}` : "", formatFps(f.fps), f.hdr_format ?? "", dv])
+        : join([f.hdr_format ?? "", dv]),
+    },
+    {
+      label: "Contenu",
+      value: join([
+        audio.length ? `${plural(audio.length, "audio", "audio")} ${audioCodecs.join(", ")}` : "",
+        subs.length + ext > 0 ? [subs.length ? plural(subs.length, "sous-titre") : "", ext ? plural(ext, "externe") : ""].filter(Boolean).join(" + ") : "",
+        chapters > 0 ? plural(chapters, "chapitre") : "",
+      ]),
+    },
+    { label: "Source", value: join([f.cleaned?.source, f.cleaned?.edition, f.cleaned?.provider]) },
   ];
   return facts.filter((x) => x.value);
 }

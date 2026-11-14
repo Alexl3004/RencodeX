@@ -34,12 +34,19 @@ function channelsLabel(n: number | null | undefined): string {
 
 const codecLabel = (codec: string): string => codec.replace(/_subtitle$/, "").toUpperCase();
 
+/** Titre de piste ajouté au libellé, sauf s'il ne fait que répéter la langue (« Français », « Anglais 5.1 »). */
+function extraTitle(title: string | undefined, lang: string): string {
+  const t = title?.trim();
+  if (!t || t.toLowerCase().startsWith(lang.toLowerCase())) return "";
+  return ` · ${t}`;
+}
+
 /** Pistes audio du fichier source (flux analysés). */
 export function audioOptionsFromStreams(streams: readonly StreamInfo[], langName: (code: string) => string): TrackOption<number>[] {
   const opts = streams
     .filter((s) => s.codec_type === "audio")
     .map((s, rank) => {
-      const label = `${langName(s.language || "und")}${s.title ? ` · ${s.title}` : ""} · ${codecLabel(s.codec_name)}${channelsLabel(s.channels)}`;
+      const label = `${langName(s.language || "und")}${extraTitle(s.title, langName(s.language || "und"))} · ${codecLabel(s.codec_name)}${channelsLabel(s.channels)}`;
       return { value: rank, label, title: label };
     });
   return distinctLabels(opts);
@@ -68,7 +75,7 @@ export function subtitleOptions(
     .filter((s) => s.codec_type === "subtitle")
     .forEach((s, rank) => {
       const image = isImageSubtitle(s.codec_name);
-      const label = `${langName(s.language || "und")}${s.title ? ` · ${s.title}` : ""} · ${codecLabel(s.codec_name)}`;
+      const label = `${langName(s.language || "und")}${extraTitle(s.title, langName(s.language || "und"))} · ${codecLabel(s.codec_name)}`;
       out.push({
         value: `int:${rank}`,
         label,
