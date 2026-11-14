@@ -205,7 +205,7 @@
   .key--after { background: var(--color-accent); }
   .tl-zoom { margin-left: auto; }
 
-  .over { position: relative; height: 6px; border-radius: 3px; background: var(--color-layer-3); touch-action: none; }
+  .over { position: relative; height: 6px; border-radius: 3px; background: var(--color-track); touch-action: none; }
   .over-range { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--color-border2); }
   .over-win { position: absolute; top: -2px; bottom: -2px; border: 1px solid var(--color-subtext2); border-radius: 3px; }
   .over-head { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--color-accent); }

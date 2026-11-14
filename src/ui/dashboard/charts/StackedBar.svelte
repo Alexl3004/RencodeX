@@ -21,12 +21,12 @@
 </div>
 
 <style>
-  .sb { position: relative; display: flex; height: 10px; border-radius: 5px; background: var(--color-layer-3); }
+  .sb { position: relative; display: flex; height: 10px; border-radius: 5px; background: var(--color-track); }
   .sb-seg { height: 100%; }
   .sb-seg:first-child { border-radius: 5px 0 0 5px; }
   .sb-seg:last-of-type { border-radius: 0 5px 5px 0; }
   .sb-seg--muted { background: var(--color-muted); }
-  .sb-seg--accent { background: var(--color-accent); }
+  .sb-seg--accent { background: var(--color-accent-fill); }
   .sb-seg--accent2 { background: var(--color-accent2); }
   .sb-seg--warn { background: var(--color-warning); opacity: 0.7; }
   .sb-seg--danger { background: var(--color-danger); opacity: 0.7; }

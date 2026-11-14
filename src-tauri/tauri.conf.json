@@ -23,7 +23,7 @@
         "shadow": true,
         "windowEffects": {
           "effects": [
-            "micaDark"
+            "mica"
           ]
         },
         "center": true,

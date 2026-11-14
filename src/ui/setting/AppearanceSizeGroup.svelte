@@ -142,7 +142,7 @@
     font-size: var(--fs-xs); color: var(--color-text);
     background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
   }
-  .radius-sample { width: 24px; height: 24px; flex-shrink: 0; background: var(--color-accent); border-radius: var(--radius-md); opacity: 0.85; }
+  .radius-sample { width: 24px; height: 24px; flex-shrink: 0; background: var(--color-accent-fill); border-radius: var(--radius-md); opacity: 0.85; }
 
   .font-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); width: 100%; }
   .font-field { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

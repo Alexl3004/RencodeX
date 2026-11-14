@@ -861,7 +861,7 @@
     flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
     border: 1px solid var(--color-border2); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; color: var(--color-subtext);
   }
-  .ped-mark--done { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+  .ped-mark--done { border-color: var(--color-accent-fill); background: var(--color-accent-fill); color: var(--color-on-accent); }
   .ped-lbl { white-space: nowrap; }
   .ped-opt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   /* Modifié, non enregistré : point d'accent (onglets, en-tête). */

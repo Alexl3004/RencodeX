@@ -525,7 +525,7 @@
     border: 1px solid var(--color-control-stroke); border-radius: 3px; color: var(--color-on-accent);
   }
   .sel-box :global(.sel-box-ico) { width: 10px; height: 10px; }
-  .sel-box--on { background: var(--color-accent); border-color: var(--color-accent); }
+  .sel-box--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
   .sel-box--extract { background: var(--color-success); border-color: var(--color-success); }
   @media (forced-colors: active) {
     .sel-box { border-color: ButtonText; }
@@ -589,7 +589,7 @@
   .prog-bar-wrap { width: min(100%, 96px); height: 4px; border-radius: 2px; background: var(--color-border2); overflow: hidden; }
   .prog-bar-fill {
     height: 100%; border-radius: 2px;
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;
   }

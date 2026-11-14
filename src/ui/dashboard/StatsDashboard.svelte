@@ -391,7 +391,7 @@
   .dot { display: inline-block; width: var(--sp-4); height: var(--sp-4); border-radius: var(--sp-1); margin-left: var(--sp-3); }
   .dot:first-child { margin-left: 0; }
   .dot--muted { background: var(--color-muted); }
-  .dot--accent { background: var(--color-accent); }
+  .dot--accent { background: var(--color-accent-fill); }
   .dot--accent2 { background: var(--color-accent2); }
   .dot--warn { background: var(--color-warning); }
   /* Vue d'ensemble : les bandeaux gardent leur hauteur, la dernière rangée prend le reste de la fenêtre. */

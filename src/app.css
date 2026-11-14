@@ -9,25 +9,30 @@
    rounded-ctl, text-2xs…) restent réactifs aux surcharges inline de
    theme.svelte.ts, puisqu'ils référencent var(--color-…). */
 @theme static {
-  --color-surface: #1f1f1f;
+  --color-surface: #171717;
   /* Quatre couches nommées (audit design D2). Valeurs de départ : theme.svelte.ts les recalcule depuis le fond choisi.
        layer-0 contenu (liste, inspecteur) · layer-1 barres, en-têtes · layer-2 cartes, groupes · layer-3 menus, popovers, modales */
-  --color-layer-0: #191919;
-  --color-layer-1: #222222;
-  --color-layer-2: #292929;
-  --color-layer-3: #303030;
+  --color-layer-0: #111111;
+  --color-layer-1: #1a1a1a;
+  --color-layer-2: #212121;
+  --color-layer-3: #282828;
   /* Anciens noms : alias le temps de la migration (ne plus les ajouter dans du code neuf). */
   --color-content: var(--color-layer-0);
   --color-panel2: var(--color-layer-1);
   --color-panel: var(--color-layer-2);
-  --color-field: #2d2d2d;
-  --color-border: #333333;
-  --color-border2: #3d3d3d;
+  --color-field: #292929;
+  --color-border: #2b2b2b;
+  --color-border2: #333333;
   /* Contour de contrôle ≥ 3:1 (WCAG 1.4.11) : case, interrupteur éteint, bas des champs. Dérivé du texte et du champ pour suivre
-     chaque thème (3,07 / 3,29 / 3,23:1 sur le champ de Default / Midnight / Forest ; l'ancien #757575 donnait 2,82:1 sur Default). */
+     chaque thème (3,07:1 au plus juste sur le champ, Japan Blues ; 3,25 à 3,39:1 pour les cinq autres thèmes intégrés ; l'ancien
+     #757575 donnait 2,82:1 sur l'ancien Default). */
   --color-control-stroke: color-mix(in srgb, var(--color-text) 40%, var(--color-field));
-  --color-accent: #a8b4c4;
-  --color-accent2: #949eac;
+  --color-accent: #e5e5e5;
+  --color-accent2: #cacaca;
+  /* Accent de SURFACE (bouton principal, barres de progression, interrupteurs, cases cochées, graphiques) : la couleur
+     d'origine du thème. `--color-accent` reste l'accent LISIBLE (texte, focus, traits fins). Identiques en mode sombre ;
+     en clair, theme.svelte.ts pose la couleur d'origine ici et une version assombrie (4,5:1) dans `--color-accent`. */
+  --color-accent-fill: #e5e5e5;
   --color-on-accent: #1a1a1a;
   --color-danger: #e57368;       /* 4,97:1 sur #272727 */
   --color-success: #6fb383;      /* 6,01:1 sur #272727 */
@@ -116,13 +121,17 @@
   /* Appui (:active, bouton de souris enfoncé) — grammaire WinUI : le fond REVIENT un cran sous le survol (4 % au lieu de
      8 %) et le texte passe en --color-subtext. Le contrôle « s'enfonce » au lieu de s'allumer. Instantané. */
   --press-veil: color-mix(in srgb, var(--color-text) 4%, transparent);
-  --row-pressed: color-mix(in srgb, var(--color-accent) 9%, transparent);  /* ligne de liste : entre survol (6 %) et sélection (11 %) */
+  --row-pressed: color-mix(in srgb, var(--color-accent-fill) 9%, transparent);  /* ligne de liste : entre survol (6 %) et sélection (11 %) */
   --pressed-veil: color-mix(in srgb, var(--color-text) 12%, transparent);  /* bouton bascule actif (aria-pressed / .btn--on) : voile neutre, pas d'accent */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
   /* Lecteur : commandes posées sur l'image. Dégradé du bas (lisible) vers le haut (transparent) : l'image reste visible. */
   --player-veil: linear-gradient(to top, color-mix(in srgb, var(--shadow-color) 60%, transparent), color-mix(in srgb, var(--shadow-color) 35%, transparent) 60%, transparent);
   --player-pop: color-mix(in srgb, var(--shadow-color) 55%, transparent);  /* panneau flottant sur l'image (curseur de volume) */
   --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
+  /* Fond neutre des PISTES et cases vides (barre sans valeur, jour sans activité, compteur) : un cran au-dessus des
+     couches en sombre (layer-3), un cran plus SOMBRE qu'elles en clair (où layer-3, celle des menus, est la plus claire).
+     theme.svelte.ts le recalcule pour chaque mode. */
+  --color-track: var(--color-layer-3);
   --win-bg: var(--color-layer-3);  /* fond des fenêtres et modales (Modal) ; ce qui se colle en haut d'une fenêtre (barre d'onglets) le reprend */
   --win-footer-bg: var(--color-layer-2);  /* pied de fenêtre (boutons d'action) : un cran sous le corps, comme une boîte de dialogue Windows 11 */
 
@@ -141,8 +150,8 @@
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
   --sub-head-bg: var(--color-layer-1);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
   --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
-  --row-hover: color-mix(in srgb, var(--color-accent) 6%, transparent);
-  --row-selected: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  --row-hover: color-mix(in srgb, var(--color-accent-fill) 6%, transparent);
+  --row-selected: color-mix(in srgb, var(--color-accent-fill) 11%, transparent);
   --sh-row-bar: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);  /* repère de ligne sélectionnée */
   --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
   --sh-drop-before: inset 0 2px 0 var(--color-accent);   /* réordonnancement : trait d'insertion au-dessus de la ligne */
@@ -294,8 +303,8 @@ a[href] { cursor: pointer; }
 
 /* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
 .btn-primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+  background: var(--color-accent-fill);
+  border-color: var(--color-accent-fill);
   color: var(--color-on-accent);
   font-weight: 600;
 }
@@ -326,7 +335,7 @@ a[href] { cursor: pointer; }
    Fond teinté (≈14 %) + texte de la couleur sémantique ; « Prêt » (--soft) reste neutre pour que
    41 lignes prêtes ne crient pas. Les teintes sont des tokens (--tint-*) pour rester thémables. */
 :root {
-  --tint-accent:  color-mix(in srgb, var(--color-accent)  22%, transparent);
+  --tint-accent:  color-mix(in srgb, var(--color-accent-fill)  22%, transparent);
   --tint-success: color-mix(in srgb, var(--color-success) 16%, transparent);
   --tint-warning: color-mix(in srgb, var(--color-warning) 16%, transparent);
   --tint-danger:  color-mix(in srgb, var(--color-danger)  16%, transparent);
@@ -428,7 +437,7 @@ a[href] { cursor: pointer; }
 
 /* ── Progress bars ────────────────────────────────────────────────── */
 progress::-webkit-progress-bar   { background: var(--color-surface); border-radius: 1px; }
-progress::-webkit-progress-value { background: var(--color-accent);  border-radius: 1px; }
+progress::-webkit-progress-value { background: var(--color-accent-fill);  border-radius: 1px; }
 
 /* ── Input / range base ───────────────────────────────────────────── */
 input[type="text"],
@@ -483,7 +492,7 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   flex-shrink: 0;
   transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
 }
-.toggle.on { background: var(--color-accent); border-color: var(--color-accent2); }
+.toggle.on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
 .toggle::after {
   content: "";
   position: absolute;
@@ -513,7 +522,7 @@ input[type="checkbox"] {
 }
 input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-subtext); }
 input[type="checkbox"]:checked,
-input[type="checkbox"]:indeterminate { background: var(--color-accent); border-color: var(--color-accent); }
+input[type="checkbox"]:indeterminate { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
 input[type="checkbox"]::after {
   content: "";
   position: absolute; inset: 0;
@@ -856,4 +865,18 @@ html .ldr.ldr, html .ldr.ldr > i {
   input[type="checkbox"]::after { background-color: HighlightText; }
   input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { background: Highlight; border-color: Highlight; }
   input[type="checkbox"]:disabled { border-color: GrayText; }
+}
+
+/* ── Mode clair ──────────────────────────────────────────────────────
+   theme.svelte.ts pose `data-mode="light"` sur <html> et recalcule couches, textes, bordures et accent depuis la version
+   claire du thème. Ici, ce qui ne dépend pas du fond : couleurs d'état lisibles sur fond clair (≥ 4,5:1 sur les couches
+   claires des thèmes intégrés, voir colorContrast.test.ts — mêmes valeurs que DEFAULT_STATUS.light) et ombres
+   adoucies (la recette sombre, très opaque, salirait une surface claire). Une couleur d'état personnalisée
+   (Apparence) reste posée en style inline et prime. */
+:root[data-mode="light"] {
+  color-scheme: light;
+  --color-success: #296b41;
+  --color-danger: #a93832;
+  --color-warning: #79591e;
+  --shadow-color: rgb(0 0 0 / 0.35);
 }

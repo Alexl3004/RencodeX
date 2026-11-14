@@ -2,7 +2,7 @@
 
 # Limitations connues
 
-- **Windows 10/11 x64 uniquement** ; GPU NVIDIA requis pour l'encodage. L'interface est **sombre uniquement** ; l'effet Mica de la fenêtre dépend de Windows 11 ⚠️ (rendu sous Windows 10 non vérifié).
+- **Windows 10/11 x64 uniquement** ; GPU NVIDIA requis pour l'encodage. L'effet Mica de la fenêtre dépend de Windows 11 ⚠️ (rendu sous Windows 10 non vérifié).
 - Si le chiffrement DPAPI échoue, le token est écrit **en clair** (journalisé).
 - Une config copiée sur une autre machine ou un autre utilisateur ne permet pas de relire le token (champ vide).
 - Seul le **premier flux vidéo** est conservé (`-map 0:v:0`).

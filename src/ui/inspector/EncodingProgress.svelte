@@ -50,7 +50,7 @@
   .live-pct { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
   .live--paused .live-title { color: var(--color-warning); }
   .bar { display: block; height: 6px; border-radius: 3px; background: var(--color-border2); overflow: hidden; }
-  .fill { display: block; height: 100%; border-radius: 3px; background: var(--color-accent); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
+  .fill { display: block; height: 100%; border-radius: 3px; background: var(--color-accent-fill); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
   .live--paused .fill { background: var(--color-warning); }
   .kv { display: grid; grid-template-columns: 5.5rem 1fr; gap: var(--sp-2) var(--sp-4); margin: 0; font-size: var(--fs-xs); }
   .kv dt { color: var(--color-subtext); }

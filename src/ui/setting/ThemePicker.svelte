@@ -6,19 +6,26 @@
      - tuile « Nouveau thème », enregistrement du thème actuel, import / export. -->
 <script lang="ts">
   import {
-    Moon, Plus, Ellipsis, Pencil, Copy, Trash2, Check, X,
+    Moon, Sun, Plus, Ellipsis, Pencil, Copy, Trash2, Check, X,
     RotateCcw, Save, Download, Upload, Palette,
   } from "@lucide/svelte";
   import { tick } from "svelte";
   import { Button, Menu, MenuItem } from "#components/base";
   import { save, open } from "@tauri-apps/plugin-dialog";
   import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
-  import { theme, isLight, shiftHex } from "#lib/stores/appearance/theme.svelte";
+  import { theme, isLight, shiftHex, lightPairFor } from "#lib/stores/appearance/theme.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { scrollBehavior } from "#lib/motion";
   import { encoder } from "#lib/stores/encoder.svelte";
 
   const NEW_ID = "__new__";
+
+  /** Aperçu d'un thème (identifié par son couple sombre) dans le mode affiché : sa version claire en mode clair. */
+  function inMode(bg: string, accent: string): [string, string] {
+    if (!theme.lightActive) return [bg, accent];
+    const p = lightPairFor(bg, accent);
+    return [p.bg, p.fill ?? p.accent];
+  }
 
   let menuId     = $state<string | null>(null);
   /** Ancre du menu « ⋯ » ouvert (coin bas-droit du bouton) : le menu de base s'y aligne par la droite. */
@@ -168,10 +175,15 @@
   </span>
 {/snippet}
 
+{#snippet miniInMode(bg: string, accent: string)}
+  {@const m = inMode(bg, accent)}
+  {@render mini(m[0], m[1])}
+{/snippet}
+
 <div class="tp">
   <!-- Thème actuel : aperçu + réglage fin -->
   <div class="current">
-    <div class="current-prev">{@render mini(theme.backgroundColor, theme.effectiveAccent)}</div>
+    <div class="current-prev">{@render miniInMode(theme.backgroundColor, theme.effectiveAccent)}</div>
     <div class="current-info">
       <div class="current-title">
         <span class="current-label">Thème actuel</span>
@@ -254,11 +266,11 @@
       {@const on = matches(t)}
       <div class="card" class:card--on={on} class:card--editing={editingId === t.id} class:card--menu={menuId === t.id}>
         <Button variant="ghost" class="card-main" onclick={() => apply(t)} aria-pressed={on} title="Appliquer « {t.label} »">
-          {@render mini(t.bg, t.accent)}
+          {@render miniInMode(t.bg, t.accent)}
           <span class="card-foot">
             <span class="card-name">{t.label}</span>
-            <span class="card-mode" aria-label={t.dark ? "sombre" : "clair"}>
-              <Moon class="ico-sm" />
+            <span class="card-mode" aria-label={theme.lightActive ? "version claire" : "version sombre"}>
+              {#if theme.lightActive}<Sun class="ico-sm" />{:else}<Moon class="ico-sm" />{/if}
             </span>
           </span>
           {#if !t.builtin}<span class="card-tag">perso</span>
@@ -451,7 +463,7 @@
   }
   .card-check {
     position: absolute; right: 12px; bottom: 34px; display: inline-flex; padding: 3px;
-    color: var(--color-on-accent); background: var(--color-accent); border-radius: 99px;
+    color: var(--color-on-accent); background: var(--color-accent-fill); border-radius: 99px;
   }
   .menu-root { position: absolute; right: 10px; top: 10px; }
   /* Bouton « ⋯ » posé sur l'aperçu : fond de couche pour rester lisible sur n'importe quelle couleur. */

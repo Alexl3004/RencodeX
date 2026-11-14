@@ -385,7 +385,7 @@
 
 .bot-tab .progress-bar {
   height: 100%;
-  background: var(--color-accent);
+  background: var(--color-accent-fill);
   border-radius: 999px;
   transition: width calc(0.5s * var(--motion-scale, 1)) ease;
 }

@@ -11,9 +11,10 @@ describe("contraste WCAG", () => {
     }
     // choisit le texte au meilleur contraste (et non un seuil de luminosité)
     {
-      expect(onAccentFor("#a8b4c4")).toBe(ON_ACCENT_DARK);   // Default : accent clair
-      expect(onAccentFor("#668fba")).toBe(ON_ACCENT_DARK);   // Midnight : le blanc donnait 3,8:1
-      expect(onAccentFor("#6a9c7d")).toBe(ON_ACCENT_DARK);   // Forest : le blanc donnait 3,5:1
+      expect(onAccentFor("#a8b4c4")).toBe(ON_ACCENT_DARK);   // ancien Default : accent clair
+      expect(onAccentFor("#668fba")).toBe(ON_ACCENT_DARK);   // ancien Midnight : le blanc donnait 3,8:1
+      expect(onAccentFor("#6a9c7d")).toBe(ON_ACCENT_DARK);   // ancien Forest : le blanc donnait 3,5:1
+      expect(onAccentFor("#e46b55")).toBe(ON_ACCENT_DARK);   // Vermillion : le blanc donnait 3,2:1
       expect(onAccentFor("#1d3a6b")).toBe(ON_ACCENT_LIGHT);  // accent foncé choisi à la main
     }
   });

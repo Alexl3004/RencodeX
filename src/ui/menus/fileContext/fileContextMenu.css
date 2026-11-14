@@ -139,7 +139,7 @@
   color: var(--color-danger);
   background: color-mix(in srgb, var(--color-danger) 8%, transparent);
 }
-.ctx-action-btn--apply { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.ctx-action-btn--apply { background: var(--color-accent-fill); border-color: var(--color-accent-fill); color: var(--color-on-accent); }
 .ctx-action-btn--apply:hover { opacity: 0.85; }
 
 /* ── Pistes und ──────────────────────────────────────────────────── */

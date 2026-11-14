@@ -50,7 +50,7 @@
   import { checkedLabel } from "#lib/stores/app/radioMenuModel";
   import { buildBackupsMenu, buildDisplayMenu, buildNotificationsMenu, type BackupsLoad, type NotificationToggleId } from "#lib/stores/app/settingsMenuModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
-  import { theme } from "#lib/stores/appearance/theme.svelte";
+  import { THEME_MODES, theme, type ThemeMode } from "#lib/stores/appearance/theme.svelte";
   import type { Density, FontScale, ListLines } from "#lib/stores/appearance/appearanceModel";
   import type { MotionLevel, MotionSpeed } from "#lib/stores/appearance/motionModel";
   import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
@@ -532,6 +532,7 @@
     if (!name) return undefined;
     const labels: Record<string, string> = {
       [notificationsMenu.row.id]: notificationsMenu.row.label,
+      "display-mode": "Mode",
       "display-theme": displayMenu.themeHeading,
       "display-density": displayMenu.densityHeading,
       "display-scale": displayMenu.uiScaleHeading,
@@ -949,6 +950,7 @@
             <span class="preset-label">{notificationsMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "display"}
+          {@render subEntry("display-mode", "Mode", THEME_MODES.find((m) => m.id === theme.mode)?.label)}
           {@render subEntry("display-theme", displayMenu.themeHeading, displayMenu.value)}
           <MenuItem checked={displayMenu.systemAccent.checked} checkbox onclick={() => appearance.setSystemAccent(!displayMenu.systemAccent.checked)}>
             <span class="preset-label">{displayMenu.systemAccent.label}</span>
@@ -1183,7 +1185,11 @@
             {/each}
           {/if}
         {:else if sub === "display"}
-          {#if sub2 === "display-theme"}
+          {#if sub2 === "display-mode"}
+            {#each THEME_MODES as m (m.id)}
+              <MenuItem checked={theme.mode === m.id} onclick={() => theme.setMode(m.id as ThemeMode)}><span class="preset-label">{m.label}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "display-theme"}
             {#each displayMenu.themes as r (r.id)}
               <MenuItem checked={r.checked} onclick={() => pickTheme(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}
@@ -1391,7 +1397,7 @@
     margin-left: auto;
     padding: 1px 7px;
     border-radius: 999px;
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     color: var(--color-on-accent);
     font-size: var(--fs-2xs);
     font-weight: 700;

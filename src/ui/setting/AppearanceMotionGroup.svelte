@@ -302,7 +302,7 @@ list-style: none; user-select: none;
   .list-demo + .demo-row { margin-top: 12px; }
   .hit-sample { padding: 4px 10px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-field); border: 1px solid var(--color-border); border-radius: var(--r-ctl); }
   .demo-bar { flex: 1 1 0; max-width: 260px; height: 6px; overflow: hidden; background: var(--color-field); border: 1px solid var(--color-border); border-radius: 999px; }
-  .demo-bar-fill { display: block; height: 100%; background: var(--color-accent); border-radius: 999px; transition: width calc(0.3s * var(--motion-scale, 1)) ease; }
+  .demo-bar-fill { display: block; height: 100%; background: var(--color-accent-fill); border-radius: 999px; transition: width calc(0.3s * var(--motion-scale, 1)) ease; }
   .dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--color-accent); }
   .dot-pulse { animation: pulse 1.8s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }

@@ -180,7 +180,7 @@
   .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
   .bar--paused .bar-fill { background: var(--color-warning); }
   .paused-tag { margin-left: var(--sp-3); font-weight: 600; color: var(--color-warning); }
-  .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
+  .bar-fill { height: 100%; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .empty { padding: var(--sp-7) var(--sp-5); text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
   .empty--err { color: var(--color-danger); }
   .skeletons { display: flex; flex-direction: column; gap: var(--sp-4); }

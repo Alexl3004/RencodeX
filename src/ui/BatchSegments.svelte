@@ -71,7 +71,7 @@
     transition: background-color calc(0.2s * var(--motion-scale, 1)) ease;
   }
   .seg--done { background: var(--color-success); }
-  .seg--run { background: var(--color-accent); }
+  .seg--run { background: var(--color-accent-fill); }
   .seg--error { background: var(--color-danger); }
   .seg--stopped { background: var(--color-warning); }
   .segbar--paused .seg--run { background: var(--color-warning); }
@@ -80,7 +80,7 @@
   .fill {
     position: absolute;
     inset: 0 auto 0 0;
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     transition: width calc(0.3s * var(--motion-scale, 1)) ease;
   }
   .segbar--paused .fill { background: var(--color-warning); }

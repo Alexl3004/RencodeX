@@ -75,15 +75,15 @@
   .lbl--month { overflow: visible; }
   .cell {
     padding: 0; border: 0; border-radius: 3px; cursor: default;
-    background: var(--color-layer-3);
+    background: var(--color-track);
     transition: box-shadow calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
   .cell:hover { box-shadow: var(--sh-cell-hover); }
   .cell:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
-  .cell--1 { background: color-mix(in srgb, var(--color-accent) 25%, var(--color-layer-2)); }
-  .cell--2 { background: color-mix(in srgb, var(--color-accent) 45%, var(--color-layer-2)); }
-  .cell--3 { background: color-mix(in srgb, var(--color-accent) 70%, var(--color-layer-2)); }
-  .cell--4 { background: var(--color-accent); }
+  .cell--1 { background: color-mix(in srgb, var(--color-accent-fill) 25%, var(--color-layer-2)); }
+  .cell--2 { background: color-mix(in srgb, var(--color-accent-fill) 45%, var(--color-layer-2)); }
+  .cell--3 { background: color-mix(in srgb, var(--color-accent-fill) 70%, var(--color-layer-2)); }
+  .cell--4 { background: var(--color-accent-fill); }
   /* Jour choisi : anneau net, plus fort que le survol. */
   .cell--sel, .cell--sel:hover { box-shadow: var(--sh-cell-sel); }
   .hm-cal { flex-shrink: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -91,7 +91,7 @@
   .hm-legend span:first-child { margin-right: var(--sp-2); }
   .hm-legend span:last-child { margin-left: var(--sp-2); }
   .sw { width: 10px; height: 10px; border-radius: 2px; }
-  .sw.cell--0 { background: var(--color-layer-3); }
+  .sw.cell--0 { background: var(--color-track); }
   .hm-stats { display: flex; flex-direction: column; gap: var(--sp-5); margin: 0; min-width: 0; }
   dt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   dd { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }

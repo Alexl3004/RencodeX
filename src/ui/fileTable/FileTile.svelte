@@ -202,7 +202,7 @@
     position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: var(--sp-2); height: 6px;
     border-radius: 3px; background: var(--color-layer-3); box-shadow: var(--sh-badge); overflow: hidden;
   }
-  .tile-prog-fill { display: block; height: 100%; border-radius: 3px; background: var(--color-accent); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
+  .tile-prog-fill { display: block; height: 100%; border-radius: 3px; background: var(--color-accent-fill); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
   :global(.btn.tile--paused) .tile-prog-fill { background: var(--color-warning); }
 
   .tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--sp-1); }

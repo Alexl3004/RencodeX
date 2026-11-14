@@ -303,7 +303,7 @@
 <style>
   /* Progression : filet de 2 px sous la barre de titre. */
   .progress { height: 2px; background: var(--color-border); flex-shrink: 0; }
-  .progress-fill { height: 100%; background: var(--color-accent); transition: width calc(0.2s * var(--motion-scale, 1)) var(--ease); }
+  .progress-fill { height: 100%; background: var(--color-accent-fill); transition: width calc(0.2s * var(--motion-scale, 1)) var(--ease); }
 
   /* Étapes : c'est une vraie séquence, d'où les numéros. Étape courante : contour d'accent ; étapes faites : coche. */
   .steps { display: flex; gap: var(--sp-3); margin: 0; padding: var(--sp-5) var(--sp-7) 0; list-style: none; font-size: var(--fs-xs); color: var(--color-subtext); }
@@ -360,7 +360,7 @@
 
   /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
   .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
+  .bar-fill { height: 100%; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .bar-fill--indet { width: 35%; animation: onb-slide 1.1s ease-in-out infinite; }
   @keyframes onb-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
   .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }

@@ -4,15 +4,20 @@ import { BUILTIN_THEMES, sanitizeAppearance } from "../appearance/appearanceMode
 
 describe("thèmes intégrés (audit design D5)", () => {
   it("thèmes intégrés (audit design D5)", () => {
-    // seuls Default, Midnight et Forest subsistent, Default en premier (cible de la réinitialisation)
+    // thèmes tweakcn, Minimal Neutral en premier (cible de la réinitialisation)
     {
-      expect(DARK_COMBOS.map((c) => c.id)).toEqual(["default", "midnight", "forest"]);
+      expect(DARK_COMBOS.map((c) => c.id)).toEqual(["minimal-neutral", "portfolio", "japan-blues", "vermillion", "lastchat", "damon"]);
       expect(BUILTIN_THEMES.every((t) => t.dark)).toBe(true);
     }
     // reconnaît le couple fond + accent d'un thème retiré, sans tenir compte de la casse
     {
       expect(isRetiredCombo("#1A1415", "#B05A5A")).toBe(true);
       expect(isRetiredCombo("#1d1d1d", "#b5524d")).toBe(true);
+      // Default, Midnight et Forest (remplacés par les thèmes tweakcn), y compris les anciens accents
+      expect(isRetiredCombo("#1f1f1f", "#a8b4c4")).toBe(true);
+      expect(isRetiredCombo("#0f1319", "#668fba")).toBe(true);
+      expect(isRetiredCombo("#0f1319", "#5b87b5")).toBe(true);
+      expect(isRetiredCombo("#141915", "#6a9c7d")).toBe(true);
     }
     // ne touche ni aux thèmes conservés ni aux couleurs choisies à la main
     {
@@ -23,11 +28,11 @@ describe("thèmes intégrés (audit design D5)", () => {
     // les surcharges et masquages d'un thème retiré sont ignorés à la lecture
     {
       const s = sanitizeAppearance({
-        themeOverrides: { crimson: { accent: "#ff0000" }, midnight: { accent: "#112233" } },
-        hiddenThemes: ["violet", "forest"],
+        themeOverrides: { crimson: { accent: "#ff0000" }, midnight: { accent: "#ff0000" }, portfolio: { accent: "#112233" } },
+        hiddenThemes: ["violet", "forest", "vermillion"],
       });
-      expect(Object.keys(s.themeOverrides)).toEqual(["midnight"]);
-      expect(s.hiddenThemes).toEqual(["forest"]);
+      expect(Object.keys(s.themeOverrides)).toEqual(["portfolio"]);
+      expect(s.hiddenThemes).toEqual(["vermillion"]);
     }
   });
 });

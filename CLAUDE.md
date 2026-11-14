@@ -15,7 +15,10 @@ Stack : Tauri 2 (Rust) + SvelteKit (adapter-static) + Svelte 5 (runes) + Tailwin
 - Pas de `<button>` brut : utiliser `<Button>` (`#components/base`).
 - Pas de `<select>` natif, pas de `cursor: pointer` (sauf `a[href]`), pas de `svelte-ignore`.
 - Composants de base dans `src/ui/base/` : réutiliser avant de créer.
-- L'app est sombre uniquement, fenêtre sans cadre avec effet Mica.
+- L'app a deux modes, sombre (par défaut) et clair, plus « Système » qui suit Windows. Fenêtre sans cadre avec effet Mica.
+  Tout changement visuel doit rester correct dans les deux modes et sur tous les thèmes : vérifie les deux.
+- Accent : `--color-accent` pour le texte, le focus et les traits fins ; `--color-accent-fill` pour les surfaces
+  (bouton principal, barres, interrupteurs, cases, graphiques) ; `--color-track` pour les pistes vides.
 - Polices système uniquement (Segoe UI Variable) : la CSP interdit les polices et ressources externes.
 
 ## Commandes

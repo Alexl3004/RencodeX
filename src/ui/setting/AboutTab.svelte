@@ -312,7 +312,7 @@
   }
   .progress-bar {
     height: 100%;
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     transition: width calc(0.15s * var(--motion-scale, 1)) linear;
   }
   .progress-bar--indeterminate {

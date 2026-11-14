@@ -8,7 +8,8 @@
      Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { THEME_MODES, theme } from "#lib/stores/appearance/theme.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import ThemePicker from "./ThemePicker.svelte";
@@ -33,6 +34,11 @@
 </script>
 
 {#snippet tabTheme()}
+  <SettingGroup title="Mode">
+    <SettingRow title="Mode d'affichage" description="Sombre, clair, ou celui de Windows. Chaque thème a sa version claire.">
+      <Segmented label="Mode d'affichage" options={THEME_MODES} value={theme.mode} onchange={(m) => theme.setMode(m)} />
+    </SettingRow>
+  </SettingGroup>
   <SettingGroup
     title="Thème"
     description="Cliquez sur un thème pour l'appliquer. Le menu « ⋯ » de chaque carte permet de le modifier, le dupliquer ou le supprimer."

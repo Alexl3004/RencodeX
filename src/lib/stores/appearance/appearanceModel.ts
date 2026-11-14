@@ -98,7 +98,7 @@ export const DEFAULT_FONT_MONO =
 /** Couleurs d'état par défaut (voir app.css), selon le mode. */
 export const DEFAULT_STATUS = {
   dark:  { success: "#6fb383", danger: "#e57368", warning: "#c4a25f" },  // ≥ 4,5:1 sur #272727
-  light: { success: "#2f7a4a", danger: "#b03a34", warning: "#94702a" },
+  light: { success: "#296b41", danger: "#a93832", warning: "#79591e" },  // ≥ 4,5:1 sur les couches claires (app.css, mode clair)
 } as const;
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
