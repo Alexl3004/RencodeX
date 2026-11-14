@@ -23,6 +23,8 @@ export interface PlaceOptions {
   anchor?: "cursor" | "element";
   /** `x` = bord DROIT du menu (déclencheur en bord de fenêtre). */
   alignEnd?: boolean;
+  /** `y` = bord BAS du menu : il s'ouvre au-dessus de son déclencheur (barre en bas d'écran), borné si la place manque. */
+  above?: boolean;
 }
 
 /** Position (coin haut-gauche) d'un menu : bascule verticale / horizontale si possible, puis borne dans la fenêtre. */
@@ -30,14 +32,14 @@ export function placeMenu(size: Size, vp: Viewport, o: PlaceOptions): { left: nu
   // `alignEnd` = menu collé à un déclencheur en bord de fenêtre : il n'a pas de « point » à contourner, il est seulement borné.
   const cursor = (o.anchor ?? "cursor") === "cursor" && !o.alignEnd;
   let left = o.alignEnd ? o.x - size.w : o.x;
-  let top = o.y;
+  let top = o.above ? o.y - size.h : o.y;
 
   if (left + size.w + MENU_MARGIN > vp.w) {
     // Pas de place à droite : on ouvre vers la gauche du point (menu contextuel Windows), sinon on borne.
     if (cursor && o.x - size.w >= MENU_MARGIN) left = o.x - size.w;
     else left = vp.w - size.w - MENU_MARGIN;
   }
-  if (top + size.h + MENU_MARGIN > vp.h) {
+  if (!o.above && top + size.h + MENU_MARGIN > vp.h) {
     // Pas de place en dessous : on ouvre vers le haut du point si le menu tient, sinon on borne.
     if (cursor && o.y - size.h >= MENU_MARGIN) top = o.y - size.h;
     else top = vp.h - size.h - MENU_MARGIN;

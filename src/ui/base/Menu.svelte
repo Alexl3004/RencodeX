@@ -58,6 +58,8 @@
     class?: string;
     /** Ancre (x) = bord DROIT du menu au lieu du bord gauche : le menu s'ouvre vers la gauche (déclencheur en bord de fenêtre). */
     alignEnd?: boolean;
+    /** `y` = bord bas du menu : il s'ouvre au-dessus du déclencheur (barre en bas d'écran). */
+    above?: boolean;
     /** `cursor` (défaut) : menu contextuel, bascule à gauche / au-dessus du point si la place manque. `element` : collé à un titre (barre de menus), seulement borné. */
     anchor?: "cursor" | "element";
     children: Snippet;
@@ -83,6 +85,7 @@
     initialFocus = "first",
     class: cls = "",
     alignEnd = false,
+    above = false,
     anchor = "cursor",
     children,
   }: Props = $props();
@@ -112,7 +115,7 @@
     const { left, top } = placeMenu(
       { w: menuEl.offsetWidth, h: menuEl.offsetHeight }, // h déjà plafonné par max-height (CSS)
       { w: window.innerWidth, h: window.innerHeight },
-      { x, y, anchor, alignEnd },
+      { x, y, anchor, alignEnd, above },
     );
     menuEl.style.left = `${left}px`;
     menuEl.style.top = `${top}px`;

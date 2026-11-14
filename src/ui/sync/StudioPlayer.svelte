@@ -15,7 +15,9 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { Button, Note, Segmented } from "#components/base";
   import Loader from "#components/Loader.svelte";
-  import { ChevronsLeft, ChevronsRight, Pause, Play, Repeat, StepBack, StepForward, Volume2, VolumeX } from "@lucide/svelte";
+  import { ChevronsLeft, ChevronsRight, Pause, Play, Repeat, StepBack, StepForward } from "@lucide/svelte";
+  import VolumeControl from "#components/player/VolumeControl.svelte";
+  import { playerVolume } from "#lib/stores/app/playerVolume.svelte";
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
   import { planPreviewSync } from "#lib/audio/audioSyncModel";
   import { SPEEDS, type PlayerHost, type Speed } from "#lib/subtitles/playbackModel";
@@ -65,7 +67,6 @@
   const shifted = $derived(audioDelayMs !== null);
   let driftTimer: ReturnType<typeof setInterval> | null = null;
   let playing = $state(false);
-  let muted = $state(false);
   let speed = $state<Speed>(1);
   let mediaDurationMs = $state(0);
   let frameHandle: number | null = null;
@@ -196,8 +197,9 @@
 
   $effect(() => { if (el) el.playbackRate = speed; });
   $effect(() => { if (aud) aud.playbackRate = speed; });
-  $effect(() => { if (el) el.muted = shifted ? true : muted; });
-  $effect(() => { if (aud) aud.muted = muted; });
+  // Volume commun à tous les lecteurs (bouton + curseur vertical, Maj+↑/↓, M). Écoute décalée : la vidéo reste muette.
+  $effect(() => { if (el) { el.volume = playerVolume.volume; el.muted = shifted ? true : playerVolume.muted; } });
+  $effect(() => { if (aud) { aud.volume = playerVolume.volume; aud.muted = playerVolume.muted; } });
 
   // ── Audio compagnon : recalé sur « position vidéo − décalage » ─────────────
   function syncAudio() {
@@ -317,9 +319,7 @@
       <Repeat class="ico" aria-hidden="true" /><span class="tp-lbl">Boucle 5 s</span>
     </Button>
     <Segmented compact label="Vitesse de lecture" value={speed} onchange={(v) => (speed = v)} options={SPEEDS.map((s) => ({ id: s, label: `${s}×` }))} />
-    <Button size="sm" variant="ghost" class="tp-btn" aria-label={muted ? "Réactiver le son" : "Couper le son"} aria-pressed={muted} onclick={() => (muted = !muted)}>
-      {#if muted}<VolumeX class="ico" aria-hidden="true" />{:else}<Volume2 class="ico" aria-hidden="true" />{/if}
-    </Button>
+    <VolumeControl />
   </div>
 
   {#if controls}{@render controls()}{/if}

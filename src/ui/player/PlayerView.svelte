@@ -24,6 +24,13 @@
   $effect(() => { if (mediaPlayer.reduceRequests !== seen) untrack(close); });
 </script>
 
-<SyncShell title="Lecteur" {file} icon={Film} class="player-view" onclose={close}>
+<SyncShell
+  title="Lecteur"
+  {file}
+  icon={Film}
+  class="player-view"
+  onclose={close}
+  help={["sub-play-pause", "sub-back-5s", "sub-forward-5s", "sub-volume-up", "sub-volume-down", "sub-mute", "sub-seek-start", "sub-seek-end"]}
+>
   <MediaPlayer bind:this={player} {file} variant="full" onreduce={onclose} />
 </SyncShell>

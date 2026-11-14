@@ -21,7 +21,8 @@
   import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { revealPath } from "#lib/revealPath";
   import { eventKey, shortcutsStore, bindingEquals, SUBTITLE_MODAL_GROUP, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { isEditableTarget } from "#lib/ui/focusZones";
+  import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
+  import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
   import { appLangFromOpenSubtitles, buildSaveOptions } from "#lib/subtitles/syncModel";
   import { fileNameOf } from "#lib/subtitles/saveModel";
   import { defaultSubTitle, guessSubFile } from "#lib/stores/files/externalSub";
@@ -173,6 +174,11 @@
     "sub-play-pause": toggleVideo,
     "sub-back-5s": () => sync.stepTime(-5000),
     "sub-forward-5s": () => sync.stepTime(5000),
+    "sub-volume-up": () => playerVolume.step(VOLUME_STEP),
+    "sub-volume-down": () => playerVolume.step(-VOLUME_STEP),
+    "sub-mute": () => playerVolume.toggleMute(),
+    "sub-seek-start": () => sync.stepTime(-sync.currentTimeMs),
+    "sub-seek-end": () => sync.stepTime(endMs() - sync.currentTimeMs),
     "sub-offset-minus-100": () => setOffset(sync.offsetMs - 100),
     "sub-offset-plus-100": () => setOffset(sync.offsetMs + 100),
     "sub-offset-minus-1s": () => setOffset(sync.offsetMs - 1000),
@@ -182,13 +188,17 @@
     "sub-undo": () => sync.undo(),
     "sub-redo": () => sync.redo(),
   };
-  const SHORTCUT_IDS: ShortcutId[] = ["sub-play-pause", "sub-back-5s", "sub-forward-5s", "sub-offset-minus-100", "sub-offset-plus-100", "sub-offset-minus-1s", "sub-offset-plus-1s", "sub-save", "sub-add", "sub-undo", "sub-redo"];
+  const SHORTCUT_IDS: ShortcutId[] = ["sub-play-pause", "sub-back-5s", "sub-forward-5s", "sub-volume-up", "sub-volume-down", "sub-mute", "sub-seek-start", "sub-seek-end", "sub-offset-minus-100", "sub-offset-plus-100", "sub-offset-minus-1s", "sub-offset-plus-1s", "sub-save", "sub-add", "sub-undo", "sub-redo"];
+
+  const endMs = () => Math.max(0, Math.round(file.duration_secs * 1000) - 2000);
 
   function onKeydown(e: KeyboardEvent) {
     if (e.repeat && (e.key === "s" || e.key === "Enter")) return;
     if (shortcutsStore.capturing) return;
     // Les raccourcis (Espace, Ctrl+Entrée…) ne valent que dans le calage, jamais pour le reste de l'app.
-    if (!(e.target as Element | null)?.closest?.(".sub-sync-view")) return;
+    // Calage ouvert : le clavier est pour lui même si le focus est resté sur la liste ou l'inspecteur (hors saisie).
+    const zone = viewKeyTarget(e.target, document.querySelector(".sub-sync-view"));
+    if (!zone.owns) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
     const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
     if (!hit) return;
@@ -197,11 +207,12 @@
     if (typing && (hit.id === "sub-undo" || hit.id === "sub-redo")) return; // annulation native du champ
     if (typing && (pressed.key === "ArrowLeft" || pressed.key === "ArrowRight")) return;
     if ((e.target as HTMLElement | null)?.closest?.("[role='slider'], [role='listbox']") && (pressed.key === "ArrowLeft" || pressed.key === "ArrowRight")) return;
-    if (!pressed.ctrl && (e.target as HTMLElement | null)?.closest?.("button, [role='tab'], [role='switch']") && pressed.key === " ") return;
+    if (zone.inside && !pressed.ctrl && (e.target as HTMLElement | null)?.closest?.("button, [role='tab'], [role='switch']") && pressed.key === " ") return;
     const run = ACTIONS[hit.id];
     if (!run) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // ni Pause/Reprise de l'encodage, ni Lancer l'encodage
+    if (!zone.inside) document.querySelector<HTMLElement>(".sub-sync-view")?.focus({ preventScroll: true });
     run();
   }
   onMount(() => {

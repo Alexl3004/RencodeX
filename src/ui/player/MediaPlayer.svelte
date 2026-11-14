@@ -23,14 +23,15 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import {
-    AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play, Volume2, VolumeX,
+    AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play,
   } from "@lucide/svelte";
-  import { Button, Menu, MenuItem, Note, Segmented, Select } from "#components/base";
+  import { Button, Menu, MenuItem, Note, Segmented } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
   import type { AppFile } from "#lib/stores/types";
   import { langName } from "#lib/stores/naming";
-  import { isEditableTarget } from "#lib/ui/focusZones";
+  import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
+  import { bindingEquals, eventKey, shortcutsStore, SUBTITLE_MODAL_GROUP, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
   import { cueLines } from "#lib/subtitles/syncModel";
@@ -41,6 +42,8 @@
   } from "#lib/inspector/playerTracks";
   import { mediaPlayer, type PlayerSource } from "#lib/stores/app/mediaPlayer.svelte";
   import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
+  import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
+  import VolumeControl from "./VolumeControl.svelte";
 
   let { file, variant, onexpand, onreduce }: {
     file: AppFile;
@@ -62,7 +65,6 @@
 
   let opened = $state(false);
   let playing = $state(false);
-  let muted = $state(false);
   let currentMs = $state(untrack(() => startSecond(file.duration_secs) * 1000));
   let mediaDurationMs = $state(0);
   /** Position à rejoindre dès que le moteur a une source, et lecture à relancer une fois l'image prête. */
@@ -176,7 +178,7 @@
     publish(t.sec);
   }
   $effect(() => { void video.seekTarget; applySeek(); });
-  $effect(() => { if (el) el.muted = muted; });
+  $effect(() => { if (el) { el.volume = playerVolume.volume; el.muted = playerVolume.muted; } });
 
   function onMeta() {
     if (!el) return;
@@ -236,17 +238,38 @@
   });
 
   // Agrandi : Espace lecture / pause, ← → ±5 s (hors champ de saisie, menu ou modale).
+  // Agrandi : mêmes touches (configurables) que le calage — Espace, ← →, Maj+↑ ↓ volume, M, Début / Fin — même si le
+  // focus est resté sur la liste ou l'inspecteur (hors saisie, menu, fenêtre). Écouteur en capture : la liste masquée
+  // ne les voit pas.
+  const KEY_ACTIONS: Partial<Record<ShortcutId, () => void>> = {
+    "sub-play-pause": () => toggle(),
+    "sub-back-5s": () => jump(-5000),
+    "sub-forward-5s": () => jump(5000),
+    "sub-volume-up": () => playerVolume.step(VOLUME_STEP),
+    "sub-volume-down": () => playerVolume.step(-VOLUME_STEP),
+    "sub-mute": () => playerVolume.toggleMute(),
+    "sub-seek-start": () => seek(0),
+    "sub-seek-end": () => seek(totalMs - 2000),
+  };
   function onKey(e: KeyboardEvent) {
-    if (variant !== "full" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || isEditableTarget(e.target)) return;
-    const t = e.target as Element | null;
-    if (t && t !== document.body && !rootEl?.contains(t)) return;
-    // Bouton, liste ou curseur ciblé : il garde son comportement clavier natif.
-    if (t?.closest?.('button, [role="button"], [role="combobox"], input')) return;
-    if (document.querySelector('[role="menu"], [role="listbox"], [aria-modal="true"]')) return;
-    if (e.key === " ") { e.preventDefault(); toggle(); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); jump(-5000); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); jump(5000); }
+    if (variant !== "full" || e.defaultPrevented || shortcutsStore.capturing) return;
+    const zone = viewKeyTarget(e.target, rootEl?.closest(".player-view") ?? rootEl);
+    if (!zone.owns || isEditableTarget(e.target)) return;
+    const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
+    const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
+    const run = hit ? KEY_ACTIONS[hit.id] : undefined;
+    if (!run) return;
+    // Bouton ou liste de la vue ciblé : Espace garde son sens (cliquer, ouvrir).
+    if (zone.inside && pressed.key === " " && (e.target as Element | null)?.closest?.('button, [role="button"], [role="combobox"]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!zone.inside) rootEl?.focus({ preventScroll: true });
+    run();
   }
+  onMount(() => {
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
 
   // ── Image fixe (mini, avant lecture) ───────────────────────────────────────
   let poster = $state<string | null>(null);
@@ -278,7 +301,8 @@
   function openTrackMenu(e: MouseEvent, kind: "audio" | "sub") {
     if (trackMenu?.kind === kind) { trackMenu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    trackMenu = { kind, x: r.right, y: r.bottom + 4 };
+    // Agrandi : la barre est en bas de la vidéo, le menu s'ouvre au-dessus du bouton.
+    trackMenu = { kind, x: r.right, y: variant === "full" ? r.top - 4 : r.bottom + 4 };
   }
 
   const busy = $derived(opened && (video.status === "probing" || (video.mode === "stream" && video.buffering)));
@@ -286,10 +310,8 @@
   const showSubs = $derived(subOptions.length > 1);
 </script>
 
-<svelte:window onkeydown={onKey} />
-
 <div class="mp mp--{variant}" bind:this={rootEl} tabindex="-1">
-  <div class="mp-frame">
+  <div class="mp-frame" data-paused={!playing || undefined}>
     {#if !opened}
       {#if poster}
         <img class="mp-poster" src={poster} alt="Image du fichier à {playerTimecode(currentMs)}" draggable="false" />
@@ -328,62 +350,16 @@
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
     {/if}
     {#if source === "output"}<span class="mp-chip">Sortie</span>{/if}
+    {@render controls()}
   </div>
 
   {#if video.notice && opened}<p class="mp-notice">{video.notice}</p>{/if}
   {#if subError}<p class="mp-notice">Sous-titre indisponible : {subError}</p>{/if}
 
-  <input
-    class="mp-scrub"
-    type="range"
-    min="0"
-    max={Math.max(0, totalMs)}
-    step="1000"
-    value={currentMs}
-    oninput={(e) => seek(Number((e.currentTarget as HTMLInputElement).value))}
-    aria-label="Position"
-    aria-valuetext={playerTimecode(currentMs)}
-  />
-
-  <div class="mp-bar" role="toolbar" aria-label="Lecture">
-    {#if variant === "full"}
-      <Button size="sm" variant="ghost" aria-label="Reculer de 5 secondes" title="−5 s (←)" onclick={() => jump(-5000)}><ChevronsLeft class="ico" aria-hidden="true" /></Button>
-    {/if}
-    <Button size="sm" variant={variant === "full" ? "secondary" : "ghost"} aria-label={playing ? "Pause" : "Lecture"} title={variant === "full" ? (playing ? "Pause (Espace)" : "Lecture (Espace)") : playing ? "Pause" : "Lecture"} onclick={toggle}>
-      {#if playing}<Pause class="ico" aria-hidden="true" />{:else}<Play class="ico" aria-hidden="true" />{/if}
-    </Button>
-    {#if variant === "full"}
-      <Button size="sm" variant="ghost" aria-label="Avancer de 5 secondes" title="+5 s (→)" onclick={() => jump(5000)}><ChevronsRight class="ico" aria-hidden="true" /></Button>
-    {/if}
-    <span class="mp-time">{playerTimecode(currentMs)}<span class="mp-dur">{` / ${playerTimecode(totalMs)}`}</span></span>
-    <span class="mp-gap"></span>
-    {#if variant === "full"}{@render tracks()}{:else}
-      {#if showAudio}
-        <Button size="sm" variant="ghost" aria-label="Piste audio" title="Piste audio : {audioOptions.find((o) => o.value === audio)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "audio"} onclick={(e) => openTrackMenu(e, "audio")}><AudioLines class="ico" aria-hidden="true" /></Button>
-      {/if}
-      {#if showSubs}
-        <Button size="sm" variant={sub === "none" ? "ghost" : "secondary"} aria-label="Sous-titre" title="Sous-titre : {subOptions.find((o) => o.value === sub)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "sub"} onclick={(e) => openTrackMenu(e, "sub")}>
-          {#if subLoading}<Loader size={14} stroke={2} color="var(--color-subtext)" speed={0.8} />{:else if sub === "none"}<CaptionsOff class="ico" aria-hidden="true" />{:else}<Captions class="ico" aria-hidden="true" />{/if}
-        </Button>
-      {/if}
-    {/if}
-    {#if outPath}
-      <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={[{ id: "source", label: "Source" }, { id: "output", label: "Sortie" }]} />
-    {/if}
-    <Button size="sm" variant="ghost" aria-label={muted ? "Réactiver le son" : "Couper le son"} aria-pressed={muted} onclick={() => (muted = !muted)}>
-      {#if muted}<VolumeX class="ico" aria-hidden="true" />{:else}<Volume2 class="ico" aria-hidden="true" />{/if}
-    </Button>
-    {#if variant === "mini"}
-      <Button size="sm" variant="ghost" aria-label="Agrandir le lecteur" title="Agrandir" onclick={expand}><Maximize2 class="ico" aria-hidden="true" /></Button>
-    {:else}
-      <Button size="sm" variant="ghost" aria-label="Réduire le lecteur" title="Réduire (Échap)" onclick={reduce}><Minimize2 class="ico" aria-hidden="true" /></Button>
-    {/if}
-  </div>
-
 </div>
 
 {#if trackMenu}
-  <Menu x={trackMenu.x} y={trackMenu.y} anchor="element" alignEnd label={trackMenu.kind === "audio" ? "Piste audio" : "Sous-titre"} onclose={() => (trackMenu = null)}>
+  <Menu x={trackMenu.x} y={trackMenu.y} anchor="element" alignEnd above={variant === "full"} label={trackMenu.kind === "audio" ? "Piste audio" : "Sous-titre"} onclose={() => (trackMenu = null)}>
     {#if trackMenu.kind === "audio"}
       {#each audioOptions as o (o.value)}
         <MenuItem checked={o.value === audio} title={o.title} onclick={() => { trackMenu = null; void pickAudio(o.value); }}>{o.label}</MenuItem>
@@ -396,18 +372,51 @@
   </Menu>
 {/if}
 
-{#snippet tracks()}
-  {#if showAudio || showSubs}
-    <div class="mp-tracks">
-      {#if showAudio}
-        <Select size="sm" class="mp-track" aria-label="Piste audio" title="Piste audio" value={audio} onchange={(v) => void pickAudio(v)} options={audioOptions} />
+{#snippet controls()}
+  <div class="mp-ctrl">
+    <input
+      class="mp-scrub"
+      type="range"
+      min="0"
+      max={Math.max(0, totalMs)}
+      step="1000"
+      value={currentMs}
+      oninput={(e) => seek(Number((e.currentTarget as HTMLInputElement).value))}
+      aria-label="Position"
+      aria-valuetext={playerTimecode(currentMs)}
+    />
+
+    <div class="mp-bar" role="toolbar" aria-label="Lecture">
+      {#if variant === "full"}
+        <Button size="sm" variant="ghost" aria-label="Reculer de 5 secondes" title="−5 s (←)" onclick={() => jump(-5000)}><ChevronsLeft class="ico" aria-hidden="true" /></Button>
       {/if}
-      {#if showSubs}
-        <Select size="sm" class="mp-track" aria-label="Sous-titre" title="Sous-titre" value={sub} onchange={pickSub} options={subOptions} />
-        {#if subLoading}<Loader size={12} stroke={2} color="var(--color-subtext)" speed={0.8} />{/if}
+      <Button size="sm" variant="ghost" aria-label={playing ? "Pause" : "Lecture"} title={variant === "full" ? (playing ? "Pause (Espace)" : "Lecture (Espace)") : playing ? "Pause" : "Lecture"} onclick={toggle}>
+        {#if playing}<Pause class="ico" aria-hidden="true" />{:else}<Play class="ico" aria-hidden="true" />{/if}
+      </Button>
+      {#if variant === "full"}
+        <Button size="sm" variant="ghost" aria-label="Avancer de 5 secondes" title="+5 s (→)" onclick={() => jump(5000)}><ChevronsRight class="ico" aria-hidden="true" /></Button>
+      {/if}
+      <span class="mp-time">{playerTimecode(currentMs)}<span class="mp-dur">{` / ${playerTimecode(totalMs)}`}</span></span>
+      <span class="mp-gap"></span>
+      {#if showAudio}
+          <Button size="sm" variant="ghost" aria-label="Piste audio" title="Piste audio : {audioOptions.find((o) => o.value === audio)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "audio"} onclick={(e) => openTrackMenu(e, "audio")}><AudioLines class="ico" aria-hidden="true" /></Button>
+        {/if}
+        {#if showSubs}
+          <Button size="sm" variant={sub === "none" ? "ghost" : "secondary"} aria-label="Sous-titre" title="Sous-titre : {subOptions.find((o) => o.value === sub)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "sub"} onclick={(e) => openTrackMenu(e, "sub")}>
+            {#if subLoading}<Loader size={14} stroke={2} color="var(--color-subtext)" speed={0.8} />{:else if sub === "none"}<CaptionsOff class="ico" aria-hidden="true" />{:else}<Captions class="ico" aria-hidden="true" />{/if}
+          </Button>
+        {/if}
+      {#if outPath}
+        <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={[{ id: "source", label: "Source" }, { id: "output", label: "Sortie" }]} />
+      {/if}
+      <VolumeControl overlay />
+      {#if variant === "mini"}
+        <Button size="sm" variant="ghost" aria-label="Agrandir le lecteur" title="Agrandir" onclick={expand}><Maximize2 class="ico" aria-hidden="true" /></Button>
+      {:else}
+        <Button size="sm" variant="ghost" aria-label="Réduire le lecteur" title="Réduire (Échap)" onclick={reduce}><Minimize2 class="ico" aria-hidden="true" /></Button>
       {/if}
     </div>
-  {/if}
+  </div>
 {/snippet}
 
 <style>
@@ -428,7 +437,7 @@
     gap: var(--sp-3); padding: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); text-align: center;
   }
   .mp-frame :global(.btn.mp-bigplay) { position: relative; z-index: 1; width: var(--ctl-h-lg); height: var(--ctl-h-lg); border-radius: 50%; padding: 0; }
-  .mp-corner { position: absolute; z-index: 1; right: var(--sp-3); bottom: var(--sp-3); display: inline-flex; }
+  .mp-corner { position: absolute; z-index: 1; display: inline-flex; }
   .mp-chip {
     position: absolute; z-index: 1; top: var(--sp-3); right: var(--sp-3); height: 18px; padding: 0 var(--sp-3);
     border-radius: var(--r-ctl); background: var(--scrim); font-size: var(--fs-2xs); line-height: 18px; color: var(--color-text); pointer-events: none;
@@ -445,19 +454,30 @@
   .mp-notice { margin: var(--sp-2) 0 0; font-size: var(--fs-2xs); color: var(--color-subtext); }
   .mp--full .mp-notice { margin: 0; padding: var(--sp-2) var(--sp-5); background: var(--color-layer-1); }
 
-  .mp-scrub { height: 16px; margin: var(--sp-3) 0 0; accent-color: var(--color-accent); }
-  .mp--full .mp-scrub { margin: 0; padding: var(--sp-2) var(--sp-5); height: auto; background: var(--bar-bg); border-top: 1px solid var(--color-border); box-sizing: border-box; width: 100%; }
+  .mp-scrub { display: block; width: 100%; height: 16px; margin: 0; accent-color: var(--color-accent); }
 
-  .mp-bar { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; margin-top: var(--sp-2); }
-  .mp--full .mp-bar { margin: 0; min-height: var(--bar-h); padding: var(--sp-2) var(--sp-5); background: var(--bar-bg); }
+  .mp-bar { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+
+  /* Commandes POSÉES SUR L'IMAGE (dégradé translucide en bas) : visibles à l'arrêt, au survol de l'image et au focus
+     clavier ; effacées pendant la lecture quand la souris quitte l'image. `--ctl-band` = hauteur réservée aux sous-titres. */
+  .mp--mini { --ctl-band: 44px; }
+  .mp--full { --ctl-band: 72px; }
+  .mp-ctrl {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    padding: var(--sp-6) var(--sp-2) var(--sp-1); background: var(--player-veil);
+    opacity: 0; transition: opacity calc(150ms * var(--motion-scale, 1));
+  }
+  .mp--full .mp-ctrl { padding: var(--sp-7) var(--sp-5) var(--sp-3); }
+  .mp-frame:hover .mp-ctrl, .mp-frame:focus-within .mp-ctrl, .mp-frame[data-paused] .mp-ctrl { opacity: 1; }
+  .mp-frame :global(.btn.mp-bigplay) { margin-bottom: var(--sp-6); }
+  .mp-corner { top: var(--sp-3); bottom: auto; left: var(--sp-3); right: auto; }
+  /* Sous-titre remonté au-dessus des commandes quand elles sont visibles. */
+  .mp-frame:hover .mp-subs, .mp-frame:focus-within .mp-subs, .mp-frame[data-paused] .mp-subs { bottom: calc(6cqh + var(--ctl-band)); }
+  .mp--full .mp-bar { margin-top: var(--sp-1); }
   .mp-time { margin-left: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .mp--full .mp-time { font-size: var(--fs-sm); }
   .mp-dur { color: var(--color-subtext); }
   .mp-gap { flex: 1 1 auto; }
 
-  .mp-tracks { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; margin-top: var(--sp-2); }
-  .mp-tracks :global(.mp-track) { flex: 1 1 0; min-width: 0; }
-  .mp--full .mp-tracks { flex: 0 1 36rem; margin: 0; }
-  .mp--full .mp-tracks :global(.mp-track) { flex: 1 1 0; max-width: 18rem; }
   .mp-frame :global(.btn.mp-bigplay) { background: var(--scrim); }
 </style>

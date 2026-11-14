@@ -54,6 +54,11 @@ export type ShortcutId =
   | "sub-play-pause"
   | "sub-back-5s"
   | "sub-forward-5s"
+  | "sub-volume-up"
+  | "sub-volume-down"
+  | "sub-mute"
+  | "sub-seek-start"
+  | "sub-seek-end"
   | "sub-offset-minus-100"
   | "sub-offset-plus-100"
   | "sub-offset-minus-1s"
@@ -127,6 +132,11 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "sub-play-pause",       group: SUBTITLE_MODAL_GROUP, description: "Lecture / pause de la vidéo",       binding: { key: " " } },
   { id: "sub-back-5s",          group: SUBTITLE_MODAL_GROUP, description: "Reculer de 5 s",                    binding: { key: "ArrowLeft" } },
   { id: "sub-forward-5s",       group: SUBTITLE_MODAL_GROUP, description: "Avancer de 5 s",                    binding: { key: "ArrowRight" } },
+  { id: "sub-volume-up",        group: SUBTITLE_MODAL_GROUP, description: "Monter le volume",                  binding: { shift: true, key: "ArrowUp" } },
+  { id: "sub-volume-down",      group: SUBTITLE_MODAL_GROUP, description: "Baisser le volume",                 binding: { shift: true, key: "ArrowDown" } },
+  { id: "sub-mute",             group: SUBTITLE_MODAL_GROUP, description: "Couper / rétablir le son",          binding: { key: "m" } },
+  { id: "sub-seek-start",       group: SUBTITLE_MODAL_GROUP, description: "Aller au début",                    binding: { key: "Home" } },
+  { id: "sub-seek-end",         group: SUBTITLE_MODAL_GROUP, description: "Aller à la fin",                    binding: { key: "End" } },
   { id: "sub-offset-minus-100", group: SUBTITLE_MODAL_GROUP, description: "Décalage −100 ms",                  binding: { shift: true, key: "ArrowLeft" } },
   { id: "sub-offset-plus-100",  group: SUBTITLE_MODAL_GROUP, description: "Décalage +100 ms",                  binding: { shift: true, key: "ArrowRight" } },
   { id: "sub-offset-minus-1s",  group: SUBTITLE_MODAL_GROUP, description: "Décalage −1 s",                     binding: { ctrl: true, key: "ArrowLeft" } },

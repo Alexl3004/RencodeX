@@ -14,7 +14,7 @@
   import { Button, Flyout, Select } from "#components/base";
   import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import SyncShortcuts from "./SyncShortcuts.svelte";
-  import { isEditableTarget } from "#lib/ui/focusZones";
+  import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { langName } from "#lib/stores/naming";
@@ -51,21 +51,20 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.defaultPrevented || isEditableTarget(e.target)) return;
-    const t = e.target as Node | null;
-    if (t && t !== document.body && !rootEl?.contains(t)) return;
-    if ((t as Element | null)?.closest?.('[data-surface="flyout"]')) return;
-    if (document.querySelector('[role="menu"], [aria-modal="true"], [data-surface="palette"], [data-surface="flyout"][data-state="open"]')) return;
+    if ((e.target as Element | null)?.closest?.('[data-surface="flyout"]')) return;
+    // Focus dans la vue, ou resté sur la liste / l'inspecteur : Échap ramène à la file (sauf menu, fenêtre… ouverts).
+    if (!viewKeyTarget(e.target, rootEl).owns) return;
     e.preventDefault();
     onclose();
   }
 
-  // Focus dans le calage à l'ouverture : les raccourcis (Espace, ±100 ms…) répondent sans clic préalable.
-  $effect(() => { rootEl?.querySelector<HTMLElement>(".sv-back")?.focus(); });
+  // Focus sur la vue à l'ouverture (pas sur un bouton : Espace y cliquerait) : les raccourcis répondent sans clic préalable.
+  $effect(() => { rootEl?.focus({ preventScroll: true }); });
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<section class="sv {cls}" aria-label="{title} — {file.filename}" bind:this={rootEl}>
+<section class="sv {cls}" aria-label="{title} — {file.filename}" tabindex="-1" bind:this={rootEl}>
   <header class="sv-head">
     <Button variant="ghost" size="sm" class="sv-back" title="Revenir à la file d'attente (Échap) ; le calage est conservé" onclick={onclose}>
       <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
@@ -102,7 +101,7 @@
 </section>
 
 <style>
-  .sv { container: sync / inline-size; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
+  .sv { outline: none; container: sync / inline-size; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
   .sv-head {
     flex: none; display: flex; align-items: center; gap: var(--sp-4); min-width: 0;
     height: var(--bar-h); padding: 0 var(--sp-5) 0 var(--sp-4);
