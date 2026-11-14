@@ -1,6 +1,15 @@
+<!--
+  AudioTab — Encodage › Règles audio (direction « Règles + effet ») :
+    · en-tête : le profil audio (liste) et ses actions (⋯ : enregistrer, renommer, supprimer) ;
+    · à gauche, une ligne par codec source, UN choix (Copier / → AAC / → AC3 / → OPUS), codecs des fichiers en tête,
+      débit de réencodage une seule fois ;
+    · à droite, l'effet sur les fichiers prêts : pistes gardées et ce qui leur arrive ; cliquer un codec met ses pistes
+      en évidence. Logique inchangée : mêmes appels à l'encodeur (règles, débit, profils).
+-->
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingColumn, SettingGroup, SettingPage } from "#components/base";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Segmented, Select } from "#components/base";
   import AudioCodecTable from "./AudioCodecTable.svelte";
+  import AudioEffect, { audioEffectRows } from "./AudioEffect.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { AudioCodec } from "#lib/stores/types";
@@ -15,7 +24,7 @@
     type CodecSrc,
     type RuleAction,
   } from "#lib/stores/encoding/audioCodecTable";
-  import { Check, Pencil, Plus, X } from "@lucide/svelte";
+  import { Ellipsis } from "@lucide/svelte";
 
   let audioCodecRules = $derived(encoder.audioCodecRules);
   let audioBitrate = $derived(encoder.audioBitrate);
@@ -23,210 +32,162 @@
 
   const BITRATES = [128, 192, 256, 320].map((id) => ({ id, label: `${id}` }));
 
-  /* ── Codecs réellement présents dans la liste de fichiers ───────────────── */
-
-  let presentSrcCodecs = $derived(
-    new Set(
-      encoder.files
-        .flatMap(
-          (f: { streams: { codec_type: string; codec_name: string }[] }) =>
-            f.streams,
-        )
-        .filter((s: { codec_type: string }) => s.codec_type === "audio")
-        .map((s: { codec_name: string }) => s.codec_name.toLowerCase()),
-    ),
-  );
-  let presentList = $derived<CodecSrc[]>(
-    KNOWN_CODECS.filter((c) => presentSrcCodecs.has(c.id)),
-  );
-  let otherList = $derived<CodecSrc[]>([
-    ...KNOWN_CODECS.filter((c) => !presentSrcCodecs.has(c.id)),
-    DEFAULT_SRC,
-  ]);
-
-  // Tous les codecs, toujours : ceux présents dans les fichiers en tête (marqués d'un point).
-  let tableSources = $derived<CodecSrc[]>([...presentList, ...otherList]);
-  let presentIds = $derived(new Set(presentList.map((c) => c.id)));
+  /* ── Effet sur les fichiers, et nombre de pistes gardées par codec ──────── */
+  let effect = $derived(audioEffectRows());
+  let counts = $derived.by(() => {
+    const m = new Map<string, number>();
+    for (const f of effect) for (const t of f.tracks) m.set(t.srcId, (m.get(t.srcId) ?? 0) + 1);
+    return m;
+  });
+  /** Tous les codecs, ceux de vos fichiers en tête (par nombre de pistes), « Autres codecs » en dernier sinon. */
+  let tableSources = $derived.by<CodecSrc[]>(() => {
+    const all = [...KNOWN_CODECS, DEFAULT_SRC];
+    const present = all.filter((c) => counts.has(c.id)).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
+    return [...present, ...all.filter((c) => !counts.has(c.id))];
+  });
+  let selected = $state<string | null>(null);
 
   /* ── Règles (logique inchangée : voir audioCodecTable.ts) ───────────────── */
-
   const rule = (srcId: string) => getRule(audioCodecRules, srcId);
   const setAction = (srcId: string, action: RuleAction) =>
     encoder.setAudioCodecRule(srcId, applyAction(rule(srcId), action));
   const setTarget = (srcId: string, targetCodec: AudioCodec) =>
     encoder.setAudioCodecRule(srcId, applyTarget(rule(srcId), targetCodec));
-
-  // Résumé : porte sur les codecs présents (ou sur tous si aucun fichier n'est chargé).
-  let summarySrcs = $derived<CodecSrc[]>(
-    presentList.length > 0 ? presentList : [...KNOWN_CODECS, DEFAULT_SRC],
-  );
-  let copyCount = $derived(
-    summarySrcs.filter((s) => rule(s.id).action === "copy").length,
-  );
-  let reencodeCount = $derived(summarySrcs.length - copyCount);
   let anyReencode = $derived(hasReencodeRule(audioCodecRules));
 
-  /* ── Préréglages audio ──────────────────────────────────────────────────── */
-
+  /* ── Profils audio ──────────────────────────────────────────────────────── */
   let allAudioPresets = $derived(encoder.allAudioPresets());
+  let activeId = $derived(findActiveAudioPresetId(allAudioPresets, audioCodecRules));
+  let active = $derived(allAudioPresets.find((p) => p.id === activeId) ?? null);
+  const CUSTOM = "__custom__";
+  let profileOptions = $derived([
+    ...(activeId === null ? [{ value: CUSTOM, label: "Réglages modifiés", disabled: true }] : []),
+    ...allAudioPresets.map((p) => ({ value: p.id, label: p.builtin ? p.label : `${p.label} (perso)` })),
+  ]);
 
-  let activeAudioPresetId = $derived(findActiveAudioPresetId(allAudioPresets, audioCodecRules));
-
-  let showSaveInput = $state(false);
-  let newPresetLabel = $state("");
-  let editingId = $state<string | null>(null);
-  let editingLabel = $state("");
-
-  function confirmSave() {
-    const label = newPresetLabel.trim();
-    if (label) encoder.saveAudioPreset(label);
-    showSaveInput = false;
-    newPresetLabel = "";
+  let menu = $state<{ x: number; y: number } | null>(null);
+  function openMenu(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menu = menu ? null : { x: r.right, y: r.bottom + 4 };
   }
-  /** Résumé d'un profil sur les mêmes codecs que le tableau (présents dans les fichiers, sinon tous). */
-  function profileSummary(rules: typeof audioCodecRules): string {
-    const copy = summarySrcs.filter((s) => getRule(rules, s.id).action === "copy").length;
-    const re = summarySrcs.length - copy;
-    return `${copy} conservé${copy > 1 ? "s" : ""} · ${re} réencodé${re > 1 ? "s" : ""}`;
+  /** Saisie d'un nom dans l'en-tête : nouveau profil, ou nouveau nom du profil actif. */
+  let naming = $state<"save" | "rename" | null>(null);
+  let nameInput = $state("");
+  function startNaming(kind: "save" | "rename") {
+    menu = null;
+    naming = kind;
+    nameInput = kind === "rename" && active ? active.label : "";
   }
-  function removeProfile(id: string, label: string) {
-    const undo = encoder.deleteAudioPreset(id);
-    if (undo) showUndo(`Profil « ${label} » supprimé`, undo);
+  function confirmName() {
+    const label = nameInput.trim();
+    if (label && naming === "save") encoder.saveAudioPreset(label);
+    if (label && naming === "rename" && active && !active.builtin) encoder.renameAudioPreset(active.id, label);
+    naming = null;
+    nameInput = "";
   }
-  function confirmRename() {
-    if (editingId && editingLabel.trim())
-      encoder.renameAudioPreset(editingId, editingLabel.trim());
-    editingId = null;
-    editingLabel = "";
+  function removeActive() {
+    menu = null;
+    if (!active || active.builtin) return;
+    const undo = encoder.deleteAudioPreset(active.id);
+    if (undo) showUndo(`Profil « ${active.label} » supprimé`, undo);
   }
 </script>
 
-<!-- Sans défilement : les profils audio en liste à gauche (nom, résumé, actions), les règles par codec à droite sur
-     toute la hauteur, avec le débit de réencodage dans leur barre. -->
-<SettingPage
-  title="Audio"
-  description="Pour chaque codec source : conserver la piste telle quelle, ou la réencoder."
-  fit
-  cols={3}
->
-  <SettingColumn>
-    <SettingGroup fill title="Profils audio" description="Un clic applique le profil aux règles ci-contre.">
-      {#snippet toolbar()}
-        {#if showSaveInput}
-          <div class="psave">
-            <Field size="sm" class="prow-edit"
-              placeholder="Nom du profil…"
-              bind:value={newPresetLabel}
-              aria-label="Nom du profil"
-              onkeydown={(e) => {
-                if (e.key === "Enter") confirmSave();
-                if (e.key === "Escape") { showSaveInput = false; newPresetLabel = ""; }
-              }}
-            />
-            <Button variant="primary" size="sm" disabled={!newPresetLabel.trim()} onclick={confirmSave}>Enregistrer</Button>
-            <Button variant="ghost" size="sm" onclick={() => { showSaveInput = false; newPresetLabel = ""; }}>Annuler</Button>
-          </div>
-        {:else}
-          <Button variant="secondary" size="sm" onclick={() => { newPresetLabel = ""; showSaveInput = true; }}><Plus class="ico" aria-hidden="true" />Enregistrer les réglages actuels</Button>
-        {/if}
-      {/snippet}
-      <ul class="profiles" aria-label="Profils audio">
-        {#if activeAudioPresetId === null}
-          <li class="prof prof--on prof--custom">
-            <span class="prof-main prof-main--static">
-              <span class="prof-check" aria-hidden="true"><Check class="ico-sm" /></span>
-              <span class="prof-text"><span class="prof-name">Personnalisé</span><span class="prof-sum">{copyCount} conservé{copyCount > 1 ? "s" : ""} · {reencodeCount} réencodé{reencodeCount > 1 ? "s" : ""} · non enregistré</span></span>
-            </span>
-          </li>
-        {/if}
-        {#each allAudioPresets as p (p.id)}
-          {@const on = activeAudioPresetId === p.id}
-          <li class="prof" class:prof--on={on}>
-            {#if editingId === p.id}
-              <Field size="sm" class="prow-edit prof-edit"
-                bind:value={editingLabel}
-                aria-label="Nouveau nom"
-                onkeydown={(e) => {
-                  if (e.key === "Enter") confirmRename();
-                  if (e.key === "Escape") editingId = null;
-                }}
-                onblur={confirmRename}
-              />
-            {:else}
-              <Button variant="ghost" class="prof-main" aria-pressed={on} title={p.builtin ? "Profil intégré" : "Profil personnalisé"} onclick={() => encoder.applyAudioPreset(p.id)}>
-                <span class="prof-check" aria-hidden="true">{#if on}<Check class="ico-sm" />{/if}</span>
-                <span class="prof-text">
-                  <span class="prof-name">{p.label}{#if p.builtin}<span class="prof-tag">intégré</span>{/if}</span>
-                  <span class="prof-sum">{profileSummary(p.rules)}</span>
-                </span>
-              </Button>
-              {#if !p.builtin}
-                <span class="prof-acts">
-                  <Button variant="ghost" size="sm" aria-label="Renommer {p.label}" title="Renommer" onclick={() => { editingId = p.id; editingLabel = p.label; }}><Pencil class="ico-sm" /></Button>
-                  <Button variant="ghost" size="sm" class="btn-del" aria-label="Supprimer {p.label}" title="Supprimer" onclick={() => removeProfile(p.id, p.label)}><X class="ico-sm" /></Button>
-                </span>
-              {/if}
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </SettingGroup>
-  </SettingColumn>
-
-  <SettingColumn span={2}>
-    <SettingGroup
-      fill
-      title="Règles par codec source"
-      description="{copyCount} conservé{copyCount > 1 ? 's' : ''} · {reencodeCount} réencodé{reencodeCount > 1 ? 's' : ''}{presentList.length > 0 ? ' parmi les codecs de vos fichiers' : ''}"
-    >
-      {#snippet toolbar()}
-        <div class="bitrate" class:bitrate--off={!anyReencode}>
-          <span class="bitrate-label">Débit de réencodage <span class="bitrate-unit">kbps</span></span>
-          <Segmented compact options={BITRATES} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} label="Débit audio" disabled={!anyReencode} />
-          {#if !anyReencode}<span class="bitrate-hint">Aucun codec réencodé</span>{/if}
-        </div>
-      {/snippet}
-      <AudioCodecTable
-        sources={tableSources}
-        present={presentIds}
-        rules={audioCodecRules}
-        {container}
-        bitrate={audioBitrate}
-        onaction={setAction}
-        ontarget={setTarget}
-      />
-    </SettingGroup>
-    {#if container === "mp4"}
-      <Note>OPUS n'est pas disponible en MP4 : il n'est proposé qu'avec MKV.</Note>
+<div class="au">
+  <header class="au-head">
+    <div class="au-title">
+      <h2>Règles par codec source</h2>
+      <p>
+        {#if active}Profil <strong>{active.label}</strong>{active.builtin ? "" : " (perso)"} · pour chaque codec, copier la piste telle quelle ou la réencoder.
+        {:else}Réglages modifiés : ces règles ne correspondent à aucun profil. Enregistrez-les pour les retrouver.{/if}
+      </p>
+    </div>
+    {#if naming}
+      <div class="au-name">
+        <Field size="sm" class="w-48"
+          placeholder={naming === "save" ? "Nom du profil…" : "Nouveau nom…"}
+          bind:value={nameInput}
+          aria-label={naming === "save" ? "Nom du nouveau profil" : "Nouveau nom du profil"}
+          onkeydown={(e) => {
+            if (e.key === "Enter") confirmName();
+            if (e.key === "Escape") naming = null;
+          }}
+        />
+        <Button variant="primary" size="sm" disabled={!nameInput.trim()} onclick={confirmName}>{naming === "save" ? "Enregistrer" : "Renommer"}</Button>
+        <Button variant="ghost" size="sm" onclick={() => (naming = null)}>Annuler</Button>
+      </div>
+    {:else}
+      <Select size="sm" class="w-48" value={activeId ?? CUSTOM} options={profileOptions}
+        onchange={(id) => { if (id !== CUSTOM) encoder.applyAudioPreset(id); }} aria-label="Profil audio" />
+      <Button variant="ghost" size="sm" aria-label="Actions du profil" title="Actions du profil" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>
+        <Ellipsis class="ico" />
+      </Button>
     {/if}
-  </SettingColumn>
-</SettingPage>
+  </header>
+
+  <div class="au-body">
+    <section class="au-rules" aria-label="Règles par codec source">
+      <div class="au-rules-head">
+        <span class="section-title">Codec source · que faire de ses pistes</span>
+        <span class="au-bitrate" class:au-bitrate--off={!anyReencode}>
+          <span>Débit de réencodage</span>
+          <Segmented compact options={BITRATES} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} label="Débit de réencodage (kbps)" disabled={!anyReencode} />
+          <span class="au-unit">{anyReencode ? "kbps" : "aucun codec réencodé"}</span>
+        </span>
+      </div>
+      <div class="au-scroll">
+        <AudioCodecTable
+          sources={tableSources}
+          {counts}
+          rules={audioCodecRules}
+          {container}
+          {selected}
+          onselect={(id) => (selected = id)}
+          onaction={setAction}
+          ontarget={setTarget}
+        />
+      </div>
+      <p class="au-foot">
+        Le point signale un codec présent dans vos fichiers. « Autres codecs » couvre tout codec absent de la liste.
+        {#if container === "mp4"}OPUS n'est pas disponible en MP4 : il n'est proposé qu'avec MKV.{/if}
+      </p>
+    </section>
+
+    <aside class="au-fx">
+      <AudioEffect files={effect} {selected} />
+    </aside>
+  </div>
+</div>
+
+{#if menu}
+  <Menu x={menu.x} y={menu.y} label="Actions du profil audio" onclose={() => (menu = null)}>
+    <MenuItem onclick={() => startNaming("save")}>Enregistrer les règles comme profil…</MenuItem>
+    {#if active && !active.builtin}
+      <MenuSeparator />
+      <MenuItem onclick={() => startNaming("rename")}>Renommer « {active.label} »…</MenuItem>
+      <MenuItem danger onclick={removeActive}>Supprimer « {active.label} »</MenuItem>
+    {/if}
+  </Menu>
+{/if}
 
 <style>
-  /* Profils : liste verticale, une ligne par profil (coche, nom, résumé ; actions pour les profils perso). */
-  .profiles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .prof { display: flex; align-items: center; gap: var(--sp-2); border-bottom: 1px solid var(--row-line); }
-  .prof :global(.btn.prof-main), .prof-main--static {
-    flex: 1 1 auto; min-width: 0; height: auto; display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--sp-3);
-    padding: var(--sp-4) var(--sp-3); text-align: left; font-weight: 400; white-space: normal;
-  }
-  .prof--on { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
-  .prof-check { flex: none; display: inline-flex; width: 16px; padding-top: 2px; color: var(--color-accent); }
-  .prof-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .prof-name { display: inline-flex; align-items: baseline; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-text); }
-  .prof-tag { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .prof-sum { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .prof--custom .prof-name { font-style: italic; }
-  .prof-acts { flex: none; display: inline-flex; padding-right: var(--sp-2); }
-  .prof :global(.prof-edit) { flex: 1 1 auto; margin: var(--sp-3); }
-  .psave { display: flex; align-items: center; gap: var(--sp-3); width: 100%; }
-  .psave :global(.prow-edit) { flex: 1 1 auto; }
-  :global(.prow-edit) { min-width: 9rem; }
+  .au { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  .au-head { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-7); border-bottom: 1px solid var(--color-border); }
+  .au-head :global(.btn) { gap: var(--sp-2); }
+  .au-title { flex: 1 1 auto; min-width: 0; }
+  .au-title h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .au-title p { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .au-title strong { font-weight: 600; color: var(--color-text); }
+  .au-name { display: flex; align-items: center; gap: var(--sp-3); }
 
-  .bitrate { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); min-height: 32px; }
-  .bitrate-hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .bitrate-label { font-size: var(--fs-sm); color: var(--color-text); }
-  .bitrate-unit { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .bitrate--off .bitrate-label { color: var(--color-subtext2); }
+  .au-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(calc(var(--ctl-h-md) * 12), 2fr); }
+  .au-rules { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-7); }
+  .au-rules-head { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--color-border); }
+  .au-bitrate { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-text); }
+  .au-bitrate--off { color: var(--color-subtext2); }
+  .au-unit { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .au-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .au-foot { flex: none; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
 
+  .au-fx { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--sp-5) var(--sp-6); border-left: 1px solid var(--color-border); background: var(--color-layer-1); }
 </style>

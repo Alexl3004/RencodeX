@@ -50,8 +50,10 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles · par priorité", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
-  { window: "encoding-audio", label: "Préréglages audio",       section: "Règles audio", anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },
-  { window: "encoding-audio", label: "Débit de réencodage",     section: "Règles audio", keywords: "bitrate kbps canaux" },
+  { window: "encoding-audio", label: "Profils audio",           section: "Règles audio", anchor: "Règles par codec source", keywords: "profil préréglages audio intelligent tout copier tout réencoder enregistrer renommer supprimer" },
+  { window: "encoding-audio", label: "Règles par codec source",  section: "Règles audio", anchor: "Codec source", keywords: "codec aac ac3 eac3 dts truehd flac opus copie réencoder piste" },
+  { window: "encoding-audio", label: "Débit de réencodage",     section: "Règles audio", anchor: "Débit de réencodage", keywords: "bitrate kbps canaux" },
+  { window: "encoding-audio", label: "Effet sur vos fichiers (pistes audio)", section: "Règles audio", anchor: "Effet sur vos fichiers", keywords: "pistes audio fichiers copiée réencodée aperçu langues" },
 
   // ── Profil › Préréglages › Conteneur (ex-onglet Conteneur) ─────────────
   { window: "encoding-preset-editor", editor: true, label: "Conteneur de sortie", section: PC, anchor: "Format de sortie", keywords: "conteneur onglet conteneur mkv mp4 matroska mpeg-4 format mémoriser" },
