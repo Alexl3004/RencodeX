@@ -1,28 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { BAR_MENUS, QUICK_SUBMENUS, quickMenuRows } from "#lib/stores/app/quickMenus";
 
+const subs = (id: Parameters<typeof quickMenuRows>[0]) =>
+  quickMenuRows(id).flatMap((r) => (r.kind === "submenu" ? [r.sub] : []));
+
 describe("barre de menus réduite", () => {
-  it("barre de menus réduite", () => {
-    // ne garde que Fichier, Encodage et Paramètres
-    {
-      expect(BAR_MENUS.map((m) => m.id)).toEqual(["file", "encoding", "settings"]);
-      expect(quickMenuRows("file")).toEqual([]);
-    }
-    // place « Dossier de sortie ▸ » sous Encodage, avec la section qu'il ouvre
-    {
-      const rows = quickMenuRows("encoding");
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ kind: "submenu", sub: "output" });
-      expect(rows[0].entry.windowId).toBe("settings-paths");
-    }
-    // garde tous les réglages rapides de Paramètres, dans l'ordre choisi
-    {
-      expect(quickMenuRows("settings").map((r) => (r.kind === "submenu" ? r.sub : null))).toEqual(QUICK_SUBMENUS.settings);
-    }
-    // n'a aucune ligne pour un menu retiré
-    {
-      expect(quickMenuRows("renaming")).toEqual([]);
-      expect(quickMenuRows("help")).toEqual([]);
-    }
+  it("affiche Fichier, Encodage, Nommage, Paramètres et Aide (pas Statistiques)", () => {
+    expect(BAR_MENUS.map((m) => m.id)).toEqual(["file", "encoding", "renaming", "settings", "help"]);
+    expect(quickMenuRows("stats")).toEqual([]);
+    expect(quickMenuRows("file")).toEqual([]);
+  });
+
+  it("place Règles audio, Vérification puis Dossier de sortie sous Encodage", () => {
+    const rows = quickMenuRows("encoding");
+    expect(subs("encoding")).toEqual(["encoding-audio", "encoding-verify", "output"]);
+    expect(rows[2].entry.windowId).toBe("settings-paths");
+  });
+
+  it("garde les réglages rapides de Nommage et de Paramètres, dans l'ordre choisi", () => {
+    expect(subs("renaming")).toEqual(QUICK_SUBMENUS.renaming);
+    expect(subs("settings")).toEqual(QUICK_SUBMENUS.settings);
+  });
+
+  it("Aide : À propos ▸, puis un trait et les entrées simples", () => {
+    const rows = quickMenuRows("help");
+    expect(rows[0]).toMatchObject({ kind: "submenu", sub: "about" });
+    const entries = rows.slice(1);
+    expect(entries.map((r) => [r.kind, r.entry.windowId, r.entry.label])).toEqual([
+      ["entry", "help-tour", "Visite guidée"],
+      ["entry", "settings-shortcuts", "Raccourcis clavier"],
+      ["entry", "help-changelog", "Journal des modifications"],
+    ]);
+    expect(entries[0].entry.separatorBefore).toBe(true);
+    expect(entries[1].entry.separatorBefore).toBeUndefined();
   });
 });

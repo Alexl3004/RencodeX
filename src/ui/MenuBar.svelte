@@ -60,6 +60,7 @@
   import { detectMediaKind, isAnimeFile } from "#lib/stores/naming";
   import type { AppFile, CodecFormat, MediaKind, ProviderCase, QualityMetric, ResolutionCase, SeasonEpisodeFormat, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
+  import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
   import {
@@ -522,6 +523,7 @@
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
   const flyLabelOf = (name: string | null): string =>
     name === "auto-assign" ? AUTO_ASSIGN_LABEL
+      : name === "recent-folders" ? RECENT_FOLDERS_LABEL
       : name !== null && name in INLINE_SUBMENU_LABELS ? INLINE_SUBMENU_LABELS[name as InlineSubmenuId]
       : PRESETS_SUBMENU_LABEL;
 
@@ -606,6 +608,14 @@
 
   // ── Fichier : ouvrir des fichiers / un dossier, même évènement que le clavier (ShortcutManager) : mêmes gardes ──
   const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
+
+  // ── Fichier › Dossiers récents ▸ : mêmes dossiers que l'état vide de la file ; un clic rescanne le dossier
+  //    (évènement `app:scan-folder`, même chemin que « Ouvrir un dossier… », voir ShortcutManager). ──
+  const RECENT_FOLDERS_LABEL = "Dossiers récents";
+  function rescanFolder(path: string) {
+    void hide(false);
+    window.dispatchEvent(new CustomEvent("app:scan-folder", { detail: path }));
+  }
 
   // ── Dossier de sortie ▸ (Encodage) ──
   const dirName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
@@ -820,6 +830,9 @@
       {#if openMenu.id === "file"}
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ouvrir des fichiers…</MenuItem>
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ouvrir un dossier…</MenuItem>
+        {#if recentFolders.list.length > 0}
+          <MenuItem sub="recent-folders" expanded={sub === "recent-folders"} value={String(recentFolders.list.length)} onclick={() => (sub = "recent-folders")}>{RECENT_FOLDERS_LABEL}</MenuItem>
+        {/if}
       {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
@@ -851,7 +864,17 @@
       {/each}
 
       {#snippet fly()}
-        {#if sub === "output"}
+        {#if sub === "recent-folders"}
+          {#each recentFolders.list as f (f.path)}
+            <MenuItem disabled={encoder.encoding} title={f.path} value="{f.count} fichier{f.count > 1 ? 's' : ''}" onclick={() => rescanFolder(f.path)}>
+              <span class="preset-label">{shortPath(f.path)}</span>
+            </MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem onclick={() => { for (const f of [...recentFolders.list]) recentFolders.forget(f.path); void hide(true); }}>
+            <span class="preset-label">Vider la liste</span>
+          </MenuItem>
+        {:else if sub === "output"}
           {#each outputChoices as dir (dir)}
             <MenuItem checked={dir === encoder.outputDir} disabled={encoder.encoding} title={dir} onclick={() => { void hide(false); setOutputDir(dir); }}>
               <span class="preset-label">{shortPath(dir)}</span>
