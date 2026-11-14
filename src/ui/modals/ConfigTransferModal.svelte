@@ -69,7 +69,7 @@
   .headline { margin: 0; font-size: var(--fs-sm); color: var(--color-text); font-weight: 600; }
   .bulk { display: flex; gap: var(--sp-1); flex-shrink: 0; }
   /* Éléments à transférer : liste groupée (couche 2), filets entre les lignes. */
-  .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  .rows { list-style: none; padding: 0; display: flex; flex-direction: column; margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); }
   .row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); }
   .rows li + li { border-top: 1px solid var(--row-line); }
   .row--off .label, .row--off .summary, .row--off .hint { color: var(--color-subtext2); }

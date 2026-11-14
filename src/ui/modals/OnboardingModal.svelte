@@ -318,7 +318,8 @@
   /* « Recommandé » : mention en texte, pas une pastille teintée. */
   .reco { margin-left: var(--sp-3); font-style: normal; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
 
-  .body { flex: 1; padding: var(--sp-6) var(--sp-7) var(--sp-7); display: flex; flex-direction: column; gap: var(--sp-6); overflow-y: auto; min-height: 220px; }
+  /* --bleed = marge latérale du corps : les listes s'étendent bord à bord. */
+  .body { --bleed: var(--sp-7); flex: 1; padding: var(--sp-6) var(--bleed) var(--sp-7); display: flex; flex-direction: column; gap: var(--sp-6); overflow-y: auto; min-height: 220px; }
   .lead { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .sub  { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
 
@@ -332,23 +333,26 @@
 
   .group { display: flex; flex-direction: column; gap: var(--sp-3); }
 
-  /* Candidat FFmpeg / dossier choisi : une ligne sur la couche 2, sans bordure. */
-  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-ctl); background: var(--color-layer-2); }
+  /* Candidat FFmpeg / dossier choisi : ligne bord à bord entre filets, sans fond. */
+  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); margin: 0 calc(-1 * var(--bleed)); padding: var(--sp-4) var(--bleed); border-block: 1px solid var(--color-border); }
+  .cand + .cand { border-top-color: var(--row-line); margin-top: -1px; }
   .cand-info { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  /* Choix : grands boutons de la liste (icône, titre, explication). Le choix recommandé n'a pas de couleur à part : la mention suffit. */
-  .choices { display: flex; flex-direction: column; gap: var(--sp-3); }
+  /* Choix : lignes bord à bord séparées par des filets (icône, titre, explication) ; ni carte ni contour. */
+  .choices { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--bleed)); border-block: 1px solid var(--color-border); }
+  .choices > :global(* + *) { border-top: 1px solid var(--row-line) !important; }
+  /* Le choix recommandé n'a pas de couleur à part : la mention suffit. */
   .choices :global(.btn.choice), .choices label.choice {
     display: flex; gap: var(--sp-5); align-items: flex-start; justify-content: flex-start; min-height: 0;
-    padding: var(--sp-5) var(--sp-6); text-align: left; font-weight: 400;
-    border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-2); color: var(--color-text);
+    padding: var(--sp-5) var(--bleed); text-align: left; font-weight: 400;
+    border: none; border-radius: 0; background-color: transparent; color: var(--color-text);
   }
-  .choices :global(.btn.choice > svg) { margin-top: 2px; color: var(--color-subtext); }
+  .choices :global(.btn.choice > svg) { margin-top: var(--sp-1); color: var(--color-subtext); }
   .choices label.choice:hover { background-image: linear-gradient(var(--hover-veil), var(--hover-veil)); }
-  /* Préréglage choisi : contour d'accent (la sélection), sans fond teinté. */
-  .choice--sel { border-color: var(--color-accent) !important; }
+  /* Préréglage choisi : couche de sélection des listes (le bouton radio porte l'accent). */
+  .choices label.choice--sel { background-color: var(--row-selected); }
   .choice input[type="radio"] { margin-top: 3px; accent-color: var(--color-accent); }
   .choices :global(.choice span) { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .choices :global(.choice strong) { font-size: var(--fs-sm); font-weight: 600; }
@@ -376,9 +380,10 @@
   /* Langues : liste ordonnée (rang, nom, boutons-icônes) puis langues à ajouter. */
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-6); }
   .col { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-  .langs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  /* Deux colonnes côte à côte : pas de débord, des filets seulement. */
+  .langs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-block: 1px solid var(--color-border); }
   .langs:empty { display: none; }
-  .lang { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); font-size: var(--fs-sm); }
+  .lang { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) 0; font-size: var(--fs-sm); }
   .lang + .lang { border-top: 1px solid var(--row-line); }
   .rank { width: 16px; flex-shrink: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: center; color: var(--color-subtext); }
   .lang-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
@@ -397,8 +402,8 @@
   .sw-label { font-size: var(--fs-xs); color: var(--color-text); text-align: center; }
 
   /* Résumé final : liste groupée ; l'icône seule porte l'état. */
-  .recap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
-  .recap-row { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .recap { list-style: none; margin: 0 calc(-1 * var(--bleed)); padding: 0; display: flex; flex-direction: column; border-block: 1px solid var(--color-border); }
+  .recap-row { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--bleed); font-size: var(--fs-sm); color: var(--color-subtext); }
   .recap-row + .recap-row { border-top: 1px solid var(--row-line); }
   .recap-row--ok > :global(svg) { color: var(--color-success); }
   .recap-row--warn > :global(svg) { color: var(--color-danger); }

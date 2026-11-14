@@ -256,8 +256,8 @@
   .tile-v--neg { color: var(--color-warning); }
   .tile-s { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Groupes de fichiers : une liste groupée (couche 2), titre de section, filets ; pas de fond teinté par ligne. */
-  .group { border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  /* Groupes de fichiers : bord à bord de la fenêtre, titre de section et filets ; pas de carte ni de fond teinté. */
+  .group { margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); }
   .group-title { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .group-n { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .rows { list-style: none; margin: 0; padding: 0; }

@@ -275,7 +275,8 @@
 >
   <div class="modal-titlebar">
     <div class="modal-titlebar-left">
-      {#if Icon}
+      <!-- Icône seulement pour un ton d'alerte : sur une fenêtre ordinaire, le titre suffit. -->
+      {#if Icon && tone !== "default"}
         <span
           class="modal-icon"
           class:modal-icon--success={tone === "success"}
@@ -346,7 +347,7 @@
   .modal-titlebar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-4);
     height: var(--modal-titlebar-h);
     padding: 0 var(--sp-2) 0 var(--sp-5);
     flex-shrink: 0;
@@ -359,7 +360,7 @@
   .modal-titlebar-left {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-4);
     min-width: 0;
     flex: 1;
   }

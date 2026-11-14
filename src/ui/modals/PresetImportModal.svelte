@@ -89,20 +89,25 @@
   .ok { margin: var(--sp-5) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   /* Alerte : texte de couleur d'alerte, sans cadre ni fond teinté. */
   .warn { display: flex; gap: var(--sp-3); align-items: flex-start; margin: var(--sp-5) 0 var(--sp-4); font-size: var(--fs-xs); line-height: 1.4; color: var(--color-warning); }
-  /* Choix : liste groupée ; le choix retenu porte un contour d'accent (la sélection). */
-  .choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-radius: var(--r-ctl); background: var(--color-layer-2); border: 1px solid transparent; }
-  .row--on { border-color: var(--color-accent); }
+  /* Choix : lignes bord à bord séparées par des filets ; le bouton radio porte la sélection, la ligne retenue se détache
+     par la couche de sélection des listes. */
+  .choices { list-style: none; padding: 0; margin: 0 calc(-1 * var(--sp-5)); display: flex; flex-direction: column; border-block: 1px solid var(--color-border); }
+  .choices li + li { border-top: 1px solid var(--row-line); }
+  .row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); }
+  .row:hover { background: var(--hover-veil); }
+  .row--on { background: var(--row-selected); }
   .row--na .label, .row--na .result { color: var(--color-subtext2); }
   .row input { margin-top: 3px; accent-color: var(--color-accent); flex-shrink: 0; }
   .body { display: flex; flex-direction: column; min-width: 0; }
   .label { font-size: var(--fs-sm); color: var(--color-text); }
   .result { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
   .diff-head { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .table-wrap { max-height: 170px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  .table-wrap { max-height: 170px; overflow: auto; margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); }
   .diff { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
   .diff th, .diff td { padding: var(--sp-2) var(--sp-4); text-align: left; border-top: 1px solid var(--row-line); overflow-wrap: anywhere; vertical-align: top; }
   .diff thead th { position: sticky; top: 0; border-top: none; background: var(--head-bg); color: var(--color-subtext); font-weight: 400; }
+  .diff th:first-child, .diff td:first-child { padding-left: var(--sp-5); }
+  .diff th:last-child, .diff td:last-child { padding-right: var(--sp-5); }
   .diff tbody tr:first-child th, .diff tbody tr:first-child td { border-top: none; }
   .diff tbody th { width: 28%; font-weight: 400; color: var(--color-subtext); }
   .diff td { color: var(--color-text); }

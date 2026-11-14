@@ -392,6 +392,16 @@ a[href] { cursor: pointer; }
    le texte en accent (diff des pistes, timecodes de chapitre, astuces) mélange l'accent à 50 % de texte clair. */
 .text-accent-ink { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); }
 
+/* Bloc de texte brut (sortie d'erreur, commande, aperçu de fichier) : UNE recette pour toutes les fenêtres. Couche 1
+   en creux sous le corps, filet fin, rayon de contrôle, police mono sélectionnable. Le retour à la ligne et la hauteur
+   restent au composant. */
+.mono-block {
+  margin: 0; padding: var(--sp-4) var(--sp-5); box-sizing: border-box;
+  font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.55; color: var(--color-text);
+  background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
+  user-select: text; cursor: text; overflow: auto;
+}
+
 /* ── Mono utility ─────────────────────────────────────────────────── */
 .font-mono, input.mono { font-family: var(--font-mono), monospace; }
 

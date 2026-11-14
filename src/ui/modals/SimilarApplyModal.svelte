@@ -243,7 +243,7 @@
   .list-head { display: flex; align-items: center; justify-content: space-between; }
   .list-tools { display: inline-flex; align-items: center; gap: var(--sp-1); }
 
-  .files { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); min-height: 60px; overflow: auto; flex: 1; }
+  .files { list-style: none; padding: 0; margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); min-height: 60px; overflow: auto; flex: 1; }
   .row { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
   .row:hover { background: var(--hover-veil); }
   .row input { accent-color: var(--color-accent); flex-shrink: 0; }

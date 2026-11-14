@@ -85,7 +85,7 @@
         <span>{warning}</span>
       </div>
     {/if}
-    <pre class="cmd" class:cmd--wrap={!showMultiline}>{displayed}</pre>
+    <pre class="mono-block cmd" class:cmd--wrap={!showMultiline}>{displayed}</pre>
   {/if}
 
   {#snippet footer()}
@@ -119,22 +119,8 @@
 <style>
   .state-msg { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
 
-  .cmd {
-    margin: 0;
-    padding: 8px 10px;
-    border-radius: var(--r-ctl);
-    background: var(--color-layer-2);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    color: var(--color-text);
-    white-space: pre;
-    user-select: text;
-    cursor: text;
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-  }
+  /* Recette commune `.mono-block` (app.css) ; ici seulement le retour à la ligne et la hauteur. */
+  .cmd { white-space: pre; flex: 1; min-height: 0; }
 
   .cmd--wrap {
     white-space: pre-wrap;
@@ -144,7 +130,7 @@
   .notice {
     display: flex;
     align-items: flex-start;
-    gap: 6px;
+    gap: var(--sp-3);
     font-size: var(--fs-xs);
     line-height: 1.4;
   }
@@ -161,5 +147,5 @@
     text-overflow: ellipsis;
   }
 
-  .actions-right { display: flex; align-items: center; gap: 6px; }
+  .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
 </style>

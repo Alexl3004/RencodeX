@@ -514,8 +514,8 @@
   .codec-chip { flex-shrink: 0; padding: 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-warning); }
   .codec-chip--ok { color: var(--color-success); }
 
-  /* Chemin : valeur technique (mono), sur un cran de couche, avec son bouton Copier. */
-  .info-path-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-radius: var(--r-ctl); background: var(--color-layer-2); }
+  /* Chemin : valeur technique (mono) en creux, même recette que `.mono-block` (couche 1, filet), avec son bouton Copier. */
+  .info-path-row { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-1); }
   .info-path { flex: 1; min-width: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; user-select: text; }
   .info-path-row :global(.btn.copy-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   .info-path-row :global(.btn.copy-btn:hover) { color: var(--color-text); }
