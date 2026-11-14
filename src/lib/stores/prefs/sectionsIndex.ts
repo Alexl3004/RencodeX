@@ -69,13 +69,13 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
 
   // ── Contrôle › Vérification ────────────────────────────────────────────
-  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Contrôle`, anchor: "Vérifier chaque fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
-  { window: "encoding-verify", label: "Tolérance sur la durée", section: `${VS} › Contrôle`, anchor: "Tolérance sur la durée", keywords: "durée écart secondes pourcentage source sortie tronqué" },
+  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Contrôle du fichier`, anchor: "Contrôle du fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
+  { window: "encoding-verify", label: "Tolérance sur la durée", section: `${VS} › Contrôle du fichier`, anchor: "Contrôle du fichier", keywords: "durée écart secondes pourcentage source sortie tronqué" },
   { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Tout remettre par défaut", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
-  { window: "encoding-verify", label: "Score de qualité (VMAF, SSIM)", section: `${VS} › Mesures`, anchor: "Score de qualité", keywords: "mesures qualité vmaf ssim seuil score minimal libvmaf" },
-  { window: "encoding-verify", label: "Contrôler le volume audio", section: `${VS} › Mesures`, anchor: "Contrôler le volume audio", keywords: "mesures volume audio muet écrêté silence saturation" },
+  { window: "encoding-verify", label: "Score de qualité (VMAF, SSIM)", section: `${VS} › Score de qualité`, anchor: "Score de qualité", keywords: "mesures qualité vmaf ssim seuil score minimal libvmaf" },
+  { window: "encoding-verify", label: "Contrôler le volume audio", section: `${VS} › Volume audio`, anchor: "Volume audio", keywords: "mesures volume audio muet écrêté silence saturation" },
   { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Taille`, anchor: "Si la sortie est plus lourde", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
-  { window: "encoding-verify", label: "Action sur le fichier source", section: `${VS} › Source`, anchor: "Fichier source (vérification OK)", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
+  { window: "encoding-verify", label: "Action sur le fichier source", section: `${VS} › Source`, anchor: "Si la vérification est OK", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
 
   // ── Préréglages › Pistes (ex-onglet Pistes) ───────────────────────────────────
   { window: "encoding-preset-editor", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },

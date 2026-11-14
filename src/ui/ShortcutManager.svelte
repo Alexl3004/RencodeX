@@ -289,7 +289,8 @@
       capturing: shortcutsStore.capturing,
       paletteOpen: showPalette,
       tourVisible: tour.visible,
-      overlayOpen: document.querySelector('[role="menu"], [aria-modal="true"]') !== null,
+      // Un volet ouvert (Flyout) possède Échap : il se ferme, la section reste.
+      overlayOpen: document.querySelector('[role="menu"], [aria-modal="true"], [data-surface="flyout"][data-state="open"]') !== null,
       editableFocused: isEditableTarget(document.activeElement) || isEditableTarget(e.target),
     });
     if (!id) return;
