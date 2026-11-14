@@ -16,42 +16,51 @@ const chihiro = (extra: Partial<KindInput> = {}): KindInput => ({
 });
 
 describe("detectionMarker (lecture seule de resolveDetection(file).source)", () => {
-  it("heuristique : aucun marqueur (état normal)", () => {
-    expect(resolveDetection(chihiro()).source).toBe("heuristic");
-    expect(detectionMarker(chihiro())).toBeNull();
-    expect(detectionMarker(chihiro({ remote_state: "pending" }))).toBeNull();
-    expect(detectionMarker(chihiro({ remote_state: "disabled" }))).toBeNull();
-  });
-  it("base (verdict exact) : ✓ avec nom accessible", () => {
-    const f = chihiro({ remote_kind: remote(), remote_state: "resolved" });
-    expect(resolveDetection(f).source).toBe("remote");
-    expect(detectionMarker(f)).toEqual({ icon: "confirmed", glyph: "✓", label: "Type confirmé par la base TMDB" });
-  });
-  it("correction manuelle : ✎, même avec un verdict de la base", () => {
-    const f = chihiro({ content_kind_override: "movie", remote_kind: remote(), remote_state: "resolved" });
-    expect(detectionMarker(f)?.glyph).toBe("✎");
-    expect(detectionMarker(f)?.icon).toBe("edited");
-    expect(detectionMarker(f)?.label).toBe("Type corrigé manuellement");
-  });
-  it("base injoignable : ? (non vérifié), l'heuristique reste le résultat", () => {
-    const f = chihiro({ remote_state: "unreachable" });
-    expect(resolveDetection(f).source).toBe("heuristic");
-    expect(detectionMarker(f)?.glyph).toBe("?");
-    expect(detectionMarker(f)?.icon).toBe("unverified");
-    expect(detectionMarker(f)?.label).toMatch(/Non vérifié/);
-  });
-  it("correction manuelle prioritaire sur « injoignable »", () => {
-    expect(detectionMarker(chihiro({ content_kind_override: "movie", remote_state: "unreachable" }))?.glyph).toBe("✎");
-  });
-  it("verdict ignoré (ambigu / aucun) : pas de marqueur ✓", () => {
-    expect(detectionMarker(chihiro({ remote_kind: remote({ confidence: "ambiguous" }), remote_state: "resolved" }))).toBeNull();
-  });
-  it("chaque glyphe a un libellé non vide (aria-label obligatoire)", () => {
-    const all = [
-      detectionMarker(chihiro({ remote_kind: remote(), remote_state: "resolved" })),
-      detectionMarker(chihiro({ content_kind_override: "movie" })),
-      detectionMarker(chihiro({ remote_state: "unreachable" })),
-    ];
-    for (const m of all) expect(m?.label.length ?? 0).toBeGreaterThan(10);
+  it("detectionMarker (lecture seule de resolveDetection(file).source)", () => {
+    // heuristique : aucun marqueur (état normal)
+    {
+      expect(resolveDetection(chihiro()).source).toBe("heuristic");
+      expect(detectionMarker(chihiro())).toBeNull();
+      expect(detectionMarker(chihiro({ remote_state: "pending" }))).toBeNull();
+      expect(detectionMarker(chihiro({ remote_state: "disabled" }))).toBeNull();
+    }
+    // base (verdict exact) : ✓ avec nom accessible
+    {
+      const f = chihiro({ remote_kind: remote(), remote_state: "resolved" });
+      expect(resolveDetection(f).source).toBe("remote");
+      expect(detectionMarker(f)).toEqual({ icon: "confirmed", glyph: "✓", label: "Type confirmé par la base TMDB" });
+    }
+    // correction manuelle : ✎, même avec un verdict de la base
+    {
+      const f = chihiro({ content_kind_override: "movie", remote_kind: remote(), remote_state: "resolved" });
+      expect(detectionMarker(f)?.glyph).toBe("✎");
+      expect(detectionMarker(f)?.icon).toBe("edited");
+      expect(detectionMarker(f)?.label).toBe("Type corrigé manuellement");
+    }
+    // base injoignable : ? (non vérifié), l'heuristique reste le résultat
+    {
+      const f = chihiro({ remote_state: "unreachable" });
+      expect(resolveDetection(f).source).toBe("heuristic");
+      expect(detectionMarker(f)?.glyph).toBe("?");
+      expect(detectionMarker(f)?.icon).toBe("unverified");
+      expect(detectionMarker(f)?.label).toMatch(/Non vérifié/);
+    }
+    // correction manuelle prioritaire sur « injoignable »
+    {
+      expect(detectionMarker(chihiro({ content_kind_override: "movie", remote_state: "unreachable" }))?.glyph).toBe("✎");
+    }
+    // verdict ignoré (ambigu / aucun) : pas de marqueur ✓
+    {
+      expect(detectionMarker(chihiro({ remote_kind: remote({ confidence: "ambiguous" }), remote_state: "resolved" }))).toBeNull();
+    }
+    // chaque glyphe a un libellé non vide (aria-label obligatoire)
+    {
+      const all = [
+        detectionMarker(chihiro({ remote_kind: remote(), remote_state: "resolved" })),
+        detectionMarker(chihiro({ content_kind_override: "movie" })),
+        detectionMarker(chihiro({ remote_state: "unreachable" })),
+      ];
+      for (const m of all) expect(m?.label.length ?? 0).toBeGreaterThan(10);
+    }
   });
 });

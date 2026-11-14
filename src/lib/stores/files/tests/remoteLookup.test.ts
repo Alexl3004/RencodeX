@@ -21,41 +21,48 @@ const auto = (_s: unknown, kind: string | null) => (kind === "animation_series" 
 const deps = { autoPresetFor: auto as any, nameFor: (f: AppFile) => `NOM[${f.preset_id ?? "-"}]` };
 
 describe("buildLookupPlan", () => {
-  it("24 épisodes d'une même série = UNE recherche (dédoublonnage côté front)", () => {
-    const files = Array.from({ length: 24 }, (_, i) =>
-      file({ path: `C:\\TV\\Bluey\\Bluey - ${i + 1}.mkv`, cleaned: { title: "Bluey", season_episode: `E${i + 1}`, year: "" } as any }));
-    const plan = buildLookupPlan(files);
-    expect(plan.queries).toHaveLength(1);
-    expect(plan.queries[0]).toMatchObject({ title: "Bluey", year: null, media_type: "tv", path: files[0].path });
-    expect(plan.groups.get(files[0].path)).toHaveLength(24);
-  });
-  it("titres, types ou années différents = recherches distinctes ; casse / accents ignorés pour le dédoublonnage", () => {
-    const a = file({ path: "a", cleaned: { title: "Le Roi Lion", season_episode: "", year: "1994" } as any, duration_secs: 90 * MIN });
-    const b = file({ path: "b", cleaned: { title: "LE ROI LION", season_episode: "", year: "1994" } as any, duration_secs: 90 * MIN });
-    const c = file({ path: "c", cleaned: { title: "Le Roi Lion", season_episode: "", year: "2019" } as any, duration_secs: 118 * MIN });
-    const d = file({ path: "d", cleaned: { title: "Le Roi Lion", season_episode: "S01E01", year: "1994" } as any });
-    const plan = buildLookupPlan([a, b, c, d]);
-    expect(plan.queries.map((q) => [q.path, q.year, q.media_type])).toEqual([["a", 1994, "movie"], ["c", 2019, "movie"], ["d", 1994, "tv"]]);
-    expect(plan.groups.get("a")).toEqual(["a", "b"]);
-  });
-  it("seuls les fichiers prêts, sans verdict, non injoignables, hors `skip` sont envoyés", () => {
-    const files = [
-      file({ path: "ok" }), file({ path: "queued", status: "queued" }), file({ path: "pending", status: "pending" }),
-      file({ path: "done", status: "done" }), file({ path: "has", remote_kind: remote() }),
-      file({ path: "down", remote_state: "unreachable" }), file({ path: "skipme", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any }),
-    ];
-    const plan = buildLookupPlan(files, new Set(["skipme"]));
-    expect([...plan.groups.keys()]).toEqual(["ok"]);
-    expect(needsLookup(files[0])).toBe(true);
-    expect(needsLookup(files[5])).toBe(false);
-  });
-  it("sans titre exploitable, le fichier n'est pas envoyé (l'heuristique décide)", () => {
-    const f = file({ path: "C:\\Episode 03.mkv", cleaned: { title: "Episode 03", season_episode: "", year: "" } as any });
-    expect(buildLookupPlan([f]).queries).toEqual([]);
-  });
-  it("type inconnu → media_type null ; année lue dans cleaned.year", () => {
-    const f = file({ path: "x", cleaned: { title: "Heat", season_episode: "", year: "(1995)" } as any, duration_secs: 5 * MIN });
-    expect(buildLookupPlan([f]).queries[0]).toMatchObject({ title: "Heat", year: 1995, media_type: null });
+  it("buildLookupPlan", () => {
+    // 24 épisodes d'une même série = UNE recherche (dédoublonnage côté front)
+    {
+      const files = Array.from({ length: 24 }, (_, i) =>
+        file({ path: `C:\\TV\\Bluey\\Bluey - ${i + 1}.mkv`, cleaned: { title: "Bluey", season_episode: `E${i + 1}`, year: "" } as any }));
+      const plan = buildLookupPlan(files);
+      expect(plan.queries).toHaveLength(1);
+      expect(plan.queries[0]).toMatchObject({ title: "Bluey", year: null, media_type: "tv", path: files[0].path });
+      expect(plan.groups.get(files[0].path)).toHaveLength(24);
+    }
+    // titres, types ou années différents = recherches distinctes ; casse / accents ignorés pour le dédoublonnage
+    {
+      const a = file({ path: "a", cleaned: { title: "Le Roi Lion", season_episode: "", year: "1994" } as any, duration_secs: 90 * MIN });
+      const b = file({ path: "b", cleaned: { title: "LE ROI LION", season_episode: "", year: "1994" } as any, duration_secs: 90 * MIN });
+      const c = file({ path: "c", cleaned: { title: "Le Roi Lion", season_episode: "", year: "2019" } as any, duration_secs: 118 * MIN });
+      const d = file({ path: "d", cleaned: { title: "Le Roi Lion", season_episode: "S01E01", year: "1994" } as any });
+      const plan = buildLookupPlan([a, b, c, d]);
+      expect(plan.queries.map((q) => [q.path, q.year, q.media_type])).toEqual([["a", 1994, "movie"], ["c", 2019, "movie"], ["d", 1994, "tv"]]);
+      expect(plan.groups.get("a")).toEqual(["a", "b"]);
+    }
+    // seuls les fichiers prêts, sans verdict, non injoignables, hors `skip` sont envoyés
+    {
+      const files = [
+        file({ path: "ok" }), file({ path: "queued", status: "queued" }), file({ path: "pending", status: "pending" }),
+        file({ path: "done", status: "done" }), file({ path: "has", remote_kind: remote() }),
+        file({ path: "down", remote_state: "unreachable" }), file({ path: "skipme", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any }),
+      ];
+      const plan = buildLookupPlan(files, new Set(["skipme"]));
+      expect([...plan.groups.keys()]).toEqual(["ok"]);
+      expect(needsLookup(files[0])).toBe(true);
+      expect(needsLookup(files[5])).toBe(false);
+    }
+    // sans titre exploitable, le fichier n'est pas envoyé (l'heuristique décide)
+    {
+      const f = file({ path: "C:\\Episode 03.mkv", cleaned: { title: "Episode 03", season_episode: "", year: "" } as any });
+      expect(buildLookupPlan([f]).queries).toEqual([]);
+    }
+    // type inconnu → media_type null ; année lue dans cleaned.year
+    {
+      const f = file({ path: "x", cleaned: { title: "Heat", season_episode: "", year: "(1995)" } as any, duration_secs: 5 * MIN });
+      expect(buildLookupPlan([f]).queries[0]).toMatchObject({ title: "Heat", year: 1995, media_type: null });
+    }
   });
 });
 
@@ -73,108 +80,125 @@ describe("lookupTitleOf", () => {
 describe("applyKindLookup", () => {
   const paths = (...p: string[]) => new Set(p);
 
-  it("range le verdict, rejoue préréglage + nom, et décrit le changement", () => {
-    const f = file();
-    const r = applyKindLookup([f], paths(f.path), resolved(), deps);
-    expect(r.files[0]).toMatchObject({
-      remote_kind: remote(), remote_state: "resolved", preset_id: "p-anim-s", preset_auto: true, output_name: "NOM[p-anim-s]",
-    });
-    expect(r.stored).toBe(1);
-    expect(r.changes).toHaveLength(1);
-    expect(r.changes[0]).toMatchObject({ profileBefore: "anime", profileAfter: "animation_series", source: "remote", presetChanged: true, nameChanged: true });
-    expect(describeChange(r.changes[0])).toBe("Détection mise à jour · Bluey - 12.mkv · Série d'animation (base distante)");
-  });
-  it("un verdict qui confirme l'heuristique est rangé mais ne génère aucune ligne de changement", () => {
-    const f = file({ cleaned: { title: "Show", season_episode: "E12", year: "" } as any });
-    // Japonais + animation : l'heuristique disait déjà « animé »
-    const r = applyKindLookup([f], paths(f.path), resolved({ original_language: "ja", origin_country: ["JP"], title: "Show" }), { ...deps, autoPresetFor: (() => null) as any });
-    expect(r.files[0].remote_kind).toBeDefined();
-    expect(r.changes).toEqual([]);
-    expect(r.stored).toBe(1);
-  });
-  it("jamais un fichier en file / en cours / terminé / pas analysé : ni verdict, ni préréglage, ni nom", () => {
-    for (const status of ["queued", "encoding", "done", "pending", "analysing"] as const) {
-      const f = file({ status });
+  it("applyKindLookup", () => {
+    // range le verdict, rejoue préréglage + nom, et décrit le changement
+    {
+      const f = file();
       const r = applyKindLookup([f], paths(f.path), resolved(), deps);
-      expect(r.files[0]).toBe(f);
-      expect(r.stored).toBe(0);
+      expect(r.files[0]).toMatchObject({
+        remote_kind: remote(), remote_state: "resolved", preset_id: "p-anim-s", preset_auto: true, output_name: "NOM[p-anim-s]",
+      });
+      expect(r.stored).toBe(1);
+      expect(r.changes).toHaveLength(1);
+      expect(r.changes[0]).toMatchObject({ profileBefore: "anime", profileAfter: "animation_series", source: "remote", presetChanged: true, nameChanged: true });
+      expect(describeChange(r.changes[0])).toBe("Détection mise à jour · Bluey - 12.mkv · Série d'animation (base distante)");
     }
-  });
-  it("préréglage manuel conservé, verdict rangé quand même", () => {
-    const f = file({ preset_id: "manuel" });
-    const r = applyKindLookup([f], paths(f.path), resolved(), deps);
-    expect(r.files[0]).toMatchObject({ preset_id: "manuel", output_name: "Bluey calculé", remote_state: "resolved" });
-    expect(r.files[0].preset_auto).toBeUndefined();
-  });
-  it("renommage manuel : le nom reste, même si le préréglage automatique change", () => {
-    const f = file({ output_name: "Mon nom", output_name_edited: true });
-    const r = applyKindLookup([f], paths(f.path), resolved(), deps);
-    expect(r.files[0]).toMatchObject({ preset_id: "p-anim-s", output_name: "Mon nom", output_name_edited: true });
-    expect(r.changes[0]).toMatchObject({ presetChanged: true, nameChanged: false });
-  });
-  it("ne touche que les chemins demandés", () => {
-    const a = file({ path: "a" }), b = file({ path: "b" });
-    const r = applyKindLookup([a, b], paths("a"), resolved(), deps);
-    expect(r.files[1]).toBe(b);
-  });
-  it("disabled / pending / verdict mal formé : aucun effet", () => {
-    const f = file();
-    for (const l of [
-      { state: "disabled", remote: null }, { state: "pending", remote: null },
-      { state: "resolved", remote: null }, { state: "resolved", remote: { title: "x" } as any },
-    ] as KindLookup[]) {
-      const r = applyKindLookup([f], paths(f.path), l, deps);
-      expect(r.files[0]).toBe(f);
-      expect(r.stored).toBe(0);
+    // un verdict qui confirme l'heuristique est rangé mais ne génère aucune ligne de changement
+    {
+      const f = file({ cleaned: { title: "Show", season_episode: "E12", year: "" } as any });
+      // Japonais + animation : l'heuristique disait déjà « animé »
+      const r = applyKindLookup([f], paths(f.path), resolved({ original_language: "ja", origin_country: ["JP"], title: "Show" }), { ...deps, autoPresetFor: (() => null) as any });
+      expect(r.files[0].remote_kind).toBeDefined();
+      expect(r.changes).toEqual([]);
+      expect(r.stored).toBe(1);
     }
-  });
-  it("unreachable : marque les fichiers SANS verdict, n'écrase jamais un verdict existant, ne recalcule rien", () => {
-    const bare = file({ path: "bare" });
-    const has = file({ path: "has", remote_kind: remote(), remote_state: "resolved" });
-    const r = applyKindLookup([bare, has], paths("bare", "has"), { state: "unreachable", remote: null }, deps);
-    expect(r.files[0]).toMatchObject({ remote_state: "unreachable" });
-    expect(r.files[0].remote_kind).toBeUndefined();
-    expect(r.files[0].preset_id).toBeUndefined();
-    expect(r.files[1]).toBe(has);
-    expect(r.changes).toEqual([]);
-    expect(r.stored).toBe(1);
-    // Marqué : plus candidat à une recherche automatique (aucune boucle)
-    expect(needsLookup(r.files[0])).toBe(false);
-  });
-  it("même verdict reçu deux fois (cache puis réseau) : second passage sans effet", () => {
-    const f = file();
-    const once = applyKindLookup([f], paths(f.path), resolved(), deps);
-    const twice = applyKindLookup(once.files, paths(f.path), resolved(), deps);
-    expect(twice.files[0]).toBe(once.files[0]);
-    expect(twice.stored).toBe(0);
+    // jamais un fichier en file / en cours / terminé / pas analysé : ni verdict, ni préréglage, ni nom
+    {
+      for (const status of ["queued", "encoding", "done", "pending", "analysing"] as const) {
+        const f = file({ status });
+        const r = applyKindLookup([f], paths(f.path), resolved(), deps);
+        expect(r.files[0]).toBe(f);
+        expect(r.stored).toBe(0);
+      }
+    }
+    // préréglage manuel conservé, verdict rangé quand même
+    {
+      const f = file({ preset_id: "manuel" });
+      const r = applyKindLookup([f], paths(f.path), resolved(), deps);
+      expect(r.files[0]).toMatchObject({ preset_id: "manuel", output_name: "Bluey calculé", remote_state: "resolved" });
+      expect(r.files[0].preset_auto).toBeUndefined();
+    }
+    // renommage manuel : le nom reste, même si le préréglage automatique change
+    {
+      const f = file({ output_name: "Mon nom", output_name_edited: true });
+      const r = applyKindLookup([f], paths(f.path), resolved(), deps);
+      expect(r.files[0]).toMatchObject({ preset_id: "p-anim-s", output_name: "Mon nom", output_name_edited: true });
+      expect(r.changes[0]).toMatchObject({ presetChanged: true, nameChanged: false });
+    }
+    // ne touche que les chemins demandés
+    {
+      const a = file({ path: "a" }), b = file({ path: "b" });
+      const r = applyKindLookup([a, b], paths("a"), resolved(), deps);
+      expect(r.files[1]).toBe(b);
+    }
+    // disabled / pending / verdict mal formé : aucun effet
+    {
+      const f = file();
+      for (const l of [
+        { state: "disabled", remote: null }, { state: "pending", remote: null },
+        { state: "resolved", remote: null }, { state: "resolved", remote: { title: "x" } as any },
+      ] as KindLookup[]) {
+        const r = applyKindLookup([f], paths(f.path), l, deps);
+        expect(r.files[0]).toBe(f);
+        expect(r.stored).toBe(0);
+      }
+    }
+    // unreachable : marque les fichiers SANS verdict, n'écrase jamais un verdict existant, ne recalcule rien
+    {
+      const bare = file({ path: "bare" });
+      const has = file({ path: "has", remote_kind: remote(), remote_state: "resolved" });
+      const r = applyKindLookup([bare, has], paths("bare", "has"), { state: "unreachable", remote: null }, deps);
+      expect(r.files[0]).toMatchObject({ remote_state: "unreachable" });
+      expect(r.files[0].remote_kind).toBeUndefined();
+      expect(r.files[0].preset_id).toBeUndefined();
+      expect(r.files[1]).toBe(has);
+      expect(r.changes).toEqual([]);
+      expect(r.stored).toBe(1);
+      // Marqué : plus candidat à une recherche automatique (aucune boucle)
+      expect(needsLookup(r.files[0])).toBe(false);
+    }
+    // même verdict reçu deux fois (cache puis réseau) : second passage sans effet
+    {
+      const f = file();
+      const once = applyKindLookup([f], paths(f.path), resolved(), deps);
+      const twice = applyKindLookup(once.files, paths(f.path), resolved(), deps);
+      expect(twice.files[0]).toBe(once.files[0]);
+      expect(twice.stored).toBe(0);
+    }
   });
 });
 
 describe("buildRefreshPlan (Actualiser les métadonnées)", () => {
-  it("inclut les fichiers déjà classés ou déclarés injoignables, que buildLookupPlan écarte", () => {
-    const files = [
-      file({ path: "has", remote_kind: remote() }),
-      file({ path: "down", remote_state: "unreachable" }),
-      file({ path: "none", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any }),
-    ];
-    expect(buildLookupPlan(files).queries.map((q) => q.path)).toEqual(["none"]);
-    const plan = buildRefreshPlan(files, new Set(["has", "down"]));
-    expect(plan.queries.map((q) => q.path)).toEqual(["has"]);       // même titre « Bluey » : dédoublonnés
-    expect(plan.groups.get("has")).toEqual(["has", "down"]);
-  });
-  it("ne vise que les chemins demandés", () => {
-    const files = [file({ path: "a" }), file({ path: "b", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any })];
-    expect(buildRefreshPlan(files, new Set(["b"])).queries.map((q) => q.path)).toEqual(["b"]);
-  });
-  it("écarte les fichiers en file / en cours / terminés / pas encore analysés et ceux déjà en attente (`skip`)", () => {
-    const files = ["queued", "encoding", "done", "pending", "analysing"].map((status) => file({ path: status, status: status as any }))
-      .concat([file({ path: "busy" }), file({ path: "ok", cleaned: { title: "Film", season_episode: "", year: "2001" } as any, duration_secs: 100 * MIN })]);
-    const wanted = new Set(files.map((f) => f.path));
-    const plan = buildRefreshPlan(files, wanted, new Set(["busy"]));
-    expect(plan.queries.map((q) => q.path)).toEqual(["ok"]);
-  });
-  it("fichier sans titre exploitable : ignoré", () => {
-    const f = file({ path: "C:\\x.mkv", cleaned: { title: "", season_episode: "", year: "" } as any });
-    expect(buildRefreshPlan([f], new Set([f.path])).queries).toEqual([]);
+  it("buildRefreshPlan (Actualiser les métadonnées)", () => {
+    // inclut les fichiers déjà classés ou déclarés injoignables, que buildLookupPlan écarte
+    {
+      const files = [
+        file({ path: "has", remote_kind: remote() }),
+        file({ path: "down", remote_state: "unreachable" }),
+        file({ path: "none", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any }),
+      ];
+      expect(buildLookupPlan(files).queries.map((q) => q.path)).toEqual(["none"]);
+      const plan = buildRefreshPlan(files, new Set(["has", "down"]));
+      expect(plan.queries.map((q) => q.path)).toEqual(["has"]);       // même titre « Bluey » : dédoublonnés
+      expect(plan.groups.get("has")).toEqual(["has", "down"]);
+    }
+    // ne vise que les chemins demandés
+    {
+      const files = [file({ path: "a" }), file({ path: "b", cleaned: { title: "Autre", season_episode: "E1", year: "" } as any })];
+      expect(buildRefreshPlan(files, new Set(["b"])).queries.map((q) => q.path)).toEqual(["b"]);
+    }
+    // écarte les fichiers en file / en cours / terminés / pas encore analysés et ceux déjà en attente (`skip`)
+    {
+      const files = ["queued", "encoding", "done", "pending", "analysing"].map((status) => file({ path: status, status: status as any }))
+        .concat([file({ path: "busy" }), file({ path: "ok", cleaned: { title: "Film", season_episode: "", year: "2001" } as any, duration_secs: 100 * MIN })]);
+      const wanted = new Set(files.map((f) => f.path));
+      const plan = buildRefreshPlan(files, wanted, new Set(["busy"]));
+      expect(plan.queries.map((q) => q.path)).toEqual(["ok"]);
+    }
+    // fichier sans titre exploitable : ignoré
+    {
+      const f = file({ path: "C:\\x.mkv", cleaned: { title: "", season_episode: "", year: "" } as any });
+      expect(buildRefreshPlan([f], new Set([f.path])).queries).toEqual([]);
+    }
   });
 });

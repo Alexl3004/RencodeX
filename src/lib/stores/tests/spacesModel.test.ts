@@ -3,23 +3,26 @@ import { SPACES, sectionLabel, spaceOf } from "#lib/stores/app/spacesModel";
 import { WINDOW_IDS, isOverlayWindow } from "#lib/stores/app/windowsModel";
 
 describe("espaces de travail", () => {
-  it("place chaque fenêtre d'outil dans exactement un espace, sauf Logs et la visite guidée", () => {
-    for (const id of WINDOW_IDS) {
-      const owners = SPACES.filter((s) => s.sections.some((x) => x.windowId === id));
-      if (id === "logs" || isOverlayWindow(id)) expect(owners).toHaveLength(0);
-      else expect(owners, id).toHaveLength(1);
+  it("espaces de travail", () => {
+    // place chaque fenêtre d'outil dans exactement un espace, sauf Logs et la visite guidée
+    {
+      for (const id of WINDOW_IDS) {
+        const owners = SPACES.filter((s) => s.sections.some((x) => x.windowId === id));
+        if (id === "logs" || isOverlayWindow(id)) expect(owners).toHaveLength(0);
+        else expect(owners, id).toHaveLength(1);
+      }
     }
-  });
-
-  it("range Dossiers et chemins dans Paramètres et retire les doublons de menu", () => {
-    expect(spaceOf("settings-paths")?.id).toBe("settings");
-    const naming = SPACES.find((s) => s.id === "naming")!;
-    expect(naming.sections.filter((x) => x.windowId === "renaming-format-team")).toHaveLength(1);
-  });
-
-  it("donne le libellé de section sans points de suspension", () => {
-    expect(sectionLabel("encoding-presets")).toBe("Liste des presets");
-    expect(spaceOf("logs")).toBeNull();
-    expect(spaceOf(null)).toBeNull();
+    // range Dossiers et chemins dans Paramètres et retire les doublons de menu
+    {
+      expect(spaceOf("settings-paths")?.id).toBe("settings");
+      const naming = SPACES.find((s) => s.id === "naming")!;
+      expect(naming.sections.filter((x) => x.windowId === "renaming-format-team")).toHaveLength(1);
+    }
+    // donne le libellé de section sans points de suspension
+    {
+      expect(sectionLabel("encoding-presets")).toBe("Liste des presets");
+      expect(spaceOf("logs")).toBeNull();
+      expect(spaceOf(null)).toBeNull();
+    }
   });
 });

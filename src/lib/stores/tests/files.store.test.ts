@@ -68,21 +68,29 @@ describe("reorderFiles", () => {
 // ─── Suppression ──────────────────────────────────────────────────────────────
 
 describe("removeFile", () => {
-  it("retire le fichier de la liste", () => {
-    filesStore.files = [makeFile({ path: "a" }), makeFile({ path: "b" })];
-    filesStore.removeFile("a");
-    expect(filesStore.files.map((f) => f.path)).toEqual(["b"]);
-  });
-
-  it("retire aussi le fichier des sélections d'extraction/encodage", () => {
-    filesStore.files = [makeFile({ path: "a" }), makeFile({ path: "b" })];
-    filesStore.setExtractSelection(["a", "b"]);
-    filesStore.setEncodeSelection(["a", "b"]);
-
-    filesStore.removeFile("a");
-
-    expect([...filesStore.selectedForExtraction]).toEqual(["b"]);
-    expect([...filesStore.selectedForEncoding]).toEqual(["b"]);
+  it("removeFile", () => {
+    const resetBeforeTest = () => {
+      filesStore.clearAll();
+    };
+    // retire le fichier de la liste
+    {
+      resetBeforeTest();
+      filesStore.files = [makeFile({ path: "a" }), makeFile({ path: "b" })];
+      filesStore.removeFile("a");
+      expect(filesStore.files.map((f) => f.path)).toEqual(["b"]);
+    }
+    // retire aussi le fichier des sélections d'extraction/encodage
+    {
+      resetBeforeTest();
+      filesStore.files = [makeFile({ path: "a" }), makeFile({ path: "b" })];
+      filesStore.setExtractSelection(["a", "b"]);
+      filesStore.setEncodeSelection(["a", "b"]);
+  
+      filesStore.removeFile("a");
+  
+      expect([...filesStore.selectedForExtraction]).toEqual(["b"]);
+      expect([...filesStore.selectedForEncoding]).toEqual(["b"]);
+    }
   });
 
 });
@@ -104,18 +112,26 @@ describe("renameFile", () => {
 // ─── Sélection de langues par fichier ─────────────────────────────────────────
 
 describe("setFileLangSel / clearFileLangSel", () => {
-  it("stocke une sélection de langues spécifique à un fichier", () => {
-    filesStore.files = [makeFile({ path: "a" })];
-    filesStore.setFileLangSel("a", new Set(["fre", "eng"]), new Set(["fre"]));
-    expect(filesStore.fileSelAudio.get("a")).toEqual(new Set(["fre", "eng"]));
-    expect(filesStore.fileSelSubs.get("a")).toEqual(new Set(["fre"]));
-  });
-
-  it("un Set vide retire l'override (retour aux réglages globaux)", () => {
-    filesStore.files = [makeFile({ path: "a" })];
-    filesStore.setFileLangSel("a", new Set(["fre"]), null);
-    filesStore.setFileLangSel("a", new Set(), null);
-    expect(filesStore.fileSelAudio.has("a")).toBe(false);
+  it("setFileLangSel / clearFileLangSel", () => {
+    const resetBeforeTest = () => {
+      filesStore.clearAll();
+    };
+    // stocke une sélection de langues spécifique à un fichier
+    {
+      resetBeforeTest();
+      filesStore.files = [makeFile({ path: "a" })];
+      filesStore.setFileLangSel("a", new Set(["fre", "eng"]), new Set(["fre"]));
+      expect(filesStore.fileSelAudio.get("a")).toEqual(new Set(["fre", "eng"]));
+      expect(filesStore.fileSelSubs.get("a")).toEqual(new Set(["fre"]));
+    }
+    // un Set vide retire l'override (retour aux réglages globaux)
+    {
+      resetBeforeTest();
+      filesStore.files = [makeFile({ path: "a" })];
+      filesStore.setFileLangSel("a", new Set(["fre"]), null);
+      filesStore.setFileLangSel("a", new Set(), null);
+      expect(filesStore.fileSelAudio.has("a")).toBe(false);
+    }
   });
 
 });
@@ -151,24 +167,33 @@ describe("sous-titres externes", () => {
     codec: "subrip",
   };
 
-  it("addExternalSub ajoute une piste au fichier ciblé", () => {
-    filesStore.files = [makeFile({ path: "a" })];
-    filesStore.addExternalSub("a", track);
-    expect(filesStore.files[0].external_subs).toEqual([track]);
-  });
-
-  it("ignore les doublons (même chemin de sous-titre)", () => {
-    filesStore.files = [makeFile({ path: "a" })];
-    filesStore.addExternalSub("a", track);
-    filesStore.addExternalSub("a", track);
-    expect(filesStore.files[0].external_subs).toHaveLength(1);
-  });
-
-  it("removeExternalSub retire la piste ciblée uniquement", () => {
-    const other: ExternalSubtitleTrack = { path: "C:\\subs\\film.en.srt", language: "eng", codec: "subrip" };
-    filesStore.files = [makeFile({ path: "a", external_subs: [track, other] })];
-    filesStore.removeExternalSub("a", track.path);
-    expect(filesStore.files[0].external_subs).toEqual([other]);
+  it("sous-titres externes", () => {
+    const resetBeforeTest = () => {
+      filesStore.clearAll();
+    };
+    // addExternalSub ajoute une piste au fichier ciblé
+    {
+      resetBeforeTest();
+      filesStore.files = [makeFile({ path: "a" })];
+      filesStore.addExternalSub("a", track);
+      expect(filesStore.files[0].external_subs).toEqual([track]);
+    }
+    // ignore les doublons (même chemin de sous-titre)
+    {
+      resetBeforeTest();
+      filesStore.files = [makeFile({ path: "a" })];
+      filesStore.addExternalSub("a", track);
+      filesStore.addExternalSub("a", track);
+      expect(filesStore.files[0].external_subs).toHaveLength(1);
+    }
+    // removeExternalSub retire la piste ciblée uniquement
+    {
+      resetBeforeTest();
+      const other: ExternalSubtitleTrack = { path: "C:\\subs\\film.en.srt", language: "eng", codec: "subrip" };
+      filesStore.files = [makeFile({ path: "a", external_subs: [track, other] })];
+      filesStore.removeExternalSub("a", track.path);
+      expect(filesStore.files[0].external_subs).toEqual([other]);
+    }
   });
 });
 
@@ -209,37 +234,46 @@ describe("removeFiles (suppression groupée)", () => {
 // ─── Pipeline de nommage complet ───────────────────────────────────────────────
 
 describe("refreshOutputNames — pipeline complet", () => {
-  it("recalcule le nom de sortie d'un fichier 'cleaned' avec les réglages par défaut", () => {
-    const file = makeFile({
-      path: "a",
-      streams: [stream({ index: 0, codec_type: "audio", codec_name: "aac", language: "fre" })],
-      cleaned: makeCleaned(),
-      output_name: "ancien-nom.mkv",
-    });
-    filesStore.files = [file];
-
-    filesStore.refreshOutputNames();
-
-    const out = filesStore.files[0].output_name;
-    expect(out).toContain("Mon Film");
-    expect(out).toContain("(2020)");
-    expect(out).toContain("VF"); // une seule piste audio française → tag VF par défaut
-  });
-
-  it("ignore les fichiers sans 'cleaned' (nom laissé tel quel)", () => {
-    const file = makeFile({ path: "a", cleaned: undefined, output_name: "raw-name.mkv" });
-    filesStore.files = [file];
-    filesStore.refreshOutputNames();
-    expect(filesStore.files[0].output_name).toBe("raw-name.mkv");
-  });
-
-  it("ignore les fichiers déjà encodés ou en cours d'encodage", () => {
-    const encoding = makeFile({ path: "a", cleaned: makeCleaned(), status: "encoding", output_name: "kept.mkv" });
-    const done = makeFile({ path: "b", cleaned: makeCleaned(), status: "done", output_name: "kept-too.mkv" });
-    filesStore.files = [encoding, done];
-    filesStore.refreshOutputNames();
-    expect(filesStore.files[0].output_name).toBe("kept.mkv");
-    expect(filesStore.files[1].output_name).toBe("kept-too.mkv");
+  it("refreshOutputNames — pipeline complet", () => {
+    const resetBeforeTest = () => {
+      filesStore.clearAll();
+    };
+    // recalcule le nom de sortie d'un fichier 'cleaned' avec les réglages par défaut
+    {
+      resetBeforeTest();
+      const file = makeFile({
+        path: "a",
+        streams: [stream({ index: 0, codec_type: "audio", codec_name: "aac", language: "fre" })],
+        cleaned: makeCleaned(),
+        output_name: "ancien-nom.mkv",
+      });
+      filesStore.files = [file];
+  
+      filesStore.refreshOutputNames();
+  
+      const out = filesStore.files[0].output_name;
+      expect(out).toContain("Mon Film");
+      expect(out).toContain("(2020)");
+      expect(out).toContain("VF"); // une seule piste audio française → tag VF par défaut
+    }
+    // ignore les fichiers sans 'cleaned' (nom laissé tel quel)
+    {
+      resetBeforeTest();
+      const file = makeFile({ path: "a", cleaned: undefined, output_name: "raw-name.mkv" });
+      filesStore.files = [file];
+      filesStore.refreshOutputNames();
+      expect(filesStore.files[0].output_name).toBe("raw-name.mkv");
+    }
+    // ignore les fichiers déjà encodés ou en cours d'encodage
+    {
+      resetBeforeTest();
+      const encoding = makeFile({ path: "a", cleaned: makeCleaned(), status: "encoding", output_name: "kept.mkv" });
+      const done = makeFile({ path: "b", cleaned: makeCleaned(), status: "done", output_name: "kept-too.mkv" });
+      filesStore.files = [encoding, done];
+      filesStore.refreshOutputNames();
+      expect(filesStore.files[0].output_name).toBe("kept.mkv");
+      expect(filesStore.files[1].output_name).toBe("kept-too.mkv");
+    }
   });
 });
 describe("setContentKind — correction du type de contenu", () => {
@@ -261,24 +295,35 @@ describe("setContentKind — correction du type de contenu", () => {
     prefs.setAutoPresetEnabled(true);
   });
 
-  it("ignore les fichiers en file, en cours, terminés ou pas encore analysés", () => {
-    filesStore.files = ["queued", "encoding", "done", "analysing", "pending"].map((status) =>
-      episode({ path: status, status: status as AppFile["status"] }),
-    );
-    const r = filesStore.setContentKind(filesStore.files.map((f) => f.path), "anime");
-    expect(r.changed).toBe(0);
-    expect(filesStore.files.every((f) => !f.content_kind_override)).toBe(true);
-  });
-
-  it("ne touche jamais un préréglage choisi à la main", () => {
-    filesStore.files = [episode()];
-    filesStore.setFilePreset(["ep"], "quality");
-    expect(filesStore.files[0].preset_auto).toBeUndefined();
-
-    const r = filesStore.setContentKind(["ep"], "anime");
-    expect(r.changed).toBe(1);
-    expect(r.presetChanged).toBe(0);
-    expect(filesStore.files[0].preset_id).toBe("quality");
+  it("setContentKind — correction du type de contenu", () => {
+    const resetBeforeTest = () => {
+      filesStore.clearAll();
+      // Une seule règle « Type = Animé → remux » : seul le type de contenu peut attribuer un préréglage.
+      prefs.setAutoPresetRules([{ id: "t-anime", enabled: true, presetId: "remux", conditions: [{ kind: "contentKind", value: "anime" }] }]);
+      prefs.setAutoPresetEnabled(true);
+    };
+    // ignore les fichiers en file, en cours, terminés ou pas encore analysés
+    {
+      resetBeforeTest();
+      filesStore.files = ["queued", "encoding", "done", "analysing", "pending"].map((status) =>
+        episode({ path: status, status: status as AppFile["status"] }),
+      );
+      const r = filesStore.setContentKind(filesStore.files.map((f) => f.path), "anime");
+      expect(r.changed).toBe(0);
+      expect(filesStore.files.every((f) => !f.content_kind_override)).toBe(true);
+    }
+    // ne touche jamais un préréglage choisi à la main
+    {
+      resetBeforeTest();
+      filesStore.files = [episode()];
+      filesStore.setFilePreset(["ep"], "quality");
+      expect(filesStore.files[0].preset_auto).toBeUndefined();
+  
+      const r = filesStore.setContentKind(["ep"], "anime");
+      expect(r.changed).toBe(1);
+      expect(r.presetChanged).toBe(0);
+      expect(filesStore.files[0].preset_id).toBe("quality");
+    }
   });
 
 });

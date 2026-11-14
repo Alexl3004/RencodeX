@@ -9,14 +9,19 @@ const remote = (provider_id: number | null, media_type: "tv" | "movie" | null = 
 const f = (r?: RemoteKindResult) => ({ remote_kind: r }) as Pick<AppFile, "remote_kind">;
 
 describe("workTmdbRef", () => {
-  it("ignore les fichiers sans verdict TMDB complet", () => {
-    expect(workTmdbRef([f(), f(remote(null)), f(remote(5, null)), f(remote(5, "tv", "other"))])).toBeNull();
-  });
-  it("prend l'identifiant le plus fréquent, à égalité le premier", () => {
-    expect(workTmdbRef([f(remote(1)), f(remote(2)), f(remote(2))])).toEqual({ id: 2, mediaType: "tv" });
-    expect(workTmdbRef([f(remote(1)), f(remote(2))])).toEqual({ id: 1, mediaType: "tv" });
-  });
-  it("donne une clé de cache stable", () => {
-    expect(tmdbRefKey({ id: 82728, mediaType: "tv" })).toBe("tv:82728");
+  it("workTmdbRef", () => {
+    // ignore les fichiers sans verdict TMDB complet
+    {
+      expect(workTmdbRef([f(), f(remote(null)), f(remote(5, null)), f(remote(5, "tv", "other"))])).toBeNull();
+    }
+    // prend l'identifiant le plus fréquent, à égalité le premier
+    {
+      expect(workTmdbRef([f(remote(1)), f(remote(2)), f(remote(2))])).toEqual({ id: 2, mediaType: "tv" });
+      expect(workTmdbRef([f(remote(1)), f(remote(2))])).toEqual({ id: 1, mediaType: "tv" });
+    }
+    // donne une clé de cache stable
+    {
+      expect(tmdbRefKey({ id: 82728, mediaType: "tv" })).toBe("tv:82728");
+    }
   });
 });

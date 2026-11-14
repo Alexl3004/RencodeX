@@ -11,33 +11,40 @@ const rep = (status: VerifyReport["status"]): VerifyReport => ({
 });
 
 describe("summarizeVerify", () => {
-  it("compte par statut et ignore les fichiers sans rapport", () => {
-    const c = summarizeVerify([
-      { verify: rep("ok") }, { verify: rep("ok") }, { verify: rep("warning") },
-      { verify: rep("failed") }, {}, { verify: null },
-    ]);
-    expect(c).toEqual({ ok: 2, warning: 1, failed: 1, total: 4 });
-  });
-
-  it("vérification désactivée (aucun rapport) → total 0", () => {
-    expect(summarizeVerify([{}, {}]).total).toBe(0);
-    expect(summarizeVerify([]).total).toBe(0);
+  it("summarizeVerify", () => {
+    // compte par statut et ignore les fichiers sans rapport
+    {
+      const c = summarizeVerify([
+        { verify: rep("ok") }, { verify: rep("ok") }, { verify: rep("warning") },
+        { verify: rep("failed") }, {}, { verify: null },
+      ]);
+      expect(c).toEqual({ ok: 2, warning: 1, failed: 1, total: 4 });
+    }
+    // vérification désactivée (aucun rapport) → total 0
+    {
+      expect(summarizeVerify([{}, {}]).total).toBe(0);
+      expect(summarizeVerify([]).total).toBe(0);
+    }
   });
 });
 
 
 describe("parseTolerance", () => {
-  it("accepte entiers, décimaux et virgule française", () => {
-    expect(parseTolerance("2")).toBe(2);
-    expect(parseTolerance("0,5")).toBe(0.5);
-    expect(parseTolerance(" 1.5 ")).toBe(1.5);
-    expect(parseTolerance("0")).toBe(0);
-  });
-  it("rejette vide, négatif et non numérique", () => {
-    expect(parseTolerance("")).toBeNull();
-    expect(parseTolerance("  ")).toBeNull();
-    expect(parseTolerance("-1")).toBeNull();
-    expect(parseTolerance("abc")).toBeNull();
+  it("parseTolerance", () => {
+    // accepte entiers, décimaux et virgule française
+    {
+      expect(parseTolerance("2")).toBe(2);
+      expect(parseTolerance("0,5")).toBe(0.5);
+      expect(parseTolerance(" 1.5 ")).toBe(1.5);
+      expect(parseTolerance("0")).toBe(0);
+    }
+    // rejette vide, négatif et non numérique
+    {
+      expect(parseTolerance("")).toBeNull();
+      expect(parseTolerance("  ")).toBeNull();
+      expect(parseTolerance("-1")).toBeNull();
+      expect(parseTolerance("abc")).toBeNull();
+    }
   });
 });
 
@@ -84,26 +91,29 @@ describe("vue multi : tri et copie groupée", () => {
     result: status ? { verify: { status, checks: [{ id: "probe" as const, status, expected: "", actual: "", message: "m" }] } } : {},
   });
 
-  it("sortBySeverity : échec, avertissement, OK ; ordre conservé à gravité égale", () => {
-    const sorted = sortBySeverity([f("a", "ok"), f("b", "warning"), f("c", "failed"), f("d", "ok"), f("e", "failed")]);
-    expect(sorted.map((x) => x.filename)).toEqual(["c", "e", "b", "a", "d"]);
-  });
-
-  it("sortBySeverity ne modifie pas le tableau d'origine", () => {
-    const src = [f("a", "ok"), f("b", "failed")];
-    sortBySeverity(src);
-    expect(src.map((x) => x.filename)).toEqual(["a", "b"]);
-  });
-
-  it("formatVerifyReports : un bloc par fichier avec rapport, les autres sont ignorés", () => {
-    const txt = formatVerifyReports([f("a.mkv", "ok"), f("sans.mkv"), f("b.mkv", "failed")]);
-    expect(txt).toContain("a.mkv");
-    expect(txt).toContain("b.mkv");
-    expect(txt).not.toContain("sans.mkv");
-    expect(txt.split("\n\n").length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("formatVerifyReports : aucun rapport → chaîne vide", () => {
-    expect(formatVerifyReports([f("a.mkv")])).toBe("");
+  it("vue multi : tri et copie groupée", () => {
+    // sortBySeverity : échec, avertissement, OK ; ordre conservé à gravité égale
+    {
+      const sorted = sortBySeverity([f("a", "ok"), f("b", "warning"), f("c", "failed"), f("d", "ok"), f("e", "failed")]);
+      expect(sorted.map((x) => x.filename)).toEqual(["c", "e", "b", "a", "d"]);
+    }
+    // sortBySeverity ne modifie pas le tableau d'origine
+    {
+      const src = [f("a", "ok"), f("b", "failed")];
+      sortBySeverity(src);
+      expect(src.map((x) => x.filename)).toEqual(["a", "b"]);
+    }
+    // formatVerifyReports : un bloc par fichier avec rapport, les autres sont ignorés
+    {
+      const txt = formatVerifyReports([f("a.mkv", "ok"), f("sans.mkv"), f("b.mkv", "failed")]);
+      expect(txt).toContain("a.mkv");
+      expect(txt).toContain("b.mkv");
+      expect(txt).not.toContain("sans.mkv");
+      expect(txt.split("\n\n").length).toBeGreaterThanOrEqual(2);
+    }
+    // formatVerifyReports : aucun rapport → chaîne vide
+    {
+      expect(formatVerifyReports([f("a.mkv")])).toBe("");
+    }
   });
 });

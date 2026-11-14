@@ -65,53 +65,65 @@ beforeEach(() => {
 // ─── preflightDiskSpace ───────────────────────────────────────────────────────
 
 describe("preflightDiskSpace", () => {
-  it("ok : démarre sans dialogue", async () => {
-    invokeMock.mockResolvedValue(report());
-    const ask = vi.fn();
-    const log = vi.fn();
-    expect(await preflightDiskSpace(jobs, log, ask)).toBe(true);
-    expect(ask).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalled();
-  });
-
-  it("tight : avertit dans le journal mais démarre, sans dialogue", async () => {
-    invokeMock.mockResolvedValue(report({ level: "tight", volumes: [volume({ level: "tight" })] }));
-    const ask = vi.fn();
-    const log = vi.fn();
-    expect(await preflightDiskSpace(jobs, log, ask)).toBe(true);
-    expect(ask).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledWith(expect.any(String), "warn");
-  });
-
-  it("insufficient : demande confirmation, renonce si refus", async () => {
-    invokeMock.mockResolvedValue(
-      report({ level: "insufficient", volumes: [volume({ level: "insufficient" })] }),
-    );
-    const ask = vi.fn().mockResolvedValue(false);
-    const log = vi.fn();
-    expect(await preflightDiskSpace(jobs, log, ask)).toBe(false);
-    expect(ask).toHaveBeenCalledOnce();
-    expect(ask.mock.calls[0][0]).toContain("insuffisant");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("annulé"), "warn");
-  });
-
-  it("insufficient : démarre si l'utilisateur confirme", async () => {
-    invokeMock.mockResolvedValue(
-      report({ level: "insufficient", volumes: [volume({ level: "insufficient" })] }),
-    );
-    expect(await preflightDiskSpace(jobs, vi.fn(), vi.fn().mockResolvedValue(true))).toBe(true);
-  });
-
-  it("erreur backend : log un warn et laisse démarrer", async () => {
-    invokeMock.mockRejectedValue("boom");
-    const log = vi.fn();
-    expect(await preflightDiskSpace(jobs, log, vi.fn())).toBe(true);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("boom"), "warn");
-  });
-
-  it("réponse inattendue (undefined) : laisse démarrer", async () => {
-    invokeMock.mockResolvedValue(undefined);
-    expect(await preflightDiskSpace(jobs, vi.fn(), vi.fn())).toBe(true);
+  it("preflightDiskSpace", async () => {
+    const resetBeforeTest = () => {
+      invokeMock.mockReset();
+    };
+    // ok : démarre sans dialogue
+    {
+      resetBeforeTest();
+      invokeMock.mockResolvedValue(report());
+      const ask = vi.fn();
+      const log = vi.fn();
+      expect(await preflightDiskSpace(jobs, log, ask)).toBe(true);
+      expect(ask).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalled();
+    }
+    // tight : avertit dans le journal mais démarre, sans dialogue
+    {
+      resetBeforeTest();
+      invokeMock.mockResolvedValue(report({ level: "tight", volumes: [volume({ level: "tight" })] }));
+      const ask = vi.fn();
+      const log = vi.fn();
+      expect(await preflightDiskSpace(jobs, log, ask)).toBe(true);
+      expect(ask).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(expect.any(String), "warn");
+    }
+    // insufficient : demande confirmation, renonce si refus
+    {
+      resetBeforeTest();
+      invokeMock.mockResolvedValue(
+        report({ level: "insufficient", volumes: [volume({ level: "insufficient" })] }),
+      );
+      const ask = vi.fn().mockResolvedValue(false);
+      const log = vi.fn();
+      expect(await preflightDiskSpace(jobs, log, ask)).toBe(false);
+      expect(ask).toHaveBeenCalledOnce();
+      expect(ask.mock.calls[0][0]).toContain("insuffisant");
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("annulé"), "warn");
+    }
+    // insufficient : démarre si l'utilisateur confirme
+    {
+      resetBeforeTest();
+      invokeMock.mockResolvedValue(
+        report({ level: "insufficient", volumes: [volume({ level: "insufficient" })] }),
+      );
+      expect(await preflightDiskSpace(jobs, vi.fn(), vi.fn().mockResolvedValue(true))).toBe(true);
+    }
+    // erreur backend : log un warn et laisse démarrer
+    {
+      resetBeforeTest();
+      invokeMock.mockRejectedValue("boom");
+      const log = vi.fn();
+      expect(await preflightDiskSpace(jobs, log, vi.fn())).toBe(true);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("boom"), "warn");
+    }
+    // réponse inattendue (undefined) : laisse démarrer
+    {
+      resetBeforeTest();
+      invokeMock.mockResolvedValue(undefined);
+      expect(await preflightDiskSpace(jobs, vi.fn(), vi.fn())).toBe(true);
+    }
   });
 });
 
@@ -124,43 +136,54 @@ describe("preflightDiskSpace", () => {
 describe("estimateBatch", () => {
   const input = [{ size_mb: 1000, video_mode: "encode", crf: 28, preset: "p5", video_codec: "h264" as const, duration_secs: 3600 }];
 
-  it("transmet le codec de chaque job au backend (estimation filtrée par codec)", async () => {
-    invokeMock.mockReset();
-    invokeMock.mockResolvedValue({ source_bytes: 1, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
-    await estimateBatch(input);
-    const sent = invokeMock.mock.calls[0][1].jobs;
-    expect(sent[0].video_codec).toBe("h264");
-  });
-
-  it("le contrôle d'espace disque envoie aussi le codec du job", () => {
-    const payload = diskJobsPayload([
-      { input_path: "a.mkv", output_path: "b.mkv", video_mode: "encode", video_codec: "h264", crf: 22, preset: "p5", duration_secs: 60 },
-    ] as never);
-    expect(payload[0].video_codec).toBe("h264");
-  });
-
-  it("n'appelle pas le backend pour un lot vide", async () => {
-    invokeMock.mockReset();
-    expect(await estimateBatch([])).toBeNull();
-    expect(invokeMock).not.toHaveBeenCalled();
-  });
-
-  it("appelle estimate_batch avec les jobs", async () => {
-    invokeMock.mockReset();
-    const res = { source_bytes: 1, expected_bytes: null, worst_bytes: null, ratio: null, time: null };
-    invokeMock.mockResolvedValue(res);
-    expect(await estimateBatch(input)).toEqual(res);
-    expect(invokeMock).toHaveBeenCalledWith("estimate_batch", { jobs: input });
-  });
-
-  it("renvoie null (sans lever) si le backend échoue ou répond n'importe quoi", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    invokeMock.mockReset();
-    invokeMock.mockRejectedValue(new Error("boom"));
-    expect(await estimateBatch(input)).toBeNull();
-    invokeMock.mockResolvedValue({ nope: true });
-    expect(await estimateBatch(input)).toBeNull();
-    warn.mockRestore();
+  it("estimateBatch", async () => {
+    const resetBeforeTest = () => {
+      invokeMock.mockReset();
+    };
+    // transmet le codec de chaque job au backend (estimation filtrée par codec)
+    {
+      resetBeforeTest();
+      invokeMock.mockReset();
+      invokeMock.mockResolvedValue({ source_bytes: 1, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
+      await estimateBatch(input);
+      const sent = invokeMock.mock.calls[0][1].jobs;
+      expect(sent[0].video_codec).toBe("h264");
+    }
+    // le contrôle d'espace disque envoie aussi le codec du job
+    {
+      resetBeforeTest();
+      const payload = diskJobsPayload([
+        { input_path: "a.mkv", output_path: "b.mkv", video_mode: "encode", video_codec: "h264", crf: 22, preset: "p5", duration_secs: 60 },
+      ] as never);
+      expect(payload[0].video_codec).toBe("h264");
+    }
+    // n'appelle pas le backend pour un lot vide
+    {
+      resetBeforeTest();
+      invokeMock.mockReset();
+      expect(await estimateBatch([])).toBeNull();
+      expect(invokeMock).not.toHaveBeenCalled();
+    }
+    // appelle estimate_batch avec les jobs
+    {
+      resetBeforeTest();
+      invokeMock.mockReset();
+      const res = { source_bytes: 1, expected_bytes: null, worst_bytes: null, ratio: null, time: null };
+      invokeMock.mockResolvedValue(res);
+      expect(await estimateBatch(input)).toEqual(res);
+      expect(invokeMock).toHaveBeenCalledWith("estimate_batch", { jobs: input });
+    }
+    // renvoie null (sans lever) si le backend échoue ou répond n'importe quoi
+    {
+      resetBeforeTest();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      invokeMock.mockReset();
+      invokeMock.mockRejectedValue(new Error("boom"));
+      expect(await estimateBatch(input)).toBeNull();
+      invokeMock.mockResolvedValue({ nope: true });
+      expect(await estimateBatch(input)).toBeNull();
+      warn.mockRestore();
+    }
   });
 });
 
@@ -169,49 +192,60 @@ describe("estimateBatch", () => {
 describe("estimation indicative (valeurs par défaut)", () => {
   const defaults = { expected: 0.4, pessimistic: 0.64, sessions_used: 0, files_used: 0, exact_settings: false, from_defaults: true };
 
-  it("aperçu du lot : l'infobulle dit que l'estimation est indicative, sans parler de fichiers ni de sessions", () => {
-    const v = describeBatchEstimate({
-      source_bytes: 10 * GB, expected_bytes: 4 * GB, worst_bytes: 6.4 * GB, ratio: defaults, time: null,
-    });
-    expect(v.sizeLabel).toMatch(/^≈\s4[.,]00\s(GB|Go)$/);
-    expect(v.sizeTitle).toContain("indicative");
-    expect(v.sizeTitle).toContain("codec et le CRF");
-    expect(v.sizeTitle).not.toMatch(/session|fichier encodé/);
-  });
-
-  it("une estimation mesurée garde son libellé d'origine", () => {
-    const v = describeBatchEstimate({
-      source_bytes: 10 * GB, expected_bytes: 5 * GB, worst_bytes: 7 * GB,
-      ratio: { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 4, exact_settings: true }, time: null,
-    });
-    expect(v.sizeTitle).toContain("4 fichiers aux mêmes réglages");
-    expect(v.sizeTitle).not.toContain("indicative");
-  });
-
-  it("copie / remux : la taille estimée égale à la source est signalée « inchangée »", () => {
-    const same = describeBatchEstimate({
-      source_bytes: 10 * GB, expected_bytes: 10 * GB, worst_bytes: 10 * GB, ratio: defaults, time: null,
-    });
-    expect(same.sizeUnchanged).toBe(true);
-    const smaller = describeBatchEstimate({
-      source_bytes: 10 * GB, expected_bytes: 4 * GB, worst_bytes: 6.4 * GB, ratio: defaults, time: null,
-    });
-    expect(smaller.sizeUnchanged).toBe(false);
-    const unknown = describeBatchEstimate({ source_bytes: 10 * GB, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
-    expect(unknown.sizeUnchanged).toBe(false);
-  });
-
-  it("sans ratio ni taille : toujours « non estimée »", () => {
-    const v = describeBatchEstimate({ source_bytes: 10 * GB, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
-    expect(v.sizeLabel).toBeNull();
-    expect(v.sizeTitle).toContain("non estimée");
-  });
-
-  it("journal au lancement : ligne « indicative » avec le pourcentage attendu et le pire cas", () => {
-    const text = summarizeDiskReport(report({ ratio: defaults })).lines.map((l) => l.text).join("\n");
-    expect(text).toContain("Estimation indicative");
-    expect(text).toContain("40 %");
-    expect(text).toContain("64 %");
-    expect(text).not.toMatch(/session/);
+  it("estimation indicative (valeurs par défaut)", () => {
+    const resetBeforeTest = () => {
+      invokeMock.mockReset();
+    };
+    // aperçu du lot : l'infobulle dit que l'estimation est indicative, sans parler de fichiers ni de sessions
+    {
+      resetBeforeTest();
+      const v = describeBatchEstimate({
+        source_bytes: 10 * GB, expected_bytes: 4 * GB, worst_bytes: 6.4 * GB, ratio: defaults, time: null,
+      });
+      expect(v.sizeLabel).toMatch(/^≈\s4[.,]00\s(GB|Go)$/);
+      expect(v.sizeTitle).toContain("indicative");
+      expect(v.sizeTitle).toContain("codec et le CRF");
+      expect(v.sizeTitle).not.toMatch(/session|fichier encodé/);
+    }
+    // une estimation mesurée garde son libellé d'origine
+    {
+      resetBeforeTest();
+      const v = describeBatchEstimate({
+        source_bytes: 10 * GB, expected_bytes: 5 * GB, worst_bytes: 7 * GB,
+        ratio: { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 4, exact_settings: true }, time: null,
+      });
+      expect(v.sizeTitle).toContain("4 fichiers aux mêmes réglages");
+      expect(v.sizeTitle).not.toContain("indicative");
+    }
+    // copie / remux : la taille estimée égale à la source est signalée « inchangée »
+    {
+      resetBeforeTest();
+      const same = describeBatchEstimate({
+        source_bytes: 10 * GB, expected_bytes: 10 * GB, worst_bytes: 10 * GB, ratio: defaults, time: null,
+      });
+      expect(same.sizeUnchanged).toBe(true);
+      const smaller = describeBatchEstimate({
+        source_bytes: 10 * GB, expected_bytes: 4 * GB, worst_bytes: 6.4 * GB, ratio: defaults, time: null,
+      });
+      expect(smaller.sizeUnchanged).toBe(false);
+      const unknown = describeBatchEstimate({ source_bytes: 10 * GB, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
+      expect(unknown.sizeUnchanged).toBe(false);
+    }
+    // sans ratio ni taille : toujours « non estimée »
+    {
+      resetBeforeTest();
+      const v = describeBatchEstimate({ source_bytes: 10 * GB, expected_bytes: null, worst_bytes: null, ratio: null, time: null });
+      expect(v.sizeLabel).toBeNull();
+      expect(v.sizeTitle).toContain("non estimée");
+    }
+    // journal au lancement : ligne « indicative » avec le pourcentage attendu et le pire cas
+    {
+      resetBeforeTest();
+      const text = summarizeDiskReport(report({ ratio: defaults })).lines.map((l) => l.text).join("\n");
+      expect(text).toContain("Estimation indicative");
+      expect(text).toContain("40 %");
+      expect(text).toContain("64 %");
+      expect(text).not.toMatch(/session/);
+    }
   });
 });

@@ -26,56 +26,71 @@ describe("sanitizeTmdbTitle", () => {
 });
 
 describe("tmdbNamingOf", () => {
-  it("source fichier : seulement l'identifiant, et seulement si exact", () => {
-    expect(tmdbNamingOf(remote(), "resolved", "file")).toEqual({ title: null, year: null, id: 129, mediaType: "movie" });
-    expect(tmdbNamingOf(remote({ confidence: "close" }), "resolved", "file")).toBeNull();
-  });
-  it("tmdb_exact : titre + année si exact, rien si proche", () => {
-    expect(tmdbNamingOf(remote(), "resolved", "tmdb_exact")?.title).toBe("Le Voyage de Chihiro");
-    expect(tmdbNamingOf(remote({ confidence: "close" }), "resolved", "tmdb_exact")).toBeNull();
-  });
-  it("tmdb_close accepte proche, jamais ambigu / aucun résultat / injoignable / absent", () => {
-    expect(tmdbNamingOf(remote({ confidence: "close" }), "resolved", "tmdb_close")?.id).toBe(129);
-    expect(tmdbNamingOf(remote({ confidence: "ambiguous" }), "resolved", "tmdb_close")).toBeNull();
-    expect(tmdbNamingOf(remote({ confidence: "none", provider_id: null }), "resolved", "tmdb_close")).toBeNull();
-    expect(tmdbNamingOf(remote(), "unreachable", "tmdb_close")).toBeNull();
-    expect(tmdbNamingOf(undefined, undefined, "tmdb_close")).toBeNull();
+  it("tmdbNamingOf", () => {
+    // source fichier : seulement l'identifiant, et seulement si exact
+    {
+      expect(tmdbNamingOf(remote(), "resolved", "file")).toEqual({ title: null, year: null, id: 129, mediaType: "movie" });
+      expect(tmdbNamingOf(remote({ confidence: "close" }), "resolved", "file")).toBeNull();
+    }
+    // tmdb_exact : titre + année si exact, rien si proche
+    {
+      expect(tmdbNamingOf(remote(), "resolved", "tmdb_exact")?.title).toBe("Le Voyage de Chihiro");
+      expect(tmdbNamingOf(remote({ confidence: "close" }), "resolved", "tmdb_exact")).toBeNull();
+    }
+    // tmdb_close accepte proche, jamais ambigu / aucun résultat / injoignable / absent
+    {
+      expect(tmdbNamingOf(remote({ confidence: "close" }), "resolved", "tmdb_close")?.id).toBe(129);
+      expect(tmdbNamingOf(remote({ confidence: "ambiguous" }), "resolved", "tmdb_close")).toBeNull();
+      expect(tmdbNamingOf(remote({ confidence: "none", provider_id: null }), "resolved", "tmdb_close")).toBeNull();
+      expect(tmdbNamingOf(remote(), "unreachable", "tmdb_close")).toBeNull();
+      expect(tmdbNamingOf(undefined, undefined, "tmdb_close")).toBeNull();
+    }
   });
 });
 
 describe("applyTmdbToCleaned / tmdbIdTag", () => {
-  it("remplace titre et année ; garde l'objet sans apport", () => {
-    const t = tmdbNamingOf(remote(), "resolved", "tmdb_exact");
-    expect(applyTmdbToCleaned(cleaned, t)).toMatchObject({ title: "Le Voyage de Chihiro", year: "2001" });
-    expect(applyTmdbToCleaned(cleaned, null)).toBe(cleaned);
-    expect(applyTmdbToCleaned(cleaned, tmdbNamingOf(remote(), "resolved", "file"))).toBe(cleaned);
-  });
-  it("format {tmdb-ID}", () => {
-    expect(tmdbIdTag({ title: null, year: null, id: 129, mediaType: "movie" })).toBe("{tmdb-129}");
-    expect(tmdbIdTag(null)).toBe("");
+  it("applyTmdbToCleaned / tmdbIdTag", () => {
+    // remplace titre et année ; garde l'objet sans apport
+    {
+      const t = tmdbNamingOf(remote(), "resolved", "tmdb_exact");
+      expect(applyTmdbToCleaned(cleaned, t)).toMatchObject({ title: "Le Voyage de Chihiro", year: "2001" });
+      expect(applyTmdbToCleaned(cleaned, null)).toBe(cleaned);
+      expect(applyTmdbToCleaned(cleaned, tmdbNamingOf(remote(), "resolved", "file"))).toBe(cleaned);
+    }
+    // format {tmdb-ID}
+    {
+      expect(tmdbIdTag({ title: null, year: null, id: 129, mediaType: "movie" })).toBe("{tmdb-129}");
+      expect(tmdbIdTag(null)).toBe("");
+    }
   });
 });
 
 describe("nom de sortie avec TMDB", () => {
   const t = tmdbNamingOf(remote(), "resolved", "tmdb_exact");
-  it("sans option : nom historique inchangé", () => {
-    const n = buildOutputName(cleaned, "VF", "S01E01", "AAC", DEFAULT_TAG_ORDER, "", {});
-    expect(n).toContain("spirited away");
-    expect(n).not.toContain("tmdb");
-  });
-  it("titre TMDB sans ID par défaut", () => {
-    const n = buildOutputName(cleaned, "VF", "S01E01", "AAC", DEFAULT_TAG_ORDER, "", { tmdb: t });
-    expect(n.startsWith("Le Voyage de Chihiro (2001)")).toBe(true);
-    expect(n).not.toContain("{tmdb-");
-  });
-  it("ID inséré après l'année quand l'option est active", () => {
-    const n = buildOutputName(cleaned, "VF", "S01E01", "AAC", DEFAULT_TAG_ORDER, "", { tmdb: t, tmdbIdInName: true });
-    expect(n.startsWith("Le Voyage de Chihiro (2001) {tmdb-129}")).toBe(true);
-  });
-  it("template libre : {tmdbid} rempli, vide sans identifiant", () => {
-    const withId = buildOutputNameFromTemplate("{title} {year} {tmdbid}", cleaned, "", "S01E01", "AAC", "", { tmdb: t });
-    expect(withId).toBe("Le Voyage de Chihiro (2001) {tmdb-129}");
-    const without = buildOutputNameFromTemplate("{title} {tmdbid}", cleaned, "", "S01E01", "AAC", "", {});
-    expect(without).toBe("spirited away");
+  it("nom de sortie avec TMDB", () => {
+    // sans option : nom historique inchangé
+    {
+      const n = buildOutputName(cleaned, "VF", "S01E01", "AAC", DEFAULT_TAG_ORDER, "", {});
+      expect(n).toContain("spirited away");
+      expect(n).not.toContain("tmdb");
+    }
+    // titre TMDB sans ID par défaut
+    {
+      const n = buildOutputName(cleaned, "VF", "S01E01", "AAC", DEFAULT_TAG_ORDER, "", { tmdb: t });
+      expect(n.startsWith("Le Voyage de Chihiro (2001)")).toBe(true);
+      expect(n).not.toContain("{tmdb-");
+    }
+    // ID inséré après l'année quand l'option est active
+    {
+      const n = buildOutputName(cleaned, "VF", "S01E01", "AAC", DEFAULT_TAG_ORDER, "", { tmdb: t, tmdbIdInName: true });
+      expect(n.startsWith("Le Voyage de Chihiro (2001) {tmdb-129}")).toBe(true);
+    }
+    // template libre : {tmdbid} rempli, vide sans identifiant
+    {
+      const withId = buildOutputNameFromTemplate("{title} {year} {tmdbid}", cleaned, "", "S01E01", "AAC", "", { tmdb: t });
+      expect(withId).toBe("Le Voyage de Chihiro (2001) {tmdb-129}");
+      const without = buildOutputNameFromTemplate("{title} {tmdbid}", cleaned, "", "S01E01", "AAC", "", {});
+      expect(without).toBe("spirited away");
+    }
   });
 });

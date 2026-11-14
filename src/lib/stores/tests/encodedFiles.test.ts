@@ -13,41 +13,50 @@ function row(o: Partial<EncodedFileRow> = {}): EncodedFileRow {
 }
 
 describe("speedX / formatSpeed", () => {
-  it("rapporte la durée source au temps d'encodage", () => {
-    expect(speedX(row())).toBe(2);
-  });
-  it("renvoie null si une durée est inconnue (anciennes lignes)", () => {
-    expect(speedX(row({ encode_secs: 0 }))).toBeNull();
-    expect(speedX(row({ duration_s: 0 }))).toBeNull();
-  });
-  it("formate proprement", () => {
-    expect(formatSpeed(2)).toBe("2×");
-    expect(formatSpeed(0.85)).toBe("0,85×");
-    expect(formatSpeed(12.4)).toBe("12×");
-    expect(formatSpeed(null)).toBe("—");
+  it("speedX / formatSpeed", () => {
+    // rapporte la durée source au temps d'encodage
+    {
+      expect(speedX(row())).toBe(2);
+    }
+    // renvoie null si une durée est inconnue (anciennes lignes)
+    {
+      expect(speedX(row({ encode_secs: 0 }))).toBeNull();
+      expect(speedX(row({ duration_s: 0 }))).toBeNull();
+    }
+    // formate proprement
+    {
+      expect(formatSpeed(2)).toBe("2×");
+      expect(formatSpeed(0.85)).toBe("0,85×");
+      expect(formatSpeed(12.4)).toBe("12×");
+      expect(formatSpeed(null)).toBe("—");
+    }
   });
 });
 
 describe("settingsLabel / settingsKey", () => {
-  it("décrit encodage, copie et anciennes lignes", () => {
-    expect(settingsLabel(row())).toBe("HEVC · CRF 28 · SLOW");
-    expect(settingsLabel(row({ video_codec: "h264" }))).toBe("H.264 · CRF 28 · SLOW");
-    expect(settingsLabel(row({ video_mode: "copy" }))).toBe("Copie");
-    expect(settingsLabel(row({ video_mode: "", crf: 0, preset: "" }))).toBe("Non enregistré");
-    expect(isLegacy(row({ video_mode: "" }))).toBe(true);
-  });
-  it("ignore crf/preset en mode copie", () => {
-    expect(settingsKey(row({ video_mode: "copy", crf: 20 }))).toBe(settingsKey(row({ video_mode: "copy", crf: 30 })));
-    expect(settingsKey(row({ video_mode: "copy", video_codec: "h264" }))).toBe(settingsKey(row({ video_mode: "copy" })));
-  });
-
-  it("sépare H.264 et HEVC au même CRF / preset ; une ligne sans codec vaut HEVC", () => {
-    expect(settingsKey(row({ video_codec: "h264" }))).not.toBe(settingsKey(row({ video_codec: "hevc" })));
-    expect(settingsKey(row())).toBe(settingsKey(row({ video_codec: "hevc" })));
-    expect(settingsKey(row({ video_codec: "" }))).toBe(settingsKey(row({ video_codec: "hevc" })));
-    const groups = groupBySettings([row({ video_codec: "h264" }), row({ video_codec: "hevc" }), row()]);
-    expect(groups).toHaveLength(2);
-    expect(groups.map((g) => g.label).sort()).toEqual(["H.264 · CRF 28 · SLOW", "HEVC · CRF 28 · SLOW"]);
+  it("settingsLabel / settingsKey", () => {
+    // décrit encodage, copie et anciennes lignes
+    {
+      expect(settingsLabel(row())).toBe("HEVC · CRF 28 · SLOW");
+      expect(settingsLabel(row({ video_codec: "h264" }))).toBe("H.264 · CRF 28 · SLOW");
+      expect(settingsLabel(row({ video_mode: "copy" }))).toBe("Copie");
+      expect(settingsLabel(row({ video_mode: "", crf: 0, preset: "" }))).toBe("Non enregistré");
+      expect(isLegacy(row({ video_mode: "" }))).toBe(true);
+    }
+    // ignore crf/preset en mode copie
+    {
+      expect(settingsKey(row({ video_mode: "copy", crf: 20 }))).toBe(settingsKey(row({ video_mode: "copy", crf: 30 })));
+      expect(settingsKey(row({ video_mode: "copy", video_codec: "h264" }))).toBe(settingsKey(row({ video_mode: "copy" })));
+    }
+    // sépare H.264 et HEVC au même CRF / preset ; une ligne sans codec vaut HEVC
+    {
+      expect(settingsKey(row({ video_codec: "h264" }))).not.toBe(settingsKey(row({ video_codec: "hevc" })));
+      expect(settingsKey(row())).toBe(settingsKey(row({ video_codec: "hevc" })));
+      expect(settingsKey(row({ video_codec: "" }))).toBe(settingsKey(row({ video_codec: "hevc" })));
+      const groups = groupBySettings([row({ video_codec: "h264" }), row({ video_codec: "hevc" }), row()]);
+      expect(groups).toHaveLength(2);
+      expect(groups.map((g) => g.label).sort()).toEqual(["H.264 · CRF 28 · SLOW", "HEVC · CRF 28 · SLOW"]);
+    }
   });
 });
 
@@ -60,34 +69,44 @@ describe("groupBySettings", () => {
   ];
   const g = groupBySettings(rows);
 
-  it("regroupe les réglages identiques et trie par nombre de fichiers", () => {
-    expect(g[0].label).toBe("HEVC · CRF 28 · SLOW");
-    expect(g[0].count).toBe(2);
-    expect(g.map((x) => x.count)).toEqual([2, 1, 1]);
-  });
-  it("calcule le gain moyen et la vitesse pondérée", () => {
-    expect(g[0].avgRatioPct).toBe(50);
-    // (3600 + 1800) / (1800 + 1800)
-    expect(g[0].speedX).toBeCloseTo(1.5);
-  });
-  it("calcule l'espace économisé", () => {
-    expect(g[0].savedMb).toBe(1200);
+  it("groupBySettings", () => {
+    // regroupe les réglages identiques et trie par nombre de fichiers
+    {
+      expect(g[0].label).toBe("HEVC · CRF 28 · SLOW");
+      expect(g[0].count).toBe(2);
+      expect(g.map((x) => x.count)).toEqual([2, 1, 1]);
+    }
+    // calcule le gain moyen et la vitesse pondérée
+    {
+      expect(g[0].avgRatioPct).toBe(50);
+      // (3600 + 1800) / (1800 + 1800)
+      expect(g[0].speedX).toBeCloseTo(1.5);
+    }
+    // calcule l'espace économisé
+    {
+      expect(g[0].savedMb).toBe(1200);
+    }
   });
 });
 
 describe("summarize", () => {
-  it("exclut la copie de la vitesse moyenne", () => {
-    const s = summarize([row(), row({ video_mode: "copy", encode_secs: 1 })]);
-    expect(s.avgSpeedX).toBe(2);
-  });
-  it("ne propose un meilleur réglage qu'à partir de 2 fichiers", () => {
-    expect(summarize([row()]).bestGroup).toBeNull();
-    const s = summarize([row({ ratio_pct: 50 }), row({ ratio_pct: 70 }), row({ crf: 18, ratio_pct: 99 })]);
-    expect(s.bestGroup?.label).toBe("HEVC · CRF 28 · SLOW");
-  });
-  it("compte les anciennes lignes", () => {
-    const s = summarize([row(), row({ video_mode: "" })]);
-    expect(s.legacyCount).toBe(1);
+  it("summarize", () => {
+    // exclut la copie de la vitesse moyenne
+    {
+      const s = summarize([row(), row({ video_mode: "copy", encode_secs: 1 })]);
+      expect(s.avgSpeedX).toBe(2);
+    }
+    // ne propose un meilleur réglage qu'à partir de 2 fichiers
+    {
+      expect(summarize([row()]).bestGroup).toBeNull();
+      const s = summarize([row({ ratio_pct: 50 }), row({ ratio_pct: 70 }), row({ crf: 18, ratio_pct: 99 })]);
+      expect(s.bestGroup?.label).toBe("HEVC · CRF 28 · SLOW");
+    }
+    // compte les anciennes lignes
+    {
+      const s = summarize([row(), row({ video_mode: "" })]);
+      expect(s.legacyCount).toBe(1);
+    }
   });
 });
 
@@ -116,27 +135,35 @@ describe("sous-titre configurable", () => {
     size: (mb: number) => `${mb}MB`, gain: (r: number) => `-${r}%`,
   };
 
-  it("défaut = ancien sous-titre (réglage · date · temps · vitesse)", () => {
-    expect(buildSubline(sub, DEFAULT_SUBLINE_FIELDS, fmt)).toBe("HEVC · CRF 28 · SLOW · 17/10 18:43 · 3000s · 2×");
-  });
-  it("respecte l'ordre canonique, pas l'ordre de sélection", () => {
-    expect(buildSubline(sub, ["quality", "size", "settings"], fmt)).toBe("HEVC · CRF 28 · SLOW · 4000MB → 1500MB · VMAF 96.4");
-  });
-  it("omet les informations indisponibles", () => {
-    const legacy = { ...sub, encode_secs: 0, quality_metric: null, quality_score: null };
-    expect(buildSubline(legacy, ["encode_time", "speed", "quality", "date"], fmt)).toBe("17/10 18:43");
-  });
-  it("aucun champ → chaîne vide", () => {
-    expect(buildSubline(sub, [], fmt)).toBe("");
-  });
-  it("sanitize : ids inconnus / doublons écartés, entrée invalide → défaut", () => {
-    expect(sanitizeSublineFields(["gain", "gain", "nope", 3, "date"])).toEqual(["date", "gain"]);
-    expect(sanitizeSublineFields("x")).toEqual([...DEFAULT_SUBLINE_FIELDS]);
-    expect(sanitizeSublineFields([])).toEqual([]);
-  });
-  it("qualityLabel : SSIM à 3 décimales", () => {
-    expect(qualityLabel({ quality_metric: "ssim", quality_score: 0.98213 })).toBe("SSIM 0.982");
-    expect(qualityLabel({ quality_metric: null, quality_score: null })).toBeNull();
+  it("sous-titre configurable", () => {
+    // défaut = ancien sous-titre (réglage · date · temps · vitesse)
+    {
+      expect(buildSubline(sub, DEFAULT_SUBLINE_FIELDS, fmt)).toBe("HEVC · CRF 28 · SLOW · 17/10 18:43 · 3000s · 2×");
+    }
+    // respecte l'ordre canonique, pas l'ordre de sélection
+    {
+      expect(buildSubline(sub, ["quality", "size", "settings"], fmt)).toBe("HEVC · CRF 28 · SLOW · 4000MB → 1500MB · VMAF 96.4");
+    }
+    // omet les informations indisponibles
+    {
+      const legacy = { ...sub, encode_secs: 0, quality_metric: null, quality_score: null };
+      expect(buildSubline(legacy, ["encode_time", "speed", "quality", "date"], fmt)).toBe("17/10 18:43");
+    }
+    // aucun champ → chaîne vide
+    {
+      expect(buildSubline(sub, [], fmt)).toBe("");
+    }
+    // sanitize : ids inconnus / doublons écartés, entrée invalide → défaut
+    {
+      expect(sanitizeSublineFields(["gain", "gain", "nope", 3, "date"])).toEqual(["date", "gain"]);
+      expect(sanitizeSublineFields("x")).toEqual([...DEFAULT_SUBLINE_FIELDS]);
+      expect(sanitizeSublineFields([])).toEqual([]);
+    }
+    // qualityLabel : SSIM à 3 décimales
+    {
+      expect(qualityLabel({ quality_metric: "ssim", quality_score: 0.98213 })).toBe("SSIM 0.982");
+      expect(qualityLabel({ quality_metric: null, quality_score: null })).toBeNull();
+    }
   });
 });
 
@@ -147,11 +174,15 @@ describe("filterByCodec", () => {
     row({ name: "h264.mkv", video_codec: "h264" }),
     row({ name: "copy.mkv", video_mode: "copy" }),
   ];
-  it("« all » garde tout", () => {
-    expect(filterByCodec(rows, "all")).toHaveLength(4);
-  });
-  it("sépare H.265 (y compris lignes sans codec) et H.264, sans les copies", () => {
-    expect(filterByCodec(rows, "hevc").map((r) => r.name)).toEqual(["old.mkv", "h265.mkv"]);
-    expect(filterByCodec(rows, "h264").map((r) => r.name)).toEqual(["h264.mkv"]);
+  it("filterByCodec", () => {
+    // « all » garde tout
+    {
+      expect(filterByCodec(rows, "all")).toHaveLength(4);
+    }
+    // sépare H.265 (y compris lignes sans codec) et H.264, sans les copies
+    {
+      expect(filterByCodec(rows, "hevc").map((r) => r.name)).toEqual(["old.mkv", "h265.mkv"]);
+      expect(filterByCodec(rows, "h264").map((r) => r.name)).toEqual(["h264.mkv"]);
+    }
   });
 });

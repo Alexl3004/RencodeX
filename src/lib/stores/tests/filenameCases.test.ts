@@ -27,26 +27,28 @@ function toCleaned(e: Expected): CleanedName {
 }
 
 describe("corpus de noms — nom final construit depuis le parsing Rust", () => {
-  it("le corpus n'est pas vide", () => {
-    expect(cases.length).toBeGreaterThanOrEqual(15);
-  });
-
-  for (const c of cases) {
-    it(c.name, () => {
-      const out = buildOutputName(toCleaned(c.expected), "MULTI");
-
-      expect(out).not.toMatch(/\s{2,}/);
-      expect(out).toContain(c.expected.title);
-
-      if (c.kind === "movie") {
-        // Aucun marqueur d'épisode (E01, EP12, S01E01) sur un film.
-        expect(out).not.toMatch(/\bEP?\d{2,}\b/i);
-        expect(out).not.toMatch(/\bS\d{1,2}E\d{2,}/i);
-        if (c.expected.year) expect(out).toContain(`(${c.expected.year})`);
-      } else {
-        expect(c.expected.season_episode).not.toBe("");
-        expect(out).toContain(formatSeasonEpisode(c.expected.season_episode, "S01E01"));
+  it("corpus de noms — nom final construit depuis le parsing Rust", () => {
+    // le corpus n'est pas vide
+    {
+      expect(cases.length).toBeGreaterThanOrEqual(15);
+    }
+    for (const c of cases) {
+      {
+        const out = buildOutputName(toCleaned(c.expected), "MULTI");
+  
+        expect(out).not.toMatch(/\s{2,}/);
+        expect(out).toContain(c.expected.title);
+  
+        if (c.kind === "movie") {
+          // Aucun marqueur d'épisode (E01, EP12, S01E01) sur un film.
+          expect(out).not.toMatch(/\bEP?\d{2,}\b/i);
+          expect(out).not.toMatch(/\bS\d{1,2}E\d{2,}/i);
+          if (c.expected.year) expect(out).toContain(`(${c.expected.year})`);
+        } else {
+          expect(c.expected.season_episode).not.toBe("");
+          expect(out).toContain(formatSeasonEpisode(c.expected.season_episode, "S01E01"));
+        }
       }
-    });
-  }
+    }
+  });
 });

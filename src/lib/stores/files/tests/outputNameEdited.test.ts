@@ -39,57 +39,76 @@ beforeEach(() => {
 });
 
 describe("refreshOutputNames — nom édité à la main", () => {
-  it("fichier renommé à la main : nom conservé", () => {
-    filesStore.files = [file({ output_name: "Mon nom à moi", output_name_edited: true })];
-    filesStore.refreshOutputNames();
-    expect(byPath("a")).toMatchObject({ output_name: "Mon nom à moi", output_name_edited: true });
-  });
-
-  it("fichier non édité : nom recalculé", () => {
-    filesStore.files = [file()];
-    filesStore.refreshOutputNames();
-    expect(byPath("a").output_name).toContain("Mon Film");
-    expect(byPath("a").output_name).not.toBe("ancien.mkv");
-  });
-
-  it("mélange : seul le fichier édité est épargné", () => {
-    filesStore.files = [
-      file({ path: "a", output_name: "Édité", output_name_edited: true }),
-      file({ path: "b" }),
-    ];
-    filesStore.refreshOutputNames();
-    expect(byPath("a").output_name).toBe("Édité");
-    expect(byPath("b").output_name).toContain("Mon Film");
-  });
-
-  it("force: true écrase le nom édité et efface le drapeau", () => {
-    filesStore.files = [file({ output_name: "Édité", output_name_edited: true })];
-    filesStore.refreshOutputNames({ force: true });
-    expect(byPath("a").output_name).toContain("Mon Film");
-    expect(byPath("a").output_name_edited).toBeUndefined();
+  it("refreshOutputNames — nom édité à la main", () => {
+    const resetBeforeTest = () => {
+      filesStore.clearAll();
+    };
+    // fichier renommé à la main : nom conservé
+    {
+      resetBeforeTest();
+      filesStore.files = [file({ output_name: "Mon nom à moi", output_name_edited: true })];
+      filesStore.refreshOutputNames();
+      expect(byPath("a")).toMatchObject({ output_name: "Mon nom à moi", output_name_edited: true });
+    }
+    // fichier non édité : nom recalculé
+    {
+      resetBeforeTest();
+      filesStore.files = [file()];
+      filesStore.refreshOutputNames();
+      expect(byPath("a").output_name).toContain("Mon Film");
+      expect(byPath("a").output_name).not.toBe("ancien.mkv");
+    }
+    // mélange : seul le fichier édité est épargné
+    {
+      resetBeforeTest();
+      filesStore.files = [
+        file({ path: "a", output_name: "Édité", output_name_edited: true }),
+        file({ path: "b" }),
+      ];
+      filesStore.refreshOutputNames();
+      expect(byPath("a").output_name).toBe("Édité");
+      expect(byPath("b").output_name).toContain("Mon Film");
+    }
+    // force: true écrase le nom édité et efface le drapeau
+    {
+      resetBeforeTest();
+      filesStore.files = [file({ output_name: "Édité", output_name_edited: true })];
+      filesStore.refreshOutputNames({ force: true });
+      expect(byPath("a").output_name).toContain("Mon Film");
+      expect(byPath("a").output_name_edited).toBeUndefined();
+    }
   });
 });
 
 describe("recomputeNames — nom édité à la main", () => {
-  it("fichier renommé à la main : nom conservé (cleaned mis à jour, rien de compté)", async () => {
-    filesStore.files = [file({ output_name: "Mon nom à moi", output_name_edited: true })];
-    const r = await filesStore.recomputeNames(["a"]);
-    expect(byPath("a")).toMatchObject({ output_name: "Mon nom à moi", output_name_edited: true });
-    expect(byPath("a").cleaned?.title).toBe("Nouveau Titre");
-    expect(r.changed).toBe(0);
-  });
-
-  it("fichier non édité : nom recalculé d'après le nouveau cleaned", async () => {
-    filesStore.files = [file()];
-    const r = await filesStore.recomputeNames(["a"]);
-    expect(byPath("a").output_name).toContain("Nouveau Titre");
-    expect(r.changed).toBe(1);
-  });
-
-  it("force: true écrase le nom édité", async () => {
-    filesStore.files = [file({ output_name: "Édité", output_name_edited: true })];
-    await filesStore.recomputeNames(["a"], { force: true });
-    expect(byPath("a").output_name).toContain("Nouveau Titre");
-    expect(byPath("a").output_name_edited).toBeUndefined();
+  it("recomputeNames — nom édité à la main", async () => {
+    const resetBeforeTest = () => {
+      filesStore.clearAll();
+    };
+    // fichier renommé à la main : nom conservé (cleaned mis à jour, rien de compté)
+    {
+      resetBeforeTest();
+      filesStore.files = [file({ output_name: "Mon nom à moi", output_name_edited: true })];
+      const r = await filesStore.recomputeNames(["a"]);
+      expect(byPath("a")).toMatchObject({ output_name: "Mon nom à moi", output_name_edited: true });
+      expect(byPath("a").cleaned?.title).toBe("Nouveau Titre");
+      expect(r.changed).toBe(0);
+    }
+    // fichier non édité : nom recalculé d'après le nouveau cleaned
+    {
+      resetBeforeTest();
+      filesStore.files = [file()];
+      const r = await filesStore.recomputeNames(["a"]);
+      expect(byPath("a").output_name).toContain("Nouveau Titre");
+      expect(r.changed).toBe(1);
+    }
+    // force: true écrase le nom édité
+    {
+      resetBeforeTest();
+      filesStore.files = [file({ output_name: "Édité", output_name_edited: true })];
+      await filesStore.recomputeNames(["a"], { force: true });
+      expect(byPath("a").output_name).toContain("Nouveau Titre");
+      expect(byPath("a").output_name_edited).toBeUndefined();
+    }
   });
 });

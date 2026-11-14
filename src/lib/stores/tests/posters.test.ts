@@ -12,35 +12,38 @@ function memStorage(initial: Record<string, string> = {}) {
 const URL_A = "https://image.tmdb.org/t/p/w185/a.jpg";
 
 describe("PosterStore", () => {
-  it("une requête à la fois, par œuvre, et mémorise le résultat localement", async () => {
-    const calls: number[] = [];
-    const st = memStorage();
-    const s = new PosterStore(async (r) => { calls.push(r.id); return r.id === 1 ? URL_A : null; }, st);
-    s.request({ id: 1, mediaType: "tv" });
-    s.request({ id: 1, mediaType: "tv" });
-    s.request({ id: 2, mediaType: "movie" });
-    await flush(); await flush();
-    expect(calls).toEqual([1, 2]);
-    expect(s.get({ id: 1, mediaType: "tv" })).toEqual({ status: "ok", url: URL_A });
-    expect(s.get({ id: 2, mediaType: "movie" })).toEqual({ status: "none" });
-    expect(JSON.parse(st.m.get(POSTERS_STORAGE_KEY)!)).toEqual({ "tv:1": URL_A, "movie:2": null });
-  });
-
-  it("relit le cache local sans nouvelle requête", () => {
-    const fetcher = vi.fn();
-    const s = new PosterStore(fetcher, memStorage({ [POSTERS_STORAGE_KEY]: JSON.stringify({ "tv:1": URL_A }) }));
-    s.request({ id: 1, mediaType: "tv" });
-    expect(fetcher).not.toHaveBeenCalled();
-    expect(s.get({ id: 1, mediaType: "tv" })).toEqual({ status: "ok", url: URL_A });
-  });
-
-  it("une erreur donne le repli pour la session, sans être mémorisée", async () => {
-    const st = memStorage();
-    const s = new PosterStore(async () => { throw new Error("réseau"); }, st);
-    s.request({ id: 3, mediaType: "tv" });
-    await flush(); await flush();
-    expect(s.get({ id: 3, mediaType: "tv" })).toEqual({ status: "none" });
-    expect(st.m.get(POSTERS_STORAGE_KEY)).toBeUndefined();
+  it("PosterStore", async () => {
+    // une requête à la fois, par œuvre, et mémorise le résultat localement
+    {
+      const calls: number[] = [];
+      const st = memStorage();
+      const s = new PosterStore(async (r) => { calls.push(r.id); return r.id === 1 ? URL_A : null; }, st);
+      s.request({ id: 1, mediaType: "tv" });
+      s.request({ id: 1, mediaType: "tv" });
+      s.request({ id: 2, mediaType: "movie" });
+      await flush(); await flush();
+      expect(calls).toEqual([1, 2]);
+      expect(s.get({ id: 1, mediaType: "tv" })).toEqual({ status: "ok", url: URL_A });
+      expect(s.get({ id: 2, mediaType: "movie" })).toEqual({ status: "none" });
+      expect(JSON.parse(st.m.get(POSTERS_STORAGE_KEY)!)).toEqual({ "tv:1": URL_A, "movie:2": null });
+    }
+    // relit le cache local sans nouvelle requête
+    {
+      const fetcher = vi.fn();
+      const s = new PosterStore(fetcher, memStorage({ [POSTERS_STORAGE_KEY]: JSON.stringify({ "tv:1": URL_A }) }));
+      s.request({ id: 1, mediaType: "tv" });
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(s.get({ id: 1, mediaType: "tv" })).toEqual({ status: "ok", url: URL_A });
+    }
+    // une erreur donne le repli pour la session, sans être mémorisée
+    {
+      const st = memStorage();
+      const s = new PosterStore(async () => { throw new Error("réseau"); }, st);
+      s.request({ id: 3, mediaType: "tv" });
+      await flush(); await flush();
+      expect(s.get({ id: 3, mediaType: "tv" })).toEqual({ status: "none" });
+      expect(st.m.get(POSTERS_STORAGE_KEY)).toBeUndefined();
+    }
   });
 });
 

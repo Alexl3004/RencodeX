@@ -37,133 +37,150 @@ async function answer(fn: (ui: NonNullable<typeof startRecapUi.current>) => void
 }
 
 describe("confirmBatchStart", () => {
-  it("aucun job : pas de récap, le lot démarre", async () => {
-    expect(await confirmBatchStart([], ctx([]), log)).toBe(true);
-    expect(startRecapUi.current).toBeNull();
-  });
-
-  it("le récap s'ouvre même sans tri en bibliothèque, avec les lignes et les réglages", async () => {
-    backend();
-    const jobs = [job("a")];
-    jobs[0].library_sort.file_mode = "off";
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => {
-      expect(ui.rows).toHaveLength(1);
-      expect(ui.rows[0]).toMatchObject({ outputName: "a.mkv", sizeMb: 700, library: null });
-      expect(ui.options.map((o) => o.id)).toEqual(["verify", "quality", "sizeGuard", "exists"]);
-      ui.settle({ libraryKept: new Set(), sources: new Map() });
-    });
-    expect(await p).toBe(true);
-    expect(invoke).not.toHaveBeenCalledWith("preview_library_path", expect.anything());
-  });
-
-  it("annuler : le lot ne démarre pas, aucun job modifié", async () => {
-    backend();
-    const jobs = [job("a")];
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => ui.settle(null));
-    expect(await p).toBe(false);
-    expect(jobs[0].library_sort.file_mode).toBe("auto");
-    expect(jobs[0].source_action).toBe("keep");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("Lot annulé"), "info");
-  });
-
-  it("valider : cases décochées exclues du tri, sort des sources appliqué, vérification activée", async () => {
-    backend();
-    const jobs = [job("a"), job("b")];
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => {
-      expect(ui.rows.every((r) => r.library?.selectable && r.libraryEditable)).toBe(true);
-      ui.settle({
-        libraryKept: new Set([jobs[0].input_path]),
-        sources: new Map<string, SourceAction>([[jobs[1].input_path, "trash"]]),
+  it("confirmBatchStart", async () => {
+    const resetBeforeTest = () => {
+      invoke.mockReset(); log.mockReset(); startRecapUi.close();
+    };
+    // aucun job : pas de récap, le lot démarre
+    {
+      resetBeforeTest();
+      expect(await confirmBatchStart([], ctx([]), log)).toBe(true);
+      expect(startRecapUi.current).toBeNull();
+    }
+    // le récap s'ouvre même sans tri en bibliothèque, avec les lignes et les réglages
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a")];
+      jobs[0].library_sort.file_mode = "off";
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => {
+        expect(ui.rows).toHaveLength(1);
+        expect(ui.rows[0]).toMatchObject({ outputName: "a.mkv", sizeMb: 700, library: null });
+        expect(ui.options.map((o) => o.id)).toEqual(["verify", "quality", "sizeGuard", "exists"]);
+        ui.settle({ libraryKept: new Set(), sources: new Map() });
       });
-    });
-    expect(await p).toBe(true);
-    expect(jobs.map((j) => j.library_sort.file_mode)).toEqual(["auto", "off"]);
-    expect(jobs.map((j) => j.source_action)).toEqual(["keep", "trash"]);
-    expect(jobs.map((j) => j.verify_enabled)).toEqual([false, true]);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("1 fichier exclu"), "info");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("Sort de la source modifié pour 1 fichier"), "info");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("Vérification activée pour 1 fichier"), "info");
-  });
-
-  it("tri en réglage « après » : destination affichée mais non décochable", async () => {
-    backend();
-    const jobs = [job("a", "after")];
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => {
-      expect(ui.rows[0].library?.to).toBe("D:\\B\\a.mkv");
-      expect(ui.rows[0].libraryEditable).toBe(false);
-      ui.settle({ libraryKept: new Set(), sources: new Map() });
-    });
-    await p;
-    expect(jobs[0].library_sort.file_mode).toBe("auto");
-  });
-
-  it("aperçu du tri en erreur : le récap s'ouvre quand même, avec un avertissement", async () => {
-    backend({ preview_library_path: () => { throw new Error("boom"); } });
-    const jobs = [job("a")];
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => { expect(ui.rows[0].library).toBeNull(); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
-    expect(await p).toBe(true);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("boom"), "warn");
-  });
-
-  it("contrôles et estimation indisponibles : le récap s'ouvre sans eux", async () => {
-    backend();
-    const jobs = [job("a")];
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => { expect(ui.estimate).toBeNull(); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
-    expect(await p).toBe(true);
-  });
-
-  it("estimation et contrôles disponibles : ils sont transmis au récap", async () => {
-    backend({
-      estimate_batch: () => ({ source_bytes: 1e9, expected_bytes: 5e8, worst_bytes: 6e8, ratio: null, time: null }),
-      check_output_collisions: (a: any) => [{ job_id: a.jobs[0].job_id, duplicate: false, already_exists: true }],
-    });
-    const jobs = [job("a")];
-    jobs[0].library_sort.file_mode = "off";
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => {
-      expect(ui.estimate?.sizeLabel).toMatch(/^≈ /);
-      expect(ui.preflight?.items.map((i) => i.id)).toContain("blocked");
-      ui.settle({ libraryKept: new Set(), sources: new Map() });
-    });
-    await p;
-    expect(invoke).toHaveBeenCalledWith("estimate_batch", { jobs: [expect.objectContaining({ size_mb: 700, video_codec: "hevc" })] });
-  });
-
-  it("file réordonnée et fichier retiré : les jobs sont modifiés en place, journalisé", async () => {
-    backend();
-    const jobs = [job("a"), job("b"), job("c")];
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => ui.settle({
-      libraryKept: new Set(jobs.map((j) => j.input_path)), sources: new Map(),
-      order: [jobs[2].input_path, jobs[1].input_path, jobs[0].input_path], excluded: new Set([jobs[1].input_path]),
-    }));
-    expect(await p).toBe(true);
-    expect(jobs.map((j) => j.job_id)).toEqual(["c", "a"]);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("1 fichier retiré"), "info");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("Ordre de la file modifié"), "info");
-  });
-
-  it("tous les fichiers retirés : lot annulé", async () => {
-    backend();
-    const jobs = [job("a")];
-    const p = confirmBatchStart(jobs, ctx(jobs), log);
-    await answer((ui) => ui.settle({ libraryKept: new Set(), sources: new Map(), excluded: new Set([jobs[0].input_path]) }));
-    expect(await p).toBe(false);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("Aucun fichier dans le lot"), "info");
-  });
-
-  it("les préréglages du contexte arrivent aux lignes", async () => {
-    backend();
-    const jobs = [job("a")];
-    const info = { label: "Anime", origin: "auto" as const, expectedLabel: "Anime", mismatch: false };
-    const p = confirmBatchStart(jobs, { ...ctx(jobs), presets: new Map([[jobs[0].input_path, info]]) }, log);
-    await answer((ui) => { expect(ui.rows[0].preset).toBe(info); expect(ui.rows[0].tracks.audioTotal).toBe(0); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
-    await p;
+      expect(await p).toBe(true);
+      expect(invoke).not.toHaveBeenCalledWith("preview_library_path", expect.anything());
+    }
+    // annuler : le lot ne démarre pas, aucun job modifié
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => ui.settle(null));
+      expect(await p).toBe(false);
+      expect(jobs[0].library_sort.file_mode).toBe("auto");
+      expect(jobs[0].source_action).toBe("keep");
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("Lot annulé"), "info");
+    }
+    // valider : cases décochées exclues du tri, sort des sources appliqué, vérification activée
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a"), job("b")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => {
+        expect(ui.rows.every((r) => r.library?.selectable && r.libraryEditable)).toBe(true);
+        ui.settle({
+          libraryKept: new Set([jobs[0].input_path]),
+          sources: new Map<string, SourceAction>([[jobs[1].input_path, "trash"]]),
+        });
+      });
+      expect(await p).toBe(true);
+      expect(jobs.map((j) => j.library_sort.file_mode)).toEqual(["auto", "off"]);
+      expect(jobs.map((j) => j.source_action)).toEqual(["keep", "trash"]);
+      expect(jobs.map((j) => j.verify_enabled)).toEqual([false, true]);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("1 fichier exclu"), "info");
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("Sort de la source modifié pour 1 fichier"), "info");
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("Vérification activée pour 1 fichier"), "info");
+    }
+    // tri en réglage « après » : destination affichée mais non décochable
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a", "after")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => {
+        expect(ui.rows[0].library?.to).toBe("D:\\B\\a.mkv");
+        expect(ui.rows[0].libraryEditable).toBe(false);
+        ui.settle({ libraryKept: new Set(), sources: new Map() });
+      });
+      await p;
+      expect(jobs[0].library_sort.file_mode).toBe("auto");
+    }
+    // aperçu du tri en erreur : le récap s'ouvre quand même, avec un avertissement
+    {
+      resetBeforeTest();
+      backend({ preview_library_path: () => { throw new Error("boom"); } });
+      const jobs = [job("a")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => { expect(ui.rows[0].library).toBeNull(); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
+      expect(await p).toBe(true);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("boom"), "warn");
+    }
+    // contrôles et estimation indisponibles : le récap s'ouvre sans eux
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => { expect(ui.estimate).toBeNull(); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
+      expect(await p).toBe(true);
+    }
+    // estimation et contrôles disponibles : ils sont transmis au récap
+    {
+      resetBeforeTest();
+      backend({
+        estimate_batch: () => ({ source_bytes: 1e9, expected_bytes: 5e8, worst_bytes: 6e8, ratio: null, time: null }),
+        check_output_collisions: (a: any) => [{ job_id: a.jobs[0].job_id, duplicate: false, already_exists: true }],
+      });
+      const jobs = [job("a")];
+      jobs[0].library_sort.file_mode = "off";
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => {
+        expect(ui.estimate?.sizeLabel).toMatch(/^≈ /);
+        expect(ui.preflight?.items.map((i) => i.id)).toContain("blocked");
+        ui.settle({ libraryKept: new Set(), sources: new Map() });
+      });
+      await p;
+      expect(invoke).toHaveBeenCalledWith("estimate_batch", { jobs: [expect.objectContaining({ size_mb: 700, video_codec: "hevc" })] });
+    }
+    // file réordonnée et fichier retiré : les jobs sont modifiés en place, journalisé
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a"), job("b"), job("c")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => ui.settle({
+        libraryKept: new Set(jobs.map((j) => j.input_path)), sources: new Map(),
+        order: [jobs[2].input_path, jobs[1].input_path, jobs[0].input_path], excluded: new Set([jobs[1].input_path]),
+      }));
+      expect(await p).toBe(true);
+      expect(jobs.map((j) => j.job_id)).toEqual(["c", "a"]);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("1 fichier retiré"), "info");
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("Ordre de la file modifié"), "info");
+    }
+    // tous les fichiers retirés : lot annulé
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => ui.settle({ libraryKept: new Set(), sources: new Map(), excluded: new Set([jobs[0].input_path]) }));
+      expect(await p).toBe(false);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("Aucun fichier dans le lot"), "info");
+    }
+    // les préréglages du contexte arrivent aux lignes
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a")];
+      const info = { label: "Anime", origin: "auto" as const, expectedLabel: "Anime", mismatch: false };
+      const p = confirmBatchStart(jobs, { ...ctx(jobs), presets: new Map([[jobs[0].input_path, info]]) }, log);
+      await answer((ui) => { expect(ui.rows[0].preset).toBe(info); expect(ui.rows[0].tracks.audioTotal).toBe(0); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
+      await p;
+    }
   });
 });

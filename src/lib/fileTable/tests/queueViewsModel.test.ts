@@ -9,14 +9,17 @@ const counts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
 });
 
 describe("statusViews", () => {
-  it("garde « Tous » et les vues non vides, dans l'ordre", () => {
-    const v = statusViews(counts({ all: 5, ready: 3, error: 2 }), "all");
-    expect(v.map((x) => x.key)).toEqual(["all", "ready", "error"]);
-    expect(v.find((x) => x.key === "error")?.tone).toBe("danger");
-  });
-
-  it("garde la vue active même vide (pour pouvoir en sortir)", () => {
-    expect(statusViews(counts({ all: 2, ready: 2 }), "done").map((x) => x.key)).toEqual(["all", "ready", "done"]);
+  it("statusViews", () => {
+    // garde « Tous » et les vues non vides, dans l'ordre
+    {
+      const v = statusViews(counts({ all: 5, ready: 3, error: 2 }), "all");
+      expect(v.map((x) => x.key)).toEqual(["all", "ready", "error"]);
+      expect(v.find((x) => x.key === "error")?.tone).toBe("danger");
+    }
+    // garde la vue active même vide (pour pouvoir en sortir)
+    {
+      expect(statusViews(counts({ all: 2, ready: 2 }), "done").map((x) => x.key)).toEqual(["all", "ready", "done"]);
+    }
   });
 });
 

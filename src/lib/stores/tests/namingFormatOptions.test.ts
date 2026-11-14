@@ -14,14 +14,18 @@ function makeCleaned(overrides: Partial<CleanedName> = {}): CleanedName {
 const ORDER: TagId[] = ["title", "year", "audio", "resolution", "codec", "bitdepth", "audioCodec"];
 
 describe("casse « Titre (petits mots) »", () => {
-  it("petits mots en minuscules sauf en début de titre", () => {
-    expect(smallWordsTitleCase("le seigneur DES anneaux")).toBe("Le Seigneur des Anneaux");
-    expect(smallWordsTitleCase("the lord of the rings")).toBe("The Lord of the Rings");
-    expect(smallWordsTitleCase("l'été à paris")).toBe("L'Été à Paris");
-  });
-  it("appliquée au titre du nom", () => {
-    const v = buildTagValues(makeCleaned({ title: "la belle et la bête" }), "VF", "S01E01", "AAC", "", { titleCase: "title_small" });
-    expect(v.title).toBe("La Belle et la Bête");
+  it("casse « Titre (petits mots) »", () => {
+    // petits mots en minuscules sauf en début de titre
+    {
+      expect(smallWordsTitleCase("le seigneur DES anneaux")).toBe("Le Seigneur des Anneaux");
+      expect(smallWordsTitleCase("the lord of the rings")).toBe("The Lord of the Rings");
+      expect(smallWordsTitleCase("l'été à paris")).toBe("L'Été à Paris");
+    }
+    // appliquée au titre du nom
+    {
+      const v = buildTagValues(makeCleaned({ title: "la belle et la bête" }), "VF", "S01E01", "AAC", "", { titleCase: "title_small" });
+      expect(v.title).toBe("La Belle et la Bête");
+    }
   });
 });
 
@@ -34,13 +38,17 @@ describe("année entre crochets", () => {
 });
 
 describe("séparateur tiret", () => {
-  it("les espaces deviennent des tirets, sans tiret en double", () => {
-    expect(buildOutputName(makeCleaned(), "VF", "S01E01", "AAC", ORDER, "", { tagSeparator: "-", yearFormat: "plain" }))
-      .toBe("Mon-Film-2020-VF-1080P-H265-10bit-AAC");
-  });
-  it("gabarit : même règle", () => {
-    expect(buildOutputNameFromTemplate("{title} {year} {team}", makeCleaned(), "VF", "S01E01", "AAC", "", { tagSeparator: "-", yearFormat: "plain" }))
-      .toBe("Mon-Film-2020");
+  it("séparateur tiret", () => {
+    // les espaces deviennent des tirets, sans tiret en double
+    {
+      expect(buildOutputName(makeCleaned(), "VF", "S01E01", "AAC", ORDER, "", { tagSeparator: "-", yearFormat: "plain" }))
+        .toBe("Mon-Film-2020-VF-1080P-H265-10bit-AAC");
+    }
+    // gabarit : même règle
+    {
+      expect(buildOutputNameFromTemplate("{title} {year} {team}", makeCleaned(), "VF", "S01E01", "AAC", "", { tagSeparator: "-", yearFormat: "plain" }))
+        .toBe("Mon-Film-2020");
+    }
   });
 });
 
@@ -53,25 +61,33 @@ describe("format du tag de profondeur", () => {
 });
 
 describe("codecs audio Dolby", () => {
-  it("style Dolby : AC3 → DD, EAC3 → DDP ; les autres codecs ne bougent pas", () => {
-    expect(formatAudioCodecTag("AC3", "dolby")).toBe("DD");
-    expect(formatAudioCodecTag("AAC-EAC3", "dolby")).toBe("AAC-DDP");
-    expect(formatAudioCodecTag("TrueHD", "dolby")).toBe("TrueHD");
-    expect(formatAudioCodecTag("DDP", "codec")).toBe("EAC3");
-  });
-  it("appliqué au tag du nom", () => {
-    expect(buildTagValues(makeCleaned(), "VF", "S01E01", "EAC3", "", { audioCodecStyle: "dolby" }).audioCodec).toBe("DDP");
+  it("codecs audio Dolby", () => {
+    // style Dolby : AC3 → DD, EAC3 → DDP ; les autres codecs ne bougent pas
+    {
+      expect(formatAudioCodecTag("AC3", "dolby")).toBe("DD");
+      expect(formatAudioCodecTag("AAC-EAC3", "dolby")).toBe("AAC-DDP");
+      expect(formatAudioCodecTag("TrueHD", "dolby")).toBe("TrueHD");
+      expect(formatAudioCodecTag("DDP", "codec")).toBe("EAC3");
+    }
+    // appliqué au tag du nom
+    {
+      expect(buildTagValues(makeCleaned(), "VF", "S01E01", "EAC3", "", { audioCodecStyle: "dolby" }).audioCodec).toBe("DDP");
+    }
   });
 });
 
 describe("retirer les accents", () => {
-  it("lettres accentuées et ligatures", () => {
-    expect(stripAccents("Pokémon : L'Œuvre à Noël")).toBe("Pokemon : L'OEuvre a Noel");
-  });
-  it("appliqué au nom final (tags et gabarit), seulement si activé", () => {
-    const c = makeCleaned({ title: "Amélie" });
-    expect(buildOutputName(c, "VF", "S01E01", "AAC", ["title", "year"], "", { stripAccents: true, yearFormat: "plain" })).toBe("Amelie 2020");
-    expect(buildOutputName(c, "VF", "S01E01", "AAC", ["title"], "", {})).toBe("Amélie");
-    expect(buildOutputNameFromTemplate("{title}", c, "VF", "S01E01", "AAC", "", { stripAccents: true })).toBe("Amelie");
+  it("retirer les accents", () => {
+    // lettres accentuées et ligatures
+    {
+      expect(stripAccents("Pokémon : L'Œuvre à Noël")).toBe("Pokemon : L'OEuvre a Noel");
+    }
+    // appliqué au nom final (tags et gabarit), seulement si activé
+    {
+      const c = makeCleaned({ title: "Amélie" });
+      expect(buildOutputName(c, "VF", "S01E01", "AAC", ["title", "year"], "", { stripAccents: true, yearFormat: "plain" })).toBe("Amelie 2020");
+      expect(buildOutputName(c, "VF", "S01E01", "AAC", ["title"], "", {})).toBe("Amélie");
+      expect(buildOutputNameFromTemplate("{title}", c, "VF", "S01E01", "AAC", "", { stripAccents: true })).toBe("Amelie");
+    }
   });
 });

@@ -55,140 +55,151 @@ const oppenheimer = (extra: Partial<KindInput> = {}): KindInput => ({
 });
 
 describe("profileKeyOf / displayKind (pures)", () => {
-  it.each([
+  it("profileKeyOf / displayKind (pures)", () => {
+    for (const [kind, episode, animation, key, label] of [
     ["anime", true, false, "anime", "Animé"],
     ["anime", false, false, "animation_movie", "Film d'animation"],
     ["movie", false, true, "animation_movie", "Film d'animation"],
     ["series", true, true, "animation_series", "Série d'animation"],
     ["movie", false, false, "movie", "Film"],
     ["series", true, false, "series", "Série"],
-  ] as const)("%s · épisode=%s · animation=%s → %s", (kind, episode, animation, key, label) => {
-    expect(profileKeyOf(kind, episode, animation)).toBe(key);
-    expect(displayKind(kind, episode, animation)).toBe(label);
-    expect(label).toBe(PROFILE_LABELS[key]);
+  ] as const) {
+      expect(profileKeyOf(kind, episode, animation)).toBe(key);
+      expect(displayKind(kind, episode, animation)).toBe(label);
+      expect(label).toBe(PROFILE_LABELS[key]);
+    }
   });
 });
 
 describe("film d'animation japonais → préréglage « Film d'animation », audio et nommage inchangés", () => {
-  it("Ghibli VO + multi : kind anime, profil animation_movie, libellé « Film d'animation »", () => {
-    const f = ghibliVO();
-    expect(resolveDetection(f).kind).toBe("anime");
-    expect(detectProfileKey(f)).toBe("animation_movie");
-    expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film d'animation");
-  });
-
-  it("Ghibli VF seule (base : movie, ja) : kind anime, profil animation_movie", () => {
-    const f = ghibliVF();
-    expect(resolveDetection(f)).toMatchObject({ kind: "anime", source: "remote" });
-    expect(detectProfileKey(f)).toBe("animation_movie");
-  });
-
-  it("Inspector : libellé « Film d'animation » pour le film japonais", () => {
-    const f = { ...ghibliVF(), status: "ready", output_name: "x", output_ext: ".mkv", streams: [], sub_langs: [], external_subs: [], size_mb: 1, fps: 24, sub_extract_status: "none" } as unknown as AppFile;
-    expect(detectionView(f, true).typeLabel).toBe("Film d'animation");
-  });
-
-  it("audio : Ghibli VO + multi → piste JPN par défaut (comportement inchangé)", () => {
-    const f = ghibliVO();
-    expect(detectAudioContentKind(f)).toBe("anime");
-    const tracks = f.audio_langs.map((lang) => ({ lang }));
-    const choice = pickDefaultAudio(tracks, { kind: detectAudioContentKind(f), subs: [] }, defaultAudioRules());
-    expect(choice.index).toBe(0);
-    expect(tracks[choice.index!].lang).toBe("jpn");
-  });
-
-  it("audio : Ghibli VF seule → piste FRE, avec ou sans le changement de profil", () => {
-    const f = ghibliVF();
-    expect(detectAudioContentKind(f)).toBe("anime");
-    const tracks = f.audio_langs.map((lang) => ({ lang }));
-    const choice = pickDefaultAudio(tracks, { kind: "anime", subs: [] }, defaultAudioRules());
-    expect(tracks[choice.index!].lang).toBe("fre");
-  });
-
-  it("l'audio lit `kind`, pas le profil : il ne change pas quand le profil bascule", () => {
-    const f = ghibliVO();
-    expect(detectProfileKey(f)).not.toBe("anime");
-    expect(detectAudioContentKind(f)).toBe(resolveDetection(f).kind);
-  });
-
-  it("nommage : Ghibli (kind anime, sans S/E) → template film, « Le Voyage de Chihiro (2001) », pas de S01E01", () => {
-    const cleaned = {
-      title: "Le Voyage de Chihiro", year: "2001", season_episode: "", edition: "", resolution: "1080p",
-      source: "BluRay", hdr: "", provider: "", audio_tags: "", suggested: "",
-    };
-    const f = { ...ghibliVO({ cleaned }), output_name: "Le Voyage de Chihiro", status: "ready" } as unknown as AppFile;
-    expect(isAnimeFile(f)).toBe(true);
-    expect(detectMediaKind(f.cleaned, isAnimeFile(f))).toBe("movie");
-    const name = applySeFormat(f, "S01E01", undefined, "", {}, { enabled: true, templates: { ...DEFAULT_TEMPLATES } });
-    expect(name).toContain("Le Voyage de Chihiro (2001)");
-    expect(name).not.toMatch(/S\d{2}E\d{2}/);
+  it("film d'animation japonais → préréglage « Film d'animation », audio et nommage inchangés", () => {
+    // Ghibli VO + multi : kind anime, profil animation_movie, libellé « Film d'animation »
+    {
+      const f = ghibliVO();
+      expect(resolveDetection(f).kind).toBe("anime");
+      expect(detectProfileKey(f)).toBe("animation_movie");
+      expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film d'animation");
+    }
+    // Ghibli VF seule (base : movie, ja) : kind anime, profil animation_movie
+    {
+      const f = ghibliVF();
+      expect(resolveDetection(f)).toMatchObject({ kind: "anime", source: "remote" });
+      expect(detectProfileKey(f)).toBe("animation_movie");
+    }
+    // Inspector : libellé « Film d'animation » pour le film japonais
+    {
+      const f = { ...ghibliVF(), status: "ready", output_name: "x", output_ext: ".mkv", streams: [], sub_langs: [], external_subs: [], size_mb: 1, fps: 24, sub_extract_status: "none" } as unknown as AppFile;
+      expect(detectionView(f, true).typeLabel).toBe("Film d'animation");
+    }
+    // audio : Ghibli VO + multi → piste JPN par défaut (comportement inchangé)
+    {
+      const f = ghibliVO();
+      expect(detectAudioContentKind(f)).toBe("anime");
+      const tracks = f.audio_langs.map((lang) => ({ lang }));
+      const choice = pickDefaultAudio(tracks, { kind: detectAudioContentKind(f), subs: [] }, defaultAudioRules());
+      expect(choice.index).toBe(0);
+      expect(tracks[choice.index!].lang).toBe("jpn");
+    }
+    // audio : Ghibli VF seule → piste FRE, avec ou sans le changement de profil
+    {
+      const f = ghibliVF();
+      expect(detectAudioContentKind(f)).toBe("anime");
+      const tracks = f.audio_langs.map((lang) => ({ lang }));
+      const choice = pickDefaultAudio(tracks, { kind: "anime", subs: [] }, defaultAudioRules());
+      expect(tracks[choice.index!].lang).toBe("fre");
+    }
+    // l'audio lit `kind`, pas le profil : il ne change pas quand le profil bascule
+    {
+      const f = ghibliVO();
+      expect(detectProfileKey(f)).not.toBe("anime");
+      expect(detectAudioContentKind(f)).toBe(resolveDetection(f).kind);
+    }
+    // nommage : Ghibli (kind anime, sans S/E) → template film, « Le Voyage de Chihiro (2001) », pas de S01E01
+    {
+      const cleaned = {
+        title: "Le Voyage de Chihiro", year: "2001", season_episode: "", edition: "", resolution: "1080p",
+        source: "BluRay", hdr: "", provider: "", audio_tags: "", suggested: "",
+      };
+      const f = { ...ghibliVO({ cleaned }), output_name: "Le Voyage de Chihiro", status: "ready" } as unknown as AppFile;
+      expect(isAnimeFile(f)).toBe(true);
+      expect(detectMediaKind(f.cleaned, isAnimeFile(f))).toBe("movie");
+      const name = applySeFormat(f, "S01E01", undefined, "", {}, { enabled: true, templates: { ...DEFAULT_TEMPLATES } });
+      expect(name).toContain("Le Voyage de Chihiro (2001)");
+      expect(name).not.toMatch(/S\d{2}E\d{2}/);
+    }
   });
 });
 
 describe("autres types", () => {
-  it("JJK (animé, épisode) → profil anime, libellé « Animé », audio JPN", () => {
-    const f = jjk();
-    expect(resolveDetection(f).kind).toBe("anime");
-    expect(detectProfileKey(f)).toBe("anime");
-    expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Animé");
-    const tracks = f.audio_langs.map((lang) => ({ lang }));
-    const choice = pickDefaultAudio(tracks, { kind: detectAudioContentKind(f), subs: [] }, defaultAudioRules());
-    expect(tracks[choice.index!].lang).toBe("jpn");
-  });
-
-  it("animé reconnu par la base comme série (tv), sans marqueur d'épisode → profil anime", () => {
-    const f = jjk({
-      filename: "One.Piece.1080.mkv", path: "C:\\Anime\\One.Piece.1080.mkv", cleaned: { title: "One Piece", season_episode: "", year: "" },
-      remote_kind: remote({ ...JP, media_type: "tv", title: "One Piece", year: 1999 }), remote_state: "resolved",
-    });
-    expect(resolveDetection(f).kind).toBe("anime");
-    expect(detectProfileKey(f)).toBe("anime");
-  });
-
-  it("Toy Story (film d'animation US) → animation_movie, audio ENG", () => {
-    const f = toyStory();
-    expect(resolveDetection(f)).toMatchObject({ kind: "movie", animation: true });
-    expect(detectProfileKey(f)).toBe("animation_movie");
-    expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film d'animation");
-    const tracks = f.audio_langs.map((lang) => ({ lang }));
-    const choice = pickDefaultAudio(tracks, { kind: detectAudioContentKind(f), subs: [] }, defaultAudioRules());
-    expect(tracks[choice.index!].lang).toBe("eng");
-  });
-
-  it("Bluey (série d'animation US/AU) → animation_series", () => {
-    const f = bluey();
-    expect(resolveDetection(f)).toMatchObject({ kind: "series", animation: true });
-    expect(detectProfileKey(f)).toBe("animation_series");
-    expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Série d'animation");
-  });
-
-  it("Oppenheimer (film live) → movie, libellé « Film »", () => {
-    const f = oppenheimer();
-    expect(detectProfileKey(f)).toBe("movie");
-    expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film");
+  it("autres types", () => {
+    // JJK (animé, épisode) → profil anime, libellé « Animé », audio JPN
+    {
+      const f = jjk();
+      expect(resolveDetection(f).kind).toBe("anime");
+      expect(detectProfileKey(f)).toBe("anime");
+      expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Animé");
+      const tracks = f.audio_langs.map((lang) => ({ lang }));
+      const choice = pickDefaultAudio(tracks, { kind: detectAudioContentKind(f), subs: [] }, defaultAudioRules());
+      expect(tracks[choice.index!].lang).toBe("jpn");
+    }
+    // animé reconnu par la base comme série (tv), sans marqueur d'épisode → profil anime
+    {
+      const f = jjk({
+        filename: "One.Piece.1080.mkv", path: "C:\\Anime\\One.Piece.1080.mkv", cleaned: { title: "One Piece", season_episode: "", year: "" },
+        remote_kind: remote({ ...JP, media_type: "tv", title: "One Piece", year: 1999 }), remote_state: "resolved",
+      });
+      expect(resolveDetection(f).kind).toBe("anime");
+      expect(detectProfileKey(f)).toBe("anime");
+    }
+    // Toy Story (film d'animation US) → animation_movie, audio ENG
+    {
+      const f = toyStory();
+      expect(resolveDetection(f)).toMatchObject({ kind: "movie", animation: true });
+      expect(detectProfileKey(f)).toBe("animation_movie");
+      expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film d'animation");
+      const tracks = f.audio_langs.map((lang) => ({ lang }));
+      const choice = pickDefaultAudio(tracks, { kind: detectAudioContentKind(f), subs: [] }, defaultAudioRules());
+      expect(tracks[choice.index!].lang).toBe("eng");
+    }
+    // Bluey (série d'animation US/AU) → animation_series
+    {
+      const f = bluey();
+      expect(resolveDetection(f)).toMatchObject({ kind: "series", animation: true });
+      expect(detectProfileKey(f)).toBe("animation_series");
+      expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Série d'animation");
+    }
+    // Oppenheimer (film live) → movie, libellé « Film »
+    {
+      const f = oppenheimer();
+      expect(detectProfileKey(f)).toBe("movie");
+      expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film");
+    }
   });
 });
 
 describe("corrections manuelles", () => {
-  it("Ghibli forcé « Film d'animation » (movie + animation) → animation_movie", () => {
-    const f = ghibliVO({ ...overridesFromProfileKey("animation_movie") });
-    expect(detectProfileKey(f)).toBe("animation_movie");
-    expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film d'animation");
-  });
-
-  it("Ghibli forcé « Animé » : l'utilisateur garde le profil Animé", () => {
-    const f = ghibliVO({ ...overridesFromProfileKey("anime") });
-    expect(detectProfileKey(f)).toBe("anime");
-    expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Animé");
-  });
-
-  it("Ghibli VF + base exacte, forcé « Animé » : l'override l'emporte sur media_type=movie", () => {
-    const f = ghibliVF({ content_kind_override: "anime" });
-    expect(detectProfileKey(f)).toBe("anime");
-  });
-
-  it("Ghibli forcé « Film » → movie (animation écartée)", () => {
-    const f = ghibliVO({ ...overridesFromProfileKey("movie") });
-    expect(detectProfileKey(f)).toBe("movie");
+  it("corrections manuelles", () => {
+    // Ghibli forcé « Film d'animation » (movie + animation) → animation_movie
+    {
+      const f = ghibliVO({ ...overridesFromProfileKey("animation_movie") });
+      expect(detectProfileKey(f)).toBe("animation_movie");
+      expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Film d'animation");
+    }
+    // Ghibli forcé « Animé » : l'utilisateur garde le profil Animé
+    {
+      const f = ghibliVO({ ...overridesFromProfileKey("anime") });
+      expect(detectProfileKey(f)).toBe("anime");
+      expect(PROFILE_LABELS[detectProfileKey(f)]).toBe("Animé");
+    }
+    // Ghibli VF + base exacte, forcé « Animé » : l'override l'emporte sur media_type=movie
+    {
+      const f = ghibliVF({ content_kind_override: "anime" });
+      expect(detectProfileKey(f)).toBe("anime");
+    }
+    // Ghibli forcé « Film » → movie (animation écartée)
+    {
+      const f = ghibliVO({ ...overridesFromProfileKey("movie") });
+      expect(detectProfileKey(f)).toBe("movie");
+    }
   });
 });

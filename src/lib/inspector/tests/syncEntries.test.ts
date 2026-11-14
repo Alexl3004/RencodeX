@@ -19,35 +19,38 @@ const file = {
 const edits: FileTrackEdits = { edits: { "2": { audio_delay_ms: 120 }, "3": { sub_delay_ms: 0 } }, audio_order: [], sub_order: [] } as FileTrackEdits;
 
 describe("syncEntries", () => {
-  it("liste l'audio, les sous-titres internes puis externes, avec leur décalage", () => {
-    const e = syncEntries(file, edits, lang);
-    expect(e.map((x) => x.label)).toEqual([
-      "Audio 1 · Anglais · E-AC3 · Atmos",
-      "Audio 2 · Français · AAC",
-      "Sous-titre 1 · Français · SRT",
-      "Externe · Anglais · film.en.srt",
-    ]);
-    expect(e.map((x) => x.delayMs)).toEqual([0, 120, 0, -1500]);
-    expect(e[1].request).toEqual({ kind: "audio", path: file.path, streamIndex: 2 });
-    expect(e[3].request).toEqual({ kind: "external", path: file.path, externalPath: "C:/v/film.en.srt" });
-  });
-
-  it("résume les décalages en cours", () => {
-    expect(delaysSummary(syncEntries(file, edits, lang))).toBe("Audio 2 +120 ms · Externe −1,5 s");
-    expect(delaysSummary(syncEntries(file, undefined, lang).slice(0, 3))).toBe("");
-  });
-
-  it("formate un décalage court", () => {
-    expect(shortDelay(80)).toBe("+80 ms");
-    expect(shortDelay(-2000)).toBe("−2 s");
-    expect(shortDelay(1250)).toBe("+1,3 s");
-  });
-
-  it("n'autorise le calage que pour un fichier prêt ayant des pistes", () => {
-    const e = syncEntries(file, edits, lang);
-    expect(syncUnavailableReason({ status: "ready" }, e)).toBeNull();
-    expect(syncUnavailableReason({ status: "analysing" }, e)).toMatch(/analyse/);
-    expect(syncUnavailableReason({ status: "done" }, e)).toMatch(/lecture seule/);
-    expect(syncUnavailableReason({ status: "ready" }, [])).toMatch(/Aucune piste/);
+  it("syncEntries", () => {
+    // liste l'audio, les sous-titres internes puis externes, avec leur décalage
+    {
+      const e = syncEntries(file, edits, lang);
+      expect(e.map((x) => x.label)).toEqual([
+        "Audio 1 · Anglais · E-AC3 · Atmos",
+        "Audio 2 · Français · AAC",
+        "Sous-titre 1 · Français · SRT",
+        "Externe · Anglais · film.en.srt",
+      ]);
+      expect(e.map((x) => x.delayMs)).toEqual([0, 120, 0, -1500]);
+      expect(e[1].request).toEqual({ kind: "audio", path: file.path, streamIndex: 2 });
+      expect(e[3].request).toEqual({ kind: "external", path: file.path, externalPath: "C:/v/film.en.srt" });
+    }
+    // résume les décalages en cours
+    {
+      expect(delaysSummary(syncEntries(file, edits, lang))).toBe("Audio 2 +120 ms · Externe −1,5 s");
+      expect(delaysSummary(syncEntries(file, undefined, lang).slice(0, 3))).toBe("");
+    }
+    // formate un décalage court
+    {
+      expect(shortDelay(80)).toBe("+80 ms");
+      expect(shortDelay(-2000)).toBe("−2 s");
+      expect(shortDelay(1250)).toBe("+1,3 s");
+    }
+    // n'autorise le calage que pour un fichier prêt ayant des pistes
+    {
+      const e = syncEntries(file, edits, lang);
+      expect(syncUnavailableReason({ status: "ready" }, e)).toBeNull();
+      expect(syncUnavailableReason({ status: "analysing" }, e)).toMatch(/analyse/);
+      expect(syncUnavailableReason({ status: "done" }, e)).toMatch(/lecture seule/);
+      expect(syncUnavailableReason({ status: "ready" }, [])).toMatch(/Aucune piste/);
+    }
   });
 });
