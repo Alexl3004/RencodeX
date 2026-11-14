@@ -1,12 +1,19 @@
+<!--
+  ExtractionTab.svelte — Statistiques › Extraction (direction Studio, comme Statistiques › Encodage) : bandeau des
+  chiffres principaux, ligne compacte des chiffres secondaires, puis une rangée qui prend toute la hauteur restante
+  (pistes par session à gauche, tableau de toutes les sessions à droite, qui défile dans son bloc).
+-->
 <script lang="ts">
-  import Num from "#components/Num.svelte";
-  import { SettingGroup } from "#components/base";
-  import { Chart, Svg, Spline } from "layerchart";
-  import DashPage from "./parts/DashPage.svelte";
+  import { statsView as v } from "#lib/stores/app/statsView.svelte";
+  import { formatDateTimeFr, frNum, frPct } from "#lib/utils";
   import DashEmpty from "./parts/DashEmpty.svelte";
-  import StatCard from "./parts/StatCard.svelte";
-  import StatGrid from "./parts/StatGrid.svelte";
   import SortButton from "./parts/SortButton.svelte";
+  import StatsPage from "./parts/StatsPage.svelte";
+  import KpiCard from "./charts/KpiCard.svelte";
+  import StatPanel from "./charts/StatPanel.svelte";
+  import BarCell from "./charts/BarCell.svelte";
+
+  interface ExtractSession { date: string; files: number; tracks: number }
 
   let {
     hasExtractData,
@@ -22,29 +29,20 @@
     totalExtractedFiles: number;
     totalExtractLaunched: number;
     avgTracksPerFile: number;
-    extractSessions: any[];
+    extractSessions: ExtractSession[];
     /** false quand un filtre de période est actif : « lancés » n'est pas daté. */
     showSuccess?: boolean;
   } = $props();
 
-  function shortDate(iso: string): string {
-    const d = new Date(iso);
-    return (
-      d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) +
-      " " +
-      d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-    );
-  }
+  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  const fmtInt = (n: number) => new Intl.NumberFormat("fr-FR").format(n);
 
-  let extractSparkData = $derived(
-    [...extractSessions].reverse().map((s, i) => ({ x: i, y: s.tracks })),
-  );
+  let successRate = $derived(totalExtractLaunched > 0 ? (totalExtractedFiles / totalExtractLaunched) * 100 : 0);
 
-  let successRate = $derived(
-    totalExtractLaunched > 0
-      ? Math.round((totalExtractedFiles / totalExtractLaunched) * 100)
-      : 0
-  );
+  /** Sessions dans l'ordre chronologique (graphique, mini-courbe). */
+  let chrono = $derived([...extractSessions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));
+  let maxTracks = $derived(Math.max(1, ...extractSessions.map((s) => s.tracks)));
+  let last = $derived(chrono.at(-1) ?? null);
 
   type SortCol = "date" | "files" | "tracks";
   type SortDir = "asc" | "desc";
@@ -52,121 +50,119 @@
   let sortDir = $state<SortDir>("desc");
 
   function toggleSort(col: SortCol) {
-    if (sortCol === col) {
-      sortDir = sortDir === "asc" ? "desc" : "asc";
-    } else {
-      sortCol = col;
-      sortDir = "desc";
-    }
+    if (sortCol === col) sortDir = sortDir === "asc" ? "desc" : "asc";
+    else { sortCol = col; sortDir = "desc"; }
   }
+  const ariaSort = (col: SortCol) => (sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : undefined);
 
   let sortedSessions = $derived(
     [...extractSessions].sort((a, b) => {
-      let av: any, bv: any;
-      if (sortCol === "date") {
-        av = new Date(a.date).getTime();
-        bv = new Date(b.date).getTime();
-      } else {
-        av = a[sortCol];
-        bv = b[sortCol];
-      }
+      const av = sortCol === "date" ? new Date(a.date).getTime() : a[sortCol];
+      const bv = sortCol === "date" ? new Date(b.date).getTime() : b[sortCol];
       return sortDir === "asc" ? av - bv : bv - av;
-    })
+    }),
   );
+
+  /** Graphique en colonnes (une colonne = une session), dimensionné sur la zone mesurée. */
+  let chartW = $state(0);
+  let chartH = $state(0);
+  const AXIS = 18;
+  let cols = $derived.by(() => {
+    const n = chrono.length;
+    if (!n || chartW <= 0 || chartH <= AXIS) return [];
+    const slot = chartW / n;
+    const w = Math.max(2, Math.min(28, slot * 0.7));
+    const plot = chartH - AXIS;
+    return chrono.map((s, i) => {
+      const h = Math.max(s.tracks > 0 ? 2 : 0, (s.tracks / maxTracks) * (plot - 4));
+      return { s, x: i * slot + (slot - w) / 2, y: plot - h, w, h };
+    });
+  });
+  let axisFirst = $derived(chrono[0] ? new Date(chrono[0].date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
+  let axisLast = $derived(last ? new Date(last.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
 </script>
 
-<DashPage
-  title="Statistiques d'extraction"
-  description="Résultats cumulés des extractions de pistes de sous-titres."
->
-  {#if !hasExtractData}
-    <DashEmpty
-      label="Aucune extraction enregistrée"
-      sub={'Les statistiques apparaîtront après la première extraction de sous-titres (bouton « Extraire »).'}
-    />
-  {:else}
-    <StatGrid min={150}>
-      <StatCard
-        tone="accent"
-        label="Pistes extraites"
-        sub="{totalExtractedFiles} fichier{totalExtractedFiles > 1 ? 's' : ''} traité{totalExtractedFiles > 1 ? 's' : ''}"
-      >
-        <Num value={totalTracksExtracted} countUp grouping />
-      </StatCard>
-      {#if showSuccess}
-        <StatCard
-          label="Taux de succès"
-          sub="{totalExtractedFiles} / {totalExtractLaunched} fichiers"
-        >
-          {successRate}%
-        </StatCard>
-      {/if}
-      <StatCard label="Moy. pistes / fichier">
-        <Num value={avgTracksPerFile} decimals={1} countUp />
-      </StatCard>
-    </StatGrid>
+{#if !hasExtractData}
+  <DashEmpty
+    label="Aucune extraction enregistrée"
+    sub={"Les statistiques apparaîtront après la première extraction de sous-titres (bouton « Extraire »)."}
+  />
+{:else}
+  <StatsPage label="Statistiques d'extraction">
+    <div class="spg-kpis">
+      <KpiCard hero label="Pistes extraites" value={fmtInt(totalTracksExtracted)} note={plural(extractSessions.length, "session")} spark={chrono.map((s) => s.tracks)} />
+      <KpiCard hero label="Fichiers traités" value={fmtInt(totalExtractedFiles)} note={showSuccess ? `sur ${fmtInt(totalExtractLaunched)} lancés` : undefined} />
+      <KpiCard
+        hero
+        label="Taux de succès"
+        value={showSuccess && totalExtractLaunched > 0 ? frPct(successRate, 0) : "—"}
+        note={showSuccess ? undefined : "non daté : affiché sur « Tout »"}
+      />
+      <KpiCard hero label="Pistes par fichier" value={frNum(avgTracksPerFile, 1)} note="en moyenne" />
+    </div>
 
-    {#if extractSessions.length > 0}
-      <SettingGroup title="Dernières sessions">
-        {#if extractSessions.length >= 2}
-          <div class="spark">
-            <div class="spark-chart">
-              <Chart
-                data={extractSparkData}
-                x="x"
-                y="y"
-                yDomain={[0, null]}
-                padding={{ top: 6, bottom: 6, left: 0, right: 0 }}
-              >
-                <Svg>
-                  <Spline stroke="var(--color-accent)" strokeWidth={2} />
-                </Svg>
-              </Chart>
+    <div class="spg-minor">
+      <span class="mi"><span class="mi-l">Dernière session</span><span class="mi-v">{last ? formatDateTimeFr(last.date) : "—"}</span>{#if last}<span class="mi-n">{plural(last.files, "fichier")} · {plural(last.tracks, "piste")}</span>{/if}</span>
+      <span class="mi"><span class="mi-l">Record</span><span class="mi-v">{plural(maxTracks, "piste")}</span><span class="mi-n">en une session</span></span>
+      <span class="mi-foot">{v.periodFiltered ? v.periodLabel.toLowerCase() : "tout l'historique"}</span>
+    </div>
+
+    <div class="spg-row spg-grow" style:--cols="minmax(0, 1fr) minmax(0, 1fr)">
+      <StatPanel fill title="Pistes extraites par session" sub="ordre chronologique">
+        {#if chrono.length}
+          <div class="spg-fill" bind:clientWidth={chartW} bind:clientHeight={chartH}>
+            <div>
+              <svg class="cols" width={chartW} height={chartH} role="img" aria-label="Pistes extraites par session, de la plus ancienne à la plus récente">
+                <line class="cols-base" x1="0" x2={chartW} y1={chartH - AXIS + 0.5} y2={chartH - AXIS + 0.5} />
+                {#each cols as c, i (c.s.date + i)}
+                  <rect class="cols-bar" x={c.x} y={c.y} width={c.w} height={c.h} rx="2">
+                    <title>{formatDateTimeFr(c.s.date)} : {plural(c.s.tracks, "piste")}, {plural(c.s.files, "fichier")}</title>
+                  </rect>
+                {/each}
+                <text class="cols-lbl" x="0" y={chartH - 4}>{axisFirst}</text>
+                {#if chrono.length > 1}<text class="cols-lbl" x={chartW} y={chartH - 4} text-anchor="end">{axisLast}</text>{/if}
+              </svg>
             </div>
-            <span class="spark-label">Pistes extraites par session</span>
           </div>
+        {:else}
+          <p class="spg-none">Aucune session sur cette période.</p>
         {/if}
+      </StatPanel>
 
-        <div class="dt-wrap">
-          <table class="dt sess">
-            <thead>
-              <tr>
-                <th aria-sort={sortCol === "date" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
-                  <SortButton label="Date" active={sortCol === "date"} dir={sortDir} onsort={() => toggleSort("date")} />
-                </th>
-                <th class="dt-r" aria-sort={sortCol === "files" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
-                  <SortButton label="Fichiers" active={sortCol === "files"} dir={sortDir} onsort={() => toggleSort("files")} />
-                </th>
-                <th class="dt-r" aria-sort={sortCol === "tracks" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
-                  <SortButton label="Pistes extraites" active={sortCol === "tracks"} dir={sortDir} onsort={() => toggleSort("tracks")} />
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each sortedSessions as s, i}
-                <tr class:dt-hl={i === 0 && sortCol === "date" && sortDir === "desc"}>
-                  <td class="dt-muted">{shortDate(s.date)}</td>
-                  <td class="dt-r">{s.files} fichier{s.files > 1 ? "s" : ""}</td>
-                  <td class="dt-r dt-strong">{s.tracks} piste{s.tracks > 1 ? "s" : ""}</td>
+      <StatPanel fill title="Toutes les sessions" sub={plural(extractSessions.length, "session")}>
+        {#if extractSessions.length}
+          <div class="dt-wrap spg-scroll">
+            <table class="dt">
+              <thead>
+                <tr>
+                  <th aria-sort={ariaSort("date")}><SortButton label="Date" active={sortCol === "date"} dir={sortDir} onsort={() => toggleSort("date")} /></th>
+                  <th class="dt-r" aria-sort={ariaSort("files")}><SortButton label="Fichiers" active={sortCol === "files"} dir={sortDir} onsort={() => toggleSort("files")} /></th>
+                  <th class="spg-bar" aria-sort={ariaSort("tracks")}><SortButton label="Pistes extraites" active={sortCol === "tracks"} dir={sortDir} onsort={() => toggleSort("tracks")} /></th>
                 </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      </SettingGroup>
-    {/if}
-  {/if}
-</DashPage>
+              </thead>
+              <tbody>
+                {#each sortedSessions as s, i (s.date + i)}
+                  <tr class:dt-hl={s === last} class:spg-idle={s.tracks <= 0}>
+                    <td class="dt-text">{formatDateTimeFr(s.date)}</td>
+                    <td class="dt-r">{s.files}</td>
+                    <td class="spg-bar"><BarCell pct={(s.tracks / maxTracks) * 100} label={plural(s.tracks, "piste")} /></td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <p class="spg-none">Aucune session sur cette période.</p>
+        {/if}
+      </StatPanel>
+    </div>
+  </StatsPage>
+{/if}
 
 <style>
-  .spark {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-3);
-    padding: 14px 18px 10px;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .spark-chart { height: 56px; }
-  .spark-label { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .sess { min-width: 320px; }
+  .cols { display: block; overflow: visible; }
+  .cols-base { stroke: var(--color-border); stroke-width: 1; }
+  .cols-bar { fill: var(--color-accent); opacity: 0.8; }
+  .cols-bar:hover { opacity: 1; }
+  .cols-lbl { fill: var(--color-subtext2); font-size: var(--fs-2xs); }
 </style>

@@ -35,8 +35,11 @@
   <div class="toolbar" role="toolbar" aria-label="Filtres et actions des statistiques">
     <span class="tb-label">Période</span>
     <Segmented label="Période des statistiques" options={PERIODS} value={v.period} onchange={(id) => v.setPeriod(id)} />
-    <span class="tb-label">Codec</span>
-    <Segmented label="Codec des statistiques" options={CODECS} value={v.codec} onchange={(id) => v.setCodec(id)} />
+    <!-- Le codec ne concerne que l'encodage : sur Extraction, le filtre n'aurait aucun effet, il n'est pas proposé. -->
+    {#if section !== "extraction"}
+      <span class="tb-label">Codec</span>
+      <Segmented label="Codec des statistiques" options={CODECS} value={v.codec} onchange={(id) => v.setCodec(id)} />
+    {/if}
     <span class="tb-gap"></span>
     {#if actions}{@render actions()}{/if}
     <Flyout label="Réinitialiser…" variant="ghost" size="sm" placement="bottom-end" width={260} bind:open={resetOpen}>
@@ -87,7 +90,7 @@
   .reset-actions { display: flex; justify-content: flex-end; gap: var(--sp-3); margin-top: var(--sp-4); }
 
   /* Densité « dense » : opt-in (Historique, Extraction, Fichiers). Marge de page et écarts resserrés, lignes de tableau
-     plus basses, tableaux plafonnés (défilement interne). Cartes, grilles et barres lisent des VARIABLES (--sc-*,
+     plus basses. Les tableaux ne sont plus plafonnés : chaque page les fait défiler dans leur bloc, sur toute la hauteur. Cartes, grilles et barres lisent des VARIABLES (--sc-*,
      --win-gap…) : ce sont les composants qui réagissent, pas des surcharges globales. */
   .frame--dense {
     --win-pad-page: var(--sp-5) var(--sp-6); --win-gap: var(--sp-6); --sr-min-h: var(--ctl-h-md);
@@ -95,7 +98,5 @@
   }
   .frame--dense :global(.dt th) { height: 26px; }
   .frame--dense :global(.dt td) { height: 28px; }
-  .frame--dense :global(.dt-wrap) { max-height: 200px; }
-  .frame--dense :global(.dt-wrap--tall) { max-height: 260px; }
   .frame--dense :global(.spark .spark-chart) { height: 32px; }
 </style>

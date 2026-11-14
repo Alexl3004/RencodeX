@@ -6,7 +6,6 @@
     "src/ui/base/Button.svelte": 1,
     "src/ui/base/Segmented.svelte": 1,
     "src/ui/base/Switch.svelte": 1,
-    "src/ui/dashboard/FilesTab.svelte": 2,
     "src/ui/dashboard/parts/SortButton.svelte": 1,
     "src/ui/encoding/PresetContainer.svelte": 1,
     "src/ui/encoding/PresetDefaultAudio.svelte": 3,
