@@ -215,11 +215,11 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
   {
     title: "Nommage",
     items: [
-      { key: "template",   label: "Template",    where: "Nommage › Modèle du nom",   desc: "Ordre et activation des 15 tags du nom de sortie, ou nom libre pour films, séries et animes." },
-      { key: "format",     label: "Format",      where: "Nommage › Format, qualité et team",     desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
-      { key: "exclusions", label: "Exclusions",  where: "Nommage › Mots exclus du nom", desc: "Mots et tags à retirer du nom source (providers, sources, tags techniques)." },
-      { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Tags de langue", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
-      { key: "preview",    label: "Aperçu",      where: "Nommage › Aperçu des noms générés",     desc: "Résultat du nommage sur vos fichiers avant encodage." },
+      { key: "template",   label: "Template",    where: "Nommage › Structure du nom",   desc: "Ordre et activation des 15 tags du nom de sortie, ou nom libre pour films, séries et animes." },
+      { key: "format",     label: "Format",      where: "Nommage › Mise en forme",     desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
+      { key: "exclusions", label: "Exclusions",  where: "Nommage › Mots exclus", desc: "Mots et tags à retirer du nom source (providers, sources, tags techniques)." },
+      { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Langues", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
+      { key: "preview",    label: "Aperçu",      where: "Nommage › Banc d'essai",     desc: "Résultat du nommage sur vos fichiers avant encodage." },
     ],
   },
   {

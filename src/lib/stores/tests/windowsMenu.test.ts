@@ -62,12 +62,12 @@ describe("menuRows", () => {
         ["stats-encoding", false], ["stats-extraction", false], ["stats-history", true], ["stats-files", false],
       ]);
     }
-    // Nommage : Modèle, Tags de langue, Format, Team et Aperçu sont des sous-menus ; Team et Format partagent la même fenêtre
+    // Nommage : Structure, Mise en forme, Team, Langues et Banc d'essai sont des sous-menus ; Team et Mise en forme partagent la même fenêtre
     {
       const rows = rowsOf("renaming");
       expect(rows.map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
-        ["submenu", "naming-template"], ["submenu", "naming-langtags"], ["submenu", "naming-format"],
-        ["submenu", "naming-team"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
+        ["submenu", "naming-template"], ["submenu", "naming-format"], ["submenu", "naming-team"],
+        ["submenu", "naming-langtags"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
       ]);
       const teamRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-team")!;
       const formatRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-format")!;

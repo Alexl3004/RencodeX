@@ -1,20 +1,15 @@
-<!-- RenamingFormatTeamWindow.svelte — Nommage › Format, qualité et team : UNE section, sans coquille de navigation.
-     « Format » et « Team » sont déjà deux groupes d'un même composant (FormatTab : le groupe « Team » est l'ancien onglet
-     Groupe) : il n'existe pas de TeamTab séparé, rien n'est fusionné ici. -->
+<!-- RenamingFormatTeamWindow.svelte — Nommage › Mise en forme : casse et formats, une section à la fois (FormatTab) ;
+     la team est dans la section Assemblage. Bandeau d'aperçu commun en en-tête. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
+  import NamingPreviewBar from "#components/renaming/NamingPreviewBar.svelte";
   import FormatTab from "#components/renaming/FormatTab.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { previewName } from "#lib/renamingPreview";
-
-  let previewSeries = $derived(previewName("series"));
-  let previewMovie = $derived(previewName("movie"));
 </script>
 
 <WindowBody dense fit>
+  {#snippet header()}<NamingPreviewBar />{/snippet}
   <FormatTab
-    {previewSeries}
-    {previewMovie}
     resCase={encoder.resolutionCase}
     titleCase={encoder.titleCase}
     codecFmt={encoder.codecFormat}

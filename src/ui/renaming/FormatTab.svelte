@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Field, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "#lib/stores/naming";
@@ -20,8 +20,6 @@
   import { RotateCcw, X } from "@lucide/svelte";
 
   let {
-    previewSeries,
-    previewMovie,
     resCase,
     titleCase,
     codecFmt,
@@ -38,8 +36,6 @@
     audioStyle,
     team,
   }: {
-    previewSeries: string;
-    previewMovie: string;
     resCase: ResolutionCase;
     titleCase: TitleCaseMode;
     codecFmt: CodecFormat;
@@ -122,87 +118,62 @@
   ];
 </script>
 
-{#snippet tabFormat()}
-  <SettingGroup title="Numérotation et titre">
-    <SettingRow title="Titre" description="« Titre (petits mots) » laisse de, la, et, of, the… en minuscules, sauf en début de titre.">
+<!-- Page à navigation : une section à la fois. L'aperçu est le bandeau commun du Nommage (en-tête de la fenêtre). -->
+<SettingPage title="Mise en forme" nav>
+  <SettingGroup title="Titre et numérotation">
+    <SettingRow title="Titre" description="« Titre (petits mots) » laisse de, la, of, the… en minuscules.">
       <Segmented options={TITLE_CASE_OPTIONS} value={titleCase} onchange={(v) => encoder.setTitleCase(v)} label="Titre" />
     </SettingRow>
-    <SettingRow title="S/E format">
-      <Segmented options={SE_OPTIONS} value={seFormat} onchange={(v) => encoder.setSeasonEpisodeFormat(v)} label="S/E format" />
+    <SettingRow title="Saison / épisode">
+      <Segmented options={SE_OPTIONS} value={seFormat} onchange={(v) => encoder.setSeasonEpisodeFormat(v)} label="Saison / épisode" />
     </SettingRow>
-    <SettingRow
-      title="Épisode sans saison"
-      description="Utilisé quand aucune saison n'est détectée dans le nom source (ex : « One Piece EP1180 »). N'affecte jamais un fichier dont une saison a été reconnue."
-    >
+    <SettingRow title="Épisode sans saison" description="Quand aucune saison n'est trouvée (« One Piece EP1180 »).">
       <Segmented options={EP_OPTIONS} value={epFormat} onchange={(v) => encoder.setEpisodeFormat(v)} label="Épisode sans saison" />
     </SettingRow>
     <SettingRow title="Année (films)">
       <Segmented options={YEAR_OPTIONS} value={yearFormat} onchange={(v) => encoder.setYearFormat(v)} label="Année (films)" />
     </SettingRow>
-    <SettingRow title="(Japanese ver.)" description="Garder ou retirer la mention « (Japanese ver.) » du titre.">
+    <SettingRow title="(Japanese ver.)" description="Mention gardée ou retirée du titre.">
       <Segmented options={JAP_OPTIONS} value={japVer} onchange={(v) => encoder.setKeepJapaneseVer(v)} label="(Japanese ver.)" />
     </SettingRow>
   </SettingGroup>
-{/snippet}
 
-{#snippet tabAssembly()}
-  <SettingGroup title="Assemblage">
-    <SettingRow title="Séparateur">
-      <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
-    </SettingRow>
-    <SettingRow title="Accents" description="Retirer les accents pour les lecteurs ou serveurs qui les gèrent mal : Pokémon → Pokemon, œ → oe.">
-      <Segmented options={ACCENT_OPTIONS} value={stripAcc} onchange={(v) => encoder.setStripAccents(v)} label="Accents" />
-    </SettingRow>
-  </SettingGroup>
-{/snippet}
-
-{#snippet tabReset()}
-  <SettingGroup title="Réinitialisation">
-    <SettingRow title="Valeurs par défaut" description="Casse et formats de cette page (le nom de la team n'est pas touché).">
-      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser Format et Qualité</Button>
-    </SettingRow>
-  </SettingGroup>
-{/snippet}
-
-{#snippet tabQuality()}
-  <SettingGroup title="Qualité et source">
-    <SettingRow title="Résolution" description="Casse du « p » dans 1080p, 2160p…">
+  <SettingGroup title="Qualité">
+    <SettingRow title="Résolution" description="Casse du « p » : 1080P ou 1080p.">
       <Segmented options={RES_OPTIONS} value={resCase} onchange={(v) => encoder.setResolutionCase(v)} label="Résolution" />
     </SettingRow>
     <SettingRow title="Codec vidéo">
       <Segmented options={CODEC_OPTIONS} value={codecFmt} onchange={(v) => encoder.setCodecFormat(v)} label="Codec vidéo" />
     </SettingRow>
-    <SettingRow title="Profondeur" description="Tag ajouté aux encodages 10 bits.">
+    <SettingRow title="Profondeur" description="Ajoutée aux encodages 10 bits.">
       <Segmented options={BITDEPTH_OPTIONS} value={bitDepthFmt} onchange={(v) => encoder.setBitDepthFormat(v)} label="Profondeur" />
     </SettingRow>
-    <SettingRow title="Codec audio Dolby" description="Noms de codec (AC3, EAC3) ou noms courts (DD, DDP). Les autres codecs ne changent pas.">
+    <SettingRow title="Codec audio Dolby" description="AC3 / EAC3, ou DD / DDP. Les autres codecs ne changent pas.">
       <Segmented options={AUDIO_STYLE_OPTIONS} value={audioStyle} onchange={(v) => encoder.setAudioCodecStyle(v)} label="Codec audio Dolby" />
     </SettingRow>
-    <SettingRow
-      title="Autres sources"
-      description="Casse appliquée à toutes les sources hors WEB : BluRay, Remux, HDTV… et sources personnalisées."
-    >
-      <Segmented options={SOURCE_OPTIONS} value={sourceCase} onchange={(v) => encoder.setSourceCase(v)} label="Autres sources" />
-    </SettingRow>
-    <SettingRow
-      title="Source WEB"
-      description="Format des sources WEB-DL, WEBRip et WEB. Les sources personnalisées (ex : WEB-HR) ne sont pas concernées."
-    >
+  </SettingGroup>
+
+  <SettingGroup title="Source et provider">
+    <SettingRow title="Source WEB" description="WEB-DL, WEBRip et WEB (pas les sources personnalisées).">
       <Segmented options={WEB_OPTIONS} value={webSourceFmt} onchange={(v) => encoder.setWebSourceFormat(v)} label="Source WEB" />
+    </SettingRow>
+    <SettingRow title="Autres sources" description="BluRay, Remux, HDTV… et sources personnalisées.">
+      <Segmented options={SOURCE_OPTIONS} value={sourceCase} onchange={(v) => encoder.setSourceCase(v)} label="Autres sources" />
     </SettingRow>
     <SettingRow title="Provider">
       <Segmented options={PROVIDER_OPTIONS} value={provCase} onchange={(v) => encoder.setProviderCase(v)} label="Provider" />
     </SettingRow>
   </SettingGroup>
-{/snippet}
 
-{#snippet tabTeam()}
-  <!-- Team (ex-onglet Groupe) : valeur saisie, pas un format → hors de « Réinitialisation ». -->
-  <SettingGroup
-    title="Team"
-    description="Tag inséré à la position définie dans Modèle. Vide = exclu."
-  >
-    <SettingRow title="Nom de la team" description="Insensible à la casse, repris tel quel dans le nom." for="team-input">
+  <!-- Assemblage : séparateur, accents et team (le tag team se place dans Structure du nom). -->
+  <SettingGroup title="Assemblage">
+    <SettingRow title="Séparateur">
+      <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
+    </SettingRow>
+    <SettingRow title="Accents" description="Pokémon → Pokemon, œ → oe, pour les lecteurs qui les gèrent mal.">
+      <Segmented options={ACCENT_OPTIONS} value={stripAcc} onchange={(v) => encoder.setStripAccents(v)} label="Accents" />
+    </SettingRow>
+    <SettingRow title="Nom de la team" description="Repris tel quel ; vide, le tag team est retiré du nom." for="team-input">
       <Field
         mono
         class="w-64"
@@ -225,58 +196,13 @@
           <X class="ico-sm" />
         </Button>
       {/if}
-      {#snippet below()}
-        {#if !team}
-          <Note>Aucune team définie : le tag est ignoré même s'il est activé dans l'ordre. L'aperçu en haut à gauche montre l'effet dès qu'un nom est saisi.</Note>
-        {/if}
-      {/snippet}
     </SettingRow>
   </SettingGroup>
-{/snippet}
 
-<!-- Trois colonnes, sans défilement : aperçu + numérotation | qualité et source | assemblage, team, réinitialisation. -->
-<SettingPage
-  title="Format"
-  description="Personnalisez la casse et le format de chaque composant du nom de fichier."
-  fit
-  cols={3}
->
-  <SettingColumn>
-  <SettingGroup title="Aperçu en direct" padded>
-    <div class="fp-rows">
-      <div class="fp-row">
-        <span class="fp-label">Série</span>
-        <span class="fp-name font-mono">{previewSeries}</span>
-      </div>
-      <div class="fp-row">
-        <span class="fp-label">Film</span>
-        <span class="fp-name font-mono">{previewMovie}</span>
-      </div>
-    </div>
+  <SettingGroup title="Réinitialisation">
+    <SettingRow title="Valeurs par défaut" description="Casse et formats de cette page ; le nom de la team est conservé.">
+      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser la mise en forme</Button>
+    </SettingRow>
   </SettingGroup>
-
-    {@render tabFormat()}
-  </SettingColumn>
-  <SettingColumn>{@render tabQuality()}</SettingColumn>
-  <SettingColumn>
-    {@render tabAssembly()}
-    {@render tabTeam()}
-    <!-- Réinitialisation : casse et formats (Format + Qualité et source), pas le nom de la team. -->
-    {@render tabReset()}
-  </SettingColumn>
 </SettingPage>
 
-<style>
-  .fp-rows { display: flex; flex-direction: column; gap: var(--sp-3); }
-  .fp-row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--sp-5);
-    padding: var(--sp-3) var(--sp-5);
-    border-radius: var(--r-ctl);
-    background: var(--color-field);
-    border: 1px solid var(--color-border2);
-  }
-  .fp-label { flex-shrink: 0; width: 40px; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .fp-name { font-size: var(--fs-sm); color: var(--color-text); word-break: break-all; }
-</style>

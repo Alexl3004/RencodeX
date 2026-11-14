@@ -147,7 +147,7 @@
 <div class="el-col">
 <SettingGroup
   title="Ajouter un {config.singular}"
-  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite (« Appliquer aux fichiers chargés », dans la colonne de gauche)."
+  description="{config.rule} Insensible à la casse. Pour les fichiers déjà en liste : « Appliquer aux fichiers chargés », en haut de la page."
   padded
 >
   <div class="add">

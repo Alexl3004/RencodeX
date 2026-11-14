@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Note, SettingGroup, SettingPage } from "#components/base";
+  import { Button, Note, SettingGroup, SettingPage, SettingSection } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { onMount } from "svelte";
   import ExclusionList, {
@@ -96,16 +96,6 @@
     },
   };
 
-  // ── Types (colonne de gauche) ───────────────────────────────────────────────
-  type TypeId = ListMode | "sources";
-  let active = $state<TypeId>("groups");
-  const types = $derived<{ id: TypeId; label: string; count: number }[]>([
-    { id: "groups", label: "Groupes", count: gBuiltin.length + gCustom.length },
-    { id: "tags", label: "Tags", count: tBuiltin.length + tCustom.length },
-    { id: "providers", label: "Providers", count: pBuiltin.length + pCustom.length },
-    { id: "sources", label: "Sources", count: sData.builtin.length + sData.custom.length },
-  ]);
-
   // ── Chargement ──────────────────────────────────────────────────────────────
 
   async function load() {
@@ -159,74 +149,44 @@
   onMount(load);
 </script>
 
-<!-- Deux colonnes : les types à gauche (toujours visibles, avec l'action sur les fichiers chargés), la liste du type
-     choisi à droite, sur toute la hauteur. Les quatre listes restent montées : le filtre de chacune survit au changement. -->
-<SettingPage
-  title="Exclusions"
-  description="Éléments retirés du titre quand un fichier est analysé. Un type à la fois : ajoutez ceux qui manquent."
-  fit
-  cols={1}
->
-  {#if loading}
-    <SettingGroup title="Chargement" padded>
-      <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
-        {#each [72, 55, 84, 63, 48] as w}
-          <span class="skeleton" style="height: 28px; width: {w}%;" aria-hidden="true"></span>
-        {/each}
-      </div>
-    </SettingGroup>
-  {:else if loadError}
-    <Note tone="warn">
-      Impossible de charger la liste : {loadError}
-      <Button size="sm" onclick={load}>Réessayer</Button>
-    </Note>
-  {:else}
-    <div class="ex">
-      <aside class="ex-side">
-        <nav class="ex-types" aria-label="Types d'exclusion">
-          {#each types as t (t.id)}
-            <Button variant="ghost" size="sm" class="ex-type {active === t.id ? 'ex-type--on' : ''}" aria-current={active === t.id ? "page" : undefined} onclick={() => (active = t.id)}>
-              <span class="ex-type-lbl">{t.label}</span><span class="ex-type-n">{t.count}</span>
-            </Button>
+<!-- Chargement ou erreur : page simple. Sinon page à navigation : une section par type (Groupes · Tags · Providers ·
+     Sources), chaque liste sur toute la hauteur ; les quatre restent montées (le filtre de chacune survit au changement).
+     L'action sur les fichiers déjà chargés est dans la barre de la page, visible quelle que soit la section. -->
+{#if loading || loadError}
+  <SettingPage title="Mots exclus" fit cols={1}>
+    {#if loading}
+      <SettingGroup title="Chargement" padded>
+        <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
+          {#each [72, 55, 84, 63, 48] as w}
+            <span class="skeleton" style="height: 28px; width: {w}%;" aria-hidden="true"></span>
           {/each}
-        </nav>
-        <div class="ex-apply">
-          <p class="ex-apply-txt">Les exclusions s'appliquent aux fichiers ajoutés ensuite. Pour ceux déjà en liste, relancez le nettoyage du nom (les noms modifiés à la main sont conservés).</p>
-          <Button size="sm" variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>Appliquer aux fichiers chargés</Button>
-          {#if applyResult}<Note>{applyResult}</Note>{/if}
         </div>
-      </aside>
-      <div class="ex-detail">
-        <div class="ex-panel" hidden={active !== "groups"}><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></div>
-        <div class="ex-panel" hidden={active !== "tags"}><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></div>
-        <div class="ex-panel" hidden={active !== "providers"}><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></div>
-        <div class="ex-panel" hidden={active !== "sources"}><SourceList bind:data={sData} /></div>
+      </SettingGroup>
+    {:else}
+      <Note tone="warn">
+        Impossible de charger la liste : {loadError}
+        <Button size="sm" onclick={load}>Réessayer</Button>
+      </Note>
+    {/if}
+  </SettingPage>
+{:else}
+  <SettingPage title="Mots exclus" nav>
+    {#snippet toolbar()}
+      <div class="ex-apply">
+        <span class="ex-apply-txt">S'appliquent aux fichiers ajoutés ensuite. Les noms modifiés à la main sont conservés.</span>
+        {#if applyResult}<span class="ex-apply-res" role="status">{applyResult}</span>{/if}
+        <Button size="sm" variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>Appliquer aux fichiers chargés</Button>
       </div>
-    </div>
-  {/if}
-</SettingPage>
+    {/snippet}
+    <SettingSection title="Groupes" fill><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></SettingSection>
+    <SettingSection title="Tags" fill><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></SettingSection>
+    <SettingSection title="Providers" fill><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></SettingSection>
+    <SettingSection title="Sources" fill><SourceList bind:data={sData} /></SettingSection>
+  </SettingPage>
+{/if}
 
 <style>
-  .ex { height: 100%; min-height: 0; display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--sp-7); align-items: stretch; container: exclusions / inline-size; }
-  .ex-side { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
-  .ex-types { display: flex; flex-direction: column; gap: var(--sp-1); }
-  .ex-types :global(.btn.ex-type) {
-    position: relative; justify-content: flex-start; gap: var(--sp-4); width: 100%; padding: 0 var(--sp-4);
-    font-weight: 400; color: var(--color-subtext); text-align: left;
-  }
-  .ex-types :global(.btn.ex-type:hover) { color: var(--color-text); }
-  .ex-types :global(.btn.ex-type--on) { color: var(--color-text); background-color: var(--pressed-veil); }
-  .ex-types :global(.btn.ex-type--on::before) {
-    content: ""; position: absolute; left: 0; top: var(--sp-3); bottom: var(--sp-3); width: 3px; border-radius: 2px; background: var(--color-accent);
-  }
-  .ex-type-lbl { flex: 1 1 auto; }
-  .ex-type-n { font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .ex-apply { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
-  .ex-apply-txt { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ex-detail { min-width: 0; min-height: 0; }
-  .ex-panel { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-6)); }
-  .ex-panel[hidden] { display: none; }
-  @container exclusions (max-width: 640px) {
-    .ex { grid-template-columns: minmax(0, 1fr); height: auto; }
-  }
+  .ex-apply { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); width: 100%; }
+  .ex-apply-txt { flex: 1 1 auto; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ex-apply-res { font-size: var(--fs-xs); color: var(--color-text); }
 </style>

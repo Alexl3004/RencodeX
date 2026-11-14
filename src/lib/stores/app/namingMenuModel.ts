@@ -85,7 +85,7 @@ export const YEAR_FORMAT_CHOICES: readonly RadioChoice<YearFormat>[] = [
   { id: "brackets", label: "[2024]" },
 ];
 
-export const FORMAT_MANAGE_LABEL = "Format, qualité et team…";
+export const FORMAT_MANAGE_LABEL = "Mise en forme…";
 
 export function buildFormatMenu(i: FormatInput): FormatMenuModel {
   return {
@@ -193,7 +193,7 @@ export interface TemplateMenuModel {
 export const TEMPLATE_TOGGLE_LABEL = "Utiliser le modèle personnalisé";
 export const TEMPLATE_PRESETS_HEADING = "Modèles prêts à l'emploi";
 export const TEMPLATE_COPY_LABEL = "Copier le gabarit";
-export const TEMPLATE_MANAGE_LABEL = "Modèle du nom…";
+export const TEMPLATE_MANAGE_LABEL = "Structure du nom…";
 export const TEMPLATE_KIND_LABELS: Readonly<Record<MediaKind, string>> = { movie: "Film", series: "Série", anime: "Anime" };
 const TEMPLATE_KINDS: readonly MediaKind[] = ["movie", "series", "anime"];
 export const MENU_TEXT_MAX = 44;
@@ -295,7 +295,7 @@ export interface PreviewMenuModel {
   manageLabel: string;
 }
 
-export const PREVIEW_MANAGE_LABEL = "Aperçu des noms générés…";
+export const PREVIEW_MANAGE_LABEL = "Banc d'essai…";
 
 /** Texte placé dans le presse-papiers : un nom par ligne. */
 export const namesToClipboard = (names: readonly string[]): string => names.join("\n");
@@ -352,7 +352,7 @@ export function buildLangTagsMenu(rules: readonly LangTagRuleLite[]): LangTagsMe
       checked: r.enabled,
     })),
     emptyLine: rules.length === 0 ? "Aucune règle" : null,
-    manageLabel: "Tags de langue…",
+    manageLabel: "Langues…",
     value: rules.length === 0 ? "Aucune" : `${active}/${rules.length} active${active > 1 ? "s" : ""}`,
   };
 }

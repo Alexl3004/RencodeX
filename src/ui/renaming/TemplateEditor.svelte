@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { tick, untrack } from "svelte";
   import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -271,26 +271,15 @@
     );
   });
 
-  // ── Les deux moteurs côte à côte (tags à gauche, template à droite) ─────────
-  // Les deux restent visibles et modifiables ; l'en-tête de chacun dit s'il est actif ou permet de l'activer
-  // (« Utiliser ce mode » = l'ancien interrupteur « Utiliser le template »). Le moteur inactif est atténué.
+  // ── Mode de composition : un seul affiché (tags par défaut, ou modèle libre) ─────────────────────────────
+  const COMPOSE_MODES = [
+    { id: "tags" as const, label: "Ordre des tags" },
+    { id: "template" as const, label: "Modèle libre" },
+  ];
 </script>
 
 {#snippet engineTemplate()}
-  <div class="eng" class:eng--off={!(encoder.useTemplate)}>
-    <header class="eng-head">
-      <div class="eng-text">
-        <span class="eng-title">Mode template</span>
-        <span class="eng-hint">Un modèle libre par type de média.</span>
-      </div>
-      {#if encoder.useTemplate}
-        <Badge tone="on">Actif</Badge>
-      {:else}
-        <Button size="sm" variant="secondary" onclick={() => encoder.setUseTemplate(true)}>Utiliser ce mode</Button>
-      {/if}
-    </header>
-    <div class="eng-body">
-      <SettingGroup title="Modèle" description="Un template par type de média. Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.">
+      <SettingGroup title="Modèle" description="Un modèle par type de média. Glissez les blocs pour les déplacer ; le point désactive un bloc.">
         <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
           <Segmented
             options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
@@ -300,7 +289,7 @@
           />
         </SettingRow>
 
-        <SettingRow title="Aperçu" description="Rendu du template, qu'il soit actif ou non." stacked>
+        <SettingRow title="Aperçu" description="Ce modèle appliqué à un exemple du type choisi." stacked>
           <div class="te-preview-name font-mono" class:te-preview-name--empty={!preview}>
             {preview || "Nom vide"}<span class="te-ext">.mkv</span>
           </div>
@@ -435,54 +424,33 @@
         </SettingRow>
       </SettingGroup>
 
-    </div>
-  </div>
 {/snippet}
 
-{#snippet engineTags()}
-  <div class="eng" class:eng--off={!(!encoder.useTemplate)}>
-    <header class="eng-head">
-      <div class="eng-text">
-        <span class="eng-title">Mode tags</span>
-        <span class="eng-hint">Les tags dans l'ordre choisi (par défaut).</span>
-      </div>
-      {#if !encoder.useTemplate}
-        <Badge tone="on">Actif</Badge>
-      {:else}
-        <Button size="sm" variant="secondary" onclick={() => encoder.setUseTemplate(false)}>Utiliser ce mode</Button>
-      {/if}
-    </header>
-    <div class="eng-body">
-      <TagOrderGroups />
-    </div>
-  </div>
-{/snippet}
+<!-- Page à navigation : le mode de composition, puis UNIQUEMENT les réglages du mode actif (plus deux moteurs côte à côte). -->
+<SettingPage title="Structure du nom" nav>
+  <SettingGroup title="Mode de composition">
+    <SettingRow
+      title="Composer le nom avec"
+      description={encoder.useTemplate ? "Un modèle libre par type de média (film, série, anime)." : "Les tags, dans l'ordre choisi. Mode par défaut."}
+    >
+      <Segmented
+        options={COMPOSE_MODES}
+        value={encoder.useTemplate ? "template" : "tags"}
+        onchange={(v) => encoder.setUseTemplate(v === "template")}
+        label="Mode de composition"
+      />
+    </SettingRow>
+    <Note>La casse, le séparateur et la team (Nommage › Mise en forme) s'appliquent dans les deux modes.</Note>
+  </SettingGroup>
 
-<!-- Sans défilement : les deux façons de composer le nom côte à côte ; l'en-tête de chacune l'active. -->
-<SettingPage
-  title="Template de nommage"
-  description="Deux façons de composer le nom : l'ordre des tags (par défaut) ou un template libre. La casse et le séparateur de la section Format s'appliquent dans les deux cas."
-  fit
-  cols={2}
->
-  <SettingColumn>{@render engineTags()}</SettingColumn>
-  <SettingColumn>{@render engineTemplate()}</SettingColumn>
+  {#if encoder.useTemplate}
+    {@render engineTemplate()}
+  {:else}
+    <TagOrderGroups />
+  {/if}
 </SettingPage>
 
 <style>
-  /* Moteurs côte à côte : en-tête (titre, rôle, état ou « Utiliser ce mode »), puis le contenu. L'inactif est atténué. */
-  .eng { display: flex; flex-direction: column; min-height: 0; }
-  .eng-head {
-    display: flex; align-items: center; gap: var(--sp-4); min-height: var(--bar-h);
-    padding-bottom: var(--sp-3); border-bottom: 1px solid var(--color-border);
-  }
-  .eng-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-  .eng-title { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .eng-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .eng--off .eng-body { opacity: 0.6; transition: opacity calc(0.15s * var(--motion-scale, 1)) var(--ease); }
-  .eng--off .eng-body:hover, .eng--off .eng-body:focus-within { opacity: 1; }
-  .eng-body { display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); padding-top: var(--win-gap, var(--sp-7)); }
-
   .te-preview-name {
     width: 100%;
     padding: var(--sp-4) var(--sp-5);

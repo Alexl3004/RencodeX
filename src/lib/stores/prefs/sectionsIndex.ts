@@ -83,38 +83,34 @@ export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;
 
 
 const RENAMING_RAW: RenamingEntry[] = [
-  // ── Règles › Modèle › Ordre des tags (ex-onglet Tags) ────────────────
-  { window: "renaming-template", label: "Ordre des tags", section: "Modèle du nom › Ordre des tags", anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
+  // ── Nommage › Structure du nom ────────────────────────────────────────
+  { window: "renaming-template", label: "Mode de composition", section: "Structure du nom", anchor: "Composer le nom avec", keywords: "mode tags template utiliser le template activer remplace ordre des tags modèle libre" },
+  { window: "renaming-template", label: "Ordre des tags", section: "Structure du nom › Ordre des tags", anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
+  { window: "renaming-template", label: "Modèle libre", section: "Structure du nom › Modèle", anchor: "Modèle", keywords: "template nom libre variables blocs séparateur team" },
+  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Structure du nom › Édition avancée", keywords: "avancé variables" },
 
-  // ── Règles › Étiquettes ───────────────────────────────────────────────────
-  { window: "renaming-langtags", label: "Tag produit des langues", section: "Tags de langue", anchor: "Tag produit", keywords: "vf vfq vostfr vo multi alias règles" },
-  { window: "renaming-langtags", label: "Aperçu en direct (langues)", section: "Tags de langue", anchor: "Aperçu en direct", keywords: "simulation pistes" },
+  // ── Nommage › Mise en forme ───────────────────────────────────────────
+  { window: "renaming-format-team", label: "Titre et numérotation", section: "Mise en forme", keywords: "format des noms casse séparateurs options" },
+  { window: "renaming-format-team", label: "Titre", section: "Mise en forme › Titre et numérotation", keywords: "casse majuscules minuscules" },
+  { window: "renaming-format-team", label: "Format saison / épisode", section: "Mise en forme › Titre et numérotation", anchor: "Saison / épisode", keywords: "s01e01 1x01 numérotation s/e format" },
+  { window: "renaming-format-team", label: "Version japonaise", section: "Mise en forme › Titre et numérotation", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
+  { window: "renaming-format-team", label: "Année (films)", section: "Mise en forme › Titre et numérotation", keywords: "parenthèses crochets" },
+  { window: "renaming-format-team", label: "Résolution", section: "Mise en forme › Qualité", keywords: "1080p 720p casse majuscules minuscules" },
+  { window: "renaming-format-team", label: "Codec vidéo", section: "Mise en forme › Qualité", keywords: "codec x265 x264 h265 hevc h264 avc" },
+  { window: "renaming-format-team", label: "Provider", section: "Mise en forme › Source et provider", keywords: "amzn nf netflix plateforme source web" },
+  { window: "renaming-format-team", label: "Séparateur de tags", section: "Mise en forme › Assemblage", anchor: "Séparateur", keywords: "point espace tiret underscore" },
+  { window: "renaming-format-team", label: "Nom de la team", section: "Mise en forme › Assemblage", anchor: "Nom de la team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
 
-  // ── Règles › Modèle ──────────────────────────────────────────────────
-  { window: "renaming-template", label: "Utiliser le template", section: "Modèle du nom", anchor: "Utiliser le template", keywords: "mode tags template activer désactiver remplace ordre des tags" },
-  { window: "renaming-template", label: "Template de nommage", section: "Modèle du nom", anchor: "Modèle", keywords: "nom libre variables blocs séparateur team" },
-  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Modèle du nom", keywords: "avancé variables" },
+  // ── Nommage › Langues ─────────────────────────────────────────────────
+  { window: "renaming-langtags", label: "Règles de tag de langue", section: "Langues › Règles", anchor: "Règles", keywords: "tag produit vf vfq vostfr vo multi règles" },
+  { window: "renaming-langtags", label: "Tester les règles de langue", section: "Langues › Règles", anchor: "Tester les règles", keywords: "aperçu en direct simulation pistes" },
+  { window: "renaming-langtags", label: "Alias de région", section: "Langues › Alias de région", keywords: "alias québec canada fr-ca vfq région" },
 
-  // ── Règles › Format ────────────────────────────────────────────────────
-  { window: "renaming-format-team", label: "Format des noms", section: "Format, qualité et team", anchor: "Format", keywords: "casse séparateurs options" },
-  { window: "renaming-format-team", label: "Résolution", section: "Format, qualité et team", keywords: "1080p 720p casse majuscules minuscules" },
-  { window: "renaming-format-team", label: "Titre", section: "Format, qualité et team", keywords: "casse majuscules minuscules" },
-  { window: "renaming-format-team", label: "Format saison / épisode", section: "Format, qualité et team", anchor: "S/E format", keywords: "s01e01 1x01 numérotation" },
-  { window: "renaming-format-team", label: "Codec vidéo", section: "Format, qualité et team", keywords: "codec x265 x264 h265 hevc h264 avc" },
-  { window: "renaming-format-team", label: "Séparateur de tags", section: "Format, qualité et team", anchor: "Séparateur", keywords: "point espace tiret underscore" },
-  { window: "renaming-format-team", label: "Provider", section: "Format, qualité et team", keywords: "amzn nf netflix plateforme source web" },
-  { window: "renaming-format-team", label: "Version japonaise", section: "Format, qualité et team", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
-  { window: "renaming-format-team", label: "Année (films)", section: "Format, qualité et team", keywords: "parenthèses crochets" },
+  // ── Nommage › Mots exclus ─────────────────────────────────────────────
+  { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus", anchor: "Groupes", keywords: "groupes tags providers sources ignorer ajouts personnalisés liste noire" },
 
-  // ── Règles › Format › Team (ex-onglet Groupe) ──────────────────────────
-  { window: "renaming-format-team", label: "Nom de la team", section: "Format, qualité et team › Team", anchor: "Nom de la team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
-
-  // ── Règles › Exclusions ────────────────────────────────────────────────
-  { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus du nom", keywords: "groupes tags providers ignorer ajouts personnalisés liste noire" },
-
-  // ── Résultat › Aperçu ──────────────────────────────────────────────────
-  { window: "renaming-preview", label: "Aperçu du nom", section: "Aperçu des noms générés", keywords: "nom généré série film" },
-  { window: "renaming-preview", label: "Tester un nom de fichier brut", section: "Aperçu des noms générés", keywords: "coller nom suggéré backend" },
+  // ── Nommage › Banc d'essai ────────────────────────────────────────────
+  { window: "renaming-preview", label: "Tester un nom de fichier brut", section: "Banc d'essai", keywords: "aperçu du nom coller nom suggéré backend nom généré série film" },
 ];
 
 export const RENAMING_INDEX: readonly RenamingEntry[] = RENAMING_RAW;
