@@ -351,6 +351,14 @@ export function createVideoStore() {
       openStream(epoch);
       return;
     }
+    // Lecture directe : l'aperçu à la demande (si la WebView le lit) démarre en moins d'une seconde, là où le proxy
+    // à extraits doit d'abord encoder ; l'appelant replace la lecture à sa position (`seekReal`).
+    if (mode === "direct" && proxyAllowed && probe && streamSupported(false, probe.audio_tracks.length > 0)) {
+      await release(sourcePath);
+      audioIndex = index;
+      openStream(epoch);
+      return;
+    }
     await startProxy(index);
   }
 

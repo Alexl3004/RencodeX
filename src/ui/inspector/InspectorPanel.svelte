@@ -31,7 +31,7 @@
   import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen } from "#lib/inspector/inspectorSections";
   import { panelDomId } from "#lib/ui/tabsModel";
   import InspectorSummary from "./InspectorSummary.svelte";
-  import InspectorPreview from "./InspectorPreview.svelte";
+  import InspectorPlayer from "#components/player/InspectorPlayer.svelte";
   import EncodingProgress from "./EncodingProgress.svelte";
   import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
   import InspectorHeader from "./InspectorHeader.svelte";
@@ -180,7 +180,7 @@
     {#if !detailOpen}
       <!-- Fiche : aperçu (masquable) puis une propriété par ligne. -->
       <div class="summary-scroll">
-        {#if monoFile && inspectorPreview.shown}<InspectorPreview file={monoFile} />{/if}
+        {#if monoFile && inspectorPreview.shown}<InspectorPlayer file={monoFile} />{/if}
         <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} onopen={openDetail} />
       </div>
     {:else}

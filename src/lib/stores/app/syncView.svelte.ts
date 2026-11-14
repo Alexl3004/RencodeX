@@ -15,7 +15,9 @@ export type SyncRequest =
   /** Sous-titre externe déjà ajouté au fichier (.srt / .ass). */
   | { kind: "external"; path: string; externalPath: string }
   /** Sous-titre téléchargé (OpenSubtitles) ou choisi sur le disque, pas encore ajouté. */
-  | { kind: "download"; path: string; result: SubtitleSearchResult | null; srtPath: string | null };
+  | { kind: "download"; path: string; result: SubtitleSearchResult | null; srtPath: string | null }
+  /** Lecteur de l'inspecteur agrandi (même place que le calage). */
+  | { kind: "player"; path: string };
 
 /** Clé d'affichage : même clé = même calage (le composant n'est pas recréé). */
 export function syncRequestKey(r: SyncRequest): string {
@@ -27,6 +29,8 @@ export function syncRequestKey(r: SyncRequest): string {
       return `external:${r.path}:${r.externalPath}`;
     case "download":
       return `download:${r.path}:${r.result ? r.result.file_id : `local:${r.srtPath ?? ""}`}`;
+    case "player":
+      return `player:${r.path}`;
   }
 }
 

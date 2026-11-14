@@ -33,8 +33,8 @@
     onclose: () => void;
     /** Scène : visionneuse, lecture, frise. */
     children: Snippet;
-    /** Colonne de travail à droite (liste des répliques, outils audio). */
-    side: Snippet;
+    /** Colonne de travail à droite (liste des répliques, outils audio) ; absente = scène seule (lecteur agrandi). */
+    side?: Snippet;
     /** Raccourcis montrés par « ? » (ceux qui ont un sens dans la vue). */
     help?: readonly ShortcutId[];
     /** Actions de la barre de tête (à droite). */
@@ -97,7 +97,7 @@
   </header>
   <div class="sv-body">
     <div class="sv-stage">{@render children()}</div>
-    <aside class="sv-side" aria-label="Répliques et outils du calage">{@render side()}</aside>
+    {#if side}<aside class="sv-side" aria-label="Répliques et outils du calage">{@render side()}</aside>{/if}
   </div>
 </section>
 

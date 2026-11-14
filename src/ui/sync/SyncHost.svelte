@@ -14,6 +14,7 @@
   import AudioSyncView from "./AudioSyncView.svelte";
   import SubtitleDelayView from "./SubtitleDelayView.svelte";
   import SubtitleSyncView from "./SubtitleSyncView.svelte";
+  import PlayerView from "#components/player/PlayerView.svelte";
 
   const req = $derived(syncView.current);
   const file = $derived(req ? (encoder.files.find((f) => f.path === req.path) ?? null) : null);
@@ -42,6 +43,8 @@
       <SubtitleDelayView {file} streamIndex={req.streamIndex} onclose={close} />
     {:else if req.kind === "external"}
       <SubtitleDelayView {file} externalPath={req.externalPath} onclose={close} />
+    {:else if req.kind === "player"}
+      <PlayerView {file} onclose={close} />
     {:else}
       <SubtitleSyncView {file} result={req.result} srtPath={req.srtPath} onclose={close} />
     {/if}
