@@ -8,7 +8,8 @@
   (`setVerifyCheckOverride(ids, null)`), ce qui donne la même vérification qu'un réglage forcé identique.
 -->
 <script lang="ts">
-  import { Button, Field, Flyout, Note, Segmented, Switch } from "#components/base";
+  import { Button, Field, Flyout, Note, Switch, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { parseTolerance } from "#lib/stores/encoding/verify";
   import type { VerifyCheckId, VerifyCheckOverride } from "#lib/stores/types";
@@ -196,7 +197,7 @@
       {/snippet}
       <div class="fo-block">
         <span class="fo-title">Score de qualité</span>
-        <Segmented options={QUALITY_OPTIONS} value={quality} onchange={(id) => encoder.setQualityMetric(id)} label="Score de qualité" />
+        <Select size="sm" class="w-48" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
         <span class="fo-desc">{qualityDesc}</span>
         {#if quality !== "none"}
           <Note tone="warn">{QUALITY_COST_WARNING} Sans libvmaf dans FFmpeg, le score n'est pas calculé : simple avertissement.</Note>
@@ -205,7 +206,7 @@
       <div class="fo-block">
         <span class="fo-title">Sous le seuil</span>
         <fieldset class="bare" disabled={quality === "none"}>
-          <Segmented options={QUALITY_THRESHOLD_OPTIONS} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} label="Seuil de qualité" />
+          <Select size="sm" class="w-48" options={fromSegments(QUALITY_THRESHOLD_OPTIONS)} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} aria-label="Seuil de qualité" />
         </fieldset>
         <span class="fo-desc">{quality === "none" ? "Choisissez VMAF ou SSIM d'abord." : thresholdDesc}</span>
         <div class="tol">
@@ -247,7 +248,7 @@
       {/snippet}
       <div class="fo-block">
         <span class="fo-title">Si la sortie est plus lourde que la source</span>
-        <Segmented options={SIZE_GUARD_OPTIONS} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id)} label="Taille de la sortie" />
+        <Select size="sm" class="w-48" options={fromSegments(SIZE_GUARD_OPTIONS)} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id)} aria-label="Taille de la sortie" />
         <span class="fo-desc">{sizeGuardDesc}</span>
         <Note>Seule la sortie peut être supprimée, jamais la source ; un fichier supprimé est marqué « ignoré » et peut être relancé avec « Réessayer ». Une copie (remux) n'est pas concernée.</Note>
       </div>
@@ -262,7 +263,7 @@
       <div class="fo-block">
         <span class="fo-title">Fichier source (vérification OK)</span>
         <fieldset class="bare" disabled={!enabled}>
-          <Segmented options={SOURCE_ACTION_OPTIONS} value={sourceAction} onchange={(id) => encoder.setSourceAction(id)} label="Fichier source" />
+          <Select size="sm" class="w-48" options={fromSegments(SOURCE_ACTION_OPTIONS)} value={sourceAction} onchange={(id) => encoder.setSourceAction(id)} aria-label="Fichier source" />
         </fieldset>
         <span class="fo-desc">{enabled ? sourceActionDesc : "Le contrôle est désactivé : la source n'est jamais touchée."} En avertissement ou en échec, la source est toujours conservée.</span>
         {#if sourceAction === "move"}

@@ -7,7 +7,8 @@
       en évidence. Logique inchangée : mêmes appels à l'encodeur (règles, débit, profils).
 -->
 <script lang="ts">
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Segmented, Select } from "#components/base";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import AudioCodecTable from "./AudioCodecTable.svelte";
   import AudioEffect, { audioEffectRows } from "./AudioEffect.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
@@ -131,7 +132,7 @@
         <span class="section-title">Codec source · que faire de ses pistes</span>
         <span class="au-bitrate" class:au-bitrate--off={!anyReencode}>
           <span>Débit de réencodage</span>
-          <Segmented compact options={BITRATES} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} label="Débit de réencodage (kbps)" disabled={!anyReencode} />
+          <Select size="sm" class="w-24" options={fromSegments(BITRATES)} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} aria-label="Débit de réencodage (kbps)" disabled={!anyReencode} />
           <span class="au-unit">{anyReencode ? "kbps" : "aucun codec réencodé"}</span>
         </span>
       </div>

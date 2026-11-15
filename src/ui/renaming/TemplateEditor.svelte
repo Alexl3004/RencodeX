@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { tick, untrack } from "svelte";
   import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -281,11 +282,13 @@
 {#snippet engineTemplate()}
       <SettingGroup title="Modèle" description="Un modèle par type de média. Glissez les blocs pour les déplacer ; le point désactive un bloc.">
         <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
-          <Segmented
-            options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
+          <Select
+            size="sm"
+            class="w-48"
+            options={KINDS.map((k) => ({ value: k, label: MEDIA_KIND_LABELS[k] }))}
             value={activeKind}
             onchange={selectKind}
-            label="Type de média"
+            aria-label="Type de média"
           />
         </SettingRow>
 
@@ -427,17 +430,19 @@
 {/snippet}
 
 <!-- Page à navigation : le mode de composition, puis UNIQUEMENT les réglages du mode actif (plus deux moteurs côte à côte). -->
-<SettingPage title="Structure du nom" nav="anchors">
+<SettingPage title="Structure du nom">
   <SettingGroup title="Mode de composition">
     <SettingRow
       title="Composer le nom avec"
       description={encoder.useTemplate ? "Un modèle libre par type de média (film, série, anime)." : "Les tags, dans l'ordre choisi. Mode par défaut."}
     >
-      <Segmented
-        options={COMPOSE_MODES}
+      <Select
+        size="sm"
+        class="w-48"
+        options={fromSegments(COMPOSE_MODES)}
         value={encoder.useTemplate ? "template" : "tags"}
         onchange={(v) => encoder.setUseTemplate(v === "template")}
-        label="Mode de composition"
+        aria-label="Mode de composition"
       />
     </SettingRow>
     <Note>La casse, le séparateur et la team (Nommage › Mise en forme) s'appliquent dans les deux modes.</Note>

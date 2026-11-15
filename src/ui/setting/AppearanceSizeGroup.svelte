@@ -3,7 +3,8 @@
      Mise en page : SettingGroup + SettingRow (src/ui/base). Les titres de ligne sont les libellés de
      settingsIndex.ts : la recherche retrouve la ligne par son texte, ne pas les renommer. -->
 <script lang="ts">
-  import { Field, SettingGroup, SettingRow, Segmented } from "#components/base";
+  import { Field, SettingGroup, SettingRow, Segmented, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale, type ListLines } from "#lib/stores/appearance/appearanceModel";
 
@@ -37,9 +38,9 @@
 
 <SettingGroup title="Taille & densité" description="Zoom, textes, coins et polices de l'interface.">
   <SettingRow title="Taille de l'interface" description="Zoom global de toute l'interface.">
-    <Segmented
-      label="Taille de l'interface"
-      options={UI_SCALES.map((v) => ({ id: v, label: `${v} %` }))}
+    <Select size="sm" class="w-48"
+      aria-label="Taille de l'interface"
+      options={fromSegments(UI_SCALES.map((v) => ({ id: v, label: `${v} %` })))}
       value={appearance.uiScale}
       onchange={(v) => appearance.setUiScale(v)}
     />
@@ -49,9 +50,9 @@
     title="Taille du texte"
     description="Agrandit ou réduit uniquement les textes, sans modifier les icônes, les boutons ni les marges (contrairement à la taille de l'interface)."
   >
-    <Segmented
-      label="Taille du texte"
-      options={FONT_SCALES}
+    <Select size="sm" class="w-48"
+      aria-label="Taille du texte"
+      options={fromSegments(FONT_SCALES)}
       value={appearance.fontScale}
       onchange={(v) => appearance.setFontScale(v)}
     />
@@ -76,9 +77,9 @@
   </SettingRow>
 
   <SettingRow title="Arrondi des coins" description="Préréglages du rayon des angles.">
-    <Segmented
-      label="Préréglages d'arrondi"
-      options={RADIUS_PRESETS.map((p) => ({ id: p.v, label: p.label }))}
+    <Select size="sm" class="w-48"
+      aria-label="Préréglages d'arrondi"
+      options={fromSegments(RADIUS_PRESETS.map((p) => ({ id: p.v, label: p.label })))}
       value={appearance.radius}
       onchange={(v) => appearance.setRadius(v)}
     />

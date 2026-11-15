@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Button, Field, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Field, Select, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { fromSegments, type SelectOption } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { SEASON_EPISODE_FORMATS, EPISODE_ONLY_FORMATS } from "#lib/stores/naming";
@@ -59,12 +60,12 @@
     { id: "upper", label: "1080P" },
     { id: "lower", label: "1080p" },
   ];
-  const TITLE_CASE_OPTIONS: { id: TitleCaseMode; label: string }[] = [
+  const TITLE_CASE_OPTIONS: { id: TitleCaseMode; label: string; hint?: string }[] = [
     { id: "original", label: "Original" },
     { id: "upper", label: "MAJUSCULES" },
     { id: "lower", label: "minuscules" },
     { id: "title", label: "Titre" },
-    { id: "title_small", label: "Titre (petits mots)" },
+    { id: "title_small", label: "Titre (petits mots)", hint: "de, la, of… en minuscules" },
   ];
   const SE_OPTIONS = SEASON_EPISODE_FORMATS.map((f) => ({ id: f.value, label: f.label }));
   const EP_OPTIONS = EPISODE_ONLY_FORMATS.map((f) => ({ id: f.value, label: f.label }));
@@ -72,10 +73,6 @@
     { id: "parentheses", label: "(2024)" },
     { id: "plain", label: "2024" },
     { id: "brackets", label: "[2024]" },
-  ];
-  const JAP_OPTIONS = [
-    { id: true, label: "Inclure" },
-    { id: false, label: "Exclure" },
   ];
   const CODEC_OPTIONS: { id: CodecFormat; label: string }[] = [
     { id: "H265", label: "H265" },
@@ -92,7 +89,8 @@
     { id: "WEBDL", label: "WEBDL" },
     { id: "Web-DL", label: "Web-DL" },
   ];
-  const PROVIDER_OPTIONS: { id: ProviderCase; label: string }[] = [
+  const PROVIDER_OPTIONS: { id: ProviderCase; label: string; hint?: string }[] = [
+    { id: "original", label: "Original", hint: "tel que détecté" },
     { id: "upper", label: "AMZN" },
     { id: "lower", label: "amzn" },
     { id: "hidden", label: "Masqué" },
@@ -102,10 +100,6 @@
     { id: ".", label: "Point" },
     { id: "_", label: "Underscore" },
     { id: "-", label: "Tiret" },
-  ];
-  const ACCENT_OPTIONS = [
-    { id: false, label: "Garder" },
-    { id: true, label: "Retirer" },
   ];
   const BITDEPTH_OPTIONS: { id: BitDepthFormat; label: string }[] = [
     { id: "10bit", label: "10bit" },
@@ -118,91 +112,87 @@
   ];
 </script>
 
-<!-- Page à navigation : une section à la fois. L'aperçu est le bandeau commun du Nommage (en-tête de la fenêtre). -->
-<SettingPage title="Mise en forme" nav="anchors">
-  <SettingGroup title="Titre et numérotation">
-    <SettingRow title="Titre" description="« Titre (petits mots) » laisse de, la, of, the… en minuscules.">
-      <Segmented options={TITLE_CASE_OPTIONS} value={titleCase} onchange={(v) => encoder.setTitleCase(v)} label="Titre" />
-    </SettingRow>
-    <SettingRow title="Saison / épisode">
-      <Segmented options={SE_OPTIONS} value={seFormat} onchange={(v) => encoder.setSeasonEpisodeFormat(v)} label="Saison / épisode" />
-    </SettingRow>
-    <SettingRow title="Épisode sans saison" description="Quand aucune saison n'est trouvée (« One Piece EP1180 »).">
-      <Segmented options={EP_OPTIONS} value={epFormat} onchange={(v) => encoder.setEpisodeFormat(v)} label="Épisode sans saison" />
-    </SettingRow>
-    <SettingRow title="Année (films)">
-      <Segmented options={YEAR_OPTIONS} value={yearFormat} onchange={(v) => encoder.setYearFormat(v)} label="Année (films)" />
-    </SettingRow>
-    <SettingRow title="(Japanese ver.)" description="Mention gardée ou retirée du titre.">
-      <Segmented options={JAP_OPTIONS} value={japVer} onchange={(v) => encoder.setKeepJapaneseVer(v)} label="(Japanese ver.)" />
-    </SettingRow>
-  </SettingGroup>
+<!-- Page compacte, sans défilement : deux colonnes de réglages « libellé — liste ». Les explications sont dans
+     l'infobulle de chaque liste. L'aperçu est le bandeau commun du Nommage (en-tête de la fenêtre). -->
+<SettingPage title="Mise en forme" fit cols={2}>
+  <SettingColumn>
+    <SettingGroup title="Titre et numérotation">
+      {@render pick("Titre", fromSegments(TITLE_CASE_OPTIONS), titleCase, (v) => encoder.setTitleCase(v), "Casse du titre de l'œuvre")}
+      {@render pick("Saison / épisode", fromSegments(SE_OPTIONS), seFormat, (v) => encoder.setSeasonEpisodeFormat(v))}
+      {@render pick("Épisode sans saison", fromSegments(EP_OPTIONS), epFormat, (v) => encoder.setEpisodeFormat(v), "Quand aucune saison n'est trouvée (« One Piece EP1180 »)")}
+      {@render pick("Année (films)", fromSegments(YEAR_OPTIONS), yearFormat, (v) => encoder.setYearFormat(v))}
+      <SettingRow title="Garder « (Japanese ver.) »">
+        <Switch checked={japVer} onchange={(v) => encoder.setKeepJapaneseVer(v)} label="Garder la mention (Japanese ver.) dans le titre" />
+      </SettingRow>
+    </SettingGroup>
 
-  <SettingGroup title="Qualité">
-    <SettingRow title="Résolution" description="Casse du « p » : 1080P ou 1080p.">
-      <Segmented options={RES_OPTIONS} value={resCase} onchange={(v) => encoder.setResolutionCase(v)} label="Résolution" />
-    </SettingRow>
-    <SettingRow title="Codec vidéo">
-      <Segmented options={CODEC_OPTIONS} value={codecFmt} onchange={(v) => encoder.setCodecFormat(v)} label="Codec vidéo" />
-    </SettingRow>
-    <SettingRow title="Profondeur" description="Ajoutée aux encodages 10 bits.">
-      <Segmented options={BITDEPTH_OPTIONS} value={bitDepthFmt} onchange={(v) => encoder.setBitDepthFormat(v)} label="Profondeur" />
-    </SettingRow>
-    <SettingRow title="Codec audio Dolby" description="AC3 / EAC3, ou DD / DDP. Les autres codecs ne changent pas.">
-      <Segmented options={AUDIO_STYLE_OPTIONS} value={audioStyle} onchange={(v) => encoder.setAudioCodecStyle(v)} label="Codec audio Dolby" />
-    </SettingRow>
-  </SettingGroup>
+    <SettingGroup title="Qualité">
+      {@render pick("Résolution", fromSegments(RES_OPTIONS), resCase, (v) => encoder.setResolutionCase(v), "Casse du « p » : 1080P ou 1080p")}
+      {@render pick("Codec vidéo", fromSegments(CODEC_OPTIONS), codecFmt, (v) => encoder.setCodecFormat(v))}
+      {@render pick("Profondeur", fromSegments(BITDEPTH_OPTIONS), bitDepthFmt, (v) => encoder.setBitDepthFormat(v), "Ajoutée aux encodages 10 bits")}
+      {@render pick("Codec audio Dolby", fromSegments(AUDIO_STYLE_OPTIONS), audioStyle, (v) => encoder.setAudioCodecStyle(v), "AC3 / EAC3, ou DD / DDP. Les autres codecs ne changent pas")}
+    </SettingGroup>
+  </SettingColumn>
 
-  <SettingGroup title="Source et provider">
-    <SettingRow title="Source WEB" description="WEB-DL, WEBRip et WEB (pas les sources personnalisées).">
-      <Segmented options={WEB_OPTIONS} value={webSourceFmt} onchange={(v) => encoder.setWebSourceFormat(v)} label="Source WEB" />
-    </SettingRow>
-    <SettingRow title="Autres sources" description="BluRay, Remux, HDTV… et sources personnalisées.">
-      <Segmented options={SOURCE_OPTIONS} value={sourceCase} onchange={(v) => encoder.setSourceCase(v)} label="Autres sources" />
-    </SettingRow>
-    <SettingRow title="Provider">
-      <Segmented options={PROVIDER_OPTIONS} value={provCase} onchange={(v) => encoder.setProviderCase(v)} label="Provider" />
-    </SettingRow>
-  </SettingGroup>
+  <SettingColumn>
+    <SettingGroup title="Source et provider">
+      {@render pick("Source WEB", fromSegments(WEB_OPTIONS), webSourceFmt, (v) => encoder.setWebSourceFormat(v), "WEB-DL, WEBRip et WEB (pas les sources personnalisées)")}
+      {@render pick("Autres sources", fromSegments(SOURCE_OPTIONS), sourceCase, (v) => encoder.setSourceCase(v), "BluRay, Remux, HDTV… et sources personnalisées")}
+      {@render pick("Provider", fromSegments(PROVIDER_OPTIONS), provCase, (v) => encoder.setProviderCase(v))}
+    </SettingGroup>
 
-  <!-- Assemblage : séparateur, accents et team (le tag team se place dans Structure du nom). -->
-  <SettingGroup title="Assemblage">
-    <SettingRow title="Séparateur">
-      <Segmented options={SEP_OPTIONS} value={tagSep} onchange={(v) => encoder.setTagSeparator(v)} label="Séparateur" />
-    </SettingRow>
-    <SettingRow title="Accents" description="Pokémon → Pokemon, œ → oe, pour les lecteurs qui les gèrent mal.">
-      <Segmented options={ACCENT_OPTIONS} value={stripAcc} onchange={(v) => encoder.setStripAccents(v)} label="Accents" />
-    </SettingRow>
-    <SettingRow title="Nom de la team" description="Repris tel quel ; vide, le tag team est retiré du nom." for="team-input">
-      <Field
-        mono
-        class="w-64"
-        id="team-input"
-        value={team}
-        oninput={(e: Event) => encoder.setTeam((e.target as HTMLInputElement).value)}
-        onchange={(e: Event) => recentTeams.remember((e.target as HTMLInputElement).value)}
-        placeholder="ex : SubsPlease, Erai-raws…"
-        autocomplete="off"
-        spellcheck="false"
-      />
-      {#if team}
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label="Effacer le nom de la team"
-          title="Effacer"
-          onclick={() => { recentTeams.remember(team); encoder.setTeam(""); }}
-        >
-          <X class="ico-sm" />
+    <!-- Assemblage : séparateur, accents et team (le tag team se place dans Structure du nom). -->
+    <SettingGroup title="Assemblage">
+      {@render pick("Séparateur", fromSegments(SEP_OPTIONS), tagSep, (v) => encoder.setTagSeparator(v), "Entre les tags du nom")}
+      <SettingRow title="Retirer les accents">
+        <Switch checked={stripAcc} onchange={(v) => encoder.setStripAccents(v)} label="Retirer les accents (Pokémon → Pokemon, œ → oe)" />
+      </SettingRow>
+      <SettingRow title="Nom de la team" for="team-input">
+        <span class="fmt-team">
+          <Field
+            mono
+            size="sm"
+            class="w-48"
+            id="team-input"
+            value={team}
+            title="Repris tel quel ; vide, le tag team est retiré du nom"
+            oninput={(e: Event) => encoder.setTeam((e.target as HTMLInputElement).value)}
+            onchange={(e: Event) => recentTeams.remember((e.target as HTMLInputElement).value)}
+            placeholder="ex : SubsPlease"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          {#if team}
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Effacer le nom de la team"
+              title="Effacer"
+              onclick={() => { recentTeams.remember(team); encoder.setTeam(""); }}
+            >
+              <X class="ico-sm" />
+            </Button>
+          {/if}
+        </span>
+      </SettingRow>
+    </SettingGroup>
+
+    <SettingGroup title="Réinitialisation">
+      <SettingRow title="Valeurs par défaut">
+        <Button size="sm" title="Casse et formats de cette page ; le nom de la team est conservé" onclick={() => encoder.resetFormatOptions()}>
+          <RotateCcw class="ico-sm" /> Réinitialiser
         </Button>
-      {/if}
-    </SettingRow>
-  </SettingGroup>
-
-  <SettingGroup title="Réinitialisation">
-    <SettingRow title="Valeurs par défaut" description="Casse et formats de cette page ; le nom de la team est conservé.">
-      <Button onclick={() => encoder.resetFormatOptions()}><RotateCcw class="ico" /> Réinitialiser la mise en forme</Button>
-    </SettingRow>
-  </SettingGroup>
+      </SettingRow>
+    </SettingGroup>
+  </SettingColumn>
 </SettingPage>
 
+{#snippet pick<V>(title: string, options: SelectOption<V>[], value: V, onchange: (v: V) => void, tip?: string)}
+  <SettingRow {title}>
+    <Select size="sm" class="w-48" {options} {value} {onchange} aria-label={title} title={tip} />
+  </SettingRow>
+{/snippet}
+
+<style>
+  .fmt-team { display: inline-flex; align-items: center; gap: var(--sp-2); }
+</style>

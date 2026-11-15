@@ -124,3 +124,10 @@ export function placeList(
   const left = Math.max(margin, Math.min(anchor.left, vp.w - margin - width));
   return { left, top, minWidth: anchor.width, maxHeight, above };
 }
+
+/** Options de <Segmented> (`id` / `label` / `title`) → options de <Select> : pour passer un choix en ligne en liste. */
+export function fromSegments<V>(
+  options: readonly { id: V; label: string; title?: string; hint?: string; disabled?: boolean }[],
+): SelectOption<V>[] {
+  return options.map((o) => ({ value: o.id, label: o.label, title: o.title, hint: o.hint, disabled: o.disabled }));
+}

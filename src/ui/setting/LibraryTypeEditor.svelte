@@ -4,7 +4,8 @@
   nom + règles de rattachement. Travaille sur un BROUILLON ; « Enregistrer » ne remplace que CE type dans la config.
 -->
 <script lang="ts">
-  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { Check, ChevronDown, ChevronLeft, ChevronUp, FolderOpen, Plus, RotateCcw, Trash2 } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import FolderTree from "./FolderTree.svelte";
@@ -189,16 +190,16 @@
           <Switch checked={parts.year} label={`Année dans le dossier du titre : ${label}`} onchange={(v) => setParts({ year: v })} />
         </SettingRow>
         {#if typeHasSeason(draft, typeRef) || parts.season !== "none"}
-          <SettingRow title="Dossier par saison" stacked>
-            <Segmented options={SEASON_STYLE_OPTIONS} value={parts.season} label={`Dossier de saison : ${label}`}
+          <SettingRow title="Dossier par saison">
+            <Select size="sm" class="w-48" options={fromSegments(SEASON_STYLE_OPTIONS)} value={parts.season} aria-label={`Dossier de saison : ${label}`}
               onchange={(id) => setParts({ season: id })} />
           </SettingRow>
           {#if parts.season !== "none"}
-            <SettingRow title="Format du dossier de saison" description="« Saison 02 » ou le format court « S02 »." stacked>
-              <Segmented
-                options={[{ id: "long", label: "Saison 02" }, { id: "short", label: "S02" }]}
+            <SettingRow title="Format du dossier de saison" description="« Saison 02 » ou le format court « S02 ».">
+              <Select size="sm" class="w-48" placeholder="Personnalisé"
+                options={fromSegments([{ id: "long", label: "Saison 02" }, { id: "short", label: "S02" }])}
                 value={parts.seasonJoined && parts.seasonLabel === "S" ? "short" : parts.seasonLabel === "Saison" && !parts.seasonJoined ? "long" : ""}
-                label={`Format du dossier de saison : ${label}`}
+                aria-label={`Format du dossier de saison : ${label}`}
                 onchange={(id) => setParts(id === "short" ? { seasonLabel: "S", seasonJoined: true, season: "pad" } : { seasonLabel: "Saison", seasonJoined: false })} />
             </SettingRow>
             <SettingRow title="Texte devant le numéro de saison" description="Vide = numéro seul." stacked>

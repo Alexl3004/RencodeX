@@ -23,6 +23,7 @@
 -->
 <script lang="ts">
   import { Badge, Button, FolderLink, Menu, MenuItem, Note, Segmented, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -712,7 +713,7 @@
     </ConfigSection>
 
     <ConfigSection title="Bibliothèque">
-      <Segmented label="Tri en bibliothèque" options={FILE_MODE_OPTIONS} value={libMode} disabled={libLocked} onchange={onLibMode} />
+      <Select size="sm" class="w-40" aria-label="Tri en bibliothèque" options={fromSegments(FILE_MODE_OPTIONS)} value={libMode} disabled={libLocked} onchange={onLibMode} />
       {#if libMode === "custom"}
         <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
           <PathField class="min-w-0 flex-1 basis-36" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} openOnCtrlClick onCommit={onCommitLibDir} />

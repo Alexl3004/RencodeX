@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { SubExtractFormat, SubExtractNaming, SubExtractPathMode, SubtitleTargetCodec } from "#lib/stores/types";
   import { ChevronDown, FolderOpen } from "@lucide/svelte";
@@ -134,11 +135,11 @@
         {#if isCopy}
           <span class="muted">Piste conservée telle quelle</span>
         {:else}
-          <Segmented
-            options={targetOptions}
+          <Select size="sm" class="w-40"
+            options={fromSegments(targetOptions)}
             value={rule.targetCodec}
             onchange={(t) => setTarget(src.id, t)}
-            label="Format cible pour {src.label}"
+            aria-label="Format cible pour {src.label}"
           />
         {/if}
       {/if}
@@ -209,7 +210,7 @@
     </SettingRow>
 
     <SettingRow title="Dossier des sous-titres extraits">
-      <Segmented options={DESTS} value={encoder.subExtractPathMode} onchange={(v) => encoder.setSubExtractPathMode(v)} label="Dossier des sous-titres extraits" />
+      <Select size="sm" class="w-48" options={fromSegments(DESTS)} value={encoder.subExtractPathMode} onchange={(v) => encoder.setSubExtractPathMode(v)} aria-label="Dossier des sous-titres extraits" />
       {#snippet below()}
         {#if encoder.subExtractPathMode === "custom"}
           <div class="path">

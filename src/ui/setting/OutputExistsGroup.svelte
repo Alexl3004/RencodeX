@@ -1,7 +1,8 @@
 <script lang="ts">
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { OutputExistsPolicy } from "#lib/stores/types";
-  import { Note, Segmented, SettingGroup, SettingRow } from "#components/base";
+  import { Note, SettingGroup, SettingRow, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
 
   type Opt = { id: OutputExistsPolicy; label: string; desc: string };
 
@@ -37,7 +38,7 @@
 <!-- Politique globale (pas par préréglage : un préréglage « Écraser » appliqué par erreur détruirait des fichiers). -->
 <SettingGroup title="Si la sortie existe déjà" description="S'applique à tous les encodages, quel que soit le préréglage.">
   <SettingRow title="Fichier du même nom" description="Comportement quand le dossier de sortie contient déjà le fichier.">
-    <Segmented options={EXISTS_OPTIONS} value={onExists} onchange={(id) => encoder.setOnOutputExists(id as OutputExistsPolicy)} label="Fichier du même nom" />
+    <Select size="sm" class="w-48" options={fromSegments(EXISTS_OPTIONS)} value={onExists} onchange={(id) => encoder.setOnOutputExists(id as OutputExistsPolicy)} aria-label="Fichier du même nom" />
     {#snippet below()}
       {#if current}<p class="current" aria-live="polite">{current.desc}</p>{/if}
       {#if note}<Note tone={note.warn ? "warn" : "info"}>{note.text}</Note>{/if}

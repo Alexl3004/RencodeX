@@ -8,7 +8,8 @@
 -->
 <script lang="ts">
   import { tick, onDestroy, onMount, type Snippet } from "svelte";
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import PresetRecap, { type RecapSection } from "./PresetRecap.svelte";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { REVEAL_TAB_EVENT } from "#lib/ui/tabsModel";
@@ -611,11 +612,11 @@
 {#snippet grpAudio()}
     <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans la section Règles audio.">
       <SettingRow title="Traitement de l'audio" description={audioHint}>
-        <Segmented options={audioSegOptions} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} label="Traitement de l'audio" />
+        <Select size="sm" class="w-48" placeholder="Personnalisé" options={fromSegments(audioSegOptions)} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} aria-label="Traitement de l'audio" />
       </SettingRow>
       {#if audioReencodes}
         <SettingRow title="Bitrate audio (réencodage)">
-          <Segmented options={BITRATE_OPTIONS} value={encoder.audioBitrate} onchange={(b) => encoder.setAudioBitrate(b)} label="Bitrate audio" />
+          <Select size="sm" class="w-48" options={fromSegments(BITRATE_OPTIONS)} value={encoder.audioBitrate} onchange={(b) => encoder.setAudioBitrate(b)} aria-label="Bitrate audio" />
         </SettingRow>
             {/if}
     </SettingGroup>
@@ -644,7 +645,7 @@
         {/if}
 
         <SettingRow title="Vitesse d'encodage" description="{speedMeta[encoder.preset]?.label ?? encoder.preset} — P1 le plus rapide, P7 le plus lent et le plus fin.">
-          <Segmented options={SPEEDS} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} label="Vitesse d'encodage" />
+          <Select size="sm" class="w-48" options={fromSegments(SPEEDS)} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} aria-label="Vitesse d'encodage" />
         </SettingRow>
       </SettingGroup>
 {/snippet}
@@ -679,7 +680,7 @@
       <!-- Multipass -->
       <SettingGroup title="Multipass">
         <SettingRow title="Multipass" description={MULTIPASS_OPTIONS.find((o) => o.val === encoder.multipass)?.hint}>
-          <Segmented options={MULTIPASS_SEG} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} label="Multipass" />
+          <Select size="sm" class="w-48" options={fromSegments(MULTIPASS_SEG)} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} aria-label="Multipass" />
         </SettingRow>
       </SettingGroup>
 {/snippet}

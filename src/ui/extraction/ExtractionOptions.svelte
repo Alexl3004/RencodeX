@@ -4,7 +4,8 @@
   réglages que Encodage › Préréglages d'encodage › Sous-titres.
 -->
 <script lang="ts">
-  import { Button, Field, Segmented } from "#components/base";
+  import { Button, Field, Segmented, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { FolderOpen } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import type { ExistsPolicy } from "#lib/stores/extraction/extraction.types";
@@ -49,8 +50,8 @@
 
   <div class="field">
     <span class="field-label" id="ex-dir">Dossier de destination</span>
-    <Segmented label="Dossier de destination" value={o.pathMode} onchange={(v) => extraction.setPathMode(v)}
-      options={[{ id: "source", label: "Source" }, { id: "downloads", label: "Téléchargements" }, { id: "custom", label: "Personnalisé" }]} />
+    <Select size="sm" class="w-full" aria-label="Dossier de destination" value={o.pathMode} onchange={(v) => extraction.setPathMode(v)}
+      options={fromSegments([{ id: "source", label: "Source" }, { id: "downloads", label: "Téléchargements" }, { id: "custom", label: "Personnalisé" }] as const)} />
     {#if o.pathMode === "custom"}
       <div class="path-row">
         <Field mono class="flex-1 min-w-0"
@@ -68,8 +69,8 @@
 
   <div class="field">
     <span class="field-label" id="ex-exists">Si le fichier existe déjà</span>
-    <Segmented label="Si le fichier existe déjà" value={local.existsPolicy} onchange={(v) => extraction.setLocal("existsPolicy", v)}
-      options={POLICIES.map((p) => ({ id: p.val, label: p.label }))} />
+    <Select size="sm" class="w-full" aria-label="Si le fichier existe déjà" value={local.existsPolicy} onchange={(v) => extraction.setLocal("existsPolicy", v)}
+      options={fromSegments(POLICIES.map((p) => ({ id: p.val, label: p.label })))} />
   </div>
 
   <div class="checks">
