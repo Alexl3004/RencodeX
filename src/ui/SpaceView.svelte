@@ -19,12 +19,15 @@
   import { windows } from "#lib/stores/app/windows.svelte";
   import { WINDOWS_CONTENT, type WindowId } from "#lib/stores/app/windowsModel";
   import { sectionGroup, sectionLabel, spaceOf } from "#lib/stores/app/spacesModel";
+  import { spaceMemory } from "#lib/stores/app/spaceMemory.svelte";
   import { goToAnchor } from "#lib/searchHighlight";
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { COMPONENTS } from "#components/windows/windowComponents";
 
   const cur = $derived(windows.current);
   const space = $derived(spaceOf(cur?.id));
+  // Dernière section de l'espace : le rail la rouvrira (voir spaceMemory).
+  $effect(() => { if (cur) spaceMemory.remember(cur.id); });
 
   let hostEl = $state<HTMLElement | null>(null);
 

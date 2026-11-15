@@ -13,6 +13,7 @@
   import { windows } from "#lib/stores/app/windows.svelte";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { spaceOf, type SpaceId } from "#lib/stores/app/spacesModel";
+  import { spaceMemory } from "#lib/stores/app/spaceMemory.svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
 
@@ -54,7 +55,8 @@
     if (it.window === null) { void windows.closeAllWindows(); return; }
     // Espace déjà affiché : on reste sur sa section courante.
     if (it.space && spaceOf(windows.current?.id)?.id === it.space) return;
-    void windows.open({ id: it.window });
+    // Un espace rouvre sa dernière section (Statistiques › Historique par fichier…), sinon la première.
+    void windows.open({ id: it.space ? spaceMemory.sectionFor(it.space, it.window) : it.window });
   }
 </script>
 
