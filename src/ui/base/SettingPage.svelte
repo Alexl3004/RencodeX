@@ -15,7 +15,7 @@
     cols?: number;
     /** Navigation interne (un libellé par <SettingGroup> de la page). Les <SettingColumn> deviennent transparentes.
      *  Voir #lib/ui/settingNav.svelte.
-     *    `true` : liste à gauche, seule la section choisie est affichée (Paramètres, sans navigation d'espace).
+     *    `true` : toutes les sections à la suite, sommaire « Sur cette page » à droite qui suit le défilement (Paramètres).
      *    `"tabs"` : même chose, liste en barre au-dessus (page déjà dans un espace à navigation : Nommage).
      *    `"anchors"` : barre au-dessus, toutes les sections à la suite ; un clic fait défiler, la barre suit le
      *                  défilement. Pour les pages courtes, sans liste qui remplit la hauteur. */
@@ -31,7 +31,7 @@
   let { title, fit = false, cols = 2, nav = false, showAll = false, toolbar, class: cls = "", children }: Props = $props();
 
   // La page ne change jamais de mode après montage : `nav` et `title` sont lus une fois.
-  const navState = (() => (nav ? new SettingNav(title, () => showAll, nav === "anchors") : null))();
+  const navState = (() => (nav ? new SettingNav(title, () => showAll, nav === true || nav === "anchors") : null))();
   provideSettingNav(navState);
   const top = (() => nav === "tabs" || nav === "anchors")();
 
@@ -104,26 +104,28 @@
     </div>
   </section>
 {:else if navState}
-  <!-- Page à navigation : liste des sections à gauche (même grammaire que la navigation des espaces), section choisie à droite. -->
-  <section class={["sp-n", cls]} aria-label={title}>
-    <div class="sp-n-nav" role="tablist" aria-orientation="vertical" aria-label="Sections — {title}" tabindex="-1" onkeydown={onNavKey}>
-      {#each navState.entries as e (e.uid)}
-        {@const on = !navState.showAll && navState.active === e}
-        <Button
-          variant="ghost"
-          role="tab"
-          class="sp-n-item {on ? 'sp-n-item--on' : ''}"
-          aria-selected={on}
-          tabindex={navState.active === e ? 0 : -1}
-          data-nav-uid={e.uid}
-          onclick={() => navState.select(e)}
-        >{e.title}</Button>
-      {/each}
-    </div>
-    <div class="sp-n-body">
+  <!-- Page des Paramètres : toutes les sections à la suite (une seule zone qui défile) et, à droite, le sommaire
+       « Sur cette page » qui y mène et suit le défilement. -->
+  <section class={["sp-a", cls]} aria-label={title}>
+    <div class="sp-a-body" bind:this={bodyEl} onscroll={onBodyScroll}>
       {#if toolbar}<div class="sp-n-toolbar">{@render toolbar()}</div>{/if}
       {@render children?.()}
     </div>
+    {#if navState.entries.length > 1}
+      <nav class="sp-a-toc" aria-label="Sur cette page — {title}">
+        <span class="sp-a-toc-cap">Sur cette page</span>
+        {#each navState.entries as e (e.uid)}
+          {@const on = navState.active === e}
+          <Button
+            variant="ghost"
+            class="sp-a-item {on ? 'sp-a-item--on' : ''}"
+            aria-current={on ? "location" : undefined}
+            data-nav-uid={e.uid}
+            onclick={() => pick(e)}
+          >{e.title}</Button>
+        {/each}
+      </nav>
+    {/if}
   </section>
 {:else}
   <!-- Page de réglages : une suite de <SettingGroup>. `title` = nom accessible de la région (la barre de titre de la fenêtre porte déjà « Groupe › Section »). -->
@@ -144,33 +146,40 @@
     .sp--fit { height: auto; overflow: visible; display: flex; flex-direction: column; }
   }
 
-  /* ── Page à navigation ─────────────────────────────────────────────────────────────────────────────────────── */
-  .sp-n { width: 100%; height: 100%; min-height: 0; display: flex; }
-  /* Même colonne que la navigation des espaces (SpaceView) : --views-w, couche 1, filet à droite. */
-  .sp-n-nav {
-    flex: none; width: var(--views-w); min-height: 0; overflow-y: auto; outline: none;
-    display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4);
-    background: var(--color-layer-1); border-right: 1px solid var(--color-border);
+  /* Barre d'outils de page (filtre des Raccourcis…), au-dessus des sections. */
+  .sp-n-toolbar { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
+
+  /* ── Page des Paramètres : sections à la suite + sommaire à droite ─────────────────────────────────────────── */
+  .sp-a { width: 100%; height: 100%; min-height: 0; display: flex; }
+  .sp-a-body {
+    flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box; scroll-padding-top: var(--sp-6);
+    padding: var(--win-pad-page, 28px 32px 40px); display: flex; flex-direction: column; gap: var(--sp-7);
   }
-  .sp-n-nav :global(.btn.sp-n-item) {
-    flex: none; display: flex; align-items: center; justify-content: flex-start;
-    width: 100%; height: var(--ctl-h-md); min-height: 0; padding: 0 var(--sp-4); border: 0;
-    font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext); text-align: left;
+  .sp-a-body :global(.sc) { display: contents; }
+  /* Une liste « fill » (historique, sauvegardes) ne peut plus prendre « le reste » d'une page qui défile : hauteur bornée. */
+  .sp-a-body :global(.sg--fill) { flex: none; }
+  .sp-a-body :global(.sg--fill > .sg-body) { flex: none; max-height: 420px; }
+  .sp-a-toc {
+    flex: none; width: 184px; min-height: 0; overflow-y: auto; outline: none; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 1px; padding: var(--sp-7) var(--sp-5) var(--sp-5) var(--sp-4);
+    border-left: 1px solid var(--color-border);
+  }
+  .sp-a-toc-cap { padding: 0 var(--sp-4) var(--sp-3); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext2); }
+  .sp-a-toc :global(.btn.sp-a-item) {
+    position: relative; flex: none; justify-content: flex-start; width: 100%; height: var(--ctl-h-sm); min-height: 0;
+    padding: 0 var(--sp-4); border: 0; background: transparent;
+    font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); text-align: left;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .sp-n-nav :global(.btn.sp-n-item:hover) { color: var(--color-text); }
-  /* Section affichée : voile neutre + liseré d'accent (même grammaire que la navigation des espaces). */
-  .sp-n-nav :global(.btn.sp-n-item--on) { position: relative; color: var(--color-text); background-color: var(--pressed-veil); }
-  .sp-n-nav :global(.btn.sp-n-item--on::before) {
-    content: ""; position: absolute; left: 0; top: var(--sp-4); bottom: var(--sp-4); width: 3px; border-radius: 2px; background: var(--color-accent);
+  .sp-a-toc :global(.btn.sp-a-item:hover) { color: var(--color-text); }
+  /* Section repérée : texte plein + trait d'accent fin à gauche. */
+  .sp-a-toc :global(.btn.sp-a-item--on) { color: var(--color-text); }
+  .sp-a-toc :global(.btn.sp-a-item--on::before) {
+    content: ""; position: absolute; left: 0; top: var(--sp-2); bottom: var(--sp-2); width: 2px; border-radius: 1px; background: var(--color-accent);
   }
-  /* La section : seule à défiler (dernier recours), un groupe `fill` prend la hauteur restante. */
-  .sp-n-body {
-    flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box;
-    padding: var(--win-pad-page, 28px 32px 40px); display: flex; flex-direction: column; gap: var(--win-gap, 24px);
+  @container win (max-width: 900px) {
+    .sp-a-toc { display: none; }
   }
-  .sp-n-body :global(.sc) { display: contents; }
-  .sp-n-toolbar { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
 
   /* ── Navigation en barre au-dessus ─────────────────────────────────────────────────────────────────────────── */
   .sp-t { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; }

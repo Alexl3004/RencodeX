@@ -46,7 +46,7 @@ const SOURCES: readonly { id: SpaceId; label: string; menus: readonly string[]; 
   { id: "help", label: "Aide", menus: ["help"] },
 ];
 
-/** Range les sections par famille (ordre des familles, puis ordre interne) ; les autres suivent, dans leur ordre. */
+/** Range les sections par famille (ordre des familles, puis ordre interne) ; les autres (« Vue d'ensemble ») passent devant. */
 function applyGroups(sections: SpaceSection[], groups: readonly SectionGroup[]): SpaceSection[] {
   const grouped: SpaceSection[] = [];
   for (const g of groups) {
@@ -56,7 +56,7 @@ function applyGroups(sections: SpaceSection[], groups: readonly SectionGroup[]):
     }
   }
   const rest = sections.filter((s) => !grouped.some((x) => x.windowId === s.windowId));
-  return [...grouped, ...rest];
+  return [...rest, ...grouped];
 }
 
 function buildSpaces(): SpaceDef[] {

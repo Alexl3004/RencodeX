@@ -23,8 +23,8 @@ describe("espaces de travail", () => {
       const settings = SPACES.find((s) => s.id === "settings")!;
       // toutes les sections ont une famille, sauf l'accueil « Vue d'ensemble »
       expect(settings.sections.filter((x) => !x.group).map((x) => x.windowId)).toEqual(["settings-home"]);
-      expect(settings.sections.map((x) => x.windowId).slice(0, 5)).toEqual([
-        "settings-appearance", "settings-shortcuts", "settings-notifications", "settings-ffmpeg", "settings-paths",
+      expect(settings.sections.map((x) => x.windowId).slice(0, 6)).toEqual([
+        "settings-home", "settings-appearance", "settings-shortcuts", "settings-notifications", "settings-ffmpeg", "settings-paths",
       ]);
       expect(settings.sections.find((x) => x.windowId === "settings-discord")?.group).toBe("Services en ligne");
       expect(SPACES.find((s) => s.id === "stats")!.sections.some((x) => x.group)).toBe(false);
