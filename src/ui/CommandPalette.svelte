@@ -42,8 +42,9 @@
       .filter((s) => GROUPS.includes(s.group) && s.id !== "command-palette")
       .map((s) => ({
         id: s.id, group: s.group,
-        // Les descriptions du store portent parfois un détail entre parenthèses : on le garde pour la recherche seulement.
-        label: s.description.replace(/\s*\(.*\)\s*$/, ""),
+        // Les descriptions du store portent parfois un détail final entre parenthèses (« Vider la session (fichiers…) ») :
+        // on le garde pour la recherche seulement. Une parenthèse collée au mot (« le(s) fichier(s) ») fait partie du libellé.
+        label: s.description.replace(/\s+\([^()]*\)\s*$/, ""),
         keys: bindingLabel(s.binding),
         hay: norm(`${s.group} ${s.description}`),
       })),
