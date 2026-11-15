@@ -21,7 +21,6 @@
     "src/ui/renaming/TagOrderGroups.svelte": 1,
     "src/ui/renaming/TemplateEditor.svelte": 4,
     "src/ui/setting/AboutTab.svelte": 2,
-    "src/ui/SidebarToggle.svelte": 1,
     "src/ui/verify/VerifyBadge.svelte": 1,
     "src/ui/WindowControls.svelte": 3
   },
@@ -32,9 +31,7 @@
   },
   "cursor-pointer": {},
   "select": {},
-  "color-mix-badge": {
-    "src/ui/menus/fileContext/fileContextMenu.css": 2
-  },
+  "color-mix-badge": {},
   "icon-small": {},
   "box-shadow": {
     "src/ui/renaming/LangTagsTab.svelte": 1,
