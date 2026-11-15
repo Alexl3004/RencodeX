@@ -44,7 +44,7 @@ describe("confirmBatchStart", () => {
     // aucun job : pas de récap, le lot démarre
     {
       resetBeforeTest();
-      expect(await confirmBatchStart([], ctx([]), log)).toBe(true);
+      expect(await confirmBatchStart([], ctx([]), log)).toEqual({});
       expect(startRecapUi.current).toBeNull();
     }
     // le récap s'ouvre même sans tri en bibliothèque, avec les lignes et les réglages
@@ -60,8 +60,18 @@ describe("confirmBatchStart", () => {
         expect(ui.options.map((o) => o.id)).toEqual(["verify", "quality", "sizeGuard", "exists"]);
         ui.settle({ libraryKept: new Set(), sources: new Map() });
       });
-      expect(await p).toBe(true);
+      expect(await p).not.toBeNull();
       expect(invoke).not.toHaveBeenCalledWith("preview_library_path", expect.anything());
+    }
+    // notifications et synthèse de la revue : rendues à l'appelant telles quelles (rien dans les jobs)
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a")];
+      jobs[0].library_sort.file_mode = "off";
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await answer((ui) => ui.settle({ libraryKept: new Set(), sources: new Map(), notify: { native: false, discord: false }, summary: true }));
+      expect(await p).toEqual({ notify: { native: false, discord: false }, summary: true });
     }
     // annuler : le lot ne démarre pas, aucun job modifié
     {
@@ -70,7 +80,7 @@ describe("confirmBatchStart", () => {
       const jobs = [job("a")];
       const p = confirmBatchStart(jobs, ctx(jobs), log);
       await answer((ui) => ui.settle(null));
-      expect(await p).toBe(false);
+      expect(await p).toBeNull();
       expect(jobs[0].library_sort.file_mode).toBe("auto");
       expect(jobs[0].source_action).toBe("keep");
       expect(log).toHaveBeenCalledWith(expect.stringContaining("Lot annulé"), "info");
@@ -88,7 +98,7 @@ describe("confirmBatchStart", () => {
           sources: new Map<string, SourceAction>([[jobs[1].input_path, "trash"]]),
         });
       });
-      expect(await p).toBe(true);
+      expect(await p).not.toBeNull();
       expect(jobs.map((j) => j.library_sort.file_mode)).toEqual(["auto", "off"]);
       expect(jobs.map((j) => j.source_action)).toEqual(["keep", "trash"]);
       expect(jobs.map((j) => j.verify_enabled)).toEqual([false, true]);
@@ -117,7 +127,7 @@ describe("confirmBatchStart", () => {
       const jobs = [job("a")];
       const p = confirmBatchStart(jobs, ctx(jobs), log);
       await answer((ui) => { expect(ui.rows[0].library).toBeNull(); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
-      expect(await p).toBe(true);
+      expect(await p).not.toBeNull();
       expect(log).toHaveBeenCalledWith(expect.stringContaining("boom"), "warn");
     }
     // contrôles et estimation indisponibles : le récap s'ouvre sans eux
@@ -127,7 +137,7 @@ describe("confirmBatchStart", () => {
       const jobs = [job("a")];
       const p = confirmBatchStart(jobs, ctx(jobs), log);
       await answer((ui) => { expect(ui.estimate).toBeNull(); ui.settle({ libraryKept: new Set(), sources: new Map() }); });
-      expect(await p).toBe(true);
+      expect(await p).not.toBeNull();
     }
     // estimation et contrôles disponibles : ils sont transmis au récap
     {
@@ -157,7 +167,7 @@ describe("confirmBatchStart", () => {
         libraryKept: new Set(jobs.map((j) => j.input_path)), sources: new Map(),
         order: [jobs[2].input_path, jobs[1].input_path, jobs[0].input_path], excluded: new Set([jobs[1].input_path]),
       }));
-      expect(await p).toBe(true);
+      expect(await p).not.toBeNull();
       expect(jobs.map((j) => j.job_id)).toEqual(["c", "a"]);
       expect(log).toHaveBeenCalledWith(expect.stringContaining("1 fichier retiré"), "info");
       expect(log).toHaveBeenCalledWith(expect.stringContaining("Ordre de la file modifié"), "info");
@@ -169,7 +179,7 @@ describe("confirmBatchStart", () => {
       const jobs = [job("a")];
       const p = confirmBatchStart(jobs, ctx(jobs), log);
       await answer((ui) => ui.settle({ libraryKept: new Set(), sources: new Map(), excluded: new Set([jobs[0].input_path]) }));
-      expect(await p).toBe(false);
+      expect(await p).toBeNull();
       expect(log).toHaveBeenCalledWith(expect.stringContaining("Aucun fichier dans le lot"), "info");
     }
     // les préréglages du contexte arrivent aux lignes

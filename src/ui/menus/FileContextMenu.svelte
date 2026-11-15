@@ -11,9 +11,9 @@
   import { subtitleSearch } from "#lib/subtitles/searchStore.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
-    DETECTION_DISABLED_TEXT, detectionSummaryLine, refreshLabel, refreshableFiles,
+    detectLabel, detectionSummaryLine, refreshLabel, refreshableFiles,
   } from "#lib/inspector/detectionView";
-  import { refreshMetadata } from "#lib/inspector/detectionActions";
+  import { detectNow, refreshMetadata } from "#lib/inspector/detectionActions";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
@@ -253,8 +253,10 @@
   let refreshTargets = $derived.by<AppFile[]>(() =>
     refreshableFiles(batch.targets, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)),
   );
+  // Détection automatique coupée : l'entrée devient « Détecter ce fichier » (détection forcée, ces fichiers seulement,
+  // comme le bouton de l'onglet Détection) au lieu d'être grisée.
+  let forcedDetect = $derived(!detectionSettings.active);
   let refreshDisabledReason = $derived.by<string | undefined>(() => {
-    if (!detectionSettings.active) return `${DETECTION_DISABLED_TEXT} (Paramètres › Détection)`;
     if (encoder.encoding) return "Indisponible pendant un encodage";
     if (refreshTargets.length === 0) return "Aucun fichier actualisable (en file, terminé, ou déjà en cours)";
     return undefined;
@@ -285,7 +287,7 @@
   function runRefresh() {
     const paths = refreshTargets.map((f) => f.path);
     onclose();
-    if (paths.length > 0) void refreshMetadata(paths);
+    if (paths.length > 0) void (forcedDetect ? detectNow(paths) : refreshMetadata(paths));
   }
 
   // ── Sous-titres (handlers repris tels quels de l'ancien sous-menu « Plus d'actions ») ──
@@ -444,9 +446,11 @@
     </MenuItem>
 
     {#if mediaInfo}
-      <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason} title={refreshDisabledReason ?? "Relancer la recherche sur TMDB (ignore le cache)"} onclick={runRefresh}>
+      <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason}
+        title={refreshDisabledReason ?? (forcedDetect ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée" : "Relancer la recherche sur TMDB (ignore le cache)")}
+        onclick={runRefresh}>
         <RefreshCw class="ico-sm shrink-0" />
-        {refreshLabel(refreshTargets.length)}
+        {forcedDetect ? detectLabel(refreshTargets.length) : refreshLabel(refreshTargets.length)}
       </MenuItem>
     {/if}
 

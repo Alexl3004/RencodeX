@@ -863,6 +863,15 @@
           <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
+      <!-- Encodage : bascule de la revue avant le lot (même réglage que Paramètres › Notifications) ; le menu reste ouvert. -->
+      {#if openMenu.id === "encoding"}
+        <MenuSeparator />
+        <MenuItem checked={encoder.startRecapAuto} checkbox
+          title="Afficher la revue du lot (réglages, fichiers, destinations) avant chaque lancement ; décoché : le lot démarre directement"
+          onclick={() => encoder.setStartRecapAuto(!encoder.startRecapAuto)}>
+          <span class="preset-label">Revue avant l'encodage</span>
+        </MenuItem>
+      {/if}
 
       {#snippet fly()}
         {#if sub === "recent-folders"}

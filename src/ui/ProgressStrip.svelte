@@ -30,6 +30,7 @@
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { fileTechLine } from "#lib/fileTable/techLine";
@@ -67,6 +68,7 @@
     TriangleAlert,
     XCircle,
     Zap,
+    ClipboardList,
   } from "@lucide/svelte";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
@@ -78,10 +80,12 @@
     return g.startsWith("-") ? `+${g.slice(1)}` : `−${g}`;
   }
 
-  type Mode = "encoding" | "extracting" | "summary" | "idle";
+  type Mode = "review" | "encoding" | "extracting" | "summary" | "idle";
 
+  // Revue avant encodage ouverte : le lot attend sa confirmation (rien n'a démarré, pas de pause possible).
   let mode = $derived<Mode>(
-    encoder.encoding ? "encoding"
+    startRecapUi.current ? "review"
+    : encoder.encoding ? "encoding"
     : encoder.extractingSubs ? "extracting"
     : encoder.summary ? "summary"
     : "idle",
@@ -266,6 +270,7 @@
 
   // ── Annonce lecteur d'écran : uniquement sur changement d'état (pas à chaque %) ──
   let announce = $derived.by(() => {
+    if (mode === "review") return "Revue avant encodage : le lot attend votre confirmation";
     if (mode === "encoding") {
       if (paused) return "Encodage en pause";
       return p ? `Encodage en cours, fichier ${p.file_index + 1} sur ${p.file_total}` : "Encodage en cours";
@@ -300,7 +305,12 @@
 
   <!-- ══ COMMANDES : tout à gauche ; Lancer est la seule action en accent ══ -->
   <div class="sb-run" role="group" aria-label="Commandes du lot">
-    {#if encoder.encoding}
+    {#if mode === "review"}
+      <!-- Revue : le lot n'a pas démarré ; on ne peut que l'abandonner (le lancement se confirme dans la revue). -->
+      <Button variant="secondary" size="lg" title="Annuler le lot (Échap) — rien n'a été lancé" onclick={() => startRecapUi.close()}>
+        <X class="ico" /><span>Annuler le lot</span>
+      </Button>
+    {:else if encoder.encoding}
       <Button variant="secondary" size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}
         title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
         onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
@@ -345,7 +355,12 @@
   <!-- ══ CENTRE : ligne de texte (état du lot) + barre segmentée ══ -->
   <div class="sb-center">
   <div class="sb-main">
-    {#if mode === "encoding"}
+    {#if mode === "review"}
+      <ClipboardList class="ico" aria-hidden="true" />
+      <span class="state">Revue du lot</span>
+      <span class="sep" aria-hidden="true"></span>
+      <span class="filename">Vérifiez les réglages et les fichiers, puis lancez{shortcutLabel("start-encoding") ? ` (${shortcutLabel("start-encoding")})` : ""} ou annulez (Échap).</span>
+    {:else if mode === "encoding"}
       {#if paused}
         <PauseCircle class="ico text-warning" aria-hidden="true" />
       {:else}

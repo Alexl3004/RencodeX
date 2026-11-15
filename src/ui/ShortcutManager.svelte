@@ -12,6 +12,7 @@
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
   import { openPresetCreator } from "#lib/stores/app/presetsCreate";
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
@@ -284,6 +285,8 @@
   // vraie modale, palette, visite guidée, capture d'un raccourci.
   function handleEscapeKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+    // Revue avant encodage ouverte : Échap annule le lot (traité par StartReview), jamais la section masquée derrière.
+    if (startRecapUi.current) return;
     // Console Logs ouverte (flottante, par-dessus un espace ou l'Accueil) : c'est elle qu'Échap ferme quand elle a le
     // focus, ou quand aucune autre fenêtre n'est ouverte ; sinon la section d'espace affichée.
     const logsFirst = windows.logsOpen && (!windows.current || !!document.activeElement?.closest(".win-logs"));

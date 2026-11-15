@@ -17,8 +17,8 @@
   <SettingColumn>
     <SettingGroup title="Avant et après l'encodage">
       <SettingRow
-        title="Récapitulatif avant le lot"
-        description="Estimation, contrôles et sort des sources, fichier par fichier, avant le lancement. Désactivé : le lot démarre directement."
+        title="Revue avant le lot"
+        description="La file laisse place à la revue du lot : estimation, contrôles, réglages, notifications et sort des sources, fichier par fichier. Désactivé : le lot démarre directement."
       >
         <Switch
           checked={encoder.startRecapAuto}

@@ -145,7 +145,7 @@ export function buildNotificationsMenu(i: NotificationsInput): NotificationsMenu
   return {
     groups: [
       group("notif-app", "Application", [
-        { id: "startRecap", label: "Récapitulatif avant l'encodage", checked: i.startRecapAuto },
+        { id: "startRecap", label: "Revue avant l'encodage", checked: i.startRecapAuto },
         { id: "batchSummary", label: "Synthèse à la fin d'un lot", checked: i.batchSummaryAuto },
         { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", checked: i.autoOpenInfos },
       ]),

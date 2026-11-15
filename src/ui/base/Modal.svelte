@@ -31,7 +31,7 @@
     /**
      * Gabarit de largeur (px, plafonnée à la fenêtre) : sm 440 (formulaire court) · md 520 (confirmation, détail) ·
      * lg 720 (tableau, liste). Exceptions assumées, en `width` explicite : contenu redimensionnable à mémoriser
-     * (BatchSummary, LibraryReview, StartRecap), assistant (Onboarding 600), panneau compact (FileInfo 380).
+     * (BatchSummary, LibraryReview), assistant (Onboarding 600), panneau compact (FileInfo 380).
      */
     size?: Size;
     /** Largeur / hauteur explicites en px (priment sur `size`). */

@@ -4,6 +4,17 @@ use crate::utils::resolve_config;
 use super::settings::load_config;
 use tauri::Emitter;
 
+/// Ces dossiers existent-ils déjà ? (revue avant encodage : destination existante ou à créer). Lecture seule, un
+/// booléen par chemin, dans le même ordre ; un chemin vide ou illisible compte comme absent.
+#[tauri::command]
+pub fn dirs_exist(paths: Vec<String>) -> Vec<bool> {
+    paths.iter().map(|p| dir_exists(p)).collect()
+}
+
+fn dir_exists(path: &str) -> bool {
+    !path.trim().is_empty() && std::path::Path::new(path).is_dir()
+}
+
 #[tauri::command]
 pub fn get_default_output_dir() -> String {
     dirs::download_dir()
@@ -586,4 +597,20 @@ pub async fn apply_library_sort(moves: Vec<LibraryMove>) -> Result<Vec<LibraryMo
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod dirs_exist_tests {
+    use super::dirs_exist;
+
+    #[test]
+    fn reports_each_path_in_order() {
+        let tmp = std::env::temp_dir();
+        let got = dirs_exist(vec![
+            tmp.to_string_lossy().into_owned(),
+            tmp.join("rencodex_absent_dir_42").to_string_lossy().into_owned(),
+            "   ".into(),
+        ]);
+        assert_eq!(got, vec![true, false, false]);
+    }
 }

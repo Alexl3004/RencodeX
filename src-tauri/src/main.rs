@@ -265,6 +265,7 @@ fn main() {
             commands::disk::check_output_collisions,
             // files
             commands::files::get_default_output_dir,
+            commands::files::dirs_exist,
             commands::files::resolve_startup_output_dir,
             commands::files::list_subtitle_tracks,
             commands::files::extract_subtitles,

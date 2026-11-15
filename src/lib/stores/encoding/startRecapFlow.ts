@@ -12,7 +12,7 @@ import { describeBatchEstimate, estimateBatch, type BatchEstimateView } from "./
 import { baseName, beforeRows, type ReviewRow } from "./libraryReview";
 import { collectPreflight } from "./preflightCheck";
 import type { PreflightReport } from "./preflight";
-import { applyStartDecision, buildStartRows, describeBatchOptions, plural, type PresetInfo } from "./startRecap";
+import { applyStartDecision, buildStartRows, describeBatchOptions, plural, type BatchNotifyChoice, type PresetInfo } from "./startRecap";
 import { startRecapUi } from "./startRecapUi.svelte";
 
 export interface StartRecapContext {
@@ -65,9 +65,15 @@ async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number
   } catch { return null; }
 }
 
-/** Récapitulatif avant le lot. Renvoie `false` si l'utilisateur annule (aucun job n'est alors modifié). */
-export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContext, log: LogFn): Promise<boolean> {
-  if (jobs.length === 0) return true;
+/** Choix de la revue qui ne vivent pas dans les jobs : notifications et synthèse de CE lot (absents = réglages). */
+export interface StartExtras {
+  notify?: BatchNotifyChoice;
+  summary?: boolean;
+}
+
+/** Récapitulatif avant le lot. Renvoie `null` si l'utilisateur annule (aucun job n'est alors modifié). */
+export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContext, log: LogFn): Promise<StartExtras | null> {
+  if (jobs.length === 0) return {};
 
   const [library, preflight, estimate] = await Promise.all([
     libraryRows(jobs, log),
@@ -88,13 +94,13 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
   });
   if (decision === null) {
     log("Lot annulé au récapitulatif de lancement", "info");
-    return false;
+    return null;
   }
 
   const done = applyStartDecision(jobs, rows, decision);
   if (jobs.length === 0) {
     log("Aucun fichier dans le lot : rien à encoder", "info");
-    return false;
+    return null;
   }
   if (done.batchExcluded > 0) {
     const n = done.batchExcluded;
@@ -113,5 +119,5 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     const n = done.verifyForced;
     log(`✔ Vérification activée pour ${n} ${plural(n, "fichier")} afin de pouvoir traiter la source`, "info");
   }
-  return true;
+  return { notify: decision.notify, summary: decision.summary };
 }

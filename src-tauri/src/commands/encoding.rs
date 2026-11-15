@@ -115,8 +115,10 @@ pub async fn start_encoding(
     // Politique « sortie déjà existante » : "skip" | "overwrite" | "number".
     // Absente ou inconnue = "skip" (comportement historique, aucune perte de données).
     on_exists: Option<String>,
+    // Notifications choisies au récapitulatif pour ce lot (Windows, Discord) ; absentes = réglages enregistrés.
+    notify: Option<crate::services::media::BatchNotify>,
 ) -> Result<EncodeSummary, String> {
-    start_encoding_impl(app, jobs, on_exists).await
+    start_encoding_impl(app, jobs, on_exists, notify).await
 }
 
 /// Annule l'encodage en cours et supprime le fichier partiel associé.

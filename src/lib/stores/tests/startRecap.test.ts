@@ -165,6 +165,45 @@ describe("applyStartDecision", () => {
   });
 });
 
+describe("applyStartDecision — réglages de la revue", () => {
+  it("reporte vérification, score qualité et garde-fou sur les jobs du lot", () => {
+    const jobs = [job("a"), job("b")];
+    applyStartDecision(jobs, rowsOf(jobs), { libraryKept: new Set(), sources: new Map(), settings: { verify: true, quality: "vmaf", sizeGuard: "warn" } });
+    for (const j of jobs) {
+      expect(j.verify_enabled).toBe(true);
+      expect(j.quality_metric).toBe("vmaf");
+      expect(j.size_guard_mode).toBe("warn");
+    }
+  });
+
+  it("un champ absent laisse le job tel qu'il a été construit", () => {
+    const jobs = [job("a", { verify_enabled: true, quality_metric: "ssim" })];
+    applyStartDecision(jobs, rowsOf(jobs), { libraryKept: new Set(), sources: new Map(), settings: { sizeGuard: "discard" } });
+    expect(jobs[0].verify_enabled).toBe(true);
+    expect(jobs[0].quality_metric).toBe("ssim");
+    expect(jobs[0].size_guard_mode).toBe("discard");
+  });
+
+  it("vérification coupée : un sort de source choisi la réactive pour ce fichier", () => {
+    const jobs = [job("a", { verify_enabled: true }), job("b", { verify_enabled: true })];
+    const rows = rowsOf(jobs);
+    const r = applyStartDecision(jobs, rows, {
+      libraryKept: new Set(), sources: new Map<string, SourceAction>([[jobs[0].input_path, "move"]]), settings: { verify: false },
+    });
+    expect(jobs.find((j) => j.input_path.endsWith("a.mkv"))!.verify_enabled).toBe(true);
+    expect(jobs.find((j) => j.input_path.endsWith("b.mkv"))!.verify_enabled).toBe(false);
+    expect(r.verifyForced).toBe(1);
+  });
+
+  it("un fichier retiré du lot ne reçoit pas les réglages", () => {
+    const jobs = [job("a"), job("b")];
+    const out = jobs[1].input_path;
+    applyStartDecision(jobs, rowsOf(jobs), { libraryKept: new Set(), sources: new Map(), excluded: new Set([out]), settings: { verify: true } });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].verify_enabled).toBe(true);
+  });
+});
+
 const st = (index: number, codec_type: string, language: string, codec_name = "x") => ({ index, codec_type, language, codec_name });
 const STREAMS = [st(0, "video", "und", "hevc"), st(1, "audio", "eng", "ac3"), st(2, "audio", "fre", "eac3"), st(3, "audio", "jpn", "aac"),
   st(4, "subtitle", "eng", "subrip"), st(5, "subtitle", "fre", "ass"), st(6, "subtitle", "jpn", "ass"), st(7, "subtitle", "ger", "ass")];

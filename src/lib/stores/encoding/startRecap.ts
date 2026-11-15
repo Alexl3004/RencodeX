@@ -11,7 +11,7 @@
 // la source n'est touchée que si la vérification est activée ET que son rapport est OK. Choisir « déplacer » ou
 // « corbeille » pour un fichier dont la vérification est désactivée active donc la vérification pour ce fichier.
 
-import type { EncodeJob, OutputExistsPolicy, SourceAction } from "../types";
+import type { EncodeJob, OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 import { baseName, dirName, excludeUnchecked, type ReviewRow } from "./libraryReview";
 import { includedIndexes } from "./trackEdits";
@@ -268,6 +268,27 @@ export interface StartDecision {
   order?: readonly string[];
   /** Fichiers retirés de CE lot (ils restent dans la liste, non encodés). */
   excluded?: ReadonlySet<string>;
+  /** Réglages changés dans la revue (déjà enregistrés par l'interface) : reportés sur les jobs déjà construits. */
+  settings?: BatchSettings;
+  /** Notifications de CE lot (non enregistrées) ; absent = réglages enregistrés. */
+  notify?: BatchNotifyChoice;
+  /** Synthèse à la fin de CE lot ; absent = réglage enregistré. */
+  summary?: boolean;
+}
+
+/** Réglages du lot modifiables dans la revue. Chaque champ absent laisse le job tel qu'il a été construit. */
+export interface BatchSettings {
+  verify?: boolean;
+  quality?: QualityMetric;
+  sizeGuard?: SizeGuardMode;
+}
+
+/** Notifications de fin pour un seul lot, transmises telles quelles à `start_encoding` (champ `notify`). */
+export interface BatchNotifyChoice {
+  /** Windows : `false` = silence pour ce lot ; `true` = notification de fin de lot même si le réglage est coupé. */
+  native?: boolean;
+  /** Discord : `false` = aucun message pour ce lot. */
+  discord?: boolean;
 }
 
 export interface AppliedDecision {
@@ -297,6 +318,17 @@ export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapR
   const libraryExcluded = excludeUnchecked(jobs, libRows, d.libraryKept);
 
   const byKey = new Map(jobs.map((j) => [j.input_path, j]));
+  // Réglages changés dans la revue : d'abord, pour que la vérification forcée par le sort de la source passe après.
+  const s = d.settings;
+  if (s) {
+    for (const r of live) {
+      const job = byKey.get(r.key);
+      if (!job) continue;
+      if (s.verify !== undefined) job.verify_enabled = s.verify;
+      if (s.quality !== undefined) job.quality_metric = s.quality;
+      if (s.sizeGuard !== undefined) job.size_guard_mode = s.sizeGuard;
+    }
+  }
   let sourceOverridden = 0;
   let verifyForced = 0;
   for (const r of live) {
@@ -307,7 +339,9 @@ export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapR
       job.source_action = choice;
       sourceOverridden++;
     }
-    if (forcesVerification(r, d.sources)) {
+    // Vérification changée dans la revue : c'est elle qui décide si le sort choisi doit encore l'activer.
+    const eff = s?.verify !== undefined ? { ...r, verifyEnabled: s.verify } : r;
+    if (forcesVerification(eff, d.sources)) {
       job.verify_enabled = true;
       verifyForced++;
     }

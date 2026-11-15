@@ -277,7 +277,7 @@ export interface ToggleDef {
 
 export const PALETTE_TOGGLES: readonly ToggleDef[] = [
   { id: "verifyEnabled", label: "Vérifier chaque fichier après l'encodage", keywords: "vérification contrôle ffprobe intégrité verify", breadcrumb: "Encodage › Vérification" },
-  { id: "startRecap", label: "Récapitulatif avant l'encodage", keywords: "confirmation lancer démarrer résumé recap", breadcrumb: "Paramètres › Notifications" },
+  { id: "startRecap", label: "Revue avant l'encodage", keywords: "récapitulatif confirmation lancer démarrer résumé recap", breadcrumb: "Paramètres › Notifications" },
   { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Paramètres › Notifications" },
   { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", keywords: "inspecteur ouverture automatique fichier terminé infos", breadcrumb: "Paramètres › Notifications" },
   { id: "nativeBatch", label: "Notification Windows à la fin d'un lot", keywords: "notification native centre de notifications toast fin de lot windows", breadcrumb: "Paramètres › Notifications" },

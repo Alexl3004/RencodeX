@@ -35,7 +35,8 @@
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
-  import StartRecapModal from "#components/modals/StartRecapModal.svelte";
+  import StartReview from "#components/review/StartReview.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
@@ -141,14 +142,18 @@
 
       <!-- Accueil : toujours monté (table, défilement et inspecteur conservés). Les outils s'ouvrent en fenêtres. -->
       <!-- Espace de travail (Studio) : une section ouverte s'affiche ici, à la place de l'Accueil. -->
-      <SpaceView />
-      <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id)} aria-label="Accueil">
+      <!-- Revue avant encodage : elle remplace la file, donc l'Accueil repasse devant un espace ouvert le temps de la revue. -->
+      {#if !startRecapUi.current}<SpaceView />{/if}
+      <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label="Accueil">
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
         <div class="workspace">
           <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
                l'inspecteur reste visible à droite, sur le fichier calé. -->
-          {#if syncView.current}<SyncHost />{/if}
-          <div class="center" class:center--hidden={!!syncView.current}>
+          <!-- Revue en cours : le calage reste monté (réglages non perdus) mais passe derrière la revue. -->
+          {#if syncView.current}<div class="sync-slot" class:center--hidden={!!startRecapUi.current}><SyncHost /></div>{/if}
+          <!-- Revue avant encodage : remplace la colonne centrale (vues + liste, restées montées), comme le calage. -->
+          {#if startRecapUi.current}<StartReview />{/if}
+          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current}>
             <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
             {#if queueViews.shown}<QueueViews />{/if}
             <section class="filetable-slot">
@@ -190,7 +195,6 @@
 <ConfigTransferModal />
 <PresetImportModal />
 <LibraryReviewModal />
-<StartRecapModal />
 <ClearConfirmModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
@@ -263,6 +267,7 @@
   }
   /* Colonne centrale (vues + liste) : transparente pour la mise en page ; masquée (mais montée) pendant un calage. */
   .center { display: contents; }
+  .sync-slot { display: contents; }
   .center--hidden { display: none; }
   .filetable-slot {
     flex: 1 1 0;
