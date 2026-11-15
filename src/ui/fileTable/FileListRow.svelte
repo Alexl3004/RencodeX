@@ -586,9 +586,9 @@
   .status-eta { font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
   @container (max-width: 90px) { .status-eta { display: none; } }
   /* Barre de progression plate : 4 px, piste neutre, remplissage d'accent uni (pas de dégradé). */
-  .prog-bar-wrap { width: min(100%, 96px); height: 4px; border-radius: 2px; background: var(--color-border2); overflow: hidden; }
+  .prog-bar-wrap { width: min(100%, 96px); height: 4px; border-radius: var(--radius-full); background: var(--color-track); overflow: hidden; }
   .prog-bar-fill {
-    height: 100%; border-radius: 2px;
+    height: 100%; border-radius: inherit;
     background: var(--color-accent-fill);
     transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
     min-width: 4px;

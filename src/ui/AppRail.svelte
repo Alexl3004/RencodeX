@@ -132,7 +132,7 @@
     height: 16px;
     padding: 0 var(--sp-1);
     box-sizing: border-box;
-    border-radius: 8px;
+    border-radius: var(--radius-full);
     background: var(--color-track);
     font-size: var(--fs-2xs);
     font-weight: 600;

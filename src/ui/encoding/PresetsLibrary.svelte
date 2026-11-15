@@ -9,8 +9,8 @@
 -->
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { Check, Copy, Ellipsis, Pencil, Plus, Search, Star, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { Check, Copy, Ellipsis, Pencil, Plus, Star, Upload } from "@lucide/svelte";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
@@ -119,10 +119,7 @@
   <!-- ── Bibliothèque ── -->
   <div class="lib-side">
     <div class="lib-tools">
-      <div class="lib-search">
-        <Search class="ico-sm lib-search-ico" aria-hidden="true" />
-        <Field size="sm" class="w-full" bind:value={filter} placeholder="Filtrer les préréglages" aria-label="Filtrer les préréglages" />
-      </div>
+      <SearchField size="sm" class="lib-search" bind:value={filter} placeholder="Filtrer les préréglages" label="Filtrer les préréglages" />
       <Button variant="ghost" size="sm" class="lib-tool" title="Créer un preset" aria-label="Créer un preset" onclick={() => sheet?.create()}><Plus class="ico" /></Button>
       <Button variant="ghost" size="sm" class="lib-tool" title="Importer un preset" aria-label="Importer un preset" onclick={() => void importPresetFromFile()}><Upload class="ico" /></Button>
     </div>
@@ -189,9 +186,7 @@
   /* Bibliothèque : colonne de liste, filets fins, pas de cartes. */
   .lib-side { flex: none; width: 280px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--color-border); }
   .lib-tools { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) var(--sp-3); }
-  .lib-search { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
-  .lib-search :global(.lib-search-ico) { position: absolute; left: var(--sp-3); color: var(--color-subtext); pointer-events: none; z-index: 1; }
-  .lib-search :global(.ctl-input) { padding-left: var(--sp-7); }
+  .lib-tools :global(.lib-search) { flex: 1 1 0; }
   .lib-tools :global(.btn.lib-tool) { padding: var(--sp-2); min-width: 0; color: var(--color-subtext); }
   .lib-tools :global(.btn.lib-tool:hover) { color: var(--color-text); }
   .lib-list { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-1); padding: 0 var(--sp-4) var(--sp-4); }

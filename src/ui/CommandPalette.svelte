@@ -264,7 +264,7 @@
     position: fixed; inset: 0; z-index: 9100;
     display: flex; justify-content: center; align-items: flex-start;
     padding-top: 14vh;
-    background: rgba(0, 0, 0, 0.35);
+    background: var(--scrim);
   }
   .panel {
     width: min(560px, 92vw);

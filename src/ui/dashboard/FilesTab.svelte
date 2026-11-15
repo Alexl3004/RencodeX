@@ -7,8 +7,8 @@
   grisé (et ramené à « Tous ») au lieu d'afficher un tableau vide sans explication.
 -->
 <script lang="ts">
-  import { Button, Field, Flyout, Segmented, Switch } from "#components/base";
-  import { ListPlus, Search } from "@lucide/svelte";
+  import { Button, Flyout, Segmented, Switch, SearchField } from "#components/base";
+  import { ListPlus } from "@lucide/svelte";
   import { statsView as v } from "#lib/stores/app/statsView.svelte";
   import { formatDateTimeFr, formatSize, formatVariation } from "#lib/utils";
   import {
@@ -181,10 +181,7 @@
           <span title={v.codecFiltered ? "Les copies n'ont pas de codec : choisissez « Tous » dans Codec pour les voir" : undefined}>
             <Segmented label="Mode vidéo" options={modes} value={mode} onchange={(id) => (mode = id)} />
           </span>
-          <label class="search">
-            <Search class="search-icon" />
-            <Field size="sm" class="w-full" placeholder="Filtrer par nom…" aria-label="Filtrer par nom" data-search-field bind:value={query} />
-          </label>
+          <SearchField size="sm" class="search" hotkey placeholder="Filtrer par nom…" label="Filtrer par nom" bind:value={query} />
           <span class="ft-gap"></span>
           <Flyout label="Informations sous le nom du fichier" placement="bottom-end" width={300} title="Choisir les informations affichées sous le nom du fichier" bind:open={detailsOpen}>
             {#snippet trigger()}<ListPlus class="ico-sm" aria-hidden="true" /> Détails{/snippet}
@@ -255,9 +252,7 @@
 
   .ft-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-4); }
   .ft-gap { flex: 1 1 auto; }
-  .search { position: relative; display: flex; align-items: center; flex: 1 1 160px; max-width: 280px; min-width: 0; }
-  .search :global(.ctl-input) { width: 100%; padding-left: var(--sp-7); }
-  .search :global(.search-icon) { position: absolute; left: var(--sp-4); width: var(--sp-5); height: var(--sp-5); color: var(--color-subtext2); pointer-events: none; }
+  :global(.search-field.search) { flex: 1 1 160px; max-width: 280px; }
 
   /* Volet « Détails » : une ligne par information, interrupteur à droite (rendu dans le volet, hors du flux). */
   .dm { display: flex; flex-direction: column; gap: var(--sp-1); }
@@ -300,6 +295,6 @@
   @container (max-width: 479px) {
     .col-opt { display: none; }
     .dt--groups, .dt--files { min-width: 0; }
-    .search { flex-basis: 100%; max-width: none; }
+    :global(.search-field.search) { flex-basis: 100%; max-width: none; }
   }
 </style>

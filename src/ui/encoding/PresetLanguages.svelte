@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Badge, Button, Field, SettingGroup } from "#components/base";
+  import { Badge, Button, SettingGroup, SearchField } from "#components/base";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { LANG_NAMES } from "#lib/stores/naming";
-  import { Check, Search, Subtitles, Volume2, X } from "@lucide/svelte";
+  import { Check, Subtitles, Volume2 } from "@lucide/svelte";
 
   let langOrder        = $derived(prefs.langOrder as string[]);
   let defaultAudioLangs = $derived(prefs.defaultAudioLangs as string[]);
@@ -42,18 +42,7 @@
   ];
 </script>
 
-  <div class="search">
-    <Search class="ico-sm search-ico" aria-hidden="true" />
-    <Field class="w-full"
-      bind:value={query}
-      placeholder="Filtrer les langues…"
-      aria-label="Filtrer les langues"
-      onkeydown={(e) => { if (e.key === "Escape") query = ""; }}
-    />
-    {#if query}
-      <button type="button" class="search-clear" aria-label="Effacer le filtre" onclick={() => (query = "")}><X class="ico-sm" /></button>
-    {/if}
-  </div>
+  <SearchField bind:value={query} placeholder="Filtrer les langues…" label="Filtrer les langues" />
 
   {#each COLUMNS as col (col.kind)}
     {@const sel = current(col.kind)}
@@ -89,11 +78,6 @@
   {/each}
 
 <style>
-  .search { position: relative; display: flex; align-items: center; }
-  .search :global(.ctl-input) { width: 100%; padding: 0 var(--sp-7); }
-  .search :global(.search-ico) { position: absolute; left: 9px; color: var(--color-subtext2); pointer-events: none; }
-  .search-clear { position: absolute; right: 6px; display: inline-flex; padding: var(--sp-2); border: none; background: transparent; color: var(--color-subtext); border-radius: var(--r-ctl); }
-  .search-clear:hover { color: var(--color-text); }
 
   .col-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-4); }
   .col-title { display: inline-flex; align-items: center; gap: var(--sp-4); color: var(--color-subtext); }

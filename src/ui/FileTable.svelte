@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Field, Button, Segmented, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { Button, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { listAnimate } from "#lib/actions/listAnimate";
@@ -30,7 +30,7 @@
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, tick, untrack } from "svelte";
-  import { X, Trash2, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { X, Trash2, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
@@ -295,7 +295,6 @@
     sort.key === null ? "queue" : SORT_OPTIONS.some((o) => o.id === sort.key) ? (sort.key as SortChoice) : "column",
   );
   // Placeholder avec le raccourci réel (personnalisable) : Everything / VS Code montrent le raccourci de recherche.
-  let searchPlaceholder = $derived(shortcutLabel("focus-search") ? `Rechercher… (${shortcutLabel("focus-search")})` : "Rechercher…");
   let sortTriggerLabel = $derived(sort.key ? (SORT_KEY_LABELS[sort.key] ?? "Ordre d'ajout") : "Ordre d'ajout");
   let groupTriggerLabel = $derived(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "Aucun");
   function setSortChoice(id: SortChoice) {
@@ -1269,34 +1268,20 @@
 
       <div class="bar-dim" inert={encoder.files.length === 0}>
       <!-- Recherche -->
-      <div class="search-field">
-        <Search class="search-icon" aria-hidden="true" />
-        <Field class="w-full"
-          size="sm"
-          bind:el={searchInput}
-          data-search-field
-          bind:value={filterText}
-          onkeydown={(e) => {
-            if (e.key !== "Escape") return;
-            e.stopPropagation();
-            if (filterText) filterText = "";
-            else searchInput?.blur();
-          }}
-          placeholder={searchPlaceholder}
-          aria-label="Rechercher dans la liste"
-        />
-        {#if filterText}
-          <Button
-            variant="ghost"
-            size="sm"
-            class="search-clear"
-            onclick={() => (filterText = "")}
-            aria-label="Effacer la recherche"
-          >
-            <X class="ico-sm" aria-hidden="true" />
-          </Button>
-        {/if}
-      </div>
+      <SearchField
+        class="ft-search"
+        size="sm"
+        hotkey
+        bind:el={searchInput}
+        bind:value={filterText}
+        onkeydown={(e) => {
+          if (e.key !== "Escape") return;
+          e.stopPropagation();
+          searchInput?.blur();
+        }}
+        placeholder="Rechercher…"
+        label="Rechercher dans la liste"
+      />
 
 
       </div>
@@ -1561,19 +1546,7 @@
   .facet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Recherche. */
-  .search-field { position: relative; display: flex; align-items: center; flex: 0 1 180px; min-width: 120px; }
-  .search-field :global(.ctl-input) { width: 100%; padding: 0 var(--sp-7); }
-  .search-field :global(.search-icon) {
-    position: absolute; left: var(--sp-3); width: 14px; height: 14px; pointer-events: none; color: var(--color-subtext2);
-    transition: color calc(0.12s * var(--motion-scale, 1));
-  }
-  .search-field:focus-within :global(.search-icon) { color: var(--color-subtext); }
-  .search-field :global(.btn.search-clear) {
-    position: absolute; right: var(--sp-1);
-    width: calc(var(--ctl-h-sm) - var(--sp-2)); min-height: 0; height: calc(var(--ctl-h-sm) - var(--sp-2)); padding: 0;
-    color: var(--color-subtext);
-  }
-  .search-field :global(.btn.search-clear:hover) { color: var(--color-text); }
+  .bar-dim :global(.ft-search) { flex: 0 1 200px; min-width: 120px; }
 
   :global(.facet-popover) {
     display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;

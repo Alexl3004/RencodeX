@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Button, EmptyState, Field, Segmented, Switch } from "#components/base";
+  import { Button, EmptyState, Segmented, Switch, SearchField } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import Num from "#components/Num.svelte";
   import { tick } from "svelte";
-  import { Copy, CircleCheck, Trash2, X, AlertTriangle, Search, ChevronRight } from '@lucide/svelte';
+  import { Copy, CircleCheck, Trash2, X, AlertTriangle, ChevronRight } from '@lucide/svelte';
 
   let { onClose }: { onClose?: () => void } = $props();
 
@@ -115,20 +115,7 @@
       </span>
     {/if}
     <span class="log-tools-spacer"></span>
-    <label class="log-search">
-      <Search class="ico-sm absolute left-2 pointer-events-none" aria-hidden="true" />
-      <Field size="sm" class="w-full"
-        bind:value={query}
-        placeholder="Rechercher…"
-        aria-label="Rechercher dans le journal"
-        onkeydown={(e) => { if (e.key === "Escape") { query = ""; } }}
-      />
-      {#if query}
-        <Button variant="ghost" size="sm" class="log-search-clear" aria-label="Effacer la recherche" onclick={() => (query = "")}>
-          <X class="ico-sm" aria-hidden="true" />
-        </Button>
-      {/if}
-    </label>
+    <SearchField size="sm" class="log-search" bind:value={query} placeholder="Rechercher…" label="Rechercher dans le journal" />
     <span class="log-follow" title="Faire défiler jusqu'à la dernière entrée">
       <span aria-hidden="true">Suivre</span>
       <Switch checked={autoScroll} onchange={(v) => (autoScroll = v)} label="Suivre les nouvelles entrées" />
@@ -215,10 +202,7 @@
   .log-tools-spacer { flex: 1; }
   .log-count { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); white-space: nowrap; }
   .log-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
-  .log-search { position: relative; display: inline-flex; align-items: center; width: 200px; color: var(--color-subtext2); }
-  .log-search :global(.ctl-input) { width: 100%; padding: 0 var(--sp-7); }
-  .log-search :global(.btn.log-search-clear) { position: absolute; right: var(--sp-1); width: calc(var(--ctl-h-sm) - var(--sp-2)); min-height: 0; height: calc(var(--ctl-h-sm) - var(--sp-2)); padding: 0; color: var(--color-subtext); }
-  .log-search :global(.btn.log-search-clear:hover) { color: var(--color-text); }
+  .log-tools :global(.log-search) { width: 200px; }
   .log-follow { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-subtext); white-space: nowrap; }
   .log-tools :global(.btn.tool-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   .log-tools :global(.btn.tool-btn:hover:not(:disabled)) { color: var(--color-text); }

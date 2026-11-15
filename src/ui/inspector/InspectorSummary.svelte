@@ -34,6 +34,7 @@
   import { VERIFY_STATUS_LABEL } from "#lib/stores/encoding/verify";
   import { delaysSummary, syncEntries } from "#lib/inspector/syncEntries";
   import { langName } from "#lib/stores/naming";
+  import { presetHint } from "#lib/inspector/presetHint";
 
   let { files, detectionVisible, onopen }: {
     /** Fichiers ciblés (1 = fiche du fichier, plusieurs = valeurs agrégées). */
@@ -240,7 +241,7 @@
             placeholder="Mixte"
             disabled={presetLocked}
             onchange={onPreset}
-            options={[{ value: DEFAULT_PRESET, label: `Par défaut (${globalLabel})` }, ...allPresets.map((p) => ({ value: p.id, label: p.label }))]}
+            options={[{ value: DEFAULT_PRESET, label: `Par défaut (${globalLabel})` }, ...allPresets.map((p) => ({ value: p.id, label: p.label, hint: presetHint(p) }))]}
           />
         </div>
       {:else if r.id === "output" && single && r.tab}
@@ -303,7 +304,8 @@
   .info-line { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .info-out { color: var(--color-text); }
   .info-arrow { margin-right: var(--sp-2); color: var(--color-subtext); }
-  .info-tag { margin-right: var(--sp-3); padding: 0 var(--sp-2); border-radius: var(--r-ctl); border: 1px solid var(--color-border2); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext); }
+  /* Source de l'info : libellé en texte (comme les badges de app.css), sans cadre. */
+  .info-tag { margin-right: var(--sp-3); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext2); }
   .sum { display: flex; flex-direction: column; padding: var(--sp-2) 0; }
   .sum-item { border-bottom: 1px solid var(--row-line); }
   .sum-item:last-child { border-bottom: 0; }
@@ -322,12 +324,26 @@
      lignes) pour que le nom entier reste lisible. Extension fixe alignée sur la dernière ligne. */
   .sum-row--out { flex-direction: column; align-items: stretch; gap: var(--sp-2); padding-top: var(--sp-3); padding-bottom: var(--sp-4); }
   .out-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
-  .out-field { min-width: 0; display: flex; align-items: flex-end; gap: var(--sp-2); }
+  /* Champ « plein » : le conteneur porte le voile, les coins et la bordure d'accent en saisie ; le texte (Field) est
+     transparent dedans et l'extension, fixe, est une étiquette en bas à droite. */
+  .out-field {
+    min-width: 0; display: flex; align-items: flex-end; gap: var(--sp-3);
+    padding: var(--sp-1) var(--sp-2) var(--sp-1) 0;
+    background-color: var(--hover-veil); border: 1px solid transparent; border-radius: var(--radius-md);
+    transition: background-color calc(0.12s * var(--motion-scale, 1)) var(--ease), border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  }
+  .out-field:not(.out-field--locked):hover { background-color: var(--pressed-veil); }
+  .out-field:focus-within { background-color: var(--color-layer-0); border-color: var(--color-accent); }
   .out-field :global(.out-input) {
     flex: 1 1 auto; min-width: 0; min-height: var(--ctl-h-sm); resize: none; field-sizing: content;
     overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+    background-color: transparent; border-color: transparent;
   }
+  .out-field :global(.out-input:hover), .out-field :global(.out-input:focus) { background-color: transparent; border-color: transparent; box-shadow: none; }
   .out-field--locked :global(.out-input) { color: var(--color-subtext); }
-  .out-ext { flex: none; padding-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .out-ext {
+    flex: none; margin-bottom: var(--sp-1); padding: 0 var(--sp-2); border-radius: var(--radius-sm);
+    background: var(--pressed-veil); font-size: var(--fs-xs); line-height: 1.6; color: var(--color-subtext); font-variant-numeric: tabular-nums;
+  }
   .sum-row--out :global(.out-more) { flex: none; margin-right: calc(-1 * var(--sp-2)); padding-inline: var(--sp-2); color: var(--color-subtext2); }
 </style>

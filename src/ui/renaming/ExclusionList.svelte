@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup } from "#components/base";
+  import { Button, Field, Note, SettingGroup, SearchField } from "#components/base";
   import { listAnimate } from "#lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
@@ -28,7 +28,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { appLog, appLogFail } from "#lib/stores/app/appLog";
   import { showUndo } from "#lib/stores/app/notice.svelte";
-  import { Plus, X, Search, Check, ArrowRight } from "@lucide/svelte";
+  import { Plus, X, Check, ArrowRight } from "@lucide/svelte";
 
   let {
     config,
@@ -236,17 +236,7 @@
       </div>
     {/if}
 
-    <div class="search-wrap">
-      <Search class="ico-sm search-icon" />
-      <Field
-        mono
-        class="w-full"
-        data-search-field
-        bind:value={filter}
-        placeholder="Filtrer la liste…"
-        aria-label={`Filtrer les ${config.plural} intégrés`}
-      />
-    </div>
+    <SearchField mono hotkey bind:value={filter} placeholder="Filtrer la liste…" label={`Filtrer les ${config.plural} intégrés`} />
 
     <div class="builtin-box">
       {#if displayBuiltin.length === 0}
@@ -349,16 +339,6 @@
 
   /* ── Liste intégrée ────────────────────────────────────────────────────── */
   .builtin { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
-  .search-wrap { position: relative; }
-  .search-wrap :global(.ctl-input) { padding-left: 30px; }
-  :global(.search-icon) {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--color-subtext2);
-    pointer-events: none;
-  }
   /* Liste intégrée : pleine hauteur (la section défile en place ; le filtre au-dessus réduit la liste). */
   .builtin-box {
     flex: 1 1 auto;

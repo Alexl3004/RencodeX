@@ -127,6 +127,13 @@
   /* Lecteur : commandes posées sur l'image. Dégradé du bas (lisible) vers le haut (transparent) : l'image reste visible. */
   --player-veil: linear-gradient(to top, color-mix(in srgb, var(--shadow-color) 60%, transparent), color-mix(in srgb, var(--shadow-color) 35%, transparent) 60%, transparent);
   --player-pop: color-mix(in srgb, var(--shadow-color) 55%, transparent);  /* panneau flottant sur l'image (curseur de volume) */
+  /* Contenu posé sur l'image : l'image et son voile restent sombres en mode clair comme en sombre, donc ces couleurs
+     ne suivent pas le mode (sinon texte et icônes foncés sur fond noir en mode clair). */
+  --player-fg: #ffffff;
+  --player-fg-muted: color-mix(in srgb, var(--player-fg) 72%, transparent);
+  --player-hover: color-mix(in srgb, var(--player-fg) 14%, transparent);  /* survol d'un bouton sur l'image */
+  --player-press: color-mix(in srgb, var(--player-fg) 22%, transparent);  /* bouton actif / pastille sur l'image */
+  --player-track: color-mix(in srgb, var(--player-fg) 26%, transparent);  /* piste vide de la barre de lecture */
   --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
   /* Fond neutre des PISTES et cases vides (barre sans valeur, jour sans activité, compteur) : un cran au-dessus des
      couches en sombre (layer-3), un cran plus SOMBRE qu'elles en clair (où layer-3, celle des menus, est la plus claire).
@@ -286,9 +293,11 @@ a[href] { cursor: pointer; }
   font-size: var(--fs-sm);
   font-family: inherit;
   font-weight: 500;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-layer-1);
+  /* Bouton « plein et doux » (même grammaire que les champs et <Select>) : voile neutre, sans filet au repos ; coins qui
+     suivent « Arrondi des coins ». La bordure reste là (transparente) pour que les variantes ne changent pas de taille. */
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background-color: var(--hover-veil);
   color: var(--color-text);
   transition: background-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   user-select: none;
@@ -299,7 +308,7 @@ a[href] { cursor: pointer; }
 .btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
 .btn:disabled { color: var(--color-text-disabled); }
 /* Désactivé : fond plat de couche + texte atténué, SANS opacité (sinon il ressemble à un accent actif terne). */
-.btn-primary:disabled { background: var(--color-layer-2); border-color: var(--color-border); color: var(--color-text-disabled); }
+.btn-primary:disabled { background: var(--hover-veil); border-color: transparent; color: var(--color-text-disabled); }
 
 /* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
 .btn-primary {
@@ -357,18 +366,19 @@ a[href] { cursor: pointer; }
 .status-chip--muted   { color: var(--color-subtext2); }
 .status-chip--soft    { color: var(--color-subtext); }
 
-.btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
+/* Danger / avertissement : voile neutre + texte sémantique (plus de contour coloré). */
+.btn-danger { color: var(--color-danger); }
 
-.btn-warn { border-color: var(--color-warning); color: var(--color-warning); }
+.btn-warn { color: var(--color-warning); }
 
-/* Désactivé : la couleur sémantique quitte aussi la bordure (un bouton inactif n'alerte pas). */
-.btn-danger:disabled, .btn-warn:disabled { border-color: var(--color-border); }
+/* Désactivé : la couleur sémantique quitte aussi le texte (un bouton inactif n'alerte pas). */
+.btn-danger:disabled, .btn-warn:disabled { color: var(--color-text-disabled); }
 .btn-ghost { background: transparent; border-color: transparent; }
 /* Suppression : même geste partout, discrète au repos, rouge au survol. `btn-chip-x` = petit × dans une puce. */
 .btn.btn-del:hover:not(:disabled) { color: var(--color-danger); }
 .btn.btn-chip-x { min-height: 0; width: 18px; height: 18px; padding: 0; color: var(--color-subtext); }
 
-.btn-secondary { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
+.btn-secondary { color: var(--color-subtext); }
 .btn-secondary:hover:not(:disabled) { color: var(--color-text); }
 .btn-secondary:disabled { color: var(--color-text-disabled); }
 
@@ -436,8 +446,9 @@ a[href] { cursor: pointer; }
 .file-table tr:hover td { background: color-mix(in srgb, var(--color-muted) 8%, transparent); }
 
 /* ── Progress bars ────────────────────────────────────────────────── */
-progress::-webkit-progress-bar   { background: var(--color-surface); border-radius: 1px; }
-progress::-webkit-progress-value { background: var(--color-accent-fill);  border-radius: 1px; }
+progress { appearance: none; border: 0; border-radius: var(--radius-full); overflow: hidden; background: var(--color-track); }
+progress::-webkit-progress-bar   { background: var(--color-track); border-radius: var(--radius-full); }
+progress::-webkit-progress-value { background: var(--color-accent-fill); border-radius: var(--radius-full); }
 
 /* ── Input / range base ───────────────────────────────────────────── */
 input[type="text"],
@@ -462,18 +473,25 @@ input.ctl-input, select.ctl-input, textarea.ctl-input {
   font-family: inherit;
   font-size: var(--fs-sm);
   color: var(--color-text);
-  background: var(--color-field);
-  border: 1px solid var(--color-border2);
-  border-bottom-color: var(--color-control-stroke);
-  border-radius: var(--r-ctl);
-  transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  /* Champ « plein et doux » (même grammaire que <Select>) : voile neutre qui s'adapte à la couche et au thème, sans filet
+     au repos ; coins qui suivent « Arrondi des coins ». */
+  background-color: var(--hover-veil);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
 }
-input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext); } /* subtext2 sur --color-field : 3,9:1 */
-input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled) { border-color: var(--color-subtext2); }
-/* Focus champ : bordure inchangée + liseré bas 2 px accent (pas d'outline, pas de bordure accent). */
-input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus { box-shadow: var(--shadow-focus); }
-input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"] { border-color: var(--color-danger); }
-input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { color: var(--color-text-disabled); }
+input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext); }
+input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled), textarea.ctl-input:hover:not(:disabled) { background-color: var(--pressed-veil); }
+/* Saisie : bordure d'accent fine tout autour + liseré bas 2 px, sur le fond de la couche (le champ « s'ouvre »). */
+input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus {
+  background-color: var(--color-layer-0);
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"], textarea.ctl-input[aria-invalid="true"] { border-color: var(--color-danger); }
+input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { color: var(--color-text-disabled); background-color: transparent; border-color: var(--color-border); }
+/* Lecture seule (nom verrouillé…) : pas d'invitation à la saisie au survol. */
+input.ctl-input:read-only:not(:disabled):hover, textarea.ctl-input:read-only:not(:disabled):hover { background-color: var(--hover-veil); }
 .ctl-input--sm { min-height: var(--ctl-h-sm); }
 .ctl-input--lg { min-height: var(--ctl-h-lg); }
 /* Field multiline : marges verticales, hauteur par `rows`, redimensionnable en hauteur seulement. */
@@ -485,24 +503,27 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
 /* ── Toggle switch ────────────────────────────────────────────────── */
 .toggle {
   position: relative;
+  box-sizing: border-box;
   width: 36px; height: 20px;
-  background: var(--color-muted);
+  /* Éteint : voile neutre sans contour ; allumé : remplissage d'accent. */
+  background: var(--pressed-veil);
   border-radius: var(--radius-full);
-  border: 1px solid var(--color-control-stroke);
+  border: 0;
   flex-shrink: 0;
-  transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
+  transition: background calc(0.15s * var(--motion-scale, 1));
 }
-.toggle.on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
+.toggle.on { background: var(--color-accent-fill); }
 .toggle::after {
   content: "";
   position: absolute;
-  top: 2px; left: 2px;
+  top: 3px; left: 3px;
   width: 14px; height: 14px;
   border-radius: 50%;
-  background: var(--color-text);
-  transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
+  background: var(--color-subtext);
+  transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, height calc(0.12s * var(--motion-scale, 1)) ease-out, top calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
 }
-.toggle.on::after { transform: translateX(16px); background: var(--color-on-accent); }
+/* Allumé : pastille un peu plus grosse (16 px), à 2 px du bord droit. */
+.toggle.on::after { top: 2px; width: 16px; height: 16px; transform: translateX(15px); background: var(--color-on-accent); }
 
 /* ── Case à cocher ─────────────────────────────────────────────────────
    Native sans style = contour quasi invisible sur fond sombre. 16 px, contour de contrôle ≥ 3:1, coche tracée par masque
@@ -515,12 +536,13 @@ input[type="checkbox"] {
   box-sizing: border-box;
   width: 16px; height: 16px;
   margin: 0;
-  border: 1px solid var(--color-control-stroke);
-  border-radius: var(--radius-xs);
-  background: transparent;
-  transition: background-color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
+  /* Voile neutre, sans contour au repos (même grammaire que les autres contrôles) ; coins doux. */
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-sm) + 1px);
+  background: var(--pressed-veil);
+  transition: background-color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
 }
-input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-subtext); }
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-subtext2); }
 input[type="checkbox"]:checked,
 input[type="checkbox"]:indeterminate { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
 input[type="checkbox"]::after {
@@ -528,11 +550,14 @@ input[type="checkbox"]::after {
   position: absolute; inset: 0;
   background-color: var(--color-on-accent);
   opacity: 0;
+  transform: scale(0.6);
+  transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease), transform calc(0.16s * var(--motion-scale, 1)) var(--ease);
   -webkit-mask: var(--chk-mark) center / 12px 12px no-repeat;
   mask: var(--chk-mark) center / 12px 12px no-repeat;
 }
+/* Coche qui apparaît en grandissant (durée × réglage des animations). */
 input[type="checkbox"]:checked::after,
-input[type="checkbox"]:indeterminate::after { opacity: 1; }
+input[type="checkbox"]:indeterminate::after { opacity: 1; transform: scale(1); }
 input[type="checkbox"]:checked { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 input[type="checkbox"]:indeterminate { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E"); }
 /* Case native : sa coche est dessinée en masque, on garde donc l'opacité ici (seule exception). */
@@ -773,10 +798,10 @@ html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar) { 
 .btn-warn:not(:disabled):active { color: var(--color-warning); }
 
 /* Interrupteur : le rond s'étire sous le doigt avant de glisser. */
-.toggle:not(:disabled):active::after { width: 14px; }
-.toggle.on:not(:disabled):active::after { transform: translateX(12px); }
-html[data-m-hover="instant"] .toggle:active::after { width: 11px; }
-html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15px); }
+.toggle:not(:disabled):active::after { width: 18px; }
+.toggle.on:not(:disabled):active::after { width: 20px; transform: translateX(11px); }
+html[data-m-hover="instant"] .toggle:active::after { width: 14px; }
+html[data-m-hover="instant"] .toggle.on:active::after { width: 16px; transform: translateX(15px); }
 
 /* ── Icônes lucide : tailles utilitaires ─────────────────────────────
    Avant le lot 10, ces deux classes n'existaient que par fuite de styles

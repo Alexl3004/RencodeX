@@ -359,8 +359,9 @@
   .choices :global(.choice small) { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; white-space: normal; }
 
   /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
-  .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
+  /* Piste en voile (la fenêtre est déjà sur la couche de --color-track) : même fond que l'interrupteur éteint. */
+  .bar { height: 4px; border-radius: var(--radius-full); background: var(--pressed-veil); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .bar-fill--indet { width: 35%; animation: onb-slide 1.1s ease-in-out infinite; }
   @keyframes onb-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
   .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }

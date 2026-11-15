@@ -20,11 +20,10 @@
     margin-left: auto;
     padding-left: 16px;
     font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    font-weight: 500;
+    font-size: var(--fs-2xs);
+    font-weight: 400;
     letter-spacing: 0.02em;
-    color: var(--color-subtext);
-    opacity: 0.8;
+    color: var(--color-subtext2);
     white-space: nowrap;
     pointer-events: none;
   }

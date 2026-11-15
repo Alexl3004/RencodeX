@@ -62,12 +62,14 @@
     height: 6px;
     width: 100%;
     min-width: 0;
+    border-radius: var(--radius-full);  /* bouts arrondis comme les autres barres ; segments droits entre eux */
+    overflow: hidden;
   }
   .seg {
     flex: 1 1 0;
     min-width: 1px;
     border-radius: 1px;
-    background: var(--color-border2);
+    background: var(--color-track);
     transition: background-color calc(0.2s * var(--motion-scale, 1)) ease;
   }
   .seg--done { background: var(--color-success); }

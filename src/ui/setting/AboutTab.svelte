@@ -306,12 +306,13 @@
 
   .progress {
     height: 6px;
-    border-radius: 999px;
-    background: var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-track);
     overflow: hidden;
   }
   .progress-bar {
     height: 100%;
+    border-radius: inherit;
     background: var(--color-accent-fill);
     transition: width calc(0.15s * var(--motion-scale, 1)) linear;
   }

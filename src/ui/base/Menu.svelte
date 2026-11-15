@@ -499,7 +499,7 @@
     z-index: var(--z-ctx-backdrop);
   }
 
-  /* Surface élevée : bordure --color-border2 + ombre à deux couches (contact + diffuse), identique pour la barre de menus,
+  /* Surface élevée (même cadre que la liste de <Select>) : coins --radius-lg, bordure --color-border2 + ombre à deux couches (contact + diffuse), identique pour la barre de menus,
      les menus contextuels et leurs sous-menus. Entrée : fondu + glissement de 4 px depuis l'ancre (motion-menu-in,
      app.css), sans échelle ni rebond. */
   .menu {
@@ -515,12 +515,12 @@
     overflow-y: auto;
     background: var(--color-layer-3);
     border: 1px solid var(--color-border2);
-    border-radius: var(--r-ctl);
+    border-radius: var(--radius-lg);
     box-shadow: var(--sh-menu-elev);
     outline: none;
     animation: motion-menu-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
   }
-  .menu--padded { padding: 4px; }
+  .menu--padded { padding: var(--sp-2); }
   .menu--auto { min-width: 200px; max-width: 280px; }
   /* Les enfants ne se compressent pas : c'est le menu qui défile. */
   .menu > :global(*) { flex-shrink: 0; }

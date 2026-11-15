@@ -174,9 +174,9 @@
     position: fixed;
     z-index: 10000;
     max-width: 320px;
-    padding: 5px 9px;
-    border-radius: var(--radius-sm, 6px);
-    border: 1px solid var(--color-border);
+    padding: var(--sp-2) var(--sp-4);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border2);  /* surface élevée : même filet que les menus et les fenêtres */
     background: var(--color-layer-3);
     color: var(--color-text);
     box-shadow: var(--sh-tooltip);

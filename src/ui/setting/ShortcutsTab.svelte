@@ -1,7 +1,7 @@
 <!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. Page à navigation : une
      catégorie par section ; le filtre réduit la liste et affiche toutes les catégories qui correspondent. -->
 <script lang="ts">
-  import { RotateCcw, Pencil, Check, X, Search } from "@lucide/svelte";
+  import { RotateCcw, Pencil, Check, X } from "@lucide/svelte";
   import {
     shortcutsStore,
     bindingLabel,
@@ -9,7 +9,7 @@
     type ShortcutId,
     type Binding,
   } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, Field, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, SettingGroup, SettingPage, SettingRow, SearchField } from "#components/base";
   import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -49,14 +49,6 @@
   const conflictWith = $derived(
     pendingBind && editingId ? (shortcutsStore.conflict(pendingBind, editingId) ?? null) : null,
   );
-
-  function onFilterKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape" && filter) {
-      e.preventDefault();
-      e.stopPropagation();
-      filter = "";
-    }
-  }
 
   function startEdit(id: ShortcutId) {
     editingId = id;
@@ -119,25 +111,7 @@
 <SettingPage title="Raccourcis" nav showAll={filter.trim() !== ""}>
   {#snippet toolbar()}
   <div class="search-block">
-    <div class="search-wrap">
-      <Search class="ico-sm search-icon" />
-      <Field
-        class="search-input"
-        data-search-field
-        bind:value={filter}
-        onkeydown={onFilterKeydown}
-        placeholder="Filtrer par action, groupe ou touche…"
-        aria-label="Filtrer les raccourcis"
-        autocomplete="off"
-        spellcheck={false}
-      />
-      {#if filter}
-        <Button variant="ghost" size="sm" class="search-clear" onclick={() => (filter = "")}
-          title="Effacer le filtre" aria-label="Effacer le filtre">
-          <X class="ico-sm" aria-hidden="true" />
-        </Button>
-      {/if}
-    </div>
+    <SearchField class="search-wrap" hotkey bind:value={filter} placeholder="Filtrer par action, groupe ou touche…" label="Filtrer les raccourcis" />
     <span class="search-count" aria-live="polite">
       {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
     </span>
@@ -166,30 +140,10 @@
     gap: var(--sp-5);
   }
   .search-block > :global(.btn) { margin-left: auto; }
-  .search-wrap {
-    position: relative;
+  .search-block > :global(.search-wrap) {
     flex: 0 1 32rem;
     min-width: 0;
   }
-  :global(.search-wrap .search-icon) {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--color-subtext2);
-    pointer-events: none;
-  }
-  .search-wrap :global(.search-input) { width: 100%; padding-left: 30px; padding-right: 30px; }
-  .search-wrap :global(.btn.search-clear) {
-    position: absolute;
-    right: var(--sp-1);
-    top: 50%;
-    transform: translateY(-50%);
-    width: var(--ctl-h-sm);
-    padding: 0;
-    color: var(--color-subtext);
-  }
-  .search-wrap :global(.btn.search-clear:hover) { color: var(--color-text); }
   .search-count {
     font-size: var(--fs-xs);
     color: var(--color-subtext);

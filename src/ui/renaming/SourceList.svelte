@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup, Switch } from "#components/base";
+  import { Button, Field, Note, SettingGroup, Switch, SearchField } from "#components/base";
   import { listAnimate } from "#lib/actions/listAnimate";
   export type SourceDef = { label: string; aliases: string[] };
   export type Builtin = { label: string; aliases: string[]; year_hint: boolean };
@@ -15,7 +15,7 @@
   // Sources vidéo : table intégrée (alias + activation) et sources perso.
   // Squelette calqué sur ExclusionList (filtre, chips, erreurs, busy).
   import { invoke } from "@tauri-apps/api/core";
-  import { Search, X } from "@lucide/svelte";
+  import { X } from "@lucide/svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
 
   // État partagé avec GroupsTab (chargé par get_sources, badge de l'onglet).
@@ -81,10 +81,7 @@
 <!-- Filtre en tête (il agit sur les deux listes), puis deux colonnes : ajout et sources personnalisées à gauche, sources
      intégrées à droite. Chaque liste défile dans son cadre si elle dépasse. -->
 <div class="sl">
-<div class="sl-search search-wrap">
-  <Search class="ico-sm search-icon" />
-  <Field mono class="w-full" type="search" data-search-field placeholder="Filtrer les sources…" aria-label="Filtrer les sources" bind:value={filter} />
-</div>
+<SearchField mono hotkey class="sl-search" placeholder="Filtrer les sources…" label="Filtrer les sources" bind:value={filter} />
 <div class="sl-col">
 <SettingGroup
   title="Nouvelle source"
@@ -192,21 +189,11 @@
 
 <style>
   .sl { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-5) var(--sp-7); }
-  .sl-search { grid-column: 1 / -1; }
+  .sl > :global(.sl-search) { grid-column: 1 / -1; }
   .sl-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); }
   @container win (max-width: 1000px) { .sl { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; } }
   .add { display: flex; flex-direction: column; gap: var(--sp-4); }
   .row { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
-  .search-wrap { position: relative; }
-  .search-wrap :global(.ctl-input) { padding-left: 30px; }
-  :global(.search-icon) {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--color-subtext2);
-    pointer-events: none;
-  }
 
   /* ── Lignes ────────────────────────────────────────────────────────────── */
   .items { display: flex; flex-direction: column; }

@@ -12,6 +12,8 @@ export interface SelectOption<V> extends OptionLike {
   label: string;
   /** Infobulle de l'option (texte complet, détail). */
   title?: string;
+  /** Détail atténué affiché à droite du libellé dans la liste (ex. « H.265 · CRF 22 »), jamais dans le champ. */
+  hint?: string;
 }
 
 /** Prochaine option activable à partir de `from` dans le sens `delta` (±1) ; reste sur place en bout de liste. */

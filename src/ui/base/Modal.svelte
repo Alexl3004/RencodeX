@@ -325,8 +325,8 @@
     flex-direction: column;
     overflow: hidden;
     background: var(--win-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border2);  /* surface élevée : même cadre que les menus */
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-modal);
     /* Entrée : fondu seul, sans rebond (l'animation globale de app.css la remplace selon le réglage). */
     animation: modal-in calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
@@ -351,8 +351,7 @@
     height: var(--modal-titlebar-h);
     padding: 0 var(--sp-2) 0 var(--sp-5);
     flex-shrink: 0;
-    background: var(--win-bg);  /* même plan que le corps : un filet suffit à les séparer */
-    border-bottom: 1px solid var(--color-border);
+    background: var(--win-bg);  /* même plan que le corps, sans filet : le titre ouvre la fenêtre (boîte de dialogue Windows 11) */
     user-select: none;
     cursor: grab;
   }
@@ -412,7 +411,7 @@
     height: var(--modal-close-size);
     flex-shrink: 0;
     border: none;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--color-subtext);
     transition: background calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
@@ -430,7 +429,9 @@
     gap: var(--sp-4);
     padding: var(--sp-5);
   }
-  .modal-body--flush { padding: 0; gap: 0; }
+  /* Corps sans marge (tableau, liste) : le filet sous le titre revient, le contenu touche le bord. */
+  .modal-body--flush { padding: 0; gap: 0; border-top: 1px solid var(--color-border); }
+  .modal-body:not(.modal-body--flush) { padding-top: var(--sp-2); }
 
   .modal-footer {
     display: flex;
@@ -438,7 +439,7 @@
     justify-content: space-between;
     gap: var(--sp-4);
     flex-shrink: 0;
-    padding: var(--sp-4) var(--sp-5);
+    padding: var(--sp-5);
     background: var(--win-footer-bg);
     border-top: 1px solid var(--color-border);
   }
