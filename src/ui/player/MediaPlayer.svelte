@@ -319,7 +319,7 @@
         <span class="mp-msg"><ImageOff class="ico" aria-hidden="true" />Image indisponible</span>
       {/if}
       <Button variant="secondary" class="mp-bigplay" aria-label="Lire" title="Lire" onclick={toggle}><Play class="ico" aria-hidden="true" /></Button>
-      {#if posterLoading}<span class="mp-corner"><Loader size={14} stroke={2} color="var(--color-text)" /></span>{/if}
+      {#if posterLoading}<span class="mp-corner"><Loader size={14} stroke={2} color="var(--player-fg)" /></span>{/if}
     {:else}
       {#if video.status === "error"}
         <div class="mp-msg"><Note tone="warn">{video.error}</Note></div>
@@ -344,7 +344,7 @@
         onerror={() => void video.onMediaError()}
         ontimeupdate={() => { if (el && frameHandle === null) publish(el.currentTime); }}
       ><track kind="captions" /></video>
-      {#if busy}<span class="mp-corner" role="status" aria-label="Chargement"><Loader size={14} stroke={2} color="var(--color-text)" speed={0.8} /></span>{/if}
+      {#if busy}<span class="mp-corner" role="status" aria-label="Chargement"><Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} /></span>{/if}
     {/if}
     {#if lines.length > 0}
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
@@ -376,6 +376,7 @@
   <div class="mp-ctrl">
     <input
       class="mp-scrub"
+      style:--pct="{totalMs > 0 ? Math.min(100, (currentMs / totalMs) * 100) : 0}%"
       type="range"
       min="0"
       max={Math.max(0, totalMs)}
@@ -409,7 +410,7 @@
       {#if outPath}
         <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={[{ id: "source", label: "Source" }, { id: "output", label: "Sortie" }]} />
       {/if}
-      <VolumeControl overlay />
+      <VolumeControl overlay compact={variant === "mini"} />
       {#if variant === "mini"}
         <Button size="sm" variant="ghost" aria-label="Agrandir le lecteur" title="Agrandir" onclick={expand}><Maximize2 class="ico" aria-hidden="true" /></Button>
       {:else}
@@ -434,13 +435,13 @@
   .mp-poster, .mp-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .mp-msg {
     position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: var(--sp-3); padding: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); text-align: center;
+    gap: var(--sp-3); padding: var(--sp-4); font-size: var(--fs-xs); color: var(--player-fg-muted); text-align: center;
   }
   .mp-frame :global(.btn.mp-bigplay) { position: relative; z-index: 1; width: var(--ctl-h-lg); height: var(--ctl-h-lg); border-radius: 50%; padding: 0; }
   .mp-corner { position: absolute; z-index: 1; display: inline-flex; }
   .mp-chip {
     position: absolute; z-index: 1; top: var(--sp-3); right: var(--sp-3); height: 18px; padding: 0 var(--sp-3);
-    border-radius: var(--r-ctl); background: var(--scrim); font-size: var(--fs-2xs); line-height: 18px; color: var(--color-text); pointer-events: none;
+    border-radius: var(--r-ctl); background: var(--scrim); font-size: var(--fs-2xs); line-height: 18px; color: var(--player-fg); pointer-events: none;
   }
 
   /* Sous-titre : texte blanc liseré, en bas, taille proportionnelle à la hauteur de l'image. */
@@ -454,7 +455,34 @@
   .mp-notice { margin: var(--sp-2) 0 0; font-size: var(--fs-2xs); color: var(--color-subtext); }
   .mp--full .mp-notice { margin: 0; padding: var(--sp-2) var(--sp-5); background: var(--color-layer-1); }
 
-  .mp-scrub { display: block; width: 100%; height: 16px; margin: 0; accent-color: var(--color-accent); }
+  /* Barre de lecture : trait fin (3 px) à l'arrêt, sans poignée ; au survol, au focus ou pendant le glissement, elle
+     s'épaissit (5 px) et la poignée apparaît. Partie lue en clair « sur l'image » (l'accent de surface suit le mode :
+     presque noir en clair avec le thème par défaut, donc invisible sur la vidéo), reste en piste translucide (--pct = position). */
+  .mp-scrub {
+    --h: 3px;
+    display: block; width: 100%; height: 14px; margin: 0;
+    appearance: none; -webkit-appearance: none; background: transparent;
+  }
+  .mp-scrub:focus-visible { box-shadow: none; }
+  .mp-scrub::-webkit-slider-runnable-track {
+    height: var(--h); border-radius: var(--radius-full);
+    background: linear-gradient(to right, var(--player-fg) var(--pct, 0%), var(--player-track) var(--pct, 0%));
+    transition: height calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  }
+  .mp-scrub::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 12px; height: 12px; margin-top: calc((var(--h) - 12px) / 2);
+    border: 0; border-radius: 50%; background: var(--player-fg);
+    transform: scale(0);
+    transition: transform calc(0.12s * var(--motion-scale, 1)) var(--ease), margin-top calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  }
+  .mp-scrub:hover, .mp-scrub:active, .mp-scrub:focus-visible { --h: 5px; }
+  .mp-scrub:hover::-webkit-slider-thumb, .mp-scrub:active::-webkit-slider-thumb, .mp-scrub:focus-visible::-webkit-slider-thumb { transform: scale(1); }
+  .mp-scrub:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .mp-scrub::-webkit-slider-runnable-track { background: CanvasText; }
+    .mp-scrub::-webkit-slider-thumb { transform: scale(1); background: Highlight; }
+  }
 
   .mp-bar { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 
@@ -462,7 +490,17 @@
      clavier ; effacées pendant la lecture quand la souris quitte l'image. `--ctl-band` = hauteur réservée aux sous-titres. */
   .mp--mini { --ctl-band: 44px; }
   .mp--full { --ctl-band: 72px; }
+  /* Sur l'image, les tokens de texte et de voile sont remplacés par leur version « sur l'image » (toujours claire) :
+     boutons, heure, volume et contrôle segmenté restent lisibles en mode clair. */
   .mp-ctrl {
+    --color-text: var(--player-fg);
+    --color-subtext: var(--player-fg-muted);
+    --color-subtext2: var(--player-fg-muted);
+    --hover-veil: var(--player-hover);
+    --pressed-veil: var(--player-press);
+    --color-layer-3: var(--player-press);
+    --color-border2: transparent;
+    color: var(--color-text);
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
     padding: var(--sp-6) var(--sp-2) var(--sp-1); background: var(--player-veil);
     opacity: 0; transition: opacity calc(150ms * var(--motion-scale, 1));
@@ -479,5 +517,6 @@
   .mp-dur { color: var(--color-subtext); }
   .mp-gap { flex: 1 1 auto; }
 
-  .mp-frame :global(.btn.mp-bigplay) { background: var(--scrim); }
+  /* Gros bouton Lecture sur l'image : voile sombre + icône claire, dans les deux modes. */
+  .mp-frame :global(.btn.mp-bigplay) { background: var(--scrim); color: var(--player-fg); --hover-veil: var(--player-hover); }
 </style>

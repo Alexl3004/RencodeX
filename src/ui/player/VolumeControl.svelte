@@ -8,9 +8,11 @@
   import { Button } from "#components/base";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
 
-  let { overlay = false }: {
+  let { overlay = false, compact = false }: {
     /** Posé sur une image (mini lecteur) : le curseur s'ouvre sur le même voile que les commandes. */
     overlay?: boolean;
+    /** Lecteur d'aperçu (petit) : curseur plus court et panneau plus serré. */
+    compact?: boolean;
   } = $props();
 
   const level = $derived(playerVolume.effective);
@@ -22,7 +24,7 @@
   }
 </script>
 
-<div class="vol" class:vol--overlay={overlay} onwheel={onWheel}>
+<div class="vol" class:vol--overlay={overlay} class:vol--compact={compact} onwheel={onWheel}>
   <Button
     size="sm"
     variant="ghost"
@@ -35,8 +37,10 @@
     {#if level === 0}<VolumeX class="ico" aria-hidden="true" />{:else if level < 0.34}<Volume class="ico" aria-hidden="true" />{:else if level < 0.67}<Volume1 class="ico" aria-hidden="true" />{:else}<Volume2 class="ico" aria-hidden="true" />{/if}
   </Button>
   <div class="vol-pop" data-surface="popover">
+    <span class="vol-slot">
     <input
       class="vol-range"
+      style:--pct="{pct}%"
       type="range"
       min="0"
       max="1"
@@ -46,6 +50,7 @@
       aria-label="Volume"
       aria-valuetext="{pct} %"
     />
+    </span>
     <span class="vol-pct">{pct}</span>
   </div>
 </div>
@@ -65,9 +70,43 @@
   .vol:hover .vol-pop, .vol:focus-within .vol-pop { display: flex; }
   .vol--overlay .vol-pop { background: var(--player-pop); border-color: transparent; box-shadow: none; }
 
+  /* Curseur : même dessin que la barre de lecture (trait fin, poignée au survol / focus / glissement). C'est un curseur
+     horizontal tourné de 90° dans un emplacement vertical (--vol-len) : le dessin du curseur vertical natif ne se
+     personnalise pas. Couleurs : sur l'image, clair « sur l'image » ; ailleurs (panneau en couche 3), accent de surface
+     sur piste en voile (--color-track = couche 3, invisible ici). */
+  .vol { --vol-len: 96px; --vol-fill: var(--color-accent-fill); --vol-track: var(--pressed-veil); }
+  .vol--overlay { --vol-fill: var(--player-fg); --vol-track: var(--player-track); }
+  .vol--compact { --vol-len: 64px; }
+  .vol--compact .vol-pop { gap: var(--sp-1); padding: var(--sp-2) var(--sp-1); }
+
+  .vol-slot { position: relative; display: block; width: 14px; height: var(--vol-len); }
   .vol-range {
-    writing-mode: vertical-lr; direction: rtl;
-    width: 16px; height: 96px; margin: 0; accent-color: var(--color-accent);
+    --h: 3px;
+    position: absolute; left: 50%; top: 50%;
+    width: var(--vol-len); height: 14px; margin: 0;
+    transform: translate(-50%, -50%) rotate(-90deg);
+    appearance: none; -webkit-appearance: none; background: transparent;
+  }
+  .vol-range:focus-visible { box-shadow: none; }
+  .vol-range::-webkit-slider-runnable-track {
+    height: var(--h); border-radius: var(--radius-full);
+    background: linear-gradient(to right, var(--vol-fill) var(--pct, 0%), var(--vol-track) var(--pct, 0%));
+    transition: height calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  }
+  .vol-range::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 12px; height: 12px; margin-top: calc((var(--h) - 12px) / 2);
+    border: 0; border-radius: 50%; background: var(--vol-fill);
+    transform: scale(0);
+    transition: transform calc(0.12s * var(--motion-scale, 1)) var(--ease), margin-top calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  }
+  .vol--compact .vol-range::-webkit-slider-thumb { width: 10px; height: 10px; margin-top: calc((var(--h) - 10px) / 2); }
+  .vol-range:hover, .vol-range:active, .vol-range:focus-visible { --h: 5px; }
+  .vol-range:hover::-webkit-slider-thumb, .vol-range:active::-webkit-slider-thumb, .vol-range:focus-visible::-webkit-slider-thumb { transform: scale(1); }
+  .vol-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .vol-range::-webkit-slider-runnable-track { background: CanvasText; }
+    .vol-range::-webkit-slider-thumb { transform: scale(1); background: Highlight; }
   }
   .vol-pct { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .vol--overlay .vol-pct { color: var(--color-text); }
