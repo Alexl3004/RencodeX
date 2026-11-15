@@ -6,13 +6,12 @@
   import { getBotConnection } from "./bot/botConnection.svelte";
   import { createBotDiagnostic } from "./bot/botDiagnosticStore.svelte";
   import { canRestartAfterSave } from "./bot/botModel";
-  import BotStatusCard from "./bot/BotStatusCard.svelte";
+  import type { Snippet } from "svelte";
   import BotConfig from "./bot/BotConfig.svelte";
-  import BotControlPanel from "./bot/BotControlPanel.svelte";
   import BotCommandsRef from "./bot/BotCommandsRef.svelte";
   import BotDiagnostic from "./bot/BotDiagnostic.svelte";
   import BotLog from "./bot/BotLog.svelte";
-  import { SettingGroup } from "#components/base";
+  import { SettingSection } from "#components/base";
 
   type Props = {
     discordEnabled: boolean;
@@ -31,13 +30,15 @@
     onAccessChange?: (ids: string[], restrict: boolean) => void;
     /** Signale à Settings s'il reste des modifications non sauvegardées (pour confirmer avant de quitter l'onglet). */
     onDirtyChange?: (dirty: boolean) => void;
+    /** Section rendue entre Connexion et Outils (Notifications, fournie par la fenêtre) : ordre de la navigation. */
+    between?: Snippet;
   };
 
   let {
     discordEnabled, discordBotToken, discordCmdChannelId, discordLogChannelId, discordBotStopped,
     allowedUserIds = [], restrictAccess = false,
     envToken = false, envCmd = false, envLog = false,
-    onConfigChange, onAccessChange, onDirtyChange,
+    onConfigChange, onAccessChange, onDirtyChange, between,
   }: Props = $props();
 
   // Les sous-composants partagent ces trois objets : journal, formulaire de configuration
@@ -88,18 +89,17 @@
 
 <svelte:window onbeforeunload={onBeforeUnload} />
 
+<!-- L'état du bot (bande en tête) est affiché par la fenêtre ; ici, les sections de la navigation. -->
 <section class="bot-tab">
-
-  <SettingGroup title="Connexion" padded>
-    <BotStatusCard {conn} token={form.token} cmdChannel={form.cmd} />
-    {#if conn.encoding}
-      <BotControlPanel {conn} />
-    {/if}
-  </SettingGroup>
-  <BotConfig {form} {diag} {envToken} {envCmd} {envLog} canRestart={canRestartAfterSave(conn.status)} onSaveRestart={saveAndRestart} />
-  <BotCommandsRef />
-  <BotDiagnostic {diag} />
-  <BotLog {log} />
+  <SettingSection title="Connexion">
+    <BotConfig {form} {diag} {envToken} {envCmd} {envLog} canRestart={canRestartAfterSave(conn.status)} onSaveRestart={saveAndRestart} />
+  </SettingSection>
+  {@render between?.()}
+  <SettingSection title="Outils">
+    <BotDiagnostic {diag} />
+    <BotLog {log} />
+    <BotCommandsRef />
+  </SettingSection>
 </section>
 
 <style>

@@ -1,629 +1,76 @@
-/* bot.css — styles de l'onglet Bot Discord.
-   Tout est préfixé par .bot-tab (racine de BotTab) pour ne pas fuiter vers les autres onglets. */
+/* bot.css — styles partagés des blocs de la page Bot Discord (identifiants, accès, diagnostic, commandes, journal).
+   Préfixés par .bot-tab (racine de BotTab, sans boîte : `display: contents`) pour ne pas fuiter ailleurs.
+   La bande d'état et le contrôle d'encodage ont leurs styles dans BotStatusCard / BotControlPanel. */
 
-/* Marge de page et écart entre blocs : variables de fenêtre (app.css : 12px 16px / 16px ; WindowBody dense : 8px 12px / 10px).
-   Les valeurs de repli sont les anciennes (28px 32px / 16px). */
-.bot-tab {
-  padding: var(--win-pad-page, 28px 32px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--win-gap, 16px);
-}
-
-.bot-tab .section-header {
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: 4px;
-}
-
-.bot-tab .section-title {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--color-text);
-  letter-spacing: -0.02em;
-  margin: 0 0 6px;
-}
-
-.bot-tab .section-desc {
-  font-size: var(--fs-sm);
-  color: var(--color-subtext);
-  line-height: 1.6;
-  margin: 0;
-}
-
-/* ── Status card ─────────────────────────────────────────────────────────── */
-.bot-tab .status-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--r-card);
-  border: 1px solid var(--color-border);
-  background: var(--color-layer-2);
-}
-
-.bot-tab .status-icon {
-  color: var(--status-color);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-}
-
-.bot-tab .status-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.bot-tab .status-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--status-color);
-}
-
-.bot-tab .status-name {
-  font-size: var(--fs-sm);
-  color: var(--color-text);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.bot-tab .status-error {
-  font-size: var(--fs-xs);
-  color: var(--color-danger);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 280px;
-}
-
-.bot-tab .uptime-badge {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-subtext);
-  flex-shrink: 0;
-}
-
-/* ── Credentials section ─────────────────────────────────────────────────── */
-.bot-tab .creds-section {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.bot-tab .creds-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  background: var(--color-layer-2);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.bot-tab .creds-title {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext);
-}
-
-.bot-tab .creds-body {
-  background: var(--color-surface);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.bot-tab .cred-field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.bot-tab .cred-label {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext);
-}
-
-.bot-tab .cred-input-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.bot-tab .cred-input {
-  width: 100%;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  background: var(--color-layer-2);
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
-  border-radius: var(--radius-sm);
-  padding: 7px 36px 7px 10px;
-  transition: border-color calc(0.12s * var(--motion-scale, 1));
-}
-
-.bot-tab .cred-input:focus {
-  border-color: var(--color-accent);
-}
-
-.bot-tab .cred-eye {
-  position: absolute;
-  right: 8px;
-  color: var(--color-subtext);
-  background: transparent;
-  border: none;
-  display: inline-flex;
-  align-items: center;
-  transition: color calc(0.1s * var(--motion-scale, 1));
-  padding: 0;
-}
-
-.bot-tab .cred-eye:hover { color: var(--color-text); }
-
-/* Input sans bouton œil */
-.bot-tab .cred-field > .cred-input {
-  padding: 7px 10px;
-}
-
-.bot-tab .creds-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
-}
-
-.bot-tab .cred-note {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  color: var(--color-subtext);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ── Accès (whitelist) ───────────────────────────────────────────────────── */
-.bot-tab .access-switch-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.bot-tab .access-switch {
-  background: transparent;
-  border: none;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-}
-
-.bot-tab .access-switch:disabled { opacity: 0.35; }
-
-.bot-tab .access-switch-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.bot-tab .access-note { white-space: normal; }
-
-.bot-tab .access-add-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bot-tab .access-error {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  color: var(--color-danger);
-}
-
-.bot-tab .diag-body {
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.bot-tab .diag-note { white-space: normal; line-height: 1.5; }
-
-.bot-tab .diag-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.bot-tab .cred-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-@media (max-width: 640px) {
-.bot-tab .cred-grid { grid-template-columns: 1fr; }
-}
-
-.bot-tab .cred-divider {
-  height: 1px;
-  background: var(--color-border);
-}
-
-.bot-tab .access-chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
+/* ── Accès : pastilles des utilisateurs autorisés ────────────────────────── */
+.bot-tab .access-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-3); }
 .bot-tab .access-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 4px 3px 9px;
-  background: var(--color-layer-2);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-accent);
+  display: inline-flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
+  background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--radius-full);
+  font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
 }
-
-.bot-tab .access-chip-name {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
+.bot-tab .access-chip-name { font-weight: 600; color: var(--color-text); }
 .bot-tab .access-chip code { color: var(--color-subtext); }
-
 .bot-tab .access-chip--editing { border-color: var(--color-accent); }
-
 .bot-tab .access-chip-input {
-  width: 19ch;
-  padding: 1px 2px;
-  background: transparent;
-  border: none;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-text);
+  width: 19ch; padding: 1px var(--sp-1); background: transparent; border: none;
+  font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
 }
+.bot-tab .access-error { font-size: var(--fs-xs); color: var(--color-danger); }
+.bot-tab .access-add-row { display: flex; align-items: center; gap: var(--sp-4); }
 
-/* ── Panneau de contrôle ─────────────────────────────────────────────────── */
-.bot-tab .control-panel {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.bot-tab .control-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  background: var(--color-layer-2);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.bot-tab .control-title {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext);
-}
-
-.bot-tab .control-badge {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-
-.bot-tab .badge-encoding { color: var(--color-accent); }
-
-.bot-tab .control-empty {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext);
-  padding: 12px 14px 0;
-  margin: 0;
-  line-height: 1.5;
-}
-
-/* Barre de progression */
-.bot-tab .progress-block {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bot-tab .progress-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.bot-tab .progress-filename {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1;
-}
-
-.bot-tab .progress-pos {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext);
-  flex-shrink: 0;
-}
-
-.bot-tab .progress-bar-wrap {
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.bot-tab .progress-bar {
-  height: 100%;
-  background: var(--color-accent-fill);
-  border-radius: 999px;
-  transition: width calc(0.5s * var(--motion-scale, 1)) ease;
-}
-
-.bot-tab .progress-stats {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.bot-tab .prog-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.bot-tab .prog-stat-label {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  color: var(--color-subtext);
-}
-
-.bot-tab .prog-stat-val {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.bot-tab .paused-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  color: var(--color-warning);
-  width: fit-content;
-}
-
-/* Boutons de contrôle */
-.bot-tab .control-btns {
-  display: flex;
-  gap: 8px;
-  padding: 12px 14px;
-  background: var(--color-surface);
-  flex-wrap: wrap;
-}
-
-/* ── Référence commandes ─────────────────────────────────────────────────── */
-.bot-tab .commands-section {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.bot-tab .commands-toggle {
-  width: 100%;
-  justify-content: flex-start;
-  gap: var(--sp-4);
-  padding: var(--sp-4) var(--sp-6);
-  border-radius: 0;
-  background-color: var(--color-layer-2);
-  font-weight: 400;
-  text-align: left;
-}
-
-.bot-tab .commands-toggle-label {
-  font-size: var(--fs-sm);
-  color: var(--color-text);
-}
-
-.bot-tab .commands-body {
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
-  padding: 4px 0;
-}
-
-.bot-tab .cmd-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 5px 14px;
-}
-
-.bot-tab .cmd-row:hover { background: var(--hover-veil); }
-
-.bot-tab .cmd-name {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-accent);
-  flex-shrink: 0;
-  min-width: 80px;
-  font-weight: 600;
-}
-
-.bot-tab .cmd-name-inline {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-accent);
-  font-weight: 600;
-}
-
-.bot-tab .cmd-desc {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext);
-  line-height: 1.5;
-}
-
-.bot-tab .cmd-note {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  color: var(--color-subtext);
-  padding: 6px 14px 8px;
-  border-top: 1px solid var(--color-border);
-  margin-top: 4px;
-  line-height: 1.6;
-  opacity: 0.7;
-}
-
-/* ── Journal ─────────────────────────────────────────────────────────────── */
-.bot-tab .log-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin: 4px 10px 0;
-}
-
-.bot-tab .log-body {
-  background: var(--color-surface);
-  padding: 8px 0;
-  max-height: 180px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
-
-.bot-tab .log-empty {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  color: var(--color-subtext2, var(--color-subtext));
-  padding: 8px 14px;
-}
-
-.bot-tab .log-entry {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 3px 14px;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-}
-
-.bot-tab .log-entry:hover { background: var(--hover-veil); }
-
-.bot-tab .log-time {
-  color: var(--color-subtext2, var(--color-subtext));
-  flex-shrink: 0;
-  font-size: var(--fs-2xs);
-}
-
-.bot-tab .log-msg { color: var(--color-text); user-select: text; }
-
-.bot-tab .log-entry--error   .log-msg { color: var(--color-danger); }
-
-.bot-tab .log-entry--success .log-msg { color: var(--color-success); }
-
-/* ── Bot actions (Stop / Start / Restart) ────────────────────────────────── */
-.bot-tab .bot-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-/* Badge "Arrêté" affiché dans status-label */
-.bot-tab .stopped-badge {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--fs-xs);
-  font-weight: 400;
-  color: var(--color-subtext);
-  margin-left: var(--sp-4);
-  vertical-align: middle;
-}
-
-/* Compteur de reconnexions */
-.bot-tab .reconnect-count {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-mono), monospace;
-  font-size: var(--fs-2xs);
-  color: var(--color-subtext);
-  margin-top: 2px;
-}
-
-/* ── Journal : filtre ─────────────────────────────────────────────────────── */
-.bot-tab .log-filter { display: flex; gap: 6px; margin-bottom: 6px; }
-/* ── Diagnostic : pastilles de résultat ✓/✗ ───────────────────────────────── */
-.bot-tab .test-pill {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 16px; height: 16px; border-radius: 999px;
-  font-size: 10px; font-weight: 700; line-height: 1; flex-shrink: 0;
-}
-.bot-tab .test-pill--ok  { color: var(--color-success); }
-.bot-tab .test-pill--ko  { color: var(--color-danger); }
-
-/* ── Statut : dernier événement + copie d'erreur ──────────────────────────── */
-.bot-tab .status-event { font-size: var(--fs-xs); color: var(--color-subtext); }
-.bot-tab .status-error-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-/* ── Accès : pastille cliquable (test direct) ─────────────────────────────── */
-/* ── Sauvegarde ───────────────────────────────────────────────────────────── */
-.bot-tab .creds-actions { display: flex; gap: 8px; align-items: center; }
-
-/* ── Densité « dense » (fenêtre Discord, WindowBody dense) ───────────────────
-   Retraits internes seulement : aucun contenu, aucune structure, aucun état ne change.
-   Les blocs repliables (commandes, diagnostic, journal) partagent .commands-toggle / .commands-body. */
-.win--dense .bot-tab .status-card { padding: 8px 12px; gap: 10px; }
-.win--dense .bot-tab .status-body { gap: 1px; }
-.win--dense .bot-tab .commands-toggle { padding: 5px 12px; }
-.win--dense .bot-tab .commands-body { padding: 2px 0; }
-.win--dense .bot-tab .cmd-row { padding: 3px 12px; }
-.win--dense .bot-tab .cmd-note { padding: 4px 12px 6px; margin-top: 2px; }
-.win--dense .bot-tab .diag-body { padding: 8px 12px; gap: 8px; }
-.win--dense .bot-tab .log-body { padding: 4px 0; }
-.win--dense .bot-tab .log-entry { padding: 2px 12px; }
-.win--dense .bot-tab .control-header { padding: 5px 12px; }
-.win--dense .bot-tab .control-btns { padding: 8px 12px; }
-.win--dense .bot-tab .progress-block { padding: 8px 12px; gap: 6px; }
-
-/* ── Boutons (<Button> de base) : seulement les ajustements de place ───────── */
-.bot-tab .log-btn { font-weight: 400; color: var(--color-subtext); }
-.bot-tab .log-btn:hover:not(:disabled), .bot-tab .log-btn[aria-pressed="true"] { color: var(--color-text); }
 /* Pastille d'accès : l'ID est un bouton discret (test direct), suivi de deux boutons-icônes. */
 .bot-tab .chip-test { min-height: 0; height: auto; gap: var(--sp-3); padding: 0 var(--sp-2); font: inherit; color: inherit; }
 .bot-tab .chip-test:hover:not(:disabled) code { color: var(--color-text); }
 .bot-tab .chip-btn { min-height: 0; width: var(--ctl-h-sm); height: var(--ctl-h-sm); padding: 0; border-radius: var(--radius-full); color: var(--color-subtext); }
 .bot-tab .chip-btn:hover:not(:disabled) { color: var(--color-text); }
 .bot-tab .chip-btn--remove:hover:not(:disabled) { color: var(--color-danger); }
+
+/* ── Diagnostic ──────────────────────────────────────────────────────────── */
+.bot-tab .diag-body { display: flex; flex-direction: column; gap: var(--sp-5); }
+.bot-tab .cred-note { font-size: var(--fs-xs); color: var(--color-subtext); }
+.bot-tab .diag-note { margin: 0; line-height: 1.5; white-space: normal; }
+.bot-tab .diag-grid { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+/* Pastilles de résultat ✓ / ✗ */
+.bot-tab .test-pill {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: var(--sp-6); height: var(--sp-6); border-radius: var(--radius-full);
+  font-size: var(--fs-2xs); font-weight: 600; line-height: 1;
+}
+.bot-tab .test-pill--ok { color: var(--color-success); }
+.bot-tab .test-pill--ko { color: var(--color-danger); }
+
+/* ── Bloc repliable (hors page à navigation) ─────────────────────────────── */
+.bot-tab .commands-section { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.bot-tab .commands-toggle {
+  width: 100%; justify-content: flex-start; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5);
+  border-radius: 0; background-color: var(--color-layer-2); font-weight: 400; text-align: left;
+}
+.bot-tab .commands-toggle-label { font-size: var(--fs-sm); color: var(--color-text); }
+
+/* ── Commandes Discord ───────────────────────────────────────────────────── */
+.bot-tab .commands-body { display: flex; flex-direction: column; }
+.bot-tab .cmd-row { display: flex; align-items: baseline; gap: var(--sp-5); padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-border); }
+.bot-tab .cmd-row:last-of-type { border-bottom: 0; }
+.bot-tab .cmd-name, .bot-tab .cmd-name-inline { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-accent); }
+.bot-tab .cmd-name { flex-shrink: 0; min-width: 10ch; }
+.bot-tab .cmd-desc { font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
+.bot-tab .cmd-note { margin-top: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.6; }
+
+/* ── Journal ─────────────────────────────────────────────────────────────── */
+.bot-tab .log-filter { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.bot-tab .log-body { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; }
+.bot-tab .log-empty { padding: var(--sp-3) 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
+.bot-tab .log-entry {
+  display: flex; align-items: baseline; gap: var(--sp-5); padding: var(--sp-1) var(--sp-2);
+  font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5;
+}
+.bot-tab .log-entry:hover { background: var(--row-hover); }
+.bot-tab .log-time { flex-shrink: 0; color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
+.bot-tab .log-msg { color: var(--color-text); user-select: text; }
+.bot-tab .log-entry--error .log-msg { color: var(--color-danger); }
+.bot-tab .log-entry--success .log-msg { color: var(--color-success); }
+.bot-tab .log-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-2); }
+.bot-tab .log-btn { font-weight: 400; color: var(--color-subtext); }
+.bot-tab .log-btn:hover:not(:disabled), .bot-tab .log-btn[aria-pressed="true"] { color: var(--color-text); }

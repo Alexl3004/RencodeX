@@ -27,7 +27,7 @@
   }
 </script>
 
-<!-- « Enregistrement » : en bas des deux groupes (chacun est une section de la navigation de la page). -->
+<!-- « Enregistrement » : une fois, en bas de la section Connexion (identifiants et accès sont enregistrés ensemble). -->
 {#snippet saveRow()}
   <SettingRow
     title="Enregistrement"
@@ -98,7 +98,6 @@
       {#if envLog}<Note>Champ vide : le salon vient de <code>RENCODEX_DISCORD_LOG_CHANNEL</code>.</Note>{/if}
     {/snippet}
   </SettingRow>
-  {@render saveRow()}
 </SettingGroup>
 
 <SettingGroup title="Accès" description="Limitez le pilotage du bot à des utilisateurs Discord précis.">
