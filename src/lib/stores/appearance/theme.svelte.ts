@@ -81,26 +81,30 @@ export function readableOnLight(accent: string, bg: string): string {
 
 /**
  * Thèmes intégrés, repris de la communauté tweakcn (fond sombre + couleur principale de chaque thème ; l'app dérive
- * elle-même couches, textes et bordures). Valeurs ajustées pour passer 4,5:1 : le fond de Japan Blues
- * (#262624 → #20201e : texte secondaire à 4,1:1 sur layer-3) et l'accent de Vermillion (#d24730 → #e46b55 : 3,4:1 en
- * texte d'accent). LastChat et damon ont un fond noir pur à l'origine : il passe à un presque-noir (#0a0a0a / #0a0a0d)
- * pour que la couche contenu (plus sombre que le cadre) reste distincte ; l'accent de LastChat (#375758, 2,4:1) passe à
- * #5f8c8d (même teinte, 5,1:1 en texte et 4,7:1 sous le texte posé dessus). Le premier est le thème par défaut.
+ * elle-même couches, textes et bordures), choisis pour couvrir des teintes distinctes. Valeurs ajustées pour passer
+ * 4,5:1 : l'accent de Vermillion (#d24730 → #e46b55 : 3,4:1 en texte d'accent), de VTRON (#2b65ff → #497aff : 4,2:1) et
+ * de Whim (#b300a4 → #cd53c1 : 2,9:1). designbyte et VTRON ont un fond noir pur à l'origine : il passe à un presque-noir
+ * (#0a0a0a) pour que la couche contenu (plus sombre que le cadre) reste distincte. Le premier est le thème par défaut.
  */
 export const DARK_COMBOS: ThemeCombo[] = [
   { id: "minimal-neutral", label: "Minimal Neutral", bg: "#171717", accent: "#e5e5e5", dark: true, light: { bg: "#ffffff", accent: "#171717" } },
   { id: "portfolio",       label: "Portfolio",       bg: "#141412", accent: "#d4bc8b", dark: true, light: { bg: "#f8f7f2", accent: "#746546", fill: "#c1a875" } },
-  { id: "japan-blues",     label: "Japan Blues",     bg: "#20201e", accent: "#b8e6fe", dark: true, light: { bg: "#faf9f5", accent: "#5c6776", fill: "#90a1b9" } },
   { id: "vermillion",      label: "Vermillion",      bg: "#131416", accent: "#e46b55", dark: true, light: { bg: "#f7f8f9", accent: "#b53d29", fill: "#d1462f" } },
-  { id: "lastchat",        label: "LastChat",        bg: "#0a0a0a", accent: "#5f8c8d", dark: true, light: { bg: "#e9e4d8", accent: "#2e2e2e" } },
-  { id: "damon",           label: "damon",           bg: "#0a0a0d", accent: "#c8d9f3", dark: true, light: { bg: "#edf9ff", accent: "#000102" } },
+  { id: "light-green",     label: "Light Green",     bg: "#020617", accent: "#aff33e", dark: true, light: { bg: "#fbfcf8", accent: "#54741e", fill: "#aff33e" } },
+  { id: "designbyte",      label: "designbyte",      bg: "#0a0a0a", accent: "#51f0a8", dark: true, light: { bg: "#fdfdfd", accent: "#287956", fill: "#51f0a8" } },
+  { id: "polaris",         label: "Polaris",         bg: "#020608", accent: "#03a2bc", dark: true, light: { bg: "#f5fafb", accent: "#02677f" } },
+  { id: "vtron",           label: "VTRON",           bg: "#0a0a0a", accent: "#497aff", dark: true, light: { bg: "#fcfcfc", accent: "#2b61f0", fill: "#2e67ff" } },
+  { id: "chalk",           label: "Chalk",           bg: "#141d2b", accent: "#d7dfe5", dark: true, light: { bg: "#f3f7fc", accent: "#101723" } },
+  { id: "whim",            label: "Whim",            bg: "#05020a", accent: "#cd53c1", dark: true, light: { bg: "#fdfaff", accent: "#b300a4" } },
+  { id: "cute-spring",     label: "Cute Spring",     bg: "#2d1b22", accent: "#ff8da1", dark: true, light: { bg: "#fff9fb", accent: "#89626a", fill: "#ffb7c5" } },
 ];
 
 /**
  * Version claire du thème identifié par son couple sombre (fond + accent) : celle du thème intégré s'il correspond,
  * sinon un fond clair neutre et l'accent assombri jusqu'à 4,5:1. Versions claires reprises de tweakcn ; accents de
- * Portfolio (#c1a875), Japan Blues (#90a1b9) et Vermillion (#d24730) assombris pour passer 4,5:1 en texte ; en surface
- * ils gardent leur couleur (Vermillion : #d1462f, un rien plus sombre, pour le texte blanc posé dessus à 4,5:1).
+ * Portfolio (#c1a875), Vermillion (#d24730), Light Green (#aff33e), designbyte (#51f0a8), VTRON (#2e67ff) et Cute Spring
+ * (#ffb7c5) assombris pour passer 4,5:1 en texte ; en surface ils gardent leur couleur (Vermillion : #d1462f, un rien
+ * plus sombre, pour le texte blanc posé dessus à 4,5:1).
  */
 export function lightPairFor(bg: string, accent: string): LightPair {
   const b = bg.toLowerCase();
@@ -130,10 +134,14 @@ export function migrateBuiltinAccent(bg: string | null | undefined, accent: stri
 /**
  * Thèmes intégrés retirés. Audit design D5 : Classic et Crimson passaient mal 4,5:1 en texte d'accent, Violet et Slate
  * étaient trop proches de Default et Midnight. Puis Default, Midnight et Forest, remplacés par les thèmes tweakcn
- * (anciens et nouveaux accents de Midnight / Forest). Une préférence (fond + accent) qui correspond exactement à l'un
- * d'eux retombe sur le thème par défaut ; toute autre couleur reste intacte.
+ * (anciens et nouveaux accents de Midnight / Forest), puis Japan Blues, LastChat et damon, trop proches entre eux. Une
+ * préférence (fond + accent) qui correspond exactement à l'un d'eux retombe sur le thème par défaut ; toute autre
+ * couleur reste intacte.
  */
 const RETIRED_COMBOS: ReadonlyArray<{ bg: string; accent: string }> = [
+  { bg: "#20201e", accent: "#b8e6fe" }, // Japan Blues
+  { bg: "#0a0a0a", accent: "#5f8c8d" }, // LastChat
+  { bg: "#0a0a0d", accent: "#c8d9f3" }, // damon
   { bg: "#1f1f1f", accent: "#a8b4c4" }, // Default
   { bg: "#0f1319", accent: "#668fba" }, // Midnight
   { bg: "#0f1319", accent: "#5b87b5" }, // Midnight (ancien accent)

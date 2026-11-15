@@ -6,7 +6,9 @@ describe("thèmes intégrés (audit design D5)", () => {
   it("thèmes intégrés (audit design D5)", () => {
     // thèmes tweakcn, Minimal Neutral en premier (cible de la réinitialisation)
     {
-      expect(DARK_COMBOS.map((c) => c.id)).toEqual(["minimal-neutral", "portfolio", "japan-blues", "vermillion", "lastchat", "damon"]);
+      expect(DARK_COMBOS.map((c) => c.id)).toEqual([
+        "minimal-neutral", "portfolio", "vermillion", "light-green", "designbyte", "polaris", "vtron", "chalk", "whim", "cute-spring",
+      ]);
       expect(BUILTIN_THEMES.every((t) => t.dark)).toBe(true);
     }
     // reconnaît le couple fond + accent d'un thème retiré, sans tenir compte de la casse
@@ -18,6 +20,10 @@ describe("thèmes intégrés (audit design D5)", () => {
       expect(isRetiredCombo("#0f1319", "#668fba")).toBe(true);
       expect(isRetiredCombo("#0f1319", "#5b87b5")).toBe(true);
       expect(isRetiredCombo("#141915", "#6a9c7d")).toBe(true);
+      // Japan Blues, LastChat et damon (remplacés par des thèmes de teintes plus distinctes)
+      expect(isRetiredCombo("#20201e", "#b8e6fe")).toBe(true);
+      expect(isRetiredCombo("#0a0a0a", "#5f8c8d")).toBe(true);
+      expect(isRetiredCombo("#0a0a0d", "#c8d9f3")).toBe(true);
     }
     // ne touche ni aux thèmes conservés ni aux couleurs choisies à la main
     {

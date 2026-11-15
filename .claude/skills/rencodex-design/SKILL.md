@@ -49,7 +49,7 @@ Les anciens noms (`content`, `panel`, `panel2`) sont des alias : ne pas les util
 
 **Modes et thèmes** : mode Sombre (défaut), Clair ou Système (`theme.mode`, `theme.lightActive`).
 `<html>` porte `data-mode="light|dark"` ; `app.css` y règle les couleurs d'état et l'ombre du mode clair.
-6 thèmes intégrés (Minimal Neutral par défaut, Portfolio, Japan Blues, Vermillion, LastChat, damon) + thèmes
+10 thèmes intégrés (Minimal Neutral par défaut, Portfolio, Vermillion, Light Green, designbyte, Polaris, VTRON, Chalk, Whim, Cute Spring) + thèmes
 personnalisés. Un thème est identifié par son couple SOMBRE (fond + accent) ; sa version claire en est dérivée
 (`lightPairFor`). Un changement doit rester correct sur tous les thèmes, dans les deux modes.
 Pièges du mode clair : voile ou liseré blanc codé en dur (invisible), libellé posé sur une barre d'accent
