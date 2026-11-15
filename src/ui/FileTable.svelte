@@ -24,7 +24,7 @@
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import FileTile from "#components/fileTable/FileTile.svelte";
   import WorkPoster from "#components/WorkPoster.svelte";
-  import { gridBlocks, gridStep, isGridKey } from "#lib/fileTable/gridModel";
+  import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
@@ -830,6 +830,8 @@
   // ── Vue grille (direction Studio) : mêmes items (groupes, repli, filtres, tri) rangés en tuiles ──
   let grid = $derived(queueLayout.value === "grid");
   let blocks = $derived(grid ? gridBlocks(items) : []);
+  /** Rangées de la grille : les petites œuvres (1 ou 2 fichiers) qui se suivent partagent une trame, en blocs côte à côte. */
+  let gridRows = $derived(packGridBlocks(blocks));
   /** Tuiles par rangée, lues sur la première grille affichée (repli : 1). Sert à ↑ / ↓. */
   function gridCols(): number {
     const g = scrollEl?.querySelector<HTMLElement>(".tile-grid");
@@ -1013,11 +1015,24 @@
   canMoveLast={(file) => canMoveFile(file, "last")}
 />
 
-{#snippet groupHeader(item: GroupItem)}
+{#snippet tile(file: AppFile)}
+  <FileTile
+    {file}
+    isCurrentEncoding={file.path === currentEncodingPath}
+    isPending={pendingPaths.has(file.path)}
+    isFocused={focusedPath === file.path}
+    onclick={handleRowClick}
+    ondblclick={handleRowDblClick}
+    oncontextmenu={openCtx}
+  />
+{/snippet}
+
+{#snippet groupHeader(item: GroupItem, compact = false)}
     {@const preset = groupPresetLabel(item.group.files)}
     {@const editable = editableOf(item.group.files).length}
     <!-- En-tête de groupe : collant, jamais sélectionnable, compte dans la virtualisation. -->
-    <div class="grp-wrap" role="none" data-group-header data-group-key={item.group.key}>
+    <!-- Variante compacte (bloc d'œuvre de la grille) : non collante, affiche réduite, préréglage en bouton icône. -->
+    <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}>
       <Button
         variant="ghost"
         class="grp-head"
@@ -1029,13 +1044,22 @@
         {@const title = work ? (item.group.parts[0] ?? item.group.label) : item.group.label}
         {@const rest = work ? item.group.parts.slice(1).filter(Boolean) : []}
         <span class="grp-chevron">{#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}</span>
-        {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} />{/if}
+        {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} size={compact ? "sm" : "md"} />{/if}
         <span class="grp-text">
           <span class="grp-label" title={item.group.label}>{title}</span>
           <span class="grp-meta">{[...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}</span>
         </span>
       </Button>
-      {#if editable > 0 && !encoder.encoding}
+      {#if compact}
+        {#if editable > 0 && !encoder.encoding}
+          <Button variant="ghost" size="sm" class="grp-preset-ico" aria-haspopup="menu"
+            aria-label="Préréglage de l'œuvre : {preset}. Changer"
+            title="Préréglage : {preset} (changer pour les {editable} fichier{editable > 1 ? 's' : ''} modifiable{editable > 1 ? 's' : ''})"
+            onclick={(e) => openPresetMenu(e, item.group.files)}>
+            <SlidersHorizontal class="ico-sm" aria-hidden="true" />
+          </Button>
+        {/if}
+      {:else if editable > 0 && !encoder.encoding}
         <Button variant="ghost" size="sm" class="grp-preset grp-preset--btn" aria-haspopup="menu"
           aria-label="Préréglage de l'œuvre : {preset}. Changer"
           title="Changer le préréglage des {editable} fichier{editable > 1 ? 's' : ''} modifiable{editable > 1 ? 's' : ''} de l'œuvre"
@@ -1433,20 +1457,27 @@
       <!-- Grille de vignettes : mêmes en-têtes de groupe (collants), tuiles en rangées ; pas de virtualisation (seules les
            tuiles visibles chargent leur vignette), pas de réordonnancement par glisser-déposer (disponible en liste). -->
       <div class="file-grid" role="group" aria-label="Fichiers (grille)" data-file-list>
-        {#each blocks as b (b.group?.key ?? "all")}
-          {#if b.group}{@render groupHeader(b.group)}{/if}
-          {#if b.files.length > 0}
-            <div class="tile-grid">
-              {#each b.files as file (file.path)}
-                <FileTile
-                  {file}
-                  isCurrentEncoding={file.path === currentEncodingPath}
-                  isPending={pendingPaths.has(file.path)}
-                  isFocused={focusedPath === file.path}
-                  onclick={handleRowClick}
-                  ondblclick={handleRowDblClick}
-                  oncontextmenu={openCtx}
-                />
+        {#each gridRows as row (row.kind === "single" ? (row.block.group?.key ?? "all") : `pack:${row.blocks[0].group?.key}`)}
+          {#if row.kind === "single"}
+            {@const b = row.block}
+            {#if b.group}{@render groupHeader(b.group)}{/if}
+            {#if b.files.length > 0}
+              <div class="tile-grid">
+                {#each b.files as file (file.path)}{@render tile(file)}{/each}
+              </div>
+            {/if}
+          {:else}
+            <!-- Petites œuvres côte à côte : chaque bloc (en-tête compact + ses cellules) occupe une colonne par fichier. -->
+            <div class="tile-grid tile-grid--packed">
+              {#each row.blocks as b (b.group?.key)}
+                <div class="grp-blk" style:grid-column="span {Math.max(1, b.files.length)}">
+                  {#if b.group}{@render groupHeader(b.group, true)}{/if}
+                  {#if b.files.length > 0}
+                    <div class="grp-blk-cells" style:grid-template-columns="repeat({b.files.length}, minmax(0, 1fr))">
+                      {#each b.files as file (file.path)}{@render tile(file)}{/each}
+                    </div>
+                  {/if}
+                </div>
               {/each}
             </div>
           {/if}
@@ -1603,6 +1634,15 @@
   /* Puce cliquable : même gabarit, voile au survol (la bordure ne bouge pas). */
   .grp-wrap :global(.btn.grp-preset--btn) { min-height: 0; font-weight: 400; color: var(--color-subtext); }
   .grp-wrap :global(.btn.grp-preset--btn:hover) { color: var(--color-text); }
+  /* Bloc d'œuvre de la grille (petites œuvres côte à côte) : en-tête compact au-dessus de ses cellules. Non collant
+     (plusieurs en-têtes côte à côte se chevaucheraient), affiche réduite, préréglage en bouton icône (nom au survol). */
+  .grp-blk { display: flex; flex-direction: column; min-width: 0; }
+  .grp-blk-cells { display: grid; }
+  .grp-wrap.grp-wrap--compact { position: static; height: var(--ctl-h-lg); margin: 0 var(--sp-2); padding-right: var(--sp-1); border-bottom-color: var(--color-border); }
+  .grp-wrap--compact :global(.btn.grp-head) { gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
+  .grp-wrap--compact .grp-meta { font-size: var(--fs-2xs); }
+  .grp-wrap--compact :global(.btn.grp-preset-ico) { flex: none; min-height: 0; color: var(--color-subtext); }
+  .grp-wrap--compact :global(.btn.grp-preset-ico:hover) { color: var(--color-text); }
 
   /* Pendant le réordonnancement d'une ligne (classe posée par RowDragController) : flèche normale, comme l'Explorateur
      (le trait d'insertion montre la destination ; pas de main « grabbing » de page web). */

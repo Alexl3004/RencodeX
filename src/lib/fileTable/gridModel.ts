@@ -32,7 +32,29 @@ export function gridBlocks(items: readonly ListItem[]): GridBlock[] {
   return blocks;
 }
 
-export type GridKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
+/** Taille maximale (fichiers du groupe, repliés compris) d'une œuvre rangée en bloc compact. */
+export const PACK_MAX_FILES = 2;
+
+/** Rangée de la grille : un bloc seul (pleine largeur) ou plusieurs petits blocs qui se partagent la trame. */
+export type GridRow = { kind: "single"; block: GridBlock } | { kind: "packed"; blocks: GridBlock[] };
+
+/**
+ * Mise en page : les petits groupes (≤ `max` fichiers) qui se suivent partagent une même trame, côte à côte, au lieu
+ * d'une ligne entière chacun ; les grands groupes et le bloc sans en-tête restent seuls. L'ordre est conservé.
+ */
+export function packGridBlocks(blocks: readonly GridBlock[], max = PACK_MAX_FILES): GridRow[] {
+  const rows: GridRow[] = [];
+  for (const b of blocks) {
+    const small = b.group !== null && b.group.group.files.length <= max;
+    const last = rows[rows.length - 1];
+    if (!small) rows.push({ kind: "single", block: b });
+    else if (last?.kind === "packed") last.blocks.push(b);
+    else rows.push({ kind: "packed", blocks: [b] });
+  }
+  return rows;
+}
+
+export type GridKey ="ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
 
 export function isGridKey(k: string): k is GridKey {
   return k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown";

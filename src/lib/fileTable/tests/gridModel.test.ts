@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import type { ListItem } from "#lib/fileTable/listItems";
 import type { FileGroup } from "#lib/fileTable/sortFilter";
-import { compactDuration, compactSize, gridBlocks, gridStep, thumbAt, tileMeta } from "#lib/fileTable/gridModel";
+import { compactDuration, compactSize, gridBlocks, gridStep, packGridBlocks, thumbAt, tileMeta } from "#lib/fileTable/gridModel";
 
 const f = (path: string) => ({ path }) as AppFile;
 const g = (key: string, collapsed = false): ListItem =>
@@ -22,6 +22,33 @@ describe("gridBlocks", () => {
     {
       expect(gridBlocks([fi("1"), fi("2")])).toEqual([{ group: null, files: [f("1"), f("2")] }]);
       expect(gridBlocks([])).toEqual([]);
+    }
+  });
+});
+
+describe("packGridBlocks", () => {
+  // groupe de `n` fichiers (taille totale, même replié)
+  const blk = (key: string, n: number, shown = n) => ({
+    group: { type: "group", key: `g:${key}`, group: { key, files: Array.from({ length: n }, (_, i) => f(`${key}${i}`)) } as unknown as FileGroup, collapsed: shown === 0 } as const,
+    files: Array.from({ length: shown }, (_, i) => f(`${key}${i}`)),
+  });
+  const shape = (rows: ReturnType<typeof packGridBlocks>) =>
+    rows.map((r) => (r.kind === "single" ? r.block.group?.key ?? null : r.blocks.map((b) => b.group!.key)));
+
+  it("packGridBlocks", () => {
+    // les petits groupes consécutifs partagent une trame ; les grands restent seuls ; l'ordre est conservé
+    {
+      const rows = packGridBlocks([blk("a", 1), blk("b", 2), blk("c", 13), blk("d", 1), blk("e", 3), blk("f", 1)]);
+      expect(shape(rows)).toEqual([["g:a", "g:b"], "g:c", ["g:d"], "g:e", ["g:f"]]);
+    }
+    // la taille vient du groupe : un grand groupe replié reste seul, un petit replié est rangé
+    {
+      expect(shape(packGridBlocks([blk("a", 9, 0), blk("b", 1, 0), blk("c", 2)]))).toEqual(["g:a", ["g:b", "g:c"]]);
+    }
+    // sans groupement : le bloc sans en-tête reste seul ; seuil réglable
+    {
+      expect(shape(packGridBlocks([{ group: null, files: [f("1")] }]))).toEqual([null]);
+      expect(shape(packGridBlocks([blk("a", 3), blk("b", 3)], 3))).toEqual([["g:a", "g:b"]]);
     }
   });
 });
