@@ -33,43 +33,8 @@
   import { WINDOWS_CONTENT, WINDOW_META, menuOf, splitCrumb, type MenuId, type WindowContentKey, type WindowId } from "#lib/stores/app/windowsModel";
   import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { goToAnchor } from "#lib/searchHighlight";
-  import EncodingPresetsWindow from "#components/windows/EncodingPresetsWindow.svelte";
-  import EncodingAudioWindow from "#components/windows/EncodingAudioWindow.svelte";
-  import EncodingVerifyWindow from "#components/windows/EncodingVerifyWindow.svelte";
-  import RenamingTemplateWindow from "#components/windows/RenamingTemplateWindow.svelte";
-  import RenamingLangtagsWindow from "#components/windows/RenamingLangtagsWindow.svelte";
-  import RenamingFormatTeamWindow from "#components/windows/RenamingFormatTeamWindow.svelte";
-  import EncodingPresetEditorWindow from "#components/windows/EncodingPresetEditorWindow.svelte";
-  import EncodingAutoAssignWindow from "#components/windows/EncodingAutoAssignWindow.svelte";
-  import RenamingExclusionsWindow from "#components/windows/RenamingExclusionsWindow.svelte";
-  import RenamingPreviewWindow from "#components/windows/RenamingPreviewWindow.svelte";
-  import StatsEncodingWindow from "#components/windows/StatsEncodingWindow.svelte";
-  import StatsExtractionWindow from "#components/windows/StatsExtractionWindow.svelte";
-  import StatsHistoryWindow from "#components/windows/StatsHistoryWindow.svelte";
-  import StatsFilesWindow from "#components/windows/StatsFilesWindow.svelte";
-  import SettingsAppearanceWindow from "#components/windows/SettingsAppearanceWindow.svelte";
-  import SettingsNotificationsWindow from "#components/windows/SettingsNotificationsWindow.svelte";
-  import SettingsFfmpegWindow from "#components/windows/SettingsFfmpegWindow.svelte";
-  import SettingsPathsWindow from "#components/windows/SettingsPathsWindow.svelte";
-  import SettingsLibraryWindow from "#components/windows/SettingsLibraryWindow.svelte";
-  import SettingsDetectionWindow from "#components/windows/SettingsDetectionWindow.svelte";
-  import SettingsOpenSubtitlesWindow from "#components/windows/SettingsOpenSubtitlesWindow.svelte";
-  import SettingsShortcutsWindow from "#components/windows/SettingsShortcutsWindow.svelte";
-  import SettingsDiscordWindow from "#components/windows/SettingsDiscordWindow.svelte";
-  import SettingsBackupsWindow from "#components/windows/SettingsBackupsWindow.svelte";
-  import HelpAboutWindow from "#components/windows/HelpAboutWindow.svelte";
-  import HelpChangelogWindow from "#components/windows/HelpChangelogWindow.svelte";
-  import LogConsole from "#components/Log/LogConsole.svelte";
-
-  /** Composant de chaque clé de `WINDOWS_CONTENT` (« tour » : recouvrement, jamais monté ici). */
-  const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any>> = {
-    EncodingPresetsWindow, EncodingPresetEditorWindow, EncodingAutoAssignWindow, EncodingAudioWindow, EncodingVerifyWindow,
-    RenamingTemplateWindow, RenamingLangtagsWindow, RenamingFormatTeamWindow, RenamingExclusionsWindow, RenamingPreviewWindow,
-    StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
-    SettingsAppearanceWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsPathsWindow, SettingsLibraryWindow,
-    SettingsDetectionWindow, SettingsOpenSubtitlesWindow, SettingsShortcutsWindow, SettingsDiscordWindow, SettingsBackupsWindow,
-    HelpAboutWindow, HelpChangelogWindow, LogConsole,
-  };
+  import { spaceOf } from "#lib/stores/app/spacesModel";
+  import { COMPONENTS } from "#components/windows/windowComponents";
 
   /** Icône par menu d'origine de la section ; Logs n'a pas de menu. */
   const MENU_ICONS: Record<MenuId, Component<any>> = {
@@ -100,7 +65,7 @@
 
   /**
    * Placement de Logs, calculé ici (pas par <Modal>) pour ne dépendre d'aucune mesure du DOM de la fenêtre : ancrée au bouton
-   * « Logs » de la barre d'état, bord gauche aligné sur le sien, bord bas à GAP px au-dessus de lui (panneau qui sort de la
+   * « Logs » qui l'a ouverte : barre de rendu → bord DROIT aligné sur le sien (elle s'ouvre vers la gauche), bord bas à GAP px au-dessus ; rail → collée à droite du rail (panneau qui sort de la
    * barre). La hauteur est plafonnée à la place disponible entre la barre de titre et le bouton : la fenêtre ne dépasse
    * donc jamais l'écran. Bouton introuvable (barre masquée) : centrée, juste sous la barre de titre.
    */
@@ -113,15 +78,27 @@
         height: Math.max(0, Math.min(wantedHeight, usableHeight() - top - GAP)),
       };
     }
+    // Ouverte depuis le RAIL (bouton Logs à gauche) : collée à droite du rail, bord bas aligné sur le bouton.
+    const rail = document.activeElement?.closest?.<HTMLElement>('[data-tour="rail-logs"]') ?? null;
+    if (rail) {
+      const rr = rail.getBoundingClientRect();
+      const height = Math.max(0, Math.min(wantedHeight, rr.bottom - top));
+      return { pos: { x: Math.round(rr.right + GAP), y: Math.round(rr.bottom - height) }, height };
+    }
+    // Ouverte depuis la barre de rendu (bouton à droite) : la console s'ouvre vers la GAUCHE, bord droit collé à celui
+    // du bouton, bord bas juste au-dessus de lui.
     const r = btn.getBoundingClientRect();
     const height = Math.max(0, Math.min(wantedHeight, r.top - GAP - top));
     return {
-      pos: { x: Math.max(12, Math.min(Math.round(r.left), window.innerWidth - width - 12)), y: Math.round(r.top - GAP - height) },
+      pos: { x: Math.max(12, Math.min(Math.round(r.right - width), window.innerWidth - width - 12)), y: Math.round(r.top - GAP - height) },
       height,
     };
   }
 
   const cur = $derived(windows.current);
+  // Fenêtre flottante affichée : la console Logs (ouverte par-dessus l'Accueil OU un espace, voir windows.logsOpen), sinon
+  // une fenêtre courante hors espace.
+  const shownId = $derived<WindowId | null>(windows.logsOpen ? "logs" : cur && !spaceOf(cur.id) ? cur.id : null);
 
   let hostEl = $state<HTMLElement | null>(null);
   /** Vrai pendant un redimensionnement à la main : le plafond CSS est levé (c'est `draggable` qui borne). */
@@ -162,8 +139,10 @@
   });
 </script>
 
-{#if cur}
-  {@const id = cur.id}
+<!-- Direction Studio : seule la console Logs reste une fenêtre flottante ; les autres sections s'affichent EN PLACE dans
+     leur espace de travail (SpaceView). -->
+{#if shownId}
+  {@const id = shownId}
   {@const meta = WINDOW_META[id]}
   {@const key = WINDOWS_CONTENT[id]}
   {@const Content = key === "tour" ? null : COMPONENTS[key]}

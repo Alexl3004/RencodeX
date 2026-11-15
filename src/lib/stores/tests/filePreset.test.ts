@@ -29,52 +29,59 @@ describe("overlayPreset — métadonnées de sortie", () => {
 
 
 describe("overlayPreset", () => {
-  it("sans préréglage : renvoie les réglages globaux inchangés", () => {
-    expect(overlayPreset(base, null)).toBe(base);
-    expect(overlayPreset(base, undefined)).toBe(base);
-  });
-
-  it("le préréglage remplace les réglages vidéo et audio", () => {
-    const r = overlayPreset(base, archive);
-    expect(r).toMatchObject({
-      crf: 20, preset: "p7", videoMode: "encode", audioBitrate: 320,
-      spatialAq: true, temporalAq: true, aqStrength: 10, multipass: "fullres",
-    });
-    expect(r.audioCodecRules).toEqual(archive.audioCodecRules);
-  });
-
-  it("champs optionnels absents : conserve le conteneur et la piste par défaut globaux", () => {
-    const r = overlayPreset({ ...base, container: "mp4", defaultSubLang: "eng" }, archive);
-    expect(r.container).toBe("mp4");
-    expect(r.defaultSubLang).toBe("eng");
-    expect(r.defaultAudioRules).toBe(base.defaultAudioRules);
-  });
-
-  it("champs optionnels présents : le préréglage gagne", () => {
-    const r = overlayPreset(base, { ...archive, container: "mp4", defaultSubLang: "__none__" });
-    expect(r.container).toBe("mp4");
-    expect(r.defaultSubLang).toBe("__none__");
-  });
-
-  it("ne modifie ni les réglages globaux ni le préréglage (copies)", () => {
-    const before = JSON.stringify(base);
-    const r = overlayPreset(base, archive);
-    r.audioCodecRules.extra = { action: "copy", targetCodec: "aac" };
-    expect(JSON.stringify(base)).toBe(before);
-    expect(archive.audioCodecRules.extra).toBeUndefined();
+  it("overlayPreset", () => {
+    // sans préréglage : renvoie les réglages globaux inchangés
+    {
+      expect(overlayPreset(base, null)).toBe(base);
+      expect(overlayPreset(base, undefined)).toBe(base);
+    }
+    // le préréglage remplace les réglages vidéo et audio
+    {
+      const r = overlayPreset(base, archive);
+      expect(r).toMatchObject({
+        crf: 20, preset: "p7", videoMode: "encode", audioBitrate: 320,
+        spatialAq: true, temporalAq: true, aqStrength: 10, multipass: "fullres",
+      });
+      expect(r.audioCodecRules).toEqual(archive.audioCodecRules);
+    }
+    // champs optionnels absents : conserve le conteneur et la piste par défaut globaux
+    {
+      const r = overlayPreset({ ...base, container: "mp4", defaultSubLang: "eng" }, archive);
+      expect(r.container).toBe("mp4");
+      expect(r.defaultSubLang).toBe("eng");
+      expect(r.defaultAudioRules).toBe(base.defaultAudioRules);
+    }
+    // champs optionnels présents : le préréglage gagne
+    {
+      const r = overlayPreset(base, { ...archive, container: "mp4", defaultSubLang: "__none__" });
+      expect(r.container).toBe("mp4");
+      expect(r.defaultSubLang).toBe("__none__");
+    }
+    // ne modifie ni les réglages globaux ni le préréglage (copies)
+    {
+      const before = JSON.stringify(base);
+      const r = overlayPreset(base, archive);
+      r.audioCodecRules.extra = { action: "copy", targetCodec: "aac" };
+      expect(JSON.stringify(base)).toBe(before);
+      expect(archive.audioCodecRules.extra).toBeUndefined();
+    }
   });
 
 });
 
 describe("resolveFilePreset", () => {
   const list = [archive];
-  it("id vide : réglages globaux", () => {
-    expect(resolveFilePreset(null, list)).toEqual({ kind: "global" });
-    expect(resolveFilePreset(undefined, list)).toEqual({ kind: "global" });
-    expect(resolveFilePreset("", list)).toEqual({ kind: "global" });
-  });
-  it("id inconnu (supprimé) : état « missing »", () => {
-    expect(resolveFilePreset("disparu", list)).toEqual({ kind: "missing", id: "disparu" });
+  it("resolveFilePreset", () => {
+    // id vide : réglages globaux
+    {
+      expect(resolveFilePreset(null, list)).toEqual({ kind: "global" });
+      expect(resolveFilePreset(undefined, list)).toEqual({ kind: "global" });
+      expect(resolveFilePreset("", list)).toEqual({ kind: "global" });
+    }
+    // id inconnu (supprimé) : état « missing »
+    {
+      expect(resolveFilePreset("disparu", list)).toEqual({ kind: "missing", id: "disparu" });
+    }
   });
 });
 

@@ -23,6 +23,8 @@ export const DETECTION_CONFIDENCE_LABELS: Record<RemoteConfidence, string> = {
 };
 
 export const DETECTION_DISABLED_TEXT = "Détection distante désactivée";
+/** Détection automatique coupée, mais une fiche obtenue plus tôt (ou à la demande) reste associée au fichier. */
+export const DETECTION_DISABLED_KEPT_TEXT = "Détection automatique désactivée · fiche déjà associée";
 export const DETECTION_UNREACHABLE_TEXT = "Détection distante indisponible";
 export const DETECTION_OVERRIDE_TEXT = "Type forcé manuellement";
 /** Le nombre de correspondances n'est pas transmis par le Rust : libellé volontairement sans chiffre. */

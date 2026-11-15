@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup, Switch } from "#components/base";
+  import { Button, Field, Note, SettingGroup, Switch, SearchField } from "#components/base";
   import { listAnimate } from "#lib/actions/listAnimate";
   export type SourceDef = { label: string; aliases: string[] };
   export type Builtin = { label: string; aliases: string[]; year_hint: boolean };
@@ -15,7 +15,8 @@
   // Sources vidéo : table intégrée (alias + activation) et sources perso.
   // Squelette calqué sur ExclusionList (filtre, chips, erreurs, busy).
   import { invoke } from "@tauri-apps/api/core";
-  import { Search, X } from "@lucide/svelte";
+  import { X } from "@lucide/svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
 
   // État partagé avec GroupsTab (chargé par get_sources, badge de l'onglet).
   let { data = $bindable() }: { data: Sources } = $props();
@@ -65,14 +66,23 @@
     if (await run("set_source_aliases", { label, aliases: next })) aliasDraft[label] = "";
   }
 
-  const removeAlias = (label: string, alias: string, custom?: SourceDef) =>
-    run("set_source_aliases", {
-      label,
-      aliases: userAliases(label, custom).filter((a) => a !== alias),
-    });
+  async function removeAlias(label: string, alias: string, custom?: SourceDef) {
+    const before = [...userAliases(label, custom)];
+    if (await run("set_source_aliases", { label, aliases: before.filter((a) => a !== alias) }))
+      showUndo(`Alias « ${alias} » retiré de ${label}`, () => void run("set_source_aliases", { label, aliases: before }));
+  }
+  async function removeSource(c: SourceDef) {
+    const aliases = [...c.aliases];
+    if (await run("remove_custom_source", { label: c.label }))
+      showUndo(`Source « ${c.label} » supprimée`, () => void run("add_custom_source", { label: c.label, aliases }));
+  }
 </script>
 
-<!-- Fragment de groupes : à poser dans un <SettingPage>. -->
+<!-- Filtre en tête (il agit sur les deux listes), puis deux colonnes : ajout et sources personnalisées à gauche, sources
+     intégrées à droite. Chaque liste défile dans son cadre si elle dépasse. -->
+<div class="sl">
+<SearchField mono hotkey class="sl-search" placeholder="Filtrer les sources…" label="Filtrer les sources" bind:value={filter} />
+<div class="sl-col">
 <SettingGroup
   title="Nouvelle source"
   description="Plusieurs graphies en entrée, un seul libellé en sortie. « WEB-HR » reconnaît aussi WEB.HR, WEB HR et WEBHR."
@@ -105,23 +115,18 @@
   </div>
 </SettingGroup>
 
-<div class="search-wrap">
-  <Search class="ico-sm search-icon" />
-  <Field mono class="w-full" type="search" data-search-field placeholder="Filtrer les sources…" aria-label="Filtrer les sources" bind:value={filter} />
-</div>
-
 {#if data.custom.length}
-  <SettingGroup title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
-    <div class="items items--scroll items--custom" use:listAnimate>
+  <SettingGroup fill title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
+    <div class="items" use:listAnimate>
       {#each data.custom.filter((c) => match(c.label, c.aliases)) as c (c.label)}
         <div class="item">
           <div class="item-head">
             <strong class="item-label font-mono">{c.label}</strong>
-            <Button variant="secondary" size="sm" onclick={() => run("remove_custom_source", { label: c.label })} disabled={busy}>Supprimer</Button>
+            <Button variant="secondary" size="sm" class="btn-del" onclick={() => removeSource(c)} disabled={busy}>Supprimer</Button>
           </div>
           <div class="chips">
             {#each c.aliases as a (a)}
-              <span class="chip chip--custom font-mono">{a}<button type="button" class="chip-remove" aria-label="Retirer {a}" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></button></span>
+              <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></Button></span>
             {/each}
           </div>
           <Field
@@ -139,12 +144,14 @@
     </div>
   </SettingGroup>
 {/if}
-
+</div>
+<div class="sl-col">
 <SettingGroup
+  fill
   title="Sources intégrées"
   description="{data.builtin.filter(enabled).length}/{data.builtin.length} actives. Désactivée, une source n'est plus reconnue dans les noms."
 >
-  <div class="items items--scroll">
+  <div class="items">
     {#each data.builtin.filter((b) => match(b.label, b.aliases)) as b (b.label)}
       {@const on = enabled(b)}
       <div class="item" class:item--off={!on}>
@@ -160,7 +167,7 @@
         <div class="chips">
           {#each b.aliases as a (a)}<span class="chip font-mono">{a}</span>{/each}
           {#each userAliases(b.label) as a (a)}
-            <span class="chip chip--custom font-mono">{a}<button type="button" class="chip-remove" aria-label="Retirer {a}" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></button></span>
+            <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></Button></span>
           {/each}
         </div>
         <Field
@@ -177,27 +184,20 @@
     {/each}
   </div>
 </SettingGroup>
+</div>
+</div>
 
 <style>
+  .sl { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-5) var(--sp-7); }
+  .sl > :global(.sl-search) { grid-column: 1 / -1; }
+  .sl-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); }
+  @container win (max-width: 1000px) { .sl { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; } }
   .add { display: flex; flex-direction: column; gap: var(--sp-4); }
   .row { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
-  .search-wrap { position: relative; }
-  .search-wrap :global(.ctl-input) { padding-left: 30px; }
-  :global(.search-icon) {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--color-subtext2);
-    pointer-events: none;
-  }
 
   /* ── Lignes ────────────────────────────────────────────────────────────── */
   .items { display: flex; flex-direction: column; }
-  /* Listes bornées (comme .builtin-box d'ExclusionList) : la fenêtre ne grandit plus avec le nombre de sources.
-     --win-rows-max : 420 px par défaut ; WindowBody dense le réduit. Les sources perso ont la moitié de la place. */
-  .items--scroll { max-height: var(--win-rows-max, 420px); overflow-y: auto; }
-  .items--custom { max-height: calc(var(--win-rows-max, 420px) * 0.5); }
+  /* Listes pleine hauteur (comme .builtin-box d'ExclusionList) : la section défile en place. */
   .item {
     display: flex;
     flex-direction: column;
@@ -217,26 +217,12 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-3);
-    padding: 2px 10px;
+    padding: var(--sp-1) var(--sp-4);
     border-radius: var(--r-ctl);
     border: 1px solid var(--color-border2);
     background: var(--color-field);
     color: var(--color-subtext);
     font-size: var(--fs-xs);
   }
-  .chip--custom { padding: 2px 4px 2px 10px; color: var(--color-text); background: var(--color-muted); }
-  .chip-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border-radius: var(--r-ctl);
-    border: none;
-    background: transparent;
-    color: var(--color-subtext);
-  }
-  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: var(--hover-veil); }
-  .chip-remove:disabled { opacity: 0.4; cursor: default; }
+  .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
 </style>

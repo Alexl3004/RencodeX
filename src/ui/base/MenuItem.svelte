@@ -90,7 +90,8 @@
 </button>
 
 <style>
-  /* Entrée « Windows 11 » : le menu a 4 px de marge, l'entrée a des coins --r-ctl et un voile uniforme au survol. */
+  /* Entrée « Windows 11 » : le menu a 4 px de marge, l'entrée a des coins --radius-sm (comme les options de <Select>)
+     et un voile uniforme au survol. */
   .menu-item {
     display: flex;
     align-items: center;
@@ -102,7 +103,7 @@
     font-size: var(--fs-sm);
     background: transparent;
     border: none;
-    border-radius: var(--r-ctl);
+    border-radius: var(--radius-sm);
     color: var(--color-text);
     text-align: left;
     outline: none;
@@ -143,7 +144,13 @@
   .menu-item--danger { color: var(--color-danger); }
 
   /* Colonne de tête de 14 px : coche (ou espace réservé) ; l'icône de l'entrée a la même largeur (w-3.5). */
-  .menu-item-check { display: inline-flex; align-items: center; width: 14px; height: 14px; flex-shrink: 0; }
+  .menu-item-check { display: inline-flex; align-items: center; width: 14px; height: 14px; flex-shrink: 0; color: var(--color-accent); }
+  .menu-item:disabled .menu-item-check { color: inherit; }
+  /* Icône d'entrée : un cran sous le libellé, elle reprend la couleur du texte au survol. */
+  .menu-item > :global(svg:not(.menu-item-chevron)) { color: var(--color-subtext); }
+  .menu-item:hover:not(:disabled) > :global(svg:not(.menu-item-chevron)),
+  .menu-item:focus:not(:disabled) > :global(svg:not(.menu-item-chevron)) { color: inherit; }
+  .menu-item--danger > :global(svg:not(.menu-item-chevron)) { color: inherit; }
   .menu-item > :global(svg) { flex-shrink: 0; }
 
   .menu-item-value {
@@ -154,18 +161,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--fs-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--color-subtext);
   }
   .menu-item-hint {
     margin-left: auto;
     padding-left: 16px;
     font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
+    font-size: var(--fs-2xs);
+    letter-spacing: 0.02em;
+    color: var(--color-subtext2);
     white-space: nowrap;
   }
   /* Chevron : poussé à droite s'il est seul, collé à la valeur / au raccourci sinon. */
-  .menu-item > :global(.menu-item-chevron) { margin-left: auto; color: var(--color-subtext); }
+  .menu-item > :global(.menu-item-chevron) { margin-left: auto; color: var(--color-subtext2); }
   .menu-item-value + :global(.menu-item-chevron),
   .menu-item-hint + :global(.menu-item-chevron) { margin-left: 0; }
 </style>

@@ -28,18 +28,21 @@ describe("tri « Type de média » : ordre de PROFILE_LABELS, pas l'alphabet", (
     mk("serie", { content_kind_override: "series", animation_override: false }),
   ];
 
-  it("l'ordre de profil correspond à celui des libellés", () => {
-    expect(PROFILE_KEYS.map((k) => PROFILE_LABELS[k])).toEqual(
-      ["Film", "Série", "Animé", "Film d'animation", "Série d'animation"],
-    );
-  });
-
-  it("asc : Film, Série, Animé, Film d'animation, Série d'animation (Animé après Film)", () => {
-    expect(names(run(files, { key: "mediaKind", dir: "asc" }))).toEqual(["film", "serie", "anime", "filmAnim", "serieAnim"]);
-  });
-
-  it("desc : ordre inverse", () => {
-    expect(names(run(files, { key: "mediaKind", dir: "desc" }))).toEqual(["serieAnim", "filmAnim", "anime", "serie", "film"]);
+  it("tri « Type de média » : ordre de PROFILE_LABELS, pas l'alphabet", () => {
+    // l'ordre de profil correspond à celui des libellés
+    {
+      expect(PROFILE_KEYS.map((k) => PROFILE_LABELS[k])).toEqual(
+        ["Film", "Série", "Animé", "Film d'animation", "Série d'animation"],
+      );
+    }
+    // asc : Film, Série, Animé, Film d'animation, Série d'animation (Animé après Film)
+    {
+      expect(names(run(files, { key: "mediaKind", dir: "asc" }))).toEqual(["film", "serie", "anime", "filmAnim", "serieAnim"]);
+    }
+    // desc : ordre inverse
+    {
+      expect(names(run(files, { key: "mediaKind", dir: "desc" }))).toEqual(["serieAnim", "filmAnim", "anime", "serie", "film"]);
+    }
   });
 });
 
@@ -48,56 +51,63 @@ describe("tri « Codec » : alphabétique insensible à la casse, inconnus en fi
     file({ output_name: name, streams: codec ? [video(codec)] : [] });
   const files = [mk("b", "h264"), mk("none"), mk("a", "av1"), mk("c", "HEVC"), mk("d", "vp9")];
 
-  it("asc", () => {
-    expect(names(run(files, { key: "codec", dir: "asc" }))).toEqual(["a", "b", "c", "d", "none"]);
-  });
-  it("desc : l'inconnu reste en fin de liste", () => {
-    expect(names(run(files, { key: "codec", dir: "desc" }))).toEqual(["d", "c", "b", "a", "none"]);
+  it("tri « Codec » : alphabétique insensible à la casse, inconnus en fin", () => {
+    // asc
+    {
+      expect(names(run(files, { key: "codec", dir: "asc" }))).toEqual(["a", "b", "c", "d", "none"]);
+    }
+    // desc : l'inconnu reste en fin de liste
+    {
+      expect(names(run(files, { key: "codec", dir: "desc" }))).toEqual(["d", "c", "b", "a", "none"]);
+    }
   });
 });
 
 describe("tris conservés", () => {
-  it("nom", () => {
-    const fs = [file({ output_name: "b" }), file({ output_name: "a" }), file({ output_name: "c" })];
-    expect(names(run(fs, { key: "name", dir: "asc" }))).toEqual(["a", "b", "c"]);
-    expect(names(run(fs, { key: "name", dir: "desc" }))).toEqual(["c", "b", "a"]);
-  });
-
-  it("taille", () => {
-    const fs = [file({ output_name: "x", size_mb: 30 }), file({ output_name: "y", size_mb: 10 }), file({ output_name: "z", size_mb: 20 })];
-    expect(names(run(fs, { key: "size", dir: "asc" }))).toEqual(["y", "z", "x"]);
-  });
-
-  it("statut (ordre métier) et file d'attente", () => {
-    const done = file({ output_name: "done", status: "done" });
-    const enc = file({ output_name: "enc", status: "encoding" });
-    const ready = file({ output_name: "ready", status: "ready" });
-    const pend = file({ output_name: "pend", status: "ready" });
-    const out = run([done, ready, enc, pend], { key: "status", dir: "asc" }, new Set([pend.path]));
-    expect(names(out)).toEqual(["enc", "pend", "ready", "done"]);
-  });
-
-  it("audio / sous-titres : par nombre de pistes", () => {
-    const fs = [
-      file({ output_name: "two", audio_langs: ["fra", "eng"], sub_langs: [] }),
-      file({ output_name: "zero" }),
-      file({ output_name: "one", audio_langs: ["fra"], sub_langs: ["fra", "eng", "jpn"] }),
-    ];
-    expect(names(run(fs, { key: "audio", dir: "asc" }))).toEqual(["zero", "one", "two"]);
-    expect(names(run(fs, { key: "subs", dir: "desc" }))).toEqual(["one", "two", "zero"]);
-  });
-
-  it("sans clé : liste inchangée (même référence) ; ne mute jamais l'entrée", () => {
-    const fs = [file({ output_name: "b" }), file({ output_name: "a" })];
-    const copy = [...fs];
-    expect(sortFiles(fs, { key: null, dir: "asc" }, new Set())).toBe(fs);
-    sortFiles(fs, { key: "name", dir: "asc" }, new Set());
-    expect(fs).toEqual(copy);
-  });
-
-  it("égalités : ordre d'origine conservé (tri stable)", () => {
-    const fs = [file({ output_name: "p", size_mb: 5 }), file({ output_name: "q", size_mb: 5 }), file({ output_name: "r", size_mb: 5 })];
-    expect(names(run(fs, { key: "size", dir: "desc" }))).toEqual(["p", "q", "r"]);
+  it("tris conservés", () => {
+    // nom
+    {
+      const fs = [file({ output_name: "b" }), file({ output_name: "a" }), file({ output_name: "c" })];
+      expect(names(run(fs, { key: "name", dir: "asc" }))).toEqual(["a", "b", "c"]);
+      expect(names(run(fs, { key: "name", dir: "desc" }))).toEqual(["c", "b", "a"]);
+    }
+    // taille
+    {
+      const fs = [file({ output_name: "x", size_mb: 30 }), file({ output_name: "y", size_mb: 10 }), file({ output_name: "z", size_mb: 20 })];
+      expect(names(run(fs, { key: "size", dir: "asc" }))).toEqual(["y", "z", "x"]);
+    }
+    // statut (ordre métier) et file d'attente
+    {
+      const done = file({ output_name: "done", status: "done" });
+      const enc = file({ output_name: "enc", status: "encoding" });
+      const ready = file({ output_name: "ready", status: "ready" });
+      const pend = file({ output_name: "pend", status: "ready" });
+      const out = run([done, ready, enc, pend], { key: "status", dir: "asc" }, new Set([pend.path]));
+      expect(names(out)).toEqual(["enc", "pend", "ready", "done"]);
+    }
+    // audio / sous-titres : par nombre de pistes
+    {
+      const fs = [
+        file({ output_name: "two", audio_langs: ["fra", "eng"], sub_langs: [] }),
+        file({ output_name: "zero" }),
+        file({ output_name: "one", audio_langs: ["fra"], sub_langs: ["fra", "eng", "jpn"] }),
+      ];
+      expect(names(run(fs, { key: "audio", dir: "asc" }))).toEqual(["zero", "one", "two"]);
+      expect(names(run(fs, { key: "subs", dir: "desc" }))).toEqual(["one", "two", "zero"]);
+    }
+    // sans clé : liste inchangée (même référence) ; ne mute jamais l'entrée
+    {
+      const fs = [file({ output_name: "b" }), file({ output_name: "a" })];
+      const copy = [...fs];
+      expect(sortFiles(fs, { key: null, dir: "asc" }, new Set())).toBe(fs);
+      sortFiles(fs, { key: "name", dir: "asc" }, new Set());
+      expect(fs).toEqual(copy);
+    }
+    // égalités : ordre d'origine conservé (tri stable)
+    {
+      const fs = [file({ output_name: "p", size_mb: 5 }), file({ output_name: "q", size_mb: 5 }), file({ output_name: "r", size_mb: 5 })];
+      expect(names(run(fs, { key: "size", dir: "desc" }))).toEqual(["p", "q", "r"]);
+    }
   });
 });
 
@@ -124,19 +134,22 @@ describe("tri « Durée »", () => {
 });
 
 describe("compatibilité : anciennes préférences de colonnes", () => {
-  it("sanitizeTablePrefs ignore colWidths / clés de tri disparues", async () => {
-    const { sanitizeTablePrefs } = await import("#lib/fileTable/tablePrefs");
-    expect(sanitizeTablePrefs({ colWidths: { name: 40 }, sort: { key: "bitrate", dir: "desc" } }).sort)
-      .toEqual({ key: null, dir: "asc" });
-    expect(sanitizeTablePrefs({ sort: { key: "size", dir: "desc" } }).sort).toEqual({ key: "size", dir: "desc" });
-  });
-
-  it("purgeLegacyColumnsPrefs supprime la clé v2 et tolère un stockage absent ou défaillant", async () => {
-    const { purgeLegacyColumnsPrefs } = await import("#lib/fileTable/tablePrefs");
-    const removed: string[] = [];
-    purgeLegacyColumnsPrefs({ removeItem: (k: string) => { removed.push(k); } });
-    expect(removed).toEqual(["rencodex.fileTable.v2"]);
-    expect(() => purgeLegacyColumnsPrefs(null)).not.toThrow();
-    expect(() => purgeLegacyColumnsPrefs({ removeItem: () => { throw new Error("x"); } })).not.toThrow();
+  it("compatibilité : anciennes préférences de colonnes", async () => {
+    // sanitizeTablePrefs ignore colWidths / clés de tri disparues
+    {
+      const { sanitizeTablePrefs } = await import("#lib/fileTable/tablePrefs");
+      expect(sanitizeTablePrefs({ colWidths: { name: 40 }, sort: { key: "bitrate", dir: "desc" } }).sort)
+        .toEqual({ key: null, dir: "asc" });
+      expect(sanitizeTablePrefs({ sort: { key: "size", dir: "desc" } }).sort).toEqual({ key: "size", dir: "desc" });
+    }
+    // purgeLegacyColumnsPrefs supprime la clé v2 et tolère un stockage absent ou défaillant
+    {
+      const { purgeLegacyColumnsPrefs } = await import("#lib/fileTable/tablePrefs");
+      const removed: string[] = [];
+      purgeLegacyColumnsPrefs({ removeItem: (k: string) => { removed.push(k); } });
+      expect(removed).toEqual(["rencodex.fileTable.v2"]);
+      expect(() => purgeLegacyColumnsPrefs(null)).not.toThrow();
+      expect(() => purgeLegacyColumnsPrefs({ removeItem: () => { throw new Error("x"); } })).not.toThrow();
+    }
   });
 });

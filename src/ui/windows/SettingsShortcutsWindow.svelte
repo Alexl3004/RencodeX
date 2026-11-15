@@ -4,6 +4,6 @@
   import ShortcutsTab from "#components/setting/ShortcutsTab.svelte";
 </script>
 
-<WindowBody>
+<WindowBody dense fit>
   <ShortcutsTab />
 </WindowBody>

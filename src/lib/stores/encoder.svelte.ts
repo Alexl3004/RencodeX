@@ -195,6 +195,9 @@ function createEncoder() {
       tagSeparator:    prefs.tagSeparator,
       providerCase:    prefs.providerCase,
       keepJapaneseVer: prefs.keepJapaneseVer,
+      stripAccents:    prefs.stripAccents,
+      bitDepthFormat:  prefs.bitDepthFormat,
+      audioCodecStyle: prefs.audioCodecStyle,
       videoMode:       fileVideoMode,
       videoCodec:      fileSettings.videoCodec,
       episodeFormat:   prefs.episodeFormat,
@@ -293,6 +296,18 @@ function createEncoder() {
   }
   function setKeepJapaneseVer(v: boolean) {
     prefs.setKeepJapaneseVer(v);
+    filesStore.refreshOutputNames();
+  }
+  function setStripAccents(v: boolean) {
+    prefs.setStripAccents(v);
+    filesStore.refreshOutputNames();
+  }
+  function setBitDepthFormat(v: import("./types").BitDepthFormat) {
+    prefs.setBitDepthFormat(v);
+    filesStore.refreshOutputNames();
+  }
+  function setAudioCodecStyle(v: import("./types").AudioCodecStyle) {
+    prefs.setAudioCodecStyle(v);
     filesStore.refreshOutputNames();
   }
   function setNamingTemplate(kind: MediaKind, tpl: string) {
@@ -502,6 +517,8 @@ function createEncoder() {
     clearFileLangSel:          recorded("Sélection de pistes", filesStore.clearFileLangSel),
     setAudioOverride:          recorded("Langue de piste", filesStore.setAudioOverride),
     setSubOverride:            recorded("Langue de piste", filesStore.setSubOverride),
+    setRegionOverride:         recorded("Région de piste", filesStore.setRegionOverride),
+    clearRegionOverride:       recorded("Région de piste", filesStore.clearRegionOverride),
     setFileTrackEdits:         recorded("Modification de pistes", filesStore.setFileTrackEdits),
     clearFileTrackEdits:       recorded("Réinitialisation des pistes", filesStore.clearFileTrackEdits),
     setFileChapters:           recorded("Modification des chapitres", filesStore.setFileChapters),
@@ -525,6 +542,8 @@ function createEncoder() {
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
+    /** « Rendre aux règles » : préréglages choisis à la main → attribution automatique. Retourne le nombre de fichiers. */
+    releaseFilePresets:        (paths: string[]) => filesStore.releaseFilePresets(paths),
     // Dossier de sortie par fichier (onglet Configuration)
     canSetFileOutputDir:       filesStore.canSetFileOutputDir,
     setFileOutputDir:          (paths: string[], dir: string | null) => filesStore.setFileOutputDir(paths, dir),
@@ -622,6 +641,9 @@ function createEncoder() {
     get providerCase()         { return prefs.providerCase; },
     get team()                 { return prefs.team; },
     get keepJapaneseVer()      { return prefs.keepJapaneseVer; },
+    get stripAccents()         { return prefs.stripAccents; },
+    get bitDepthFormat()       { return prefs.bitDepthFormat; },
+    get audioCodecStyle()      { return prefs.audioCodecStyle; },
     get namingTemplates()      { return prefs.namingTemplates; },
     get useTemplate()          { return prefs.useTemplate; },
     get preserveDv()           { return prefs.preserveDv; },
@@ -654,6 +676,7 @@ function createEncoder() {
     get qualityThresholdMode()   { return prefs.qualityThresholdMode; },
     get qualityThreshold()       { return prefs.qualityThreshold; },
     get audioCheckEnabled()      { return prefs.audioCheckEnabled; },
+    get subtitleStyle()          { return prefs.subtitleStyle; },
     get defaultAudioLangs()    { return prefs.defaultAudioLangs; },
     get defaultSubLangs()      { return prefs.defaultSubLangs; },
     get defaultSubLang()       { return prefs.defaultSubLang; },
@@ -673,24 +696,16 @@ function createEncoder() {
     setAutoPresetEnabled:      (v: boolean) => { prefs.setAutoPresetEnabled(v); filesStore.reapplyAutoPresets(); },
     setAutoPresetRules:        (r: import("./encoding/autoPreset").AutoPresetRule[]) => { prefs.setAutoPresetRules(r); filesStore.reapplyAutoPresets(); },
     resetAutoPresetRules:      () => { prefs.resetAutoPresetRules(); filesStore.reapplyAutoPresets(); },
-    // Profils par type de contenu (séparés des règles source)
-    get contentProfilesEnabled() { return prefs.contentProfilesEnabled; },
-    get contentProfilesFirst()   { return prefs.contentProfilesFirst; },
-    get contentProfiles()        { return prefs.contentProfiles; },
-    setContentProfilesEnabled: (v: boolean) => { prefs.setContentProfilesEnabled(v); filesStore.reapplyAutoPresets(); },
-    setContentProfilesFirst:   (v: boolean) => prefs.setContentProfilesFirst(v),
-    setContentProfile:         (k: import("./encoding/contentProfiles").ProfileKey, id: string | null) => { prefs.setContentProfile(k, id); filesStore.reapplyAutoPresets(); },
-    resetContentProfiles:      () => { prefs.resetContentProfiles(); filesStore.reapplyAutoPresets(); },
-    // Mode d'attribution choisi dans le sélecteur « Préréglage » de la barre d'outils :
-    // "profiles" = suivre les profils par type de contenu, "rules" = suivre les règles selon la source,
-    // "none" = préréglage fixe (celui du sélecteur). Les deux modes sont exclusifs.
-    get assignMode(): "profiles" | "rules" | "none" {
-      return prefs.contentProfilesEnabled ? "profiles" : prefs.autoPresetEnabled ? "rules" : "none";
+    /** Préréglage « Sinon » (aucune règle ne correspond) ; null = réglages globaux. */
+    get autoFallbackPresetId() { return prefs.autoFallbackPresetId; },
+    setAutoFallbackPreset:     (id: string | null) => { prefs.setAutoFallbackPreset(id); filesStore.reapplyAutoPresets(); },
+    // Mode d'attribution : "rules" = chaque fichier suit la liste de règles (type de contenu, source),
+    // "none" = préréglage fixe (celui du sélecteur « Préréglage »).
+    get assignMode(): "rules" | "none" {
+      return prefs.autoPresetEnabled ? "rules" : "none";
     },
-    setAssignMode: (m: "profiles" | "rules" | "none") => {
-      if (m === "profiles") prefs.setContentProfilesEnabled(true);
-      else if (m === "rules") prefs.setAutoPresetEnabled(true);
-      else { prefs.setContentProfilesEnabled(false); prefs.setAutoPresetEnabled(false); }
+    setAssignMode: (m: "rules" | "none") => {
+      prefs.setAutoPresetEnabled(m === "rules");
       filesStore.reapplyAutoPresets();
     },
     get activePresetId()       { return prefs.activePresetId; },
@@ -712,9 +727,13 @@ function createEncoder() {
                              },
     renameEncodePreset:      (id: string, label: string) => prefs.renameEncodePreset(id, label),
     setEncodePresetIcon:     (id: string, icon: string | null) => prefs.setEncodePresetIcon(id, icon),
-    deleteEncodePreset:      (id: string) => {
-                               prefs.deleteEncodePreset(id);
+    /** Retourne de quoi annuler la suppression (préréglage et fichiers qui l'utilisaient), ou null. */
+    deleteEncodePreset:      (id: string): (() => void) | null => {
+                               const refs = filesStore.presetRefs(id);
+                               const undo = prefs.deleteEncodePreset(id);
                                filesStore.clearPresetRefs(id);    // les fichiers qui l'utilisaient repassent en global
+                               if (!undo) return null;
+                               return () => { undo(); filesStore.restorePresetRefs(id, refs); };
                              },
     duplicateEncodePreset:   (id: string) => prefs.duplicateEncodePreset(id),
     importEncodePreset:      (p: EncodePreset, strategy: PresetImportStrategy) => {
@@ -750,6 +769,9 @@ function createEncoder() {
     setProviderCase,
     setTeam,
     setKeepJapaneseVer,
+    setStripAccents,
+    setBitDepthFormat,
+    setAudioCodecStyle,
     setNamingTemplate,
     resetNamingTemplate,
     setUseTemplate,
@@ -786,6 +808,7 @@ function createEncoder() {
     setQualityThresholdMode:   prefs.setQualityThresholdMode,
     setQualityThreshold:       prefs.setQualityThreshold,
     setAudioCheckEnabled:      prefs.setAudioCheckEnabled,
+    setSubtitleStyle:          prefs.setSubtitleStyle,
     setSubExtractFormat:     prefs.setSubExtractFormat,
     setSubExtractNaming:     prefs.setSubExtractNaming,
     setSubExtractPathMode:   prefs.setSubExtractPathMode,

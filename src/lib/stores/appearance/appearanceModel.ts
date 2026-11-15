@@ -98,13 +98,13 @@ export const DEFAULT_FONT_MONO =
 /** Couleurs d'état par défaut (voir app.css), selon le mode. */
 export const DEFAULT_STATUS = {
   dark:  { success: "#6fb383", danger: "#e57368", warning: "#c4a25f" },  // ≥ 4,5:1 sur #272727
-  light: { success: "#2f7a4a", danger: "#b03a34", warning: "#94702a" },
+  light: { success: "#296b41", danger: "#a93832", warning: "#79591e" },  // ≥ 4,5:1 sur les couches claires (app.css, mode clair)
 } as const;
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   uiScale: 100,
   density: "normal",
-  listLines: "two",
+  listLines: "one",  // direction Studio : tableau dense de 32 px par défaut ; « two » = mode Confort
   fontScale: "normal",
   radius: RADIUS_RANGE.default,
   sidebarWidth: SIDEBAR_RANGE.default,
@@ -223,7 +223,8 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   return {
     uiScale: clamp(Math.round(scale), UI_SCALES[0], UI_SCALES[UI_SCALES.length - 1]),
     density: r.density === "compact" || r.density === "comfortable" ? r.density : "normal",
-    listLines: r.listLines === "one" ? "one" : "two",
+    // Valeur enregistrée conservée telle quelle ; absente ou invalide → défaut (une ligne).
+    listLines: r.listLines === "one" || r.listLines === "two" ? r.listLines : d.listLines,
     fontScale: r.fontScale === "small" || r.fontScale === "large" || r.fontScale === "xlarge" ? r.fontScale : "normal",
     radius: clamp(Math.round(num(r.radius, d.radius)), RADIUS_RANGE.min, RADIUS_RANGE.max),
     sidebarWidth: clamp(Math.round(num(r.sidebarWidth, d.sidebarWidth)), SIDEBAR_RANGE.min, SIDEBAR_RANGE.max),
@@ -260,6 +261,9 @@ export function cssVars(s: AppearanceSettings): Record<string, string | null> {
     "--nav-item-h": px(48 * f),
     "--row-h": px(44 * f),
     "--row-h-done": px(LIST_ROW_BASE[s.listLines] * f),
+    // Vue grille de la file (cellules jointives) : largeur minimale d'une cellule et largeur de sa vignette suivent la densité.
+    "--cell-min": px(300 * f),
+    "--cell-thumb": px(96 * f),
     "--font-ui":   s.fontUi   ? `"${s.fontUi}", ${DEFAULT_FONT_UI}`     : null,
     "--font-mono": s.fontMono ? `"${s.fontMono}", ${DEFAULT_FONT_MONO}` : null,
     "--color-success": s.status.success ?? null,

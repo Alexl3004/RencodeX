@@ -5,7 +5,8 @@
      assainit, persiste et suit l'export / import « Thème & apparence ». -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, SettingGroup, SettingRow, Segmented, Switch } from "#components/base";
+  import { Button, SettingGroup, SettingRow, Switch, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import {
     BPP_PRESETS, DEFAULT_CODEC_ALERT_PREFS, isCodecAlertOff,
@@ -44,23 +45,23 @@
     title="Quand alerter"
     description="« Toutes » : chaque source HEVC / AV1 dont le profil réencode. « Faible débit » : seulement si la copie est vraiment conseillée (réencodage vers H.264 toujours signalé)."
   >
-    <Segmented label="Quand alerter" options={SCOPES} value={prefs.scope} onchange={(id) => appearance.setCodecAlert({ scope: id })} />
+    <Select size="sm" class="w-48" aria-label="Quand alerter" options={fromSegments(SCOPES)} value={prefs.scope} onchange={(id) => appearance.setCodecAlert({ scope: id })} />
   </SettingRow>
 
   <SettingRow
     title="Seuil de faible débit"
     description={"Sous ce débit (bits par pixel et par image), la source est jugée déjà bien compressée. Plus il est large, plus de fichiers sont concernés." + (customBpp ? ` Valeur actuelle : ${prefs.bppThreshold} bit/px (importée).` : "")}
   >
-    <Segmented
-      label="Seuil de faible débit"
-      options={BPP_PRESETS.map((o) => ({ id: o.bpp, label: o.label, hint: o.hint }))}
+    <Select size="sm" class="w-48"
+      aria-label="Seuil de faible débit"
+      options={fromSegments(BPP_PRESETS.map((o) => ({ id: o.bpp, label: o.label, hint: o.hint })))}
       value={prefs.bppThreshold}
       onchange={(id) => appearance.setCodecAlert({ bppThreshold: id })}
     />
   </SettingRow>
 
   <SettingRow title="Dans le tableau de fichiers" description="Badge sur la ligne du fichier, avec ou sans teinte.">
-    <Segmented label="Alerte dans le tableau" options={ROWS} value={prefs.row} onchange={(id) => appearance.setCodecAlert({ row: id })} />
+    <Select size="sm" class="w-48" aria-label="Alerte dans le tableau" options={fromSegments(ROWS)} value={prefs.row} onchange={(id) => appearance.setCodecAlert({ row: id })} />
   </SettingRow>
 
   <SettingRow

@@ -48,18 +48,27 @@ beforeEach(() => {
 // ═════════════════════════════════════════════════════════════════════════════
 
 describe("valeurs et défauts", () => {
-  it("les défauts reproduisent le comportement historique", () => {
-    expect(DEFAULT_TITLE_MODE).toBe("keep");
-    expect(DEFAULT_ENCODER_TAG).toBe("ffmpeg");
-  });
-
-  it("sanitize* : valeur inconnue → défaut sûr (jamais d'écriture surprise)", () => {
-    expect(sanitizeTitleMode("clear")).toBe("clear");
-    expect(sanitizeTitleMode("n'importe quoi")).toBe("keep");
-    expect(sanitizeTitleMode(undefined)).toBe("keep");
-    expect(sanitizeEncoderTag("none")).toBe("none");
-    expect(sanitizeEncoderTag(42)).toBe("ffmpeg");
-    expect(sanitizeEncoderTag(undefined)).toBe("ffmpeg");
+  it("valeurs et défauts", () => {
+    const resetBeforeTest = () => {
+      invokeMock.mockReset();
+      invokeMock.mockResolvedValue(undefined);
+    };
+    // les défauts reproduisent le comportement historique
+    {
+      resetBeforeTest();
+      expect(DEFAULT_TITLE_MODE).toBe("keep");
+      expect(DEFAULT_ENCODER_TAG).toBe("ffmpeg");
+    }
+    // sanitize* : valeur inconnue → défaut sûr (jamais d'écriture surprise)
+    {
+      resetBeforeTest();
+      expect(sanitizeTitleMode("clear")).toBe("clear");
+      expect(sanitizeTitleMode("n'importe quoi")).toBe("keep");
+      expect(sanitizeTitleMode(undefined)).toBe("keep");
+      expect(sanitizeEncoderTag("none")).toBe("none");
+      expect(sanitizeEncoderTag(42)).toBe("ffmpeg");
+      expect(sanitizeEncoderTag(undefined)).toBe("ffmpeg");
+    }
   });
 });
 
@@ -71,106 +80,128 @@ describe("valeurs et défauts", () => {
 // ═════════════════════════════════════════════════════════════════════════════
 
 describe("préférences globales", () => {
-  it("acceptent les valeurs valides et refusent les inconnues (valeur précédente conservée)", async () => {
-    const { prefs } = await freshPrefs();
-    prefs.setTitleMode("cleaned");
-    prefs.setEncoderTag("rencodex");
-    expect([prefs.titleMode, prefs.encoderTag]).toEqual(["cleaned", "rencodex"]);
-
-    prefs.setTitleMode("bogus" as never);
-    prefs.setEncoderTag("" as never);
-    expect([prefs.titleMode, prefs.encoderTag]).toEqual(["cleaned", "rencodex"]);
-  });
-
-  it("sont envoyées au backend avec les autres préférences (clés snake_case)", async () => {
-    const { prefs } = await freshPrefs();
-    prefs.setTitleMode("clear");
-    prefs.setEncoderTag("none");
-    expect(await prefs.flush()).toBe(true);
-
-    const call = invokeMock.mock.calls.find((c) => c[0] === "save_encoding_prefs")!;
-    expect(call).toBeDefined();
-    expect(call[1].prefs).toMatchObject({ title_mode: "clear", encoder_tag: "none" });
-  });
-
-  it("ancienne config (champs absents) : comportement historique", async () => {
-    const { prefs } = await freshPrefs();
-    prefs.setTitleMode("clear");
-    prefs.setEncoderTag("none");
-    invokeMock.mockImplementation(async (cmd: string) =>
-      cmd === "load_encoding_prefs" ? { crf: 24 } : undefined,
-    );
-    await prefs.load();
-    expect([prefs.titleMode, prefs.encoderTag]).toEqual(["keep", "ffmpeg"]);
-  });
-
-  it("config abîmée (valeurs inconnues) : comportement historique", async () => {
-    const { prefs } = await freshPrefs();
-    invokeMock.mockImplementation(async (cmd: string) =>
-      cmd === "load_encoding_prefs" ? { title_mode: "CLEAR", encoder_tag: 7 } : undefined,
-    );
-    await prefs.load();
-    expect([prefs.titleMode, prefs.encoderTag]).toEqual(["keep", "ffmpeg"]);
+  it("préférences globales", async () => {
+    const resetBeforeTest = () => {
+      invokeMock.mockReset();
+      invokeMock.mockResolvedValue(undefined);
+    };
+    // acceptent les valeurs valides et refusent les inconnues (valeur précédente conservée)
+    {
+      resetBeforeTest();
+      const { prefs } = await freshPrefs();
+      prefs.setTitleMode("cleaned");
+      prefs.setEncoderTag("rencodex");
+      expect([prefs.titleMode, prefs.encoderTag]).toEqual(["cleaned", "rencodex"]);
+  
+      prefs.setTitleMode("bogus" as never);
+      prefs.setEncoderTag("" as never);
+      expect([prefs.titleMode, prefs.encoderTag]).toEqual(["cleaned", "rencodex"]);
+    }
+    // sont envoyées au backend avec les autres préférences (clés snake_case)
+    {
+      resetBeforeTest();
+      const { prefs } = await freshPrefs();
+      prefs.setTitleMode("clear");
+      prefs.setEncoderTag("none");
+      expect(await prefs.flush()).toBe(true);
+  
+      const call = invokeMock.mock.calls.find((c) => c[0] === "save_encoding_prefs")!;
+      expect(call).toBeDefined();
+      expect(call[1].prefs).toMatchObject({ title_mode: "clear", encoder_tag: "none" });
+    }
+    // ancienne config (champs absents) : comportement historique
+    {
+      resetBeforeTest();
+      const { prefs } = await freshPrefs();
+      prefs.setTitleMode("clear");
+      prefs.setEncoderTag("none");
+      invokeMock.mockImplementation(async (cmd: string) =>
+        cmd === "load_encoding_prefs" ? { crf: 24 } : undefined,
+      );
+      await prefs.load();
+      expect([prefs.titleMode, prefs.encoderTag]).toEqual(["keep", "ffmpeg"]);
+    }
+    // config abîmée (valeurs inconnues) : comportement historique
+    {
+      resetBeforeTest();
+      const { prefs } = await freshPrefs();
+      invokeMock.mockImplementation(async (cmd: string) =>
+        cmd === "load_encoding_prefs" ? { title_mode: "CLEAR", encoder_tag: 7 } : undefined,
+      );
+      await prefs.load();
+      expect([prefs.titleMode, prefs.encoderTag]).toEqual(["keep", "ffmpeg"]);
+    }
   });
 
 });
 
 describe("préréglages : surcharge par fichier", () => {
-  it("settingsFor : le préréglage du fichier l'emporte sur les réglages globaux", async () => {
-    const { prefs } = await freshPrefs();
-    prefs.setTitleMode("cleaned");
-    prefs.setEncoderTag("rencodex");
-    const p = prefs.saveEncodePreset("Meta", { includeMetadata: true })!;
-
-    prefs.setTitleMode("keep");
-    prefs.setEncoderTag("ffmpeg");
-
-    expect(prefs.settingsFor(p.id)).toMatchObject({ titleMode: "cleaned", encoderTag: "rencodex" });
-    // Sans préréglage propre : réglages globaux.
-    expect(prefs.settingsFor(null)).toMatchObject({ titleMode: "keep", encoderTag: "ffmpeg" });
-    // Préréglage supprimé / inconnu : réglages globaux.
-    expect(prefs.settingsFor("disparu")).toMatchObject({ titleMode: "keep", encoderTag: "ffmpeg" });
-  });
-
-  it("settingsFor : un préréglage sans métadonnées laisse les réglages globaux s'appliquer", async () => {
-    const { prefs } = await freshPrefs();
-    const p = prefs.saveEncodePreset("Sans méta")!;
-    prefs.setTitleMode("clear");
-    prefs.setEncoderTag("none");
-
-    expect(prefs.settingsFor(p.id)).toMatchObject({ titleMode: "clear", encoderTag: "none" });
-  });
-
-  it("applyPreset ne touche aux réglages globaux que si le préréglage embarque les métadonnées", async () => {
-    const { prefs } = await freshPrefs();
-    prefs.setTitleMode("cleaned");
-    prefs.setEncoderTag("rencodex");
-    const withMeta = prefs.saveEncodePreset("Meta", { includeMetadata: true })!;
-    // L'id d'un préréglage créé vient de `Date.now()` : deux créations dans la même
-    // milliseconde auraient le même id (impossible à la main, possible dans un test).
-    await new Promise((r) => setTimeout(r, 5));
-    const without = prefs.saveEncodePreset("Sans méta")!;
-    expect(without.id).not.toBe(withMeta.id);
-
-    prefs.setTitleMode("keep");
-    prefs.setEncoderTag("ffmpeg");
-    prefs.applyPreset(without.id);
-    expect([prefs.titleMode, prefs.encoderTag]).toEqual(["keep", "ffmpeg"]);
-
-    prefs.applyPreset(withMeta.id);
-    expect([prefs.titleMode, prefs.encoderTag]).toEqual(["cleaned", "rencodex"]);
-  });
-
-  it("préréglage importé / abîmé : les valeurs inconnues sont écartées, les valides gardées", async () => {
-    const bad = [{
-      id: "enc_custom_2", label: "Abîmé", crf: 22, preset: "p5", videoMode: "encode",
-      audioCodecRules: {}, audioBitrate: 192, spatialAq: false, temporalAq: false,
-      aqStrength: 8, multipass: "disabled", titleMode: "bogus", encoderTag: "none",
-    }];
-    const { prefs } = await freshPrefs({ "rencodeX:encodePresets": JSON.stringify(bad) });
-
-    const p = prefs.allEncodePresets().find((x) => x.id === "enc_custom_2")!;
-    expect(p.titleMode).toBeUndefined();
-    expect(p.encoderTag).toBe("none");
+  it("préréglages : surcharge par fichier", async () => {
+    const resetBeforeTest = () => {
+      invokeMock.mockReset();
+      invokeMock.mockResolvedValue(undefined);
+    };
+    // settingsFor : le préréglage du fichier l'emporte sur les réglages globaux
+    {
+      resetBeforeTest();
+      const { prefs } = await freshPrefs();
+      prefs.setTitleMode("cleaned");
+      prefs.setEncoderTag("rencodex");
+      const p = prefs.saveEncodePreset("Meta", { includeMetadata: true })!;
+  
+      prefs.setTitleMode("keep");
+      prefs.setEncoderTag("ffmpeg");
+  
+      expect(prefs.settingsFor(p.id)).toMatchObject({ titleMode: "cleaned", encoderTag: "rencodex" });
+      // Sans préréglage propre : réglages globaux.
+      expect(prefs.settingsFor(null)).toMatchObject({ titleMode: "keep", encoderTag: "ffmpeg" });
+      // Préréglage supprimé / inconnu : réglages globaux.
+      expect(prefs.settingsFor("disparu")).toMatchObject({ titleMode: "keep", encoderTag: "ffmpeg" });
+    }
+    // settingsFor : un préréglage sans métadonnées laisse les réglages globaux s'appliquer
+    {
+      resetBeforeTest();
+      const { prefs } = await freshPrefs();
+      const p = prefs.saveEncodePreset("Sans méta")!;
+      prefs.setTitleMode("clear");
+      prefs.setEncoderTag("none");
+  
+      expect(prefs.settingsFor(p.id)).toMatchObject({ titleMode: "clear", encoderTag: "none" });
+    }
+    // applyPreset ne touche aux réglages globaux que si le préréglage embarque les métadonnées
+    {
+      resetBeforeTest();
+      const { prefs } = await freshPrefs();
+      prefs.setTitleMode("cleaned");
+      prefs.setEncoderTag("rencodex");
+      const withMeta = prefs.saveEncodePreset("Meta", { includeMetadata: true })!;
+      // L'id d'un préréglage créé vient de `Date.now()` : deux créations dans la même
+      // milliseconde auraient le même id (impossible à la main, possible dans un test).
+      await new Promise((r) => setTimeout(r, 5));
+      const without = prefs.saveEncodePreset("Sans méta")!;
+      expect(without.id).not.toBe(withMeta.id);
+  
+      prefs.setTitleMode("keep");
+      prefs.setEncoderTag("ffmpeg");
+      prefs.applyPreset(without.id);
+      expect([prefs.titleMode, prefs.encoderTag]).toEqual(["keep", "ffmpeg"]);
+  
+      prefs.applyPreset(withMeta.id);
+      expect([prefs.titleMode, prefs.encoderTag]).toEqual(["cleaned", "rencodex"]);
+    }
+    // préréglage importé / abîmé : les valeurs inconnues sont écartées, les valides gardées
+    {
+      resetBeforeTest();
+      const bad = [{
+        id: "enc_custom_2", label: "Abîmé", crf: 22, preset: "p5", videoMode: "encode",
+        audioCodecRules: {}, audioBitrate: 192, spatialAq: false, temporalAq: false,
+        aqStrength: 8, multipass: "disabled", titleMode: "bogus", encoderTag: "none",
+      }];
+      const { prefs } = await freshPrefs({ "rencodeX:encodePresets": JSON.stringify(bad) });
+  
+      const p = prefs.allEncodePresets().find((x) => x.id === "enc_custom_2")!;
+      expect(p.titleMode).toBeUndefined();
+      expect(p.encoderTag).toBe("none");
+    }
   });
 });

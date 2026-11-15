@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { Field, Button, Segmented } from "#components/base";
+  import { Button, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
+  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { donePaths } from "#lib/fileTable/doneFiles";
   import { listAnimate } from "#lib/actions/listAnimate";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "#lib/fileTable/tablePrefs";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { type AppFile } from "#lib/stores/types";
@@ -19,20 +22,25 @@
   import { notice } from "#lib/stores/app/notice.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
+  import FileTile from "#components/fileTable/FileTile.svelte";
+  import WorkPoster from "#components/WorkPoster.svelte";
+  import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
+  import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
-  import { onMount, onDestroy, untrack } from "svelte";
-  import { X, Trash2, Search, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { onMount, onDestroy, tick, untrack } from "svelte";
+  import { X, Trash2, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
     computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles,
-    computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy,
+    computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, isWorkGroupKey,
     type StatusFilter, type GroupBy, type SortKey,
   } from "#lib/fileTable/sortFilter";
   import {
     flattenGroups, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes,
-    itemIndexOfFile, groupCountLabel, type ListItem,
+    itemIndexOfFile, groupCountLabel, type ListItem, type GroupItem,
   } from "#lib/fileTable/listItems";
   import { formatSize } from "#lib/utils";
   import { CODEC_LABELS, RESOLUTION_LABELS } from "#lib/stores/encoding/autoPreset";
@@ -133,6 +141,12 @@
   let filterResolution = $state<string>(tableView.filters.resolution);
   let filterPreset = $state<string>(tableView.filters.preset);
 
+  // Le filtre de statut se choisit dans la colonne de vues (QueueViews), qui écrit le store : on le reprend ici.
+  $effect(() => {
+    const st = tableView.filters.status;
+    untrack(() => { if (st !== filterStatus) filterStatus = st; });
+  });
+
   // Mémorise les filtres pour le prochain montage du tableau (changement d'onglet).
   $effect(() => {
     tableView.filters = {
@@ -153,6 +167,57 @@
   function presetLabelOf(f: AppFile): string {
     return filePresetCell(encoder.filePresetState(f), globalLabel).text;
   }
+  // ── Menu « ⋯ » de la barre : actions du lot (extraire, réessayer, retirer les terminés, vider la session) ──
+  // (Ouvrir des fichiers / un dossier : menu Fichier, en haut à gauche.)
+  // Mêmes chemins que le clavier (évènement app:run-shortcut → ShortcutManager) : mêmes gardes, un seul code.
+  let barMenu = $state<{ id: "more"; x: number; y: number } | null>(null);
+  function openBarMenu(id: "more", e: MouseEvent) {
+    if (barMenu?.id === id) { barMenu = null; return; }
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    barMenu = { id, x: id === "more" ? r.right : r.left, y: r.bottom + 4 };
+  }
+  function runShortcut(id: string) {
+    barMenu = null;
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
+  }
+  let failedCount = $derived(encoder.files.filter(isRetryable).length);
+  let doneCount = $derived(donePaths(encoder.files).length);
+
+  let totalSizeMb = $derived(encoder.files.reduce((n, f) => n + (f.size_mb || 0), 0));
+
+  /** Préréglage commun d'un groupe (en-tête d'œuvre, lecture seule) : son libellé, ou « Mixte » s'il varie. */
+  function groupPresetLabel(files: readonly AppFile[]): string {
+    const labels = new Set(files.map(presetLabelOf));
+    return labels.size === 1 ? [...labels][0] : "Mixte";
+  }
+  // ── Puce de préréglage de l'en-tête d'œuvre (direction Studio) : change le préréglage de toute l'œuvre ──
+  // Même action et mêmes garde-fous que l'inspecteur (`encoder.setFilePreset`, `canSetFilePreset`) : les fichiers en file,
+  // en cours ou terminés sont laissés de côté.
+  let presetMenu = $state<{ x: number; y: number; files: AppFile[] } | null>(null);
+  const editableOf = (files: readonly AppFile[]) => files.filter((f) => encoder.canSetFilePreset(f));
+  /** Préréglage commun des fichiers : son id, `""` = par défaut (global), `null` = mixte. */
+  function commonPresetId(files: readonly AppFile[]): string | null {
+    const ids = new Set(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : ""; }));
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+  function openPresetMenu(e: MouseEvent, files: AppFile[]) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    presetMenu = presetMenu ? null : { x: r.right, y: r.bottom + 4, files };
+  }
+  function applyGroupPreset(files: readonly AppFile[], id: string | null) {
+    presetMenu = null;
+    const ok = editableOf(files);
+    if (ok.length === 0 || encoder.encoding) return;
+    const n = encoder.setFilePreset(ok.map((f) => f.path), id);
+    const label = id ? presetOptionLabel(id) : `Par défaut (${globalLabel})`;
+    const skipped = files.length - ok.length;
+    encoder.log(
+      `Préréglage « ${label} » appliqué à ${n} fichier${n > 1 ? "s" : ""}`
+        + (skipped > 0 ? ` (${skipped} ignoré${skipped > 1 ? "s" : ""} : en file, en cours ou terminé${skipped > 1 ? "s" : ""})` : ""),
+      "success",
+    );
+  }
+
   function presetOptionLabel(id: string): string {
     return allPresets.find((p) => p.id === id)?.label ?? id;
   }
@@ -230,7 +295,6 @@
     sort.key === null ? "queue" : SORT_OPTIONS.some((o) => o.id === sort.key) ? (sort.key as SortChoice) : "column",
   );
   // Placeholder avec le raccourci réel (personnalisable) : Everything / VS Code montrent le raccourci de recherche.
-  let searchPlaceholder = $derived(shortcutLabel("focus-search") ? `Rechercher… (${shortcutLabel("focus-search")})` : "Rechercher…");
   let sortTriggerLabel = $derived(sort.key ? (SORT_KEY_LABELS[sort.key] ?? "Ordre d'ajout") : "Ordre d'ajout");
   let groupTriggerLabel = $derived(GROUP_OPTIONS.find((o) => o.id === groupByPref)?.label ?? "Aucun");
   function setSortChoice(id: SortChoice) {
@@ -253,8 +317,6 @@
   }
 
   let statusCounts = $derived(computeStatusCounts(encoder.files, pendingPaths));
-  /** Retire de la liste les fichiers terminés (annulable avec Ctrl+Z). Logique dans le store : le bandeau du bas l'utilise aussi. */
-  function clearDone() { encoder.clearDone(); }
 
   // Plus aucun fichier terminé (retirés ici ou depuis le bandeau du bas) : le filtre « Terminé » repasse sur « Tous ».
   let prevDoneCount = 0; // non réactif : sert seulement à détecter le passage à zéro
@@ -349,6 +411,45 @@
       scrollEl.scrollTop = top;
       scrollTop = top;
     }
+  }
+
+  /**
+   * Colonne de vues › Œuvres : déplie le premier groupe de la série et fait défiler la file jusqu'à lui. Sans
+   * groupement par série / saison, défile jusqu'au premier épisode de la série. Aucun filtre n'est posé.
+   */
+  async function revealSeries(norm: string) {
+    if (!scrollEl) return;
+    const prefix = `${groupBy}:${norm}:`;
+    let idx = items.findIndex((it) => it.type === "group" && it.group.key.startsWith(prefix));
+    if (idx >= 0) {
+      const g = items[idx] as Extract<ListItem, { type: "group" }>;
+      if (g.collapsed) tableView.toggleCollapsed(g.group.key);
+      if (grid) {
+        // Grille : pas de positions calculées, on vise l'en-tête du groupe dans le DOM.
+        await tick();
+        const el = scrollEl.querySelector<HTMLElement>(`[data-group-key="${CSS.escape(g.group.key)}"]`);
+        if (el) scrollEl.scrollTop += el.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top;
+        return;
+      }
+    } else {
+      const f = filteredFiles.find((x) => seriesInfo(x)?.norm === norm);
+      if (f && grid) { scrollTileIntoView(f.path); return; }
+      idx = f ? itemIndexOfFile(items, f.path) : -1;
+    }
+    if (idx < 0) return;
+    scrollEl.scrollTo({ top: offsets[idx], behavior: scrollBehavior() });
+  }
+
+  /** Colonne de vues › Œuvres › un film : déplie son groupe s'il est replié, le sélectionne et le fait apparaître. */
+  async function revealMovie(path: string) {
+    if (!filteredFiles.some((f) => f.path === path)) return; // masqué par un filtre : rien à montrer
+    const g = groups.find((gr) => gr.files.some((f) => f.path === path));
+    if (grouped && g && tableView.collapsed.includes(g.key)) {
+      tableView.toggleCollapsed(g.key);
+      await tick();
+    }
+    inspector.setFocusedPath(path);
+    scrollToFocused(path);
   }
 
   /** Ligne `path` si elle est montée (hors fenêtre : null). */
@@ -457,9 +558,18 @@
 
   // ── Clic sur une ligne ────────────────────────────────────────────────────
   // La décision (plage Shift, Ctrl, bascule, détail) est prise par planRowClick.
+  /**
+   * Clic sur un bouton DANS la ligne (badge, renommage…) : la ligne ne réagit pas. La tuile de la grille est elle-même un
+   * bouton portant `data-file-path` : elle n'est pas un « bouton interne » et doit sélectionner son fichier.
+   */
+  function innerButton(e: MouseEvent): boolean {
+    const btn = (e.target as HTMLElement).closest("button");
+    return !!btn && !btn.hasAttribute("data-file-path");
+  }
+
   function handleRowClick(e: MouseEvent, file: AppFile) {
     if (drag.consumeSuppressedClick()) { e.stopPropagation(); return; }
-    if ((e.target as HTMLElement).closest("button")) return;
+    if (innerButton(e)) return;
 
     const plan = planRowClick({
       file,
@@ -485,7 +595,7 @@
   }
 
   function handleRowDblClick(e: MouseEvent, file: AppFile) {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if (innerButton(e)) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     infoPath = file.path;
     infoPosition = { x: rect.right - 200, y: rect.bottom + 4 };
@@ -534,6 +644,8 @@
   }
 
   function handleKeyboardNav(e: KeyboardEvent) {
+    // Calage ou lecteur agrandi affiché à la place de la liste (masquée) : le clavier est pour la vue, pas pour la liste.
+    if (syncView.current) return;
     // Le clavier appartient à une fenêtre, un menu, un champ ou un bouton quand c'est eux qui ont le focus
     // (ex. Espace sur un bouton de la barre d'outils clique ce bouton, il ne coche pas la ligne).
     const overlayOpen = document.querySelector('[aria-modal="true"], [role="menu"]') !== null;
@@ -573,6 +685,19 @@
       }
       inspector.setFocusedPath(targetPath);
       scrollToFocused(targetPath);
+      return;
+    }
+
+    // Grille : ← / → fichier précédent / suivant, ↑ / ↓ une rangée ; Maj étend la sélection comme en liste.
+    if (grid && isGridKey(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const nextFile = files[gridStep(focusedIndex, files.length, e.key, gridCols())];
+      inspector.setFocusedPath(nextFile.path);
+      if (e.shiftKey && nextFile.status === "ready") {
+        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+        encoder.toggleEncodeSelection(nextFile.path);
+      }
+      scrollTileIntoView(nextFile.path);
       return;
     }
 
@@ -701,8 +826,32 @@
 
   // Position calculée depuis les hauteurs (lignes et en-têtes) : valable avec ou sans fenêtrage, y compris pour une ligne
   // hors fenêtre (donc absente du DOM). L'en-tête collant masque le haut de la zone visible : on le déduit.
+  // ── Vue grille (direction Studio) : mêmes items (groupes, repli, filtres, tri) rangés en tuiles ──
+  let grid = $derived(queueLayout.value === "grid");
+  let blocks = $derived(grid ? gridBlocks(items) : []);
+  /** Rangées de la grille : les petites œuvres (1 ou 2 fichiers) qui se suivent partagent une trame, en blocs côte à côte. */
+  let gridRows = $derived(packGridBlocks(blocks));
+  /** Tuiles par rangée, lues sur la première grille affichée (repli : 1). Sert à ↑ / ↓. */
+  function gridCols(): number {
+    const g = scrollEl?.querySelector<HTMLElement>(".tile-grid");
+    if (!g) return 1;
+    return Math.max(1, getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length);
+  }
+  /** Fait apparaître la tuile `path` dans la zone visible (seul le conteneur de la file défile). */
+  function scrollTileIntoView(path: string) {
+    if (!scrollEl) return;
+    const el = scrollEl.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(path)}"]`);
+    if (!el) return;
+    const box = scrollEl.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const sticky = grouped ? groupH : 0;
+    if (r.top < box.top + sticky) scrollEl.scrollTop -= box.top + sticky - r.top + 8;
+    else if (r.bottom > box.bottom) scrollEl.scrollTop += r.bottom - box.bottom + 8;
+  }
+
   function scrollToFocused(path: string) {
     if (!scrollEl) return;
+    if (grid) { scrollTileIntoView(path); return; }
     const idx = itemIndexOfFile(items, path);
     if (idx < 0) return;
     const target = scrollTargetForSpan(offsets[idx], rowH, {
@@ -714,6 +863,8 @@
   // ── Events custom dispatchés par ShortcutManager + navigation clavier ──────
   onMount(() => {
     const handlers: Record<string, EventListener> = {
+      "queue:reveal-series": (e) => void revealSeries(String((e as CustomEvent).detail ?? "")),
+      "queue:reveal-movie": (e) => void revealMovie(String((e as CustomEvent).detail ?? "")),
       "shortcut:select-all": handleSelectAll,
       "shortcut:deselect-all": handleDeselectAll,
       "shortcut:delete-selected": handleDeleteSelected,
@@ -863,6 +1014,65 @@
   canMoveLast={(file) => canMoveFile(file, "last")}
 />
 
+{#snippet tile(file: AppFile)}
+  <FileTile
+    {file}
+    isCurrentEncoding={file.path === currentEncodingPath}
+    isPending={pendingPaths.has(file.path)}
+    isFocused={focusedPath === file.path}
+    onclick={handleRowClick}
+    ondblclick={handleRowDblClick}
+    oncontextmenu={openCtx}
+  />
+{/snippet}
+
+{#snippet groupHeader(item: GroupItem, compact = false)}
+    {@const preset = groupPresetLabel(item.group.files)}
+    {@const editable = editableOf(item.group.files).length}
+    <!-- En-tête de groupe : collant, jamais sélectionnable, compte dans la virtualisation. -->
+    <!-- Variante compacte (bloc d'œuvre de la grille) : non collante, affiche réduite, préréglage en bouton icône. -->
+    <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}>
+      <Button
+        variant="ghost"
+        class="grp-head"
+        aria-expanded={!item.collapsed}
+        title={item.collapsed ? "Déplier le groupe" : "Replier le groupe"}
+        onclick={() => toggleGroup(item.group.key)}
+      >
+        {@const work = groupBy === "season" || groupBy === "series"}
+        {@const title = work ? (item.group.parts[0] ?? item.group.label) : item.group.label}
+        {@const rest = work ? item.group.parts.slice(1).filter(Boolean) : []}
+        <span class="grp-chevron">{#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}</span>
+        {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} size={compact ? "sm" : "md"} />{/if}
+        <span class="grp-text">
+          <span class="grp-label" title={item.group.label}>{title}</span>
+          <span class="grp-meta">{[...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}</span>
+        </span>
+      </Button>
+      {#if compact}
+        {#if editable > 0 && !encoder.encoding}
+          <Button variant="ghost" size="sm" class="grp-preset-ico" aria-haspopup="menu"
+            aria-label="Préréglage de l'œuvre : {preset}. Changer"
+            title="Préréglage : {preset} (changer pour les {editable} fichier{editable > 1 ? 's' : ''} modifiable{editable > 1 ? 's' : ''})"
+            onclick={(e) => openPresetMenu(e, item.group.files)}>
+            <SlidersHorizontal class="ico-sm" aria-hidden="true" />
+          </Button>
+        {/if}
+      {:else if editable > 0 && !encoder.encoding}
+        <Button variant="ghost" size="sm" class="grp-preset grp-preset--btn" aria-haspopup="menu"
+          aria-label="Préréglage de l'œuvre : {preset}. Changer"
+          title="Changer le préréglage des {editable} fichier{editable > 1 ? 's' : ''} modifiable{editable > 1 ? 's' : ''} de l'œuvre"
+          onclick={(e) => openPresetMenu(e, item.group.files)}>
+          <SlidersHorizontal class="ico-sm" aria-hidden="true" /><span class="grp-preset-label">{preset}</span><ChevronDown class="ico-sm" aria-hidden="true" />
+        </Button>
+      {:else}
+        <span class="grp-preset" title={encoder.encoding ? "Indisponible pendant un encodage" : "Aucun fichier modifiable : en file, en cours ou terminé"}>
+          <SlidersHorizontal class="ico-sm" aria-hidden="true" /><span class="grp-preset-label">{preset}</span>
+        </span>
+      {/if}
+    </div>
+{/snippet}
+
 <!--
   Zone de dépôt : le conteneur porte les handlers drag & drop souris.
   `role="region"` est un rôle non-interactif → Svelte avertit sur les listeners
@@ -903,96 +1113,28 @@
 
   <!-- Barre de filtres : fait partie du squelette du tableau, donc toujours affichée. Liste vide : grisée et inerte
        (rien à chercher, trier ni filtrer), l'état vide / l'analyse s'affichent plus bas, dans le tableau. -->
-  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0} inert={encoder.files.length === 0}>
-      <!-- Vider le tableau -->
-      <Button
-        variant="ghost"
-        size="sm"
-        class="bar-btn bar-btn--clear"
-        onclick={async () => {
-          const paths = encoder.files.map((f) => f.path);
-          if (paths.length === 0) return;
-          const n = paths.length;
-          if (!(await clearConfirm.ask("list", n))) return;
-          encoder.removeFiles(encoder.files.map((f) => f.path));
-          encoder.clearEncodeSelection();
-          encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
-          showRemovedHint(n);
-        }}
-        title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)"
-        aria-label="Vider la liste des fichiers"
-      >
-        <Trash2 class="ico" aria-hidden="true" />
-        <span>Vider</span>
-      </Button>
-
+  <!-- Liste vide : seuls les contrôles sans objet (filtres, tri, recherche, sélection, Vider) sont inertes et estompés ;
+       Ajouter, la colonne de vues, Liste / Grille et « ⋯ » restent utilisables. -->
+  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0}>
+      <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
+      {#if !queueViews.shown && queueViews.roomy}
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Afficher la colonne de vues" aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
+          <PanelLeftOpen class="ico" aria-hidden="true" />
+        </Button>
+      {/if}
+      <!-- Titre de la file (direction Studio) : la barre se lit comme un en-tête, nombre et poids du lot à côté. -->
+      <h2 class="bar-title">File d'attente</h2>
+      <span class="bar-meta">{groupCountLabel(encoder.files.length)} · {formatSize(totalSizeMb)}</span>
       <div class="bar-sep" aria-hidden="true"></div>
 
-      <!-- Recherche -->
-      <div class="search-field">
-        <Search class="search-icon" aria-hidden="true" />
-        <Field class="w-full"
-          size="sm"
-          bind:el={searchInput}
-          data-search-field
-          bind:value={filterText}
-          onkeydown={(e) => {
-            if (e.key !== "Escape") return;
-            e.stopPropagation();
-            if (filterText) filterText = "";
-            else searchInput?.blur();
-          }}
-          placeholder={searchPlaceholder}
-          aria-label="Rechercher dans la liste"
-        />
-        {#if filterText}
-          <Button
-            variant="ghost"
-            size="sm"
-            class="search-clear"
-            onclick={() => (filterText = "")}
-            aria-label="Effacer la recherche"
-          >
-            <X class="ico-sm" aria-hidden="true" />
-          </Button>
-        {/if}
-      </div>
-
-      <div class="bar-sep" aria-hidden="true"></div>
-
-      <!-- Filtres par statut. « Tous » ne sert que s'il y a autre chose à filtrer : tant que tous les
-           fichiers sont prêts, le nombre de fichiers est dans le titre « Fichiers N » et celui des fichiers
-           à encoder dans le bouton « Encoder (N) » — une seule source chacun. -->
-      <div class="bar-group" role="group" aria-label="Filtrer par statut">
-        {#if statusCounts.ready !== statusCounts.all || filterStatus !== "all"}
-          <Button
-            variant="ghost"
-            size="sm"
-            class="bar-btn"
-            onclick={() => (filterStatus = "all")}
-            aria-pressed={filterStatus === "all"}
-            title="Afficher tous les fichiers"
-          >
-            Tous <span class="bar-count">{statusCounts.all}</span>
-          </Button>
-        {/if}
-
-        {#each [{ key: "queued", label: "En file", count: statusCounts.queued }, { key: "encoding", label: "En cours", count: statusCounts.encoding }, { key: "done", label: "Terminé", count: statusCounts.done }, { key: "skipped", label: "Ignoré", count: statusCounts.skipped }, { key: "cancelled", label: "Annulé", count: statusCounts.cancelled }, { key: "error", label: "Erreur", count: statusCounts.error }] as btn}
-          {#if btn.count > 0}
-            <Button
-              variant="ghost"
-              size="sm"
-              class="bar-btn"
-              onclick={() => (filterStatus = filterStatus === btn.key ? "all" : (btn.key as typeof filterStatus))}
-              oncontextmenu={btn.key === "done" ? (e) => { e.preventDefault(); e.stopPropagation(); clearDone(); } : undefined}
-              title={btn.key === "done" ? "Clic : filtrer · Clic droit : retirer les terminés de la liste" : undefined}
-              aria-pressed={filterStatus === btn.key}
-            >
-              {btn.label} <span class="bar-count">{btn.count}</span>
-            </Button>
-          {/if}
-        {/each}
-      </div>
+      <div class="bar-dim" inert={encoder.files.length === 0}>
+      <!-- Filtres par statut : dans la colonne de vues (QueueViews). Ici, seulement le filtre actif, retirable, quand
+           la colonne est masquée. -->
+      {#if filterStatus !== "all" && !queueViews.shown}
+        <Button variant="ghost" size="sm" class="bar-btn btn--on facet-chip" onclick={() => (filterStatus = "all")} aria-label="Retirer le filtre {STATUS_FILTER_LABELS[filterStatus] ?? filterStatus}" title="Retirer le filtre">
+          <span class="facet-chip-label">{STATUS_FILTER_LABELS[filterStatus] ?? filterStatus}</span> <X class="ico-sm" aria-hidden="true" />
+        </Button>
+      {/if}
 
       <!-- Filtres codec / résolution / préréglage : un seul menu, valeurs présentes dans la liste -->
       {#if facetGroups.length > 0}
@@ -1054,6 +1196,15 @@
         {/if}
       {/if}
 
+      </div>
+
+      <!-- Disposition : liste (défaut) ou grille de vignettes -->
+      <div class="layout-switch" role="group" aria-label="Disposition de la file">
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title="Liste" aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title="Grille" aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
+      </div>
+
+      <div class="bar-dim" inert={encoder.files.length === 0}>
       <!-- Menus Trier / Grouper : même Popover que « Filtres » -->
       <Popover positioning={{ placement: "bottom-start" }}>
         <Popover.Trigger class="btn btn-ghost btn-sm bar-btn {sort.key ? 'btn--on' : ''}" title="Trier la liste">
@@ -1110,9 +1261,32 @@
         </span>
       {/if}
 
+      </div>
+
       <!-- Spacer -->
       <div class="flex-1"></div>
 
+      <div class="bar-dim" inert={encoder.files.length === 0}>
+      <!-- Recherche -->
+      <SearchField
+        class="ft-search"
+        size="sm"
+        hotkey
+        bind:el={searchInput}
+        bind:value={filterText}
+        onkeydown={(e) => {
+          if (e.key !== "Escape") return;
+          e.stopPropagation();
+          searchInput?.blur();
+        }}
+        placeholder="Rechercher…"
+        label="Rechercher dans la liste"
+      />
+
+
+      </div>
+
+      <div class="bar-dim" inert={encoder.files.length === 0}>
       <!-- ── Groupe sélection unifié (encodage + extraction) ────────────── -->
       {#if encoder.files.some((f) => f.status === "ready" || isStateSelectable(f))}
         {@const selMode =
@@ -1184,7 +1358,59 @@
           {/if}
         </div>
       {/if}
+
+      <!-- Vider le tableau -->
+      <Button
+        variant="ghost"
+        size="sm"
+        class="bar-btn bar-btn--clear"
+        onclick={async () => {
+          const paths = encoder.files.map((f) => f.path);
+          if (paths.length === 0) return;
+          const n = paths.length;
+          if (!(await clearConfirm.ask("list", n))) return;
+          encoder.removeFiles(encoder.files.map((f) => f.path));
+          encoder.clearEncodeSelection();
+          encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
+          showRemovedHint(n);
+        }}
+        title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)"
+        aria-label="Vider la liste des fichiers"
+      >
+        <Trash2 class="ico" aria-hidden="true" />
+        <span>Vider</span>
+      </Button>
+
+      </div>
+
+      <!-- Autres actions du lot (ex-menu Fichier) -->
+      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={barMenu?.id === "more"}
+        onclick={(e) => openBarMenu("more", e)}>
+        <Ellipsis class="ico" aria-hidden="true" />
+      </Button>
   </div>
+
+  {#if presetMenu}
+    {@const current = commonPresetId(presetMenu.files)}
+    {@const files = presetMenu.files}
+    <Menu x={presetMenu.x} y={presetMenu.y} anchor="element" alignEnd label="Préréglage de l'œuvre" onclose={() => (presetMenu = null)}>
+      <MenuItem checked={current === ""} onclick={() => applyGroupPreset(files, null)}>Par défaut ({globalLabel})</MenuItem>
+      <MenuSeparator />
+      {#each allPresets as p (p.id)}
+        <MenuItem checked={current === p.id} onclick={() => applyGroupPreset(files, p.id)}>{p.label}</MenuItem>
+      {/each}
+    </Menu>
+  {/if}
+
+  {#if barMenu?.id === "more"}
+    <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" onclose={() => (barMenu = null)}>
+      <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
+      <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
+      <MenuSeparator />
+      <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
+      <MenuItem disabled={encoder.encoding || encoder.extractingSubs || encoder.files.length === 0} hint={shortcutLabel("clear-session") ?? undefined} onclick={() => runShortcut("clear-session")}>Vider la session…</MenuItem>
+    </Menu>
+  {/if}
 
   <!-- Analyse d'un nouveau lot alors que la liste contient déjà des fichiers : bandeau + progression. -->
   {#if encoder.analysis.active && encoder.files.length > 0}
@@ -1193,7 +1419,7 @@
 
   <!-- En-tête de colonnes : tri au clic (hors zone défilante, donc hors virtualisation). Toujours affiché : c'est le squelette du
        tableau, l'état vide, l'analyse en cours et « aucun résultat » s'affichent DANS le tableau, sous l'en-tête (grisé si aucun fichier). -->
-  <ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} disabled={encoder.files.length === 0} />
+  {#if !grid}<ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} disabled={encoder.files.length === 0} />{/if}
 
   <!-- Liste -->
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
@@ -1212,6 +1438,36 @@
       {/if}
     {:else if filteredFiles.length === 0}
       <EmptyState variant="no-results" activeFilters={activeFilterLabels} onClearFilters={clearFilters} />
+    {:else if grid}
+      <!-- Grille de vignettes : mêmes en-têtes de groupe (collants), tuiles en rangées ; pas de virtualisation (seules les
+           tuiles visibles chargent leur vignette), pas de réordonnancement par glisser-déposer (disponible en liste). -->
+      <div class="file-grid" role="group" aria-label="Fichiers (grille)" data-file-list>
+        {#each gridRows as row (row.kind === "single" ? (row.block.group?.key ?? "all") : `pack:${row.blocks[0].group?.key}`)}
+          {#if row.kind === "single"}
+            {@const b = row.block}
+            {#if b.group}{@render groupHeader(b.group)}{/if}
+            {#if b.files.length > 0}
+              <div class="tile-grid">
+                {#each b.files as file (file.path)}{@render tile(file)}{/each}
+              </div>
+            {/if}
+          {:else}
+            <!-- Petites œuvres côte à côte : chaque bloc (en-tête compact + ses cellules) occupe une colonne par fichier. -->
+            <div class="tile-grid tile-grid--packed">
+              {#each row.blocks as b (b.group?.key)}
+                <div class="grp-blk" style:grid-column="span {Math.max(1, b.files.length)}">
+                  {#if b.group}{@render groupHeader(b.group, true)}{/if}
+                  {#if b.files.length > 0}
+                    <div class="grp-blk-cells" style:grid-template-columns="repeat({b.files.length}, minmax(0, 1fr))">
+                      {#each b.files as file (file.path)}{@render tile(file)}{/each}
+                    </div>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/if}
+        {/each}
+      </div>
     {:else}
       <!-- Lignes de hauteur fixe. Virtualisée au-delà de VIRTUAL_MIN : le padding haut / bas remplace les lignes non
            montées (la hauteur totale, donc la barre de défilement, reste juste). -->
@@ -1228,20 +1484,7 @@
       >
         {#each renderedItems as item (item.key)}
           {#if item.type === "group"}
-            <!-- En-tête de groupe : collant, jamais sélectionnable, compte dans la virtualisation. -->
-            <div class="grp-wrap" role="none" data-group-header data-group-key={item.group.key}>
-              <Button
-                variant="ghost"
-                class="grp-head"
-                aria-expanded={!item.collapsed}
-                title={item.collapsed ? "Déplier le groupe" : "Replier le groupe"}
-                onclick={() => toggleGroup(item.group.key)}
-              >
-                {#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}
-                <span class="grp-label" title={item.group.label}>{item.group.label}</span>
-                <span class="grp-meta">{groupCountLabel(item.group.files.length)} · {formatSize(item.group.totalSizeMb)}</span>
-              </Button>
-            </div>
+            {@render groupHeader(item)}
           {:else}
             {@const file = item.file}
             <FileListRow
@@ -1271,7 +1514,10 @@
 <style>
   /* ── Barre au-dessus de la liste ── */
   /* Liste vide : barre visible (squelette) mais grisée ; `inert` côté balise la rend non interactive. */
-  .table-bar--empty { opacity: 0.38; }
+  /* Groupes de contrôles sans objet quand la liste est vide : transparents pour la mise en page (display: contents),
+     estompés et inertes (attribut `inert`) tant qu'il n'y a aucun fichier. */
+  .bar-dim { display: contents; }
+  .table-bar--empty .bar-dim > :global(*) { opacity: 0.38; }
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: var(--sp-4);
     padding: var(--sp-2) var(--sp-5);
@@ -1280,6 +1526,8 @@
     border-bottom: 1px solid var(--color-border);
   }
   .bar-sep { width: 1px; height: var(--sp-6); flex-shrink: 0; background: var(--color-border); }
+  .bar-title { margin: 0; flex-shrink: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .bar-meta { flex-shrink: 0; margin-right: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* ── Contrôles de la barre : UNE recette ──
      <Button variant="ghost" size="sm"> (ou un déclencheur de Popover habillé des mêmes classes .btn) : texte atténué au repos,
@@ -1292,26 +1540,13 @@
   /* « Vider » : seule l'intention destructive se signale au survol, par la couleur du texte (la bordure ne bouge pas). */
   .table-bar :global(.bar-btn--clear:hover:not(:disabled)) { color: var(--color-danger); }
   .bar-count { font-variant-numeric: tabular-nums; }
-  .bar-group { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
-  .bar-group:not(:has(:global(.btn))) { display: none; }  /* aucun filtre de statut utile : pas d'écart fantôme */
+  .table-bar :global(.bar-btn--icon) { padding: 0 var(--sp-2); }
   /* Filtre actif retirable : même bouton à l'état actif, libellé tronqué. */
   .table-bar :global(.facet-chip) { max-width: 160px; }
   .facet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* Recherche. */
-  .search-field { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 130px; }
-  .search-field :global(.ctl-input) { width: 100%; padding: 0 var(--sp-7); }
-  .search-field :global(.search-icon) {
-    position: absolute; left: var(--sp-3); width: 14px; height: 14px; pointer-events: none; color: var(--color-subtext2);
-    transition: color calc(0.12s * var(--motion-scale, 1));
-  }
-  .search-field:focus-within :global(.search-icon) { color: var(--color-subtext); }
-  .search-field :global(.btn.search-clear) {
-    position: absolute; right: var(--sp-1);
-    width: calc(var(--ctl-h-sm) - var(--sp-2)); min-height: 0; height: calc(var(--ctl-h-sm) - var(--sp-2)); padding: 0;
-    color: var(--color-subtext);
-  }
-  .search-field :global(.btn.search-clear:hover) { color: var(--color-text); }
+  .bar-dim :global(.ft-search) { flex: 0 1 200px; min-width: 120px; }
 
   :global(.facet-popover) {
     display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
@@ -1332,23 +1567,55 @@
   :global(.facet-popover .btn.facet-clear:hover) { color: var(--color-text); }
   /* Liste de fichiers : pleine largeur, ne rétrécit pas dans la colonne flex du conteneur de défilement. */
   .file-list { flex: none; width: 100%; box-sizing: border-box; }
+  /* Grille : trame de cellules jointives, sans filets (seule la cellule active a une bordure) ; autant de colonnes de
+     --cell-min que la largeur en permet. */
+  .file-grid { flex: none; width: 100%; box-sizing: border-box; padding-bottom: var(--sp-6); }
+  .tile-grid {
+    /* Densité (Apparence) : --cell-min et --cell-thumb suivent le même facteur que la hauteur des lignes. */
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell-min, 300px), 1fr));
+    padding: var(--sp-2) var(--sp-3);
+  }
+  .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
 
   /* ── En-têtes de groupe ──
      Collants (`top: 0`) dans la liste fenêtrée : le dernier qui atteint le haut recouvre les précédents (même hauteur,
      fond opaque). Hauteur fixe : elle est mesurée par FileTable (`[data-group-header]`) pour le fenêtrage. */
+  /* En-tête d'œuvre (direction Studio) : affiche TMDB (monogramme en repli, WorkPoster), titre en semibold et méta atténuée sur deux lignes, préréglage commun
+     à droite. Fond de contenu (pas de bandeau) : le filet suffit à séparer, la hiérarchie vient de la typographie. */
   .grp-wrap {
     position: sticky; top: 0; z-index: 2; box-sizing: border-box;
-    height: var(--grp-h, calc(var(--ctl-h-md) + 2px));
-    background: var(--sub-head-bg); border-bottom: 1px solid var(--color-border);  /* un cran sous l'en-tête de colonnes */
+    display: flex; align-items: center; gap: var(--sp-3); padding-right: var(--sp-5);
+    height: var(--grp-h, 44px);
+    background: var(--color-layer-0); border-bottom: 1px solid var(--color-border);
   }
   .grp-wrap :global(.btn.grp-head) {
-    display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-3);
-    width: 100%; height: 100%; min-height: 0; padding: 0 var(--sp-5);
+    display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
+    flex: 1 1 0; min-width: 0; height: 100%; min-height: 0; padding: 0 var(--sp-3);
     border: 0; border-radius: 0; background-color: transparent;
-    font-size: var(--fs-xs); color: var(--color-text); text-align: left;
+    font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); text-align: left;
   }
-  .grp-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-  .grp-meta { flex: none; font-family: var(--font-ui), sans-serif; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .grp-chevron { display: inline-flex; flex: none; color: var(--color-subtext2); }
+  .grp-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .grp-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .grp-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .grp-preset {
+    flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 40%;
+    height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--r-ctl); border: 1px solid var(--color-border2);
+    font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .grp-preset-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Puce cliquable : même gabarit, voile au survol (la bordure ne bouge pas). */
+  .grp-wrap :global(.btn.grp-preset--btn) { min-height: 0; font-weight: 400; color: var(--color-subtext); }
+  .grp-wrap :global(.btn.grp-preset--btn:hover) { color: var(--color-text); }
+  /* Bloc d'œuvre de la grille (petites œuvres côte à côte) : en-tête compact au-dessus de ses cellules. Non collant
+     (plusieurs en-têtes côte à côte se chevaucheraient), affiche réduite, préréglage en bouton icône (nom au survol). */
+  .grp-blk { display: flex; flex-direction: column; min-width: 0; }
+  .grp-blk-cells { display: grid; }
+  .grp-wrap.grp-wrap--compact { position: static; height: var(--ctl-h-lg); margin: 0 var(--sp-2); padding-right: var(--sp-1); border-bottom-color: var(--color-border); }
+  .grp-wrap--compact :global(.btn.grp-head) { gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
+  .grp-wrap--compact .grp-meta { font-size: var(--fs-2xs); }
+  .grp-wrap--compact :global(.btn.grp-preset-ico) { flex: none; min-height: 0; color: var(--color-subtext); }
+  .grp-wrap--compact :global(.btn.grp-preset-ico:hover) { color: var(--color-text); }
 
   /* Pendant le réordonnancement d'une ligne (classe posée par RowDragController) : flèche normale, comme l'Explorateur
      (le trait d'insertion montre la destination ; pas de main « grabbing » de page web). */

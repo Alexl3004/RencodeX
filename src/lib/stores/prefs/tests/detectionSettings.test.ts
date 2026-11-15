@@ -37,93 +37,113 @@ beforeEach(async () => {
 });
 
 describe("detectionSettings", () => {
-  it("lit le bloc detection de la config persistée", async () => {
-    disk.detection = { enabled: true, tmdb_api_key: "secret", ttl_found_days: 30, ttl_miss_days: 2 };
-    await d.load();
-    expect(d.enabled).toBe(true);
-    expect(d.hasKey).toBe(true);
-    expect(d.ttlFoundDays).toBe(30);
-    expect(d.active).toBe(true);
-    expect(d.keyDraft).toBe("secret");
-  });
-
-  it("active = activée ET clé : l'interrupteur seul ne suffit pas", async () => {
-    await d.setEnabled(true);
-    expect(d.enabled).toBe(true);
-    expect(d.active).toBe(false);
-    d.keyDraft = "  k123  ";
-    expect(d.keyDirty).toBe(true);
-    expect(await d.saveKey()).toBe(true);
-    expect(disk.detection).toMatchObject({ enabled: true, tmdb_api_key: "k123" });
-    expect(d.active).toBe(true);
-    expect(d.keyDirty).toBe(false);
-  });
-
-  it("n'écrit que le bloc detection : le reste de la config est conservé", async () => {
-    await d.setEnabled(true);
-    expect(disk.ffmpeg_path).toBe("C:\\ff.exe");
-  });
-
-  it("supprimer la clé la vide sur disque et désactive la détection effective", async () => {
-    disk.detection = { enabled: true, tmdb_api_key: "k", ttl_found_days: 90, ttl_miss_days: 7 };
-    await d.load();
-    await d.removeKey();
-    expect(disk.detection.tmdb_api_key).toBe("");
-    expect(d.hasKey).toBe(false);
-    expect(d.active).toBe(false);
-  });
-
-  it("échec d'écriture : l'état affiché ne bouge pas", async () => {
-    failSave = true;
-    await d.setEnabled(true);
-    expect(d.enabled).toBe(false);
-  });
-
-  it("sonde de filesStore : init() la branche sur `active`, relue à chaque appel", async () => {
-    let probe: (() => boolean) | null = null;
-    const spy = vi.spyOn(filesStore, "setDetectionEnabledProbe").mockImplementation((fn) => { probe = fn; });
-    await d.init();
-    expect(probe).not.toBeNull();
-    expect(probe!()).toBe(false);
-    await d.setEnabled(true);
-    d.keyDraft = "k";
-    await d.saveKey();
-    expect(probe!()).toBe(true);
-    await d.setEnabled(false);
-    expect(probe!()).toBe(false);
-    spy.mockRestore();
-  });
-
-  it("option cache : enregistrée seule, lue par la sonde du cache même détection coupée", async () => {
-    let cacheProbe: (() => boolean) | null = null;
-    const spy = vi.spyOn(filesStore, "setCacheLookupProbe").mockImplementation((fn) => { cacheProbe = fn; });
-    await d.init();
-    expect(d.enabled).toBe(false);
-    expect(cacheProbe!()).toBe(true); // valeur d'usine
-    await d.setUseCacheWhenDisabled(false);
-    expect(disk.detection).toMatchObject({ enabled: false, use_cache_when_disabled: false });
-    expect(d.useCacheWhenDisabled).toBe(false);
-    expect(cacheProbe!()).toBe(false);
-    spy.mockRestore();
-  });
-
-  it("test de connexion : clé saisie envoyée, sinon null (clé enregistrée côté Rust)", async () => {
-    d.keyDraft = "typed";
-    await d.testConnection();
-    expect(calls.find((c) => c.cmd === "test_metadata_connection")!.args).toEqual({ apiKey: "typed" });
-    expect(d.testResult?.ok).toBe(true);
-    calls.length = 0;
-    d.keyDraft = "   ";
-    await d.testConnection();
-    expect(calls.find((c) => c.cmd === "test_metadata_connection")!.args).toEqual({ apiKey: null });
-  });
-
-  it("cache : statistiques puis vidage", async () => {
-    await d.refreshStats();
-    expect(d.stats).toEqual({ entries: 3, oldest_fetched_at: 1000, size_bytes: 2700 });
-    await d.clearCache();
-    expect(calls.some((c) => c.cmd === "clear_metadata_cache")).toBe(true);
-    expect(d.stats?.entries).toBe(0);
-    expect(d.stats?.oldest_fetched_at).toBeNull();
+  it("detectionSettings", async () => {
+    const resetBeforeTest = async () => {
+      calls.length = 0;
+      failSave = false;
+      cacheRows = 3;
+      disk = { ffmpeg_path: "C:\\ff.exe", detection: { enabled: false, tmdb_api_key: "", ttl_found_days: 90, ttl_miss_days: 7 } };
+      d.keyDraft = "";
+      await d.load();
+    };
+    // lit le bloc detection de la config persistée
+    {
+      await resetBeforeTest();
+      disk.detection = { enabled: true, tmdb_api_key: "secret", ttl_found_days: 30, ttl_miss_days: 2 };
+      await d.load();
+      expect(d.enabled).toBe(true);
+      expect(d.hasKey).toBe(true);
+      expect(d.ttlFoundDays).toBe(30);
+      expect(d.active).toBe(true);
+      expect(d.keyDraft).toBe("secret");
+    }
+    // active = activée ET clé : l'interrupteur seul ne suffit pas
+    {
+      await resetBeforeTest();
+      await d.setEnabled(true);
+      expect(d.enabled).toBe(true);
+      expect(d.active).toBe(false);
+      d.keyDraft = "  k123  ";
+      expect(d.keyDirty).toBe(true);
+      expect(await d.saveKey()).toBe(true);
+      expect(disk.detection).toMatchObject({ enabled: true, tmdb_api_key: "k123" });
+      expect(d.active).toBe(true);
+      expect(d.keyDirty).toBe(false);
+    }
+    // n'écrit que le bloc detection : le reste de la config est conservé
+    {
+      await resetBeforeTest();
+      await d.setEnabled(true);
+      expect(disk.ffmpeg_path).toBe("C:\\ff.exe");
+    }
+    // supprimer la clé la vide sur disque et désactive la détection effective
+    {
+      await resetBeforeTest();
+      disk.detection = { enabled: true, tmdb_api_key: "k", ttl_found_days: 90, ttl_miss_days: 7 };
+      await d.load();
+      await d.removeKey();
+      expect(disk.detection.tmdb_api_key).toBe("");
+      expect(d.hasKey).toBe(false);
+      expect(d.active).toBe(false);
+    }
+    // échec d'écriture : l'état affiché ne bouge pas
+    {
+      await resetBeforeTest();
+      failSave = true;
+      await d.setEnabled(true);
+      expect(d.enabled).toBe(false);
+    }
+    // sonde de filesStore : init() la branche sur `active`, relue à chaque appel
+    {
+      await resetBeforeTest();
+      let probe: (() => boolean) | null = null;
+      const spy = vi.spyOn(filesStore, "setDetectionEnabledProbe").mockImplementation((fn) => { probe = fn; });
+      await d.init();
+      expect(probe).not.toBeNull();
+      expect(probe!()).toBe(false);
+      await d.setEnabled(true);
+      d.keyDraft = "k";
+      await d.saveKey();
+      expect(probe!()).toBe(true);
+      await d.setEnabled(false);
+      expect(probe!()).toBe(false);
+      spy.mockRestore();
+    }
+    // option cache : enregistrée seule, lue par la sonde du cache même détection coupée
+    {
+      await resetBeforeTest();
+      let cacheProbe: (() => boolean) | null = null;
+      const spy = vi.spyOn(filesStore, "setCacheLookupProbe").mockImplementation((fn) => { cacheProbe = fn; });
+      await d.init();
+      expect(d.enabled).toBe(false);
+      expect(cacheProbe!()).toBe(true); // valeur d'usine
+      await d.setUseCacheWhenDisabled(false);
+      expect(disk.detection).toMatchObject({ enabled: false, use_cache_when_disabled: false });
+      expect(d.useCacheWhenDisabled).toBe(false);
+      expect(cacheProbe!()).toBe(false);
+      spy.mockRestore();
+    }
+    // test de connexion : clé saisie envoyée, sinon null (clé enregistrée côté Rust)
+    {
+      await resetBeforeTest();
+      d.keyDraft = "typed";
+      await d.testConnection();
+      expect(calls.find((c) => c.cmd === "test_metadata_connection")!.args).toEqual({ apiKey: "typed" });
+      expect(d.testResult?.ok).toBe(true);
+      calls.length = 0;
+      d.keyDraft = "   ";
+      await d.testConnection();
+      expect(calls.find((c) => c.cmd === "test_metadata_connection")!.args).toEqual({ apiKey: null });
+    }
+    // cache : statistiques puis vidage
+    {
+      await resetBeforeTest();
+      await d.refreshStats();
+      expect(d.stats).toEqual({ entries: 3, oldest_fetched_at: 1000, size_bytes: 2700 });
+      await d.clearCache();
+      expect(calls.some((c) => c.cmd === "clear_metadata_cache")).toBe(true);
+      expect(d.stats?.entries).toBe(0);
+      expect(d.stats?.oldest_fetched_at).toBeNull();
+    }
   });
 });

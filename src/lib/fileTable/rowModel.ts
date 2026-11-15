@@ -187,3 +187,20 @@ export function splitNameForEpisode(name: string, seasonEpisode?: string): NameS
   if (start + len < name.length) out.push({ text: name.slice(start + len), strong: false });
   return out;
 }
+
+// ── Colonne Résolution (mode « une ligne ») ──────────────────────────────────
+
+/** Résolution courte de la source pour la colonne de la liste : « 2160p », « 1080p », « 720p », « 480p » ; « — » si inconnue. */
+export function resolutionCell(file: Pick<AppFile, "streams">): string {
+  return sourceInfo(file.streams ?? []).resolution ?? "—";
+}
+
+// ── En-tête de groupe ────────────────────────────────────────────────────────
+
+/** Monogramme d'une œuvre (« Breaking Bad » → « BB », « Dune » → « DU ») : repère visuel sans image distante (CSP). */
+export function monogram(title: string): string {
+  const words = title.normalize("NFD").replace(/\p{M}+/gu, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (words.length === 0) return "?";
+  if (words.length === 1) return (words[0] ?? "").slice(0, 2).toUpperCase();
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
+}

@@ -4,7 +4,8 @@
   · Type de média : « Auto » + les 5 ProfileKey (PROFILE_LABELS), branché sur `profileOverrides.ts` ;
     écrit via les actions existantes `encoder.setContentKind` + `encoder.setAnimation` (mêmes que le menu
     contextuel : les règles automatiques sont rejouées si le préréglage n'a pas été choisi à la main).
-  · Préréglage du fichier : « Par défaut » (= pas de `preset_id`, hérite du global) + les préréglages ;
+  · Préréglage du fichier : « Global » (= pas de `preset_id`, hérite du global) + les préréglages ; l'étiquette dit d'où il
+    vient (Global, Choisi à la main, Règle n, Sinon) ;
     écrit via `encoder.setFilePreset`. [Voir le détail] : popover (Menu du DS) en lecture seule.
   · Récapitulatif : `profileRecap(settings)` (même source que TrackPanel) sur le préréglage EFFECTIF.
   · États : non analysé → récap « En attente d'analyse » ; en file / en cours / terminé → selects désactivés
@@ -22,6 +23,7 @@
 -->
 <script lang="ts">
   import { Badge, Button, FolderLink, Menu, MenuItem, Note, Segmented, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -31,6 +33,7 @@
   import { presetLabel } from "#lib/stores/encoding/progressView";
   import { profileRecap, RECAP_GHOST_LABELS } from "#lib/stores/encoding/profileRecap";
   import type { AppFile } from "#lib/stores/types";
+  import { presetOriginLabel } from "#lib/stores/encoding/autoPreview";
   import {
     aggregateAudioLangs, aggregateOutputDirs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
     availableAudioLangs, availableSubLangs, countUndAudio, countUndSubs, formatDistinct, hasPending, isAnalysed,
@@ -104,17 +107,17 @@
 
   // ── Préréglage du fichier ──
   const presets = $derived(encoder.allEncodePresets());
-  const globalLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
-  // Options des listes « Préréglage » (fichier et sélection) : « Par défaut » puis chaque préréglage.
+  const globalLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Réglages modifiés");
+  // Options des listes « Préréglage » (fichier et sélection) : « Global » puis chaque préréglage.
   const presetOptions = $derived([
-    { value: DEFAULT_PRESET as string, label: `Par défaut (${globalLabel})` },
+    { value: DEFAULT_PRESET as string, label: `Global (${globalLabel})` },
     ...presets.map((p) => ({ value: p.id, label: p.label })),
   ]);
   const presetState = $derived(file ? encoder.filePresetState(file) : ({ kind: "global" } as const));
   const presetValue = $derived(presetState.kind === "preset" ? presetState.preset.id : DEFAULT_PRESET);
   const presetLocked = $derived(file === null || encoder.encoding || !encoder.canSetFilePreset(file));
   const presetTag = $derived(
-    presetState.kind !== "preset" ? "Par défaut" : file?.preset_auto ? "Auto" : "Personnalisé",
+    !file ? "Global" : presetOriginLabel(file, presetState.kind === "preset", encoder.autoPresetRules, presets, (f) => detectProfileKey(f as AppFile), encoder.autoFallbackPresetId),
   );
 
   function onPreset(v: string) {
@@ -262,7 +265,7 @@
   const typeCurrent = $derived(formatDistinct(typeAgg.labels));
   const presetAgg = $derived(
     aggregatePresets(multiFiles, knownPresetIds, (id) =>
-      id ? (presets.find((p) => p.id === id)?.label ?? id) : "Par défaut",
+      id ? (presets.find((p) => p.id === id)?.label ?? id) : "Global",
     ),
   );
   const presetCurrent = $derived(formatDistinct(presetAgg.labels));
@@ -446,9 +449,9 @@
   const detailTitle = $derived.by(() => {
     if (multi) {
       const id = pending.presetOverride ?? null;
-      return id ? (presets.find((p) => p.id === id)?.label ?? id) : `Par défaut (${globalLabel})`;
+      return id ? (presets.find((p) => p.id === id)?.label ?? id) : `Global (${globalLabel})`;
     }
-    return presetState.kind === "preset" ? presetState.preset.label : `Par défaut (${globalLabel})`;
+    return presetState.kind === "preset" ? presetState.preset.label : `Global (${globalLabel})`;
   });
   const detailRows = $derived(multi ? profileRecap(encoder.settingsFor(pending.presetOverride ?? null)) : recap);
   // Verdict mono : type effectif, préréglage effectif, dossier de sortie.
@@ -506,7 +509,7 @@
           <Select
             size="sm"
             class="min-w-0 flex-1 basis-36"
-            title={presets.find((p) => p.id === pending.presetOverride)?.label ?? `Par défaut (${globalLabel})`}
+            title={presets.find((p) => p.id === pending.presetOverride)?.label ?? `Global (${globalLabel})`}
             aria-label="Préréglage imposé à la sélection"
             value={pending.presetOverride ?? DEFAULT_PRESET}
             onchange={onMultiPreset}
@@ -710,7 +713,7 @@
     </ConfigSection>
 
     <ConfigSection title="Bibliothèque">
-      <Segmented label="Tri en bibliothèque" options={FILE_MODE_OPTIONS} value={libMode} disabled={libLocked} onchange={onLibMode} />
+      <Select size="sm" class="w-40" aria-label="Tri en bibliothèque" options={fromSegments(FILE_MODE_OPTIONS)} value={libMode} disabled={libLocked} onchange={onLibMode} />
       {#if libMode === "custom"}
         <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
           <PathField class="min-w-0 flex-1 basis-36" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} openOnCtrlClick onCommit={onCommitLibDir} />

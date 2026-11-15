@@ -15,78 +15,87 @@ const disk = (level: DiskCheckReport["level"], extra: Partial<DiskCheckReport> =
 });
 
 describe("collisionOutcome (miroir de effective_collision)", () => {
-  it("sans collision : rien", () => {
-    expect(collisionOutcome("skip", col("a", false, false), false)).toBeNull();
-  });
-  it("ignorer : tout bloque", () => {
-    expect(collisionOutcome("skip", col("a", false, true), false)?.outcome).toBe("blocked");
-    expect(collisionOutcome("skip", col("a", true, false), false)?.outcome).toBe("blocked");
-  });
-  it("numéroter : rien ne bloque", () => {
-    expect(collisionOutcome("number", col("a", true, true), true)?.outcome).toBe("renamed");
-  });
-  it("écraser : l'existant est remplacé, mais doublon du lot et sortie == source restent refusés", () => {
-    expect(collisionOutcome("overwrite", col("a", false, true), false)?.outcome).toBe("overwritten");
-    expect(collisionOutcome("overwrite", col("a", true, false), false)).toEqual({ outcome: "blocked", reason: "duplicate" });
-    expect(collisionOutcome("overwrite", col("a", false, true), true)).toEqual({ outcome: "blocked", reason: "source" });
+  it("collisionOutcome (miroir de effective_collision)", () => {
+    // sans collision : rien
+    {
+      expect(collisionOutcome("skip", col("a", false, false), false)).toBeNull();
+    }
+    // ignorer : tout bloque
+    {
+      expect(collisionOutcome("skip", col("a", false, true), false)?.outcome).toBe("blocked");
+      expect(collisionOutcome("skip", col("a", true, false), false)?.outcome).toBe("blocked");
+    }
+    // numéroter : rien ne bloque
+    {
+      expect(collisionOutcome("number", col("a", true, true), true)?.outcome).toBe("renamed");
+    }
+    // écraser : l'existant est remplacé, mais doublon du lot et sortie == source restent refusés
+    {
+      expect(collisionOutcome("overwrite", col("a", false, true), false)?.outcome).toBe("overwritten");
+      expect(collisionOutcome("overwrite", col("a", true, false), false)).toEqual({ outcome: "blocked", reason: "duplicate" });
+      expect(collisionOutcome("overwrite", col("a", false, true), true)).toEqual({ outcome: "blocked", reason: "source" });
+    }
   });
 });
 
 describe("buildPreflight", () => {
   const jobs = [job("a", "D:\\in\\A.mkv", "D:\\out\\A.mkv"), job("b", "D:\\in\\B.mkv", "D:\\out\\B.mkv")];
 
-  it("tout va bien (ou rien n'a pu être vérifié) : niveau ok, aucun constat", () => {
-    expect(buildPreflight({ disk: disk("ok"), collisions: [], jobs, policy: "skip" })).toEqual({ level: "ok", items: [] });
-    expect(buildPreflight({ disk: null, collisions: null, jobs, policy: "skip" }).level).toBe("ok");
-  });
-
-  it("disque insuffisant = erreur ; juste ou illisible = avertissement", () => {
-    expect(buildPreflight({ disk: disk("insufficient"), collisions: [], jobs, policy: "skip" }).level).toBe("error");
-    expect(buildPreflight({ disk: disk("tight"), collisions: [], jobs, policy: "skip" }).level).toBe("warn");
-    expect(buildPreflight({ disk: disk("unknown"), collisions: [], jobs, policy: "skip" }).level).toBe("warn");
-  });
-
-  it("sources illisibles : avertissement avec les noms", () => {
-    const r = buildPreflight({ disk: disk("ok", { unreadable_inputs: 2, unreadable_names: ["x.mkv", "y.mkv"] }), collisions: [], jobs, policy: "skip" });
-    expect(r.items[0]).toMatchObject({ id: "unreadable", severity: "warn", lines: ["x.mkv", "y.mkv"] });
-  });
-
-  it("ignorer + sortie existante : le fichier n'est pas encodé (erreur)", () => {
-    const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs, policy: "skip" });
-    expect(r.level).toBe("error");
-    expect(r.items[0].title).toBe("1 fichier ne sera pas encodé");
-    expect(r.items[0].lines[0]).toContain("A.mkv");
-  });
-
-  it("écraser + sortie existante : avertissement (remplacement)", () => {
-    const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs, policy: "overwrite" });
-    expect(r.level).toBe("warn");
-    expect(r.items[0]).toMatchObject({ id: "overwrite", lines: ["A.mkv"] });
-  });
-
-  it("numéroter : simple information, pas d'alerte", () => {
-    const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs, policy: "number" });
-    expect(r.level).toBe("info");
-    expect(needsAttention(r.level)).toBe(false);
-  });
-
-  it("sortie identique à la source : refusée même en mode écraser", () => {
-    const same = [job("a", "D:/media/A.mkv", "d:\\MEDIA\\a.mkv")];
-    const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs: same, policy: "overwrite" });
-    expect(r.items[0]).toMatchObject({ id: "blocked", severity: "error" });
-    expect(r.items[0].lines[0]).toContain("fichier source");
-  });
-
-  it("limite les lignes et compte le reste", () => {
-    const many = Array.from({ length: 7 }, (_, i) => job(`j${i}`, `D:\\in\\${i}.mkv`, `D:\\out\\${i}.mkv`));
-    const r = buildPreflight({ disk: null, collisions: many.map((j) => col(j.job_id, false, true)), jobs: many, policy: "skip" });
-    expect(r.items[0].lines).toHaveLength(MAX_LINES);
-    expect(r.items[0].more).toBe(7 - MAX_LINES);
-    expect(r.items[0].title).toBe("7 fichiers ne seront pas encodés");
-  });
-
-  it("ignore une collision dont le job est inconnu", () => {
-    expect(buildPreflight({ disk: null, collisions: [col("zzz", true, false)], jobs, policy: "skip" }).items).toEqual([]);
+  it("buildPreflight", () => {
+    // tout va bien (ou rien n'a pu être vérifié) : niveau ok, aucun constat
+    {
+      expect(buildPreflight({ disk: disk("ok"), collisions: [], jobs, policy: "skip" })).toEqual({ level: "ok", items: [] });
+      expect(buildPreflight({ disk: null, collisions: null, jobs, policy: "skip" }).level).toBe("ok");
+    }
+    // disque insuffisant = erreur ; juste ou illisible = avertissement
+    {
+      expect(buildPreflight({ disk: disk("insufficient"), collisions: [], jobs, policy: "skip" }).level).toBe("error");
+      expect(buildPreflight({ disk: disk("tight"), collisions: [], jobs, policy: "skip" }).level).toBe("warn");
+      expect(buildPreflight({ disk: disk("unknown"), collisions: [], jobs, policy: "skip" }).level).toBe("warn");
+    }
+    // sources illisibles : avertissement avec les noms
+    {
+      const r = buildPreflight({ disk: disk("ok", { unreadable_inputs: 2, unreadable_names: ["x.mkv", "y.mkv"] }), collisions: [], jobs, policy: "skip" });
+      expect(r.items[0]).toMatchObject({ id: "unreadable", severity: "warn", lines: ["x.mkv", "y.mkv"] });
+    }
+    // ignorer + sortie existante : le fichier n'est pas encodé (erreur)
+    {
+      const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs, policy: "skip" });
+      expect(r.level).toBe("error");
+      expect(r.items[0].title).toBe("1 fichier ne sera pas encodé");
+      expect(r.items[0].lines[0]).toContain("A.mkv");
+    }
+    // écraser + sortie existante : avertissement (remplacement)
+    {
+      const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs, policy: "overwrite" });
+      expect(r.level).toBe("warn");
+      expect(r.items[0]).toMatchObject({ id: "overwrite", lines: ["A.mkv"] });
+    }
+    // numéroter : simple information, pas d'alerte
+    {
+      const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs, policy: "number" });
+      expect(r.level).toBe("info");
+      expect(needsAttention(r.level)).toBe(false);
+    }
+    // sortie identique à la source : refusée même en mode écraser
+    {
+      const same = [job("a", "D:/media/A.mkv", "d:\\MEDIA\\a.mkv")];
+      const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs: same, policy: "overwrite" });
+      expect(r.items[0]).toMatchObject({ id: "blocked", severity: "error" });
+      expect(r.items[0].lines[0]).toContain("fichier source");
+    }
+    // limite les lignes et compte le reste
+    {
+      const many = Array.from({ length: 7 }, (_, i) => job(`j${i}`, `D:\\in\\${i}.mkv`, `D:\\out\\${i}.mkv`));
+      const r = buildPreflight({ disk: null, collisions: many.map((j) => col(j.job_id, false, true)), jobs: many, policy: "skip" });
+      expect(r.items[0].lines).toHaveLength(MAX_LINES);
+      expect(r.items[0].more).toBe(7 - MAX_LINES);
+      expect(r.items[0].title).toBe("7 fichiers ne seront pas encodés");
+    }
+    // ignore une collision dont le job est inconnu
+    {
+      expect(buildPreflight({ disk: null, collisions: [col("zzz", true, false)], jobs, policy: "skip" }).items).toEqual([]);
+    }
   });
 });
 

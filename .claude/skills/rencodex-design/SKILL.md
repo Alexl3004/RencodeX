@@ -1,6 +1,6 @@
 ---
 name: rencodex-design
-description: Règles de design de RenCodeX (app Tauri + Svelte 5 + Tailwind 4, Windows 11, sombre, Mica). À utiliser pour toute modification d'interface : composants Svelte, styles, thèmes, mise en page, espacements, typographie, refonte ou amélioration visuelle d'un écran.
+description: Règles de design de RenCodeX (app Tauri + Svelte 5 + Tailwind 4, Windows 11, modes sombre et clair, Mica). À utiliser pour toute modification d'interface : composants Svelte, styles, thèmes, mise en page, espacements, typographie, refonte ou amélioration visuelle d'un écran.
 ---
 
 # RenCodeX : direction artistique et contraintes
@@ -37,9 +37,23 @@ Tout est défini dans `src/app.css` (`@theme static` + `:root`). Lis-le avant de
 `layer-2` groupes, cartes · `layer-3` menus, popovers, modales.
 Texte : `--color-text`, `--color-subtext`, `--color-subtext2`. Bordures : `--color-border`, `--color-border2`,
 `--color-control-stroke`. Sémantique : `--color-accent`, `--color-danger`, `--color-success`, `--color-warning`.
+Accent, deux rôles :
+- `--color-accent` : accent LISIBLE (texte, focus, liens, traits fins), ≥ 4,5:1 sur les couches.
+- `--color-accent-fill` : accent de SURFACE (bouton principal, barres de progression, interrupteurs, cases cochées,
+  graphiques, teintes de ligne). `--color-on-accent` est calculé pour se lire dessus.
+- `--color-track` : remplissage neutre des pistes et cellules vides (barres, heatmap). Ne pas utiliser `layer-3`
+  pour ça : en clair, c'est presque blanc.
+Identiques en sombre ; en clair, l'accent lisible est assombri et la surface garde la couleur d'origine du thème.
 Les anciens noms (`content`, `panel`, `panel2`) sont des alias : ne pas les utiliser dans du code neuf.
 ⚠️ `theme.svelte.ts` recalcule les couches depuis le fond choisi : ne jamais figer une couleur, toujours passer par les tokens.
-3 thèmes (Default, Midnight, Forest) + thèmes personnalisés : un changement doit rester correct sur tous.
+
+**Modes et thèmes** : mode Sombre (défaut), Clair ou Système (`theme.mode`, `theme.lightActive`).
+`<html>` porte `data-mode="light|dark"` ; `app.css` y règle les couleurs d'état et l'ombre du mode clair.
+10 thèmes intégrés (Minimal Neutral par défaut, Portfolio, Vermillion, Light Green, designbyte, Polaris, VTRON, Chalk, Whim, Cute Spring) + thèmes
+personnalisés. Un thème est identifié par son couple SOMBRE (fond + accent) ; sa version claire en est dérivée
+(`lightPairFor`). Un changement doit rester correct sur tous les thèmes, dans les deux modes.
+Pièges du mode clair : voile ou liseré blanc codé en dur (invisible), libellé posé sur une barre d'accent
+(prévoir un liseré `paint-order: stroke` couleur du fond ou une opacité basse), aperçu qui suppose un fond sombre.
 
 **Typographie** : polices système uniquement (`--font-ui`, `--font-display`, `--font-mono`), car la CSP interdit les polices externes.
 Échelle : `text-2xs` 11 · `text-caption` 12 · `text-body` 13 · `text-body-lg` 14 · `text-subtitle` 16 (semibold) · `text-display` 20.
@@ -53,8 +67,9 @@ Poids : 400 courant, 600 pour les titres seulement (500 sur les boutons).
 **Survol** : voile alpha (`--hover-veil`) ; la bordure ne bouge jamais.
 **Tableau / inspecteur** : grammaire commune (`--head-h`, `--head-bg`, `--row-hover`, `--row-selected`, `--sh-row-bar`).
 **Mouvement** : multiplier les durées par `var(--motion-scale, 1)` (réglage utilisateur de réduction des animations).
-**Fenêtre** : sans cadre, effet Mica, `--chrome-bg` translucide pour barre de titre/navigation, contenu opaque.
-**Accessibilité** : contraste texte ≥ 4,5:1 sur toutes les couches ; contrôles ≥ 3:1. Vérifier avec `src/lib/stores/appearance/colorContrast.ts`.
+**Fenêtre** : sans cadre, effet Mica (suit le mode : `setTheme` côté Tauri), `--chrome-bg` translucide pour barre de titre/navigation, contenu opaque.
+**Accessibilité** : contraste texte ≥ 4,5:1 sur toutes les couches, dans les deux modes ; contrôles ≥ 3:1. Vérifier avec `src/lib/stores/appearance/colorContrast.ts`
+(tests : `colorContrast.test.ts`, `lightMode.test.ts`).
 
 ## Règles techniques (le garde de style les impose)
 - Pas de couleur hex en dur, pas de `style=""` statique de couleur : tokens `var(--color-*)`.
@@ -70,6 +85,7 @@ Poids : 400 courant, 600 pour les titres seulement (500 sur les boutons).
 1. Lire le(s) composant(s) concerné(s) ET `src/app.css` avant de proposer quoi que ce soit.
 2. Proposer un plan court (5 changements max, chacun avec le « pourquoi »). Attendre l'accord.
 3. Modifier en priorité les tokens et composants de base (effet global) avant les cas particuliers.
-4. Vérifier : `npm run check:style` puis `npm run check:types`.
+4. Vérifier : `npm run check:style` puis `npm run check:types`, et regarder l'écran en sombre ET en clair
+   (Paramètres › Apparence › Mode).
 5. Résumer : fichiers touchés, ce qui a changé visuellement, ce qui reste à décider.
 Si un changement demande de nouveaux tokens, les ajouter dans `app.css` avec un commentaire, pas en dur dans le composant.

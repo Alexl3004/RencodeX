@@ -45,10 +45,12 @@
   .gh { width: 100%; min-width: 0; }
   .grid { stroke: var(--color-border); }
   .lbl { fill: var(--color-subtext2); font-size: var(--fs-2xs); }
-  .bar { fill: var(--color-accent); fill-opacity: 0.85; }
+  .bar { fill: var(--color-accent-fill); fill-opacity: 0.85; }
   .med { stroke: var(--color-text); stroke-width: 1.5; }
   .med-lbl { fill: var(--color-text); font-size: var(--fs-2xs); }
   .p90 { stroke: var(--color-accent2); stroke-dasharray: 4 3; }
   .p90-lbl { fill: var(--color-accent2); font-size: var(--fs-2xs); }
+  /* Les libellés peuvent chevaucher une barre (accent de surface) : liseré couleur du fond pour rester lisibles. */
+  .med-lbl, .p90-lbl { paint-order: stroke; stroke: var(--color-layer-0); stroke-width: 3px; stroke-linejoin: round; }
   .empty { margin: 0; padding: var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext2); }
 </style>

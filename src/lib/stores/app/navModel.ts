@@ -2,11 +2,13 @@
 // navModel.ts — logique pure de la mémoire de navigation entre deux lancements.
 //
 // Depuis le refactor « une fenêtre = une section », il n'existe plus d'onglets de section à mémoriser : chaque section
-// est son propre `WindowId` (windowsModel.ts) et s'ouvre par son entrée de menu. Il ne reste que trois états persistés,
-// tous deux INTERNES à UNE fenêtre :
+// est son propre `WindowId` (windowsModel.ts) et s'ouvre par son entrée de menu. Il ne reste que quatre états persistés,
+// tous INTERNES à UNE fenêtre :
 //   - `settingsDiscord`  : vue affichée par la fenêtre Paramètres › Bot Discord (Connexion / Notifications) ;
 //   - `settingsNotifications` : vue affichée par la fenêtre Paramètres › Notifications (Application / Windows / Alertes codec) ;
-//   - `dashboardPeriod`  : période des fenêtres Statistiques (7 j / 30 j / tout).
+//   - `dashboardPeriod`  : période des fenêtres Statistiques (7 j / 30 j / tout) ;
+//   - `statsTab`         : onglet de Statistiques › Encodage (Vue d'ensemble / Qualité / Réglages et fichiers).
+// La dernière section de chaque espace est retenue à part (spaceMemoryModel.ts).
 // Chaque valeur sauvegardée est validée contre la liste des identifiants connus : une valeur inconnue (stockage corrompu,
 // ancienne version) retombe sur la valeur par défaut. Les anciennes clés (`renaming`, `encoding`, `dashboard`, `settings`)
 // ne sont plus lues : leur présence dans un stockage antérieur est ignorée, puis écrasée à la prochaine sauvegarde.
@@ -18,6 +20,7 @@ export const NAV_DEFAULTS = {
   dashboardPeriod: "all",
   settingsDiscord: "bot",
   settingsNotifications: "app",
+  statsTab: "overview",
 };
 
 export type NavState = typeof NAV_DEFAULTS;
@@ -27,6 +30,7 @@ export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
   dashboardPeriod: ["7d", "30d", "all"],
   settingsDiscord: ["bot", "notifs"],
   settingsNotifications: ["app", "windows", "codec"],
+  statsTab: ["overview", "quality", "settings"],
 };
 
 export function restoreNav(

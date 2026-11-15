@@ -65,7 +65,7 @@ export type GlobalJobSettings = Pick<
   EncodeJob,
   | "verify_enabled" | "verify_duration_tol_secs" | "verify_duration_tol_pct" | "verify_check_overrides"
   | "size_guard_mode" | "source_action" | "source_move_dir"
-  | "quality_metric" | "quality_threshold_mode" | "quality_threshold" | "audio_check_enabled"
+  | "quality_metric" | "quality_threshold_mode" | "quality_threshold" | "audio_check_enabled" | "subtitle_style"
 >;
 
 /** Sélections propres au fichier (langues cochées, overrides, corrections de pistes). */
@@ -74,7 +74,24 @@ export interface JobSelections {
   subLangs: string[];
   audioOverrides: Record<string, string>;
   subOverrides: Record<string, string>;
+  /** Régions corrigées à la main, audio et sous-titres (index de flux → "CA", "" = aucune). Absent = régions détectées. */
+  regionOverrides?: Record<string, string>;
   trackEdits: FileTrackEdits | undefined;
+}
+
+/**
+ * Flux envoyés au backend, avec les régions corrigées à la main appliquées (audio et sous-titres) : le backend
+ * lit `region` pour le titre audio normalisé (« Français canadien 5.1 ») et les règles « audio par défaut ».
+ * Même règle que le nommage (`effectiveLangs`) : une correction "" efface la région.
+ */
+export function streamsWithRegions(streams: AppFile["streams"], ov: Record<string, string> | undefined): AppFile["streams"] {
+  if (!ov || Object.keys(ov).length === 0) return streams;
+  return streams.map((s) => {
+    if ((s.codec_type !== "audio" && s.codec_type !== "subtitle") || !(String(s.index) in ov)) return s;
+    const region = ov[String(s.index)].trim().toUpperCase();
+    const { region: _source, ...rest } = s;
+    return region ? { ...rest, region } : rest;
+  });
 }
 
 export interface JobInput {
@@ -106,7 +123,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     sub_langs:          sel.subLangs,
     audio_overrides:    sel.audioOverrides,
     sub_overrides:      sel.subOverrides,
-    streams:            f.streams,
+    streams:            streamsWithRegions(f.streams, sel.regionOverrides),
     stream_audio_rules:    resolveAudioRules(f.streams, eff.audioCodecRules),
     stream_subtitle_rules: resolveSubtitleRules(f.streams, i.subtitleCodecRules),
     duration_secs:      f.duration_secs,

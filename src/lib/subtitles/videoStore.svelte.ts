@@ -9,6 +9,9 @@
 //   `framesOnly` passe à vrai et l'appelant se rabat sur des images fixes (`generate_thumbnail`). Même repli si la lecture directe échoue.
 // - Proxy PROGRESSIF : le Rust émet `proxy-extract` dès qu'un extrait est prêt ; le premier lance la lecture sans
 //   attendre les autres (`proxyComplete` passe à vrai sur `proxy-done`). `canPlay` du navigateur : `webViewCanPlay`.
+// - Aperçu À LA DEMANDE (mode « stream », préféré au proxy quand Media Source le permet) : flux ffmpeg encodé sur la
+//   carte graphique depuis n'importe quelle position (`#lib/sync/streamEngine`), lecture en moins d'une seconde.
+//   `currentTimeMs` = temps du lecteur, comme en direct. Échec du flux → repli sur le proxy à extraits.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -16,6 +19,7 @@ import {
   canPlayFromType, decidePlayback, extractTimeToRealTime, nearestExtract, realTimeToExtractTime, startTimeMs,
   type CanPlay, type ExtractMap, type PlaybackMode, type PlaybackProbe, type ProxyExtract,
 } from "./playbackModel";
+import { createStreamEngine, streamSupported, type StreamEngine } from "#lib/sync/streamEngine";
 
 export type VideoStatus = "idle" | "probing" | "ready" | "error";
 export type ProxyStatus = "idle" | "generating" | "ready" | "error";
@@ -60,6 +64,11 @@ export function createVideoStore() {
   let proxyAllowed = $state(true);
   /** Pas de lecture possible ici (proxy refusé, fichier non lisible directement) : seules des images fixes sont montrables. */
   const framesOnly = $derived(!proxyAllowed && mode === "proxy");
+
+  /** Mode « stream » : moteur du lecteur vidéo, élément branché, et pas d'image à la position (chargement). */
+  let engine: StreamEngine | null = null;
+  let engineEl: HTMLMediaElement | null = null;
+  let buffering = $state(false);
 
   let sourcePath = "";
   let epoch = 0;
@@ -129,6 +138,7 @@ export function createVideoStore() {
   /** `audioIndex` : piste audio à entendre d'emblée (éditeur de calage audio). Au-delà de la 1ʳᵉ, la lecture directe ne sait pas la choisir → proxy. */
   async function open(path: string, canPlay: CanPlay, opts: { proxy?: boolean; audioIndex?: number } = {}): Promise<void> {
     const my = ++epoch;
+    dropEngine();
     sourcePath = path;
     proxyAllowed = opts.proxy !== false;
     status = "probing";
@@ -149,6 +159,9 @@ export function createVideoStore() {
       } else if (!proxyAllowed) {
         src = null; // `framesOnly` : l'appelant affiche des images fixes
         status = "ready";
+      } else if (streamSupported(false, p.audio_tracks.length > 0)) {
+        openStream(my);
+        status = "ready";
       } else {
         status = "ready";
         await startProxy(audioIndex);
@@ -158,6 +171,69 @@ export function createVideoStore() {
       status = "error";
       error = msg(e);
     }
+  }
+
+  // ── Aperçu à la demande ────────────────────────────────────────────────────
+
+  function streamOptions(audioOnly: boolean) {
+    return {
+      path: sourcePath,
+      audioIndex,
+      audioOnly,
+      hasAudio: (probe?.audio_tracks.length ?? 0) > 0,
+      durationSec: probe?.duration ?? 0,
+      startTimeSec: probe ? startTimeMs(probe) / 1000 : 0,
+    };
+  }
+
+  /** Bascule en mode « stream » : le premier flux part à la première position demandée (ou au début). */
+  function openStream(my: number): void {
+    dropEngine();
+    mode = "stream";
+    proxyState = "idle";
+    const e = createStreamEngine({
+      ...streamOptions(false),
+      onBuffering: (b) => { if (my === epoch) buffering = b; },
+      onError: (message) => { if (my === epoch && engine === e) void streamFailed(message); },
+    });
+    engine = e;
+    if (engineEl) e.attach(engineEl);
+    src = e.url;
+    // Sans position demandée par le lecteur (reprise, première réplique) : on démarre au début.
+    setTimeout(() => { if (my === epoch && engine === e && !e.started) e.request(streamOptions(false).startTimeSec); }, 150);
+  }
+
+  function dropEngine(): void {
+    engine?.destroy();
+    engine = null;
+    buffering = false;
+  }
+
+  /** Le flux n'a pas pu être produit ou lu : repli sur le proxy à extraits (ancien chemin, plus lent mais éprouvé). */
+  async function streamFailed(message: string): Promise<void> {
+    dropEngine();
+    src = null;
+    notice = `L'aperçu rapide a échoué (${message}) : un aperçu par extraits est préparé à la place.`;
+    await startProxy(audioIndex);
+  }
+
+  /** Le lecteur branche (ou débranche) son élément vidéo : le moteur suit ses déplacements et sa lecture. */
+  function bindElement(next: HTMLMediaElement | null): void {
+    engineEl = next;
+    engine?.attach(next);
+  }
+
+  /**
+   * Second lecteur audio seul (piste décalée écoutée à part pendant un calage audio), même piste, flux à part :
+   * il peut être plusieurs minutes avant ou après la vidéo. `null` hors mode « stream » (l'élément lit alors `src`).
+   */
+  function createCompanion(): StreamEngine | null {
+    if (mode !== "stream" || !probe) return null;
+    const my = epoch;
+    return createStreamEngine({
+      ...streamOptions(true),
+      onError: (message) => { if (my === epoch) notice = `L'écoute décalée est indisponible (${message}).`; },
+    });
   }
 
   // ── Proxy ──────────────────────────────────────────────────────────────────
@@ -227,6 +303,7 @@ export function createVideoStore() {
   async function seekReal(realMs: number): Promise<void> {
     notice = null;
     if (mode !== "proxy") {
+      engine?.request(realMs / 1000); // mode « stream » : premier flux à cette position
       seekTarget = { sec: Math.max(0, realMs / 1000), id: ++seekId };
       return;
     }
@@ -249,7 +326,9 @@ export function createVideoStore() {
 
   /** La WebView n'a pas pu lire le fichier alors que `canPlayType` disait « maybe » : repli sur le proxy. */
   async function onMediaError(): Promise<void> {
-    if (mode === "direct" && !proxyAllowed) {
+    if (mode === "stream") {
+      await streamFailed("lecture impossible");
+    } else if (mode === "direct" && !proxyAllowed) {
       if (src) await release(sourcePath);
       src = null;
       mode = "proxy"; // « non lisible directement » : `framesOnly` devient vrai
@@ -266,13 +345,28 @@ export function createVideoStore() {
 
   /** Changer de piste audio : en direct, WebView2 ne sait pas le faire → proxy ; en proxy → régénération. */
   async function changeAudioTrack(index: number): Promise<void> {
-    if (index === audioIndex && mode === "proxy") return;
+    if (index === audioIndex && (mode === "proxy" || mode === "stream")) return;
+    if (mode === "stream") {
+      audioIndex = index;
+      openStream(epoch);
+      return;
+    }
+    // Lecture directe : l'aperçu à la demande (si la WebView le lit) démarre en moins d'une seconde, là où le proxy
+    // à extraits doit d'abord encoder ; l'appelant replace la lecture à sa position (`seekReal`).
+    if (mode === "direct" && proxyAllowed && probe && streamSupported(false, probe.audio_tracks.length > 0)) {
+      await release(sourcePath);
+      audioIndex = index;
+      openStream(epoch);
+      return;
+    }
     await startProxy(index);
   }
 
   async function close(): Promise<void> {
     epoch++;
     if (proxyState === "generating" || backgroundBusy) await cancelProxy();
+    dropEngine();
+    engineEl = null;
     for (const u of unlisten.splice(0)) u();
     for (const p of [...allowed]) await release(p);
     src = null;
@@ -306,8 +400,10 @@ export function createVideoStore() {
     get progress() { return progress; },
     get audioIndex() { return audioIndex; },
     get currentTimeMs() { return currentTimeMs; },
+    get buffering() { return buffering; },
     get seekTarget() { return seekTarget; },
     open, startProxy, cancelProxy, switchToExtract, reportFrame, seekReal, onMediaError, changeAudioTrack, close,
+    bindElement, createCompanion,
   };
 }
 

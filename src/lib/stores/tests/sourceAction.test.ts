@@ -12,30 +12,38 @@ describe("valeurs par défaut = comportement actuel", () => {
 });
 
 describe("isSourceAction / sanitizeSourceAction", () => {
-  it("refuse tout le reste (dont la suppression définitive)", () => {
-    for (const v of ["delete", "remove", "MOVE", "", undefined, null, 1, {}]) {
-      expect(isSourceAction(v)).toBe(false);
+  it("isSourceAction / sanitizeSourceAction", () => {
+    // refuse tout le reste (dont la suppression définitive)
+    {
+      for (const v of ["delete", "remove", "MOVE", "", undefined, null, 1, {}]) {
+        expect(isSourceAction(v)).toBe(false);
+      }
     }
-  });
-  it("une valeur absente ou inconnue retombe sur « keep »", () => {
-    expect(sanitizeSourceAction("move")).toBe("move");
-    expect(sanitizeSourceAction("trash")).toBe("trash");
-    expect(sanitizeSourceAction("delete")).toBe("keep");
-    expect(sanitizeSourceAction(undefined)).toBe("keep");
+    // une valeur absente ou inconnue retombe sur « keep »
+    {
+      expect(sanitizeSourceAction("move")).toBe("move");
+      expect(sanitizeSourceAction("trash")).toBe("trash");
+      expect(sanitizeSourceAction("delete")).toBe("keep");
+      expect(sanitizeSourceAction(undefined)).toBe("keep");
+    }
   });
 });
 
 
 describe("isSourceActionEffective", () => {
-  it("exige la vérification", () => {
-    expect(isSourceActionEffective(false, "move")).toBe(false);
-    expect(isSourceActionEffective(false, "trash")).toBe(false);
-    expect(isSourceActionEffective(true, "move")).toBe(true);
-    expect(isSourceActionEffective(true, "trash")).toBe(true);
-  });
-  it("« keep » n'est jamais effectif", () => {
-    expect(isSourceActionEffective(true, "keep")).toBe(false);
-    expect(isSourceActionEffective(false, "keep")).toBe(false);
+  it("isSourceActionEffective", () => {
+    // exige la vérification
+    {
+      expect(isSourceActionEffective(false, "move")).toBe(false);
+      expect(isSourceActionEffective(false, "trash")).toBe(false);
+      expect(isSourceActionEffective(true, "move")).toBe(true);
+      expect(isSourceActionEffective(true, "trash")).toBe(true);
+    }
+    // « keep » n'est jamais effectif
+    {
+      expect(isSourceActionEffective(true, "keep")).toBe(false);
+      expect(isSourceActionEffective(false, "keep")).toBe(false);
+    }
   });
 });
 
@@ -54,21 +62,26 @@ const done = (outcome: SourceActionResult["outcome"]): SourceActionResult =>
   ({ action: "move", outcome, message: "m" });
 
 describe("canApplySourceLater", () => {
-  it("propose l'action quand le rapport est OK et la source encore là", () => {
-    expect(canApplySourceLater(fileResult())).toBe(true);
-    expect(canApplySourceLater(fileResult({ source_action: done("kept") }))).toBe(true);
-    expect(canApplySourceLater(fileResult({ source_action: done("failed") }))).toBe(true); // nouvel essai
-  });
-  it("jamais sur un rapport en avertissement, en échec ou absent", () => {
-    expect(canApplySourceLater(fileResult({}, "warning"))).toBe(false);
-    expect(canApplySourceLater(fileResult({}, "failed"))).toBe(false);
-    expect(canApplySourceLater(fileResult({}, null))).toBe(false);
-  });
-  it("refuse sans sortie connue, sur un fichier non encodé, ou sans résultat", () => {
-    expect(canApplySourceLater(fileResult({ path: "" }))).toBe(false);
-    expect(canApplySourceLater(fileResult({ status: "error" }))).toBe(false);
-    expect(canApplySourceLater(null)).toBe(false);
-    expect(canApplySourceLater(undefined)).toBe(false);
+  it("canApplySourceLater", () => {
+    // propose l'action quand le rapport est OK et la source encore là
+    {
+      expect(canApplySourceLater(fileResult())).toBe(true);
+      expect(canApplySourceLater(fileResult({ source_action: done("kept") }))).toBe(true);
+      expect(canApplySourceLater(fileResult({ source_action: done("failed") }))).toBe(true); // nouvel essai
+    }
+    // jamais sur un rapport en avertissement, en échec ou absent
+    {
+      expect(canApplySourceLater(fileResult({}, "warning"))).toBe(false);
+      expect(canApplySourceLater(fileResult({}, "failed"))).toBe(false);
+      expect(canApplySourceLater(fileResult({}, null))).toBe(false);
+    }
+    // refuse sans sortie connue, sur un fichier non encodé, ou sans résultat
+    {
+      expect(canApplySourceLater(fileResult({ path: "" }))).toBe(false);
+      expect(canApplySourceLater(fileResult({ status: "error" }))).toBe(false);
+      expect(canApplySourceLater(null)).toBe(false);
+      expect(canApplySourceLater(undefined)).toBe(false);
+    }
   });
 });
 

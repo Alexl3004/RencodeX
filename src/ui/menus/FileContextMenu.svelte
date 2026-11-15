@@ -11,9 +11,9 @@
   import { subtitleSearch } from "#lib/subtitles/searchStore.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
-    DETECTION_DISABLED_TEXT, detectionSummaryLine, refreshLabel, refreshableFiles,
+    detectLabel, detectionSummaryLine, refreshLabel, refreshableFiles,
   } from "#lib/inspector/detectionView";
-  import { refreshMetadata } from "#lib/inspector/detectionActions";
+  import { detectNow, refreshMetadata } from "#lib/inspector/detectionActions";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
@@ -21,14 +21,17 @@
   import { notice } from "#lib/stores/app/notice.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import {
-    fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
+    fileStateActions, batchOf, outsideSelectionEncode, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "#lib/fileTable/contextActions";
   import { runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions,
+    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2, ListChecks,
   } from "@lucide/svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
+  import { langName } from "#lib/stores/naming";
 
   import "./fileContext/fileContextMenu.css";
   import { extractSE } from "./fileContext/contextHelpers";
@@ -75,6 +78,11 @@
   // « Encoder / Réessayer / Ouvrir la destination » portent alors sur tout le lot, avec le compteur.
   let stateBatch = $derived(
     menu ? batchOf(menu.file, encoder.files, encoder.selectedForEncoding, encoder.selectedForState) : [],
+  );
+
+  // Fichier cliqué hors de la sélection : « Encoder la sélection (N) » reste proposé en tête.
+  let selectionEncode = $derived(
+    menu ? outsideSelectionEncode(menu.file, encoder.files, { encoding: encoder.encoding }, encoder.selectedForEncoding, encoder.selectedForState) : null,
   );
 
   let stateActions = $derived(
@@ -235,17 +243,40 @@
   }
   let isBatchMode = $derived(batch.isBatchMode);
 
+  // « Rendre aux règles » : fichiers (sélection comprise) dont le préréglage a été choisi à la main, encore modifiables.
+  // Hors mode règles, l'action ramène simplement au préréglage global.
+  const releasable = $derived(batch.targets.filter((f) => !!f.preset_id && !f.preset_auto && encoder.canSetFilePreset(f)));
+  const releaseLabel = $derived(encoder.assignMode === "rules" ? "Rendre aux règles" : "Revenir au préréglage global");
+  function releasePresets() {
+    const n = encoder.releaseFilePresets(releasable.map((f) => f.path));
+    encoder.log(`${releaseLabel} : ${n} fichier${n > 1 ? "s" : ""}`, "success");
+    onclose();
+  }
+
   // « Actualiser les métadonnées » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
   // dont le type peut encore être recalculé (hors file / encodage / terminés) et qui ne sont pas déjà en cours.
   let refreshTargets = $derived.by<AppFile[]>(() =>
     refreshableFiles(batch.targets, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)),
   );
+  // Détection automatique coupée : l'entrée devient « Détecter ce fichier » (détection forcée, ces fichiers seulement,
+  // comme le bouton de l'onglet Détection) au lieu d'être grisée.
+  let forcedDetect = $derived(!detectionSettings.active);
   let refreshDisabledReason = $derived.by<string | undefined>(() => {
-    if (!detectionSettings.active) return `${DETECTION_DISABLED_TEXT} (Paramètres › Détection)`;
     if (encoder.encoding) return "Indisponible pendant un encodage";
     if (refreshTargets.length === 0) return "Aucun fichier actualisable (en file, terminé, ou déjà en cours)";
     return undefined;
   });
+
+  // ── Synchroniser une piste (sous-menu) : ouvre le calage en place dans la zone centrale ──
+  let sub = $state<string | null>(null);
+  // Nouveau menu (autre fichier, autre clic) : sous-menu refermé.
+  $effect(() => { void menu; sub = null; });
+  const syncList = $derived(menu ? syncEntries(menu.file, encoder.trackEdits[menu.file.path], langName) : []);
+  const syncReason = $derived(menu ? syncUnavailableReason(menu.file, syncList) : null);
+  function openSync(e: (typeof syncList)[number]) {
+    onclose();
+    syncView.open(e.request);
+  }
 
   let addSubReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
@@ -261,7 +292,7 @@
   function runRefresh() {
     const paths = refreshTargets.map((f) => f.path);
     onclose();
-    if (paths.length > 0) void refreshMetadata(paths);
+    if (paths.length > 0) void (forcedDetect ? detectNow(paths) : refreshMetadata(paths));
   }
 
   // ── Sous-titres (handlers repris tels quels de l'ancien sous-menu « Plus d'actions ») ──
@@ -317,6 +348,8 @@
     y={menu.y}
     {onclose}
     class="ctx-menu"
+    {sub}
+    flyLabel="Synchroniser une piste"
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ». -->
     <div class="ctx-filename">
@@ -335,7 +368,14 @@
 
     <!-- Bloc 1 : actions propres à l'état du fichier (terminé, annulé, en cours, en échec…).
          Omis, séparateur compris, si aucune n'est disponible. -->
-    {#if stateActions.length > 0}
+    {#if stateActions.length > 0 || selectionEncode}
+      {#if selectionEncode}
+        {@const sel = selectionEncode}
+        <MenuItem disabled={!!sel.disabled} note={sel.disabled} title={sel.disabled ?? sel.hint} onclick={() => runStateAction(sel)}>
+          <ListChecks class="ico-sm shrink-0" />
+          {sel.label}
+        </MenuItem>
+      {/if}
       {#each stateActions as a (a.id)}
         {@const Icon = STATE_ICONS[a.id]}
         <MenuItem danger={a.danger} disabled={!!a.disabled} note={a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>
@@ -355,6 +395,16 @@
       Renommer
       <ShortcutKbd id="file-rename" />
     </MenuItem>
+
+    {#if releasable.length > 0 && !encoder.encoding}
+      <MenuItem
+        title="Le préréglage de ce fichier a été choisi à la main : il repasse sous l'attribution automatique."
+        onclick={releasePresets}
+      >
+        <Undo2 class="ico-sm shrink-0" />
+        {releaseLabel}{releasable.length > 1 ? ` (${releasable.length})` : ""}
+      </MenuItem>
+    {/if}
 
     {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
       <MenuItem onclick={extractSubs}>
@@ -395,10 +445,24 @@
       {subSearchLabel}
     </MenuItem>
 
+    <MenuItem
+      sub="sync"
+      expanded={sub === "sync"}
+      disabled={!!syncReason}
+      note={syncReason ?? undefined}
+      title={syncReason ?? "Caler une piste audio ou un sous-titre sur la vidéo"}
+      onclick={() => (sub = "sync")}
+    >
+      <Timer class="ico-sm shrink-0" />
+      Synchroniser
+    </MenuItem>
+
     {#if mediaInfo}
-      <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason} title={refreshDisabledReason ?? "Relancer la recherche sur TMDB (ignore le cache)"} onclick={runRefresh}>
+      <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason}
+        title={refreshDisabledReason ?? (forcedDetect ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée" : "Relancer la recherche sur TMDB (ignore le cache)")}
+        onclick={runRefresh}>
         <RefreshCw class="ico-sm shrink-0" />
-        {refreshLabel(refreshTargets.length)}
+        {forcedDetect ? detectLabel(refreshTargets.length) : refreshLabel(refreshTargets.length)}
       </MenuItem>
     {/if}
 
@@ -440,5 +504,11 @@
       Supprimer
       <ShortcutKbd id="delete-selected" />
     </MenuItem>
+
+    {#snippet fly()}
+      {#each syncList as e (e.key)}
+        <MenuItem value={e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined} title={e.label} onclick={() => openSync(e)}>{e.label}</MenuItem>
+      {/each}
+    {/snippet}
   </Menu>
 {/if}

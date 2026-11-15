@@ -3,9 +3,9 @@
 // Les cibles pilotent les onglets (décision 6) : c'est l'unique endroit où l'on décide
 // « de quels fichiers parle l'inspecteur ». Aucun onglet ne doit recalculer cela lui-même.
 
-// Ordre d'affichage : l'onglet de travail (Pistes) en premier, les onglets conditionnels (Détection, Vérification) en fin de liste
-// avant « Avancé », pour que les positions des onglets stables ne bougent pas d'un fichier à l'autre.
-export const INSPECTOR_TABS = ["pistes", "apercu", "infos", "detection", "soustitres", "verification", "chapitre", "commande", "configuration"] as const;
+// Ordre d'affichage (et de Ctrl+Tab) : l'onglet de travail (Pistes) en premier, les onglets conditionnels (Détection,
+// Vérification) ensuite, puis les onglets « Avancé » (Infos en tête), regroupés en fin de liste.
+export const INSPECTOR_TABS = ["pistes", "apercu", "detection", "soustitres", "verification", "infos", "chapitre", "commande", "configuration"] as const;
 export type InspectorTab = (typeof INSPECTOR_TABS)[number];
 
 export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
@@ -23,10 +23,10 @@ export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
 };
 
 /**
- * Regroupement d'affichage : Chapitre, Commande et Configuration vivent sous UN onglet « Avancé » (barre d'onglets
- * de 8 → 6 entrées). Les ids d'onglet (store, raccourcis, préférences) ne changent pas : seul l'affichage regroupe.
+ * Regroupement d'affichage : Infos (fiche technique complète), Chapitre, Commande et Configuration vivent sous UN
+ * onglet « Avancé ». Les ids d'onglet (store, raccourcis, préférences) ne changent pas : seul l'affichage regroupe.
  */
-export const ADVANCED_TABS = ["chapitre", "commande", "configuration"] as const satisfies readonly InspectorTab[];
+export const ADVANCED_TABS = ["infos", "chapitre", "commande", "configuration"] as const satisfies readonly InspectorTab[];
 export const ADVANCED_GROUP_ID = "avance";
 export const ADVANCED_GROUP_LABEL = "Avancé";
 export type InspectorNavId = Exclude<InspectorTab, (typeof ADVANCED_TABS)[number]> | typeof ADVANCED_GROUP_ID;

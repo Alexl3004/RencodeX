@@ -133,7 +133,8 @@
 {/if}
 
 <style>
-  .body { display: flex; flex-direction: column; gap: var(--sp-6); }
+  /* --bleed = marge du corps de la fenêtre : les listes s'étendent bord à bord. */
+  .body { --bleed: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-6); }
   .lead { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .sub  { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
   code  { font-family: var(--font-mono), monospace; font-size: 0.92em; word-break: break-all; }
@@ -147,26 +148,29 @@
   .state span { color: var(--color-subtext); word-break: break-word; }
 
   .group { display: flex; flex-direction: column; gap: var(--sp-3); }
-  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-ctl); background: var(--color-layer-2); }
+  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); margin: 0 calc(-1 * var(--bleed)); padding: var(--sp-4) var(--bleed); border-block: 1px solid var(--color-border); }
+  .cand + .cand { border-top-color: var(--row-line); margin-top: -1px; }
   .cand-info { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  /* Choix : grands boutons de la liste (icône, titre, explication), même gabarit que l'assistant de démarrage. */
-  .choices { display: flex; flex-direction: column; gap: var(--sp-3); }
+  /* Choix : lignes bord à bord séparées par des filets (icône, titre, explication) ; ni carte ni contour. */
+  .choices { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--bleed)); border-block: 1px solid var(--color-border); }
+  .choices > :global(* + *) { border-top: 1px solid var(--row-line) !important; }
   .choices :global(.btn.choice) {
     display: flex; gap: var(--sp-5); align-items: flex-start; justify-content: flex-start; min-height: 0;
-    padding: var(--sp-5) var(--sp-6); text-align: left; font-weight: 400;
-    border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-2); color: var(--color-text);
+    padding: var(--sp-5) var(--bleed); text-align: left; font-weight: 400;
+    border: none; border-radius: 0; background-color: transparent; color: var(--color-text);
   }
-  .choices :global(.btn.choice > svg) { margin-top: 2px; color: var(--color-subtext); }
+  .choices :global(.btn.choice > svg) { margin-top: var(--sp-1); color: var(--color-subtext); }
   .choices :global(.choice span) { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .choices :global(.choice strong) { font-size: var(--fs-sm); font-weight: 600; }
   .choices :global(.choice small) { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; white-space: normal; }
 
   /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
-  .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-border); overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--color-accent); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
+  /* Piste en voile (la fenêtre est déjà sur la couche de --color-track) : même fond que l'interrupteur éteint. */
+  .bar { height: 4px; border-radius: var(--radius-full); background: var(--pressed-veil); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .bar-fill--indet { width: 35%; animation: ffs-slide 1.1s ease-in-out infinite; }
   @keyframes ffs-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
   .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }

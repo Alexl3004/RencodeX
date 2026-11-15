@@ -12,8 +12,11 @@
 
 pub mod playback_probe;
 pub mod proxy;
+pub mod preview_stream;
 mod analyze;
 mod collisions;
+mod batch_notify;
+pub use batch_notify::BatchNotify;
 mod ffmpeg_args;
 mod metadata_args;
 
@@ -26,7 +29,7 @@ pub use analyze::{
 pub use ffmpeg_args::{
     DEFAULT_SUB_NONE, quote_arg, format_command_line, format_command_multiline,
     is_forced_or_sdh_title, format_offset_secs, pick_default_subtitle,
-    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args,
+    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args, styleable_internal_subs,
 };
 
 #[allow(unused_imports)]
@@ -105,8 +108,12 @@ pub async fn start_encoding(
     app: AppHandle,
     jobs: Vec<EncodeJob>,
     on_exists: Option<String>,
+    notify: Option<BatchNotify>,
 ) -> Result<EncodeSummary, String> {
     let on_exists = OnExists::parse(on_exists.as_deref());
+    // Notifications choisies au récapitulatif pour CE lot ; absentes = réglages enregistrés.
+    let notify = notify.unwrap_or_default();
+    let discord_on = notify.discord_allowed();
     // Initialisation de la session — ordre délibéré : ENCODING=true en dernier
     // pour qu'un snapshot concurrent voie un état déjà cohérent.
     {
@@ -150,7 +157,7 @@ pub async fn start_encoding(
     let mut cfg = resolve_config(load_config());
     
     // Notification de début d'encodage (si activée)
-    if cfg.discord_enabled && cfg.discord_notify_start && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty() {
+    if discord_on && cfg.discord_enabled && cfg.discord_notify_start && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty() {
         let total_size_mb: f64 = jobs.iter()
             .filter_map(|j| std::fs::metadata(&j.input_path).ok().map(|m| m.len() as f64 / 1_048_576.0))
             .sum();
@@ -370,6 +377,18 @@ pub async fn start_encoding(
                 continue;
             }
         };
+
+        // Style des sous-titres (réglage global) : ASS stylés écrits avant FFmpeg, supprimés à la fin de
+        // l'itération. Le job modifié sert ensuite à tout (arguments, vérification), pour rester cohérent.
+        let (_styled_files, styled_job, style_warnings) = crate::services::subtitles::ass_style::prepare(job).await;
+        for message in style_warnings {
+            let _ = app.emit("encode-warning", serde_json::json!({
+                "job_id":  job.job_id,
+                "file":    job.input_path,
+                "message": message,
+            }));
+        }
+        let job = styled_job.as_ref().unwrap_or(job);
 
         // Build FFmpeg args (logique partagée avec l'aperçu de commande)
         let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(job);
@@ -629,7 +648,8 @@ pub async fn start_encoding(
                 }
                 let progress_interval = cfg.discord_progress_interval.max(10);
 
-                if cfg.discord_enabled
+                if discord_on
+                    && cfg.discord_enabled
                     && cfg.discord_notify_progress
                     && !cfg.discord_bot_token.is_empty()
                     && !cfg.discord_log_channel_id.is_empty()
@@ -990,7 +1010,7 @@ pub async fn start_encoding(
 
         // Config fraîche juste avant la notif de fin de fichier.
         cfg = resolve_config(load_config());
-        if cfg.discord_enabled && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty() {
+        if discord_on && cfg.discord_enabled && !cfg.discord_bot_token.is_empty() && !cfg.discord_log_channel_id.is_empty() {
             let token = cfg.discord_bot_token.clone();
             let channel = cfg.discord_log_channel_id.clone();
             let file_name_clone = file_name.clone();
@@ -1047,7 +1067,7 @@ pub async fn start_encoding(
             }
         }
 
-        let (notify_file, _) = crate::commands::settings::native_notify_prefs();
+        let notify_file = notify.native_file(crate::commands::settings::native_notify_prefs().0);
         if ok {
             // Totaux cumulés de la session, lus par `!status` / `!queue` du bot Discord.
             crate::state::add_done_sizes(original_mb, encoded_mb);
@@ -1156,7 +1176,8 @@ pub async fn start_encoding(
     let elapsed_secs = start_all.elapsed().as_secs();
 
     // Fin de lot. Un lot d'un seul fichier a déjà sa notification « fichier » : pas de doublon.
-    let (notify_file, notify_batch) = crate::commands::settings::native_notify_prefs();
+    let (pref_file, pref_batch) = crate::commands::settings::native_notify_prefs();
+    let (notify_file, notify_batch) = (notify.native_file(pref_file), notify.native_batch(pref_batch));
     if notify_batch && !(total == 1 && notify_file) {
         let _ = app.notification()
             .builder()
@@ -1209,7 +1230,8 @@ pub async fn start_encoding(
     // Config fraîche : permet d'activer le résumé final après le démarrage.
     cfg = resolve_config(load_config());
 
-    if cfg.discord_enabled
+    if discord_on
+        && cfg.discord_enabled
         && cfg.discord_notify_summary
         && !cfg.discord_bot_token.is_empty()
         && !cfg.discord_log_channel_id.is_empty()

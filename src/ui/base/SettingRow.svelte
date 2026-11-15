@@ -60,12 +60,13 @@
     align-items: center;
     gap: var(--sp-3) var(--sp-5);
     min-height: var(--sr-min-h, 48px);
-    padding: var(--sp-4) var(--sp-6);
+    /* Marge horizontale : 0 dans un SettingGroup (lignes alignées sur le titre du groupe), --sp-6 ailleurs. */
+    padding: var(--sp-4) var(--sr-pad-x, var(--sp-6));
   }
   .sr-icon { display: inline-flex; flex-shrink: 0; color: var(--color-subtext); }
   .sr-text { flex: 1 1 220px; min-width: 0; }
   .sr-title {
-    font-size: var(--fs-md);
+    font-size: var(--fs-sm);
     color: var(--color-text);
     line-height: 1.3;
   }

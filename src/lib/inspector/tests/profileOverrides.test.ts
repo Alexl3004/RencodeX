@@ -31,72 +31,91 @@ const BASES: Record<string, KindInput> = {
 };
 
 describe("ProfileKey → overrides (5 clés)", () => {
-  for (const key of PROFILE_KEYS) {
-    it(`${key}`, () => {
-      expect(overridesFromProfileKey(key)).toEqual(EXPECTED[key]);
-    });
-  }
-  it("renvoie une copie (pas d'effet de bord sur la table interne)", () => {
-    const o = overridesFromProfileKey("movie");
-    o.animation_override = true;
-    expect(overridesFromProfileKey("movie").animation_override).toBe(false);
+  it("ProfileKey → overrides (5 clés)", () => {
+    for (const key of PROFILE_KEYS) {
+      {
+        expect(overridesFromProfileKey(key)).toEqual(EXPECTED[key]);
+      }
+    }
+    // renvoie une copie (pas d'effet de bord sur la table interne)
+    {
+      const o = overridesFromProfileKey("movie");
+      o.animation_override = true;
+      expect(overridesFromProfileKey("movie").animation_override).toBe(false);
+    }
   });
 });
 
 describe("overrides → ProfileKey (5 clés)", () => {
-  for (const key of PROFILE_KEYS) {
-    it(`${key}`, () => {
-      expect(profileKeyFromOverrides(EXPECTED[key] as never)).toBe(key);
-    });
-  }
+  it("overrides → ProfileKey (5 clés)", () => {
+    for (const key of PROFILE_KEYS) {
+      {
+        expect(profileKeyFromOverrides(EXPECTED[key] as never)).toBe(key);
+      }
+    }
+  });
 });
 
 describe("aller-retour", () => {
-  for (const key of PROFILE_KEYS) {
-    it(`${key} : clé → overrides → clé`, () => {
-      expect(profileKeyFromOverrides(overridesFromProfileKey(key))).toBe(key);
-    });
-  }
+  it("aller-retour", () => {
+    for (const key of PROFILE_KEYS) {
+      {
+        expect(profileKeyFromOverrides(overridesFromProfileKey(key))).toBe(key);
+      }
+    }
+  });
 });
 
 describe("contrat avec detectProfileKey, quels que soient les indices automatiques", () => {
-  for (const key of PROFILE_KEYS) {
-    for (const [name, base] of Object.entries(BASES)) {
-      it(`${key} sur fichier « ${name} »`, () => {
-        const file: KindInput = { ...base, ...overridesFromProfileKey(key) };
-        expect(detectProfileKey(file)).toBe(key);
-      });
+  it("contrat avec detectProfileKey, quels que soient les indices automatiques", () => {
+    for (const key of PROFILE_KEYS) {
+      for (const [name, base] of Object.entries(BASES)) {
+        {
+          const file: KindInput = { ...base, ...overridesFromProfileKey(key) };
+          expect(detectProfileKey(file)).toBe(key);
+        }
+      }
     }
-  }
+  });
 });
 
 describe("overrides indéterminés → null (la détection automatique décide)", () => {
-  it("automatique", () => {
-    expect(profileKeyFromOverrides(AUTO_OVERRIDES)).toBeNull();
-    expect(profileKeyFromOverrides({})).toBeNull();
-  });
-  it("type seul (film/série) sans animation forcée", () => {
-    expect(profileKeyFromOverrides({ content_kind_override: "movie", animation_override: null })).toBeNull();
-    expect(profileKeyFromOverrides({ content_kind_override: "series" })).toBeNull();
-  });
-  it("animation seule sans type", () => {
-    expect(profileKeyFromOverrides({ content_kind_override: null, animation_override: true })).toBeNull();
-    expect(profileKeyFromOverrides({ animation_override: false })).toBeNull();
-  });
-  it("animé : l'animation forcée n'y change rien", () => {
-    expect(profileKeyFromOverrides({ content_kind_override: "anime", animation_override: true })).toBe("anime");
-    expect(profileKeyFromOverrides({ content_kind_override: "anime", animation_override: false })).toBe("anime");
+  it("overrides indéterminés → null (la détection automatique décide)", () => {
+    // automatique
+    {
+      expect(profileKeyFromOverrides(AUTO_OVERRIDES)).toBeNull();
+      expect(profileKeyFromOverrides({})).toBeNull();
+    }
+    // type seul (film/série) sans animation forcée
+    {
+      expect(profileKeyFromOverrides({ content_kind_override: "movie", animation_override: null })).toBeNull();
+      expect(profileKeyFromOverrides({ content_kind_override: "series" })).toBeNull();
+    }
+    // animation seule sans type
+    {
+      expect(profileKeyFromOverrides({ content_kind_override: null, animation_override: true })).toBeNull();
+      expect(profileKeyFromOverrides({ animation_override: false })).toBeNull();
+    }
+    // animé : l'animation forcée n'y change rien
+    {
+      expect(profileKeyFromOverrides({ content_kind_override: "anime", animation_override: true })).toBe("anime");
+      expect(profileKeyFromOverrides({ content_kind_override: "anime", animation_override: false })).toBe("anime");
+    }
   });
 });
 
 describe("options du sélecteur", () => {
-  it("5 entrées, libellés de PROFILE_LABELS, ordre de PROFILE_KEYS", () => {
-    const opts = profileSelectOptions();
-    expect(opts.map((o) => o.value)).toEqual([...PROFILE_KEYS]);
-    for (const o of opts) expect(o.label).toBe(PROFILE_LABELS[o.value]);
-  });
-  it("AUTO_OVERRIDES figé", () => {
-    expect(Object.isFrozen(AUTO_OVERRIDES)).toBe(true);
-    expect(AUTO_OVERRIDES).toEqual({ content_kind_override: null, animation_override: null });
+  it("options du sélecteur", () => {
+    // 5 entrées, libellés de PROFILE_LABELS, ordre de PROFILE_KEYS
+    {
+      const opts = profileSelectOptions();
+      expect(opts.map((o) => o.value)).toEqual([...PROFILE_KEYS]);
+      for (const o of opts) expect(o.label).toBe(PROFILE_LABELS[o.value]);
+    }
+    // AUTO_OVERRIDES figé
+    {
+      expect(Object.isFrozen(AUTO_OVERRIDES)).toBe(true);
+      expect(AUTO_OVERRIDES).toEqual({ content_kind_override: null, animation_override: null });
+    }
   });
 });

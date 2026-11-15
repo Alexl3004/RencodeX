@@ -1,20 +1,14 @@
-<!-- EncodingPresetsWindow.svelte — Encodage › Liste des presets : la liste (« Modifications ») et la « Comparaison », rien d'autre.
-  « Créer » et « Modifier » ouvrent la fenêtre de l'éditeur (EncodingPresetEditorWindow) ; l'attribution automatique a la sienne. -->
+<!-- EncodingPresetsWindow.svelte — Préréglages › Bibliothèque des presets : bibliothèque à gauche, fiche du preset à droite
+  (onglet Récap puis onglets d'édition ; création et modification dans la fiche, PresetsLibrary). Pleine hauteur : chaque
+  volet défile seul. « Créer un preset… » (menus, palette) ouvre aussi cette fenêtre (alias, voir windowsModel.ts). -->
 <script lang="ts">
-  import WindowBody from "./WindowBody.svelte";
-  import { SettingPage } from "#components/base";
-  import PresetsList from "#components/encoding/PresetsList.svelte";
-  import { windows } from "#lib/stores/app/windows.svelte";
-  import { openPresetEditor } from "#lib/stores/app/presetsCreate";
-  import { requestEditPreset, requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
-  import type { EncodePreset } from "#lib/stores/types";
-
-  const create = () => void openPresetEditor(windows, requestNewPreset);
-  const edit = (p: EncodePreset) => void openPresetEditor(windows, () => requestEditPreset(p.id));
+  import PresetsLibrary from "#components/encoding/PresetsLibrary.svelte";
 </script>
 
-<WindowBody dense>
-  <SettingPage title="Liste des presets" description="Vos réglages d'encodage prêts à l'emploi : choisissez-en un, ou comparez-en deux.">
-    <PresetsList onedit={edit} oncreate={create} />
-  </SettingPage>
-</WindowBody>
+<div class="presets-window">
+  <PresetsLibrary />
+</div>
+
+<style>
+  .presets-window { flex: 1 1 0; min-height: 0; display: flex; }
+</style>

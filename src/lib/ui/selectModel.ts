@@ -12,6 +12,8 @@ export interface SelectOption<V> extends OptionLike {
   label: string;
   /** Infobulle de l'option (texte complet, détail). */
   title?: string;
+  /** Détail atténué affiché à droite du libellé dans la liste (ex. « H.265 · CRF 22 »), jamais dans le champ. */
+  hint?: string;
 }
 
 /** Prochaine option activable à partir de `from` dans le sens `delta` (±1) ; reste sur place en bout de liste. */
@@ -121,4 +123,11 @@ export function placeList(
   const width = Math.max(list.width, anchor.width);
   const left = Math.max(margin, Math.min(anchor.left, vp.w - margin - width));
   return { left, top, minWidth: anchor.width, maxHeight, above };
+}
+
+/** Options de <Segmented> (`id` / `label` / `title`) → options de <Select> : pour passer un choix en ligne en liste. */
+export function fromSegments<V>(
+  options: readonly { id: V; label: string; title?: string; hint?: string; disabled?: boolean }[],
+): SelectOption<V>[] {
+  return options.map((o) => ({ value: o.id, label: o.label, title: o.title, hint: o.hint, disabled: o.disabled }));
 }

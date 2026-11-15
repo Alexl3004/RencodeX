@@ -9,25 +9,30 @@
    rounded-ctl, text-2xs…) restent réactifs aux surcharges inline de
    theme.svelte.ts, puisqu'ils référencent var(--color-…). */
 @theme static {
-  --color-surface: #1f1f1f;
+  --color-surface: #171717;
   /* Quatre couches nommées (audit design D2). Valeurs de départ : theme.svelte.ts les recalcule depuis le fond choisi.
        layer-0 contenu (liste, inspecteur) · layer-1 barres, en-têtes · layer-2 cartes, groupes · layer-3 menus, popovers, modales */
-  --color-layer-0: #191919;
-  --color-layer-1: #222222;
-  --color-layer-2: #292929;
-  --color-layer-3: #303030;
+  --color-layer-0: #111111;
+  --color-layer-1: #1a1a1a;
+  --color-layer-2: #212121;
+  --color-layer-3: #282828;
   /* Anciens noms : alias le temps de la migration (ne plus les ajouter dans du code neuf). */
   --color-content: var(--color-layer-0);
   --color-panel2: var(--color-layer-1);
   --color-panel: var(--color-layer-2);
-  --color-field: #2d2d2d;
-  --color-border: #333333;
-  --color-border2: #3d3d3d;
+  --color-field: #292929;
+  --color-border: #2b2b2b;
+  --color-border2: #333333;
   /* Contour de contrôle ≥ 3:1 (WCAG 1.4.11) : case, interrupteur éteint, bas des champs. Dérivé du texte et du champ pour suivre
-     chaque thème (3,07 / 3,29 / 3,23:1 sur le champ de Default / Midnight / Forest ; l'ancien #757575 donnait 2,82:1 sur Default). */
+     chaque thème (3,07:1 au plus juste sur le champ, Japan Blues ; 3,25 à 3,39:1 pour les cinq autres thèmes intégrés ; l'ancien
+     #757575 donnait 2,82:1 sur l'ancien Default). */
   --color-control-stroke: color-mix(in srgb, var(--color-text) 40%, var(--color-field));
-  --color-accent: #a8b4c4;
-  --color-accent2: #949eac;
+  --color-accent: #e5e5e5;
+  --color-accent2: #cacaca;
+  /* Accent de SURFACE (bouton principal, barres de progression, interrupteurs, cases cochées, graphiques) : la couleur
+     d'origine du thème. `--color-accent` reste l'accent LISIBLE (texte, focus, traits fins). Identiques en mode sombre ;
+     en clair, theme.svelte.ts pose la couleur d'origine ici et une version assombrie (4,5:1) dans `--color-accent`. */
+  --color-accent-fill: #e5e5e5;
   --color-on-accent: #1a1a1a;
   --color-danger: #e57368;       /* 4,97:1 sur #272727 */
   --color-success: #6fb383;      /* 6,01:1 sur #272727 */
@@ -94,6 +99,7 @@
   --sh-menu: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 6px 20px color-mix(in srgb, var(--shadow-color) 45%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
   --sh-popover: 0 8px 24px color-mix(in srgb, var(--shadow-color) 30%, transparent);   /* popovers de filtres, tâches, préflight */
   --sh-tooltip: 0 4px 14px color-mix(in srgb, var(--shadow-color) 28%, transparent);
+  --sh-badge: 0 1px 4px color-mix(in srgb, var(--shadow-color) 10%, transparent);  /* pastille posée sur une image (vignette de la grille) : détache la pastille d'une image très claire, sans assombrir */
   /* Menus (barre de menus, contextuels, sous-menus) : contact + diffuse. `--sh-menu` reste pour les autres popovers. */
   --sh-menu-elev: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 35%, transparent), 0 2px 4px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 8px 24px color-mix(in srgb, var(--shadow-color) 50%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 6%, transparent);
   /* Survol / focus d'une entrée de menu : voile de texte sur le fond du menu (field à 60 % ≈ +4/255, quasi invisible sur --color-layer-3). */
@@ -115,10 +121,24 @@
   /* Appui (:active, bouton de souris enfoncé) — grammaire WinUI : le fond REVIENT un cran sous le survol (4 % au lieu de
      8 %) et le texte passe en --color-subtext. Le contrôle « s'enfonce » au lieu de s'allumer. Instantané. */
   --press-veil: color-mix(in srgb, var(--color-text) 4%, transparent);
-  --row-pressed: color-mix(in srgb, var(--color-accent) 9%, transparent);  /* ligne de liste : entre survol (6 %) et sélection (11 %) */
+  --row-pressed: color-mix(in srgb, var(--color-accent-fill) 9%, transparent);  /* ligne de liste : entre survol (6 %) et sélection (11 %) */
   --pressed-veil: color-mix(in srgb, var(--color-text) 12%, transparent);  /* bouton bascule actif (aria-pressed / .btn--on) : voile neutre, pas d'accent */
   --scrim: color-mix(in srgb, var(--shadow-color) 45%, transparent);  /* voile derrière les fenêtres flottantes */
+  /* Lecteur : commandes posées sur l'image. Dégradé du bas (lisible) vers le haut (transparent) : l'image reste visible. */
+  --player-veil: linear-gradient(to top, color-mix(in srgb, var(--shadow-color) 60%, transparent), color-mix(in srgb, var(--shadow-color) 35%, transparent) 60%, transparent);
+  --player-pop: color-mix(in srgb, var(--shadow-color) 55%, transparent);  /* panneau flottant sur l'image (curseur de volume) */
+  /* Contenu posé sur l'image : l'image et son voile restent sombres en mode clair comme en sombre, donc ces couleurs
+     ne suivent pas le mode (sinon texte et icônes foncés sur fond noir en mode clair). */
+  --player-fg: #ffffff;
+  --player-fg-muted: color-mix(in srgb, var(--player-fg) 72%, transparent);
+  --player-hover: color-mix(in srgb, var(--player-fg) 14%, transparent);  /* survol d'un bouton sur l'image */
+  --player-press: color-mix(in srgb, var(--player-fg) 22%, transparent);  /* bouton actif / pastille sur l'image */
+  --player-track: color-mix(in srgb, var(--player-fg) 26%, transparent);  /* piste vide de la barre de lecture */
   --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
+  /* Fond neutre des PISTES et cases vides (barre sans valeur, jour sans activité, compteur) : un cran au-dessus des
+     couches en sombre (layer-3), un cran plus SOMBRE qu'elles en clair (où layer-3, celle des menus, est la plus claire).
+     theme.svelte.ts le recalcule pour chaque mode. */
+  --color-track: var(--color-layer-3);
   --win-bg: var(--color-layer-3);  /* fond des fenêtres et modales (Modal) ; ce qui se colle en haut d'une fenêtre (barre d'onglets) le reprend */
   --win-footer-bg: var(--color-layer-2);  /* pied de fenêtre (boutons d'action) : un cran sous le corps, comme une boîte de dialogue Windows 11 */
 
@@ -127,7 +147,8 @@
      Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
   --bar-h: calc(var(--ctl-h-md) + 8px);                   /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris (40 px). = champ (--ctl-h-md) + 2 × 4 px de marge, filet 1 px compris : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
-  --col-size: 64px;                                      /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête) */
+  --col-size: 112px;                                     /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête). Taille : « source barrée → sortie » sur une ligne */
+  --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */
   --col-lang: 64px;
   --col-state: 112px;
   --head-bg: var(--color-layer-2);
@@ -136,8 +157,8 @@
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
   --sub-head-bg: var(--color-layer-1);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
   --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
-  --row-hover: color-mix(in srgb, var(--color-accent) 6%, transparent);
-  --row-selected: color-mix(in srgb, var(--color-accent) 11%, transparent);
+  --row-hover: color-mix(in srgb, var(--color-accent-fill) 6%, transparent);
+  --row-selected: color-mix(in srgb, var(--color-accent-fill) 11%, transparent);
   --sh-row-bar: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);  /* repère de ligne sélectionnée */
   --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
   --sh-drop-before: inset 0 2px 0 var(--color-accent);   /* réordonnancement : trait d'insertion au-dessus de la ligne */
@@ -177,7 +198,13 @@
   /* Fenêtre Mica : barre de titre et navigation translucides, contenu opaque. */
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
-  --statusbar-h: 40px; /* barre d'état du bas (.progress-dock) : les fenêtres d'outils ne la recouvrent jamais */
+  --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
+  --settings-home-w: 1120px;        /* Paramètres › Vue d'ensemble : largeur max de la page (centrée) */
+  --settings-home-name-w: 120px;    /* … colonne « service » de l'état des outils */
+  --settings-home-state-w: 140px;   /* … colonne « état » (pastille + libellé) */
+  --settings-home-action-w: 200px;  /* … colonne de l'action rapide */
+  --views-w: 216px;   /* colonne de vues de la file (Vues, Œuvres, Sortie), repliable */
+  --statusbar-h: 56px; /* barre de rendu du bas (.progress-dock, direction Studio : commandes + texte + barre segmentée) : les fenêtres d'outils ne la recouvrent jamais */
 }
 
 /* Repli opaque de Mica (audit design §3.8) : sans effet Mica (Windows 10, Windows 11 avant 22H2, économiseur de batterie, transparence
@@ -188,12 +215,13 @@ html[data-chrome="opaque"] { --chrome-bg: var(--color-surface); }
   :root { --chrome-bg: var(--color-surface); }
 }
 
-/* ── Densité compacte des FENÊTRES d'outils (AppWindow pose data-surface="window" sur son hôte) ──
+/* ── Sections des ESPACES de travail (SpaceView pose data-surface="window" sur son hôte ; la console Logs aussi) ──
    Uniquement ces variables : le reste de l'app (Accueil, inspecteur, modales) garde les valeurs par défaut des composants.
-   24→16 : paddings de page · 24→16 : marge entre groupes · SettingRow 48→40. */
+   Direction Studio : la section a toute la place de l'espace → marges de page d'une page de Paramètres Windows 11
+   (24 / 32 px), 32 px entre groupes ; lignes de réglages 40 px. */
 [data-surface="window"] {
-  --win-pad-page: 12px 16px;
-  --win-gap: 16px;
+  --win-pad-page: 24px 32px 40px;
+  --win-gap: 32px;
   --sr-min-h: 40px;
   --win-search-px: 16px;
 }
@@ -265,9 +293,11 @@ a[href] { cursor: pointer; }
   font-size: var(--fs-sm);
   font-family: inherit;
   font-weight: 500;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-layer-1);
+  /* Bouton « plein et doux » (même grammaire que les champs et <Select>) : voile neutre, sans filet au repos ; coins qui
+     suivent « Arrondi des coins ». La bordure reste là (transparente) pour que les variantes ne changent pas de taille. */
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background-color: var(--hover-veil);
   color: var(--color-text);
   transition: background-color calc(0.1s * var(--motion-scale, 1)), color calc(0.1s * var(--motion-scale, 1));
   user-select: none;
@@ -278,12 +308,12 @@ a[href] { cursor: pointer; }
 .btn-lg { min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6); }
 .btn:disabled { color: var(--color-text-disabled); }
 /* Désactivé : fond plat de couche + texte atténué, SANS opacité (sinon il ressemble à un accent actif terne). */
-.btn-primary:disabled { background: var(--color-layer-2); border-color: var(--color-border); color: var(--color-text-disabled); }
+.btn-primary:disabled { background: var(--hover-veil); border-color: transparent; color: var(--color-text-disabled); }
 
 /* Dégradé léger (pas de box-shadow : il masquerait l'indicateur de focus). */
 .btn-primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+  background: var(--color-accent-fill);
+  border-color: var(--color-accent-fill);
   color: var(--color-on-accent);
   font-weight: 600;
 }
@@ -314,36 +344,41 @@ a[href] { cursor: pointer; }
    Fond teinté (≈14 %) + texte de la couleur sémantique ; « Prêt » (--soft) reste neutre pour que
    41 lignes prêtes ne crient pas. Les teintes sont des tokens (--tint-*) pour rester thémables. */
 :root {
-  --tint-accent:  color-mix(in srgb, var(--color-accent)  22%, transparent);
+  --tint-accent:  color-mix(in srgb, var(--color-accent-fill)  22%, transparent);
   --tint-success: color-mix(in srgb, var(--color-success) 16%, transparent);
   --tint-warning: color-mix(in srgb, var(--color-warning) 16%, transparent);
   --tint-danger:  color-mix(in srgb, var(--color-danger)  16%, transparent);
   --tint-neutral: color-mix(in srgb, var(--color-text)     7%, transparent);
 }
 .status-chip {
+  /* Direction Studio : un état se lit comme du texte (glyphe + mot, couleur sémantique), jamais comme une pastille teintée.
+     La colonne État reste ainsi lisible verticalement et la couleur reste rare. */
   display: inline-flex; align-items: center; gap: 5px;
-  box-sizing: border-box; height: 22px; padding: 0 9px;
-  border-radius: var(--radius-sm);
-  font-family: inherit; font-size: var(--fs-xs); font-weight: 500; line-height: 1;
+  box-sizing: border-box; height: 22px; padding: 0;
+  font-family: inherit; font-size: var(--fs-xs); font-weight: 400; line-height: 1;
   white-space: nowrap; font-variant-numeric: tabular-nums;
-  color: var(--color-subtext); background: var(--tint-neutral);
+  color: var(--color-subtext); background: transparent;
 }
-.status-chip--accent  { color: var(--color-accent);  background: var(--tint-accent); }
-.status-chip--success { color: var(--color-success); background: transparent; }  /* état nominal : texte + glyphe, sans fond */
-.status-chip--warn    { color: var(--color-warning); background: var(--tint-warning); }
-.status-chip--danger  { color: var(--color-danger);  background: var(--tint-danger); }
-.status-chip--muted   { color: var(--color-subtext2); background: transparent; }
-.status-chip--soft    { color: var(--color-subtext);  background: transparent; font-weight: 400; }
+.status-chip--accent  { color: var(--color-text); }
+.status-chip--success { color: var(--color-success); }
+.status-chip--warn    { color: var(--color-warning); }
+.status-chip--danger  { color: var(--color-danger); }
+.status-chip--muted   { color: var(--color-subtext2); }
+.status-chip--soft    { color: var(--color-subtext); }
 
-.btn-danger { border-color: var(--color-danger); color: var(--color-danger); }
+/* Danger / avertissement : voile neutre + texte sémantique (plus de contour coloré). */
+.btn-danger { color: var(--color-danger); }
 
-.btn-warn { border-color: var(--color-warning); color: var(--color-warning); }
+.btn-warn { color: var(--color-warning); }
 
-/* Désactivé : la couleur sémantique quitte aussi la bordure (un bouton inactif n'alerte pas). */
-.btn-danger:disabled, .btn-warn:disabled { border-color: var(--color-border); }
+/* Désactivé : la couleur sémantique quitte aussi le texte (un bouton inactif n'alerte pas). */
+.btn-danger:disabled, .btn-warn:disabled { color: var(--color-text-disabled); }
 .btn-ghost { background: transparent; border-color: transparent; }
+/* Suppression : même geste partout, discrète au repos, rouge au survol. `btn-chip-x` = petit × dans une puce. */
+.btn.btn-del:hover:not(:disabled) { color: var(--color-danger); }
+.btn.btn-chip-x { min-height: 0; width: 18px; height: 18px; padding: 0; color: var(--color-subtext); }
 
-.btn-secondary { background: transparent; border-color: var(--color-border); color: var(--color-subtext); }
+.btn-secondary { color: var(--color-subtext); }
 .btn-secondary:hover:not(:disabled) { color: var(--color-text); }
 .btn-secondary:disabled { color: var(--color-text-disabled); }
 
@@ -380,6 +415,16 @@ a[href] { cursor: pointer; }
    le texte en accent (diff des pistes, timecodes de chapitre, astuces) mélange l'accent à 50 % de texte clair. */
 .text-accent-ink { color: color-mix(in srgb, var(--color-accent) 50%, var(--color-text)); }
 
+/* Bloc de texte brut (sortie d'erreur, commande, aperçu de fichier) : UNE recette pour toutes les fenêtres. Couche 1
+   en creux sous le corps, filet fin, rayon de contrôle, police mono sélectionnable. Le retour à la ligne et la hauteur
+   restent au composant. */
+.mono-block {
+  margin: 0; padding: var(--sp-4) var(--sp-5); box-sizing: border-box;
+  font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.55; color: var(--color-text);
+  background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
+  user-select: text; cursor: text; overflow: auto;
+}
+
 /* ── Mono utility ─────────────────────────────────────────────────── */
 .font-mono, input.mono { font-family: var(--font-mono), monospace; }
 
@@ -401,8 +446,9 @@ a[href] { cursor: pointer; }
 .file-table tr:hover td { background: color-mix(in srgb, var(--color-muted) 8%, transparent); }
 
 /* ── Progress bars ────────────────────────────────────────────────── */
-progress::-webkit-progress-bar   { background: var(--color-surface); border-radius: 1px; }
-progress::-webkit-progress-value { background: var(--color-accent);  border-radius: 1px; }
+progress { appearance: none; border: 0; border-radius: var(--radius-full); overflow: hidden; background: var(--color-track); }
+progress::-webkit-progress-bar   { background: var(--color-track); border-radius: var(--radius-full); }
+progress::-webkit-progress-value { background: var(--color-accent-fill); border-radius: var(--radius-full); }
 
 /* ── Input / range base ───────────────────────────────────────────── */
 input[type="text"],
@@ -427,20 +473,29 @@ input.ctl-input, select.ctl-input, textarea.ctl-input {
   font-family: inherit;
   font-size: var(--fs-sm);
   color: var(--color-text);
-  background: var(--color-field);
-  border: 1px solid var(--color-border2);
-  border-bottom-color: var(--color-control-stroke);
-  border-radius: var(--r-ctl);
-  transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  /* Champ « plein et doux » (même grammaire que <Select>) : voile neutre qui s'adapte à la couche et au thème, sans filet
+     au repos ; coins qui suivent « Arrondi des coins ». */
+  background-color: var(--hover-veil);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
 }
-input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext); } /* subtext2 sur --color-field : 3,9:1 */
-input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled) { border-color: var(--color-subtext2); }
-/* Focus champ : bordure inchangée + liseré bas 2 px accent (pas d'outline, pas de bordure accent). */
-input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus { box-shadow: var(--shadow-focus); }
-input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"] { border-color: var(--color-danger); }
-input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { color: var(--color-text-disabled); }
+input.ctl-input::placeholder, textarea.ctl-input::placeholder { color: var(--color-subtext); }
+input.ctl-input:hover:not(:disabled), select.ctl-input:hover:not(:disabled), textarea.ctl-input:hover:not(:disabled) { background-color: var(--pressed-veil); }
+/* Saisie : bordure d'accent fine tout autour + liseré bas 2 px, sur le fond de la couche (le champ « s'ouvre »). */
+input.ctl-input:focus, select.ctl-input:focus, textarea.ctl-input:focus {
+  background-color: var(--color-layer-0);
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+input.ctl-input[aria-invalid="true"], select.ctl-input[aria-invalid="true"], textarea.ctl-input[aria-invalid="true"] { border-color: var(--color-danger); }
+input.ctl-input:disabled, select.ctl-input:disabled, textarea.ctl-input:disabled { color: var(--color-text-disabled); background-color: transparent; border-color: var(--color-border); }
+/* Lecture seule (nom verrouillé…) : pas d'invitation à la saisie au survol. */
+input.ctl-input:read-only:not(:disabled):hover, textarea.ctl-input:read-only:not(:disabled):hover { background-color: var(--hover-veil); }
 .ctl-input--sm { min-height: var(--ctl-h-sm); }
 .ctl-input--lg { min-height: var(--ctl-h-lg); }
+/* Field multiline : marges verticales, hauteur par `rows`, redimensionnable en hauteur seulement. */
+textarea.ctl-input--multi { display: block; width: 100%; padding: var(--sp-3) var(--sp-4); line-height: 1.4; resize: vertical; }
 input[type="text"]:focus,
 input[type="email"]:focus,
 input[type="password"]:focus { box-shadow: var(--shadow-focus); }
@@ -448,24 +503,27 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
 /* ── Toggle switch ────────────────────────────────────────────────── */
 .toggle {
   position: relative;
+  box-sizing: border-box;
   width: 36px; height: 20px;
-  background: var(--color-muted);
+  /* Éteint : voile neutre sans contour ; allumé : remplissage d'accent. */
+  background: var(--pressed-veil);
   border-radius: var(--radius-full);
-  border: 1px solid var(--color-control-stroke);
+  border: 0;
   flex-shrink: 0;
-  transition: background calc(0.15s * var(--motion-scale, 1)), border-color calc(0.15s * var(--motion-scale, 1));
+  transition: background calc(0.15s * var(--motion-scale, 1));
 }
-.toggle.on { background: var(--color-accent); border-color: var(--color-accent2); }
+.toggle.on { background: var(--color-accent-fill); }
 .toggle::after {
   content: "";
   position: absolute;
-  top: 2px; left: 2px;
+  top: 3px; left: 3px;
   width: 14px; height: 14px;
   border-radius: 50%;
-  background: var(--color-text);
-  transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
+  background: var(--color-subtext);
+  transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease), width calc(0.12s * var(--motion-scale, 1)) ease-out, height calc(0.12s * var(--motion-scale, 1)) ease-out, top calc(0.12s * var(--motion-scale, 1)) ease-out, background calc(0.15s * var(--motion-scale, 1));
 }
-.toggle.on::after { transform: translateX(16px); background: var(--color-on-accent); }
+/* Allumé : pastille un peu plus grosse (16 px), à 2 px du bord droit. */
+.toggle.on::after { top: 2px; width: 16px; height: 16px; transform: translateX(15px); background: var(--color-on-accent); }
 
 /* ── Case à cocher ─────────────────────────────────────────────────────
    Native sans style = contour quasi invisible sur fond sombre. 16 px, contour de contrôle ≥ 3:1, coche tracée par masque
@@ -478,24 +536,28 @@ input[type="checkbox"] {
   box-sizing: border-box;
   width: 16px; height: 16px;
   margin: 0;
-  border: 1px solid var(--color-control-stroke);
-  border-radius: var(--radius-xs);
-  background: transparent;
-  transition: background-color calc(0.1s * var(--motion-scale, 1)), border-color calc(0.1s * var(--motion-scale, 1));
+  /* Voile neutre, sans contour au repos (même grammaire que les autres contrôles) ; coins doux. */
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-sm) + 1px);
+  background: var(--pressed-veil);
+  transition: background-color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
 }
-input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-subtext); }
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--color-subtext2); }
 input[type="checkbox"]:checked,
-input[type="checkbox"]:indeterminate { background: var(--color-accent); border-color: var(--color-accent); }
+input[type="checkbox"]:indeterminate { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
 input[type="checkbox"]::after {
   content: "";
   position: absolute; inset: 0;
   background-color: var(--color-on-accent);
   opacity: 0;
+  transform: scale(0.6);
+  transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease), transform calc(0.16s * var(--motion-scale, 1)) var(--ease);
   -webkit-mask: var(--chk-mark) center / 12px 12px no-repeat;
   mask: var(--chk-mark) center / 12px 12px no-repeat;
 }
+/* Coche qui apparaît en grandissant (durée × réglage des animations). */
 input[type="checkbox"]:checked::after,
-input[type="checkbox"]:indeterminate::after { opacity: 1; }
+input[type="checkbox"]:indeterminate::after { opacity: 1; transform: scale(1); }
 input[type="checkbox"]:checked { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 input[type="checkbox"]:indeterminate { --chk-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E"); }
 /* Case native : sa coche est dessinée en masque, on garde donc l'opacité ici (seule exception). */
@@ -736,10 +798,10 @@ html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar) { 
 .btn-warn:not(:disabled):active { color: var(--color-warning); }
 
 /* Interrupteur : le rond s'étire sous le doigt avant de glisser. */
-.toggle:not(:disabled):active::after { width: 14px; }
-.toggle.on:not(:disabled):active::after { transform: translateX(12px); }
-html[data-m-hover="instant"] .toggle:active::after { width: 11px; }
-html[data-m-hover="instant"] .toggle.on:active::after { transform: translateX(15px); }
+.toggle:not(:disabled):active::after { width: 18px; }
+.toggle.on:not(:disabled):active::after { width: 20px; transform: translateX(11px); }
+html[data-m-hover="instant"] .toggle:active::after { width: 14px; }
+html[data-m-hover="instant"] .toggle.on:active::after { width: 16px; transform: translateX(15px); }
 
 /* ── Icônes lucide : tailles utilitaires ─────────────────────────────
    Avant le lot 10, ces deux classes n'existaient que par fuite de styles
@@ -828,4 +890,18 @@ html .ldr.ldr, html .ldr.ldr > i {
   input[type="checkbox"]::after { background-color: HighlightText; }
   input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { background: Highlight; border-color: Highlight; }
   input[type="checkbox"]:disabled { border-color: GrayText; }
+}
+
+/* ── Mode clair ──────────────────────────────────────────────────────
+   theme.svelte.ts pose `data-mode="light"` sur <html> et recalcule couches, textes, bordures et accent depuis la version
+   claire du thème. Ici, ce qui ne dépend pas du fond : couleurs d'état lisibles sur fond clair (≥ 4,5:1 sur les couches
+   claires des thèmes intégrés, voir colorContrast.test.ts — mêmes valeurs que DEFAULT_STATUS.light) et ombres
+   adoucies (la recette sombre, très opaque, salirait une surface claire). Une couleur d'état personnalisée
+   (Apparence) reste posée en style inline et prime. */
+:root[data-mode="light"] {
+  color-scheme: light;
+  --color-success: #296b41;
+  --color-danger: #a93832;
+  --color-warning: #79591e;
+  --shadow-color: rgb(0 0 0 / 0.35);
 }

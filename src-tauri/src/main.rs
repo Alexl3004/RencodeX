@@ -246,6 +246,9 @@ fn main() {
             commands::proxy::cancel_proxy_generation,
             commands::proxy::get_proxy_state,
             commands::proxy::clear_proxy_cache,
+            commands::preview_stream::preview_stream_start,
+            commands::preview_stream::preview_stream_pause,
+            commands::preview_stream::preview_stream_stop,
             commands::encoding::analyze_file,
             commands::encoding::clean_filename,
             commands::encoding::start_encoding,
@@ -262,6 +265,8 @@ fn main() {
             commands::disk::check_output_collisions,
             // files
             commands::files::get_default_output_dir,
+            commands::files::dirs_exist,
+            commands::files::create_dir,
             commands::files::resolve_startup_output_dir,
             commands::files::list_subtitle_tracks,
             commands::files::extract_subtitles,

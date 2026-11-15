@@ -153,7 +153,7 @@
   .track :global(.btn.track-btn:hover:not(:disabled)) { background-color: var(--row-hover); }
   .track :global(.btn.track-btn:disabled) { opacity: 1; }
   .box { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; border-radius: var(--radius-xs); display: grid; place-items: center; border: 1px solid var(--color-control-stroke); font-size: var(--fs-2xs); line-height: 1; color: var(--color-on-accent); }
-  .box--on { background: var(--color-accent); border-color: var(--color-accent); }
+  .box--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
   .track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
   .badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
   .title { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }

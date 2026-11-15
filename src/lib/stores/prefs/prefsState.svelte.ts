@@ -14,7 +14,9 @@ import type {
   MetadataMode, AttachmentsMode, SubExtractFormat, SubExtractNaming, SubExtractPathMode,
   EncodePreset, AudioPreset, SubtitleCodecRules, NamingTemplate, LangTagMapping,
 } from "../types";
+import type { AudioCodecStyle, BitDepthFormat } from "../types";
 import { defaultLangTagMapping } from "../files/langTags";
+import { DEFAULT_SUBTITLE_STYLE, type SubtitleStyle } from "../../subtitles/subtitleStyle";
 import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { defaultAudioRules as makeDefaultAudioRules, type DefaultAudioRules } from "../encoding/defaultAudio";
 import { DEFAULT_VERIFY_TOL_PCT, DEFAULT_VERIFY_TOL_SECS } from "../encoding/verify";
@@ -27,7 +29,6 @@ import {
   DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
-import { defaultContentProfiles, type ContentProfiles } from "../encoding/contentProfiles";
 import { AUDIO_RULES_SMART, SUB_RULES_DEFAULT } from "./builtinPresets";
 import {
   loadBuiltinOverrides, loadCustomEncodePresets, loadHiddenBuiltinIds,
@@ -66,6 +67,9 @@ export interface PrefsState {
   providerCase: ProviderCase;
   team: string;
   keepJapaneseVer: boolean;
+  stripAccents: boolean;
+  bitDepthFormat: BitDepthFormat;
+  audioCodecStyle: AudioCodecStyle;
   preserveDv: boolean;
   onOutputExists: OutputExistsPolicy;
   langOrder: string[];
@@ -110,6 +114,8 @@ export interface PrefsState {
   qualityThresholdMode: QualityThresholdMode;
   qualityThreshold: number;
   audioCheckEnabled: boolean;
+  /** Style appliqué aux sous-titres SRT à l'encodage (global, hors préréglages). Désactivé par défaut. */
+  subtitleStyle: SubtitleStyle;
 
   // Préréglages créés par l'utilisateur
   customPresets: EncodePreset[];
@@ -135,10 +141,10 @@ export interface PrefsState {
 
   // Attribution automatique des préréglages
   autoPresetEnabled: boolean;
+  /** Liste unique : type de contenu et source (les anciens « profils par type » y sont migrés). */
   autoPresetRules: AutoPresetRule[];
-  contentProfilesEnabled: boolean;
-  contentProfilesFirst: boolean;
-  contentProfiles: ContentProfiles;
+  /** Préréglage « Sinon » (aucune règle ne correspond) ; null = réglages globaux. */
+  autoFallbackPresetId: string | null;
 }
 
 /** Crée l'état réactif avec les valeurs de départ (préférences localStorage déjà relues). */
@@ -172,6 +178,9 @@ export function createPrefsState(): PrefsState {
     providerCase: "original",
     team: "",
     keepJapaneseVer: false,
+    stripAccents: false,
+    bitDepthFormat: "10bit",
+    audioCodecStyle: "codec",
     preserveDv: false,
     // Sortie déjà existante : ignorer (défaut) | écraser | numéroter « nom (1).mkv ».
     onOutputExists: "skip",
@@ -221,6 +230,7 @@ export function createPrefsState(): PrefsState {
     qualityThreshold: 0,
     // Contrôle du volume audio de sortie. Désactivé par défaut : décode tout l'audio.
     audioCheckEnabled: false,
+    subtitleStyle: { ...DEFAULT_SUBTITLE_STYLE },
 
     customPresets: typeof localStorage !== "undefined" ? loadCustomEncodePresets() : [],
     customAudioPresets: [],
@@ -241,10 +251,7 @@ export function createPrefsState(): PrefsState {
 
     autoPresetEnabled: true,
     autoPresetRules: defaultAutoRules(),
-    // Profils par type de contenu : mécanisme séparé des règles source ci-dessus.
-    contentProfilesEnabled: false,
-    contentProfilesFirst: true,
-    contentProfiles: defaultContentProfiles(),
+    autoFallbackPresetId: null,
   });
   return s;
 }

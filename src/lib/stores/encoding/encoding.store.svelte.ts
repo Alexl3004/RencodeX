@@ -16,7 +16,7 @@ import { sessionVideoCodec } from "./sessionCodec";
 import { sourceActionFeedback } from "./sourceAction";
 import { librarySortFeedback } from "./librarySort";
 import { finishLibraryBatch, reviewBeforeBatch } from "./libraryReviewFlow";
-import { confirmBatchStart } from "./startRecapFlow";
+import { confirmBatchStart, type StartExtras } from "./startRecapFlow";
 import { describePreset } from "./startRecap";
 import { detectProfileKey } from "./contentProfiles";
 import { patchSummary, patchResult } from "./libraryReview";
@@ -258,6 +258,7 @@ function createEncodingStore() {
         subLangs:       [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
         audioOverrides: filesStore.audioOverrides[f.path] ?? {},
         subOverrides:   filesStore.subOverrides[f.path]   ?? {},
+        regionOverrides: filesStore.regionOverrides[f.path],
         trackEdits:     filesStore.trackEdits[f.path],
       },
       global: {
@@ -278,6 +279,8 @@ function createEncodingStore() {
         quality_threshold_mode:   prefs.qualityThresholdMode,
         quality_threshold:        prefs.qualityThreshold,
         audio_check_enabled:      prefs.audioCheckEnabled,
+        // Style des sous-titres SRT : envoyé seulement s'il est actif (absent = pistes laissées telles quelles).
+        subtitle_style:           prefs.subtitleStyle.enabled ? $state.snapshot(prefs.subtitleStyle) : undefined,
       },
     });
   }
@@ -357,6 +360,8 @@ function createEncodingStore() {
     // pour ce lot : ils sont appliqués aux jobs, jamais aux réglages enregistrés.
     // Réglage désactivé : on retrouve le comportement d'origine (seul le tableau de tri « avant le lot » peut s'ouvrir).
     const startRecapShown = prefs.startRecapAuto;
+    // Notifications et synthèse choisies à la revue pour CE lot (absentes = réglages enregistrés).
+    let extras: StartExtras = {};
     if (startRecapShown) {
       const sizes = new Map(targetFiles.map((f) => [f.path, f.size_mb] as const));
       // Préréglage de chaque fichier + celui que l'attribution automatique donnerait aujourd'hui (écart signalé).
@@ -365,10 +370,12 @@ function createEncodingStore() {
         f.path,
         describePreset(f, f.streams?.length ? prefs.autoPresetFor(f.streams, detectProfileKey(f)) : null, labelOf),
       ] as const));
-      if (!(await confirmBatchStart(jobs, { sizes, presets, policy: opts?.onExists ?? prefs.onOutputExists }, log))) {
+      const decided = await confirmBatchStart(jobs, { sizes, presets, policy: opts?.onExists ?? prefs.onOutputExists }, log);
+      if (!decided) {
         encoding = false;
         return false;
       }
+      extras = decided;
       // Le récap a pu réordonner la file ou retirer des fichiers (en place dans `jobs`) : tout ce qui suit suit `jobs`.
       const byPath = new Map(targetFiles.map((f) => [f.path, f] as const));
       targetFiles = jobs.flatMap((j) => byPath.get(j.input_path) ?? []);
@@ -404,6 +411,8 @@ function createEncodingStore() {
         // Politique « sortie déjà existante » (ignorer / écraser / numéroter).
         // (`opts.onExists` : un ré-encodage depuis le rapport doit remplacer la sortie précédente.)
         onExists: opts?.onExists ?? prefs.onOutputExists,
+        // Notifications Windows / Discord de ce lot seulement (revue) ; absent = réglages enregistrés.
+        notify: extras.notify ?? null,
       });
       await stats.recordSummary(summary, sessionVideoCodec(jobs, summary));
 
@@ -424,7 +433,7 @@ function createEncodingStore() {
 
       // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
       // sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
-      if (!manuallyCancelled && jobs.length > 1 && prefs.batchSummaryAuto) batchSummaryUi.open();
+      if (!manuallyCancelled && jobs.length > 1 && (extras.summary ?? prefs.batchSummaryAuto)) batchSummaryUi.open();
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));
     } finally {

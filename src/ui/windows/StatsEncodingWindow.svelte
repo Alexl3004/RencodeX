@@ -1,26 +1,38 @@
-<!-- StatsEncodingWindow.svelte — Statistiques › Encodage : UNE section, sans coquille de navigation. -->
+<!--
+  StatsEncodingWindow.svelte — Statistiques › Encodage, affichée dans l'espace Statistiques (direction Studio).
+  Contenu : le tableau de bord complet (StatsDashboard : Vue d'ensemble · Qualité · Réglages et fichiers), autrefois
+  dans la modale StatsModal, posé dans le cadre commun des statistiques (StatsFrame : barre d'outils période, codec, export CSV des sessions,
+  réinitialisation ; « aucune donnée »).
+-->
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
+  import { save } from "@tauri-apps/plugin-dialog";
+  import { writeTextFile } from "@tauri-apps/plugin-fs";
+  import { Button } from "#components/base";
   import StatsFrame from "#components/dashboard/parts/StatsFrame.svelte";
-  import EncodageTab from "#components/dashboard/EncodageTab.svelte";
-  import { stats } from "#lib/stores/app/stats.svelte";
-  import { statsView as v } from "#lib/stores/app/statsView.svelte";
+  import StatsDashboard from "#components/dashboard/StatsDashboard.svelte";
+  import { appLog, appLogFail } from "#lib/stores/app/appLog";
+
+  async function exportCsv() {
+    try {
+      const content = await invoke<string>("export_sessions", { format: "csv" });
+      const path = await save({
+        defaultPath: `rencodeX_sessions_${new Date().toISOString().slice(0, 10)}.csv`,
+        filters: [{ name: "CSV", extensions: ["csv"] }],
+      });
+      if (path) {
+        await writeTextFile(path, content);
+        appLog(`Export CSV des statistiques enregistré : ${path}`, "success");
+      }
+    } catch (e: unknown) {
+      appLogFail(e, "Export des statistiques impossible");
+    }
+  }
 </script>
 
-<StatsFrame section="encodage" dense>
-  <EncodageTab
-    loaded={stats.loaded}
-    hasData={v.hasData}
-    totalSavedMb={v.totalSavedMb}
-    totalOriginalMb={v.totalOriginalMb}
-    totalEncodedMb={v.totalEncodedMb}
-    avgInputMb={v.avgInputMb}
-    avgOutputMb={v.avgOutputMb}
-    avgRatioPct={v.avgRatioPct}
-    totalSecs={v.totalSecs}
-    avgSecs={v.avgSecs}
-    totalFiles={v.totalFiles}
-    totalLaunched={v.totalLaunched}
-    encodeSessions={v.encodeSessions}
-    showSuccess={!v.isFiltered}
-  />
+<StatsFrame section="encodage">
+  {#snippet actions()}
+    <Button size="sm" variant="ghost" title="Exporter les sessions au format CSV" onclick={exportCsv}>Exporter CSV</Button>
+  {/snippet}
+  <StatsDashboard />
 </StatsFrame>

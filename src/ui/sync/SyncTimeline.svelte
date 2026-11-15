@@ -1,0 +1,239 @@
+<!--
+  SyncTimeline — frise temporelle du calage (direction Studio).
+  Vue d'ensemble fine (tout le fichier : tête de lecture, boucle, extraits disponibles en aperçu converti), puis une
+  piste zoomée centrée sur la tête de lecture (10 s · 30 s · 2 min · tout) : graduations, répliques d'ORIGINE en
+  fantôme et répliques CALÉES en accent (sous-titres), repères (audio), zone de boucle.
+  Clic ou glisser = se déplacer (la fenêtre reste figée pendant le glisser) ; clic sur une réplique = la sélectionner.
+  Édition (`onretime`) : poignées aux bords de la réplique sélectionnée, à tirer pour régler son début ou sa fin
+  (aperçu pendant le glisser, une seule modification au relâcher).
+  Clavier (curseur) : ← / → ±1 s, Maj ±10 s, Début / Fin. Logique pure : #lib/sync/timelineModel.
+-->
+<script lang="ts">
+  import { Segmented } from "#components/base";
+  import { ZOOMS, blocksIn, msAt, pctOf, ticksFor, windowFor, type TimeWindow, type ZoomId } from "#lib/sync/timelineModel";
+  import { formatTimestamp } from "#lib/subtitles/syncModel";
+
+  type Cue = { startMs: number; endMs: number };
+  let {
+    durationMs, posMs, onseek, before = null, after = null, selected = null, onpick,
+    markers = [], loop = null, ranges = null, onretime,
+  }: {
+    durationMs: number;
+    posMs: number;
+    onseek: (ms: number) => void;
+    /** Répliques d'origine (fantôme) ; `null` = pas de rangée. */
+    before?: readonly Cue[] | null;
+    /** Répliques calées (accent) ; `null` = pas de rangée. */
+    after?: readonly Cue[] | null;
+    selected?: number | null;
+    onpick?: (index: number) => void;
+    markers?: readonly { ms: number; label: string }[];
+    loop?: { startMs: number; endMs: number } | null;
+    /** Plages lisibles (aperçu converti par extraits) ; `null` = tout le fichier. */
+    ranges?: readonly { startMs: number; endMs: number }[] | null;
+    /** Bords de la réplique sélectionnée modifiables (temps calés, ms). Absent = frise en lecture seule. */
+    onretime?: (index: number, startMs: number, endMs: number) => void;
+  } = $props();
+
+  /** Plus courte réplique qu'on peut obtenir en tirant un bord. */
+  const MIN_EDGE_MS = 100;
+  let drag = $state<{ index: number; edge: "start" | "end"; startMs: number; endMs: number; moved: boolean } | null>(null);
+  const afterView = $derived(
+    drag && after ? after.map((c, k) => (k === drag!.index ? { ...c, startMs: drag!.startMs, endMs: drag!.endMs } : c)) : after,
+  );
+
+  let zoom = $state<ZoomId>("30");
+  const spanMs = $derived(ZOOMS.find((z) => z.id === zoom)?.spanMs ?? 30_000);
+  const dur = $derived(Math.max(1, durationMs));
+
+  let frozen = $state<TimeWindow | null>(null);
+  const win = $derived(frozen ?? windowFor(posMs, spanMs, dur));
+  const full = $derived<TimeWindow>({ startMs: 0, endMs: dur });
+  const ticks = $derived(ticksFor(win));
+  const beforeBlocks = $derived(before ? blocksIn(before, win) : []);
+  const afterBlocks = $derived(afterView ? blocksIn(afterView, win) : []);
+  const head = $derived(pctOf(posMs, win));
+  const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
+
+  let laneEl = $state<HTMLElement | null>(null);
+  let overEl = $state<HTMLElement | null>(null);
+
+  function seekFrom(e: PointerEvent, el: HTMLElement | null, w: TimeWindow) {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    onseek(msAt(e.clientX - r.left, r.width, w));
+  }
+
+  function laneDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    const edge = (e.target as HTMLElement).closest<HTMLElement>("[data-edge]");
+    if (edge && onretime && after && selected !== null && after[selected]) {
+      const c = after[selected];
+      drag = { index: selected, edge: edge.dataset.edge === "end" ? "end" : "start", startMs: c.startMs, endMs: c.endMs, moved: false };
+      frozen = win;
+      laneEl?.setPointerCapture(e.pointerId);
+      return;
+    }
+    const cue = (e.target as HTMLElement).closest<HTMLElement>("[data-cue]");
+    if (cue && onpick) {
+      const i = Number(cue.dataset.cue);
+      onpick(i);
+      return;
+    }
+    frozen = win;
+    laneEl?.setPointerCapture(e.pointerId);
+    seekFrom(e, laneEl, frozen);
+  }
+  function laneMove(e: PointerEvent) {
+    if (!frozen) return;
+    if (drag && laneEl) {
+      const r = laneEl.getBoundingClientRect();
+      const ms = Math.round(msAt(e.clientX - r.left, r.width, frozen));
+      drag = drag.edge === "start"
+        ? { ...drag, startMs: Math.max(0, Math.min(ms, drag.endMs - MIN_EDGE_MS)), moved: true }
+        : { ...drag, endMs: Math.max(ms, drag.startMs + MIN_EDGE_MS), moved: true };
+      return;
+    }
+    seekFrom(e, laneEl, frozen);
+  }
+  function laneUp(e: PointerEvent) {
+    if (!frozen) return;
+    laneEl?.releasePointerCapture(e.pointerId);
+    frozen = null;
+    const d = drag;
+    drag = null;
+    if (d && d.moved && e.type === "pointerup") onretime?.(d.index, d.startMs, d.endMs);
+  }
+
+  let overDrag = false;
+  function overDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    overDrag = true;
+    overEl?.setPointerCapture(e.pointerId);
+    seekFrom(e, overEl, full);
+  }
+  function overMove(e: PointerEvent) { if (overDrag) seekFrom(e, overEl, full); }
+  function overUp(e: PointerEvent) { overDrag = false; overEl?.releasePointerCapture(e.pointerId); }
+
+  function onKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 10_000 : 1_000;
+    let next: number | null = null;
+    if (e.key === "ArrowLeft") next = posMs - step;
+    else if (e.key === "ArrowRight") next = posMs + step;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = dur;
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onseek(Math.min(dur, Math.max(0, next)));
+  }
+</script>
+
+<section class="tl" aria-label="Frise temporelle">
+  <div class="tl-head">
+    <span class="tl-title">Frise</span>
+    {#if before && after}
+      <span class="tl-key"><span class="key key--before" aria-hidden="true"></span>Origine</span>
+      <span class="tl-key"><span class="key key--after" aria-hidden="true"></span>Calé</span>
+    {/if}
+    <span class="tl-zoom"><Segmented compact label="Zoom de la frise" options={ZOOMS.map((z) => ({ id: z.id, label: z.label }))} value={zoom} onchange={(v) => (zoom = v)} /></span>
+  </div>
+
+  <!-- Vue d'ensemble : tout le fichier. -->
+  <div class="over" bind:this={overEl} onpointerdown={overDown} onpointermove={overMove} onpointerup={overUp} aria-hidden="true">
+    {#if ranges}
+      {#each ranges as r (r.startMs)}<span class="over-range" style:left="{pctOf(r.startMs, full)}%" style:width="{pctOf(r.endMs, full) - pctOf(r.startMs, full)}%"></span>{/each}
+    {/if}
+    {#if !frozen && spanMs > 0 && spanMs < dur}
+      <span class="over-win" style:left="{pctOf(win.startMs, full)}%" style:width="{pctOf(win.endMs, full) - pctOf(win.startMs, full)}%"></span>
+    {/if}
+    <span class="over-head" style:left="{pctOf(posMs, full)}%"></span>
+  </div>
+
+  <div
+    class="lane"
+    class:lane--rows={!!before && !!after}
+    bind:this={laneEl}
+    role="slider"
+    tabindex="0"
+    aria-label="Position de lecture"
+    aria-valuemin={0}
+    aria-valuemax={Math.round(dur)}
+    aria-valuenow={Math.round(posMs)}
+    aria-valuetext={ts(posMs)}
+    onpointerdown={laneDown}
+    onpointermove={laneMove}
+    onpointerup={laneUp}
+    onpointercancel={laneUp}
+    onkeydown={onKey}
+  >
+    <div class="ruler" aria-hidden="true">
+      {#each ticks as t (t.ms)}<span class="tick" style:left="{t.pct}%"><span class="tick-label">{t.label}</span></span>{/each}
+    </div>
+    {#if loop}<span class="loop" style:left="{pctOf(loop.startMs, win)}%" style:width="{pctOf(loop.endMs, win) - pctOf(loop.startMs, win)}%" aria-hidden="true"></span>{/if}
+    {#if before}
+      <div class="row row--before" aria-hidden="true">
+        {#each beforeBlocks as b (b.index)}<span class="cue cue--before" style:left="{b.left}%" style:width="{b.width}%"></span>{/each}
+      </div>
+    {/if}
+    {#if after}
+      <div class="row row--after">
+        {#each afterBlocks as b (b.index)}
+          <span class="cue cue--after" class:cue--sel={b.index === selected} data-cue={b.index} style:left="{b.left}%" style:width="{b.width}%" aria-hidden="true">
+            {#if onretime && b.index === selected}
+              <span class="edge edge--start" data-edge="start" title="Tirer pour régler le début"></span>
+              <span class="edge edge--end" data-edge="end" title="Tirer pour régler la fin"></span>
+            {/if}
+          </span>
+        {/each}
+      </div>
+    {/if}
+    {#each markers as m (m.label)}
+      <span class="mark" style:left="{pctOf(m.ms, win)}%" aria-hidden="true"><span class="mark-label">{m.label}</span></span>
+    {/each}
+    <span class="head" style:left="{head}%" aria-hidden="true"></span>
+  </div>
+</section>
+
+<style>
+  .tl { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-6) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--color-layer-1); }
+  .tl-head { display: flex; align-items: center; gap: var(--sp-5); min-height: var(--ctl-h-sm); }
+  .tl-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .tl-key { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .key { width: 12px; height: 6px; border-radius: 2px; }
+  .key--before { background: var(--color-border2); }
+  .key--after { background: var(--color-accent); }
+  .tl-zoom { margin-left: auto; }
+
+  .over { position: relative; height: 6px; border-radius: 3px; background: var(--color-track); touch-action: none; }
+  .over-range { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--color-border2); }
+  .over-win { position: absolute; top: -2px; bottom: -2px; border: 1px solid var(--color-subtext2); border-radius: 3px; }
+  .over-head { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--color-accent); }
+
+  .lane {
+    position: relative; height: 56px; overflow: hidden; border-radius: var(--r-ctl);
+    background: var(--color-viewer); border: 1px solid var(--color-border); touch-action: none;
+  }
+  .lane--rows { height: 72px; }
+  .lane:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .ruler { position: absolute; inset: 0 0 auto 0; height: 18px; border-bottom: 1px solid var(--color-border); }
+  .tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--color-border2); }
+  .tick-label { position: absolute; top: 2px; left: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .row { position: absolute; left: 0; right: 0; height: 16px; }
+  .row--after { top: 28px; }
+  .lane--rows .row--before { top: 26px; }
+  .lane--rows .row--after { top: 46px; }
+  .cue { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 2px; }
+  .cue--before { background: var(--color-border2); }
+  .cue--after { background: var(--color-accent); opacity: 0.85; }
+  .cue--sel { opacity: 1; outline: 1px solid var(--color-text); outline-offset: 0; }
+  /* Poignées de bord (édition) : zone de prise de 8 px, trait visible au centre. */
+  .edge { position: absolute; top: -4px; bottom: -4px; width: 8px; cursor: ew-resize; }
+  .edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--color-text); }
+  .edge--start { left: -4px; }
+  .edge--end { right: -4px; }
+  .loop { position: absolute; top: 18px; bottom: 0; background: var(--pressed-veil); border-inline: 1px solid var(--color-warning); }
+  .mark { position: absolute; top: 18px; bottom: 0; width: 0; border-left: 2px solid var(--color-warning); }
+  .mark-label { position: absolute; bottom: 2px; left: var(--sp-2); font-size: var(--fs-2xs); color: var(--color-warning); white-space: nowrap; }
+  .head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--color-text); pointer-events: none; }
+</style>

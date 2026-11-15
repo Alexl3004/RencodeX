@@ -44,31 +44,38 @@ const S = STREAMS as unknown as StreamInfo[];
 
 describe("applyTrackInclusion (pur)", () => {
   const sel = (...l: string[]) => new Set(l);
-  it("aucune case modifiée à la main : mêmes objets rendus", () => {
-    const a = sel("jpn", "fre"), b = sel("fre");
-    const r = applyTrackInclusion(S, a, b, undefined, undefined, none);
-    expect(r.streams).toBe(S);
-    expect(r.selAudio).toBe(a);
-    expect(applyTrackInclusion(S, a, b, undefined, undefined, undefined).selSubs).toBe(b);
-  });
-  it("piste décochée : retirée des flux du nom (audio et sous-titres), la vidéo reste", () => {
-    const r = applyTrackInclusion(S, sel("jpn", "fre"), sel("fre", "eng"), undefined, undefined, off(1, 4));
-    expect(r.streams.map((s) => s.index)).toEqual([0, 2, 3]);
-  });
-  it("piste cochée à la main dont la langue n'est pas cochée : sa langue entre dans le nom", () => {
-    const r = applyTrackInclusion(S, sel("fre"), sel("fre"), undefined, undefined, on(1, 4));
-    expect(r.selAudio.has("jpn")).toBe(true);
-    expect(r.selSubs.has("eng")).toBe(true);
-    expect(r.streams.map((s) => s.index)).toContain(1);
-  });
-  it("ne modifie pas les ensembles reçus", () => {
-    const a = sel("fre");
-    applyTrackInclusion(S, a, sel("fre"), undefined, undefined, on(1));
-    expect([...a]).toEqual(["fre"]);
-  });
-  it("langue corrigée (override) prise en compte pour une piste cochée", () => {
-    const r = applyTrackInclusion(S, sel("fre"), sel("fre"), { "1": "eng" }, undefined, on(1));
-    expect(r.selAudio.has("eng")).toBe(true);
+  it("applyTrackInclusion (pur)", () => {
+    // aucune case modifiée à la main : mêmes objets rendus
+    {
+      const a = sel("jpn", "fre"), b = sel("fre");
+      const r = applyTrackInclusion(S, a, b, undefined, undefined, none);
+      expect(r.streams).toBe(S);
+      expect(r.selAudio).toBe(a);
+      expect(applyTrackInclusion(S, a, b, undefined, undefined, undefined).selSubs).toBe(b);
+    }
+    // piste décochée : retirée des flux du nom (audio et sous-titres), la vidéo reste
+    {
+      const r = applyTrackInclusion(S, sel("jpn", "fre"), sel("fre", "eng"), undefined, undefined, off(1, 4));
+      expect(r.streams.map((s) => s.index)).toEqual([0, 2, 3]);
+    }
+    // piste cochée à la main dont la langue n'est pas cochée : sa langue entre dans le nom
+    {
+      const r = applyTrackInclusion(S, sel("fre"), sel("fre"), undefined, undefined, on(1, 4));
+      expect(r.selAudio.has("jpn")).toBe(true);
+      expect(r.selSubs.has("eng")).toBe(true);
+      expect(r.streams.map((s) => s.index)).toContain(1);
+    }
+    // ne modifie pas les ensembles reçus
+    {
+      const a = sel("fre");
+      applyTrackInclusion(S, a, sel("fre"), undefined, undefined, on(1));
+      expect([...a]).toEqual(["fre"]);
+    }
+    // langue corrigée (override) prise en compte pour une piste cochée
+    {
+      const r = applyTrackInclusion(S, sel("fre"), sel("fre"), { "1": "eng" }, undefined, on(1));
+      expect(r.selAudio.has("eng")).toBe(true);
+    }
   });
 });
 
@@ -80,23 +87,34 @@ describe("filesStore — le nom suit les pistes retirées", () => {
   });
   const file = () => filesStore.files[0];
 
-  it("retirer une piste audio recalcule le nom, la remettre le rétablit", () => {
-    const full = file().output_name;
-    filesStore.setFileTrackEdits(file().path, off(1));            // retire l'audio japonais
-    expect(file().output_name).not.toBe(full);
-    filesStore.setFileTrackEdits(file().path, none);              // plus rien de corrigé
-    expect(file().output_name).toBe(full);
-  });
-
-  it("le nom correspond au calcul pur avec les pistes restantes", () => {
-    filesStore.setFileTrackEdits(file().path, off(1));
-    expect(file().output_name).not.toContain("undefined");
-    expect(file().output_name_edited).toBeUndefined();
-  });
-
-  it("un nom édité à la main n'est pas écrasé", () => {
-    filesStore.renameFile(file().path, "Mon nom.mkv");
-    filesStore.setFileTrackEdits(file().path, off(1));
-    expect(file().output_name).toBe("Mon nom.mkv");
+  it("filesStore — le nom suit les pistes retirées", async () => {
+    const resetBeforeTest = async () => {
+      filesStore.clearAll();
+      for (const l of ["jpn", "fre"]) if (!filesStore.selAudio.has(l)) filesStore.toggleAudioLang(l);
+      await filesStore.addFiles(["/v/Film.mkv"]);
+    };
+    // retirer une piste audio recalcule le nom, la remettre le rétablit
+    {
+      await resetBeforeTest();
+      const full = file().output_name;
+      filesStore.setFileTrackEdits(file().path, off(1));            // retire l'audio japonais
+      expect(file().output_name).not.toBe(full);
+      filesStore.setFileTrackEdits(file().path, none);              // plus rien de corrigé
+      expect(file().output_name).toBe(full);
+    }
+    // le nom correspond au calcul pur avec les pistes restantes
+    {
+      await resetBeforeTest();
+      filesStore.setFileTrackEdits(file().path, off(1));
+      expect(file().output_name).not.toContain("undefined");
+      expect(file().output_name_edited).toBeUndefined();
+    }
+    // un nom édité à la main n'est pas écrasé
+    {
+      await resetBeforeTest();
+      filesStore.renameFile(file().path, "Mon nom.mkv");
+      filesStore.setFileTrackEdits(file().path, off(1));
+      expect(file().output_name).toBe("Mon nom.mkv");
+    }
   });
 });

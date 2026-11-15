@@ -245,6 +245,8 @@ export const STATUS_GROUP_LABELS: Record<string, string> = {
 
 /** Libellé du groupe qui réunit les fichiers sans série (films, noms non reconnus). */
 export const NO_SERIES_LABEL = "Sans série";
+/** Clé des groupes qui ne sont pas une œuvre (pas d'affiche ni de monogramme d'œuvre) : « Sans série » seulement. */
+export const isWorkGroupKey = (key: string) => !key.endsWith(":__none__");
 
 export interface FileGroup {
   /** Identifiant stable, préfixé par le mode (`season:…`, `series:…`, `status:…`) : sert à mémoriser le repli. */
@@ -372,6 +374,24 @@ export function groupFiles(
       groups.push(makeGroup(`${groupBy}:${s.norm}:${season ?? "-"}`, parts.filter(Boolean), fs));
     }
   }
-  if (loose.length > 0) groups.push(makeGroup(`${groupBy}:__none__`, [NO_SERIES_LABEL], loose));
+  // Sans métadonnées de série : chaque FILM est une œuvre, titrée comme une série (« Titre · Film · 2024 »), dans
+  // l'ordre de première apparition ; plusieurs fichiers d'un même film (même titre normalisé) restent ensemble.
+  // Le reste (ni série ni film) va en dernier, dans « Sans série ».
+  const isMovie = (f: AppFile) => { const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
+  const movies = new Map<string, { title: string; year: string; files: AppFile[] }>();
+  const others: AppFile[] = [];
+  for (const f of loose) {
+    if (!isMovie(f)) { others.push(f); continue; }
+    const title = (f.cleaned?.title ?? "").trim() || f.output_name;
+    const year = (f.cleaned?.year ?? "").trim();
+    const norm = normalizeTitle(`${title} ${year}`) || f.path;
+    const m = movies.get(norm);
+    if (m) m.files.push(f);
+    else movies.set(norm, { title, year, files: [f] });
+  }
+  for (const [norm, m] of movies) {
+    groups.push(makeGroup(`${groupBy}:movie:${norm}`, [m.title, dominantKindLabel(m.files), m.year].filter(Boolean), m.files));
+  }
+  if (others.length > 0) groups.push(makeGroup(`${groupBy}:__none__`, [NO_SERIES_LABEL], others));
   return groups;
 }

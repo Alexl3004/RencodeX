@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // tourModel.ts — logique pure de la visite guidée (testable, sans DOM ni Svelte).
 //
-// La visite pointe des éléments de l'Accueil et de la barre de menus via des attributs `data-tour="…"`.
+// La visite pointe des éléments de l'Accueil, du rail et de la barre de menus réduite via des attributs `data-tour="…"`.
 // Ce module décrit les étapes et calcule où poser la bulle d'explication par rapport à
 // l'élément visé, sans jamais sortir de la fenêtre.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -21,13 +21,13 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     id: "add-files",
     target: "menu-file",
     title: "Ajoutez vos vidéos",
-    text: "Cliquez ici pour choisir des fichiers. Vous pouvez aussi glisser-déposer des fichiers, ou un dossier entier, directement dans la fenêtre.",
+    text: "Fichier › Ouvrir des fichiers ou Ouvrir un dossier. Vous pouvez aussi glisser-déposer des fichiers, ou un dossier entier, directement dans la fenêtre.",
   },
   {
     id: "output-dir",
-    target: "menu-file",
-    title: "Choisissez où ranger le résultat",
-    text: "Les vidéos terminées sont enregistrées dans ce dossier. Vous pouvez le changer à tout moment.",
+    target: "menu-encoding",
+    title: "Réglages rapides d'encodage",
+    text: "Ce menu change en un clic le préréglage actif, l'attribution automatique et le dossier où les vidéos terminées sont enregistrées.",
   },
   {
     id: "encode",
@@ -37,19 +37,19 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
   },
   {
     id: "menu-encoding",
-    target: "menu-encoding",
-    title: "Encodage : la qualité de vos vidéos",
-    text: "Choisissez un préréglage, ou ajustez la vidéo, le son, les sous-titres et les langues conservées. Les réglages s'appliquent aux prochains traitements.",
+    target: "rail-presets",
+    title: "Préréglages : la qualité de vos vidéos",
+    text: "Créez et ajustez vos préréglages : vidéo, son, sous-titres, langues conservées, attribution automatique et vérification. Les réglages s'appliquent aux prochains traitements.",
   },
   {
     id: "menu-renaming",
-    target: "menu-renaming",
+    target: "rail-naming",
     title: "Nommage : des fichiers bien rangés",
     text: "Définissez comment les fichiers terminés sont nommés (modèle, étiquettes de langue, groupe) et vérifiez le résultat dans l'aperçu avant de lancer.",
   },
   {
     id: "menu-stats",
-    target: "menu-stats",
+    target: "rail-stats",
     title: "Statistiques : le bilan",
     text: "Retrouvez l'historique de vos traitements, l'espace gagné et le détail par fichier, sur 7 jours, 30 jours ou depuis le début.",
   },
@@ -61,13 +61,13 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
   },
   {
     id: "menu-settings",
-    target: "menu-settings",
+    target: "rail-settings",
     title: "Retrouvez tous les réglages",
-    text: "Qualité, noms de fichiers, notifications, Discord… tout se règle ici. Cette visite se rejoue depuis Paramètres › FFmpeg.",
+    text: "Apparence, notifications, FFmpeg, Discord… tout se règle ici. Le menu Paramètres, en haut, garde les réglages rapides à portée de clic.",
   },
   {
     id: "menu-help",
-    target: "menu-help",
+    target: "rail-help",
     title: "Aide et visite guidée",
     text: "« À propos », le journal des modifications, et la possibilité de relancer cette visite quand vous voulez.",
   },

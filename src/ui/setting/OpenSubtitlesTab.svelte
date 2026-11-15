@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ChevronDown, ChevronUp } from "@lucide/svelte";
-  import { Badge, Button, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import OpenSubtitlesAttribution from "./OpenSubtitlesAttribution.svelte";
   import { openSubtitlesSettings as os } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
   import { SECRET_MASK, activationStatus, languageEntries, quotaLine, resetIn } from "#lib/stores/prefs/opensubtitlesModel";
@@ -28,7 +28,9 @@
   const passPlaceholder = $derived(os.hasPassword ? `${SECRET_MASK} (enregistré)` : "Mot de passe");
 </script>
 
-<section class="content-section" data-anchor-root>
+<!-- Page à navigation : une section à la fois (activation, identifiants, langues, quota, attribution). -->
+<SettingPage title="OpenSubtitles" nav>
+  <SettingColumn>
   <SettingGroup title="Activation">
     <SettingRow
       title="Activer la recherche OpenSubtitles"
@@ -103,19 +105,9 @@
     </SettingRow>
     <Note>Créez un compte gratuit et une clé API sur opensubtitles.com.</Note>
   </SettingGroup>
+  </SettingColumn>
 
-  <SettingGroup title="Quota">
-    <SettingRow
-      title="Quota restant"
-      description={reset ? `Réinitialisation : ${reset}.` : "L'heure de remise à zéro n'est connue qu'après un refus pour quota épuisé."}
-    >
-      <span class="value">{os.quotaLoading ? "…" : quotaLine(os.quota)}</span>
-      <Button variant="secondary" disabled={os.quotaLoading || !os.configured} onclick={() => os.refreshQuota()}>Actualiser</Button>
-    </SettingRow>
-    {#if os.quotaError}<Note tone="warn">{os.quotaError}</Note>{/if}
-    <Note>Un téléchargement consomme 1 unité de quota, même en cas d'échec.</Note>
-  </SettingGroup>
-
+  <SettingColumn>
   <SettingGroup title="Langues préférées">
     {#each entries as l (l.code)}
       {@const rank = ranked.indexOf(l.code)}
@@ -129,14 +121,28 @@
     {/each}
     <Note>Les langues sont envoyées à l'API pour filtrer les résultats.</Note>
   </SettingGroup>
+  </SettingColumn>
+
+  <SettingColumn>
+  <SettingGroup title="Quota">
+    <SettingRow
+      title="Quota restant"
+      description={reset ? `Réinitialisation : ${reset}.` : "L'heure de remise à zéro n'est connue qu'après un refus pour quota épuisé."}
+    >
+      <span class="value">{os.quotaLoading ? "…" : quotaLine(os.quota)}</span>
+      <Button variant="secondary" disabled={os.quotaLoading || !os.configured} onclick={() => os.refreshQuota()}>Actualiser</Button>
+    </SettingRow>
+    {#if os.quotaError}<Note tone="warn">{os.quotaError}</Note>{/if}
+    <Note>Un téléchargement consomme 1 unité de quota, même en cas d'échec.</Note>
+  </SettingGroup>
 
   <SettingGroup title="Attribution" padded>
     <OpenSubtitlesAttribution />
   </SettingGroup>
-</section>
+  </SettingColumn>
+</SettingPage>
 
 <style>
-  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
   .line :global(input) { flex: 1 1 18rem; min-width: 12rem; }
   .value { font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }

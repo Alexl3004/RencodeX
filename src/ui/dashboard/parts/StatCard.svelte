@@ -48,10 +48,9 @@
     flex-direction: column;
     gap: var(--sc-gap, var(--sp-4));
     min-width: 0;
-    padding: var(--sc-pad, var(--sp-5) 14px);
-    background: var(--color-layer-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-card);
+    padding: var(--sc-pad, var(--sp-5) var(--sp-6));
+    /* Cellule posée sur la page (pas de carte) : le filet vient de la grille parente (StatGrid). */
+    background: var(--color-layer-0);
   }
   .sc-label {
     display: flex;
@@ -61,7 +60,7 @@
     color: var(--color-subtext);
   }
   .sc-value {
-    font-size: var(--sc-value-size, 20px);
+    font-size: var(--sc-value-size, var(--fs-display));
     font-weight: 600;
     line-height: 1.1;
     color: var(--color-text);
@@ -79,6 +78,6 @@
   .sc-value--accent { color: var(--color-accent); }
   .sc-value--success { color: var(--color-success); }
   .sc-value--warn { color: var(--color-warning); }
-  .sc-unit { margin-left: 3px; font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext2); }
+  .sc-unit { margin-left: var(--sp-1); font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext2); }
   .sc-sub { font-size: var(--fs-xs); color: var(--color-subtext2); }
 </style>

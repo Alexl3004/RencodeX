@@ -1,8 +1,8 @@
 <!--
-  EncodingProgress — bloc « Progression » en tête de l'onglet Infos pour un fichier en cours d'encodage (mono).
-  Même place et même gabarit que ResultReport (qui le remplace à la fin). Source unique : `encoder.progress`
-  (la même que la ligne du tableau et la barre de progression), via `liveProgress` (pur, testé).
-  Lecture seule : aucune action. Tout est en texte, sans animation propre (le roulement des chiffres suit `Num`).
+  EncodingProgress — bloc « Encodage en cours » de l'inspecteur (direction Studio), fichier unique en cours d'encodage.
+  Posé HORS de l'accordéon des sections (InspectorPanel), sous l'aperçu : visible quelle que soit la section ouverte.
+  Source unique : `encoder.progress` (la même que la ligne de la file et la barre de rendu), via `liveProgress` (pur,
+  testé). Lecture seule : Pause / Annuler restent dans la barre de rendu. En pause : titre et barre en couleur d'alerte.
 -->
 <script lang="ts">
   import Num from "#components/Num.svelte";
@@ -13,62 +13,47 @@
 
   let { file }: { file: AppFile } = $props();
   const live = $derived(liveProgress(file, encoder.progress));
+  const paused = $derived(encoder.paused);
 </script>
 
-<section class="live" aria-label="Progression de l'encodage">
-  <h3 class="m-0 px-5 pt-3 pb-2 text-body font-semibold text-text">Progression</h3>
-
-  <div class="lrow">
-    <span class="llabel">Avancement</span>
-    <span class="flex min-w-0 flex-1 items-center gap-3">
-      <span
-        class="bar"
-        role="progressbar"
-        aria-label="Avancement du fichier"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={live ? Math.round(live.percent) : undefined}
-      >
-        <span class="fill" style:width="{live?.percent ?? 0}%"></span>
-      </span>
-      <span class="shrink-0 text-body tabular-nums" class:text-text={!!live} class:text-subtext2={!live}>
-        {#if live}<Num value={live.percent} decimals={0} suffix="%" />{:else}—{/if}
-      </span>
-    </span>
+<section class="live" class:live--paused={paused} aria-label="Progression de l'encodage">
+  <div class="live-head">
+    <h3 class="live-title">{paused ? "En pause" : "Encodage en cours"}</h3>
+    <span class="live-pct">{#if live}<Num value={live.percent} decimals={0} suffix=" %" />{:else}—{/if}</span>
   </div>
-
-  <div class="lrow">
-    <span class="llabel">Vitesse</span>
-    <span class="text-body" class:text-text={!!live?.speedKnown} class:text-subtext2={!live?.speedKnown}>
-      {#if live?.speedKnown}<Num value={live.speed} decimals={1} suffix="x" />{:else}—{/if}
-    </span>
-  </div>
-
-  <div class="lrow">
-    <span class="llabel">Temps restant</span>
-    <span class="text-body" class:text-text={live?.remainingFile != null} class:text-subtext2={live?.remainingFile == null}>
-      {live?.remainingFile != null ? formatTime(live.remainingFile) : "—"}
-    </span>
-  </div>
-
-  {#if live?.position}
-    <div class="lrow">
-      <span class="llabel">Lot</span>
-      <span class="text-body text-text">
-        {live.position}{#if live.remainingTotal != null} · {formatTime(live.remainingTotal)} restant{/if}
-      </span>
-    </div>
-  {/if}
+  <span
+    class="bar"
+    role="progressbar"
+    aria-label="Avancement du fichier"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow={live ? Math.round(live.percent) : undefined}
+  >
+    <span class="fill" style:width="{live?.percent ?? 0}%"></span>
+  </span>
+  <dl class="kv">
+    <dt>Vitesse</dt>
+    <dd class:muted={!live?.speedKnown}>{#if live?.speedKnown}<Num value={live.speed} decimals={1} suffix="×" />{:else}—{/if}</dd>
+    <dt>Restant</dt>
+    <dd class:muted={live?.remainingFile == null}>{live?.remainingFile != null ? formatTime(live.remainingFile) : "—"}</dd>
+    {#if live?.position}
+      <dt>Lot</dt>
+      <dd>{live.position}{#if live.remainingTotal != null} · {formatTime(live.remainingTotal)} restant{/if}</dd>
+    {/if}
+  </dl>
 </section>
 
 <style>
-  .live { border-bottom: 1px solid var(--color-border); }
-  .lrow {
-    display: flex; align-items: center; gap: var(--sp-5); min-width: 0;
-    padding: var(--sp-3) var(--sp-5);
-    border-bottom: 1px solid var(--row-line);
-  }
-  .llabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .bar { flex: 1; height: 4px; min-width: 0; border-radius: 2px; background: var(--color-border); overflow: hidden; }
-  .fill { display: block; height: 100%; background: var(--color-accent); }
+  .live { flex: none; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .live-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); }
+  .live-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .live-pct { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .live--paused .live-title { color: var(--color-warning); }
+  .bar { display: block; height: 6px; border-radius: 3px; background: var(--color-border2); overflow: hidden; }
+  .fill { display: block; height: 100%; border-radius: 3px; background: var(--color-accent-fill); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
+  .live--paused .fill { background: var(--color-warning); }
+  .kv { display: grid; grid-template-columns: 5.5rem 1fr; gap: var(--sp-2) var(--sp-4); margin: 0; font-size: var(--fs-xs); }
+  .kv dt { color: var(--color-subtext); }
+  .kv dd { margin: 0; min-width: 0; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .kv dd.muted { color: var(--color-subtext); }
 </style>

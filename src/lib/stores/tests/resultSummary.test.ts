@@ -18,36 +18,46 @@ describe("resultSummaryKind", () => {
 });
 
 describe("sizeSummary", () => {
-  it("reports before/after and the saved percentage", () => {
-    const s = sizeSummary({ size_mb: 1000, result: result() });
-    expect(s).toMatchObject({ before: "1000,0 Mo", after: "650,0 Mo", delta: "-35.0%", gain: "35.0%", heavier: false });
-  });
-  it("flags an output heavier than the source", () => {
-    const s = sizeSummary({ size_mb: 1000, result: result({ encoded_mb: 1100 }) });
-    expect(s.heavier).toBe(true);
-    expect(s.delta).toBe("+10.0%");
-  });
-  it("falls back to the file size when there is no result", () => {
-    const s = sizeSummary({ size_mb: 500 } as Pick<AppFile, "size_mb" | "result">);
-    expect(s.before).toBe("500,0 Mo");
-    expect(s.after).toBe("");
-    expect(s.delta).toBe("—");
+  it("sizeSummary", () => {
+    // reports before/after and the saved percentage
+    {
+      const s = sizeSummary({ size_mb: 1000, result: result() });
+      expect(s).toMatchObject({ before: "1000,0 Mo", after: "650,0 Mo", delta: "-35.0%", gain: "35.0%", heavier: false });
+    }
+    // flags an output heavier than the source
+    {
+      const s = sizeSummary({ size_mb: 1000, result: result({ encoded_mb: 1100 }) });
+      expect(s.heavier).toBe(true);
+      expect(s.delta).toBe("+10.0%");
+    }
+    // falls back to the file size when there is no result
+    {
+      const s = sizeSummary({ size_mb: 500 } as Pick<AppFile, "size_mb" | "result">);
+      expect(s.before).toBe("500,0 Mo");
+      expect(s.after).toBe("");
+      expect(s.delta).toBe("—");
+    }
   });
 });
 
 describe("failureTail", () => {
-  it("keeps the last lines and turns carriage returns into line breaks", () => {
-    const raw = "frame=1\rframe=2\r\nline3\n\nline4\n";
-    expect(failureTail(raw)).toEqual(["frame=1", "frame=2", "line3", "line4"]);
-  });
-  it("caps the number of lines", () => {
-    const raw = Array.from({ length: 30 }, (_, i) => `l${i}`).join("\n");
-    const out = failureTail(raw, 5);
-    expect(out).toEqual(["l25", "l26", "l27", "l28", "l29"]);
-  });
-  it("handles empty input", () => {
-    expect(failureTail(undefined)).toEqual([]);
-    expect(failureTail("  \n ")).toEqual([]);
+  it("failureTail", () => {
+    // keeps the last lines and turns carriage returns into line breaks
+    {
+      const raw = "frame=1\rframe=2\r\nline3\n\nline4\n";
+      expect(failureTail(raw)).toEqual(["frame=1", "frame=2", "line3", "line4"]);
+    }
+    // caps the number of lines
+    {
+      const raw = Array.from({ length: 30 }, (_, i) => `l${i}`).join("\n");
+      const out = failureTail(raw, 5);
+      expect(out).toEqual(["l25", "l26", "l27", "l28", "l29"]);
+    }
+    // handles empty input
+    {
+      expect(failureTail(undefined)).toEqual([]);
+      expect(failureTail("  \n ")).toEqual([]);
+    }
   });
 });
 
@@ -70,30 +80,38 @@ describe("sizeSummary saved", () => {
 });
 
 describe("encodeStats", () => {
-  it("computes encode time and realtime speed", () => {
-    const s = encodeStats({ duration_secs: 0, result: result({ duration_secs: 3600, encode_secs: 1800 }) });
-    expect(s.encodeTime).toBe("30m 00s");
-    expect(s.mediaDuration).toBe("1h 00m 00s");
-    expect(s.speed).toBe("2.0× temps réel");
-  });
-  it("drops decimals for fast encodes and tolerates missing data", () => {
-    expect(encodeStats({ duration_secs: 0, result: result({ duration_secs: 3000, encode_secs: 100 }) }).speed).toBe("30× temps réel");
-    const none = encodeStats({ duration_secs: 0 });
-    expect(none.speed).toBe("");
-    expect(none.encodeTime).toBe("--:--");
+  it("encodeStats", () => {
+    // computes encode time and realtime speed
+    {
+      const s = encodeStats({ duration_secs: 0, result: result({ duration_secs: 3600, encode_secs: 1800 }) });
+      expect(s.encodeTime).toBe("30m 00s");
+      expect(s.mediaDuration).toBe("1h 00m 00s");
+      expect(s.speed).toBe("2.0× temps réel");
+    }
+    // drops decimals for fast encodes and tolerates missing data
+    {
+      expect(encodeStats({ duration_secs: 0, result: result({ duration_secs: 3000, encode_secs: 100 }) }).speed).toBe("30× temps réel");
+      const none = encodeStats({ duration_secs: 0 });
+      expect(none.speed).toBe("");
+      expect(none.encodeTime).toBe("--:--");
+    }
   });
 });
 
 describe("bitrates", () => {
-  it("averages size over duration in Mb/s", () => {
-    expect(avgBitrate(450, 3600)).toBe("1.0 Mb/s");
-    expect(avgBitrate(0, 3600)).toBe("—");
-    expect(avgBitrate(450, 0)).toBe("—");
-  });
-  it("gives before/after and an empty after without output size", () => {
-    const b = bitrateSummary({ size_mb: 900, duration_secs: 3600, result: result({ original_mb: 900, encoded_mb: 450, duration_secs: 3600 }) });
-    expect(b).toEqual({ before: "2.0 Mb/s", after: "1.0 Mb/s" });
-    expect(bitrateSummary({ size_mb: 900, duration_secs: 3600 }).after).toBe("");
+  it("bitrates", () => {
+    // averages size over duration in Mb/s
+    {
+      expect(avgBitrate(450, 3600)).toBe("1.0 Mb/s");
+      expect(avgBitrate(0, 3600)).toBe("—");
+      expect(avgBitrate(450, 0)).toBe("—");
+    }
+    // gives before/after and an empty after without output size
+    {
+      const b = bitrateSummary({ size_mb: 900, duration_secs: 3600, result: result({ original_mb: 900, encoded_mb: 450, duration_secs: 3600 }) });
+      expect(b).toEqual({ before: "2.0 Mb/s", after: "1.0 Mb/s" });
+      expect(bitrateSummary({ size_mb: 900, duration_secs: 3600 }).after).toBe("");
+    }
   });
 });
 

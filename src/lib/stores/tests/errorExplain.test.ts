@@ -11,15 +11,19 @@ describe("errorText", () => {
 });
 
 describe("explainError", () => {
-  it("reconnaît l'espace disque, les droits et les fichiers manquants", () => {
-    expect(explainError("No space left on device").message).toMatch(/Espace disque/);
-    expect(explainError("Permission denied (os error 13)").message).toMatch(/Accès refusé/);
-    expect(explainError("No such file or directory").message).toMatch(/introuvable/);
-  });
-  it("cause inconnue : garde le texte d'origine sans astuce inventée", () => {
-    const r = explainError("quelque chose d'étrange");
-    expect(r.message).toBe("quelque chose d'étrange");
-    expect(r.hint).toBeUndefined();
+  it("explainError", () => {
+    // reconnaît l'espace disque, les droits et les fichiers manquants
+    {
+      expect(explainError("No space left on device").message).toMatch(/Espace disque/);
+      expect(explainError("Permission denied (os error 13)").message).toMatch(/Accès refusé/);
+      expect(explainError("No such file or directory").message).toMatch(/introuvable/);
+    }
+    // cause inconnue : garde le texte d'origine sans astuce inventée
+    {
+      const r = explainError("quelque chose d'étrange");
+      expect(r.message).toBe("quelque chose d'étrange");
+      expect(r.hint).toBeUndefined();
+    }
   });
 });
 
@@ -41,12 +45,16 @@ const FFMPEG_STDERR = [
 ].join("\n");
 
 describe("summarizeFfmpegError", () => {
-  it("garde la dernière ligne d'erreur et ignore bannière, progression et « Conversion failed »", () => {
-    expect(summarizeFfmpegError(FFMPEG_STDERR)).toBe("Error opening output files: Invalid argument");
-  });
-  it("renvoie une chaîne vide s'il n'y a que du bruit ou rien", () => {
-    expect(summarizeFfmpegError("")).toBe("");
-    expect(summarizeFfmpegError("frame=  1 fps=0\nConversion failed!")).toBe("");
+  it("summarizeFfmpegError", () => {
+    // garde la dernière ligne d'erreur et ignore bannière, progression et « Conversion failed »
+    {
+      expect(summarizeFfmpegError(FFMPEG_STDERR)).toBe("Error opening output files: Invalid argument");
+    }
+    // renvoie une chaîne vide s'il n'y a que du bruit ou rien
+    {
+      expect(summarizeFfmpegError("")).toBe("");
+      expect(summarizeFfmpegError("frame=  1 fps=0\nConversion failed!")).toBe("");
+    }
   });
 });
 

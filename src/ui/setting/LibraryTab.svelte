@@ -7,7 +7,8 @@
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
   import { ChevronDown, ChevronUp, Download, FolderOpen, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { LibraryExistsPolicy, LibraryReviewMode, LibraryTypeRef, NoSeasonPolicy, TitleSource } from "#lib/stores/types";
   import {
@@ -106,11 +107,16 @@
 </script>
 
 {#if editing}
-  {#key editing}
-    <LibraryTypeEditor typeRef={editing} onclose={() => (editing = null)} />
-  {/key}
+  <!-- Éditeur d'un type : page qui défile seule (la fenêtre est une page « desktop » sans défilement). -->
+  <div class="lib-editor">
+    {#key editing}
+      <LibraryTypeEditor typeRef={editing} onclose={() => (editing = null)} />
+    {/key}
+  </div>
 {:else}
-  <SettingPage title="Bibliothèque">
+  <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
+  <SettingPage title="Bibliothèque" nav>
+    <SettingColumn>
     <SettingGroup title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
         <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
@@ -179,7 +185,7 @@
             oninput={(e) => { newName = (e.target as HTMLInputElement).value; newError = null; }}
             onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && newName.trim() && !newProblem) submitCreate(); if (e.key === "Escape") creating = false; }} />
           {#if newProblem || newError}<Note tone="warn">{newProblem ?? newError}</Note>{/if}
-          <Segmented options={LIBRARY_LAYOUTS.map((l) => ({ id: l.id, label: l.label }))} value={newLayout} label="Schéma de départ"
+          <Select size="sm" class="w-48" options={fromSegments(LIBRARY_LAYOUTS.map((l) => ({ id: l.id, label: l.label })))} value={newLayout} aria-label="Schéma de départ"
             onchange={(id) => (newLayout = id as LibraryLayoutId)} />
           <div class="actions">
             <Button variant="primary" size="sm" disabled={!newName.trim() || !!newProblem} onclick={submitCreate}><Plus class="ico" /> Créer et configurer</Button>
@@ -198,25 +204,24 @@
       {/if}
     </SettingGroup>
 
-    <details class="adv">
-      <summary>Réglages communs à tous les types</summary>
-      <div class="adv-body">
+    </SettingColumn>
+    <SettingColumn>
         <SettingGroup title="Cas particuliers">
           {#if asksAboutSeason(cfg)}
-            <SettingRow title="Si la saison est introuvable" description="Par exemple un épisode absolu (EP1180) sans numéro de saison." stacked>
-              <Segmented options={NO_SEASON_OPTIONS} value={cfg.no_season} label="Saison introuvable" onchange={(id) => encoder.patchLibrarySort({ no_season: id as NoSeasonPolicy })} />
+            <SettingRow title="Si la saison est introuvable" description="Par exemple un épisode absolu (EP1180) sans numéro de saison.">
+              <Select size="sm" class="w-48" options={fromSegments(NO_SEASON_OPTIONS)} value={cfg.no_season} aria-label="Saison introuvable" onchange={(id) => encoder.patchLibrarySort({ no_season: id as NoSeasonPolicy })} />
             </SettingRow>
           {/if}
-          <SettingRow title="Si le fichier existe déjà" stacked>
-            <Segmented options={EXISTS_OPTIONS} value={cfg.if_exists} label="Fichier déjà présent" onchange={(id) => encoder.patchLibrarySort({ if_exists: id as LibraryExistsPolicy })} />
+          <SettingRow title="Si le fichier existe déjà">
+            <Select size="sm" class="w-48" options={fromSegments(EXISTS_OPTIONS)} value={cfg.if_exists} aria-label="Fichier déjà présent" onchange={(id) => encoder.patchLibrarySort({ if_exists: id as LibraryExistsPolicy })} />
           </SettingRow>
-          <SettingRow title="Source du titre" description="D'où vient le nom du dossier du film ou de la série." stacked>
-            <Segmented options={TITLE_SOURCE_CHOICES} value={cfg.title_source} label="Source du titre" onchange={(id) => encoder.patchLibrarySort({ title_source: id as TitleSource })} />
+          <SettingRow title="Source du titre" description="D'où vient le nom du dossier du film ou de la série.">
+            <Select size="sm" class="w-48" options={fromSegments(TITLE_SOURCE_CHOICES)} value={cfg.title_source} aria-label="Source du titre" onchange={(id) => encoder.patchLibrarySort({ title_source: id as TitleSource })} />
           </SettingRow>
         </SettingGroup>
         <SettingGroup title="Contrôle avant déplacement">
-          <SettingRow title="Valider les déplacements" stacked>
-            <Segmented options={REVIEW_OPTIONS} value={cfg.review} label="Validation des déplacements" onchange={(id) => encoder.patchLibrarySort({ review: id as LibraryReviewMode })} />
+          <SettingRow title="Valider les déplacements">
+            <Select size="sm" class="w-48" options={fromSegments(REVIEW_OPTIONS)} value={cfg.review} aria-label="Validation des déplacements" onchange={(id) => encoder.patchLibrarySort({ review: id as LibraryReviewMode })} />
           </SettingRow>
           <SettingRow title="Réutiliser un dossier de titre déjà présent" description="« dark », « Dark » et « Dark (2017) » vont dans le même dossier s'il existe.">
             <Switch checked={cfg.merge_variants} label="Réutiliser un dossier de titre déjà présent" onchange={(v) => encoder.patchLibrarySort({ merge_variants: v })} />
@@ -230,8 +235,7 @@
             <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
           </SettingRow>
         </SettingGroup>
-      </div>
-    </details>
+    </SettingColumn>
   </SettingPage>
 {/if}
 
@@ -278,6 +282,5 @@
   .c-path { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
   .c-path :global(.badge) { margin-left: 6px; }
 
-  .adv > summary { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); padding: 0 var(--sp-1); }
-  .adv-body { display: flex; flex-direction: column; gap: var(--win-gap, 24px); padding-top: var(--sp-4); }
+  .lib-editor { height: 100%; min-height: 0; overflow-y: auto; }
 </style>

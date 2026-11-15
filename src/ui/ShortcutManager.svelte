@@ -12,10 +12,12 @@
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
   import { openPresetCreator } from "#lib/stores/app/presetsCreate";
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
@@ -51,6 +53,15 @@
     if (encoder.encoding) return;
     const folder = await open({ directory: true });
     if (!folder || typeof folder !== "string") return;
+    await scanFolder(folder);
+  }
+
+  /**
+   * Scanne `folder` et ajoute ses vidéos à la file (chemin unique : « Ajouter un dossier », dossiers récents de l'état
+   * vide). Le dossier est retenu dans les dossiers récents s'il contient des vidéos ; introuvable, il en est retiré.
+   */
+  async function scanFolder(folder: string) {
+    if (encoder.encoding) return;
     try {
       const paths = await invoke<string[]>("scan_folder", {
         folder,
@@ -61,10 +72,18 @@
         encoder.log(`Aucun fichier vidéo dans : ${folder}`, "warn");
         return;
       }
+      recentFolders.remember(folder, paths.length);
       await encoder.addFiles(paths);
     } catch (e) {
+      recentFolders.forget(folder);
       encoder.log(`Erreur scan dossier : ${e}`, "error");
     }
+  }
+
+  // État vide › Dossiers récents : `app:scan-folder` (detail = chemin) rescanne ce dossier.
+  function onScanFolder(e: Event) {
+    const path = (e as CustomEvent).detail;
+    if (typeof path === "string" && path) void scanFolder(path);
   }
 
   // Expose les pickers pour que d'autres composants puissent les appeler
@@ -124,15 +143,16 @@
     return detail.handled ? undefined : false;
   }
 
-  // Raccourcis de la modale de calage : traités par `SubtitleSyncModal` (écouteur en capture, actif seulement tant
-  // qu'elle est ouverte). Ici : jamais consommés (`false`), donc Espace / Ctrl+Entrée gardent leur sens global.
+  // Raccourcis du calage des pistes : traités par les vues de calage (src/ui/sync, écouteur en capture, actif seulement tant
+  // que le calage est affiché). Ici : jamais consommés (`false`), donc Espace / Ctrl+Entrée gardent leur sens global.
   const modalOnly = (): boolean => false;
 
   const ACTIONS: Record<ShortcutId, () => boolean | void> = {
     "sub-play-pause": modalOnly, "sub-back-5s": modalOnly, "sub-forward-5s": modalOnly,
+    "sub-volume-up": modalOnly, "sub-volume-down": modalOnly, "sub-mute": modalOnly, "sub-seek-start": modalOnly, "sub-seek-end": modalOnly,
     "sub-offset-minus-100": modalOnly, "sub-offset-plus-100": modalOnly,
     "sub-offset-minus-1s": modalOnly, "sub-offset-plus-1s": modalOnly,
-    "sub-save": modalOnly, "sub-add": modalOnly,
+    "sub-save": modalOnly, "sub-add": modalOnly, "sub-undo": modalOnly, "sub-redo": modalOnly,
     "command-palette": () => { showPalette = !showPalette; },
     "add-files":      () => { pickFiles(); },
     "scan-folder":    () => { pickFolder(); },
@@ -165,23 +185,11 @@
       if (encoder.encoding) return false;
       const presets = encoder.allEncodePresets();
       if (presets.length === 0) return false;
-      // Cycle : profils par type → règles selon la source → préréglages fixes → retour aux profils.
-      const mode = encoder.assignMode;
-      if (mode === "profiles") {
-        encoder.setAssignMode("rules");
-        encoder.log("Préréglage : règles selon la source", "info");
-        return;
-      }
-      const idx = mode === "rules" ? -1 : presets.findIndex((p) => p.id === encoder.activePresetId);
-      if (mode === "none" && idx === presets.length - 1) {
-        encoder.setAssignMode("profiles");
-        encoder.log("Préréglage : profils par type de contenu", "info");
-        return;
-      }
-      const next = presets[idx + 1]; // « règles » (idx -1) ou « Personnalisé » → 1er préréglage
+      // Préréglage global suivant (« Réglages modifiés » ou id inconnu → le premier) ; le mode d'attribution ne change pas.
+      const idx = presets.findIndex((p) => p.id === encoder.activePresetId);
+      const next = presets[(idx + 1) % presets.length];
       encoder.applyPreset(next.id);
-      encoder.setAssignMode("none");
-      encoder.log(`Préréglage : ${next.label}`, "info");
+      encoder.log(`Préréglage global : ${next.label}`, "info");
     },
     "cycle-output":   () => {
       // Parcourt les dossiers de sortie prédéfinis (verrouillé pendant l'encodage, comme le bouton).
@@ -277,12 +285,18 @@
   // vraie modale, palette, visite guidée, capture d'un raccourci.
   function handleEscapeKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+    // Revue avant encodage ouverte : Échap annule le lot (traité par StartReview), jamais la section masquée derrière.
+    if (startRecapUi.current) return;
+    // Console Logs ouverte (flottante, par-dessus un espace ou l'Accueil) : c'est elle qu'Échap ferme quand elle a le
+    // focus, ou quand aucune autre fenêtre n'est ouverte ; sinon la section d'espace affichée.
+    const logsFirst = windows.logsOpen && (!windows.current || !!document.activeElement?.closest(".win-logs"));
     const id = escapeTarget({
-      windowId: windows.current?.id ?? null,
+      windowId: logsFirst ? "logs" : (windows.current?.id ?? null),
       capturing: shortcutsStore.capturing,
       paletteOpen: showPalette,
       tourVisible: tour.visible,
-      overlayOpen: document.querySelector('[role="menu"], [aria-modal="true"]') !== null,
+      // Un volet ouvert (Flyout) possède Échap : il se ferme, la section reste.
+      overlayOpen: document.querySelector('[role="menu"], [aria-modal="true"], [data-surface="flyout"][data-state="open"]') !== null,
       editableFocused: isEditableTarget(document.activeElement) || isEditableTarget(e.target),
     });
     if (!id) return;
@@ -362,6 +376,7 @@
     window.addEventListener("keydown", handleEscapeKey, true);
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("app:run-shortcut", onRunShortcut);
+    window.addEventListener("app:scan-folder", onScanFolder);
   });
 
   // Même référence de fonction qu'à l'ajout → le retrait fonctionne réellement
@@ -371,6 +386,7 @@
     window.removeEventListener("keydown", handleEscapeKey, true);
     window.removeEventListener("keydown", handleKeydown);
     window.removeEventListener("app:run-shortcut", onRunShortcut);
+    window.removeEventListener("app:scan-folder", onScanFolder);
   });
 </script>
 

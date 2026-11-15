@@ -7,3 +7,4 @@
 pub mod opensubtitles;
 pub mod cache;
 pub mod save;
+pub mod ass_style;

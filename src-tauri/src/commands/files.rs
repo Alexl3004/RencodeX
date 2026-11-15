@@ -4,6 +4,27 @@ use crate::utils::resolve_config;
 use super::settings::load_config;
 use tauri::Emitter;
 
+/// Ces dossiers existent-ils déjà ? (revue avant encodage : destination existante ou à créer). Lecture seule, un
+/// booléen par chemin, dans le même ordre ; un chemin vide ou illisible compte comme absent.
+#[tauri::command]
+pub fn dirs_exist(paths: Vec<String>) -> Vec<bool> {
+    paths.iter().map(|p| dir_exists(p)).collect()
+}
+
+fn dir_exists(path: &str) -> bool {
+    !path.trim().is_empty() && std::path::Path::new(path).is_dir()
+}
+
+/// Crée un dossier (et ses parents) : revue avant encodage, double-clic sur une destination marquée « nouveau ».
+/// Déjà présent = succès. Chemin vide refusé.
+#[tauri::command]
+pub fn create_dir(path: String) -> Result<(), String> {
+    if path.trim().is_empty() {
+        return Err("Chemin vide".into());
+    }
+    std::fs::create_dir_all(&path).map_err(|e| format!("Création du dossier impossible : {e}"))
+}
+
 #[tauri::command]
 pub fn get_default_output_dir() -> String {
     dirs::download_dir()
@@ -331,8 +352,11 @@ pub async fn extract_subtitles(
 /// Le `.srt` est réutilisé tant que le fichier source n'a pas changé (clé : chemin, rang, taille, date).
 /// Un sous-titre IMAGE (PGS, VobSub) ne peut pas être converti en texte : l'erreur le dit, le décalage reste
 /// applicable à l'encodage (`-itsoffset`), seul l'aperçu du texte manque.
+/// `keep_ass` : piste ASS/SSA copiée telle quelle en `.ass` (styles conservés, pour l'éditeur de styles) au lieu
+/// d'être convertie en SRT.
 #[tauri::command]
-pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32) -> Result<String, String> {
+pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32, keep_ass: Option<bool>) -> Result<String, String> {
+    let keep_ass = keep_ass.unwrap_or(false);
     use std::hash::{Hash, Hasher};
 
     let meta = std::fs::metadata(&source_path).map_err(|e| format!("Fichier illisible : {}", e))?;
@@ -344,16 +368,17 @@ pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32) -> Re
         .unwrap_or(0);
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     (&source_path, sub_rank, meta.len(), stamp).hash(&mut hasher);
+    let ext = if keep_ass { "ass" } else { "srt" };
     let name = format!("{:016x}", hasher.finish());
 
     let dir = crate::services::subtitles::cache::default_cache_dir().join("embedded");
-    let out = dir.join(format!("{}.srt", name));
+    let out = dir.join(format!("{}.{}", name, ext));
     if out.is_file() {
         return Ok(out.to_string_lossy().to_string());
     }
     std::fs::create_dir_all(&dir).map_err(|e| format!("Cache illisible : {}", e))?;
     // Écriture dans un `.part` puis renommage : un ffmpeg interrompu ne laisse jamais un SRT tronqué.
-    let part = dir.join(format!("{}.part", name));
+    let part = dir.join(format!("{}.{}.part", name, ext));
 
     let cfg = resolve_config(load_config());
     let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
@@ -361,8 +386,8 @@ pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32) -> Re
         "-y", "-v", "error",
         "-i", &source_path,
         "-map", &format!("0:s:{}", sub_rank),
-        "-c:s", "srt",
-        "-f", "srt",
+        "-c:s", if keep_ass { "copy" } else { "srt" },
+        "-f", ext,
     ]);
     cmd.arg(&part);
     #[cfg(target_os = "windows")]
@@ -582,4 +607,32 @@ pub async fn apply_library_sort(moves: Vec<LibraryMove>) -> Result<Vec<LibraryMo
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod dirs_exist_tests {
+    use super::{create_dir, dirs_exist};
+
+    #[test]
+    fn create_dir_makes_parents_and_accepts_existing() {
+        let root = std::env::temp_dir().join(format!("rencodex_create_dir_{}", std::process::id()));
+        let nested = root.join("a").join("b");
+        let p = nested.to_string_lossy().into_owned();
+        assert!(create_dir(p.clone()).is_ok());
+        assert!(nested.is_dir());
+        assert!(create_dir(p).is_ok());
+        assert!(create_dir("  ".into()).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn reports_each_path_in_order() {
+        let tmp = std::env::temp_dir();
+        let got = dirs_exist(vec![
+            tmp.to_string_lossy().into_owned(),
+            tmp.join("rencodex_absent_dir_42").to_string_lossy().into_owned(),
+            "   ".into(),
+        ]);
+        assert_eq!(got, vec![true, false, false]);
+    }
 }

@@ -2,6 +2,7 @@
 // Reçoit l'état en paramètre (voir prefsState.svelte.ts).
 
 import { defaultLangTagMapping } from "../files/langTags";
+import { DEFAULT_SUBTITLE_STYLE } from "../../subtitles/subtitleStyle";
 import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { cloneDefaultAudioRules, defaultAudioRules as makeDefaultAudioRules } from "../encoding/defaultAudio";
 import { DEFAULT_VERIFY_TOL_PCT, DEFAULT_VERIFY_TOL_SECS } from "../encoding/verify";
@@ -14,7 +15,6 @@ import {
   DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules } from "../encoding/autoPreset";
-import { defaultContentProfiles } from "../encoding/contentProfiles";
 import type { EncodePreset, TagId } from "../types";
 import { normalizeVideoCodec } from "../types";
 import { BUILTIN_PRESETS, FACTORY_DEFAULT_PRESET_ID, SUB_RULES_DEFAULT } from "./builtinPresets";
@@ -43,6 +43,9 @@ export function createResetMethods(
     s.providerCase        = "original";
     s.seasonEpisodeFormat = "S01E01";
     s.episodeFormat       = "EP1180";
+    s.stripAccents        = false;
+    s.bitDepthFormat      = "10bit";
+    s.audioCodecStyle     = "codec";
     io.schedule();
   }
 
@@ -88,6 +91,7 @@ export function createResetMethods(
     s.qualityThresholdMode  = DEFAULT_QUALITY_THRESHOLD_MODE;
     s.qualityThreshold      = 0;
     s.audioCheckEnabled     = false;
+    s.subtitleStyle         = { ...DEFAULT_SUBTITLE_STYLE };
 
     s.seasonEpisodeFormat  = "S01E01";
     s.episodeFormat        = "EP1180";
@@ -95,6 +99,9 @@ export function createResetMethods(
     s.disabledTags         = new Set<TagId>(["japver"]);
     s.team                 = "";
     s.keepJapaneseVer      = false;
+    s.stripAccents         = false;
+    s.bitDepthFormat       = "10bit";
+    s.audioCodecStyle      = "codec";
     s.preserveDv           = false;
     s.onOutputExists       = "skip";
     s.subExtractFormat     = "srt";
@@ -108,9 +115,7 @@ export function createResetMethods(
     s.nativeNotifyBatch    = true;
     s.autoPresetEnabled    = true;
     s.autoPresetRules      = defaultAutoRules();
-    s.contentProfilesEnabled = false;
-    s.contentProfilesFirst   = true;
-    s.contentProfiles        = defaultContentProfiles();
+    s.autoFallbackPresetId = null;
     s.resolutionCase       = "upper";
     s.titleCase            = "original";
     s.titleSource          = "file";

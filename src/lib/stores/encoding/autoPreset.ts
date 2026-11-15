@@ -1,18 +1,20 @@
 // autoPreset.ts
-// Règles automatiques de préréglage : à l'ajout d'un fichier, la première règle
-// activée dont la condition correspond à la source attribue un préréglage au
-// fichier (équivalent du choix manuel « clic droit › Préréglage »).
+// Règles d'attribution des préréglages : à l'ajout d'un fichier, la première règle activée dont
+// TOUTES les conditions correspondent lui attribue son préréglage (équivalent du choix manuel
+// « clic droit › Préréglage »). Une seule liste, lue de haut en bas : elle regroupe le type de
+// contenu (ex-« profils par type ») et la source (résolution, codecs).
 // Pur (aucune dépendance Svelte / Tauri) → testable seul.
 
 import type { EncodePreset, StreamInfo } from "../types";
+import { PROFILE_KEYS, PROFILE_LABELS, isProfileKey, type ContentProfiles, type ProfileKey } from "./contentProfiles";
 
 /**
- * Critère testé : résolution, codec vidéo, ou codec d'au moins une piste audio.
- * Le type de contenu (film / série / animé) n'en fait PAS partie : il relève des profils
- * par type de contenu (contentProfiles.ts), pour éviter deux sources de vérité en conflit.
+ * Critère testé : type de contenu détecté, résolution, codec vidéo, ou codec d'au moins une piste audio.
+ * `contentKind` porte une `ProfileKey` (movie, series, anime, animation_movie, animation_series) et se
+ * compare À L'IDENTIQUE : « Film » ne couvre pas « Film d'animation ».
  */
-export type AutoRuleKind = "resolution" | "codec" | "audioCodec";
-export const AUTO_RULE_KINDS: readonly AutoRuleKind[] = ["resolution", "codec", "audioCodec"];
+export type AutoRuleKind = "contentKind" | "resolution" | "codec" | "audioCodec";
+export const AUTO_RULE_KINDS: readonly AutoRuleKind[] = ["contentKind", "resolution", "codec", "audioCodec"];
 
 export interface AutoCondition {
   kind: AutoRuleKind;
@@ -52,6 +54,7 @@ export const AUDIO_CODEC_LABELS: Record<AudioCodecBucket, string> = {
 };
 
 export const KIND_LABELS: Record<AutoRuleKind, string> = {
+  contentKind: "Type",
   resolution: "Résolution",
   codec: "Codec vidéo",
   audioCodec: "Codec audio",
@@ -59,6 +62,7 @@ export const KIND_LABELS: Record<AutoRuleKind, string> = {
 
 /** Précisions affichées en infobulle (le codec audio porte une nuance : « au moins une piste »). */
 export const KIND_HINTS: Record<AutoRuleKind, string> = {
+  contentKind: "Type de contenu détecté (« Film » ne comprend pas « Film d'animation »). S'il est faux : clic droit sur le fichier › Type de contenu",
   resolution: "Résolution de la piste vidéo",
   codec: "Codec de la piste vidéo",
   audioCodec: "Vrai si au moins une piste audio utilise ce codec",
@@ -128,21 +132,26 @@ export function sourceVideoInfo(streams: readonly StreamInfo[]): {
   return { resolution: resolutionBucket(v.width, v.height), codec: codecBucket(v.codec_name) };
 }
 
-/** Résolution, codec vidéo et codecs audio (sans doublon) de la source. */
+/** Types de contenu proposés par le critère « Type ». */
+export const CONTENT_KIND_OPTIONS: readonly { value: ProfileKey; label: string }[] =
+  PROFILE_KEYS.map((k) => ({ value: k, label: PROFILE_LABELS[k] }));
+
+/** Ce que les règles regardent : type de contenu détecté, résolution, codec vidéo, codecs audio (sans doublon). */
 export interface SourceInfo {
+  profileKey: ProfileKey | null;
   resolution: ResolutionBucket | null;
   codec: string | null;
   audioCodecs: string[];
 }
 
-export function sourceInfo(streams: readonly StreamInfo[]): SourceInfo {
+export function sourceInfo(streams: readonly StreamInfo[], profileKey: ProfileKey | null = null): SourceInfo {
   const audio = new Set<string>();
   for (const s of streams) {
     if (s.codec_type !== "audio") continue;
     const c = audioCodecBucket(s.codec_name);
     if (c) audio.add(c);
   }
-  return { ...sourceVideoInfo(streams), audioCodecs: [...audio] };
+  return { profileKey, ...sourceVideoInfo(streams), audioCodecs: [...audio] };
 }
 
 /** Règles proposées par défaut : HEVC → Copie en premier (déjà compressé), puis 1080p → Haute qualité. */
@@ -157,6 +166,7 @@ export function defaultAutoRules(): AutoPresetRule[] {
 
 /** Première valeur proposée pour un critère (utilisée quand on change de critère). */
 export function defaultValueFor(kind: AutoRuleKind): string {
+  if (kind === "contentKind") return "movie";
   if (kind === "resolution") return RESOLUTION_BUCKETS[1];
   if (kind === "codec") return CODEC_BUCKETS[0];
   return AUDIO_CODEC_BUCKETS[0];
@@ -167,6 +177,7 @@ function sanitizeCondition(c: unknown): AutoCondition | null {
   const o = c as Record<string, unknown>;
   if (!AUTO_RULE_KINDS.includes(o.kind as AutoRuleKind)) return null;
   if (typeof o.value !== "string" || !o.value) return null;
+  if (o.kind === "contentKind" && !isProfileKey(o.value)) return null;
   return { kind: o.kind as AutoRuleKind, value: o.value };
 }
 
@@ -200,12 +211,38 @@ export function sanitizeAutoRules(raw: unknown): AutoPresetRule[] | null {
   return out;
 }
 
+/**
+ * « Sinon » : préréglage donné quand aucune règle ne correspond (null = réglages globaux, comportement historique).
+ * Rangé dans la même liste JSON que les règles, sous la forme d'un élément sans condition marqué `fallback` :
+ * `sanitizeAutoRules` l'ignore (aucune condition), et une ancienne version de l'app aussi.
+ */
+export const AUTO_FALLBACK_ID = "auto-fallback";
+
+/** Préréglage « Sinon » lu dans la liste JSON enregistrée, ou null. */
+export function sanitizeAutoFallback(raw: unknown): string | null {
+  if (!Array.isArray(raw)) return null;
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    if (o.fallback === true && typeof o.presetId === "string" && o.presetId) return o.presetId;
+  }
+  return null;
+}
+
+/** Liste JSON enregistrée : les règles, puis l'élément « Sinon » s'il désigne un préréglage. */
+export function serializeAutoRules(rules: readonly AutoPresetRule[], fallbackId: string | null): unknown[] {
+  const out: unknown[] = rules.map((r) => ({ ...r, conditions: r.conditions.map((c) => ({ ...c })) }));
+  if (fallbackId) out.push({ id: AUTO_FALLBACK_ID, fallback: true, presetId: fallbackId });
+  return out;
+}
+
 export function newAutoRuleId(): string {
   return `auto-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 export function conditionMatches(c: AutoCondition, info: SourceInfo): boolean {
   switch (c.kind) {
+    case "contentKind": return info.profileKey !== null && info.profileKey === c.value;
     case "resolution": return info.resolution !== null && info.resolution === c.value;
     case "codec":      return info.codec !== null && info.codec === codecBucket(c.value);
     case "audioCodec": {
@@ -222,21 +259,26 @@ export function ruleMatches(rule: AutoPresetRule, info: SourceInfo): boolean {
 }
 
 /**
- * Id du préréglage à attribuer à une source, ou null (= réglages globaux).
+ * Id du préréglage à attribuer à un fichier, ou null (= réglages globaux).
  * La première règle activée qui correspond ET dont le préréglage existe l'emporte.
+ * `profileKey` : type de contenu détecté (null = inconnu : aucune condition « Type » ne correspond).
+ * `fallbackId` : préréglage « Sinon » quand aucune règle ne correspond (null ou supprimé = réglages globaux).
  */
 export function pickAutoPreset(
   streams: readonly StreamInfo[],
   rules: readonly AutoPresetRule[],
   presets: readonly Pick<EncodePreset, "id">[],
+  profileKey: ProfileKey | null = null,
+  fallbackId: string | null = null,
 ): string | null {
-  const info = sourceInfo(streams);
+  const info = sourceInfo(streams, profileKey);
   const known = new Set(presets.map((p) => p.id));
   for (const r of rules) {
     if (!r.enabled || !known.has(r.presetId)) continue;
     if (ruleMatches(r, info)) return r.presetId;
   }
-  return null;
+  // « Sinon » : son préréglage s'il existe encore, sinon les réglages globaux.
+  return fallbackId && known.has(fallbackId) ? fallbackId : null;
 }
 
 /** Clé canonique d'une condition (alias de codec normalisés) pour comparer deux conditions. */
@@ -287,4 +329,49 @@ export function moveRule(rules: readonly AutoPresetRule[], from: number, to: num
   const [r] = next.splice(from, 1);
   next.splice(to, 0, r);
   return next;
+}
+
+// ─── Migration des anciens « profils par type de contenu » ──────────────────
+
+export interface LegacyAssignState {
+  rules: readonly AutoPresetRule[];
+  rulesEnabled: boolean;
+  profiles: ContentProfiles;
+  profilesEnabled: boolean;
+  profilesFirst: boolean;
+}
+
+/** Ordre des règles « Type » créées par la migration. */
+const MIGRATION_ORDER: readonly ProfileKey[] = ["movie", "series", "anime", "animation_movie", "animation_series"];
+const LEGACY_FALLBACK: Partial<Record<ProfileKey, ProfileKey>> = { animation_movie: "movie", animation_series: "series" };
+
+/**
+ * Fusionne les anciens profils par type dans la liste de règles, SANS changer le préréglage obtenu :
+ *  - chaque profil devient une règle « Type = … » ; l'ancien repli « Film d'animation → profil Film »
+ *    devient une règle explicite (le critère « Type » est exact) ;
+ *  - l'ancien mode exclusif est conservé : en mode « profils », les règles source sont gardées mais
+ *    désactivées ; en mode « règles », les nouvelles règles « Type » sont ajoutées désactivées ;
+ *  - les règles « Type » vont en tête si les profils passaient en premier, sinon à la fin.
+ * Retourne la nouvelle liste et l'état de l'interrupteur unique.
+ */
+export function migrateLegacyProfiles(l: LegacyAssignState): { rules: AutoPresetRule[]; enabled: boolean } {
+  // Ancienne règle d'exclusivité (deux modes actifs : la priorité tranche).
+  const profilesMode = l.profilesEnabled && (!l.rulesEnabled || l.profilesFirst);
+  const rulesMode = l.rulesEnabled && !profilesMode;
+  const copy = (r: AutoPresetRule, enabled = r.enabled): AutoPresetRule =>
+    ({ ...r, enabled, conditions: r.conditions.map((c) => ({ ...c })) });
+
+  const typeRules: AutoPresetRule[] = [];
+  for (const k of MIGRATION_ORDER) {
+    const fb = LEGACY_FALLBACK[k];
+    const presetId = l.profiles[k] ?? (fb ? l.profiles[fb] : undefined);
+    if (!presetId) continue;
+    typeRules.push({ id: `auto-type-${k}`, enabled: !rulesMode, conditions: [{ kind: "contentKind", value: k }], presetId });
+  }
+  if (typeRules.length === 0) {
+    return { rules: l.rules.map((r) => copy(r)), enabled: rulesMode };
+  }
+  const sourceRules = l.rules.map((r) => copy(r, profilesMode ? false : r.enabled));
+  const rules = l.profilesFirst ? [...typeRules, ...sourceRules] : [...sourceRules, ...typeRules];
+  return { rules, enabled: profilesMode || rulesMode };
 }

@@ -28,6 +28,8 @@ export interface TrackEnv {
   /** `encoder.audioOverrides[file.path]` / `encoder.subOverrides[file.path]`. */
   audioLangOv: Readonly<Record<string, string>> | undefined;
   subLangOv: Readonly<Record<string, string>> | undefined;
+  /** `encoder.regionOverrides[file.path]` (régions corrigées à la main : audio et sous-titres). */
+  regionOv?: Readonly<Record<string, string>> | undefined;
   /** Sélection propre au fichier, sinon globale (`fileSelAudio.get(path) ?? selAudio`). */
   audioSel: ReadonlySet<string>;
   subSel: ReadonlySet<string>;
@@ -45,6 +47,7 @@ export function buildTrackContext(file: AppFile, env: TrackEnv): TrackContext {
     edits: env.edits ?? EMPTY_TRACK_EDITS,
     audioLangOv: env.audioLangOv,
     subLangOv: env.subLangOv,
+    regionOv: env.regionOv,
     audioSel: env.audioSel,
     subSel: env.subSel,
     audioRules: resolveAudioRules(file.streams, env.settings.audioCodecRules),
@@ -65,6 +68,7 @@ export function sourceContext(ctx: TrackContext): TrackContext {
     edits: EMPTY_TRACK_EDITS,
     audioLangOv: undefined,
     subLangOv: undefined,
+    regionOv: undefined,
     audioRules: {},
     subRules: {},
     settings: { ...ctx.settings, trackTitleMode: "keep" },

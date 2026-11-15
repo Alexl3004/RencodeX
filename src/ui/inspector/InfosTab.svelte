@@ -12,7 +12,7 @@
   Clic sur une ligne → `inspector.focusSingle` (la cible devient ce fichier, l'onglet Infos reste actif).
   Mono + fichier terminé / en erreur : le rapport de fin (ResultReport) passe EN TÊTE, la fiche du fichier
   source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
-  Mono + fichier en cours d'encodage : bloc « Progression » (EncodingProgress, lecture seule) en tête.
+  Mono + fichier en cours d'encodage : la progression est affichée par InspectorPanel, au-dessus des sections.
   La détection du type de contenu (TMDB) a son propre onglet : voir DetectionTab.
   Aucune cible : fantôme (prop `ghost`), même structure que le mono (grille, pistes, action, détails), valeurs « — ».
   Toute la logique est dans #lib/inspector/infosModel (pure, testée).
@@ -23,7 +23,6 @@
   import ResultReport from "./ResultReport.svelte";
   import VerdictStrip from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
-  import EncodingProgress from "./EncodingProgress.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
@@ -35,6 +34,7 @@
   import { codecShortLabel, mediaKindBadge } from "#lib/fileTable/rowSignals";
   import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import type { AppFile } from "#lib/stores/types";
+  import { presetOriginLabel } from "#lib/stores/encoding/autoPreview";
   import {
     INFO_KIND_LABEL, INFO_PRESET_LABEL,
     aggregateDistinctRows, aggregateInfos, buildOverview, buildTracks, copyWarningMessage, detailRows, ghostOverview,
@@ -65,7 +65,7 @@
       kindBadge: mediaKindBadge(key).label,
       kindLabel: PROFILE_LABELS[key],
       presetLabel: filePresetCell(presetState, globalPresetLabel, null).text,
-      presetTag: presetState.kind !== "preset" ? "Par défaut" : file.preset_auto ? "Auto" : "Personnalisé",
+      presetTag: presetOriginLabel(file, presetState.kind === "preset", encoder.autoPresetRules, encoder.allEncodePresets(), (f) => detectProfileKey(f as AppFile), encoder.autoFallbackPresetId),
       warning: warn ? copyWarningMessage(alert.codec as string, settings.videoCodec) : null,
       statusLabel: getStatusLabel(file.status, encoder.paused, false),
       statusTone: tone === "accent" ? "on" : tone,
@@ -87,8 +87,6 @@
   let singleFile = $derived<AppFile | null>(single ? (encoder.files.find((x) => x.path === single.path) ?? null) : null);
   // Fichier terminé / en erreur (mono) : le rapport de fin s'affiche au-dessus de la grille.
   let reportFile = $derived<AppFile | null>(singleFile && resultSummaryKind(singleFile) ? singleFile : null);
-  // Fichier en cours d'encodage (mono) : le bloc « Progression » passe en tête (remplacé par le rapport à la fin).
-  let encodingFile = $derived<AppFile | null>(singleFile?.status === "encoding" ? singleFile : null);
   // Pistes du fichier source (mono) : regroupées par buildTracks (pur, testé).
   let tracks = $derived(singleFile ? buildTracks(singleFile) : null);
   // « + N autres pistes » : état déplié par fichier ET par groupe (changer de fichier ne déplie rien).
@@ -177,10 +175,8 @@
     {/if}
 
     {#if single && tracks}
-      {#if encodingFile}
-        <EncodingProgress file={encodingFile} />
-        <h3 class="section-title px-3 pt-2 pb-1">Fichier source</h3>
-      {:else if reportFile}
+      <!-- Encodage en cours : bloc « Encodage en cours » posé par InspectorPanel, hors de l'accordéon. -->
+      {#if reportFile}
         <ResultReport file={reportFile} />
         <h3 class="section-title px-3 pt-1 pb-1">Fichier source</h3>
       {/if}

@@ -47,10 +47,20 @@ export function createAudioPresetMethods(
     io.schedule();
   }
 
-  /** Supprime un préréglage audio custom (les intégrés sont protégés). */
-  function deleteAudioPreset(id: string) {
+  /** Supprime un préréglage audio custom (les intégrés sont protégés). Retourne de quoi annuler, ou null. */
+  function deleteAudioPreset(id: string): (() => void) | null {
+    const idx = s.customAudioPresets.findIndex((p) => p.id === id);
+    if (idx < 0) return null;
+    const removed = s.customAudioPresets[idx];
     s.customAudioPresets = s.customAudioPresets.filter((p) => p.id !== id);
     io.schedule();
+    return () => {
+      if (s.customAudioPresets.some((p) => p.id === id)) return;
+      const next = [...s.customAudioPresets];
+      next.splice(Math.min(idx, next.length), 0, removed);
+      s.customAudioPresets = next;
+      io.schedule();
+    };
   }
 
   /** Préréglages audio custom actuels (pour l'export de config). */

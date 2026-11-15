@@ -40,6 +40,9 @@ export interface NamingPrefs {
   tagSeparator: NamingOptions["tagSeparator"];
   providerCase: NamingOptions["providerCase"];
   keepJapaneseVer: NamingOptions["keepJapaneseVer"];
+  stripAccents: NamingOptions["stripAccents"];
+  bitDepthFormat: NamingOptions["bitDepthFormat"];
+  audioCodecStyle: NamingOptions["audioCodecStyle"];
   videoMode: NamingOptions["videoMode"];
   /** Réglages effectifs d'un préréglage (= globaux si id vide ou inconnu). */
   settingsFor(presetId?: string | null): EncodeSettings;
@@ -59,6 +62,9 @@ export function buildNamingOptions(p: NamingPrefs): NamingOptions {
     tagSeparator:    p.tagSeparator,
     providerCase:    p.providerCase,
     keepJapaneseVer: p.keepJapaneseVer,
+    stripAccents:    p.stripAccents,
+    bitDepthFormat:  p.bitDepthFormat,
+    audioCodecStyle: p.audioCodecStyle,
     videoMode:       p.videoMode,
     langTagMapping:  p.langTagMapping,
   };

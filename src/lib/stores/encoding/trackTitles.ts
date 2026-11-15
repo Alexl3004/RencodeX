@@ -20,9 +20,21 @@ const NORMALIZE_NAMES: Readonly<Record<string, string>> = {
   ara: "Arabe", dut: "Néerlandais", pol: "Polonais",
 };
 
-/** « Français 5.1 », « Anglais 2.0 »… ; `null` si la langue est inconnue (titre d'origine gardé). */
-export function normalizedAudioTitle(lang: string, channels?: number): string | null {
-  const name = NORMALIZE_NAMES[lang];
+// Variantes régionales nommées (même table que `regional_display_name` côté Rust). Une autre
+// région (FR, US…) garde le nom de la langue seul.
+const REGIONAL_NAMES: Readonly<Record<string, string>> = {
+  "fre-CA": "Français canadien", "fre-BE": "Français belge", "fre-CH": "Français suisse",
+};
+
+/**
+ * « Français 5.1 », « Français canadien 5.1 » (région CA), « Anglais 2.0 »… ;
+ * `null` si la langue est inconnue (titre d'origine gardé).
+ */
+export function normalizedAudioTitle(lang: string, channels?: number, region?: string): string | null {
+  const base = NORMALIZE_NAMES[lang];
+  if (!base) return null;
+  const r = (region ?? "").trim().toUpperCase();
+  const name = (r && REGIONAL_NAMES[`${lang}-${r}`]) || base;
   if (!name) return null;
   const layout = channels ? CHANNELS[channels] : undefined;
   return layout ? `${name} ${layout}` : name;
@@ -111,6 +123,8 @@ export function refreshCodecInTitle(title: string, sourceCodec: string, targetCo
 export interface TrackTitleContext {
   /** Langue EFFECTIVE de la piste (surcharge « und » appliquée). */
   lang: string;
+  /** Région EFFECTIVE de la piste (« CA »…, correction manuelle appliquée) : nomme la variante. */
+  region?: string;
   mode: TrackTitleMode;
   /** Mode vidéo du fichier (`copy` | `encode`) : donne le codec du titre vidéo normalisé. */
   videoMode?: string;
@@ -122,7 +136,7 @@ export interface TrackTitleContext {
 
 /**
  * Titre de la piste dans la sortie SANS correction manuelle (celle-ci l'emporte, voir le panneau).
- * Audio : « effacer » → vide ; « normaliser » → « Langue canaux » (langue inconnue : titre source) ;
+ * Audio : « effacer » → vide ; « normaliser » → « Langue [variante] canaux » (langue inconnue : titre source) ;
  * sinon titre source. Un titre source reporté voit son codec mis à jour si la piste est ré-encodée.
  * Vidéo : « effacer » → vide ; « normaliser » → « 1080p HEVC » ; sinon titre source.
  * Sous-titres : titre source, codec mis à jour si la piste est convertie (jamais effacé / normalisé).
@@ -132,7 +146,7 @@ export function autoTrackTitle(s: StreamInfo, ctx: TrackTitleContext): string {
   if (s.codec_type === "audio") {
     if (ctx.mode === "clear") return "";
     if (ctx.mode === "normalize") {
-      const n = normalizedAudioTitle(ctx.lang, s.channels);
+      const n = normalizedAudioTitle(ctx.lang, s.channels, ctx.region);
       if (n !== null) return n;
     }
     if (ctx.audioRule && ctx.audioRule.action !== "copy") {

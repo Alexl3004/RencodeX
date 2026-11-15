@@ -1,4 +1,6 @@
-// windowTabs.ts — onglets internes des fenêtres d'outils « structurellement longues » (lot « internal tabs », partie 2).
+// windowTabs.ts — onglets internes hérités des fenêtres d'outils à hauteur bornée (lot « internal tabs », partie 2).
+// Les sections Préréglages et Nommage s'affichent désormais en place, sur toute la hauteur : plus d'onglets internes
+// (une seule page qui défile, ou deux colonnes pour les Exclusions). Restent ici les onglets des Paramètres.
 // Source unique des identifiants et libellés : les composants de section les lisent ici, les tests les figent.
 //
 // Règle de décision (voir CONTEXT.md) : fenêtre > 800 px mesurés → onglets internes ; < 700 px → aucun onglet.
@@ -8,36 +10,6 @@
 export interface TabDef { id: string; label: string }
 
 export const WINDOW_TABS = {
-  "encoding-verify": [
-    { id: "check", label: "Contrôle" },
-    { id: "size", label: "Taille et source" },
-  ],
-  // Préréglages, vue LISTE compacte (lot 3) : 2 onglets, pas d'onglet « Actuel » (le preset sélectionné porte une coche ✓).
-  // La vue éditeur a ses propres onglets : PRESET_EDITOR_TABS.
-  "encoding-presets": [
-    { id: "mods", label: "Presets" },
-    { id: "compare", label: "Comparaison" },
-  ],
-  "renaming-langtags": [
-    { id: "rules", label: "Aperçu et règles" },
-    { id: "aliases", label: "Alias" },
-  ],
-  "renaming-format-team": [
-    { id: "format", label: "Format" },
-    { id: "quality", label: "Qualité et source" },
-    { id: "team", label: "Team" },
-  ],
-  // Exclusions : un onglet par type d'élément (un seul ExclusionList / SourceList affiché à la fois).
-  "renaming-exclusions": [
-    { id: "groups", label: "Groupes" },
-    { id: "tags", label: "Tags" },
-    { id: "providers", label: "Providers" },
-    { id: "sources", label: "Sources" },
-  ],
-  "renaming-preview": [
-    { id: "test", label: "Test" },
-    { id: "names", label: "Noms générés" },
-  ],
   // Détection : réglages (activation, clé, cache, mesure) / historique des requêtes de la session.
   "settings-detection": [
     { id: "settings", label: "Réglages" },
@@ -49,7 +21,7 @@ export const WINDOW_TABS = {
     { id: "motion", label: "Animations" },
     { id: "reset", label: "Réinitialisation" },
   ],
-  // Raccourcis : une seule liste de 39 raccourcis en 6 groupes → 5 onglets (groupe → onglet : `shortcutsTabs.ts`).
+  // Raccourcis : une seule liste de 44 raccourcis en 6 groupes → 5 onglets.
   // « Encodage » a son propre onglet : le fondre dans « Sélection clavier » (7 + 4 lignes) dépasse le plafond de 653 px.
   "settings-shortcuts": [
     { id: "nav", label: "Navigation et interface" },
@@ -60,21 +32,6 @@ export const WINDOW_TABS = {
   ],
 } as const satisfies Record<string, readonly TabDef[]>;
 
-/**
- * Préréglages, vue ÉDITEUR (affichée à la place de la liste) : 9 onglets. « Qualité » est masqué en mode copie.
- * Conteneur y est scindé (Format / Métadonnées) et Audio par défaut aussi (règles / démarrage) : chacun dépasse seul le plafond de 653 px.
- */
-export const PRESET_EDITOR_TABS = [
-  { id: "general", label: "Général" },
-  { id: "video", label: "Vidéo & audio" },
-  { id: "quality", label: "Qualité" },
-  { id: "format", label: "Format" },
-  { id: "metadata", label: "Métadonnées" },
-  { id: "tracks", label: "Pistes" },
-  { id: "audiorules", label: "Audio : règles" },
-  { id: "audiostart", label: "Audio : démarrage" },
-  { id: "subs", label: "Sous-titres" },
-] as const satisfies readonly TabDef[];
 
 export type TabbedWindowId = keyof typeof WINDOW_TABS;
 

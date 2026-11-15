@@ -25,7 +25,7 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    padding: var(--win-pad-page, 24px 24px 32px);
+    padding: var(--win-pad-page, var(--sp-7));
     display: flex;
     flex-direction: column;
     gap: var(--win-gap, var(--sp-7));

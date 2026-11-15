@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { fromSegments } from "#lib/ui/selectModel";
   import { tick, untrack } from "svelte";
-  import { GripVertical, X, RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
+  import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TagOrderGroups from "./TagOrderGroups.svelte";
   import {
@@ -9,7 +10,9 @@
     computeVideoCodecTag,
     findUnknownVariables,
     MEDIA_KIND_LABELS,
+    TEMPLATE_MODIFIERS,
     TEMPLATE_VARIABLES,
+    type TemplateExtras,
     DEFAULT_TEMPLATES,
     DEFAULT_TAG_ORDER,
   } from "#lib/stores/naming";
@@ -24,7 +27,7 @@
 
   // ── Exemples d'aperçu (un par type de média) ───────────────────────────────
 
-  const MOCKS: Record<MediaKind, { cleaned: CleanedName; audioTag: string; tag: string }> = {
+  const MOCKS: Record<MediaKind, { cleaned: CleanedName; audioTag: string; tag: string; extras: TemplateExtras }> = {
     movie: {
       cleaned: {
         title: "Inception", year: "2010", season_episode: "", edition: "IMAX",
@@ -33,6 +36,7 @@
       },
       tag: "MULTI",
       audioTag: "AAC",
+      extras: { channels: "5.1", container: "MKV", kind: MEDIA_KIND_LABELS.movie },
     },
     series: {
       cleaned: {
@@ -42,6 +46,7 @@
       },
       tag: "MULTI",
       audioTag: "EAC3",
+      extras: { channels: "5.1", container: "MKV", kind: MEDIA_KIND_LABELS.series },
     },
     anime: {
       cleaned: {
@@ -51,20 +56,29 @@
       },
       tag: "VOSTFR",
       audioTag: "AAC",
+      extras: { channels: "2.0", container: "MKV", kind: MEDIA_KIND_LABELS.anime },
     },
   };
 
   // ── Blocs : un bloc = un « mot » du template (séparé par des espaces) ──────
-  // `{title}`, `({year})`, `[{team}]` ou un texte libre comme `-`.
+  // `{title}`, `{title:upper}`, `({year})`, `[{team}]`, un texte libre comme `-`, ou un bloc optionnel `<- {edition}>`
+  // (gardé d'un seul tenant, espaces compris).
 
   type Tok = { id: number; text: string };
   let uid = 0;
 
   const parse = (tpl: string): Tok[] =>
-    tpl.split(/\s+/).filter(Boolean).map((text) => ({ id: ++uid, text }));
+    (tpl.match(/<[^>]*>?|[^\s<]+/g) ?? []).map((text) => ({ id: ++uid, text }));
   const serialize = (t: Tok[]) => t.map((x) => x.text).join(" ");
-  const varsOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-  const isPureVar = (text: string) => /^\{\w+\}$/.test(text);
+  const varsOf = (text: string) => [...text.matchAll(/\{(\w+)(?::[^{}]*)?\}/g)].map((m) => m[1]);
+  const isPureVar = (text: string) => /^\{\w+(?::[^{}]*)?\}$/.test(text);
+  /** Infobulle d'un bloc : libellé de sa variable (modificateur compris), sinon le texte. */
+  const tokTitle = (text: string) => {
+    const m = /^\{(\w+)(?::([^{}]*))?\}$/.exec(text);
+    const label = m ? TEMPLATE_VARIABLES.find((v) => v.id === m[1])?.label : undefined;
+    const mod = m?.[2] ? TEMPLATE_MODIFIERS.find((x) => x.id === m[2])?.label : undefined;
+    return label ? (mod ? `${label} · ${mod}` : label) : text;
+  };
 
   // ── État ───────────────────────────────────────────────────────────────────
 
@@ -137,14 +151,14 @@
     setTokens(tokens.filter((_, j) => j !== i), true);
   }
 
-  /** Réinsère la variable à sa place « naturelle » (ordre par défaut des tags). */
-  function activateVar(id: TagId) {
+  /** Réinsère la variable à sa place « naturelle » (ordre par défaut des tags) ; une variable propre au gabarit va à la fin. */
+  function activateVar(id: string) {
     const rankOf = (t: Tok) => {
       const v = varsOf(t.text)[0];
       return v ? DEFAULT_TAG_ORDER.indexOf(v as TagId) : -1;
     };
-    const mine = DEFAULT_TAG_ORDER.indexOf(id);
-    let at = tokens.findIndex((t) => rankOf(t) > mine);
+    const mine = DEFAULT_TAG_ORDER.indexOf(id as TagId);
+    let at = mine < 0 ? -1 : tokens.findIndex((t) => rankOf(t) > mine);
     if (at < 0) at = tokens.length;
     const next = [...tokens];
     next.splice(at, 0, { id: ++uid, text: `{${id}}` });
@@ -236,6 +250,9 @@
     tagSeparator:    encoder.tagSeparator,
     providerCase:    encoder.providerCase,
     keepJapaneseVer: encoder.keepJapaneseVer,
+    stripAccents:    encoder.stripAccents,
+    bitDepthFormat:  encoder.bitDepthFormat,
+    audioCodecStyle: encoder.audioCodecStyle,
     videoMode:       encoder.videoMode,
     videoCodec:      encoder.videoCodec,
   } satisfies NamingOptions);
@@ -250,41 +267,32 @@
       m.audioTag,
       encoder.team,
       options,
+      undefined,
+      m.extras,
     );
   });
 
-  // ── Accordéon des deux moteurs (template / tags) ───────────────────────────
-  // Les deux restent MONTÉS (rien n'est supprimé, la recherche et la palette retrouvent chaque ligne : `revealElement` déplie
-  // le <details> avant de scroller). Seul le moteur INACTIF est replié ; changer « Utiliser le template » ouvre l'actif et replie
-  // l'autre. Un moteur replié à la main (ou déplié) le reste jusqu'au prochain changement d'interrupteur.
-  let tplOpen = $state(encoder.useTemplate);
-  let tagsOpen = $state(!encoder.useTemplate);
-  $effect(() => {
-    const on = encoder.useTemplate;
-    tplOpen = on;
-    tagsOpen = !on;
-  });
+  // ── Mode de composition : un seul affiché (tags par défaut, ou modèle libre) ─────────────────────────────
+  const COMPOSE_MODES = [
+    { id: "tags" as const, label: "Ordre des tags" },
+    { id: "template" as const, label: "Modèle libre" },
+  ];
 </script>
 
 {#snippet engineTemplate()}
-  <details class="eng" bind:open={tplOpen}>
-    <summary class="eng-summary">
-      <ChevronRight class="ico-sm eng-chevron" aria-hidden="true" />
-      <span class="eng-title">Mode template</span>
-      <Badge tone={encoder.useTemplate ? "on" : "muted"}>{encoder.useTemplate ? "Actif" : "Inactif"}</Badge>
-    </summary>
-    <div class="eng-body">
-      <SettingGroup title="Modèle" description="Un template par type de média. Glissez les blocs pour changer l'ordre, cliquez sur le point pour en désactiver un.">
+      <SettingGroup title="Modèle" description="Un modèle par type de média. Glissez les blocs pour les déplacer ; le point désactive un bloc.">
         <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
-          <Segmented
-            options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
+          <Select
+            size="sm"
+            class="w-48"
+            options={KINDS.map((k) => ({ value: k, label: MEDIA_KIND_LABELS[k] }))}
             value={activeKind}
             onchange={selectKind}
-            label="Type de média"
+            aria-label="Type de média"
           />
         </SettingRow>
 
-        <SettingRow title="Aperçu" description="Rendu du template, qu'il soit actif ou non." stacked>
+        <SettingRow title="Aperçu" description="Ce modèle appliqué à un exemple du type choisi." stacked>
           <div class="te-preview-name font-mono" class:te-preview-name--empty={!preview}>
             {preview || "Nom vide"}<span class="te-ext">.mkv</span>
           </div>
@@ -304,7 +312,7 @@
                 <button
                   type="button"
                   class="te-tok-body"
-                  title={pure ? (TEMPLATE_VARIABLES.find((v) => v.token === t.text)?.label ?? t.text) : t.text}
+                  title={pure ? tokTitle(t.text) : t.text}
                   aria-label="{t.text} : glisser ou utiliser les flèches gauche et droite pour déplacer"
                   onpointerdown={(e) => startDrag(e, i)}
                   onkeydown={(e) => onTokKey(e, i)}
@@ -377,7 +385,7 @@
       <SettingGroup title="Édition avancée">
         <SettingRow
           title="Éditer le template en texte brut"
-          description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Rarement nécessaire."
+          description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Sert aussi aux modificateurs et aux blocs optionnels ci-dessous."
           for="te-input"
           stacked
         >
@@ -399,83 +407,55 @@
           {#snippet below()}
             {#if unknownVars.length > 0}
               <Note tone="warn">
-                Variable{unknownVars.length > 1 ? "s" : ""} inconnue{unknownVars.length > 1 ? "s" : ""} :
+                Variable{unknownVars.length > 1 ? "s" : ""} ou modificateur{unknownVars.length > 1 ? "s" : ""} inconnu{unknownVars.length > 1 ? "s" : ""} :
                 {#each unknownVars as v, i}<code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}{/each}
                 : le texte sera conservé tel quel dans le nom.
               </Note>
             {/if}
             <Note>
               <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
-              Les caractères <code>{'< > : " / \\ | ? *'}</code> sont retirés automatiquement. Une variable vide disparaît avec les
+              Les caractères <code>{': " / \\ | ? *'}</code> sont retirés du texte. Une variable vide disparaît avec les
               <code>()</code> / <code>[]</code> qui l'entourent.
+            </Note>
+            <Note>
+              Modificateurs : <code>{"{title:upper}"}</code> MAJUSCULES, <code>{"{title:lower}"}</code> minuscules,
+              <code>{"{title:title}"}</code> majuscule à chaque mot, <code>{"{edition:[]}"}</code> ou <code>{"{year:()}"}</code>
+              entoure la valeur seulement si elle existe.
+              Bloc optionnel : <code>{"<- {edition}>"}</code> disparaît entièrement quand ses variables sont vides.
             </Note>
           {/snippet}
         </SettingRow>
       </SettingGroup>
 
-    </div>
-  </details>
 {/snippet}
 
-{#snippet engineTags()}
-  <details class="eng" bind:open={tagsOpen}>
-    <summary class="eng-summary">
-      <ChevronRight class="ico-sm eng-chevron" aria-hidden="true" />
-      <span class="eng-title">Mode tags</span>
-      <Badge tone={encoder.useTemplate ? "muted" : "on"}>{encoder.useTemplate ? "Inactif" : "Actif"}</Badge>
-    </summary>
-    <div class="eng-body">
-      <TagOrderGroups />
-    </div>
-  </details>
-{/snippet}
-
-<SettingPage
-  title="Template de nommage"
-  description="Deux façons de composer le nom : l'ordre des tags (par défaut) ou un template libre. La casse et le séparateur de l'onglet Format s'appliquent dans les deux cas."
->
-  <SettingGroup title="Activation">
+<!-- Page à navigation : le mode de composition, puis UNIQUEMENT les réglages du mode actif (plus deux moteurs côte à côte). -->
+<SettingPage title="Structure du nom">
+  <SettingGroup title="Mode de composition">
     <SettingRow
-      title="Utiliser le template"
-      description={encoder.useTemplate
-        ? "Template actif : il remplace l'ordre et l'activation des tags (groupe « Ordre des tags », en bas de page)."
-        : "Template désactivé : les noms suivent l'ordre des tags (groupe « Ordre des tags », ci-dessous)."}
+      title="Composer le nom avec"
+      description={encoder.useTemplate ? "Un modèle libre par type de média (film, série, anime)." : "Les tags, dans l'ordre choisi. Mode par défaut."}
     >
-      <Switch
-        checked={encoder.useTemplate}
-        onchange={(v) => encoder.setUseTemplate(v)}
-        label="Utiliser le template"
+      <Select
+        size="sm"
+        class="w-48"
+        options={fromSegments(COMPOSE_MODES)}
+        value={encoder.useTemplate ? "template" : "tags"}
+        onchange={(v) => encoder.setUseTemplate(v === "template")}
+        aria-label="Mode de composition"
       />
     </SettingRow>
+    <Note>La casse, le séparateur et la team (Nommage › Mise en forme) s'appliquent dans les deux modes.</Note>
   </SettingGroup>
 
-
-  <!-- Actif d'abord : même ordre qu'avant (tags avant le modèle quand le template est inactif, après sinon). -->
   {#if encoder.useTemplate}
     {@render engineTemplate()}
-    {@render engineTags()}
   {:else}
-    {@render engineTags()}
-    {@render engineTemplate()}
+    <TagOrderGroups />
   {/if}
 </SettingPage>
 
 <style>
-  /* Accordéon des moteurs : <details> (comme Animations › Réglages par famille). Le corps est un bloc flex à part : `display: flex`
-     sur <details> lui-même est évité (comportement du contenu replié variable selon le moteur). */
-  .eng-summary {
-    display: flex; align-items: center; gap: var(--sp-4);
-    min-height: min(var(--sr-min-h, 36px), 36px); padding: var(--sp-3) var(--sp-4);
-    list-style: none; user-select: none;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .eng-summary::-webkit-details-marker { display: none; }
-  .eng-summary:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
-  .eng-title { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .eng-summary :global(.eng-chevron) { flex-shrink: 0; color: var(--color-subtext); transition: transform calc(0.15s * var(--motion-scale, 1)); }
-  .eng[open] > .eng-summary :global(.eng-chevron) { transform: rotate(90deg); }
-  .eng-body { display: flex; flex-direction: column; gap: var(--win-gap, 24px); padding-top: var(--win-gap, 24px); }
-
   .te-preview-name {
     width: 100%;
     padding: var(--sp-4) var(--sp-5);
@@ -526,25 +506,25 @@
     font-size: var(--fs-xs);
   }
   .te-tok-body {
-    padding: 4px 4px 4px 8px;
+    padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
     cursor: grab;
     touch-action: none;
     user-select: none;
     color: var(--color-text);
   }
-  .te-tok-toggle { padding: 4px 9px 4px 5px; color: var(--color-subtext); }
+  .te-tok-toggle { padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2); color: var(--color-subtext); }
   .te-tok-toggle:hover { color: var(--color-text); }
 
   .te-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text); flex-shrink: 0; }
   .te-dot--off { background: var(--color-subtext2); }
 
   /* Blocs inactifs */
-  .te-tok--off { gap: var(--sp-3); align-items: center; padding: 4px 9px; opacity: 0.6; }
+  .te-tok--off { gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-4); opacity: 0.6; }
   .te-tok--off .te-tok-text { text-decoration: line-through; }
   .te-tok--off:hover { opacity: 1; }
 
   /* « Texte libre » + champ inline */
-  .te-tok--add { gap: var(--sp-3); align-items: center; padding: 4px 9px; border-style: dashed; background: transparent; }
+  .te-tok--add { gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-4); border-style: dashed; background: transparent; }
   .te-tok--add:hover { color: var(--color-text); }
   .te-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
 

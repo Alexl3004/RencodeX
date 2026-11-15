@@ -80,10 +80,10 @@
   :global(.tasks-popover .task-tag) { font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext); background: var(--color-field); border-radius: var(--r-ctl); padding: 1px 6px; }
   :global(.tasks-popover .task-detail) { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(.tasks-popover .task-bar) { position: relative; height: 4px; border-radius: 999px; background: var(--color-field); overflow: hidden; }
-  :global(.tasks-popover .task-fill) { height: 100%; border-radius: 999px; background: var(--color-accent); transition: width calc(0.15s * var(--motion-scale, 1)); }
+  :global(.tasks-popover .task-fill) { height: 100%; border-radius: 999px; background: var(--color-accent-fill); transition: width calc(0.15s * var(--motion-scale, 1)); }
   :global(.tasks-popover .task-fill--paused) { opacity: 0.45; }
   :global(.tasks-popover .task-bar--indeterminate)::after {
-    content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: 999px; background: var(--color-accent);
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: 999px; background: var(--color-accent-fill);
     animation: tasks-slide 1.2s ease-in-out infinite;
   }
   @keyframes tasks-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }

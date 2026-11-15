@@ -13,12 +13,16 @@ const MINE = preset({ id: "enc_custom_9", label: "Anime 1080p", crf: 24 });
 const PRESETS: EncodePreset[] = [...BUILTIN_PRESETS, MINE];
 
 describe("presetSummary", () => {
-  it("réencodage : CRF, vitesse NVENC, codec, audio", () => {
-    expect(presetSummary(preset())).toBe("CRF 22 · P5 · H.265 · Audio copy");
-    expect(presetSummary(preset({ videoCodec: "h264" }))).toContain("H.264");
-  });
-  it("vidéo copiée : pas de CRF", () => {
-    expect(presetSummary(preset({ videoMode: "copy" }))).toBe("Vidéo copiée · Audio copy");
+  it("presetSummary", () => {
+    // réencodage : CRF, vitesse NVENC, codec, audio
+    {
+      expect(presetSummary(preset())).toBe("CRF 22 · P5 · H.265 · Audio copy");
+      expect(presetSummary(preset({ videoCodec: "h264" }))).toContain("H.264");
+    }
+    // vidéo copiée : pas de CRF
+    {
+      expect(presetSummary(preset({ videoMode: "copy" }))).toBe("Vidéo copiée · Audio copy");
+    }
   });
 });
 
@@ -37,30 +41,33 @@ describe("buildPresetImportModel — sans conflit", () => {
 describe("buildPresetImportModel — conflit de nom avec un preset personnel", () => {
   const input = { presets: PRESETS, incoming: preset({ id: "enc_custom_1", label: "anime 1080p", crf: 18 }) };
 
-  it("« Conserver les deux » par défaut : nom final annoncé, aucun écart affiché", () => {
-    const m = buildPresetImportModel(input, "rename");
-    expect(m.conflictText).toBe("Un preset de même nom existe déjà : votre preset « Anime 1080p ».");
-    expect(m.choices.map((c) => [c.id, c.checked, c.disabled])).toEqual([["rename", true, false], ["overwrite", false, false]]);
-    expect(m.choices[0].result).toBe("Importé sous le nom « anime 1080p (2) » ; « Anime 1080p » reste inchangé.");
-    expect(m.diff).toBeNull();
-    expect(m.confirmLabel).toBe("Importer les deux");
-  });
-
-  it("« Remplacer » : annonce le remplacement et liste les réglages qui changent (actuel → importé)", () => {
-    const m = buildPresetImportModel(input, "overwrite");
-    expect(m.choices.find((c) => c.id === "overwrite")).toMatchObject({ checked: true, disabled: false });
-    expect(m.choices.find((c) => c.id === "overwrite")?.result).toMatch(/remplacé/);
-    expect(m.diff?.targetLabel).toBe("Anime 1080p");
-    const crf = m.diff?.rows.find((r) => /crf/i.test(r.label));
-    expect(crf).toBeDefined();
-    expect(crf!.diff).toBe(true);
-    expect(m.diff!.rows.every((r) => r.diff)).toBe(true);
-    expect(m.confirmLabel).toBe("Remplacer");
-  });
-
-  it("réglages identiques : « Remplacer » n'affiche aucune ligne d'écart", () => {
-    const m = buildPresetImportModel({ presets: PRESETS, incoming: { ...MINE, id: "enc_custom_1" } }, "overwrite");
-    expect(m.diff?.rows).toEqual([]);
+  it("buildPresetImportModel — conflit de nom avec un preset personnel", () => {
+    // « Conserver les deux » par défaut : nom final annoncé, aucun écart affiché
+    {
+      const m = buildPresetImportModel(input, "rename");
+      expect(m.conflictText).toBe("Un preset de même nom existe déjà : votre preset « Anime 1080p ».");
+      expect(m.choices.map((c) => [c.id, c.checked, c.disabled])).toEqual([["rename", true, false], ["overwrite", false, false]]);
+      expect(m.choices[0].result).toBe("Importé sous le nom « anime 1080p (2) » ; « Anime 1080p » reste inchangé.");
+      expect(m.diff).toBeNull();
+      expect(m.confirmLabel).toBe("Importer les deux");
+    }
+    // « Remplacer » : annonce le remplacement et liste les réglages qui changent (actuel → importé)
+    {
+      const m = buildPresetImportModel(input, "overwrite");
+      expect(m.choices.find((c) => c.id === "overwrite")).toMatchObject({ checked: true, disabled: false });
+      expect(m.choices.find((c) => c.id === "overwrite")?.result).toMatch(/remplacé/);
+      expect(m.diff?.targetLabel).toBe("Anime 1080p");
+      const crf = m.diff?.rows.find((r) => /crf/i.test(r.label));
+      expect(crf).toBeDefined();
+      expect(crf!.diff).toBe(true);
+      expect(m.diff!.rows.every((r) => r.diff)).toBe(true);
+      expect(m.confirmLabel).toBe("Remplacer");
+    }
+    // réglages identiques : « Remplacer » n'affiche aucune ligne d'écart
+    {
+      const m = buildPresetImportModel({ presets: PRESETS, incoming: { ...MINE, id: "enc_custom_1" } }, "overwrite");
+      expect(m.diff?.rows).toEqual([]);
+    }
   });
 });
 

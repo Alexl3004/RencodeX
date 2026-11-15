@@ -26,7 +26,7 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
+  "settings-home", "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
@@ -34,7 +34,7 @@ export const WINDOW_IDS = [
 
 export type WindowId = (typeof WINDOW_IDS)[number];
 
-/** Les 10 fenêtres Paramètres. La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
+/** Les fenêtres Paramètres (accueil compris). La seule garde de fermeture de l'app (Discord › Connexion) est posée par `settings-discord`. */
 export const SETTINGS_WINDOW_IDS: readonly WindowId[] = WINDOW_IDS.filter((id) => id.startsWith("settings-"));
 
 export interface WindowRequest {
@@ -178,20 +178,21 @@ const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480
 
 // Titre = « Groupe › Section » (même fil d'Ariane que la palette). Dimensions inchangées par ce lot (à ajuster au 3/3).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
-  "encoding-presets":     { title: "Encodage › Liste des presets",     ...TOOL },
+  "encoding-presets":     { title: "Encodage › Bibliothèque des presets", ...TOOL },
   "encoding-preset-editor": { title: "Encodage › Créer / modifier un preset", ...TOOL },
   "encoding-auto-assign": { title: "Encodage › Attribution automatique", ...TOOL },
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
   "encoding-verify":      { title: "Encodage › Vérification des encodages",    ...TOOL },
-  "renaming-template":    { title: "Nommage › Modèle du nom",           ...TOOL },
-  "renaming-langtags":    { title: "Nommage › Tags de langue",       ...TOOL },
-  "renaming-format-team": { title: "Nommage › Format, qualité et team", ...TOOL },
-  "renaming-exclusions":  { title: "Nommage › Mots exclus du nom",       ...TOOL },
-  "renaming-preview":     { title: "Nommage › Aperçu des noms générés",           ...TOOL },
+  "renaming-template":    { title: "Nommage › Structure du nom",           ...TOOL },
+  "renaming-langtags":    { title: "Nommage › Langues",       ...TOOL },
+  "renaming-format-team": { title: "Nommage › Mise en forme", ...TOOL },
+  "renaming-exclusions":  { title: "Nommage › Mots exclus",       ...TOOL },
+  "renaming-preview":     { title: "Nommage › Banc d'essai",           ...TOOL },
   "stats-encoding":       { title: "Statistiques › Encodage",    ...TOOL },
   "stats-extraction":     { title: "Statistiques › Extraction",  ...TOOL },
   "stats-history":        { title: "Statistiques › Historique des encodages",  ...TOOL },
   "stats-files":          { title: "Statistiques › Historique par fichier", ...TOOL },
+  "settings-home":          { title: "Paramètres",                 ...TOOL },
   "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
@@ -220,7 +221,7 @@ export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
-  | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
+  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
@@ -231,7 +232,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
-  "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
+  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
@@ -241,6 +242,13 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
 
 /** `true` pour les ids qui ne sont pas des fenêtres mais des recouvrements (visite guidée). */
 export const isOverlayWindow = (id: WindowId): boolean => WINDOWS_CONTENT[id] === "tour";
+
+/**
+ * Fenêtres-alias : leur ouverture affiche une autre fenêtre (windows.svelte.ts) et elles ne sont pas une section de leur
+ * espace (spacesModel.ts). « Créer / modifier un preset » vit désormais dans la fiche de la Bibliothèque des presets :
+ * l'entrée reste (menus, palette, recherche) mais ouvre la bibliothèque, l'éditeur en création ou en modification.
+ */
+export const WINDOW_ALIASES: Partial<Record<WindowId, WindowId>> = { "encoding-preset-editor": "encoding-presets" };
 
 /** Ancre appliquée quand la demande n'en porte pas. Le Journal est désormais sa propre fenêtre : l'ancre ne fait plus que surligner son titre. */
 export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> = {
@@ -278,7 +286,7 @@ export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
 
 /**
  * Libellé de chaque sous-menu en ligne : texte du déclencheur ET nom accessible du panneau latéral. Il peut différer de
- * l'entrée qui le porte (ex. « Team ▸ » ouvre la section Team de « Format, qualité et team »).
+ * l'entrée qui le porte (ex. « Team ▸ » ouvre la section Assemblage de « Mise en forme »).
  */
 export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = {
   backups: "Sauvegardes",
@@ -288,16 +296,16 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   discord: "Bot Discord",
   detection: "Détection",
   opensubtitles: "OpenSubtitles",
-  "naming-template": "Modèle",
-  "naming-format": "Format",
+  "naming-template": "Structure du nom",
+  "naming-format": "Mise en forme",
   "naming-team": "Team",
-  "naming-preview": "Aperçu",
+  "naming-preview": "Banc d'essai",
   "encoding-audio": "Règles audio",
   "encoding-verify": "Vérification",
   library: "Bibliothèque",
   output: "Dossier de sortie",
   ffmpeg: "FFmpeg",
-  "naming-langtags": "Tags de langue",
+  "naming-langtags": "Langues",
 };
 
 export interface MenuEntry {
@@ -337,7 +345,7 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
-      item("Liste des presets…", "encoding-presets", "presets"),
+      item("Bibliothèque des presets…", "encoding-presets", "presets"),
       item("Créer un preset…", "encoding-preset-editor", "presets-actions"),
       item("Attribution automatique…", "encoding-auto-assign", "presets-actions"),
       item("Règles audio", "encoding-audio", "encoding-audio"),
@@ -347,13 +355,13 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
-      item("Modèle du nom", "renaming-template", "naming-template"),
-      item("Tags de langue", "renaming-langtags", "naming-langtags"),
-      item("Format, qualité et team", "renaming-format-team", "naming-format"),
-      // Même fenêtre que « Format ▸ » : « Team ▸ » ouvre la section Team (ancre) de « Format, qualité et team ».
+      item("Structure du nom", "renaming-template", "naming-template"),
+      item("Mise en forme", "renaming-format-team", "naming-format"),
+      // Même fenêtre que « Mise en forme » : « Team » y ouvre la section Assemblage (ancre « Nom de la team »).
       item("Team", "renaming-format-team", "naming-team"),
-      item("Mots exclus du nom", "renaming-exclusions"),
-      item("Aperçu des noms générés", "renaming-preview", "naming-preview"),
+      item("Langues", "renaming-langtags", "naming-langtags"),
+      item("Mots exclus", "renaming-exclusions"),
+      item("Banc d'essai", "renaming-preview", "naming-preview"),
     ],
   },
   {
@@ -368,7 +376,8 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "settings", label: "Paramètres", dataTour: "menu-settings",
     entries: [
-      item("Apparence", "settings-appearance", "display"),
+      item("Vue d'ensemble", "settings-home"),
+      afterSeparator(item("Apparence", "settings-appearance", "display")),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg", "ffmpeg"),
       item("Bibliothèque", "settings-library", "library"),

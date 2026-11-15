@@ -22,6 +22,7 @@ export type EncodingEntry = SectionEntry;
 export type RenamingEntry = SectionEntry;
 
 // `section` = fil d'Ariane DANS la fenêtre (sans le nom de la fenêtre : la palette le préfixe par « Encodage › » / « Nommage › »).
+const VS = "Vérification des encodages";
 const P  = "Préréglages d'encodage";
 const PC = `${P} › Conteneur`;
 const PT = `${P} › Pistes`;
@@ -29,8 +30,9 @@ const PS = `${P} › Sous-titres`;
 
 const ENCODING_RAW: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
-  { window: "encoding-presets", label: "Presets modifiés",       section: P, anchor: "Modifications", keywords: "presets préréglages personnels intégrés modifiés liste tri nom date défaut" },
-  { window: "encoding-presets", label: "Comparer deux presets",  section: P, anchor: "Comparaison", keywords: "presets préréglages comparer comparaison différences côte à côte" },
+  { window: "encoding-presets", label: "Bibliothèque des presets", section: P, keywords: "presets préréglages personnels intégrés modifiés liste bibliothèque défaut utiliser" },
+  { window: "encoding-presets", label: "Récap du preset",        section: P, anchor: "Récap", keywords: "presets préréglages récapitulatif résumé tous les réglages fiche vue d'ensemble" },
+  { window: "encoding-presets", label: "Comparer deux presets",  section: P, anchor: "Comparer avec", keywords: "presets préréglages comparer comparaison différences côte à côte" },
   { window: "encoding-preset-editor", editor: true, label: "Créer un préréglage",    section: P, anchor: "Nouveau préréglage", keywords: "nouveau dupliquer supprimer éditeur nom" },
   { window: "encoding-preset-editor", editor: true, label: "Mode vidéo du préréglage", section: P, anchor: "Mode vidéo", keywords: "encoder copier remux codec vidéo h265 hevc h264 avc nvenc réencodage" },
   { window: "encoding-preset-editor", editor: true, label: "Codec vidéo (H.265 / H.264)", section: P, anchor: "Codec", keywords: "codec vidéo h265 hevc h264 avc hevc_nvenc h264_nvenc 8 bits 10 bits compatibilité" },
@@ -43,13 +45,15 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Options avancées",       section: P, keywords: "renommage en masse nommage mémoriser" },
 
   // ── Profil › Attribution automatique (fenêtre dédiée) ──────────────────
-  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Méthode d'attribution", keywords: "attribution automatique preset aucune type de contenu source film série animé" },
-  { window: "encoding-auto-assign", label: "Profils par type de contenu", section: "Attribution automatique", keywords: "attribution automatique film série animé preset par type" },
-  { window: "encoding-auto-assign", label: "Règles selon la source", section: "Attribution automatique", keywords: "attribution automatique résolution codec vidéo audio règles preset" },
+  { window: "encoding-auto-assign", label: "Méthode d'attribution automatique", section: "Attribution automatique", anchor: "Préréglage des nouveaux fichiers", keywords: "attribution automatique preset mode un seul préréglage selon des règles type de contenu source film série animé" },
+  { window: "encoding-auto-assign", label: "Préréglage quand aucune règle ne correspond (Sinon)", section: "Attribution automatique", anchor: "Sinon", keywords: "attribution automatique sinon repli défaut aucune règle préréglage global rendre aux règles choisi à la main" },
+  { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles · par priorité", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
-  { window: "encoding-audio", label: "Préréglages audio",       section: "Règles audio", anchor: "Préréglages", keywords: "codec aac ac3 eac3 opus copie piste" },
-  { window: "encoding-audio", label: "Débit de réencodage",     section: "Règles audio", keywords: "bitrate kbps canaux" },
+  { window: "encoding-audio", label: "Profils audio",           section: "Règles audio", anchor: "Règles par codec source", keywords: "profil préréglages audio intelligent tout copier tout réencoder enregistrer renommer supprimer" },
+  { window: "encoding-audio", label: "Règles par codec source",  section: "Règles audio", anchor: "Codec source", keywords: "codec aac ac3 eac3 dts truehd flac opus copie réencoder piste" },
+  { window: "encoding-audio", label: "Débit de réencodage",     section: "Règles audio", anchor: "Débit de réencodage", keywords: "bitrate kbps canaux" },
+  { window: "encoding-audio", label: "Effet sur vos fichiers (pistes audio)", section: "Règles audio", anchor: "Effet sur vos fichiers", keywords: "pistes audio fichiers copiée réencodée aperçu langues" },
 
   // ── Profil › Préréglages › Conteneur (ex-onglet Conteneur) ─────────────
   { window: "encoding-preset-editor", editor: true, label: "Conteneur de sortie", section: PC, anchor: "Format de sortie", keywords: "conteneur onglet conteneur mkv mp4 matroska mpeg-4 format mémoriser" },
@@ -65,10 +69,13 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
 
   // ── Contrôle › Vérification ────────────────────────────────────────────
-  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: "Vérification des encodages", anchor: "Vérifier chaque fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage codec hevc main10 résolution fps hdr langues pistes défaut titres chapitres débit bitrate" },
-  { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: "Vérification des encodages", anchor: "Taille de la sortie", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
-  { window: "encoding-verify", label: "Action sur le fichier source", section: "Vérification des encodages", anchor: "Fichier source", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
-  { window: "encoding-verify", label: "Tolérance sur la durée", section: "Vérification des encodages", anchor: "Tolérance sur la durée", keywords: "durée écart secondes pourcentage source sortie tronqué" },
+  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Contrôle du fichier`, anchor: "Contrôle du fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
+  { window: "encoding-verify", label: "Tolérance sur la durée", section: `${VS} › Contrôle du fichier`, anchor: "Contrôle du fichier", keywords: "durée écart secondes pourcentage source sortie tronqué" },
+  { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Tout remettre par défaut", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
+  { window: "encoding-verify", label: "Score de qualité (VMAF, SSIM)", section: `${VS} › Score de qualité`, anchor: "Score de qualité", keywords: "mesures qualité vmaf ssim seuil score minimal libvmaf" },
+  { window: "encoding-verify", label: "Contrôler le volume audio", section: `${VS} › Volume audio`, anchor: "Volume audio", keywords: "mesures volume audio muet écrêté silence saturation" },
+  { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Taille`, anchor: "Si la sortie est plus lourde", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
+  { window: "encoding-verify", label: "Action sur le fichier source", section: `${VS} › Source`, anchor: "Si la vérification est OK", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
 
   // ── Préréglages › Pistes (ex-onglet Pistes) ───────────────────────────────────
   { window: "encoding-preset-editor", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },
@@ -84,38 +91,34 @@ export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;
 
 
 const RENAMING_RAW: RenamingEntry[] = [
-  // ── Règles › Modèle › Ordre des tags (ex-onglet Tags) ────────────────
-  { window: "renaming-template", label: "Ordre des tags", section: "Modèle du nom › Ordre des tags", anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
+  // ── Nommage › Structure du nom ────────────────────────────────────────
+  { window: "renaming-template", label: "Mode de composition", section: "Structure du nom", anchor: "Composer le nom avec", keywords: "mode tags template utiliser le template activer remplace ordre des tags modèle libre" },
+  { window: "renaming-template", label: "Ordre des tags", section: "Structure du nom › Ordre des tags", anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
+  { window: "renaming-template", label: "Modèle libre", section: "Structure du nom › Modèle", anchor: "Modèle", keywords: "template nom libre variables blocs séparateur team" },
+  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Structure du nom › Édition avancée", keywords: "avancé variables" },
 
-  // ── Règles › Étiquettes ───────────────────────────────────────────────────
-  { window: "renaming-langtags", label: "Tag produit des langues", section: "Tags de langue", anchor: "Tag produit", keywords: "vf vfq vostfr vo multi alias règles" },
-  { window: "renaming-langtags", label: "Aperçu en direct (langues)", section: "Tags de langue", anchor: "Aperçu en direct", keywords: "simulation pistes" },
+  // ── Nommage › Mise en forme ───────────────────────────────────────────
+  { window: "renaming-format-team", label: "Titre et numérotation", section: "Mise en forme", keywords: "format des noms casse séparateurs options" },
+  { window: "renaming-format-team", label: "Titre", section: "Mise en forme › Titre et numérotation", keywords: "casse majuscules minuscules" },
+  { window: "renaming-format-team", label: "Format saison / épisode", section: "Mise en forme › Titre et numérotation", anchor: "Saison / épisode", keywords: "s01e01 1x01 numérotation s/e format" },
+  { window: "renaming-format-team", label: "Version japonaise", section: "Mise en forme › Titre et numérotation", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
+  { window: "renaming-format-team", label: "Année (films)", section: "Mise en forme › Titre et numérotation", keywords: "parenthèses crochets" },
+  { window: "renaming-format-team", label: "Résolution", section: "Mise en forme › Qualité", keywords: "1080p 720p casse majuscules minuscules" },
+  { window: "renaming-format-team", label: "Codec vidéo", section: "Mise en forme › Qualité", keywords: "codec x265 x264 h265 hevc h264 avc" },
+  { window: "renaming-format-team", label: "Provider", section: "Mise en forme › Source et provider", keywords: "amzn nf netflix plateforme source web" },
+  { window: "renaming-format-team", label: "Séparateur de tags", section: "Mise en forme › Assemblage", anchor: "Séparateur", keywords: "point espace tiret underscore" },
+  { window: "renaming-format-team", label: "Nom de la team", section: "Mise en forme › Assemblage", anchor: "Nom de la team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
 
-  // ── Règles › Modèle ──────────────────────────────────────────────────
-  { window: "renaming-template", label: "Utiliser le template", section: "Modèle du nom", anchor: "Utiliser le template", keywords: "mode tags template activer désactiver remplace ordre des tags" },
-  { window: "renaming-template", label: "Template de nommage", section: "Modèle du nom", anchor: "Modèle", keywords: "nom libre variables blocs séparateur team" },
-  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Modèle du nom", keywords: "avancé variables" },
+  // ── Nommage › Langues ─────────────────────────────────────────────────
+  { window: "renaming-langtags", label: "Règles de tag de langue", section: "Langues › Règles", anchor: "Règles", keywords: "tag produit vf vfq vostfr vo multi règles" },
+  { window: "renaming-langtags", label: "Tester les règles de langue", section: "Langues › Règles", anchor: "Tester les règles", keywords: "aperçu en direct simulation pistes" },
+  { window: "renaming-langtags", label: "Alias de région", section: "Langues › Alias de région", keywords: "alias québec canada fr-ca vfq région" },
 
-  // ── Règles › Format ────────────────────────────────────────────────────
-  { window: "renaming-format-team", label: "Format des noms", section: "Format, qualité et team", anchor: "Format", keywords: "casse séparateurs options" },
-  { window: "renaming-format-team", label: "Résolution", section: "Format, qualité et team", keywords: "1080p 720p casse majuscules minuscules" },
-  { window: "renaming-format-team", label: "Titre", section: "Format, qualité et team", keywords: "casse majuscules minuscules" },
-  { window: "renaming-format-team", label: "Format saison / épisode", section: "Format, qualité et team", anchor: "S/E format", keywords: "s01e01 1x01 numérotation" },
-  { window: "renaming-format-team", label: "Codec vidéo", section: "Format, qualité et team", keywords: "codec x265 x264 h265 hevc h264 avc" },
-  { window: "renaming-format-team", label: "Séparateur de tags", section: "Format, qualité et team", anchor: "Séparateur", keywords: "point espace tiret underscore" },
-  { window: "renaming-format-team", label: "Provider", section: "Format, qualité et team", keywords: "amzn nf netflix plateforme source web" },
-  { window: "renaming-format-team", label: "Version japonaise", section: "Format, qualité et team", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
-  { window: "renaming-format-team", label: "Année (films)", section: "Format, qualité et team", keywords: "parenthèses crochets" },
+  // ── Nommage › Mots exclus ─────────────────────────────────────────────
+  { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus", anchor: "Groupes", keywords: "groupes tags providers sources ignorer ajouts personnalisés liste noire" },
 
-  // ── Règles › Format › Team (ex-onglet Groupe) ──────────────────────────
-  { window: "renaming-format-team", label: "Nom de la team", section: "Format, qualité et team › Team", anchor: "Nom de la team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
-
-  // ── Règles › Exclusions ────────────────────────────────────────────────
-  { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus du nom", keywords: "groupes tags providers ignorer ajouts personnalisés liste noire" },
-
-  // ── Résultat › Aperçu ──────────────────────────────────────────────────
-  { window: "renaming-preview", label: "Aperçu du nom", section: "Aperçu des noms générés", keywords: "nom généré série film" },
-  { window: "renaming-preview", label: "Tester un nom de fichier brut", section: "Aperçu des noms générés", keywords: "coller nom suggéré backend" },
+  // ── Nommage › Banc d'essai ────────────────────────────────────────────
+  { window: "renaming-preview", label: "Tester un nom de fichier brut", section: "Banc d'essai", keywords: "aperçu du nom coller nom suggéré backend nom généré série film" },
 ];
 
 export const RENAMING_INDEX: readonly RenamingEntry[] = RENAMING_RAW;

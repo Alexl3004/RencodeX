@@ -4,6 +4,6 @@
   import AboutTab from "#components/setting/AboutTab.svelte";
 </script>
 
-<WindowBody>
+<WindowBody fit>
   <AboutTab />
 </WindowBody>

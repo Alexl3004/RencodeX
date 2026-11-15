@@ -106,13 +106,13 @@
     height: 4px;
     margin-top: 6px;
     overflow: hidden;
-    border-radius: 999px;
-    background: var(--color-layer-1);
+    border-radius: var(--radius-full);
+    background: var(--color-track);
   }
   .analysis-bar-fill {
     height: 100%;
     border-radius: inherit;
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     transition: width calc(0.2s * var(--motion-scale, 1)) ease-out;
   }
 

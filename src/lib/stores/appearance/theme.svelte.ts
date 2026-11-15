@@ -1,9 +1,9 @@
 // Svelte 5 runes-based theme store
-import { onAccentFor } from "./colorContrast";
+import { contrastRatio, onAccentFor } from "./colorContrast";
 
-// Palette « Explorateur Windows 11 » : gris neutres + UN accent gris-bleu discret (action principale, sélection, progression).
-const DEFAULT_ACCENT = "#a8b4c4";
-const DEFAULT_BG     = "#1f1f1f";
+// Thème par défaut : Minimal Neutral (tweakcn) — gris neutres, accent gris clair (action principale, sélection, progression).
+const DEFAULT_ACCENT = "#e5e5e5";
+const DEFAULT_BG     = "#171717";
 
 // Anciennes valeurs par défaut (violet). Si elles sont encore enregistrées, on
 // considère que l'utilisateur n'a rien personnalisé et on applique le nouveau
@@ -12,8 +12,16 @@ const LEGACY_DEFAULT_ACCENTS = ["#6fa8f0", "#cccccc", "#7c6af7", "#5b4bd6", "#6b
 const LEGACY_DEFAULT_BGS     = ["#14151b", "#f4f5f9", "#1c1d1f", "#f3f4f6", "#303030", "#212121", "#1c1f24"];
 
 const ACCENT_STORAGE_KEY = "accentColor";
+const MODE_STORAGE_KEY   = "themeMode";
 const BG_STORAGE_KEY     = "bgColor";
 const THEME_STORAGE_KEY  = "theme";
+
+/**
+ * Version claire d'un thème (le thème reste identifié par son couple sombre) : son fond, son accent LISIBLE (texte,
+ * focus, traits fins : ≥ 4,5:1) et, s'il diffère, son accent de SURFACE (`fill` : bouton principal, barres, cases
+ * cochées, graphiques), la couleur d'origine du thème, que l'assombrissement pour le texte dénaturerait.
+ */
+export type LightPair = { bg: string; accent: string; fill?: string };
 
 export type ThemeCombo = {
   id:     string;
@@ -21,19 +29,89 @@ export type ThemeCombo = {
   bg:     string;
   accent: string;
   dark:   boolean;
+  /** Version claire (thèmes intégrés) ; absente = dérivée automatiquement (`lightPairFor`). */
+  light?: LightPair;
 };
+
+/** Mode d'affichage : sombre, clair, ou celui de Windows. */
+export type ThemeMode = "dark" | "light" | "system";
+export const THEME_MODES: readonly { id: ThemeMode; label: string }[] = [
+  { id: "dark", label: "Sombre" },
+  { id: "light", label: "Clair" },
+  { id: "system", label: "Système" },
+];
+const isThemeMode = (v: unknown): v is ThemeMode => v === "dark" || v === "light" || v === "system";
 
 /**
  * Texte secondaire (indications de raccourci, méta, en-têtes). `#909090` tombait à 4,13:1 sur layer-3 (menus, modales) de
- * Default ; `#989898` passe 4,5:1 sur les 4 couches des 3 thèmes (4,58:1 au plus juste), et reste sous `subtext` (#a6a6a6).
+ * l'ancien Default ; `#989898` passe 4,5:1 sur les 4 couches des thèmes intégrés (4,52:1 au plus juste, Japan Blues), et
+ * reste sous `subtext` (#a6a6a6).
  */
 export const SUBTEXT2 = "#989898";
 
+/** Textes du mode clair : ≥ 4,5:1 sur les 4 couches claires des thèmes intégrés (voir colorContrast.test.ts). */
+export const LIGHT_TEXT = { text: "#1b1b1b", subtext: "#4d4d4d", subtext2: "#5c5c5c" } as const;
+
+/**
+ * Couches du mode SOMBRE, dérivées du fond : contenu plus sombre que le cadre (comme l'Explorateur), puis barres,
+ * cartes et menus de plus en plus clairs.
+ */
+export function darkLayers(bg: string): [string, string, string, string] {
+  return [shiftHex(bg, -0.025), shiftHex(bg, 0.012), shiftHex(bg, 0.04), shiftHex(bg, 0.067)];
+}
+
+/**
+ * Couches du mode CLAIR : le contenu est le plus clair (blanc sur Minimal Neutral), barres et cartes un peu plus
+ * sombres que le cadre ; les menus et dialogues restent clairs (l'ombre les détache).
+ */
+export function lightLayers(bg: string): [string, string, string, string] {
+  return [shiftHex(bg, 0.02), shiftHex(bg, -0.02), shiftHex(bg, -0.04), shiftHex(bg, 0.03)];
+}
+
+/** Fond clair utilisé pour un thème sans version claire (personnalisé, modifié) : gris très clair neutre. */
+const DERIVED_LIGHT_BG = "#f6f6f6";
+
+/** Assombrit `accent` jusqu'à 4,5:1 sur toutes les couches claires de `bg` (accent d'un thème personnalisé, de Windows). */
+export function readableOnLight(accent: string, bg: string): string {
+  const layers = lightLayers(bg);
+  let c = accent;
+  for (let i = 0; i < 40 && Math.min(...layers.map((l) => contrastRatio(c, l))) < 4.5; i++) c = darkenHex(c, 0.06);
+  return c;
+}
+
+/**
+ * Thèmes intégrés, repris de la communauté tweakcn (fond sombre + couleur principale de chaque thème ; l'app dérive
+ * elle-même couches, textes et bordures), choisis pour couvrir des teintes distinctes. Valeurs ajustées pour passer
+ * 4,5:1 : l'accent de Vermillion (#d24730 → #e46b55 : 3,4:1 en texte d'accent), de VTRON (#2b65ff → #497aff : 4,2:1) et
+ * de Whim (#b300a4 → #cd53c1 : 2,9:1). designbyte et VTRON ont un fond noir pur à l'origine : il passe à un presque-noir
+ * (#0a0a0a) pour que la couche contenu (plus sombre que le cadre) reste distincte. Le premier est le thème par défaut.
+ */
 export const DARK_COMBOS: ThemeCombo[] = [
-  { id: "default",  label: "Default",  bg: "#1f1f1f", accent: "#a8b4c4", dark: true },
-  { id: "midnight", label: "Midnight", bg: "#0f1319", accent: "#668fba", dark: true },
-  { id: "forest",   label: "Forest",   bg: "#141915", accent: "#6a9c7d", dark: true },
+  { id: "minimal-neutral", label: "Minimal Neutral", bg: "#171717", accent: "#e5e5e5", dark: true, light: { bg: "#ffffff", accent: "#171717" } },
+  { id: "portfolio",       label: "Portfolio",       bg: "#141412", accent: "#d4bc8b", dark: true, light: { bg: "#f8f7f2", accent: "#746546", fill: "#c1a875" } },
+  { id: "vermillion",      label: "Vermillion",      bg: "#131416", accent: "#e46b55", dark: true, light: { bg: "#f7f8f9", accent: "#b53d29", fill: "#d1462f" } },
+  { id: "light-green",     label: "Light Green",     bg: "#020617", accent: "#aff33e", dark: true, light: { bg: "#fbfcf8", accent: "#54741e", fill: "#aff33e" } },
+  { id: "designbyte",      label: "designbyte",      bg: "#0a0a0a", accent: "#51f0a8", dark: true, light: { bg: "#fdfdfd", accent: "#287956", fill: "#51f0a8" } },
+  { id: "polaris",         label: "Polaris",         bg: "#020608", accent: "#03a2bc", dark: true, light: { bg: "#f5fafb", accent: "#02677f" } },
+  { id: "vtron",           label: "VTRON",           bg: "#0a0a0a", accent: "#497aff", dark: true, light: { bg: "#fcfcfc", accent: "#2b61f0", fill: "#2e67ff" } },
+  { id: "chalk",           label: "Chalk",           bg: "#141d2b", accent: "#d7dfe5", dark: true, light: { bg: "#f3f7fc", accent: "#101723" } },
+  { id: "whim",            label: "Whim",            bg: "#05020a", accent: "#cd53c1", dark: true, light: { bg: "#fdfaff", accent: "#b300a4" } },
+  { id: "cute-spring",     label: "Cute Spring",     bg: "#2d1b22", accent: "#ff8da1", dark: true, light: { bg: "#fff9fb", accent: "#89626a", fill: "#ffb7c5" } },
 ];
+
+/**
+ * Version claire du thème identifié par son couple sombre (fond + accent) : celle du thème intégré s'il correspond,
+ * sinon un fond clair neutre et l'accent assombri jusqu'à 4,5:1. Versions claires reprises de tweakcn ; accents de
+ * Portfolio (#c1a875), Vermillion (#d24730), Light Green (#aff33e), designbyte (#51f0a8), VTRON (#2e67ff) et Cute Spring
+ * (#ffb7c5) assombris pour passer 4,5:1 en texte ; en surface ils gardent leur couleur (Vermillion : #d1462f, un rien
+ * plus sombre, pour le texte blanc posé dessus à 4,5:1).
+ */
+export function lightPairFor(bg: string, accent: string): LightPair {
+  const b = bg.toLowerCase();
+  const a = accent.toLowerCase();
+  const builtin = DARK_COMBOS.find((c) => c.bg === b && c.accent === a)?.light;
+  return builtin ?? { bg: DERIVED_LIGHT_BG, accent: readableOnLight(accent, DERIVED_LIGHT_BG), fill: accent };
+}
 
 /**
  * Accents éclaircis (audit design §3.7) : sur les menus et modales (layer-3), `#5b87b5` donnait 4,14:1 et `#5f9573` 4,20:1
@@ -54,11 +132,21 @@ export function migrateBuiltinAccent(bg: string | null | undefined, accent: stri
 }
 
 /**
- * Thèmes intégrés retirés (audit design D5) : Classic et Crimson passaient mal 4,5:1 en texte d'accent,
- * Violet et Slate étaient trop proches de Default et Midnight. Une préférence (fond + accent) qui
- * correspond exactement à l'un d'eux retombe sur Default ; toute autre couleur reste intacte.
+ * Thèmes intégrés retirés. Audit design D5 : Classic et Crimson passaient mal 4,5:1 en texte d'accent, Violet et Slate
+ * étaient trop proches de Default et Midnight. Puis Default, Midnight et Forest, remplacés par les thèmes tweakcn
+ * (anciens et nouveaux accents de Midnight / Forest), puis Japan Blues, LastChat et damon, trop proches entre eux. Une
+ * préférence (fond + accent) qui correspond exactement à l'un d'eux retombe sur le thème par défaut ; toute autre
+ * couleur reste intacte.
  */
 const RETIRED_COMBOS: ReadonlyArray<{ bg: string; accent: string }> = [
+  { bg: "#20201e", accent: "#b8e6fe" }, // Japan Blues
+  { bg: "#0a0a0a", accent: "#5f8c8d" }, // LastChat
+  { bg: "#0a0a0d", accent: "#c8d9f3" }, // damon
+  { bg: "#1f1f1f", accent: "#a8b4c4" }, // Default
+  { bg: "#0f1319", accent: "#668fba" }, // Midnight
+  { bg: "#0f1319", accent: "#5b87b5" }, // Midnight (ancien accent)
+  { bg: "#141915", accent: "#6a9c7d" }, // Forest
+  { bg: "#141915", accent: "#5f9573" }, // Forest (ancien accent)
   { bg: "#1d1d1d", accent: "#b5524d" }, // Classic
   { bg: "#1a1415", accent: "#b05a5a" }, // Crimson
   { bg: "#15131a", accent: "#8f78ad" }, // Violet
@@ -115,56 +203,90 @@ export function isLight(hex: string): boolean {
 }
 
 /**
- * Fenêtre sans cadre + Mica (tauri.conf.json) : il ne reste qu'à forcer le thème natif
- * sombre, pour que Mica reste sombre même si Windows est en mode clair.
+ * Fenêtre sans cadre + Mica (tauri.conf.json, effet « mica » qui suit le thème de la fenêtre) : on pose le thème natif
+ * du mode affiché, pour que Mica soit sombre en mode sombre et clair en mode clair, quel que soit le mode de Windows.
  * Hors Tauri (tests, navigateur) ou en cas d'échec : silencieux.
  */
-async function syncNativeTheme() {
+async function syncNativeTheme(light: boolean) {
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
   try {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
-    await getCurrentWindow().setTheme("dark");
+    await getCurrentWindow().setTheme(light ? "light" : "dark");
   } catch { /* non supporté : ignoré */ }
 }
 
 function createTheme() {
-  // Application sombre uniquement : `dark` reste exposé (toujours vrai) pour les appelants existants.
+  // Le thème est identifié par son couple SOMBRE (fond + accent), enregistré tel quel : `dark` reste vrai pour les
+  // appelants existants (listes de thèmes, sauvegardes). Le mode clair affiche la version claire de ce thème.
   const dark = true;
   let accent          = $state(DEFAULT_ACCENT);
   let backgroundColor = $state(DEFAULT_BG);
   /** Accent de Windows (option) : prime sur `accent` à l'affichage, sans toucher à l'accent enregistré du thème. */
   let accentOverride = $state<string | null>(null);
+  let mode = $state<ThemeMode>("dark");
+  /** Windows est-il en mode sombre ? (mode « Système ») */
+  let systemDark = $state(true);
+  let systemHooked = false;
 
-  function applyAccent(color: string) {
+  const lightActive = () => mode === "light" || (mode === "system" && !systemDark);
+
+  /**
+   * `color` : accent lisible (texte, focus, traits) ; `fill` : accent de surface (bouton principal, barres, cases), le
+   * même en sombre. Le texte posé sur l'accent (`--color-on-accent`) se lit sur la SURFACE.
+   */
+  function applyAccentColor(color: string, fill: string = color) {
     const root = document.documentElement.style;
     root.setProperty("--color-accent", color);
     root.setProperty("--color-accent2", darkenHex(color));
+    root.setProperty("--color-accent-fill", fill);
     // Texte lisible sur l'accent : le meilleur contraste des deux (sombre ou blanc), pas un seuil de luminosité.
-    root.setProperty("--color-on-accent", onAccentFor(color));
+    root.setProperty("--color-on-accent", onAccentFor(fill));
   }
 
-  function applyBackground(color: string) {
+  function applyLayers(surface: string, layers: [string, string, string, string], light: boolean) {
     const root = document.documentElement.style;
-    root.setProperty("--color-surface", color);
+    root.setProperty("--color-surface", surface);
     // Quatre couches nommées (audit design D2). `--color-content`, `--color-panel` et `--color-panel2`
     // sont des alias CSS de layer-0 / layer-2 / layer-1 (app.css) : on ne les pose plus ici.
-    root.setProperty("--color-layer-0", shiftHex(color, -0.025)); // contenu, plus sombre que le cadre (comme l'Explorateur)
-    root.setProperty("--color-layer-1", shiftHex(color, 0.012));  // barres, en-têtes
-    root.setProperty("--color-layer-2", shiftHex(color, 0.04));   // cartes, groupes de réglages
-    root.setProperty("--color-layer-3", shiftHex(color, 0.067));  // menus, popovers, modales
-    root.setProperty("--color-border",  shiftHex(color, 0.08));
-    root.setProperty("--color-border2", shiftHex(color, 0.11));
-    root.setProperty("--color-field",   shiftHex(color, 0.07));    // champs plus clairs que le fond (Fluent)
-    root.setProperty("--color-muted",   shiftHex(color, 0.14));
-    root.setProperty("--color-text",     "#ebebeb");
-    root.setProperty("--color-subtext",  "#a6a6a6");
-    root.setProperty("--color-subtext2", SUBTEXT2);
+    layers.forEach((c, i) => root.setProperty(`--color-layer-${i}`, c));
+    // Pistes et cases vides : au-dessus des couches en sombre, plus sombres qu'elles en clair (voir app.css).
+    root.setProperty("--color-track", light ? shiftHex(surface, -0.085) : layers[3]);
+    // Bordures et zones neutres : vers le clair en sombre, vers le sombre en clair.
+    const d = light ? -1 : 1;
+    root.setProperty("--color-border",  shiftHex(surface, d * (light ? 0.12 : 0.08)));
+    root.setProperty("--color-border2", shiftHex(surface, d * (light ? 0.18 : 0.11)));
+    // Champs : plus clairs que le fond en sombre (Fluent) ; blancs en clair.
+    root.setProperty("--color-field",   light ? shiftHex(surface, 0.03) : shiftHex(surface, 0.07));
+    root.setProperty("--color-muted",   shiftHex(surface, d * (light ? 0.24 : 0.14)));
+    root.setProperty("--color-text",     light ? LIGHT_TEXT.text : "#ebebeb");
+    root.setProperty("--color-subtext",  light ? LIGHT_TEXT.subtext : "#a6a6a6");
+    root.setProperty("--color-subtext2", light ? LIGHT_TEXT.subtext2 : SUBTEXT2);
+  }
+
+  /** Pose toutes les couleurs du mode affiché à partir du thème enregistré (et de l'accent de Windows, s'il prime). */
+  function render() {
+    if (typeof document === "undefined") return;
+    const light = lightActive();
+    if (light) {
+      const p = lightPairFor(backgroundColor, accent);
+      applyLayers(p.bg, lightLayers(p.bg), true);
+      if (accentOverride) applyAccentColor(readableOnLight(accentOverride, p.bg), accentOverride);
+      else applyAccentColor(p.accent, p.fill ?? p.accent);
+    } else {
+      applyLayers(backgroundColor, darkLayers(backgroundColor), false);
+      applyAccentColor(accentOverride ?? accent);
+    }
+    const html = document.documentElement;
+    html.classList.toggle("dark", !light);
+    html.classList.toggle("light", light);
+    html.setAttribute("data-mode", light ? "light" : "dark");
+    void syncNativeTheme(light);
   }
 
   function setAccent(color: string) {
     if (!isValidHex(color)) return;
     accent = color;
-    applyAccent(accentOverride ?? color);
+    render();
     if (typeof localStorage !== "undefined") localStorage.setItem(ACCENT_STORAGE_KEY, color);
   }
 
@@ -173,14 +295,14 @@ function createTheme() {
   /** Pose (ou retire, avec `null`) l'accent système. Non persisté : l'option et la lecture vivent dans `appearance`. */
   function setAccentOverride(color: string | null) {
     accentOverride = color && isValidHex(color) ? color : null;
-    applyAccent(accentOverride ?? accent);
+    render();
   }
 
   function setBackground(color: string) {
-    // Fond clair refusé : l'interface (textes clairs) n'a plus de thème clair.
+    // Le fond enregistré est celui du mode sombre (identité du thème) : un fond clair est refusé ici.
     if (!isValidHex(color) || isLight(color)) return;
     backgroundColor = color;
-    applyBackground(color);
+    render();
     if (typeof localStorage !== "undefined") localStorage.setItem(BG_STORAGE_KEY, color);
   }
 
@@ -192,14 +314,32 @@ function createTheme() {
     setBackground(combo.bg);
   }
 
+  /** Choisit le mode d'affichage (Sombre / Clair / Système) ; mémorisé. */
+  function setMode(m: ThemeMode) {
+    if (!isThemeMode(m)) return;
+    mode = m;
+    try { localStorage.setItem(MODE_STORAGE_KEY, m); } catch { /* ignoré */ }
+    render();
+  }
+
+  /** Suit le mode de Windows (mode « Système ») : lecture initiale puis changements en direct. */
+  function hookSystemMode() {
+    if (systemHooked || typeof window === "undefined" || !window.matchMedia) return;
+    systemHooked = true;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    systemDark = mq.matches;
+    mq.addEventListener?.("change", (e) => {
+      systemDark = e.matches;
+      if (mode === "system") render();
+    });
+  }
+
   function init() {
-    document.documentElement.classList.add("dark");
-    document.documentElement.classList.remove("light");
     try { localStorage.removeItem(THEME_STORAGE_KEY); } catch { /* ignoré */ }
 
     let savedAccent = typeof localStorage !== "undefined" ? localStorage.getItem(ACCENT_STORAGE_KEY) : null;
     let savedBg = typeof localStorage !== "undefined" ? localStorage.getItem(BG_STORAGE_KEY) : null;
-    // Thème intégré retiré : retour à Default (les couleurs choisies à la main ne sont pas touchées).
+    // Thème intégré retiré : retour au thème par défaut (les couleurs choisies à la main ne sont pas touchées).
     if (isRetiredCombo(savedBg, savedAccent)) {
       savedAccent = null;
       savedBg = null;
@@ -209,19 +349,28 @@ function createTheme() {
     savedAccent = migrateBuiltinAccent(savedBg, savedAccent);
     accent = savedAccent && isValidHex(savedAccent) && !LEGACY_DEFAULT_ACCENTS.includes(savedAccent.toLowerCase())
       ? savedAccent : DEFAULT_ACCENT;
-    applyAccent(accent);
-
     backgroundColor = savedBg && isValidHex(savedBg) && !isLight(savedBg) && !LEGACY_DEFAULT_BGS.includes(savedBg.toLowerCase())
       ? savedBg : DEFAULT_BG;
-    applyBackground(backgroundColor);
-    void syncNativeTheme();
+
+    let savedMode: string | null = null;
+    try { savedMode = typeof localStorage !== "undefined" ? localStorage.getItem(MODE_STORAGE_KEY) : null; } catch { /* ignoré */ }
+    mode = isThemeMode(savedMode) ? savedMode : "dark";
+    hookSystemMode();
+    render();
   }
 
   return {
     get dark()            { return dark; },
+    /** Mode choisi (Sombre / Clair / Système). */
+    get mode()            { return mode; },
+    /** Mode réellement affiché : vrai en clair (choisi, ou Windows en clair avec « Système »). */
+    get lightActive()     { return lightActive(); },
     /** Accent enregistré du thème (sert à reconnaître le thème actif). */
     get accent()          { return accent; },
-    /** Accent réellement affiché : celui de Windows si l'option est active et lisible, sinon `accent`. */
+    /**
+     * Accent du thème tel qu'on le règle : celui de Windows s'il prime, sinon celui du thème (couple sombre, celui
+     * qu'on enregistre ; la version claire en est dérivée à l'affichage).
+     */
     get effectiveAccent() { return accentOverride ?? accent; },
     get backgroundColor() { return backgroundColor; },
     defaultAccent: DEFAULT_ACCENT,
@@ -232,6 +381,7 @@ function createTheme() {
     setBackground,
     resetBackground,
     applyCombo,
+    setMode,
     init,
   };
 }

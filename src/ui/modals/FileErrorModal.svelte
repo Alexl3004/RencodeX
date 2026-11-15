@@ -58,7 +58,7 @@
     </div>
   {/if}
   {#if raw}
-    <pre class="err">{raw}</pre>
+    <pre class="mono-block err">{raw}</pre>
   {:else}
     <p class="state-msg">Aucun message FFmpeg n'a été capturé pour ce fichier.</p>
   {/if}
@@ -88,29 +88,14 @@
   .cause {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--sp-1);
     color: var(--color-danger);
     font-size: var(--fs-sm);
     line-height: 1.4;
   }
 
-  .err {
-    margin: 0;
-    padding: 8px 10px;
-    border-radius: var(--r-ctl);
-    background: var(--color-layer-2);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    line-height: 1.55;
-    color: var(--color-text);
-    white-space: pre-wrap;
-    word-break: break-all;
-    user-select: text;
-    cursor: text;
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-  }
+  /* Recette commune `.mono-block` (app.css) ; ici seulement le retour à la ligne et la hauteur. */
+  .err { white-space: pre-wrap; word-break: break-all; flex: 1; min-height: 0; }
 
   .hint {
     font-size: var(--fs-xs);
@@ -120,5 +105,5 @@
     text-overflow: ellipsis;
   }
 
-  .actions-right { display: flex; align-items: center; gap: 6px; }
+  .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
 </style>

@@ -41,7 +41,8 @@ export interface PlayerHost {
   setPlaybackTime(ms: number): void;
 }
 
-export type PlaybackMode = "direct" | "proxy";
+/** « stream » : aperçu à la demande (flux ffmpeg lu par Media Source, `#lib/sync/streamEngine`). */
+export type PlaybackMode = "direct" | "proxy" | "stream";
 export type CanPlay = (mime: string) => boolean;
 
 /** Réponse brute de `HTMLMediaElement.canPlayType` → booléen (« probably » et « maybe » passent). */

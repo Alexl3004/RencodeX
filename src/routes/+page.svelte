@@ -6,6 +6,13 @@
   import ShortcutManager from "#components/ShortcutManager.svelte";
 
   import TopBar from "#components/TopBar.svelte";
+  import AppRail from "#components/AppRail.svelte";
+  import SpaceView from "#components/SpaceView.svelte";
+  import SyncHost from "#components/sync/SyncHost.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { spaceOf } from "#lib/stores/app/spacesModel";
+  import QueueViews from "#components/QueueViews.svelte";
+  import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import FileTable from "#components/FileTable.svelte";
   import InspectorPanel from "#components/inspector/InspectorPanel.svelte";
   import { Splitter } from "#components/base";
@@ -27,10 +34,9 @@
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
-  import StatsModal from "#components/modals/StatsModal.svelte";
-  import { statsModalUi } from "#lib/stores/app/statsModalUi.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
-  import StartRecapModal from "#components/modals/StartRecapModal.svelte";
+  import StartReview from "#components/review/StartReview.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
@@ -45,6 +51,7 @@
   // Largeur de fenêtre → bornes de l'inspecteur (420 px → 50 % de la fenêtre, défaut 540).
   let viewportWidth = $state(0);
   $effect(() => { inspector.setViewportWidth(viewportWidth); });
+  $effect(() => { if (viewportWidth > 0) queueViews.viewportWidth = viewportWidth; });
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
@@ -62,7 +69,7 @@
   function focusZone(z: ZoneId) {
     const root = zoneEl(z);
     const target = z === "inspector"
-      ? (root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ?? root?.querySelector<HTMLElement>(FOCUSABLE))
+      ? (root?.querySelector<HTMLElement>('.detail-back, [data-summary-row]') ?? root?.querySelector<HTMLElement>(FOCUSABLE))
       : root?.querySelector<HTMLElement>(FOCUSABLE);
     target?.focus();
   }
@@ -123,6 +130,8 @@
 
   <!-- Corps : contenu -->
   <div class="body-row">
+    <!-- Rail d'icônes (espaces de travail), sur le fond Mica comme la barre de titre. -->
+    <AppRail />
 
     <!-- ── Contenu principal ──────────────────────────────────────────────── -->
     <div class="view-area">
@@ -132,12 +141,25 @@
       <div class="view-main">
 
       <!-- Accueil : toujours monté (table, défilement et inspecteur conservés). Les outils s'ouvrent en fenêtres. -->
-      <main class="main-content" aria-label="Accueil">
+      <!-- Espace de travail (Studio) : une section ouverte s'affiche ici, à la place de l'Accueil. -->
+      <!-- Revue avant encodage : elle remplace la file, donc l'Accueil repasse devant un espace ouvert le temps de la revue. -->
+      {#if !startRecapUi.current}<SpaceView />{/if}
+      <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label="Accueil">
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
         <div class="workspace">
-          <section class="filetable-slot">
-            <div class="filetable-wrap"><FileTable /></div>
-          </section>
+          <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
+               l'inspecteur reste visible à droite, sur le fichier calé. -->
+          <!-- Revue en cours : le calage reste monté (réglages non perdus) mais passe derrière la revue. -->
+          {#if syncView.current}<div class="sync-slot" class:center--hidden={!!startRecapUi.current}><SyncHost /></div>{/if}
+          <!-- Revue avant encodage : remplace la colonne centrale (vues + liste, restées montées), comme le calage. -->
+          {#if startRecapUi.current}<StartReview />{/if}
+          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current}>
+            <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
+            {#if queueViews.shown}<QueueViews />{/if}
+            <section class="filetable-slot">
+              <div class="filetable-wrap"><FileTable /></div>
+            </section>
+          </div>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -173,13 +195,9 @@
 <ConfigTransferModal />
 <PresetImportModal />
 <LibraryReviewModal />
-<StartRecapModal />
 <ClearConfirmModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
-{/if}
-{#if statsModalUi.opened}
-  <StatsModal />
 {/if}
 <TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
 
@@ -219,6 +237,8 @@
   .view-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
   /* ── Accueil ────────────────────────────────────────────────────────────── */
+  /* Accueil masqué pendant qu'un espace est affiché : il reste monté (défilement, sélection, inspecteur conservés). */
+  .main-content--hidden { display: none !important; }
   .main-content {
     flex: 1 1 0;
     min-height: 0;
@@ -240,11 +260,15 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    height: var(--statusbar-h, 40px); /* porte les commandes du lot (boutons pleine taille) */
+    height: var(--statusbar-h, 56px); /* barre de rendu : commandes du lot + ligne de texte + barre segmentée */
     flex-shrink: 0;
     border-top: 1px solid var(--color-border);
     background: var(--bar-bg);
   }
+  /* Colonne centrale (vues + liste) : transparente pour la mise en page ; masquée (mais montée) pendant un calage. */
+  .center { display: contents; }
+  .sync-slot { display: contents; }
+  .center--hidden { display: none; }
   .filetable-slot {
     flex: 1 1 0;
     min-width: 0;

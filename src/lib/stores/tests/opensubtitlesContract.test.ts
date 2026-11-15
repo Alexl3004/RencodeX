@@ -27,30 +27,31 @@ function isSearchResult(o: Json): boolean {
 }
 
 describe("opensubtitles_result_contract.json", () => {
-  it("décrit les 29 champs attendus", () => {
-    expect(Object.keys(fields)).toHaveLength(29);
-    expect(Object.keys(fields)).toContain("file_id");
-    expect(Object.keys(fields)).toContain("subtitle_id");
-  });
-
-  it.each(examples)("l'exemple %s respecte exactement la table `fields`", (_name, ex) => {
-    expect(isSearchResult(ex)).toBe(true);
-  });
-
-  it.each(examples)("l'exemple %s survit à un aller-retour JSON", (_name, ex) => {
-    expect(JSON.parse(JSON.stringify(ex))).toEqual(ex);
-  });
-
-  it("rejette un champ inconnu, un champ manquant et un mauvais type", () => {
-    const base = { ...examples[0][1] };
-    expect(isSearchResult({ ...base, inconnu: 1 })).toBe(false);
-    const { file_id: _omit, ...sans } = base;
-    expect(isSearchResult(sans)).toBe(false);
-    expect(isSearchResult({ ...base, file_id: "11047023" })).toBe(false);
-    expect(isSearchResult({ ...base, file_id: null })).toBe(false);
-  });
-
-  it("ne confond jamais file_id et subtitle_id", () => {
-    for (const [, ex] of examples) expect(String(ex.file_id)).not.toBe(ex.subtitle_id);
+  it("opensubtitles_result_contract.json", () => {
+    // décrit les 29 champs attendus
+    {
+      expect(Object.keys(fields)).toHaveLength(29);
+      expect(Object.keys(fields)).toContain("file_id");
+      expect(Object.keys(fields)).toContain("subtitle_id");
+    }
+    for (const [_name, ex] of examples) {
+      expect(isSearchResult(ex)).toBe(true);
+    }
+    for (const [_name, ex] of examples) {
+      expect(JSON.parse(JSON.stringify(ex))).toEqual(ex);
+    }
+    // rejette un champ inconnu, un champ manquant et un mauvais type
+    {
+      const base = { ...examples[0][1] };
+      expect(isSearchResult({ ...base, inconnu: 1 })).toBe(false);
+      const { file_id: _omit, ...sans } = base;
+      expect(isSearchResult(sans)).toBe(false);
+      expect(isSearchResult({ ...base, file_id: "11047023" })).toBe(false);
+      expect(isSearchResult({ ...base, file_id: null })).toBe(false);
+    }
+    // ne confond jamais file_id et subtitle_id
+    {
+      for (const [, ex] of examples) expect(String(ex.file_id)).not.toBe(ex.subtitle_id);
+    }
   });
 });

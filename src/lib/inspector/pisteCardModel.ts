@@ -139,6 +139,29 @@ export function kindHeads(tracks: readonly { kind: TrackView["kind"] }[]): Map<n
 /** Code de langue affiché : vide ≡ « und » (même équivalence que `computeDelta`). */
 export const langCode = (lang: string): string => (lang.trim() === "" ? "und" : lang.trim());
 
+/** Code affiché avec la région, façon BCP 47 : « fre-CA » (sans région : « fre »). */
+export const langTag = (lang: string, region: string): string =>
+  region ? `${langCode(lang)}-${region}` : langCode(lang);
+
+let regionNames: Intl.DisplayNames | null | undefined;
+
+/** Nom français d'une région (« CA » → « Canada ») ; le code tel quel si Intl ne le connaît pas. */
+export function regionName(code: string): string {
+  try {
+    regionNames ??= typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["fr"], { type: "region" }) : null;
+    return regionNames?.of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Libellé de langue avec la région : « Français (Canada) » (sans région : libellé seul). */
+export const langLabelWithRegion = (label: string, region: string): string =>
+  region ? `${label} (${regionName(region)})` : label;
+
+/** Régions proposées dans les propriétés d'une piste audio (mêmes que les règles de piste par défaut). */
+export const REGION_CHOICES = ["FR", "CA", "BE", "CH"] as const;
+
 /**
  * Codec affiché. « Avant » : codec de la source seul. « Après » / « diff » : codec de SORTIE pour l'audio
  * et les sous-titres (AC-3 → AAC…) ; pour la vidéo ré-encodée, la transformation « H264 → HEVC »

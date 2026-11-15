@@ -128,21 +128,12 @@
   }
 </script>
 
-{#if useTemplate}
-  <Note tone="warn">
-    Le template est actif : l'ordre et l'activation des tags sont ignorés. Désactivez « Utiliser le template » pour les appliquer.
-  </Note>
-{/if}
-
-<SettingGroup title="Aperçu du mode tags" description="Nom généré par l'ordre des tags ci-dessous." class={useTemplate ? "opacity-50" : ""} padded>
-  <div class="pv-name font-mono">{preview || "—"}</div>
-</SettingGroup>
-
 <SettingGroup
   title="Ordre des tags"
-  description="Glissez les tags pour réorganiser leur ordre dans le nom de fichier ; désactivez ceux que vous ne souhaitez pas inclure. {activeCount} / {tagOrder.length} actifs. Les tags vides (ex : team non définie) sont ignorés même s'ils sont activés."
-  class={useTemplate ? "opacity-50" : ""}
+  description="Glissez pour réordonner, l'interrupteur retire un tag du nom. {activeCount} / {tagOrder.length} actifs ; un tag vide (team non définie…) est ignoré."
 >
+  <!-- Exemple où chaque tag a une valeur : un déplacement se voit toujours (le bandeau, lui, suit le fichier sélectionné). -->
+  <p class="pv-name font-mono" title="Exemple où chaque tag est renseigné">{preview || "—"}</p>
   <ol
     class="rules"
     bind:this={listEl}
@@ -216,6 +207,7 @@
 
 <style>
   .pv-name {
+    margin: var(--sp-4) 0;
     font-size: var(--fs-sm);
     line-height: 1.5;
     word-break: break-all;

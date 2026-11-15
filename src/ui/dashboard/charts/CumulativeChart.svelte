@@ -53,7 +53,7 @@
   .cc { width: 100%; min-width: 0; }
   .grid { stroke: var(--color-border); }
   .lbl { fill: var(--color-subtext2); font-size: var(--fs-2xs); }
-  .area { fill: var(--color-accent); fill-opacity: 0.2; }
+  .area { fill: var(--color-accent-fill); fill-opacity: 0.2; }
   .line { fill: none; stroke: var(--color-accent); stroke-width: 2; stroke-linejoin: round; }
   .band { fill: var(--color-accent2); fill-opacity: 0.15; }
   .proj { stroke: var(--color-accent2); stroke-width: 2; stroke-dasharray: 5 4; }

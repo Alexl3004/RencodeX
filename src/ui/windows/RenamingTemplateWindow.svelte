@@ -1,9 +1,11 @@
-<!-- RenamingTemplateWindow.svelte — Nommage › Modèle du nom : UNE section, sans coquille de navigation (voir windowsModel.ts, WINDOWS_CONTENT). -->
+<!-- RenamingTemplateWindow.svelte — Nommage › Structure du nom : choix du mode (ordre des tags ou modèle libre), seul l'éditeur actif est affiché ; bandeau d'aperçu commun en en-tête. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
+  import NamingPreviewBar from "#components/renaming/NamingPreviewBar.svelte";
   import TemplateEditor from "#components/renaming/TemplateEditor.svelte";
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
+  {#snippet header()}<NamingPreviewBar />{/snippet}
   <TemplateEditor />
 </WindowBody>

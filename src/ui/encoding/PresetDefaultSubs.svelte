@@ -82,9 +82,9 @@
   </SettingGroup>
 
 <style>
-  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
   .chip {
-    display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 11px; font-family: inherit;
+    display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 var(--sp-5); font-family: inherit;
     border-radius: var(--r-ctl); border: 1px solid var(--color-border2); background: var(--color-field);
     color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500;
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease), color calc(0.12s * var(--motion-scale, 1)) var(--ease);

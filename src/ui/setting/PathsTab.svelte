@@ -1,7 +1,7 @@
 <script lang="ts">
   import { FolderInput, FolderOpen, Check, X, Star } from "@lucide/svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
-  import { EmptyState, SettingGroup } from "#components/base";
+  import { Button, EmptyState, Field, SettingGroup } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   let {
@@ -42,52 +42,38 @@
   }
 </script>
 
-<section class="content-section">
+<!-- Une seule section : le champ d'ajout en barre d'outils, puis la liste (on voit tout de suite le chemin ajouté). -->
 
-  <!-- Champ d'ajout -->
-  <SettingGroup title="Ajouter un chemin" padded>
+  <!-- Liste des chemins : lignes séparées par des filets (pas de cadres) ; le défaut est marqué par l'étoile et « Défaut ». -->
+  <SettingGroup title={presets.length > 0 ? `Chemins enregistrés (${presets.length})` : "Chemins enregistrés"}>
+    {#snippet toolbar()}
     <div class="add-row">
-      <input
-        type="text"
+      <Field
         bind:value={newPreset}
         onkeydown={handleKeydown}
         placeholder="D:\Encodage\Sorties"
-        class="field-input"
+        mono
+        class="add-input"
         aria-label="Nouveau chemin prédéfini"
       />
-      <button
-        type="button"
-        onclick={browsePreset}
-        class="btn btn-secondary btn-sq"
-        aria-label="Parcourir"
-        title="Choisir un dossier"
-      >
-        <FolderInput class="ico-sm" />
-      </button>
-      <button
-        type="button"
-        onclick={addPreset}
-        disabled={!newPreset.trim()}
-        class="btn btn-primary btn-sq"
-        aria-label="Ajouter le chemin"
-        title="Ajouter"
-      >
-        <Check class="ico-sm" />
-      </button>
+      <Button variant="secondary" onclick={browsePreset} aria-label="Parcourir" title="Choisir un dossier">
+        <FolderInput class="ico" aria-hidden="true" />
+      </Button>
+      <Button variant="primary" onclick={addPreset} disabled={!newPreset.trim()} aria-label="Ajouter le chemin" title="Ajouter">
+        <Check class="ico" aria-hidden="true" />
+      </Button>
     </div>
-  </SettingGroup>
-
-  <!-- Liste des presets -->
-  <SettingGroup title={presets.length > 0 ? `Chemins enregistrés (${presets.length})` : "Chemins enregistrés"} padded>
+    {/snippet}
     {#if presets.length > 0}
       <ul class="preset-list" aria-label="Chemins prédéfinis" use:listAnimate>
         {#each [...new Set(presets)] as preset (preset)}
           {@const isDefault = preset === defaultPath}
-          <li class="preset-row" class:preset-row--default={isDefault}>
-            <button
-              type="button"
+          <li class="preset-row">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="preset-star"
               onclick={() => onSetDefault(isDefault ? null : preset)}
-              class="icon-btn-inline shrink-0"
               aria-pressed={isDefault}
               aria-label={isDefault
                 ? "Retirer comme dossier par défaut"
@@ -96,20 +82,15 @@
                 ? "Dossier par défaut — cliquer pour retirer"
                 : "Définir comme dossier de sortie par défaut"}
             >
-              <Star class="ico-sm {isDefault ? 'star-on' : ''}" />
-            </button>
+              <Star class="ico {isDefault ? 'star-on' : ''}" aria-hidden="true" />
+            </Button>
             <span class="preset-path" title={preset}>{preset}</span>
             {#if isDefault}
               <span class="default-badge" title="Utilisé au démarrage. Si le dossier a disparu, repli sur Téléchargements (vous êtes prévenu).">Défaut</span>
             {/if}
-            <button
-              type="button"
-              onclick={() => onRemove(preset)}
-              class="icon-btn-inline icon-btn-inline--danger shrink-0"
-              aria-label="Supprimer ce chemin"
-            >
-              <X class="ico-sm" />
-            </button>
+            <Button variant="ghost" size="sm" class="preset-remove" onclick={() => onRemove(preset)} aria-label="Supprimer ce chemin" title="Supprimer ce chemin">
+              <X class="ico" aria-hidden="true" />
+            </Button>
           </li>
         {/each}
       </ul>
@@ -117,44 +98,17 @@
       <EmptyState title="Aucun chemin prédéfini" />
     {/if}
   </SettingGroup>
-</section>
 
 <style>
-  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: 16px; }
+  .add-row { flex: 1 1 auto; display: flex; gap: var(--sp-3); }
+  .add-row :global(.add-input) { flex: 1 1 auto; min-width: 0; }
 
-
-  .add-row { display: flex; gap: 8px; }
-  .field-input {
-    flex: 1; min-width: 0; padding: 8px 12px;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs);
-    background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border);
-    color: var(--color-text); border-radius: var(--radius-sm);
-    transition: border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .field-input:focus { border-color: var(--color-accent); }
-  .btn-sq { padding-left: 12px; padding-right: 12px; }
-
-  .preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .preset-row {
-    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
-    background: var(--color-field, var(--color-surface)); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-    transition: border-color calc(0.12s * var(--motion-scale, 1));
-  }
-  .preset-row:hover { border-color: var(--color-subtext2); }
-  .preset-row--default, .preset-row--default:hover {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
-  }
+  .preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .preset-row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--sr-min-h, 40px); }
+  .preset-row + .preset-row { border-top: 1px solid var(--row-line); }
   .preset-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
-
-  .icon-btn-inline {
-    color: var(--color-subtext); background: transparent; border: none;
-    display: inline-flex; align-items: center; justify-content: center;
-    transition: color calc(0.1s * var(--motion-scale, 1));
-  }
-  .icon-btn-inline:hover { color: var(--color-text); }
-  .icon-btn-inline--danger:hover { color: var(--color-danger); }
-  .icon-btn-inline :global(.star-on) { color: var(--color-accent); fill: currentColor; }
+  .preset-row :global(.star-on) { color: var(--color-accent); fill: currentColor; }
+  .preset-row :global(.btn.preset-remove:hover) { color: var(--color-danger); }
 
   /* « Défaut » : texte simple, comme les autres badges (pas de pastille teintée). */
   .default-badge { flex-shrink: 0; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }

@@ -27,6 +27,38 @@
   }
 </script>
 
+<!-- « Enregistrement » : une fois, en bas de la section Connexion (identifiants et accès sont enregistrés ensemble). -->
+{#snippet saveRow()}
+  <SettingRow
+    title="Enregistrement"
+    description={!form.dirty
+      ? "À jour"
+      : canRestart
+        ? "Modifications non sauvegardées · un redémarrage est nécessaire"
+        : "Modifications non sauvegardées"}
+  >
+    <Button
+      variant={canRestart ? "default" : "primary"}
+      onclick={() => form.save()}
+      disabled={form.saving || !form.dirty}
+      title={form.dirty ? "Sauvegarder la configuration (sans redémarrer)" : "Aucune modification"}
+    >
+      <Save class="ico" />
+      {#if form.saving}<Loader size={10} stroke={1.5} color="currentColor" />{:else}Sauvegarder{/if}
+    </Button>
+    {#if canRestart}
+      <Button
+        variant="primary"
+        onclick={() => onSaveRestart?.()}
+        disabled={form.saving || !form.dirty || !form.token}
+        title="Sauvegarder puis redémarrer le bot"
+      >
+        <RefreshCw class="ico" /> Sauvegarder et redémarrer
+      </Button>
+    {/if}
+  </SettingRow>
+{/snippet}
+
 <SettingGroup title="Identifiants du bot" description="Token et salons Discord utilisés par le bot de commandes.">
   <SettingRow title="Token du bot" for="bot-token" description="Jeton secret du bot (portail développeur Discord).">
     <div class="token-line">
@@ -173,34 +205,7 @@
     {/snippet}
   </SettingRow>
 
-  <SettingRow
-    title="Enregistrement"
-    description={!form.dirty
-      ? "À jour"
-      : canRestart
-        ? "Modifications non sauvegardées · un redémarrage est nécessaire"
-        : "Modifications non sauvegardées"}
-  >
-    <Button
-      variant={canRestart ? "default" : "primary"}
-      onclick={() => form.save()}
-      disabled={form.saving || !form.dirty}
-      title={form.dirty ? "Sauvegarder la configuration (sans redémarrer)" : "Aucune modification"}
-    >
-      <Save class="ico" />
-      {#if form.saving}<Loader size={10} stroke={1.5} color="currentColor" />{:else}Sauvegarder{/if}
-    </Button>
-    {#if canRestart}
-      <Button
-        variant="primary"
-        onclick={() => onSaveRestart?.()}
-        disabled={form.saving || !form.dirty || !form.token}
-        title="Sauvegarder puis redémarrer le bot"
-      >
-        <RefreshCw class="ico" /> Sauvegarder et redémarrer
-      </Button>
-    {/if}
-  </SettingRow>
+  {@render saveRow()}
 </SettingGroup>
 
 <style>

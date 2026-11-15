@@ -34,93 +34,99 @@ const STREAMS: StreamInfo[] = [
 ];
 
 describe("décalage des sous-titres internes", () => {
-  it("le champ dépend du type de piste (la vidéo n'en a pas)", () => {
-    expect(delayField("audio")).toBe("audio_delay_ms");
-    expect(delayField("subtitle")).toBe("sub_delay_ms");
-    expect(delayField("video")).toBeNull();
-    expect(setTrackDelay(NONE, 0, "video", 500)).toBe(NONE);
-  });
-
-  it("impose, relit et retire un décalage (0 = plus de correction)", () => {
-    const t = setTrackDelay(NONE, 4, "subtitle", 1500);
-    expect(t.edits["4"]).toEqual({ sub_delay_ms: 1500 });
-    expect(trackDelayMs(t.edits["4"], "subtitle")).toBe(1500);
-    expect(trackDelayMs(t.edits["4"], "audio")).toBe(0);
-    expect(isEmptyTrackEdits(setTrackDelay(t, 4, "subtitle", 0))).toBe(true);
-  });
-
-  it("borne et arrondit ; NaN vaut 0", () => {
-    expect(clampDelayMs(12.6)).toBe(13);
-    expect(clampDelayMs(9_999_999)).toBe(600_000);
-    expect(clampDelayMs(-9_999_999)).toBe(-600_000);
-    expect(clampDelayMs(Number.NaN)).toBe(0);
-  });
-
-  it("compte la piste comme corrigée et survit à la normalisation", () => {
-    const t = setTrackDelay(NONE, 3, "subtitle", -250);
-    expect(trackEditCount(t)).toBe(1);
-    expect(normalizeTrackEdits(t, STREAMS).edits["3"]).toEqual({ sub_delay_ms: -250 });
-  });
-
-  it("formate en millisecondes", () => {
-    expect(formatDelayMs(0)).toBe("");
-    expect(formatDelayMs(1500)).toBe("+1500 ms");
-    expect(formatDelayMs(-250)).toBe("-250 ms");
+  it("décalage des sous-titres internes", () => {
+    // le champ dépend du type de piste (la vidéo n'en a pas)
+    {
+      expect(delayField("audio")).toBe("audio_delay_ms");
+      expect(delayField("subtitle")).toBe("sub_delay_ms");
+      expect(delayField("video")).toBeNull();
+      expect(setTrackDelay(NONE, 0, "video", 500)).toBe(NONE);
+    }
+    // impose, relit et retire un décalage (0 = plus de correction)
+    {
+      const t = setTrackDelay(NONE, 4, "subtitle", 1500);
+      expect(t.edits["4"]).toEqual({ sub_delay_ms: 1500 });
+      expect(trackDelayMs(t.edits["4"], "subtitle")).toBe(1500);
+      expect(trackDelayMs(t.edits["4"], "audio")).toBe(0);
+      expect(isEmptyTrackEdits(setTrackDelay(t, 4, "subtitle", 0))).toBe(true);
+    }
+    // borne et arrondit ; NaN vaut 0
+    {
+      expect(clampDelayMs(12.6)).toBe(13);
+      expect(clampDelayMs(9_999_999)).toBe(600_000);
+      expect(clampDelayMs(-9_999_999)).toBe(-600_000);
+      expect(clampDelayMs(Number.NaN)).toBe(0);
+    }
+    // compte la piste comme corrigée et survit à la normalisation
+    {
+      const t = setTrackDelay(NONE, 3, "subtitle", -250);
+      expect(trackEditCount(t)).toBe(1);
+      expect(normalizeTrackEdits(t, STREAMS).edits["3"]).toEqual({ sub_delay_ms: -250 });
+    }
+    // formate en millisecondes
+    {
+      expect(formatDelayMs(0)).toBe("");
+      expect(formatDelayMs(1500)).toBe("+1500 ms");
+      expect(formatDelayMs(-250)).toBe("-250 ms");
+    }
   });
 });
 
 describe("actions groupées", () => {
-  it("inclut / exclut plusieurs pistes ; revenir à la règle retire la correction", () => {
-    const auto = new Set([2]); // la règle de langue ne retient que la piste 2
-    const off = setIncludedMany(NONE, [1, 2], false, auto);
-    expect(off.edits["1"]).toBeUndefined(); // 1 est déjà exclue par la règle
-    expect(off.edits["2"]).toEqual({ included: false });
-    const on = setIncludedMany(off, [1, 2], true, auto);
-    expect(on.edits["1"]).toEqual({ included: true });
-    expect(on.edits["2"]).toBeUndefined();
-  });
-
-  it("« forcé » : retombe sur la source quand la valeur est identique", () => {
-    const extras = [{ index: 4, default_flag: false, forced_flag: true }] as never;
-    const t = setForcedMany(NONE, [3, 4], true, extras);
-    expect(t.edits["3"]).toEqual({ forced: true }); // source : non forcé → correction
-    expect(t.edits["4"]).toBeUndefined(); // source : déjà forcé → rien à écrire
-    const off = setForcedMany(t, [3, 4], false, extras);
-    expect(off.edits["3"]).toBeUndefined();
-    expect(off.edits["4"]).toEqual({ forced: false });
-  });
-
-  it("retire le drapeau « défaut » de plusieurs pistes (« non » explicite)", () => {
-    const t = clearDefaultMany(NONE, [3, 4]);
-    expect(t.edits["3"]).toEqual({ default: false });
-    expect(t.edits["4"]).toEqual({ default: false });
-  });
-
-  it("une piste « défaut » désignée reste la seule du type", () => {
-    const t = setDefaultFlag(NONE, 4, true, [3, 4, 5]);
-    expect(t.edits["4"]).toEqual({ default: true });
-    expect(t.edits["3"]).toEqual({ default: false });
-    expect(t.edits["5"]).toEqual({ default: false });
-  });
-
-  it("applique un même décalage à de l'audio ET des sous-titres", () => {
-    const targets = [STREAMS[1], STREAMS[4]];
-    const t = setDelayMany(NONE, targets, 200);
-    expect(t.edits["1"]).toEqual({ audio_delay_ms: 200 });
-    expect(t.edits["4"]).toEqual({ sub_delay_ms: 200 });
-    expect(isEmptyTrackEdits(setDelayMany(t, targets, 0))).toBe(true);
-  });
-
-  it("retrouve les pistes d'une langue effective (corrections de langue comprises)", () => {
-    expect(indexesWithLang(STREAMS, "subtitle", "fre", undefined)).toEqual([4, 5]);
-    expect(indexesWithLang(STREAMS, "subtitle", "fre", { "5": "eng" })).toEqual([4]);
-    expect(indexesWithLang(STREAMS, "subtitle", "eng", { "5": "eng" })).toEqual([3, 5]);
-    expect(indexesWithLang(STREAMS, "audio", "fre", undefined)).toEqual([2]);
-  });
-
-  it("n'écrase pas une correction existante d'un autre champ", () => {
-    const base = patchEdit(NONE, 4, { title: "VFF" });
-    const t = setDelayMany(base, [STREAMS[4]], 100);
-    expect(t.edits["4"]).toEqual({ title: "VFF", sub_delay_ms: 100 });
+  it("actions groupées", () => {
+    // inclut / exclut plusieurs pistes ; revenir à la règle retire la correction
+    {
+      const auto = new Set([2]); // la règle de langue ne retient que la piste 2
+      const off = setIncludedMany(NONE, [1, 2], false, auto);
+      expect(off.edits["1"]).toBeUndefined(); // 1 est déjà exclue par la règle
+      expect(off.edits["2"]).toEqual({ included: false });
+      const on = setIncludedMany(off, [1, 2], true, auto);
+      expect(on.edits["1"]).toEqual({ included: true });
+      expect(on.edits["2"]).toBeUndefined();
+    }
+    // « forcé » : retombe sur la source quand la valeur est identique
+    {
+      const extras = [{ index: 4, default_flag: false, forced_flag: true }] as never;
+      const t = setForcedMany(NONE, [3, 4], true, extras);
+      expect(t.edits["3"]).toEqual({ forced: true }); // source : non forcé → correction
+      expect(t.edits["4"]).toBeUndefined(); // source : déjà forcé → rien à écrire
+      const off = setForcedMany(t, [3, 4], false, extras);
+      expect(off.edits["3"]).toBeUndefined();
+      expect(off.edits["4"]).toEqual({ forced: false });
+    }
+    // retire le drapeau « défaut » de plusieurs pistes (« non » explicite)
+    {
+      const t = clearDefaultMany(NONE, [3, 4]);
+      expect(t.edits["3"]).toEqual({ default: false });
+      expect(t.edits["4"]).toEqual({ default: false });
+    }
+    // une piste « défaut » désignée reste la seule du type
+    {
+      const t = setDefaultFlag(NONE, 4, true, [3, 4, 5]);
+      expect(t.edits["4"]).toEqual({ default: true });
+      expect(t.edits["3"]).toEqual({ default: false });
+      expect(t.edits["5"]).toEqual({ default: false });
+    }
+    // applique un même décalage à de l'audio ET des sous-titres
+    {
+      const targets = [STREAMS[1], STREAMS[4]];
+      const t = setDelayMany(NONE, targets, 200);
+      expect(t.edits["1"]).toEqual({ audio_delay_ms: 200 });
+      expect(t.edits["4"]).toEqual({ sub_delay_ms: 200 });
+      expect(isEmptyTrackEdits(setDelayMany(t, targets, 0))).toBe(true);
+    }
+    // retrouve les pistes d'une langue effective (corrections de langue comprises)
+    {
+      expect(indexesWithLang(STREAMS, "subtitle", "fre", undefined)).toEqual([4, 5]);
+      expect(indexesWithLang(STREAMS, "subtitle", "fre", { "5": "eng" })).toEqual([4]);
+      expect(indexesWithLang(STREAMS, "subtitle", "eng", { "5": "eng" })).toEqual([3, 5]);
+      expect(indexesWithLang(STREAMS, "audio", "fre", undefined)).toEqual([2]);
+    }
+    // n'écrase pas une correction existante d'un autre champ
+    {
+      const base = patchEdit(NONE, 4, { title: "VFF" });
+      const t = setDelayMany(base, [STREAMS[4]], 100);
+      expect(t.edits["4"]).toEqual({ title: "VFF", sub_delay_ms: 100 });
+    }
   });
 });

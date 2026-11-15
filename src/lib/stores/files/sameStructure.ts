@@ -132,7 +132,7 @@ export function correctionLabels(c: FileCorrections): string[] {
   const out: string[] = [];
   if (c.selAudio || c.selSubs) out.push("Pistes audio / sous-titres choisies");
   if (c.audioOverrides || c.subOverrides) out.push("Langues assignées aux pistes indéterminées");
-  if (c.regionOverrides) out.push("Régions des pistes audio");
+  if (c.regionOverrides) out.push("Régions des pistes");
   if (c.trackEdits) out.push("Ordre, titres, drapeaux et réglages des pistes (sans les décalages de synchro)");
   if (c.contentKind) out.push("Type de contenu");
   if (typeof c.animation === "boolean") out.push("Animation / prise de vue réelle");

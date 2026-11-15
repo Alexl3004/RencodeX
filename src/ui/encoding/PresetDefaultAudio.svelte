@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button, Field, Note, Segmented, Select, SettingGroup, SettingRow, Switch } from "#components/base";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
   import { LANG_NAMES } from "#lib/stores/naming";
   import {
     ChevronDown, ChevronUp, GripVertical, Trash2, Plus, Play, SlidersHorizontal,
@@ -82,7 +83,17 @@
 
   // ── Édition des règles ──
   function toggleRule(i: number) { commit((r) => { r.rules[i].enabled = !r.rules[i].enabled; }); }
-  function removeRule(i: number) { commit((r) => { r.rules.splice(i, 1); }); }
+  function removeRule(i: number) {
+    const removed = cloneDefaultAudioRules(audioRules).rules[i];
+    if (!removed) return;
+    commit((r) => { r.rules.splice(i, 1); });
+    // L'annulation relit l'état courant (la section a pu être fermée entre-temps).
+    showUndo(`Règle audio ${i + 1} supprimée`, () => {
+      const next = cloneDefaultAudioRules(prefs.defaultAudioRules);
+      next.rules.splice(Math.min(i, next.rules.length), 0, removed);
+      prefs.setDefaultAudioRules(next);
+    });
+  }
   function moveRule(from: number, to: number) {
     if (from === to || to < 0 || to >= audioRules.rules.length) return;
     commit((r) => {
@@ -291,7 +302,7 @@
                 <Button variant="ghost" size="sm" class="rule-move" disabled={i === audioRules.rules.length - 1}
                   onclick={() => moveRule(i, i + 1)} aria-label="Descendre" title="Descendre">
                   <ChevronDown class="ico" /></Button>
-                <Button variant="ghost" size="sm" onclick={() => removeRule(i)}
+                <Button variant="ghost" size="sm" class="btn-del" onclick={() => removeRule(i)}
                   aria-label="Supprimer la règle" title="Supprimer"><Trash2 class="ico" /></Button>
               </span>
             </div>
@@ -420,7 +431,7 @@
               {#if chosen}<Play class="w-2.5 h-2.5" /> Par défaut{/if}
             </span>
             {#if pvAudio.length > 1}
-              <Button variant="ghost" size="sm" aria-label="Retirer la piste" title="Retirer la piste"
+              <Button variant="ghost" size="sm" class="btn-del" aria-label="Retirer la piste" title="Retirer la piste"
                 onclick={() => (pvAudio = pvAudio.filter((_, j) => j !== i))}>
                 <Trash2 class="ico" />
               </Button>
@@ -461,15 +472,15 @@
       pistes audio (japonais sans anglais, ou en première position → animé).
     </Note>
   {:else}
-    <Note>Activez « Choisir la piste audio par défaut » dans l'onglet « Audio : règles » pour accéder au démarrage rapide et à l'aperçu.</Note>
+    <Note>Activez « Choisir la piste audio par défaut » dans la section « Audio : règles » ci-dessus pour accéder au démarrage rapide et à l'aperçu.</Note>
   {/if}
 {/if}
 
 <style>
   .muted { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
   .chip {
-    display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 10px; font-family: inherit;
+    display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 var(--sp-4); font-family: inherit;
     border-radius: var(--r-ctl); border: 1px solid var(--color-border2); background: var(--color-field);
     color: var(--color-subtext); font-size: var(--fs-xs); font-weight: 500;
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease), color calc(0.12s * var(--motion-scale, 1)) var(--ease);
@@ -478,26 +489,26 @@
   .chip--on { border-color: var(--color-subtext2); background: var(--color-muted); color: var(--color-text); }
 
   /* Aperçu */
-  .pv-grid { display: grid; grid-template-columns: 84px 1fr; gap: 8px 10px; align-items: center; margin: var(--sp-5) 0 var(--sp-4); }
+  .pv-grid { display: grid; grid-template-columns: 84px 1fr; gap: var(--sp-4) var(--sp-4); align-items: center; margin: var(--sp-5) 0 var(--sp-4); }
   .pv-label { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .tracks { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .tracks { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .track {
-    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px;
+    display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-3) var(--sp-4);
     border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-field);
   }
   .track--chosen { border-color: var(--color-subtext2); background: var(--color-muted); }
   .track-idx { width: 14px; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .track-badge { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .track-badge { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .pv-result {
-    display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-4); padding: 8px 10px; border-radius: var(--r-ctl);
+    display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-4); border-radius: var(--r-ctl);
     border-left: 3px solid var(--color-subtext); background: var(--color-field);
   }
   .pv-result--none { border-left-color: var(--color-border2); }
   .pv-result strong { font-size: var(--fs-sm); color: var(--color-text); }
 
   /* Règles */
-  /* Liste de règles bornée : elle grandit avec l'usage. --win-rules-max (WindowBody dense) la réduit. */
-  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: var(--win-rules-max, 340px); overflow-y: auto; }
+  /* Liste de règles : pleine hauteur (la section défile en place, plus de plafond de fenêtre). */
+  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   :global(.chev--closed) { transform: rotate(-90deg); }
   .rule {
     border: 1px solid var(--color-border); border-left-width: 3px; border-radius: var(--r-ctl);
@@ -508,7 +519,7 @@
   .rule--off { opacity: 0.45; }
   .rule--over { border-color: var(--color-subtext); }
   .rule--dragging { opacity: 0.4; }
-  .rule-main { display: flex; align-items: center; gap: 4px 6px; padding: 4px 8px; flex-wrap: wrap; }
+  .rule-main { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-4); flex-wrap: wrap; }
   /* Monter / Descendre n'apparaissent qu'au survol ou au focus (le glisser-déposer reste la voie principale) : ligne plus courte. */
   .rule-actions :global(.rule-move) { display: none; }
   .rule:hover .rule-actions :global(.rule-move), .rule:focus-within .rule-actions :global(.rule-move) { display: inline-flex; }
@@ -516,12 +527,12 @@
   .rank { width: 14px; font-size: var(--fs-xs); color: var(--color-subtext2); text-align: center; }
   .word { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .arrow { color: var(--color-subtext2); font-size: var(--fs-sm); }
-  .chip-tag { padding: 2px 7px; border-radius: var(--r-ctl); border: none; font-family: inherit; font-size: var(--fs-xs); font-weight: 600; background: var(--color-border); color: var(--color-subtext); }
-  .rule-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
-  .state { margin-right: 4px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; color: var(--color-subtext2); }
+  .chip-tag { padding: var(--sp-1) var(--sp-4); border-radius: var(--r-ctl); border: none; font-family: inherit; font-size: var(--fs-xs); font-weight: 600; background: var(--color-border); color: var(--color-subtext); }
+  .rule-actions { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-1); }
+  .state { margin-right: var(--sp-2); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; color: var(--color-subtext2); }
   .state--hit { color: var(--color-text); }
   .state--missing { color: var(--color-warning); }
-  .rule-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 8px 10px 10px; border-top: 1px dashed var(--color-border); }
-  .field { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .add { display: flex; align-items: center; gap: 10px; margin-top: var(--sp-4); }
+  .rule-edit { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4) var(--sp-5); padding: var(--sp-4) var(--sp-4) var(--sp-4); border-top: 1px dashed var(--color-border); }
+  .field { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .add { display: flex; align-items: center; gap: var(--sp-4); margin-top: var(--sp-4); }
 </style>

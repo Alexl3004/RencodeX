@@ -4,22 +4,25 @@ import {
 } from "../app/windowsModel";
 
 describe("barre de menus", () => {
-  it("chaque fenêtre (sauf Logs et la visite) est dans un seul menu", () => {
-    for (const id of WINDOW_IDS.filter((w) => w !== "logs")) {
-      expect(MENUS.filter((m) => m.entries.some((e) => e.windowId === id)), id).toHaveLength(1);
+  it("barre de menus", () => {
+    // chaque fenêtre (sauf Logs et la visite) est dans un seul menu
+    {
+      for (const id of WINDOW_IDS.filter((w) => w !== "logs")) {
+        expect(MENUS.filter((m) => m.entries.some((e) => e.windowId === id)), id).toHaveLength(1);
+      }
     }
-  });
-
-  it("aucun `parent` orphelin : tout sous-menu référencé est connu", () => {
-    const known: SubmenuId[] = ["presets", "presets-actions", ...INLINE_SUBMENUS];
-    for (const m of MENUS) for (const e of m.entries) if (e.parent) expect(known, e.label).toContain(e.parent);
-  });
-
-  it("un sous-menu en ligne : une seule entrée porteuse, un libellé d'accessibilité", () => {
-    for (const sub of INLINE_SUBMENUS) {
-      const carriers = MENUS.flatMap((m) => submenuEntries(m, sub));
-      expect(carriers, sub).toHaveLength(1);
-      expect(INLINE_SUBMENU_LABELS[sub], sub).toBeTruthy();
+    // aucun `parent` orphelin : tout sous-menu référencé est connu
+    {
+      const known: SubmenuId[] = ["presets", "presets-actions", ...INLINE_SUBMENUS];
+      for (const m of MENUS) for (const e of m.entries) if (e.parent) expect(known, e.label).toContain(e.parent);
+    }
+    // un sous-menu en ligne : une seule entrée porteuse, un libellé d'accessibilité
+    {
+      for (const sub of INLINE_SUBMENUS) {
+        const carriers = MENUS.flatMap((m) => submenuEntries(m, sub));
+        expect(carriers, sub).toHaveLength(1);
+        expect(INLINE_SUBMENU_LABELS[sub], sub).toBeTruthy();
+      }
     }
   });
 });
@@ -27,51 +30,55 @@ describe("barre de menus", () => {
 describe("menuRows", () => {
   const rowsOf = (id: string) => menuRows(MENUS.find((m) => m.id === id)!);
 
-  it("Aide : « À propos ▸ » garde sa place en tête, suivie des entrées simples", () => {
-    expect(rowsOf("help").map((r) => [r.kind, r.entry.windowId])).toEqual([
-      ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-changelog"],
-    ]);
-  });
-
-  it("Paramètres : Apparence, Notifications, FFmpeg, Bibliothèque, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée", () => {
-    const rows = rowsOf("settings");
-    expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "ffmpeg", "library", "detection", "opensubtitles", "discord", "backups"]);
-    expect(rows[0]).toMatchObject({ kind: "submenu", sub: "display" });
-    expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
-    expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
-      .toEqual(["settings-shortcuts"]);
-  });
-
-  it("Fichier : « Dossiers et chemins » est portée par le sous-menu « Dossier de sortie »", () => {
-    const rows = rowsOf("file");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ kind: "submenu", sub: "output" });
-    expect(INLINE_SUBMENU_LABELS.output).toBe("Dossier de sortie");
-  });
-
-  it("Statistiques : entrées simples seulement (Période et Codec vivent dans chaque fenêtre), en deux groupes séparés par un trait", () => {
-    const stats = MENUS.find((m) => m.id === "stats")!;
-    expect(stats).not.toHaveProperty("leading");
-    expect(menuRows(stats).map((r) => [r.entry.windowId, !!r.entry.separatorBefore])).toEqual([
-      ["stats-encoding", false], ["stats-extraction", false], ["stats-history", true], ["stats-files", false],
-    ]);
-  });
-
-  it("Nommage : Modèle, Tags de langue, Format, Team et Aperçu sont des sous-menus ; Team et Format partagent la même fenêtre", () => {
-    const rows = rowsOf("renaming");
-    expect(rows.map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
-      ["submenu", "naming-template"], ["submenu", "naming-langtags"], ["submenu", "naming-format"],
-      ["submenu", "naming-team"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
-    ]);
-    const teamRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-team")!;
-    const formatRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-format")!;
-    expect(teamRow.entry.windowId).toBe(formatRow.entry.windowId);
-  });
-
-  it("Encodage : Règles audio et Vérification sont des sous-menus ; les entrées des presets n'apparaissent pas comme lignes génériques", () => {
-    expect(rowsOf("encoding").map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
-      ["submenu", "encoding-audio"], ["submenu", "encoding-verify"],
-    ]);
-    expect(rowsOf("encoding").map((r) => r.entry.windowId)).toEqual(["encoding-audio", "encoding-verify"]);
+  it("menuRows", () => {
+    // Aide : « À propos ▸ » garde sa place en tête, suivie des entrées simples
+    {
+      expect(rowsOf("help").map((r) => [r.kind, r.entry.windowId])).toEqual([
+        ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-changelog"],
+      ]);
+    }
+    // Paramètres : « Vue d'ensemble » en tête (entrée simple), puis Apparence, Notifications, FFmpeg, Bibliothèque, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée
+    {
+      const rows = rowsOf("settings");
+      expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "ffmpeg", "library", "detection", "opensubtitles", "discord", "backups"]);
+      expect(rows[0]).toMatchObject({ kind: "entry", entry: { windowId: "settings-home" } });
+      expect(rows[1]).toMatchObject({ kind: "submenu", sub: "display" });
+      expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
+      expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
+        .toEqual(["settings-home", "settings-shortcuts"]);
+    }
+    // Fichier : « Dossiers et chemins » est portée par le sous-menu « Dossier de sortie »
+    {
+      const rows = rowsOf("file");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ kind: "submenu", sub: "output" });
+      expect(INLINE_SUBMENU_LABELS.output).toBe("Dossier de sortie");
+    }
+    // Statistiques : entrées simples seulement (Période et Codec vivent dans chaque fenêtre), en deux groupes séparés par un trait
+    {
+      const stats = MENUS.find((m) => m.id === "stats")!;
+      expect(stats).not.toHaveProperty("leading");
+      expect(menuRows(stats).map((r) => [r.entry.windowId, !!r.entry.separatorBefore])).toEqual([
+        ["stats-encoding", false], ["stats-extraction", false], ["stats-history", true], ["stats-files", false],
+      ]);
+    }
+    // Nommage : Structure, Mise en forme, Team, Langues et Banc d'essai sont des sous-menus ; Team et Mise en forme partagent la même fenêtre
+    {
+      const rows = rowsOf("renaming");
+      expect(rows.map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
+        ["submenu", "naming-template"], ["submenu", "naming-format"], ["submenu", "naming-team"],
+        ["submenu", "naming-langtags"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
+      ]);
+      const teamRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-team")!;
+      const formatRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-format")!;
+      expect(teamRow.entry.windowId).toBe(formatRow.entry.windowId);
+    }
+    // Encodage : Règles audio et Vérification sont des sous-menus ; les entrées des presets n'apparaissent pas comme lignes génériques
+    {
+      expect(rowsOf("encoding").map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
+        ["submenu", "encoding-audio"], ["submenu", "encoding-verify"],
+      ]);
+      expect(rowsOf("encoding").map((r) => r.entry.windowId)).toEqual(["encoding-audio", "encoding-verify"]);
+    }
   });
 });

@@ -3,24 +3,32 @@
 // « Aperçu ▸ ». Logique pure, testable (aucune dépendance Svelte / Tauri / DOM) : MenuBar fournit l'état des réglages
 // et reçoit les lignes à dessiner.
 //
-// Modèle : case « Utiliser le modèle personnalisé » (bascule tags ↔ gabarit sans ouvrir l'éditeur) + gabarit actif en
-// lecture seule + « Modèle du nom… ». Format : radios Titre / Résolution / Séparateur / Année + « Format, qualité et
+// Modèle : case « Utiliser le modèle personnalisé » (bascule tags ↔ gabarit sans ouvrir l'éditeur), gabarits prêts à
+// l'emploi (radios), gabarit actif en lecture seule, « Copier le gabarit » + « Modèle du nom… ». Format : radios Titre /
+// Saison-épisode / Résolution / Codec / Plateforme / Séparateur / Année, cases « Tags affichés » + « Format, qualité et
 // team… ». Team : team courante en lecture seule, « Aucune team », dernières utilisées + « Nom de la team… ».
 // Aperçu : copier le(s) nom(s) généré(s) du fichier sélectionné, régénérer les noms + « Aperçu des noms générés… ».
 // Tags de langue : une case par règle (activer / désactiver sans ouvrir l'éditeur) + « Tags de langue… ».
 // Dans ces sous-menus, un choix ne ferme pas le menu (comme « Apparence ▸ »).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { LangTagWhen, MediaKind, ResolutionCase, TagSeparator, TitleCaseMode, YearFormat } from "../types";
+import type {
+  CodecFormat, LangTagWhen, MediaKind, ProviderCase, ResolutionCase, SeasonEpisodeFormat, TagId, TagSeparator,
+  TitleCaseMode, YearFormat,
+} from "../types";
+import { DEFAULT_TEMPLATES, TAG_LABELS } from "../naming";
 import { buildRadios, type RadioChoice, type RadioRow } from "./radioMenuModel";
 
 // ─── Format ▸ ────────────────────────────────────────────────────────────────
 
-export type FormatGroupId = "title" | "resolution" | "separator" | "year";
+export type FormatGroupId = "title" | "se" | "resolution" | "codec" | "provider" | "separator" | "year";
 
 export interface FormatInput {
   titleCase: TitleCaseMode;
+  seasonEpisodeFormat: SeasonEpisodeFormat;
   resolutionCase: ResolutionCase;
+  codecFormat: CodecFormat;
+  providerCase: ProviderCase;
   tagSeparator: TagSeparator;
   yearFormat: YearFormat;
 }
@@ -42,6 +50,24 @@ export const TITLE_CASE_CHOICES: readonly RadioChoice<TitleCaseMode>[] = [
   { id: "upper", label: "MAJUSCULES" },
   { id: "lower", label: "minuscules" },
   { id: "title", label: "Titre" },
+  { id: "title_small", label: "Titre (petits mots)" },
+];
+export const SE_FORMAT_CHOICES: readonly RadioChoice<SeasonEpisodeFormat>[] = [
+  { id: "S01E01", label: "S01E01" },
+  { id: "S1E01", label: "S1E01" },
+  { id: "S1 E01", label: "S1 E01" },
+  { id: "1x01", label: "1x01" },
+];
+export const CODEC_FORMAT_CHOICES: readonly RadioChoice<CodecFormat>[] = [
+  { id: "H265", label: "H265" },
+  { id: "H.265", label: "H.265" },
+  { id: "HEVC", label: "HEVC" },
+];
+export const PROVIDER_CASE_CHOICES: readonly RadioChoice<ProviderCase>[] = [
+  { id: "original", label: "Original" },
+  { id: "upper", label: "MAJUSCULES" },
+  { id: "lower", label: "minuscules" },
+  { id: "hidden", label: "Masquée" },
 ];
 export const RESOLUTION_CASE_CHOICES: readonly RadioChoice<ResolutionCase>[] = [
   { id: "upper", label: "1080P" },
@@ -51,23 +77,49 @@ export const TAG_SEPARATOR_CHOICES: readonly RadioChoice<TagSeparator>[] = [
   { id: " ", label: "Espace" },
   { id: ".", label: "Point" },
   { id: "_", label: "Underscore" },
+  { id: "-", label: "Tiret" },
 ];
 export const YEAR_FORMAT_CHOICES: readonly RadioChoice<YearFormat>[] = [
   { id: "parentheses", label: "(2024)" },
   { id: "plain", label: "2024" },
+  { id: "brackets", label: "[2024]" },
 ];
 
-export const FORMAT_MANAGE_LABEL = "Format, qualité et team…";
+export const FORMAT_MANAGE_LABEL = "Mise en forme…";
 
 export function buildFormatMenu(i: FormatInput): FormatMenuModel {
   return {
     groups: [
       { id: "title", heading: "Casse du titre", radios: buildRadios(TITLE_CASE_CHOICES, i.titleCase) },
+      { id: "se", heading: "Saison / épisode", radios: buildRadios(SE_FORMAT_CHOICES, i.seasonEpisodeFormat) },
       { id: "resolution", heading: "Casse de la résolution", radios: buildRadios(RESOLUTION_CASE_CHOICES, i.resolutionCase) },
+      // H.264 suit la même variante (H264 / H.264 / AVC) : voir `computeVideoCodecTag`.
+      { id: "codec", heading: "Codec vidéo", radios: buildRadios(CODEC_FORMAT_CHOICES, i.codecFormat) },
+      { id: "provider", heading: "Plateforme (NF, AMZN…)", radios: buildRadios(PROVIDER_CASE_CHOICES, i.providerCase) },
       { id: "separator", heading: "Séparateur de tags", radios: buildRadios(TAG_SEPARATOR_CHOICES, i.tagSeparator) },
       { id: "year", heading: "Année (films)", radios: buildRadios(YEAR_FORMAT_CHOICES, i.yearFormat) },
     ],
     manageLabel: FORMAT_MANAGE_LABEL,
+  };
+}
+
+// ─── Format › Tags affichés ▸ ────────────────────────────────────────────────
+
+export interface TagsMenuModel {
+  heading: string;
+  /** Une case par tag, dans l'ordre du nom. L'ID TMDB a son propre réglage (fenêtre) : il n'y figure pas. */
+  toggles: { id: TagId; label: string; checked: boolean }[];
+  /** Mode gabarit actif : les cases n'ont pas d'effet (le gabarit choisit lui-même ses variables). */
+  inactiveNote: string | null;
+}
+
+export const TAGS_MENU_HEADING = "Tags affichés";
+
+export function buildTagsMenu(order: readonly TagId[], disabled: ReadonlySet<TagId>, useTemplate: boolean): TagsMenuModel {
+  return {
+    heading: TAGS_MENU_HEADING,
+    toggles: order.filter((id) => id !== "tmdbid").map((id) => ({ id, label: TAG_LABELS[id], checked: !disabled.has(id) })),
+    inactiveNote: useTemplate ? "Sans effet : le modèle personnalisé est utilisé" : null,
   };
 }
 
@@ -76,12 +128,59 @@ export function buildFormatMenu(i: FormatInput): FormatMenuModel {
 export interface TemplateInput {
   useTemplate: boolean;
   templates: Readonly<Record<MediaKind, string>>;
+  /** Gabarits personnalisés mis de côté par le choix d'un modèle prêt (session), pour pouvoir y revenir. */
+  savedCustom?: Readonly<Record<MediaKind, string>> | null;
   /** Type de contenu du fichier sélectionné (un seul), `null` sinon : tous les gabarits sont alors listés. */
   activeKind: MediaKind | null;
 }
 
+/** Gabarits prêts à l'emploi (les trois types d'un coup). */
+export interface TemplatePreset {
+  id: string;
+  label: string;
+  templates: Readonly<Record<MediaKind, string>>;
+}
+
+export const TEMPLATE_PRESETS: readonly TemplatePreset[] = [
+  { id: "full", label: "Complet (par défaut)", templates: DEFAULT_TEMPLATES },
+  {
+    id: "compact", label: "Compact",
+    templates: {
+      movie: "{title} {year} {audio} {resolution} {codec} {team}",
+      series: "{title} {se} {audio} {resolution} {codec} {team}",
+      anime: "{title} {se} {audio} {resolution} {codec} {team}",
+    },
+  },
+  {
+    id: "plex", label: "Plex / Jellyfin",
+    templates: { movie: "{title} ({year})", series: "{title} {se}", anime: "{title} {se}" },
+  },
+];
+
+/** Identifiant de la ligne « Personnalisé » (gabarits qui ne correspondent à aucun modèle prêt). */
+export const CUSTOM_TEMPLATE_ID = "__custom__";
+
+const sameTemplates = (a: Readonly<Record<MediaKind, string>>, b: Readonly<Record<MediaKind, string>>) =>
+  TEMPLATE_KINDS.every((k) => a[k].trim() === b[k].trim());
+
+/** Modèle prêt correspondant aux gabarits actuels, ou `null` (personnalisé). */
+export function matchTemplatePreset(templates: Readonly<Record<MediaKind, string>>): TemplatePreset | null {
+  return TEMPLATE_PRESETS.find((p) => sameTemplates(p.templates, templates)) ?? null;
+}
+
+/** Texte copié par « Copier le gabarit » : celui du type actif, sinon les trois (« Film : … » par ligne). */
+export function templatesToClipboard(templates: Readonly<Record<MediaKind, string>>, activeKind: MediaKind | null): string {
+  return activeKind
+    ? templates[activeKind]
+    : TEMPLATE_KINDS.map((k) => `${TEMPLATE_KIND_LABELS[k]} : ${templates[k]}`).join("\n");
+}
+
 export interface TemplateMenuModel {
   toggle: { label: string; checked: boolean };
+  /** Modèles prêts (radios) ; la ligne « Personnalisé » n'apparaît que si les gabarits ne correspondent à aucun. */
+  presetsHeading: string;
+  presets: { id: string; label: string; checked: boolean }[];
+  copyLabel: string;
   /** En-tête (lecture seule) des lignes de gabarit. */
   heading: string;
   /** Gabarits en lecture seule (texte tronqué pour le menu). */
@@ -92,7 +191,9 @@ export interface TemplateMenuModel {
 }
 
 export const TEMPLATE_TOGGLE_LABEL = "Utiliser le modèle personnalisé";
-export const TEMPLATE_MANAGE_LABEL = "Modèle du nom…";
+export const TEMPLATE_PRESETS_HEADING = "Modèles prêts à l'emploi";
+export const TEMPLATE_COPY_LABEL = "Copier le gabarit";
+export const TEMPLATE_MANAGE_LABEL = "Structure du nom…";
 export const TEMPLATE_KIND_LABELS: Readonly<Record<MediaKind, string>> = { movie: "Film", series: "Série", anime: "Anime" };
 const TEMPLATE_KINDS: readonly MediaKind[] = ["movie", "series", "anime"];
 export const MENU_TEXT_MAX = 44;
@@ -106,8 +207,16 @@ export function ellipsize(text: string, max = MENU_TEXT_MAX): string {
 export function buildTemplateMenu(i: TemplateInput): TemplateMenuModel {
   const kinds = i.activeKind ? [i.activeKind] : TEMPLATE_KINDS;
   const base = i.activeKind ? `Gabarit ${TEMPLATE_KIND_LABELS[i.activeKind].toLowerCase()}` : "Gabarits";
+  const match = matchTemplatePreset(i.templates);
+  const showCustom = match === null || (i.savedCustom != null && matchTemplatePreset(i.savedCustom) === null);
   return {
     toggle: { label: TEMPLATE_TOGGLE_LABEL, checked: i.useTemplate },
+    presetsHeading: TEMPLATE_PRESETS_HEADING,
+    presets: [
+      ...TEMPLATE_PRESETS.map((p) => ({ id: p.id, label: p.label, checked: match?.id === p.id })),
+      ...(showCustom ? [{ id: CUSTOM_TEMPLATE_ID, label: "Personnalisé", checked: match === null }] : []),
+    ],
+    copyLabel: i.activeKind ? TEMPLATE_COPY_LABEL : "Copier les gabarits",
     heading: i.useTemplate ? base : `${base} (inactif)`,
     lines: kinds.map((kind) => ({
       kind,
@@ -186,7 +295,7 @@ export interface PreviewMenuModel {
   manageLabel: string;
 }
 
-export const PREVIEW_MANAGE_LABEL = "Aperçu des noms générés…";
+export const PREVIEW_MANAGE_LABEL = "Banc d'essai…";
 
 /** Texte placé dans le presse-papiers : un nom par ligne. */
 export const namesToClipboard = (names: readonly string[]): string => names.join("\n");
@@ -243,7 +352,7 @@ export function buildLangTagsMenu(rules: readonly LangTagRuleLite[]): LangTagsMe
       checked: r.enabled,
     })),
     emptyLine: rules.length === 0 ? "Aucune règle" : null,
-    manageLabel: "Tags de langue…",
+    manageLabel: "Langues…",
     value: rules.length === 0 ? "Aucune" : `${active}/${rules.length} active${active > 1 ? "s" : ""}`,
   };
 }

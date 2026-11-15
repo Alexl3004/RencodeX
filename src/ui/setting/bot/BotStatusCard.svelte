@@ -118,3 +118,23 @@
     {/if}
   </div>
 </div>
+
+<style>
+  /* Bande d'état en tête de la page Bot Discord (sous la barre de titre) : pas de carte, un filet sous la bande. */
+  .status-card {
+    display: flex; align-items: center; gap: var(--sp-5);
+    padding: var(--sp-4) var(--sp-6);
+    background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
+  }
+  .status-icon { flex-shrink: 0; display: flex; align-items: center; color: var(--status-color); }
+  .status-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-4); row-gap: var(--sp-1); }
+  .status-label { font-size: var(--fs-sm); font-weight: 600; color: var(--status-color); }
+  .status-name { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--color-text); }
+  .status-event { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .status-error-row { flex-basis: 100%; display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .status-error { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-danger); }
+  .stopped-badge { margin-left: var(--sp-4); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
+  .reconnect-count { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .uptime-badge { flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .bot-actions { flex-shrink: 0; display: flex; gap: var(--sp-3); }
+</style>

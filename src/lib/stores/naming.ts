@@ -3,6 +3,7 @@ import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./file
 import { resolveDetection } from "./files/resolveDetection";
 import { applyTmdbToCleaned, tmdbIdTag } from "./tmdbNaming";
 import { formatSize } from "../utils";
+import { CHANNELS } from "./encoding/trackTitles";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -384,6 +385,8 @@ export function buildTagValues(
     webSourceFormat = "WEB-DL",
     providerCase    = "upper",
     keepJapaneseVer = false,
+    bitDepthFormat  = "10bit",
+    audioCodecStyle = "codec",
     videoMode       = "encode",
     videoCodec      = "hevc",
     episodeFormat   = "EP1180",
@@ -397,6 +400,7 @@ export function buildTagValues(
       case "upper": return t.toUpperCase();
       case "lower": return t.toLowerCase();
       case "title": return t.replace(/\b\w/g, (c) => c.toUpperCase());
+      case "title_small": return smallWordsTitleCase(t);
       default:      return t;
     }
   };
@@ -430,15 +434,16 @@ export function buildTagValues(
     }
   };
 
-  const yearValue = cleaned.year
-    ? (yearFormat === "parentheses" ? `(${cleaned.year})` : cleaned.year)
-    : "";
+  const yearValue = !cleaned.year ? ""
+    : yearFormat === "parentheses" ? `(${cleaned.year})`
+    : yearFormat === "brackets" ? `[${cleaned.year}]`
+    : cleaned.year;
 
   const stripDuplicateYear = (t: string): string => {
     if (!cleaned.year) return t;
     const escapedYear = cleaned.year.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return t
-      .replace(new RegExp(`[\\s.,_-]*\\(?${escapedYear}\\)?\\s*$`), "")
+      .replace(new RegExp(`[\\s.,_-]*[([]?${escapedYear}[)\\]]?\\s*$`), "")
       .trim();
   };
 
@@ -460,13 +465,49 @@ export function buildTagValues(
     hdr: hdrOverride ?? cleaned.hdr ?? "",
     codec:      codecFormat,
     // Copie : profondeur inconnue ; H.264 NVENC : 8 bits → aucun tag « 10bit ».
-    bitdepth:   videoMode === "copy" || videoCodec === "h264" ? "" : "10bit",
-    audioCodec: audioTag,
+    bitdepth:   videoMode === "copy" || videoCodec === "h264" ? "" : bitDepthFormat,
+    audioCodec: formatAudioCodecTag(audioTag, audioCodecStyle),
     team:       team.trim(),
     japver:     keepJapaneseVer ? "(Japanese ver.)" : "",
   };
 
   return values;
+}
+
+// ─── Options de format (casse « petits mots », codecs Dolby, accents) ────────
+
+/** Petits mots laissés en minuscules par la casse « Titre (petits mots) » (français et anglais), hors premier mot. */
+const SMALL_WORDS = new Set([
+  "de", "du", "des", "la", "le", "les", "l", "d", "et", "ou", "à", "au", "aux", "en", "un", "une", "sur", "par", "pour",
+  "dans", "avec", "sans", "of", "the", "and", "or", "a", "an", "in", "on", "at", "to", "for", "by", "vs",
+]);
+
+/** « le seigneur DES anneaux » → « Le Seigneur des Anneaux » ; le premier mot garde toujours sa majuscule. */
+export function smallWordsTitleCase(t: string): string {
+  let first = true;
+  return t.replace(/[\p{L}\p{N}]+/gu, (w) => {
+    const lower = w.toLowerCase();
+    const keepSmall = !first && SMALL_WORDS.has(lower);
+    first = false;
+    return keepSmall ? lower : w.charAt(0).toUpperCase() + w.slice(1);
+  });
+}
+
+const DOLBY_NAMES: Readonly<Record<string, string>> = { AC3: "DD", EAC3: "DDP" };
+const CODEC_NAMES: Readonly<Record<string, string>> = { DD: "AC3", DDP: "EAC3" };
+
+/** « AC3-EAC3 » en style Dolby → « DD-DDP » (et l'inverse en style codec) ; les autres codecs sont inchangés. */
+export function formatAudioCodecTag(tag: string, style: "codec" | "dolby"): string {
+  const map = style === "dolby" ? DOLBY_NAMES : CODEC_NAMES;
+  return tag.split("-").map((c) => map[c.toUpperCase()] ?? c).join("-");
+}
+
+/** Retire les accents (« Pokémon » → « Pokemon ») et les ligatures (« œ » → « oe »). */
+export function stripAccents(s: string): string {
+  return s
+    .replace(/œ/g, "oe").replace(/Œ/g, "OE").replace(/æ/g, "ae").replace(/Æ/g, "AE").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC");
 }
 
 export function buildOutputName(
@@ -489,7 +530,7 @@ export function buildOutputName(
 
   const sep = tagSeparator;
   const escapedSep = sep.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return tagOrder
+  const out = tagOrder
     .filter((id) => !disabledTags.has(id) && (id !== "tmdbid" || tmdbIdInName))
     .map((id) => values[id])
     .filter(Boolean)
@@ -497,24 +538,81 @@ export function buildOutputName(
     .join(sep)
     .replace(new RegExp(`${escapedSep}{2,}`, "g"), sep)
     .trim();
+  return options.stripAccents ? stripAccents(out) : out;
 }
 
 // ─── Template libre ───────────────────────────────────────────────────────────
 
-const VAR_RE = /\{(\w+)\}/g;
-const KNOWN_VARS = new Set<string>(DEFAULT_TAG_ORDER);
+/** Variable avec modificateur facultatif : `{title}`, `{title:upper}`, `{edition:[]}`. */
+const VAR_RE = /\{(\w+)(?::([^{}]*))?\}/g;
 
-/** Liste des variables disponibles dans un template (`{title}`, `{year}`…). */
-export const TEMPLATE_VARIABLES: { id: TagId; token: string; label: string }[] =
-  DEFAULT_TAG_ORDER.map((id) => ({ id, token: `{${id}}`, label: TAG_LABELS[id] }));
+/** Variables propres au gabarit (pas de tag équivalent dans le mode « tags »). */
+export type TemplateExtraId = "channels" | "container" | "kind";
+export type TemplateExtras = Partial<Record<TemplateExtraId, string>>;
+export const TEMPLATE_EXTRA_VARIABLES: readonly { id: TemplateExtraId; token: string; label: string }[] = [
+  { id: "channels",  token: "{channels}",  label: "Canaux audio (5.1, 2.0…)" },
+  { id: "container", token: "{container}", label: "Conteneur (MKV, MP4)" },
+  { id: "kind",      token: "{kind}",      label: "Type (Film, Série, Anime)" },
+];
 
-/** Variables utilisées dans le template qui n'existent pas (fautes de frappe). */
+const KNOWN_VARS = new Set<string>([...DEFAULT_TAG_ORDER, ...TEMPLATE_EXTRA_VARIABLES.map((v) => v.id)]);
+
+/**
+ * Modificateurs d'une variable : casse (`upper`, `lower`, `title`) ou habillage (`()`, `[]`) ajouté seulement
+ * si la valeur n'est pas vide. Sur `{year}`, l'habillage s'applique à l'année brute : `{year:[]}` → « [2010] ».
+ */
+export const TEMPLATE_MODIFIERS: readonly { id: string; label: string }[] = [
+  { id: "upper", label: "MAJUSCULES" },
+  { id: "lower", label: "minuscules" },
+  { id: "title", label: "Majuscule à chaque mot" },
+  { id: "()",    label: "Entre parenthèses si non vide" },
+  { id: "[]",    label: "Entre crochets si non vide" },
+];
+const KNOWN_MODIFIERS = new Set(TEMPLATE_MODIFIERS.map((m) => m.id));
+
+/** Liste des variables disponibles dans un template (`{title}`, `{year}`…, puis celles propres au gabarit). */
+export const TEMPLATE_VARIABLES: { id: TagId | TemplateExtraId; token: string; label: string }[] = [
+  ...DEFAULT_TAG_ORDER.map((id) => ({ id, token: `{${id}}`, label: TAG_LABELS[id] })),
+  ...TEMPLATE_EXTRA_VARIABLES,
+];
+
+/**
+ * Variables (ou modificateurs) inconnus du template : `titel` pour `{titel}`, `title:gras` pour `{title:gras}`.
+ * Ils restent visibles tels quels dans le nom, pour que l'erreur se voie.
+ */
 export function findUnknownVariables(template: string): string[] {
   const unknown = new Set<string>();
   for (const m of template.matchAll(VAR_RE)) {
     if (!KNOWN_VARS.has(m[1])) unknown.add(m[1]);
+    else if (m[2] !== undefined && !KNOWN_MODIFIERS.has(m[2])) unknown.add(`${m[1]}:${m[2]}`);
   }
   return [...unknown];
+}
+
+/** Valeur d'une variable après modificateur ; `null` = modificateur inconnu (le jeton reste affiché). */
+function applyTemplateModifier(value: string, mod: string | undefined, raw: string): string | null {
+  switch (mod) {
+    case undefined: return value;
+    case "upper":   return value.toUpperCase();
+    case "lower":   return value.toLowerCase();
+    case "title":   return value.replace(/(^|[\s.\-_])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
+    case "()":      return raw ? `(${raw})` : "";
+    case "[]":      return raw ? `[${raw}]` : "";
+    default:        return null;
+  }
+}
+
+/** Valeurs propres au gabarit pour un fichier : canaux (piste audio la plus riche), conteneur, type. */
+export function templateExtrasOf(
+  file: Pick<AppFile, "streams" | "output_ext">,
+  kind: MediaKind,
+): TemplateExtras {
+  const maxChannels = Math.max(0, ...(file.streams ?? []).filter((s) => s.codec_type === "audio").map((s) => s.channels ?? 0));
+  return {
+    channels: CHANNELS[maxChannels] ?? "",
+    container: (file.output_ext ?? "").replace(/^\./, "").toUpperCase(),
+    kind: MEDIA_KIND_LABELS[kind],
+  };
 }
 
 /**
@@ -549,9 +647,13 @@ export function detectMediaKind(
  * - variable vide → remplacée par "" ; espaces doublons et délimiteurs vides
  *   (`()`, `[]`) nettoyés, séparateurs orphelins de fin retirés ;
  * - `({year})` écrit à la main force des parenthèses autour de l'année brute ;
- * - variable inconnue (`{titel}`) laissée telle quelle pour que l'erreur soit visible ;
- * - caractères interdits dans un nom de fichier retirés du texte du template ;
- * - `tagSeparator` s'applique aux espaces du template et des valeurs.
+ * - modificateurs : `{title:upper}`, `{title:lower}`, `{title:title}`, `{edition:[]}`, `{year:()}` ;
+ * - bloc optionnel `<…>` : tout son texte disparaît si toutes ses variables sont vides
+ *   (`<- {edition}>`), sinon il est gardé sans les chevrons ;
+ * - variable (ou modificateur) inconnue laissée telle quelle pour que l'erreur soit visible ;
+ * - caractères interdits dans un nom de fichier retirés du texte du template (hors variables) ;
+ * - `tagSeparator` s'applique aux espaces du template et des valeurs ;
+ * - `extras` : variables propres au gabarit (`{channels}`, `{container}`, `{kind}`).
  */
 export function buildOutputNameFromTemplate(
   template: string,
@@ -562,23 +664,42 @@ export function buildOutputNameFromTemplate(
   team: string = "",
   options: NamingOptions = {},
   hdrOverride?: string,
+  extras: TemplateExtras = {},
 ): string {
   const sep = options.tagSeparator ?? " ";
+  const rawYear = applyTmdbToCleaned(cleaned, options.tmdb).year ?? "";
   const values: Record<string, string> = {
     ...buildTagValues(cleaned, tag, seFormat, audioTag, team, options, hdrOverride),
-    __yearParen: applyTmdbToCleaned(cleaned, options.tmdb).year ? `(${applyTmdbToCleaned(cleaned, options.tmdb).year})` : "",
+    channels: extras.channels ?? "",
+    container: extras.container ?? "",
+    kind: extras.kind ?? "",
+    __yearParen: rawYear ? `(${rawYear})` : "",
+  };
+
+  const fillValue = (v: string) => (sep === " " ? v : v.replace(/\s+/g, sep));
+  /** Valeur finale d'un jeton `{key:mod}`, ou `null` s'il est inconnu (laissé tel quel). */
+  const resolve = (key: string, mod: string | undefined): string | null => {
+    if (!(key in values)) return null;
+    const v = applyTemplateModifier(values[key], mod, key === "year" ? rawYear : values[key]);
+    return v === null ? null : fillValue(v);
   };
 
   const tpl = template
-    .replace(/[<>:"/\\|?*]/g, "")
-    .replace(/\(\s*\{year\}\s*\)/g, "{__yearParen}");
-
-  const fillValue = (v: string) => (sep === " " ? v : v.replace(/\s+/g, sep));
+    .replace(/\(\s*\{year\}\s*\)/g, "{__yearParen}")
+    // Blocs optionnels : supprimés si toutes leurs variables sont vides (une variable inconnue compte comme remplie).
+    .replace(/<([^<>]*)>/g, (_, inner: string) => {
+      const vars = [...inner.matchAll(VAR_RE)];
+      if (vars.length === 0) return inner;
+      return vars.some((m) => resolve(m[1], m[2]) !== "") ? inner : "";
+    })
+    // Caractères interdits retirés du texte libre, jamais des variables (« : » y sépare le modificateur).
+    .replace(/(\{\w+(?::[^{}]*)?\})|[<>:"/\\|?*]/g, (_, token: string | undefined) => token ?? "");
 
   let out = tpl
-    .replace(/\{(\w+)\}/g, (whole, key: string) =>
-      key in values ? fillValue(values[key]) : whole,
-    )
+    .replace(VAR_RE, (whole, key: string, mod: string | undefined) => resolve(key, mod) ?? whole)
+    // Une variable vide en tête / fin de délimiteur ne laisse pas d'espace : « [ HDR10] » → « [HDR10] ».
+    .replace(/([([])\s+/g, "$1")
+    .replace(/\s+([)\]])/g, "$1")
     .replace(/\(\s*\)|\[\s*\]/g, "")
     .replace(/\s{2,}/g, " ")
     .replace(/^[\s._-]+|[\s._-]+$/g, "");
@@ -589,7 +710,7 @@ export function buildOutputNameFromTemplate(
       .replace(/ /g, sep)
       .replace(new RegExp(`${escapedSep}{2,}`, "g"), sep);
   }
-  return out.trim();
+  return options.stripAccents ? stripAccents(out.trim()) : out.trim();
 }
 
 /** Configuration template transmise à `applySeFormat`. */
@@ -613,11 +734,13 @@ export function applySeFormat(
       file.output_name,
       options.langTagMapping ?? DEFAULT_LANG_TAG_MAPPING,
     );
-    const AUDIO_CODECS = ["AAC", "AC3", "EAC3", "DTS", "FLAC", "OPUS", "MP3", "TrueHD"];
-    const audioTag =
+    // DD / DDP (style Dolby) sont relus comme AC3 / EAC3 : le style choisi est réappliqué ensuite.
+    const AUDIO_CODECS = ["AAC", "AC3", "EAC3", "DD", "DDP", "DTS", "FLAC", "OPUS", "MP3", "TrueHD"];
+    const found =
       AUDIO_CODECS.find((c) =>
         new RegExp(`\\b${c}\\b`, "i").test(file.output_name),
       ) ?? "AAC";
+    const audioTag = formatAudioCodecTag(found, "codec");
     if (templateConfig?.enabled) {
       const kind = file.content_kind_override ?? detectMediaKind(file.cleaned, isAnimeFile(file));
       return buildOutputNameFromTemplate(
@@ -629,6 +752,7 @@ export function applySeFormat(
         team,
         options,
         file.hdr_format,
+        templateExtrasOf(file, kind),
       );
     }
     return buildOutputName(

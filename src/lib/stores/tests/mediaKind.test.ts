@@ -7,28 +7,38 @@ const f = (audio_langs: string[], extra: Partial<KindInput> = {}): KindInput => 
 const se = (season_episode: string) => ({ season_episode });
 
 describe("scoreAnime — langue des pistes", () => {
-  it("japonais en première piste → animé", () => {
-    expect(isAnimeContent(f(["jpn", "fre"]))).toBe(true);
-  });
-  it("japonais pas en premier, avec anglais → pas animé", () => {
-    expect(isAnimeContent(f(["fre", "eng", "jpn"]))).toBe(false);
-    expect(isAnimeContent(f(["eng", "jpn"]))).toBe(false);
-  });
-  it("sans japonais → jamais animé sur la seule langue", () => {
-    expect(isAnimeContent(f(["fre", "eng"]))).toBe(false);
-    expect(isAnimeContent(f(["kor"]))).toBe(false);
+  it("scoreAnime — langue des pistes", () => {
+    // japonais en première piste → animé
+    {
+      expect(isAnimeContent(f(["jpn", "fre"]))).toBe(true);
+    }
+    // japonais pas en premier, avec anglais → pas animé
+    {
+      expect(isAnimeContent(f(["fre", "eng", "jpn"]))).toBe(false);
+      expect(isAnimeContent(f(["eng", "jpn"]))).toBe(false);
+    }
+    // sans japonais → jamais animé sur la seule langue
+    {
+      expect(isAnimeContent(f(["fre", "eng"]))).toBe(false);
+      expect(isAnimeContent(f(["kor"]))).toBe(false);
+    }
   });
 });
 
 describe("scoreAnime — numérotation des épisodes", () => {
-  it("épisode sans saison (E12) → animé, même sans piste japonaise", () => {
-    expect(isAnimeContent(f(["fre", "eng"], { cleaned: se("E12") }))).toBe(true);
-  });
-  it("S01E03 seul ne suffit pas", () => {
-    expect(isAnimeContent(f(["fre", "eng"], { cleaned: se("S01E03") }))).toBe(false);
-  });
-  it("« SPECIAL » seul n'est pas un indice (séries occidentales aussi)", () => {
-    expect(isAnimeContent(f(["eng"], { cleaned: se("SPECIAL 01") }))).toBe(false);
+  it("scoreAnime — numérotation des épisodes", () => {
+    // épisode sans saison (E12) → animé, même sans piste japonaise
+    {
+      expect(isAnimeContent(f(["fre", "eng"], { cleaned: se("E12") }))).toBe(true);
+    }
+    // S01E03 seul ne suffit pas
+    {
+      expect(isAnimeContent(f(["fre", "eng"], { cleaned: se("S01E03") }))).toBe(false);
+    }
+    // « SPECIAL » seul n'est pas un indice (séries occidentales aussi)
+    {
+      expect(isAnimeContent(f(["eng"], { cleaned: se("SPECIAL 01") }))).toBe(false);
+    }
   });
 });
 
@@ -51,13 +61,17 @@ describe("scoreAnime — durée", () => {
 
 
 describe("detectContentKind", () => {
-  it("série : saison/épisode sans indice animé", () => {
-    expect(detectContentKind(f(["fre", "eng"], { cleaned: se("S01E01") }))).toBe("series");
-  });
-  it("film : ni saison/épisode ni indice animé", () => {
-    expect(detectContentKind(f(["fre", "eng"]))).toBe("movie");
-    expect(detectContentKind(f(["fre", "eng"], { cleaned: se("") }))).toBe("movie");
-    expect(detectContentKind(f([]))).toBe("movie");
+  it("detectContentKind", () => {
+    // série : saison/épisode sans indice animé
+    {
+      expect(detectContentKind(f(["fre", "eng"], { cleaned: se("S01E01") }))).toBe("series");
+    }
+    // film : ni saison/épisode ni indice animé
+    {
+      expect(detectContentKind(f(["fre", "eng"]))).toBe("movie");
+      expect(detectContentKind(f(["fre", "eng"], { cleaned: se("") }))).toBe("movie");
+      expect(detectContentKind(f([]))).toBe("movie");
+    }
   });
 });
 

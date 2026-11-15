@@ -19,7 +19,7 @@
 -->
 <script lang="ts" generics="T">
   import { tick } from "svelte";
-  import { ChevronDown } from "@lucide/svelte";
+  import { Check, ChevronsUpDown } from "@lucide/svelte";
   import { createTypeahead, typeaheadIndex } from "#lib/menu/menuBehavior";
   import { moveIndex, edgeIndex, placeList, selectKeyAction, type SelectOption } from "#lib/ui/selectModel";
 
@@ -197,7 +197,7 @@
   onblur={() => close(false)}
 >
   <span class={["select-value", !selected && "select-value--empty"]}>{selected?.label ?? placeholder}</span>
-  <ChevronDown class="select-chevron" aria-hidden="true" />
+  <ChevronsUpDown class="select-chevron" aria-hidden="true" />
 </button>
 
 {#if open}
@@ -233,13 +233,16 @@
         onpointerup={(e) => { if (e.button !== 0 || o.disabled) return; active = i; close(true); }}
       >
         <span class="select-opt-label">{o.label}</span>
+        {#if o.hint}<span class="select-opt-hint">{o.hint}</span>{/if}
+        <span class="select-opt-check" aria-hidden="true">{#if i === selectedIndex}<Check class="ico-sm" />{/if}</span>
       </div>
     {/each}
   </div>
 {/if}
 
 <style>
-  /* Champ : même gabarit que .ctl-input (fond de champ, filet bas de contrôle ≥ 3:1), chevron à droite. */
+  /* Champ « plein et doux » : voile neutre (s'adapte à la couche et au thème), sans filet ; coins qui suivent le réglage
+     « Arrondi des coins » (--radius-md) ; icône ↕. La bordure reste réservée aux états (invalide, désactivé). */
   .select {
     display: inline-flex;
     align-items: center;
@@ -248,33 +251,35 @@
     min-width: 0;
     max-width: 100%;
     min-height: var(--ctl-h-md);
-    padding: 0 var(--sp-3) 0 var(--sp-4);
+    padding: 0 var(--sp-3) 0 var(--sp-5);
     font-family: inherit;
     font-size: var(--fs-sm);
     font-weight: 400;
     line-height: 1.2;
     text-align: left;
     color: var(--color-text);
-    background-color: var(--color-field);
-    border: 1px solid var(--color-border2);
-    border-bottom-color: var(--color-control-stroke);
-    border-radius: var(--r-ctl);
+    background-color: var(--hover-veil);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
     user-select: none;
     transition: background-color calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
-  /* Survol : voile alpha, la bordure ne bouge pas (même règle que les boutons). */
-  .select:hover:not(:disabled), .select--open { background-image: linear-gradient(var(--hover-veil), var(--hover-veil)); }
+  /* La classe `.select` de Skeleton (liseré `ring-inset` des <select> natifs) touche aussi ce champ : on l'annule, et
+     l'anneau de focus clavier commun (masqué par cette règle plus spécifique) est remis. */
+  .select { box-shadow: none; }
+  .select:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
+  /* Survol, liste ouverte : voile un cran plus dense. */
+  .select:hover:not(:disabled), .select--open { background-color: var(--pressed-veil); }
   .select[aria-invalid="true"] { border-color: var(--color-danger); }
-  .select:disabled { color: var(--color-subtext2); background-color: var(--color-layer-1); border-bottom-color: var(--color-border2); }
-  .select--sm { min-height: var(--ctl-h-sm); padding-left: var(--sp-3); padding-right: var(--sp-2); gap: var(--sp-2); }
+  .select:disabled { color: var(--color-subtext2); background-color: transparent; border-color: var(--color-border); }
+  .select--sm { min-height: var(--ctl-h-sm); padding-left: var(--sp-4); padding-right: var(--sp-2); gap: var(--sp-2); }
   .select--lg { min-height: var(--ctl-h-lg); }
   .select-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .select-value--empty { color: var(--color-subtext); }
-  .select :global(.select-chevron) { width: 16px; height: 16px; flex: none; color: var(--color-subtext); }
-  .select--sm :global(.select-chevron) { width: 14px; height: 14px; }
+  .select :global(.select-chevron) { width: 14px; height: 14px; flex: none; color: var(--color-subtext); }
   .select:disabled :global(.select-chevron) { color: var(--color-subtext2); }
 
-  /* Liste : surface de menu (couche 3, ombre flottante), au-dessus des modales. */
+  /* Liste : surface de menu (couche 3, ombre flottante), au-dessus des modales ; coins un cran plus ronds que le champ. */
   .select-list {
     position: fixed;
     z-index: var(--z-popup);
@@ -286,43 +291,34 @@
     padding: var(--sp-2);
     background: var(--color-layer-3);
     border: 1px solid var(--color-border2);
-    border-radius: var(--r-ctl);
+    border-radius: var(--radius-lg);
     box-shadow: var(--sh-menu-elev);
     font-family: var(--font-ui), sans-serif;
   }
   /* Mesure avant placement : hors écran, invisible, une image. */
   .select-list--placing { left: -9999px; top: 0; visibility: hidden; }
 
-  /* Option : entrée de menu Windows 11 ; l'option choisie porte une barre d'accent à gauche (repère de sélection, pas de couleur de fond). */
+  /* Option : libellé, détail atténué éventuel, puis la coche de l'option choisie (emplacement fixe : tout reste aligné). */
   .select-opt {
-    position: relative;
     display: flex;
     align-items: center;
+    gap: var(--sp-5);
     min-height: 28px;
-    padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-5);
+    padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
     font-size: var(--fs-sm);
     color: var(--color-text);
-    border-radius: var(--r-ctl);
+    border-radius: var(--radius-sm);
     white-space: nowrap;
   }
   .select-opt--active { background: var(--menu-item-hover); }
-  .select-opt--selected::before {
-    content: "";
-    position: absolute;
-    left: var(--sp-1);
-    top: 50%;
-    width: 3px;
-    height: var(--sp-6);
-    margin-top: calc(var(--sp-6) / -2);
-    border-radius: var(--radius-full);
-    background: var(--color-accent);
-  }
   .select-opt[aria-disabled="true"] { color: var(--color-subtext2); background: transparent; }
-  .select-opt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .select-opt-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .select-opt-hint { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .select-opt-check { flex: none; display: inline-flex; width: 16px; justify-content: center; color: var(--color-accent); }
 
   @media (forced-colors: active) {
     .select { border: 1px solid ButtonText; }
     .select-opt--active { outline: 1px solid Highlight; outline-offset: -1px; }
-    .select-opt--selected::before { background: Highlight; }
+    .select-opt-check { color: Highlight; }
   }
 </style>

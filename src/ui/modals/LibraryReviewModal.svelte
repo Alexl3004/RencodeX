@@ -144,8 +144,8 @@
   .intro { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .all { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); }
   .all-n { margin-left: auto; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  /* Liste groupée (couche 2) : filets entre les lignes ; l'état se lit à l'icône et au texte, pas à un fond teinté. */
-  .rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-2); overflow: hidden; }
+  /* Liste bord à bord de la fenêtre : filets entre les lignes ; l'état se lit à l'icône et au texte, pas à un fond teinté. */
+  .rows { list-style: none; padding: 0; margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); }
   .row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); line-height: 1.45; }
   .row + .row { border-top: 1px solid var(--row-line); }
   .row--off .name, .row--off .dest { color: var(--color-subtext2); }

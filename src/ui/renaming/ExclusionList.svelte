@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { Button, Field, Note, SettingGroup } from "#components/base";
+  import { Button, Field, Note, SettingGroup, SearchField } from "#components/base";
   import { listAnimate } from "#lib/actions/listAnimate";
   export type Segment = { text: string; removed?: boolean };
 
@@ -27,7 +27,8 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { appLog, appLogFail } from "#lib/stores/app/appLog";
-  import { Plus, X, Search, Check, ArrowRight } from "@lucide/svelte";
+  import { showUndo } from "#lib/stores/app/notice.svelte";
+  import { Plus, X, Check, ArrowRight } from "@lucide/svelte";
 
   let {
     config,
@@ -102,10 +103,20 @@
     busy = true;
     try {
       custom = await invoke<string[]>(config.removeCmd, { name });
+      showUndo(`${cap(config.singular)} « ${name} » supprimé`, () => void restore(name));
     } catch (e) {
       appLogFail(e, "Suppression impossible");
     } finally {
       busy = false;
+    }
+  }
+
+  /** Annulation d'une suppression : on rajoute le même élément. */
+  async function restore(name: string) {
+    try {
+      custom = await invoke<string[]>(config.addCmd, { name });
+    } catch (e) {
+      appLogFail(e, "Annulation impossible");
     }
   }
 
@@ -130,11 +141,13 @@
   }
 </script>
 
-<!-- Fragment de groupes : à poser dans un <SettingPage>.
-     « Ajouter » porte aussi l'explication (règle en description, exemple avant / après en ligne). -->
+<!-- Deux colonnes sur toute la hauteur : « Ajouter » (règle + exemple) et vos éléments à gauche, la liste intégrée à
+     droite (seule sa grille de puces défile si elle dépasse). -->
+<div class="el">
+<div class="el-col">
 <SettingGroup
   title="Ajouter un {config.singular}"
-  description="{config.rule} Insensible à la casse ; s'applique aux fichiers ajoutés ensuite (bouton « Appliquer aux fichiers chargés » en bas de la fenêtre)."
+  description="{config.rule} Insensible à la casse. Pour les fichiers déjà en liste : « Appliquer aux fichiers chargés », en haut de la page."
   padded
 >
   <div class="add">
@@ -171,6 +184,7 @@
 </SettingGroup>
 
 <SettingGroup
+  fill
   title="Vos {config.plural}"
   description={custom.length === 0 ? undefined : `${custom.length} ajouté${custom.length > 1 ? "s" : ""}`}
   padded
@@ -182,23 +196,26 @@
       {#each custom as c (c)}
         <li class="chip chip--custom font-mono">
           <span>{c}</span>
-          <button
-            type="button"
-            class="chip-remove"
+          <Button
+            variant="ghost"
+            class="btn-chip-x btn-del"
             onclick={() => remove(c)}
             disabled={busy}
             aria-label={`Supprimer ${c}`}
             title="Supprimer"
           >
             <X class="ico-sm" />
-          </button>
+          </Button>
         </li>
       {/each}
     </ul>
   {/if}
 </SettingGroup>
 
+</div>
+<div class="el-col">
 <SettingGroup
+  fill
   title="{cap(config.plural)} intégrés"
   description={toggleable
     ? `${activeCount}/${uniqueBuiltin.length} retirés du titre. Cliquez sur un élément pour le basculer.`
@@ -219,17 +236,7 @@
       </div>
     {/if}
 
-    <div class="search-wrap">
-      <Search class="ico-sm search-icon" />
-      <Field
-        mono
-        class="w-full"
-        data-search-field
-        bind:value={filter}
-        placeholder="Filtrer la liste…"
-        aria-label={`Filtrer les ${config.plural} intégrés`}
-      />
-    </div>
+    <SearchField mono hotkey bind:value={filter} placeholder="Filtrer la liste…" label={`Filtrer les ${config.plural} intégrés`} />
 
     <div class="builtin-box">
       {#if displayBuiltin.length === 0}
@@ -274,15 +281,20 @@
     {/if}
   </div>
 </SettingGroup>
+</div>
+</div>
 
 <style>
+  .el { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-7); }
+  .el-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); }
+  @container win (max-width: 1000px) { .el { grid-template-columns: minmax(0, 1fr); height: auto; } }
   code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* ── Exemple avant / après (dans « Ajouter ») ──────────────────────────── */
   .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
   .ex-label { font-size: var(--fs-xs); color: var(--color-subtext); }
   .ex {
-    padding: 2px var(--sp-4);
+    padding: var(--sp-1) var(--sp-4);
     border-radius: var(--r-ctl);
     background: var(--color-field);
     border: 1px solid var(--color-border2);
@@ -304,7 +316,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-3);
-    padding: 2px 10px;
+    padding: var(--sp-1) var(--sp-4);
     border-radius: var(--r-ctl);
     border: 1px solid var(--color-border2);
     background: var(--color-field);
@@ -312,20 +324,7 @@
     font-size: var(--fs-xs);
     user-select: text;
   }
-  .chip--custom { padding: 2px 4px 2px 10px; color: var(--color-text); background: var(--color-muted); }
-  .chip-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: var(--r-ctl);
-    border: none;
-    background: transparent;
-    color: var(--color-subtext);
-  }
-  .chip-remove:hover:not(:disabled) { color: var(--color-danger); background: var(--hover-veil); }
-  .chip-remove:disabled { opacity: 0.4; cursor: default; }
+  .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */
   .chip--toggle {color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }
@@ -339,20 +338,11 @@
   .legend-item { display: inline-flex; align-items: center; gap: var(--sp-4); }
 
   /* ── Liste intégrée ────────────────────────────────────────────────────── */
-  .builtin { display: flex; flex-direction: column; gap: var(--sp-5); }
-  .search-wrap { position: relative; }
-  .search-wrap :global(.ctl-input) { padding-left: 30px; }
-  :global(.search-icon) {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--color-subtext2);
-    pointer-events: none;
-  }
-  /* Plafond de la liste intégrée : 280 px par défaut ; --win-list-max (WindowBody dense) le réduit. */
+  .builtin { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
+  /* Liste intégrée : pleine hauteur (la section défile en place ; le filtre au-dessus réduit la liste). */
   .builtin-box {
-    max-height: var(--win-list-max, 280px);
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     padding: var(--sp-5);
     border-radius: var(--r-ctl);

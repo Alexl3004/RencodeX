@@ -64,3 +64,54 @@ export function batchEndSignal(end: BatchEnd, windowFocused: boolean): BatchEndS
   if (end.wasCancelled || windowFocused) return { flash: false, holdError: false };
   return { flash: true, holdError: end.failedCount > 0 };
 }
+
+// ─── Window title ─────────────────────────────────────────────────────────────
+// « 42 % · 12 min — RenCodeX » while a batch runs: the taskbar thumbnail and Alt+Tab show it even when the
+// window is minimised. Minute precision so the title (and the native call) changes at most once a minute
+// per percent step, not on every progress event.
+
+export const APP_TITLE = "RenCodeX";
+
+export interface TitleInput {
+  state: TaskbarState;
+  /** Encoding (true) or subtitle extraction (false) when the state is a running one. */
+  encoding: boolean;
+  /** Seconds left for the whole batch; ≤ 0 or non-finite = unknown. */
+  remainingSecs: number;
+  /** The pre-encode review is open (the batch is « running » but waits for confirmation). */
+  review?: boolean;
+}
+
+/** « 12 min », « 1 h 05 », « < 1 min » ; null when unknown. */
+export function shortRemaining(secs: number): string | null {
+  if (!Number.isFinite(secs) || secs <= 0) return null;
+  const min = Math.ceil(secs / 60);
+  if (secs < 60) return "< 1 min";
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
+export function windowTitle({ state, encoding, remainingSecs, review }: TitleInput): string {
+  if (review) return `Revue du lot — ${APP_TITLE}`;
+  const pct = state.progress !== undefined ? `${state.progress} %` : null;
+  const parts: string[] = [];
+  switch (state.status) {
+    case "normal": {
+      if (!encoding) parts.push("Extraction");
+      if (pct) parts.push(pct);
+      const left = encoding ? shortRemaining(remainingSecs) : null;
+      if (left) parts.push(left);
+      break;
+    }
+    case "paused":
+      parts.push("En pause");
+      if (pct) parts.push(pct);
+      break;
+    case "indeterminate":
+      parts.push(encoding ? "Démarrage…" : "Extraction…");
+      break;
+    default:
+      return APP_TITLE;
+  }
+  return `${parts.join(" · ")} — ${APP_TITLE}`;
+}

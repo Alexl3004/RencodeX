@@ -94,6 +94,8 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         quality_threshold: None,
         quality_threshold_mode: "off".to_string(),
         audio_check_enabled: false,
+        subtitle_style: None,
+        styled_subs: Default::default(),
     }
 }
 

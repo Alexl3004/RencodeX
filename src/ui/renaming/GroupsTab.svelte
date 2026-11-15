@@ -1,8 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Note, SettingGroup, SettingPage, SettingRow, TabView } from "#components/base";
+  import { Button, Note, SettingGroup, SettingPage, SettingSection } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
   import { onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
@@ -36,7 +35,7 @@
   // ── Configuration des trois listes ──────────────────────────────────────────
   // Une seule source de vérité pour les textes : le composant de liste est
   // identique pour les trois types, seuls le texte et les commandes changent.
-  // Les libellés d'onglet viennent de WINDOW_TABS ; « Sources » est rendu par SourceList.
+  // « Sources » est rendu par SourceList.
   // `note` n'est renseignée que si elle apporte plus que la règle et l'exemple
   // (tags / providers : le cas « mot entier » est déjà dit par la règle).
 
@@ -97,8 +96,6 @@
     },
   };
 
-  const TABS = WINDOW_TABS["renaming-exclusions"];
-
   // ── Chargement ──────────────────────────────────────────────────────────────
 
   async function load() {
@@ -152,59 +149,44 @@
   onMount(load);
 </script>
 
-<!-- Un panneau par type. Les panneaux restent montés (TabView) : le filtre de chaque liste survit au changement d'onglet. -->
-{#snippet tabGroups()}
-  <ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} />
-{/snippet}
-{#snippet tabTags()}
-  <ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} />
-{/snippet}
-{#snippet tabProviders()}
-  <ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} />
-{/snippet}
-{#snippet tabSources()}
-  <SourceList bind:data={sData} />
-{/snippet}
-
-<SettingPage
-  title="Exclusions"
-  description="Éléments retirés du titre quand un fichier est analysé. Un onglet par type : ajoutez ceux qui manquent."
->
-  {#if loading}
-    <SettingGroup title="Chargement" padded>
-      <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
-        {#each [72, 55, 84, 63, 48] as w}
-          <span class="skeleton" style="height: 28px; width: {w}%;" aria-hidden="true"></span>
-        {/each}
+<!-- Chargement ou erreur : page simple. Sinon page à navigation : une section par type (Groupes · Tags · Providers ·
+     Sources), chaque liste sur toute la hauteur ; les quatre restent montées (le filtre de chacune survit au changement).
+     L'action sur les fichiers déjà chargés est dans la barre de la page, visible quelle que soit la section. -->
+{#if loading || loadError}
+  <SettingPage title="Mots exclus" fit cols={1}>
+    {#if loading}
+      <SettingGroup title="Chargement" padded>
+        <div class="skeleton-rows" role="status" aria-label="Chargement de la liste">
+          {#each [72, 55, 84, 63, 48] as w}
+            <span class="skeleton" style="height: 28px; width: {w}%;" aria-hidden="true"></span>
+          {/each}
+        </div>
+      </SettingGroup>
+    {:else}
+      <Note tone="warn">
+        Impossible de charger la liste : {loadError}
+        <Button size="sm" onclick={load}>Réessayer</Button>
+      </Note>
+    {/if}
+  </SettingPage>
+{:else}
+  <SettingPage title="Mots exclus" nav="tabs">
+    {#snippet toolbar()}
+      <div class="ex-apply">
+        <span class="ex-apply-txt">S'appliquent aux fichiers ajoutés ensuite. Les noms modifiés à la main sont conservés.</span>
+        {#if applyResult}<span class="ex-apply-res" role="status">{applyResult}</span>{/if}
+        <Button size="sm" variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>Appliquer aux fichiers chargés</Button>
       </div>
-    </SettingGroup>
-  {:else if loadError}
-    <Note tone="warn">
-      Impossible de charger la liste : {loadError}
-      <Button size="sm" onclick={load}>Réessayer</Button>
-    </Note>
-  {:else}
-    <TabView
-      label="Types d'exclusion"
-      tabs={[
-        { ...TABS[0], content: tabGroups },
-        { ...TABS[1], content: tabTags },
-        { ...TABS[2], content: tabProviders },
-        { ...TABS[3], content: tabSources },
-      ]}
-    />
-    <SettingGroup title="Fichiers déjà chargés">
-      <SettingRow
-        title="Appliquer aux fichiers chargés"
-        description="Les exclusions s'appliquent aux fichiers ajoutés ensuite. Relancez le nettoyage du nom des fichiers déjà en liste (les noms modifiés à la main sont conservés)."
-      >
-        <Button variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>
-          Appliquer aux fichiers chargés
-        </Button>
-        {#snippet below()}
-          {#if applyResult}<Note>{applyResult}</Note>{/if}
-        {/snippet}
-      </SettingRow>
-    </SettingGroup>
-  {/if}
-</SettingPage>
+    {/snippet}
+    <SettingSection title="Groupes" fill><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></SettingSection>
+    <SettingSection title="Tags" fill><ExclusionList config={CONFIGS.tags} builtin={tBuiltin} bind:custom={tCustom} bind:disabled={tDisabled} /></SettingSection>
+    <SettingSection title="Providers" fill><ExclusionList config={CONFIGS.providers} builtin={pBuiltin} bind:custom={pCustom} bind:disabled={pDisabled} /></SettingSection>
+    <SettingSection title="Sources" fill><SourceList bind:data={sData} /></SettingSection>
+  </SettingPage>
+{/if}
+
+<style>
+  .ex-apply { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); width: 100%; }
+  .ex-apply-txt { flex: 1 1 auto; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ex-apply-res { font-size: var(--fs-xs); color: var(--color-text); }
+</style>

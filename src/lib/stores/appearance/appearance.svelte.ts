@@ -291,7 +291,7 @@ function createAppearance() {
     get hiddenThemes() { return s.hiddenThemes; },
     /** Couleur d'état effective (personnalisée ou défaut du mode courant). */
     statusColor(k: keyof StatusColors): string {
-      return s.status[k] ?? DEFAULT_STATUS[theme.dark ? "dark" : "light"][k];
+      return s.status[k] ?? DEFAULT_STATUS[theme.lightActive ? "light" : "dark"][k];
     },
     setUiScale(v: number)   { update({ uiScale: v }); void applyZoom(s.uiScale); },
     setDensity(v: Density)  { update({ density: v }); },

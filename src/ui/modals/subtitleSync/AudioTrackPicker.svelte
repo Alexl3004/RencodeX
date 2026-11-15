@@ -5,9 +5,9 @@
 -->
 <script lang="ts">
   import { Segmented } from "#components/base";
-  import type { AudioInfo } from "#lib/subtitles/playbackModel";
+  import type { AudioInfo, PlaybackMode } from "#lib/subtitles/playbackModel";
 
-  let { tracks, value, mode, onchange }: { tracks: readonly AudioInfo[]; value: number; mode: "direct" | "proxy" | null; onchange: (index: number) => void } = $props();
+  let { tracks, value, mode, onchange }: { tracks: readonly AudioInfo[]; value: number; mode: PlaybackMode | null; onchange: (index: number) => void } = $props();
 
   const options = $derived(
     tracks.map((t) => ({

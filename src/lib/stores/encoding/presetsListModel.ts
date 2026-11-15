@@ -10,7 +10,7 @@
 
 import type { EncodePreset } from "../types";
 import { BUILTIN_PRESETS } from "../prefs/builtinPresets";
-import { comparePresets, type CompareRow } from "./presetCompare";
+import { audioSummary, comparePresets, type CompareRow } from "./presetCompare";
 
 export type ModsSort = "name" | "date";
 
@@ -110,4 +110,59 @@ export function resolveCompare(
 export function formatPresetDate(ms: number | null): string {
   if (ms === null) return "—";
   return new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// ── Bibliothèque de l'espace Préréglages (direction Studio) ─────────────────
+// Tous les presets (intégrés intacts compris), en deux groupes, filtrables ; un clic AFFICHE la fiche, « Utiliser »
+// active le preset (voir PresetsLibrary.svelte).
+
+export interface LibraryRow {
+  preset: EncodePreset;
+  origin: "custom" | "builtin";
+  /** Intégré dont la version effective diffère de l'usine. */
+  modified: boolean;
+  active: boolean;
+  isDefault: boolean;
+  /** Ligne de résumé : « H.265 · CRF 24 · Opus 192k » ou « Copie (remux) · … ». */
+  line: string;
+}
+
+/** Résumé court d'un preset pour la bibliothèque (mêmes libellés que la comparaison). */
+export function libraryLine(p: EncodePreset): string {
+  const audio = audioSummary(p.audioCodecRules, p.audioBitrate).replace(/^Audio /, "");
+  if (p.videoMode === "copy") return ["Copie (remux)", audio].filter(Boolean).join(" · ");
+  return [p.videoCodec === "h264" ? "H.264" : "H.265", `CRF ${p.crf}`, audio].filter(Boolean).join(" · ");
+}
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+
+export interface LibraryInput {
+  presets: readonly EncodePreset[];
+  activeId: string | null;
+  defaultId: string;
+  /** Filtre texte (nom ou description, casse et accents ignorés). */
+  filter?: string;
+}
+
+/** Groupes de la bibliothèque, triés par nom : « Mes préréglages » (personnels) puis « Intégrés ». */
+export function buildLibrary({ presets, activeId, defaultId, filter = "" }: LibraryInput): { custom: LibraryRow[]; builtin: LibraryRow[] } {
+  const q = fold(filter.trim());
+  const rows: LibraryRow[] = presets
+    .filter((p) => !q || fold(`${p.label} ${p.description ?? ""}`).includes(q))
+    .map((p) => {
+      const builtin = FACTORY.has(p.id);
+      return {
+        preset: p,
+        origin: builtin ? "builtin" : "custom",
+        modified: builtin && isBuiltinModified(p),
+        active: activeId !== null && p.id === activeId,
+        isDefault: p.id === defaultId,
+        line: libraryLine(p),
+      };
+    });
+  const byLabel = (a: LibraryRow, b: LibraryRow) => a.preset.label.localeCompare(b.preset.label, "fr", { sensitivity: "base", numeric: true });
+  return {
+    custom: rows.filter((r) => r.origin === "custom").sort(byLabel),
+    builtin: rows.filter((r) => r.origin === "builtin").sort(byLabel),
+  };
 }

@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import MenuBar from "./MenuBar.svelte";
   import UpdateBadge from "./UpdateBadge.svelte";
-  import { ListX, Command } from "@lucide/svelte";
+  import { ListX, Search } from "@lucide/svelte";
   import { Button } from "#components/base";
 
   // ── Vider la session (icône « liste barrée » : un ⟳ se lirait comme « mettre à jour ») ───────────────────────────────────────────────────────────────
@@ -46,6 +46,11 @@
 
   onMount(() => { void about.init(); });
 
+  const paletteKey = $derived(shortcutLabel("command-palette"));
+  function openPalette() {
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }));
+  }
+
   // Fenêtre inactive (focus passé à une autre app) : `data-window-inactive` sur <html> atténue la barre de titre,
   // comme une fenêtre Windows native (styles dans app.css). Sans effet hors Tauri.
   onMount(() => {
@@ -66,8 +71,8 @@
 <div class="topbar-root">
   <!-- ── Rangée 1 : identité + status + utilitaires ──────────────────────── -->
   <header class="row-top" data-tauri-drag-region>
-    <!-- Logo -->
-    <div class="logo-zone" data-tauri-drag-region>
+    <!-- Logo (version dans l'infobulle). L'endroit où l'on est se lit dans le rail et l'espace, pas ici. -->
+    <div class="logo-zone" data-tauri-drag-region title={about.version ? `RenCodeX v${about.version}` : "RenCodeX"}>
       <!-- Icône réelle de l'app (frames 16/24/32 px extraites de src-tauri/icons/icon.ico) : nette à 100 / 150 / 200 % -->
       <img
         class="logo-icon"
@@ -80,22 +85,22 @@
         draggable="false"
       />
       <span class="logo-name" data-tauri-drag-region>RenCodeX</span>
-      {#if about.version}<span class="logo-version" title="Version installée" data-tauri-drag-region>v{about.version}</span>{/if}
     </div>
-
-    <!-- Menus : chaque entrée ouvre une fenêtre d'outil au-dessus de l'Accueil -->
+    <!-- Menus : chaque entrée ouvre une fenêtre d'outil (remplacés par les espaces de travail au lot suivant). -->
     <MenuBar />
-
-    <!-- Zone de déplacement de la fenêtre. L'état du lot (en cours, pause, terminé, erreurs) et le bouton
-         Logs sont dans la barre d'état du bas (ProgressStrip) ; son annonce lecteur d'écran y est aussi. -->
-    <div class="status-zone" data-tauri-drag-region></div>
-
+    <!-- Zone de déplacement de la fenêtre, avec au centre l'entrée de la palette de commandes (Studio : la recherche
+         est l'entrée principale). L'état du lot et Logs sont dans la barre de rendu du bas. -->
+    <div class="status-zone" data-tauri-drag-region>
+      <Button variant="ghost" class="cmd-field" data-palette-anchor onclick={openPalette} title={withShortcut("Palette de commandes", "command-palette")} aria-label="Rechercher une commande, un réglage ou une section">
+        <Search class="ico" aria-hidden="true" />
+        <span class="cmd-text">Rechercher une commande, un réglage, une section…</span>
+        {#if paletteKey}<kbd class="cmd-kbd">{paletteKey}</kbd>{/if}
+      </Button>
+    </div>
     <!-- Mise à jour : visible seulement quand une nouvelle version est disponible -->
     <UpdateBadge />
-
     <!-- Utilitaires -->
     <div class="utils-zone">
-      <div class="v-sep" aria-hidden="true"></div>
       <Button
         variant="ghost"
         class="util-btn"
@@ -105,15 +110,6 @@
         aria-label="Vider la session"
       >
         <ListX class="ico" aria-hidden="true" />
-      </Button>
-      <Button
-        variant="ghost"
-        class="util-btn"
-        onclick={() => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }))}
-        title={withShortcut("Palette de commandes", "command-palette")}
-        aria-label="Palette de commandes"
-      >
-        <Command class="ico" aria-hidden="true" />
       </Button>
     </div>
     <WindowControls />
@@ -159,12 +155,7 @@
     color: var(--color-text);
     line-height: 1;
   }
-  .logo-version {
-    font-size: var(--fs-2xs);
-    font-variant-numeric: tabular-nums;
-    color: var(--color-subtext2);
-    line-height: 1;
-  }
+
   /* Zone de déplacement */
   .status-zone {
     flex: 1;
@@ -172,20 +163,33 @@
     min-width: 24px; /* reste toujours une zone de déplacement */
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: center;
+  }
+  /* Entrée de la palette : a l'allure d'un champ (fond de couche, filet), c'est un bouton qui ouvre la palette existante. */
+  .status-zone :global(.btn.cmd-field) {
+    width: min(440px, 100%);
+    min-height: 0;
+    height: 28px;
+    justify-content: flex-start;
+    gap: var(--sp-4);
+    padding: 0 var(--sp-3) 0 var(--sp-4);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-layer-2);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    color: var(--color-subtext);
+  }
+  .status-zone :global(.btn.cmd-field:hover) { color: var(--color-text); }
+  .cmd-text { flex: 1 1 0; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmd-kbd {
+    flex: none; padding: 0 var(--sp-2); border-radius: 3px; border: 1px solid var(--color-border2);
+    background: var(--color-layer-1); font-family: inherit; font-size: var(--fs-2xs); line-height: 16px; color: var(--color-subtext);
   }
   /* Utilitaires */
   .utils-zone {
     display: flex;
     align-items: center;
     gap: 2px;
-    flex-shrink: 0;
-  }
-  .v-sep {
-    width: 1px;
-    height: 14px;
-    background: var(--color-border);
-    margin: 0 4px;
     flex-shrink: 0;
   }
   .utils-zone { margin-right: 6px; }

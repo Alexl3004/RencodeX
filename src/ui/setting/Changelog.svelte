@@ -1,275 +1,136 @@
 <!--
-  Changelog.svelte — Aide › Journal des modifications : notes de chaque version publiée.
-  Extrait tel quel de l'ancienne page « À propos » (qui affichait version, mises à jour ET journal) : une fenêtre = une
-  section, `help-about` n'affiche plus le journal et `help-changelog` ne montre que lui. Même contenu, mêmes styles.
+  Changelog.svelte — Aide › Journal des modifications : une version à la fois. Barre du haut : version précédente /
+  suivante, liste déroulante de toutes les versions (avec « installée »), date. Dessous, les notes, seules à défiler.
+  À l'ouverture, la version installée est choisie (sinon la plus récente). Clavier : celui de la liste déroulante.
   Les notes viennent du réseau : toujours nettoyées par DOMPurify avant affichage.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { RefreshCw, AlertTriangle, ChevronDown } from "@lucide/svelte";
+  import { RefreshCw, AlertTriangle, ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { Button, Select } from "#components/base";
   import { about } from "#lib/stores/app/about.svelte";
-  import { changelog, type ReleaseNotes } from "#lib/stores/app/changelog.svelte";
+  import { changelog } from "#lib/stores/app/changelog.svelte";
   import { marked } from "marked";
   import DOMPurify from "dompurify";
 
   onMount(async () => {
-    await about.init(); // version installée (badge « installée »)
+    await about.init(); // version installée (mention « installée », sélection initiale)
     changelog.loadAll();
   });
 
   // update.date n'est pas toujours de l'ISO strict : on n'affiche que si parsable.
-  function formatPublished(raw: string | null): string | null {
+  function formatPublished(raw: string | null, month: "long" | "short" = "long"): string | null {
     if (!raw) return null;
     const d = new Date(raw);
     if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString("fr-FR", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+    return d.toLocaleDateString("fr-FR", { day: "numeric", month, year: "numeric" });
   }
 
-  /** Dernières versions : toujours visibles (accordéon par version). Les autres sont dans « Versions précédentes ». */
-  const RECENT_COUNT = 3;
-  let recent = $derived(changelog.releases.slice(0, RECENT_COUNT));
-  let older = $derived(changelog.releases.slice(RECENT_COUNT));
+  // Version choisie (état local d'affichage). Tant que rien n'est choisi : l'installée, sinon la plus récente.
+  let picked = $state<string | null>(null);
+  const releases = $derived(changelog.releases);
+  const selected = $derived(
+    releases.find((r) => r.version === picked) ??
+      releases.find((r) => r.version === about.version) ??
+      releases[0] ??
+      null,
+  );
+  const selectedIndex = $derived(selected ? releases.indexOf(selected) : -1);
 
   // Les notes viennent du réseau : toujours nettoyées par DOMPurify avant affichage.
-  const renderNotes = (md: string) =>
-    DOMPurify.sanitize(marked.parse(md, { async: false }) as string);
+  const renderNotes = (md: string) => DOMPurify.sanitize(marked.parse(md, { async: false }) as string);
+
+  let notesEl = $state<HTMLDivElement | null>(null);
+
+  // Liste déroulante : une option par version, la plus récente en haut (ordre de `releases`).
+  const versionOptions = $derived(
+    releases.map((r) => ({ value: r.version, label: `v${r.version}${r.version === about.version ? " · installée" : ""}` })),
+  );
+
+  function pick(i: number) {
+    const r = releases[Math.max(0, Math.min(releases.length - 1, i))];
+    if (!r) return;
+    picked = r.version;
+    if (notesEl) notesEl.scrollTop = 0;
+  }
 </script>
 
-{#snippet release(r: ReleaseNotes, open: boolean)}
-  {@const date = formatPublished(r.published_at)}
-  <details class="release" {open}>
-    <summary>
-      <span class="rel-ver">v{r.version}</span>
-      {#if r.version === about.version}<span class="rel-current">installée</span>{/if}
-      {#if date}<span class="rel-date">{date}</span>{/if}
-      <ChevronDown class="ico-sm chev" aria-hidden="true" />
-    </summary>
-    <!-- Contenu nettoyé par DOMPurify -->
-    <div class="rel-body">{@html renderNotes(r.body)}</div>
-  </details>
-{/snippet}
-
-<section class="content-section" data-anchor-root>
-  <!-- ── Journal des modifications ─────────────────────────────────────────── -->
-  <div class="card">
-    <div class="card-head">
-      <span class="section-label">Journal des modifications</span>
+<section class="cl" aria-label="Journal des modifications">
+  {#if changelog.listLoading}
+    <p class="state"><RefreshCw class="ico-sm spin" aria-hidden="true" /> Chargement…</p>
+  {:else if changelog.listError}
+    <div class="state state--error">
+      <p><AlertTriangle class="ico-sm shrink-0" aria-hidden="true" /> {changelog.listError}</p>
+      <Button size="sm" variant="secondary" onclick={() => changelog.loadAll(true)}>
+        <RefreshCw class="ico-sm" aria-hidden="true" /> Réessayer
+      </Button>
+    </div>
+  {:else if releases.length === 0}
+    <p class="state">Aucune note de version publiée.</p>
+  {:else}
+    <!-- Barre : ‹ version plus récente, liste de toutes les versions, › version plus ancienne, rang. -->
+    <div class="cl-bar">
+      <Button variant="ghost" size="sm" class="cl-step" aria-label="Version plus récente" title="Version plus récente"
+        disabled={selectedIndex <= 0} onclick={() => pick(selectedIndex - 1)}>
+        <ChevronLeft class="ico" aria-hidden="true" />
+      </Button>
+      <Select size="sm" class="cl-select" options={versionOptions} value={selected?.version ?? ""}
+        onchange={(v) => pick(releases.findIndex((r) => r.version === v))} aria-label="Version affichée" />
+      <Button variant="ghost" size="sm" class="cl-step" aria-label="Version plus ancienne" title="Version plus ancienne"
+        disabled={selectedIndex < 0 || selectedIndex >= releases.length - 1} onclick={() => pick(selectedIndex + 1)}>
+        <ChevronRight class="ico" aria-hidden="true" />
+      </Button>
+      <span class="cl-count">{selectedIndex + 1} / {releases.length}</span>
     </div>
 
-    {#if changelog.listLoading}
-      <span class="status--muted history-state">
-        <RefreshCw class="ico-sm spin" aria-hidden="true" />
-        Chargement…
-      </span>
-    {:else if changelog.listError}
-      <span class="status--error history-state">
-        <AlertTriangle class="ico-sm shrink-0" aria-hidden="true" />
-        {changelog.listError}
-      </span>
-      <div class="actions">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          onclick={() => changelog.loadAll(true)}
-        >
-          <RefreshCw class="ico-sm" aria-hidden="true" />
-          Réessayer
-        </button>
-      </div>
-    {:else if changelog.releases.length === 0}
-      <span class="status--muted history-state"
-        >Aucune note de version publiée.</span
-      >
-    {:else}
-      <div class="releases">
-        {#each recent as r (r.version)}
-          {@render release(r, r.version === about.version)}
-        {/each}
-        {#if older.length > 0}
-          <!-- Versions plus anciennes : repliées (un accordéon de 20 versions fait défiler toute la fenêtre). Ouvert d'office si la version installée s'y trouve. -->
-          <details class="older" open={older.some((r) => r.version === about.version)}>
-            <summary>
-              <span class="older-label">Versions précédentes</span>
-              <span class="older-count">{older.length}</span>
-              <ChevronDown class="ico-sm chev" aria-hidden="true" />
-            </summary>
-            <div class="releases older-list">
-              {#each older as r (r.version)}
-                {@render release(r, r.version === about.version)}
-              {/each}
-            </div>
-          </details>
-        {/if}
-      </div>
-    {/if}
-  </div>
+    <div class="pane pane--notes" bind:this={notesEl}>
+      {#if selected}
+        {@const date = formatPublished(selected.published_at)}
+        <header class="notes-head">
+          <h2 class="notes-title">Version {selected.version}</h2>
+          <span class="notes-meta">{[selected.version === about.version ? "Installée" : null, date].filter(Boolean).join(" · ")}</span>
+        </header>
+        <!-- Contenu nettoyé par DOMPurify -->
+        <div class="notes-body">{@html renderNotes(selected.body)}</div>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
-  .content-section {
-    padding: var(--win-pad-page, 28px 32px);
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 16px 18px;
-    background: var(--color-layer-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-  .card-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .status--error {
-    color: var(--color-danger);
-    align-items: flex-start;
-  }
-  .status--muted {
-    color: var(--color-subtext);
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
+  /* Une version à la fois : barre fixe en haut, notes dessous (seules à défiler). */
+  .cl { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 
+  .state { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-6) var(--sp-7); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .state--error { flex-direction: column; align-items: flex-start; gap: var(--sp-4); }
+  .state--error p { display: flex; align-items: flex-start; gap: var(--sp-3); margin: 0; color: var(--color-danger); }
 
-  .history-state {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--fs-sm);
-    line-height: 1.5;
+  .cl-bar {
+    flex: none; display: flex; align-items: center; gap: var(--sp-2);
+    min-height: var(--head-h); padding: var(--sp-2) var(--sp-6);
+    border-bottom: 1px solid var(--color-border);
   }
-  .history-state.status--error {
-    color: var(--color-danger);
-  }
+  .cl-bar :global(.btn.cl-step) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .cl-bar :global(.btn.cl-step:hover:not(:disabled)) { color: var(--color-text); }
+  .cl-bar :global(.cl-select) { width: 14rem; }
+  .cl-count { margin-left: var(--sp-4); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext2); }
 
-  .releases {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .release {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-  .release summary {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    padding: 8px 12px;
-    text-align: left;
-    list-style: none;
-    user-select: none;
-  }
-  .release summary::-webkit-details-marker {
-    display: none;
-  }
-  .release summary:hover {
-    background: var(--color-layer-2);
-  }
-  .release summary :global(.chev) {
-    color: var(--color-subtext);
-    transition: transform calc(0.12s * var(--motion-scale, 1)) ease;
-    flex-shrink: 0;
-  }
-  .release[open] summary :global(.chev) {
-    transform: rotate(180deg);
-  }
-  .rel-ver {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--color-text);
-  }
-  .rel-current {
-    font-size: var(--fs-xs);
-    padding: 1px 7px;
-    border-radius: var(--r-ctl);
-    color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-  .rel-date {
-    margin-left: auto;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
+  /* Notes : titre de la version, méta atténuée, puis le texte sur une mesure lisible. */
+  .pane--notes { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-6) var(--sp-7) var(--sp-7); }
+  .notes-head { display: flex; align-items: baseline; gap: var(--sp-4); padding-bottom: var(--sp-5); margin-bottom: var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .notes-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .notes-meta { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  /* « Versions précédentes » : même gabarit qu'une version, en plus discret. */
-  .older {
-    border: 1px dashed var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-  .older > summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    list-style: none;
-    user-select: none;
-    color: var(--color-subtext);
-    font-size: var(--fs-sm);
-  }
-  .older > summary::-webkit-details-marker { display: none; }
-  .older > summary:hover { color: var(--color-text); background: var(--color-layer-2); }
-  .older > summary :global(.chev) { margin-left: auto; transition: transform calc(0.12s * var(--motion-scale, 1)) ease; }
-  .older[open] > summary :global(.chev) { transform: rotate(180deg); }
-  .older-count { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .older-list { padding: 0 8px 8px; }
+  .notes-body { max-width: 100ch; user-select: text; font-size: var(--fs-sm); line-height: 1.6; color: var(--color-text); }
+  .notes-body :global(p) { margin: var(--sp-3) 0; }
+  .notes-body :global(h1), .notes-body :global(h2), .notes-body :global(h3) { margin: var(--sp-6) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .notes-body :global(:first-child) { margin-top: 0; }
+  .notes-body :global(ul) { margin: var(--sp-2) 0; padding-left: var(--sp-6); list-style: disc; }
+  .notes-body :global(li + li) { margin-top: var(--sp-1); }
+  .notes-body :global(hr) { margin: var(--sp-5) 0; border: none; border-top: 1px solid var(--color-border); }
+  .notes-body :global(a) { color: var(--color-accent); text-decoration: underline; }
+  .notes-body :global(code) { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); }
 
-  .rel-body {
-    user-select: text;
-    padding: 4px 14px 12px;
-    font-size: var(--fs-sm);
-    line-height: 1.55;
-    color: var(--color-text);
-    border-top: 1px solid var(--color-border);
-  }
-  .rel-body :global(p) {
-    margin: 6px 0;
-  }
-  .rel-body :global(h1),
-  .rel-body :global(h2),
-  .rel-body :global(h3) {
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    margin: 10px 0 4px;
-  }
-  .rel-body :global(ul) {
-    margin: 4px 0;
-    padding-left: 18px;
-    list-style: disc;
-  }
-  .rel-body :global(a) {
-    color: var(--color-accent);
-    text-decoration: underline;
-  }
-  .rel-body :global(code) {
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-  }
-
-  :global(.spin) {
-    animation: spin 0.9s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  :global(.spin) { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>

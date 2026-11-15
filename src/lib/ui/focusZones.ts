@@ -15,6 +15,22 @@ export function nextZone(current: ZoneId | null, backwards: boolean): ZoneId {
   return ZONE_ORDER[cycleIndex(ZONE_ORDER.indexOf(current), backwards ? -1 : 1, ZONE_ORDER.length)];
 }
 
+/** Surfaces qui gardent le clavier pour elles quand elles sont ouvertes (menu, liste, fenêtre, palette, volet). */
+const KEY_OWNERS = '[aria-modal="true"], [role="menu"], [role="listbox"], [data-surface="palette"], [data-surface="flyout"][data-state="open"]';
+
+/**
+ * Vue centrale ouverte (calage, lecteur agrandi) : la touche est pour elle si le focus y est, ou s'il est resté
+ * ailleurs (liste masquée, inspecteur) hors champ de saisie — tant qu'aucun menu, liste, fenêtre ou palette n'est ouvert.
+ * `inside` dit si le focus est déjà dans la vue (les boutons de la vue gardent alors Espace / Entrée).
+ */
+export function viewKeyTarget(target: EventTarget | null, root: Element | null): { owns: boolean; inside: boolean } {
+  if (!root || (typeof document !== "undefined" && document.querySelector(KEY_OWNERS))) return { owns: false, inside: false };
+  const t = target as Element | null;
+  const inside = !!t && typeof t.nodeType === "number" && root.contains(t);
+  if (inside) return { owns: true, inside };
+  return { owns: !isEditableTarget(t), inside: false };
+}
+
 /** Champ où Échap appartient à l'éditeur (saisie, liste déroulante, contenu éditable). */
 export function isEditableTarget(t: EventTarget | null): boolean {
   const el = t as { tagName?: string; isContentEditable?: boolean } | null;

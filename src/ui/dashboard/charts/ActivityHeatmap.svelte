@@ -1,12 +1,17 @@
 <!-- ActivityHeatmap.svelte — calendrier d'activité (une case = un jour, teinte = Go économisés), semaines en colonnes, lundi en haut.
   Cases = vrais <button> HTML (et non des <rect> SVG) : l'infobulle perso (GlobalTooltip, via `title`) fonctionne, et le clavier aussi.
-  Clic / Entrée sur une case → `onselect(date)` ; reclic sur la case choisie → `onselect(null)`. Le détail du jour s'affiche juste en dessous
+  Clic / Entrée sur une case → `onselect(date)` ; reclic sur la case choisie → `onselect(null)`. Le détail du jour s'ouvre dans un volet flottant
   (DayDetailPanel, posé par StatsDashboard) ; le graphique cumulé en montre le repère. -->
 <script lang="ts">
   import type { Heatmap } from "#lib/stores/app/dashboardModel";
   import { formatSize } from "#lib/utils";
 
-  let { model, selected = null, onselect }: { model: Heatmap; selected?: string | null; onselect?: (date: string | null) => void } = $props();
+  let { model, selected = null, onselect }: {
+    model: Heatmap;
+    selected?: string | null;
+    /** Jour cliqué et position de sa case (le détail s'ouvre à côté) ; `null` = reclic sur le jour choisi. */
+    onselect?: (date: string | null, anchor: DOMRect | null) => void;
+  } = $props();
 
   const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
   const DAYS = [{ row: 0, label: "L" }, { row: 2, label: "M" }, { row: 4, label: "V" }];
@@ -15,10 +20,11 @@
   const fmtDate = (d: string) =>
     new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   const tip = (c: Heatmap["cells"][number]) =>
-    `${fmtDate(c.date)}\n${c.savedMb > 0 ? `${formatSize(c.savedMb)} économisés` : "Aucune activité"}`;
+    `${fmtDate(c.date)}\n${c.savedMb > 0 ? `${formatSize(c.savedMb)} économisés · cliquer pour le détail` : "Aucune activité"}`;
 </script>
 
 <div class="hm">
+  <div class="hm-cal">
   <div class="grid" role="group" aria-label="Calendrier d'activité : {model.activeDays} jours actifs sur {model.spanDays}" style:--weeks={model.weeks}>
     {#each model.months as m (m.col)}
       <span class="lbl lbl--month" style:grid-column={m.col + 2} style:grid-row="1">{MONTHS[m.month]}</span>
@@ -35,9 +41,16 @@
         title={tip(c)}
         aria-label="{fmtDate(c.date)} : {c.savedMb > 0 ? `${formatSize(c.savedMb)} économisés` : 'aucune activité'}"
         aria-pressed={selected === c.date}
-        onclick={() => onselect?.(selected === c.date ? null : c.date)}
+        onclick={(e) => onselect?.(selected === c.date ? null : c.date, selected === c.date ? null : e.currentTarget.getBoundingClientRect())}
       ></button>
     {/each}
+  </div>
+  <!-- Légende de la teinte : du jour sans activité au jour le plus économe. -->
+  <div class="hm-legend" aria-hidden="true">
+    <span>moins</span>
+    {#each [0, 1, 2, 3, 4] as l (l)}<span class={["sw", `cell--${l}`]}></span>{/each}
+    <span>plus</span>
+  </div>
   </div>
   <dl class="hm-stats">
     <div><dt>Jours actifs</dt><dd>{model.activeDays} / {model.spanDays}</dd></div>
@@ -62,19 +75,26 @@
   .lbl--month { overflow: visible; }
   .cell {
     padding: 0; border: 0; border-radius: 3px; cursor: default;
-    background: var(--color-layer-3);
+    background: var(--color-track);
     transition: box-shadow calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
   .cell:hover { box-shadow: var(--sh-cell-hover); }
   .cell:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
-  .cell--1 { background: color-mix(in srgb, var(--color-accent) 25%, var(--color-layer-2)); }
-  .cell--2 { background: color-mix(in srgb, var(--color-accent) 45%, var(--color-layer-2)); }
-  .cell--3 { background: color-mix(in srgb, var(--color-accent) 70%, var(--color-layer-2)); }
-  .cell--4 { background: var(--color-accent); }
+  .cell--1 { background: color-mix(in srgb, var(--color-accent-fill) 25%, var(--color-layer-2)); }
+  .cell--2 { background: color-mix(in srgb, var(--color-accent-fill) 45%, var(--color-layer-2)); }
+  .cell--3 { background: color-mix(in srgb, var(--color-accent-fill) 70%, var(--color-layer-2)); }
+  .cell--4 { background: var(--color-accent-fill); }
   /* Jour choisi : anneau net, plus fort que le survol. */
   .cell--sel, .cell--sel:hover { box-shadow: var(--sh-cell-sel); }
-  .hm-stats { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; min-width: 0; }
+  .hm-cal { flex-shrink: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .hm-legend { display: flex; align-items: center; gap: 3px; padding-left: 17px; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .hm-legend span:first-child { margin-right: var(--sp-2); }
+  .hm-legend span:last-child { margin-left: var(--sp-2); }
+  .sw { width: 10px; height: 10px; border-radius: 2px; }
+  .sw.cell--0 { background: var(--color-track); }
+  .hm-stats { display: flex; flex-direction: column; gap: var(--sp-5); margin: 0; min-width: 0; }
   dt { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  dd { margin: 0; font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }
+  dd { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .hm-sub { font-weight: 400; }
   .hm-sub { margin-left: 6px; font-size: var(--fs-2xs); color: var(--color-subtext2); }
 </style>

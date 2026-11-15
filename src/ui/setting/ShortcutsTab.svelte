@@ -1,6 +1,7 @@
-<!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. -->
+<!-- ShortcutsTab.svelte — édition des raccourcis. Lit/écrit directement le store. Page à navigation : une
+     catégorie par section ; le filtre réduit la liste et affiche toutes les catégories qui correspondent. -->
 <script lang="ts">
-  import { RotateCcw, Pencil, Check, X, Search } from "@lucide/svelte";
+  import { RotateCcw, Pencil, Check, X } from "@lucide/svelte";
   import {
     shortcutsStore,
     bindingLabel,
@@ -8,9 +9,7 @@
     type ShortcutId,
     type Binding,
   } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, Field, SettingGroup, SettingRow, TabView } from "#components/base";
-  import { SHORTCUTS_FILTER_TAB, WINDOW_TABS } from "#lib/ui/windowTabs";
-  import { shortcutTabOf } from "#lib/ui/shortcutsTabs";
+  import { Button, SettingGroup, SettingPage, SettingRow, SearchField } from "#components/base";
   import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -44,24 +43,12 @@
       .filter((g) => g.shortcuts.length > 0),
   );
 
-  /** Filtre actif : un seul onglet « Résultats filtrés » remplace les onglets (le panneau sélectionné d'avant est restauré à l'effacement). */
-  const filtering = $derived(terms.length > 0);
-  const groupsOf = (tab: string) => groups.filter((g) => shortcutTabOf(g.label) === tab);
-
   const total = $derived(shortcutsStore.shortcuts.length);
   const shown = $derived(groups.reduce((n, g) => n + g.shortcuts.length, 0));
 
   const conflictWith = $derived(
     pendingBind && editingId ? (shortcutsStore.conflict(pendingBind, editingId) ?? null) : null,
   );
-
-  function onFilterKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape" && filter) {
-      e.preventDefault();
-      e.stopPropagation();
-      filter = "";
-    }
-  }
 
   function startEdit(id: ShortcutId) {
     editingId = id;
@@ -78,7 +65,7 @@
   }
 </script>
 
-<!-- Un groupe de raccourcis = une SettingGroup ; chaque onglet montre les groupes qui lui sont attribués (shortcutsTabs.ts). -->
+<!-- Un groupe de raccourcis = une SettingGroup, dans l'ordre du store. -->
 {#snippet groupList(list: typeof groups)}
   {#each list as group (group.label)}
     <SettingGroup title={group.label}>
@@ -119,112 +106,44 @@
   {/each}
 {/snippet}
 
-{#snippet tabNav()}{@render groupList(groupsOf("nav"))}{/snippet}
-{#snippet tabFiles()}{@render groupList(groupsOf("files"))}{/snippet}
-{#snippet tabEncoding()}{@render groupList(groupsOf("encoding"))}{/snippet}
-{#snippet tabKeyboard()}{@render groupList(groupsOf("keyboard"))}{/snippet}
-{#snippet tabInspector()}{@render groupList(groupsOf("inspector"))}{/snippet}
-{#snippet tabResults()}
+
+<!-- Page à navigation : une catégorie à la fois ; le filtre cherche dans toutes les catégories (toutes visibles). -->
+<SettingPage title="Raccourcis" nav showAll={filter.trim() !== ""}>
+  {#snippet toolbar()}
+  <div class="search-block">
+    <SearchField class="search-wrap" hotkey bind:value={filter} placeholder="Filtrer par action, groupe ou touche…" label="Filtrer les raccourcis" />
+    <span class="search-count" aria-live="polite">
+      {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
+    </span>
+    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
+      <RotateCcw class="ico shrink-0" /> Réinitialiser tout
+    </Button>
+  </div>
+
+  {/snippet}
   {#if groups.length === 0}
     <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
   {/if}
   {@render groupList(groups)}
-{/snippet}
-
-<section class="content-section">
-  <header class="section-header">
-    <Button class="shrink-0" onclick={() => shortcutsStore.reset()}>
-      <RotateCcw class="ico shrink-0" /> Réinitialiser tout
-    </Button>
-  </header>
-
-  <div class="search-block">
-    <div class="search-wrap">
-      <Search class="ico-sm search-icon" />
-      <Field
-        class="search-input"
-        data-search-field
-        bind:value={filter}
-        onkeydown={onFilterKeydown}
-        placeholder="Filtrer par action, groupe ou touche…"
-        aria-label="Filtrer les raccourcis"
-        autocomplete="off"
-        spellcheck={false}
-      />
-      {#if filter}
-        <Button variant="ghost" size="sm" class="search-clear" onclick={() => (filter = "")}
-          title="Effacer le filtre" aria-label="Effacer le filtre">
-          <X class="ico-sm" aria-hidden="true" />
-        </Button>
-      {/if}
-    </div>
-    <span class="search-count" aria-live="polite">
-      {filter.trim() ? `${shown} / ${total}` : `${total}`} raccourcis
-    </span>
-  </div>
-
-  <TabView
-    label="Sections des raccourcis"
-    tabs={filtering
-      ? [{ ...SHORTCUTS_FILTER_TAB, content: tabResults }]
-      : [
-          { ...WINDOW_TABS["settings-shortcuts"][0], content: tabNav },
-          { ...WINDOW_TABS["settings-shortcuts"][1], content: tabFiles },
-          { ...WINDOW_TABS["settings-shortcuts"][2], content: tabEncoding },
-          { ...WINDOW_TABS["settings-shortcuts"][3], content: tabKeyboard },
-          { ...WINDOW_TABS["settings-shortcuts"][4], content: tabInspector },
-        ]}
-  />
-</section>
+</SettingPage>
 
 <style>
-  /* Mise en page alignée sur les autres pages de réglages */
-  .content-section {
-    padding: var(--win-pad-page, 28px 32px);
-    display: flex;
-    flex-direction: column;
-    gap: var(--win-gap, 24px);
-  }
-  .section-header {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-  }
   /* Boutons-icônes des lignes (<Button ghost>) : carrés de 24 px, texte atténué au repos. */
   :global(.btn.sc-icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   :global(.btn.sc-icon-btn:hover:not(:disabled)) { color: var(--color-text); }
 
   /* Filtre */
   .search-block {
+    flex: 1 1 auto;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--sp-5);
   }
-  .search-wrap {
-    position: relative;
-    flex: 1;
+  .search-block > :global(.btn) { margin-left: auto; }
+  .search-block > :global(.search-wrap) {
+    flex: 0 1 32rem;
     min-width: 0;
   }
-  :global(.search-wrap .search-icon) {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--color-subtext2);
-    pointer-events: none;
-  }
-  .search-wrap :global(.search-input) { width: 100%; padding-left: 30px; padding-right: 30px; }
-  .search-wrap :global(.btn.search-clear) {
-    position: absolute;
-    right: var(--sp-1);
-    top: 50%;
-    transform: translateY(-50%);
-    width: var(--ctl-h-sm);
-    padding: 0;
-    color: var(--color-subtext);
-  }
-  .search-wrap :global(.btn.search-clear:hover) { color: var(--color-text); }
   .search-count {
     font-size: var(--fs-xs);
     color: var(--color-subtext);

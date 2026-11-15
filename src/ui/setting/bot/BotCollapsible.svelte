@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
   import { ChevronDown } from "@lucide/svelte";
-  import { Button } from "#components/base";
+  import { Button, SettingGroup } from "#components/base";
+  import { inSettingNav } from "#lib/ui/settingNav.svelte";
   import { slide, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { motionMs, motionReduced } from "#lib/motion";
@@ -12,8 +13,14 @@
     open?: boolean;
     children: Snippet;
   } = $props();
+
+  // Page à navigation : le bloc est une section à part entière, affiché déplié (le choisir dans la liste suffit).
+  const flat = inSettingNav();
 </script>
 
+{#if flat}
+<SettingGroup title={label} padded>{@render children()}</SettingGroup>
+{:else}
 <div class="commands-section">
   <Button variant="ghost" class="commands-toggle" onclick={() => (open = !open)} aria-expanded={open}>
     <Icon class="ico-sm text-subtext" aria-hidden="true" />
@@ -30,6 +37,7 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
   :global(.commands-toggle .chev) { transition: transform calc(0.2s * var(--motion-scale, 1)) cubic-bezier(0.22, 1, 0.36, 1); }

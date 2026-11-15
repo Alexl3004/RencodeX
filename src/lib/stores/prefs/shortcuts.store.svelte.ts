@@ -54,12 +54,19 @@ export type ShortcutId =
   | "sub-play-pause"
   | "sub-back-5s"
   | "sub-forward-5s"
+  | "sub-volume-up"
+  | "sub-volume-down"
+  | "sub-mute"
+  | "sub-seek-start"
+  | "sub-seek-end"
   | "sub-offset-minus-100"
   | "sub-offset-plus-100"
   | "sub-offset-minus-1s"
   | "sub-offset-plus-1s"
   | "sub-save"
-  | "sub-add";
+  | "sub-add"
+  | "sub-undo"
+  | "sub-redo";
 
 /** Groupe des raccourcis de la modale de calage : actifs UNIQUEMENT quand elle est ouverte (écouteur de la modale). */
 export const SUBTITLE_MODAL_GROUP = "Sous-titres (modale)";
@@ -121,16 +128,23 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder / relancer le fichier (ou la sélection)",       binding: { key: "Enter" } },
   { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
-  // Modale de calage des sous-titres : gérés par `SubtitleSyncModal` (le ShortcutManager les ignore).
+  // Calage des pistes (src/ui/sync) : gérés par les vues de calage (le ShortcutManager les ignore).
   { id: "sub-play-pause",       group: SUBTITLE_MODAL_GROUP, description: "Lecture / pause de la vidéo",       binding: { key: " " } },
   { id: "sub-back-5s",          group: SUBTITLE_MODAL_GROUP, description: "Reculer de 5 s",                    binding: { key: "ArrowLeft" } },
   { id: "sub-forward-5s",       group: SUBTITLE_MODAL_GROUP, description: "Avancer de 5 s",                    binding: { key: "ArrowRight" } },
+  { id: "sub-volume-up",        group: SUBTITLE_MODAL_GROUP, description: "Monter le volume",                  binding: { shift: true, key: "ArrowUp" } },
+  { id: "sub-volume-down",      group: SUBTITLE_MODAL_GROUP, description: "Baisser le volume",                 binding: { shift: true, key: "ArrowDown" } },
+  { id: "sub-mute",             group: SUBTITLE_MODAL_GROUP, description: "Couper / rétablir le son",          binding: { key: "m" } },
+  { id: "sub-seek-start",       group: SUBTITLE_MODAL_GROUP, description: "Aller au début",                    binding: { key: "Home" } },
+  { id: "sub-seek-end",         group: SUBTITLE_MODAL_GROUP, description: "Aller à la fin",                    binding: { key: "End" } },
   { id: "sub-offset-minus-100", group: SUBTITLE_MODAL_GROUP, description: "Décalage −100 ms",                  binding: { shift: true, key: "ArrowLeft" } },
   { id: "sub-offset-plus-100",  group: SUBTITLE_MODAL_GROUP, description: "Décalage +100 ms",                  binding: { shift: true, key: "ArrowRight" } },
   { id: "sub-offset-minus-1s",  group: SUBTITLE_MODAL_GROUP, description: "Décalage −1 s",                     binding: { ctrl: true, key: "ArrowLeft" } },
   { id: "sub-offset-plus-1s",   group: SUBTITLE_MODAL_GROUP, description: "Décalage +1 s",                     binding: { ctrl: true, key: "ArrowRight" } },
   { id: "sub-save",             group: SUBTITLE_MODAL_GROUP, description: "Enregistrer le sous-titre calé",    binding: { ctrl: true, key: "s" } },
   { id: "sub-add",              group: SUBTITLE_MODAL_GROUP, description: "Ajouter le sous-titre au fichier",  binding: { ctrl: true, key: "Enter" } },
+  { id: "sub-undo",             group: SUBTITLE_MODAL_GROUP, description: "Annuler la modification des répliques", binding: { ctrl: true, key: "z" } },
+  { id: "sub-redo",             group: SUBTITLE_MODAL_GROUP, description: "Rétablir la modification des répliques", binding: { ctrl: true, key: "y" } },
   { id: "command-palette", group: "Interface",  description: "Palette de commandes",                       binding: { ctrl: true, key: "k" } },
 ];
 

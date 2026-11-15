@@ -4,6 +4,6 @@
   import LibraryTab from "#components/setting/LibraryTab.svelte";
 </script>
 
-<WindowBody dense>
+<WindowBody dense fit>
   <LibraryTab />
 </WindowBody>

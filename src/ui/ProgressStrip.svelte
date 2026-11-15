@@ -1,9 +1,11 @@
 <!--
-  ProgressStrip — barre d'état du bas (40 px), visible sur tous les onglets. Style « barre d'état d'éditeur » :
-  du TEXTE cliquable, et la progression en FILET de 2 px au bord supérieur (comme un téléchargement de navigateur).
+  ProgressStrip — barre de rendu du bas (--statusbar-h, 56 px), toujours visible (direction « Studio »).
+  Trois zones : les COMMANDES à gauche (Lancer = seule action en accent), le LOT au centre (ligne de texte +
+  barre segmentée, un segment par fichier coloré par état, voir BatchSegments), un BLOC CHIFFRÉ à droite
+  (restant / durée estimée / durée) suivi des boutons contextuels, des alertes, des erreurs et de Logs.
 
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ filet : avancement du lot ━━━━━
-    ● 3/12 · 25 %  │ nom.mkv … reste 1 h 12 │ ⚡ 1,8x          ⚠ 1  │  ▣ Logs 2
+    [▶ Lancer 31 fichiers] │ ● 3/31 · 12 %  nom.mkv            1,8x │ Restant │ ⚠ 1 │ Logs
+                           │ ▮▮▮▯▯▯▯▯▯▯▯▯▯▯▯▯▯▮▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯ │  1 h 12 │
 
   Règle « un propriétaire par info » :
     · % et temps restant du FICHIER → ligne du tableau + inspecteur ;
@@ -13,19 +15,22 @@
     · résultat du lot → une ligne + « Synthèse » (vérification et qualité y sont) ;
     · fichier focalisé (au repos) → ligne technique « conteneur · codec résolution · durée » ;
     · journal → bouton Logs (ex-barre du haut), badge d'erreurs / avertissements.
-  Les commandes (Lancer, Pause, Annuler, Suivant, Réessayer) sont ici, tout à droite.
+  Les commandes (Lancer, Pause, Annuler, Suivant, Réessayer) sont ici, tout à gauche.
 -->
 <script lang="ts">
+  import BatchSegments from "#components/BatchSegments.svelte";
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
-  import { AUTO_ASSIGN_VALUE } from "#lib/stores/app/presetsMenuModel";
-  import Num from "#components/Num.svelte";
+    import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
   import LogsButton from "#components/LogsButton.svelte";
-  import { Button } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel, type AssignMode } from "#lib/stores/app/presetsMenuModel";
+  import { presetIconByKey as iconOf } from "#lib/stores/encoding/presetIcons";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
-  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { fileTechLine } from "#lib/fileTable/techLine";
@@ -63,6 +68,7 @@
     TriangleAlert,
     XCircle,
     Zap,
+    ClipboardList,
   } from "@lucide/svelte";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
@@ -74,10 +80,12 @@
     return g.startsWith("-") ? `+${g.slice(1)}` : `−${g}`;
   }
 
-  type Mode = "encoding" | "extracting" | "summary" | "idle";
+  type Mode = "review" | "encoding" | "extracting" | "summary" | "idle";
 
+  // Revue avant encodage ouverte : le lot attend sa confirmation (rien n'a démarré, pas de pause possible).
   let mode = $derived<Mode>(
-    encoder.encoding ? "encoding"
+    startRecapUi.current ? "review"
+    : encoder.encoding ? "encoding"
     : encoder.extractingSubs ? "extracting"
     : encoder.summary ? "summary"
     : "idle",
@@ -143,8 +151,17 @@
     return formatTime(p.remaining_total > 0 ? p.remaining_total : p.remaining_file);
   });
 
+  // ── Bloc chiffré (droite) : UN chiffre clé selon l'état ─────────────────
+  let figure = $derived.by<{ label: string; value: string; title: string } | null>(() => {
+    if (mode === "encoding") return p ? { label: "Restant", value: remaining, title: "Temps restant pour toute la file" } : null;
+    if (mode === "summary" && s) return { label: "Durée", value: formatTime(s.total_secs), title: "Durée totale du lot" };
+    if (mode === "idle" && est?.timeLabel) return { label: "Durée estimée", value: est.timeLabel, title: est.timeTitle ?? "" };
+    return null;
+  });
+
   // ── Segment « préréglage » (repos) ──────────────────────────────────────
-  let ownPresetCount = $derived(activeFiles.filter((f) => f.status === "ready" && f.preset_id).length);
+  // Fichiers dont le préréglage a été choisi à la main (ceux des règles n'en font pas partie).
+  let ownPresetCount = $derived(activeFiles.filter((f) => f.status === "ready" && f.preset_id && !f.preset_auto).length);
   let readyCount = $derived(activeFiles.filter((f) => f.status === "ready").length);
   // Au repos, « Prêt » ne doit pas s'afficher quand « Lancer » est indisponible : on dit pourquoi.
   let blockReason = $derived(
@@ -160,12 +177,20 @@
     presetIconByKey(encoder.allEncodePresets().find((x) => x.id === encoder.activePresetId)?.icon),
   );
   let PresetIcon = $derived(activePresetIcon?.component ?? Zap);
+  const presetMenuItems = $derived(
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, shortcutLabel("cycle-preset")),
+  );
+  // Mode « un seul préréglage » : le préréglage global ; mode règles : « Règles · sinon X » (X = préréglage de « Sinon »).
+  let fallbackPresetLabel = $derived(
+    encoder.autoFallbackPresetId ? (encoder.allEncodePresets().find((p) => p.id === encoder.autoFallbackPresetId)?.label ?? null) : null,
+  );
+  let presetBase = $derived(presetButtonLabel(encoder.assignMode, presetMenuItems, fallbackPresetLabel));
+  // Libellé complet (infobulle, lecteur d'écran) ; le bouton affiche la version courte, qui tient dans la barre.
   let presetVal = $derived(
-    // Attribution automatique : le mode remplace « Custom » (aucun preset fixe n'est appliqué à tous les fichiers).
-    (encoder.assignMode !== "none"
-      ? `Auto · ${AUTO_ASSIGN_VALUE[encoder.assignMode]}`
-      : (presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé")) +
-      (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage propre` : ""),
+    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage choisi à la main` : ""),
+  );
+  let presetShort = $derived(
+    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} à la main` : ""),
   );
   // Détail complet dans l'infobulle (vidéo / audio / conteneur dépendent du preset de CHAQUE fichier en mode auto).
   let settingsLines = $derived([
@@ -179,6 +204,24 @@
         ]),
     `Sous-titres : ${String(encoder.subExtractFormat)}`,
   ]);
+
+  // ── Sélecteur de préréglage (bouton à côté de Logs) : choisir le préréglage global, pas ouvrir l'espace ──
+  // Mêmes modèles et mêmes effets que le menu Encodage › Presets ▸ (presetsMenuModel) : les deux modes en tête, puis
+  // le préréglage global (le choisir ne change pas le mode).
+  let presetMenu = $state<{ x: number; y: number } | null>(null);
+  const assignEntries = $derived(autoAssignEntries(encoder.assignMode));
+  function openPresetMenu(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    presetMenu = presetMenu ? null : { x: r.left, y: r.top - 4 };
+  }
+  function pickPreset(id: string) {
+    presetMenu = null;
+    encoder.applyPreset(id);
+  }
+  function pickAssignMode(mode: AssignMode) {
+    presetMenu = null;
+    if (mode !== encoder.assignMode) encoder.setAssignMode(mode);
+  }
 
   // ── Erreurs : UNE seule pastille, quel que soit l'état ──────────────────
   // En fin de lot : les échecs du résumé ; sinon : les fichiers en erreur de la liste active.
@@ -227,6 +270,7 @@
 
   // ── Annonce lecteur d'écran : uniquement sur changement d'état (pas à chaque %) ──
   let announce = $derived.by(() => {
+    if (mode === "review") return "Revue avant encodage : le lot attend votre confirmation";
     if (mode === "encoding") {
       if (paused) return "Encodage en pause";
       return p ? `Encodage en cours, fichier ${p.file_index + 1} sur ${p.file_total}` : "Encodage en cours";
@@ -259,23 +303,64 @@
 <!-- Conteneur toujours rendu : réserve la place, rien ne saute entre les états -->
 <div class="sb" class:sb--paused={isPaused}>
 
-  <!-- Filet de progression : 2 px au bord supérieur, absent au repos -->
-  {#if mode !== "idle"}
-    <div
-      class="line"
-      role="progressbar"
-      aria-label={lineLabel}
-      aria-valuemin="0"
-      aria-valuemax="100"
-      aria-valuenow={Math.round(linePct)}
-    >
-      <div class="line-fill" class:line-fill--ok={mode === "summary" && !view?.wasCancelled} style="width: {linePct}%"></div>
-    </div>
-  {/if}
+  <!-- ══ COMMANDES : tout à gauche ; Lancer est la seule action en accent ══ -->
+  <div class="sb-run" role="group" aria-label="Commandes du lot">
+    {#if mode === "review"}
+      <!-- Revue : le lot n'a pas démarré ; on ne peut que l'abandonner (le lancement se confirme dans la revue). -->
+      <Button variant="secondary" size="lg" title="Annuler le lot (Échap) — rien n'a été lancé" onclick={() => startRecapUi.close()}>
+        <X class="ico" /><span>Annuler le lot</span>
+      </Button>
+    {:else if encoder.encoding}
+      <Button variant="secondary" size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}
+        title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
+        onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
+        {#if encoder.paused}<Play class="ico" /><span>Reprendre</span>{:else}<Pause class="ico" /><span>Pause</span>{/if}
+      </Button>
+      <Button variant="ghost" size="lg" class="sb-ico" aria-label="Annuler" title="Annuler l'encodage" onclick={() => encoder.cancelEncoding()}>
+        <X class="ico" />
+      </Button>
+      {#if hasNextFile}
+        <Button variant="ghost" size="lg" class="sb-ico" aria-label="Suivant" disabled={encoder.paused}
+          title={encoder.paused ? "Reprenez l'encodage pour passer au fichier suivant" : "Ignorer ce fichier et passer au suivant"}
+          onclick={() => encoder.skipEncoding()}>
+          <SkipForward class="ico" />
+        </Button>
+      {/if}
+    {:else if encoder.extractingSubs}
+      <Button variant="secondary" size="lg" aria-label={extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
+        title={withShortcut(extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause", "pause-resume")}
+        onclick={() => (extractPaused ? encoder.resumeSubtitleExtraction() : encoder.pauseSubtitleExtraction())}>
+        {#if extractPaused}<Play class="ico" /><span>Reprendre</span>{:else}<Pause class="ico" /><span>Pause</span>{/if}
+      </Button>
+      <Button variant="ghost" size="lg" class="sb-ico" aria-label="Annuler l'extraction" title="Annuler l'extraction" onclick={() => encoder.cancelSubtitleExtraction()}>
+        <X class="ico" />
+      </Button>
+      <Button variant="ghost" size="lg" class="sb-ico" aria-label="Suivant" title="Ignorer ce fichier et passer au suivant" onclick={() => encoder.skipSubtitleExtraction()}>
+        <SkipForward class="ico" />
+      </Button>
+    {:else if retryMode}
+      <Button variant="primary" size="lg" title={withShortcut(`Relancer les ${failedCount} fichier${failedCount > 1 ? "s" : ""} en échec`, "start-encoding")} onclick={() => encoder.retryFailed()}>
+        <RotateCcw class="ico" /><span>Réessayer {failedCount} fichier{failedCount > 1 ? "s" : ""}</span>
+      </Button>
+    {:else}
+      <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
+        title={canEncode ? withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding") : (blockReason ?? "Aucun fichier prêt à encoder")}
+        onclick={() => encoder.startEncoding()}>
+        <Play class="ico" fill="currentColor" stroke="none" />
+        <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
+      </Button>
+    {/if}
+  </div>
 
-  <!-- ══ GAUCHE : état + lot + avancement (texte seul) ══ -->
+  <!-- ══ CENTRE : ligne de texte (état du lot) + barre segmentée ══ -->
+  <div class="sb-center">
   <div class="sb-main">
-    {#if mode === "encoding"}
+    {#if mode === "review"}
+      <ClipboardList class="ico" aria-hidden="true" />
+      <span class="state">Revue du lot</span>
+      <span class="sep" aria-hidden="true"></span>
+      <span class="filename">Vérifiez les réglages et les fichiers, puis lancez{shortcutLabel("start-encoding") ? ` (${shortcutLabel("start-encoding")})` : ""} ou annulez (Échap).</span>
+    {:else if mode === "encoding"}
       {#if paused}
         <PauseCircle class="ico text-warning" aria-hidden="true" />
       {:else}
@@ -312,10 +397,6 @@
           <span class="filename" title={name}>{name}</span>
         {/if}
         <span class="spacer"></span>
-        <span class="item" title="Temps restant pour toute la file">
-          <span class="lbl">reste</span> <b>{remaining}</b>
-        </span>
-        <span class="sep" aria-hidden="true"></span>
         <span class="item" title="Vitesse moyenne">
           <b>{#if speedKnown}<Num value={p.speed} decimals={1} suffix="x" />{:else}—{/if}</b>
         </span>
@@ -360,10 +441,6 @@
         <b class="gain">{signedGain(s.total_original_mb, s.total_encoded_mb)}</b>
         <span class="opt-wide lbl">· {formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}</span>
       </span>
-      <span class="sep" aria-hidden="true"></span>
-      <span class="item" title="Durée totale">
-        <span class="lbl">durée</span> <b>{formatTime(s.total_secs)}</b>
-      </span>
 
     {:else}
       <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
@@ -382,11 +459,7 @@
             <span title={est.sizeTitle} class="item-est"><span class="lbl" aria-hidden="true">→</span> <b>{est.sizeLabel}</b></span>
           {/if}
         </span>
-        {#if est?.timeLabel}
-          <span class="item" title={est.timeTitle}>
-            <span class="lbl">durée</span> <b>{est.timeLabel}</b>
-          </span>
-        {:else if est}
+        {#if est && !est.timeLabel}
           <span class="item dim opt-xwide" title={est.timeTitle}>durée estimée dès 3 fichiers encodés</span>
         {/if}
         {#if agg.subCount > 0}
@@ -399,6 +472,11 @@
       {/if}
     {/if}
   </div>
+  {#if mode === "extracting"}
+    <BatchSegments files={[]} continuous percent={linePct} paused={isPaused} label={lineLabel} />
+  {:else if activeFiles.length > 0}
+    <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
+  {/if}
 
   {#if detailOpen && mode === "encoding"}
     <div class="detail-pop" data-batch-detail role="region" aria-label="Détail du lot">
@@ -416,6 +494,15 @@
       {#if detail.hidden > 0}<p class="detail-more">… et {detail.hidden} autre{detail.hidden > 1 ? "s" : ""}</p>{/if}
     </div>
   {/if}
+  </div>
+
+  <!-- ══ BLOC CHIFFRÉ : restant (encodage) · durée estimée (repos) · durée (fin de lot) ══ -->
+  {#if figure}
+    <div class="sb-figure" title={figure.title}>
+      <span class="fig-lbl">{figure.label}</span>
+      <span class="fig-val">{figure.value}</span>
+    </div>
+  {/if}
 
   <!-- ══ DROITE : actions, alertes, erreurs, logs (segments pleine hauteur) ══ -->
   <div class="sb-right">
@@ -424,12 +511,15 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => onOpenEncoding?.()}
-        title={`Réglages d'encodage — ouvrir l'onglet Encodage\n${settingsLines.join("\n")}`}
-        aria-label="Réglages d'encodage : {settingsLines.join(', ')}. Ouvrir l'onglet Encodage"
+        aria-haspopup="menu"
+        aria-expanded={!!presetMenu}
+        disabled={encoder.encoding}
+        onclick={openPresetMenu}
+        title={`Préréglage — cliquer pour en choisir un autre\n${settingsLines.join("\n")}`}
+        aria-label="Préréglage : {settingsLines.join(', ')}. Choisir un autre préréglage"
       >
         <PresetIcon class="ico-sm" aria-hidden="true" />
-        <span class="preset-val">{presetVal}</span>
+        <span class="preset-val">{presetShort}</span>
       </Button>
     {:else if mode === "extracting"}
       <Button
@@ -510,52 +600,28 @@
 
     <LogsButton compact />
   </div>
-  <!-- ══ COMMANDES : tout à droite, pleine hauteur de la barre ══ -->
-  <div class="sb-run" role="group" aria-label="Commandes du lot">
-    {#if encoder.encoding}
-      <Button variant="secondary" class="sb-ico" aria-label={encoder.paused ? "Reprendre" : "Pause"}
-        title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
-        onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
-        {#if encoder.paused}<Play class="ico-sm" />{:else}<Pause class="ico-sm" />{/if}
-      </Button>
-      <Button variant="danger" class="sb-ico" aria-label="Annuler" title="Annuler l'encodage" onclick={() => encoder.cancelEncoding()}>
-        <X class="ico-sm" />
-      </Button>
-      {#if hasNextFile}
-        <Button variant="secondary" class="sb-ico" aria-label="Suivant" disabled={encoder.paused}
-          title={encoder.paused ? "Reprenez l'encodage pour passer au fichier suivant" : "Ignorer ce fichier et passer au suivant"}
-          onclick={() => encoder.skipEncoding()}>
-          <SkipForward class="ico-sm" />
-        </Button>
-      {/if}
-    {:else if encoder.extractingSubs}
-      <Button variant="secondary" class="sb-ico" aria-label={extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
-        title={withShortcut(extractPaused ? "Reprendre l'extraction" : "Mettre l'extraction en pause", "pause-resume")}
-        onclick={() => (extractPaused ? encoder.resumeSubtitleExtraction() : encoder.pauseSubtitleExtraction())}>
-        {#if extractPaused}<Play class="ico-sm" />{:else}<Pause class="ico-sm" />{/if}
-      </Button>
-      <Button variant="danger" class="sb-ico" aria-label="Annuler l'extraction" title="Annuler l'extraction" onclick={() => encoder.cancelSubtitleExtraction()}>
-        <X class="ico-sm" />
-      </Button>
-      <Button variant="secondary" class="sb-ico" aria-label="Suivant" title="Ignorer ce fichier et passer au suivant" onclick={() => encoder.skipSubtitleExtraction()}>
-        <SkipForward class="ico-sm" />
-      </Button>
-    {:else if retryMode}
-      <Button variant="primary" title={withShortcut(`Relancer les ${failedCount} fichier${failedCount > 1 ? "s" : ""} en échec`, "start-encoding")} onclick={() => encoder.retryFailed()}>
-        <RotateCcw class="ico-sm" /><span>Réessayer ({failedCount})</span>
-      </Button>
-    {:else}
-      <Button variant="primary" data-tour="encode" disabled={!canEncode}
-        title={canEncode ? withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding") : (blockReason ?? "Aucun fichier prêt à encoder")}
-        onclick={() => encoder.startEncoding()}>
-        <Play class="ico-sm" fill="currentColor" stroke="none" /><span>Lancer ({encodeTargetCount})</span>
-      </Button>
-    {/if}
-  </div>
 </div>
 
+{#if presetMenu}
+  <!-- Menu ouvert vers le HAUT (barre en bas de la fenêtre) : `Menu` borne lui-même la position dans l'écran. -->
+  <Menu x={presetMenu.x} y={presetMenu.y} anchor="cursor" label="Choisir un préréglage" onclose={() => (presetMenu = null)}>
+    {#each assignEntries as a (a.mode)}
+      <MenuItem checked={a.checked} onclick={() => pickAssignMode(a.mode)}>{a.label}</MenuItem>
+    {/each}
+    <MenuSeparator />
+    {#each presetMenuItems as it (it.id)}
+      {@const Ico = iconOf(it.iconKey)?.component}
+      <MenuItem checked={it.active} disabled={it.readOnly} hint={it.hint ?? undefined} onclick={() => { if (!it.readOnly) pickPreset(it.id); }}>
+        {#if Ico}<Ico class="ico-sm" aria-hidden="true" />{/if}{it.label}
+      </MenuItem>
+    {/each}
+    <MenuSeparator />
+    <MenuItem onclick={() => { presetMenu = null; onOpenEncoding?.(); }}>Gérer les préréglages…</MenuItem>
+  </Menu>
+{/if}
+
 <style>
-  /* Une seule ligne de 40 px : le strip remplit la hauteur (fixe) du bandeau .progress-dock. */
+  /* Barre de rendu : remplit la hauteur (fixe, --statusbar-h) du bandeau .progress-dock. */
   .sb {
     flex: 1 1 0;
     min-width: 0;
@@ -569,24 +635,39 @@
     color: var(--color-subtext);
   }
 
-  /* Filet de progression : absolu, n'affecte pas la mise en page. */
-  .line { position: absolute; top: 0; left: 0; right: 0; height: 2px; pointer-events: none; }
-  .line-fill {
-    height: 100%;
-    background: var(--color-accent);
-    transition: width calc(0.3s * var(--motion-scale, 1)) ease;
+  /* Commandes : à gauche, boutons pleine taille (--ctl-h-lg), séparées du lot par un filet. */
+  .sb-run {
+    flex: 0 0 auto; display: flex; align-items: center; gap: var(--sp-2);
+    padding: 0 var(--sp-5); border-right: 1px solid var(--color-border);
   }
-  .line-fill--ok { background: var(--color-success); }
-  .sb--paused .line-fill { background: var(--color-warning); }
+  .sb-run :global(.btn) { font-size: var(--fs-sm); }
+  .sb-run :global(.ico) { width: 16px; height: 16px; }
+  .sb-run :global(.btn.sb-ico) { width: var(--ctl-h-lg); padding: 0; }
 
-  .sb-main {
-    flex: 1 1 0; min-width: 0;
-    display: flex; align-items: center; gap: 8px;
-    padding: 0 8px 0 12px; overflow: hidden; white-space: nowrap;
+  /* Centre : deux lignes (texte du lot, barre segmentée), ancre des popovers du lot. */
+  .sb-center {
+    flex: 1 1 0; min-width: 0; position: relative;
+    display: flex; flex-direction: column; justify-content: center; gap: var(--sp-3);
+    padding: 0 var(--sp-5);
   }
-  .sb-run { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-left: 1px solid var(--color-border); }
-  :global(.btn.sb-ico) { width: var(--ctl-h-md); padding: 0; }
-  .sb-right { flex: 0 0 auto; display: flex; align-items: stretch; }
+  .sb-main {
+    min-width: 0; height: 20px;
+    display: flex; align-items: center; gap: var(--sp-4);
+    overflow: hidden; white-space: nowrap;
+  }
+  /* Segments cliquables de la ligne de texte : compacts (la ligne ne fait que 20 px). */
+  .sb-main :global(.sb-btn) { height: 20px; border-radius: var(--r-ctl); }
+
+  /* Bloc chiffré : libellé discret au-dessus, valeur en semibold (hiérarchie typographique, pas de boîte). */
+  .sb-figure {
+    flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: var(--sp-1);
+    padding: 0 var(--sp-5); border-left: 1px solid var(--color-border);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .fig-lbl { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .fig-val { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+
+  .sb-right { flex: 0 0 auto; display: flex; align-items: stretch; border-left: 1px solid var(--color-border); }
   .sb-right > :global(*) { flex-shrink: 0; }
 
   .spacer { flex: 1; min-width: 8px; }
@@ -646,7 +727,7 @@
   /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
   .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
   .detail-pop {
-    position: absolute; bottom: calc(100% + 4px); left: 8px; z-index: 30;
+    position: absolute; bottom: calc(100% + 4px); left: var(--sp-5); z-index: 30;
     min-width: 260px; max-width: 460px; padding: 4px;
     background: var(--color-layer-2); border: 1px solid var(--color-border);
     border-radius: var(--radius-sm); box-shadow: var(--shadow-menu);
@@ -667,7 +748,7 @@
   @container (max-width: 960px) { .opt-xwide { display: none; } }
   @container (max-width: 760px) { .opt-wide { display: none; } }
   @container (max-width: 560px) {
-    .filename, .spacer, .preset-val { display: none; }
+    .filename, .spacer, .preset-val, .sb-figure { display: none; }
     .sb :global(.sb-btn--name) { display: none; }
   }
 </style>

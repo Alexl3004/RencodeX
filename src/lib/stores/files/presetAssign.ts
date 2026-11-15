@@ -60,6 +60,25 @@ export function assignFilePreset(
 }
 
 /**
+ * « Rendre aux règles » : les fichiers `paths` dont le préréglage a été choisi à la main repassent sous l'attribution
+ * automatique (règles rejouées tout de suite ; aucune règle et pas de « Sinon » → réglages globaux).
+ */
+export function releaseToAuto(
+  files: AppFile[],
+  paths: string[],
+  autoPresetFor: AutoPresetFor,
+): { files: AppFile[]; changed: number } {
+  const wanted = new Set(paths);
+  let changed = 0;
+  const out = files.map((f) => {
+    if (!wanted.has(f.path) || !canSetFilePreset(f) || !f.preset_id || f.preset_auto) return f;
+    changed++;
+    return replayAuto(withoutPreset(f), autoPresetFor).file;
+  });
+  return { files: out, changed };
+}
+
+/**
  * Force le type de contenu de `paths` (null = détection automatique). Les règles
  * automatiques sont rejouées avec le nouveau type ; un préréglage manuel n'est jamais touché.
  */
@@ -149,6 +168,32 @@ export function reapplyAuto(
 }
 
 /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
+/** Fichiers qui utilisent `presetId` (et si l'attribution était automatique), pour pouvoir annuler sa suppression. */
+export interface PresetRef { path: string; auto: boolean }
+export function presetRefsOf(files: AppFile[], presetId: string): PresetRef[] {
+  return files.filter((f) => f.preset_id === presetId).map((f) => ({ path: f.path, auto: !!f.preset_auto }));
+}
+
+/**
+ * Annulation de dropPresetRefs : redonne `presetId` aux fichiers `refs` encore présents et toujours sans préréglage
+ * (un fichier réattribué entre-temps garde son nouveau choix).
+ */
+export function restorePresetRefs(
+  files: AppFile[],
+  presetId: string,
+  refs: PresetRef[],
+): { files: AppFile[]; changed: number } {
+  const byPath = new Map(refs.map((r) => [r.path, r.auto]));
+  let changed = 0;
+  const out = files.map((f) => {
+    const auto = byPath.get(f.path);
+    if (auto === undefined || f.preset_id) return f;
+    changed++;
+    return auto ? { ...f, preset_id: presetId, preset_auto: true } : { ...f, preset_id: presetId };
+  });
+  return { files: out, changed };
+}
+
 export function dropPresetRefs(
   files: AppFile[],
   presetId: string,

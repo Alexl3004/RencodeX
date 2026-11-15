@@ -160,9 +160,9 @@
   <div class="field">
     <span class="field-label">Aperçu</span>
     {#if previewState === "loading"}
-      <p class="preview preview--muted">Lecture du fichier…</p>
+      <p class="mono-block preview preview--muted">Lecture du fichier…</p>
     {:else if previewState === "ready" && preview}
-      <div class="preview">
+      <div class="mono-block preview">
         {#each preview.lines as line}
           <div class="preview-line">{line}</div>
         {/each}
@@ -175,7 +175,7 @@
         </p>
       {/if}
     {:else}
-      <p class="preview preview--muted">Aperçu indisponible.</p>
+      <p class="mono-block preview preview--muted">Aperçu indisponible.</p>
     {/if}
   </div>
 
@@ -188,14 +188,13 @@
 </Modal>
 
 <style>
+  /* Fichier choisi : une ligne (badge de format + nom), séparée du formulaire par un filet, sans cadre. */
   .src {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-layer-1);
+    gap: var(--sp-4);
+    padding-bottom: var(--sp-4);
+    border-bottom: 1px solid var(--color-border);
     min-width: 0;
   }
   .src-name {
@@ -209,12 +208,12 @@
   .field {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--sp-2);
   }
   .field-label {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--sp-4);
     font-size: var(--fs-xs);
     font-weight: 600;
     color: var(--color-subtext);
@@ -225,39 +224,28 @@
     color: var(--color-subtext2);
   }
   .hint-inline--warn {
-    color: var(--color-warning, var(--color-accent));
+    color: var(--color-warning);
   }
   .check {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: var(--sp-4);
     font-size: var(--fs-sm);
     color: var(--color-text);
   }
   .check input {
-    margin-top: 2px;
+    margin-top: var(--sp-1);
     accent-color: var(--color-accent);
   }
   .check-text {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--sp-1);
   }
-  .row { display: flex; gap: 8px; align-items: flex-end; }
+  .row { display: flex; gap: var(--sp-4); align-items: flex-end; }
   .field--grow { flex: 1; min-width: 0; }
-  .preview {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-    background: var(--color-layer-1);
-    font-size: var(--fs-xs);
-    color: var(--color-text);
-    max-height: 110px;
-    overflow-y: auto;
-  }
+  /* Recette commune `.mono-block` (app.css) ; ici la pile de lignes et la hauteur plafonnée. */
+  .preview { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 110px; }
   .preview--muted {
     font-style: italic;
     color: var(--color-subtext2);
@@ -268,9 +256,9 @@
   .warn {
     display: flex;
     align-items: flex-start;
-    gap: 6px;
+    gap: var(--sp-3);
     margin: 0;
     font-size: var(--fs-xs);
-    color: var(--color-warning, var(--color-accent));
+    color: var(--color-warning);
   }
 </style>

@@ -1,32 +1,28 @@
-<!-- SettingsDiscordWindow.svelte — Paramètres › Bot Discord : UNE section, sans coquille de navigation.
-
-     ⚠️ Seule exception « sous-navigation » : Discord garde ses deux vues (Connexion / Notifications). Ce n'est ni une
-     barre latérale ni un remplacement de fenêtre : c'est le contrat du lot 1/3 (`WindowRequest.sub`, NAV_ALLOWED.settingsDiscord)
-     et la garde « modifications du bot non sauvegardées ». Le test windowsComponents l'autorise nommément, et elle seule.
-     Garde de fermeture : enregistrée sur CETTE fenêtre uniquement (avant : sur toutes les fenêtres Paramètres). -->
+<!-- SettingsDiscordWindow.svelte — Paramètres › Bot Discord : bande d'état du bot en tête (connexion, durée,
+     Arrêter / Redémarrer, contrôle de l'encodage en cours), puis trois sections : Connexion (identifiants, accès),
+     Notifications (types, mentions), Outils (diagnostic, journal, commandes). La sous-vue demandée (`WindowRequest.sub`, NAV_ALLOWED.settingsDiscord) reste suivie
+     par la navigation. Garde « modifications du bot non sauvegardées » : enregistrée sur CETTE fenêtre, à la fermeture. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { Tabs } from "#components/base";
-  import { DISCORD_TABS } from "#lib/ui/windowTabs";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
+  import { SettingPage, SettingSection } from "#components/base";
   import WindowBody from "./WindowBody.svelte";
   import SaveBar from "./SaveBar.svelte";
   import BotTab from "#components/setting/BotTab.svelte";
   import DiscordTab from "#components/setting/DiscordTab.svelte";
+  import BotStatusCard from "#components/setting/bot/BotStatusCard.svelte";
+  import BotControlPanel from "#components/setting/bot/BotControlPanel.svelte";
+  import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { navMemory } from "#lib/stores/app/nav.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
-  import { canLeaveBot as botMayLeave, switchGuarded } from "#lib/stores/app/botGuard";
+  import { canLeaveBot as botMayLeave } from "#lib/stores/app/botGuard";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 
   type DiscordSubTab = "bot" | "notifs";
-  /** Préfixe des ids DOM de la liste d'onglets et de son panneau (ARIA : tab ↔ tabpanel). */
-  const TABS_ID = "discord-tabs";
-  const DISCORD_SUBTABS = DISCORD_TABS;
 
   // Sous-onglet demandé à l'ouverture (`windows.open({ id, sub })`, déjà validé par le modèle), sinon le dernier utilisé.
   const requested = windows.current?.id === "settings-discord" ? windows.current.sub : undefined;
-  let discordSubTab = $state<DiscordSubTab>((requested ?? navMemory.settingsDiscord) as DiscordSubTab);
+  const discordSubTab = (requested ?? navMemory.settingsDiscord) as DiscordSubTab;
   $effect(() => { navMemory.settingsDiscord = discordSubTab; });
   // Déclare la vue affichée au store : `open({ sub })` (palette, recherche locale) ne remonte la fenêtre que si la vue demandée diffère.
   $effect(() => { windows.reportSub(discordSubTab); });
@@ -56,12 +52,12 @@
   }
 
   // ── Garde-fou : modifications du bot non sauvegardées ───────────────────────
-  // BotTab se démonte quand on change de vue ; ses champs seraient perdus.
+  // Connexion (BotTab) est toujours affichée : la garde protège la fermeture de la fenêtre.
   let botDirty = $state(false);
 
-  /** true = on peut quitter la vue Connexion (rien à perdre, ou confirmé). Même garde pour le changement de vue ET pour la fermeture de la fenêtre. */
+  /** true = on peut fermer la fenêtre (rien à perdre, ou confirmé). `sub: "bot"` : la vue Connexion est toujours visible. */
   const canLeaveBot = (): Promise<boolean> =>
-    botMayLeave({ dirty: botDirty, tab: "discord", sub: discordSubTab }, () =>
+    botMayLeave({ dirty: botDirty, tab: "discord", sub: "bot" }, () =>
       ask("Des modifications du bot Discord ne sont pas sauvegardées. Quitter quand même ?", {
         title: "Modifications non sauvegardées",
         kind: "warning",
@@ -70,79 +66,87 @@
       }),
     );
 
-  async function selectDiscordSub(id: DiscordSubTab) {
-    discordSubTab = await switchGuarded(discordSubTab, id, canLeaveBot);
-  }
+  // Connexion unique du bot (voir botConnection) : lue par la bande d'état ; BotTab s'y attache pour la piloter.
+  const botConn = getBotConnection();
+
+  // « Sauvegarder » (notifications, mentions) n'apparaît qu'avec des modifications en attente. Les identifiants et
+  // l'accès ont leur propre enregistrement dans la section Connexion : ils ne comptent pas ici.
+  const OWN_SAVE = new Set(["discord_bot_token", "discord_cmd_channel_id", "discord_log_channel_id", "discord_enabled",
+    "discord_bot_stopped", "allowed_user_ids", "restrict_access"]);
+  const snapshotOf = () => JSON.stringify(Object.entries(cfg.form).filter(([k]) => k.startsWith("discord_") && !OWN_SAVE.has(k)));
+  let savedSnapshot = $state<string | null>(null);
+  const pending = $derived(savedSnapshot !== null && snapshotOf() !== savedSnapshot);
+  const markSaved = () => { savedSnapshot = snapshotOf(); };
 
   onMount(() => {
     windows.registerGuard("settings-discord", canLeaveBot);
-    void cfg.load();
+    void cfg.load().then(markSaved);
+    window.addEventListener("rencodex:config-saved", markSaved);
     // `canLeaveBot` est passée à `unregisterGuard` : ne retire que la garde de CETTE instance.
-    return () => windows.unregisterGuard("settings-discord", canLeaveBot);
+    return () => {
+      window.removeEventListener("rencodex:config-saved", markSaved);
+      windows.unregisterGuard("settings-discord", canLeaveBot);
+    };
   });
 </script>
 
-<WindowBody dense>
+<!-- Pied « Sauvegarder » : seulement avec des modifications en attente (sinon pas de pied du tout). -->
+{#snippet saveFooter()}
+  <span class="save-note">Modifications des notifications non sauvegardées</span><SaveBar />
+{/snippet}
+
+<WindowBody dense fit footer={pending ? saveFooter : undefined}>
   {#snippet header()}
-    <div class="discord-tabs">
-      <Tabs
-        tabs={DISCORD_SUBTABS}
-        activeId={discordSubTab}
-        onChange={(id) => selectDiscordSub(id as DiscordSubTab)}
-        label="Vues Discord"
-        idPrefix={TABS_ID}
-      />
-    </div>
+    <BotStatusCard conn={botConn} token={cfg.form.discord_bot_token} cmdChannel={cfg.form.discord_cmd_channel_id} />
+    {#if botConn.encoding}<BotControlPanel conn={botConn} />{/if}
   {/snippet}
-
-  <div role="tabpanel" id={panelDomId(TABS_ID, discordSubTab)} aria-labelledby={tabDomId(TABS_ID, discordSubTab)}>
-  {#if discordSubTab === "bot"}
-    <BotTab
-      discordEnabled={cfg.form.discord_enabled}
-      discordBotToken={cfg.form.discord_bot_token}
-      discordCmdChannelId={cfg.form.discord_cmd_channel_id}
-      discordLogChannelId={cfg.form.discord_log_channel_id}
-      discordBotStopped={cfg.form.discord_bot_stopped}
-      allowedUserIds={cfg.form.allowed_user_ids}
-      restrictAccess={cfg.form.restrict_access}
-      envToken={cfg.envSource.token}
-      envCmd={cfg.envSource.cmd}
-      envLog={cfg.envSource.log}
-      onDirtyChange={(d) => (botDirty = d)}
-      onAccessChange={(ids, restrict) => {
-        cfg.form.allowed_user_ids = ids;
-        cfg.form.restrict_access = restrict;
-      }}
-      onConfigChange={(token, cmdChannelId, logChannelId, enabled, botStopped) => {
-        cfg.form.discord_bot_token = token;
-        cfg.form.discord_cmd_channel_id = cmdChannelId;
-        cfg.form.discord_log_channel_id = logChannelId;
-        cfg.form.discord_enabled = enabled;
-        cfg.form.discord_bot_stopped = botStopped;
-        void cfg.refreshEffective();
-      }}
-    />
-  {:else}
-    <DiscordTab
-      bind:form={cfg.form}
-      effective={cfg.effective}
-      catalog={cfg.catalog}
-      testing={cfg.testing}
-      testResult={cfg.testResult}
-      testMessage={cfg.testMessage}
-      onTestDiscord={cfg.testDiscord}
-      onToggleField={cfg.toggleField}
-      onToggleAllFields={cfg.toggleAllFields}
-      onInsertVariable={insertVariable}
-      bind:textareaRefs
-    />
-  {/if}
-  </div>
-
-  {#snippet footer()}<SaveBar />{/snippet}
+  <SettingPage title="Bot Discord" nav>
+      <BotTab
+        discordEnabled={cfg.form.discord_enabled}
+        discordBotToken={cfg.form.discord_bot_token}
+        discordCmdChannelId={cfg.form.discord_cmd_channel_id}
+        discordLogChannelId={cfg.form.discord_log_channel_id}
+        discordBotStopped={cfg.form.discord_bot_stopped}
+        allowedUserIds={cfg.form.allowed_user_ids}
+        restrictAccess={cfg.form.restrict_access}
+        envToken={cfg.envSource.token}
+        envCmd={cfg.envSource.cmd}
+        envLog={cfg.envSource.log}
+        onDirtyChange={(d) => (botDirty = d)}
+        onAccessChange={(ids, restrict) => {
+          cfg.form.allowed_user_ids = ids;
+          cfg.form.restrict_access = restrict;
+        }}
+        onConfigChange={(token, cmdChannelId, logChannelId, enabled, botStopped) => {
+          cfg.form.discord_bot_token = token;
+          cfg.form.discord_cmd_channel_id = cmdChannelId;
+          cfg.form.discord_log_channel_id = logChannelId;
+          cfg.form.discord_enabled = enabled;
+          cfg.form.discord_bot_stopped = botStopped;
+          void cfg.refreshEffective();
+        }}
+      >
+        {#snippet between()}
+          <SettingSection title="Notifications">
+            <DiscordTab
+              bind:form={cfg.form}
+              effective={cfg.effective}
+              catalog={cfg.catalog}
+              testing={cfg.testing}
+              testResult={cfg.testResult}
+              testMessage={cfg.testMessage}
+              onTestDiscord={cfg.testDiscord}
+              onToggleField={cfg.toggleField}
+              onToggleAllFields={cfg.toggleAllFields}
+              onInsertVariable={insertVariable}
+              bind:textareaRefs
+            />
+          </SettingSection>
+        {/snippet}
+      </BotTab>
+  </SettingPage>
 </WindowBody>
 
 <style>
-  /* Liste d'onglets (base/Tabs) : en-tête de WindowBody, hors du défilement ; marge latérale alignée sur le contenu. */
-  .discord-tabs { flex-shrink: 0; padding: var(--sp-2) var(--win-search-px, 16px) 0; }
+  .save-note { margin-right: auto; font-size: var(--fs-sm); color: var(--color-subtext); }
 </style>

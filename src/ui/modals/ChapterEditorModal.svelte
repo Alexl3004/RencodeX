@@ -415,25 +415,25 @@
   @container chapters (min-width: 860px) {
     .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: var(--sp-6); }
   }
-  .state { margin: 0; display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-subtext); }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
+  .state { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   .time { flex: 1; min-width: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--color-text); }
   .empty { margin: 0; padding: var(--sp-5) 0; font-size: var(--fs-sm); color: var(--color-subtext); }
   .hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .list { list-style: none; margin: 0; padding: 0; max-height: clamp(220px, 46vh, 420px); overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--r-ctl); }
-  .crow { display: flex; align-items: center; gap: var(--sp-2, 8px); padding: var(--sp-2, 8px) var(--sp-3, 12px); border-bottom: 1px solid var(--row-line); border-left: 2px solid transparent; font-size: var(--fs-sm); }
+  .list { list-style: none; margin: 0; padding: 0; max-height: clamp(220px, 46vh, 420px); overflow-y: auto; border-block: 1px solid var(--color-border); }
+  .crow { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--row-line); border-left: 2px solid transparent; font-size: var(--fs-sm); }
   .crow:last-child { border-bottom: none; }
-  .crow[data-current="true"] { background: var(--color-layer-2); }
+  .crow[data-current="true"] { background: var(--row-hover); }
   .crow[data-selected="true"] { border-left-color: var(--color-accent); }
   .num { flex: none; width: 1.5rem; text-align: right; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .ttl { display: flex; flex: 1; min-width: 0; }
-  .tools { display: flex; flex-direction: column; gap: var(--sp-2, 8px); }
-  .addrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
+  .tools { display: flex; flex-direction: column; gap: var(--sp-2); }
+  .addrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
   .add-input {
-    box-sizing: border-box; min-width: 0; padding: 4px 8px; font: inherit; font-size: var(--fs-sm); line-height: 1.4;
-    color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
+    box-sizing: border-box; min-width: 0; padding: var(--sp-2) var(--sp-4); font: inherit; font-size: var(--fs-sm); line-height: 1.4;
+    color: var(--color-text); background: var(--color-layer-0); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }
-  .add-input:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: var(--shadow-focus); }
+  .add-input:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: var(--sh-focus); }
   .add-time { flex: none; width: 112px; font-variant-numeric: tabular-nums; }
   .add-shift { flex: none; width: 150px; font-variant-numeric: tabular-nums; }
   .add-title { flex: 1; min-width: 120px; }

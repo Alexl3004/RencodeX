@@ -2,6 +2,7 @@
 // (`save_encoding_prefs` / `load_encoding_prefs`). Reçoit l'état en paramètre.
 
 import { invoke } from "@tauri-apps/api/core";
+import { sanitizeSubtitleStyle, type SubtitleStyle } from "../../subtitles/subtitleStyle";
 import type {
   AudioCodec, AudioCodecRules, CodecFormat, EpisodeOnlyFormat, MediaKind, NamingTemplate,
   OutputExistsPolicy, ProviderCase, SeasonEpisodeFormat, SourceCase,
@@ -40,12 +41,8 @@ import {
   sanitizeTitleMode,
   sanitizeTrackTitleMode,
 } from "../encoding/outputMetadata";
-import { defaultAutoRules, sanitizeAutoRules } from "../encoding/autoPreset";
-import {
-  profilesFromLegacyRules,
-  sanitizeContentProfiles,
-  stripLegacyKindRules,
-} from "../encoding/contentProfiles";
+import { defaultAutoRules, migrateLegacyProfiles, sanitizeAutoFallback, sanitizeAutoRules, serializeAutoRules } from "../encoding/autoPreset";
+import { sanitizeContentProfiles } from "../encoding/contentProfiles";
 import type { PrefsState } from "./prefsState.svelte";
 
 /** Transmet le mapping au backend (tag suggéré, détection de région, nettoyage des titres). */
@@ -91,6 +88,7 @@ export type LoadedPrefs = {
   quality_threshold_mode?: string;
   quality_threshold?: number;
   audio_check_enabled?: boolean;
+  subtitle_style?: SubtitleStyle;
   sub_extract_format?: string;
   sub_extract_naming?: string;
   sub_extract_path_mode?: string;
@@ -118,6 +116,9 @@ export type LoadedPrefs = {
   tag_separator?: string;
   provider_case?: string;
   keep_japanese_ver?: boolean;
+  strip_accents?: boolean;
+  bit_depth_format?: string;
+  audio_codec_style?: string;
   preserve_dv?: boolean;
   on_output_exists?: string;
   lang_order?: string[];
@@ -152,6 +153,9 @@ export function snapshotPrefs(s: PrefsState) {
     provider_case:           s.providerCase,
     team:                    s.team,
     keep_japanese_ver:       s.keepJapaneseVer,
+    strip_accents:           s.stripAccents,
+    bit_depth_format:        s.bitDepthFormat,
+    audio_codec_style:       s.audioCodecStyle,
     preserve_dv:             s.preserveDv,
     on_output_exists:        s.onOutputExists,
     lang_order:              s.langOrder,
@@ -190,6 +194,7 @@ export function snapshotPrefs(s: PrefsState) {
     quality_threshold_mode:  s.qualityThresholdMode,
     quality_threshold:       s.qualityThreshold,
     audio_check_enabled:     s.audioCheckEnabled,
+    subtitle_style:          $state.snapshot(s.subtitleStyle),
     sub_extract_format:      s.subExtractFormat,
     sub_extract_naming:      s.subExtractNaming,
     sub_extract_path_mode:   s.subExtractPathMode,
@@ -200,10 +205,12 @@ export function snapshotPrefs(s: PrefsState) {
     native_notify_file:      s.nativeNotifyFile,
     native_notify_batch:     s.nativeNotifyBatch,
     auto_preset_enabled:     s.autoPresetEnabled,
-    auto_preset_rules:       s.autoPresetRules.map((r) => ({ ...r })),
-    content_profiles_enabled: s.contentProfilesEnabled,
-    content_profiles_first:   s.contentProfilesFirst,
-    content_profiles:         { ...s.contentProfiles },
+    auto_preset_rules:       serializeAutoRules(s.autoPresetRules, s.autoFallbackPresetId),
+    // Anciens profils par type : migrés dans `auto_preset_rules` au chargement. Écrits vides (et
+    // désactivés explicitement : le défaut côté Rust est « activé ») pour que la migration ne rejoue pas.
+    content_profiles_enabled: false,
+    content_profiles_first:   true,
+    content_profiles:         {},
     // null = pas encore migré/lu : le backend garde « jamais migré » (None).
     audio_presets: s.audioPresetsReady
       ? s.customAudioPresets.map((p) => ({ id: p.id, label: p.label, rules: { ...p.rules } }))
@@ -238,7 +245,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   }
   if (p.resolution_case === "upper" || p.resolution_case === "lower")
     s.resolutionCase = p.resolution_case;
-  if (["original", "upper", "lower", "title"].includes(p.title_case ?? ""))
+  if (["original", "upper", "lower", "title", "title_small"].includes(p.title_case ?? ""))
     s.titleCase = p.title_case as TitleCaseMode;
   if (isTitleSource(p.title_source)) s.titleSource = p.title_source as TitleSource;
   if (typeof p.tmdb_id_in_name === "boolean") s.tmdbIdInName = p.tmdb_id_in_name;
@@ -246,18 +253,22 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.codecFormat = p.codec_format as CodecFormat;
   if (["original", "upper", "lower"].includes(p.source_case ?? ""))
     s.sourceCase = p.source_case as SourceCase;
-  if (p.year_format === "parentheses" || p.year_format === "plain")
+  if (p.year_format === "parentheses" || p.year_format === "plain" || p.year_format === "brackets")
     s.yearFormat = p.year_format;
   else if (typeof p.year_parentheses === "boolean")
     s.yearFormat = p.year_parentheses ? "parentheses" : "plain";
   if (["WEB-DL", "WEBDL", "Web-DL"].includes(p.web_source_format ?? ""))
     s.webSourceFormat = p.web_source_format as WebSourceFormat;
-  if ([" ", ".", "_"].includes(p.tag_separator ?? ""))
+  if ([" ", ".", "_", "-"].includes(p.tag_separator ?? ""))
     s.tagSeparator = p.tag_separator as TagSeparator;
   if (["original", "upper", "lower", "hidden"].includes(p.provider_case ?? ""))
     s.providerCase = p.provider_case as ProviderCase;
   if (typeof p.team === "string") s.team = p.team;
   if (typeof p.keep_japanese_ver === "boolean") s.keepJapaneseVer = p.keep_japanese_ver;
+  if (typeof p.strip_accents === "boolean") s.stripAccents = p.strip_accents;
+  if (p.bit_depth_format === "10bit" || p.bit_depth_format === "10-bit" || p.bit_depth_format === "10Bit")
+    s.bitDepthFormat = p.bit_depth_format;
+  if (p.audio_codec_style === "codec" || p.audio_codec_style === "dolby") s.audioCodecStyle = p.audio_codec_style;
   if (typeof p.preserve_dv === "boolean") s.preserveDv = p.preserve_dv;
   if ((OUTPUT_EXISTS_POLICIES as readonly string[]).includes(p.on_output_exists ?? ""))
     s.onOutputExists = p.on_output_exists as OutputExistsPolicy;
@@ -351,6 +362,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   s.qualityThresholdMode  = sanitizeQualityThresholdMode(p.quality_threshold_mode);
   s.qualityThreshold      = sanitizeQualityThreshold(p.quality_threshold);
   s.audioCheckEnabled     = p.audio_check_enabled === true;
+  s.subtitleStyle         = sanitizeSubtitleStyle(p.subtitle_style);
   if (p.sub_extract_format === "srt" || p.sub_extract_format === "ass")
     s.subExtractFormat = p.sub_extract_format;
   if (p.sub_extract_naming === "source" || p.sub_extract_naming === "cleaned")
@@ -373,21 +385,21 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.nativeNotifyFile = p.native_notify_file;
   if (typeof p.native_notify_batch === "boolean")
     s.nativeNotifyBatch = p.native_notify_batch;
-  if (typeof p.auto_preset_enabled === "boolean")
-    s.autoPresetEnabled = p.auto_preset_enabled;
   {
-    // null/absent = jamais personnalisées → règles par défaut
-    const rules = sanitizeAutoRules(stripLegacyKindRules(p.auto_preset_rules));
-    s.autoPresetRules = rules ?? defaultAutoRules();
-  }
-  if (typeof p.content_profiles_enabled === "boolean")
-    s.contentProfilesEnabled = p.content_profiles_enabled;
-  if (typeof p.content_profiles_first === "boolean")
-    s.contentProfilesFirst = p.content_profiles_first;
-  // null/absent = jamais personnalisés → migration éventuelle depuis les règles « type » de la v1.
-  s.contentProfiles = sanitizeContentProfiles(p.content_profiles) ?? profilesFromLegacyRules(p.auto_preset_rules);
-  // Un seul mode d'attribution à la fois (ancienne config avec les deux actifs : l'ancienne priorité décide).
-  if (s.autoPresetEnabled && s.contentProfilesEnabled) {
-    if (s.contentProfilesFirst) s.autoPresetEnabled = false; else s.contentProfilesEnabled = false;
+    // null/absent = jamais personnalisées → règles par défaut. Les règles « Type » de la v1
+    // (`contentKind` : movie / series / anime) restent valides telles quelles.
+    const rules = sanitizeAutoRules(p.auto_preset_rules) ?? defaultAutoRules();
+    // Les anciens « profils par type » (mode séparé) rejoignent la liste unique sans changer
+    // le préréglage obtenu ; l'interrupteur unique reprend l'ancien mode actif.
+    const merged = migrateLegacyProfiles({
+      rules,
+      rulesEnabled: typeof p.auto_preset_enabled === "boolean" ? p.auto_preset_enabled : s.autoPresetEnabled,
+      profiles: sanitizeContentProfiles(p.content_profiles) ?? {},
+      profilesEnabled: p.content_profiles_enabled === true,
+      profilesFirst: p.content_profiles_first !== false,
+    });
+    s.autoPresetRules = merged.rules;
+    s.autoPresetEnabled = merged.enabled;
+    s.autoFallbackPresetId = sanitizeAutoFallback(p.auto_preset_rules);
   }
 }

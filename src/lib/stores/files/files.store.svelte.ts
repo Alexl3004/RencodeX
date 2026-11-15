@@ -36,7 +36,11 @@ import {
   assignContentKind,
   assignAnimation,
   reapplyAuto,
+  releaseToAuto,
   dropPresetRefs,
+  presetRefsOf,
+  restorePresetRefs as restorePresetRefsPure,
+  type PresetRef,
   canSetFilePreset,
   canSetContentKind,
 } from "./presetAssign";
@@ -824,6 +828,14 @@ function createFilesStore() {
     return r.changed;
   }
 
+  /** « Rendre aux règles » : les préréglages choisis à la main de `paths` repassent sous l'attribution automatique. */
+  function releaseFilePresets(paths: string[]): number {
+    const r = releaseToAuto(files, paths, autoPresetFor);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
   // ─── Dossier de sortie par fichier ────────────────────────────────────────
 
   /** Dossier de sortie propre aux fichiers `paths` (null = dossier global). Retourne le nombre de fichiers modifiés. */
@@ -892,7 +904,7 @@ function createFilesStore() {
   }
 
   /**
-   * Rejoue l'attribution automatique (profils par type de contenu / règles selon la source) sur les
+   * Rejoue l'attribution automatique (liste de règles : type de contenu, source) sur les
    * fichiers déjà dans la liste. À appeler quand un réglage d'attribution change, pour que le tableau
    * reflète tout de suite le nouveau résultat. Ne touche ni aux préréglages choisis à la main, ni aux
    * fichiers en file / en cours / terminés. Retourne le nombre de fichiers dont le préréglage a changé.
@@ -905,6 +917,16 @@ function createFilesStore() {
   }
 
   /** Retire un préréglage supprimé de tous les fichiers qui l'utilisaient. */
+  /** Fichiers qui utilisent `presetId` (à garder pour annuler une suppression de préréglage). */
+  function presetRefs(presetId: string): PresetRef[] { return presetRefsOf(files, presetId); }
+  /** Annule clearPresetRefs (voir restorePresetRefs). */
+  function restorePresetRefs(presetId: string, refs: PresetRef[]): number {
+    const r = restorePresetRefsPure(files, presetId, refs);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
   function clearPresetRefs(presetId: string): number {
     const r = dropPresetRefs(files, presetId);
     files = r.files;
@@ -943,7 +965,7 @@ function createFilesStore() {
       [filePath]: { ...(regionOverrides[filePath] ?? {}), [streamIndex]: region.toUpperCase() },
     };
     const name = files.find((f) => f.path === filePath)?.filename ?? filePath;
-    _log(`Région audio stream ${streamIndex} → ${region ? region.toUpperCase() : "aucune"} sur ${name}`, "info");
+    _log(`Région de la piste ${streamIndex} → ${region ? region.toUpperCase() : "aucune"} sur ${name}`, "info");
     refreshOutputNames();
   }
 
@@ -1474,7 +1496,10 @@ function createFilesStore() {
     setContentKind,
     setAnimation,
     reapplyAutoPresets,
+    releaseFilePresets,
     clearPresetRefs,
+    presetRefs,
+    restorePresetRefs,
     clearFileLangSel,
     setAudioOverride,
     setSubOverride,

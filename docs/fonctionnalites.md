@@ -48,7 +48,7 @@
 | Export / import de configuration par section (schéma 2)                                                                                           | ✅                                                       |
 | Notifications Discord riches (5 types, champs et notes configurables)                                                                             | ✅                                                       |
 | Bot Discord (commandes `!…`, panneau à boutons, liste blanche, rate limit, reconnexion)                                                           | ✅                                                       |
-| Interface **sombre uniquement**, 7 palettes, thèmes personnalisés (fond + accent), fenêtre sans cadre avec effet Mica                              | ✅ |
+| Modes **sombre** et **clair** (et « Système »), 10 thèmes intégrés, thèmes personnalisés (fond + accent), fenêtre sans cadre avec effet Mica                              | ✅ |
 | Réglages d'apparence : zoom, densité, taille du texte, arrondi, polices, couleurs d'état                                         | ✅                                                       |
 | Statut global dans la barre du haut (« 1 en cours · 2 en attente… »)                                                                              | ✅                                                       |
 | Retours d'action dans le journal, sans bulle (erreurs expliquées avec piste d'action) ; annulation au clavier (Ctrl+Z)                            | ✅                                                       |

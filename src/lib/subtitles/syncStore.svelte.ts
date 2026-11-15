@@ -16,6 +16,14 @@ import {
   syncOnCue,
   type SubtitleTrack,
 } from "./subtitleModel";
+import {
+  deleteCue, fixTiming, insertCue, mergeWithNext, removeHearingImpaired, replaceAll as replaceAllCues, snapshotMatches, splitCue,
+  stripTags as stripCueTags, toTrackTime, updateCueText, updateCueTimes, type CleanResult, type EditResult, type EditSnapshot,
+} from "./cueEdits";
+import {
+  STYLE_PRESETS, addStyle as addAssStyle, deleteStyle as deleteAssStyle, presetPatch, renameStyle as renameAssStyle,
+  serializeAss, setCueStyle as setAssCueStyle, toAss, updateStyle as updateAssStyle, type AssStyle, type StyleResult,
+} from "./assModel";
 import { buildSavePlan, fileNameOf, savePathCandidates, type SaveContext, type SaveOptions } from "./saveModel";
 import {
   DISPLAY_DEFAULTS,
@@ -35,6 +43,10 @@ import {
 export const THUMB_CACHE_MAX = 50;
 export const THUMB_DEBOUNCE_MS = 150;
 export const TIME_STEP_MS = 1000;
+/** Étapes d'annulation conservées. */
+export const HISTORY_MAX = 200;
+/** Frappes successives dans le texte d'une même réplique regroupées en une seule étape d'annulation. */
+export const TEXT_COALESCE_MS = 1200;
 
 export interface SyncSource {
   /** Vidéo dont on affiche l'image. */
@@ -82,7 +94,13 @@ const msg = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 export function createSyncStore() {
   let status = $state<LoadStatus>("idle");
   let error = $state<string | null>(null);
+  /** Piste telle que chargée (jamais modifiée) ; `originalTrack` est la piste d'origine ÉDITÉE (= `baseTrack` sans édition). */
+  let baseTrack = $state.raw<SubtitleTrack>(EMPTY);
   let originalTrack = $state.raw<SubtitleTrack>(EMPTY);
+  let past = $state.raw<SubtitleTrack[]>([]);
+  let future = $state.raw<SubtitleTrack[]>([]);
+  /** Dernière frappe (réplique ou style, instant) : regroupement des étapes d'annulation. */
+  let lastText: { key: number | string; at: number } | null = null;
   let currentTrack = $state.raw<SubtitleTrack>(EMPTY);
   let srtPath = $state<string | null>(null);
   let utf8 = $state(true);
@@ -146,8 +164,12 @@ export function createSyncStore() {
       const { text, utf8: isUtf8 } = decodeSubtitleBytes(bytes);
       const track = parseByPath(path ?? "", text);
       if (track.cues.length === 0) throw new Error("Aucune réplique lisible dans ce fichier.");
+      baseTrack = track;
       originalTrack = track;
       currentTrack = track;
+      past = [];
+      future = [];
+      lastText = null;
       srtPath = path;
       utf8 = isUtf8;
       offsetMs = 0;
@@ -300,6 +322,148 @@ export function createSyncStore() {
     display = { ...display, ...patch };
   }
 
+  // ── Édition des répliques (piste d'origine ; les temps reçus sont CALÉS, convertis par `toTrackTime`) ──────
+  // Chaque méthode renvoie un message d'erreur, ou `null` si appliqué. Tout est annulable (`undo` / `redo`).
+
+  const toTrack = (realMs: number) => toTrackTime(realMs, scale, offsetMs);
+
+  function commit(r: EditResult, coalesce: number | string | null = null): string | null {
+    if ("error" in r) return r.error;
+    const now = Date.now();
+    const merge = coalesce !== null && lastText?.key === coalesce && now - lastText.at < TEXT_COALESCE_MS && past.length > 0;
+    if (!merge) past = [...past.slice(-(HISTORY_MAX - 1)), originalTrack];
+    future = [];
+    lastText = coalesce !== null ? { key: coalesce, at: now } : null;
+    originalTrack = r.track;
+    selectedCueIndex = r.index;
+    recompute();
+    return null;
+  }
+
+  function editCueText(index: number, text: string): string | null {
+    return commit(updateCueText(originalTrack, index, text), index);
+  }
+
+  /** Nouveaux temps CALÉS (tels qu'affichés) ; un côté `undefined` est conservé. */
+  function setCueTimes(index: number, startRealMs?: number, endRealMs?: number): string | null {
+    return commit(updateCueTimes(
+      originalTrack, index,
+      startRealMs === undefined ? undefined : toTrack(startRealMs),
+      endRealMs === undefined ? undefined : toTrack(endRealMs),
+    ));
+  }
+
+  /** Nouvelle réplique (vide) à la position de lecture. */
+  function insertCueAtPlayhead(text = ""): string | null {
+    return commit(insertCue(originalTrack, toTrack(currentTimeMs), text));
+  }
+
+  function splitSelectedAtPlayhead(): string | null {
+    if (selectedCueIndex === null) return "Sélectionnez d'abord une réplique.";
+    return commit(splitCue(originalTrack, selectedCueIndex, toTrack(currentTimeMs)));
+  }
+
+  function mergeSelectedWithNext(): string | null {
+    if (selectedCueIndex === null) return "Sélectionnez d'abord une réplique.";
+    return commit(mergeWithNext(originalTrack, selectedCueIndex));
+  }
+
+  function deleteSelected(): string | null {
+    if (selectedCueIndex === null) return "Sélectionnez d'abord une réplique.";
+    return commit(deleteCue(originalTrack, selectedCueIndex));
+  }
+
+  /** Nettoyage de toute la piste : nombre de répliques modifiées (0 = rien à faire, aucune étape ajoutée). */
+  function clean(r: CleanResult): number {
+    if (r.changed === 0) return 0;
+    const keep = selectedCueIndex !== null && selectedCueIndex < r.track.cues.length ? selectedCueIndex : null;
+    commit({ track: r.track, index: keep });
+    return r.changed;
+  }
+  const replaceAll = (find: string, replace: string, caseSensitive = false) => clean(replaceAllCues(originalTrack, find, replace, caseSensitive));
+  const removeSdh = () => clean(removeHearingImpaired(originalTrack));
+  const stripTags = () => clean(stripCueTags(originalTrack));
+  const fixDurations = () => clean(fixTiming(originalTrack));
+
+  // ── Styles (ASS) : un SRT est d'abord converti (`convertToAss`) ; tout est annulable ─────────────────────
+
+  const styled = (r: StyleResult, coalesce: string | null = null): string | null =>
+    "error" in r ? r.error : commit({ track: r.track, index: selectedCueIndex }, coalesce);
+
+  /** SRT → ASS avec un style « Default » (préréglage `presetId`, classique par défaut). Déjà ASS → rien. */
+  function convertToAss(presetId = "classic"): string | null {
+    if (originalTrack.ass) return null;
+    const preset = STYLE_PRESETS.find((p) => p.id === presetId) ?? STYLE_PRESETS[0];
+    const track = toAss(originalTrack);
+    const r = updateAssStyle(track, "Default", presetPatch(track, preset));
+    return styled("error" in r ? { track } : r);
+  }
+
+  /** Modifie un style ; les réglages successifs d'un même style (curseur, couleur) forment une seule étape. */
+  function updateStyle(name: string, patch: Partial<Omit<AssStyle, "name">>): string | null {
+    return styled(updateAssStyle(originalTrack, name, patch), `style:${name}`);
+  }
+
+  function applyPreset(name: string, presetId: string): string | null {
+    const preset = STYLE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return "Préréglage inconnu.";
+    return styled(updateAssStyle(originalTrack, name, presetPatch(originalTrack, preset)));
+  }
+
+  /** Nouveau style copié de `from` : `{ name }` du style créé, ou `{ error }`. */
+  function addStyle(from?: string): { name: string } | { error: string } {
+    const r = addAssStyle(originalTrack, from);
+    if ("error" in r) return { error: r.error };
+    styled(r);
+    return { name: r.name ?? "" };
+  }
+
+  const renameStyle = (from: string, to: string) => styled(renameAssStyle(originalTrack, from, to));
+  const deleteStyle = (name: string) => styled(deleteAssStyle(originalTrack, name));
+  const setCueStyle = (index: number, name: string) => styled(setAssCueStyle(originalTrack, index, name));
+
+  function step(from: SubtitleTrack[], to: SubtitleTrack[]): [SubtitleTrack[], SubtitleTrack[]] | null {
+    const prev = from[from.length - 1];
+    if (!prev) return null;
+    const next = [...to, originalTrack];
+    originalTrack = prev;
+    lastText = null;
+    if (selectedCueIndex !== null && selectedCueIndex >= prev.cues.length) selectedCueIndex = prev.cues.length ? prev.cues.length - 1 : null;
+    recompute();
+    return [from.slice(0, -1), next];
+  }
+  function undo(): void {
+    const r = step(past, future);
+    if (r) [past, future] = r;
+  }
+  function redo(): void {
+    const r = step(future, past);
+    if (r) [future, past] = r;
+  }
+
+  /** Revient au fichier chargé (annulable). */
+  function discardEdits(): void {
+    if (originalTrack === baseTrack) return;
+    commit({ track: baseTrack, index: null });
+  }
+
+  /** Brouillon d'édition à conserver à la fermeture (`null` sans édition ni historique). */
+  function editSnapshot(): EditSnapshot | null {
+    if (status !== "ready" || (past.length === 0 && future.length === 0)) return null;
+    return { base: baseTrack, track: originalTrack, past, future };
+  }
+
+  /** Reprend un brouillon après `open` (ignoré s'il ne correspond plus au fichier chargé). */
+  function restoreEdits(s: EditSnapshot | null): boolean {
+    if (!s || status !== "ready" || !snapshotMatches(s, baseTrack)) return false;
+    originalTrack = s.track;
+    past = s.past;
+    future = s.future;
+    lastText = null;
+    recompute();
+    return true;
+  }
+
   // ── Enregistrement disque (Phase 7) ────────────────────────────────────────────────────────────────
   // Ne modifie ni la piste ni le statut : la modale reste ouverte, le résultat est dans `saveState`.
 
@@ -312,7 +476,8 @@ export function createSyncStore() {
     if (saveState.state === "saving") return { ok: false, error: "Enregistrement déjà en cours." };
     saveState = { state: "saving" };
     try {
-      const ctx: SaveContext = { ...req, forced: options.forced, sdh: options.sdh };
+      const ass = !!originalTrack.ass;
+      const ctx: SaveContext = { ...req, forced: options.forced, sdh: options.sdh, ext: ass ? "ass" : "srt" };
       const candidates = savePathCandidates(videoPath, options.language, options.outputPath, options.customDir, ctx);
       const existing = (await invoke<string[] | undefined>("check_paths_exist", { paths: candidates })) ?? [];
       let overwrite = options.overwrite;
@@ -326,7 +491,7 @@ export function createSyncStore() {
       }
       const r = await invoke<{ path: string; overwritten: boolean }>("save_synced_subtitle", {
         path: plan.targetPath,
-        content: serializeSrt(currentTrack),
+        content: ass ? serializeAss(currentTrack) : serializeSrt(currentTrack),
         overwrite: overwrite && plan.willOverwrite,
         videoPath,
       });
@@ -366,8 +531,16 @@ export function createSyncStore() {
     get display() { return display; },
     get saveState() { return saveState; },
     get videoPath() { return videoPath; },
-    get dirty() { return isDirty(offsetMs, scale); },
-    get canAdd() { return status === "ready" && !!srtPath && canAddToFile(offsetMs, scale); },
+    /** Les répliques ont été modifiées (texte, temps, ajout, suppression, nettoyage). */
+    get edited() { return originalTrack !== baseTrack; },
+    get canUndo() { return past.length > 0; },
+    get canRedo() { return future.length > 0; },
+    get baseTrack() { return baseTrack; },
+    /** Sous-titre stylé (ASS, ou SRT converti) : styles éditables, enregistré en `.ass`. */
+    get styled() { return !!originalTrack.ass; },
+    get dirty() { return isDirty(offsetMs, scale) || originalTrack !== baseTrack; },
+    /** Ajout au fichier par simple décalage : impossible avec une échelle ou des répliques modifiées (le fichier d'origine ne les contient pas). */
+    get canAdd() { return status === "ready" && !!srtPath && originalTrack === baseTrack && canAddToFile(offsetMs, scale); },
     /** Taille actuelle du cache d'aperçus (tests). */
     get thumbCacheSize() { return cache.size; },
     open,
@@ -386,6 +559,28 @@ export function createSyncStore() {
     applyFpsPreset,
     reset,
     setDisplay,
+    editCueText,
+    setCueTimes,
+    insertCueAtPlayhead,
+    splitSelectedAtPlayhead,
+    mergeSelectedWithNext,
+    deleteSelected,
+    replaceAll,
+    removeSdh,
+    stripTags,
+    fixDurations,
+    undo,
+    redo,
+    discardEdits,
+    editSnapshot,
+    restoreEdits,
+    convertToAss,
+    updateStyle,
+    applyPreset,
+    addStyle,
+    renameStyle,
+    deleteStyle,
+    setCueStyle,
     saveToDisk,
     close,
   };

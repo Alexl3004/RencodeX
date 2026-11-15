@@ -2,6 +2,7 @@
 // automatique, nommage, langues). Chaque setter modifie l'état reçu puis planifie la
 // sauvegarde ; ceux qui touchent aux réglages d'un préréglage le marquent « personnalisé ».
 
+import { sanitizeSubtitleStyle, type SubtitleStyle } from "../../subtitles/subtitleStyle";
 import type {
   VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, LibrarySortConfig, LibraryProfile, LibraryRule, QualityMetric,
   QualityThresholdMode, VerifyCheckId, VerifyCheckOverride,
@@ -12,6 +13,7 @@ import type {
   SubtitleCodecRules, MediaKind, LangTagMapping,
 } from "../types";
 import { OUTPUT_EXISTS_POLICIES, normalizeVideoCodec } from "../types";
+import type { AudioCodecStyle, BitDepthFormat } from "../types";
 import { defaultLangTagMapping, sanitizeLangTagMapping } from "../files/langTags";
 import { DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
 import { sanitizeDefaultAudioRules, type DefaultAudioRules } from "../encoding/defaultAudio";
@@ -27,7 +29,6 @@ import {
   isTitleMode, isTrackTitleMode,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
-import { defaultContentProfiles, type ProfileKey } from "../encoding/contentProfiles";
 import { pushLangTagMapping } from "./serialization.svelte";
 import type { PrefsState } from "./prefsState.svelte";
 
@@ -136,6 +137,11 @@ export function createSetters(
     s.qualityThreshold = sanitizeQualityThreshold(v);
     schedule();
   }
+  /** Style des sous-titres à l'encodage : champs modifiés seulement, valeur nettoyée. */
+  function setSubtitleStyle(patch: Partial<SubtitleStyle>) {
+    s.subtitleStyle = sanitizeSubtitleStyle({ ...s.subtitleStyle, ...patch });
+    schedule();
+  }
   function setAudioCheckEnabled(v: boolean) {
     s.audioCheckEnabled = v === true;
     schedule();
@@ -200,29 +206,22 @@ export function createSetters(
 
   function setAutoPresetEnabled(v: boolean) {
     s.autoPresetEnabled = v;
-    if (v) s.contentProfilesEnabled = false;
     schedule();
   }
   function setAutoPresetRules(rules: AutoPresetRule[]) {
     s.autoPresetRules = rules.map((r) => ({ ...r }));
     schedule();
   }
-  function resetAutoPresetRules()                      { s.autoPresetRules = defaultAutoRules(); schedule(); }
+  function setAutoFallbackPreset(id: string | null) {
+    s.autoFallbackPresetId = id || null;
+    schedule();
+  }
+  function resetAutoPresetRules() {
+    s.autoPresetRules = defaultAutoRules();
+    s.autoFallbackPresetId = null;
+    schedule();
+  }
 
-  function setContentProfilesEnabled(v: boolean) {
-    s.contentProfilesEnabled = v;
-    if (v) s.autoPresetEnabled = false;
-    schedule();
-  }
-  function setContentProfilesFirst(v: boolean)         { s.contentProfilesFirst = v;   schedule(); }
-  /** Définit (ou retire, avec `presetId` null) le profil d'un type de contenu. */
-  function setContentProfile(kind: ProfileKey, presetId: string | null) {
-    const next = { ...s.contentProfiles };
-    if (presetId) next[kind] = presetId; else delete next[kind];
-    s.contentProfiles = next;
-    schedule();
-  }
-  function resetContentProfiles()                      { s.contentProfiles = defaultContentProfiles(); schedule(); }
 
   // ─── Nommage ──────────────────────────────────────────────────────────────
 
@@ -242,6 +241,9 @@ export function createSetters(
   function setProviderCase(v: ProviderCase)        { s.providerCase = v;     namingChanged(); }
   function setTeam(v: string)                      { s.team = v;             namingChanged(); }
   function setKeepJapaneseVer(v: boolean)          { s.keepJapaneseVer = v;  namingChanged(); }
+  function setStripAccents(v: boolean)             { s.stripAccents = v;     namingChanged(); }
+  function setBitDepthFormat(v: BitDepthFormat)    { s.bitDepthFormat = v;   namingChanged(); }
+  function setAudioCodecStyle(v: AudioCodecStyle)  { s.audioCodecStyle = v;  namingChanged(); }
   function setNamingTemplate(kind: MediaKind, tpl: string) {
     s.namingTemplates = { ...s.namingTemplates, [kind]: tpl };
     namingChanged();
@@ -287,14 +289,13 @@ export function createSetters(
     setVerifyCheckOverride, resetVerifyCheckOverrides, setVerifyEnabled,
     setVerifyDurationTolSecs, setVerifyDurationTolPct,
     setQualityMetric, setQualityThresholdMode, setQualityThreshold,
-    setAudioCheckEnabled, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setOnOutputExists,
+    setAudioCheckEnabled, setSubtitleStyle, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setOnOutputExists,
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
     setShowExtractButton, setBatchSummaryAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
-    setAutoPresetEnabled, setAutoPresetRules, resetAutoPresetRules,
-    setContentProfilesEnabled, setContentProfilesFirst, setContentProfile, resetContentProfiles,
+    setAutoPresetEnabled, setAutoPresetRules, setAutoFallbackPreset, resetAutoPresetRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
     setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
-    setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer,
+    setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,
     setNamingTemplate, resetNamingTemplate, setUseTemplate,
     setDefaultAudioLangs, setDefaultSubLangs, setDefaultSubLang, setDefaultAudioRules,
     setLangOrder, setLangTagMapping, resetLangTagMapping,

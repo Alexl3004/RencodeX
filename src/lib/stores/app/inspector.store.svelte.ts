@@ -99,9 +99,18 @@ export class InspectorStore {
     this.setActiveTab("verification");
   }
 
+  /**
+   * Demandes d'ouverture d'un onglet (état d'interface, direction Studio) : incrémenté à CHAQUE `setActiveTab`, même
+   * vers l'onglet déjà actif. L'inspecteur « Résumé + détail » s'en sert pour ouvrir le panneau de détail demandé
+   * (lien, raccourci, palette, fin d'encodage…) ; `activeTab` seul ne change pas quand l'onglet est déjà le bon.
+   */
+  navNonce = $state(0);
+
   /** Onglet inconnu : ignoré. */
   setActiveTab(tab: InspectorTab) {
-    if (isInspectorTab(tab)) this.activeTab = tab;
+    if (!isInspectorTab(tab)) return;
+    this.activeTab = tab;
+    this.navNonce++;
   }
 
   /**
@@ -163,7 +172,7 @@ export class InspectorStore {
       trackFilter: this.trackFilter,
       busy,
     });
-    if (decision.open) this.activeTab = "infos";
+    if (decision.open) { this.activeTab = "infos"; this.navNonce++; }
     return decision;
   }
 

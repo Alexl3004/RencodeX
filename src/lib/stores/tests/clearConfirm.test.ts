@@ -2,37 +2,46 @@ import { describe, expect, it } from "vitest";
 import { clearConfirm, clearConfirmCopy } from "#lib/stores/app/clearConfirm.svelte";
 
 describe("clearConfirmCopy", () => {
-  it("accorde au singulier / pluriel", () => {
-    expect(clearConfirmCopy("list", 1).body).toContain("1 fichier sera retiré");
-    expect(clearConfirmCopy("list", 3).body).toContain("3 fichiers seront retirés");
-  });
-  it("distingue la liste et la session", () => {
-    expect(clearConfirmCopy("list", 2).confirm).toBe("Vider la liste");
-    expect(clearConfirmCopy("session", 2).confirm).toBe("Vider la session");
-    expect(clearConfirmCopy("session", 2).body).toContain("journal");
+  it("clearConfirmCopy", () => {
+    // accorde au singulier / pluriel
+    {
+      expect(clearConfirmCopy("list", 1).body).toContain("1 fichier sera retiré");
+      expect(clearConfirmCopy("list", 3).body).toContain("3 fichiers seront retirés");
+    }
+    // distingue la liste et la session
+    {
+      expect(clearConfirmCopy("list", 2).confirm).toBe("Vider la liste");
+      expect(clearConfirmCopy("session", 2).confirm).toBe("Vider la session");
+      expect(clearConfirmCopy("session", 2).body).toContain("journal");
+    }
   });
 });
 
 describe("clearConfirm.ask", () => {
-  it("ne demande rien quand la liste est vide", async () => {
-    await expect(clearConfirm.ask("list", 0)).resolves.toBe(true);
-    expect(clearConfirm.current).toBeNull();
-  });
-  it("résout selon la réponse", async () => {
-    const yes = clearConfirm.ask("session", 4);
-    expect(clearConfirm.current?.count).toBe(4);
-    clearConfirm.answer(true);
-    await expect(yes).resolves.toBe(true);
-    const no = clearConfirm.ask("list", 2);
-    clearConfirm.answer(false);
-    await expect(no).resolves.toBe(false);
-    expect(clearConfirm.current).toBeNull();
-  });
-  it("une nouvelle demande annule l'ancienne", async () => {
-    const first = clearConfirm.ask("list", 2);
-    const second = clearConfirm.ask("session", 2);
-    await expect(first).resolves.toBe(false);
-    clearConfirm.answer(true);
-    await expect(second).resolves.toBe(true);
+  it("clearConfirm.ask", async () => {
+    // ne demande rien quand la liste est vide
+    {
+      await expect(clearConfirm.ask("list", 0)).resolves.toBe(true);
+      expect(clearConfirm.current).toBeNull();
+    }
+    // résout selon la réponse
+    {
+      const yes = clearConfirm.ask("session", 4);
+      expect(clearConfirm.current?.count).toBe(4);
+      clearConfirm.answer(true);
+      await expect(yes).resolves.toBe(true);
+      const no = clearConfirm.ask("list", 2);
+      clearConfirm.answer(false);
+      await expect(no).resolves.toBe(false);
+      expect(clearConfirm.current).toBeNull();
+    }
+    // une nouvelle demande annule l'ancienne
+    {
+      const first = clearConfirm.ask("list", 2);
+      const second = clearConfirm.ask("session", 2);
+      await expect(first).resolves.toBe(false);
+      clearConfirm.answer(true);
+      await expect(second).resolves.toBe(true);
+    }
   });
 });

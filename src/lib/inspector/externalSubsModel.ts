@@ -1,5 +1,5 @@
 // externalSubsModel.ts — lignes « sous-titres externes » de l'onglet Pistes. Pur : aucun store, aucun Svelte.
-// Les sous-titres externes (ajoutés par `ExternalSubModal` ou `SubtitleSyncModal`) ne sont PAS des flux du fichier :
+// Les sous-titres externes (ajoutés par `ExternalSubModal` ou le calage `SubtitleSyncView`) ne sont PAS des flux du fichier :
 // ils vivent dans `AppFile.external_subs` et n'entrent pas dans `TrackModel`. On les liste donc à part, sous le tableau.
 
 import type { ExternalSubtitleTrack } from "#lib/stores/types";

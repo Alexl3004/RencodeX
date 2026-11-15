@@ -1,6 +1,6 @@
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
-  import { Check, X, Send, ChevronDown, Clapperboard, CircleCheck, TrendingUp, Flag, TriangleAlert } from "@lucide/svelte";
+  import { Check, X, Send, ChevronDown } from "@lucide/svelte";
   import { Button, Field, Note, SettingGroup, Switch } from "#components/base";
   import { invoke } from "@tauri-apps/api/core";
   import NotifRow from "./NotifRow.svelte";
@@ -38,14 +38,13 @@
     notifType: string;
     label: string;
     desc: string;
-    icon: typeof Check;
     embedTitle: string;
   }> = [
-    { key: "discord_notify_start",     notifType: "start",     label: "Démarrage",   desc: "Au lancement",          icon: Clapperboard, embedTitle: "Encodage démarré"  },
-    { key: "discord_notify_file_done", notifType: "file_done", label: "Fichier",     desc: "Après chaque fichier",  icon: CircleCheck, embedTitle: "Fichier encodé"    },
-    { key: "discord_notify_progress",  notifType: "progress",  label: "Progression", desc: "Mise à jour périodique",icon: TrendingUp, embedTitle: "Encodage en cours" },
-    { key: "discord_notify_summary",   notifType: "summary",   label: "Résumé",      desc: "Bilan de session",      icon: Flag, embedTitle: "Encodage terminé"  },
-    { key: "discord_notify_error",     notifType: "error",     label: "Erreur",      desc: "En cas d'échec",        icon: TriangleAlert, embedTitle: "Erreur d'encodage" },
+    { key: "discord_notify_start",     notifType: "start",     label: "Démarrage",   desc: "Au lancement", embedTitle: "Encodage démarré"  },
+    { key: "discord_notify_file_done", notifType: "file_done", label: "Fichier",     desc: "Après chaque fichier", embedTitle: "Fichier encodé"    },
+    { key: "discord_notify_progress",  notifType: "progress",  label: "Progression", desc: "Mise à jour périodique", embedTitle: "Encodage en cours" },
+    { key: "discord_notify_summary",   notifType: "summary",   label: "Résumé",      desc: "Bilan de session", embedTitle: "Encodage terminé"  },
+    { key: "discord_notify_error",     notifType: "error",     label: "Erreur",      desc: "En cas d'échec", embedTitle: "Erreur d'encodage" },
   ];
 
   let {
@@ -121,6 +120,9 @@
 </script>
 
 <section class="content-section">
+  <!-- Notifications : compteur, une ligne dépliable par type, puis le test (une section de la navigation de la page). -->
+  <SettingGroup title="Notifications Discord" padded>
+  <div class="notif-stack">
   <!-- ── En-tête : nombre de notifications activées ─────────────────────────── -->
   <header class="section-header">
     {#if !ready}
@@ -151,7 +153,6 @@
               <Switch checked={isOn} onchange={() => { (form as any)[row.key] = !isOn; }} label={row.label} />
             </span>
             <Button variant="ghost" class="row-expand" onclick={() => toggleRow(row.notifType)} aria-expanded={isOpen}>
-              <row.icon class="ico row-icon" aria-hidden="true" />
               <span class="row-label" class:label-on={isOn}>{row.label}</span>
               <span class="row-desc">{row.desc}</span>
               <ChevronDown class="ico-sm row-chevron {isOpen ? 'chevron-open' : ''}" aria-hidden="true" />
@@ -182,6 +183,39 @@
       {/each}
     {/if}
   </div>
+
+  <!-- ── Test ────────────────────────────────────────────────────────────── -->
+  {#if !ready}
+    <span class="skeleton skel-btn"></span>
+  {:else}
+    <div class="test-row">
+      <Button
+        variant="secondary"
+        class={testResult === "ok" ? "test-btn test-btn--ok" : testResult === "error" ? "test-btn test-btn--err" : "test-btn"}
+        onclick={onTestDiscord}
+        disabled={testing || !canTest || activeCount === 0}
+        title={activeCount === 0
+          ? "Activez au moins un type de notification"
+          : "Poste dans le salon de logs un exemple de chaque notification activée"}
+      >
+        {#if testing}
+          <Loader variant="dots" size={18} speed={1.1} color="currentColor" />
+          <span>Envoi en cours…</span>
+        {:else if testResult === "ok"}
+          <Check class="ico" aria-hidden="true" /><span>Test envoyé</span>
+        {:else if testResult === "error"}
+          <X class="ico" aria-hidden="true" /><span>Échec de l'envoi</span>
+        {:else}
+          <Send class="ico" aria-hidden="true" /><span>Tester les notifications activées</span>
+        {/if}
+      </Button>
+      {#if testMessage}
+        <p class="test-message" class:test-message--err={testResult === "error"} role="status">{testMessage}</p>
+      {/if}
+    </div>
+  {/if}
+  </div>
+  </SettingGroup>
 
   <!-- ── Mentions ────────────────────────────────────────────────────────── -->
   {#if ready}
@@ -239,45 +273,11 @@
     </SettingGroup>
   {/if}
 
-  <!-- ── Test ────────────────────────────────────────────────────────────── -->
-  {#if !ready}
-    <span class="skeleton skel-btn"></span>
-  {:else}
-    <div class="test-row">
-      <Button
-        variant="secondary"
-        class={testResult === "ok" ? "test-btn test-btn--ok" : testResult === "error" ? "test-btn test-btn--err" : "test-btn"}
-        onclick={onTestDiscord}
-        disabled={testing || !canTest || activeCount === 0}
-        title={activeCount === 0
-          ? "Activez au moins un type de notification"
-          : "Poste dans le salon de logs un exemple de chaque notification activée"}
-      >
-        {#if testing}
-          <Loader variant="dots" size={18} speed={1.1} color="currentColor" />
-          <span>Envoi en cours…</span>
-        {:else if testResult === "ok"}
-          <Check class="ico" aria-hidden="true" /><span>Test envoyé</span>
-        {:else if testResult === "error"}
-          <X class="ico" aria-hidden="true" /><span>Échec de l'envoi</span>
-        {:else}
-          <Send class="ico" aria-hidden="true" /><span>Tester les notifications activées</span>
-        {/if}
-      </Button>
-      {#if testMessage}
-        <p class="test-message" class:test-message--err={testResult === "error"} role="status">{testMessage}</p>
-      {/if}
-    </div>
-  {/if}
 </section>
 
 <style>
-  .content-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--win-gap, 24px);
-    padding: var(--win-pad-page, 24px 28px);
-  }
+  /* Sans boîte propre : ses groupes se rangent directement dans la colonne de la fenêtre (page en colonnes). */
+  .content-section { display: contents; }
 
   /* En-tête : simple ligne de texte atténué, alignée à droite (pas de pastille). */
   .section-header {
@@ -316,7 +316,6 @@
     font-weight: 400;
     text-align: left;
   }
-  .row-header :global(.row-icon) { color: var(--color-subtext); }
   .row-label { flex-shrink: 0; font-size: var(--fs-md); white-space: nowrap; color: var(--color-subtext); }
   .row-label.label-on { color: var(--color-text); }
   .row-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
@@ -337,6 +336,7 @@
   }
 
   /* Test : bouton secondaire ; le résultat ne colore que le texte. */
+  .notif-stack { display: flex; flex-direction: column; gap: var(--sp-5); }
   .test-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
   .test-row :global(.btn.test-btn--ok) { color: var(--color-success); }
   .test-row :global(.btn.test-btn--err) { color: var(--color-danger); }

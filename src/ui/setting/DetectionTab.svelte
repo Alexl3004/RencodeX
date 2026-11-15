@@ -3,8 +3,7 @@
      Les retours d'action vont dans le journal ; le résultat du test de connexion reste affiché sous la clé. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, EmptyState, Field, Note, SettingGroup, SettingRow, Switch, TabView } from "#components/base";
-  import { WINDOW_TABS } from "#lib/ui/windowTabs";
+  import { Button, EmptyState, Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import TmdbAttribution from "./TmdbAttribution.svelte";
   import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
   import { activationStatus, formatCacheSize, formatEntries, formatTtl } from "#lib/stores/prefs/detectionModel";
@@ -96,7 +95,9 @@
       <Note tone="warn">La détection est activée mais aucune clé n'est enregistrée : aucune requête ne part tant que la clé n'est pas saisie.</Note>
     {/if}
   </SettingGroup>
+{/snippet}
 
+{#snippet tabCache()}
   <SettingGroup title="Cache">
     <SettingRow title="Entrées en cache" description="Une entrée = une recherche déjà faite (titre + type). Servie hors ligne tant qu'elle n'est pas trop ancienne.">
       <span class="value">{d.stats ? formatEntries(d.stats.entries) : "—"}</span>
@@ -130,7 +131,7 @@
 {/snippet}
 
 {#snippet tabHistory()}
-  <SettingGroup title="Historique des requêtes">
+  <SettingGroup title="Historique des requêtes" fill>
     <SettingRow
       title="Session en cours"
       description="Les requêtes envoyées à TMDB depuis le lancement de l'application (100 dernières). Gardé en mémoire seulement : rien n'est écrit sur le disque. Le titre est le seul élément envoyé, avec l'année."
@@ -164,18 +165,14 @@
   </SettingGroup>
 {/snippet}
 
-<section class="content-section" data-anchor-root>
-  <TabView
-    label="Sections de la détection"
-    tabs={[
-      { ...WINDOW_TABS["settings-detection"][0], content: tabSettings },
-      { ...WINDOW_TABS["settings-detection"][1], content: tabHistory },
-    ]}
-  />
-</section>
+<!-- Page à navigation : une section à la fois (activation, clé, cache, mesure, attribution, historique). -->
+<SettingPage title="Détection" nav>
+  <SettingColumn>{@render tabSettings()}</SettingColumn>
+  <SettingColumn>{@render tabCache()}</SettingColumn>
+  <SettingColumn>{@render tabHistory()}</SettingColumn>
+</SettingPage>
 
 <style>
-  .content-section { padding: var(--win-pad-page, 28px 32px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
   .key-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
   .key-line :global(input) { flex: 1 1 18rem; min-width: 12rem; }
   .value { font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }

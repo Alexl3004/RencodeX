@@ -1,5 +1,10 @@
 <!--
-  MenuBar.svelte — barre de menus (Encodage · Nommage · Statistiques · Paramètres · Aide), dans la barre de titre.
+  MenuBar.svelte — barre de menus RÉDUITE (direction « Studio », lot 5b) : Encodage · Paramètres, dans la barre de titre.
+  La navigation passe par le rail et les espaces de travail ; la barre ne garde que des RÉGLAGES RAPIDES (#lib/stores/app/
+  quickMenus) : Encodage › Presets ▸, Attribution automatique ▸, Dossier de sortie ▸ ; Paramètres › Apparence ▸,
+  Notifications ▸, Bibliothèque ▸, Détection ▸, OpenSubtitles ▸, FFmpeg ▸, Bot Discord ▸, Sauvegardes ▸. Les actions de
+  l'ancien menu Fichier sont dans la barre de la file (« Ajouter ▾ », « ⋯ ») et la palette. La description ci-dessous
+  reste valable pour les sous-menus gardés (les autres restent dans le code, sans déclencheur dans la barre).
 
   Chaque entrée porte le `WindowId` d'UNE section (une fenêtre = une section, voir windowsModel.ts) et l'ouvre via
   windows.open ; « Visite guidée » (`help-tour`) lance la visite, aussi via windows.open. Les menus sont des <Menu>
@@ -9,8 +14,8 @@
     - Échap / clic en dehors referme et rend le focus au titre.
   Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
   (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… », « Importer un preset… » (fichier de
-  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Liste des presets… » (où chaque preset s'exporte). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
-  juste après « Presets ▸ » : 3 radios exclusifs calqués sur `encoder.assignMode`, + « Configurer… » (ouvre ses réglages).
+  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Bibliothèque des presets… » (où chaque preset s'exporte et se modifie). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
+  juste après « Presets ▸ » : 2 radios (Un seul préréglage / Selon des règles) calqués sur `encoder.assignMode`, + « Configurer les règles… ».
   Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Détection ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
   tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
@@ -29,7 +34,6 @@
   import { Download, Plus } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
   import type { OutputExistsPolicy } from "#lib/stores/types";
@@ -46,7 +50,7 @@
   import { checkedLabel } from "#lib/stores/app/radioMenuModel";
   import { buildBackupsMenu, buildDisplayMenu, buildNotificationsMenu, type BackupsLoad, type NotificationToggleId } from "#lib/stores/app/settingsMenuModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
-  import { theme } from "#lib/stores/appearance/theme.svelte";
+  import { THEME_MODES, theme, type ThemeMode } from "#lib/stores/appearance/theme.svelte";
   import type { Density, FontScale, ListLines } from "#lib/stores/appearance/appearanceModel";
   import type { MotionLevel, MotionSpeed } from "#lib/stores/appearance/motionModel";
   import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
@@ -54,11 +58,15 @@
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { isNameLocked } from "#lib/stores/files/outputName";
   import { detectMediaKind, isAnimeFile } from "#lib/stores/naming";
-  import type { AppFile, MediaKind, QualityMetric, ResolutionCase, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
+  import type { AppFile, CodecFormat, MediaKind, ProviderCase, QualityMetric, ResolutionCase, SeasonEpisodeFormat, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
+  import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
-  import { buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, namesToClipboard, type FormatGroupId } from "#lib/stores/app/namingMenuModel";
+  import {
+    CUSTOM_TEMPLATE_ID, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTagsMenu, buildTeamMenu,
+    buildTemplateMenu, matchTemplatePreset, namesToClipboard, templatesToClipboard, type FormatGroupId,
+  } from "#lib/stores/app/namingMenuModel";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { cloneMapping } from "#lib/stores/files/langTags";
   import { buildDiscordMenu, discordNotifKey, DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId, type DiscordTestResult } from "#lib/stores/app/discordMenuModel";
@@ -75,15 +83,15 @@
   import { buildOpenSubtitlesMenu } from "#lib/stores/app/opensubtitlesMenuModel";
   import { buildFfmpegMenu } from "#lib/stores/app/ffmpegMenuModel";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
-  import { donePaths } from "#lib/fileTable/doneFiles";
-  import { INLINE_SUBMENU_LABELS, MENUS, PRESETS_SUBMENU_LABEL, menuRows, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { INLINE_SUBMENU_LABELS, PRESETS_SUBMENU_LABEL, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
+  import { BAR_MENUS, quickMenuRows } from "#lib/stores/app/quickMenus";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
   const isOpen = $derived(openMenu !== null);
   /** Nouvelle version disponible : point sur « Aide » et pastille sur « À propos » (plus de notification). */
   const updateAvailable = $derived(about.status === "available");
-  const def = $derived(openMenu ? MENUS.find((m) => m.id === openMenu!.id) ?? null : null);
+  const def = $derived(openMenu ? BAR_MENUS.find((m) => m.id === openMenu!.id) ?? null : null);
   /** Sous-menu latéral ouvert (nom de l'entrée parente, `bind:sub` de <Menu>). */
   let sub = $state<string | null>(null);
   /** Sous-sous-menu ouvert (2ᵉ niveau, ex. Notifications › Windows), `bind:sub2` de <Menu>. */
@@ -91,7 +99,7 @@
   /** Sous-menu « Presets » : seulement dans le menu qui porte des entrées `parent: "presets"` (Encodage). */
   const presetsSubEntries = $derived(def ? submenuEntries(def, "presets") : []);
   const presetItems = $derived(
-    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, encoder.assignMode, shortcutLabel("cycle-preset")),
+    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, shortcutLabel("cycle-preset")),
   );
 
   const autoAssign = $derived(buildAutoAssignMenu(encoder.assignMode));
@@ -100,7 +108,7 @@
   const autoAssignValue = $derived(AUTO_ASSIGN_VALUE[encoder.assignMode]);
 
   /** Lignes génériques du menu ouvert (entrées simples + déclencheurs des sous-menus en ligne), dans l'ordre. */
-  const rows = $derived(def ? menuRows(def) : []);
+  const rows = $derived(def ? quickMenuRows(def.id) : []);
 
   // Aide › À propos ▸ : état en direct de `about` (la vérification peut se terminer menu ouvert).
   const aboutMenu = $derived(
@@ -408,10 +416,43 @@
     prefs.setLangTagMapping(m);
   }
 
-  const templateMenu = $derived(buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind }));
-  const formatMenu = $derived(
-    buildFormatMenu({ titleCase: encoder.titleCase, resolutionCase: encoder.resolutionCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat }),
+  /** Gabarits personnalisés mis de côté quand on choisit un modèle prêt (session) : « Personnalisé » les rétablit. */
+  let savedCustomTemplates = $state<Record<MediaKind, string> | null>(null);
+  const templateMenu = $derived(
+    buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind, savedCustom: savedCustomTemplates }),
   );
+  const formatMenu = $derived(
+    buildFormatMenu({
+      titleCase: encoder.titleCase, seasonEpisodeFormat: encoder.seasonEpisodeFormat, resolutionCase: encoder.resolutionCase,
+      codecFormat: encoder.codecFormat, providerCase: encoder.providerCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat,
+    }),
+  );
+  const tagsMenu = $derived(buildTagsMenu(encoder.tagOrder, encoder.disabledTags, encoder.useTemplate));
+
+  /** « Modèle › Modèles prêts » : applique les trois gabarits et active le mode gabarit (le menu reste ouvert). */
+  function pickTemplatePreset(id: string) {
+    const current = { ...encoder.namingTemplates };
+    const target = id === CUSTOM_TEMPLATE_ID ? savedCustomTemplates : TEMPLATE_PRESETS.find((p) => p.id === id)?.templates;
+    if (!target) return;
+    // Quitter un gabarit personnalisé : on le garde de côté pour pouvoir y revenir (« Personnalisé »).
+    if (matchTemplatePreset(current) === null) savedCustomTemplates = current;
+    for (const kind of ["movie", "series", "anime"] as const) {
+      if (current[kind] !== target[kind]) encoder.setNamingTemplate(kind, target[kind]);
+    }
+    if (!encoder.useTemplate) encoder.setUseTemplate(true);
+  }
+
+  /** « Copier le gabarit » : celui du type du fichier sélectionné, sinon les trois. Ferme le menu. */
+  async function copyTemplates() {
+    const text = templatesToClipboard(encoder.namingTemplates, activeKind);
+    void hide(true);
+    try {
+      await navigator.clipboard.writeText(text);
+      encoder.log("Gabarit copié dans le presse-papiers.", "info");
+    } catch (e) {
+      encoder.log(`Copie impossible : ${e}`, "error");
+    }
+  }
   const teamMenu = $derived(buildTeamMenu(encoder.team, recentTeams.list));
   const previewMenu = $derived(
     buildPreviewMenu({
@@ -424,6 +465,9 @@
   function pickFormat(group: FormatGroupId, id: string) {
     if (formatMenu.groups.find((g) => g.id === group)?.radios.find((r) => r.id === id)?.checked) return;
     if (group === "title") encoder.setTitleCase(id as TitleCaseMode);
+    else if (group === "se") encoder.setSeasonEpisodeFormat(id as SeasonEpisodeFormat);
+    else if (group === "codec") encoder.setCodecFormat(id as CodecFormat);
+    else if (group === "provider") encoder.setProviderCase(id as ProviderCase);
     else if (group === "resolution") encoder.setResolutionCase(id as ResolutionCase);
     else if (group === "separator") encoder.setTagSeparator(id as TagSeparator);
     else encoder.setYearFormat(id as YearFormat);
@@ -479,6 +523,7 @@
   /** Nom du sous-menu → libellé du panneau latéral (accessibilité). */
   const flyLabelOf = (name: string | null): string =>
     name === "auto-assign" ? AUTO_ASSIGN_LABEL
+      : name === "recent-folders" ? RECENT_FOLDERS_LABEL
       : name !== null && name in INLINE_SUBMENU_LABELS ? INLINE_SUBMENU_LABELS[name as InlineSubmenuId]
       : PRESETS_SUBMENU_LABEL;
 
@@ -487,6 +532,7 @@
     if (!name) return undefined;
     const labels: Record<string, string> = {
       [notificationsMenu.row.id]: notificationsMenu.row.label,
+      "display-mode": "Mode",
       "display-theme": displayMenu.themeHeading,
       "display-density": displayMenu.densityHeading,
       "display-scale": displayMenu.uiScaleHeading,
@@ -513,6 +559,7 @@
       "discord-notif": discordMenu.notifHeading,
       ...Object.fromEntries(notificationsMenu.groups.map((g) => [g.id, g.label])),
       ...Object.fromEntries(formatMenu.groups.map((g) => [`format-${g.id}`, g.heading])),
+      "format-tags": tagsMenu.heading,
     };
     return labels[name];
   };
@@ -560,12 +607,18 @@
     return (id && shortcutLabel(id)) || undefined;
   };
 
-  // ── Fichier : ouvrir, dossier de sortie, extraction (ex-FileToolbar) ──
-  // Les ouvertures passent par le même évènement que le clavier (ShortcutManager) : mêmes gardes, un seul code.
+  // ── Fichier : ouvrir des fichiers / un dossier, même évènement que le clavier (ShortcutManager) : mêmes gardes ──
   const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
-  const failedCount = $derived(encoder.files.filter(isRetryable).length);
-  // Fichier › « Retirer les terminés (N) » : même action que le bouton de la barre d'état (annulable, Ctrl+Z).
-  const doneCount = $derived(donePaths(encoder.files).length);
+
+  // ── Fichier › Dossiers récents ▸ : mêmes dossiers que l'état vide de la file ; un clic rescanne le dossier
+  //    (évènement `app:scan-folder`, même chemin que « Ouvrir un dossier… », voir ShortcutManager). ──
+  const RECENT_FOLDERS_LABEL = "Dossiers récents";
+  function rescanFolder(path: string) {
+    void hide(false);
+    window.dispatchEvent(new CustomEvent("app:scan-folder", { detail: path }));
+  }
+
+  // ── Dossier de sortie ▸ (Encodage) ──
   const dirName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
   const shortPath = (p: string) => (p.length <= 48 ? p : "…/" + p.split(/[\\/]/).slice(-2).join("/"));
   /** Le dossier courant est toujours dans la liste (coché), même s'il n'est pas un prédéfini. */
@@ -618,7 +671,7 @@
         void bot.syncSaved(); // identifiants enregistrés relus (export / import, autre fenêtre) ; ignoré si la fenêtre Bot Discord est ouverte
         if (!ffmpegSetup.busy) void ffmpegSetup.refresh(); // état de FFmpeg (version, prêt) relu pour « FFmpeg ▸ »
       }
-      if (id === "file") void cfg.load(); // chemins enregistrés et défaut relus avant d'ouvrir « Dossier de sortie ▸ »
+      if (id === "encoding") void cfg.load(); // chemins enregistrés et défaut relus avant d'ouvrir « Dossier de sortie ▸ »
       if (id === "help") void about.init(); // version lue avant l'ouverture de « À propos ▸ » (idempotent)
     }
   }
@@ -642,12 +695,11 @@
     void windows.open(anchor ? { id, anchor } : { id });
   }
 
-  /** Choisir un preset fixe quitte les modes automatiques (comme l'ancien sélecteur de la barre d'outils) ; ferme le menu. */
+  /** Choisit le préréglage global (le mode d'attribution ne change pas) ; ferme le menu. */
   function pickPreset(id: string) {
     openMenu = null;
     sub = null;
     encoder.applyPreset(id);
-    encoder.setAssignMode("none");
   }
 
   /**
@@ -683,15 +735,15 @@
   }
 
   function neighbour(id: MenuId, delta: number): MenuId {
-    const i = MENUS.findIndex((m) => m.id === id);
-    return MENUS[(i + delta + MENUS.length) % MENUS.length].id;
+    const i = BAR_MENUS.findIndex((m) => m.id === id);
+    return BAR_MENUS[(i + delta + BAR_MENUS.length) % BAR_MENUS.length].id;
   }
 
   // Menu ouvert : bascule au survol d'un autre titre et aux flèches ← / → (phase de capture : <Menu> consomme les flèches).
   $effect(() => {
     if (!isOpen) return;
     const onMove = (e: PointerEvent) => {
-      for (const m of MENUS) {
+      for (const m of BAR_MENUS) {
         const r = trigger(m.id)?.getBoundingClientRect();
         if (!r) continue;
         if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
@@ -750,7 +802,7 @@
 </script>
 
 <nav class="menubar" aria-label="Menus" bind:this={barEl}>
-  {#each MENUS as m (m.id)}
+  {#each BAR_MENUS as m (m.id)}
     <Button
       variant="ghost"
       size="sm"
@@ -779,6 +831,9 @@
       {#if openMenu.id === "file"}
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ouvrir des fichiers…</MenuItem>
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ouvrir un dossier…</MenuItem>
+        {#if recentFolders.list.length > 0}
+          <MenuItem sub="recent-folders" expanded={sub === "recent-folders"} value={String(recentFolders.list.length)} onclick={() => (sub = "recent-folders")}>{RECENT_FOLDERS_LABEL}</MenuItem>
+        {/if}
       {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
@@ -808,19 +863,28 @@
           <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
-      {#if openMenu.id === "file"}
+      <!-- Encodage : bascule de la revue avant le lot (même réglage que Paramètres › Notifications) ; le menu reste ouvert. -->
+      {#if openMenu.id === "encoding"}
         <MenuSeparator />
-        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => { void hide(false); runShortcut("extract-subs"); }}>Extraire les sous-titres…</MenuItem>
-        <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { void hide(false); void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
-        <MenuSeparator />
-        <!-- Nettoyage rapide de la liste, sans passer par la barre d'état / la barre du tableau. -->
-        <MenuItem disabled={doneCount === 0} onclick={() => { void hide(false); encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
-        <!-- Même chemin que le raccourci et le bouton de la barre de titre : confirmation, garde pendant un encodage, annulable. -->
-        <MenuItem disabled={encoder.encoding || encoder.extractingSubs || encoder.files.length === 0} hint={shortcutLabel("clear-session") ?? undefined} onclick={() => { void hide(false); runShortcut("clear-session"); }}>Vider la session…</MenuItem>
+        <MenuItem checked={encoder.startRecapAuto} checkbox
+          title="Afficher la revue du lot (réglages, fichiers, destinations) avant chaque lancement ; décoché : le lot démarre directement"
+          onclick={() => encoder.setStartRecapAuto(!encoder.startRecapAuto)}>
+          <span class="preset-label">Revue avant l'encodage</span>
+        </MenuItem>
       {/if}
 
       {#snippet fly()}
-        {#if sub === "output"}
+        {#if sub === "recent-folders"}
+          {#each recentFolders.list as f (f.path)}
+            <MenuItem disabled={encoder.encoding} title={f.path} value="{f.count} fichier{f.count > 1 ? 's' : ''}" onclick={() => rescanFolder(f.path)}>
+              <span class="preset-label">{shortPath(f.path)}</span>
+            </MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem onclick={() => { for (const f of [...recentFolders.list]) recentFolders.forget(f.path); void hide(true); }}>
+            <span class="preset-label">Vider la liste</span>
+          </MenuItem>
+        {:else if sub === "output"}
           {#each outputChoices as dir (dir)}
             <MenuItem checked={dir === encoder.outputDir} disabled={encoder.encoding} title={dir} onclick={() => { void hide(false); setOutputDir(dir); }}>
               <span class="preset-label">{shortPath(dir)}</span>
@@ -895,6 +959,7 @@
             <span class="preset-label">{notificationsMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "display"}
+          {@render subEntry("display-mode", "Mode", THEME_MODES.find((m) => m.id === theme.mode)?.label)}
           {@render subEntry("display-theme", displayMenu.themeHeading, displayMenu.value)}
           <MenuItem checked={displayMenu.systemAccent.checked} checkbox onclick={() => appearance.setSystemAccent(!displayMenu.systemAccent.checked)}>
             <span class="preset-label">{displayMenu.systemAccent.label}</span>
@@ -941,10 +1006,16 @@
             <span class="preset-label">{templateMenu.toggle.label}</span>
           </MenuItem>
           <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.presetsHeading}</span></MenuItem>
+          {#each templateMenu.presets as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => { if (!r.checked) pickTemplatePreset(r.id); }}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
           <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.heading}</span></MenuItem>
           {#each templateMenu.lines as l (l.kind)}
             <MenuItem readonly reserve="check"><span class="preset-label">{l.label}</span></MenuItem>
           {/each}
+          <MenuItem reserve="check" onclick={() => void copyTemplates()}><span class="preset-label">{templateMenu.copyLabel}</span></MenuItem>
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
             <span class="preset-label">{templateMenu.manageLabel}</span>
@@ -953,6 +1024,7 @@
           {#each formatMenu.groups as g (g.id)}
             {@render subEntry(`format-${g.id}`, g.heading, checkedLabel(g.radios))}
           {/each}
+          {@render subEntry("format-tags", tagsMenu.heading)}
           <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("renaming-format-team")} onclick={() => pick("renaming-format-team")}>
             <span class="preset-label">{formatMenu.manageLabel}</span>
@@ -1122,7 +1194,11 @@
             {/each}
           {/if}
         {:else if sub === "display"}
-          {#if sub2 === "display-theme"}
+          {#if sub2 === "display-mode"}
+            {#each THEME_MODES as m (m.id)}
+              <MenuItem checked={theme.mode === m.id} onclick={() => theme.setMode(m.id as ThemeMode)}><span class="preset-label">{m.label}</span></MenuItem>
+            {/each}
+          {:else if sub2 === "display-theme"}
             {#each displayMenu.themes as r (r.id)}
               <MenuItem checked={r.checked} onclick={() => pickTheme(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}
@@ -1165,6 +1241,12 @@
               {/each}
             {/if}
           {/each}
+          {#if sub2 === "format-tags"}
+            {#if tagsMenu.inactiveNote}<MenuItem readonly reserve="check"><span class="preset-label">{tagsMenu.inactiveNote}</span></MenuItem>{/if}
+            {#each tagsMenu.toggles as t (t.id)}
+              <MenuItem checked={t.checked} checkbox onclick={() => encoder.toggleTag(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
+            {/each}
+          {/if}
         {:else if sub === "encoding-audio"}
           {#if sub2 === "audio-preset"}
             {#each audioMenu.presets as r (r.id)}
@@ -1324,7 +1406,7 @@
     margin-left: auto;
     padding: 1px 7px;
     border-radius: 999px;
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     color: var(--color-on-accent);
     font-size: var(--fs-2xs);
     font-weight: 700;

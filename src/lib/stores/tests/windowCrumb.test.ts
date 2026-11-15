@@ -3,23 +3,26 @@ import { MENUS, WINDOW_META, menuOf, splitCrumb, type WindowId } from "../app/wi
 import { menuRequest } from "../app/menuRequest.svelte";
 
 describe("fil d'Ariane des fenêtres (audit UI QW-9)", () => {
-  it("sépare le premier segment du reste", () => {
-    expect(splitCrumb("Paramètres › Détection")).toEqual({ head: "Paramètres", rest: "Détection" });
-    expect(splitCrumb("A › B › C")).toEqual({ head: "A", rest: "B › C" });
-  });
-
-  it("renvoie null sans séparateur", () => {
-    expect(splitCrumb("Logs")).toBeNull();
-    expect(splitCrumb(" › seul")).toBeNull();
-  });
-
-  it("le premier segment de chaque fenêtre rattachée à un menu est le libellé de ce menu", () => {
-    for (const id of Object.keys(WINDOW_META) as WindowId[]) {
-      const menu = menuOf(id);
-      const parts = splitCrumb(WINDOW_META[id].title);
-      if (menu && parts) expect(parts.head, id).toBe(menu.label);
+  it("fil d'Ariane des fenêtres (audit UI QW-9)", () => {
+    // sépare le premier segment du reste
+    {
+      expect(splitCrumb("Paramètres › Détection")).toEqual({ head: "Paramètres", rest: "Détection" });
+      expect(splitCrumb("A › B › C")).toEqual({ head: "A", rest: "B › C" });
     }
-    expect(MENUS.length).toBeGreaterThan(0);
+    // renvoie null sans séparateur
+    {
+      expect(splitCrumb("Logs")).toBeNull();
+      expect(splitCrumb(" › seul")).toBeNull();
+    }
+    // le premier segment de chaque fenêtre rattachée à un menu est le libellé de ce menu
+    {
+      for (const id of Object.keys(WINDOW_META) as WindowId[]) {
+        const menu = menuOf(id);
+        const parts = splitCrumb(WINDOW_META[id].title);
+        if (menu && parts) expect(parts.head, id).toBe(menu.label);
+      }
+      expect(MENUS.length).toBeGreaterThan(0);
+    }
   });
 });
 
