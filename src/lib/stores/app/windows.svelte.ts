@@ -17,6 +17,9 @@
 // fenêtre était déjà affichée — puis la vide.
 //
 // `help-tour` n'est pas une fenêtre : `open` ferme la fenêtre courante (garde consultée) puis lance la visite.
+//
+// Logs est à part : c'est la seule fenêtre FLOTTANTE (les autres s'affichent en place dans leur espace, SpaceView).
+// Elle s'ouvre PAR-DESSUS la section affichée sans la remplacer, et se ferme sans y toucher (`logsOpen`).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { requestNewPreset, requestPresetsEditor } from "./presetsEditor.svelte";
@@ -35,6 +38,8 @@ export interface PendingAnchor {
   nonce: number;
 }
 
+const LOGS: WindowId = "logs";
+
 function createWindows() {
   // `raw` : l'état est remplacé en bloc (jamais muté) ; pas de proxy, l'identité d'objet sert à détecter « rien n'a changé ».
   let state = $state.raw<WindowsState>(INITIAL_WINDOWS_STATE);
@@ -43,6 +48,8 @@ function createWindows() {
   /** Vue Discord réellement affichée (la fenêtre Discord la déclare : l'utilisateur change de vue sans passer par `open`). */
   let shownSub: string | undefined;
   const guards = createGuardRegistry();
+  /** Console Logs ouverte (flottante, indépendante de `state.current`). */
+  let logsOpen = $state(false);
   /** Une confirmation est en cours : toute autre demande qui en exigerait une est refusée (pas de double invite). */
   let confirming = false;
 
@@ -62,6 +69,7 @@ function createWindows() {
    */
   async function open(req: WindowRequest): Promise<boolean> {
     if (!isWindowId(req.id)) return false;
+    if (req.id === LOGS) { logsOpen = true; return true; }
     // Fenêtre-alias (« Créer / modifier un preset ») : on ouvre sa cible ; l'éditeur y est demandé une fois ouverte.
     const target = WINDOW_ALIASES[req.id];
     if (target) {
@@ -104,6 +112,7 @@ function createWindows() {
 
   /** Fermeture FORCÉE, sans garde. Les chemins utilisateur (×, Échap, menus) passent par `requestClose`. */
   function close(id?: WindowId): void {
+    if (id === LOGS) { logsOpen = false; return; }
     const before = state;
     state = closeWindow(state, id);
     if (state !== before) { pending = null; shownSub = undefined; }
@@ -114,6 +123,7 @@ function createWindows() {
    * ouverte et on retourne `false` (jamais d'exception). Rien à fermer pour `id` → `true`.
    */
   async function requestClose(id?: WindowId): Promise<boolean> {
+    if (id === LOGS) { logsOpen = false; return true; }
     const cur = state.current;
     if (!cur || (id !== undefined && cur.id !== id)) return true;
     // Sans garde : aucun `await`, la fermeture est synchrone.
@@ -136,9 +146,11 @@ function createWindows() {
   return {
     get current() { return state.current; },
     get seq() { return state.seq; },
-    get anyOpen() { return anyOpen(state); },
+    get anyOpen() { return logsOpen || anyOpen(state); },
     get pendingAnchor() { return pending; },
-    isOpen: (id: WindowId) => isOpen(state, id),
+    /** Console Logs ouverte (par-dessus l'Accueil ou un espace). */
+    get logsOpen() { return logsOpen; },
+    isOpen: (id: WindowId) => (id === LOGS ? logsOpen : isOpen(state, id)),
     open, close, requestClose, closeAllWindows, consumeAnchor, reportSub, registerGuard, unregisterGuard,
   };
 }

@@ -2,7 +2,7 @@
   AppRail — rail d'icônes à gauche (direction « Studio », --rail-w) : les espaces de travail (#lib/stores/app/spacesModel).
   Une icône ouvre la première section de son espace (SpaceView, en place) ; File d'attente revient à l'Accueil.
     Haut : File d'attente (compteur des fichiers prêts), Préréglages, Nommage, Statistiques.
-    Bas : Logs (console flottante), Aide (point si une mise à jour est disponible), Paramètres.
+    Bas : Logs (console flottante, ouverte par-dessus l'espace affiché ; un second clic la ferme), Aide (point si une mise à jour est disponible), Paramètres.
   L'icône dont la section est affichée porte un liseré d'accent et `aria-current="page"`. Fond Mica (--chrome-bg),
   comme la barre de titre.
 -->
@@ -46,6 +46,7 @@
   function isActive(it: RailItem): boolean {
     const cur = windows.current?.id ?? null;
     const sp = spaceOf(cur);
+    if (it.window === "logs") return windows.logsOpen;
     if (it.window === null) return sp === null; // Accueil visible (rien d'ouvert, ou Logs qui flotte par-dessus)
     if (it.space) return sp?.id === it.space;
     return cur === it.window;
@@ -53,6 +54,8 @@
 
   function go(it: RailItem) {
     if (it.window === null) { void windows.closeAllWindows(); return; }
+    // Logs : console flottante, ouverte ou fermée sans quitter l'espace affiché.
+    if (it.window === "logs") { void (windows.logsOpen ? windows.requestClose("logs") : windows.open({ id: "logs" })); return; }
     // Espace déjà affiché : on reste sur sa section courante.
     if (it.space && spaceOf(windows.current?.id)?.id === it.space) return;
     // Un espace rouvre sa dernière section (Statistiques › Historique par fichier…), sinon la première.

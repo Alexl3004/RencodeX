@@ -96,6 +96,9 @@
   }
 
   const cur = $derived(windows.current);
+  // Fenêtre flottante affichée : la console Logs (ouverte par-dessus l'Accueil OU un espace, voir windows.logsOpen), sinon
+  // une fenêtre courante hors espace.
+  const shownId = $derived<WindowId | null>(windows.logsOpen ? "logs" : cur && !spaceOf(cur.id) ? cur.id : null);
 
   let hostEl = $state<HTMLElement | null>(null);
   /** Vrai pendant un redimensionnement à la main : le plafond CSS est levé (c'est `draggable` qui borne). */
@@ -138,8 +141,8 @@
 
 <!-- Direction Studio : seule la console Logs reste une fenêtre flottante ; les autres sections s'affichent EN PLACE dans
      leur espace de travail (SpaceView). -->
-{#if cur && !spaceOf(cur.id)}
-  {@const id = cur.id}
+{#if shownId}
+  {@const id = shownId}
   {@const meta = WINDOW_META[id]}
   {@const key = WINDOWS_CONTENT[id]}
   {@const Content = key === "tour" ? null : COMPONENTS[key]}

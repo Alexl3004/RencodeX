@@ -284,8 +284,11 @@
   // vraie modale, palette, visite guidée, capture d'un raccourci.
   function handleEscapeKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+    // Console Logs ouverte (flottante, par-dessus un espace ou l'Accueil) : c'est elle qu'Échap ferme quand elle a le
+    // focus, ou quand aucune autre fenêtre n'est ouverte ; sinon la section d'espace affichée.
+    const logsFirst = windows.logsOpen && (!windows.current || !!document.activeElement?.closest(".win-logs"));
     const id = escapeTarget({
-      windowId: windows.current?.id ?? null,
+      windowId: logsFirst ? "logs" : (windows.current?.id ?? null),
       capturing: shortcutsStore.capturing,
       paletteOpen: showPalette,
       tourVisible: tour.visible,

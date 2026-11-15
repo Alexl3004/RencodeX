@@ -19,7 +19,7 @@
 
   function toggle() {
     if (active) void windows.requestClose("logs");
-    else void windows.open({ id: "logs" }); // peut être refusé par la garde de la fenêtre remplacée
+    else void windows.open({ id: "logs" }); // flotte par-dessus la section affichée, sans la remplacer
   }
 </script>
 
