@@ -170,7 +170,7 @@
     {/if}
   </SettingPage>
 {:else}
-  <SettingPage title="Mots exclus" nav>
+  <SettingPage title="Mots exclus" nav="tabs">
     {#snippet toolbar()}
       <div class="ex-apply">
         <span class="ex-apply-txt">S'appliquent aux fichiers ajoutés ensuite. Les noms modifiés à la main sont conservés.</span>

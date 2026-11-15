@@ -207,7 +207,7 @@
 </script>
 
 <!-- Page à navigation : Règles (liste lisible + éditeur de la règle choisie) · Alias de région · Réinitialisation. -->
-<SettingPage title="Langues" nav>
+<SettingPage title="Langues" nav="tabs">
   <SettingGroup
     fill
     title="Règles"

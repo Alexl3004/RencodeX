@@ -427,7 +427,7 @@
 {/snippet}
 
 <!-- Page à navigation : le mode de composition, puis UNIQUEMENT les réglages du mode actif (plus deux moteurs côte à côte). -->
-<SettingPage title="Structure du nom" nav>
+<SettingPage title="Structure du nom" nav="anchors">
   <SettingGroup title="Mode de composition">
     <SettingRow
       title="Composer le nom avec"

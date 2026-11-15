@@ -119,7 +119,7 @@
 </script>
 
 <!-- Page à navigation : une section à la fois. L'aperçu est le bandeau commun du Nommage (en-tête de la fenêtre). -->
-<SettingPage title="Mise en forme" nav>
+<SettingPage title="Mise en forme" nav="anchors">
   <SettingGroup title="Titre et numérotation">
     <SettingRow title="Titre" description="« Titre (petits mots) » laisse de, la, of, the… en minuscules.">
       <Segmented options={TITLE_CASE_OPTIONS} value={titleCase} onchange={(v) => encoder.setTitleCase(v)} label="Titre" />

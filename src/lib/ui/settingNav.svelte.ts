@@ -26,11 +26,15 @@ export class SettingNav {
   #picked = $state(0);
   readonly #page: string;
   readonly #showAll: () => boolean;
+  /** Page continue (SettingPage `nav="anchors"`) : toutes les sections visibles, la navigation fait défiler jusqu'à
+   *  la section et suit le défilement (`spy`). */
+  readonly scroll: boolean;
 
-  constructor(page: string, showAll: () => boolean) {
+  constructor(page: string, showAll: () => boolean, scroll = false) {
     this.#page = page;
     this.#showAll = showAll;
-    this.#picked = lastByPage.get(page) ?? 0;
+    this.scroll = scroll;
+    this.#picked = scroll ? 0 : (lastByPage.get(page) ?? 0);
   }
 
   /** Section affichée : celle choisie si elle existe encore, sinon la première. */
@@ -40,7 +44,7 @@ export class SettingNav {
 
   /** Filtre actif (Raccourcis) : toutes les sections sont visibles. */
   get showAll(): boolean {
-    return this.#showAll();
+    return this.scroll || this.#showAll();
   }
 
   isVisible(e: NavEntry): boolean {
@@ -51,7 +55,15 @@ export class SettingNav {
     const i = this.entries.indexOf(e);
     if (i < 0) return;
     this.#picked = i;
-    lastByPage.set(this.#page, i);
+    if (!this.scroll) { lastByPage.set(this.#page, i); return; }
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    e.el?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+  }
+
+  /** Page continue : section repérée au défilement (sans faire défiler). */
+  spy(e: NavEntry): void {
+    const i = this.entries.indexOf(e);
+    if (i >= 0) this.#picked = i;
   }
 
   add(e: NavEntry): void {
@@ -76,8 +88,13 @@ export function provideSettingNav(nav: SettingNav | null): void {
   setContext(NAV_KEY, nav);
 }
 
-/** Vrai dans une page à navigation : les blocs repliables s'y affichent dépliés (leur section est déjà un choix). */
+/** Posé par une section de navigation pour ses descendants (le contexte NAV_KEY, lui, y est coupé). */
+const IN_NAV_KEY = Symbol("setting-nav-inside");
+
+/** Vrai dans une page à navigation, y compris dans une de ses sections : les blocs repliables s'y affichent dépliés
+ *  (leur section est déjà un choix). */
 export function inSettingNav(): boolean {
+  if (hasContext(IN_NAV_KEY) && getContext<boolean>(IN_NAV_KEY)) return true;
   return hasContext(NAV_KEY) && getContext<SettingNav | null>(NAV_KEY) !== null;
 }
 
@@ -88,6 +105,7 @@ export function inSettingNav(): boolean {
 export function useNavSection(title: () => string) {
   const nav = hasContext(NAV_KEY) ? getContext<SettingNav | null>(NAV_KEY) : null;
   provideSettingNav(null);
+  if (nav) setContext(IN_NAV_KEY, true);
   const entry: NavEntry = { uid: ++seq, get title() { return title(); }, el: null };
   return {
     get inNav() { return nav !== null; },
