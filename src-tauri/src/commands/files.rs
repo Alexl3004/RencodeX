@@ -15,6 +15,16 @@ fn dir_exists(path: &str) -> bool {
     !path.trim().is_empty() && std::path::Path::new(path).is_dir()
 }
 
+/// Crée un dossier (et ses parents) : revue avant encodage, double-clic sur une destination marquée « nouveau ».
+/// Déjà présent = succès. Chemin vide refusé.
+#[tauri::command]
+pub fn create_dir(path: String) -> Result<(), String> {
+    if path.trim().is_empty() {
+        return Err("Chemin vide".into());
+    }
+    std::fs::create_dir_all(&path).map_err(|e| format!("Création du dossier impossible : {e}"))
+}
+
 #[tauri::command]
 pub fn get_default_output_dir() -> String {
     dirs::download_dir()
@@ -601,7 +611,19 @@ pub async fn apply_library_sort(moves: Vec<LibraryMove>) -> Result<Vec<LibraryMo
 
 #[cfg(test)]
 mod dirs_exist_tests {
-    use super::dirs_exist;
+    use super::{create_dir, dirs_exist};
+
+    #[test]
+    fn create_dir_makes_parents_and_accepts_existing() {
+        let root = std::env::temp_dir().join(format!("rencodex_create_dir_{}", std::process::id()));
+        let nested = root.join("a").join("b");
+        let p = nested.to_string_lossy().into_owned();
+        assert!(create_dir(p.clone()).is_ok());
+        assert!(nested.is_dir());
+        assert!(create_dir(p).is_ok());
+        assert!(create_dir("  ".into()).is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn reports_each_path_in_order() {

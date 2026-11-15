@@ -266,6 +266,7 @@ fn main() {
             // files
             commands::files::get_default_output_dir,
             commands::files::dirs_exist,
+            commands::files::create_dir,
             commands::files::resolve_startup_output_dir,
             commands::files::list_subtitle_tracks,
             commands::files::extract_subtitles,

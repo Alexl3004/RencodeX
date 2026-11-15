@@ -21,13 +21,13 @@
   import { notice } from "#lib/stores/app/notice.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import {
-    fileStateActions, batchOf, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
+    fileStateActions, batchOf, outsideSelectionEncode, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "#lib/fileTable/contextActions";
   import { runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2,
+    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2, ListChecks,
   } from "@lucide/svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
@@ -78,6 +78,11 @@
   // « Encoder / Réessayer / Ouvrir la destination » portent alors sur tout le lot, avec le compteur.
   let stateBatch = $derived(
     menu ? batchOf(menu.file, encoder.files, encoder.selectedForEncoding, encoder.selectedForState) : [],
+  );
+
+  // Fichier cliqué hors de la sélection : « Encoder la sélection (N) » reste proposé en tête.
+  let selectionEncode = $derived(
+    menu ? outsideSelectionEncode(menu.file, encoder.files, { encoding: encoder.encoding }, encoder.selectedForEncoding, encoder.selectedForState) : null,
   );
 
   let stateActions = $derived(
@@ -363,7 +368,14 @@
 
     <!-- Bloc 1 : actions propres à l'état du fichier (terminé, annulé, en cours, en échec…).
          Omis, séparateur compris, si aucune n'est disponible. -->
-    {#if stateActions.length > 0}
+    {#if stateActions.length > 0 || selectionEncode}
+      {#if selectionEncode}
+        {@const sel = selectionEncode}
+        <MenuItem disabled={!!sel.disabled} note={sel.disabled} title={sel.disabled ?? sel.hint} onclick={() => runStateAction(sel)}>
+          <ListChecks class="ico-sm shrink-0" />
+          {sel.label}
+        </MenuItem>
+      {/if}
       {#each stateActions as a (a.id)}
         {@const Icon = STATE_ICONS[a.id]}
         <MenuItem danger={a.danger} disabled={!!a.disabled} note={a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>

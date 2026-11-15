@@ -45,6 +45,8 @@ export interface PreflightItem {
   lines: string[];
   /** Lignes non affichées (« … et N autres »). */
   more: number;
+  /** Sources concernées (`input_path`), quand le constat vise des fichiers précis : la revue s'en sert pour les montrer. */
+  paths?: string[];
 }
 
 export interface PreflightReport {
@@ -156,6 +158,9 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
     const blocked: string[] = [];
     const overwritten: string[] = [];
     const renamed: string[] = [];
+    const blockedPaths: string[] = [];
+    const overwrittenPaths: string[] = [];
+    const renamedPaths: string[] = [];
     for (const c of input.collisions) {
       const job = byId.get(c.job_id);
       if (!job) continue;
@@ -163,9 +168,9 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
       const r = collisionOutcome(input.policy, c, isSource);
       if (!r) continue;
       const name = fileNameOf(job.output_path);
-      if (r.outcome === "blocked") blocked.push(`${name} — ${REASON_TEXT[r.reason]}`);
-      else if (r.outcome === "overwritten") overwritten.push(name);
-      else renamed.push(name);
+      if (r.outcome === "blocked") { blocked.push(`${name} — ${REASON_TEXT[r.reason]}`); blockedPaths.push(job.input_path); }
+      else if (r.outcome === "overwritten") { overwritten.push(name); overwrittenPaths.push(job.input_path); }
+      else { renamed.push(name); renamedPaths.push(job.input_path); }
     }
     if (blocked.length > 0) {
       items.push({
@@ -173,6 +178,7 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
         severity: "error",
         title: `${blocked.length} fichier${blocked.length > 1 ? "s" : ""} ne ser${blocked.length > 1 ? "ont" : "a"} pas encodé${blocked.length > 1 ? "s" : ""}`,
         ...capped(blocked),
+        paths: blockedPaths,
       });
     }
     if (overwritten.length > 0) {
@@ -181,6 +187,7 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
         severity: "warn",
         title: `${overwritten.length} ${plural(overwritten.length, "fichier existant sera écrasé", "fichiers existants seront écrasés")}`,
         ...capped(overwritten),
+        paths: overwrittenPaths,
       });
     }
     if (renamed.length > 0) {
@@ -189,6 +196,7 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
         severity: "info",
         title: `${renamed.length} ${plural(renamed.length, "sortie sera numérotée", "sorties seront numérotées")} (« nom (1) »)`,
         ...capped(renamed),
+        paths: renamedPaths,
       });
     }
   }
@@ -202,6 +210,7 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
       severity: "warn",
       title: `${n} ${plural(n, "source HDR / Dolby Vision sera encodée", "sources HDR / Dolby Vision seront encodées")} en H.264 (8 bits, sans HDR)`,
       ...capped(hdrToH264.map((j) => `${fileNameOf(j.input_path)} — sortie 8 bits sans HDR ni Dolby Vision, sans tone-mapping : couleurs potentiellement ternes`)),
+      paths: hdrToH264.map((j) => j.input_path),
     });
   }
 

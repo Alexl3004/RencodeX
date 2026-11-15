@@ -12,8 +12,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, FolderLink, Segmented, Select, Switch, type SelectOption } from "#components/base";
+  import { Button, FolderLink, Select, Switch, type SelectOption } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { revealPath } from "#lib/revealPath";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import { shortcutsStore, bindingEquals, eventKey, shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import {
@@ -143,6 +146,51 @@
   const SOURCE_OPTIONS: readonly { id: SourceAction; label: string }[] = [
     { id: "keep", label: "Conserver" }, { id: "move", label: "Déplacer" }, { id: "trash", label: "Corbeille" },
   ];
+  /** Même choix, en liste compacte pour chaque ligne (la commande « toutes les sources » garde les boutons). */
+  const SOURCE_SELECT: SelectOption<SourceAction>[] = SOURCE_OPTIONS.map((o) => ({ value: o.id, label: o.label }));
+
+  // ── Points d'attention → fichiers concernés ───────────────────────────────
+  // Un clic montre le fichier suivant concerné : il passe dans l'inspecteur (à droite) et sa ligne défile en vue ; la
+  // revue reste affichée. La sélection n'est pas touchée (elle définit peut-être le lot).
+  const alertKeys = $derived({
+    audio: rows.filter((r) => lacksAudio(r.tracks)).map((r) => r.key),
+    risk: rows.filter((r) => tracksAtRisk(r, choices)).map((r) => r.key),
+    preset: rows.filter((r) => r.preset?.mismatch).map((r) => r.key),
+    inert: rows.filter((r) => isInert(r, choices)).map((r) => r.key),
+  });
+  const cursor = new Map<string, number>();
+  function showAlert(id: string, keys: readonly string[]) {
+    const known = keys.filter((k) => listed.some((r) => r.key === k));
+    if (known.length === 0) return;
+    const i = (cursor.get(id) ?? 0) % known.length;
+    cursor.set(id, i + 1);
+    const key = known[i];
+    inspector.setFocusedPath(key);
+    document.querySelector(`[data-rv-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" });
+  }
+  function alertKeydown(e: KeyboardEvent, id: string, keys: readonly string[]) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    showAlert(id, keys);
+  }
+  const alertTitle = (n: number) => (n > 1 ? `Montrer les ${n} fichiers concernés, un par clic` : "Montrer le fichier concerné");
+
+  // ── Destination : double-clic = ouvrir le dossier, ou le créer d'abord s'il est marqué « nouveau » ──
+  async function openDest(dest: string) {
+    if (!dest) return;
+    if (dirExists.get(dest) === false) {
+      try {
+        await invoke("create_dir", { path: dest });
+        const next = new Map(dirExists);
+        next.set(dest, true);
+        dirExists = next;
+      } catch (e) {
+        notice.show(`Dossier non créé : ${String(e)}`);
+        return;
+      }
+    }
+    void revealPath(dest);
+  }
 
   // ── Ce lot seulement ──────────────────────────────────────────────────────
   const nativeOn = $derived(notify.native ?? encoder.nativeNotifyBatch);
@@ -195,6 +243,25 @@
   });
 </script>
 
+{#snippet alert(id: string, severity: "error" | "warn" | "info", keys: readonly string[], title: string, detail: string, tip?: string)}
+  <li class="rv-alert rv-alert--{severity}">
+    {#if keys.length > 0}
+      <span class="rv-alert-row rv-alert-row--link" role="button" tabindex="0"
+        title={[tip, alertTitle(keys.length)].filter(Boolean).join("\n")}
+        onclick={() => showAlert(id, keys)} onkeydown={(e) => alertKeydown(e, id, keys)}>
+        {@render alertBody(severity, title, detail)}
+      </span>
+    {:else}
+      <span class="rv-alert-row" title={tip}>{@render alertBody(severity, title, detail)}</span>
+    {/if}
+  </li>
+{/snippet}
+
+{#snippet alertBody(severity: "error" | "warn" | "info", title: string, detail: string)}
+  {#if severity === "error"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else if severity === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else}<Info class="ico-sm" aria-hidden="true" />{/if}
+  <span><b>{title}</b>{detail ? ` — ${detail}` : ""}</span>
+{/snippet}
+
 {#if recap}
 <section class="rv" aria-label="Revue avant encodage">
   <header class="rv-head">
@@ -224,7 +291,8 @@
         <span class="rv-group-title" id="rv-g2">Ce lot seulement</span>
         <div class="rv-set" title={`Appliqué seulement si la vérification du fichier est OK — « Déplacer » : vers « ${moveDirLabel(recap.moveDir)} »`}>
           <span>Sources si OK</span>
-          <Segmented compact label="Sort de toutes les sources" options={SOURCE_OPTIONS} value={bulkValue as SourceAction} onchange={setSourceAll} />
+          <Select size="sm" class={`rv-select rv-src rv-src--${bulkValue || "mixed"}`} options={SOURCE_SELECT} value={bulkValue as SourceAction}
+            placeholder="Mixte" onchange={setSourceAll} aria-label="Sort de toutes les sources" title="Appliquer le même sort à toutes les sources du lot" />
         </div>
         {#if libEditable.length > 0}
           <label class="rv-set"><span>Ranger en bibliothèque <span class="rv-n">{libChecked.size}/{libEditable.length}</span></span>
@@ -241,22 +309,20 @@
     {#if lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
       <ul class="rv-alerts" aria-label="Points d'attention du lot">
         {#if lackAudio > 0}
-          <li class="rv-alert rv-alert--error"><CircleAlert class="ico-sm" aria-hidden="true" /><span><b>{lackAudio} {plural(lackAudio, "fichier")} sans piste audio en sortie</b> — vérifiez les langues cochées ou le panneau « Pistes ».</span></li>
+          {@render alert("audio", "error", alertKeys.audio, `${lackAudio} ${plural(lackAudio, "fichier")} sans piste audio en sortie`, "vérifiez les langues cochées ou le panneau « Pistes ».")}
         {/if}
         {#if atRisk > 0}
-          <li class="rv-alert rv-alert--warn"><TriangleAlert class="ico-sm" aria-hidden="true" /><span><b>{atRisk} {plural(atRisk, "fichier")} : pistes retirées et source traitée</b> — elles ne seront plus récupérables.</span></li>
+          {@render alert("risk", "warn", alertKeys.risk, `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et source traitée`, "elles ne seront plus récupérables.")}
         {/if}
         {#if presetGaps > 0}
-          <li class="rv-alert rv-alert--warn"><TriangleAlert class="ico-sm" aria-hidden="true" /><span><b>{presetGaps} {plural(presetGaps, "fichier")} sans le préréglage des règles automatiques</b> — voir la colonne Préréglage.</span></li>
+          {@render alert("preset", "warn", alertKeys.preset, `${presetGaps} ${plural(presetGaps, "fichier")} sans le préréglage des règles automatiques`, "voir la colonne Préréglage.")}
         {/if}
         {#if counts.inert > 0}
-          <li class="rv-alert rv-alert--warn"><TriangleAlert class="ico-sm" aria-hidden="true" /><span><b>{counts.inert} {plural(counts.inert, "source")} ne {counts.inert > 1 ? "seront" : "sera"} pas traitée{counts.inert > 1 ? "s" : ""}</b> — vérification désactivée ; choisissez un sort pour l'activer.</span></li>
+          {@render alert("inert", "warn", alertKeys.inert, `${counts.inert} ${plural(counts.inert, "source")} ne ${counts.inert > 1 ? "seront" : "sera"} pas traitée${counts.inert > 1 ? "s" : ""}`, "vérification désactivée ; choisissez un sort pour l'activer.")}
         {/if}
         {#each recap.preflight?.items ?? [] as item (item.id)}
-          <li class="rv-alert rv-alert--{item.severity}" title={item.lines.join("\n")}>
-            {#if item.severity === "error"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else if item.severity === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else}<Info class="ico-sm" aria-hidden="true" />{/if}
-            <span><b>{item.title}</b>{#if item.lines[0]} — {item.lines[0]}{/if}{#if item.lines.length + item.more > 1} (+{item.lines.length - 1 + item.more}){/if}</span>
-          </li>
+          {@render alert(`pf-${item.id}`, item.severity, item.paths ?? [], item.title,
+            `${item.lines[0] ?? ""}${item.lines.length + item.more > 1 ? ` (+${item.lines.length - 1 + item.more})` : ""}`, item.lines.join("\n"))}
         {/each}
       </ul>
     {/if}
@@ -274,7 +340,7 @@
         {@const action = chosenAction(r, choices)}
         {@const out = excluded.has(r.key)}
         {@const parts = describeTracks(r.tracks).split(" · ")}
-        <div class="rv-row" class:rv-row--out={out} role="row">
+        <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row">
           <span class="c-q" role="cell">
             <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
             <span class="q-n" aria-hidden="true">{i + 1}</span>
@@ -304,8 +370,11 @@
                 {:else if known === false}
                   <span class="dir dir--new" title="Le dossier n'existe pas encore : il sera créé au lancement"><FolderPlus class="ico" aria-hidden="true" /><span>nouveau</span></span>
                 {/if}
-                <FolderLink class="rv-path" path={dest} title={known === false ? `${dest}
-(sera créé)` : dest}>{dest || "dossier de sortie"}</FolderLink>
+                <span class="rv-dest" role="presentation" ondblclick={() => void openDest(dest)}>
+                  <FolderLink class="rv-path" path={dest} title={known === false ? `${dest}
+Sera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}
+Double-clic pour ouvrir le dossier`}>{dest || "dossier de sortie"}</FolderLink>
+                </span>
               </span>
             {/if}
           </span>
@@ -321,7 +390,8 @@
             {r.preset ? `${r.preset.label}${r.preset.origin === "auto" ? " (auto)" : ""}` : "—"}
           </span>
           <span class="c-src" role="cell">
-            <Segmented compact label={`Sort de la source de ${r.sourceName}`} options={SOURCE_OPTIONS} value={action} onchange={(a) => setSource(r.key, a)} disabled={out} />
+            <Select size="sm" class={`rv-src rv-src--${action}`} options={SOURCE_SELECT} value={action} onchange={(a) => setSource(r.key, a)} disabled={out}
+              aria-label={`Sort de la source de ${r.sourceName}`} title="Ce que devient la source si l'encodage réussit" />
           </span>
         </div>
       {/each}
@@ -369,20 +439,28 @@
 
   /* Points d'attention : une ligne chacun, icône de couleur sémantique, sans cadre. */
   .rv-alerts { list-style: none; margin: 0; padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); border-bottom: 1px solid var(--color-border); }
-  .rv-alert { display: flex; align-items: flex-start; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rv-alert { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rv-alert-row { display: flex; align-items: flex-start; gap: var(--sp-3); }
   .rv-alert b { font-weight: 600; color: var(--color-text); }
-  .rv-alert > :global(svg) { flex: none; margin-top: 1px; color: var(--color-subtext); }
-  .rv-alert--error > :global(svg) { color: var(--color-danger); }
-  .rv-alert--warn > :global(svg) { color: var(--color-warning); }
+  .rv-alert-row > :global(svg) { flex: none; margin-top: 1px; color: var(--color-subtext); }
+  .rv-alert--error .rv-alert-row > :global(svg) { color: var(--color-danger); }
+  .rv-alert--warn .rv-alert-row > :global(svg) { color: var(--color-warning); }
+  /* Cliquable : montre le fichier concerné. Voile au survol, anneau de focus au clavier (flèche : convention Windows). */
+  .rv-alert-row--link { margin-inline: calc(-1 * var(--sp-2)); padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm); }
+  .rv-alert-row--link:hover { background: var(--hover-veil); }
+  .rv-alert-row--link:hover b { text-decoration: underline; text-underline-offset: 2px; }
+  .rv-alert-row--link:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
 
   /* Le lot : grille de colonnes, en-tête comme celui du tableau, filets entre les lignes. */
   .rv-table { display: flex; flex-direction: column; min-width: 760px; }
   .rv-row {
-    display: grid; grid-template-columns: 72px minmax(200px, 2fr) minmax(160px, 1.4fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr) 220px;
+    display: grid; grid-template-columns: 72px minmax(200px, 2fr) minmax(160px, 1.4fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr) 112px;
     align-items: center; gap: var(--sp-5); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line);
     font-size: var(--fs-xs);
   }
   .rv-row:hover:not(.rv-row--head) { background: var(--row-hover); }
+  /* Fichier affiché dans l'inspecteur (clic sur un point d'attention) : même marque que la sélection du tableau. */
+  .rv-row.rv-row--focus, .rv-row.rv-row--focus:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .rv-row--head {
     position: sticky; top: 0; z-index: 1; min-height: var(--head-h); padding-block: 0;
     background: var(--head-bg); box-shadow: var(--sh-head); font-weight: 500; color: var(--color-subtext);
@@ -413,6 +491,11 @@
     min-width: 0; overflow: hidden; overflow-wrap: anywhere;
     font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.35; color: var(--color-subtext);
   }
-  .c-src { justify-self: end; }
+  .c-src { justify-self: stretch; min-width: 0; }
+  /* Sort de la source : liste compacte ; « Déplacer » en accent, « Corbeille » en avertissement, « Conserver » neutre. */
+  .c-src :global(.select.rv-src) { width: 100%; }
+  .rv :global(.select.rv-src--move .select-value) { color: var(--color-accent); }
+  .rv :global(.select.rv-src--trash .select-value) { color: var(--color-warning); }
+  .rv-dest { display: block; min-width: 0; }
   .rv-foot { margin: 0; padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

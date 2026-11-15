@@ -147,7 +147,7 @@ export function batchStateActions(batch: readonly BatchFile[], ctx: StateActionC
     const ready = enc.filter((f) => f.status === "ready").length;
     const verb = ready === enc.length ? "Encoder" : ready === 0 ? "Relancer" : "Encoder / relancer";
     out.push({
-      id: "encode", label: `${verb} (${enc.length})`, disabled: busy,
+      id: "encode", label: `${verb} la sélection (${enc.length})`, disabled: busy,
       hint: "Lance uniquement ces fichiers : prêts, annulés ou passés à la main",
       paths: enc.map((f) => f.path),
     });
@@ -201,6 +201,29 @@ export function batchOf<T extends { path: string }>(
   if (!paths.has(file.path)) return [];
   const list = files.filter((x) => paths.has(x.path));
   return list.length >= 2 ? list : [];
+}
+
+/**
+ * Clic droit sur un fichier HORS de la sélection alors que des fichiers sont cochés : « Encoder la sélection (N) »
+ * reste proposé (en plus des actions du fichier cliqué), pour ne pas devoir viser un fichier coché.
+ * Null si le fichier fait partie de la sélection (c'est alors `batchStateActions` qui s'en charge) ou si rien n'est lançable.
+ */
+export function outsideSelectionEncode(
+  file: Pick<BatchFile, "path">,
+  files: readonly BatchFile[],
+  ctx: Pick<StateActionCtx, "encoding">,
+  ...selections: ReadonlySet<string>[]
+): StateAction | null {
+  const paths = new Set<string>();
+  for (const sel of selections) for (const p of sel) paths.add(p);
+  if (paths.size === 0 || paths.has(file.path)) return null;
+  const list = files.filter((f) => paths.has(f.path) && canEncodeOnly(f));
+  if (list.length === 0) return null;
+  return {
+    id: "encode", label: `Encoder la sélection (${list.length})`, disabled: ctx.encoding ? BUSY : undefined,
+    hint: "Lance uniquement les fichiers cochés (sans celui-ci)",
+    paths: list.map((f) => f.path),
+  };
 }
 
 /** Nombre maximal de fenêtres d'explorateur ouvertes d'un coup. */
