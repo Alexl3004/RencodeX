@@ -292,11 +292,14 @@
           />
         {:else}
           <span class="truncate block file-name" title={nameTitle}>
-            {#if inSelMode && isSelectable}
-              <!-- Mode Sélection : case visible sur chaque ligne sélectionnable (cochée = sélectionnée ; vert = extraction seule). -->
-              <span class={["sel-box", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} aria-hidden="true">
+            {#if isSelectable}
+              <!-- Case de sélection : au survol hors sélection (un clic dessus entre en sélection, comme Ctrl+clic), sur
+                   chaque ligne sélectionnable en sélection (cochée = sélectionnée ; vert = extraction seule). -->
+              <span class={["sel-box", !inSelMode && "sel-box--idle", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} data-sel-box title={inSelMode ? undefined : "Sélectionner"} aria-hidden="true">
                 {#if isSelected}<Check class="sel-box-ico" />{/if}
               </span>
+            {:else}
+              <span class="sel-box sel-box--slot" aria-hidden="true"></span>
             {/if}
             {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
           </span>
@@ -501,6 +504,7 @@
   .ep { font-weight: 600; }
   .ext { color: var(--color-subtext); }
   .frow-sub {
+    padding-left: var(--sel-gutter);  /* aligné sur le nom, décalé de la case de sélection */
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
@@ -525,6 +529,10 @@
     border: 1px solid var(--color-control-stroke); border-radius: 3px; color: var(--color-on-accent);
   }
   .sel-box :global(.sel-box-ico) { width: 10px; height: 10px; }
+  /* Hors sélection : la case garde sa place (noms alignés) et n'apparaît qu'au survol ou au focus clavier de la ligne. */
+  .sel-box--idle, .sel-box--slot { visibility: hidden; }
+  .frow:hover .sel-box--idle, .frow:focus-visible .sel-box--idle { visibility: visible; }
+  .sel-box--idle:hover { border-color: var(--color-accent); }
   .sel-box--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
   .sel-box--extract { background: var(--color-success); border-color: var(--color-success); }
   @media (forced-colors: active) {

@@ -31,7 +31,7 @@
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, tick, untrack } from "svelte";
-  import { X, Trash2, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { X, Trash2, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
@@ -351,6 +351,27 @@
   let visualFiles = $derived(toVisualFiles(items));
   let hiddenPaths = $derived(collapsedFilePaths(groups, collapsedKeys, grouped));
 
+  // ── Sélection : la barre de la file bascule en barre de sélection tant que le mode est actif ──
+  // (entrée par la case d'une ligne / tuile, Ctrl+clic, Maj+clic ou Ctrl+A ; sortie par ✕ ou Échap).
+  const selMode = $derived(encoder.encodeSelectionMode || encoder.extractSelectionMode);
+  const selPaths = $derived(new Set([...encoder.selectedForEncoding, ...encoder.selectedForState, ...encoder.selectedForExtraction]));
+  const selSizeMb = $derived(encoder.files.reduce((n, f) => n + (selPaths.has(f.path) ? f.size_mb || 0 : 0), 0));
+  const selHidden = $derived(countHiddenSelected(hiddenPaths, encoder.selectedForEncoding, encoder.selectedForState));
+  const hasExtract = $derived(encoder.showExtractButton && encoder.files.some((f) => f.sub_langs.length > 0));
+
+  function selectAllReady() {
+    encoder.setEncodeSelection(encoder.files.filter((f) => f.status === "ready").map((f) => f.path));
+    if (hasExtract) encoder.setExtractSelection(encoder.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0).map((f) => f.path));
+  }
+  function clearSelection() {
+    encoder.clearEncodeSelection();
+    if (hasExtract) encoder.clearExtractSelection();
+  }
+  function exitSelection() {
+    encoder.setEncodeSelectionMode(false);
+    encoder.setExtractSelectionMode(false);
+  }
+
   // ── Virtualisation ────────────────────────────────────────────────────────
   // Au-delà de VIRTUAL_MIN items, seuls ceux proches de la zone visible sont montés (+ OVERSCAN de marge de chaque
   // côté) ; le `padding` haut / bas de la liste garde la hauteur totale, donc la barre de défilement reste juste.
@@ -578,7 +599,8 @@
       file,
       files: visualFiles,
       shiftKey: e.shiftKey,
-      ctrlKey: e.ctrlKey || e.metaKey,
+      // Clic sur la case de sélection (ligne ou tuile) : même effet que Ctrl+clic (entre en sélection, bascule le fichier).
+      ctrlKey: e.ctrlKey || e.metaKey || !!(e.target as Element | null)?.closest?.("[data-sel-box]"),
       anchorPath: lastSelectedPath,
       encodeSelectionMode: encoder.encodeSelectionMode,
       extractSelectionMode: encoder.extractSelectionMode,
@@ -1119,7 +1141,21 @@
        (rien à chercher, trier ni filtrer), l'état vide / l'analyse s'affichent plus bas, dans le tableau. -->
   <!-- Liste vide : seuls les contrôles sans objet (filtres, tri, recherche, sélection, Vider) sont inertes et estompés ;
        Ajouter, la colonne de vues, Liste / Grille et « ⋯ » restent utilisables. -->
-  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0}>
+  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0} class:table-bar--sel={selMode}>
+    {#if selMode}
+      <!-- Barre de sélection : remplace la barre de la file tant que le mode sélection est actif. -->
+      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Quitter la sélection (Échap)" aria-label="Quitter la sélection" onclick={exitSelection}>
+        <X class="ico" aria-hidden="true" />
+      </Button>
+      <h2 class="bar-title" aria-live="polite">{selPaths.size === 0 ? "Aucun fichier sélectionné" : `${selPaths.size} fichier${selPaths.size > 1 ? "s" : ""} sélectionné${selPaths.size > 1 ? "s" : ""}`}</h2>
+      {#if selPaths.size > 0}<span class="bar-meta">{formatSize(selSizeMb)}</span>{/if}
+      {#if selHidden > 0}
+        <span class="sel-hidden" title="La sélection inclut les fichiers des groupes repliés (Ctrl+A, Tout…)">dont {selHidden} dans des groupes repliés</span>
+      {/if}
+      <div class="flex-1"></div>
+      <Button variant="ghost" size="sm" class="bar-btn" onclick={selectAllReady} title={withShortcut("Tout sélectionner", "select-all")}>Tout</Button>
+      <Button variant="ghost" size="sm" class="bar-btn" onclick={clearSelection} disabled={selPaths.size === 0} title={withShortcut("Tout désélectionner", "deselect-all")}>Aucun</Button>
+    {:else}
       <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
       {#if !queueViews.shown && queueViews.roomy}
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Afficher la colonne de vues" aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
@@ -1313,78 +1349,6 @@
       </div>
 
       <div class="bar-dim" inert={encoder.files.length === 0}>
-      <!-- ── Groupe sélection unifié (encodage + extraction) ────────────── -->
-      {#if encoder.files.some((f) => f.status === "ready" || isStateSelectable(f))}
-        {@const selMode =
-          encoder.encodeSelectionMode || encoder.extractSelectionMode}
-        {@const selEncCount = encoder.selectedForEncoding.size + encoder.selectedForState.size}
-        {@const selExtCount = encoder.selectedForExtraction.size}
-        {@const selHidden = countHiddenSelected(hiddenPaths, encoder.selectedForEncoding, encoder.selectedForState)}
-        {@const hasExtract =
-          encoder.showExtractButton &&
-          encoder.files.some((f) => f.sub_langs.length > 0)}
-
-        <div class="sel-group">
-          <Button
-            variant="ghost"
-            size="sm"
-            class="bar-btn"
-            aria-pressed={selMode}
-            title="Mode sélection : cliquer sur les lignes pour les sélectionner (Échap pour quitter)"
-            onclick={() => {
-              const next = !selMode;
-              encoder.setEncodeSelectionMode(next);
-              if (hasExtract) encoder.setExtractSelectionMode(next);
-            }}
-          >
-            <ListChecks class="ico" aria-hidden="true" />
-            <span>Sélection</span>
-            {#if selMode && selEncCount > 0}
-              <span class="bar-count" title="{selEncCount} sélectionné{selEncCount > 1 ? 's' : ''}">{selEncCount}</span>
-            {/if}
-          </Button>
-          {#if selMode && selHidden > 0}
-            <span class="sel-hidden" title="La sélection inclut les fichiers des groupes repliés (Ctrl+A, Tout…)">
-              dont {selHidden} dans des groupes repliés
-            </span>
-          {/if}
-          {#if selMode}
-            <Button
-              variant="ghost"
-              size="sm"
-              class="bar-btn"
-              onclick={() => {
-                encoder.setEncodeSelection(
-                  encoder.files
-                    .filter((f) => f.status === "ready")
-                    .map((f) => f.path),
-                );
-                if (hasExtract)
-                  encoder.setExtractSelection(
-                    encoder.files
-                      .filter(
-                        (f) => f.status === "ready" && f.sub_langs.length > 0,
-                      )
-                      .map((f) => f.path),
-                  );
-              }}
-              title={withShortcut("Tout sélectionner", "select-all")}
-            >Tout</Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              class="bar-btn"
-              onclick={() => {
-                encoder.clearEncodeSelection();
-                if (hasExtract) encoder.clearExtractSelection();
-              }}
-              disabled={selEncCount === 0 && selExtCount === 0}
-              title={withShortcut("Tout désélectionner", "deselect-all")}
-            >Aucun</Button>
-          {/if}
-        </div>
-      {/if}
-
       <!-- Vider le tableau -->
       <Button
         variant="ghost"
@@ -1408,6 +1372,8 @@
       </Button>
 
       </div>
+
+    {/if}
 
       <!-- Autres actions du lot (ex-menu Fichier) -->
       <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={barMenu?.id === "more"}
@@ -1659,9 +1625,8 @@
     user-select: none !important;
   }
 
-  /* Groupes de sélection dans la barre de filtres */
-  /* Sélection : mêmes boutons que le reste de la barre (.bar-btn). Tout / Aucun n'apparaissent qu'en mode sélection. */
-  .sel-group { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
+  /* Barre de sélection (mode sélection actif) : teinte de sélection des lignes, mêmes boutons que la barre (.bar-btn). */
+  .table-bar.table-bar--sel { background: var(--row-selected); }
   .sel-hidden { padding: 0 var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
   /* ── Drop overlay ─────────────────────────────────────────────────────── */
   /* Glisser-déposer : la liste s'estompe sous un voile du fond de contenu, cerné d'un contour d'accent net (2 px, au bord

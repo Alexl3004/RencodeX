@@ -82,6 +82,8 @@
     padding: 0 var(--sp-5);
     border-left: 2px solid transparent;
   }
+  /* « Nom » aligné sur le nom des lignes, décalé de la case de sélection (place réservée). */
+  .chead > .chead-cell:first-child { padding-left: var(--sel-gutter); }
   .chead-side { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-6); min-width: 0; }
   .chead-size { min-width: var(--col-size); display: flex; justify-content: flex-end; }
   .chead-audio, .chead-subs { min-width: var(--col-lang); display: flex; justify-content: flex-start; }

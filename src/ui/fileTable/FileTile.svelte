@@ -10,7 +10,8 @@
   Clic, Ctrl/Maj+clic, double-clic, menu contextuel : gestionnaires de FileTable, les MÊMES que pour les lignes.
 -->
 <script lang="ts">
-  import { Captions, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
+  import { Captions, Check, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
+  import { isStateSelectable } from "#lib/fileTable/selection";
   import { Button } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import type { AppFile } from "#lib/stores/types";
@@ -44,6 +45,8 @@
   const selected = $derived(
     encoder.selectedForEncoding.has(file.path) || encoder.selectedForState.has(file.path) || encoder.selectedForExtraction.has(file.path),
   );
+  const selectable = $derived(file.status === "ready" || isStateSelectable(file));
+  const inSelMode = $derived(encoder.encodeSelectionMode || encoder.extractSelectionMode);
   const thumb = $derived(thumbnails.get(file.path));
   const analysed = $derived(file.status !== "pending" && file.status !== "analysing");
   const meta = $derived(tileMeta(file));
@@ -139,6 +142,13 @@
     {:else if thumb?.status === "loading"}
       <Loader size={14} stroke={2} color="var(--color-subtext)" />
     {/if}
+    {#if selectable}
+      <!-- Case de sélection dans le coin de l'image : au survol hors sélection (un clic dessus entre en sélection, comme
+           Ctrl+clic), toujours visible en sélection. -->
+      <span class="tile-check {inSelMode ? '' : 'tile-check--idle'} {selected ? 'tile-check--on' : ''}" data-sel-box title={inSelMode ? undefined : "Sélectionner"} aria-hidden="true">
+        {#if selected}<Check class="tile-check-ico" />{/if}
+      </span>
+    {/if}
     {#if percent !== null}
       <span class="tile-prog" role="progressbar" aria-label="Encodage" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(percent)}>
         <span class="tile-prog-fill" style:width="{percent}%"></span>
@@ -207,6 +217,23 @@
     color: var(--color-subtext);
   }
   .tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* Case de sélection : posée sur l'image (fond opaque + ombre de badge, lisible sur toute image). */
+  .tile-check {
+    position: absolute; top: var(--sp-2); left: var(--sp-2); z-index: 1;
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+    width: 16px; height: 16px; border-radius: 3px;
+    border: 1px solid var(--color-control-stroke); background: var(--color-layer-3); box-shadow: var(--sh-badge);
+    color: var(--color-on-accent);
+  }
+  .tile-check :global(.tile-check-ico) { width: 12px; height: 12px; }
+  .tile-check--idle { visibility: hidden; }
+  :global(.btn.tile:hover) .tile-check--idle, :global(.btn.tile:focus-visible) .tile-check--idle { visibility: visible; }
+  .tile-check--idle:hover { border-color: var(--color-accent); }
+  .tile-check--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
+  @media (forced-colors: active) {
+    .tile-check { border-color: ButtonText; }
+    .tile-check--on { background: Highlight; border-color: Highlight; color: HighlightText; }
+  }
   .tile-img :global(.tile-ph) { width: 16px; height: 16px; }
   /* Fichier en cours : jauge posée en bas de l'image, sur un fond opaque avec une ombre légère (lisible sur toute image). */
   .tile-prog {

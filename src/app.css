@@ -151,6 +151,7 @@
   --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */
   --col-lang: 64px;
   --col-state: 112px;
+  --sel-gutter: calc(14px + var(--sp-3));                 /* case de sélection devant le nom (liste) : place toujours réservée, la case n'apparaît qu'au survol ou en sélection, les noms ne bougent pas */
   --head-bg: var(--color-layer-2);
   --bar-bg: var(--color-layer-1);                          /* barres : filtres (tableau), fichier actif (inspecteur), barre d'état. Un cran sous le bandeau de tête : deux niveaux seulement */
   --head-line: var(--color-border2);
