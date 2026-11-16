@@ -26,7 +26,7 @@
   import FileTile from "#components/fileTable/FileTile.svelte";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
-  import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
+  import { queueLayout, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
@@ -288,6 +288,8 @@
     { id: "queue", label: "Ordre d'ajout" }, { id: "name", label: "Nom" }, { id: "size", label: "Taille" },
     { id: "duration", label: "Durée" }, { id: "status", label: "Statut" },
   ];
+  const GRID_STYLE_OPTIONS: { id: GridStyle; label: string }[] = [{ id: "cards", label: "Cartes" }, { id: "tiles", label: "Vignettes" }];
+  const GRID_SIZE_OPTIONS: { id: GridSize; label: string }[] = [{ id: "s", label: "Petite" }, { id: "m", label: "Moyenne" }, { id: "l", label: "Grande" }];
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
   ];
@@ -1021,6 +1023,7 @@
     isCurrentEncoding={file.path === currentEncodingPath}
     isPending={pendingPaths.has(file.path)}
     isFocused={focusedPath === file.path}
+    variant={queueLayout.gridStyle}
     onclick={handleRowClick}
     ondblclick={handleRowDblClick}
     oncontextmenu={openCtx}
@@ -1203,6 +1206,28 @@
       <div class="layout-switch" role="group" aria-label="Disposition de la file">
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title="Liste" aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title="Grille" aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
+        {#if grid}
+          <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
+          <Popover positioning={{ placement: "bottom-end" }}>
+            <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la grille" aria-label="Disposition de la grille">
+              <ChevronDown class="ico-sm" aria-hidden="true" />
+            </Popover.Trigger>
+            <Portal>
+              <Popover.Positioner>
+                <Popover.Content class="facet-popover">
+                  <div class="facet-group">
+                    <p class="facet-title">Disposition</p>
+                    <Segmented label="Disposition de la grille" options={GRID_STYLE_OPTIONS} value={queueLayout.gridStyle} onchange={(v: GridStyle) => queueLayout.setGridStyle(v)} />
+                  </div>
+                  <div class="facet-group">
+                    <p class="facet-title">Taille</p>
+                    <Segmented label="Taille des cellules" options={GRID_SIZE_OPTIONS} value={queueLayout.gridSize} onchange={(v: GridSize) => queueLayout.setGridSize(v)} />
+                  </div>
+                </Popover.Content>
+              </Popover.Positioner>
+            </Portal>
+          </Popover>
+        {/if}
       </div>
 
       <div class="bar-dim" inert={encoder.files.length === 0}>
@@ -1442,7 +1467,7 @@
     {:else if grid}
       <!-- Grille de vignettes : mêmes en-têtes de groupe (collants), tuiles en rangées ; pas de virtualisation (seules les
            tuiles visibles chargent leur vignette), pas de réordonnancement par glisser-déposer (disponible en liste). -->
-      <div class="file-grid" role="group" aria-label="Fichiers (grille)" data-file-list>
+      <div class="file-grid file-grid--{queueLayout.gridStyle} file-grid--{queueLayout.gridSize}" role="group" aria-label="Fichiers (grille)" data-file-list>
         {#each gridRows as row (row.kind === "single" ? (row.block.group?.key ?? "all") : `pack:${row.blocks[0].group?.key}`)}
           {#if row.kind === "single"}
             {@const b = row.block}
@@ -1542,6 +1567,8 @@
   .table-bar :global(.bar-btn--clear:hover:not(:disabled)) { color: var(--color-danger); }
   .bar-count { font-variant-numeric: tabular-nums; }
   .table-bar :global(.bar-btn--icon) { padding: 0 var(--sp-2); }
+  /* Flèche du choix de disposition, collée au bouton Grille. */
+  .table-bar :global(.bar-btn--caret) { padding: 0 var(--sp-1); }
   /* Filtre actif retirable : même bouton à l'état actif, libellé tronqué. */
   .table-bar :global(.facet-chip) { max-width: 160px; }
   .facet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1573,9 +1600,16 @@
   .file-grid { flex: none; width: 100%; box-sizing: border-box; padding-bottom: var(--sp-6); }
   .tile-grid {
     /* Densité (Apparence) : --cell-min et --cell-thumb suivent le même facteur que la hauteur des lignes. */
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell-min, 300px), 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k)), 1fr));
     padding: var(--sp-2) var(--sp-3);
   }
+  /* Taille des cellules (S / M / L) : facteur appliqué à la largeur mini et à l'image. Vignettes (image au-dessus) :
+     cellules plus étroites que les cartes, l'image prenant toute la largeur. */
+  .file-grid { --grid-k: 1; --grid-shape: 1; }
+  .file-grid--s { --grid-k: 0.75; }
+  .file-grid--l { --grid-k: 1.6; }
+  .file-grid--tiles { --grid-shape: 0.6; }
+  .file-grid--tiles .tile-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k) * var(--grid-shape)), 1fr)); }
   .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
 
   /* ── En-têtes de groupe ──

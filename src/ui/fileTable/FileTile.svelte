@@ -33,11 +33,13 @@
     isCurrentEncoding: boolean;
     isPending: boolean;
     isFocused: boolean;
+    /** Disposition de la cellule : carte (image à gauche, défaut) ou vignette (image au-dessus). */
+    variant?: "cards" | "tiles";
     onclick: (e: MouseEvent, file: AppFile) => void;
     ondblclick: (e: MouseEvent, file: AppFile) => void;
     oncontextmenu: (e: MouseEvent, file: AppFile) => void;
   };
-  let { file, isCurrentEncoding, isPending, isFocused, onclick, ondblclick, oncontextmenu }: Props = $props();
+  let { file, isCurrentEncoding, isPending, isFocused, variant = "cards", onclick, ondblclick, oncontextmenu }: Props = $props();
 
   const selected = $derived(
     encoder.selectedForEncoding.has(file.path) || encoder.selectedForState.has(file.path) || encoder.selectedForExtraction.has(file.path),
@@ -121,7 +123,7 @@
 
 <Button
   variant="ghost"
-  class="tile {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
+  class="tile {variant === 'tiles' ? 'tile--v' : ''} {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
   data-file-path={file.path}
   aria-pressed={selected}
   title={name}
@@ -172,10 +174,15 @@
      une plaque arrondie (::before, rayon du réglage « Arrondi des coins ») ; seule la cellule active (sélectionnée, en
      cours) prend une bordure. `isolation` garde la plaque sous le contenu. */
   :global(.btn.tile) {
-    display: grid; grid-template-columns: var(--cell-thumb, 96px) minmax(0, 1fr); align-items: center; gap: var(--sp-5);
+    display: grid; grid-template-columns: calc(var(--cell-thumb, 96px) * var(--grid-k, 1)) minmax(0, 1fr); align-items: center; gap: var(--sp-5);
     width: 100%; height: auto; min-height: 0; padding: var(--sp-5) var(--sp-6) var(--sp-5) var(--sp-5);
     border: 0; border-radius: 0;
     text-align: left; font-weight: 400; position: relative; isolation: isolate;
+  }
+  /* Vignette : image pleine largeur au-dessus, texte dessous (aligné à gauche). */
+  :global(.btn.tile.tile--v) {
+    grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--sp-3);
+    padding: var(--sp-4);
   }
   :global(.btn.tile:hover:not(:disabled)), :global(.btn.tile:not(:disabled):active) { background-image: none; }
   :global(.btn.tile::before) {
@@ -190,6 +197,8 @@
     border-radius: 2px; background: var(--color-warning); pointer-events: none;
   }
   :global(.btn.tile--edge-danger::after) { background: var(--color-danger); }
+  /* Vignette : le liseré d'état passe sous l'image, le long du texte. */
+  :global(.btn.tile--v.tile--edge-danger::after), :global(.btn.tile--v.tile--edge-warn::after) { top: auto; height: var(--sp-7); bottom: var(--sp-4); }
 
   .tile-img {
     position: relative; display: flex; align-items: center; justify-content: center;
