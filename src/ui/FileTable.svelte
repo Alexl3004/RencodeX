@@ -18,7 +18,6 @@
     import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
-  import ClearSessionMenuItem from "#components/menus/ClearSessionMenuItem.svelte";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
@@ -31,7 +30,7 @@
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, tick, untrack } from "svelte";
-  import { X, Trash2, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { X, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
@@ -426,6 +425,30 @@
   $effect(() => { if (filteredFiles.length === 0) scrollTop = 0; });
 
   /** Replie / déplie un groupe. Replier l'en-tête collant d'un long groupe ramène son en-tête en haut de la zone visible. */
+  // Tout replier / tout déplier (liste groupée) : boutons à côté de « Grouper ».
+  const allCollapsed = $derived(grouped && groups.length > 0 && groups.every((g) => collapsedKeys.has(g.key)));
+  const noneCollapsed = $derived(groups.every((g) => !collapsedKeys.has(g.key)));
+  function collapseAll() {
+    tableView.setCollapsed(groups.map((g) => g.key));
+    if (scrollEl) { scrollEl.scrollTop = 0; scrollTop = 0; }
+  }
+  function expandAll() {
+    tableView.setCollapsed([]);
+  }
+
+  /** « Vider le tableau » (menu « … ») : retire tous les fichiers de la liste, après confirmation (Ctrl+Z pour annuler). */
+  async function clearTable() {
+    barMenu = null;
+    const paths = encoder.files.map((f) => f.path);
+    if (paths.length === 0) return;
+    const n = paths.length;
+    if (!(await clearConfirm.ask("list", n))) return;
+    encoder.removeFiles(encoder.files.map((f) => f.path));
+    encoder.clearEncodeSelection();
+    encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
+    showRemovedHint(n);
+  }
+
   function toggleGroup(key: string) {
     const idx = items.findIndex((it) => it.type === "group" && it.group.key === key);
     const wasOpen = idx >= 0 && !(items[idx] as Extract<ListItem, { type: "group" }>).collapsed;
@@ -1317,6 +1340,11 @@
         </Portal>
       </Popover>
 
+      {#if grouped}
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={allCollapsed} title="Tout replier" aria-label="Replier tous les groupes" onclick={collapseAll}><ChevronsDownUp class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={noneCollapsed} title="Tout déplier" aria-label="Déplier tous les groupes" onclick={expandAll}><ChevronsUpDown class="ico" aria-hidden="true" /></Button>
+      {/if}
+
       {#if filterText || filterStatus !== "all" || facetFilterActive}
         <span class="tabular-nums text-meta text-subtext">
           {filteredFiles.length}/{encoder.files.length}
@@ -1347,32 +1375,6 @@
 
 
       </div>
-
-      <div class="bar-dim" inert={encoder.files.length === 0}>
-      <!-- Vider le tableau -->
-      <Button
-        variant="ghost"
-        size="sm"
-        class="bar-btn bar-btn--clear"
-        onclick={async () => {
-          const paths = encoder.files.map((f) => f.path);
-          if (paths.length === 0) return;
-          const n = paths.length;
-          if (!(await clearConfirm.ask("list", n))) return;
-          encoder.removeFiles(encoder.files.map((f) => f.path));
-          encoder.clearEncodeSelection();
-          encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
-          showRemovedHint(n);
-        }}
-        title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)"
-        aria-label="Vider la liste des fichiers"
-      >
-        <Trash2 class="ico" aria-hidden="true" />
-        <span>Vider</span>
-      </Button>
-
-      </div>
-
     {/if}
 
       <!-- Autres actions du lot (ex-menu Fichier) -->
@@ -1400,7 +1402,7 @@
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
-      <ClearSessionMenuItem onclose={() => (barMenu = null)} />
+      <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => void clearTable()}>Vider le tableau</MenuItem>
     </Menu>
   {/if}
 
@@ -1530,7 +1532,6 @@
   .table-bar :global(.bar-btn:is([aria-pressed="true"], .btn--on)) { color: var(--color-text); }
   .table-bar :global(.bar-btn[data-state="open"]) { background-color: var(--pressed-veil); color: var(--color-text); }
   /* « Vider » : seule l'intention destructive se signale au survol, par la couleur du texte (la bordure ne bouge pas). */
-  .table-bar :global(.bar-btn--clear:hover:not(:disabled)) { color: var(--color-danger); }
   .bar-count { font-variant-numeric: tabular-nums; }
   .table-bar :global(.bar-btn--icon) { padding: 0 var(--sp-2); }
   /* Flèche du choix de disposition, collée au bouton Grille. */
