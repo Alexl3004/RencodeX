@@ -255,6 +255,10 @@ a[href] { cursor: pointer; }
    propriétés standard n'est pas `auto`, les règles ::-webkit-scrollbar sont ignorées — et seules ces
    dernières permettent de fixer 3 px / 8 px. Zone de saisie = 8 px ; le tracé visible est réduit par une
    bordure transparente (background-clip: padding-box). */
+/* Skeleton pose `scrollbar-color` / `scrollbar-width: thin` sur :root (@layer base, hérité partout) : remis à `auto`
+   ici (hors couche, donc prioritaire), sinon WebView2 ignore les règles ci-dessous et dessine la barre native, aux
+   couleurs figées, sans suivre le thème choisi. */
+:root { scrollbar-color: auto; scrollbar-width: auto; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner { background: transparent; }

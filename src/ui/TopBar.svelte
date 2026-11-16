@@ -3,43 +3,17 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import WindowControls from "./WindowControls.svelte";
-  import { encoder } from "#lib/stores/encoder.svelte";
-  import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
+  import { requestClearSession } from "#lib/stores/app/sessionClear";
   import { about } from "#lib/stores/app/about.svelte";
   import MenuBar from "./MenuBar.svelte";
   import UpdateBadge from "./UpdateBadge.svelte";
-  import { ListX, Search } from "@lucide/svelte";
+  import { Search } from "@lucide/svelte";
   import { Button } from "#components/base";
 
-  // ── Vider la session (icône « liste barrée » : un ⟳ se lirait comme « mettre à jour ») ───────────────────────────────────────────────────────────────
-  // « Vider la session » entre dans l'historique commun (Ctrl+Z / Ctrl+Maj+Z) : annulable par le
-  // bouton de la notification tant que rien d'autre n'a changé, puis par le raccourci.
-  // Bloqué pendant un encodage / une extraction (même garde que le raccourci et le menu contextuel).
-  const sessionBusy = $derived(encoder.encoding || encoder.extractingSubs);
-
-  async function handleRefresh() {
-    if (sessionBusy) return;
-    const count = encoder.files.length;
-    // Confirmation (bouton, raccourci et menu contextuel passent tous par ici). Annulée → rien ne change.
-    if (!(await clearConfirm.ask("session", count))) return;
-    if (sessionBusy) return; // un encodage a pu démarrer pendant que la fenêtre était ouverte
-    const prevDir = encoder.outputDir;
-    // Pas d'annulation possible en plein encodage (recordHistory retourne alors null).
-    const entry = count > 0
-      ? encoder.recordHistory(`Session vidée (${count} fichier${count > 1 ? "s" : ""})`, () => { encoder.outputDir = prevDir; })
-      : null;
-    encoder.clearSession();
-    try {
-      await encoder.resetOutputDirToDefault();
-    } catch { /* silently ignore */ }
-    if (entry !== null) {
-      encoder.log(`Session vidée — ${count} fichier${count > 1 ? "s" : ""} retiré${count > 1 ? "s" : ""} (Ctrl+Z pour annuler)`, "info");
-    }
-  }
-
-  // Raccourci « Vider la session » (configurable) : dispatché par ShortcutManager.
+  // Raccourci « Vider la session » (configurable, dispatché par ShortcutManager) : avec la fenêtre de confirmation.
+  // Le bouton de la barre de titre a rejoint le menu Aide (confirmation dans le menu).
   onMount(() => {
-    const onClear = () => { handleRefresh(); };
+    const onClear = () => { void requestClearSession(); };
     window.addEventListener("shortcut:clear-session", onClear);
     return () => window.removeEventListener("shortcut:clear-session", onClear);
   });
@@ -99,19 +73,6 @@
     </div>
     <!-- Mise à jour : visible seulement quand une nouvelle version est disponible -->
     <UpdateBadge />
-    <!-- Utilitaires -->
-    <div class="utils-zone">
-      <Button
-        variant="ghost"
-        class="util-btn"
-        onclick={handleRefresh}
-        disabled={sessionBusy}
-        title={sessionBusy ? "Indisponible pendant un encodage ou une extraction" : withShortcut("Vider la session", "clear-session")}
-        aria-label="Vider la session"
-      >
-        <ListX class="ico" aria-hidden="true" />
-      </Button>
-    </div>
     <WindowControls />
   </header>
 </div>
@@ -185,21 +146,4 @@
     flex: none; padding: 0 var(--sp-2); border-radius: 3px; border: 1px solid var(--color-border2);
     background: var(--color-layer-1); font-family: inherit; font-size: var(--fs-2xs); line-height: 16px; color: var(--color-subtext);
   }
-  /* Utilitaires */
-  .utils-zone {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-  .utils-zone { margin-right: 6px; }
-  /* Boutons-icônes de la barre de titre : <Button ghost> carré de 28 px (même hauteur que les titres de menu), voile au survol. */
-  .utils-zone :global(.btn.util-btn) {
-    width: 28px;
-    min-height: 28px;
-    height: 28px;
-    padding: 0;
-    color: var(--color-subtext);
-  }
-  .utils-zone :global(.btn.util-btn:hover:not(:disabled)) { color: var(--color-text); }
 </style>

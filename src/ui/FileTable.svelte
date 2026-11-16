@@ -18,6 +18,7 @@
     import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
+  import ClearSessionMenuItem from "#components/menus/ClearSessionMenuItem.svelte";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
@@ -1408,7 +1409,7 @@
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
-      <MenuItem disabled={encoder.encoding || encoder.extractingSubs || encoder.files.length === 0} hint={shortcutLabel("clear-session") ?? undefined} onclick={() => runShortcut("clear-session")}>Vider la session…</MenuItem>
+      <ClearSessionMenuItem onclose={() => (barMenu = null)} />
     </Menu>
   {/if}
 

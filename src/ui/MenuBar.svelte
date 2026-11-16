@@ -61,6 +61,7 @@
   import type { AppFile, CodecFormat, MediaKind, ProviderCase, QualityMetric, ResolutionCase, SeasonEpisodeFormat, SizeGuardMode, SourceAction, TagSeparator, TitleCaseMode, YearFormat } from "#lib/stores/types";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
+  import ClearSessionMenuItem from "./menus/ClearSessionMenuItem.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
   import {
@@ -871,6 +872,11 @@
           onclick={() => encoder.setStartRecapAuto(!encoder.startRecapAuto)}>
           <span class="preset-label">Revue avant l'encodage</span>
         </MenuItem>
+      {/if}
+      <!-- Aide : « Vider la session », confirmé dans le menu (premier clic : « Confirmer », second : exécute). -->
+      {#if openMenu.id === "help"}
+        <MenuSeparator />
+        <ClearSessionMenuItem onclose={() => { openMenu = null; sub = null; }} />
       {/if}
 
       {#snippet fly()}

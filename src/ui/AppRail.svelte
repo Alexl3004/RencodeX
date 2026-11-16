@@ -1,7 +1,8 @@
 <!--
   AppRail — rail d'icônes à gauche (direction « Studio », --rail-w) : les espaces de travail (#lib/stores/app/spacesModel).
   Une icône ouvre la première section de son espace (SpaceView, en place) ; File d'attente revient à l'Accueil.
-    Haut : File d'attente (compteur des fichiers prêts), Préréglages, Nommage, Statistiques.
+    Haut : File d'attente (compteur des fichiers prêts ; pendant un encodage ou une extraction, anneau de progression du
+    lot, visible depuis tous les espaces), Préréglages, Nommage, Statistiques.
     Bas : Logs (console flottante, ouverte par-dessus l'espace affiché ; un second clic la ferme), Aide (point si une mise à jour est disponible), Paramètres.
   L'icône dont la section est affichée porte un liseré d'accent et `aria-current="page"`. Fond Mica (--chrome-bg),
   comme la barre de titre.
@@ -16,6 +17,8 @@
   import { spaceMemory } from "#lib/stores/app/spaceMemory.svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { computeTotalPercent, computeExtractPercent } from "#lib/stores/encoding/progressView";
+  import { taskbarState, windowTitle, APP_TITLE } from "#lib/taskbarModel";
 
   type RailItem = {
     id: string;
@@ -43,6 +46,32 @@
 
   const updateAvailable = $derived(about.status === "available");
 
+  // Anneau de progression sur File d'attente : même état que le bouton de la barre des tâches (encodage, sinon extraction).
+  const run = $derived.by(() => {
+    const p = encoder.progress;
+    const encoding = encoder.encoding;
+    const state = taskbarState({
+      encoding,
+      encodePaused: encoder.paused,
+      hasEncodeProgress: p !== null,
+      encodePercent: computeTotalPercent(p),
+      extracting: encoder.extractingSubs,
+      extractPaused: encoder.extractPaused,
+      hasExtractProgress: encoder.subExtractProgress !== null,
+      extractPercent: computeExtractPercent(encoder.subExtractProgress),
+      holdError: false,
+    });
+    if (state.status === "none" || state.status === "error") return null;
+    const remaining = p ? (p.remaining_total > 0 ? p.remaining_total : p.remaining_file) : 0;
+    const summary = windowTitle({ state, encoding, remainingSecs: remaining, review: false }).replace(` — ${APP_TITLE}`, "");
+    const rank = encoding && p && p.file_total > 1 ? `${p.file_index + 1}/${p.file_total} · ` : "";
+    return {
+      status: state.status,
+      percent: state.progress ?? 0,
+      label: `${encoding ? "Encodage" : "Extraction des sous-titres"} : ${rank}${summary}`,
+    };
+  });
+
   function isActive(it: RailItem): boolean {
     const cur = windows.current?.id ?? null;
     const sp = spaceOf(cur);
@@ -69,14 +98,20 @@
   <Button
     variant="ghost"
     class="rail-btn {active ? 'rail-btn--on' : ''}"
-    aria-label={it.label}
+    aria-label={it.id === "queue" && run ? `${it.label}, ${run.label}` : it.label}
     aria-current={active ? "page" : undefined}
     data-tour="rail-{it.id}"
-    title={it.id === "help" && updateAvailable ? `${it.label} — mise à jour disponible` : it.label}
+    title={it.id === "help" && updateAvailable ? `${it.label} — mise à jour disponible` : it.id === "queue" && run ? `${it.label}
+${run.label}` : it.label}
     onclick={() => go(it)}
   >
     <Icon class="rail-ico" aria-hidden="true" />
-    {#if it.id === "queue" && readyCount > 0}<span class="rail-count" aria-hidden="true">{readyCount > 99 ? "99+" : readyCount}</span>{/if}
+    {#if it.id === "queue" && run}
+      <svg class="rail-ring rail-ring--{run.status}" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="rail-ring-track" cx="18" cy="18" r="16" />
+        <circle class="rail-ring-fill" cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="{run.status === 'indeterminate' ? 25 : run.percent} 100" />
+      </svg>
+    {:else if it.id === "queue" && readyCount > 0}<span class="rail-count" aria-hidden="true">{readyCount > 99 ? "99+" : readyCount}</span>{/if}
     {#if it.id === "help" && updateAvailable}<span class="rail-dot" title="Mise à jour disponible"></span>{/if}
   </Button>
 {/snippet}
@@ -123,6 +158,19 @@
     background: var(--color-accent);
   }
   .rail :global(.rail-ico) { width: 20px; height: 20px; }
+  /* Anneau de progression du lot autour de l'icône File d'attente (piste vide + remplissage d'accent, orange en pause). */
+  .rail-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+  .rail-ring circle { fill: none; stroke-width: 2; }
+  .rail-ring-track { stroke: var(--color-track); }
+  .rail-ring-fill {
+    stroke: var(--color-accent-fill);
+    stroke-linecap: round;
+    transition: stroke-dasharray calc(400ms * var(--motion-scale, 1)) ease-out;
+  }
+  .rail-ring--paused .rail-ring-fill { stroke: var(--color-warning); }
+  /* Démarrage (aucune progression reçue) : un quart d'anneau qui tourne. */
+  .rail-ring--indeterminate { animation: rail-ring-spin calc(1200ms * var(--motion-scale, 1)) linear infinite; }
+  @keyframes rail-ring-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
   .rail-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
   .rail-count {
     position: absolute;
