@@ -40,6 +40,8 @@
   import SelCheck from "./parts/SelCheck.svelte";
   import SelectionActions from "./parts/SelectionActions.svelte";
   import DeleteConfirm from "./parts/DeleteConfirm.svelte";
+  import HistoryRowMenu from "#components/menus/HistoryRowMenu.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
 
   let { loaded, rows }: { loaded: boolean; rows: EncodedFileRow[] } = $props();
 
@@ -121,6 +123,14 @@
     const t = toggleRow(sel, keyOf(r), order, anchor, shift);
     picked = t.sel;
     anchor = t.anchor;
+  }
+  // Clic droit sur une ligne : non cochée → elle seule est sélectionnée (comme l'Explorateur), puis le menu.
+  let rowMenu = $state<{ x: number; y: number; title: string; info: string } | null>(null);
+  function openRowMenu(e: MouseEvent, r: EncodedFileRow) {
+    e.preventDefault();
+    const k = keyOf(r);
+    if (!sel.has(k)) { picked = new Set([k]); anchor = k; }
+    rowMenu = { ...menuPoint(e), title: r.name, info: `${shortDate(r.encoded_at)} · ${formatVariation(r.ratio_pct)}` };
   }
   const dayFmt = (t: number) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
   let copy = $derived.by(() => {
@@ -266,7 +276,7 @@
             <tbody>
               {#each sortedFiles as r, i (r.encoded_at + r.name + i)}
                 {@const sub = subLine(r)}
-                <tr class:spg-idle={r.video_mode === "copy"} class:dt-picked={sel.has(keyOf(r))}>
+                <tr class:spg-idle={r.video_mode === "copy"} class:dt-picked={sel.has(keyOf(r))} oncontextmenu={(e) => openRowMenu(e, r)}>
                   <td class="td-name">
                     <span class="nm">
                       <SelCheck state={sel.has(keyOf(r)) ? "all" : "none"} label="Sélectionner {r.name}" ontoggle={(sh) => onRow(r, sh)} />
@@ -293,6 +303,10 @@
       </StatPanel>
     </div>
   </StatsPage>
+  <HistoryRowMenu menu={rowMenu} onclose={() => (rowMenu = null)} noun="fichier" count={chosen.length} total={order.length}
+    copyLabel={chosen.length > 1 ? "Copier les noms" : "Copier le nom"} copyText={() => chosen.map((r) => r.name).join("\n")}
+    onselectAll={() => (picked = new Set(order))} onclear={() => { picked = new Set(); anchor = null; }}
+    ondelete={() => { deleteError = null; confirmOpen = true; }} />
   {#if confirmOpen && chosen.length}
     <DeleteConfirm
       {copy}

@@ -19,6 +19,8 @@
   import SelCheck from "./parts/SelCheck.svelte";
   import SelectionActions from "./parts/SelectionActions.svelte";
   import DeleteConfirm from "./parts/DeleteConfirm.svelte";
+  import HistoryRowMenu from "#components/menus/HistoryRowMenu.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
 
   let {
     hasData,
@@ -84,6 +86,16 @@
     picked = r.sel;
     anchor = r.anchor;
   }
+  // Clic droit sur une ligne : non cochée → elle seule est sélectionnée (comme l'Explorateur), puis le menu.
+  let rowMenu = $state<{ x: number; y: number; title: string; info: string } | null>(null);
+  function openRowMenu(e: MouseEvent, s: EncodeSession) {
+    e.preventDefault();
+    const k = keyOf(s);
+    if (!sel.has(k)) { picked = new Set([k]); anchor = k; }
+    rowMenu = { ...menuPoint(e), title: `Session du ${formatDateTimeFr(s.date)}`, info: `${plural(s.files, "fichier")} · ${formatSize(s.saved_mb)} économisés` };
+  }
+  /** Lignes copiées : colonnes séparées par des tabulations (se collent telles quelles dans un tableur). */
+  const rowText = (s: EncodeSession) => [formatDateTimeFr(s.date), plural(s.files, "fichier"), formatSize(s.saved_mb), formatVariation(s.ratio_pct), s.encode_secs > 0 ? formatTime(s.encode_secs) : "—", codecLabel(s.video_codec)].join("\t");
   const dayFmt = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
   let copy = $derived.by(() => {
     const t = chosen.map((s) => new Date(s.date).getTime());
@@ -161,7 +173,7 @@
               </thead>
               <tbody>
                 {#each sortedSessions as s, i (s.date + i)}
-                  <tr class:dt-hl={s === lastSession} class:spg-idle={s.saved_mb <= 0} class:dt-picked={sel.has(keyOf(s))}>
+                  <tr class:dt-hl={s === lastSession} class:spg-idle={s.saved_mb <= 0} class:dt-picked={sel.has(keyOf(s))} oncontextmenu={(e) => openRowMenu(e, s)}>
                     <td class="dt-sel"><SelCheck state={sel.has(keyOf(s)) ? "all" : "none"} label="Sélectionner la session du {formatDateTimeFr(s.date)}" ontoggle={(sh) => onRow(s, sh)} /></td>
                     <td class="dt-text">{formatDateTimeFr(s.date)}</td>
                     <td class="dt-r">{s.files}</td>
@@ -181,6 +193,10 @@
       </StatPanel>
     </div>
   </StatsPage>
+  <HistoryRowMenu menu={rowMenu} onclose={() => (rowMenu = null)} noun="session" count={chosen.length} total={order.length}
+    copyLabel={chosen.length > 1 ? "Copier les lignes" : "Copier la ligne"} copyText={() => chosen.map(rowText).join("\n")}
+    onselectAll={() => (picked = new Set(order))} onclear={() => { picked = new Set(); anchor = null; }}
+    ondelete={() => { deleteError = null; confirmOpen = true; }} />
   {#if confirmOpen && chosen.length}
     <DeleteConfirm
       {copy}
