@@ -51,7 +51,7 @@ export function summaryRows(i: SummaryInput): SummaryRow[] {
     row("preset", "Préréglage", null, null),
   );
   if (i.verify !== null) rows.push(row("verify", "Vérification", i.verify, "verification"));
-  rows.push({ id: "advanced", label: "Avancé", value: "Infos · Chapitres · Commande · Configuration", muted: true, tab: "infos" });
+  rows.push({ id: "advanced", label: "Avancé", value: "Infos · Analyse · Chapitres · Commande · Configuration", muted: true, tab: "infos" });
   return rows;
 }
 

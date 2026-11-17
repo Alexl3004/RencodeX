@@ -57,7 +57,7 @@ describe("onglets de l'inspecteur", () => {
       expect(INSPECTOR_TABS[5]).toBe("infos");
       expect(INSPECTOR_TAB_LABELS.detection).toBe("Détection");
       expect(INSPECTOR_TAB_LABELS.apercu).toBe("Nom de sortie");
-      expect(new Set(INSPECTOR_TABS).size).toBe(9);
+      expect(new Set(INSPECTOR_TABS).size).toBe(10);
     }
     // onglets visibles selon le statut des fichiers ciblés
     {

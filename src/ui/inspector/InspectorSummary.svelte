@@ -24,6 +24,7 @@
   import { frNum } from "#lib/utils";
   import { audioCodecLabel } from "#lib/fileTable/rowModel";
   import WorkPoster from "#components/WorkPoster.svelte";
+  import { copyOnDblClick } from "#lib/actions/copyOnDblClick";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { formatSize } from "#lib/utils";
   import { fileTechLine } from "#lib/fileTable/techLine";
@@ -194,7 +195,7 @@
     <div class="info-top">
       {#if single}<WorkPoster title={info.title} files={[single]} size="lg" />{/if}
       <div class="info-text">
-        <span class="info-title" title={info.title}>{info.title}</span>
+        <span class="info-title" title="{info.title} · double-clic pour copier" use:copyOnDblClick={{ text: () => info?.title ?? "", done: "Titre copié" }}>{info.title}</span>
         {#if info.sub}<span class="info-sub">{info.sub}</span>{/if}
         {#if info.tmdb}<p class="info-line" title={info.tmdb}><span class="info-tag">TMDB</span>{info.tmdb}</p>{/if}
         {#if info.output}<p class="info-line info-out" title={info.output}><span class="info-arrow" aria-hidden="true">→</span>{info.output}</p>{/if}

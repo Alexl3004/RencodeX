@@ -7,7 +7,7 @@
     en-tête fixe de 40 px (InspectorHeader) · aperçu image (masquable) · progression pendant l'encodage ·
     FICHE résumée (InspectorSummary : une propriété par ligne, préréglage choisi dans sa ligne) ;
     un clic sur une propriété ouvre le DÉTAIL, qui recouvre la fiche : barre « ← Retour · titre », puis l'onglet existant
-    (Détection, Pistes + Sous-titres, Nom de sortie, Vérification, Avancé : Infos / Chapitre / Commande / Configuration).
+    (Détection, Pistes + Sous-titres, Nom de sortie, Vérification, Avancé : Infos / Analyse / Chapitre / Commande / Configuration).
   Les ids d'onglet, le store, les raccourcis et `focusTab` sont inchangés : toute demande d'onglet
   (`inspector.setActiveTab`, compteur `navNonce`) ouvre le détail correspondant — lien, raccourci, palette, Ctrl+Tab,
   fin d'encodage. Retour ou Échap ramène à la fiche (focus rendu à la propriété cliquée).
@@ -41,6 +41,7 @@
   import SubtitlesTab from "./SubtitlesTab.svelte";
   import VerificationTab from "./VerificationTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";
+  import AnalyseTab from "./AnalyseTab.svelte";
   import CommandeTab from "./CommandeTab.svelte";
   import ApercuTab from "./ApercuTab.svelte";
   import ConfigurationTab from "./ConfigurationTab.svelte";
@@ -229,6 +230,8 @@
                     <SubtitlesTab />
                   {:else if t === "verification"}
                     <VerificationTab />
+                  {:else if t === "analyse"}
+                    <AnalyseTab />
                   {:else if t === "chapitre"}
                     <ChapitreTab />
                   {:else if t === "commande"}

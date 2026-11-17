@@ -7,6 +7,7 @@
   la fiche s'affiche (affiche, titre, année, résumé) et l'œuvre n'est rangée sur les fichiers modifiables qu'après
   « Confirmer » (« Annuler » abandonne ; rien n'est modifié avant). Sans recherche par titre ; fonctionne même détection
   automatique désactivée.
+  Aucune œuvre reconnue (mono) : « Chercher sur TMDB » ouvre la recherche themoviedb.org pré-remplie (titre extrait + année).
   Œuvre reconnue (mono) : la même fiche (affiche, titre, infos, résumé) s'affiche en lecture seule sous le bloc,
   chargée via l'ID TMDB (silencieux si indisponible ; aucune action).
   Multi : résumé des sources + Actualiser (N) / Détecter (N) + identification par ID pour toute la sélection.
@@ -20,7 +21,7 @@
 </script>
 
 <script lang="ts">
-  import { ExternalLink, RefreshCw, Undo2 } from "@lucide/svelte";
+  import { ExternalLink, RefreshCw, Search, Undo2 } from "@lucide/svelte";
   import { Button, EmptyState, Field, Segmented } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
   import ColsGrid from "./ColsGrid.svelte";
@@ -32,7 +33,7 @@
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
     DETECTION_DISABLED_KEPT_TEXT, DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
-    detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView,
+    detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView, tmdbSearchQuery, tmdbSearchUrl,
   } from "#lib/inspector/detectionView";
   import { confirmIdentification, detectNow, openTmdbPage, previewById, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
   import { TMDB_ID_INVALID_TEXT, TMDB_ID_PLACEHOLDER, parseTmdbIdInput } from "#lib/inspector/tmdbIdInput";
@@ -291,6 +292,14 @@
             onclick={() => void refreshMetadata([sf.path])}
           >
             <RefreshCw class="ico" /> {singleRefreshing ? "Actualisation…" : refreshLabel(1)}
+          </Button>
+        {/if}
+        {#if !work}
+          <!-- Aucune œuvre reconnue : recherche TMDB pré-remplie dans le navigateur (titre extrait + année, sinon le nom). -->
+          {@const searchUrl = tmdbSearchUrl(sf, idSuggestedType)}
+          <Button size="sm" variant="secondary" title="Rechercher « {tmdbSearchQuery(sf)} » sur themoviedb.org"
+            onclick={() => void openTmdbPage(searchUrl)}>
+            <Search class="ico" /> Chercher sur TMDB
           </Button>
         {/if}
         {#if det.overridden}
