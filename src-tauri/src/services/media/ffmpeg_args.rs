@@ -249,11 +249,23 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     // aucun index de flux) ; `-map_chapters` le désigne en fin de commande. Le fichier est écrit par
     // l'appelant avant le lancement (`ChaptersFile::create`).
     let chapters_input = 1 + job.external_subs.len() + extra_inputs.len();
-    if active_custom_chapters(&job.chapters_mode, &job.custom_chapters).is_some() {
+    let has_chapters_input = active_custom_chapters(&job.chapters_mode, &job.custom_chapters).is_some();
+    if has_chapters_input {
         cmd_args.extend([
             "-f".into(), "ffmetadata".into(),
             "-i".into(), chapters_meta_path(&job.job_id).to_string_lossy().to_string(),
         ]);
+    }
+
+    // Pistes audio externes (Studio › Ajouter) : entrées APRÈS toutes les autres (aucun index existant ne bouge),
+    // pistes de sortie après l'audio de la source.
+    let mut audio = audio;
+    push_external_audios(&mut audio, job, chapters_input + usize::from(has_chapters_input));
+    for ext in &job.external_audios {
+        if ext.offset_ms != 0 {
+            cmd_args.extend(["-itsoffset".into(), format_offset_secs(ext.offset_ms)]);
+        }
+        cmd_args.extend(["-i".into(), ext.path.clone()]);
     }
 
     // Ordre des flux de sortie : vidéo, audio, sous-titres, pièces jointes.
@@ -388,6 +400,8 @@ fn has_manual_include(job: &EncodeJob, streams: &[&StreamInfo]) -> bool {
 struct AudioSection {
     /// `-map` des pistes retenues (ou `-map 0:a` en repli).
     maps: Vec<String>,
+    /// Nombre de pistes audio de sortie issues de la source (rang `a:N` de la première piste externe).
+    out_count: usize,
     /// `-c:a:N`, `-b:a:N`, langue et titre de chaque piste.
     codec_args: Vec<String>,
     /// Tags `encoder` par piste (mode « rencodex ») : uniquement les pistes ré-encodées.
@@ -424,6 +438,7 @@ fn audio_encoder_name(target_codec: &str) -> &'static str {
 fn build_audio_section(job: &EncodeJob) -> AudioSection {
     let mut sec = AudioSection {
         maps: Vec::new(),
+        out_count: 0,
         codec_args: Vec::new(),
         encoder_meta: Vec::new(),
         disposition_args: Vec::new(),
@@ -479,8 +494,10 @@ fn build_audio_section(job: &EncodeJob) -> AudioSection {
 
     // Repli « toutes les pistes » seulement si l'utilisateur n'a rien décidé à la main :
     // décocher volontairement toutes les pistes audio doit donner une sortie sans audio.
+    sec.out_count = audio_index;
     if audio_index == 0 && !has_manual_include(job, &audio_streams) {
         push_audio_fallback(&mut sec, job, &audio_streams);
+        sec.out_count = audio_streams.len();
     }
 
     // Flag « par défaut » audio : première règle (ordre de l'utilisateur) dont les conditions
@@ -522,7 +539,9 @@ fn push_audio_track_args(
     let target_codec = edit
         .and_then(|e| e.audio_codec.as_deref())
         .unwrap_or(rule.target_codec.as_str());
-    let copy = action == "copy" && !normalize;
+    // Une coupe filtre l'audio (`aselect`) : impossible en copie.
+    let cut = super::cuts::audio_filter(&job.cuts);
+    let copy = action == "copy" && !normalize && cut.is_none();
 
     if copy {
         sec.codec_args.extend([
@@ -536,13 +555,17 @@ fn push_audio_track_args(
             format!("-b:a:{}", audio_index), format!("{}k", job.audio_bitrate),
             format!("-metadata:s:a:{}", audio_index), format!("language={}", eff_lang),
         ]);
+        // Coupe d'abord (ligne de temps de la source), puis normalisation : une seule chaîne par piste.
+        let filters: Vec<&str> = cut.as_deref().into_iter()
+            .chain(normalize.then_some(AUDIO_NORMALIZE_FILTER))
+            .collect();
+        if !filters.is_empty() {
+            sec.codec_args.extend([format!("-filter:a:{}", audio_index), filters.join(",")]);
+        }
         if normalize {
             // EBU R128 en une passe. `loudnorm` sur-échantillonne en interne (192 kHz) : on
             // fixe la sortie à 48 kHz, supportée par AAC, AC-3 et Opus.
-            sec.codec_args.extend([
-                format!("-filter:a:{}", audio_index), AUDIO_NORMALIZE_FILTER.into(),
-                format!("-ar:a:{}", audio_index), "48000".into(),
-            ]);
+            sec.codec_args.extend([format!("-ar:a:{}", audio_index), "48000".into()]);
         }
         sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("a:{}", audio_index)));
     }
@@ -586,11 +609,15 @@ fn push_audio_fallback(sec: &mut AudioSection, job: &EncodeJob, audio_streams: &
     sec.maps.extend(["-map".into(), "0:a".into()]);
     let default_rule = default_audio_rule();
     let rule = job.stream_audio_rules.get("__default__").unwrap_or(&default_rule);
-    if rule.action == "copy" {
+    let cut = super::cuts::audio_filter(&job.cuts);
+    if rule.action == "copy" && cut.is_none() {
         sec.codec_args.extend(["-c:a".into(), "copy".into()]);
     } else {
         let codec = audio_encoder_name(rule.target_codec.as_str());
         sec.codec_args.extend(["-c:a".into(), codec.into(), "-b:a".into(), format!("{}k", job.audio_bitrate)]);
+        if let Some(f) = cut {
+            sec.codec_args.extend(["-filter:a".into(), f]);
+        }
         sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, "a"));
     }
     // `-map 0:a` reprend TOUTES les pistes audio, dans l'ordre de la source : leur rang de
@@ -604,6 +631,46 @@ fn push_audio_fallback(sec: &mut AudioSection, job: &EncodeJob, audio_streams: &
             stream.channels,
             stream.region.as_deref(),
         ));
+    }
+}
+
+/// Codec audio copiable tel quel dans le conteneur de sortie ?
+fn audio_copyable(container: &str, codec: &str) -> bool {
+    let codec = codec.trim().to_lowercase();
+    if codec.is_empty() { return false; }
+    if container == "mp4" {
+        matches!(codec.as_str(), "aac" | "ac3" | "eac3" | "mp3" | "alac" | "flac" | "opus")
+    } else {
+        true
+    }
+}
+
+/// Pistes audio externes : `-map N:a:0` (entrées à partir de `input_base`), rangs de sortie après l'audio de la
+/// source. Copiées si le conteneur l'accepte et sans coupe ; sinon ré-encodées (AAC, débit du profil). Jamais
+/// « par défaut » (`-disposition 0`) : la piste par défaut reste choisie parmi celles de la source.
+fn push_external_audios(sec: &mut AudioSection, job: &EncodeJob, input_base: usize) {
+    let cut = super::cuts::audio_filter(&job.cuts);
+    for (i, ext) in job.external_audios.iter().enumerate() {
+        let n = sec.out_count + i;
+        sec.maps.extend(["-map".into(), format!("{}:a:0", input_base + i)]);
+        let lang = if ext.language.trim().is_empty() { "und".to_string() } else { ext.language.trim().to_string() };
+        if cut.is_none() && audio_copyable(&job.container, &ext.codec) {
+            sec.codec_args.extend([format!("-c:a:{n}"), "copy".into()]);
+        } else {
+            sec.codec_args.extend([
+                format!("-c:a:{n}"), "aac".into(),
+                format!("-b:a:{n}"), format!("{}k", job.audio_bitrate),
+            ]);
+            if let Some(f) = &cut {
+                sec.codec_args.extend([format!("-filter:a:{n}"), f.clone()]);
+            }
+            sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("a:{n}")));
+        }
+        sec.codec_args.extend([format!("-metadata:s:a:{n}"), format!("language={lang}")]);
+        if !ext.title.trim().is_empty() {
+            sec.codec_args.extend(track_title_edit_args(&format!("a:{n}"), &sanitize_metadata_text(ext.title.trim())));
+        }
+        sec.disposition_args.extend([format!("-disposition:a:{n}"), "0".into()]);
     }
 }
 
@@ -683,6 +750,18 @@ pub fn styleable_internal_subs(job: &EncodeJob) -> Vec<(u32, usize)> {
         .collect()
 }
 
+/// Pistes de sous-titres INTERNES retenues dans la sortie : (index du flux, rang parmi les sous-titres du fichier pour
+/// `-map 0:s:N`, codec source). Mêmes critères d'inclusion que `build_subtitle_section` (utilisé par les coupes).
+pub fn included_internal_subs(job: &EncodeJob) -> Vec<(u32, usize, String)> {
+    job.streams
+        .iter()
+        .filter(|s| s.codec_type == "subtitle")
+        .enumerate()
+        .filter(|(_, s)| manual_include(job, s).unwrap_or_else(|| job.sub_langs.contains(&effective_lang(&job.sub_overrides, s))))
+        .map(|(rank, s)| (s.index, rank, s.codec_name.clone()))
+        .collect()
+}
+
 /// `input_base` = index FFmpeg de la première entrée « décalée » disponible pour les sous-titres
 /// (après le fichier principal, les sous-titres externes et les entrées audio décalées).
 fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection {
@@ -717,7 +796,9 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
         // `-itsoffset` (marche aussi en copie). Sous-titre stylé : lu depuis son fichier ASS (même décalage).
         let delay_ms = sub_delay_ms(job, stream);
         let styled = job.styled_subs.get(&stream.index.to_string());
-        if let Some(path) = styled {
+        // Sous-titre recalé sur les coupes : lu depuis son fichier (même codec que la source, déjà décalé).
+        let cut_file = job.cut_subs.get(&stream.index.to_string()).filter(|_| styled.is_none());
+        if let Some(path) = styled.or(cut_file) {
             let input_index = input_base + sec.extra_inputs.len();
             sec.extra_inputs.push(ExtraInput { path: Some(path.clone()), offset_ms: delay_ms });
             sec.maps.push(format!("{}:s:0", input_index));
@@ -761,8 +842,10 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
                 }
             }
         } else if rule.action == "copy" {
+            // Recalé et extrait en SRT, il ne peut pas être copié tel quel en MP4 : mov_text.
+            let codec = if cut_file.is_some() && job.container == "mp4" { "mov_text" } else { "copy" };
             sec.codec_args.extend([
-                format!("-c:s:{}", sub_index), "copy".into(),
+                format!("-c:s:{}", sub_index), codec.into(),
             ]);
         } else {
             // Conversion : choisir l'encodeur ffmpeg selon le codec cible
@@ -912,7 +995,7 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
     let mut args: Vec<String> = Vec::new();
     let mut encoder_meta: Vec<String> = Vec::new();
 
-    if job.video_mode == "copy" {
+    if job.video_copied() {
         // Remuxage pur : le flux vidéo est copié bit-à-bit, aucune dégradation.
         // Les paramètres CRF, preset, AQ et multipass sont ignorés.
         args.extend([
@@ -987,6 +1070,11 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         // H.264 : pas de Dolby Vision (`preserve_dv` ignoré) et jamais de `-strict experimental`.
         if job.preserve_dv && !h264 {
             args.extend(["-strict".into(), "experimental".into()]);
+        }
+
+        // Coupe : images retirées jetées, horodatages suivants avancés (précis à l'image près).
+        if let Some(f) = super::cuts::video_filter(&job.cuts) {
+            args.extend(["-filter:v".into(), f]);
         }
 
         let multipass_val = match job.multipass.as_str() {

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits, KindLookup, RemoteMediaType } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits, KindLookup, RemoteMediaType } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -1234,6 +1234,35 @@ function createFilesStore() {
     files = patchExternalSub(files, filePath, trackPath, { offset_ms: normalizeOffsetMs(offsetMs) });
   }
 
+  // ─── Studio : coupes et pistes audio externes ─────────────────────────────
+
+  /** Passages retirés du fichier (déjà normalisés par l'écran Couper) ; vide = fichier entier. */
+  function setCuts(filePath: string, cuts: readonly CutRange[]) {
+    files = mapFile(files, filePath, (f) => ({ ...f, cuts: cuts.length ? cuts.map((c) => ({ ...c })) : undefined }));
+  }
+
+  function addExternalAudio(filePath: string, track: ExternalAudioTrack) {
+    const file = files.find((f) => f.path === filePath);
+    if (!file || (file.external_audios ?? []).some((a) => a.path === track.path)) return;
+    files = mapFile(files, filePath, (f) => ({ ...f, external_audios: [...(f.external_audios ?? []), track] }));
+    _log(`Piste audio externe ajoutée : ${baseName(track.path)} (${track.language.toUpperCase()}) sur ${file.filename}`, "info");
+  }
+
+  function updateExternalAudio(filePath: string, trackPath: string, patch: Partial<Omit<ExternalAudioTrack, "path">>) {
+    files = mapFile(files, filePath, (f) => ({
+      ...f,
+      external_audios: (f.external_audios ?? []).map((a) => (a.path === trackPath ? { ...a, ...patch } : a)),
+    }));
+  }
+
+  function removeExternalAudio(filePath: string, trackPath: string) {
+    files = mapFile(files, filePath, (f) => {
+      const next = (f.external_audios ?? []).filter((a) => a.path !== trackPath);
+      return { ...f, external_audios: next.length ? next : undefined };
+    });
+    _log(`Piste audio externe retirée : ${baseName(trackPath)}`, "info");
+  }
+
   function removeExternalSub(filePath: string, trackPath: string) {
     files = mapFile(files, filePath, (f) => ({
       ...f,
@@ -1541,6 +1570,10 @@ function createFilesStore() {
     updateExternalSubTitle,
     updateExternalSubOffset,
     removeExternalSub,
+    setCuts,
+    addExternalAudio,
+    updateExternalAudio,
+    removeExternalAudio,
   };
 }
 

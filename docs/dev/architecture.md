@@ -69,7 +69,7 @@ RencodeX/
 │   │   ├── inspector/   InspectorPanel + onglets Infos · Nommage (id `apercu`) · Vérification · Pistes · Chapitre · Commande · Configuration
 │   │   ├── fileTable/   FileListRow · StatusPill · InlineRename · édition des chapitres…
 │   │   ├── menus/       FileContextMenu · GlobalContextMenu
-│   │   ├── modals/      FileInfoModal · FileFfmpegModal · FileRenameModal · FileErrorModal · ExternalSubModal · BatchSummaryModal
+│   │   ├── modals/      FileInfoModal · FileFfmpegModal · FileRenameModal · FileErrorModal · BatchSummaryModal
 │   │   │                ConfigTransferModal · PresetImportModal · SimilarApplyModal · FfmpegSetupModal · OnboardingModal
 │   │   ├── encoding/    Presets · PresetWizard · Audio · Pistes · Langues · Sous-titres · Conteneur · AutoPresetRules · ContentKindProfiles · PresetCompare · VerifyTab
 │   │   ├── extraction/  ExtractionDrawer · Options · PlanTree · Result

@@ -1,17 +1,22 @@
 <!--
-  SyncShell — cadre du calage affiché EN PLACE dans la colonne centrale (direction Studio) ; l'inspecteur reste visible.
-    Barre de tête (hauteur des barres) : « ← File d'attente », titre, fichier, sélecteur de piste (passer d'une piste à
-    l'autre sans ressortir : le brouillon de chaque piste est gardé), actions à droite (Annuler, Appliquer…).
+  SyncShell — cadre du Studio, affiché EN PLACE dans la zone centrale (l'inspecteur est masqué pendant le Studio,
+  voir +page) ; aussi celui du lecteur agrandi (sans colonne de travail).
+    Barre de tête (hauteur des barres) : « ← File d'attente », « Studio », fichier, actions à droite (Annuler, Appliquer…).
     « ? » : aide-mémoire des raccourcis de la vue (`help`), dans un volet.
-    Corps : scène (visionneuse, barre de calage, frise) à gauche, colonne de travail à droite (`side` : liste des
-    répliques, ou outils audio) ; sous 760 px de large, la colonne passe sous la scène.
+    Corps : scène (visionneuse, barre de calage, frise) à gauche, colonne de travail à droite :
+      · onglets du Studio (Audio · Sous-titres · Chapitres · Couper · Ajouter, #lib/sync/studioModel) : changer d'onglet ouvre le dernier
+        calage de cet onglet, sinon sa première piste ; le brouillon de chaque piste est gardé (sessions) ;
+      · pistes de l'onglet (Audio, Sous-titres) : passer d'une piste à l'autre sans ressortir ; Ajouter : le libellé
+        du sous-titre en aperçu (`trackLabel`) ;
+      · puis `side` (liste des répliques, outils audio, recherche).
+    Sous 760 px de large, la colonne passe sous la scène.
   Retour à la file : bouton, ou Échap depuis le calage hors champ de saisie / menu / volet / modale (session conservée).
   `class` est posé sur la racine : les vues s'en servent pour limiter leurs raccourcis au calage affiché.
 -->
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
   import { ArrowLeft, Keyboard } from "@lucide/svelte";
-  import { Button, Flyout, Select } from "#components/base";
+  import { Button, Flyout, Tabs } from "#components/base";
   import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import SyncShortcuts from "./SyncShortcuts.svelte";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
@@ -19,12 +24,14 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { langName } from "#lib/stores/naming";
   import { syncView } from "#lib/stores/app/syncView.svelte";
-  import { syncEntries } from "#lib/inspector/syncEntries";
+  import { shortDelay, syncEntries } from "#lib/inspector/syncEntries";
+  import { STUDIO_TABS, requestForTab, studioTabOf, tabEntries, tabNeedsTracks, type StudioTab } from "#lib/sync/studioModel";
+  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
 
   let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, children, side, help = [], actions }: {
     title: string;
     file: AppFile;
-    /** Piste calée (clé de `syncEntries`) : affiche le sélecteur de piste ; `null` = libellé fixe (`trackLabel`). */
+    /** Piste calée (clé de `syncEntries`) : surlignée dans la liste des pistes ; `null` = libellé fixe (`trackLabel`). */
     trackKey?: string | null;
     trackLabel?: string;
     icon?: Component<any>;
@@ -43,8 +50,24 @@
 
   let rootEl = $state<HTMLElement | null>(null);
 
-  const entries = $derived(trackKey ? syncEntries(file, encoder.trackEdits[file.path], langName) : []);
-  function pickTrack(key: string | null) {
+  // ── Studio : onglets et pistes de l'onglet ──
+  const req = $derived(syncView.current && syncView.current.path === file.path ? syncView.current : null);
+  const tab = $derived(req ? studioTabOf(req) : null);
+  const entries = $derived(tab ? syncEntries(file, encoder.trackEdits[file.path], langName) : []);
+  const tabs = $derived(STUDIO_TABS.map((t) => ({
+    ...t,
+    disabled: tabNeedsTracks(t.id) && tabEntries(entries, t.id).length === 0,
+  })));
+  const tracks = $derived(tab ? tabEntries(entries, tab) : []);
+  const tabsPrefix = "studio-tabs";
+
+  function pickTab(id: string) {
+    const t = id as StudioTab;
+    if (t === tab) return;
+    const r = requestForTab(file.path, t, entries, syncView.lastFor(file.path, t));
+    if (r) syncView.open(r);
+  }
+  function pickTrack(key: string) {
     const e = entries.find((x) => x.key === key);
     if (e && key !== trackKey) syncView.open(e.request);
   }
@@ -64,25 +87,16 @@
 
 <svelte:window onkeydown={onKey} />
 
-<section class="sv {cls}" aria-label="{title} — {file.filename}" tabindex="-1" bind:this={rootEl}>
+<section class="sv {cls}" aria-label="{tab ? `Studio, ${title}` : title} — {file.filename}" tabindex="-1" bind:this={rootEl}>
   <header class="sv-head">
-    <Button variant="ghost" size="sm" class="sv-back" title="Revenir à la file d'attente (Échap) ; le calage est conservé" onclick={onclose}>
+    <Button variant="ghost" size="sm" class="sv-back" title="Revenir à la file d'attente (Échap) ; le travail en cours est conservé" onclick={onclose}>
       <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
     </Button>
     <span class="sv-sep" aria-hidden="true"></span>
-    {#if Icon}<Icon class="ico sv-icon" aria-hidden="true" />{/if}
-    <h1 class="sv-title">{title}</h1>
+    {#if !tab && Icon}<Icon class="ico sv-icon" aria-hidden="true" />{/if}
+    <h1 class="sv-title">{tab ? "Studio" : title}</h1>
     <span class="sv-file" title={file.filename}>{file.filename}</span>
-    {#if trackKey && entries.length > 0}
-      <Select
-        size="sm"
-        class="sv-track"
-        aria-label="Piste à caler"
-        value={trackKey}
-        onchange={pickTrack}
-        options={entries.map((e) => ({ value: e.key, label: e.label }))}
-      />
-    {:else if trackLabel}
+    {#if !tab && trackLabel}
       <span class="sv-track-label" title={trackLabel}>{trackLabel}</span>
     {/if}
     <span class="sv-gap"></span>
@@ -96,7 +110,28 @@
   </header>
   <div class="sv-body">
     <div class="sv-stage">{@render children()}</div>
-    {#if side}<aside class="sv-side" aria-label="Répliques et outils du calage">{@render side()}</aside>{/if}
+    {#if tab}
+      <aside class="sv-side" aria-label="Outils du Studio">
+        <Tabs tabs={tabs} activeId={tab} onChange={pickTab} label="Outils du Studio" idPrefix={tabsPrefix} band />
+        <div class="sv-panel" role="tabpanel" id={panelDomId(tabsPrefix, tab)} aria-labelledby={tabDomId(tabsPrefix, tab)}>
+          {#if tracks.length > 0}
+            <div class="sv-tracks" role="group" aria-label={tab === "audio" ? "Pistes audio" : "Sous-titres"}>
+              {#each tracks as e (e.key)}
+                <Button variant="ghost" class={e.key === trackKey ? "sv-trk sv-trk--on" : "sv-trk"} aria-current={e.key === trackKey ? "true" : undefined} title={e.label} onclick={() => pickTrack(e.key)}>
+                  <span class="sv-trk-l">{e.label}</span>
+                  {#if e.delayMs !== 0}<span class="sv-trk-d">{shortDelay(e.delayMs)}</span>{/if}
+                </Button>
+              {/each}
+            </div>
+          {:else if trackLabel}
+            <p class="sv-preview" title={trackLabel}><span class="sv-preview-k">Aperçu</span> {trackLabel}</p>
+          {/if}
+          {#if side}{@render side()}{/if}
+        </div>
+      </aside>
+    {:else if side}
+      <aside class="sv-side" aria-label="Répliques et outils du calage">{@render side()}</aside>
+    {/if}
   </div>
 </section>
 
@@ -113,7 +148,6 @@
   .sv-head :global(.sv-icon) { flex: none; color: var(--color-subtext); }
   .sv-title { flex: none; margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
   .sv-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-subtext); }
-  .sv-head :global(.sv-track) { flex: 0 1 18rem; min-width: 8rem; }
   .sv-track-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
   .sv-gap { flex: 1 1 0; }
   .sv-actions { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
@@ -125,6 +159,22 @@
     flex: none; width: 420px; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
     background: var(--color-layer-1); border-left: 1px solid var(--color-border);
   }
+  /* Studio : onglets collés en haut, puis le panneau de l'onglet (pistes, puis le contenu de la vue). */
+  .sv-side :global(.tabs) { flex: none; }
+  .sv-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .sv-tracks { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid var(--color-border); }
+  .sv-tracks :global(.btn.sv-trk) {
+    display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); width: 100%;
+    height: var(--ctl-h-md); min-height: 0; padding: 0 var(--sp-5); border: 0; border-radius: 0;
+    border-bottom: 1px solid var(--row-line); font-weight: 400; text-align: left;
+  }
+  .sv-tracks :global(.btn.sv-trk:last-child) { border-bottom: 0; }
+  .sv-tracks :global(.btn.sv-trk--on) { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
+  .sv-trk-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+  .sv-trk-d { flex: none; font-size: var(--fs-xs); color: var(--color-warning); font-variant-numeric: tabular-nums; }
+  .sv-preview { flex: none; margin: 0; padding: var(--sp-3) var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); border-bottom: 1px solid var(--color-border); }
+  .sv-preview-k { color: var(--color-subtext); }
+
   /* Colonne étroite : la colonne passe sous la scène, l'ensemble défile. */
   @container sync (max-width: 760px) {
     .sv-body { flex-direction: column; overflow-y: auto; }

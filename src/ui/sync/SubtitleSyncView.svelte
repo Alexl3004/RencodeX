@@ -12,9 +12,9 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Flyout, Note } from "#components/base";
+  import { Button, Flyout, MenuItem, Note } from "#components/base";
   import Loader from "#components/Loader.svelte";
-  import { Captions, ChevronDown } from "@lucide/svelte";
+  import { Captions, ChevronDown, Plus } from "@lucide/svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { notice } from "#lib/stores/app/notice.svelte";
@@ -33,6 +33,8 @@
   import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import SyncShell from "./SyncShell.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
+  import CueMenuItems from "./CueMenuItems.svelte";
+  import type { TimelineTarget } from "#lib/sync/timelineModel";
   import DelayBar from "./DelayBar.svelte";
   import SubtitleMethods from "./SubtitleMethods.svelte";
   import SubtitleFileForm from "./SubtitleFileForm.svelte";
@@ -255,6 +257,7 @@
     selected={sync.selectedCueIndex}
     onpick={(i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); }}
     onretime={ready ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined}
+    contextItems={ready ? cueCtx : undefined}
     controls={ready ? delayBar : undefined}
   />
 
@@ -271,6 +274,16 @@
     {/if}
   {/snippet}
 </SyncShell>
+
+{#snippet cueCtx(t: TimelineTarget, act: (fn: () => void) => void)}
+  {#if t.kind === "cue"}
+    <CueMenuItems {sync} index={t.index} run={(fn) => act(() => { sync.selectCue(t.index); const m = fn(t.index); if (m) notice.show(m); })} />
+  {:else if t.kind === "empty"}
+    <MenuItem onclick={() => act(() => { sync.setTimeMs(t.ms); const m = sync.insertCueAtPlayhead(); if (m) notice.show(m); })}>
+      <Plus class="ico-sm shrink-0" /> Nouvelle réplique ici
+    </MenuItem>
+  {/if}
+{/snippet}
 
 {#snippet delayBar()}
   <DelayBar kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} message={offsetMessage}>

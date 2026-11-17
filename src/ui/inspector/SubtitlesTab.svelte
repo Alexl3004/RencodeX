@@ -35,9 +35,11 @@
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { hasSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
 
-  let { ghost = false }: { ghost?: boolean } = $props();
+  // `file` : fichier imposé (Studio, onglet Ajouter) au lieu des cibles de l'inspecteur.
+  let { ghost = false, file: fixed = null }: { ghost?: boolean; file?: AppFile | null } = $props();
 
   let files = $derived.by<AppFile[]>(() => {
+    if (fixed) return [fixed];
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
   });

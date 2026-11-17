@@ -27,11 +27,12 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2, ListChecks, SlidersHorizontal,
+    FileDown, FolderSearch, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
   } from "@lucide/svelte";
   import { formatSize } from "#lib/utils";
-  import { syncView } from "#lib/stores/app/syncView.svelte";
-  import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
+  import { syncEntries } from "#lib/inspector/syncEntries";
+  import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
+  import type { StudioTab } from "#lib/sync/studioModel";
   import { langName } from "#lib/stores/naming";
 
   import "./fileContext/fileContextMenu.css";
@@ -57,8 +58,6 @@
     onverify: (file: AppFile) => void;
     /** « Appliquer ces corrections aux fichiers de même structure » : ouvre l'aperçu (SimilarApplyModal). */
     onsimilar: (file: AppFile, x: number, y: number) => void;
-    /** Un fichier .srt / .ass vient d'être choisi : ouvre la fenêtre de vérification (langue, titre, décalage). */
-    onaddsub: (file: AppFile, subPath: string) => void;
     /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
     onmovefirst: (file: AppFile) => void;
     onmovelast: (file: AppFile) => void;
@@ -76,7 +75,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onffmpeg, onerror, onverify, onsimilar, onaddsub,
+    menu, onclose, oninfo, onrename, onffmpeg, onerror, onverify, onsimilar,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast, presets, currentPreset, globalLabel, onpreset, ondelete,
   }: Props = $props();
 
@@ -305,22 +304,21 @@
     return undefined;
   });
 
-  // ── Synchroniser une piste (sous-menu) : ouvre le calage en place dans la zone centrale ──
+  // ── Ouvrir le Studio (sous-menu) : caler l'audio, caler les sous-titres, ajouter un sous-titre — en place ──
   let sub = $state<string | null>(null);
   // Nouveau menu (autre fichier, autre clic) : sous-menu refermé.
   $effect(() => { void menu; sub = null; });
   const syncList = $derived(menu ? syncEntries(menu.file, encoder.trackEdits[menu.file.path], langName) : []);
-  const syncReason = $derived(menu ? syncUnavailableReason(menu.file, syncList) : null);
-  function openSync(e: (typeof syncList)[number]) {
-    onclose();
-    syncView.open(e.request);
-  }
-
-  let addSubReason = $derived.by<string | undefined>(() => {
-    if (encoder.encoding) return "Indisponible pendant un encodage";
+  const studioReason = $derived.by<string | null>(() => {
+    if (!menu) return null;
     if (isBatchMode) return "Un seul fichier à la fois";
-    return undefined;
+    return studioUnavailableReason(menu.file, encoder.encoding);
   });
+  function openStudioOn(tab: StudioTab) {
+    const f = menu?.file;
+    onclose();
+    if (f) openStudio(f, tab);
+  }
   let deleteReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
     if (encoder.extractingSubs) return "Indisponible pendant une extraction";
@@ -333,18 +331,6 @@
     if (paths.length > 0) void (forcedDetect ? detectNow(paths) : refreshMetadata(paths));
   }
 
-  // ── Sous-titres (handlers repris tels quels de l'ancien sous-menu « Plus d'actions ») ──
-
-  async function addSub(file: AppFile) {
-    onclose();
-    const dialog = await import("@tauri-apps/plugin-dialog");
-    const selected = await dialog.open({
-      filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }],
-      multiple: false,
-    });
-    // L'ajout lui-même se fait dans la fenêtre de vérification (langue, titre, décalage).
-    if (selected && typeof selected === "string") onaddsub(file, selected);
-  }
 
   /**
    * Fichiers visés par l'extraction : la sélection multiple (mode extraction, sinon
@@ -387,7 +373,7 @@
     {onclose}
     class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
     {sub}
-    flyLabel={sub === "preset" ? "Préréglage" : "Synchroniser une piste"}
+    flyLabel={sub === "preset" ? "Préréglage" : "Ouvrir le Studio"}
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
          Sélection multiple : « N fichiers sélectionnés », puis le poids total. -->
@@ -477,19 +463,6 @@
 
     {#if !multi}
     <MenuItem
-      disabled={!!addSubReason}
-      note={addSubReason}
-      title={addSubReason ?? "Ajouter un sous-titre externe (.srt / .ass) à ce fichier"}
-      onclick={() => addSub(menu!.file)}
-    >
-      <FilePlus2 class="ico-sm shrink-0" />
-      Ajouter un sous-titre…
-      {#if menu.file.external_subs?.length > 0}
-        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
-      {/if}
-    </MenuItem>
-
-    <MenuItem
       disabled={!!subSearchReason || subSearchTargets.length === 0}
       note={subSearchReason ?? undefined}
       title={subSearchReason ?? "Chercher des sous-titres sur OpenSubtitles"}
@@ -500,15 +473,18 @@
     </MenuItem>
 
     <MenuItem
-      sub="sync"
-      expanded={sub === "sync"}
-      disabled={!!syncReason}
-      note={syncReason ?? undefined}
-      title={syncReason ?? "Caler une piste audio ou un sous-titre sur la vidéo"}
-      onclick={() => (sub = "sync")}
+      sub="studio"
+      expanded={sub === "studio"}
+      disabled={!!studioReason}
+      note={studioReason ?? undefined}
+      title={studioReason ?? "Caler l'audio et les sous-titres, ajouter un sous-titre : tout au même endroit"}
+      onclick={() => (sub = "studio")}
     >
-      <Timer class="ico-sm shrink-0" />
-      Synchroniser
+      <Clapperboard class="ico-sm shrink-0" />
+      Ouvrir le Studio
+      {#if menu.file.external_subs?.length > 0}
+        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
+      {/if}
     </MenuItem>
     {/if}
 
@@ -569,9 +545,20 @@
           <MenuItem checked={presetCurrent === p.id} onclick={() => { const f = scope; onclose(); onpreset(f, p.id); }}>{p.label}</MenuItem>
         {/each}
       {:else}
-        {#each syncList as e (e.key)}
-          <MenuItem value={e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined} title={e.label} onclick={() => openSync(e)}>{e.label}</MenuItem>
-        {/each}
+        {@const nAudio = syncList.filter((e) => e.kind === "audio").length}
+        {@const nSub = syncList.filter((e) => e.kind === "subtitle").length}
+        {@const nCuts = menu?.file.cuts?.length ?? 0}
+        {@const nChap = menu ? (menu.file.custom_chapters ?? menu.file.chapters ?? []).length : 0}
+        <MenuItem disabled={nAudio === 0} note={nAudio === 0 ? "Aucune piste audio" : undefined} value={nAudio > 1 ? `${nAudio} pistes` : undefined}
+          onclick={() => openStudioOn("audio")}><Volume2 class="ico-sm shrink-0" /> Caler l'audio</MenuItem>
+        <MenuItem disabled={nSub === 0} note={nSub === 0 ? "Aucun sous-titre" : undefined} value={nSub > 1 ? `${nSub} pistes` : undefined}
+          onclick={() => openStudioOn("subtitle")}><Captions class="ico-sm shrink-0" /> Caler les sous-titres</MenuItem>
+        <MenuItem value={nChap > 0 ? `${nChap} chapitre${nChap > 1 ? "s" : ""}` : undefined}
+          onclick={() => openStudioOn("chapters")}><ListVideo class="ico-sm shrink-0" /> Éditer les chapitres</MenuItem>
+        <MenuItem value={nCuts > 0 ? `${nCuts} passage${nCuts > 1 ? "s" : ""}` : undefined}
+          onclick={() => openStudioOn("cut")}><Scissors class="ico-sm shrink-0" /> Couper des passages</MenuItem>
+        <MenuSeparator />
+        <MenuItem onclick={() => openStudioOn("add")}><FilePlus2 class="ico-sm shrink-0" /> Ajouter un sous-titre ou un audio</MenuItem>
       {/if}
     {/snippet}
   </Menu>

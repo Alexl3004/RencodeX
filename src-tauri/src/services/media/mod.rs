@@ -18,6 +18,7 @@ mod collisions;
 mod batch_notify;
 pub use batch_notify::BatchNotify;
 mod ffmpeg_args;
+pub mod cuts;
 mod metadata_args;
 
 #[allow(unused_imports)]
@@ -29,7 +30,7 @@ pub use analyze::{
 pub use ffmpeg_args::{
     DEFAULT_SUB_NONE, quote_arg, format_command_line, format_command_multiline,
     is_forced_or_sdh_title, format_offset_secs, pick_default_subtitle,
-    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args, styleable_internal_subs,
+    subtitle_disposition_args, order_streams, merge_dispositions, merge_dispositions_ext, ExtraFlags, build_ffmpeg_args, styleable_internal_subs, included_internal_subs,
 };
 
 #[allow(unused_imports)]
@@ -389,6 +390,18 @@ pub async fn start_encoding(
             }));
         }
         let job = styled_job.as_ref().unwrap_or(job);
+
+        // Coupes (Studio › Couper) : sous-titres texte recalés avant FFmpeg (après le style, recalé à son tour),
+        // fichiers supprimés à la fin de l'itération.
+        let (_cut_files, cut_job, cut_warnings) = cuts::prepare(job).await;
+        for message in cut_warnings {
+            let _ = app.emit("encode-warning", serde_json::json!({
+                "job_id":  job.job_id,
+                "file":    job.input_path,
+                "message": message,
+            }));
+        }
+        let job = cut_job.as_ref().unwrap_or(job);
 
         // Build FFmpeg args (logique partagée avec l'aperçu de commande)
         let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(job);

@@ -166,7 +166,8 @@
               <div class="filetable-wrap"><FileTable /></div>
             </section>
           </div>
-          <div class="sync-slot" class:center--hidden={ficheShown}>
+          <!-- Studio (calage, ajout) : il prend toute la zone, l'inspecteur est masqué (resté monté) ; pas avec le lecteur agrandi. -->
+          <div class="sync-slot" class:center--hidden={ficheShown || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}

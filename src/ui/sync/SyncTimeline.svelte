@@ -7,16 +7,23 @@
   Édition (`onretime`) : poignées aux bords de la réplique sélectionnée, à tirer pour régler son début ou sa fin
   (aperçu pendant le glisser, une seule modification au relâcher).
   Clavier (curseur) : ← / → ±1 s, Maj ±10 s, Début / Fin. Logique pure : #lib/sync/timelineModel.
+  Clic droit (ou Maj+F10 / touche Menu, à la tête de lecture) : `oncontext` reçoit la cible (réplique, passage
+  retiré, repère, frise vide) et l'instant pointé ; le lecteur ouvre le menu.
+  Coupes (`oncutedit` / `oncutcreate`) : bords des passages à tirer ; Maj + glisser sur la frise crée un passage.
+  Chapitres (`chapters`) : blocs titrés en alternance ; avec `onchapteredit`, le début de chaque chapitre se tire.
 -->
 <script lang="ts">
   import { Segmented } from "#components/base";
-  import { ZOOMS, blocksIn, msAt, pctOf, ticksFor, windowFor, type TimeWindow, type ZoomId } from "#lib/sync/timelineModel";
+  import { ZOOMS, blocksIn, msAt, pctOf, pxToMs, targetAt, ticksFor, windowFor, type TimelineTarget, type TimeWindow, type ZoomId } from "#lib/sync/timelineModel";
+  import { menuPoint } from "#components/menus/menuPoint";
   import { formatTimestamp } from "#lib/subtitles/syncModel";
 
   type Cue = { startMs: number; endMs: number };
   let {
     durationMs, posMs, onseek, before = null, after = null, selected = null, onpick,
-    markers = [], loop = null, ranges = null, onretime,
+    markers = [], loop = null, ranges = null, onretime, cuts = null,
+    oncontext, oncutedit, oncutcreate, oncutpick, selectedCut = null,
+    chapters = null, selectedChapter = null, onchapterpick, onchapteredit,
   }: {
     durationMs: number;
     posMs: number;
@@ -33,6 +40,23 @@
     ranges?: readonly { startMs: number; endMs: number }[] | null;
     /** Bords de la réplique sélectionnée modifiables (temps calés, ms). Absent = frise en lecture seule. */
     onretime?: (index: number, startMs: number, endMs: number) => void;
+    /** Passages retirés (Studio › Couper) : hachurés sur la vue d'ensemble et la piste ; `null` = aucun. */
+    cuts?: readonly { startMs: number; endMs: number }[] | null;
+    /** Clic droit / touche Menu : point d'ouverture du menu et élément visé. */
+    oncontext?: (at: { x: number; y: number }, target: TimelineTarget) => void;
+    /** Bords d'un passage retiré tirés à la souris (une seule modification au relâcher). */
+    oncutedit?: (index: number, startMs: number, endMs: number) => void;
+    /** Maj + glisser sur la frise : nouveau passage à retirer. */
+    oncutcreate?: (startMs: number, endMs: number) => void;
+    /** Clic sur un passage retiré. */
+    oncutpick?: (index: number) => void;
+    selectedCut?: number | null;
+    /** Chapitres (ms) avec leur libellé ; `null` = pas de rangée. */
+    chapters?: readonly { startMs: number; endMs: number; title: string }[] | null;
+    selectedChapter?: number | null;
+    onchapterpick?: (index: number) => void;
+    /** Début du chapitre `index` tiré à la souris (une seule modification au relâcher). */
+    onchapteredit?: (index: number, startMs: number) => void;
   } = $props();
 
   /** Plus courte réplique qu'on peut obtenir en tirant un bord. */
@@ -40,6 +64,25 @@
   let drag = $state<{ index: number; edge: "start" | "end"; startMs: number; endMs: number; moved: boolean } | null>(null);
   const afterView = $derived(
     drag && after ? after.map((c, k) => (k === drag!.index ? { ...c, startMs: drag!.startMs, endMs: drag!.endMs } : c)) : after,
+  );
+
+  let cutDrag = $state<{ index: number; edge: "start" | "end"; startMs: number; endMs: number; moved: boolean } | null>(null);
+  let newCut = $state<{ a: number; b: number } | null>(null);
+  const cutsView = $derived(
+    cutDrag && cuts ? cuts.map((c, k) => (k === cutDrag!.index ? { startMs: cutDrag!.startMs, endMs: cutDrag!.endMs } : c)) : cuts,
+  );
+
+  let chapDrag = $state<{ index: number; ms: number; moved: boolean } | null>(null);
+  /** Chapitres affichés : début tiré en cours d'aperçu (la fin du précédent suit). */
+  const chaptersView = $derived.by(() => {
+    if (!chapters || !chapDrag) return chapters;
+    const d = chapDrag;
+    return chapters.map((c, k) => (k === d.index ? { ...c, startMs: d.ms } : k === d.index - 1 ? { ...c, endMs: d.ms } : c));
+  });
+  const chapterBlocks = $derived(
+    (chaptersView ?? [])
+      .map((c, i) => ({ ...c, i }))
+      .filter((c) => c.endMs > win.startMs && c.startMs < win.endMs),
   );
 
   let zoom = $state<ZoomId>("30");
@@ -66,6 +109,40 @@
 
   function laneDown(e: PointerEvent) {
     if (e.button !== 0) return;
+    const hit = e.target as HTMLElement;
+    const cutEdge = hit.closest<HTMLElement>("[data-cut-edge]");
+    if (cutEdge && oncutedit && cuts) {
+      const i = Number(cutEdge.dataset.cut);
+      const c = cuts[i];
+      if (c) {
+        cutDrag = { index: i, edge: cutEdge.dataset.cutEdge === "end" ? "end" : "start", startMs: c.startMs, endMs: c.endMs, moved: false };
+        frozen = win;
+        laneEl?.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    if (e.shiftKey && oncutcreate && laneEl) {
+      frozen = win;
+      const r = laneEl.getBoundingClientRect();
+      const ms = Math.round(msAt(e.clientX - r.left, r.width, frozen));
+      newCut = { a: ms, b: ms };
+      laneEl.setPointerCapture(e.pointerId);
+      return;
+    }
+    const chapEdge = hit.closest<HTMLElement>("[data-chap-edge]");
+    if (chapEdge && onchapteredit && chapters) {
+      const i = Number(chapEdge.dataset.chapEdge);
+      if (chapters[i]) {
+        chapDrag = { index: i, ms: chapters[i].startMs, moved: false };
+        frozen = win;
+        laneEl?.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    const chapEl = hit.closest<HTMLElement>("[data-chap]");
+    if (chapEl && onchapterpick) onchapterpick(Number(chapEl.dataset.chap));
+    const cutEl = hit.closest<HTMLElement>("[data-cut]");
+    if (cutEl && oncutpick) oncutpick(Number(cutEl.dataset.cut));
     const edge = (e.target as HTMLElement).closest<HTMLElement>("[data-edge]");
     if (edge && onretime && after && selected !== null && after[selected]) {
       const c = after[selected];
@@ -86,6 +163,25 @@
   }
   function laneMove(e: PointerEvent) {
     if (!frozen) return;
+    if (chapDrag && laneEl && chapters) {
+      const r = laneEl.getBoundingClientRect();
+      const ms = Math.round(msAt(e.clientX - r.left, r.width, frozen));
+      const lo = chapDrag.index > 0 ? chapters[chapDrag.index - 1].startMs + MIN_EDGE_MS : 0;
+      const hi = chapDrag.index + 1 < chapters.length ? chapters[chapDrag.index + 1].startMs - MIN_EDGE_MS : dur - MIN_EDGE_MS;
+      chapDrag = { ...chapDrag, ms: Math.max(lo, Math.min(hi, ms)), moved: true };
+      return;
+    }
+    if ((cutDrag || newCut) && laneEl) {
+      const r = laneEl.getBoundingClientRect();
+      const ms = Math.max(0, Math.min(dur, Math.round(msAt(e.clientX - r.left, r.width, frozen))));
+      if (newCut) newCut = { ...newCut, b: ms };
+      else if (cutDrag) {
+        cutDrag = cutDrag.edge === "start"
+          ? { ...cutDrag, startMs: Math.min(ms, cutDrag.endMs - MIN_EDGE_MS), moved: true }
+          : { ...cutDrag, endMs: Math.max(ms, cutDrag.startMs + MIN_EDGE_MS), moved: true };
+      }
+      return;
+    }
     if (drag && laneEl) {
       const r = laneEl.getBoundingClientRect();
       const ms = Math.round(msAt(e.clientX - r.left, r.width, frozen));
@@ -100,9 +196,47 @@
     if (!frozen) return;
     laneEl?.releasePointerCapture(e.pointerId);
     frozen = null;
+    const chd = chapDrag;
+    chapDrag = null;
+    if (chd) {
+      if (chd.moved && e.type === "pointerup") onchapteredit?.(chd.index, chd.ms);
+      return;
+    }
+    const cd = cutDrag;
+    const nc = newCut;
+    cutDrag = null;
+    newCut = null;
+    if (cd) {
+      if (cd.moved && e.type === "pointerup") oncutedit?.(cd.index, cd.startMs, cd.endMs);
+      return;
+    }
+    if (nc) {
+      if (Math.abs(nc.b - nc.a) >= MIN_EDGE_MS && e.type === "pointerup") oncutcreate?.(Math.min(nc.a, nc.b), Math.max(nc.a, nc.b));
+      return;
+    }
     const d = drag;
     drag = null;
     if (d && d.moved && e.type === "pointerup") onretime?.(d.index, d.startMs, d.endMs);
+  }
+
+  /** Clic droit sur la piste ; touche Menu / Maj+F10 (évènement sans coordonnées) : cible à la tête de lecture. */
+  function laneContext(e: MouseEvent) {
+    if (!oncontext || !laneEl) return;
+    e.preventDefault();
+    const r = laneEl.getBoundingClientRect();
+    const tol = pxToMs(6, r.width, win);
+    if (e.clientX === 0 && e.clientY === 0) {
+      oncontext(
+        { x: r.left + (r.width * head) / 100, y: r.top + r.height / 2 },
+        targetAt(posMs, { cues: after, cuts, chapters, markers }, tol),
+      );
+      return;
+    }
+    const ms = msAt(e.clientX - r.left, r.width, win);
+    const near = targetAt(ms, { cuts, chapters, markers }, tol);
+    const cueEl = (e.target as HTMLElement).closest<HTMLElement>("[data-cue]");
+    const target: TimelineTarget = near.kind === "marker" || !cueEl ? near : { kind: "cue", index: Number(cueEl.dataset.cue), ms };
+    oncontext(menuPoint(e), target);
   }
 
   let overDrag = false;
@@ -144,6 +278,12 @@
     {#if ranges}
       {#each ranges as r (r.startMs)}<span class="over-range" style:left="{pctOf(r.startMs, full)}%" style:width="{pctOf(r.endMs, full) - pctOf(r.startMs, full)}%"></span>{/each}
     {/if}
+    {#if cutsView}
+      {#each cutsView as c, i (i)}<span class="over-cut" style:left="{pctOf(c.startMs, full)}%" style:width="{pctOf(c.endMs, full) - pctOf(c.startMs, full)}%"></span>{/each}
+    {/if}
+    {#if chaptersView}
+      {#each chaptersView as c, i (i)}{#if i > 0}<span class="over-chap" style:left="{pctOf(c.startMs, full)}%"></span>{/if}{/each}
+    {/if}
     {#if !frozen && spanMs > 0 && spanMs < dur}
       <span class="over-win" style:left="{pctOf(win.startMs, full)}%" style:width="{pctOf(win.endMs, full) - pctOf(win.startMs, full)}%"></span>
     {/if}
@@ -166,10 +306,39 @@
     onpointerup={laneUp}
     onpointercancel={laneUp}
     onkeydown={onKey}
+    oncontextmenu={laneContext}
   >
     <div class="ruler" aria-hidden="true">
       {#each ticks as t (t.ms)}<span class="tick" style:left="{t.pct}%"><span class="tick-label">{t.label}</span></span>{/each}
     </div>
+    {#if cutsView}
+      {#each cutsView as c, i (i)}
+        {#if c.endMs > win.startMs && c.startMs < win.endMs}
+          <span class="cut" class:cut--sel={i === selectedCut} data-cut={i} style:left="{pctOf(c.startMs, win)}%" style:width="{pctOf(c.endMs, win) - pctOf(c.startMs, win)}%" aria-hidden="true">
+            {#if oncutedit}
+              {#if c.startMs >= win.startMs}<span class="edge edge--start edge--cut" data-cut-edge="start" data-cut={i} title="Tirer pour régler le début du passage"></span>{/if}
+              {#if c.endMs <= win.endMs}<span class="edge edge--end edge--cut" data-cut-edge="end" data-cut={i} title="Tirer pour régler la fin du passage"></span>{/if}
+            {/if}
+          </span>
+        {/if}
+      {/each}
+    {/if}
+    {#if chaptersView}
+      <div class="row row--chap">
+        {#each chapterBlocks as c (c.i)}
+          <span class="chap" class:chap--alt={c.i % 2 === 1} class:chap--sel={c.i === selectedChapter} data-chap={c.i}
+            style:left="{pctOf(c.startMs, win)}%" style:width="{pctOf(c.endMs, win) - pctOf(c.startMs, win)}%" aria-hidden="true">
+            <span class="chap-t">{c.title}</span>
+            {#if onchapteredit && c.startMs >= win.startMs}
+              <span class="edge edge--start edge--chap" data-chap-edge={c.i} title="Tirer pour déplacer le début du chapitre"></span>
+            {/if}
+          </span>
+        {/each}
+      </div>
+    {/if}
+    {#if newCut}
+      <span class="cut cut--new" style:left="{pctOf(Math.min(newCut.a, newCut.b), win)}%" style:width="{pctOf(Math.max(newCut.a, newCut.b), win) - pctOf(Math.min(newCut.a, newCut.b), win)}%" aria-hidden="true"></span>
+    {/if}
     {#if loop}<span class="loop" style:left="{pctOf(loop.startMs, win)}%" style:width="{pctOf(loop.endMs, win) - pctOf(loop.startMs, win)}%" aria-hidden="true"></span>{/if}
     {#if before}
       <div class="row row--before" aria-hidden="true">
@@ -234,6 +403,25 @@
   .edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--color-text); }
   .edge--start { left: -4px; }
   .edge--end { right: -4px; }
+  /* Passages retirés : hachures sur la couleur « danger » (tokens : correct en sombre comme en clair). */
+  .over-cut { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--color-danger); opacity: 0.7; }
+  .cut {
+    position: absolute; top: 18px; bottom: 0; border-inline: 1px solid var(--color-danger);
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-danger) 34%, transparent) 0 4px, color-mix(in srgb, var(--color-danger) 10%, transparent) 4px 8px);
+  }
+  .over-chap { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--color-subtext); }
+  .row--chap { top: 24px; height: 26px; }
+  .chap {
+    position: absolute; top: 0; bottom: 0; display: flex; align-items: center; min-width: 2px; padding: 0 var(--sp-2);
+    border-left: 1px solid var(--color-border2); background: var(--color-layer-2); overflow: visible;
+  }
+  .chap--alt { background: color-mix(in srgb, var(--color-accent-fill) 16%, var(--color-layer-1)); }
+  .chap--sel { outline: 1px solid var(--color-accent); outline-offset: -1px; z-index: 1; }
+  .chap-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2xs); color: var(--color-text); pointer-events: none; }
+  .edge--chap::after { background: var(--color-accent); }
+  .cut--sel { outline: 1px solid var(--color-text); outline-offset: -1px; }
+  .cut--new { border: 1px dashed var(--color-text); background: var(--pressed-veil); }
+  .edge--cut::after { background: var(--color-danger); }
   .loop { position: absolute; top: 18px; bottom: 0; background: var(--pressed-veil); border-inline: 1px solid var(--color-warning); }
   .mark { position: absolute; top: 18px; bottom: 0; width: 0; border-left: 2px solid var(--color-warning); }
   .mark-label { position: absolute; bottom: 2px; left: var(--sp-2); font-size: var(--fs-2xs); color: var(--color-warning); white-space: nowrap; }

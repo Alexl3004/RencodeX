@@ -17,6 +17,7 @@ import { resolveDetection } from "../files/resolveDetection";
 import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
 import { cloneTrackEdits } from "./trackEdits";
 import { customChaptersFor } from "./chapterEdits";
+import { cutChapters, normalizeCuts, removedMs } from "#lib/sync/cutModel";
 import { defaultLibrarySortConfig, libraryJobFor } from "./librarySort";
 
 /** Identifiant de job (UUID v4, sans dépendance externe). */
@@ -114,6 +115,14 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
   const dir    = (f.output_dir?.trim() || i.outputDir).replace(/[\\\/]+$/, "");
   // Copie : le job ne partage rien avec le store.
   const edits  = cloneTrackEdits(sel.trackEdits);
+  // Studio › Couper : passages retirés. Une coupe ré-encode la vidéo (même en préréglage « Copie »), raccourcit la
+  // durée attendue (progression, vérification) et recale les chapitres envoyés au job.
+  const cuts   = normalizeCuts(f.cuts, f.duration_secs * 1000);
+  const cut    = cuts.length > 0;
+  const chapters = customChaptersFor(f, eff.chaptersMode);
+  const extAudio = (f.external_audios ?? []).map((a) => ({
+    path: a.path, language: a.language || "und", title: a.title ?? "", codec: a.codec ?? "", offset_ms: a.offset_ms ?? 0,
+  }));
 
   return {
     job_id:             i.jobId,
@@ -126,11 +135,11 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     streams:            streamsWithRegions(f.streams, sel.regionOverrides),
     stream_audio_rules:    resolveAudioRules(f.streams, eff.audioCodecRules),
     stream_subtitle_rules: resolveSubtitleRules(f.streams, i.subtitleCodecRules),
-    duration_secs:      f.duration_secs,
+    duration_secs:      cut ? Math.max(0, f.duration_secs - removedMs(cuts) / 1000) : f.duration_secs,
     fps:                     f.fps ?? 25,
     crf:                     f.crf_override ?? eff.crf,   // CRF propre au fichier (ré-encodage depuis le rapport)
     preset:                  eff.preset,
-    video_mode:              eff.videoMode,
+    video_mode:              cut ? "encode" : eff.videoMode,
     video_codec:             eff.videoCodec,
     audio_bitrate:           eff.audioBitrate,
     spatial_aq:              eff.spatialAq,
@@ -155,7 +164,9 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     chapters_mode:           eff.chaptersMode,
     // Chapitres édités à la main : copie (le job ne partage rien avec le store). « Supprimer les
     // chapitres » (réglage global ou préréglage) l'emporte : aucune édition n'est alors envoyée.
-    custom_chapters:         customChaptersFor(f, eff.chaptersMode),
+    custom_chapters:         cut && eff.chaptersMode !== "remove"
+      ? cutChapters(chapters ?? f.chapters ?? [], cuts, f.duration_secs)
+      : chapters,
     metadata_mode:           eff.metadataMode,
     source_title:            sourceTitleOf(f.format_tags),
     attachments_mode:        eff.attachmentsMode,
@@ -166,5 +177,8 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     // Tri du fichier encodé en bibliothèque : réglages globaux + faits propres au fichier (type, titre, saison, surcharge).
     library_sort:            libraryJobFor(f, i.libraryConfig ?? defaultLibrarySortConfig()),
     ...i.global,
+    // Absents quand vides : le contrat EncodeJob (shared/encode_job_contract.json) reste inchangé.
+    ...(cut ? { cuts } : {}),
+    ...(extAudio.length ? { external_audios: extAudio } : {}),
   };
 }

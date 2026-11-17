@@ -8,7 +8,7 @@
     déplacer une ligne n'a pas de sens, changer l'heure (double-clic) la replace. TrackPanel n'en propose pas.
   · Suppression : sans modale ; bandeau « Chapitre supprimé · Annuler » (≈ 8 s) en plus de Ctrl+Z.
   · Recharger : confirmation en ligne (pas de modale) ; désactivé tant que rien n'est édité.
-  · « Éditer avec la vidéo » ouvre `ChapterEditorModal` (fenêtre non modale) : poser / caler les chapitres sur l'image affichée.
+  · « Éditer avec la vidéo » ouvre le Studio, onglet Chapitres (StudioChaptersView) : poser / caler les chapitres sur l'image.
   · Import / export : reportés (bouton désactivé, « À venir »).
   · Multi (≥ 2 cibles, lot C3) : LECTURE SEULE, un ChapitreGroup par fichier (même architecture que la
     vue multi de Pistes : Set de groupes basculés, repliés d'office au-delà de 3 fichiers, « Éditer » →
@@ -22,7 +22,7 @@
   import "#components/menus/fileContext/fileContextMenu.css";
   import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
   import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
-  import ChapterEditorModal from "#components/modals/ChapterEditorModal.svelte";
+  import { openStudio } from "#lib/sync/openStudio";
   import ChapitreGroup from "./ChapitreGroup.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
@@ -56,7 +56,6 @@
   const chaptersKept = $derived(file ? encoder.settingsFor(file.preset_id).chaptersMode !== "remove" : true);
 
   /** Fichier dont l'éditeur vidéo est ouvert (fenêtre non modale : elle reste sur ce fichier si l'on change de sélection). */
-  let editorPath = $state<string | null>(null);
   let confirmReload = $state(false);
   let undoHint = $state(false);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
@@ -321,8 +320,8 @@
         size="sm"
         variant="secondary"
         disabled={!editable}
-        onclick={() => (editorPath = file.path)}
-        title="Placer les chapitres en regardant la vidéo (image par image)"
+        onclick={() => openStudio(file, "chapters")}
+        title="Voir et éditer les chapitres sur la vidéo, dans le Studio"
       >
         <Film class="ico" /> Éditer avec la vidéo
       </Button>
@@ -347,9 +346,6 @@
   </div>
 {/if}
 
-{#if editorPath}
-  <ChapterEditorModal path={editorPath} onclose={() => (editorPath = null)} />
-{/if}
 
 {#if ctx && file && rows[ctx.i]}
   {@const i = ctx.i}
@@ -373,7 +369,7 @@
       <Merge class="ico-sm shrink-0" /> Fusionner avec le suivant
     </MenuItem>
     <MenuSeparator />
-    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct(() => (editorPath = file?.path ?? null))}>
+    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct(() => { if (file) openStudio(file, "chapters"); })}>
       <Film class="ico-sm shrink-0" /> Éditer avec la vidéo
     </MenuItem>
     <MenuSeparator />

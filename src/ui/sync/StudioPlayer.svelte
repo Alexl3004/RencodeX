@@ -13,9 +13,11 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Note, Segmented } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented } from "#components/base";
+  import "#components/menus/fileContext/fileContextMenu.css";
+  import type { TimelineTarget } from "#lib/sync/timelineModel";
   import Loader from "#components/Loader.svelte";
-  import { ChevronsLeft, ChevronsRight, Pause, Play, Repeat, StepBack, StepForward } from "@lucide/svelte";
+  import { ChevronsLeft, ChevronsRight, Crosshair, Pause, Play, Repeat, StepBack, StepForward } from "@lucide/svelte";
   import VolumeControl from "#components/player/VolumeControl.svelte";
   import { playerVolume } from "#lib/stores/app/playerVolume.svelte";
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
@@ -34,7 +36,9 @@
     host, video, path, resumeMs = null, durationMs = 0, fps = 0,
     overlay = null, display = DISPLAY_DEFAULTS, startAtMs = null, audioDelayMs = null, badge = "",
     before = null, after = null, selected = null, onpick, markers = [], onretime,
-    loop = $bindable(null), controls,
+    loop = $bindable(null), controls, cuts = null,
+    contextItems, oncutedit, oncutcreate, oncutpick, selectedCut = null,
+    chapters = null, selectedChapter = null, onchapterpick, onchapteredit,
   }: {
     host: PlayerHost;
     video: VideoStore;
@@ -60,6 +64,22 @@
     loop?: { startMs: number; endMs: number } | null;
     /** Barre de calage (décalage, méthodes), entre la lecture et la frise : toujours visible sous la vidéo. */
     controls?: import("svelte").Snippet;
+    /** Passages retirés (Studio › Couper), montrés sur la frise. */
+    cuts?: readonly { startMs: number; endMs: number }[] | null;
+    /**
+     * Actions propres à la vue dans le menu de la frise (clic droit), avant les actions communes (aller ici, lire,
+     * boucle). `act(fn)` ferme le menu puis exécute `fn`.
+     */
+    contextItems?: import("svelte").Snippet<[TimelineTarget, (fn: () => void) => void]>;
+    oncutedit?: (index: number, startMs: number, endMs: number) => void;
+    oncutcreate?: (startMs: number, endMs: number) => void;
+    oncutpick?: (index: number) => void;
+    selectedCut?: number | null;
+    /** Chapitres montrés sur la frise (onglet Chapitres). */
+    chapters?: readonly { startMs: number; endMs: number; title: string }[] | null;
+    selectedChapter?: number | null;
+    onchapterpick?: (index: number) => void;
+    onchapteredit?: (index: number, startMs: number) => void;
   } = $props();
 
   let el = $state<HTMLVideoElement | null>(null);
@@ -238,6 +258,23 @@
   function toggleLoop() {
     loop = loop ? null : loopAround(host.currentTimeMs, 5_000, totalMs);
   }
+
+  // ── Menu de la frise (clic droit, Maj+F10 / touche Menu) ──
+  let ctx = $state<{ x: number; y: number; target: TimelineTarget } | null>(null);
+  /** Exécute l'action PUIS ferme le menu : la cible (`{@const t}`) n'existe plus une fois `ctx` remis à `null`. */
+  function act(fn: () => void) {
+    try {
+      fn();
+    } finally {
+      ctx = null;
+    }
+  }
+  function playFrom(ms: number) {
+    seek(ms);
+    void el?.play().catch(() => void video.onMediaError());
+  }
+  const targetTitle = (t: TimelineTarget) =>
+    t.kind === "cue" ? `Réplique ${t.index + 1}` : t.kind === "cut" ? `Passage retiré ${t.index + 1}` : t.kind === "chapter" ? `Chapitre ${t.index + 1}` : t.kind === "marker" ? `Repère « ${t.label} »` : "Frise";
 </script>
 
 <div class="sp">
@@ -324,8 +361,30 @@
 
   {#if controls}{@render controls()}{/if}
 
-  <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} />
+  <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} {cuts}
+    oncontext={(at, target) => (ctx = { ...at, target })} {oncutedit} {oncutcreate} {oncutpick} {selectedCut}
+    {chapters} {selectedChapter} {onchapterpick} {onchapteredit} />
 </div>
+
+{#if ctx}
+  {@const t = ctx.target}
+  <Menu x={ctx.x} y={ctx.y} label="Frise : {targetTitle(t)}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate">{targetTitle(t)}</span></div>
+    <div class="ctx-detect-info">Position {ts(t.ms)}</div>
+    <MenuSeparator />
+    {#if contextItems}
+      {@render contextItems(t, act)}
+      <MenuSeparator />
+    {/if}
+    <MenuItem onclick={() => act(() => seek(t.ms))}><Crosshair class="ico-sm shrink-0" /> Aller ici</MenuItem>
+    <MenuItem onclick={() => act(() => playFrom(t.ms))}><Play class="ico-sm shrink-0" /> Lire depuis ici</MenuItem>
+    {#if loop}
+      <MenuItem onclick={() => act(() => (loop = null))}><Repeat class="ico-sm shrink-0" /> Arrêter la boucle</MenuItem>
+    {:else}
+      <MenuItem onclick={() => act(() => (loop = loopAround(t.ms, 5_000, totalMs)))}><Repeat class="ico-sm shrink-0" /> Boucle de 5 s ici</MenuItem>
+    {/if}
+  </Menu>
+{/if}
 
 <style>
   .sp { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
