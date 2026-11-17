@@ -18,6 +18,9 @@
     import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
+  import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
+  import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
@@ -995,6 +998,32 @@
 
   // Menu clic droit — l'état interne est délégué à FileContextMenu
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
+
+  // Clic droit sur un en-tête de groupe (GroupContextMenu) et dans le vide de la file (QueueContextMenu).
+  let groupCtx = $state<{ x: number; y: number; group: GroupItem["group"]; collapsed: boolean } | null>(null);
+  let queueCtx = $state<{ x: number; y: number } | null>(null);
+  function openGroupCtx(e: MouseEvent, item: GroupItem) {
+    e.preventDefault();
+    ctxMenu = null; queueCtx = null;
+    groupCtx = { ...menuPoint(e), group: item.group, collapsed: item.collapsed };
+  }
+  /** Vide de la liste : les lignes, tuiles et en-têtes ont déjà pris l'évènement (preventDefault). */
+  function openQueueCtx(e: MouseEvent) {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    ctxMenu = null; groupCtx = null;
+    queueCtx = menuPoint(e);
+  }
+  function collapseOthers(key: string) {
+    tableView.setCollapsed(groups.filter((g) => g.key !== key).map((g) => g.key));
+  }
+  /** « Sélectionner les fichiers prêts » d'un groupe : remplace la sélection, comme Ctrl+A limité au groupe. */
+  function selectPaths(paths: string[]) {
+    if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+    encoder.setEncodeSelection(paths);
+    encoder.setStateSelection([]);
+    if (paths[0]) inspector.setFocusedPath(paths[0]);
+  }
 </script>
 
 {#if infoFile && infoPosition}
@@ -1060,6 +1089,48 @@
   onmovelast={(file) => moveFile(file, "last")}
   canMoveFirst={(file) => canMoveFile(file, "first")}
   canMoveLast={(file) => canMoveFile(file, "last")}
+  presets={allPresets}
+  currentPreset={commonPresetId}
+  {globalLabel}
+  onpreset={applyGroupPreset}
+  ondelete={deleteFiles}
+/>
+
+<GroupContextMenu
+  menu={groupCtx}
+  onclose={() => (groupCtx = null)}
+  groupCount={groups.length}
+  canExpandAll={!noneCollapsed}
+  ontoggle={toggleGroup}
+  oncollapseOthers={collapseOthers}
+  onexpandAll={expandAll}
+  onselect={selectPaths}
+  presets={allPresets}
+  currentPreset={commonPresetId}
+  {globalLabel}
+  editableCount={(files) => editableOf(files).length}
+  onpreset={applyGroupPreset}
+  ondelete={deleteFiles}
+/>
+
+<QueueContextMenu
+  menu={queueCtx}
+  onclose={() => (queueCtx = null)}
+  sortOptions={SORT_OPTIONS}
+  {sortChoice}
+  onsort={setSortChoice}
+  groupOptions={GROUP_OPTIONS}
+  groupBy={groupByPref}
+  ongroup={setGroupBy}
+  gridStyleOptions={GRID_STYLE_OPTIONS}
+  gridSizeOptions={GRID_SIZE_OPTIONS}
+  {grouped}
+  {allCollapsed}
+  {noneCollapsed}
+  oncollapseAll={collapseAll}
+  onexpandAll={expandAll}
+  {doneCount}
+  onclearTable={() => void clearTable()}
 />
 
 {#snippet tile(file: AppFile)}
@@ -1080,7 +1151,8 @@
     {@const editable = editableOf(item.group.files).length}
     <!-- En-tête de groupe : collant, jamais sélectionnable, compte dans la virtualisation. -->
     <!-- Variante compacte (bloc d'œuvre de la grille) : non collante, affiche réduite, préréglage en bouton icône. -->
-    <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}>
+    <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}
+      oncontextmenu={(e) => openGroupCtx(e, item)}>
       <Button
         variant="ghost"
         class="grp-head"
@@ -1419,7 +1491,7 @@
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div bind:this={scrollEl} class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} onclick={(e) => {
+  <div bind:this={scrollEl} class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
       if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
       inspector.setFocusedPath(null);

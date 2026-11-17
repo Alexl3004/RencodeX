@@ -27,8 +27,9 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2, ListChecks,
+    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2, ListChecks, SlidersHorizontal,
   } from "@lucide/svelte";
+  import { formatSize } from "#lib/utils";
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
   import { langName } from "#lib/stores/naming";
@@ -64,12 +65,49 @@
     /** Indique si le déplacement est possible (non, si déjà à cette place, fichier non déplaçable ou tri actif). */
     canMoveFirst: (file: AppFile) => boolean;
     canMoveLast: (file: AppFile) => boolean;
+    /** Préréglage : liste proposée, id commun des fichiers (`""` = par défaut, `null` = mixte), libellé du global. */
+    presets: readonly { id: string; label: string }[];
+    currentPreset: (files: readonly AppFile[]) => string | null;
+    globalLabel: string;
+    /** Applique un préréglage (les fichiers non modifiables sont ignorés par FileTable). */
+    onpreset: (files: readonly AppFile[], id: string | null) => void;
+    /** Retire plusieurs fichiers (sélection), annulable avec Ctrl+Z. */
+    ondelete: (paths: string[]) => void;
   };
 
   let {
     menu, onclose, oninfo, onrename, onffmpeg, onerror, onverify, onsimilar, onaddsub,
-    onmovefirst, onmovelast, canMoveFirst, canMoveLast,
+    onmovefirst, onmovelast, canMoveFirst, canMoveLast, presets, currentPreset, globalLabel, onpreset, ondelete,
   }: Props = $props();
+
+  // ── Sélection multiple : le fichier cliqué fait partie d'une sélection de 2 fichiers ou plus (prêts ou non) ──
+  // Le menu porte alors sur la sélection : en-tête « N fichiers sélectionnés », actions de lot, et les actions
+  // qui n'ont de sens que pour un fichier (renommer, ajouter un sous-titre, synchroniser, déplacer) sont masquées.
+  const selection = $derived.by<AppFile[]>(() => {
+    if (!menu) return [];
+    const paths = new Set([...encoder.selectedForEncoding, ...encoder.selectedForState]);
+    return paths.size > 1 && paths.has(menu.file.path) ? encoder.files.filter((f) => paths.has(f.path)) : [];
+  });
+  const multi = $derived(selection.length > 1);
+  /** Fichiers visés par Préréglage, Copier et Supprimer. */
+  const scope = $derived(multi ? selection : menu ? [menu.file] : []);
+  const scopeSizeMb = $derived(scope.reduce((n, f) => n + (f.size_mb || 0), 0));
+  const presetEditable = $derived(scope.filter((f) => encoder.canSetFilePreset(f)).length);
+  const presetCurrent = $derived(menu ? currentPreset(scope) : null);
+  const presetReason = $derived(
+    encoder.encoding ? "Indisponible pendant un encodage" : presetEditable === 0 ? "Non modifiable : en file, en cours ou terminé" : undefined,
+  );
+  async function copyPaths() {
+    const text = scope.map((f) => f.path).join("\n");
+    onclose();
+    try {
+      await navigator.clipboard.writeText(text);
+      notice.show(scope.length > 1 ? `${scope.length} chemins copiés` : "Chemin copié");
+    } catch {
+      appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
+    }
+  }
 
   // ── Actions propres à l'état du fichier ───────────────────────────────────
   // La liste vient de `fileStateActions` (pure, testée) ; ici : icônes et exécution.
@@ -347,18 +385,24 @@
     x={menu.x}
     y={menu.y}
     {onclose}
-    class="ctx-menu"
+    class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
     {sub}
-    flyLabel="Synchroniser une piste"
+    flyLabel={sub === "preset" ? "Préréglage" : "Synchroniser une piste"}
   >
-    <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ». -->
+    <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
+         Sélection multiple : « N fichiers sélectionnés », puis le poids total. -->
+    {#if multi}
+      <div class="ctx-filename"><span class="truncate">{selection.length} fichiers sélectionnés</span></div>
+      <div class="ctx-detect-info">{formatSize(scopeSizeMb)}</div>
+    {:else}
     <div class="ctx-filename">
       <span class="truncate" title={menu.file.filename}>{menu.file.filename}</span>
       {#if modifiedReasons.length > 0}
         <span class="ctx-badge" title={modifiedReasons.join("\n")}>modifié</span>
       {/if}
     </div>
-    {#if mediaInfo}
+    {/if}
+    {#if mediaInfo && !multi}
       <div class="ctx-detect-info" title={mediaInfo.tip}>
         {[fileSE, mediaInfo.label, mediaInfo.summary].filter(Boolean).join(" · ")}
       </div>
@@ -389,11 +433,20 @@
       <MenuSeparator />
     {/if}
 
-    <!-- Bloc 2 : renommer, sous-titres -->
-    <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
-      <Pencil class="ico-sm shrink-0" />
-      Renommer
-      <ShortcutKbd id="file-rename" />
+    <!-- Bloc 2 : renommer (un fichier), préréglage, sous-titres -->
+    {#if !multi}
+      <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
+        <Pencil class="ico-sm shrink-0" />
+        Renommer
+        <ShortcutKbd id="file-rename" />
+      </MenuItem>
+    {/if}
+
+    <MenuItem sub="preset" expanded={sub === "preset"} disabled={!!presetReason} note={presetReason}
+      value={presetCurrent === null ? "Mixte" : presetCurrent === "" ? "Par défaut" : (presets.find((p) => p.id === presetCurrent)?.label ?? undefined)}
+      onclick={() => (sub = "preset")}>
+      <SlidersHorizontal class="ico-sm shrink-0" />
+      {multi && presetEditable < scope.length ? `Préréglage (${presetEditable})` : "Préréglage"}
     </MenuItem>
 
     {#if releasable.length > 0 && !encoder.encoding}
@@ -416,12 +469,13 @@
         {encoder.extractingSubs
           ? "Extraction en cours…"
           : extractTargets.length > 1
-            ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
+            ? `Extraire les sous-titres (${extractTargets.length})…`
             : `Extraire les sous-titres (${encoder.subExtractFormat.toUpperCase()})…`}
         <ShortcutKbd id="extract-subs" />
       </MenuItem>
     {/if}
 
+    {#if !multi}
     <MenuItem
       disabled={!!addSubReason}
       note={addSubReason}
@@ -456,6 +510,7 @@
       <Timer class="ico-sm shrink-0" />
       Synchroniser
     </MenuItem>
+    {/if}
 
     {#if mediaInfo}
       <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason}
@@ -469,7 +524,7 @@
     <MenuSeparator />
 
     <!-- Bloc 3 : ordre de la file (omis si le fichier ne peut pas bouger) -->
-    {#if canMoveFirst(menu.file) || canMoveLast(menu.file)}
+    {#if !multi && (canMoveFirst(menu.file) || canMoveLast(menu.file))}
       {#if canMoveFirst(menu.file)}
         <MenuItem title="Mettre ce fichier en premier dans la file" onclick={() => { onmovefirst(menu!.file); onclose(); }}>
           <ArrowUpToLine class="ico-sm shrink-0" />
@@ -487,9 +542,9 @@
     {/if}
 
     <!-- Bloc 4 : chemin et Explorateur -->
-    <MenuItem onclick={() => { void copyOutputPath(menu!.file.path); onclose(); }}>
+    <MenuItem onclick={() => void copyPaths()}>
       <Copy class="ico-sm shrink-0" />
-      Copier le chemin
+      {multi ? `Copier les chemins (${scope.length})` : "Copier le chemin"}
     </MenuItem>
     <MenuItem onclick={() => revealSource(menu!.file.path)}>
       <FolderSearch class="ico-sm shrink-0" />
@@ -499,16 +554,25 @@
     <MenuSeparator />
 
     <!-- Bloc 5 : supprimer -->
-    <MenuItem danger disabled={!!deleteReason} note={deleteReason} onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}>
+    <MenuItem danger disabled={!!deleteReason} note={deleteReason}
+      onclick={() => { if (multi) ondelete(selection.map((f) => f.path)); else encoder.removeFile(menu!.file.path); onclose(); }}>
       <Trash2 class="ico-sm shrink-0" />
-      Supprimer
+      {multi ? `Supprimer (${selection.length})` : "Supprimer"}
       <ShortcutKbd id="delete-selected" />
     </MenuItem>
 
     {#snippet fly()}
-      {#each syncList as e (e.key)}
-        <MenuItem value={e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined} title={e.label} onclick={() => openSync(e)}>{e.label}</MenuItem>
-      {/each}
+      {#if sub === "preset"}
+        <MenuItem checked={presetCurrent === ""} onclick={() => { const f = scope; onclose(); onpreset(f, null); }}>Par défaut ({globalLabel})</MenuItem>
+        <MenuSeparator />
+        {#each presets as p (p.id)}
+          <MenuItem checked={presetCurrent === p.id} onclick={() => { const f = scope; onclose(); onpreset(f, p.id); }}>{p.label}</MenuItem>
+        {/each}
+      {:else}
+        {#each syncList as e (e.key)}
+          <MenuItem value={e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined} title={e.label} onclick={() => openSync(e)}>{e.label}</MenuItem>
+        {/each}
+      {/if}
     {/snippet}
   </Menu>
 {/if}

@@ -20,6 +20,7 @@
   · Ordre de sortie (`reorderable`) : poignée ⋮⋮ dans la 1ʳᵉ colonne, glisser-déposer au pointeur avec un trait d'insertion,
     et `Alt+↑` / `Alt+↓` sur la ligne (équivalent clavier). L'ordre ne vaut qu'au sein d'un type (audio, sous-titres) ;
     la vidéo ne bouge pas. Le déplacement est émis par `onMove` / `onStep` ; le parent écrit `audio_order` / `sub_order`.
+  · Clic droit : `onContextMenu` (le parent porte le menu et ses actions) ; `renameTrack(index)` ouvre le renommage sur place.
   · Séries : quand plusieurs types sont affichés, un en-tête collant « Vidéo · 1 / Audio · 3 / Sous-titres · 12 » ouvre chaque série
     de pistes de même type (décoratif : chaque ligne annonce déjà son type). L'ordre des pistes n'est pas modifié.
   Composant de présentation : aucun accès aux stores.
@@ -71,6 +72,8 @@
     onMove?: (from: number, to: number, side: "before" | "after") => void;
     /** Alt+↑ (`-1`) / Alt+↓ (`1`) : un cran dans le type de la piste. */
     onStep?: (track: TrackView, delta: -1 | 1) => void;
+    /** Clic droit (ou touche Menu) sur une ligne : la ligne est sélectionnée, le parent ouvre son menu. */
+    onContextMenu?: (e: MouseEvent, track: TrackView) => void;
     /** Libellé accessible du tableau. */
     label?: string;
     /** Message quand il n'y a aucune ligne (défaut : filtre sans résultat). */
@@ -92,6 +95,7 @@
     reorderable = false,
     onMove,
     onStep,
+    onContextMenu,
     label = "Pistes",
     emptyText = "Aucune piste ne correspond au filtre.",
   }: Props = $props();
@@ -124,6 +128,11 @@
     onSelect?.(t.index);
     draft = t.title;
     editing = t.index;
+  }
+  /** Renommage demandé de l'extérieur (menu contextuel du parent). */
+  export function renameTrack(index: number) {
+    const t = tracks.find((x) => x.index === index);
+    if (t) startRename(t);
   }
   function commitRename(t: TrackView) {
     if (editing !== t.index) return;
@@ -280,6 +289,7 @@
       aria-label={`Piste ${t.index} — ${KIND_LABEL[t.kind]}`}
       onclick={() => onSelect?.(t.index)}
       onkeydown={(e) => onKey(e, i)}
+      oncontextmenu={onContextMenu ? (e) => { e.preventDefault(); onSelect?.(t.index); onContextMenu(e, t); } : undefined}
     >
       <!-- N° de piste : première colonne (comme MKVToolNix), ancre de lecture de la ligne -->
       <span class="c-id" role="gridcell">
