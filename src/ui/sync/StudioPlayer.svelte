@@ -293,11 +293,11 @@
     <span class="chip chip--tc">{ts(host.currentTimeMs)}</span>
     {#if badge}<span class="chip chip--badge">{badge}</span>{/if}
     {#if video.mode === "stream" && video.buffering}
-      <span class="chip chip--proxy" role="status"><Loader size={10} stroke={2} color="var(--color-text)" speed={0.8} /> Chargement de l'aperçu…</span>
+      <span class="chip chip--proxy" role="status"><Loader size={10} stroke={2} color="var(--player-fg)" speed={0.8} /> Chargement de l'aperçu…</span>
     {/if}
     {#if video.mode === "proxy" && video.proxyState === "ready"}
       <span class="chip chip--proxy" title="L'aperçu converti ne couvre que des extraits ; le lecteur saute à l'extrait le plus proche.">
-        {#if video.backgroundBusy}<Loader size={10} stroke={2} color="var(--color-text)" speed={0.8} />{/if}
+        {#if video.backgroundBusy}<Loader size={10} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
         Aperçu converti · {video.extracts.length} / {video.expected || 3} extraits
       </span>
     {/if}
@@ -334,13 +334,13 @@
     overflow: hidden; background: var(--color-viewer);
   }
   .vid { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
-  .msg { position: absolute; inset: 0; z-index: 2; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .msg { position: absolute; inset: 0; z-index: 2; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); font-size: var(--fs-sm); color: var(--player-fg-muted); }
   .notice { padding: var(--sp-3) var(--sp-6) 0; background: var(--color-layer-1); }
 
   .chip {
     position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-2);
-    height: 20px; padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--scrim);
-    font-size: var(--fs-2xs); line-height: 20px; color: var(--color-text); font-variant-numeric: tabular-nums; pointer-events: none;
+    height: 20px; padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--player-chip);
+    font-size: var(--fs-2xs); line-height: 20px; color: var(--player-fg); font-variant-numeric: tabular-nums; pointer-events: none;
   }
   .chip--tc { top: var(--sp-4); left: var(--sp-4); font-family: var(--font-mono); }
   .chip--badge { top: var(--sp-4); right: var(--sp-4); }

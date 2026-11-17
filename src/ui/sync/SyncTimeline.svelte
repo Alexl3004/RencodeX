@@ -212,7 +212,9 @@
 
   .lane {
     position: relative; height: 56px; overflow: hidden; border-radius: var(--r-ctl);
-    background: var(--color-viewer); border: 1px solid var(--color-border); touch-action: none;
+    /* Fond de contenu du thème (pas celui des visionneuses, noir dans les deux modes) : graduations, répliques et
+       tête de lecture utilisent les tokens de texte et de bordure, qui suivent le mode. */
+    background: var(--color-layer-0); border: 1px solid var(--color-border); touch-action: none;
   }
   .lane--rows { height: 72px; }
   .lane:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
@@ -225,7 +227,7 @@
   .lane--rows .row--after { top: 46px; }
   .cue { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 2px; }
   .cue--before { background: var(--color-border2); }
-  .cue--after { background: var(--color-accent); opacity: 0.85; }
+  .cue--after { background: var(--color-accent-fill); opacity: 0.85; }
   .cue--sel { opacity: 1; outline: 1px solid var(--color-text); outline-offset: 0; }
   /* Poignées de bord (édition) : zone de prise de 8 px, trait visible au centre. */
   .edge { position: absolute; top: -4px; bottom: -4px; width: 8px; cursor: ew-resize; }
