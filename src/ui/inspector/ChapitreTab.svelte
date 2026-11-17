@@ -15,9 +15,11 @@
     `inspector.focusSingle`), résumé « N fichiers · M chapitres · K sans chapitre » + Tout déplier / replier.
 -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
-  import { Plus, RotateCcw, Trash2, Merge, ChevronsUpDown, ChevronsDownUp, Film } from "@lucide/svelte";
-  import { Badge, Button, Note } from "#components/base";
+  import { onDestroy, tick } from "svelte";
+  import { Plus, RotateCcw, Trash2, Merge, ChevronsUpDown, ChevronsDownUp, Film, Pencil, Clock, ListPlus } from "@lucide/svelte";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
   import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
   import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
   import ChapterEditorModal from "#components/modals/ChapterEditorModal.svelte";
@@ -157,6 +159,38 @@
       "warn",
     );
   }
+  // ── Menu contextuel d'une ligne (clic droit, Maj+F10 / touche Menu) ──
+  // Mêmes actions que la ligne et les boutons du bas ; « Renommer » et « Modifier le début » ouvrent l'édition en ligne.
+  let titleEds = $state<(ChapterTitleEdit | undefined)[]>([]);
+  let timeEds = $state<(ChapterTimeEdit | undefined)[]>([]);
+  let ctx = $state<{ x: number; y: number; i: number } | null>(null);
+  function openCtx(e: MouseEvent, i: number) {
+    e.preventDefault();
+    ctx = { ...menuPoint(e), i };
+  }
+  /** Lit le chapitre visé AVANT de fermer le menu (les `{@const}` du menu se recalculent une fois `ctx` remis à null). */
+  function ctxAct(fn: (i: number) => void) {
+    if (!ctx) return;
+    const i = ctx.i;
+    ctx = null;
+    fn(i);
+  }
+  /** Insère un chapitre au milieu de celui-ci (jusqu'au suivant, ou jusqu'à la fin du fichier), puis ouvre son titre. */
+  async function insertAfter(i: number) {
+    if (!file || !editable) return;
+    const c = rows[i];
+    const nextStart = rows[i + 1]?.start_secs ?? (file.duration_secs > 0 ? file.duration_secs : c.start_secs + 2 * ADD_STEP_SECS);
+    const start = (c.start_secs + nextStart) / 2;
+    const next = addChapter(rows, start, "", file.duration_secs);
+    if (!next) {
+      encoder.log(`Chapitre non ajouté : aucun début libre à ${formatTimecodeMs(start)} (hors du fichier, déjà pris, ou plafond atteint)`, "warn");
+      return;
+    }
+    write(next);
+    await tick();
+    void titleEds[i + 1]?.start();
+  }
+
   const badTimecode = (text: string) =>
     encoder.log(`Timecode illisible : « ${text} » (format attendu : 1:02:03 ou 1:02:03.250)`, "warn");
 </script>
@@ -216,11 +250,12 @@
     {:else}
       <ol class="m-0 flex list-none flex-col p-0">
         {#each rows as c, i (i)}
-          <li class="group crow flex items-center gap-2 text-body">
+          <li class="group crow flex items-center gap-2 text-body" oncontextmenu={(e) => openCtx(e, i)}>
             <span class="w-5 shrink-0 text-right text-subtext text-meta tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-            <ChapterTimeEdit secs={c.start_secs} {editable} oninvalid={badTimecode} onsave={(t) => shift(i, t)} />
+            <ChapterTimeEdit bind:this={timeEds[i]} secs={c.start_secs} {editable} oninvalid={badTimecode} onsave={(t) => shift(i, t)} />
             <span class="flex min-w-0 flex-1">
               <ChapterTitleEdit
+                bind:this={titleEds[i]}
                 title={c.title}
                 placeholder={chapterLabel("", i)}
                 {editable}
@@ -314,6 +349,38 @@
 
 {#if editorPath}
   <ChapterEditorModal path={editorPath} onclose={() => (editorPath = null)} />
+{/if}
+
+{#if ctx && file && rows[ctx.i]}
+  {@const i = ctx.i}
+  {@const c = rows[i]}
+  {@const locked = editable ? undefined : "Lecture seule"}
+  <Menu x={ctx.x} y={ctx.y} label="Chapitre {i + 1}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={c.title || chapterLabel("", i)}>{c.title || chapterLabel("", i)}</span></div>
+    <div class="ctx-detect-info">Chapitre {String(i + 1).padStart(2, "0")} · {formatTimecodeMs(c.start_secs)}</div>
+    <MenuSeparator />
+    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct((n) => void titleEds[n]?.start())}>
+      <Pencil class="ico-sm shrink-0" /> Renommer
+    </MenuItem>
+    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct((n) => void timeEds[n]?.start())}>
+      <Clock class="ico-sm shrink-0" /> Modifier le début
+    </MenuItem>
+    <MenuItem disabled={!editable} note={locked} title="Coupe ce chapitre en deux, au milieu" onclick={() => ctxAct((n) => void insertAfter(n))}>
+      <ListPlus class="ico-sm shrink-0" /> Insérer un chapitre après
+    </MenuItem>
+    <MenuItem disabled={!editable || i + 1 >= rows.length} note={locked ?? (i + 1 >= rows.length ? "Dernier chapitre" : undefined)}
+      title="Garde ce début et ce titre" onclick={() => ctxAct((n) => { if (file) write(mergeWithNext(rows, n, file.duration_secs)); })}>
+      <Merge class="ico-sm shrink-0" /> Fusionner avec le suivant
+    </MenuItem>
+    <MenuSeparator />
+    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct(() => (editorPath = file?.path ?? null))}>
+      <Film class="ico-sm shrink-0" /> Éditer avec la vidéo
+    </MenuItem>
+    <MenuSeparator />
+    <MenuItem danger disabled={!editable} note={locked} title="Le précédent absorbe sa durée (Annuler dans le bandeau ou Ctrl+Z)" onclick={() => ctxAct((n) => remove(n))}>
+      <Trash2 class="ico-sm shrink-0" /> Supprimer
+    </MenuItem>
+  </Menu>
 {/if}
 
 <style>

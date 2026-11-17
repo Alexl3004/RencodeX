@@ -19,7 +19,8 @@
   let input = $state<HTMLInputElement | null>(null);
   let cancelled = false;
 
-  async function start() {
+  /** Passe en saisie (utilisable via `bind:this` : le menu contextuel des chapitres ouvre l'édition du début). */
+  export async function start() {
     if (!editable) return;
     cancelled = false;
     editing = true;
