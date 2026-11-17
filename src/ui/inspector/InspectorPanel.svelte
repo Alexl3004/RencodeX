@@ -6,19 +6,19 @@
   Structure (direction « Studio », « Résumé + détail ») :
     en-tête fixe de 40 px (InspectorHeader) · aperçu image (masquable) · progression pendant l'encodage ·
     FICHE résumée (InspectorSummary : une propriété par ligne, préréglage choisi dans sa ligne) ;
-    un clic sur une propriété ouvre le DÉTAIL, qui recouvre la fiche : barre « ← Retour · titre », puis l'onglet existant
+    RAIL d'icônes à droite (InspectorRail) : Résumé, puis une icône par section ; un clic (ou une propriété de la fiche)
+    affiche la SECTION sur toute la hauteur, avec une barre de titre (sans « Retour ») puis l'onglet existant
     (Détection, Pistes + Sous-titres, Nom de sortie, Vérification, Avancé : Infos / Analyse / Chapitre / Commande / Configuration).
   Les ids d'onglet, le store, les raccourcis et `focusTab` sont inchangés : toute demande d'onglet
   (`inspector.setActiveTab`, compteur `navNonce`) ouvre le détail correspondant — lien, raccourci, palette, Ctrl+Tab,
-  fin d'encodage. Retour ou Échap ramène à la fiche (focus rendu à la propriété cliquée).
+  fin d'encodage. « Résumé » dans le rail ou Échap ramène à la fiche (Échap rend le focus à la propriété cliquée).
   Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,
   Détection seulement si un fichier est analysé ; un onglet mémorisé masqué retombe sur Pistes sans toucher au store.
   Sans cible : un seul message centré. États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { ArrowLeft } from "@lucide/svelte";
-  import { Button, EmptyState, Segmented } from "#components/base";
+  import { EmptyState, Segmented } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -28,7 +28,8 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { INSPECTOR_TAB_LABELS, isAdvancedTab, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
-  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen } from "#lib/inspector/inspectorSections";
+  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen, type InspectorSectionId } from "#lib/inspector/inspectorSections";
+  import InspectorRail, { type RailId } from "./InspectorRail.svelte";
   import { panelDomId } from "#lib/ui/tabsModel";
   import InspectorSummary from "./InspectorSummary.svelte";
   import InspectorPlayer from "#components/player/InspectorPlayer.svelte";
@@ -98,12 +99,28 @@
     const target = isAdvancedTab(t) ? tabToOpen("avance", visibleTabs, lastAdvanced) : t;
     if (target) inspector.setActiveTab(target);
   }
-  async function closeDetail() {
+  async function closeDetail(restoreFocus = true) {
     detailOpen = false;
     const row = returnRow;
     returnRow = null;
+    if (!restoreFocus) return;
     await tick();
     if (row) asideEl?.querySelector<HTMLElement>(`[data-summary-row="${row}"]`)?.focus();
+  }
+
+  // ── Rail : Résumé ou une section (même chemin que les liens et raccourcis : `setActiveTab`) ──
+  const railActive = $derived<RailId>(detailOpen ? openId : "resume");
+  function railReason(id: InspectorSectionId): string | null {
+    if (tabToOpen(id, visibleTabs, lastAdvanced)) return null;
+    if (id === "verification") return "disponible une fois le fichier encodé";
+    if (id === "detection") return "disponible après l'analyse du fichier";
+    return "indisponible pour cette sélection";
+  }
+  function railSelect(id: RailId) {
+    if (id === "resume") { void closeDetail(false); return; }
+    returnRow = null;
+    const target = tabToOpen(id, visibleTabs, lastAdvanced);
+    if (target) inspector.setActiveTab(target);
   }
 
   // Détail qui fusionne plusieurs onglets (Pistes + Sous-titres) : activer un onglet (raccourci,
@@ -164,6 +181,9 @@
 <aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null} />
 
+  <div class="insp-body">
+  <div class="insp-main">
+
   {#if empty === "ghost"}
     <!-- Aucune cible : un seul message centré, qui répond à l'état vide du tableau. -->
     <div class="insp-empty" role="status">
@@ -185,13 +205,9 @@
         <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} onopen={openDetail} />
       </div>
     {:else}
-      <!-- Détail : recouvre la fiche ; « ← Retour » (ou Échap) y ramène. -->
+      <!-- Section : toute la hauteur ; « Résumé » dans le rail (ou Échap) ramène à la fiche. -->
       <section class="detail" aria-label={SECTION_LABELS[openId]}>
         <div class="detail-bar">
-          <Button variant="ghost" size="sm" class="detail-back" title="Revenir au résumé (Échap)" onclick={() => void closeDetail()}>
-            <ArrowLeft class="ico" aria-hidden="true" /><span>Retour</span>
-          </Button>
-          <span class="detail-sep" aria-hidden="true"></span>
           <h2 class="detail-title">{SECTION_LABELS[openId]}</h2>
         </div>
         <div class="detail-body">
@@ -249,6 +265,9 @@
       </section>
     {/if}
   {/if}
+  </div>
+  <InspectorRail active={railActive} disabledReason={railReason} onselect={railSelect} inert={empty === "ghost"} />
+  </div>
 </aside>
 
 <style>
@@ -280,14 +299,14 @@
     to   { opacity: 1; transform: none; }
   }
   :global(html[data-motion="reduced"]) .detail { animation-name: motion-fade; }
+  /* Corps : contenu (fiche ou section) à gauche, rail d'icônes à droite, sur toute la hauteur sous l'en-tête. */
+  .insp-body { flex: 1 1 0; min-height: 0; display: flex; }
+  .insp-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .detail-bar {
     flex: none; display: flex; align-items: center; gap: var(--sp-4);
-    height: var(--head-h); padding: 0 var(--sp-5) 0 var(--sp-3);
+    height: var(--head-h); padding: 0 var(--sp-5);
     border-bottom: 1px solid var(--color-border);
   }
-  .detail-bar :global(.btn.detail-back) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
-  .detail-bar :global(.btn.detail-back:hover) { color: var(--color-text); }
-  .detail-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
   .detail-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .detail-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 
