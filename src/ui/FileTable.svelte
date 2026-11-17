@@ -20,6 +20,8 @@
   import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
+  import WorkContextMenu from "#components/menus/WorkContextMenu.svelte";
+  import type { WorkView } from "#lib/fileTable/queueViewsModel";
   import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
@@ -919,6 +921,7 @@
     const handlers: Record<string, EventListener> = {
       "queue:reveal-series": (e) => void revealSeries(String((e as CustomEvent).detail ?? "")),
       "queue:reveal-movie": (e) => void revealMovie(String((e as CustomEvent).detail ?? "")),
+      "queue:work-menu": (e) => openWorkCtx((e as CustomEvent<{ x: number; y: number; work: WorkView }>).detail),
       "shortcut:select-all": handleSelectAll,
       "shortcut:deselect-all": handleDeselectAll,
       "shortcut:delete-selected": handleDeleteSelected,
@@ -1005,6 +1008,17 @@
   // Clic droit sur un en-tête de groupe (GroupContextMenu) et dans le vide de la file (QueueContextMenu).
   let groupCtx = $state<{ x: number; y: number; group: GroupItem["group"]; collapsed: boolean } | null>(null);
   let queueCtx = $state<{ x: number; y: number } | null>(null);
+  // Clic droit sur une œuvre de la colonne de vues (évènement `queue:work-menu` de QueueViews) : mêmes actions qu'un groupe.
+  let workCtx = $state<{ x: number; y: number; work: WorkView } | null>(null);
+  function openWorkCtx(d: { x: number; y: number; work: WorkView } | undefined) {
+    if (!d) return;
+    ctxMenu = null; groupCtx = null; queueCtx = null;
+    workCtx = d;
+  }
+  function revealWork(w: WorkView) {
+    if (w.kind === "series") void revealSeries(w.norm);
+    else void revealMovie(w.path);
+  }
   function openGroupCtx(e: MouseEvent, item: GroupItem) {
     e.preventDefault();
     ctxMenu = null; queueCtx = null;
@@ -1107,6 +1121,19 @@
   ontoggle={toggleGroup}
   oncollapseOthers={collapseOthers}
   onexpandAll={expandAll}
+  onselect={selectPaths}
+  presets={allPresets}
+  currentPreset={commonPresetId}
+  {globalLabel}
+  editableCount={(files) => editableOf(files).length}
+  onpreset={applyGroupPreset}
+  ondelete={deleteFiles}
+/>
+
+<WorkContextMenu
+  menu={workCtx}
+  onclose={() => (workCtx = null)}
+  onreveal={revealWork}
   onselect={selectPaths}
   presets={allPresets}
   currentPreset={commonPresetId}

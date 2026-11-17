@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppFile } from "#lib/stores/types";
 import type { StatusCounts } from "#lib/fileTable/sortFilter";
-import { seriesViews, statusViews, workViews } from "#lib/fileTable/queueViewsModel";
+import { filesOfWork, seriesViews, statusViews, workKeyOf, workProgress, workSummary, workViews } from "#lib/fileTable/queueViewsModel";
 import { queueViewsShown, QUEUE_VIEWS_MIN_WIDTH } from "#lib/stores/app/queueViews.svelte";
 
 const counts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
@@ -55,5 +55,34 @@ describe("workViews", () => {
       ["series", "Dark", 2], ["movie", "Dune", 1], ["movie", "Past Lives", 1],
     ]);
     expect(v[1]).toMatchObject({ kind: "movie", path: "/v/Dune.mkv" });
+  });
+});
+
+describe("workProgress / workSummary", () => {
+  let n = 0;
+  const ep = (se: string, status: string, size = 1024) =>
+    ({ path: `/w/${++n}.mkv`, filename: `${n}.mkv`, status, size_mb: size, audio_langs: [], cleaned: { title: "Severance", season_episode: se } }) as unknown as AppFile;
+
+  it("compteur « terminés / total » et pastille d'état", () => {
+    expect(workProgress([ep("S01E01", "ready"), ep("S01E02", "ready")])).toMatchObject({ countLabel: "2", tone: null });
+    expect(workProgress([ep("S01E01", "done"), ep("S01E02", "ready")])).toMatchObject({ countLabel: "1/2", tone: null });
+    expect(workProgress([ep("S01E01", "done"), ep("S01E02", "done")])).toMatchObject({ countLabel: "2", tone: "success" });
+    expect(workProgress([ep("S01E01", "error"), ep("S01E02", "ready")]).tone).toBe("danger");
+    // un fichier en cours prime sur une erreur ; un fichier du lot pas encore commencé ne compte pas comme « en cours »
+    const running = ep("S01E02", "encoding");
+    expect(workProgress([ep("S01E01", "error"), running]).tone).toBe("accent");
+    expect(workProgress([ep("S01E01", "error"), running], new Set([running.path])).tone).toBe("danger");
+  });
+
+  it("résume saisons, épisodes, taille et avancement", () => {
+    const files = [ep("S01E01", "done"), ep("S02E01", "ready"), ep("S03E04", "error")];
+    const [w] = workViews(files);
+    expect(filesOfWork(files, w)).toHaveLength(3);
+    expect(workKeyOf(files[0])).toBe(w.key);
+    const s = workSummary(w, files);
+    expect(s.title).toBe("Severance");
+    expect(s.meta).toContain("Non identifié");
+    expect(s.content.replace(/ /g, " ")).toBe("Saisons 1 à 3 · 3 épisodes · 3,00 Go");
+    expect(s.progress.replace(/ /g, " ")).toBe("1 terminé · 1 erreur");
   });
 });
