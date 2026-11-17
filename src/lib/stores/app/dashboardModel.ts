@@ -128,7 +128,8 @@ export function weeklySeries(rows: readonly Row[], now: number, weeks: number, p
 
 // ─── Calendrier d'activité ───────────────────────────────────────────────────
 
-export interface HeatCell { col: number; row: number; date: string; savedMb: number; level: 0 | 1 | 2 | 3 | 4 }
+/** `files` : fichiers encodés ce jour-là (copies comprises : c'est de l'activité, même sans gain). */
+export interface HeatCell { col: number; row: number; date: string; savedMb: number; files: number; level: 0 | 1 | 2 | 3 | 4 }
 export interface Heatmap {
   cells: HeatCell[];
   /** Mois affiché au-dessus de la première colonne où il apparaît. */
@@ -145,6 +146,14 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** Clé de jour en heure LOCALE (« 2026-11-05 »). */
 export const dayKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+/** Clé du jour situé `day` jours avant (≤ 0) ou après aujourd'hui : même repère que `Cumulative.points[].day`. */
+export function dayKeyAt(now: number, day: number): string {
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + day);
+  return dayKey(d);
+}
+
 export function heatmap(rows: readonly Row[], now: number, weeks = 18): Heatmap {
   const today = new Date(now);
   today.setHours(12, 0, 0, 0);
@@ -152,9 +161,11 @@ export function heatmap(rows: readonly Row[], now: number, weeks = 18): Heatmap 
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) - (weeks - 1) * 7);
 
   const perDay = new Map<string, number>();
+  const filesPerDay = new Map<string, number>();
   for (const r of rows) {
-    if (!isEncoded(r)) continue;
     const k = dayKey(new Date(r.encoded_at));
+    if (isEncoded(r) || isCopy(r)) filesPerDay.set(k, (filesPerDay.get(k) ?? 0) + 1);
+    if (!isEncoded(r)) continue;
     perDay.set(k, (perDay.get(k) ?? 0) + savedMb(r));
   }
 
@@ -177,7 +188,7 @@ export function heatmap(rows: readonly Row[], now: number, weeks = 18): Heatmap 
       if (d.getTime() > today.getTime()) continue;
       const key = dayKey(d);
       const v = perDay.get(key) ?? 0;
-      cells.push({ col: c, row: r, date: key, savedMb: v, level: level(v) });
+      cells.push({ col: c, row: r, date: key, savedMb: v, files: filesPerDay.get(key) ?? 0, level: level(v) });
       if (v > 0) { active++; streak++; longest = Math.max(longest, streak); if (!best || v > best.savedMb) best = { date: key, savedMb: v }; }
       else streak = 0;
     }

@@ -10,7 +10,8 @@
   - `spg-row` (+ `--cols`) : rangée de blocs StatPanel ; `spg-grow` : la rangée prend la hauteur restante ;
   - `spg-fill` (enfant `div` en absolu, à mesurer) : zone de graphique qui prend le reste d'un bloc `fill` ;
   - `spg-scroll` : tableau ou liste qui défile dans son bloc ;
-  - `spg-bar` (colonne de BarCell), `spg-idle` (ligne sans gain, en retrait), `spg-none` (bloc vide).
+  - `spg-bar` (colonne de BarCell), `spg-idle` (ligne sans gain, en retrait), `spg-none` (bloc vide) ;
+  - `dt-sel` (colonne des cases à cocher), `dt-picked` (ligne cochée pour suppression).
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -53,5 +54,9 @@
 
   .spg :global(.spg-bar) { width: 30%; min-width: calc(var(--ctl-h-md) * 4); }
   .spg :global(.spg-idle td) { color: var(--color-subtext2); }
+  /* Colonne des cases à cocher (suppression dans l'historique) : étroite, case centrée ; ligne cochée teintée comme
+     une sélection de la file. */
+  .spg :global(.dt .dt-sel) { width: 1%; padding-right: 0; }
+  .spg :global(.dt tr.dt-picked td) { background: var(--row-selected); }
   .spg :global(.spg-none) { margin: 0; padding: var(--sp-4) 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
 </style>

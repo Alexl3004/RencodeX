@@ -305,6 +305,52 @@ function createStats() {
     }
   }
 
+  // ── Suppression ciblée dans l'historique ────────────────────────────────
+  // Définitive (SQLite). Seules les lignes choisies disparaissent : les compteurs globaux (table `stats`) et les
+  // records ne sont pas recalculés. Renvoie `false` si le backend a refusé (l'état local reste alors intact).
+
+  const sessionKey = (s: { date: string; files: number }) => `${s.date}|${s.files}`;
+  const fileKey = (r: { name: string; encoded_at: string }) => `${r.name}|${r.encoded_at}`;
+
+  async function deleteEncodeSessions(list: readonly EncodeSession[]): Promise<boolean> {
+    if (!list.length) return true;
+    try {
+      await invoke("delete_encode_sessions", { keys: list.map((s) => ({ date: s.date, files: s.files })) });
+    } catch (e) {
+      console.error("Impossible de supprimer les sessions d'encodage :", e);
+      return false;
+    }
+    const gone = new Set(list.map(sessionKey));
+    encodeSessions = encodeSessions.filter((s) => !gone.has(sessionKey(s)));
+    return true;
+  }
+
+  async function deleteExtractSessions(list: readonly ExtractSession[]): Promise<boolean> {
+    if (!list.length) return true;
+    try {
+      await invoke("delete_extract_sessions", { keys: list.map((s) => ({ date: s.date, files: s.files })) });
+    } catch (e) {
+      console.error("Impossible de supprimer les sessions d'extraction :", e);
+      return false;
+    }
+    const gone = new Set(list.map(sessionKey));
+    extractSessions = extractSessions.filter((s) => !gone.has(sessionKey(s)));
+    return true;
+  }
+
+  async function deleteEncodedFiles(list: readonly EncodedFileRow[]): Promise<boolean> {
+    if (!list.length) return true;
+    try {
+      await invoke("delete_encoded_files", { keys: list.map((r) => ({ name: r.name, encoded_at: r.encoded_at })) });
+    } catch (e) {
+      console.error("Impossible de supprimer des fichiers de l'historique :", e);
+      return false;
+    }
+    const gone = new Set(list.map(fileKey));
+    encodedFiles = encodedFiles.filter((r) => !gone.has(fileKey(r)));
+    return true;
+  }
+
   // ── API publique ─────────────────────────────────────────────────────────
 
   return {
@@ -335,6 +381,9 @@ function createStats() {
     recordExtraction,
     recordExtractionBatch,
     reset,
+    deleteEncodeSessions,
+    deleteExtractSessions,
+    deleteEncodedFiles,
   };
 }
 
