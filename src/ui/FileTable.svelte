@@ -8,6 +8,7 @@
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { type AppFile } from "#lib/stores/types";
@@ -645,12 +646,14 @@
     if (plan.openDetail) encoder.setDetailFile(file.path);
   }
 
+  // Double-clic : fiche détaillée du fichier (onglet Résumé). La fenêtre d'infos reste dans le menu clic droit.
   function handleRowDblClick(e: MouseEvent, file: AppFile) {
     if (innerButton(e)) return;
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    infoPath = file.path;
-    infoPosition = { x: rect.right - 200, y: rect.bottom + 4 };
+    ficheView.open(file.path, "resume");
   }
+  // Ordre affiché (tri et groupes compris) : « ‹ précédent · suivant › » de la fiche le suit.
+  // Groupes repliés compris : la fiche passe aussi par les fichiers qu'on ne voit pas dans la liste.
+  $effect(() => { ficheView.order = groups.flatMap((g) => g.files.map((f) => f.path)); });
 
   function openCtx(e: MouseEvent, file: AppFile) {
     e.preventDefault();
@@ -696,7 +699,7 @@
 
   function handleKeyboardNav(e: KeyboardEvent) {
     // Calage ou lecteur agrandi affiché à la place de la liste (masquée) : le clavier est pour la vue, pas pour la liste.
-    if (syncView.current) return;
+    if (syncView.current || ficheView.current) return;
     // Le clavier appartient à une fenêtre, un menu, un champ ou un bouton quand c'est eux qui ont le focus
     // (ex. Espace sur un bouton de la barre d'outils clique ce bouton, il ne coche pas la ligne).
     const overlayOpen = document.querySelector('[aria-modal="true"], [role="menu"]') !== null;

@@ -37,11 +37,13 @@
   import { langName } from "#lib/stores/naming";
   import { presetHint } from "#lib/inspector/presetHint";
 
-  let { files, detectionVisible, onopen }: {
+  let { files, detectionVisible, onopen, showInfo = true }: {
     /** Fichiers ciblés (1 = fiche du fichier, plusieurs = valeurs agrégées). */
     files: AppFile[];
     detectionVisible: boolean;
     onopen: (tab: InspectorTab, rowId: string) => void;
+    /** Bloc d'infos (affiche, titre, faits) : masqué dans la fiche détaillée, qui l'a déjà dans son en-tête. */
+    showInfo?: boolean;
   } = $props();
 
   const single = $derived(files.length === 1 ? files[0] : null);
@@ -189,7 +191,7 @@
   }
 </script>
 
-{#if info}
+{#if info && showInfo}
   <div class="info">
     <!-- En-tête : affiche TMDB (monogramme en repli) et identité de l'œuvre. -->
     <div class="info-top">

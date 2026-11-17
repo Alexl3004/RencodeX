@@ -10,6 +10,8 @@
   import SpaceView from "#components/SpaceView.svelte";
   import SyncHost from "#components/sync/SyncHost.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
+  import FicheView from "#components/fiche/FicheView.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { spaceOf } from "#lib/stores/app/spacesModel";
   import QueueViews from "#components/QueueViews.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
@@ -53,6 +55,8 @@
   $effect(() => { inspector.setViewportWidth(viewportWidth); });
   $effect(() => { if (viewportWidth > 0) queueViews.viewportWidth = viewportWidth; });
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
+  // Fiche détaillée affichée (un calage, le lecteur agrandi ou la revue avant encodage passent devant).
+  let ficheShown = $derived(!!ficheView.current && !syncView.current && !startRecapUi.current);
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {
@@ -153,13 +157,16 @@
           {#if syncView.current}<div class="sync-slot" class:center--hidden={!!startRecapUi.current}><SyncHost /></div>{/if}
           <!-- Revue avant encodage : remplace la colonne centrale (vues + liste, restées montées), comme le calage. -->
           {#if startRecapUi.current}<StartReview />{/if}
-          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current}>
+          <!-- Fiche détaillée : remplace la file ET l'inspecteur (restés montés). Un calage ou le lecteur agrandi passent devant. -->
+          {#if ficheShown}<div class="sync-slot"><FicheView /></div>{/if}
+          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || ficheShown}>
             <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
             {#if queueViews.shown}<QueueViews />{/if}
             <section class="filetable-slot">
               <div class="filetable-wrap"><FileTable /></div>
             </section>
           </div>
+          <div class="sync-slot" class:center--hidden={ficheShown}>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -169,6 +176,7 @@
             ondblclick={() => inspector.resetWidth()}
           />
           <InspectorPanel />
+          </div>
         </div>
       </main>
       </div>
