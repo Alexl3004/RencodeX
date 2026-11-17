@@ -1,63 +1,179 @@
-// inspectorSummary.ts — fiche résumée de l'inspecteur « Résumé + détail » (direction Studio), logique pure.
-// Une propriété par ligne (libellé, valeur courte) ; un clic ouvre le DÉTAIL, c'est-à-dire un onglet existant de
-// l'inspecteur. Les valeurs sont calculées par l'appelant à partir des fonctions déjà utilisées par la file (langues
-// conservées, ligne technique, vérification) : ce module ne fait que l'ordre, les libellés et les cas « — ».
+// inspectorSummary.ts — résumé de l'inspecteur, logique pure.
+// Des APERÇUS, pas des liens (la navigation vers les onglets passe par le rail) ; trois valeurs se modifient sur place :
+// type, préréglage, nom de sortie. Compact : deux sections seulement — « Réglages » (type, origine, préréglage, nom,
+// destination — bibliothèque si le tri range le fichier, sinon dossier de sortie —, vérification) puis « Pistes conservées ». Le détail des réglages d'encodage est dans Avancé › Configuration.
+// Les valeurs viennent des fonctions déjà utilisées ailleurs (vues de pistes de l'onglet Pistes, origine de la
+// détection) : ce module ne fait que l'ordre, les libellés, l'agrégation multi-sélection et les cas « — ».
 
-import type { InspectorTab } from "./inspectorModel";
 import type { AppFile } from "#lib/stores/types";
+import type { TrackView } from "./tracksModel";
 import { formatBitrate, formatFps, videoCodecLabel } from "./infosModel";
 import { audioCodecLabel, containerLabel } from "#lib/fileTable/rowModel";
 import { formatSize } from "#lib/utils";
 import { formatDuration } from "#lib/stores/naming";
 
-export type SummaryRowId = "kind" | "detection" | "tracks" | "output" | "preset" | "verify" | "advanced";
+export type SummarySectionId = "settings" | "tracks";
 
 export interface SummaryRow {
-  id: SummaryRowId;
   label: string;
   /** Valeur affichée ; « — » si inconnue. */
   value: string;
-  /** Valeur absente : affichée en atténué. */
+  /** Valeur absente ou secondaire : affichée en atténué. */
   muted: boolean;
-  /** Onglet ouvert au clic ; `null` = pas de détail (le préréglage se choisit dans la ligne). */
-  tab: InspectorTab | null;
+  /** Valeur modifiable sur place (sélecteur ou champ) ; absent = lecture seule. */
+  edit?: SummaryEdit;
+  /** Dossier de destination : affiché avec l'indicateur « existe / sera créé » (comme la revue avant encodage). */
+  dir?: boolean;
+}
+
+/** Valeurs modifiables depuis le résumé : type de média, nom de sortie (fichier unique), préréglage. */
+export type SummaryEdit = "kind" | "output" | "preset";
+
+/** Une piste conservée, en une ligne : type (première du type seulement), langue, codec de sortie, drapeaux. */
+export interface SummaryTrack {
+  index: number;
+  /** « Audio » / « ST » sur la première piste de son type, `""` ensuite (colonne de type sans répétition). */
+  kind: string;
+  lang: string;
+  tech: string;
+  /** Infobulle du codec : « Ré-encodé : AC3 (source) → AAC » ou « Copié tel quel (AAC) ». */
+  techTitle: string;
+  flags: string;
+}
+
+export interface SummarySection {
+  id: SummarySectionId;
+  title: string;
+  /** Résumé discret à droite du titre (« 2 audio · 1 ST »). */
+  aside?: string;
+  rows: SummaryRow[];
+  /** Section Pistes, fichier unique : une ligne par piste conservée. */
+  tracks?: SummaryTrack[];
 }
 
 export interface SummaryInput {
-  /** Type de contenu (« Série », « Film d'animation »…), `null` si inconnu. */
+  /** Type de contenu (« Série »…). */
   kind: string | null;
-  /** État de la détection (« TMDB · fiche exacte », « Corrigé à la main »…) ; `null` = sans objet (avant analyse) → ligne masquée. */
+  /** Origine de la détection ; `null` = sans objet (avant analyse, ou déjà lisible dans le bloc d'infos) → ligne masquée. */
   detection: string | null;
-  /** Langues conservées, déjà composées (voir `tracksValue`). */
-  tracks: string | null;
-  output: string | null;
-  /** État de la vérification ; `null` = sans objet (aucun fichier terminé) → ligne masquée. */
+  /** Fichier unique : vues de pistes de la sortie ; `null` en multi ou sans pistes connues. */
+  tracks: TrackView[] | null;
+  /** Multi-sélection : langues conservées par type, déjà agrégées (`langCounts`). */
+  tracksAggregate?: { audio: string; subs: string } | null;
+  outputName: string | null;
+  /** Nom de sortie modifiable sur place (fichier unique) ; en multi, chaque fichier garde le sien. */
+  outputEditable?: boolean;
+  outputDir: string | null;
+  /** Tri en bibliothèque : dossier où la sortie sera rangée (aperçu Rust) ; `null` = pas de rangement. */
+  libraryDir?: string | null;
+  /** Tri activé mais ce fichier ne sera pas rangé : raison (« Non trié : … ») ; `null` = rien à signaler. */
+  libraryNote?: string | null;
+  preset: string | null;
+  /** État de la vérification ; `null` = aucun fichier terminé → ligne masquée. */
   verify: string | null;
 }
 
 const DASH = "—";
-const row = (id: SummaryRowId, label: string, value: string | null, tab: InspectorTab | null): SummaryRow => ({
-  id, label, value: value?.trim() ? value : DASH, muted: !value?.trim(), tab,
+const row = (label: string, value: string | null | undefined, muted = false): SummaryRow => ({
+  label, value: value?.trim() ? value : DASH, muted: muted || !value?.trim(),
 });
+const editable = (r: SummaryRow, edit: SummaryEdit): SummaryRow => ({ ...r, edit });
 
-/** Lignes de la fiche : type, détection, pistes, sortie, préréglage, vérification, avancé. */
-export function summaryRows(i: SummaryInput): SummaryRow[] {
-  // Type : choisi dans sa ligne (sélecteur), comme le préréglage ; pas de détail.
-  const rows = [row("kind", "Type", i.kind, null)];
-  if (i.detection !== null) rows.push(row("detection", "Détection", i.detection, "detection"));
-  rows.push(
-    row("tracks", "Pistes", i.tracks, "pistes"),
-    row("output", "Nom de sortie", i.output, "apercu"),
-    row("preset", "Préréglage", null, null),
-  );
-  if (i.verify !== null) rows.push(row("verify", "Vérification", i.verify, "verification"));
-  rows.push({ id: "advanced", label: "Avancé", value: "Infos · Analyse · Chapitres · Commande · Configuration", muted: true, tab: "infos" });
-  return rows;
+type FlagView = Pick<TrackView, "isDefault" | "isForced" | "isOriginal" | "isSdh" | "isAudioDescription" | "isCommentary" | "delayMs">;
+
+/** Drapeaux lisibles d'une piste (texte atténué, pas de badges) : « Défaut, VO, +120 ms ». */
+export function trackFlags(v: FlagView): string {
+  const delay = v.delayMs ? `${v.delayMs > 0 ? "+" : "−"}${Math.abs(v.delayMs)} ms` : "";
+  return [
+    v.isDefault && "Défaut", v.isForced && "Forcé", v.isOriginal && "VO", v.isSdh && "SDH",
+    v.isAudioDescription && "AD", v.isCommentary && "Commentaire", delay,
+  ].filter(Boolean).join(", ");
 }
 
-/** Pistes conservées en une valeur : « eng, fre · ST fre » ; « » si aucune piste connue. */
-export function tracksValue(audio: string, subs: string): string {
-  return [audio, subs ? `ST ${subs}` : ""].filter(Boolean).join(" · ");
+/** Pistes conservées (audio puis sous-titres, ordre de sortie). La vidéo n'y figure pas : elle est dans les faits du fichier. */
+export function summaryTracks(views: readonly TrackView[]): SummaryTrack[] {
+  const out: SummaryTrack[] = [];
+  for (const kind of ["audio", "subtitle"] as const) {
+    views.filter((v) => v.kind === kind && v.included).forEach((v, i) => {
+      out.push({
+        index: v.index,
+        kind: i === 0 ? (kind === "audio" ? "Audio" : "ST") : "",
+        lang: [v.lang.trim() || "und", v.region ? `(${v.region})` : ""].filter(Boolean).join(" "),
+        tech: v.output.text,
+        techTitle: v.output.title,
+        flags: trackFlags(v),
+      });
+    });
+  }
+  return out;
+}
+
+/** Pistes exclues : « 1 audio (ita) · 3 ST (eng, spa) » ; `""` si tout est conservé. */
+export function excludedSummary(views: readonly TrackView[]): string {
+  const part = (kind: "audio" | "subtitle", word: string) => {
+    const ex = views.filter((v) => v.kind === kind && !v.included);
+    if (ex.length === 0) return "";
+    const langs = [...new Set(ex.map((v) => v.lang.trim()).filter(Boolean))];
+    return `${ex.length} ${word}${langs.length ? ` (${langs.join(", ")})` : ""}`;
+  };
+  return [part("audio", "audio"), part("subtitle", "ST")].filter(Boolean).join(" · ");
+}
+
+/** « 2 audio · 1 ST » : pistes conservées. */
+export function keptAside(views: readonly TrackView[]): string {
+  const a = views.filter((v) => v.kind === "audio" && v.included).length;
+  const s = views.filter((v) => v.kind === "subtitle" && v.included).length;
+  return [`${a} audio`, s ? `${s} ST` : ""].filter(Boolean).join(" · ");
+}
+
+/** Langues conservées sur plusieurs fichiers : « fre ×3, eng ×2 » (nombre de fichiers qui gardent la langue), les plus fréquentes d'abord. */
+export function langCounts(perFile: readonly (readonly string[])[]): string {
+  const n = new Map<string, number>();
+  for (const langs of perFile) for (const l of new Set(langs)) n.set(l, (n.get(l) ?? 0) + 1);
+  return [...n.entries()]
+    .sort((a, b) => b[1] - a[1])   // tri stable : à égalité, ordre de la première apparition
+    .map(([l, c]) => (perFile.length > 1 ? `${l} ×${c}` : l))
+    .join(", ");
+}
+
+/** Sections du résumé : « Réglages » (valeurs modifiables d'abord), puis « Pistes conservées ». */
+export function summarySections(i: SummaryInput): SummarySection[] {
+  const name = row("Nom", i.outputName);
+  const out: SummarySection[] = [{
+    id: "settings",
+    title: "Réglages",
+    rows: [
+      editable(row("Type", i.kind), "kind"),
+      ...(i.detection !== null ? [row("Origine", i.detection, true)] : []),
+      editable(row("Préréglage", i.preset), "preset"),
+      i.outputEditable ? editable(name, "output") : name,
+      // Destination réelle : la bibliothèque si le fichier y sera rangé, sinon le dossier de sortie.
+      i.libraryDir ? { ...row("Bibliothèque", i.libraryDir), dir: true } : { ...row("Dossier", i.outputDir), dir: !!i.outputDir?.trim() },
+      ...(!i.libraryDir && i.libraryNote ? [row("Bibliothèque", i.libraryNote, true)] : []),
+      ...(i.verify !== null ? [row("Vérification", i.verify)] : []),
+    ],
+  }];
+  if (i.tracks) {
+    const kept = summaryTracks(i.tracks);
+    const excluded = excludedSummary(i.tracks);
+    out.push({
+      id: "tracks",
+      title: "Pistes conservées",
+      aside: kept.length ? keptAside(i.tracks) : undefined,
+      tracks: kept,
+      rows: [
+        ...(kept.length === 0 ? [row("Pistes", "Aucune piste audio ni sous-titre", true)] : []),
+        ...(excluded ? [row("Exclues", excluded, true)] : []),
+      ],
+    });
+  } else if (i.tracksAggregate) {
+    out.push({
+      id: "tracks",
+      title: "Pistes conservées",
+      rows: [row("Audio", i.tracksAggregate.audio || "Aucune"), row("Sous-titres", i.tracksAggregate.subs || "Aucun")],
+    });
+  }
+  return out;
 }
 
 // ── Bloc d'infos compact (entre l'aperçu et la fiche) ───────────────────────

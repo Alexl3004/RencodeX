@@ -5,13 +5,12 @@
 
   Structure (direction « Studio », « Résumé + détail ») :
     en-tête fixe de 40 px (InspectorHeader) · aperçu image (masquable) · progression pendant l'encodage ·
-    FICHE résumée (InspectorSummary : une propriété par ligne, préréglage choisi dans sa ligne) ;
-    RAIL d'icônes à droite (InspectorRail) : Résumé, puis une icône par section ; un clic (ou une propriété de la fiche)
-    affiche la SECTION sur toute la hauteur, avec une barre de titre (sans « Retour ») puis l'onglet existant
+    RÉSUMÉ en lecture seule (InspectorSummary : aperçus par section, aucun lien vers les onglets) ;
+    RAIL d'icônes à droite (InspectorRail) : Résumé, puis une icône par section ; un clic affiche la SECTION sur toute la hauteur, avec une barre de titre (sans « Retour ») puis l'onglet existant
     (Détection, Pistes + Sous-titres, Nom de sortie, Vérification, Avancé : Infos / Analyse / Chapitre / Commande / Configuration).
   Les ids d'onglet, le store, les raccourcis et `focusTab` sont inchangés : toute demande d'onglet
   (`inspector.setActiveTab`, compteur `navNonce`) ouvre le détail correspondant — lien, raccourci, palette, Ctrl+Tab,
-  fin d'encodage. « Résumé » dans le rail ou Échap ramène à la fiche (Échap rend le focus à la propriété cliquée).
+  fin d'encodage. « Résumé » dans le rail ou Échap ramène au résumé (Échap rend le focus à « Résumé » dans le rail).
   Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,
   Détection seulement si un fichier est analysé ; un onglet mémorisé masqué retombe sur Pistes sans toucher au store.
   Sans cible : un seul message centré. États vides (E1) : voir #lib/inspector/emptyStates.
@@ -85,10 +84,8 @@
 
   // ── Fiche ↔ détail ──────────────────────────────────────────────────────
   let detailOpen = $state(false);
-  /** Propriété de la fiche qui a ouvert le détail : elle reprend le focus au retour. */
-  let returnRow: string | null = null;
   let seenNonce = inspector.navNonce;
-  // Toute demande d'onglet (clic sur la fiche, lien, raccourci, palette, Ctrl+Tab, fin d'encodage) ouvre le détail.
+  // Toute demande d'onglet (rail, lien, raccourci, palette, Ctrl+Tab, fin d'encodage) ouvre le détail.
   $effect(() => {
     const n = inspector.navNonce;
     if (n === seenNonce) return;
@@ -96,18 +93,12 @@
     detailOpen = true;
   });
 
-  function openDetail(t: InspectorTab, rowId: string) {
-    returnRow = rowId;
-    const target = isAdvancedTab(t) ? tabToOpen("avance", visibleTabs, lastAdvanced) : t;
-    if (target) inspector.setActiveTab(target);
-  }
   async function closeDetail(restoreFocus = true) {
     detailOpen = false;
-    const row = returnRow;
-    returnRow = null;
     if (!restoreFocus) return;
     await tick();
-    if (row) asideEl?.querySelector<HTMLElement>(`[data-summary-row="${row}"]`)?.focus();
+    // Le détail disparaît avec le focus : on le rend à « Résumé » dans le rail.
+    asideEl?.querySelector<HTMLElement>('.irail [aria-label="Résumé"]')?.focus();
   }
 
   // ── Rail : Résumé ou une section (même chemin que les liens et raccourcis : `setActiveTab`) ──
@@ -120,7 +111,6 @@
   }
   function railSelect(id: RailId) {
     if (id === "resume") { void closeDetail(false); return; }
-    returnRow = null;
     const target = tabToOpen(id, visibleTabs, lastAdvanced);
     if (target) inspector.setActiveTab(target);
   }
@@ -180,7 +170,7 @@
   });
 </script>
 
-<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
   <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null}
     onfiche={headerFile ? () => ficheView.open(headerFile.path, detailOpen ? tab : "resume") : undefined} />
 
@@ -195,11 +185,11 @@
     {#if monoFile?.status === "encoding"}<EncodingProgress file={monoFile} />{/if}
 
     {#if !detailOpen}
-      <!-- Fiche : aperçu (masquable) puis une propriété par ligne. -->
+      <!-- Résumé : aperçu (masquable) puis les aperçus en lecture seule. -->
       <div class="summary-scroll">
         <!-- Un seul lecteur à la fois : celui de la fiche détaillée quand elle est ouverte. -->
         {#if monoFile && inspectorPreview.shown && !ficheView.current}<InspectorPlayer file={monoFile} />{/if}
-        <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} onopen={openDetail} />
+        <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} />
       </div>
     {:else}
       <!-- Section : toute la hauteur ; « Résumé » dans le rail (ou Échap) ramène à la fiche. -->
@@ -271,6 +261,15 @@
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
+  /* Fond : même plan que la colonne Vues à gauche de la file (layer-1, opaque). Ce qui se posait « un cran au-dessus »
+     de layer-0 en layer-1 (titres de groupe, blocs de commande, squelettes) se décale d'un cran pour rester visible. */
+  .inspector-aside {
+    --inspector-bg: var(--color-layer-1);
+    --sub-head-bg: var(--color-layer-2);
+    --inspector-raise: var(--color-layer-2);
+    background: var(--inspector-bg);
+  }
+  .inspector-aside :global(.mono-block), .inspector-aside :global(.skeleton) { background: var(--color-layer-0); }
 
   /* Fiche : seule à défiler (aperçu compris). */
   .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
@@ -296,7 +295,7 @@
   .adv-bar {
     position: sticky; top: 0; z-index: 1;
     padding: var(--sp-3) var(--sp-5);
-    background: var(--color-layer-0);
+    background: var(--inspector-bg);
     border-bottom: 1px solid var(--row-line);
   }
   /* Partie d'un détail fusionné (ex. Sous-titres sous Pistes) : titre discret sous un filet, pas de carte. */

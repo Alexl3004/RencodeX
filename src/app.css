@@ -157,6 +157,8 @@
   --head-line: var(--color-border2);
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
   --sub-head-bg: var(--color-layer-1);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
+  --inspector-raise: var(--color-layer-1);                 /* « un cran » au-dessus du fond des onglets (groupe d'action, bandeau de confirmation) : layer-2 dans l'inspecteur */
+  --inspector-bg: var(--color-layer-0);                    /* fond des onglets de l'inspecteur (éléments collants compris) : layer-0 dans la fiche détaillée, layer-1 dans l'inspecteur (même plan que la colonne Vues, voir InspectorPanel) */
   --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
   --row-hover: color-mix(in srgb, var(--color-accent-fill) 6%, transparent);
   --row-selected: color-mix(in srgb, var(--color-accent-fill) 11%, transparent);

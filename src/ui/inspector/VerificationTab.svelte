@@ -510,7 +510,7 @@
   .hero-text span { font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* Groupe d'action (ré-encoder, confirmer) : un cran de couche, sans bordure ni teinte d'accent. */
-  .box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-ctl); background: var(--color-layer-1); }
+  .box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-ctl); background: var(--inspector-raise); }
   .confirm-q { flex: 1 1 100%; margin: 0; font-size: var(--fs-xs); color: var(--color-text); }
   .fix-head { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: var(--fs-xs); color: var(--color-text); }
   .fix-why { font-size: var(--fs-2xs); color: var(--color-subtext); }

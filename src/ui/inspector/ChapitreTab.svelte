@@ -254,14 +254,14 @@
 
     <!-- 3. États -->
     {#if confirmReload}
-      <div class="flex flex-wrap items-center gap-2 border-b border-border bg-layer-1 px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
+      <div class="flex flex-wrap items-center gap-2 border-b border-border raise px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
         <span class="min-w-0 flex-1 text-text text-meta">Abandonner les modifications et revenir aux chapitres du fichier ?</span>
         <Button size="sm" variant="danger" onclick={reload}>Recharger</Button>
         <Button size="sm" variant="secondary" onclick={() => (confirmReload = false)}>Annuler</Button>
       </div>
     {/if}
     {#if undoHint}
-      <div class="flex items-center gap-2 border-b border-border bg-layer-1 px-3 py-2" role="status">
+      <div class="flex items-center gap-2 border-b border-border raise px-3 py-2" role="status">
         <span class="min-w-0 flex-1 text-text text-meta">Chapitre supprimé</span>
         <Button size="sm" variant="secondary" onclick={undoRemove}>Annuler</Button>
       </div>
@@ -317,6 +317,8 @@
 {/if}
 
 <style>
+  /* Bandeaux (confirmation, statut) : un cran au-dessus du fond des onglets (voir --inspector-raise). */
+  .raise { background: var(--inspector-raise); }
   .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5) var(--sp-2); }
   /* Lignes de chapitre : filet fin entre chaque ligne, comme les lignes de l'onglet Infos. */
   .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }

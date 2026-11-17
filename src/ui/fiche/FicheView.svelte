@@ -153,7 +153,7 @@
           {#if shown === "resume"}
             <div class="fiche-resume">
               {#if inspectorPreview.shown}<div class="fiche-player"><InspectorPlayer {file} /></div>{/if}
-              <div class="fiche-summary"><InspectorSummary files={[file]} detectionVisible={visible.includes("detection")} showInfo={false} onopen={(t) => select(t)} /></div>
+              <div class="fiche-summary"><InspectorSummary files={[file]} detectionVisible={visible.includes("detection")} showInfo={false} /></div>
             </div>
           {:else}
             {@const e = empty(shown)}

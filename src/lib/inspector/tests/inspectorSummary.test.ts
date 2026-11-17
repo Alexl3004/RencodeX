@@ -1,38 +1,91 @@
 import { describe, expect, it } from "vitest";
-import { fileFacts, infoBlock, summaryRows, tracksValue, type SummaryInput } from "../inspectorSummary";
+import {
+  excludedSummary, fileFacts, infoBlock, keptAside, langCounts, summarySections, summaryTracks, trackFlags,
+  type SummaryInput,
+} from "../inspectorSummary";
 import type { AppFile } from "#lib/stores/types";
+import type { TrackView } from "../tracksModel";
 
+const view = (over: Partial<TrackView>): TrackView => ({
+  index: 1, kind: "audio", codec: "EAC3", lang: "fre", langLabel: "Français", langOverridden: false, region: "", regionOverridden: false,
+  title: "", titleEdited: false, isDefault: false, isForced: false, isCommentary: false, isOriginal: false, isSdh: false,
+  isAudioDescription: false, included: true, delayMs: 0, edited: false, normalized: false,
+  output: { text: "AAC · 5.1", changed: true, title: "Ré-encodé : EAC3 (source) → AAC" }, warned: false, ...over,
+});
+const views: TrackView[] = [
+  view({ index: 0, kind: "video", codec: "H264" }),
+  view({ index: 1, isDefault: true }),
+  view({ index: 2, lang: "eng", isOriginal: true, delayMs: 120 }),
+  view({ index: 3, lang: "ita", included: false }),
+  view({ index: 4, kind: "subtitle", lang: "fre", region: "CA", isForced: true, output: { text: "SUBRIP", changed: false, title: "" } }),
+  view({ index: 5, kind: "subtitle", lang: "eng", included: false }),
+];
 const input = (over: Partial<SummaryInput> = {}): SummaryInput => ({
-  kind: "Série", detection: "TMDB · fiche exacte", tracks: "eng, fre · ST fre", output: "Show.S01E01.mkv", verify: null, ...over,
+  kind: "Série", detection: "Corrigé à la main", tracks: views, outputName: "Show.S01E01.mkv", outputDir: "D:\\Séries",
+  preset: "Équilibré", verify: null, ...over,
+});
+const settings = (o: Partial<SummaryInput> = {}) => summarySections(input(o)).find((s) => s.id === "settings")!;
+
+describe("summarySections", () => {
+  it("deux sections : Réglages puis Pistes conservées", () => {
+    expect(summarySections(input()).map((s) => s.id)).toEqual(["settings", "tracks"]);
+    expect(summarySections(input({ tracks: null })).map((s) => s.id)).toEqual(["settings"]);
+  });
+
+  it("Réglages : valeurs modifiables d'abord, origine atténuée, vérification si terminé", () => {
+    expect(settings().rows.map((r) => r.label)).toEqual(["Type", "Origine", "Préréglage", "Nom", "Dossier"]);
+    expect(settings().rows[1]).toMatchObject({ value: "Corrigé à la main", muted: true });
+    expect(settings({ detection: null }).rows.map((r) => r.label)).toEqual(["Type", "Préréglage", "Nom", "Dossier"]);
+    expect(settings({ verify: "OK" }).rows.at(-1)).toMatchObject({ label: "Vérification", value: "OK" });
+  });
+
+  it("destination : bibliothèque si le tri range le fichier, sinon dossier de sortie (avec indicateur)", () => {
+    const dest = (o: Partial<SummaryInput>) => settings(o).rows.filter((r) => r.label === "Dossier" || r.label === "Bibliothèque");
+    expect(dest({})).toEqual([{ label: "Dossier", value: "D:\\Séries", muted: false, dir: true }]);
+    expect(dest({ libraryDir: "E:\\Séries\\Show\\Saison 01" })).toEqual([{ label: "Bibliothèque", value: "E:\\Séries\\Show\\Saison 01", muted: false, dir: true }]);
+    expect(dest({ libraryNote: "Non trié : titre introuvable" })).toEqual([
+      { label: "Dossier", value: "D:\\Séries", muted: false, dir: true },
+      { label: "Bibliothèque", value: "Non trié : titre introuvable", muted: true },
+    ]);
+    expect(dest({ outputDir: null })[0]).toMatchObject({ value: "—", dir: false });
+  });
+
+  it("remplace une valeur absente par « — » atténué", () => {
+    expect(settings({ outputName: null }).rows.find((r) => r.label === "Nom")).toEqual({ label: "Nom", value: "—", muted: true });
+  });
+
+  it("marque les valeurs modifiables sur place", () => {
+    const edits = (o: Partial<SummaryInput>) => summarySections(input(o)).flatMap((s) => s.rows.filter((r) => r.edit).map((r) => r.edit));
+    expect(edits({ outputEditable: true })).toEqual(["kind", "preset", "output"]);
+    expect(edits({})).toEqual(["kind", "preset"]);
+  });
+
+  it("pistes : une ligne par piste conservée, exclues en atténué", () => {
+    const t = summarySections(input()).find((s) => s.id === "tracks");
+    expect(t?.aside).toBe("2 audio · 1 ST");
+    expect(t?.tracks?.map((x) => [x.kind, x.lang, x.flags])).toEqual([
+      ["Audio", "fre", "Défaut"], ["", "eng", "VO, +120 ms"], ["ST", "fre (CA)", "Forcé"],
+    ]);
+    expect(t?.rows).toEqual([{ label: "Exclues", value: "1 audio (ita) · 1 ST (eng)", muted: true }]);
+  });
+
+  it("multi-sélection : langues agrégées", () => {
+    const t = summarySections(input({ tracks: null, tracksAggregate: { audio: "fre ×2", subs: "" } })).find((s) => s.id === "tracks");
+    expect(t?.rows.map((r) => [r.label, r.value])).toEqual([["Audio", "fre ×2"], ["Sous-titres", "Aucun"]]);
+  });
 });
 
-describe("summaryRows", () => {
-  it("summaryRows", () => {
-    // ordonne les propriétés et associe chacune à son détail
-    {
-      const r = summaryRows(input());
-      expect(r.map((x) => [x.id, x.tab])).toEqual([
-        ["kind", null], ["detection", "detection"], ["tracks", "pistes"],
-        ["output", "apercu"], ["preset", null], ["advanced", "infos"],
-      ]);
-    }
-    // masque la détection avant l'analyse et la vérification sans fichier terminé
-    {
-      const r = summaryRows(input({ detection: null }));
-      expect(r.some((x) => x.id === "detection")).toBe(false);
-      expect(r.some((x) => x.id === "verify")).toBe(false);
-      expect(summaryRows(input({ verify: "OK" })).find((x) => x.id === "verify")).toMatchObject({ value: "OK", tab: "verification" });
-    }
-    // remplace une valeur absente par « — » atténué
-    {
-      expect(summaryRows(input({ tracks: "" })).find((x) => x.id === "tracks")).toMatchObject({ value: "—", muted: true });
-    }
-    // réunit audio et sous-titres
-    {
-      expect(tracksValue("eng, fre", "fre")).toBe("eng, fre · ST fre");
-      expect(tracksValue("eng", "")).toBe("eng");
-      expect(tracksValue("", "")).toBe("");
-    }
+describe("aides du résumé", () => {
+  it("trackFlags, summaryTracks, excludedSummary, keptAside", () => {
+    expect(trackFlags(view({ isSdh: true, delayMs: -40 }))).toBe("SDH, −40 ms");
+    expect(summaryTracks([view({ lang: "" })])[0].lang).toBe("und");
+    expect(excludedSummary(views.filter((v) => v.included))).toBe("");
+    expect(keptAside([view({})])).toBe("1 audio");
+  });
+
+  it("langCounts", () => {
+    expect(langCounts([["fre", "eng"], ["fre"]])).toBe("fre ×2, eng ×1");
+    expect(langCounts([["fre", "eng"]])).toBe("fre, eng");
   });
 });
 
