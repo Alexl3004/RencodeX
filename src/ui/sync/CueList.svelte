@@ -11,8 +11,12 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Button, Field, Flyout, Switch } from "#components/base";
-  import { ChevronDown, Plus, Redo2, Replace, Undo2, X } from "@lucide/svelte";
+  import { Button, Field, Flyout, Menu, MenuItem, MenuSeparator, Switch } from "#components/base";
+  import { ArrowLeftToLine, ArrowRightToLine, ChevronDown, Copy, Crosshair, Merge, Play, Plus, Redo2, Replace, Scissors, Trash2, Undo2, X } from "@lucide/svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
+  import { appLog } from "#lib/stores/app/appLog";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { cueLine, filterCues, formatTimestamp } from "#lib/subtitles/syncModel";
   import { countMatches, MIN_CUE_MS } from "#lib/subtitles/cueEdits";
@@ -113,6 +117,37 @@
     node.addEventListener("keydown", editorKey);
     return () => node.removeEventListener("keydown", editorKey);
   });
+  // ── Menu contextuel d'une réplique (clic droit, Maj+F10 / touche Menu) ─────────────────────────────
+  // Le clic droit ouvre la réplique sans bouger l'image (comme Maj + clic) : les actions « à l'image affichée »
+  // portent sur l'image actuelle, et couper / fusionner / supprimer agissent sur la réplique sélectionnée (syncStore).
+  let ctx = $state<{ x: number; y: number; index: number } | null>(null);
+  function openCtx(e: MouseEvent, index: number) {
+    e.preventDefault();
+    const at = menuPoint(e);
+    if (sync.selectedCueIndex !== index) pick(index, true);
+    ctx = { ...at, index };
+  }
+  /** Lit la réplique visée AVANT de fermer le menu ; une erreur du store s'affiche sous la barre d'outils. */
+  function ctxAct(fn: (index: number) => string | null | void) {
+    if (!ctx) return;
+    const i = ctx.index;
+    ctx = null;
+    result = null;
+    message = fn(i) ?? null;
+  }
+  async function copyText(index: number) {
+    try {
+      await navigator.clipboard.writeText(sync.currentTrack.cues[index]?.text ?? "");
+      notice.show("Texte copié");
+    } catch {
+      appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
+    }
+  }
+  const ctxCue = $derived(ctx ? (sync.currentTrack.cues[ctx.index] ?? null) : null);
+  /** Image affichée DANS la réplique : condition pour la couper (sinon le store refuse avec un message). */
+  const playheadInside = $derived(!!ctxCue && sync.currentTimeMs > ctxCue.startMs && sync.currentTimeMs < ctxCue.endMs);
+
   const focusIndex = $derived(sync.selectedCueIndex ?? rows[win.start]?.index ?? null);
 </script>
 
@@ -186,6 +221,7 @@
           title={`${cueLine(r.cue.text)}\nClic : aller à la réplique · Maj + clic : l'ouvrir sans bouger l'image`}
           onclick={(e) => pick(r.index, e.shiftKey)}
           onkeydown={(e) => rowKey(e, r.pos, r.index)}
+          oncontextmenu={(e) => openCtx(e, r.index)}
         >
           <span class="cl-n">{r.index + 1}</span>
           <span class="cl-ts">{ts(r.cue.startMs)}</span>
@@ -210,6 +246,38 @@
     {/if}
   </div>
 </div>
+
+{#if ctx && ctxCue}
+  {@const i = ctx.index}
+  {@const last = i + 1 >= sync.currentTrack.cues.length}
+  <Menu x={ctx.x} y={ctx.y} label="Réplique {i + 1}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={ctxCue.text}>{cueLine(ctxCue.text) || "(réplique vide)"}</span></div>
+    <div class="ctx-detect-info">Réplique {i + 1} · {ts(ctxCue.startMs)} → {ts(ctxCue.endMs)}</div>
+    <MenuSeparator />
+    <MenuItem onclick={() => ctxAct((n) => pick(n, false))}><Play class="ico-sm shrink-0" /> Aller à la réplique</MenuItem>
+    <MenuItem title="Décale tout le sous-titre pour que cette réplique commence à l'image affichée" onclick={() => ctxAct(() => sync.syncOnSelectedCue())}>
+      <Crosshair class="ico-sm shrink-0" /> Caler tout le sous-titre ici
+    </MenuItem>
+    <MenuSeparator />
+    <MenuItem title="Image affichée : {ts(sync.currentTimeMs)}" onclick={() => ctxAct((n) => sync.setCueTimes(n, sync.currentTimeMs))}>
+      <ArrowLeftToLine class="ico-sm shrink-0" /> Début à l'image affichée
+    </MenuItem>
+    <MenuItem title="Image affichée : {ts(sync.currentTimeMs)}" onclick={() => ctxAct((n) => sync.setCueTimes(n, undefined, sync.currentTimeMs))}>
+      <ArrowRightToLine class="ico-sm shrink-0" /> Fin à l'image affichée
+    </MenuItem>
+    <MenuItem disabled={!playheadInside} note={playheadInside ? undefined : "Image hors de la réplique"}
+      onclick={() => ctxAct(() => sync.splitSelectedAtPlayhead())}>
+      <Scissors class="ico-sm shrink-0" /> Couper à l'image affichée
+    </MenuItem>
+    <MenuItem disabled={last} note={last ? "Dernière réplique" : undefined} onclick={() => ctxAct(() => sync.mergeSelectedWithNext())}>
+      <Merge class="ico-sm shrink-0" /> Fusionner avec la suivante
+    </MenuItem>
+    <MenuSeparator />
+    <MenuItem onclick={() => ctxAct((n) => void copyText(n))}><Copy class="ico-sm shrink-0" /> Copier le texte</MenuItem>
+    <MenuSeparator />
+    <MenuItem danger title="Annulable (Ctrl+Z)" onclick={() => ctxAct(() => sync.deleteSelected())}><Trash2 class="ico-sm shrink-0" /> Supprimer</MenuItem>
+  </Menu>
+{/if}
 
 <style>
   .cl { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }

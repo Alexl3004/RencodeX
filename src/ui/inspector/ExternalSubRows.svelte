@@ -5,9 +5,14 @@
   lecture seule (fichier terminé / vue multi). `onSync` ouvre le calage du sous-titre (texte et minutage sur la vidéo).
 -->
 <script lang="ts">
-  import { Captions, X } from "@lucide/svelte";
-  import { Badge, Button } from "#components/base";
+  import { AudioWaveform, Captions, Copy, FolderSearch, X } from "@lucide/svelte";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
   import type { ExternalSubRow } from "#lib/inspector/externalSubsModel";
+  import { revealPath } from "#lib/revealPath";
+  import { appLog } from "#lib/stores/app/appLog";
+  import { notice } from "#lib/stores/app/notice.svelte";
 
   let { rows, onRemove, onSync, label = "Sous-titres externes" }: {
     rows: readonly ExternalSubRow[];
@@ -15,6 +20,29 @@
     onSync?: (path: string) => void;
     label?: string;
   } = $props();
+
+  // Clic droit (ou Maj+F10 / touche Menu) sur une ligne : mêmes actions que ses boutons, plus Explorateur et copie du chemin.
+  let ctx = $state<{ x: number; y: number; row: ExternalSubRow } | null>(null);
+  function openCtx(e: MouseEvent, row: ExternalSubRow) {
+    e.preventDefault();
+    ctx = { ...menuPoint(e), row };
+  }
+  /** Lit la ligne visée AVANT de fermer le menu. */
+  function ctxAct(fn: (r: ExternalSubRow) => void) {
+    if (!ctx) return;
+    const r = ctx.row;
+    ctx = null;
+    fn(r);
+  }
+  async function copyPath(r: ExternalSubRow) {
+    try {
+      await navigator.clipboard.writeText(r.path);
+      notice.show("Chemin copié");
+    } catch {
+      appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
+    }
+  }
 </script>
 
 {#if rows.length > 0}
@@ -22,7 +50,7 @@
     <h4 class="ext-head"><Captions class="ico-sm" aria-hidden="true" /> {label} ({rows.length})</h4>
     <ul class="ext-list">
       {#each rows as r (r.path)}
-        <li class="ext-row">
+        <li class="ext-row" oncontextmenu={(e) => openCtx(e, r)}>
           <Badge tone="muted">{r.codec}</Badge>
           <span class="ext-lang">{r.lang}</span>
           {#if r.offset}<span class="ext-offset" title="Décalage de synchronisation">{r.offset}</span>{/if}
@@ -40,6 +68,27 @@
       {/each}
     </ul>
   </section>
+{/if}
+
+{#if ctx}
+  {@const r = ctx.row}
+  <Menu x={ctx.x} y={ctx.y} label="Sous-titre externe {r.fileName}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={r.path}>{r.title || r.fileName}</span></div>
+    <div class="ctx-detect-info">{[r.codec, r.lang, r.offset].filter(Boolean).join(" · ")}</div>
+    <MenuSeparator />
+    {#if onSync}
+      <MenuItem onclick={() => ctxAct((x) => onSync?.(x.path))}><AudioWaveform class="ico-sm shrink-0" /> Caler…</MenuItem>
+      <MenuSeparator />
+    {/if}
+    <MenuItem onclick={() => ctxAct((x) => void revealPath(x.path))}><FolderSearch class="ico-sm shrink-0" /> Ouvrir dans l'Explorateur</MenuItem>
+    <MenuItem onclick={() => ctxAct((x) => void copyPath(x))}><Copy class="ico-sm shrink-0" /> Copier le chemin</MenuItem>
+    {#if onRemove}
+      <MenuSeparator />
+      <MenuItem danger title="Retire ce sous-titre du fichier (le fichier .srt / .ass reste sur le disque)" onclick={() => ctxAct((x) => onRemove?.(x.path))}>
+        <X class="ico-sm shrink-0" /> Retirer
+      </MenuItem>
+    {/if}
+  </Menu>
 {/if}
 
 <style>
