@@ -37,6 +37,7 @@
   import EncodingProgress from "./EncodingProgress.svelte";
   import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
   import InspectorHeader from "./InspectorHeader.svelte";
+  import InspectorIdle from "./InspectorIdle.svelte";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import DetectionTab from "./DetectionTab.svelte";
@@ -187,15 +188,8 @@
   <div class="insp-main">
 
   {#if empty === "ghost"}
-    <!-- Aucune cible : un seul message centré, qui répond à l'état vide du tableau. -->
-    <div class="insp-empty" role="status">
-      <p class="insp-empty-title">Aucun fichier sélectionné</p>
-      <p class="insp-empty-hint">
-        {encoder.files.length === 0
-          ? "Les pistes, le nom de sortie et les réglages du fichier s'afficheront ici."
-          : "Sélectionnez une ligne de la liste pour voir ses pistes et ses réglages."}
-      </p>
-    </div>
+    <!-- Aucune cible : les réglages qui s'appliqueront (préréglage, sortie, détection), au lieu d'un message isolé. -->
+    <InspectorIdle />
   {:else}
     <!-- Encodage en cours (fichier unique) : visible sur la fiche comme dans le détail. -->
     {#if monoFile?.status === "encoding"}<EncodingProgress file={monoFile} />{/if}
@@ -277,20 +271,6 @@
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
-  /* Aucune cible : message centré (centre optique, un peu au-dessus du milieu), même grammaire que le vide du tableau. */
-  .insp-empty {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--sp-2);
-    min-height: 100%;
-    padding: var(--sp-7) var(--sp-6) calc(var(--sp-7) * 2);
-    text-align: center;
-  }
-  .insp-empty-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-subtext); }
-  .insp-empty-hint { margin: 0; max-width: 280px; font-size: var(--fs-caption); line-height: 1.5; color: var(--color-subtext); }
 
   /* Fiche : seule à défiler (aperçu compris). */
   .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
