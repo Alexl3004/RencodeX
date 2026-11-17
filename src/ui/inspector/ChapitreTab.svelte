@@ -22,7 +22,7 @@
   import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
   import ChapterEditorModal from "#components/modals/ChapterEditorModal.svelte";
   import ChapitreGroup from "./ChapitreGroup.svelte";
-  import VerdictStrip from "./VerdictStrip.svelte";
+  import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import { aggregateChapters, chaptersSummary, formatFileChapters } from "#lib/inspector/chaptersModel";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -163,17 +163,15 @@
 
 {#if multi}
   <div class="flex flex-col" bind:clientWidth={multiWidth}>
-    <header class="ibar">
-      <span class="min-w-0 truncate text-subtext text-meta" title={chaptersSummary(multiAgg)}>{chaptersSummary(multiAgg)}</span>
-      <span class="flex shrink-0 items-center gap-1">
-        <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={() => setAllGroups(true)}>
-          <ChevronsUpDown class="ico" aria-hidden="true" />{#if !compact}Tout déplier{/if}
-        </Button>
-        <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={() => setAllGroups(false)}>
-          <ChevronsDownUp class="ico" aria-hidden="true" />{#if !compact}Tout replier{/if}
-        </Button>
-      </span>
-    </header>
+    {#snippet foldActions()}
+      <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={() => setAllGroups(true)}>
+        <ChevronsUpDown class="ico" aria-hidden="true" />{#if !compact}Tout déplier{/if}
+      </Button>
+      <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={() => setAllGroups(false)}>
+        <ChevronsDownUp class="ico" aria-hidden="true" />{#if !compact}Tout replier{/if}
+      </Button>
+    {/snippet}
+    <ConfigSection title="Chapitres" aside={chaptersSummary(multiAgg)} actions={foldActions} flush>
     {#each entries as e (e.file.path)}
       <ChapitreGroup
         file={e.file}
@@ -183,15 +181,12 @@
         onEditFile={() => inspector.focusSingle(e.file.path)}
       />
     {/each}
+    </ConfigSection>
   </div>
 {:else if ghost}
   <!-- Même structure que le mono : verdict · liste · actions. Rien d'actif. -->
   <div class="flex flex-col">
-    <VerdictStrip items={[
-      { label: "Chapitres", value: "—", tone: "muted" },
-      { label: "Durée", value: "—", tone: "muted" },
-      { label: "Liste", value: "—", tone: "muted" },
-    ]} />
+    <ConfigSection title="Chapitres" aside="—" flush>
     <ol class="m-0 flex list-none flex-col p-0">
       <li class="crow flex items-center gap-2 text-body">
         <span class="w-5 shrink-0 text-right text-subtext2 text-meta tabular-nums">—</span>
@@ -203,6 +198,7 @@
       <Button size="sm" variant="secondary" disabled><Plus class="ico" /> Ajouter</Button>
       <Button size="sm" variant="ghost" disabled><RotateCcw class="ico" /> Recharger depuis la source</Button>
     </div>
+    </ConfigSection>
   </div>
 {:else if !file}
   <div class="flex h-full items-center justify-center p-4">
@@ -210,12 +206,9 @@
   </div>
 {:else}
   <div class="flex flex-col">
-    <!-- 1. Verdict -->
-    <VerdictStrip items={[
-      { label: "Chapitres", value: String(rows.length), tone: rows.length === 0 ? "muted" : "default" },
-      { label: "Durée", value: file.duration_secs > 0 ? formatTimecodeMs(file.duration_secs) : "—", tone: file.duration_secs > 0 ? "default" : "muted" },
-      { label: "Liste", value: edited ? "Éditée" : "D'origine", tone: edited ? "default" : "muted" },
-    ]} />
+    <!-- 1. Titre + résumé : nombre, durée du fichier, liste d'origine ou éditée -->
+    <ConfigSection title="Chapitres" flush
+      aside={[String(rows.length), file.duration_secs > 0 ? formatTimecodeMs(file.duration_secs) : null, edited ? "liste éditée" : "liste d'origine"].filter(Boolean).join(" · ")}>
 
     <!-- 2. Contenu : la liste -->
     {#if rows.length === 0}
@@ -261,14 +254,14 @@
 
     <!-- 3. États -->
     {#if confirmReload}
-      <div class="flex flex-wrap items-center gap-2 border-b border-border bg-panel px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
+      <div class="flex flex-wrap items-center gap-2 border-b border-border bg-layer-1 px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
         <span class="min-w-0 flex-1 text-text text-meta">Abandonner les modifications et revenir aux chapitres du fichier ?</span>
         <Button size="sm" variant="danger" onclick={reload}>Recharger</Button>
         <Button size="sm" variant="secondary" onclick={() => (confirmReload = false)}>Annuler</Button>
       </div>
     {/if}
     {#if undoHint}
-      <div class="flex items-center gap-2 border-b border-border bg-panel px-3 py-2" role="status">
+      <div class="flex items-center gap-2 border-b border-border bg-layer-1 px-3 py-2" role="status">
         <span class="min-w-0 flex-1 text-text text-meta">Chapitre supprimé</span>
         <Button size="sm" variant="secondary" onclick={undoRemove}>Annuler</Button>
       </div>
@@ -308,6 +301,7 @@
         <RotateCcw class="ico" /> Recharger depuis la source
       </Button>
     </div>
+    </ConfigSection>
 
     <!-- 5. Aide, repliée -->
     {#if editable && rows.length > 0}
@@ -323,12 +317,7 @@
 {/if}
 
 <style>
-  /* Barre d'en-tête : même gabarit que les onglets Infos / Commande / Pistes. */
-  .ibar {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
-    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
-  }
-  .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+  .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5) var(--sp-2); }
   /* Lignes de chapitre : filet fin entre chaque ligne, comme les lignes de l'onglet Infos. */
   .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
 </style>

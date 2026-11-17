@@ -27,7 +27,6 @@
   import ColsGrid from "./ColsGrid.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import TmdbWorkCard from "./TmdbWorkCard.svelte";
-  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
@@ -70,17 +69,10 @@
   let multiRefreshing = $derived(multiRefreshable.some((f) => encoder.isKindRefreshing(f.path)));
 
 
-  let verdictItems = $derived.by<VerdictItem[]>(() => {
-    if (!det) return [];
-    // Détection distante désactivée : valeurs en « muted » (couleur, pas d'opacité : contraste ≥ 4,5:1).
-    const tone = det.disabled ? ("muted" as const) : undefined;
-    const items: VerdictItem[] = [
-      { label: "Type", value: det.typeLabel, tone },
-      { label: "Source", value: det.sourceLabel, tone },
-    ];
-    if (det.confidenceLabel) items.push({ label: "Confiance", value: det.ambiguousNote ?? det.confidenceLabel, tone });
-    return items;
-  });
+  // Verdict (type · source · confiance) : résumé discret à droite du titre de la section.
+  let verdict = $derived(det
+    ? [det.typeLabel, det.sourceLabel, det.confidenceLabel ? (det.ambiguousNote ?? det.confidenceLabel) : null].filter(Boolean).join(" · ")
+    : "");
 
   // Œuvre reconnue (mono) : fiche en lecture seule. Échec ou clé absente → pas de carte, sans bruit.
   let workPreview = $state<TmdbPreview | null>(null);
@@ -222,11 +214,8 @@
     {@const sf = singleFile}
     {@const work = det.work}
     <ColsGrid from="lg">
-    <ConfigSection title="Détection" flush>
+    <ConfigSection title="Œuvre" aside={verdict} flush>
       <div class="det">
-        <!-- 1. Verdict : trois valeurs sur une ligne -->
-        <VerdictStrip items={verdictItems} />
-
         <!-- 2. Œuvre reconnue : fiche complète, sinon une seule ligne -->
         {#if work && workPreview}
           <TmdbWorkCard preview={workPreview} label="Fiche TMDB de l'œuvre reconnue">
@@ -341,7 +330,7 @@
 {:else if multi}
   {#if multiMix}
     <ColsGrid from="lg">
-    <ConfigSection title="Détection" flush>
+    <ConfigSection title="Œuvres" flush>
       <ConfigRow label="Sources" value={multiMix} />
       <div class="dact">
         {#if detectionSettings.active}
@@ -382,12 +371,7 @@
 {:else if ghost}
   <!-- Même structure que le mono : verdict · actions, puis « Identifier par ID TMDB » (tout désactivé). -->
   <ColsGrid from="lg">
-  <ConfigSection title="Détection" flush>
-    <VerdictStrip items={[
-      { label: "Type", value: "—", tone: "muted" },
-      { label: "Source", value: "—", tone: "muted" },
-      { label: "Confiance", value: "—", tone: "muted" },
-    ]} />
+  <ConfigSection title="Œuvre" aside="—" flush>
     <div class="dact">
       <Button size="sm" variant="secondary" disabled><RefreshCw class="ico" /> {refreshLabel(1)}</Button>
     </div>

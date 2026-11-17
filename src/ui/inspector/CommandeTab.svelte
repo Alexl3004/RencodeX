@@ -19,7 +19,8 @@
     COMMAND_SECTION_TITLES, batFilename, commandSections, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
   } from "#lib/inspector/commandModel";
   import CommandeSection from "./CommandeSection.svelte";
-  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import type { VerdictItem } from "./VerdictStrip.svelte";
+  import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
 
   // `ghost` : aucune cible → même structure que le mono (verdict, commande, actions, détail replié), valeurs « — », sans génération de commande.
@@ -144,11 +145,25 @@
   {/if}
 {/snippet}
 
+{#snippet cmdActions(disabled: boolean, all: boolean)}
+  <Button size="sm" variant="ghost" onclick={copyAll} disabled={disabled || loading || usable.length === 0}
+    title={all ? "Copier toutes les commandes (une par ligne)" : "Copier la commande sur une seule ligne"}>
+    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> {all ? "Tout copier" : "Copier"}{/if}
+  </Button>
+  <Button size="sm" variant="ghost" onclick={exportBat} disabled={disabled || loading || exporting || usable.length === 0}
+    title="Enregistrer un script .bat Windows">
+    <Download class="ico" /> .bat
+  </Button>
+{/snippet}
+{#snippet monoActions()}{@render cmdActions(false, false)}{/snippet}
+{#snippet multiActions()}{@render cmdActions(false, multi)}{/snippet}
+{#snippet ghostActions()}{@render cmdActions(true, false)}{/snippet}
+
 {#if monoEntry}
   {@const e = monoEntry}
-  <!-- 1. Verdict -->
-  <VerdictStrip items={monoVerdict} />
-  <!-- 2. Contenu : la commande complète -->
+  <!-- 1. Titre + résumé (origine · familles · lignes), actions à droite ; la commande complète -->
+  <ConfigSection title="Commande" actions={monoActions} flush
+    aside={monoVerdict.map((i) => i.label === "Origine" ? i.value : `${i.value} ${i.label.toLowerCase()}`).join(" · ")}>
   {#if e.error}
     <div class="cnote cnote--danger"><TriangleAlert class="ico-sm shrink-0" /> {e.error}</div>
   {:else}
@@ -157,18 +172,8 @@
     {#if e.warning}<div class="cnote cnote--warn"><TriangleAlert class="ico-sm shrink-0" /> {e.warning}</div>{/if}
     {#if liveRunning}<div class="cnote">Commande en cours d'exécution (copie fidèle de ce qui a été lancé).</div>{/if}
   {/if}
-  <!-- 4. Actions -->
-  <div class="cact">
-    <Button size="sm" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
-      title="Copier la commande sur une seule ligne">
-      {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
-    </Button>
-    <Button size="sm" variant="secondary" onclick={exportBat} disabled={loading || exporting || usable.length === 0}
-      title="Enregistrer un script .bat Windows">
-      <Download class="ico" /> Exporter .bat
-    </Button>
-  </div>
-  <!-- 5. Détail par famille, replié -->
+  </ConfigSection>
+  <!-- 2. Détail par famille, replié -->
   {#if monoSecs.length > 0}
     <DetailsFold title={`Détail par famille (${monoSecs.length})`}>
       {#each monoSecs as sec (sec.id)}
@@ -182,16 +187,7 @@
     </DetailsFold>
   {/if}
 {:else if entries.length > 0}
-  <div class="bar">
-    <Button size="sm" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
-      title={multi ? "Copier toutes les commandes (une par ligne)" : "Copier la commande sur une seule ligne"}>
-      {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> {multi ? "Tout copier" : "Copier"}{/if}
-    </Button>
-    <Button size="sm" variant="secondary" onclick={exportBat} disabled={loading || exporting || usable.length === 0}
-      title="Enregistrer un script .bat Windows">
-      <Download class="ico" /> {multi ? "Tout exporter .bat" : "Exporter .bat"}
-    </Button>
-  </div>
+  <ConfigSection title={multi ? "Commandes" : "Commande"} aside={multi ? `${entries.length} fichiers` : undefined} actions={multiActions} flush>
 
   {#each entries as e (e.path)}
     {#if multi}
@@ -199,41 +195,31 @@
         {@render block(e)}
       </CommandeSection>
     {:else}
-      {@render block(e)}
+      <div class="cpad">{@render block(e)}</div>
     {/if}
   {/each}
+  </ConfigSection>
 {:else if ghost}
   <!-- Même structure que le mono : verdict · commande · actions · détail par famille replié. Rien d'actif. -->
-  <VerdictStrip items={[
-    { label: "Origine", value: "—", tone: "muted" },
-    { label: "Familles", value: "—", tone: "muted" },
-    { label: "Lignes", value: "—", tone: "muted" },
-  ]} />
-  <pre class="code ccard text-subtext">—</pre>
-  <div class="cact">
-    <Button size="sm" variant="secondary" disabled><Copy class="ico" /> Copier</Button>
-    <Button size="sm" variant="secondary" disabled><Download class="ico" /> Exporter .bat</Button>
-  </div>
+  <ConfigSection title="Commande" aside="—" actions={ghostActions} flush>
+    <pre class="code ccard text-subtext">—</pre>
+  </ConfigSection>
   <DetailsFold title={`Détail par famille (${COMMAND_SECTION_TITLES.length})`} />
 {/if}
 
 <style>
-  /* Barre d'actions : même gabarit que l'en-tête des autres onglets. */
-  .bar {
-    display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4);
-    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
-  }
+  .cpad { padding: 0 var(--sp-5); }
+  .cpad:empty { display: none; }
   .code {
     margin: 0; overflow-x: auto; white-space: pre; user-select: text;
     padding: var(--sp-4); background: var(--color-field);
     border: 1px solid var(--color-border); border-radius: var(--r-ctl);
     font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
   }
-  .ccard { margin: var(--sp-4) var(--sp-5); white-space: pre-wrap; word-break: break-all; max-height: 16rem; overflow: auto; }
+  .ccard { margin: var(--sp-2) var(--sp-5) var(--sp-3); white-space: pre-wrap; word-break: break-all; max-height: 16rem; overflow: auto; }
   .cnote { display: flex; align-items: flex-start; gap: 6px; margin: 0 var(--sp-5) var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
   .cnote--warn { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-warning) 8%, transparent); }
   .cnote--danger { margin-top: var(--sp-4); color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border)); }
-  .cact { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5) var(--sp-4); }
   /* Dans un fichier (multi) : les familles sont imbriquées, sans filet doublé. */
   .live-note { padding: var(--sp-4) var(--sp-5) 0; }
   .live-code { margin: var(--sp-4) var(--sp-5); white-space: pre-wrap; word-break: break-all; }

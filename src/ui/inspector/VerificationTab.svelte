@@ -263,7 +263,7 @@
       { label: "Qualité", value: "—", tone: "muted" },
       { label: "Source", value: "—", tone: "muted" },
     ]} />
-    <div class="vpad flex flex-col gap-2">
+    <div class="flex flex-col">
       <KvGroup title="Critères" aside="✓ — · ! — · ✕ —">
         {#each GHOST_GROUPS as g (g.label)}
           <div class="sub">{g.label}</div>
@@ -302,7 +302,7 @@
       <div class="vgap"></div>
       <VerdictStrip items={batchVerdict} />
       <!-- 3. Fichiers : anomalies d'abord ; clic → ce fichier seul -->
-      <div class="vpad flex flex-col gap-2">
+      <div class="flex flex-col">
         <KvGroup title="Fichiers" aside={`✓ ${counts.ok} · ! ${counts.warning} · ✕ ${counts.failed}`}>
           {#each shownFiles as f (f.path)}
             {@const v = f.result!.verify!}
@@ -322,7 +322,7 @@
           {/each}
         </KvGroup>
         {#if batchAnomalies}
-          <Button size="sm" variant="ghost" class="self-center" onclick={() => (showOkFiles = !showOkFiles)}>
+          <Button size="sm" variant="ghost" class="vmore" onclick={() => (showOkFiles = !showOkFiles)}>
             {okFilesOpen ? "Masquer les fichiers OK" : `Afficher les ${counts.ok} fichier${counts.ok > 1 ? "s" : ""} OK`}
           </Button>
         {/if}
@@ -366,7 +366,7 @@
       </div>
     {/if}
     <!-- 3. Critères et ré-encodage éventuel -->
-    <div class="vpad flex flex-col gap-2">
+    <div class="flex flex-col">
     <!-- Critères : un seul bloc, thèmes en sous-titres, anomalies d'abord ; critères OK sur une ligne chacun -->
     <KvGroup title="Critères" aside={`✓ ${criteria.tally.ok} · ! ${criteria.tally.warning} · ✕ ${criteria.tally.failed}`}>
       {#each criteria.groups as g (g.id)}
@@ -390,7 +390,7 @@
     </KvGroup>
 
     {#if hasAnomalies}
-      <Button size="sm" variant="ghost" class="self-center" onclick={() => (showOkFor = okOpen ? null : file.path)}>
+      <Button size="sm" variant="ghost" class="vmore" onclick={() => (showOkFor = okOpen ? null : file.path)}>
         {okOpen ? "Masquer les critères OK" : `Afficher les ${criteria.tally.ok} critères OK`}
       </Button>
     {/if}
@@ -494,7 +494,7 @@
 {/if}
 
 <style>
-  .vpad { padding: var(--sp-3) var(--sp-5) 0; }
+  .vpad { padding: var(--sp-4) var(--sp-5) 0; }
   .vgap { height: var(--sp-3); }
   /* Notes sous le verdict : texte simple ; seule l'alerte se colore (pas de cadre ni de fond teinté). */
   .vnote { font-size: var(--fs-xs); line-height: 1.4; color: var(--color-subtext); }
@@ -527,11 +527,13 @@
     .picker { flex-wrap: nowrap; }
   }
 
-  .sub { padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); background: var(--sub-head-bg); border-top: 1px solid var(--row-line); }
-  .sub:first-child { border-top: none; }
+  /* Thème de critères : sous-titre discret (sans bandeau), au-dessus de ses lignes. */
+  .sub { padding: var(--sp-4) var(--sp-5) var(--sp-1); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .sub:first-child { padding-top: var(--sp-1); }
+  :global(.btn.vmore) { align-self: flex-start; margin: var(--sp-2) var(--sp-4) 0; }
 
   /* Ligne de fichier (multi) : pastille de statut + nom / synthèse. Un filet fin entre les lignes, comme KvRow. */
-  :global(.frow) { height: auto; width: 100%; justify-content: flex-start; gap: var(--sp-3); border-radius: 0; padding: 3px var(--sp-4); }
+  :global(.frow) { height: auto; width: 100%; justify-content: flex-start; gap: var(--sp-4); border-radius: 0; padding: var(--sp-3) var(--sp-5); }
   :global(.frow + .frow) { border-top: 1px solid var(--row-line); }
   .flead { width: 1.1em; flex-shrink: 0; font-size: var(--fs-xs); font-weight: 600; text-align: center; }
   .flead--ok      { color: var(--color-success); }

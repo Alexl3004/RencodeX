@@ -18,10 +18,14 @@
   Toute la logique est dans #lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { Check, Copy, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
-  import VerdictStrip from "./VerdictStrip.svelte";
+  import type { VerdictItem } from "./VerdictStrip.svelte";
+  import ConfigSection from "./ConfigSection.svelte";
+  import ConfigRow from "./ConfigRow.svelte";
+  import ColsGrid from "./ColsGrid.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -149,6 +153,24 @@
   </div>
 {/snippet}
 
+{#snippet copyAction(disabled: boolean)}
+  <Button size="sm" variant="ghost" {disabled} onclick={copyAll} title="Copier toutes les informations (texte brut)">
+    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+  </Button>
+{/snippet}
+{#snippet copyOn()}{@render copyAction(false)}{/snippet}
+{#snippet copyOff()}{@render copyAction(true)}{/snippet}
+
+{#snippet overview(items: VerdictItem[], actions: Snippet)}
+  <ConfigSection title="Fichier" {actions} flush>
+    <ColsGrid from="md">
+      {#each items as it (it.label)}
+        <ConfigRow label={it.label} value={it.value} title={it.title} muted={it.tone === "muted"} />
+      {/each}
+    </ColsGrid>
+  </ConfigSection>
+{/snippet}
+
 {#snippet warningLine(v: FileInfoView)}
   {#if v.warning}
     <Button
@@ -165,41 +187,27 @@
 
 {#if views.length > 0}
   <div class="flex flex-col">
-    {#if agg}
-      <div class="ibar">
-        <span class="min-w-0 truncate text-subtext text-body" title="Résumé de la sélection">Résumé de la sélection</span>
-        <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
-          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
-        </Button>
-      </div>
-    {/if}
-
     {#if single && tracks}
       <!-- Encodage en cours : bloc « Encodage en cours » posé par InspectorPanel, hors de l'accordéon. -->
       {#if reportFile}
         <ResultReport file={reportFile} />
-        <h3 class="section-title px-3 pt-1 pb-1">Fichier source</h3>
       {/if}
-      <!-- 1. Aperçu : Durée, Taille, Conteneur / Vidéo, Audio, Débit (3 colonnes ; 1 sous 480 px) -->
-      <VerdictStrip columns={3} items={buildOverview(single, tracks)} />
-      <!-- 2. Pistes, sous un filet : Vidéo + Audio à gauche, Sous-titres à droite (1 colonne sous 480 px) -->
-      <section class="itracks" aria-label="Pistes du fichier source">
-        <div class="itracks-col">
-          {#each tracks.main as g (g.kind)}{@render trackGroup(g, single.path, false)}{/each}
+      <!-- 1. Fichier : Durée, Taille, Conteneur, Vidéo, Audio, Débit (2 colonnes quand l'inspecteur est large) ; Copier à droite du titre -->
+      {@render overview(buildOverview(single, tracks), copyOn)}
+      <!-- 2. Pistes : Vidéo + Audio à gauche, Sous-titres à droite (1 colonne sous 480 px) -->
+      <ConfigSection title={reportFile ? "Pistes de la source" : "Pistes"} flush>
+        <div class="itracks" role="group" aria-label="Pistes du fichier source">
+          <div class="itracks-col">
+            {#each tracks.main as g (g.kind)}{@render trackGroup(g, single.path, false)}{/each}
+          </div>
+          <div class="itracks-col">
+            {#each tracks.side as g (g.kind)}{@render trackGroup(g, single.path, false)}{/each}
+          </div>
         </div>
-        <div class="itracks-col">
-          {#each tracks.side as g (g.kind)}{@render trackGroup(g, single.path, false)}{/each}
-        </div>
-      </section>
-      <!-- 3. État -->
-      {#if single.warning}<div class="iwarn">{@render warningLine(single)}</div>{/if}
-      <!-- 4. Actions -->
-      <div class="iact">
-        <Button size="sm" variant="secondary" onclick={copyAll} title="Copier toutes les informations (texte brut)">
-          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier les infos{/if}
-        </Button>
-      </div>
-      <!-- 5. Détails repliés : ce que la grille ne montre pas (chemin, vidéo complète), type et préréglage -->
+        <!-- État -->
+        {#if single.warning}<div class="iwarn">{@render warningLine(single)}</div>{/if}
+      </ConfigSection>
+      <!-- 3. Détails repliés : ce que la grille ne montre pas (chemin, vidéo complète), type et préréglage -->
       <DetailsFold title="Détails du fichier">
         {#each detailRows(single) as r (r.key)}
           {@render row(r.label, r.value)}
@@ -215,12 +223,9 @@
       </DetailsFold>
 
     {:else if agg}
-      <div class="flex flex-col">
+      <ConfigSection title="Sélection" aside={`${views.length} fichiers`} actions={copyOn} flush>
         {#each aggregateDistinctRows(agg) as r (r.key)}
-          <div class="irow" title={r.title}>
-            <span class="ilabel">{r.label}</span>
-            <span class="min-w-0 break-words text-text text-body select-text">{r.value}</span>
-          </div>
+          <ConfigRow label={r.label} value={r.value} title={r.title} />
         {/each}
         {#if agg.warningCount > 0}
           <div class="irow"><Button
@@ -233,10 +238,10 @@
             <TriangleAlert class="ico" /> {warningsText(agg)}
           </Button></div>
         {/if}
-      </div>
+      </ConfigSection>
 
-
-      <div class="flex flex-col gap-1 border-t border-border p-2">
+      <ConfigSection title="Fichiers" flush>
+      <div class="flex flex-col gap-1 px-2">
         {#each views as v (v.path)}
           <Button
             variant="ghost"
@@ -259,42 +264,39 @@
           </Button>
         {/each}
       </div>
+      </ConfigSection>
     {/if}
   </div>
 {:else if ghost}
   <!-- Même structure que le mono : grille · pistes · action · détails repliés. Rien d'actif. -->
   <div class="flex flex-col">
-    <VerdictStrip columns={3} items={ghostItems} />
-    <section class="itracks">
-      <div class="itracks-col">
-        {#each ghostLayout.main as g (g.kind)}{@render trackGroup(g, "", true)}{/each}
+    {@render overview(ghostItems, copyOff)}
+    <ConfigSection title="Pistes" flush>
+      <div class="itracks">
+        <div class="itracks-col">
+          {#each ghostLayout.main as g (g.kind)}{@render trackGroup(g, "", true)}{/each}
+        </div>
+        <div class="itracks-col">
+          {#each ghostLayout.side as g (g.kind)}{@render trackGroup(g, "", true)}{/each}
+        </div>
       </div>
-      <div class="itracks-col">
-        {#each ghostLayout.side as g (g.kind)}{@render trackGroup(g, "", true)}{/each}
-      </div>
-    </section>
-    <div class="iact">
-      <Button size="sm" variant="secondary" disabled><Copy class="ico" /> Copier les infos</Button>
-    </div>
+    </ConfigSection>
     <DetailsFold title="Détails du fichier" />
   </div>
 {/if}
 
 <style>
-  /* Mêmes gabarits que le tableau et les autres onglets : barre d'actions, puis lignes à filet fin. */
-  .ibar {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
-    padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--color-border);
-  }
+  /* Mêmes gabarits que les autres onglets : sections (ConfigSection), lignes à filet fin (ConfigRow). */
   .irow {
     display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
-    padding: var(--sp-2) var(--sp-5);
+    padding: var(--sp-3) var(--sp-5);
     border-bottom: 1px solid var(--row-line);
   }
+  .irow:last-child { border-bottom-color: transparent; }
   /* Pistes : deux colonnes (Vidéo + Audio | Sous-titres) sous le filet de l'aperçu ; une seule sous 480 px d'inspecteur. */
   .itracks {
     display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--sp-5) var(--sp-6);
-    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--row-line); min-width: 0;
+    padding: var(--sp-2) var(--sp-5) var(--sp-2); min-width: 0;
   }
   .itracks-col { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
   @container inspector (max-width: 479px) {
@@ -321,6 +323,5 @@
   .tl-d { min-width: 0; max-width: 100%; margin-left: auto; text-align: right; overflow-wrap: anywhere; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tl-ghost .tl-l { color: var(--color-subtext2); }
   .iwarn { padding: var(--sp-4) var(--sp-5) 0; }
-  .iact { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
-  .ilabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ilabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

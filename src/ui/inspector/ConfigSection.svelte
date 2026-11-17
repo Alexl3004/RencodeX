@@ -1,34 +1,54 @@
 <!--
-  ConfigSection — section de l'onglet Configuration, au même gabarit que les autres onglets de l'inspecteur
-  (Commande, Infos, Pistes) : en-tête de 32 px sur fond panneau, corps à 12/16 px, filet fin en bas,
-  contenu pleine largeur (pas de marge extérieure). Sans `title` : simple bloc (bandeaux, notes).
-  `labelFor` : le titre devient un <label> du champ. `flush` : corps sans marge (lignes à filet propres).
+  ConfigSection — LA section des onglets de l'inspecteur (gabarit unique, même grammaire que SettingGroup, en plus dense) :
+  titre 13 px semi-gras couleur texte, sans bandeau ; `aside` = compteur / résumé discret juste après le titre ;
+  `actions` = boutons discrets alignés à droite du titre. Les sections sont séparées par un filet fin.
+  Sans `title` : simple bloc. `labelFor` : le titre devient un <label> du champ. `flush` : corps sans marge latérale
+  (suite de ConfigRow / KvRow à filets propres).
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  type Props = { title?: string; labelFor?: string; flush?: boolean; gap?: "sm" | "md"; children?: Snippet };
-  let { title, labelFor, flush = false, gap = "sm", children }: Props = $props();
+  type Props = {
+    title?: string;
+    labelFor?: string;
+    aside?: string;
+    actions?: Snippet;
+    flush?: boolean;
+    gap?: "sm" | "md";
+    children?: Snippet;
+  };
+  let { title, labelFor, aside, actions, flush = false, gap = "sm", children }: Props = $props();
 </script>
 
 <section class="csec">
   {#if title}
-    <div class="chead">
+    <header class="chead">
       {#if labelFor}<label for={labelFor} {title}>{title}</label>{:else}<h3 {title}>{title}</h3>{/if}
-    </div>
+      {#if aside}<span class="caside">{aside}</span>{/if}
+      {#if actions}<div class="cact">{@render actions()}</div>{/if}
+    </header>
   {/if}
-  <div class={["cbody", flush && "cbody--flush", gap === "md" && "cbody--md"]}>{@render children?.()}</div>
+  <div class={["cbody", flush && "cbody--flush", gap === "md" && "cbody--md", !title && "cbody--bare"]}>{@render children?.()}</div>
 </section>
 
 <style>
-  .csec { border-bottom: 1px solid var(--row-line); }
+  .csec { border-bottom: 1px solid var(--color-border); }
   .chead {
-    display: flex; align-items: center; height: var(--head-h); padding: 0 var(--sp-5);
-    background: var(--sub-head-bg);
-    font-size: var(--fs-sm); font-weight: 500; color: var(--color-subtext);
+    display: flex; align-items: center; gap: var(--sp-4); min-width: 0;
+    min-height: var(--ctl-h-sm); padding: var(--sp-5) var(--sp-5) var(--sp-2);
+    box-sizing: content-box;
+    font-size: var(--fs-sm); font-weight: 600; color: var(--color-text);
   }
   .chead h3, .chead label { margin: 0; font: inherit; color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cbody { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); min-width: 0; }
+  /* Avec un résumé : le titre (court) garde sa largeur, c'est le résumé qui s'abrège. */
+  .chead:has(.caside) :is(h3, label) { flex: none; max-width: 60%; }
+  .caside {
+    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext);
+  }
+  .cact { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex: none; font-weight: 400; }
+  .cbody { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5) var(--sp-5); min-width: 0; }
+  .cbody--bare { padding-top: var(--sp-5); }
   .cbody--md { gap: var(--sp-5); }
-  .cbody--flush { gap: 0; padding: 0; }
+  .cbody--flush { gap: 0; padding: 0 0 var(--sp-3); }
 </style>

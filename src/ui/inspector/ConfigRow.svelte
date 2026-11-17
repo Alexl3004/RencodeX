@@ -1,4 +1,7 @@
-<!-- ConfigRow — ligne « libellé / valeur » au gabarit de l'onglet Infos (.irow / .ilabel). -->
+<!--
+  ConfigRow — LA ligne « libellé / valeur » des onglets de l'inspecteur : libellé discret dans une colonne fixe,
+  valeur en texte courant alignée à gauche (toutes les valeurs commencent au même endroit), filet fin entre deux lignes.
+-->
 <script lang="ts">
   import type { Snippet } from "svelte";
   type Props = { label: string; value?: string; title?: string; muted?: boolean; children?: Snippet };
@@ -7,8 +10,8 @@
 
 <div class="irow" {title}>
   <span class="ilabel">{label}</span>
-  {#if children}{@render children()}{:else}
-    <span class={["min-w-0 break-words text-body select-text", muted ? "text-subtext" : "text-text"]}>{value}</span>
+  {#if children}<span class="ival">{@render children()}</span>{:else}
+    <span class={["ival break-words select-text", muted ? "text-subtext" : "text-text"]}>{value}</span>
   {/if}
 </div>
 
@@ -19,5 +22,6 @@
     border-bottom: 1px solid var(--row-line);
   }
   .irow:last-child { border-bottom-color: transparent; }
-  .ilabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ilabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  .ival { flex: 1 1 0; min-width: 0; font-size: var(--fs-sm); }
 </style>

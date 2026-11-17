@@ -1,5 +1,6 @@
 <!--
   PistesTab — onglet Pistes de l'inspecteur (lot B2b-3a) : remplace TrackPanel.svelte dans InspectorPanel.
+  · Large (fiche détaillée, container « inspector » ≥ 960 px) : PisteTable et PisteProps côte à côte.
   · Mono (1 cible) : PistesHeader + PisteTable (une ligne par piste, façon « Pistes, chapitres et balises » de
     MKVToolNix : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé) ; Défaut / Forcé s'éditent dans
     la ligne, et PisteProps (sous le tableau) montre Langue, Nom et indicateurs de la piste sélectionnée.
@@ -30,7 +31,6 @@
   import PisteGroup from "./PisteGroup.svelte";
   import ExternalSubRows from "./ExternalSubRows.svelte";
   import PistesHeader from "./PistesHeader.svelte";
-  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { externalSubRows } from "#lib/inspector/externalSubsModel";
@@ -109,17 +109,6 @@
   const extras = $derived(file ? pisteExtrasOf(file.streams, file.stream_extras) : undefined);
 
   const externalRows = $derived(externalSubRows(file?.external_subs, langName));
-  const subtitleTotal = $derived((agg?.byType.subtitle ?? 0) + externalRows.length);
-
-  const monoVerdict = $derived.by<VerdictItem[]>(() => {
-    if (!agg || !views) return [];
-    const w = trackWarningCount(views.model);
-    return [
-      { label: "Audio", value: String(agg.byType.audio), tone: agg.byType.audio === 0 ? "muted" : "default" },
-      { label: "Sous-titres", value: String(subtitleTotal), tone: subtitleTotal === 0 ? "muted" : "default" },
-      { label: "Avertissements", value: w > 0 ? String(w) : "Aucun", tone: w > 0 ? "warn" : "muted" },
-    ];
-  });
 
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
@@ -357,11 +346,6 @@
   </div>
 {:else if ghost}
   <div class="flex flex-col">
-    <VerdictStrip items={[
-      { label: "Audio", value: "—", tone: "muted" },
-      { label: "Sous-titres", value: "—", tone: "muted" },
-      { label: "Avertissements", value: "—", tone: "muted" },
-    ]} />
     <PistesHeader
       {mode}
       onModeChange={() => {}}
@@ -390,12 +374,10 @@
       </div>
     {:else}
       <div class="flex flex-col">
-        <VerdictStrip items={monoVerdict} />
         <PistesHeader
           {mode}
           onModeChange={(m) => (mode = m)}
           showExpand={false}
-          showSummary={false}
           trackCount={agg.count}
           langCount={agg.languages.length}
           warningCount={trackWarningCount(views.model)}
@@ -425,6 +407,9 @@
         {/if}
 
         {#key file.path}
+          <!-- Large (fiche détaillée) : tableau à gauche, propriétés de la piste à droite ; sinon empilés. -->
+          <div class="pt-split">
+          <div class="pt-table">
           <PisteTable
             bind:this={table}
             tracks={visible}
@@ -444,7 +429,9 @@
             warningsOf={(t) => trackWarningMessages(views.model, t)}
             label="Pistes de {file.filename}"
           />
+          </div>
           {#if selectedTrack}
+            <div class="pt-props">
             <PisteProps
                 track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
                 {mode}
@@ -457,7 +444,9 @@
                 onSyncAudio={file && selectedTrack.kind === "audio" && !readonly ? () => syncAudio(file, selectedTrack.index) : undefined}
                 onSyncSub={file && selectedTrack.kind === "subtitle" && !readonly ? () => syncSub(file, selectedTrack.index) : undefined}
               />
+            </div>
           {/if}
+          </div>
         {/key}
         <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly || !file ? undefined : (p) => syncExternal(file, p)} />
       </div>
@@ -516,6 +505,13 @@
   {/if}
 {/if}
 <style>
+  /* Tableau et propriétés : empilés dans l'inspecteur ; côte à côte quand il est large (fiche détaillée). */
+  .pt-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @container inspector (min-width: 960px) {
+    .pt-split { grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); }
+    .pt-props { position: sticky; top: 0; border-left: 1px solid var(--color-border); }
+    .pt-props :global(.props) { border-top: 0; }
+  }
   /* En-tête du menu d'une piste : même grammaire que celui d'un fichier (nom, puis sous-ligne estompée). */
   .tm-head { display: flex; flex-direction: column; gap: 1px; padding: var(--sp-3) var(--sp-4); min-width: 0; }
   .tm-head > span:first-child { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }

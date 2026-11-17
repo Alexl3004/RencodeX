@@ -28,6 +28,7 @@
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { detectProfileKey, isProfileKey, profileLabel, resolveLibraryType, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+  import { FolderOpen, RotateCcw } from "@lucide/svelte";
   import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
   
   import { presetLabel } from "#lib/stores/encoding/progressView";
@@ -46,7 +47,6 @@
   import ConfigSection from "./ConfigSection.svelte";
   import PathField from "./PathField.svelte";
   import ConfigRow from "./ConfigRow.svelte";
-  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
@@ -455,16 +455,16 @@
   });
   const detailRows = $derived(multi ? profileRecap(encoder.settingsFor(pending.presetOverride ?? null)) : recap);
   // Verdict mono : type effectif, préréglage effectif, dossier de sortie.
-  const monoVerdict = $derived.by<VerdictItem[]>(() => {
-    if (!file) return [];
-    const presetName = presetValue === DEFAULT_PRESET ? globalLabel : (presets.find((p) => p.id === presetValue)?.label ?? globalLabel);
-    return [
-      { label: "Type", value: PROFILE_LABELS[detectProfileKey(file)], title: hasOverride ? "Forcé manuellement" : "Détecté automatiquement" },
-      { label: "Préréglage", value: presetName, title: presetTag },
-      { label: "Dossier", value: ownDir ? "Personnalisé" : "Par défaut", title: effectiveDir, tone: ownDir ? "default" : "muted" },
-    ];
-  });
 </script>
+
+{#snippet dirActions()}
+  <Button size="sm" variant="ghost" disabled={dirLocked} onclick={onPickFileDir} title="Choisir un dossier de sortie pour ce fichier">
+    <FolderOpen class="ico" aria-hidden="true" /> Choisir…
+  </Button>
+  <Button size="sm" variant="ghost" disabled={dirLocked || !ownDir} onclick={onResetFileDir} title="Revenir au dossier par défaut">
+    <RotateCcw class="ico" aria-hidden="true" /> Par défaut
+  </Button>
+{/snippet}
 
 {#snippet row(label: string, value: string)}
   <ConfigRow {label} {value} />
@@ -617,12 +617,6 @@
 {:else if ghost}
   <!-- Même structure que le mono : verdict · type · préréglage · dossier · récapitulatif replié. Rien d'actif. -->
   <div class="flex flex-col">
-    <VerdictStrip items={[
-      { label: "Type", value: "—", tone: "muted" },
-      { label: "Préréglage", value: "—", tone: "muted" },
-      { label: "Dossier", value: "—", tone: "muted" },
-    ]} />
-
     <ConfigSection title="Type de média">
       <Select size="sm" class="w-full" options={[{ value: "", label: "—" }]} value="" disabled aria-label="Type de média" />
       <span class="text-subtext text-meta">Automatique</span>
@@ -636,14 +630,14 @@
       </div>
     </ConfigSection>
 
-    <ConfigSection title="Dossier de sortie">
+    {#snippet ghostDirActions()}
+      <Button size="sm" variant="ghost" disabled><FolderOpen class="ico" aria-hidden="true" /> Choisir…</Button>
+      <Button size="sm" variant="ghost" disabled><RotateCcw class="ico" aria-hidden="true" /> Par défaut</Button>
+    {/snippet}
+    <ConfigSection title="Dossier de sortie" actions={ghostDirActions}>
       <div class="flex items-center gap-2">
         <span class="min-w-0 flex-1 truncate text-subtext2 text-body">—</span>
         <Badge tone="muted">—</Badge>
-      </div>
-      <div class="flex items-center gap-2">
-        <Button size="sm" variant="secondary" disabled>Choisir…</Button>
-        <Button size="sm" variant="secondary" disabled>Par défaut</Button>
       </div>
       <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
@@ -656,10 +650,7 @@
   </div>
 {:else}
   <div class="flex flex-col">
-    <!-- 1. Verdict -->
-    <VerdictStrip items={monoVerdict} />
-
-    <!-- 2. Contenu : type, préréglage, dossier (2 colonnes au-delà de 680 px d'inspecteur : ColsGrid) -->
+    <!-- 1. Contenu : type, préréglage, dossier (2 colonnes au-delà de 680 px d'inspecteur : ColsGrid) -->
     <ColsGrid from="lg">
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">
       <Select
@@ -700,14 +691,10 @@
     </ColsGrid>
 
     <ColsGrid from="lg">
-    <ConfigSection title="Dossier de sortie">
+    <ConfigSection title="Dossier de sortie" actions={dirActions}>
       <div class="flex flex-wrap items-center gap-2">
         <PathField class="min-w-0 flex-1 basis-36" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
         <Badge tone="muted">{ownDir ? "Personnalisé" : "Par défaut"}</Badge>
-      </div>
-      <div class="flex items-center gap-2">
-        <Button size="sm" variant="secondary" disabled={dirLocked} onclick={onPickFileDir}>Choisir…</Button>
-        <Button size="sm" variant="secondary" disabled={dirLocked || !ownDir} onclick={onResetFileDir}>Par défaut</Button>
       </div>
       <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
@@ -737,12 +724,12 @@
     </ConfigSection>
     </ColsGrid>
 
-    <!-- 3. États -->
+    <!-- 2. États -->
     {#if (typeLocked || presetLocked || dirLocked || libLocked) && lockReason}
       <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
     {/if}
 
-    <!-- 5. Détails repliés -->
+    <!-- 3. Détails repliés -->
     <DetailsFold title="Récapitulatif d'encodage">
       {#if analysed}
         {#each recap as r (r.label)}

@@ -30,6 +30,7 @@
   import { INSPECTOR_TAB_LABELS, isAdvancedTab, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
   import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen, type InspectorSectionId } from "#lib/inspector/inspectorSections";
   import InspectorRail, { type RailId } from "./InspectorRail.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { panelDomId } from "#lib/ui/tabsModel";
   import InspectorSummary from "./InspectorSummary.svelte";
   import InspectorPlayer from "#components/player/InspectorPlayer.svelte";
@@ -179,7 +180,8 @@
 </script>
 
 <aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null} />
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null}
+    onfiche={headerFile ? () => ficheView.open(headerFile.path, detailOpen ? tab : "resume") : undefined} />
 
   <div class="insp-body">
   <div class="insp-main">
@@ -201,7 +203,8 @@
     {#if !detailOpen}
       <!-- Fiche : aperçu (masquable) puis une propriété par ligne. -->
       <div class="summary-scroll">
-        {#if monoFile && inspectorPreview.shown}<InspectorPlayer file={monoFile} />{/if}
+        <!-- Un seul lecteur à la fois : celui de la fiche détaillée quand elle est ouverte. -->
+        {#if monoFile && inspectorPreview.shown && !ficheView.current}<InspectorPlayer file={monoFile} />{/if}
         <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} onopen={openDetail} />
       </div>
     {:else}
@@ -227,7 +230,7 @@
               {#each shownTabs as t (t)}
                 {@const e = emptyFor(t)}
                 <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
-                  {#if shownTabs.length > 1 && t !== shownTabs[0]}
+                  {#if shownTabs.length > 1 && t !== shownTabs[0] && (t !== "soustitres" || e)}
                     <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
                   {/if}
                   {#if e === "loading"}

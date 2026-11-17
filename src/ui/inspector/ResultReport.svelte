@@ -68,9 +68,9 @@
 </script>
 
 {#if view.state !== "none"}
-  <div class="flex flex-col gap-2 p-2" aria-label="Rapport de fin — {file.filename}">
+  <div class="flex flex-col" aria-label="Rapport de fin — {file.filename}">
     <!-- Synthèse : badges + phrase sur une seule ligne qui se replie si besoin -->
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-4">
       <Badge pill tone={BADGE_TONE[view.tone]}>{view.title}</Badge>
       {#if result?.verify}<VerifyBadge report={result.verify} compact onopen={() => inspector.setActiveTab("verification")} />{/if}
       {#if result?.quality_metric && result.quality_score !== undefined}
@@ -114,7 +114,7 @@
     <!-- Échec : cause, piste de résolution, dernières lignes ffmpeg -->
     {#if view.failure}
       <KvGroup title="Cause">
-        <div class="px-2 py-1">
+        <div class="px-3 py-1">
           <p class="m-0 text-meta text-text break-words select-text" title={view.failure.detail}>{view.failure.short}</p>
           {#if view.failure.hint}<p class="m-0 mt-1 text-meta text-accent-ink">→ {view.failure.hint}</p>{/if}
           {#if view.failure.lines.length > 0}
