@@ -280,7 +280,7 @@
       <span class="flex min-w-0 flex-col gap-1">
         <span class="break-all text-body select-text text-text">
           {#if singleSource.state === "used"}{singleSource.title}{:else}Nom du fichier{/if}
-          {#if singleSource.idLabel}<span class="font-mono text-subtext" title="Identifiant TMDB"> · {singleSource.idLabel}</span>{/if}
+          {#if singleSource.idLabel}<span class="font-mono text-subtext" title="Identifiant TMDB">{` · ${singleSource.idLabel}`}</span>{/if}
         </span>
         {#if singleSource.note}<span class="text-meta text-subtext">{singleSource.note}</span>{/if}
       </span>

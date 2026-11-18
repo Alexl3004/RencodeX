@@ -12,6 +12,8 @@
   import { RotateCcw, Plus, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TagOrderGroups from "./TagOrderGroups.svelte";
+  import { selectedFile } from "#lib/renamingPreview";
+  import { fileMediaKind } from "#lib/fileTable/sortFilter";
   import {
     buildOutputNameFromTemplate,
     computeVideoCodecTag,
@@ -24,6 +26,7 @@
     DEFAULT_TAG_ORDER,
   } from "#lib/stores/naming";
   import type {
+    AppFile,
     CleanedName,
     MediaKind,
     NamingOptions,
@@ -102,7 +105,20 @@
 
   // ── État ───────────────────────────────────────────────────────────────────
 
-  let activeKind   = $state<MediaKind>("series");
+  // Exemple tiré du fichier sélectionné dans la file quand il y en a un (son titre, sa saison / son épisode, sa source),
+  // pour le type de média de ce fichier ; les autres types gardent leur exemple neutre.
+  const kindOfFile = (f: AppFile): MediaKind => {
+    const k = fileMediaKind(f);
+    return k === "movie" || k === "animation_movie" ? "movie" : k === "anime" ? "anime" : "series";
+  };
+  const selFile = $derived(selectedFile());
+  const selKind = $derived<MediaKind | null>(selFile ? kindOfFile(selFile) : null);
+  function exampleFor(kind: MediaKind) {
+    return selFile?.cleaned && selKind === kind ? { ...MOCKS[kind], cleaned: selFile.cleaned } : MOCKS[kind];
+  }
+
+  let activeKind   = $state<MediaKind>(untrack(() => { const f = selectedFile(); return f ? kindOfFile(f) : "series"; }));
+  const fromFile = $derived(!!selFile?.cleaned && selKind === activeKind);
   let draft        = $state("");
   let tokens       = $state<Tok[]>([]);
   let dragIdx      = $state<number | null>(null);
@@ -313,7 +329,7 @@
   } satisfies NamingOptions);
 
   function render(tpl: string): string {
-    const m = MOCKS[activeKind];
+    const m = exampleFor(activeKind);
     return buildOutputNameFromTemplate(tpl, m.cleaned, m.tag, encoder.seasonEpisodeFormat, m.audioTag, encoder.team, options, undefined, m.extras);
   }
 
@@ -341,7 +357,7 @@
         />
         <span class="nb-gap"></span>
         <span class="nb-hint" title="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
-          Exemple : {MOCKS[activeKind].cleaned.title}{MOCKS[activeKind].cleaned.season_episode ? ` ${MOCKS[activeKind].cleaned.season_episode}` : ""}
+          {fromFile ? "Fichier sélectionné" : "Exemple"} : {exampleFor(activeKind).cleaned.title}{exampleFor(activeKind).cleaned.season_episode ? ` ${exampleFor(activeKind).cleaned.season_episode}` : ""}
         </span>
         <Button variant="ghost" size="sm" onclick={resetKind} disabled={isDefault} title="Rétablir le modèle par défaut de ce type">
           <RotateCcw class="ico-sm" /> Réinitialiser

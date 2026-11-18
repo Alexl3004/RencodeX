@@ -145,7 +145,9 @@
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onclose(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(active + 1, results.length - 1); scrollActive(); }
     else if (e.key === "ArrowUp")   { e.preventDefault(); active = Math.max(active - 1, 0); scrollActive(); }
-    else if (e.key === "Enter")     { e.preventDefault(); void run(results[active]); }
+    // Entrée arrêtée ici : la palette se ferme dans `run`, et sans cela le gestionnaire global de raccourcis recevrait
+    // la même touche et lancerait l'action Entrée du fichier focalisé (encoder / réessayer).
+    else if (e.key === "Enter")     { e.preventDefault(); e.stopPropagation(); void run(results[active]); }
   }
 
   /** Position du champ de la barre de titre : la palette s'y superpose et s'ouvre dessous. */

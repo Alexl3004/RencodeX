@@ -473,7 +473,7 @@
           {/if}
         </span>
         {#if est && !est.timeLabel}
-          <span class="item dim opt-xwide" title={est.timeTitle}>durée estimée dès 3 fichiers encodés</span>
+          <span class="item dim opt-xwide" title={est.timeTitle}>durée connue après 3 encodages</span>
         {/if}
         {#if agg.subCount > 0}
           <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> {agg.subCount > 1 ? "sous-titres" : "sous-titre"}</span>

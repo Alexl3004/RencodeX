@@ -1,6 +1,7 @@
 <!--
   InspectorRail — rail d'icônes vertical sur le bord droit de l'inspecteur : Résumé, puis une icône par section
   (Détection, Pistes, Sortie, Vérification, Avancé). Un clic affiche la section sur toute la hauteur, sans « Retour ».
+  Sous un filet : « Ouvrir le Studio » (action, pas une section), grisé avec sa raison quand il est indisponible.
   Même grammaire que le rail principal (AppRail) : bouton icône, liseré d'accent sur l'élément affiché.
   Section sans contenu pour la cible (ex. Vérification avant l'encodage) : grisée, la raison en infobulle.
   Clavier : ↑ / ↓ déplacent le focus d'une icône à l'autre (Début / Fin aux extrémités), Entrée ou Espace ouvre.
@@ -13,11 +14,11 @@
 </script>
 
 <script lang="ts">
-  import { FileOutput, LayoutList, ListVideo, Radar, Settings2, ShieldCheck } from "@lucide/svelte";
+  import { Clapperboard, FileOutput, LayoutList, ListVideo, Radar, Settings2, ShieldCheck } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
 
-  let { active, disabledReason, onselect, inert = false }: {
+  let { active, disabledReason, onselect, inert = false, studioReason = null, onstudio }: {
     /** Entrée affichée (liseré d'accent). */
     active: RailId;
     /** Raison pour laquelle une section est indisponible (`null` = disponible). */
@@ -25,6 +26,10 @@
     onselect: (id: RailId) => void;
     /** Aucune cible : rail affiché mais inactif. */
     inert?: boolean;
+    /** Raison pour laquelle le Studio est indisponible (`null` = disponible). */
+    studioReason?: string | null;
+    /** Ouvre le Studio du fichier ciblé ; absent = pas d'entrée Studio. */
+    onstudio?: () => void;
   } = $props();
 
   const ITEMS: { id: RailId; label: string; icon: typeof Radar; shortcut?: "file-expand" }[] = [
@@ -69,6 +74,20 @@
       <Icon class="irail-ico" aria-hidden="true" />
     </Button>
   {/each}
+  {#if onstudio}
+    <span class="irail-sep" aria-hidden="true"></span>
+    <Button
+      variant="ghost"
+      class="irail-btn"
+      aria-label="Ouvrir le Studio"
+      disabled={!!studioReason}
+      title={studioReason ? `Studio · ${studioReason}` : withShortcut("Ouvrir le Studio : calage, chapitres, coupes, pistes", "open-studio")}
+      onclick={() => onstudio?.()}
+      onkeydown={onKey}
+    >
+      <Clapperboard class="irail-ico" aria-hidden="true" />
+    </Button>
+  {/if}
 </nav>
 
 <style>
@@ -106,4 +125,5 @@
     background: var(--color-accent);
   }
   .irail :global(.irail-ico) { width: 18px; height: 18px; }
+  .irail-sep { width: 20px; height: 1px; margin: var(--sp-2) 0; background: var(--color-border); }
 </style>

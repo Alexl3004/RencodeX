@@ -18,6 +18,7 @@
   import BarCell from "./charts/BarCell.svelte";
   import SelCheck from "./parts/SelCheck.svelte";
   import SelectionActions from "./parts/SelectionActions.svelte";
+  import { Switch } from "#components/base";
   import DeleteConfirm from "./parts/DeleteConfirm.svelte";
   import HistoryRowMenu from "#components/menus/HistoryRowMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
@@ -61,8 +62,17 @@
   }
   const ariaSort = (col: SortCol) => (sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : undefined);
 
+  // Sessions sans gain (copies / remux, taille inchangée) : masquables, préférence retenue d'une session à l'autre.
+  const HIDE_KEY = "rencodex.stats.hideNoGain";
+  let hideNoGain = $state((() => { try { return localStorage.getItem(HIDE_KEY) === "1"; } catch { return false; } })());
+  function setHideNoGain(on: boolean) {
+    hideNoGain = on;
+    try { localStorage.setItem(HIDE_KEY, on ? "1" : "0"); } catch { /* stockage indisponible : réglage gardé en mémoire */ }
+  }
+  let noGainCount = $derived(encodeSessions.filter((s) => s.saved_mb <= 0).length);
+
   let sortedSessions = $derived(
-    [...encodeSessions].sort((a, b) => {
+    [...encodeSessions].filter((s) => !hideNoGain || s.saved_mb > 0).sort((a, b) => {
       const av = sortCol === "date" ? new Date(a.date).getTime() : a[sortCol];
       const bv = sortCol === "date" ? new Date(b.date).getTime() : b[sortCol];
       return sortDir === "asc" ? av - bv : bv - av;
@@ -153,7 +163,13 @@
     <div class="spg-row spg-grow">
       <StatPanel fill title="Toutes les sessions">
         {#snippet actions()}
-          <SelectionActions count={chosen.length} noun="session" sub="la plus récente surlignée · sans gain : grisées"
+          {#if noGainCount > 0}
+            <label class="hist-hide" title="Copies et remux : la taille ne change pas">
+              <span>Masquer les sessions sans gain ({noGainCount})</span>
+              <Switch checked={hideNoGain} onchange={setHideNoGain} label="Masquer les sessions sans gain" />
+            </label>
+          {/if}
+          <SelectionActions count={chosen.length} noun="session" sub={hideNoGain ? "la plus récente surlignée" : "la plus récente surlignée · sans gain : grisées"}
             onclear={() => { picked = new Set(); anchor = null; }} ondelete={() => { deleteError = null; confirmOpen = true; }} />
         {/snippet}
         {#if encodeSessions.length}
@@ -208,3 +224,7 @@
     />
   {/if}
 {/if}
+
+<style>
+  .hist-hide { display: flex; align-items: center; gap: var(--sp-3); margin-right: var(--sp-5); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
+</style>

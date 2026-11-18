@@ -128,7 +128,7 @@
   </div>
 
   <p class="rc-foot">
-    « Modifier » ouvre l'onglet du thème ; modifier un preset l'active, ses réglages s'appliquent à l'encodage.
+    « Modifier » ouvre l'onglet de la section (Vidéo, Qualité, Audio…). Modifier un préréglage l'active : ses réglages servent aux prochains encodages.
   </p>
 </div>
 

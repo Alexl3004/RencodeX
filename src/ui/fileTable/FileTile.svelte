@@ -10,6 +10,7 @@
   Clic, Ctrl/Maj+clic, double-clic, menu contextuel : gestionnaires de FileTable, les MÊMES que pour les lignes.
 -->
 <script lang="ts">
+  import { splitMiddle } from "#lib/fileTable/middleTrim";
   import { Captions, Check, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
   import { Button } from "#components/base";
@@ -53,6 +54,8 @@
   const analysed = $derived(file.status !== "pending" && file.status !== "analysing");
   const meta = $derived(tileMeta(file));
   const name = $derived(file.output_name + file.output_ext);
+  // Coupé au milieu : la tête (titre) cède la place en premier, la fin du nom (épisode, langue…) reste lisible.
+  const nameParts = $derived(splitMiddle(name, file.cleaned?.season_episode));
 
   // Signal d'alerte : même calcul et même priorité que la ligne de liste (FileListRow).
   const settings = $derived(encoder.settingsFor(file.preset_id));
@@ -162,7 +165,7 @@
     {/if}
   </span>
   <span class="tile-body">
-    <span class="tile-name">{name}</span>
+    <span class="tile-name"><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
     {#if badge || meta.info || meta.size}
       <span class="tile-meta">
         {#if badge}
@@ -250,7 +253,10 @@
   :global(.btn.tile--paused) .tile-prog-fill { background: var(--color-warning); }
 
   .tile-body { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+  .tile-name { display: flex; min-width: 0; white-space: pre; font-size: var(--fs-sm); color: var(--color-text); }
+  /* Tête (titre) : jusqu'à la moitié de la carte ; queue (épisode…) : le reste. Chacune se termine par « … » si besoin. */
+  .tile-name-head, .tile-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tile-name-head { max-width: 50%; }
   /* Méta : état (ou infos) à gauche, tronqué si besoin, taille épinglée à droite, toujours visible. */
   .tile-meta { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .tile-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

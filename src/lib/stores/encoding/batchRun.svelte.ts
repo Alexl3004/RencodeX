@@ -6,7 +6,8 @@
 import { encoder } from "#lib/stores/encoder.svelte";
 import { batchTimeline, etaByPath, type Timeline } from "#lib/encoding/batchTimeline";
 
-const IN_BATCH = new Set(["ready", "queued", "encoding"]);
+// Relevé une fois les fichiers du lot mis en file (voir l'effet de FileTable) : les fichiers restés « prêts » n'en sont pas.
+const IN_BATCH = new Set(["queued", "encoding"]);
 
 const COLLAPSED_KEY = "rencodex.batchTimeline.collapsed";
 function readCollapsed(): boolean {
@@ -34,8 +35,7 @@ class BatchRun {
     }
     if (this.paths && this.endedAt !== null) this.clear();
     if (this.paths) return;
-    const sel = encoder.encodeSelectionMode && encoder.selectedForEncoding.size > 0 ? encoder.selectedForEncoding : null;
-    this.paths = new Set(encoder.files.filter((f) => IN_BATCH.has(f.status) && (!sel || sel.has(f.path))).map((f) => f.path));
+    this.paths = new Set(encoder.files.filter((f) => IN_BATCH.has(f.status)).map((f) => f.path));
     this.startedAt = Date.now();
   }
 

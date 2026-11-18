@@ -9,6 +9,7 @@
   contenu des sections Infos et Sortie. Contenu décidé par #lib/inspector/headerModel.
 -->
 <script lang="ts">
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { Check, Clapperboard, Copy, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button } from "#components/base";
@@ -65,7 +66,7 @@
   {#if model.kind === "single" && path}
     <div class="ih-side">
       <Button variant="ghost" size="sm" class="ih-btn" disabled={!!studioReason}
-        title={studioReason ?? "Ouvrir le Studio : caler l'audio et les sous-titres, ajouter un sous-titre"} aria-label="Ouvrir le Studio"
+        title={studioReason ?? withShortcut("Ouvrir le Studio : calage, chapitres, coupes, pistes", "open-studio")} aria-label="Ouvrir le Studio"
         onclick={() => { if (file) openStudio(file); }}>
         <Clapperboard class="ico" aria-hidden="true" />
       </Button>

@@ -317,7 +317,7 @@ export interface PaletteContext {
   extractingSubs: boolean;
 }
 
-const WHILE_ENCODING: ReadonlySet<string> = new Set(["extract-subs", "cycle-preset", "cycle-output", "create-preset"]);
+const WHILE_ENCODING: ReadonlySet<string> = new Set(["extract-subs", "cycle-preset", "cycle-output", "create-preset", "open-studio"]);
 
 /**
  * Raison pour laquelle une action de la palette est indisponible, ou `null` si elle l'est. Reprend les gardes de

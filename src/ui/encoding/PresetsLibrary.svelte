@@ -126,7 +126,7 @@
   >
     <span class="lib-ico" aria-hidden="true">{#if Ico}<Ico class="ico" />{/if}</span>
     <span class="lib-text">
-      <span class="lib-name">{r.preset.label}{#if r.modified}<span class="lib-mod"> · modifié</span>{/if}</span>
+      <span class="lib-name">{r.preset.label}{#if r.modified}<span class="lib-mod">{" · modifié"}</span>{/if}</span>
       <span class="lib-line">{r.line}</span>
     </span>
     {#if r.isDefault}<Star class="ico-sm lib-star" aria-label="Preset par défaut" />{/if}

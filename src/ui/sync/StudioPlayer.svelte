@@ -30,6 +30,8 @@
   import { loopAround } from "#lib/sync/audioMarkers";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
   import SyncTimeline from "./SyncTimeline.svelte";
+  import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
+  import { thumbAt } from "#lib/fileTable/gridModel";
 
   type Cue = { startMs: number; endMs: number };
   let {
@@ -81,6 +83,11 @@
     onchapterpick?: (index: number) => void;
     onchapteredit?: (index: number, startMs: number) => void;
   } = $props();
+
+  // Vignette du fichier (celle de la file, déjà en cache le plus souvent) affichée par la vidéo tant que sa première
+  // image n'est pas arrivée : le Studio montre le film tout de suite au lieu d'un cadre noir.
+  $effect(() => { if (durationMs > 0) thumbnails.request(path, thumbAt(durationMs / 1000)); });
+  const poster = $derived.by(() => { const t = thumbnails.get(path); return t?.status === "ok" ? t.src : undefined; });
 
   let el = $state<HTMLVideoElement | null>(null);
   let aud = $state<HTMLAudioElement | null>(null);
@@ -296,6 +303,7 @@
       bind:this={el}
       class="vid"
       src={video.src ?? undefined}
+      {poster}
       preload="metadata"
       playsinline
       onloadedmetadata={() => { mediaDurationMs = Math.round((el?.duration ?? 0) * 1000); vidW = el?.videoWidth ?? 0; vidH = el?.videoHeight ?? 0; applySeek(); }}
@@ -350,7 +358,7 @@
     </Button>
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Image suivante" title="Image suivante" onclick={() => stepFrame(1)}><StepForward class="ico" aria-hidden="true" /></Button>
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Avancer de 5 secondes" title="+5 s" onclick={() => jump(5000)}><ChevronsRight class="ico" aria-hidden="true" /></Button>
-    <span class="tp-time" aria-label="Position">{ts(host.currentTimeMs)}{#if totalMs > 0}<span class="tp-dur"> / {ts(totalMs)}</span>{/if}</span>
+    <span class="tp-time" aria-label="Position">{ts(host.currentTimeMs)}{#if totalMs > 0}<span class="tp-dur">{` / ${ts(totalMs)}`}</span>{/if}</span>
     <span class="tp-gap"></span>
     <Button size="sm" variant={loop ? "secondary" : "ghost"} class="tp-btn" aria-pressed={!!loop} title={loop ? "Arrêter la boucle" : "Réécouter 5 s en boucle autour de la position"} onclick={toggleLoop}>
       <Repeat class="ico" aria-hidden="true" /><span class="tp-lbl">Boucle 5 s</span>

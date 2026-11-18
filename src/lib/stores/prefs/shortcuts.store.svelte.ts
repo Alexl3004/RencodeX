@@ -49,6 +49,7 @@ export type ShortcutId =
   | "file-expand"
   | "file-chapter-add"
   | "file-config"
+  | "open-studio"
   | "file-chapter-import"
   | "file-chapter-export"
   | "sub-play-pause"
@@ -119,6 +120,7 @@ export const DEFAULTS: ShortcutDef[] = [
   // Onglets de l'inspecteur (E2). L'id « file-chapter-add » est conservé (réglages utilisateur déjà enregistrés).
   { id: "file-chapter-add",    group: "Inspecteur", description: "Ouvrir l'onglet Chapitre",        binding: { key: "c" } },
   { id: "file-config",         group: "Inspecteur", description: "Ouvrir l'onglet Configuration",   binding: { key: "s" } },
+  { id: "open-studio",         group: "Inspecteur", description: "Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)", binding: { key: "t" } },
   // Chapitres du fichier focalisé : import / export (inchangés en E2).
   { id: "file-chapter-import", group: "Sélection clavier (liste de fichiers)", description: "Importer les chapitres depuis un fichier texte", binding: { shift: true, key: "i" } },
   { id: "file-chapter-export", group: "Sélection clavier (liste de fichiers)", description: "Exporter les chapitres vers un fichier texte",   binding: { shift: true, key: "e" } },

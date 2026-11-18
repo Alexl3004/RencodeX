@@ -143,8 +143,13 @@
     return f && f.status === "encoding" ? f.path : null;
   });
 
-  // Lot en cours (frise, heures prévues) : relevé au lancement, oublié à la fin.
-  $effect(() => { const on = encoder.encoding; untrack(() => { batchRun.sync(on); renderView.sync(on); }); });
+  // Lot en cours (frise, heures prévues, vue Rendu puis bilan) : relevé quand ses fichiers sont mis en file, gardé à la fin.
+  // Pas avant : pendant la revue avant encodage, `encoder.encoding` est déjà vrai mais rien n'est lancé (une revue
+  // annulée ne doit laisser ni lot ni bilan).
+  $effect(() => {
+    const on = encoder.encoding && encoder.files.some((f) => f.status === "queued" || f.status === "encoding");
+    untrack(() => { batchRun.sync(on); renderView.sync(on); });
+  });
   // Clic droit sur un bloc de la frise du lot (barre du bas) : le menu du fichier, comme dans la file.
   onMount(() => {
     const onFileMenu = (e: Event) => {
