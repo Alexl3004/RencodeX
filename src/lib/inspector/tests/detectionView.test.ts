@@ -253,3 +253,17 @@ describe("détection forcée (interrupteur coupé)", () => {
     }
   });
 });
+
+describe("tmdbSearchUrl", () => {
+  it("cherche le titre extrait et l'année, dans le bon type", async () => {
+    const { tmdbSearchQuery, tmdbSearchUrl } = await import("../detectionView");
+    const f = show({ cleaned: { title: "Show", season_episode: "S01E03", year: "2019" } as any });
+    expect(tmdbSearchQuery(f)).toBe("Show 2019");
+    expect(tmdbSearchUrl(f, "tv")).toBe("https://www.themoviedb.org/search/tv?query=Show%202019");
+  });
+  it("sans titre exploitable : le nom du fichier sans extension", async () => {
+    const { tmdbSearchQuery } = await import("../detectionView");
+    const f = show({ path: "X.mkv", filename: "Some_Movie.2020.1080p.mkv", cleaned: { title: "", year: "" } as any });
+    expect(tmdbSearchQuery(f)).toBe("Some Movie 2020 1080p");
+  });
+});

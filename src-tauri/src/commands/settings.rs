@@ -151,6 +151,41 @@ pub async fn reset_stats() -> Result<(), String> {
     crate::db::reset_stats_in_db().await.map_err(|e| e.to_string())
 }
 
+/// Clé d'une session (encodage ou extraction) : date ISO + nombre de fichiers.
+#[derive(serde::Deserialize)]
+pub struct SessionKey {
+    pub date: String,
+    pub files: u32,
+}
+
+/// Clé d'une ligne de l'historique par fichier : nom + horodatage de fin d'encodage.
+#[derive(serde::Deserialize)]
+pub struct EncodedFileKey {
+    pub name: String,
+    pub encoded_at: String,
+}
+
+/// Suppression définitive de sessions d'encodage choisies dans l'historique.
+#[tauri::command]
+pub async fn delete_encode_sessions(keys: Vec<SessionKey>) -> Result<u64, String> {
+    let k: Vec<(String, u32)> = keys.into_iter().map(|s| (s.date, s.files)).collect();
+    crate::db::delete_encode_sessions_in_db(&k).await.map_err(|e| e.to_string())
+}
+
+/// Suppression définitive de sessions d'extraction choisies dans l'historique.
+#[tauri::command]
+pub async fn delete_extract_sessions(keys: Vec<SessionKey>) -> Result<u64, String> {
+    let k: Vec<(String, u32)> = keys.into_iter().map(|s| (s.date, s.files)).collect();
+    crate::db::delete_extract_sessions_in_db(&k).await.map_err(|e| e.to_string())
+}
+
+/// Suppression définitive de lignes de l'historique par fichier.
+#[tauri::command]
+pub async fn delete_encoded_files(keys: Vec<EncodedFileKey>) -> Result<u64, String> {
+    let k: Vec<(String, String)> = keys.into_iter().map(|f| (f.name, f.encoded_at)).collect();
+    crate::db::delete_encoded_files_in_db(&k).await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn get_effective_config() -> serde_json::Value {
     let cfg = resolve_config(load_config());

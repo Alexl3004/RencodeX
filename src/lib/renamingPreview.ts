@@ -5,6 +5,7 @@
 // Lire dans un `$derived` : `encoder.getDisplayName` lit les réglages réactifs.
 
 import { encoder } from "#lib/stores/encoder.svelte";
+import { inspector } from "#lib/stores/app/inspector.store.svelte";
 import type { CleanedName } from "#lib/stores/types";
 
 /** Exemple neutre quand aucun fichier n'est sélectionné. */
@@ -21,9 +22,9 @@ export const NEUTRAL_CLEANED: CleanedName = {
   hdr: "",
 };
 
-/** Fichier sélectionné (inspecteur) et analysé, sinon `null`. */
-function selectedFile() {
-  const path = encoder.selectedDetailPath;
+/** Fichier sélectionné (fiche, sinon fichier ciblé par l'inspecteur dans la file) et analysé, sinon `null`. */
+export function selectedFile() {
+  const path = encoder.selectedDetailPath ?? inspector.focusedPath ?? inspector.targets[0] ?? null;
   if (!path) return null;
   const f = encoder.files.find((x) => x.path === path);
   return f?.cleaned ? f : null;

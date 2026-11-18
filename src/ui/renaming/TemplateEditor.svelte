@@ -1,10 +1,19 @@
+<!--
+  TemplateEditor — « Structure du nom » (Nommage). Deux modes : l'ordre des tags (TagOrderGroups), ou un modèle libre par
+  type de média. En modèle libre, l'aperçu EST l'éditeur : le nom de l'exemple s'affiche en blocs qui montrent leur vraie
+  valeur (« Severance », « S02E03 ») avec leur rôle dessous. Glisser (ou ← →) réordonne, « + » insère un bloc entre deux,
+  un clic ouvre les options du bloc (forme, retirer). Les blocs inutilisés sont proposés sous le nom ; le modèle texte
+  (variables, modificateurs, blocs optionnels) reste disponible, replié derrière « Modèle texte ».
+-->
 <script lang="ts">
-  import { Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, Select, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { tick, untrack } from "svelte";
-  import { GripVertical, X, RotateCcw, Plus } from "@lucide/svelte";
+  import { RotateCcw, Plus, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TagOrderGroups from "./TagOrderGroups.svelte";
+  import { selectedFile } from "#lib/renamingPreview";
+  import { fileMediaKind } from "#lib/fileTable/sortFilter";
   import {
     buildOutputNameFromTemplate,
     computeVideoCodecTag,
@@ -17,6 +26,7 @@
     DEFAULT_TAG_ORDER,
   } from "#lib/stores/naming";
   import type {
+    AppFile,
     CleanedName,
     MediaKind,
     NamingOptions,
@@ -71,25 +81,56 @@
     (tpl.match(/<[^>]*>?|[^\s<]+/g) ?? []).map((text) => ({ id: ++uid, text }));
   const serialize = (t: Tok[]) => t.map((x) => x.text).join(" ");
   const varsOf = (text: string) => [...text.matchAll(/\{(\w+)(?::[^{}]*)?\}/g)].map((m) => m[1]);
-  const isPureVar = (text: string) => /^\{\w+(?::[^{}]*)?\}$/.test(text);
-  /** Infobulle d'un bloc : libellé de sa variable (modificateur compris), sinon le texte. */
-  const tokTitle = (text: string) => {
+  /** `{var}` ou `{var:mod}` seul : seul cas où la forme se règle depuis le menu du bloc. */
+  const pureVar = (text: string) => {
     const m = /^\{(\w+)(?::([^{}]*))?\}$/.exec(text);
-    const label = m ? TEMPLATE_VARIABLES.find((v) => v.id === m[1])?.label : undefined;
-    const mod = m?.[2] ? TEMPLATE_MODIFIERS.find((x) => x.id === m[2])?.label : undefined;
-    return label ? (mod ? `${label} · ${mod}` : label) : text;
+    return m ? { id: m[1], mod: m[2] ?? null } : null;
   };
+  const varLabel = (id: string) => TEMPLATE_VARIABLES.find((v) => v.id === id)?.label ?? id;
+  /** Libellé court (sans les exemples entre parenthèses) : sous un bloc, sur les puces et dans les menus. */
+  const shortLabel = (label: string) => label.replace(/\s*\(.*\)\s*$/, "") || label;
+
+  /** Rôle affiché sous un bloc : libellé de sa variable, « Bloc optionnel », ou « Texte ». */
+  function roleOf(text: string): string {
+    if (text.startsWith("<")) return "Bloc optionnel";
+    const v = varsOf(text)[0];
+    return v ? shortLabel(varLabel(v)) : "Texte";
+  }
+
+  // ── Formes proposées dans le menu d'un bloc (= modificateurs du template) ──
+  const FORMS: { mod: string | null; label: string }[] = [
+    { mod: null, label: "Telle quelle" },
+    ...TEMPLATE_MODIFIERS.map((m) => ({ mod: m.id as string | null, label: m.label })),
+  ];
 
   // ── État ───────────────────────────────────────────────────────────────────
 
-  let activeKind   = $state<MediaKind>("series");
+  // Exemple tiré du fichier sélectionné dans la file quand il y en a un (son titre, sa saison / son épisode, sa source),
+  // pour le type de média de ce fichier ; les autres types gardent leur exemple neutre.
+  const kindOfFile = (f: AppFile): MediaKind => {
+    const k = fileMediaKind(f);
+    return k === "movie" || k === "animation_movie" ? "movie" : k === "anime" ? "anime" : "series";
+  };
+  const selFile = $derived(selectedFile());
+  const selKind = $derived<MediaKind | null>(selFile ? kindOfFile(selFile) : null);
+  function exampleFor(kind: MediaKind) {
+    return selFile?.cleaned && selKind === kind ? { ...MOCKS[kind], cleaned: selFile.cleaned } : MOCKS[kind];
+  }
+
+  let activeKind   = $state<MediaKind>(untrack(() => { const f = selectedFile(); return f ? kindOfFile(f) : "series"; }));
+  const fromFile = $derived(!!selFile?.cleaned && selKind === activeKind);
   let draft        = $state("");
   let tokens       = $state<Tok[]>([]);
   let dragIdx      = $state<number | null>(null);
   let newBlock     = $state("");
-  let addingBlock  = $state(false); // affiche le petit champ « texte libre » dans le pool
+  let addingBlock  = $state(false); // affiche le petit champ « texte libre »
+  let addingAt     = $state<number | null>(null); // position d'insertion du texte libre (fin si null)
+  let rawOpen      = $state(false); // « Modèle texte » déplié
   let seqEl: HTMLDivElement | undefined = $state();
   let newBlockEl: HTMLInputElement | undefined = $state();
+
+  /** Menu ouvert : options d'un bloc, ou insertion à une position. */
+  let menu = $state<{ kind: "block" | "insert"; i: number; x: number; y: number } | null>(null);
 
   let stored       = $derived(encoder.namingTemplates[activeKind]);
   let unknownVars  = $derived(findUnknownVariables(draft));
@@ -121,7 +162,7 @@
     if (save) commit(activeKind, draft);
   }
 
-  // ── Saisie texte (mode avancé) ─────────────────────────────────────────────
+  // ── Saisie texte (modèle texte) ────────────────────────────────────────────
 
   function onRawInput(e: Event) {
     draft  = (e.currentTarget as HTMLInputElement).value;
@@ -145,7 +186,7 @@
     encoder.resetNamingTemplate(activeKind);
   }
 
-  // ── Toggle : désactiver / activer un bloc ──────────────────────────────────
+  // ── Retirer / insérer / mettre en forme ────────────────────────────────────
 
   function removeToken(i: number) {
     setTokens(tokens.filter((_, j) => j !== i), true);
@@ -160,8 +201,20 @@
     const mine = DEFAULT_TAG_ORDER.indexOf(id as TagId);
     let at = mine < 0 ? -1 : tokens.findIndex((t) => rankOf(t) > mine);
     if (at < 0) at = tokens.length;
+    insertAt(at, [{ id: ++uid, text: `{${id}}` }]);
+  }
+
+  function insertAt(at: number, added: Tok[]) {
     const next = [...tokens];
-    next.splice(at, 0, { id: ++uid, text: `{${id}}` });
+    next.splice(Math.max(0, Math.min(at, next.length)), 0, ...added);
+    setTokens(next, true);
+  }
+
+  function setForm(i: number, mod: string | null) {
+    const v = pureVar(tokens[i]?.text ?? "");
+    if (!v) return;
+    const next = [...tokens];
+    next[i] = { ...next[i], text: mod ? `{${v.id}:${mod}}` : `{${v.id}}` };
     setTokens(next, true);
   }
 
@@ -170,18 +223,28 @@
     if (added.length === 0) return;
     newBlock = "";
     addingBlock = false;
-    setTokens([...tokens, ...added], true);
+    insertAt(addingAt ?? tokens.length, added);
+    addingAt = null;
   }
 
-  async function openAddBlock() {
+  async function openAddBlock(at: number | null = null) {
+    menu = null;
+    addingAt = at;
     addingBlock = true;
     await tick();
     newBlockEl?.focus();
   }
 
+  function openMenu(kind: "block" | "insert", i: number, e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menu = { kind, i, x: r.left, y: r.bottom + 4 };
+  }
+
   // ── Réordonner : glisser-déposer (événements pointeur) ─────────────────────
   // Événements pointeur plutôt que le DnD HTML5 : ce dernier est intercepté par
-  // Tauri quand le drop de fichiers est activé (Windows).
+  // Tauri quand le drop de fichiers est activé (Windows). Un glisser n'ouvre pas le menu du bloc.
+
+  let suppressClick = false;
 
   function startDrag(e: PointerEvent, from: number) {
     if (e.button !== 0) return;
@@ -214,12 +277,20 @@
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       dragIdx = null;
-      if (moved) commit(activeKind, draft); // un seul rafraîchissement, au relâchement
+      if (moved) {
+        suppressClick = true;
+        commit(activeKind, draft); // un seul rafraîchissement, au relâchement
+      }
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
+  }
+
+  function onBlockClick(e: MouseEvent, i: number) {
+    if (suppressClick) { suppressClick = false; return; }
+    openMenu("block", i, e);
   }
 
   async function moveBy(i: number, delta: -1 | 1) {
@@ -229,7 +300,7 @@
     [next[i], next[j]] = [next[j], next[i]];
     setTokens(next, true);
     await tick();
-    seqEl?.querySelector<HTMLElement>(`[data-tok="${j}"] .te-tok-body`)?.focus();
+    seqEl?.querySelector<HTMLElement>(`[data-tok="${j}"] .nb-blk`)?.focus();
   }
 
   function onTokKey(e: KeyboardEvent, i: number) {
@@ -238,7 +309,7 @@
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeToken(i); }
   }
 
-  // ── Aperçu (indépendant du toggle : montre toujours le rendu du template) ──
+  // ── Valeurs d'exemple (le moteur de nommage, appliqué à un bloc ou au modèle entier) ──
 
   let options = $derived({
     resolutionCase:  encoder.resolutionCase,
@@ -257,20 +328,14 @@
     videoCodec:      encoder.videoCodec,
   } satisfies NamingOptions);
 
-  let preview = $derived.by(() => {
-    const m = MOCKS[activeKind];
-    return buildOutputNameFromTemplate(
-      draft,
-      m.cleaned,
-      m.tag,
-      encoder.seasonEpisodeFormat,
-      m.audioTag,
-      encoder.team,
-      options,
-      undefined,
-      m.extras,
-    );
-  });
+  function render(tpl: string): string {
+    const m = exampleFor(activeKind);
+    return buildOutputNameFromTemplate(tpl, m.cleaned, m.tag, encoder.seasonEpisodeFormat, m.audioTag, encoder.team, options, undefined, m.extras);
+  }
+
+  let preview = $derived(render(draft));
+  /** Valeur de chaque bloc pour l'exemple ; `""` = vide pour cet exemple (le bloc disparaîtra du nom). */
+  let values = $derived(tokens.map((t) => (varsOf(t.text).length === 0 && !t.text.startsWith("<") ? t.text : render(t.text))));
 
   // ── Mode de composition : un seul affiché (tags par défaut, ou modèle libre) ─────────────────────────────
   const COMPOSE_MODES = [
@@ -280,153 +345,168 @@
 </script>
 
 {#snippet engineTemplate()}
-      <SettingGroup title="Modèle" description="Un modèle par type de média. Glissez les blocs pour les déplacer ; le point désactive un bloc.">
-        <SettingRow title="Type de média" description="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
-          <Select
-            size="sm"
-            class="w-48"
-            options={KINDS.map((k) => ({ value: k, label: MEDIA_KIND_LABELS[k] }))}
-            value={activeKind}
-            onchange={selectKind}
-            aria-label="Type de média"
-          />
-        </SettingRow>
+  <SettingGroup title="Modèle" description="Le nom de l'exemple, bloc par bloc : glissez pour réordonner, « + » insère entre deux blocs, un clic ouvre les options du bloc." padded>
+    <div class="nb">
+      <div class="nb-bar">
+        <Segmented
+          compact
+          options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
+          value={activeKind}
+          onchange={selectKind}
+          label="Type de média"
+        />
+        <span class="nb-gap"></span>
+        <span class="nb-hint" title="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
+          {fromFile ? "Fichier sélectionné" : "Exemple"} : {exampleFor(activeKind).cleaned.title}{exampleFor(activeKind).cleaned.season_episode ? ` ${exampleFor(activeKind).cleaned.season_episode}` : ""}
+        </span>
+        <Button variant="ghost" size="sm" onclick={resetKind} disabled={isDefault} title="Rétablir le modèle par défaut de ce type">
+          <RotateCcw class="ico-sm" /> Réinitialiser
+        </Button>
+      </div>
 
-        <SettingRow title="Aperçu" description="Ce modèle appliqué à un exemple du type choisi." stacked>
-          <div class="te-preview-name font-mono" class:te-preview-name--empty={!preview}>
-            {preview || "Nom vide"}<span class="te-ext">.mkv</span>
-          </div>
-        </SettingRow>
-
-        <SettingRow title="Blocs actifs" description="Glisser, ou ← → sur un bloc sélectionné." stacked>
-          <div
-            class="te-seq"
-            class:te-seq--dragging={dragIdx !== null}
-            role="list"
-            aria-label="Blocs actifs"
-            bind:this={seqEl}
-          >
-            {#each tokens as t, i (t.id)}
-              {@const pure = isPureVar(t.text)}
-              <div class="te-tok" class:te-tok--drag={dragIdx === i} role="listitem" data-tok={i}>
-                <button
-                  type="button"
-                  class="te-tok-body"
-                  title={pure ? tokTitle(t.text) : t.text}
-                  aria-label="{t.text} : glisser ou utiliser les flèches gauche et droite pour déplacer"
-                  onpointerdown={(e) => startDrag(e, i)}
-                  onkeydown={(e) => onTokKey(e, i)}
-                >
-                  <GripVertical class="ico-sm" />
-                  <span class="te-tok-text">{t.text}</span>
-                </button>
-                <button
-                  type="button"
-                  class="te-tok-toggle"
-                  aria-label={pure ? `Désactiver ${t.text}` : `Supprimer ${t.text}`}
-                  title={pure ? "Désactiver" : "Supprimer"}
-                  onclick={() => removeToken(i)}
-                >
-                  {#if pure}
-                    <span class="te-dot"></span>
-                  {:else}
-                    <X class="ico-sm" />
-                  {/if}
-                </button>
-              </div>
-            {/each}
-            {#if tokens.length === 0}
-              <p class="te-empty">Template vide : activez un tag ci-dessous.</p>
-            {/if}
-          </div>
-        </SettingRow>
-
-        <SettingRow title="Ajouter un bloc" description="Cliquez sur un tag, ou ajoutez un texte libre." stacked>
-          <div class="te-pool" role="group" aria-label="Blocs disponibles">
-            {#each inactiveVars as v (v.id)}
-              <button type="button" class="te-tok te-tok--off" title={v.label} onclick={() => activateVar(v.id)}>
-                <span class="te-dot te-dot--off"></span>
-                <span class="te-tok-text">{v.token}</span>
-              </button>
-            {/each}
-
-            {#if addingBlock}
-              <span class="te-add-inline">
-                <Field
-                  size="sm"
-                  mono
-                  class="w-28"
-                  placeholder="ex : - ou [team]"
-                  aria-label="Texte libre"
-                  spellcheck="false"
-                  autocomplete="off"
-                  bind:el={newBlockEl}
-                  bind:value={newBlock}
-                  onkeydown={(e) => {
-                    if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
-                    if (e.key === "Escape") { e.preventDefault(); addingBlock = false; newBlock = ""; }
-                  }}
-                  onblur={() => { if (!newBlock.trim()) addingBlock = false; }}
-                />
-                <Button size="sm" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce bloc">
-                  <Plus class="ico" />
-                </Button>
-              </span>
-            {:else}
-              <button type="button" class="te-tok te-tok--add" onclick={openAddBlock}>
-                <Plus class="ico-sm" />
-                <span class="te-tok-text">Texte libre</span>
-              </button>
-            {/if}
-          </div>
-        </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup title="Édition avancée">
-        <SettingRow
-          title="Éditer le template en texte brut"
-          description="Variables entre accolades, par exemple {'{title}'} ou {'({year})'}. Sert aussi aux modificateurs et aux blocs optionnels ci-dessous."
-          for="te-input"
-          stacked
-        >
-          <div class="te-row">
-            <Field
-              size="lg"
-              mono
-              class="flex-1 min-w-0"
-              id="te-input"
-              spellcheck="false"
-              autocomplete="off"
-              value={draft}
-              oninput={onRawInput}
-            />
-            <Button size="lg" onclick={resetKind} disabled={isDefault} title="Rétablir le template par défaut">
-              <RotateCcw class="ico" /> Réinitialiser
+      <!-- Le nom, en blocs illustrés. -->
+      <div
+        class="nb-seq"
+        class:nb-seq--dragging={dragIdx !== null}
+        role="list"
+        aria-label="Blocs du nom : {preview || 'nom vide'}"
+        bind:this={seqEl}
+      >
+        {#each tokens as t, i (t.id)}
+          {#if i > 0}
+            <Button variant="ghost" size="sm" class="nb-plus" aria-label="Insérer un bloc ici" title="Insérer un bloc ici"
+              aria-haspopup="menu" aria-expanded={menu?.kind === "insert" && menu.i === i}
+              onclick={(e) => openMenu("insert", i, e)}><Plus class="ico-sm" aria-hidden="true" /></Button>
+          {/if}
+          <div class="nb-tok" role="listitem" data-tok={i}>
+            <Button
+              variant="ghost"
+              class="nb-blk {dragIdx === i ? 'nb-blk--drag' : ''} {menu?.kind === 'block' && menu.i === i ? 'nb-blk--open' : ''} {values[i] ? '' : 'nb-blk--empty'}"
+              title="{varsOf(t.text)[0] ? varLabel(varsOf(t.text)[0]) : roleOf(t.text)} · {t.text}"
+              aria-label="{roleOf(t.text)} : {values[i] || 'vide pour cet exemple'}. Entrée pour les options, flèches gauche et droite pour déplacer, Suppr pour retirer."
+              aria-haspopup="menu"
+              onpointerdown={(e) => startDrag(e, i)}
+              onkeydown={(e) => onTokKey(e, i)}
+              onclick={(e) => onBlockClick(e, i)}
+            >
+              <span class="nb-val">{values[i] || "vide"}</span>
+              <span class="nb-role">{roleOf(t.text)}</span>
             </Button>
           </div>
-          {#snippet below()}
-            {#if unknownVars.length > 0}
-              <Note tone="warn">
-                Variable{unknownVars.length > 1 ? "s" : ""} ou modificateur{unknownVars.length > 1 ? "s" : ""} inconnu{unknownVars.length > 1 ? "s" : ""} :
-                {#each unknownVars as v, i}<code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}{/each}
-                : le texte sera conservé tel quel dans le nom.
-              </Note>
-            {/if}
-            <Note>
-              <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
-              Les caractères <code>{': " / \\ | ? *'}</code> sont retirés du texte. Une variable vide disparaît avec les
-              <code>()</code> / <code>[]</code> qui l'entourent.
-            </Note>
-            <Note>
-              Modificateurs : <code>{"{title:upper}"}</code> MAJUSCULES, <code>{"{title:lower}"}</code> minuscules,
-              <code>{"{title:title}"}</code> majuscule à chaque mot, <code>{"{edition:[]}"}</code> ou <code>{"{year:()}"}</code>
-              entoure la valeur seulement si elle existe.
-              Bloc optionnel : <code>{"<- {edition}>"}</code> disparaît entièrement quand ses variables sont vides.
-            </Note>
-          {/snippet}
-        </SettingRow>
-      </SettingGroup>
+        {/each}
+        {#if tokens.length === 0}
+          <p class="nb-empty">Nom vide : ajoutez un bloc ci-dessous.</p>
+        {:else}
+          <span class="nb-ext">.mkv</span>
+        {/if}
+      </div>
 
+      <!-- Blocs non utilisés, texte libre, modèle texte. -->
+      <div class="nb-pool" role="group" aria-label="Blocs non utilisés">
+        <span class="nb-pool-label">Non utilisés</span>
+        {#each inactiveVars as v (v.id)}
+          <Button variant="ghost" size="sm" class="nb-add" title="Ajouter « {v.label} » au nom" onclick={() => activateVar(v.id)}>
+            <Plus class="ico-sm" aria-hidden="true" />{shortLabel(v.label)}
+          </Button>
+        {/each}
+        {#if addingBlock}
+          <span class="nb-add-inline">
+            <Field
+              size="sm"
+              mono
+              class="w-28"
+              placeholder="ex : - ou [team]"
+              aria-label="Texte libre"
+              spellcheck="false"
+              autocomplete="off"
+              bind:el={newBlockEl}
+              bind:value={newBlock}
+              onkeydown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); addBlocks(); }
+                if (e.key === "Escape") { e.preventDefault(); addingBlock = false; addingAt = null; newBlock = ""; }
+              }}
+              onblur={() => { if (!newBlock.trim()) { addingBlock = false; addingAt = null; } }}
+            />
+            <Button size="sm" onclick={addBlocks} disabled={!newBlock.trim()} aria-label="Ajouter ce texte">
+              <Plus class="ico" />
+            </Button>
+          </span>
+        {:else}
+          <Button variant="ghost" size="sm" class="nb-add nb-add--free" onclick={() => openAddBlock(null)}>
+            <Plus class="ico-sm" aria-hidden="true" />Texte libre
+          </Button>
+        {/if}
+        <span class="nb-gap"></span>
+        <Button variant="ghost" size="sm" class="nb-raw-toggle" aria-expanded={rawOpen} onclick={() => (rawOpen = !rawOpen)}>
+          {#if rawOpen}<ChevronDown class="ico-sm" aria-hidden="true" />{:else}<ChevronRight class="ico-sm" aria-hidden="true" />{/if}
+          Modèle texte
+        </Button>
+      </div>
+
+      {#if unknownVars.length > 0}
+        <Note tone="warn">
+          Variable{unknownVars.length > 1 ? "s" : ""} ou modificateur{unknownVars.length > 1 ? "s" : ""} inconnu{unknownVars.length > 1 ? "s" : ""} :
+          {#each unknownVars as v, i}<code>{`{${v}}`}</code>{i < unknownVars.length - 1 ? ", " : ""}{/each}
+          : le texte sera conservé tel quel dans le nom.
+        </Note>
+      {/if}
+
+      {#if rawOpen}
+        <div class="nb-raw">
+          <label class="nb-raw-label" for="te-input">Modèle en texte (variables entre accolades, par exemple {"{title}"} ou {"({year})"})</label>
+          <Field
+            size="md"
+            mono
+            class="w-full"
+            id="te-input"
+            spellcheck="false"
+            autocomplete="off"
+            value={draft}
+            oninput={onRawInput}
+          />
+          <Note>
+            <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
+            Les caractères <code>{': " / \\ | ? *'}</code> sont retirés du texte. Une variable vide disparaît avec les
+            <code>()</code> / <code>[]</code> qui l'entourent.
+          </Note>
+          <Note>
+            Modificateurs : <code>{"{title:upper}"}</code> MAJUSCULES, <code>{"{title:lower}"}</code> minuscules,
+            <code>{"{title:title}"}</code> majuscule à chaque mot, <code>{"{edition:[]}"}</code> ou <code>{"{year:()}"}</code>
+            entoure la valeur seulement si elle existe.
+            Bloc optionnel : <code>{"<- {edition}>"}</code> disparaît entièrement quand ses variables sont vides.
+          </Note>
+        </div>
+      {/if}
+    </div>
+  </SettingGroup>
+
+  {#if menu?.kind === "block" && tokens[menu.i]}
+    {@const i = menu.i}
+    {@const pv = pureVar(tokens[i].text)}
+    <Menu x={menu.x} y={menu.y} anchor="element" label="Options du bloc {roleOf(tokens[i].text)}" onclose={() => (menu = null)}>
+      {#if pv}
+        {#each FORMS as f (f.label)}
+          <MenuItem checked={pv.mod === f.mod} onclick={() => { setForm(i, f.mod); menu = null; }}>{f.label}</MenuItem>
+        {/each}
+        <MenuSeparator />
+      {/if}
+      <MenuItem disabled={i === 0} hint="←" onclick={() => { menu = null; void moveBy(i, -1); }}>Déplacer à gauche</MenuItem>
+      <MenuItem disabled={i === tokens.length - 1} hint="→" onclick={() => { menu = null; void moveBy(i, 1); }}>Déplacer à droite</MenuItem>
+      <MenuSeparator />
+      <MenuItem danger hint="Suppr" onclick={() => { menu = null; removeToken(i); }}>Retirer du nom</MenuItem>
+    </Menu>
+  {/if}
+
+  {#if menu?.kind === "insert"}
+    {@const at = menu.i}
+    <Menu x={menu.x} y={menu.y} anchor="element" label="Insérer un bloc" onclose={() => (menu = null)}>
+      {#each inactiveVars as v (v.id)}
+        <MenuItem onclick={() => { menu = null; insertAt(at, [{ id: ++uid, text: `{${v.id}}` }]); }} title={v.label}>{shortLabel(v.label)}</MenuItem>
+      {/each}
+      {#if inactiveVars.length > 0}<MenuSeparator />{/if}
+      <MenuItem onclick={() => void openAddBlock(at)}>Texte libre…</MenuItem>
+    </Menu>
+  {/if}
 {/snippet}
 
 <!-- Page à navigation : le mode de composition, puis UNIQUEMENT les réglages du mode actif (plus deux moteurs côte à côte). -->
@@ -456,82 +536,53 @@
 </SettingPage>
 
 <style>
-  .te-preview-name {
-    width: 100%;
-    padding: var(--sp-4) var(--sp-5);
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    line-height: 1.5;
-    word-break: break-all;
-    background: var(--color-field);
-    border: 1px solid var(--color-border2);
-    border-radius: var(--r-ctl);
+  .nb { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); }
+  .nb-gap { flex: 1 1 0; }
+  .nb-hint { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+
+  /* Le nom en blocs : chaque bloc montre sa valeur (police mono, comme un nom de fichier) et son rôle dessous. */
+  .nb-seq {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+    min-height: var(--ctl-h-lg); padding: var(--sp-4);
+    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
   }
-  .te-preview-name--empty { color: var(--color-subtext2); font-weight: 400; font-style: italic; }
-  .te-ext { color: var(--color-subtext2); font-weight: 400; }
-
-  /* Blocs */
-  .te-seq,
-  .te-pool { display: flex; flex-wrap: wrap; gap: var(--sp-3); width: 100%; }
-  .te-seq {
-    min-height: 36px;
-    padding: var(--sp-4);
-    border: 1px dashed var(--color-border2);
-    border-radius: var(--r-ctl);
+  .nb-seq--dragging { cursor: grabbing; user-select: none; }
+  .nb-tok { display: inline-flex; }
+  .nb-seq :global(.btn.nb-blk) {
+    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+    height: auto; min-height: 0; padding: var(--sp-2) var(--sp-4);
+    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background-color: var(--color-layer-1);
+    font-weight: 400; text-align: left; touch-action: none; user-select: none;
   }
-  .te-seq--dragging { cursor: grabbing; user-select: none; }
+  .nb-seq :global(.btn.nb-blk:hover) { border-color: var(--color-subtext2); }
+  .nb-seq :global(.btn.nb-blk--open) { border-color: var(--color-accent); box-shadow: var(--sh-focus-ring); }
+  .nb-seq :global(.btn.nb-blk--drag) { opacity: 0.55; border-color: var(--color-subtext); }
+  .nb-val { font-family: var(--font-mono), monospace; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-role { font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
+  /* Vide pour cet exemple (ex. l'année d'une série) : le bloc reste, en pointillés, il disparaîtra du nom. */
+  .nb-seq :global(.btn.nb-blk--empty) { border-style: dashed; background-color: transparent; }
+  :global(.btn.nb-blk--empty) .nb-val { font-weight: 400; font-style: italic; color: var(--color-subtext2); }
+  /* « + » entre deux blocs : discret, il s'affirme au survol ou au focus. */
+  .nb-seq :global(.btn.nb-plus) { min-width: 0; width: var(--sp-6); padding: 0; color: var(--color-subtext2); opacity: 0.6; }
+  .nb-seq :global(.btn.nb-plus:hover), .nb-seq :global(.btn.nb-plus:focus-visible) { opacity: 1; color: var(--color-text); }
+  .nb-ext { margin-left: var(--sp-2); font-family: var(--font-mono), monospace; font-size: var(--fs-sm); color: var(--color-subtext2); }
+  .nb-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
-  .te-tok {
-    display: inline-flex;
-    align-items: stretch;
-    border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border2);
-    background: var(--color-field);
-    font-family: var(--font-mono), monospace;
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease), border-color calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  /* Blocs non utilisés : puces « + Libellé ». */
+  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+  .nb-pool-label { margin-right: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .nb-pool :global(.btn.nb-add) {
+    gap: var(--sp-1); min-height: var(--ctl-h-sm); padding: 0 var(--sp-4);
+    border: 1px solid var(--color-border2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext);
   }
-  .te-tok:hover { border-color: var(--color-subtext2); }
-  .te-tok--drag { opacity: 0.55; border-color: var(--color-subtext); }
-  .te-tok-body,
-  .te-tok-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-3);
-    background: transparent;
-    border: none;
-    color: inherit;
-    font-family: inherit;
-    font-size: var(--fs-xs);
-  }
-  .te-tok-body {
-    padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
-    color: var(--color-text);
-  }
-  .te-tok-toggle { padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2); color: var(--color-subtext); }
-  .te-tok-toggle:hover { color: var(--color-text); }
+  .nb-pool :global(.btn.nb-add:hover) { color: var(--color-text); }
+  .nb-pool :global(.btn.nb-add--free) { border-style: dashed; }
+  .nb-pool :global(.btn.nb-raw-toggle) { gap: var(--sp-1); font-weight: 400; color: var(--color-subtext); }
+  .nb-pool :global(.btn.nb-raw-toggle:hover) { color: var(--color-text); }
+  .nb-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
 
-  .te-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-text); flex-shrink: 0; }
-  .te-dot--off { background: var(--color-subtext2); }
-
-  /* Blocs inactifs */
-  .te-tok--off { gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-4); opacity: 0.6; }
-  .te-tok--off .te-tok-text { text-decoration: line-through; }
-  .te-tok--off:hover { opacity: 1; }
-
-  /* « Texte libre » + champ inline */
-  .te-tok--add { gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-4); border-style: dashed; background: transparent; }
-  .te-tok--add:hover { color: var(--color-text); }
-  .te-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
-
-  .te-empty { margin: 0; align-self: center; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .te-row { display: flex; gap: var(--sp-4); width: 100%; }
-
-  @media (max-width: 640px) {
-    .te-row { flex-direction: column; }
-  }
+  /* Modèle texte (replié par défaut). */
+  .nb-raw { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
+  .nb-raw-label { font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

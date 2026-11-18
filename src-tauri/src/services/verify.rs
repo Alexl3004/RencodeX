@@ -163,6 +163,8 @@ pub fn expected_tracks(job: &EncodeJob) -> ExpectedTracks {
     // tout décocher volontairement donne une sortie sans audio.
     let has_manual = audio_streams.iter().any(|s| manual(s.index).is_some());
     let audio = if audio_kept == 0 && !has_manual { audio_all } else { audio_kept };
+    // Pistes audio externes (Studio › Ajouter) : toujours ajoutées après celles de la source.
+    let audio = audio + job.external_audios.len() as u32;
 
     let internal_subs = job
         .streams
@@ -524,11 +526,18 @@ pub fn plan_from_args(job: &EncodeJob, args: &[String]) -> OutputPlan {
                 plan.subs.push(planned(&ext.language));
             } else if let Some(s) = inputs.get(k).and_then(|path| {
                 // Sous-titre interne stylé : entrée = son fichier ASS (`styled_subs`), langue du flux source.
-                job.styled_subs.iter().find(|(_, p)| p == path)
+                job.styled_subs.iter().chain(job.cut_subs.iter()).find(|(_, p)| p == path)
                     .and_then(|(idx, _)| job.streams.iter().find(|s| s.index.to_string() == *idx))
             }) {
                 plan.subs.push(planned(&s.language));
             }
+        } else if let Some(ext) = m.strip_suffix(":a:0").and_then(|_| {
+            // Piste audio externe : entrée = son fichier (`external_audios`).
+            let k = m.split(':').next()?.parse::<usize>().ok()?;
+            let path = inputs.get(k)?;
+            job.external_audios.iter().find(|e| &e.path == *path)
+        }) {
+            plan.audio.push(PlannedTrack { delay_ms: ext.offset_ms, ..planned(&ext.language) });
         } else if let Some((k, idx)) = m.split_once(':').and_then(|(k, n)| {
             Some((k.parse::<usize>().ok()?, n.parse::<u32>().ok()?))
         }) {
@@ -605,7 +614,7 @@ pub fn plan_from_args(job: &EncodeJob, args: &[String]) -> OutputPlan {
 // ─── Critères vidéo ──────────────────────────────────────────────────────────
 
 fn is_copy(job: &EncodeJob) -> bool {
-    job.video_mode == "copy"
+    job.video_copied()
 }
 
 /// Encodage H.264 (`h264_nvenc`) demandé ? Sans objet en copie (aucun encodeur lancé : la valeur de

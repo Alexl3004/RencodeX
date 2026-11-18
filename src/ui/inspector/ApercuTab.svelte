@@ -15,9 +15,9 @@
   Reste à faire plus tard : aperçu visuel (vignette, avant / après) — voir ThumbnailModal.
 -->
 <script lang="ts">
-  import { ArrowRight, Check, CircleAlert, Copy, Info, TriangleAlert } from "@lucide/svelte";
+  import { ArrowRight, Check, CircleAlert, Copy, Info, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button, Segmented, Switch } from "#components/base";
-  import VerdictStrip from "./VerdictStrip.svelte";
+  import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import ColsGrid from "./ColsGrid.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -256,8 +256,7 @@
   {#if s.timeLabel}{@render row("Durée", s.timeLabel, "Durée d'encodage estimée")}{/if}
 {/snippet}
 
-{#snippet tmdbSection(head: boolean = true)}
-  {#if head}<div class="asec section-title">Titre &amp; ID TMDB</div>{/if}
+{#snippet tmdbSection()}
   <div class="arow" title={sourceHint}>
     <span class="alabel">Titre</span>
     <Segmented
@@ -281,7 +280,7 @@
       <span class="flex min-w-0 flex-col gap-1">
         <span class="break-all text-body select-text text-text">
           {#if singleSource.state === "used"}{singleSource.title}{:else}Nom du fichier{/if}
-          {#if singleSource.idLabel}<span class="font-mono text-subtext" title="Identifiant TMDB"> · {singleSource.idLabel}</span>{/if}
+          {#if singleSource.idLabel}<span class="font-mono text-subtext" title="Identifiant TMDB">{` · ${singleSource.idLabel}`}</span>{/if}
         </span>
         {#if singleSource.note}<span class="text-meta text-subtext">{singleSource.note}</span>{/if}
       </span>
@@ -304,22 +303,23 @@
   {/if}
 {/snippet}
 
+{#snippet nameActions(disabled: boolean)}
+  <Button size="sm" variant="ghost" {disabled} onclick={copyRows} title="Copier « source → sortie »">
+    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+  </Button>
+  <Button size="sm" variant="ghost" {disabled} onclick={() => void windows.open({ id: "renaming-template" })} title="Paramètres de nommage">
+    <SlidersHorizontal class="ico" /> Nommage
+  </Button>
+{/snippet}
+
 {#if single}
   {@const issue = issues.get(single.path)}
   {@const titleVerdict = singleSource?.state === "used" ? (sourceOptions.find((o) => o.id === encoder.titleSource)?.label ?? "TMDB") : "Fichier"}
   <div class="flex flex-col">
-    <!-- 1. Verdict -->
-    <VerdictStrip items={[
-      { label: "Titre", value: titleVerdict, title: sourceHint },
-      { label: "ID dans le nom", value: encoder.tmdbIdInName ? "Activé" : "Désactivé", tone: encoder.tmdbIdInName ? "default" : "muted" },
-      {
-        label: "Collision",
-        value: !issue ? "Aucune" : issue.outcome === "blocked" ? "Bloquée" : issue.outcome === "overwritten" ? "Écrasement" : "Numérotée",
-        tone: !issue ? "muted" : issue.outcome === "blocked" ? "danger" : issue.outcome === "overwritten" ? "warn" : "default",
-      },
-    ]} />
-
-    <!-- 2. Contenu : source → sortie, dossier, puis taille -->
+    <!-- 1. Source → sortie, dossier ; titre retenu et ID TMDB résumés à droite du titre de la section -->
+    {#snippet monoActions()}{@render nameActions(false)}{/snippet}
+    <ConfigSection title="Nom de sortie" flush actions={monoActions}
+      aside={`Titre : ${titleVerdict}${encoder.tmdbIdInName ? " · ID TMDB" : ""}`}>
     {@render row("Source", single.filename)}
     <div class="arow">
       <span class="alabel">Sortie</span>
@@ -336,12 +336,13 @@
       {/if}
     </div>
     {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
+    </ConfigSection>
     {#if size}
-      <div class="asec section-title">{single.status === "done" ? "Taille obtenue" : "Taille estimée"}</div>
-      <ColsGrid from="md">{@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}</ColsGrid>
+      <ConfigSection title={single.status === "done" ? "Taille obtenue" : "Taille estimée"} flush>
+        <ColsGrid from="md">{@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}</ColsGrid>
+      </ConfigSection>
     {:else if single.status !== "ready"}
-      <div class="asec section-title">Taille</div>
-      {@render row("Source", formatSize(single.size_mb))}
+      <ConfigSection title="Taille" flush>{@render row("Source", formatSize(single.size_mb))}</ConfigSection>
     {/if}
 
     <!-- 3. États : collision + alertes, seulement s'il y en a -->
@@ -352,25 +353,15 @@
       </div>
     {/if}
 
-    <!-- 4. Actions -->
-    <div class="nact">
-      <Button size="sm" variant="secondary" onclick={copyRows} title="Copier « source → sortie »">
-        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier source → sortie{/if}
-      </Button>
-      <Button size="sm" variant="ghost" onclick={() => void windows.open({ id: "renaming-template" })}>
-        Paramètres de nommage
-      </Button>
-    </div>
-
-    <!-- 5. Réglages du titre, repliés -->
+    <!-- 3. Réglages du titre, repliés -->
     <DetailsFold title="Titre &amp; ID TMDB (réglages)">
-      {@render tmdbSection(false)}
+      {@render tmdbSection()}
     </DetailsFold>
   </div>
 {:else if multi}
   <div class="flex flex-col">
     <!-- Résumé du lot -->
-    <div class="asec section-title">Lot</div>
+    <ConfigSection title="Lot" flush>
     <ColsGrid from="md">
     {@render row(
       "Fichiers",
@@ -396,25 +387,27 @@
     {/if}
     {@render row("Renommés", `${batch.renamedCount} sur ${batch.count}`)}
     </ColsGrid>
+    </ConfigSection>
 
-    {@render tmdbSection()}
+    <ConfigSection title="Titre &amp; ID TMDB" flush>{@render tmdbSection()}</ConfigSection>
 
     <!-- Alertes du lot -->
     {#if multiAlerts.length > 0}
-      <div class="asec section-title">Alertes</div>
-      <div class="alerts">
-        {#each multiAlerts as a (a.id)}{@render alertLine(a)}{/each}
-      </div>
+      <ConfigSection title="Alertes" aside={String(multiAlerts.length)} flush>
+        <div class="alerts">
+          {#each multiAlerts as a (a.id)}{@render alertLine(a)}{/each}
+        </div>
+      </ConfigSection>
     {/if}
 
     <!-- Tableau des renommages -->
-    <div class="asec asec--bar section-title">
-      <span>Renommages</span>
-      <Button size="sm" variant="secondary" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
+    {#snippet lotActions()}
+      <Button size="sm" variant="ghost" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
         {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
       </Button>
-    </div>
-    <div class="flex flex-col gap-1 p-2">
+    {/snippet}
+    <ConfigSection title="Renommages" aside={`${batch.renamedCount} sur ${batch.count}`} actions={lotActions} flush>
+    <div class="flex flex-col gap-1 px-2">
       {#each rows as r (r.path)}
         <Button
           variant="ghost" size="sm"
@@ -440,28 +433,24 @@
         </Button>
       {/each}
     </div>
+    </ConfigSection>
   </div>
 {:else if ghost}
   <!-- Même structure que le mono : verdict · source → sortie · taille · actions · réglages repliés. Rien d'actif. -->
   <div class="flex flex-col">
-    <VerdictStrip items={[
-      { label: "Titre", value: "—", tone: "muted" },
-      { label: "ID dans le nom", value: "—", tone: "muted" },
-      { label: "Collision", value: "—", tone: "muted" },
-    ]} />
-    {@render row("Source", "—")}
-    {@render row("Sortie", "—")}
-    {@render row("Dossier", "—")}
-    <div class="asec section-title">Taille estimée</div>
-    {@render row("Source", "—")}
-    {@render row("Sortie", "—")}
-    {@render row("Durée", "—")}
-    <div class="nact">
-      <Button size="sm" variant="secondary" disabled><Copy class="ico" /> Copier source → sortie</Button>
-      <Button size="sm" variant="ghost" disabled>Paramètres de nommage</Button>
-    </div>
+    {#snippet ghostActions()}{@render nameActions(true)}{/snippet}
+    <ConfigSection title="Nom de sortie" aside="—" actions={ghostActions} flush>
+      {@render row("Source", "—")}
+      {@render row("Sortie", "—")}
+      {@render row("Dossier", "—")}
+    </ConfigSection>
+    <ConfigSection title="Taille estimée" flush>
+      {@render row("Source", "—")}
+      {@render row("Sortie", "—")}
+      {@render row("Durée", "—")}
+    </ConfigSection>
     <DetailsFold title="Titre &amp; ID TMDB (réglages)">
-      {@render tmdbSection(false)}
+      {@render tmdbSection()}
     </DetailsFold>
   </div>
 {/if}
@@ -475,13 +464,8 @@
     padding: var(--sp-3) var(--sp-5);
     border-bottom: 1px solid var(--row-line);
   }
-  .alabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .asec {
-    padding: var(--sp-4) var(--sp-5) var(--sp-2);
-    border-bottom: 1px solid var(--color-border);
-  }
-  .asec--bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); border-top: 1px solid var(--color-border); margin-top: var(--sp-3); }
-  .nact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+  .arow:last-child { border-bottom-color: transparent; }
+  .alabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
   .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }
   .aalert :global(svg) { margin-top: 3px; }

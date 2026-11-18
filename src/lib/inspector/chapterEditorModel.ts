@@ -1,4 +1,4 @@
-// chapterEditorModel.ts — logique pure de l'éditeur de chapitres « avec la vidéo » (fenêtre ChapterEditorModal).
+// chapterEditorModel.ts — logique pure de l'édition des chapitres « avec la vidéo » (Studio, onglet Chapitres : StudioChaptersView).
 // Aucun accès Svelte / Tauri / DOM : positions, pas d'image, repères de la frise. Les écritures de chapitres
 // restent celles de `chapterEdits.ts` (`addChapter`, `shiftChapterStart`…), aucune règle métier n'est dupliquée ici.
 //

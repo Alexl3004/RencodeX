@@ -5,13 +5,14 @@
 
 // Ordre d'affichage (et de Ctrl+Tab) : l'onglet de travail (Pistes) en premier, les onglets conditionnels (Détection,
 // Vérification) ensuite, puis les onglets « Avancé » (Infos en tête), regroupés en fin de liste.
-export const INSPECTOR_TABS = ["pistes", "apercu", "detection", "soustitres", "verification", "infos", "chapitre", "commande", "configuration"] as const;
+export const INSPECTOR_TABS = ["pistes", "apercu", "detection", "soustitres", "verification", "infos", "analyse", "chapitre", "commande", "configuration"] as const;
 export type InspectorTab = (typeof INSPECTOR_TABS)[number];
 
 export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
 
 export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
   infos: "Infos",
+  analyse: "Analyse",
   detection: "Détection",
   soustitres: "Sous-titres",
   apercu: "Nom de sortie", // id historique « apercu » conservé (préférences, raccourcis) ; affiché « Nom de sortie » (« Nommage » = le menu)
@@ -26,7 +27,7 @@ export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
  * Regroupement d'affichage : Infos (fiche technique complète), Chapitre, Commande et Configuration vivent sous UN
  * onglet « Avancé ». Les ids d'onglet (store, raccourcis, préférences) ne changent pas : seul l'affichage regroupe.
  */
-export const ADVANCED_TABS = ["infos", "chapitre", "commande", "configuration"] as const satisfies readonly InspectorTab[];
+export const ADVANCED_TABS = ["infos", "analyse", "chapitre", "commande", "configuration"] as const satisfies readonly InspectorTab[];
 export const ADVANCED_GROUP_ID = "avance";
 export const ADVANCED_GROUP_LABEL = "Avancé";
 export type InspectorNavId = Exclude<InspectorTab, (typeof ADVANCED_TABS)[number]> | typeof ADVANCED_GROUP_ID;
@@ -111,7 +112,7 @@ export function visibleInspectorTabs(
   if (targetCount === 0) return INSPECTOR_TABS;
   return INSPECTOR_TABS.filter((t) => {
     if (t === "verification") return files.some((f) => f.status === "done");
-    if (t === "detection") return files.some((f) => f.status !== "pending" && f.status !== "analysing");
+    if (t === "detection" || t === "analyse") return files.some((f) => f.status !== "pending" && f.status !== "analysing");
     return true;
   });
 }

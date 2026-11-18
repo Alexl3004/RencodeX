@@ -3,7 +3,7 @@
 //
 // L'inspecteur n'a plus de barre d'onglets : ses onglets sont rangés dans 5 SECTIONS (une seule ouverte).
 //   Détection · Pistes (Pistes + Sous-titres) · Sortie (Nom de sortie) · Vérification · Avancé
-//   (Infos, Chapitre, Commande, Configuration).
+//   (Infos, Analyse, Chapitre, Commande, Configuration).
 // Les ids d'onglet (store, raccourcis, préférences, `focusTab`) ne changent pas : la section ouverte est celle qui
 // contient l'onglet actif. Seul l'affichage regroupe, comme le faisait déjà « Avancé ».
 // ─────────────────────────────────────────────────────────────────────────────
@@ -95,6 +95,6 @@ export function sectionSummary(section: InspectorSectionId, file: SummaryFile | 
       return file.status === "done" ? "Non vérifié" : "Après l'encodage";
     }
     case "avance":
-      return "Infos · Chapitres · Commande · Configuration";
+      return "Infos · Analyse · Chapitres · Commande · Configuration";
   }
 }

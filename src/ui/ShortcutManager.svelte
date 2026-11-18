@@ -17,6 +17,7 @@
   import { openPresetCreator } from "#lib/stores/app/presetsCreate";
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
   import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -246,6 +247,12 @@
     "file-expand":    () => fileAction("file-expand"),
     "file-chapter-add":    () => inspectorTabAction("chapitre"),
     "file-config":         () => inspectorTabAction("configuration"),
+    // Studio du premier fichier ciblé (même chemin que le menu du fichier et l'en-tête de l'inspecteur).
+    "open-studio": () => {
+      const path = inspector.targets[0];
+      const f = path ? encoder.files.find((x) => x.path === path) : undefined;
+      if (!f || studioUnavailableReason(f, encoder.encoding) !== null || !openStudio(f)) return false;
+    },
     "file-chapter-import": () => fileAction("file-chapter-import"),
     "file-chapter-export": () => fileAction("file-chapter-export"),
     "file-encode":      () => stateFileAction("file-encode"),

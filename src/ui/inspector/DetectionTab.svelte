@@ -7,6 +7,7 @@
   la fiche s'affiche (affiche, titre, année, résumé) et l'œuvre n'est rangée sur les fichiers modifiables qu'après
   « Confirmer » (« Annuler » abandonne ; rien n'est modifié avant). Sans recherche par titre ; fonctionne même détection
   automatique désactivée.
+  Aucune œuvre reconnue (mono) : « Chercher sur TMDB » ouvre la recherche themoviedb.org pré-remplie (titre extrait + année).
   Œuvre reconnue (mono) : la même fiche (affiche, titre, infos, résumé) s'affiche en lecture seule sous le bloc,
   chargée via l'ID TMDB (silencieux si indisponible ; aucune action).
   Multi : résumé des sources + Actualiser (N) / Détecter (N) + identification par ID pour toute la sélection.
@@ -20,19 +21,18 @@
 </script>
 
 <script lang="ts">
-  import { ExternalLink, RefreshCw, Undo2 } from "@lucide/svelte";
+  import { ExternalLink, RefreshCw, Search, Undo2 } from "@lucide/svelte";
   import { Button, EmptyState, Field, Segmented } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
   import ColsGrid from "./ColsGrid.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import TmdbWorkCard from "./TmdbWorkCard.svelte";
-  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import {
     DETECTION_DISABLED_KEPT_TEXT, DETECTION_DISABLED_TEXT, DETECTION_OVERRIDE_TEXT, DETECTION_UNREACHABLE_TEXT,
-    detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView,
+    detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView, tmdbSearchQuery, tmdbSearchUrl,
   } from "#lib/inspector/detectionView";
   import { confirmIdentification, detectNow, openTmdbPage, previewById, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
   import { TMDB_ID_INVALID_TEXT, TMDB_ID_PLACEHOLDER, parseTmdbIdInput } from "#lib/inspector/tmdbIdInput";
@@ -69,17 +69,10 @@
   let multiRefreshing = $derived(multiRefreshable.some((f) => encoder.isKindRefreshing(f.path)));
 
 
-  let verdictItems = $derived.by<VerdictItem[]>(() => {
-    if (!det) return [];
-    // Détection distante désactivée : valeurs en « muted » (couleur, pas d'opacité : contraste ≥ 4,5:1).
-    const tone = det.disabled ? ("muted" as const) : undefined;
-    const items: VerdictItem[] = [
-      { label: "Type", value: det.typeLabel, tone },
-      { label: "Source", value: det.sourceLabel, tone },
-    ];
-    if (det.confidenceLabel) items.push({ label: "Confiance", value: det.ambiguousNote ?? det.confidenceLabel, tone });
-    return items;
-  });
+  // Verdict (type · source · confiance) : résumé discret à droite du titre de la section.
+  let verdict = $derived(det
+    ? [det.typeLabel, det.sourceLabel, det.confidenceLabel ? (det.ambiguousNote ?? det.confidenceLabel) : null].filter(Boolean).join(" · ")
+    : "");
 
   // Œuvre reconnue (mono) : fiche en lecture seule. Échec ou clé absente → pas de carte, sans bruit.
   let workPreview = $state<TmdbPreview | null>(null);
@@ -221,11 +214,8 @@
     {@const sf = singleFile}
     {@const work = det.work}
     <ColsGrid from="lg">
-    <ConfigSection title="Détection" flush>
+    <ConfigSection title="Œuvre" aside={verdict} flush>
       <div class="det">
-        <!-- 1. Verdict : trois valeurs sur une ligne -->
-        <VerdictStrip items={verdictItems} />
-
         <!-- 2. Œuvre reconnue : fiche complète, sinon une seule ligne -->
         {#if work && workPreview}
           <TmdbWorkCard preview={workPreview} label="Fiche TMDB de l'œuvre reconnue">
@@ -293,6 +283,14 @@
             <RefreshCw class="ico" /> {singleRefreshing ? "Actualisation…" : refreshLabel(1)}
           </Button>
         {/if}
+        {#if !work}
+          <!-- Aucune œuvre reconnue : recherche TMDB pré-remplie dans le navigateur (titre extrait + année, sinon le nom). -->
+          {@const searchUrl = tmdbSearchUrl(sf, idSuggestedType)}
+          <Button size="sm" variant="secondary" title="Rechercher « {tmdbSearchQuery(sf)} » sur themoviedb.org"
+            onclick={() => void openTmdbPage(searchUrl)}>
+            <Search class="ico" /> Chercher sur TMDB
+          </Button>
+        {/if}
         {#if det.overridden}
           <Button
             size="sm"
@@ -332,7 +330,7 @@
 {:else if multi}
   {#if multiMix}
     <ColsGrid from="lg">
-    <ConfigSection title="Détection" flush>
+    <ConfigSection title="Œuvres" flush>
       <ConfigRow label="Sources" value={multiMix} />
       <div class="dact">
         {#if detectionSettings.active}
@@ -373,12 +371,7 @@
 {:else if ghost}
   <!-- Même structure que le mono : verdict · actions, puis « Identifier par ID TMDB » (tout désactivé). -->
   <ColsGrid from="lg">
-  <ConfigSection title="Détection" flush>
-    <VerdictStrip items={[
-      { label: "Type", value: "—", tone: "muted" },
-      { label: "Source", value: "—", tone: "muted" },
-      { label: "Confiance", value: "—", tone: "muted" },
-    ]} />
+  <ConfigSection title="Œuvre" aside="—" flush>
     <div class="dact">
       <Button size="sm" variant="secondary" disabled><RefreshCw class="ico" /> {refreshLabel(1)}</Button>
     </div>

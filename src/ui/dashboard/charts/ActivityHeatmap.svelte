@@ -18,9 +18,15 @@
   const bestDate = $derived(model.best ? new Date(`${model.best.date}T12:00:00`) : null);
 
   const fmtDate = (d: string) =>
-    new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  const tip = (c: Heatmap["cells"][number]) =>
-    `${fmtDate(c.date)}\n${c.savedMb > 0 ? `${formatSize(c.savedMb)} économisés · cliquer pour le détail` : "Aucune activité"}`;
+    new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const filesLabel = (n: number) => `${n} fichier${n > 1 ? "s" : ""}`;
+  /** Infobulle : la date, puis (jour actif seulement) le nombre de fichiers et le gain. */
+  const tip = (c: Heatmap["cells"][number]) => {
+    if (c.files === 0) return cap(fmtDate(c.date));
+    const saved = c.savedMb > 0 ? ` · ${formatSize(c.savedMb)} économisés` : "";
+    return `${cap(fmtDate(c.date))}\n${filesLabel(c.files)}${saved}`;
+  };
 </script>
 
 <div class="hm">
@@ -39,7 +45,7 @@
         style:grid-column={c.col + 2}
         style:grid-row={c.row + 2}
         title={tip(c)}
-        aria-label="{fmtDate(c.date)} : {c.savedMb > 0 ? `${formatSize(c.savedMb)} économisés` : 'aucune activité'}"
+        aria-label="{fmtDate(c.date)} : {c.files > 0 ? `${filesLabel(c.files)}${c.savedMb > 0 ? `, ${formatSize(c.savedMb)} économisés` : ''}` : 'aucune activité'}"
         aria-pressed={selected === c.date}
         onclick={(e) => onselect?.(selected === c.date ? null : c.date, selected === c.date ? null : e.currentTarget.getBoundingClientRect())}
       ></button>

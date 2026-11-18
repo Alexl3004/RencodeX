@@ -27,10 +27,12 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions, Timer, Undo2, ListChecks,
+    FileDown, FolderSearch, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
   } from "@lucide/svelte";
-  import { syncView } from "#lib/stores/app/syncView.svelte";
-  import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
+  import { formatSize } from "#lib/utils";
+  import { syncEntries } from "#lib/inspector/syncEntries";
+  import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
+  import type { StudioTab } from "#lib/sync/studioModel";
   import { langName } from "#lib/stores/naming";
 
   import "./fileContext/fileContextMenu.css";
@@ -56,20 +58,55 @@
     onverify: (file: AppFile) => void;
     /** « Appliquer ces corrections aux fichiers de même structure » : ouvre l'aperçu (SimilarApplyModal). */
     onsimilar: (file: AppFile, x: number, y: number) => void;
-    /** Un fichier .srt / .ass vient d'être choisi : ouvre la fenêtre de vérification (langue, titre, décalage). */
-    onaddsub: (file: AppFile, subPath: string) => void;
     /** « Mettre en premier » / « en dernier » : déplace le fichier dans la file. */
     onmovefirst: (file: AppFile) => void;
     onmovelast: (file: AppFile) => void;
     /** Indique si le déplacement est possible (non, si déjà à cette place, fichier non déplaçable ou tri actif). */
     canMoveFirst: (file: AppFile) => boolean;
     canMoveLast: (file: AppFile) => boolean;
+    /** Préréglage : liste proposée, id commun des fichiers (`""` = par défaut, `null` = mixte), libellé du global. */
+    presets: readonly { id: string; label: string }[];
+    currentPreset: (files: readonly AppFile[]) => string | null;
+    globalLabel: string;
+    /** Applique un préréglage (les fichiers non modifiables sont ignorés par FileTable). */
+    onpreset: (files: readonly AppFile[], id: string | null) => void;
+    /** Retire plusieurs fichiers (sélection), annulable avec Ctrl+Z. */
+    ondelete: (paths: string[]) => void;
   };
 
   let {
-    menu, onclose, oninfo, onrename, onffmpeg, onerror, onverify, onsimilar, onaddsub,
-    onmovefirst, onmovelast, canMoveFirst, canMoveLast,
+    menu, onclose, oninfo, onrename, onffmpeg, onerror, onverify, onsimilar,
+    onmovefirst, onmovelast, canMoveFirst, canMoveLast, presets, currentPreset, globalLabel, onpreset, ondelete,
   }: Props = $props();
+
+  // ── Sélection multiple : le fichier cliqué fait partie d'une sélection de 2 fichiers ou plus (prêts ou non) ──
+  // Le menu porte alors sur la sélection : en-tête « N fichiers sélectionnés », actions de lot, et les actions
+  // qui n'ont de sens que pour un fichier (renommer, ajouter un sous-titre, synchroniser, déplacer) sont masquées.
+  const selection = $derived.by<AppFile[]>(() => {
+    if (!menu) return [];
+    const paths = new Set([...encoder.selectedForEncoding, ...encoder.selectedForState]);
+    return paths.size > 1 && paths.has(menu.file.path) ? encoder.files.filter((f) => paths.has(f.path)) : [];
+  });
+  const multi = $derived(selection.length > 1);
+  /** Fichiers visés par Préréglage, Copier et Supprimer. */
+  const scope = $derived(multi ? selection : menu ? [menu.file] : []);
+  const scopeSizeMb = $derived(scope.reduce((n, f) => n + (f.size_mb || 0), 0));
+  const presetEditable = $derived(scope.filter((f) => encoder.canSetFilePreset(f)).length);
+  const presetCurrent = $derived(menu ? currentPreset(scope) : null);
+  const presetReason = $derived(
+    encoder.encoding ? "Indisponible pendant un encodage" : presetEditable === 0 ? "Non modifiable : en file, en cours ou terminé" : undefined,
+  );
+  async function copyPaths() {
+    const text = scope.map((f) => f.path).join("\n");
+    onclose();
+    try {
+      await navigator.clipboard.writeText(text);
+      notice.show(scope.length > 1 ? `${scope.length} chemins copiés` : "Chemin copié");
+    } catch {
+      appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
+    }
+  }
 
   // ── Actions propres à l'état du fichier ───────────────────────────────────
   // La liste vient de `fileStateActions` (pure, testée) ; ici : icônes et exécution.
@@ -267,22 +304,21 @@
     return undefined;
   });
 
-  // ── Synchroniser une piste (sous-menu) : ouvre le calage en place dans la zone centrale ──
+  // ── Ouvrir le Studio (sous-menu) : caler l'audio, caler les sous-titres, ajouter un sous-titre — en place ──
   let sub = $state<string | null>(null);
   // Nouveau menu (autre fichier, autre clic) : sous-menu refermé.
   $effect(() => { void menu; sub = null; });
   const syncList = $derived(menu ? syncEntries(menu.file, encoder.trackEdits[menu.file.path], langName) : []);
-  const syncReason = $derived(menu ? syncUnavailableReason(menu.file, syncList) : null);
-  function openSync(e: (typeof syncList)[number]) {
-    onclose();
-    syncView.open(e.request);
-  }
-
-  let addSubReason = $derived.by<string | undefined>(() => {
-    if (encoder.encoding) return "Indisponible pendant un encodage";
+  const studioReason = $derived.by<string | null>(() => {
+    if (!menu) return null;
     if (isBatchMode) return "Un seul fichier à la fois";
-    return undefined;
+    return studioUnavailableReason(menu.file, encoder.encoding);
   });
+  function openStudioOn(tab: StudioTab) {
+    const f = menu?.file;
+    onclose();
+    if (f) openStudio(f, tab);
+  }
   let deleteReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
     if (encoder.extractingSubs) return "Indisponible pendant une extraction";
@@ -295,18 +331,6 @@
     if (paths.length > 0) void (forcedDetect ? detectNow(paths) : refreshMetadata(paths));
   }
 
-  // ── Sous-titres (handlers repris tels quels de l'ancien sous-menu « Plus d'actions ») ──
-
-  async function addSub(file: AppFile) {
-    onclose();
-    const dialog = await import("@tauri-apps/plugin-dialog");
-    const selected = await dialog.open({
-      filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }],
-      multiple: false,
-    });
-    // L'ajout lui-même se fait dans la fenêtre de vérification (langue, titre, décalage).
-    if (selected && typeof selected === "string") onaddsub(file, selected);
-  }
 
   /**
    * Fichiers visés par l'extraction : la sélection multiple (mode extraction, sinon
@@ -347,18 +371,24 @@
     x={menu.x}
     y={menu.y}
     {onclose}
-    class="ctx-menu"
+    class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
     {sub}
-    flyLabel="Synchroniser une piste"
+    flyLabel={sub === "preset" ? "Préréglage" : "Ouvrir le Studio"}
   >
-    <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ». -->
+    <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
+         Sélection multiple : « N fichiers sélectionnés », puis le poids total. -->
+    {#if multi}
+      <div class="ctx-filename"><span class="truncate">{selection.length} fichiers sélectionnés</span></div>
+      <div class="ctx-detect-info">{formatSize(scopeSizeMb)}</div>
+    {:else}
     <div class="ctx-filename">
       <span class="truncate" title={menu.file.filename}>{menu.file.filename}</span>
       {#if modifiedReasons.length > 0}
         <span class="ctx-badge" title={modifiedReasons.join("\n")}>modifié</span>
       {/if}
     </div>
-    {#if mediaInfo}
+    {/if}
+    {#if mediaInfo && !multi}
       <div class="ctx-detect-info" title={mediaInfo.tip}>
         {[fileSE, mediaInfo.label, mediaInfo.summary].filter(Boolean).join(" · ")}
       </div>
@@ -389,11 +419,20 @@
       <MenuSeparator />
     {/if}
 
-    <!-- Bloc 2 : renommer, sous-titres -->
-    <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
-      <Pencil class="ico-sm shrink-0" />
-      Renommer
-      <ShortcutKbd id="file-rename" />
+    <!-- Bloc 2 : renommer (un fichier), préréglage, sous-titres -->
+    {#if !multi}
+      <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
+        <Pencil class="ico-sm shrink-0" />
+        Renommer
+        <ShortcutKbd id="file-rename" />
+      </MenuItem>
+    {/if}
+
+    <MenuItem sub="preset" expanded={sub === "preset"} disabled={!!presetReason} note={presetReason}
+      value={presetCurrent === null ? "Mixte" : presetCurrent === "" ? "Par défaut" : (presets.find((p) => p.id === presetCurrent)?.label ?? undefined)}
+      onclick={() => (sub = "preset")}>
+      <SlidersHorizontal class="ico-sm shrink-0" />
+      {multi && presetEditable < scope.length ? `Préréglage (${presetEditable})` : "Préréglage"}
     </MenuItem>
 
     {#if releasable.length > 0 && !encoder.encoding}
@@ -416,25 +455,13 @@
         {encoder.extractingSubs
           ? "Extraction en cours…"
           : extractTargets.length > 1
-            ? `Extraire les sous-titres (${extractTargets.length} fichiers)…`
+            ? `Extraire les sous-titres (${extractTargets.length})…`
             : `Extraire les sous-titres (${encoder.subExtractFormat.toUpperCase()})…`}
         <ShortcutKbd id="extract-subs" />
       </MenuItem>
     {/if}
 
-    <MenuItem
-      disabled={!!addSubReason}
-      note={addSubReason}
-      title={addSubReason ?? "Ajouter un sous-titre externe (.srt / .ass) à ce fichier"}
-      onclick={() => addSub(menu!.file)}
-    >
-      <FilePlus2 class="ico-sm shrink-0" />
-      Ajouter un sous-titre…
-      {#if menu.file.external_subs?.length > 0}
-        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
-      {/if}
-    </MenuItem>
-
+    {#if !multi}
     <MenuItem
       disabled={!!subSearchReason || subSearchTargets.length === 0}
       note={subSearchReason ?? undefined}
@@ -446,16 +473,20 @@
     </MenuItem>
 
     <MenuItem
-      sub="sync"
-      expanded={sub === "sync"}
-      disabled={!!syncReason}
-      note={syncReason ?? undefined}
-      title={syncReason ?? "Caler une piste audio ou un sous-titre sur la vidéo"}
-      onclick={() => (sub = "sync")}
+      sub="studio"
+      expanded={sub === "studio"}
+      disabled={!!studioReason}
+      note={studioReason ?? undefined}
+      title={studioReason ?? "Caler l'audio et les sous-titres, ajouter un sous-titre : tout au même endroit"}
+      onclick={() => (sub = "studio")}
     >
-      <Timer class="ico-sm shrink-0" />
-      Synchroniser
+      <Clapperboard class="ico-sm shrink-0" />
+      Ouvrir le Studio
+      {#if menu.file.external_subs?.length > 0}
+        <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
+      {/if}
     </MenuItem>
+    {/if}
 
     {#if mediaInfo}
       <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason}
@@ -469,7 +500,7 @@
     <MenuSeparator />
 
     <!-- Bloc 3 : ordre de la file (omis si le fichier ne peut pas bouger) -->
-    {#if canMoveFirst(menu.file) || canMoveLast(menu.file)}
+    {#if !multi && (canMoveFirst(menu.file) || canMoveLast(menu.file))}
       {#if canMoveFirst(menu.file)}
         <MenuItem title="Mettre ce fichier en premier dans la file" onclick={() => { onmovefirst(menu!.file); onclose(); }}>
           <ArrowUpToLine class="ico-sm shrink-0" />
@@ -487,9 +518,9 @@
     {/if}
 
     <!-- Bloc 4 : chemin et Explorateur -->
-    <MenuItem onclick={() => { void copyOutputPath(menu!.file.path); onclose(); }}>
+    <MenuItem onclick={() => void copyPaths()}>
       <Copy class="ico-sm shrink-0" />
-      Copier le chemin
+      {multi ? `Copier les chemins (${scope.length})` : "Copier le chemin"}
     </MenuItem>
     <MenuItem onclick={() => revealSource(menu!.file.path)}>
       <FolderSearch class="ico-sm shrink-0" />
@@ -499,16 +530,36 @@
     <MenuSeparator />
 
     <!-- Bloc 5 : supprimer -->
-    <MenuItem danger disabled={!!deleteReason} note={deleteReason} onclick={() => { encoder.removeFile(menu!.file.path); onclose(); }}>
+    <MenuItem danger disabled={!!deleteReason} note={deleteReason}
+      onclick={() => { if (multi) ondelete(selection.map((f) => f.path)); else encoder.removeFile(menu!.file.path); onclose(); }}>
       <Trash2 class="ico-sm shrink-0" />
-      Supprimer
+      {multi ? `Supprimer (${selection.length})` : "Supprimer"}
       <ShortcutKbd id="delete-selected" />
     </MenuItem>
 
     {#snippet fly()}
-      {#each syncList as e (e.key)}
-        <MenuItem value={e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined} title={e.label} onclick={() => openSync(e)}>{e.label}</MenuItem>
-      {/each}
+      {#if sub === "preset"}
+        <MenuItem checked={presetCurrent === ""} onclick={() => { const f = scope; onclose(); onpreset(f, null); }}>Par défaut ({globalLabel})</MenuItem>
+        <MenuSeparator />
+        {#each presets as p (p.id)}
+          <MenuItem checked={presetCurrent === p.id} onclick={() => { const f = scope; onclose(); onpreset(f, p.id); }}>{p.label}</MenuItem>
+        {/each}
+      {:else}
+        {@const nAudio = syncList.filter((e) => e.kind === "audio").length}
+        {@const nSub = syncList.filter((e) => e.kind === "subtitle").length}
+        {@const nCuts = menu?.file.cuts?.length ?? 0}
+        {@const nChap = menu ? (menu.file.custom_chapters ?? menu.file.chapters ?? []).length : 0}
+        <MenuItem disabled={nAudio === 0} note={nAudio === 0 ? "Aucune piste audio" : undefined} value={nAudio > 1 ? `${nAudio} pistes` : undefined}
+          onclick={() => openStudioOn("audio")}><Volume2 class="ico-sm shrink-0" /> Caler l'audio</MenuItem>
+        <MenuItem disabled={nSub === 0} note={nSub === 0 ? "Aucun sous-titre" : undefined} value={nSub > 1 ? `${nSub} pistes` : undefined}
+          onclick={() => openStudioOn("subtitle")}><Captions class="ico-sm shrink-0" /> Caler les sous-titres</MenuItem>
+        <MenuItem value={nChap > 0 ? `${nChap} chapitre${nChap > 1 ? "s" : ""}` : undefined}
+          onclick={() => openStudioOn("chapters")}><ListVideo class="ico-sm shrink-0" /> Éditer les chapitres</MenuItem>
+        <MenuItem value={nCuts > 0 ? `${nCuts} passage${nCuts > 1 ? "s" : ""}` : undefined}
+          onclick={() => openStudioOn("cut")}><Scissors class="ico-sm shrink-0" /> Couper des passages</MenuItem>
+        <MenuSeparator />
+        <MenuItem onclick={() => openStudioOn("add")}><FilePlus2 class="ico-sm shrink-0" /> Ajouter un sous-titre ou un audio</MenuItem>
+      {/if}
     {/snippet}
   </Menu>
 {/if}

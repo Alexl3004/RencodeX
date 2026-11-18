@@ -13,9 +13,11 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Note, Segmented } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented } from "#components/base";
+  import "#components/menus/fileContext/fileContextMenu.css";
+  import type { TimelineTarget } from "#lib/sync/timelineModel";
   import Loader from "#components/Loader.svelte";
-  import { ChevronsLeft, ChevronsRight, Pause, Play, Repeat, StepBack, StepForward } from "@lucide/svelte";
+  import { ChevronsLeft, ChevronsRight, Crosshair, Pause, Play, Repeat, StepBack, StepForward } from "@lucide/svelte";
   import VolumeControl from "#components/player/VolumeControl.svelte";
   import { playerVolume } from "#lib/stores/app/playerVolume.svelte";
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
@@ -28,13 +30,17 @@
   import { loopAround } from "#lib/sync/audioMarkers";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
   import SyncTimeline from "./SyncTimeline.svelte";
+  import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
+  import { thumbAt } from "#lib/fileTable/gridModel";
 
   type Cue = { startMs: number; endMs: number };
   let {
     host, video, path, resumeMs = null, durationMs = 0, fps = 0,
     overlay = null, display = DISPLAY_DEFAULTS, startAtMs = null, audioDelayMs = null, badge = "",
     before = null, after = null, selected = null, onpick, markers = [], onretime,
-    loop = $bindable(null), controls,
+    loop = $bindable(null), controls, cuts = null,
+    contextItems, oncutedit, oncutcreate, oncutpick, selectedCut = null,
+    chapters = null, selectedChapter = null, onchapterpick, onchapteredit,
   }: {
     host: PlayerHost;
     video: VideoStore;
@@ -60,7 +66,28 @@
     loop?: { startMs: number; endMs: number } | null;
     /** Barre de calage (décalage, méthodes), entre la lecture et la frise : toujours visible sous la vidéo. */
     controls?: import("svelte").Snippet;
+    /** Passages retirés (Studio › Couper), montrés sur la frise. */
+    cuts?: readonly { startMs: number; endMs: number }[] | null;
+    /**
+     * Actions propres à la vue dans le menu de la frise (clic droit), avant les actions communes (aller ici, lire,
+     * boucle). `act(fn)` ferme le menu puis exécute `fn`.
+     */
+    contextItems?: import("svelte").Snippet<[TimelineTarget, (fn: () => void) => void]>;
+    oncutedit?: (index: number, startMs: number, endMs: number) => void;
+    oncutcreate?: (startMs: number, endMs: number) => void;
+    oncutpick?: (index: number) => void;
+    selectedCut?: number | null;
+    /** Chapitres montrés sur la frise (onglet Chapitres). */
+    chapters?: readonly { startMs: number; endMs: number; title: string }[] | null;
+    selectedChapter?: number | null;
+    onchapterpick?: (index: number) => void;
+    onchapteredit?: (index: number, startMs: number) => void;
   } = $props();
+
+  // Vignette du fichier (celle de la file, déjà en cache le plus souvent) affichée par la vidéo tant que sa première
+  // image n'est pas arrivée : le Studio montre le film tout de suite au lieu d'un cadre noir.
+  $effect(() => { if (durationMs > 0) thumbnails.request(path, thumbAt(durationMs / 1000)); });
+  const poster = $derived.by(() => { const t = thumbnails.get(path); return t?.status === "ok" ? t.src : undefined; });
 
   let el = $state<HTMLVideoElement | null>(null);
   let aud = $state<HTMLAudioElement | null>(null);
@@ -238,6 +265,23 @@
   function toggleLoop() {
     loop = loop ? null : loopAround(host.currentTimeMs, 5_000, totalMs);
   }
+
+  // ── Menu de la frise (clic droit, Maj+F10 / touche Menu) ──
+  let ctx = $state<{ x: number; y: number; target: TimelineTarget } | null>(null);
+  /** Exécute l'action PUIS ferme le menu : la cible (`{@const t}`) n'existe plus une fois `ctx` remis à `null`. */
+  function act(fn: () => void) {
+    try {
+      fn();
+    } finally {
+      ctx = null;
+    }
+  }
+  function playFrom(ms: number) {
+    seek(ms);
+    void el?.play().catch(() => void video.onMediaError());
+  }
+  const targetTitle = (t: TimelineTarget) =>
+    t.kind === "cue" ? `Réplique ${t.index + 1}` : t.kind === "cut" ? `Passage retiré ${t.index + 1}` : t.kind === "chapter" ? `Chapitre ${t.index + 1}` : t.kind === "marker" ? `Repère « ${t.label} »` : "Frise";
 </script>
 
 <div class="sp">
@@ -259,6 +303,7 @@
       bind:this={el}
       class="vid"
       src={video.src ?? undefined}
+      {poster}
       preload="metadata"
       playsinline
       onloadedmetadata={() => { mediaDurationMs = Math.round((el?.duration ?? 0) * 1000); vidW = el?.videoWidth ?? 0; vidH = el?.videoHeight ?? 0; applySeek(); }}
@@ -293,11 +338,11 @@
     <span class="chip chip--tc">{ts(host.currentTimeMs)}</span>
     {#if badge}<span class="chip chip--badge">{badge}</span>{/if}
     {#if video.mode === "stream" && video.buffering}
-      <span class="chip chip--proxy" role="status"><Loader size={10} stroke={2} color="var(--color-text)" speed={0.8} /> Chargement de l'aperçu…</span>
+      <span class="chip chip--proxy" role="status"><Loader size={10} stroke={2} color="var(--player-fg)" speed={0.8} /> Chargement de l'aperçu…</span>
     {/if}
     {#if video.mode === "proxy" && video.proxyState === "ready"}
       <span class="chip chip--proxy" title="L'aperçu converti ne couvre que des extraits ; le lecteur saute à l'extrait le plus proche.">
-        {#if video.backgroundBusy}<Loader size={10} stroke={2} color="var(--color-text)" speed={0.8} />{/if}
+        {#if video.backgroundBusy}<Loader size={10} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
         Aperçu converti · {video.extracts.length} / {video.expected || 3} extraits
       </span>
     {/if}
@@ -313,7 +358,7 @@
     </Button>
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Image suivante" title="Image suivante" onclick={() => stepFrame(1)}><StepForward class="ico" aria-hidden="true" /></Button>
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Avancer de 5 secondes" title="+5 s" onclick={() => jump(5000)}><ChevronsRight class="ico" aria-hidden="true" /></Button>
-    <span class="tp-time" aria-label="Position">{ts(host.currentTimeMs)}{#if totalMs > 0}<span class="tp-dur"> / {ts(totalMs)}</span>{/if}</span>
+    <span class="tp-time" aria-label="Position">{ts(host.currentTimeMs)}{#if totalMs > 0}<span class="tp-dur">{` / ${ts(totalMs)}`}</span>{/if}</span>
     <span class="tp-gap"></span>
     <Button size="sm" variant={loop ? "secondary" : "ghost"} class="tp-btn" aria-pressed={!!loop} title={loop ? "Arrêter la boucle" : "Réécouter 5 s en boucle autour de la position"} onclick={toggleLoop}>
       <Repeat class="ico" aria-hidden="true" /><span class="tp-lbl">Boucle 5 s</span>
@@ -324,8 +369,30 @@
 
   {#if controls}{@render controls()}{/if}
 
-  <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} />
+  <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} {cuts}
+    oncontext={(at, target) => (ctx = { ...at, target })} {oncutedit} {oncutcreate} {oncutpick} {selectedCut}
+    {chapters} {selectedChapter} {onchapterpick} {onchapteredit} />
 </div>
+
+{#if ctx}
+  {@const t = ctx.target}
+  <Menu x={ctx.x} y={ctx.y} label="Frise : {targetTitle(t)}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate">{targetTitle(t)}</span></div>
+    <div class="ctx-detect-info">Position {ts(t.ms)}</div>
+    <MenuSeparator />
+    {#if contextItems}
+      {@render contextItems(t, act)}
+      <MenuSeparator />
+    {/if}
+    <MenuItem onclick={() => act(() => seek(t.ms))}><Crosshair class="ico-sm shrink-0" /> Aller ici</MenuItem>
+    <MenuItem onclick={() => act(() => playFrom(t.ms))}><Play class="ico-sm shrink-0" /> Lire depuis ici</MenuItem>
+    {#if loop}
+      <MenuItem onclick={() => act(() => (loop = null))}><Repeat class="ico-sm shrink-0" /> Arrêter la boucle</MenuItem>
+    {:else}
+      <MenuItem onclick={() => act(() => (loop = loopAround(t.ms, 5_000, totalMs)))}><Repeat class="ico-sm shrink-0" /> Boucle de 5 s ici</MenuItem>
+    {/if}
+  </Menu>
+{/if}
 
 <style>
   .sp { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
@@ -334,13 +401,13 @@
     overflow: hidden; background: var(--color-viewer);
   }
   .vid { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
-  .msg { position: absolute; inset: 0; z-index: 2; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .msg { position: absolute; inset: 0; z-index: 2; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); font-size: var(--fs-sm); color: var(--player-fg-muted); }
   .notice { padding: var(--sp-3) var(--sp-6) 0; background: var(--color-layer-1); }
 
   .chip {
     position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-2);
-    height: 20px; padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--scrim);
-    font-size: var(--fs-2xs); line-height: 20px; color: var(--color-text); font-variant-numeric: tabular-nums; pointer-events: none;
+    height: 20px; padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--player-chip);
+    font-size: var(--fs-2xs); line-height: 20px; color: var(--player-fg); font-variant-numeric: tabular-nums; pointer-events: none;
   }
   .chip--tc { top: var(--sp-4); left: var(--sp-4); font-family: var(--font-mono); }
   .chip--badge { top: var(--sp-4); right: var(--sp-4); }

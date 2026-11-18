@@ -1,5 +1,6 @@
 <!--
   PistesTab — onglet Pistes de l'inspecteur (lot B2b-3a) : remplace TrackPanel.svelte dans InspectorPanel.
+  · Large (fiche détaillée, container « inspector » ≥ 960 px) : PisteTable et PisteProps côte à côte.
   · Mono (1 cible) : PistesHeader + PisteTable (une ligne par piste, façon « Pistes, chapitres et balises » de
     MKVToolNix : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé) ; Défaut / Forcé s'éditent dans
     la ligne, et PisteProps (sous le tableau) montre Langue, Nom et indicateurs de la piste sélectionnée.
@@ -19,8 +20,9 @@
     affichée, avec un bouton « Tout afficher ».
 -->
 <script lang="ts">
-  import { X } from "@lucide/svelte";
-  import { Badge, Button, Note } from "#components/base";
+  import { ArrowDown, ArrowUp, Languages, Pencil, Timer, X } from "@lucide/svelte";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
@@ -29,19 +31,18 @@
   import PisteGroup from "./PisteGroup.svelte";
   import ExternalSubRows from "./ExternalSubRows.svelte";
   import PistesHeader from "./PistesHeader.svelte";
-  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { externalSubRows } from "#lib/inspector/externalSubsModel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { langName, sortedLangs } from "#lib/stores/naming";
+  import { LANG_ORDER, langName, sortedLangs } from "#lib/stores/naming";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { hasCorrections } from "#lib/stores/files/sameStructure";
   import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "#lib/stores/encoding/trackEdits";
   import type { AppFile, FileTrackEdits } from "#lib/stores/types";
   import { formatSize } from "#lib/utils";
   import { lockedNote } from "#lib/inspector/liveModel";
-  import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
+  import { applicableFlags, flagDef, flagValue, isExcluded, langCode, langOptions, KIND_LABEL, type PisteCardMode, type TrackFlag } from "#lib/inspector/pisteCardModel";
   import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "#lib/inspector/pistesContext";
   import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
   import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
@@ -108,17 +109,6 @@
   const extras = $derived(file ? pisteExtrasOf(file.streams, file.stream_extras) : undefined);
 
   const externalRows = $derived(externalSubRows(file?.external_subs, langName));
-  const subtitleTotal = $derived((agg?.byType.subtitle ?? 0) + externalRows.length);
-
-  const monoVerdict = $derived.by<VerdictItem[]>(() => {
-    if (!agg || !views) return [];
-    const w = trackWarningCount(views.model);
-    return [
-      { label: "Audio", value: String(agg.byType.audio), tone: agg.byType.audio === 0 ? "muted" : "default" },
-      { label: "Sous-titres", value: String(subtitleTotal), tone: subtitleTotal === 0 ? "muted" : "default" },
-      { label: "Avertissements", value: w > 0 ? String(w) : "Aucun", tone: w > 0 ? "warn" : "muted" },
-    ];
-  });
 
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
@@ -271,6 +261,27 @@
     if (next) commit(next);
   }
 
+  // ── Menu contextuel d'une piste (mono) : les mêmes actions que la ligne et PisteProps, au même endroit ──
+  let table = $state<{ renameTrack: (index: number) => void } | null>(null);
+  let trackMenu = $state<{ x: number; y: number; track: TrackView } | null>(null);
+  /** Sous-menu ouvert (« lang »). */
+  let trackSub = $state<string | null>(null);
+  function openTrackMenu(e: MouseEvent, t: TrackView) {
+    trackSub = null;
+    trackMenu = { ...menuPoint(e), track: t };
+  }
+  /** Ferme le menu puis exécute l'action. */
+  function act(fn: () => void) {
+    trackMenu = null;
+    trackSub = null;
+    fn();
+  }
+  /** Piste à jour (le menu reste ouvert pendant que les vues se recalculent). */
+  const menuTrack = $derived(trackMenu ? (views?.after.find((t) => t.index === trackMenu!.track.index) ?? trackMenu.track) : null);
+  const menuCanStep = $derived(!!menuTrack && reorderable && menuTrack.kind !== "video");
+  const menuSiblings = $derived(menuTrack ? visible.filter((t) => t.kind === menuTrack.kind) : []);
+  const menuPos = $derived(menuTrack ? menuSiblings.findIndex((t) => t.index === menuTrack.index) : -1);
+
   // ── Multi : mêmes écritures, mais sur le fichier du groupe (et non sur `file` = 1re cible) ──
   type MultiEntry = (typeof entries)[number];
 
@@ -335,11 +346,6 @@
   </div>
 {:else if ghost}
   <div class="flex flex-col">
-    <VerdictStrip items={[
-      { label: "Audio", value: "—", tone: "muted" },
-      { label: "Sous-titres", value: "—", tone: "muted" },
-      { label: "Avertissements", value: "—", tone: "muted" },
-    ]} />
     <PistesHeader
       {mode}
       onModeChange={() => {}}
@@ -368,12 +374,10 @@
       </div>
     {:else}
       <div class="flex flex-col">
-        <VerdictStrip items={monoVerdict} />
         <PistesHeader
           {mode}
           onModeChange={(m) => (mode = m)}
           showExpand={false}
-          showSummary={false}
           trackCount={agg.count}
           langCount={agg.languages.length}
           warningCount={trackWarningCount(views.model)}
@@ -403,7 +407,11 @@
         {/if}
 
         {#key file.path}
+          <!-- Large (fiche détaillée) : tableau à gauche, propriétés de la piste à droite ; sinon empilés. -->
+          <div class="pt-split">
+          <div class="pt-table">
           <PisteTable
+            bind:this={table}
             tracks={visible}
             {mode}
             before={views.before}
@@ -417,10 +425,13 @@
             {reorderable}
             onMove={changeMove}
             onStep={changeStep}
+            onContextMenu={openTrackMenu}
             warningsOf={(t) => trackWarningMessages(views.model, t)}
             label="Pistes de {file.filename}"
           />
+          </div>
           {#if selectedTrack}
+            <div class="pt-props">
             <PisteProps
                 track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
                 {mode}
@@ -433,7 +444,9 @@
                 onSyncAudio={file && selectedTrack.kind === "audio" && !readonly ? () => syncAudio(file, selectedTrack.index) : undefined}
                 onSyncSub={file && selectedTrack.kind === "subtitle" && !readonly ? () => syncSub(file, selectedTrack.index) : undefined}
               />
+            </div>
           {/if}
+          </div>
         {/key}
         <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly || !file ? undefined : (p) => syncExternal(file, p)} />
       </div>
@@ -443,4 +456,64 @@
   {#if similar}
     <SimilarApplyModal {file} position={similar} onclose={() => (similar = null)} />
   {/if}
+
+  {#if trackMenu && menuTrack}
+    {@const t = menuTrack}
+    {@const edit = !readonly && mode !== "before"}
+    {@const f = file}
+    <Menu x={trackMenu.x} y={trackMenu.y} label="Piste {t.index}" sub={trackSub} flyLabel="Langue"
+      onclose={() => { trackMenu = null; trackSub = null; }}>
+      <div class="tm-head">
+        <span class="truncate">Piste {t.index} · {KIND_LABEL[t.kind]}</span>
+        <span class="tm-sub">{[langName(langCode(t.lang)), t.title].filter(Boolean).join(" · ")}</span>
+      </div>
+      <MenuSeparator />
+      {#if t.kind !== "video"}
+        <MenuItem reserve="icon" checked={!isExcluded(t)} disabled={!edit} onclick={() => act(() => changeIncluded(t, isExcluded(t)))}>Copier dans la sortie</MenuItem>
+        {#each applicableFlags(t.kind) as flag (flag)}
+          {@const on = flagValue(t, flag)}
+          <MenuItem reserve="icon" checked={on} disabled={!edit} title={flagDef(flag).hint} onclick={() => act(() => changeFlag(t, flag, !on))}>{flagDef(flag).label}</MenuItem>
+        {/each}
+        <MenuSeparator />
+      {/if}
+      <MenuItem reserve="check" hint="F2" disabled={!edit} onclick={() => act(() => table?.renameTrack(t.index))}>
+        <Pencil class="ico-sm shrink-0" /> Renommer
+      </MenuItem>
+      <MenuItem reserve="check" sub="lang" expanded={trackSub === "lang"} disabled={!edit} value={langCode(t.lang)} onclick={() => (trackSub = "lang")}>
+        <Languages class="ico-sm shrink-0" /> Langue
+      </MenuItem>
+      {#if t.kind !== "video"}
+        <MenuItem reserve="check" disabled={!edit} onclick={() => act(() => (t.kind === "audio" ? syncAudio(f, t.index) : syncSub(f, t.index)))}>
+          <Timer class="ico-sm shrink-0" /> Synchroniser…
+        </MenuItem>
+      {/if}
+      {#if t.kind !== "video"}
+        <MenuSeparator />
+        <MenuItem reserve="check" hint="Alt+↑" disabled={!menuCanStep || menuPos <= 0} title={menuCanStep ? undefined : "Ordre modifiable sur la liste complète, en mode Sortie"} onclick={() => act(() => changeStep(t, -1))}>
+          <ArrowUp class="ico-sm shrink-0" /> Monter
+        </MenuItem>
+        <MenuItem reserve="check" hint="Alt+↓" disabled={!menuCanStep || menuPos < 0 || menuPos >= menuSiblings.length - 1} title={menuCanStep ? undefined : "Ordre modifiable sur la liste complète, en mode Sortie"} onclick={() => act(() => changeStep(t, 1))}>
+          <ArrowDown class="ico-sm shrink-0" /> Descendre
+        </MenuItem>
+      {/if}
+      {#snippet fly()}
+        {#each langOptions(LANG_ORDER, t.lang) as code (code)}
+          <MenuItem checked={langCode(t.lang) === code} value={code} onclick={() => act(() => changeLang(t, code))}>{langName(code)}</MenuItem>
+        {/each}
+      {/snippet}
+    </Menu>
+  {/if}
 {/if}
+<style>
+  /* Tableau et propriétés : empilés dans l'inspecteur ; côte à côte quand il est large (fiche détaillée). */
+  .pt-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @container inspector (min-width: 960px) {
+    .pt-split { grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); }
+    .pt-props { position: sticky; top: 0; border-left: 1px solid var(--color-border); }
+    .pt-props :global(.props) { border-top: 0; }
+  }
+  /* En-tête du menu d'une piste : même grammaire que celui d'un fichier (nom, puis sous-ligne estompée). */
+  .tm-head { display: flex; flex-direction: column; gap: 1px; padding: var(--sp-3) var(--sp-4); min-width: 0; }
+  .tm-head > span:first-child { font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
+  .tm-sub { font-size: var(--fs-xs); color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>

@@ -168,6 +168,29 @@ pub struct FileAnalysis {
     pub chapters: Vec<ChapterInfo>,
 }
 
+/// Passage RETIRÉ de la vidéo (Studio › Couper), en millisecondes sur la ligne de temps de la SOURCE.
+/// Fin exclue. Les passages sont normalisés (triés, fusionnés) par `services::media::cuts`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct CutRange {
+    pub start_ms: i64,
+    pub end_ms: i64,
+}
+
+/// Piste audio externe (Studio › Ajouter) intégrée à la sortie, APRÈS les pistes audio de la source.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct ExternalAudioTrack {
+    pub path: String,
+    pub language: String,
+    #[serde(default)]
+    pub title: String,
+    /// Codec lu à l'ajout (`aac`, `ac3`, `flac`…) ; vide = inconnu (la piste est alors ré-encodée).
+    #[serde(default)]
+    pub codec: String,
+    /// Décalage de synchronisation en ms (positif = plus tard). 0 = aucun (pas de `-itsoffset`).
+    #[serde(default)]
+    pub offset_ms: i64,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ExternalSubtitleTrack {
     pub path: String,
@@ -592,6 +615,25 @@ pub struct EncodeJob {
     /// qui remplace la piste SRT interne (entrée FFmpeg supplémentaire).
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub styled_subs: HashMap<String, String>,
+    /// Passages retirés de la vidéo (Studio › Couper). Vide = fichier entier. Une coupe oblige à ré-encoder la vidéo
+    /// et l'audio (filtres `select` / `aselect`) ; les sous-titres texte sont recalés par le backend.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cuts: Vec<CutRange>,
+    /// Pistes audio externes ajoutées depuis le Studio, écrites après les pistes audio de la source.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub external_audios: Vec<ExternalAudioTrack>,
+    /// Rempli par le backend juste avant l'encodage (jamais par le front) : index de flux source → sous-titre texte
+    /// extrait puis recalé sur les coupes, qui remplace la piste interne (entrée FFmpeg supplémentaire).
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub cut_subs: HashMap<String, String>,
+}
+
+impl EncodeJob {
+    /// La vidéo est-elle copiée telle quelle ? Une coupe oblige à la ré-encoder (filtre `select`), même en
+    /// préréglage « Copie ».
+    pub fn video_copied(&self) -> bool {
+        self.video_mode == "copy" && self.cuts.is_empty()
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

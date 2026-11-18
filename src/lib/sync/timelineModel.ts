@@ -80,3 +80,48 @@ export function blocksIn(cues: readonly { startMs: number; endMs: number }[], w:
   });
   return out;
 }
+
+// ── Clic droit sur la frise ─────────────────────────────────────────────────────────────────────────
+
+type Span = { startMs: number; endMs: number };
+
+/** Élément visé par un clic droit (ou par Maj+F10 à la tête de lecture). `ms` = instant pointé. */
+export type TimelineTarget =
+  | { kind: "cue"; index: number; ms: number }
+  | { kind: "cut"; index: number; ms: number }
+  | { kind: "chapter"; index: number; ms: number }
+  | { kind: "marker"; label: string; ms: number }
+  | { kind: "empty"; ms: number };
+
+/**
+ * Cible à un instant : un repère à moins de `tolMs`, sinon la réplique, sinon le passage retiré qui le contient,
+ * sinon le chapitre, sinon la frise vide. Sert au clavier (Maj+F10 / touche Menu) et au clic droit quand rien n'est sous le pointeur.
+ */
+export function targetAt(
+  ms: number,
+  layers: {
+    cues?: readonly Span[] | null;
+    cuts?: readonly Span[] | null;
+    chapters?: readonly Span[] | null;
+    markers?: readonly { ms: number; label: string }[];
+  },
+  tolMs = 0,
+): TimelineTarget {
+  const mark = (layers.markers ?? [])
+    .map((m) => ({ m, d: Math.abs(m.ms - ms) }))
+    .filter((x) => x.d <= tolMs)
+    .sort((a, b) => a.d - b.d)[0];
+  if (mark) return { kind: "marker", label: mark.m.label, ms: mark.m.ms };
+  const cue = (layers.cues ?? []).findIndex((c) => ms >= c.startMs && ms <= c.endMs);
+  if (cue >= 0) return { kind: "cue", index: cue, ms };
+  const cut = (layers.cuts ?? []).findIndex((c) => ms >= c.startMs && ms < c.endMs);
+  if (cut >= 0) return { kind: "cut", index: cut, ms };
+  const chapter = (layers.chapters ?? []).findIndex((c) => ms >= c.startMs && ms < c.endMs);
+  if (chapter >= 0) return { kind: "chapter", index: chapter, ms };
+  return { kind: "empty", ms };
+}
+
+/** Tolérance (ms) équivalant à `px` pixels sur une frise de `width` px montrant la fenêtre `w`. */
+export function pxToMs(px: number, width: number, w: TimeWindow): number {
+  return width > 0 ? (px / width) * (w.endMs - w.startMs) : 0;
+}

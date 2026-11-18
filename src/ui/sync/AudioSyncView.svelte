@@ -13,8 +13,8 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Note } from "#components/base";
-  import { Volume2 } from "@lucide/svelte";
+  import { Button, MenuItem, Note } from "#components/base";
+  import { Ear, Eye, Volume2, X } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { EMPTY_TRACK_EDITS, normalizeTrackEdits, setTrackDelay, trackDelayMs } from "#lib/stores/encoding/trackEdits";
@@ -36,6 +36,7 @@
   import StudioPlayer from "./StudioPlayer.svelte";
   import DelayBar from "./DelayBar.svelte";
   import AudioTools from "./AudioTools.svelte";
+  import type { TimelineTarget } from "#lib/sync/timelineModel";
 
   interface Props {
     file: AppFile;
@@ -234,6 +235,7 @@
       markers={markerList}
       bind:loop
       controls={delayBar}
+      contextItems={markerCtx}
     />
   {/if}
 
@@ -255,6 +257,21 @@
     <p class="hint">Écrit dans les corrections du fichier ; appliqué à l'encodage (copie ou ré-encodage).</p>
   {/snippet}
 </SyncShell>
+
+{#snippet markerCtx(t: TimelineTarget, act: (fn: () => void) => void)}
+  {#if t.kind === "marker"}
+    <MenuItem onclick={() => act(() => (markers = t.label === "Image" ? { ...markers, imageMs: null } : { ...markers, soundMs: null }))}>
+      <X class="ico-sm shrink-0" /> Supprimer le repère
+    </MenuItem>
+  {:else}
+    <MenuItem title="Instant où l'on VOIT l'événement (lèvres, claquement)" onclick={() => act(() => (markers = { ...markers, imageMs: Math.round(t.ms) }))}>
+      <Eye class="ico-sm shrink-0" /> Repère image ici
+    </MenuItem>
+    <MenuItem title="Instant où l'on ENTEND l'événement" onclick={() => act(() => (markers = { ...markers, soundMs: Math.round(t.ms) }))}>
+      <Ear class="ico-sm shrink-0" /> Repère son ici
+    </MenuItem>
+  {/if}
+{/snippet}
 
 {#snippet delayBar()}
   <DelayBar delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay} />

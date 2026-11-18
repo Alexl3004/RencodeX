@@ -10,7 +10,9 @@
   Clic, Ctrl/Maj+clic, double-clic, menu contextuel : gestionnaires de FileTable, les MÊMES que pour les lignes.
 -->
 <script lang="ts">
-  import { Captions, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
+  import { splitMiddle } from "#lib/fileTable/middleTrim";
+  import { Captions, Check, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
+  import { isStateSelectable } from "#lib/fileTable/selection";
   import { Button } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import type { AppFile } from "#lib/stores/types";
@@ -18,6 +20,8 @@
   import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
   import { thumbAt, tileMeta } from "#lib/fileTable/gridModel";
   import { getStatusLabel } from "#lib/fileTable/statusView";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { clock } from "#lib/encoding/batchTimeline";
   import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { pickStatusSignal, signalReplacesStatusText } from "#lib/fileTable/rowSignals";
@@ -33,19 +37,25 @@
     isCurrentEncoding: boolean;
     isPending: boolean;
     isFocused: boolean;
+    /** Disposition de la cellule : carte (image à gauche, défaut) ou vignette (image au-dessus). */
+    variant?: "cards" | "tiles";
     onclick: (e: MouseEvent, file: AppFile) => void;
     ondblclick: (e: MouseEvent, file: AppFile) => void;
     oncontextmenu: (e: MouseEvent, file: AppFile) => void;
   };
-  let { file, isCurrentEncoding, isPending, isFocused, onclick, ondblclick, oncontextmenu }: Props = $props();
+  let { file, isCurrentEncoding, isPending, isFocused, variant = "cards", onclick, ondblclick, oncontextmenu }: Props = $props();
 
   const selected = $derived(
     encoder.selectedForEncoding.has(file.path) || encoder.selectedForState.has(file.path) || encoder.selectedForExtraction.has(file.path),
   );
+  const selectable = $derived(file.status === "ready" || isStateSelectable(file));
+  const inSelMode = $derived(encoder.encodeSelectionMode || encoder.extractSelectionMode);
   const thumb = $derived(thumbnails.get(file.path));
   const analysed = $derived(file.status !== "pending" && file.status !== "analysing");
   const meta = $derived(tileMeta(file));
   const name = $derived(file.output_name + file.output_ext);
+  // Coupé au milieu : la tête (titre) cède la place en premier, la fin du nom (épisode, langue…) reste lisible.
+  const nameParts = $derived(splitMiddle(name, file.cleaned?.season_episode));
 
   // Signal d'alerte : même calcul et même priorité que la ligne de liste (FileListRow).
   const settings = $derived(encoder.settingsFor(file.preset_id));
@@ -76,7 +86,11 @@
     }
     if (file.status === "skipped" || file.status === "cancelled") return { tone: "warn", text: getStatusLabel(file.status, false, false) };
     if (file.status === "analysing") return { tone: "muted", text: "Analyse…" };
-    if (isPending || file.status === "queued") return { tone: "muted", text: "En file" };
+    if (isPending || file.status === "queued") {
+      // Heure prévue dans le lot en cours (même calcul que la frise du lot).
+      const eta = batchRun.eta.get(file.path);
+      return { tone: "muted", text: eta !== undefined && !encoder.paused ? `En file · vers ${clock(eta)}` : "En file" };
+    }
     return null;
   });
   /**
@@ -121,7 +135,7 @@
 
 <Button
   variant="ghost"
-  class="tile {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
+  class="tile {variant === 'tiles' ? 'tile--v' : ''} {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
   data-file-path={file.path}
   aria-pressed={selected}
   title={name}
@@ -137,6 +151,13 @@
     {:else if thumb?.status === "loading"}
       <Loader size={14} stroke={2} color="var(--color-subtext)" />
     {/if}
+    {#if selectable}
+      <!-- Case de sélection dans le coin de l'image : au survol hors sélection (un clic dessus entre en sélection, comme
+           Ctrl+clic), toujours visible en sélection. -->
+      <span class="tile-check {inSelMode ? '' : 'tile-check--idle'} {selected ? 'tile-check--on' : ''}" data-sel-box title={inSelMode ? undefined : "Sélectionner"} aria-hidden="true">
+        {#if selected}<Check class="tile-check-ico" />{/if}
+      </span>
+    {/if}
     {#if percent !== null}
       <span class="tile-prog" role="progressbar" aria-label="Encodage" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(percent)}>
         <span class="tile-prog-fill" style:width="{percent}%"></span>
@@ -144,7 +165,7 @@
     {/if}
   </span>
   <span class="tile-body">
-    <span class="tile-name">{name}</span>
+    <span class="tile-name"><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
     {#if badge || meta.info || meta.size}
       <span class="tile-meta">
         {#if badge}
@@ -172,10 +193,15 @@
      une plaque arrondie (::before, rayon du réglage « Arrondi des coins ») ; seule la cellule active (sélectionnée, en
      cours) prend une bordure. `isolation` garde la plaque sous le contenu. */
   :global(.btn.tile) {
-    display: grid; grid-template-columns: var(--cell-thumb, 96px) minmax(0, 1fr); align-items: center; gap: var(--sp-5);
+    display: grid; grid-template-columns: calc(var(--cell-thumb, 96px) * var(--grid-k, 1)) minmax(0, 1fr); align-items: center; gap: var(--sp-5);
     width: 100%; height: auto; min-height: 0; padding: var(--sp-5) var(--sp-6) var(--sp-5) var(--sp-5);
     border: 0; border-radius: 0;
     text-align: left; font-weight: 400; position: relative; isolation: isolate;
+  }
+  /* Vignette : image pleine largeur au-dessus, texte dessous (aligné à gauche). */
+  :global(.btn.tile.tile--v) {
+    grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: var(--sp-3);
+    padding: var(--sp-4);
   }
   :global(.btn.tile:hover:not(:disabled)), :global(.btn.tile:not(:disabled):active) { background-image: none; }
   :global(.btn.tile::before) {
@@ -190,6 +216,8 @@
     border-radius: 2px; background: var(--color-warning); pointer-events: none;
   }
   :global(.btn.tile--edge-danger::after) { background: var(--color-danger); }
+  /* Vignette : le liseré d'état passe sous l'image, le long du texte. */
+  :global(.btn.tile--v.tile--edge-danger::after), :global(.btn.tile--v.tile--edge-warn::after) { top: auto; height: var(--sp-7); bottom: var(--sp-4); }
 
   .tile-img {
     position: relative; display: flex; align-items: center; justify-content: center;
@@ -198,6 +226,23 @@
     color: var(--color-subtext);
   }
   .tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* Case de sélection : posée sur l'image (fond opaque + ombre de badge, lisible sur toute image). */
+  .tile-check {
+    position: absolute; top: var(--sp-2); left: var(--sp-2); z-index: 1;
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+    width: 16px; height: 16px; border-radius: 3px;
+    border: 1px solid var(--color-control-stroke); background: var(--color-layer-3); box-shadow: var(--sh-badge);
+    color: var(--color-on-accent);
+  }
+  .tile-check :global(.tile-check-ico) { width: 12px; height: 12px; }
+  .tile-check--idle { visibility: hidden; }
+  :global(.btn.tile:hover) .tile-check--idle, :global(.btn.tile:focus-visible) .tile-check--idle { visibility: visible; }
+  .tile-check--idle:hover { border-color: var(--color-accent); }
+  .tile-check--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
+  @media (forced-colors: active) {
+    .tile-check { border-color: ButtonText; }
+    .tile-check--on { background: Highlight; border-color: Highlight; color: HighlightText; }
+  }
   .tile-img :global(.tile-ph) { width: 16px; height: 16px; }
   /* Fichier en cours : jauge posée en bas de l'image, sur un fond opaque avec une ombre légère (lisible sur toute image). */
   .tile-prog {
@@ -208,7 +253,10 @@
   :global(.btn.tile--paused) .tile-prog-fill { background: var(--color-warning); }
 
   .tile-body { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+  .tile-name { display: flex; min-width: 0; white-space: pre; font-size: var(--fs-sm); color: var(--color-text); }
+  /* Tête (titre) : jusqu'à la moitié de la carte ; queue (épisode…) : le reste. Chacune se termine par « … » si besoin. */
+  .tile-name-head, .tile-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tile-name-head { max-width: 50%; }
   /* Méta : état (ou infos) à gauche, tronqué si besoin, taille épinglée à droite, toujours visible. */
   .tile-meta { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .tile-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

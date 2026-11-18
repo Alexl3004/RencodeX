@@ -5,11 +5,15 @@
   prend la hauteur restante et défile dans son bloc (en-tête et colonne « Fichier » collés, colonnes triables).
   Filtre Codec actif : les copies n'ont pas de codec, elles sont exclues des lignes reçues ; le mode « Copie » est alors
   grisé (et ramené à « Tous ») au lieu d'afficher un tableau vide sans explication.
+  Cases à cocher dans la colonne « Fichier » (Maj + clic : plage ; l'en-tête coche les lignes filtrées) puis
+  « Supprimer… » dans l'en-tête du bloc : suppression définitive de l'historique après confirmation.
 -->
 <script lang="ts">
   import { Button, Flyout, Segmented, Switch, SearchField } from "#components/base";
   import { ListPlus } from "@lucide/svelte";
+  import { stats } from "#lib/stores/app/stats.svelte";
   import { statsView as v } from "#lib/stores/app/statsView.svelte";
+  import { deleteCopy, pruneSelection, selectionState, toggleAll, toggleRow } from "#lib/stores/app/historyDelete";
   import { formatDateTimeFr, formatSize, formatVariation } from "#lib/utils";
   import {
     groupBySettings,
@@ -33,6 +37,11 @@
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
   import BarCell from "./charts/BarCell.svelte";
+  import SelCheck from "./parts/SelCheck.svelte";
+  import SelectionActions from "./parts/SelectionActions.svelte";
+  import DeleteConfirm from "./parts/DeleteConfirm.svelte";
+  import HistoryRowMenu from "#components/menus/HistoryRowMenu.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
 
   let { loaded, rows }: { loaded: boolean; rows: EncodedFileRow[] } = $props();
 
@@ -97,6 +106,48 @@
     const k = fileKey[fSort];
     return [...filtered].sort((a, b) => (fDir === "asc" ? k(a) - k(b) : k(b) - k(a)));
   });
+
+  // ── Sélection et suppression ────────────────────────────────────────────
+  const keyOf = (r: EncodedFileRow) => `${r.name}|${r.encoded_at}`;
+  let picked = $state<Set<string>>(new Set());
+  let anchor: string | null = null;
+  let order = $derived(sortedFiles.map(keyOf));
+  // Seules les lignes visibles (filtre de mode, de nom, de période) restent sélectionnées.
+  let sel = $derived(pruneSelection(picked, order));
+  let chosen = $derived(sortedFiles.filter((r) => sel.has(keyOf(r))));
+  let confirmOpen = $state(false);
+  let deleting = $state(false);
+  let deleteError = $state<string | null>(null);
+
+  function onRow(r: EncodedFileRow, shift: boolean) {
+    const t = toggleRow(sel, keyOf(r), order, anchor, shift);
+    picked = t.sel;
+    anchor = t.anchor;
+  }
+  // Clic droit sur une ligne : non cochée → elle seule est sélectionnée (comme l'Explorateur), puis le menu.
+  let rowMenu = $state<{ x: number; y: number; title: string; info: string } | null>(null);
+  function openRowMenu(e: MouseEvent, r: EncodedFileRow) {
+    e.preventDefault();
+    const k = keyOf(r);
+    if (!sel.has(k)) { picked = new Set([k]); anchor = k; }
+    rowMenu = { ...menuPoint(e), title: r.name, info: `${shortDate(r.encoded_at)} · ${formatVariation(r.ratio_pct)}` };
+  }
+  const dayFmt = (t: number) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  let copy = $derived.by(() => {
+    const t = chosen.map((r) => new Date(r.encoded_at).getTime()).filter((x) => x > 0);
+    const range: [string, string] | undefined = t.length ? [dayFmt(Math.min(...t)), dayFmt(Math.max(...t))] : undefined;
+    return deleteCopy("files", chosen.length, { range });
+  });
+  async function confirmDelete() {
+    deleting = true;
+    deleteError = null;
+    const ok = await stats.deleteEncodedFiles(chosen);
+    deleting = false;
+    if (!ok) { deleteError = "La suppression a échoué : rien n'a été supprimé. Réessayez."; return; }
+    picked = new Set();
+    anchor = null;
+    confirmOpen = false;
+  }
 
   // ── Formats ─────────────────────────────────────────────────────────────
   const shortDate = formatDateTimeFr;
@@ -176,7 +227,11 @@
     </div>
 
     <div class="spg-row spg-grow">
-      <StatPanel fill title="Fichiers encodés" sub={filtered.length === rows.length ? plural(rows.length, "fichier") : `${filtered.length} / ${plural(rows.length, "fichier")}`}>
+      <StatPanel fill title="Fichiers encodés">
+        {#snippet actions()}
+          <SelectionActions count={chosen.length} noun="fichier" sub={filtered.length === rows.length ? plural(rows.length, "fichier") : `${filtered.length} / ${plural(rows.length, "fichier")}`}
+            onclear={() => { picked = new Set(); anchor = null; }} ondelete={() => { deleteError = null; confirmOpen = true; }} />
+        {/snippet}
         <div class="ft-bar">
           <span title={v.codecFiltered ? "Les copies n'ont pas de codec : choisissez « Tous » dans Codec pour les voir" : undefined}>
             <Segmented label="Mode vidéo" options={modes} value={mode} onchange={(id) => (mode = id)} />
@@ -208,7 +263,7 @@
           <table class="dt dt--files" class:dt--subline={sublineFields.always}>
             <thead>
               <tr>
-                <th>Fichier</th>
+                <th><span class="nm"><SelCheck state={selectionState(sel, order)} label="Sélectionner tous les fichiers affichés" ontoggle={() => (picked = toggleAll(sel, order))} />Fichier</span></th>
                 <th class="col-wide" aria-sort={ariaSort(fSort === "date", fDir)}><SortButton label="Date" active={fSort === "date"} dir={fDir} onsort={() => toggleFileSort("date")} /></th>
                 <th class="col-wide">Codec</th>
                 <th class="col-wide">Réglage</th>
@@ -221,10 +276,15 @@
             <tbody>
               {#each sortedFiles as r, i (r.encoded_at + r.name + i)}
                 {@const sub = subLine(r)}
-                <tr class:spg-idle={r.video_mode === "copy"}>
-                  <td class="td-name" title={r.name}>
-                    <span class="name-main">{r.name}</span>
-                    {#if sub}<span class="name-sub">{sub}</span>{/if}
+                <tr class:spg-idle={r.video_mode === "copy"} class:dt-picked={sel.has(keyOf(r))} oncontextmenu={(e) => openRowMenu(e, r)}>
+                  <td class="td-name">
+                    <span class="nm">
+                      <SelCheck state={sel.has(keyOf(r)) ? "all" : "none"} label="Sélectionner {r.name}" ontoggle={(sh) => onRow(r, sh)} />
+                      <span class="nm-txt" title={r.name}>
+                        <span class="name-main">{r.name}</span>
+                        {#if sub}<span class="name-sub">{sub}</span>{/if}
+                      </span>
+                    </span>
                   </td>
                   <td class="col-wide">{shortDate(r.encoded_at)}</td>
                   <td class="col-wide">{codecCell(r)}</td>
@@ -243,6 +303,20 @@
       </StatPanel>
     </div>
   </StatsPage>
+  <HistoryRowMenu menu={rowMenu} onclose={() => (rowMenu = null)} noun="fichier" count={chosen.length} total={order.length}
+    copyLabel={chosen.length > 1 ? "Copier les noms" : "Copier le nom"} copyText={() => chosen.map((r) => r.name).join("\n")}
+    onselectAll={() => (picked = new Set(order))} onclear={() => { picked = new Set(); anchor = null; }}
+    ondelete={() => { deleteError = null; confirmOpen = true; }} />
+  {#if confirmOpen && chosen.length}
+    <DeleteConfirm
+      {copy}
+      items={chosen.map((r) => r.name)}
+      busy={deleting}
+      error={deleteError}
+      onconfirm={confirmDelete}
+      oncancel={() => { if (!deleting) confirmOpen = false; }}
+    />
+  {/if}
 {/if}
 
 <style>
@@ -268,6 +342,11 @@
   .dt--files { min-width: 760px; }
   .td-name { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
   .name-sub { display: none; }
+  /* Case à cocher + nom dans la même cellule (la colonne « Fichier » reste collée au défilement horizontal). */
+  .nm { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .nm-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dt--files tbody tr.dt-picked td:first-child { background: var(--color-layer-0); background-image: linear-gradient(var(--row-selected), var(--row-selected)); }
+  .dt--files tbody tr.dt-picked:hover td:first-child { background-color: var(--color-layer-1); }
   /* Défilement horizontal : colonne « Fichier » collée, pour garder le nom sous les yeux. */
   .dt--files th:first-child,
   .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-layer-0); }

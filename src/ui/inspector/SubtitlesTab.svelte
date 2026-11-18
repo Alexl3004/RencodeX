@@ -5,15 +5,15 @@
   pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre le calage EN PLACE dans la zone centrale (`syncView`, voir SyncHost) ; quitté, il se reprend via « Reprendre le calage ».
   Multi : « Rechercher (N) » lance une recherche par fichier, en séquence ; les résultats se lisent fichier par fichier.
   Aucune cible : fantôme (prop `ghost`), inerte.
-  Gabarit commun des onglets : verdict (intégrés · externes · quota) → sous-titres externes du fichier → actions (rechercher,
+  Gabarit commun des onglets : titre + résumé (intégrés · externes · quota) → sous-titres externes du fichier → actions (rechercher,
   « Ajouter un sous-titre… » = fichier local, même calage avec aperçu vidéo) → état → filtres → résultats → quota replié.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { FilePlus2 } from "@lucide/svelte";
+  import { FilePlus2, Search } from "@lucide/svelte";
   import { Badge, Button, EmptyState, Note, Segmented, Switch } from "#components/base";
   import Loader from "#components/Loader.svelte";
-  import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
+  import type { VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import ExternalSubRows from "./ExternalSubRows.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -35,9 +35,11 @@
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { hasSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
 
-  let { ghost = false }: { ghost?: boolean } = $props();
+  // `file` : fichier imposé (Studio, onglet Ajouter) au lieu des cibles de l'inspecteur.
+  let { ghost = false, file: fixed = null }: { ghost?: boolean; file?: AppFile | null } = $props();
 
   let files = $derived.by<AppFile[]>(() => {
+    if (fixed) return [fixed];
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.map((p) => byPath.get(p)).filter((f): f is AppFile => !!f);
   });
@@ -88,6 +90,10 @@
     return osUsable ? [{ label: "Fichiers", value: String(files.length) }, quotaItem] : [{ label: "Fichiers", value: String(files.length) }];
   });
 
+  // Résumé discret à droite du titre de la section : « Intégrés 1 · Externes 0 · Quota 20 ».
+  const verdictLine = $derived(verdict.map((i) => `${i.label} ${i.value}`).join(" · "));
+  const quotaWarn = $derived(search.quotaExhausted);
+
   onMount(() => {
     if (!ghost && settings.configured) void search.refreshQuota();
   });
@@ -110,9 +116,9 @@
   const openSettings = () => void windows.open({ id: "settings-opensubtitles" });
 </script>
 
-{#snippet addButton(primary: boolean)}
+{#snippet addButton()}
   <Button
-    size="sm" variant={primary ? "primary" : "secondary"} disabled={ghost || !single || !editable}
+    size="sm" variant="secondary" disabled={ghost || !single || !editable}
     title={!single ? "Sélectionnez un seul fichier" : !editable ? "Fichier déjà traité ou en cours : ajout impossible" : "Ajouter un sous-titre externe (.srt / .ass) avec aperçu vidéo"}
     onclick={() => void addLocal()}
   >
@@ -121,11 +127,14 @@
 {/snippet}
 
 <div class="sub" class:sub--ghost={ghost}>
-  <!-- 1. Verdict -->
-  <VerdictStrip items={verdict} />
+  <!-- 1. Titre + résumé (intégrés · externes · quota) -->
+  <header class="asec asec--first">
+    <h3 class="asec-t">Sous-titres</h3>
+    <span class={["asec-a", quotaWarn && "asec-a--warn"]} title={quotaLine(search.quota)}>{verdictLine}</span>
+  </header>
 
   {#if ghost || files.length === 0}
-    <div class="nact">{@render addButton(false)}</div>
+    <div class="nact">{@render addButton()}</div>
     <EmptyState title={ghost ? (view.title || "Aucun sous-titre recherché.") : "Sélectionnez un fichier pour rechercher ses sous-titres."} />
   {:else}
     <!-- 2. Sous-titres externes déjà ajoutés au fichier -->
@@ -136,9 +145,9 @@
     <!-- 3. Actions -->
     <div class="nact">
       {#if view.search}
-        <Button size="sm" variant="primary" disabled={view.search.disabled} onclick={run}>{view.search.label}</Button>
+        <Button size="sm" variant="secondary" disabled={view.search.disabled} onclick={run}><Search class="ico" aria-hidden="true" /> {view.search.label}</Button>
       {/if}
-      {@render addButton(view.kind === "disabled")}
+      {@render addButton()}
       {#if view.cancel}
         <Button size="sm" variant="secondary" onclick={() => search.cancelSearch()}>Annuler</Button>
       {/if}
@@ -163,7 +172,7 @@
 
       <!-- 5. Filtres -->
       {#if view.showFilters}
-        <div class="asec section-title">Filtres</div>
+        <header class="asec"><h3 class="asec-t">Filtres</h3></header>
         <div class="arow">
           <span class="alabel">Langue</span>
           <Segmented
@@ -185,7 +194,10 @@
 
       <!-- 6. Résultats -->
       {#if view.showResults}
-        <div class="asec section-title">Résultats ({shown.length}{shown.length !== all.length ? ` sur ${all.length}` : ""})</div>
+        <header class="asec">
+          <h3 class="asec-t">Résultats</h3>
+          <span class="asec-a">{shown.length}{shown.length !== all.length ? ` sur ${all.length}` : ""}</span>
+        </header>
         <ul class="results" aria-label="Résultats OpenSubtitles">
           {#each shown as r (r.file_id)}
             {@const dl = search.downloads[r.file_id]}
@@ -245,17 +257,20 @@
   /* Mêmes gabarits qu'Infos / Nom de sortie : filets fins, étiquette à gauche, titres de section discrets. */
   .sub { display: flex; flex-direction: column; }
   .sub--ghost { opacity: 0.6; }
-  .nact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+  .nact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5) var(--sp-4); }
   .note { padding: var(--sp-3) var(--sp-5); }
   .status { margin: 0; padding: var(--sp-1) var(--sp-5); display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-text); }
   .card .status, .act .status { padding: 0; }
   .status--warn { color: var(--color-warning); }
-  .asec {
-    padding: var(--sp-4) var(--sp-5) var(--sp-2);
-    border-bottom: 1px solid var(--color-border);
-  }
+  /* Titres de section : même grammaire que ConfigSection (13 px semi-gras, résumé discret à droite, filet entre sections). */
+  .asec { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-5) var(--sp-2); border-top: 1px solid var(--color-border); }
+  .asec--first { border-top: 0; }
+  .asec-t { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .asec-a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .asec-a--warn { color: var(--color-warning); }
   .arow { display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0; padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
-  .alabel { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .arow:last-of-type { border-bottom-color: transparent; }
+  .alabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .val { font-size: var(--fs-sm); color: var(--color-text); user-select: text; }
   .flts { display: flex; flex-direction: column; gap: var(--sp-2, 8px); min-width: 0; }
   .flt { display: inline-flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-xs); color: var(--color-subtext); }

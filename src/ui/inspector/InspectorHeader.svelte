@@ -1,17 +1,21 @@
 <!--
   InspectorHeader — en-tête FIXE de l'inspecteur (direction « Studio ») : UNE barre de 40 px (--bar-h), même hauteur et
   même fond que la barre de la file d'attente en face, pour que les filets se prolongent de part et d'autre du séparateur.
-    Mono : nom du fichier (infobulle = chemin complet) + actions « Copier le chemin » / « Ouvrir le dossier ».
+    Mono : nom du fichier (infobulle = chemin complet) + actions « Studio » / « Fiche » (fiche détaillée) / « Aperçu » /
+    « Copier le chemin » / « Ouvrir le dossier ».
     Multi : « N fichiers sélectionnés » + sous-ligne du modèle (« taille · durée ») à droite.
     Fantôme : « Aucun fichier sélectionné » en atténué.
   Les faits (type, taille, durée, conteneur) et le nom de sortie ne sont plus ici : ils sont dans les résumés et le
   contenu des sections Infos et Sortie. Contenu décidé par #lib/inspector/headerModel.
 -->
 <script lang="ts">
-  import { Check, Copy, FolderOpen, Image } from "@lucide/svelte";
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { Check, Clapperboard, Copy, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button } from "#components/base";
   import { appLog } from "#lib/stores/app/appLog";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
   import type { InspectorHeaderModel } from "#lib/inspector/headerModel";
   import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
 
@@ -20,10 +24,16 @@
     ghost?: boolean;
     /** Chemin du fichier unique ciblé ; absent en multi / fantôme (pas d'actions). */
     path?: string | null;
+    /** « Fiche » : ouvre la fiche détaillée du fichier (en place de la file), sur la section affichée. */
+    onfiche?: () => void;
   };
-  let { model, ghost = false, path = null }: Props = $props();
+  let { model, ghost = false, path = null, onfiche }: Props = $props();
 
   const nameText = $derived(ghost ? "Aucun fichier sélectionné" : model.title);
+
+  // « Ouvrir le Studio » : caler l'audio et les sous-titres, ajouter un sous-titre (même chemin que le menu du fichier).
+  const file = $derived(path ? (encoder.files.find((f) => f.path === path) ?? null) : null);
+  const studioReason = $derived(file ? studioUnavailableReason(file, encoder.encoding) : "Fichier introuvable");
   const meta = $derived(model.kind === "multi" ? model.subtitle : "");
 
   // Confirmation en place : l'icône devient ✓ pendant 1,2 s (même durée que les autres boutons « Copier » de l'app).
@@ -55,6 +65,16 @@
   {#if meta}<span class="ih-meta" title={meta}>{meta}</span>{/if}
   {#if model.kind === "single" && path}
     <div class="ih-side">
+      <Button variant="ghost" size="sm" class="ih-btn" disabled={!!studioReason}
+        title={studioReason ?? withShortcut("Ouvrir le Studio : calage, chapitres, coupes, pistes", "open-studio")} aria-label="Ouvrir le Studio"
+        onclick={() => { if (file) openStudio(file); }}>
+        <Clapperboard class="ico" aria-hidden="true" />
+      </Button>
+      {#if onfiche}
+        <Button variant="ghost" size="sm" class="ih-btn" title="Ouvrir la fiche détaillée (double-clic sur le fichier)" aria-label="Ouvrir la fiche détaillée" onclick={onfiche}>
+          <Maximize2 class="ico" aria-hidden="true" />
+        </Button>
+      {/if}
       <Button variant="ghost" size="sm" class="ih-btn" aria-pressed={inspectorPreview.shown}
         title={inspectorPreview.shown ? "Masquer l'aperçu" : "Afficher l'aperçu"} aria-label={inspectorPreview.shown ? "Masquer l'aperçu image" : "Afficher l'aperçu image"}
         onclick={() => inspectorPreview.toggle()}>

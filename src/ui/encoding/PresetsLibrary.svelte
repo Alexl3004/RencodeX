@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { Check, Copy, Ellipsis, Pencil, Plus, Star, Upload } from "@lucide/svelte";
+  import { Check, CircleCheck, Copy, Ellipsis, EyeOff, FileDown, Pencil, Plus, Star, StarOff, Trash2, Upload } from "@lucide/svelte";
   import { Badge, Button, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
@@ -18,10 +18,14 @@
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { buildLibrary, type LibraryRow } from "#lib/stores/encoding/presetsListModel";
   import PresetsTab from "./PresetsTab.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
 
   let filter = $state("");
   let viewId = $state<string | null>(null);
   let more = $state<{ x: number; y: number } | null>(null);
+  /** Clic droit (ou Maj+F10 / touche Menu) sur une ligne de la bibliothèque : le preset est d'abord affiché. */
+  let ctx = $state<{ x: number; y: number; row: LibraryRow } | null>(null);
   /** La fiche (lecture / modification / création) : la bibliothèque lui demande de quitter avant de changer de preset. */
   let sheet = $state<ReturnType<typeof PresetsTab> | null>(null);
 
@@ -70,6 +74,20 @@
     );
     if (ok) encoder.restoreBuiltinPresets();
   }
+  /** Affiche le preset (même garde qu'un clic), puis ouvre le menu ; si l'utilisateur choisit « Rester », pas de menu. */
+  async function openCtx(e: MouseEvent, r: LibraryRow) {
+    e.preventDefault();
+    const at = menuPoint(e);
+    await show(r.preset.id);
+    if (shownId === r.preset.id) ctx = { ...at, row: r };
+  }
+  /** Lit la ligne visée AVANT de fermer le menu (le `{@const}` du menu se recalcule une fois `ctx` remis à null). */
+  function ctxAct(fn: (r: LibraryRow) => void) {
+    if (!ctx) return;
+    const r = ctx.row;
+    ctx = null;
+    fn(r);
+  }
   function openMore(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     more = more ? null : { x: r.right, y: r.bottom + 4 };
@@ -104,10 +122,11 @@
     title={r.active ? `${r.preset.label} — preset actif` : `${r.preset.label} — double-clic pour l'utiliser`}
     onclick={() => void show(r.preset.id)}
     ondblclick={() => use(r.preset)}
+    oncontextmenu={(e) => void openCtx(e, r)}
   >
     <span class="lib-ico" aria-hidden="true">{#if Ico}<Ico class="ico" />{/if}</span>
     <span class="lib-text">
-      <span class="lib-name">{r.preset.label}{#if r.modified}<span class="lib-mod"> · modifié</span>{/if}</span>
+      <span class="lib-name">{r.preset.label}{#if r.modified}<span class="lib-mod">{" · modifié"}</span>{/if}</span>
       <span class="lib-line">{r.line}</span>
     </span>
     {#if r.isDefault}<Star class="ico-sm lib-star" aria-label="Preset par défaut" />{/if}
@@ -177,6 +196,29 @@
     <MenuSeparator />
     <MenuItem onclick={() => remove(shownRow)}>{shownRow.origin === "builtin" ? "Masquer" : "Supprimer"}</MenuItem>
     <MenuItem onclick={() => void resetBuiltins()}>Réinitialiser les presets intégrés…</MenuItem>
+  </Menu>
+{/if}
+
+{#if ctx}
+  {@const r = ctx.row}
+  <Menu x={ctx.x} y={ctx.y} label="Préréglage {r.preset.label}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={r.preset.label}>{r.preset.label}</span></div>
+    <div class="ctx-detect-info">{r.line}</div>
+    <MenuSeparator />
+    <MenuItem disabled={r.active} note={r.active ? "Déjà actif" : undefined} onclick={() => ctxAct((x) => use(x.preset))}>
+      <CircleCheck class="ico-sm shrink-0" /> Utiliser
+    </MenuItem>
+    <MenuItem onclick={() => ctxAct((x) => sheet?.edit(x.preset))}><Pencil class="ico-sm shrink-0" /> Modifier</MenuItem>
+    <MenuItem onclick={() => ctxAct((x) => duplicate(x.preset))}><Copy class="ico-sm shrink-0" /> Dupliquer</MenuItem>
+    <MenuSeparator />
+    <MenuItem onclick={() => ctxAct(toggleDefault)}>
+      {#if r.isDefault}<StarOff class="ico-sm shrink-0" /> Ne plus utiliser par défaut{:else}<Star class="ico-sm shrink-0" /> Définir par défaut{/if}
+    </MenuItem>
+    <MenuItem onclick={() => ctxAct((x) => exportShown(x.preset))}><FileDown class="ico-sm shrink-0" /> Exporter…</MenuItem>
+    <MenuSeparator />
+    <MenuItem danger title="Annulable depuis le message qui suit" onclick={() => ctxAct(remove)}>
+      {#if r.origin === "builtin"}<EyeOff class="ico-sm shrink-0" /> Masquer{:else}<Trash2 class="ico-sm shrink-0" /> Supprimer{/if}
+    </MenuItem>
   </Menu>
 {/if}
 

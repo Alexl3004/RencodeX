@@ -2,9 +2,12 @@
   ExtractionTab.svelte — Statistiques › Extraction (direction Studio, comme Statistiques › Encodage) : bandeau des
   chiffres principaux, ligne compacte des chiffres secondaires, puis une rangée qui prend toute la hauteur restante
   (pistes par session à gauche, tableau de toutes les sessions à droite, qui défile dans son bloc).
+  Cases à cocher (Maj + clic : plage) puis « Supprimer… » dans l'en-tête du tableau : suppression définitive après confirmation.
 -->
 <script lang="ts">
+  import { stats } from "#lib/stores/app/stats.svelte";
   import { statsView as v } from "#lib/stores/app/statsView.svelte";
+  import { deleteCopy, pruneSelection, selectionState, toggleAll, toggleRow } from "#lib/stores/app/historyDelete";
   import { formatDateTimeFr, frNum, frPct } from "#lib/utils";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import SortButton from "./parts/SortButton.svelte";
@@ -12,6 +15,11 @@
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
   import BarCell from "./charts/BarCell.svelte";
+  import SelCheck from "./parts/SelCheck.svelte";
+  import SelectionActions from "./parts/SelectionActions.svelte";
+  import DeleteConfirm from "./parts/DeleteConfirm.svelte";
+  import HistoryRowMenu from "#components/menus/HistoryRowMenu.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
 
   interface ExtractSession { date: string; files: number; tracks: number }
 
@@ -80,6 +88,49 @@
   });
   let axisFirst = $derived(chrono[0] ? new Date(chrono[0].date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
   let axisLast = $derived(last ? new Date(last.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
+
+  // ── Sélection et suppression ────────────────────────────────────────────
+  const keyOf = (s: ExtractSession) => `${s.date}|${s.files}`;
+  let picked = $state<Set<string>>(new Set());
+  let anchor: string | null = null;
+  let order = $derived(sortedSessions.map(keyOf));
+  let sel = $derived(pruneSelection(picked, order));
+  let chosen = $derived(sortedSessions.filter((s) => sel.has(keyOf(s))));
+  let confirmOpen = $state(false);
+  let deleting = $state(false);
+  let deleteError = $state<string | null>(null);
+
+  function onRow(s: ExtractSession, shift: boolean) {
+    const r = toggleRow(sel, keyOf(s), order, anchor, shift);
+    picked = r.sel;
+    anchor = r.anchor;
+  }
+  // Clic droit sur une ligne : non cochée → elle seule est sélectionnée (comme l'Explorateur), puis le menu.
+  let rowMenu = $state<{ x: number; y: number; title: string; info: string } | null>(null);
+  function openRowMenu(e: MouseEvent, s: ExtractSession) {
+    e.preventDefault();
+    const k = keyOf(s);
+    if (!sel.has(k)) { picked = new Set([k]); anchor = k; }
+    rowMenu = { ...menuPoint(e), title: `Session du ${formatDateTimeFr(s.date)}`, info: `${plural(s.files, "fichier")} · ${plural(s.tracks, "piste")}` };
+  }
+  /** Lignes copiées : colonnes séparées par des tabulations (se collent telles quelles dans un tableur). */
+  const rowText = (s: ExtractSession) => [formatDateTimeFr(s.date), plural(s.files, "fichier"), plural(s.tracks, "piste")].join("\t");
+  const dayFmt = (t: number) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  let copy = $derived.by(() => {
+    const t = chosen.map((s) => new Date(s.date).getTime());
+    const range: [string, string] | undefined = t.length ? [dayFmt(Math.min(...t)), dayFmt(Math.max(...t))] : undefined;
+    return deleteCopy("extract", chosen.length, { files: chosen.reduce((n, s) => n + s.files, 0), range });
+  });
+  async function confirmDelete() {
+    deleting = true;
+    deleteError = null;
+    const ok = await stats.deleteExtractSessions(chosen);
+    deleting = false;
+    if (!ok) { deleteError = "La suppression a échoué : rien n'a été supprimé. Réessayez."; return; }
+    picked = new Set();
+    anchor = null;
+    confirmOpen = false;
+  }
 </script>
 
 {#if !hasExtractData}
@@ -129,12 +180,17 @@
         {/if}
       </StatPanel>
 
-      <StatPanel fill title="Toutes les sessions" sub={plural(extractSessions.length, "session")}>
+      <StatPanel fill title="Toutes les sessions">
+        {#snippet actions()}
+          <SelectionActions count={chosen.length} noun="session" sub={plural(extractSessions.length, "session")}
+            onclear={() => { picked = new Set(); anchor = null; }} ondelete={() => { deleteError = null; confirmOpen = true; }} />
+        {/snippet}
         {#if extractSessions.length}
           <div class="dt-wrap spg-scroll">
             <table class="dt">
               <thead>
                 <tr>
+                  <th class="dt-sel"><SelCheck state={selectionState(sel, order)} label="Sélectionner toutes les sessions affichées" ontoggle={() => (picked = toggleAll(sel, order))} /></th>
                   <th aria-sort={ariaSort("date")}><SortButton label="Date" active={sortCol === "date"} dir={sortDir} onsort={() => toggleSort("date")} /></th>
                   <th class="dt-r" aria-sort={ariaSort("files")}><SortButton label="Fichiers" active={sortCol === "files"} dir={sortDir} onsort={() => toggleSort("files")} /></th>
                   <th class="spg-bar" aria-sort={ariaSort("tracks")}><SortButton label="Pistes extraites" active={sortCol === "tracks"} dir={sortDir} onsort={() => toggleSort("tracks")} /></th>
@@ -142,7 +198,8 @@
               </thead>
               <tbody>
                 {#each sortedSessions as s, i (s.date + i)}
-                  <tr class:dt-hl={s === last} class:spg-idle={s.tracks <= 0}>
+                  <tr class:dt-hl={s === last} class:spg-idle={s.tracks <= 0} class:dt-picked={sel.has(keyOf(s))} oncontextmenu={(e) => openRowMenu(e, s)}>
+                    <td class="dt-sel"><SelCheck state={sel.has(keyOf(s)) ? "all" : "none"} label="Sélectionner la session du {formatDateTimeFr(s.date)}" ontoggle={(sh) => onRow(s, sh)} /></td>
                     <td class="dt-text">{formatDateTimeFr(s.date)}</td>
                     <td class="dt-r">{s.files}</td>
                     <td class="spg-bar"><BarCell pct={(s.tracks / maxTracks) * 100} label={plural(s.tracks, "piste")} /></td>
@@ -157,6 +214,20 @@
       </StatPanel>
     </div>
   </StatsPage>
+  <HistoryRowMenu menu={rowMenu} onclose={() => (rowMenu = null)} noun="session" count={chosen.length} total={order.length}
+    copyLabel={chosen.length > 1 ? "Copier les lignes" : "Copier la ligne"} copyText={() => chosen.map(rowText).join("\n")}
+    onselectAll={() => (picked = new Set(order))} onclear={() => { picked = new Set(); anchor = null; }}
+    ondelete={() => { deleteError = null; confirmOpen = true; }} />
+  {#if confirmOpen && chosen.length}
+    <DeleteConfirm
+      {copy}
+      items={chosen.map((s) => `${formatDateTimeFr(s.date)} · ${plural(s.files, "fichier")} · ${plural(s.tracks, "piste")}`)}
+      busy={deleting}
+      error={deleteError}
+      onconfirm={confirmDelete}
+      oncancel={() => { if (!deleting) confirmOpen = false; }}
+    />
+  {/if}
 {/if}
 
 <style>

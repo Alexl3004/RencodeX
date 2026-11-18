@@ -27,7 +27,7 @@
     warningCount: number;
     /** Boutons « Tout déplier / replier » (groupes de fichiers en multi). Absents en mono : les pistes sont à plat. */
     showExpand?: boolean;
-    /** Ligne de résumé « N pistes · … » : masquée quand un VerdictStrip la remplace (mono). */
+    /** Résumé « N pistes · … » (le titre « Pistes » est déjà celui de l'onglet, au-dessus). */
     showSummary?: boolean;
     onExpandAll?: () => void;
     onCollapseAll?: () => void;
@@ -121,7 +121,9 @@
 </script>
 
 <header class="header flex flex-col gap-2" bind:clientWidth={width}>
-  {#if showSummary}<p class="m-0 text-meta text-subtext">{summary}</p>{/if}
+  {#if showSummary}
+    <p class="phead"><span class={["phead-a", warningCount > 0 && "phead-a--warn"]}>{summary}</span></p>
+  {/if}
 
   <div class="flex flex-wrap items-center gap-2">
     <Segmented options={MODES} value={mode} onchange={onModeChange} label="Affichage des pistes" />
@@ -188,7 +190,10 @@
 </header>
 
 <style>
-  .header { padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .header { padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .phead { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; margin: 0; }
+  .phead-a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .phead-a--warn { color: var(--color-warning); }
 </style>
 
 {#if menu}

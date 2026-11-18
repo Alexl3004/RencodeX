@@ -9,12 +9,17 @@
   « no-results » : des fichiers existent mais la recherche / les filtres les masquent — dit lesquels. Même centrage.
 -->
 <script lang="ts">
-  import { Download, Folder, FolderPlus, Plus } from "@lucide/svelte";
-  import { Button } from "#components/base";
+  import { Copy, Download, Folder, FolderPlus, FolderSearch, Plus, X } from "@lucide/svelte";
+  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
   import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
-  import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
+  import { recentFolders, type RecentFolder } from "#lib/stores/app/recentFolders.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { revealPath } from "#lib/revealPath";
+  import { appLog } from "#lib/stores/app/appLog";
+  import { notice } from "#lib/stores/app/notice.svelte";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */
@@ -32,6 +37,29 @@
   }
   function rescan(path: string) {
     window.dispatchEvent(new CustomEvent("app:scan-folder", { detail: path }));
+  }
+
+  // Clic droit (ou Maj+F10 / touche Menu) sur un dossier récent : ajouter, ouvrir, copier, retirer de la liste.
+  let ctx = $state<{ x: number; y: number; folder: RecentFolder } | null>(null);
+  function openCtx(e: MouseEvent, folder: RecentFolder) {
+    e.preventDefault();
+    ctx = { ...menuPoint(e), folder };
+  }
+  /** Lit le dossier visé AVANT de fermer le menu. */
+  function ctxAct(fn: (f: RecentFolder) => void) {
+    if (!ctx) return;
+    const f = ctx.folder;
+    ctx = null;
+    fn(f);
+  }
+  async function copyPath(f: RecentFolder) {
+    try {
+      await navigator.clipboard.writeText(f.path);
+      notice.show("Chemin copié");
+    } catch {
+      appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
+    }
   }
 
   // Raccourcis lus dans le store : suivent les personnalisations, absents s'ils sont retirés.
@@ -67,7 +95,7 @@
         <div class="recent">
           <p class="recent-title">Dossiers récents</p>
           {#each recentFolders.list as f (f.path)}
-            <Button variant="ghost" class="recent-row" title="Ajouter les vidéos de {f.path}" onclick={() => rescan(f.path)}>
+            <Button variant="ghost" class="recent-row" title="Ajouter les vidéos de {f.path}" onclick={() => rescan(f.path)} oncontextmenu={(e) => openCtx(e, f)}>
               <Folder class="ico" aria-hidden="true" />
               <span class="recent-path">{f.path}</span>
               <span class="recent-count">{f.count} fichier{f.count > 1 ? "s" : ""}</span>
@@ -96,6 +124,20 @@
     {/if}
   </div>
 </div>
+
+{#if ctx}
+  {@const f = ctx.folder}
+  <Menu x={ctx.x} y={ctx.y} label="Dossier récent {f.path}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={f.path}>{f.path.split(/[\\/]/).filter(Boolean).pop() ?? f.path}</span></div>
+    <div class="ctx-detect-info">{f.count} fichier{f.count > 1 ? "s" : ""} au dernier ajout</div>
+    <MenuSeparator />
+    <MenuItem onclick={() => ctxAct((x) => rescan(x.path))}><FolderPlus class="ico-sm shrink-0" /> Ajouter les vidéos</MenuItem>
+    <MenuItem onclick={() => ctxAct((x) => void revealPath(x.path))}><FolderSearch class="ico-sm shrink-0" /> Ouvrir dans l'Explorateur</MenuItem>
+    <MenuItem onclick={() => ctxAct((x) => void copyPath(x))}><Copy class="ico-sm shrink-0" /> Copier le chemin</MenuItem>
+    <MenuSeparator />
+    <MenuItem title="Le dossier lui-même n'est pas touché" onclick={() => ctxAct((x) => recentFolders.forget(x.path))}><X class="ico-sm shrink-0" /> Retirer de la liste</MenuItem>
+  </Menu>
+{/if}
 
 <style>
   /* Le parent (.flex-1.overflow-auto.flex.flex-col) étire cet enfant via flex: 1 ;

@@ -255,6 +255,24 @@ export interface ExternalSubtitleTrack {
   offset_ms?: number;
 }
 
+/** Passage RETIRÉ de la vidéo (Studio › Couper), en ms sur la ligne de temps de la source (fin exclue). */
+export interface CutRange {
+  start_ms: number;
+  end_ms: number;
+}
+
+/** Piste audio externe (Studio › Ajouter) intégrée à la sortie après les pistes audio de la source. */
+export interface ExternalAudioTrack {
+  path: string;
+  /** Code ISO-639-2 (« jpn », « fre ») ; « und » si inconnu. */
+  language: string;
+  title?: string;
+  /** Codec lu à l'ajout (« aac », « flac »…) ; vide = inconnu (ré-encodé). */
+  codec?: string;
+  /** Décalage de synchronisation en ms (positif = plus tard). */
+  offset_ms?: number;
+}
+
 export type SubExtractFormat = "srt" | "ass";
 export type SubExtractNaming = "source" | "cleaned";
 export type SubExtractPathMode = "source" | "downloads" | "custom";
@@ -309,6 +327,10 @@ export interface EncodeJob {
   preserve_dv: boolean;
   /** Pistes de sous-titres externes (.srt/.ass) à intégrer dans la sortie FFmpeg */
   external_subs: ExternalSubtitleTrack[];
+  /** Passages retirés (Studio › Couper) ; absent = fichier entier. Oblige à ré-encoder vidéo et audio. */
+  cuts?: CutRange[];
+  /** Pistes audio externes (Studio › Ajouter) ; absent = aucune. */
+  external_audios?: ExternalAudioTrack[];
   /**
    * Piste de sous-titres marquée « par défaut » dans la sortie (lue directement par les lecteurs).
    * "" = ne rien changer · "__none__" = aucune · "fre", "eng"… = première piste de cette langue.
@@ -736,6 +758,10 @@ export interface AppFile {
   custom_chapters?: ChapterInfo[] | null;
   /** Pistes de sous-titres externes associées à ce fichier avant encodage */
   external_subs: ExternalSubtitleTrack[];
+  /** Passages retirés de la vidéo (Studio › Couper). Absent / vide = fichier entier. Persisté avec la session. */
+  cuts?: CutRange[];
+  /** Pistes audio externes ajoutées depuis le Studio. Persisté avec la session. */
+  external_audios?: ExternalAudioTrack[];
   /**
    * Préréglage d'encodage propre à ce fichier (id d'un `EncodePreset`).
    * Absent / null = réglages globaux. Persisté avec la session.

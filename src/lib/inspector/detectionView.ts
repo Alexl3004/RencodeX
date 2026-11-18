@@ -179,3 +179,20 @@ export function requestView(file: AppFile, active: boolean, pending: boolean): R
   if (!title) return { state: "no-title", statusLabel: "Aucune requête (titre inexploitable)", sent: null, answer: null };
   return { state: "idle", statusLabel: "Pas encore envoyée", sent, answer: null };
 }
+
+/**
+ * « Chercher sur TMDB » (aucune œuvre reconnue) : page de recherche TMDB pré-remplie. Texte cherché : le titre extrait
+ * du nom (le même que celui envoyé à la base) + l'année ; sinon le nom du fichier sans extension. Rien ne quitte
+ * l'application tant que l'utilisateur ne clique pas.
+ */
+export function tmdbSearchQuery(file: Pick<AppFile, "cleaned" | "path" | "filename">): string {
+  const title = lookupTitleOf(file);
+  if (title) {
+    const year = yearOfFile(file);
+    return year ? `${title} ${year}` : title;
+  }
+  return file.filename.replace(/\.[^.]+$/, "").replace(/[._]+/g, " ").trim();
+}
+export function tmdbSearchUrl(file: Pick<AppFile, "cleaned" | "path" | "filename">, mediaType: "tv" | "movie"): string {
+  return `https://www.themoviedb.org/search/${mediaType}?query=${encodeURIComponent(tmdbSearchQuery(file))}`;
+}

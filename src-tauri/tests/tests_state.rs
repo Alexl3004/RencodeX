@@ -96,6 +96,9 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         audio_check_enabled: false,
         subtitle_style: None,
         styled_subs: Default::default(),
+        cuts: Default::default(),
+        external_audios: Default::default(),
+        cut_subs: Default::default(),
     }
 }
 

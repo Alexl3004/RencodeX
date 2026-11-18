@@ -36,6 +36,12 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     text: "Ce bouton se débloque dès qu'un fichier est prêt. Une fois lancé, vous pouvez mettre en pause ou annuler à tout moment.",
   },
   {
+    id: "studio",
+    target: "queue",
+    title: "Studio : retouchez sur l'image",
+    text: "Clic droit sur un fichier › Ouvrir le Studio : calez l'audio et les sous-titres, éditez les chapitres, coupez des passages ou ajoutez des pistes, en regardant la vidéo.",
+  },
+  {
     id: "menu-encoding",
     target: "rail-presets",
     title: "Préréglages : la qualité de vos vidéos",

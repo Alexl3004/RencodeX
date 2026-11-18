@@ -39,10 +39,10 @@
   function onKey(e: KeyboardEvent) {
     if (e.key === "Escape" && detail) { e.preventDefault(); onclose?.(); }
   }
-  /** Clic en dehors du volet : fermé. Un clic sur une case du calendrier est laissé au calendrier (changer de jour). */
+  /** Clic en dehors du volet : fermé. Un clic sur une case du calendrier ou sur la courbe cumulée leur est laissé (changer de jour). */
   function onPointer(e: PointerEvent) {
     const t = e.target as Element | null;
-    if (!detail || !t || panel?.contains(t) || t.closest?.(".hm .cell")) return;
+    if (!detail || !t || panel?.contains(t) || t.closest?.(".hm .cell, .cc-hit")) return;
     onclose?.();
   }
   /** La position est figée à l'ouverture : un défilement ou un redimensionnement ferme le volet. */

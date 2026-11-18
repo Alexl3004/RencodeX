@@ -8,6 +8,7 @@
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { type AppFile } from "#lib/stores/types";
@@ -16,21 +17,27 @@
   import FileFfmpegModal from "#components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "#components/modals/FileErrorModal.svelte";
     import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
-  import ExternalSubModal from "#components/modals/ExternalSubModal.svelte";
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
+  import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
+  import WorkContextMenu from "#components/menus/WorkContextMenu.svelte";
+  import type { WorkView } from "#lib/fileTable/queueViewsModel";
+  import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import FileTile from "#components/fileTable/FileTile.svelte";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
-  import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
+  import { queueLayout, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, tick, untrack } from "svelte";
-  import { X, Trash2, ListChecks, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { X, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
@@ -134,6 +141,24 @@
     if (idx == null) return null;
     const f = encoder.files[idx];
     return f && f.status === "encoding" ? f.path : null;
+  });
+
+  // Lot en cours (frise, heures prévues, vue Rendu puis bilan) : relevé quand ses fichiers sont mis en file, gardé à la fin.
+  // Pas avant : pendant la revue avant encodage, `encoder.encoding` est déjà vrai mais rien n'est lancé (une revue
+  // annulée ne doit laisser ni lot ni bilan).
+  $effect(() => {
+    const on = encoder.encoding && encoder.files.some((f) => f.status === "queued" || f.status === "encoding");
+    untrack(() => { batchRun.sync(on); renderView.sync(on); });
+  });
+  // Clic droit sur un bloc de la frise du lot (barre du bas) : le menu du fichier, comme dans la file.
+  onMount(() => {
+    const onFileMenu = (e: Event) => {
+      const d = (e as CustomEvent<{ x: number; y: number; path: string }>).detail;
+      const f = encoder.files.find((x) => x.path === d.path);
+      if (f) ctxMenu = { x: d.x, y: d.y, file: f };
+    };
+    window.addEventListener("queue:file-menu", onFileMenu);
+    return () => window.removeEventListener("queue:file-menu", onFileMenu);
   });
 
   // ── Filtres codec / résolution / préréglage ───────────────────────────────
@@ -287,6 +312,8 @@
     { id: "queue", label: "Ordre d'ajout" }, { id: "name", label: "Nom" }, { id: "size", label: "Taille" },
     { id: "duration", label: "Durée" }, { id: "status", label: "Statut" },
   ];
+  const GRID_STYLE_OPTIONS: { id: GridStyle; label: string }[] = [{ id: "cards", label: "Cartes" }, { id: "tiles", label: "Vignettes" }];
+  const GRID_SIZE_OPTIONS: { id: GridSize; label: string }[] = [{ id: "s", label: "Petite" }, { id: "m", label: "Moyenne" }, { id: "l", label: "Grande" }];
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
   ];
@@ -348,6 +375,27 @@
   let visualFiles = $derived(toVisualFiles(items));
   let hiddenPaths = $derived(collapsedFilePaths(groups, collapsedKeys, grouped));
 
+  // ── Sélection : la barre de la file bascule en barre de sélection tant que le mode est actif ──
+  // (entrée par la case d'une ligne / tuile, Ctrl+clic, Maj+clic ou Ctrl+A ; sortie par ✕ ou Échap).
+  const selMode = $derived(encoder.encodeSelectionMode || encoder.extractSelectionMode);
+  const selPaths = $derived(new Set([...encoder.selectedForEncoding, ...encoder.selectedForState, ...encoder.selectedForExtraction]));
+  const selSizeMb = $derived(encoder.files.reduce((n, f) => n + (selPaths.has(f.path) ? f.size_mb || 0 : 0), 0));
+  const selHidden = $derived(countHiddenSelected(hiddenPaths, encoder.selectedForEncoding, encoder.selectedForState));
+  const hasExtract = $derived(encoder.showExtractButton && encoder.files.some((f) => f.sub_langs.length > 0));
+
+  function selectAllReady() {
+    encoder.setEncodeSelection(encoder.files.filter((f) => f.status === "ready").map((f) => f.path));
+    if (hasExtract) encoder.setExtractSelection(encoder.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0).map((f) => f.path));
+  }
+  function clearSelection() {
+    encoder.clearEncodeSelection();
+    if (hasExtract) encoder.clearExtractSelection();
+  }
+  function exitSelection() {
+    encoder.setEncodeSelectionMode(false);
+    encoder.setExtractSelectionMode(false);
+  }
+
   // ── Virtualisation ────────────────────────────────────────────────────────
   // Au-delà de VIRTUAL_MIN items, seuls ceux proches de la zone visible sont montés (+ OVERSCAN de marge de chaque
   // côté) ; le `padding` haut / bas de la liste garde la hauteur totale, donc la barre de défilement reste juste.
@@ -402,6 +450,30 @@
   $effect(() => { if (filteredFiles.length === 0) scrollTop = 0; });
 
   /** Replie / déplie un groupe. Replier l'en-tête collant d'un long groupe ramène son en-tête en haut de la zone visible. */
+  // Tout replier / tout déplier (liste groupée) : boutons à côté de « Grouper ».
+  const allCollapsed = $derived(grouped && groups.length > 0 && groups.every((g) => collapsedKeys.has(g.key)));
+  const noneCollapsed = $derived(groups.every((g) => !collapsedKeys.has(g.key)));
+  function collapseAll() {
+    tableView.setCollapsed(groups.map((g) => g.key));
+    if (scrollEl) { scrollEl.scrollTop = 0; scrollTop = 0; }
+  }
+  function expandAll() {
+    tableView.setCollapsed([]);
+  }
+
+  /** « Vider le tableau » (menu « … ») : retire tous les fichiers de la liste, après confirmation (Ctrl+Z pour annuler). */
+  async function clearTable() {
+    barMenu = null;
+    const paths = encoder.files.map((f) => f.path);
+    if (paths.length === 0) return;
+    const n = paths.length;
+    if (!(await clearConfirm.ask("list", n))) return;
+    encoder.removeFiles(encoder.files.map((f) => f.path));
+    encoder.clearEncodeSelection();
+    encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
+    showRemovedHint(n);
+  }
+
   function toggleGroup(key: string) {
     const idx = items.findIndex((it) => it.type === "group" && it.group.key === key);
     const wasOpen = idx >= 0 && !(items[idx] as Extract<ListItem, { type: "group" }>).collapsed;
@@ -575,7 +647,8 @@
       file,
       files: visualFiles,
       shiftKey: e.shiftKey,
-      ctrlKey: e.ctrlKey || e.metaKey,
+      // Clic sur la case de sélection (ligne ou tuile) : même effet que Ctrl+clic (entre en sélection, bascule le fichier).
+      ctrlKey: e.ctrlKey || e.metaKey || !!(e.target as Element | null)?.closest?.("[data-sel-box]"),
       anchorPath: lastSelectedPath,
       encodeSelectionMode: encoder.encodeSelectionMode,
       extractSelectionMode: encoder.extractSelectionMode,
@@ -594,12 +667,14 @@
     if (plan.openDetail) encoder.setDetailFile(file.path);
   }
 
+  // Double-clic : fiche détaillée du fichier (onglet Résumé). La fenêtre d'infos reste dans le menu clic droit.
   function handleRowDblClick(e: MouseEvent, file: AppFile) {
     if (innerButton(e)) return;
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    infoPath = file.path;
-    infoPosition = { x: rect.right - 200, y: rect.bottom + 4 };
+    ficheView.open(file.path, "resume");
   }
+  // Ordre affiché (tri et groupes compris) : « ‹ précédent · suivant › » de la fiche le suit.
+  // Groupes repliés compris : la fiche passe aussi par les fichiers qu'on ne voit pas dans la liste.
+  $effect(() => { ficheView.order = groups.flatMap((g) => g.files.map((f) => f.path)); });
 
   function openCtx(e: MouseEvent, file: AppFile) {
     e.preventDefault();
@@ -645,7 +720,7 @@
 
   function handleKeyboardNav(e: KeyboardEvent) {
     // Calage ou lecteur agrandi affiché à la place de la liste (masquée) : le clavier est pour la vue, pas pour la liste.
-    if (syncView.current) return;
+    if (syncView.current || ficheView.current) return;
     // Le clavier appartient à une fenêtre, un menu, un champ ou un bouton quand c'est eux qui ont le focus
     // (ex. Espace sur un bouton de la barre d'outils clique ce bouton, il ne coche pas la ligne).
     const overlayOpen = document.querySelector('[aria-modal="true"], [role="menu"]') !== null;
@@ -865,6 +940,7 @@
     const handlers: Record<string, EventListener> = {
       "queue:reveal-series": (e) => void revealSeries(String((e as CustomEvent).detail ?? "")),
       "queue:reveal-movie": (e) => void revealMovie(String((e as CustomEvent).detail ?? "")),
+      "queue:work-menu": (e) => openWorkCtx((e as CustomEvent<{ x: number; y: number; work: WorkView }>).detail),
       "shortcut:select-all": handleSelectAll,
       "shortcut:deselect-all": handleDeselectAll,
       "shortcut:delete-selected": handleDeleteSelected,
@@ -931,11 +1007,6 @@
   let ffmpegPosition = $state<Pos | null>(null);
   let ffmpegFile = $derived(byPath(ffmpegPath));
 
-  // Fenêtre « Ajouter un sous-titre » : ouverte juste après le choix du fichier .srt / .ass.
-  let addSubPath = $state<string | null>(null);
-  let addSubSource = $state<string | null>(null);
-  let addSubFile = $derived(byPath(addSubPath));
-
   let errorPath = $state<string | null>(null);
   let errorPosition = $state<Pos | null>(null);
   let errorFile = $derived(byPath(errorPath));
@@ -947,6 +1018,43 @@
 
   // Menu clic droit — l'état interne est délégué à FileContextMenu
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
+
+  // Clic droit sur un en-tête de groupe (GroupContextMenu) et dans le vide de la file (QueueContextMenu).
+  let groupCtx = $state<{ x: number; y: number; group: GroupItem["group"]; collapsed: boolean } | null>(null);
+  let queueCtx = $state<{ x: number; y: number } | null>(null);
+  // Clic droit sur une œuvre de la colonne de vues (évènement `queue:work-menu` de QueueViews) : mêmes actions qu'un groupe.
+  let workCtx = $state<{ x: number; y: number; work: WorkView } | null>(null);
+  function openWorkCtx(d: { x: number; y: number; work: WorkView } | undefined) {
+    if (!d) return;
+    ctxMenu = null; groupCtx = null; queueCtx = null;
+    workCtx = d;
+  }
+  function revealWork(w: WorkView) {
+    if (w.kind === "series") void revealSeries(w.norm);
+    else void revealMovie(w.path);
+  }
+  function openGroupCtx(e: MouseEvent, item: GroupItem) {
+    e.preventDefault();
+    ctxMenu = null; queueCtx = null;
+    groupCtx = { ...menuPoint(e), group: item.group, collapsed: item.collapsed };
+  }
+  /** Vide de la liste : les lignes, tuiles et en-têtes ont déjà pris l'évènement (preventDefault). */
+  function openQueueCtx(e: MouseEvent) {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    ctxMenu = null; groupCtx = null;
+    queueCtx = menuPoint(e);
+  }
+  function collapseOthers(key: string) {
+    tableView.setCollapsed(groups.filter((g) => g.key !== key).map((g) => g.key));
+  }
+  /** « Sélectionner les fichiers prêts » d'un groupe : remplace la sélection, comme Ctrl+A limité au groupe. */
+  function selectPaths(paths: string[]) {
+    if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+    encoder.setEncodeSelection(paths);
+    encoder.setStateSelection([]);
+    if (paths[0]) inspector.setFocusedPath(paths[0]);
+  }
 </script>
 
 {#if infoFile && infoPosition}
@@ -981,14 +1089,6 @@
   />
 {/if}
 
-{#if addSubFile && addSubSource}
-  <ExternalSubModal
-    file={addSubFile}
-    subPath={addSubSource}
-    onclose={() => { addSubPath = null; addSubSource = null; }}
-  />
-{/if}
-
 {#if renameFile && renamePosition}
   <FileRenameModal
     file={renameFile}
@@ -1007,11 +1107,65 @@
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
   onverify={(file) => inspector.showVerification(file.path)}
   onsimilar={(file, x, y) => { similarPath = file.path; similarPosition = { x, y }; }}
-  onaddsub={(file, subPath) => { addSubPath = file.path; addSubSource = subPath; }}
   onmovefirst={(file) => moveFile(file, "first")}
   onmovelast={(file) => moveFile(file, "last")}
   canMoveFirst={(file) => canMoveFile(file, "first")}
   canMoveLast={(file) => canMoveFile(file, "last")}
+  presets={allPresets}
+  currentPreset={commonPresetId}
+  {globalLabel}
+  onpreset={applyGroupPreset}
+  ondelete={deleteFiles}
+/>
+
+<GroupContextMenu
+  menu={groupCtx}
+  onclose={() => (groupCtx = null)}
+  groupCount={groups.length}
+  canExpandAll={!noneCollapsed}
+  ontoggle={toggleGroup}
+  oncollapseOthers={collapseOthers}
+  onexpandAll={expandAll}
+  onselect={selectPaths}
+  presets={allPresets}
+  currentPreset={commonPresetId}
+  {globalLabel}
+  editableCount={(files) => editableOf(files).length}
+  onpreset={applyGroupPreset}
+  ondelete={deleteFiles}
+/>
+
+<WorkContextMenu
+  menu={workCtx}
+  onclose={() => (workCtx = null)}
+  onreveal={revealWork}
+  onselect={selectPaths}
+  presets={allPresets}
+  currentPreset={commonPresetId}
+  {globalLabel}
+  editableCount={(files) => editableOf(files).length}
+  onpreset={applyGroupPreset}
+  ondelete={deleteFiles}
+/>
+
+<QueueContextMenu
+  menu={queueCtx}
+  onclose={() => (queueCtx = null)}
+  sortOptions={SORT_OPTIONS}
+  {sortChoice}
+  onsort={setSortChoice}
+  groupOptions={GROUP_OPTIONS}
+  groupBy={groupByPref}
+  ongroup={setGroupBy}
+  gridStyleOptions={GRID_STYLE_OPTIONS}
+  gridSizeOptions={GRID_SIZE_OPTIONS}
+  {grouped}
+  {allCollapsed}
+  {noneCollapsed}
+  oncollapseAll={collapseAll}
+  onexpandAll={expandAll}
+  {doneCount}
+  onclearTable={() => void clearTable()}
 />
 
 {#snippet tile(file: AppFile)}
@@ -1020,6 +1174,7 @@
     isCurrentEncoding={file.path === currentEncodingPath}
     isPending={pendingPaths.has(file.path)}
     isFocused={focusedPath === file.path}
+    variant={queueLayout.gridStyle}
     onclick={handleRowClick}
     ondblclick={handleRowDblClick}
     oncontextmenu={openCtx}
@@ -1031,7 +1186,8 @@
     {@const editable = editableOf(item.group.files).length}
     <!-- En-tête de groupe : collant, jamais sélectionnable, compte dans la virtualisation. -->
     <!-- Variante compacte (bloc d'œuvre de la grille) : non collante, affiche réduite, préréglage en bouton icône. -->
-    <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}>
+    <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}
+      oncontextmenu={(e) => openGroupCtx(e, item)}>
       <Button
         variant="ghost"
         class="grp-head"
@@ -1085,6 +1241,7 @@
 <div
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
+  data-tour="queue"
   class="flex flex-col h-full overflow-hidden relative {isDragOver ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
   ondragenter={(e) => {
     e.preventDefault();
@@ -1115,7 +1272,21 @@
        (rien à chercher, trier ni filtrer), l'état vide / l'analyse s'affichent plus bas, dans le tableau. -->
   <!-- Liste vide : seuls les contrôles sans objet (filtres, tri, recherche, sélection, Vider) sont inertes et estompés ;
        Ajouter, la colonne de vues, Liste / Grille et « ⋯ » restent utilisables. -->
-  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0}>
+  <div class="table-bar" class:table-bar--empty={encoder.files.length === 0} class:table-bar--sel={selMode}>
+    {#if selMode}
+      <!-- Barre de sélection : remplace la barre de la file tant que le mode sélection est actif. -->
+      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Quitter la sélection (Échap)" aria-label="Quitter la sélection" onclick={exitSelection}>
+        <X class="ico" aria-hidden="true" />
+      </Button>
+      <h2 class="bar-title" aria-live="polite">{selPaths.size === 0 ? "Aucun fichier sélectionné" : `${selPaths.size} fichier${selPaths.size > 1 ? "s" : ""} sélectionné${selPaths.size > 1 ? "s" : ""}`}</h2>
+      {#if selPaths.size > 0}<span class="bar-meta">{formatSize(selSizeMb)}</span>{/if}
+      {#if selHidden > 0}
+        <span class="sel-hidden" title="La sélection inclut les fichiers des groupes repliés (Ctrl+A, Tout…)">dont {selHidden} dans des groupes repliés</span>
+      {/if}
+      <div class="flex-1"></div>
+      <Button variant="ghost" size="sm" class="bar-btn" onclick={selectAllReady} title={withShortcut("Tout sélectionner", "select-all")}>Tout</Button>
+      <Button variant="ghost" size="sm" class="bar-btn" onclick={clearSelection} disabled={selPaths.size === 0} title={withShortcut("Tout désélectionner", "deselect-all")}>Aucun</Button>
+    {:else}
       <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
       {#if !queueViews.shown && queueViews.roomy}
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Afficher la colonne de vues" aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
@@ -1123,7 +1294,13 @@
         </Button>
       {/if}
       <!-- Titre de la file (direction Studio) : la barre se lit comme un en-tête, nombre et poids du lot à côté. -->
-      <h2 class="bar-title">File d'attente</h2>
+      {#if renderView.available}
+        <!-- Pendant l'encodage (et tant que le bilan du lot est disponible) : bascule vers la vue Rendu / Bilan. -->
+        <Segmented compact label="Affichage" options={[{ id: "queue", label: "File d'attente" }, { id: "render", label: renderView.isBilan ? "Bilan" : "Rendu" }]}
+          value="queue" onchange={(v) => renderView.show(v === "render")} />
+      {:else}
+        <h2 class="bar-title">File d'attente</h2>
+      {/if}
       <span class="bar-meta">{groupCountLabel(encoder.files.length)} · {formatSize(totalSizeMb)}</span>
       <div class="bar-sep" aria-hidden="true"></div>
 
@@ -1202,6 +1379,28 @@
       <div class="layout-switch" role="group" aria-label="Disposition de la file">
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title="Liste" aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title="Grille" aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
+        {#if grid}
+          <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
+          <Popover positioning={{ placement: "bottom-end" }}>
+            <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la grille" aria-label="Disposition de la grille">
+              <ChevronDown class="ico-sm" aria-hidden="true" />
+            </Popover.Trigger>
+            <Portal>
+              <Popover.Positioner>
+                <Popover.Content class="facet-popover">
+                  <div class="facet-group">
+                    <p class="facet-title">Disposition</p>
+                    <Segmented label="Disposition de la grille" options={GRID_STYLE_OPTIONS} value={queueLayout.gridStyle} onchange={(v: GridStyle) => queueLayout.setGridStyle(v)} />
+                  </div>
+                  <div class="facet-group">
+                    <p class="facet-title">Taille</p>
+                    <Segmented label="Taille des cellules" options={GRID_SIZE_OPTIONS} value={queueLayout.gridSize} onchange={(v: GridSize) => queueLayout.setGridSize(v)} />
+                  </div>
+                </Popover.Content>
+              </Popover.Positioner>
+            </Portal>
+          </Popover>
+        {/if}
       </div>
 
       <div class="bar-dim" inert={encoder.files.length === 0}>
@@ -1255,6 +1454,11 @@
         </Portal>
       </Popover>
 
+      {#if grouped}
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={allCollapsed} title="Tout replier" aria-label="Replier tous les groupes" onclick={collapseAll}><ChevronsDownUp class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={noneCollapsed} title="Tout déplier" aria-label="Déplier tous les groupes" onclick={expandAll}><ChevronsUpDown class="ico" aria-hidden="true" /></Button>
+      {/if}
+
       {#if filterText || filterStatus !== "all" || facetFilterActive}
         <span class="tabular-nums text-meta text-subtext">
           {filteredFiles.length}/{encoder.files.length}
@@ -1285,103 +1489,7 @@
 
 
       </div>
-
-      <div class="bar-dim" inert={encoder.files.length === 0}>
-      <!-- ── Groupe sélection unifié (encodage + extraction) ────────────── -->
-      {#if encoder.files.some((f) => f.status === "ready" || isStateSelectable(f))}
-        {@const selMode =
-          encoder.encodeSelectionMode || encoder.extractSelectionMode}
-        {@const selEncCount = encoder.selectedForEncoding.size + encoder.selectedForState.size}
-        {@const selExtCount = encoder.selectedForExtraction.size}
-        {@const selHidden = countHiddenSelected(hiddenPaths, encoder.selectedForEncoding, encoder.selectedForState)}
-        {@const hasExtract =
-          encoder.showExtractButton &&
-          encoder.files.some((f) => f.sub_langs.length > 0)}
-
-        <div class="sel-group">
-          <Button
-            variant="ghost"
-            size="sm"
-            class="bar-btn"
-            aria-pressed={selMode}
-            title="Mode sélection : cliquer sur les lignes pour les sélectionner (Échap pour quitter)"
-            onclick={() => {
-              const next = !selMode;
-              encoder.setEncodeSelectionMode(next);
-              if (hasExtract) encoder.setExtractSelectionMode(next);
-            }}
-          >
-            <ListChecks class="ico" aria-hidden="true" />
-            <span>Sélection</span>
-            {#if selMode && selEncCount > 0}
-              <span class="bar-count" title="{selEncCount} sélectionné{selEncCount > 1 ? 's' : ''}">{selEncCount}</span>
-            {/if}
-          </Button>
-          {#if selMode && selHidden > 0}
-            <span class="sel-hidden" title="La sélection inclut les fichiers des groupes repliés (Ctrl+A, Tout…)">
-              dont {selHidden} dans des groupes repliés
-            </span>
-          {/if}
-          {#if selMode}
-            <Button
-              variant="ghost"
-              size="sm"
-              class="bar-btn"
-              onclick={() => {
-                encoder.setEncodeSelection(
-                  encoder.files
-                    .filter((f) => f.status === "ready")
-                    .map((f) => f.path),
-                );
-                if (hasExtract)
-                  encoder.setExtractSelection(
-                    encoder.files
-                      .filter(
-                        (f) => f.status === "ready" && f.sub_langs.length > 0,
-                      )
-                      .map((f) => f.path),
-                  );
-              }}
-              title={withShortcut("Tout sélectionner", "select-all")}
-            >Tout</Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              class="bar-btn"
-              onclick={() => {
-                encoder.clearEncodeSelection();
-                if (hasExtract) encoder.clearExtractSelection();
-              }}
-              disabled={selEncCount === 0 && selExtCount === 0}
-              title={withShortcut("Tout désélectionner", "deselect-all")}
-            >Aucun</Button>
-          {/if}
-        </div>
-      {/if}
-
-      <!-- Vider le tableau -->
-      <Button
-        variant="ghost"
-        size="sm"
-        class="bar-btn bar-btn--clear"
-        onclick={async () => {
-          const paths = encoder.files.map((f) => f.path);
-          if (paths.length === 0) return;
-          const n = paths.length;
-          if (!(await clearConfirm.ask("list", n))) return;
-          encoder.removeFiles(encoder.files.map((f) => f.path));
-          encoder.clearEncodeSelection();
-          encoder.log(`Liste vidée — ${n} fichier${n > 1 ? "s" : ""} supprimé${n > 1 ? "s" : ""}`, "info");
-          showRemovedHint(n);
-        }}
-        title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)"
-        aria-label="Vider la liste des fichiers"
-      >
-        <Trash2 class="ico" aria-hidden="true" />
-        <span>Vider</span>
-      </Button>
-
-      </div>
+    {/if}
 
       <!-- Autres actions du lot (ex-menu Fichier) -->
       <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={barMenu?.id === "more"}
@@ -1408,7 +1516,7 @@
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
-      <MenuItem disabled={encoder.encoding || encoder.extractingSubs || encoder.files.length === 0} hint={shortcutLabel("clear-session") ?? undefined} onclick={() => runShortcut("clear-session")}>Vider la session…</MenuItem>
+      <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => void clearTable()}>Vider le tableau</MenuItem>
     </Menu>
   {/if}
 
@@ -1425,7 +1533,7 @@
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div bind:this={scrollEl} class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} onclick={(e) => {
+  <div bind:this={scrollEl} class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
       if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
       inspector.setFocusedPath(null);
@@ -1441,7 +1549,7 @@
     {:else if grid}
       <!-- Grille de vignettes : mêmes en-têtes de groupe (collants), tuiles en rangées ; pas de virtualisation (seules les
            tuiles visibles chargent leur vignette), pas de réordonnancement par glisser-déposer (disponible en liste). -->
-      <div class="file-grid" role="group" aria-label="Fichiers (grille)" data-file-list>
+      <div class="file-grid file-grid--{queueLayout.gridStyle} file-grid--{queueLayout.gridSize}" role="group" aria-label="Fichiers (grille)" data-file-list>
         {#each gridRows as row (row.kind === "single" ? (row.block.group?.key ?? "all") : `pack:${row.blocks[0].group?.key}`)}
           {#if row.kind === "single"}
             {@const b = row.block}
@@ -1538,9 +1646,10 @@
   .table-bar :global(.bar-btn:is([aria-pressed="true"], .btn--on)) { color: var(--color-text); }
   .table-bar :global(.bar-btn[data-state="open"]) { background-color: var(--pressed-veil); color: var(--color-text); }
   /* « Vider » : seule l'intention destructive se signale au survol, par la couleur du texte (la bordure ne bouge pas). */
-  .table-bar :global(.bar-btn--clear:hover:not(:disabled)) { color: var(--color-danger); }
   .bar-count { font-variant-numeric: tabular-nums; }
   .table-bar :global(.bar-btn--icon) { padding: 0 var(--sp-2); }
+  /* Flèche du choix de disposition, collée au bouton Grille. */
+  .table-bar :global(.bar-btn--caret) { padding: 0 var(--sp-1); }
   /* Filtre actif retirable : même bouton à l'état actif, libellé tronqué. */
   .table-bar :global(.facet-chip) { max-width: 160px; }
   .facet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1572,9 +1681,16 @@
   .file-grid { flex: none; width: 100%; box-sizing: border-box; padding-bottom: var(--sp-6); }
   .tile-grid {
     /* Densité (Apparence) : --cell-min et --cell-thumb suivent le même facteur que la hauteur des lignes. */
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cell-min, 300px), 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k)), 1fr));
     padding: var(--sp-2) var(--sp-3);
   }
+  /* Taille des cellules (S / M / L) : facteur appliqué à la largeur mini et à l'image. Vignettes (image au-dessus) :
+     cellules plus étroites que les cartes, l'image prenant toute la largeur. */
+  .file-grid { --grid-k: 1; --grid-shape: 1; }
+  .file-grid--s { --grid-k: 0.75; }
+  .file-grid--l { --grid-k: 1.6; }
+  .file-grid--tiles { --grid-shape: 0.6; }
+  .file-grid--tiles .tile-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k) * var(--grid-shape)), 1fr)); }
   .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
 
   /* ── En-têtes de groupe ──
@@ -1624,9 +1740,8 @@
     user-select: none !important;
   }
 
-  /* Groupes de sélection dans la barre de filtres */
-  /* Sélection : mêmes boutons que le reste de la barre (.bar-btn). Tout / Aucun n'apparaissent qu'en mode sélection. */
-  .sel-group { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
+  /* Barre de sélection (mode sélection actif) : teinte de sélection des lignes, mêmes boutons que la barre (.bar-btn). */
+  .table-bar.table-bar--sel { background: var(--row-selected); }
   .sel-hidden { padding: 0 var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; color: var(--color-subtext); }
   /* ── Drop overlay ─────────────────────────────────────────────────────── */
   /* Glisser-déposer : la liste s'estompe sous un voile du fond de contenu, cerné d'un contour d'accent net (2 px, au bord

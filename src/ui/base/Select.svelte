@@ -276,7 +276,9 @@
   .select--lg { min-height: var(--ctl-h-lg); }
   .select-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .select-value--empty { color: var(--color-subtext); }
-  .select :global(.select-chevron) { width: 14px; height: 14px; flex: none; color: var(--color-subtext); }
+  /* `margin: 0` : l'utilitaire `select` de Skeleton (pensé pour les <select> natifs) pose `margin-top` sur `> * + *`,
+     ce qui décalait la flèche de 8 px vers le bas. */
+  .select :global(.select-chevron) { width: 14px; height: 14px; flex: none; margin: 0; color: var(--color-subtext); }
   .select:disabled :global(.select-chevron) { color: var(--color-subtext2); }
 
   /* Liste : surface de menu (couche 3, ombre flottante), au-dessus des modales ; coins un cran plus ronds que le champ. */

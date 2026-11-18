@@ -463,6 +463,61 @@ pub async fn reset_stats_in_db() -> Result<(), sea_orm::DbErr> {
     txn.commit().await
 }
 
+/// Supprime des sessions d'encodage de l'historique, identifiées par (date, nombre de fichiers).
+/// Les compteurs globaux, les records et l'historique par fichier ne changent pas (les lignes
+/// `encoded_files` ne sont pas rattachées à une session : `session_id` est toujours `NULL`).
+/// Renvoie le nombre de lignes supprimées.
+pub async fn delete_encode_sessions_in_db(keys: &[(String, u32)]) -> Result<u64, sea_orm::DbErr> {
+    use sea_orm::TransactionTrait;
+    let txn = conn().begin().await?;
+    let mut n = 0;
+    for (date, files) in keys {
+        n += encode_sessions::Entity::delete_many()
+            .filter(encode_sessions::Column::Date.eq(date))
+            .filter(encode_sessions::Column::Files.eq(*files as i32))
+            .exec(&txn)
+            .await?
+            .rows_affected;
+    }
+    txn.commit().await?;
+    Ok(n)
+}
+
+/// Supprime des sessions d'extraction, identifiées par (date, nombre de fichiers). Compteurs inchangés.
+pub async fn delete_extract_sessions_in_db(keys: &[(String, u32)]) -> Result<u64, sea_orm::DbErr> {
+    use sea_orm::TransactionTrait;
+    let txn = conn().begin().await?;
+    let mut n = 0;
+    for (date, files) in keys {
+        n += extract_sessions::Entity::delete_many()
+            .filter(extract_sessions::Column::Date.eq(date))
+            .filter(extract_sessions::Column::Files.eq(*files as i32))
+            .exec(&txn)
+            .await?
+            .rows_affected;
+    }
+    txn.commit().await?;
+    Ok(n)
+}
+
+/// Supprime des lignes de l'historique par fichier, identifiées par (nom, horodatage `encoded_at`).
+/// Ces lignes alimentent aussi l'estimation de taille « à réglages identiques ».
+pub async fn delete_encoded_files_in_db(keys: &[(String, String)]) -> Result<u64, sea_orm::DbErr> {
+    use sea_orm::TransactionTrait;
+    let txn = conn().begin().await?;
+    let mut n = 0;
+    for (name, encoded_at) in keys {
+        n += encoded_files::Entity::delete_many()
+            .filter(encoded_files::Column::Name.eq(name))
+            .filter(encoded_files::Column::EncodedAt.eq(encoded_at))
+            .exec(&txn)
+            .await?
+            .rows_affected;
+    }
+    txn.commit().await?;
+    Ok(n)
+}
+
 /// Enregistre un fichier encodé avec les réglages qui l'ont produit.
 ///
 /// Appelée dès qu'un fichier est terminé avec succès (pas en fin de lot) :

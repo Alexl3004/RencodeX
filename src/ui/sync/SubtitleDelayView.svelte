@@ -17,9 +17,9 @@
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Flyout, Note } from "#components/base";
+  import { Button, Flyout, MenuItem, Note } from "#components/base";
   import Loader from "#components/Loader.svelte";
-  import { Captions, ChevronDown } from "@lucide/svelte";
+  import { Captions, ChevronDown, Plus } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
@@ -40,6 +40,8 @@
   import type { AppFile } from "#lib/stores/types";
   import SyncShell from "./SyncShell.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
+  import CueMenuItems from "./CueMenuItems.svelte";
+  import type { TimelineTarget } from "#lib/sync/timelineModel";
   import DelayBar from "./DelayBar.svelte";
   import SubtitleMethods from "./SubtitleMethods.svelte";
   import SubtitleFileForm from "./SubtitleFileForm.svelte";
@@ -306,6 +308,7 @@
       selected={sync.selectedCueIndex}
       onpick={(i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); }}
       onretime={textReady ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined}
+    contextItems={textReady ? cueCtx : undefined}
       controls={delayBar}
     />
   {/if}
@@ -321,6 +324,16 @@
     <p class="hint">{isExternal ? "Enregistré avec le sous-titre externe ; appliqué à l'encodage." : "Écrit dans les corrections du fichier ; appliqué à l'encodage (copie ou ré-encodage)."}</p>
   {/snippet}
 </SyncShell>
+
+{#snippet cueCtx(t: TimelineTarget, act: (fn: () => void) => void)}
+  {#if t.kind === "cue"}
+    <CueMenuItems {sync} index={t.index} run={(fn) => act(() => { sync.selectCue(t.index); const m = fn(t.index); if (m) notice.show(m); })} />
+  {:else if t.kind === "empty"}
+    <MenuItem onclick={() => act(() => { sync.setTimeMs(t.ms); const m = sync.insertCueAtPlayhead(); if (m) notice.show(m); })}>
+      <Plus class="ico-sm shrink-0" /> Nouvelle réplique ici
+    </MenuItem>
+  {/if}
+{/snippet}
 
 {#snippet delayBar()}
   <DelayBar kind="subtitle" delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay}>

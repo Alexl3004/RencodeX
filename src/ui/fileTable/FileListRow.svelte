@@ -49,6 +49,8 @@
   } from "#lib/fileTable/rowSignals";
   import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
   import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { clock } from "#lib/encoding/batchTimeline";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
   import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
@@ -121,7 +123,9 @@
     reorderable && !inSelMode && (file.status === "ready" || file.status === "queued"),
   );
 
-  let statusLabel = $derived(getStatusLabel(file.status, encoder.paused, isPending));
+  // En attente dans le lot en cours : heure prévue (« vers 23:15 », même calcul que la frise du lot).
+  let eta = $derived(isPending || file.status === "queued" ? batchRun.eta.get(file.path) : undefined);
+  let statusLabel = $derived(eta !== undefined && !encoder.paused ? `vers ${clock(eta)}` : getStatusLabel(file.status, encoder.paused, isPending));
   let statusTone = $derived(getStatusTone(file.status, encoder.paused, isPending));
   let failure = $derived(
     file.status === "error" && file.error_msg !== undefined
@@ -292,11 +296,14 @@
           />
         {:else}
           <span class="truncate block file-name" title={nameTitle}>
-            {#if inSelMode && isSelectable}
-              <!-- Mode Sélection : case visible sur chaque ligne sélectionnable (cochée = sélectionnée ; vert = extraction seule). -->
-              <span class={["sel-box", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} aria-hidden="true">
+            {#if isSelectable}
+              <!-- Case de sélection : au survol hors sélection (un clic dessus entre en sélection, comme Ctrl+clic), sur
+                   chaque ligne sélectionnable en sélection (cochée = sélectionnée ; vert = extraction seule). -->
+              <span class={["sel-box", !inSelMode && "sel-box--idle", isEncodeSelected && "sel-box--on", !isEncodeSelected && isExtractSelected && "sel-box--extract"]} data-sel-box title={inSelMode ? undefined : "Sélectionner"} aria-hidden="true">
                 {#if isSelected}<Check class="sel-box-ico" />{/if}
               </span>
+            {:else}
+              <span class="sel-box sel-box--slot" aria-hidden="true"></span>
             {/if}
             {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
           </span>
@@ -501,6 +508,7 @@
   .ep { font-weight: 600; }
   .ext { color: var(--color-subtext); }
   .frow-sub {
+    padding-left: var(--sel-gutter);  /* aligné sur le nom, décalé de la case de sélection */
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
@@ -525,6 +533,10 @@
     border: 1px solid var(--color-control-stroke); border-radius: 3px; color: var(--color-on-accent);
   }
   .sel-box :global(.sel-box-ico) { width: 10px; height: 10px; }
+  /* Hors sélection : la case garde sa place (noms alignés) et n'apparaît qu'au survol ou au focus clavier de la ligne. */
+  .sel-box--idle, .sel-box--slot { visibility: hidden; }
+  .frow:hover .sel-box--idle, .frow:focus-visible .sel-box--idle { visibility: visible; }
+  .sel-box--idle:hover { border-color: var(--color-accent); }
   .sel-box--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
   .sel-box--extract { background: var(--color-success); border-color: var(--color-success); }
   @media (forced-colors: active) {

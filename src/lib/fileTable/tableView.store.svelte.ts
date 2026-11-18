@@ -68,6 +68,11 @@ class TableViewStore {
     this.collapsed = this.collapsed.includes(key) ? this.collapsed.filter((k) => k !== key) : [...this.collapsed, key];
   }
 
+  /** Replie exactement ces groupes (les autres sont dépliés) : « Tout replier » / « Tout déplier ». */
+  setCollapsed(keys: readonly string[]) {
+    this.collapsed = [...keys];
+  }
+
   /** Retire tous les filtres (en mémoire). */
   resetFilters() {
     this.filters = defaultTableFilters();

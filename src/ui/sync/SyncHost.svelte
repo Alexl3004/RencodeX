@@ -1,6 +1,7 @@
 <!--
-  SyncHost — affiche le calage demandé (`syncView`) dans la colonne centrale, à la place des vues et de la liste
-  (restées montées et masquées : sélection et défilement conservés). L'inspecteur reste visible, sur le fichier calé.
+  SyncHost — affiche le Studio (calage audio, calage des sous-titres, chapitres, coupes, ajout) ou le lecteur agrandi demandé (`syncView`)
+  dans la zone centrale, à la place des vues et de la liste (restées montées et masquées : sélection et défilement
+  conservés). Pendant le Studio, l'inspecteur est masqué (voir +page) ; il reste visible avec le lecteur agrandi.
   Fichier retiré de la file pendant le calage → retour à la file. Un autre calage demandé remplace le premier
   (sa session est conservée).
 -->
@@ -14,6 +15,9 @@
   import AudioSyncView from "./AudioSyncView.svelte";
   import SubtitleDelayView from "./SubtitleDelayView.svelte";
   import SubtitleSyncView from "./SubtitleSyncView.svelte";
+  import StudioAddView from "./StudioAddView.svelte";
+  import StudioCutView from "./StudioCutView.svelte";
+  import StudioChaptersView from "./StudioChaptersView.svelte";
   import PlayerView from "#components/player/PlayerView.svelte";
 
   const req = $derived(syncView.current);
@@ -45,6 +49,12 @@
       <SubtitleDelayView {file} externalPath={req.externalPath} onclose={close} />
     {:else if req.kind === "player"}
       <PlayerView {file} onclose={close} />
+    {:else if req.kind === "add"}
+      <StudioAddView {file} onclose={close} />
+    {:else if req.kind === "cut"}
+      <StudioCutView {file} onclose={close} />
+    {:else if req.kind === "chapters"}
+      <StudioChaptersView {file} onclose={close} />
     {:else}
       <SubtitleSyncView {file} result={req.result} srtPath={req.srtPath} onclose={close} />
     {/if}

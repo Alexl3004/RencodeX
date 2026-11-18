@@ -134,6 +134,9 @@
   --player-hover: color-mix(in srgb, var(--player-fg) 14%, transparent);  /* survol d'un bouton sur l'image */
   --player-press: color-mix(in srgb, var(--player-fg) 22%, transparent);  /* bouton actif / pastille sur l'image */
   --player-track: color-mix(in srgb, var(--player-fg) 26%, transparent);  /* piste vide de la barre de lecture */
+  /* Pastille posée sur l'image (timecode, état du calage) : voile sombre FIXE, dérivé du fond des visionneuses.
+     `--scrim` s'éclaircit en mode clair (ombres adoucies) : du texte blanc dessus ne se lirait plus sur une image claire. */
+  --player-chip: color-mix(in srgb, var(--color-viewer) 72%, transparent);
   --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
   /* Fond neutre des PISTES et cases vides (barre sans valeur, jour sans activité, compteur) : un cran au-dessus des
      couches en sombre (layer-3), un cran plus SOMBRE qu'elles en clair (où layer-3, celle des menus, est la plus claire).
@@ -151,11 +154,14 @@
   --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */
   --col-lang: 64px;
   --col-state: 112px;
+  --sel-gutter: calc(14px + var(--sp-3));                 /* case de sélection devant le nom (liste) : place toujours réservée, la case n'apparaît qu'au survol ou en sélection, les noms ne bougent pas */
   --head-bg: var(--color-layer-2);
   --bar-bg: var(--color-layer-1);                          /* barres : filtres (tableau), fichier actif (inspecteur), barre d'état. Un cran sous le bandeau de tête : deux niveaux seulement */
   --head-line: var(--color-border2);
   --sh-head: inset 0 -1px 0 var(--head-line);             /* filet sous le bandeau (ombre : reste collé en sticky) */
   --sub-head-bg: var(--color-layer-1);                     /* titre de section dans l'inspecteur : un cran sous le bandeau */
+  --inspector-raise: var(--color-layer-1);                 /* « un cran » au-dessus du fond des onglets (groupe d'action, bandeau de confirmation) : layer-2 dans l'inspecteur */
+  --inspector-bg: var(--color-layer-0);                    /* fond des onglets de l'inspecteur (éléments collants compris) : layer-0 dans la fiche détaillée, layer-1 dans l'inspecteur (même plan que la colonne Vues, voir InspectorPanel) */
   --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
   --row-hover: color-mix(in srgb, var(--color-accent-fill) 6%, transparent);
   --row-selected: color-mix(in srgb, var(--color-accent-fill) 11%, transparent);
@@ -255,6 +261,10 @@ a[href] { cursor: pointer; }
    propriétés standard n'est pas `auto`, les règles ::-webkit-scrollbar sont ignorées — et seules ces
    dernières permettent de fixer 3 px / 8 px. Zone de saisie = 8 px ; le tracé visible est réduit par une
    bordure transparente (background-clip: padding-box). */
+/* Skeleton pose `scrollbar-color` / `scrollbar-width: thin` sur :root (@layer base, hérité partout) : remis à `auto`
+   ici (hors couche, donc prioritaire), sinon WebView2 ignore les règles ci-dessous et dessine la barre native, aux
+   couleurs figées, sans suivre le thème choisi. */
+:root { scrollbar-color: auto; scrollbar-width: auto; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner { background: transparent; }

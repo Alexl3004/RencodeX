@@ -28,7 +28,7 @@
   import { STATS_TABS, statsModalUi, type StatsTab } from "#lib/stores/app/statsModalUi.svelte";
   import { filterByCodec } from "#lib/stores/files/encodedFiles";
   import {
-    VMAF_THRESHOLD, codecSplit, cumulative, dayDetail, deltaPct, fitLine, gainHistogram, heatmap, isEncoded, lowGainFiles,
+    VMAF_THRESHOLD, codecSplit, cumulative, dayDetail, dayKeyAt, deltaPct, fitLine, gainHistogram, heatmap, isEncoded, lowGainFiles,
     meanGainAtCrf, predictScore, scatterPoints, savedOf, settingsGroups, splitPeriod, summarize, topSaved, vmafBoxes,
     vmafOf, weeklySeries, type Summary,
   } from "#lib/stores/app/dashboardModel";
@@ -186,8 +186,8 @@
         <StatPanel title="Activité" sub="Go économisés par jour · cliquez un jour pour son détail">
           <ActivityHeatmap model={heat} selected={selDay} onselect={(d, a) => { selDay = d; dayAnchor = a; }} />
         </StatPanel>
-        <StatPanel fill title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours · ≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go">
-          <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} height={Math.max(140, cumH)} /></div></div>
+        <StatPanel fill title="Go économisés cumulés" sub="cliquez un jour pour son détail · projection au rythme des 30 derniers jours (≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go)">
+          <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} {now} height={Math.max(140, cumH)} onselect={(d, a) => { selDay = d === null ? null : dayKeyAt(now, d); dayAnchor = a; }} /></div></div>
         </StatPanel>
       </div>
       <DayDetailPanel detail={dayInfo} anchor={dayAnchor} onclose={() => { selDay = null; dayAnchor = null; }} />

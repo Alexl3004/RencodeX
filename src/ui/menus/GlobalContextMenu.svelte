@@ -24,10 +24,11 @@
   import { isEditableTarget } from "#lib/nativeGuard";
   import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
+  import ClearSessionMenuItem from "./ClearSessionMenuItem.svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import {
     Scissors, Copy, ClipboardPaste, TextSelect, FilePlus2, FolderSearch, Play, Pause,
-    Search, Keyboard, SlidersHorizontal, Sparkles, Plus, Trash2, FileDown,
+    Search, Keyboard, SlidersHorizontal, Sparkles, Plus, FileDown,
   } from "@lucide/svelte";
 
   type Target = { x: number; y: number; el: HTMLElement | null; selection: string };
@@ -214,9 +215,7 @@
 
     {#if hasFiles}
       <MenuSeparator />
-      <MenuItem danger disabled={busy} onclick={() => run("clear-session")}>
-        <Trash2 class="ico-sm shrink-0" /> Vider la session <ShortcutKbd id="clear-session" />
-      </MenuItem>
+      <ClearSessionMenuItem icon onclose={close} />
     {/if}
 
     {#snippet fly()}

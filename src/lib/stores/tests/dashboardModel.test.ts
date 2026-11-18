@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  boxStats, codecSplit, cumulative, dayDetail, deltaPct, fitLine, gainHistogram, heatmap, lowGainFiles, meanGainAtCrf, predictScore,
+  boxStats, codecSplit, cumulative, dayDetail, dayKeyAt, deltaPct, fitLine, gainHistogram, heatmap, lowGainFiles, meanGainAtCrf, predictScore,
   qualityBand, quantile, scatterPoints, settingsGroups, splitPeriod, summarize, topSaved, vmafBoxes, weeklySeries,
   type Row,
 } from "#lib/stores/app/dashboardModel";
@@ -116,7 +116,32 @@ describe("heatmap", () => {
       expect(h.best).toBeNull();
       expect(h.cells.at(-1)?.date).toBe("2026-11-05");
       expect(h.cells.every((c) => c.level === 0)).toBe(true);
+      expect(h.cells.every((c) => c.files === 0)).toBe(true);
     }
+    // compte les fichiers du jour, copies comprises (infobulle de la case)
+    {
+      const rows = [
+        row({ encoded_at: daysAgo(0) }), row({ encoded_at: daysAgo(0), name: "b.mkv" }),
+        row({ encoded_at: daysAgo(0), video_mode: "copy", encoded_mb: 1000, ratio_pct: 0 }),
+        row({ encoded_at: daysAgo(3), video_mode: "copy", encoded_mb: 1000, ratio_pct: 0 }),
+      ];
+      const h = heatmap(rows, NOW, 2);
+      expect(h.cells.find((c) => c.date === "2026-11-05")?.files).toBe(3);
+      const copyDay = h.cells.find((c) => c.date === "2026-11-02");
+      expect(copyDay?.files).toBe(1);
+      expect(copyDay?.level).toBe(0);
+      expect(h.cells.find((c) => c.date === "2026-11-04")?.files).toBe(0);
+    }
+  });
+});
+
+describe("dayKeyAt", () => {
+  it("dayKeyAt", () => {
+    // convertit un décalage de la courbe en jour du calendrier (clic sur la courbe)
+    expect(dayKeyAt(NOW, 0)).toBe("2026-11-05");
+    expect(dayKeyAt(NOW, -5)).toBe("2026-10-31");
+    // aller-retour avec le détail du jour, jusqu'au bout de la fenêtre de 90 jours
+    expect(dayDetail([], dayKeyAt(NOW, -89), NOW).day).toBe(-89);
   });
 });
 

@@ -2,6 +2,8 @@
    Le cadre (position, fond, bordure, défilement, entrée) et les entrées viennent de <Menu> / <MenuItem>.
    Largeur unique : 232px = le plus étroit où les lignes les plus denses tiennent encore. Ajuster ici uniquement. */
 .ctx-menu { --ctx-w: 232px; width: var(--ctx-w); }
+/* Sélection multiple et en-tête de groupe : libellés avec compteur (« Encoder la sélection (12) ») et valeur du préréglage. */
+.ctx-menu.ctx-menu--wide, .ctx-menu.grp-ctx { --ctx-w: 272px; }
 
 /* En-tête : nom du fichier (une ligne), puis une sous-ligne de détection ; le détail complet est dans l'infobulle. */
 .ctx-filename {

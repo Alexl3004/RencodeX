@@ -5,21 +5,21 @@
 
   Structure (direction « Studio », « Résumé + détail ») :
     en-tête fixe de 40 px (InspectorHeader) · aperçu image (masquable) · progression pendant l'encodage ·
-    FICHE résumée (InspectorSummary : une propriété par ligne, préréglage choisi dans sa ligne) ;
-    un clic sur une propriété ouvre le DÉTAIL, qui recouvre la fiche : barre « ← Retour · titre », puis l'onglet existant
-    (Détection, Pistes + Sous-titres, Nom de sortie, Vérification, Avancé : Infos / Chapitre / Commande / Configuration).
+    RÉSUMÉ en lecture seule (InspectorSummary : aperçus par section, aucun lien vers les onglets) ;
+    RAIL d'icônes à droite (InspectorRail) : Résumé, puis une icône par section ; un clic affiche la SECTION sur toute la hauteur, avec une barre de titre (sans « Retour ») puis l'onglet existant
+    (Détection, Pistes + Sous-titres, Nom de sortie, Vérification, Avancé : Infos / Analyse / Chapitre / Commande / Configuration).
   Les ids d'onglet, le store, les raccourcis et `focusTab` sont inchangés : toute demande d'onglet
   (`inspector.setActiveTab`, compteur `navNonce`) ouvre le détail correspondant — lien, raccourci, palette, Ctrl+Tab,
-  fin d'encodage. Retour ou Échap ramène à la fiche (focus rendu à la propriété cliquée).
+  fin d'encodage. « Résumé » dans le rail ou Échap ramène au résumé (Échap rend le focus à « Résumé » dans le rail).
   Affichage selon le statut des fichiers ciblés (visibleInspectorTabs) : Vérification seulement si un fichier est terminé,
   Détection seulement si un fichier est analysé ; un onglet mémorisé masqué retombe sur Pistes sans toucher au store.
   Sans cible : un seul message centré. États vides (E1) : voir #lib/inspector/emptyStates.
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { ArrowLeft } from "@lucide/svelte";
-  import { Button, EmptyState, Segmented } from "#components/base";
+  import { EmptyState, Segmented } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
+  import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { cycleIndex, isEditableTarget } from "#lib/ui/focusZones";
@@ -28,19 +28,23 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { INSPECTOR_TAB_LABELS, isAdvancedTab, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
-  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen } from "#lib/inspector/inspectorSections";
+  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen, type InspectorSectionId } from "#lib/inspector/inspectorSections";
+  import InspectorRail, { type RailId } from "./InspectorRail.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { panelDomId } from "#lib/ui/tabsModel";
   import InspectorSummary from "./InspectorSummary.svelte";
   import InspectorPlayer from "#components/player/InspectorPlayer.svelte";
   import EncodingProgress from "./EncodingProgress.svelte";
   import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
   import InspectorHeader from "./InspectorHeader.svelte";
+  import InspectorIdle from "./InspectorIdle.svelte";
   import PistesTab from "./PistesTab.svelte";
   import InfosTab from "./InfosTab.svelte";
   import DetectionTab from "./DetectionTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
   import VerificationTab from "./VerificationTab.svelte";
   import ChapitreTab from "./ChapitreTab.svelte";
+  import AnalyseTab from "./AnalyseTab.svelte";
   import CommandeTab from "./CommandeTab.svelte";
   import ApercuTab from "./ApercuTab.svelte";
   import ConfigurationTab from "./ConfigurationTab.svelte";
@@ -81,10 +85,8 @@
 
   // ── Fiche ↔ détail ──────────────────────────────────────────────────────
   let detailOpen = $state(false);
-  /** Propriété de la fiche qui a ouvert le détail : elle reprend le focus au retour. */
-  let returnRow: string | null = null;
   let seenNonce = inspector.navNonce;
-  // Toute demande d'onglet (clic sur la fiche, lien, raccourci, palette, Ctrl+Tab, fin d'encodage) ouvre le détail.
+  // Toute demande d'onglet (rail, lien, raccourci, palette, Ctrl+Tab, fin d'encodage) ouvre le détail.
   $effect(() => {
     const n = inspector.navNonce;
     if (n === seenNonce) return;
@@ -92,17 +94,26 @@
     detailOpen = true;
   });
 
-  function openDetail(t: InspectorTab, rowId: string) {
-    returnRow = rowId;
-    const target = isAdvancedTab(t) ? tabToOpen("avance", visibleTabs, lastAdvanced) : t;
-    if (target) inspector.setActiveTab(target);
-  }
-  async function closeDetail() {
+  async function closeDetail(restoreFocus = true) {
     detailOpen = false;
-    const row = returnRow;
-    returnRow = null;
+    if (!restoreFocus) return;
     await tick();
-    if (row) asideEl?.querySelector<HTMLElement>(`[data-summary-row="${row}"]`)?.focus();
+    // Le détail disparaît avec le focus : on le rend à « Résumé » dans le rail.
+    asideEl?.querySelector<HTMLElement>('.irail [aria-label="Résumé"]')?.focus();
+  }
+
+  // ── Rail : Résumé ou une section (même chemin que les liens et raccourcis : `setActiveTab`) ──
+  const railActive = $derived<RailId>(detailOpen ? openId : "resume");
+  function railReason(id: InspectorSectionId): string | null {
+    if (tabToOpen(id, visibleTabs, lastAdvanced)) return null;
+    if (id === "verification") return "disponible une fois le fichier encodé";
+    if (id === "detection") return "disponible après l'analyse du fichier";
+    return "indisponible pour cette sélection";
+  }
+  function railSelect(id: RailId) {
+    if (id === "resume") { void closeDetail(false); return; }
+    const target = tabToOpen(id, visibleTabs, lastAdvanced);
+    if (target) inspector.setActiveTab(target);
   }
 
   // Détail qui fusionne plusieurs onglets (Pistes + Sous-titres) : activer un onglet (raccourci,
@@ -133,6 +144,10 @@
     inspector.targets.length === 1 ? (encoder.files.find((f) => f.path === inspector.targets[0]) ?? null) : null,
   );
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
+  /** Studio depuis le rail : un seul fichier ciblé, prêt (même règle que le menu du fichier et l'en-tête). */
+  const studioReason = $derived(
+    monoFile ? studioUnavailableReason(monoFile, encoder.encoding) : inspector.targets.length > 1 ? "Un seul fichier à la fois" : "Aucun fichier sélectionné",
+  );
   /** État vide propre à un onglet d'un détail fusionné (ex. Pistes sans piste, mais Sous-titres affichable). */
   const emptyFor = (t: InspectorTab) => inspectorEmpty(t, inspector.targets.length, monoFile);
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
@@ -160,37 +175,31 @@
   });
 </script>
 
-<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-content" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
-  <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null} />
+<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+  <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null}
+    onfiche={headerFile ? () => ficheView.open(headerFile.path, detailOpen ? tab : "resume") : undefined} />
+
+  <div class="insp-body">
+  <div class="insp-main">
 
   {#if empty === "ghost"}
-    <!-- Aucune cible : un seul message centré, qui répond à l'état vide du tableau. -->
-    <div class="insp-empty" role="status">
-      <p class="insp-empty-title">Aucun fichier sélectionné</p>
-      <p class="insp-empty-hint">
-        {encoder.files.length === 0
-          ? "Les pistes, le nom de sortie et les réglages du fichier s'afficheront ici."
-          : "Sélectionnez une ligne de la liste pour voir ses pistes et ses réglages."}
-      </p>
-    </div>
+    <!-- Aucune cible : les réglages qui s'appliqueront (préréglage, sortie, détection), au lieu d'un message isolé. -->
+    <InspectorIdle />
   {:else}
     <!-- Encodage en cours (fichier unique) : visible sur la fiche comme dans le détail. -->
     {#if monoFile?.status === "encoding"}<EncodingProgress file={monoFile} />{/if}
 
     {#if !detailOpen}
-      <!-- Fiche : aperçu (masquable) puis une propriété par ligne. -->
+      <!-- Résumé : aperçu (masquable) puis les aperçus en lecture seule. -->
       <div class="summary-scroll">
-        {#if monoFile && inspectorPreview.shown}<InspectorPlayer file={monoFile} />{/if}
-        <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} onopen={openDetail} />
+        <!-- Un seul lecteur à la fois : celui de la fiche détaillée quand elle est ouverte. -->
+        {#if monoFile && inspectorPreview.shown && !ficheView.current}<InspectorPlayer file={monoFile} />{/if}
+        <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} />
       </div>
     {:else}
-      <!-- Détail : recouvre la fiche ; « ← Retour » (ou Échap) y ramène. -->
+      <!-- Section : toute la hauteur ; « Résumé » dans le rail (ou Échap) ramène à la fiche. -->
       <section class="detail" aria-label={SECTION_LABELS[openId]}>
         <div class="detail-bar">
-          <Button variant="ghost" size="sm" class="detail-back" title="Revenir au résumé (Échap)" onclick={() => void closeDetail()}>
-            <ArrowLeft class="ico" aria-hidden="true" /><span>Retour</span>
-          </Button>
-          <span class="detail-sep" aria-hidden="true"></span>
           <h2 class="detail-title">{SECTION_LABELS[openId]}</h2>
         </div>
         <div class="detail-body">
@@ -210,7 +219,7 @@
               {#each shownTabs as t (t)}
                 {@const e = emptyFor(t)}
                 <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
-                  {#if shownTabs.length > 1 && t !== shownTabs[0]}
+                  {#if shownTabs.length > 1 && t !== shownTabs[0] && (t !== "soustitres" || e)}
                     <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
                   {/if}
                   {#if e === "loading"}
@@ -229,6 +238,8 @@
                     <SubtitlesTab />
                   {:else if t === "verification"}
                     <VerificationTab />
+                  {:else if t === "analyse"}
+                    <AnalyseTab />
                   {:else if t === "chapitre"}
                     <ChapitreTab />
                   {:else if t === "commande"}
@@ -246,26 +257,25 @@
       </section>
     {/if}
   {/if}
+  </div>
+  <InspectorRail active={railActive} disabledReason={railReason} onselect={railSelect} inert={empty === "ghost"}
+    {studioReason} onstudio={() => { if (monoFile) openStudio(monoFile); }} />
+  </div>
 </aside>
 
 <style>
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
-  /* Aucune cible : message centré (centre optique, un peu au-dessus du milieu), même grammaire que le vide du tableau. */
-  .insp-empty {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--sp-2);
-    min-height: 100%;
-    padding: var(--sp-7) var(--sp-6) calc(var(--sp-7) * 2);
-    text-align: center;
+  /* Fond : même plan que la colonne Vues à gauche de la file (layer-1, opaque). Ce qui se posait « un cran au-dessus »
+     de layer-0 en layer-1 (titres de groupe, blocs de commande, squelettes) se décale d'un cran pour rester visible. */
+  .inspector-aside {
+    --inspector-bg: var(--color-layer-1);
+    --sub-head-bg: var(--color-layer-2);
+    --inspector-raise: var(--color-layer-2);
+    background: var(--inspector-bg);
   }
-  .insp-empty-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-subtext); }
-  .insp-empty-hint { margin: 0; max-width: 280px; font-size: var(--fs-caption); line-height: 1.5; color: var(--color-subtext); }
+  .inspector-aside :global(.mono-block), .inspector-aside :global(.skeleton) { background: var(--color-layer-0); }
 
   /* Fiche : seule à défiler (aperçu compris). */
   .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
@@ -277,21 +287,21 @@
     to   { opacity: 1; transform: none; }
   }
   :global(html[data-motion="reduced"]) .detail { animation-name: motion-fade; }
+  /* Corps : contenu (fiche ou section) à gauche, rail d'icônes à droite, sur toute la hauteur sous l'en-tête. */
+  .insp-body { flex: 1 1 0; min-height: 0; display: flex; }
+  .insp-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .detail-bar {
     flex: none; display: flex; align-items: center; gap: var(--sp-4);
-    height: var(--head-h); padding: 0 var(--sp-5) 0 var(--sp-3);
+    height: var(--head-h); padding: 0 var(--sp-5);
     border-bottom: 1px solid var(--color-border);
   }
-  .detail-bar :global(.btn.detail-back) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
-  .detail-bar :global(.btn.detail-back:hover) { color: var(--color-text); }
-  .detail-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
   .detail-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .detail-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 
   .adv-bar {
     position: sticky; top: 0; z-index: 1;
     padding: var(--sp-3) var(--sp-5);
-    background: var(--color-layer-0);
+    background: var(--inspector-bg);
     border-bottom: 1px solid var(--row-line);
   }
   /* Partie d'un détail fusionné (ex. Sous-titres sous Pistes) : titre discret sous un filet, pas de carte. */

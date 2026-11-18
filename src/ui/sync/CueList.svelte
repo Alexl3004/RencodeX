@@ -11,13 +11,16 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Button, Field, Flyout, Switch } from "#components/base";
+  import { Button, Field, Flyout, Menu, MenuSeparator, Switch } from "#components/base";
   import { ChevronDown, Plus, Redo2, Replace, Undo2, X } from "@lucide/svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { cueLine, filterCues, formatTimestamp } from "#lib/subtitles/syncModel";
   import { countMatches, MIN_CUE_MS } from "#lib/subtitles/cueEdits";
   import { cueWindow, scrollToRow, type CueWindowInput } from "#lib/sync/cueListWindow";
   import CueEditor from "./CueEditor.svelte";
+  import CueMenuItems from "./CueMenuItems.svelte";
   import StyleEditor from "./StyleEditor.svelte";
   import PreviewDisplay from "./PreviewDisplay.svelte";
 
@@ -113,6 +116,26 @@
     node.addEventListener("keydown", editorKey);
     return () => node.removeEventListener("keydown", editorKey);
   });
+  // ── Menu contextuel d'une réplique (clic droit, Maj+F10 / touche Menu) ─────────────────────────────
+  // Le clic droit ouvre la réplique sans bouger l'image (comme Maj + clic) : les actions « à l'image affichée »
+  // portent sur l'image actuelle, et couper / fusionner / supprimer agissent sur la réplique sélectionnée (syncStore).
+  let ctx = $state<{ x: number; y: number; index: number } | null>(null);
+  function openCtx(e: MouseEvent, index: number) {
+    e.preventDefault();
+    const at = menuPoint(e);
+    if (sync.selectedCueIndex !== index) pick(index, true);
+    ctx = { ...at, index };
+  }
+  /** Lit la réplique visée AVANT de fermer le menu ; une erreur du store s'affiche sous la barre d'outils. */
+  function ctxAct(fn: (index: number) => string | null | void) {
+    if (!ctx) return;
+    const i = ctx.index;
+    ctx = null;
+    result = null;
+    message = fn(i) ?? null;
+  }
+  const ctxCue = $derived(ctx ? (sync.currentTrack.cues[ctx.index] ?? null) : null);
+
   const focusIndex = $derived(sync.selectedCueIndex ?? rows[win.start]?.index ?? null);
 </script>
 
@@ -186,6 +209,7 @@
           title={`${cueLine(r.cue.text)}\nClic : aller à la réplique · Maj + clic : l'ouvrir sans bouger l'image`}
           onclick={(e) => pick(r.index, e.shiftKey)}
           onkeydown={(e) => rowKey(e, r.pos, r.index)}
+          oncontextmenu={(e) => openCtx(e, r.index)}
         >
           <span class="cl-n">{r.index + 1}</span>
           <span class="cl-ts">{ts(r.cue.startMs)}</span>
@@ -210,6 +234,16 @@
     {/if}
   </div>
 </div>
+
+{#if ctx && ctxCue}
+  {@const i = ctx.index}
+  <Menu x={ctx.x} y={ctx.y} label="Réplique {i + 1}" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={ctxCue.text}>{cueLine(ctxCue.text) || "(réplique vide)"}</span></div>
+    <div class="ctx-detect-info">Réplique {i + 1} · {ts(ctxCue.startMs)} → {ts(ctxCue.endMs)}</div>
+    <MenuSeparator />
+    <CueMenuItems {sync} index={i} run={ctxAct} ongo={(n) => pick(n, false)} />
+  </Menu>
+{/if}
 
 <style>
   .cl { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }

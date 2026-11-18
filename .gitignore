@@ -32,3 +32,5 @@ Thumbs.db
 npm-debug.log*
 
 .vs/
+
+.playwright-mcp
