@@ -41,6 +41,7 @@
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { batchDetail, batchDetailHeading } from "#lib/stores/encoding/batchDetail";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
+  import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { useBatchEstimate } from "#lib/stores/encoding/useBatchEstimate.svelte";
   import {
     aggregateFiles,
@@ -450,6 +451,9 @@
         <b class="gain">{signedGain(s.total_original_mb, s.total_encoded_mb)}</b>
         <span class="opt-wide lbl">· {formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}</span>
       </span>
+      {#if batchRun.endedAt}
+        <span class="item opt-wide" title="Heure de fin du lot">à <b>{clock(batchRun.endedAt)}</b></span>
+      {/if}
 
     {:else}
       <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
@@ -483,7 +487,7 @@
   </div>
   {#if mode === "extracting"}
     <BatchSegments files={[]} continuous percent={linePct} paused={isPaused} label={lineLabel} />
-  {:else if mode === "encoding" && batchRun.timeline}
+  {:else if (mode === "encoding" || mode === "summary") && batchRun.timeline}
     <!-- Encodage : frise du lot (blocs au temps d'encodage, trait « maintenant ») à la place des segments. -->
     <BatchTimeline variant="strip" onpick={(path) => inspector.showFileInfos(path)}
       oncontext={(e, path) => window.dispatchEvent(new CustomEvent("queue:file-menu", { detail: { x: e.clientX, y: e.clientY, path } }))} />
@@ -551,8 +555,8 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => batchSummaryUi.open()}
-        title="Ouvrir la synthèse du lot (vérification, qualité, rapport)"
+        onclick={() => (batchRun.ended ? renderView.show(true) : batchSummaryUi.open())}
+        title={batchRun.ended ? "Afficher le bilan du lot (résultats, vérification, qualité, rapport)" : "Ouvrir la synthèse du lot (vérification, qualité, rapport)"}
         aria-label="Ouvrir la synthèse du lot"
       >
         <ListChecks class="ico-sm" aria-hidden="true" />

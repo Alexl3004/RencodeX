@@ -85,3 +85,41 @@ export function rowTime(b: TimelineBlock, f: RFile): string {
   if (b.state === "next" && b.startMs !== null && b.endMs !== null) return `≈ ${shortSecs((b.endMs - b.startMs) / 1000)}`;
   return "—";
 }
+
+// ── Bilan du lot terminé ──
+
+export interface VerdictCounts {
+  total: number;
+  okCount: number;
+  warningCount: number;
+  errorCount: number;
+  skippedCount: number;
+  cancelledCount: number;
+}
+
+/** Verdict du bilan : ton (pire état), surtitre et titre. */
+export function bilanVerdict(c: VerdictCounts): { tone: "ok" | "warn" | "err"; kicker: string; title: string } {
+  const encoded = c.okCount + c.warningCount;
+  const toSee = c.errorCount + c.warningCount + c.skippedCount;
+  const tone = c.errorCount > 0 ? "err" : c.warningCount + c.skippedCount + c.cancelledCount > 0 ? "warn" : "ok";
+  const s = (n: number) => (n > 1 ? "s" : "");
+  const kicker =
+    c.total > 0 && c.cancelledCount === c.total ? "Lot annulé"
+    : `${c.cancelledCount > 0 ? "Lot interrompu" : "Lot terminé"}${toSee > 0 ? ` · ${toSee} point${s(toSee)} à voir` : c.cancelledCount > 0 ? "" : " sans anomalie"}`;
+  const title =
+    encoded === 0 ? "Aucun fichier encodé"
+    : encoded === c.total ? `${c.total} fichier${s(c.total)} encodé${s(c.total)}`
+    : `${encoded} fichier${s(encoded)} encodé${s(encoded)} sur ${c.total}`;
+  return { tone, kicker, title };
+}
+
+/** Dossier de sortie commun d'une liste de fichiers produits (`multiple` : plusieurs dossiers sous ce parent). */
+export function outputFolder(paths: readonly string[]): { dir: string; multiple: boolean } | null {
+  const dirs = [...new Set(paths.filter(Boolean).map((p) => p.replace(/[\\/][^\\/]*$/, "")))];
+  if (dirs.length === 0) return null;
+  if (dirs.length === 1) return { dir: dirs[0], multiple: false };
+  const split = dirs.map((d) => d.split(/[\\/]/));
+  const common: string[] = [];
+  for (let i = 0; split.every((p) => i < p.length && p[i].toLowerCase() === split[0][i].toLowerCase()); i++) common.push(split[0][i]);
+  return common.length > 0 ? { dir: common.join("\\"), multiple: true } : null;
+}

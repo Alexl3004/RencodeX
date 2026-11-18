@@ -1289,9 +1289,9 @@
         </Button>
       {/if}
       <!-- Titre de la file (direction Studio) : la barre se lit comme un en-tête, nombre et poids du lot à côté. -->
-      {#if encoder.encoding}
-        <!-- Pendant l'encodage : bascule vers la vue Rendu (même commande dans la barre du Rendu). -->
-        <Segmented compact label="Affichage" options={[{ id: "queue", label: "File d'attente" }, { id: "render", label: "Rendu" }]}
+      {#if renderView.available}
+        <!-- Pendant l'encodage (et tant que le bilan du lot est disponible) : bascule vers la vue Rendu / Bilan. -->
+        <Segmented compact label="Affichage" options={[{ id: "queue", label: "File d'attente" }, { id: "render", label: renderView.isBilan ? "Bilan" : "Rendu" }]}
           value="queue" onchange={(v) => renderView.show(v === "render")} />
       {:else}
         <h2 class="bar-title">File d'attente</h2>

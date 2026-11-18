@@ -7,6 +7,9 @@
     · tableau du lot : épisode, fichier, état, durée vidéo, temps d'encodage, taille avant → après, gain. Clic : sélection,
       double-clic / Entrée : le fichier dans la file ; clic droit / Maj+F10 : menu du fichier ; ↑ ↓ Début Fin.
   Lecture seule : Pause / Annuler restent dans la barre du bas. Le bilan du lot est à droite (RenderSummary).
+  Lot terminé (« Bilan ») : l'en-tête du fichier en cours laisse place au verdict (ton du pire état, n encodés sur N,
+  dossier de sortie) et aux chiffres du lot (espace gagné, gain, durée) ; la colonne « État » devient « Résultat » et
+  les lignes à voir portent un liseré de couleur. Les actions sont à droite (RenderSummary, « Et maintenant »).
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
@@ -18,7 +21,10 @@
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
-  import { doneRatio, estimateOutputMb, rowState, rowTime, shortSecs } from "#lib/encoding/renderModel";
+  import { bilanVerdict, doneRatio, estimateOutputMb, outputFolder, rowState, rowTime, shortSecs } from "#lib/encoding/renderModel";
+  import { buildBatchSummary, type BatchRowKind } from "#lib/stores/encoding/batchSummary";
+  import { revealPath } from "#lib/revealPath";
+  import { formatTime } from "#lib/utils";
   import { tileMeta } from "#lib/fileTable/gridModel";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { toTimestamp } from "#lib/inspector/previewModel";
@@ -64,7 +70,17 @@
   });
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-  const VIEW_OPTIONS = [{ id: "queue", label: "File d'attente" }, { id: "render", label: "Rendu" }] as const;
+  // ── Bilan (lot terminé) : mêmes calculs que la fenêtre « Synthèse du lot » ──
+  const isBilan = $derived(renderView.isBilan);
+  const sv = $derived(isBilan && encoder.summary ? buildBatchSummary(encoder.summary) : null);
+  const kindByPath = $derived(new Map((sv?.rows ?? []).map((r) => [r.path, r] as const)));
+  const verdict = $derived(sv ? bilanVerdict(sv) : null);
+  const folder = $derived(
+    isBilan && encoder.summary ? outputFolder(encoder.summary.files.filter((r) => r.status === "ok").map((r) => r.output_path ?? "")) : null,
+  );
+  const ALERT: Partial<Record<BatchRowKind, string>> = { error: "err", warning: "warn", skipped: "warn" };
+
+  const VIEW_OPTIONS = $derived([{ id: "queue", label: "File d'attente" }, { id: "render", label: isBilan ? "Bilan" : "Rendu" }]);
 
   // ── Tableau : sélection, clavier, menus ──
   let selected = $state<string | null>(null);
@@ -96,16 +112,35 @@
   const tabRow = $derived(selected ?? runBlock?.path ?? t?.blocks[0]?.path ?? null);
 </script>
 
-<section class="rd" aria-label="Rendu du lot en cours">
+<section class="rd" aria-label={isBilan ? "Bilan du lot terminé" : "Rendu du lot en cours"}>
   <header class="rd-bar">
     <Segmented compact label="Affichage" options={VIEW_OPTIONS} value="render" onchange={(v) => renderView.show(v === "render")} />
-    <span class="rd-bar-meta">Lot de {t?.blocks.length ?? 0} fichiers{batchRun.startedAt ? ` · démarré ${clock(batchRun.startedAt)}` : ""}</span>
+    <span class="rd-bar-meta">Lot de {t?.blocks.length ?? 0} fichiers{isBilan && batchRun.startedAt && batchRun.endedAt ? ` · ${clock(batchRun.startedAt)} → ${clock(batchRun.endedAt)}` : batchRun.startedAt ? ` · démarré ${clock(batchRun.startedAt)}` : ""}</span>
     <span class="rd-gap"></span>
     <label class="rd-auto"><span>Ouvrir au lancement</span><Switch checked={renderView.autoOpen} onchange={(v) => renderView.setAutoOpen(v)} label="Ouvrir la vue Rendu au lancement d'un lot" /></label>
   </header>
 
   <div class="rd-scroll">
-    {#if cur && runBlock}
+    {#if isBilan}
+      <div class="rd-bilan">
+        <div class="rd-names">
+          <span class="rd-kicker rd-tone--{verdict?.tone ?? 'ok'}">{verdict?.kicker ?? "Lot terminé"}</span>
+          <span class="rd-title">{verdict?.title ?? `${t?.blocks.length ?? 0} fichiers`}</span>
+          {#if folder}
+            <span class="rd-detail">Sortie :
+              <Button variant="ghost" size="sm" class="rd-folder" title="Ouvrir dans l'Explorateur" onclick={() => void revealPath(folder.dir)}>{folder.dir}</Button>{folder.multiple ? " (plusieurs dossiers)" : ""}
+            </span>
+          {/if}
+        </div>
+        {#if sv}
+          <dl class="rd-kv rd-kv--bilan">
+            <div><dt>Espace gagné</dt><dd class:rd-ok={sv.savedMb > 0}>{sv.savedMb < 0 ? "+" : ""}{formatSize(Math.abs(sv.savedMb))}</dd></div>
+            <div><dt>Gain</dt><dd>{sv.gainPct === null ? "—" : `${sv.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(sv.gainPct), 0)} %`}</dd></div>
+            <div><dt>Durée</dt><dd>{formatTime(sv.totalSecs)}</dd></div>
+          </dl>
+        {/if}
+      </div>
+    {:else if cur && runBlock}
       <div class="rd-hero">
         <div class="rd-frame">
           {#if frame}<img src={frame} alt="Image de la source à {mmss(frameSec)}" draggable="false" />{/if}
@@ -146,7 +181,7 @@
     {#if t}
       <div class="rd-table" role="grid" aria-label="Fichiers du lot" bind:this={listEl}>
         <div class="rd-row rd-row--head" role="row">
-          <span role="columnheader">Épisode</span><span role="columnheader">Fichier</span><span role="columnheader">État</span>
+          <span role="columnheader">Épisode</span><span role="columnheader">Fichier</span><span role="columnheader">{isBilan ? "Résultat" : "État"}</span>
           <span role="columnheader">Vidéo</span><span role="columnheader">Encodage</span><span role="columnheader">Taille</span><span role="columnheader">Gain</span>
         </div>
         {#each t.blocks as b (b.path)}
@@ -154,11 +189,13 @@
           {#if f}
             {@const st = rowState(b, f, encoder.paused)}
             {@const est = b.state === "run" ? estMb : null}
-            <Button variant="ghost" class="rd-row rd-row--{b.state} {selected === b.path ? 'rd-row--sel' : ''}" role="row"
+            {@const kr = kindByPath.get(b.path)}
+            {@const alert = kr ? ALERT[kr.kind] : undefined}
+            <Button variant="ghost" class="rd-row rd-row--{b.state} {alert ? `rd-row--${alert}` : ''} {selected === b.path ? 'rd-row--sel' : ''}" role="row"
               data-rd-path={b.path} tabindex={tabRow === b.path ? 0 : -1} aria-selected={selected === b.path}
               onclick={() => (selected = b.path)} ondblclick={() => revealInQueue(b.path)}
               oncontextmenu={(e) => openMenu(e, b.path)} onkeydown={(e) => onRowKey(e, b.path)} onfocus={() => (selected = b.path)}
-              title="Double-clic ou Entrée : afficher dans la file">
+              title={kr?.detail ? `${kr.detail}\nDouble-clic ou Entrée : afficher dans la file` : "Double-clic ou Entrée : afficher dans la file"}>
               <span class="c-ep">{f.cleaned?.season_episode || b.label}</span>
               <span class="c-name">{f.output_name}</span>
               <span class="c-st c-st--{st.tone}">{st.text}</span>
@@ -205,6 +242,17 @@
   .rd-kv dt { font-size: var(--fs-2xs); color: var(--color-subtext); }
   .rd-kv dd { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .rd-actions { display: flex; gap: var(--sp-3); margin-top: auto; }
+  /* Bilan : verdict à gauche, chiffres du lot à droite ; même filet que l'en-tête du fichier en cours. */
+  .rd-bilan { display: flex; align-items: center; gap: var(--sp-7); padding: var(--sp-6) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .rd-title { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 600; color: var(--color-text); }
+  .rd-tone--ok { color: var(--color-success); }
+  .rd-tone--warn { color: var(--color-warning); }
+  .rd-tone--err { color: var(--color-danger); }
+  .rd-detail :global(.btn.rd-folder) { height: auto; min-height: 0; padding: 0; font-size: inherit; font-weight: 400; color: var(--color-accent); }
+  .rd-detail :global(.btn.rd-folder:hover) { background: transparent; text-decoration: underline; }
+  .rd-kv--bilan { flex: none; display: flex; gap: var(--sp-7); }
+  .rd-kv--bilan dd { font-family: var(--font-display); font-size: var(--fs-subtitle); }
+  .rd-ok { color: var(--color-success); }
   .rd-wait { margin: 0; padding: var(--sp-6) var(--sp-5); font-size: var(--fs-sm); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
 
   /* Tableau du lot : grammaire du tableau de la file (en-tête, filets, survol, sélection). */
@@ -217,6 +265,9 @@
   .rd .rd-row--head { position: sticky; top: 0; z-index: 1; height: var(--head-h); background: var(--head-bg); box-shadow: var(--sh-head); font-weight: 500; color: var(--color-subtext); }
   .rd :global(.btn.rd-row:hover) { background: var(--row-hover); }
   .rd :global(.btn.rd-row--run) { box-shadow: var(--sh-row-bar); }
+  /* Lignes à voir (bilan) : liseré gauche de la couleur du résultat ; le retrait compense sa largeur. */
+  .rd :global(.btn.rd-row--warn), .rd :global(.btn.rd-row--err) { border-left: 3px solid var(--color-warning); padding-left: calc(var(--sp-5) - 3px); }
+  .rd :global(.btn.rd-row--err) { border-left-color: var(--color-danger); }
   .rd :global(.btn.rd-row--sel), .rd :global(.btn.rd-row--sel:hover) { background: var(--row-selected); }
   .rd :global(.btn.rd-row:focus-visible) { box-shadow: var(--sh-focus-ring); }
   .rd :global(.btn.rd-row--next .c-name) { color: var(--color-subtext); }

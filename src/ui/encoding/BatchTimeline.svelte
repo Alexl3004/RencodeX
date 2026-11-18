@@ -34,6 +34,7 @@
   const meta = $derived.by(() => {
     if (!t) return "";
     const bits: string[] = [];
+    if (batchRun.endedAt) return batchRun.startedAt ? `${clock(batchRun.startedAt)} → ${clock(batchRun.endedAt)}` : "";
     if (batchRun.startedAt) bits.push(`démarré ${clock(batchRun.startedAt)}`);
     if (t.timed && t.endMs) bits.push(`fin prévue ${clock(t.endMs)}`);
     if (remaining > 0) bits.push(`${longDuration(remaining) || "moins d'une minute"} restantes`);
@@ -42,9 +43,12 @@
     return bits.join(" · ");
   });
 
+  // Terminés dont la vérification signale un point à voir : bloc en couleur d'avertissement.
+  const toCheck = $derived(new Set(encoder.files.filter((f) => f.status === "done" && (f.result?.verify?.status === "warning" || f.result?.verify?.status === "failed")).map((f) => f.path)));
+
   function tip(b: TimelineBlock): string {
     const head = b.name;
-    if (b.state === "done") return `${head}\nTerminé${b.gain ? ` · ${b.gain}` : ""}`;
+    if (b.state === "done") return `${head}\nTerminé${toCheck.has(b.path) ? " · à vérifier" : ""}${b.gain ? ` · ${b.gain}` : ""}`;
     if (b.state === "run") return `${head}\nEn cours · ${Math.round(b.progress * 100)} %${b.endMs ? ` · fin vers ${clock(b.endMs)}` : ""}`;
     if (b.state === "error") return `${head}\nÉchec`;
     if (b.state === "skipped") return `${head}\nIgnoré`;
@@ -77,7 +81,7 @@
 {#snippet row(strip: boolean)}
   <div class="bt-row" class:bt-row--strip={strip} bind:this={rowEl} role="group" aria-label="Fichiers du lot">
     {#each t?.blocks ?? [] as b (b.path)}
-      <Button variant="ghost" class="bt-b bt-b--{b.state}" style="flex-grow: {b.frac}"
+      <Button variant="ghost" class="bt-b bt-b--{b.state} {b.state === 'done' && toCheck.has(b.path) ? 'bt-b--warn' : ''}" style="flex-grow: {b.frac}"
         tabindex={tabPath === b.path ? 0 : -1} data-bt-path={b.path} title={tip(b)}
         aria-label={tip(b).replace("\n", ", ")} aria-current={b.state === "run" ? "step" : undefined}
         onclick={() => { roving = b.path; onpick(b.path); }}
@@ -90,7 +94,7 @@
         {/if}
       </Button>
     {/each}
-    {#if t?.timed}
+    {#if t?.timed && !batchRun.endedAt}
       <span class="bt-now" style:left="{t.nowFrac * 100}%" aria-hidden="true"></span>
     {/if}
   </div>
@@ -99,13 +103,13 @@
 {#if t && variant === "strip"}
   <div class="bt bt--strip" class:bt--paused={encoder.paused}>{@render row(true)}</div>
 {:else if t}
-  <section class="bt" class:bt--paused={encoder.paused} aria-label="Frise du lot en cours">
+  <section class="bt" class:bt--paused={encoder.paused} aria-label={batchRun.endedAt ? "Frise du lot terminé" : "Frise du lot en cours"}>
     <div class="bt-head">
       <Button variant="ghost" size="sm" class="bt-toggle" aria-expanded={!batchRun.collapsed}
         title={batchRun.collapsed ? "Afficher la frise du lot" : "Replier la frise du lot"}
         onclick={() => batchRun.setCollapsed(!batchRun.collapsed)}>
         {#if batchRun.collapsed}<ChevronRight class="ico-sm" aria-hidden="true" />{:else}<ChevronDown class="ico-sm" aria-hidden="true" />{/if}
-        <span class="bt-title">{encoder.paused ? "Lot en pause" : "Lot en cours"}</span>
+        <span class="bt-title">{batchRun.endedAt ? "Lot terminé" : encoder.paused ? "Lot en pause" : "Lot en cours"}</span>
       </Button>
       <span class="bt-count">{done}/{t.blocks.length}</span>
       <span class="bt-meta">{meta}</span>
@@ -147,6 +151,7 @@
     overflow: hidden; border: 1px solid transparent; border-radius: var(--r-ctl); font-weight: 400; text-align: left;
   }
   .bt :global(.btn.bt-b--done) { background: color-mix(in srgb, var(--color-success) 22%, var(--color-layer-1)); }
+  .bt :global(.btn.bt-b--done.bt-b--warn) { background: color-mix(in srgb, var(--color-warning) 24%, var(--color-layer-1)); }
   .bt :global(.btn.bt-b--run) { background: var(--color-track); border-color: var(--color-accent); }
   .bt :global(.btn.bt-b--next) { background: var(--color-layer-0); border-color: var(--color-border2); }
   .bt :global(.btn.bt-b--error) { background: color-mix(in srgb, var(--color-danger) 24%, var(--color-layer-1)); }
@@ -163,6 +168,7 @@
   .bt-row--strip { height: 8px; gap: 2px; }
   .bt-row--strip :global(.btn.bt-b) { padding: 0; border: 0; border-radius: 1px; }
   .bt-row--strip :global(.btn.bt-b--done) { background: var(--color-success); }
+  .bt-row--strip :global(.btn.bt-b--done.bt-b--warn) { background: var(--color-warning); }
   .bt-row--strip :global(.btn.bt-b--run) { background: var(--color-track); }
   .bt-row--strip :global(.btn.bt-b--next), .bt-row--strip :global(.btn.bt-b--skipped) { background: var(--color-track); }
   .bt-row--strip :global(.btn.bt-b--error) { background: var(--color-danger); }

@@ -61,7 +61,7 @@
   // Fiche détaillée affichée (un calage, le lecteur agrandi ou la revue avant encodage passent devant).
   let ficheShown = $derived(!!ficheView.current && !syncView.current && !startRecapUi.current);
   // Vue Rendu : seulement pendant un encodage, et jamais par-dessus la revue, le Studio ou la fiche.
-  let renderShown = $derived(renderView.shown && encoder.encoding && !startRecapUi.current && !syncView.current && !ficheShown);
+  let renderShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {

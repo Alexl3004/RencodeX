@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilan, doneRatio, estimateOutputMb, rowState, rowTime, shortSecs } from "../renderModel";
+import { bilan, bilanVerdict, doneRatio, outputFolder, estimateOutputMb, rowState, rowTime, shortSecs } from "../renderModel";
 import type { TimelineBlock } from "../batchTimeline";
 
 const done = (p: string, o: number, e: number, verify?: string) =>
@@ -33,5 +33,19 @@ describe("renderModel", () => {
     expect(rowTime(block({ startMs: at, endMs: at + 235_000 }), wait("a", 1))).toBe("≈ 3 min 55");
     expect(shortSecs(45)).toBe("45 s");
     expect(shortSecs(3720)).toBe("1 h 02");
+  });
+
+  it("verdict du bilan", () => {
+    const c = { total: 13, okCount: 11, warningCount: 1, errorCount: 1, skippedCount: 0, cancelledCount: 0 };
+    expect(bilanVerdict(c)).toEqual({ tone: "err", kicker: "Lot terminé · 2 points à voir", title: "12 fichiers encodés sur 13" });
+    expect(bilanVerdict({ ...c, okCount: 13, warningCount: 0, errorCount: 0 })).toEqual({ tone: "ok", kicker: "Lot terminé sans anomalie", title: "13 fichiers encodés" });
+    expect(bilanVerdict({ ...c, okCount: 0, warningCount: 0, errorCount: 0, cancelledCount: 13 }).kicker).toBe("Lot annulé");
+    expect(bilanVerdict({ ...c, okCount: 0, warningCount: 0, errorCount: 0, cancelledCount: 13 }).title).toBe("Aucun fichier encodé");
+  });
+
+  it("dossier de sortie commun", () => {
+    expect(outputFolder(["D:\\A\\S1\\e1.mkv", "D:\\A\\S1\\e2.mkv"])).toEqual({ dir: "D:\\A\\S1", multiple: false });
+    expect(outputFolder(["D:\\A\\S1\\e1.mkv", "D:\\A\\S2\\e2.mkv"])).toEqual({ dir: "D:\\A", multiple: true });
+    expect(outputFolder([])).toBeNull();
   });
 });
