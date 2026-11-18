@@ -19,6 +19,8 @@
   import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
   import { thumbAt, tileMeta } from "#lib/fileTable/gridModel";
   import { getStatusLabel } from "#lib/fileTable/statusView";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { clock } from "#lib/encoding/batchTimeline";
   import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { pickStatusSignal, signalReplacesStatusText } from "#lib/fileTable/rowSignals";
@@ -81,7 +83,11 @@
     }
     if (file.status === "skipped" || file.status === "cancelled") return { tone: "warn", text: getStatusLabel(file.status, false, false) };
     if (file.status === "analysing") return { tone: "muted", text: "Analyse…" };
-    if (isPending || file.status === "queued") return { tone: "muted", text: "En file" };
+    if (isPending || file.status === "queued") {
+      // Heure prévue dans le lot en cours (même calcul que la frise du lot).
+      const eta = batchRun.eta.get(file.path);
+      return { tone: "muted", text: eta !== undefined && !encoder.paused ? `En file · vers ${clock(eta)}` : "En file" };
+    }
     return null;
   });
   /**

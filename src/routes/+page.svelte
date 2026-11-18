@@ -38,6 +38,9 @@
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartReview from "#components/review/StartReview.svelte";
+  import RenderView from "#components/encoding/RenderView.svelte";
+  import RenderSummary from "#components/encoding/RenderSummary.svelte";
+  import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
@@ -57,6 +60,8 @@
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
   // Fiche détaillée affichée (un calage, le lecteur agrandi ou la revue avant encodage passent devant).
   let ficheShown = $derived(!!ficheView.current && !syncView.current && !startRecapUi.current);
+  // Vue Rendu : seulement pendant un encodage, et jamais par-dessus la revue, le Studio ou la fiche.
+  let renderShown = $derived(renderView.shown && encoder.encoding && !startRecapUi.current && !syncView.current && !ficheShown);
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {
@@ -157,9 +162,11 @@
           {#if syncView.current}<div class="sync-slot" class:center--hidden={!!startRecapUi.current}><SyncHost /></div>{/if}
           <!-- Revue avant encodage : remplace la colonne centrale (vues + liste, restées montées), comme le calage. -->
           {#if startRecapUi.current}<StartReview />{/if}
+          <!-- Vue Rendu (pendant l'encodage) : remplace la file (restée montée) ; le bilan du lot remplace l'inspecteur. -->
+          {#if renderShown}<RenderView />{/if}
           <!-- Fiche détaillée : remplace la file ET l'inspecteur (restés montés). Un calage ou le lecteur agrandi passent devant. -->
           {#if ficheShown}<div class="sync-slot"><FicheView /></div>{/if}
-          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || ficheShown}>
+          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || ficheShown || renderShown}>
             <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
             {#if queueViews.shown}<QueueViews />{/if}
             <section class="filetable-slot">
@@ -167,7 +174,7 @@
             </section>
           </div>
           <!-- Studio (calage, ajout) : il prend toute la zone, l'inspecteur est masqué (resté monté) ; pas avec le lecteur agrandi. -->
-          <div class="sync-slot" class:center--hidden={ficheShown || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
+          <div class="sync-slot" class:center--hidden={ficheShown || renderShown || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -178,6 +185,7 @@
           />
           <InspectorPanel />
           </div>
+          {#if renderShown}<RenderSummary />{/if}
         </div>
       </main>
       </div>

@@ -2,10 +2,14 @@
   ExtractionPlanTree — fichiers → pistes (aperçu du plan puis suivi en direct).
   Clavier : ↑/↓ naviguer, ←/→ replier/déplier un fichier, Espace cocher,
   Entrée sur un fichier = (dé)cocher toutes ses pistes.
+  Clic droit / Maj+F10 sur un fichier : menu du fichier (cocher, replier, afficher dans l'Explorateur).
 -->
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
-  import { Badge, Button } from "#components/base";
+  import { Badge, Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
+  import { revealPath } from "#lib/revealPath";
   import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { trackId, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
@@ -16,6 +20,20 @@
 
   let collapsed = $state<Set<string>>(new Set());
   let root = $state<HTMLElement | null>(null);
+
+  // ── Menu d'un fichier (clic droit, Maj+F10 / touche Menu) ──
+  let ctx = $state<{ x: number; y: number; path: string } | null>(null);
+  function openCtx(e: MouseEvent, path: string) {
+    e.preventDefault();
+    ctx = { ...menuPoint(e), path };
+  }
+  /** Exécute PUIS ferme. */
+  function act(fn: (path: string) => void) {
+    if (!ctx) return;
+    const path = ctx.path;
+    try { fn(path); } finally { ctx = null; }
+  }
+  const ctxFile = $derived(ctx ? (plan.find((f) => f.path === ctx?.path) ?? null) : null);
 
   function toggleCollapse(path: string) {
     const s = new Set(collapsed);
@@ -57,18 +75,36 @@
   }
 </script>
 
+{#if ctx && ctxFile}
+  {@const c = fileCount(ctxFile)}
+  {@const isOpen = !collapsed.has(ctxFile.path)}
+  <Menu x={ctx.x} y={ctx.y} label={fileName(ctxFile.path)} class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={ctxFile.path}>{fileName(ctxFile.path)}</span></div>
+    <div class="ctx-detect-info">{c.sel} sur {c.total} {c.total > 1 ? "pistes" : "piste"} à extraire</div>
+    <MenuSeparator />
+    <MenuItem disabled={locked || c.total === 0 || c.sel === c.total} onclick={() => act((p) => extraction.setFileAll(p, true))}>Cocher toutes ses pistes</MenuItem>
+    <MenuItem disabled={locked || c.sel === 0} onclick={() => act((p) => extraction.setFileAll(p, false))}>Décocher toutes ses pistes</MenuItem>
+    <MenuSeparator />
+    <MenuItem onclick={() => act(toggleCollapse)}>{isOpen ? "Replier" : "Déplier"}</MenuItem>
+    <MenuItem onclick={() => act(() => (collapsed = new Set(plan.map((x) => x.path))))}>Replier tous les fichiers</MenuItem>
+    <MenuItem disabled={collapsed.size === 0} onclick={() => act(() => (collapsed = new Set()))}>Déplier tous les fichiers</MenuItem>
+    <MenuSeparator />
+    <MenuItem onclick={() => act((p) => void revealPath(p))}>Afficher dans l'Explorateur</MenuItem>
+  </Menu>
+{/if}
+
 <div class="tree" role="tree" aria-label="Pistes de sous-titres à extraire" bind:this={root}>
   {#each plan as f (f.path)}
     {@const c = fileCount(f)}
     {@const open = !collapsed.has(f.path)}
     <div role="treeitem" aria-expanded={open} aria-selected="false" class="file">
-      <div class="file-head">
+      <div class="file-head" role="presentation" oncontextmenu={(e) => openCtx(e, f.path)}>
         <Button variant="ghost" size="sm" class="chev" tabindex={-1} aria-hidden="true" onclick={() => toggleCollapse(f.path)}>
           {#if open}<ChevronDown class="ico-sm" />{:else}<ChevronRight class="ico-sm" />{/if}
         </Button>
         <Button variant="ghost" size="sm" class="file-name" data-nav title={f.path}
           onkeydown={(e) => onKey(e, "file", f)} onclick={() => toggleCollapse(f.path)}>
-          {fileName(f.path)}
+          <span class="file-t">{fileName(f.path)}</span>
         </Button>
         <span class="file-count" aria-label="{c.sel} sur {c.total} pistes sélectionnées">{c.sel}/{c.total}</span>
         {#if !locked && c.total > 0}
@@ -141,8 +177,9 @@
   .file { border: 1px solid var(--color-border); border-radius: var(--r-card); overflow: hidden; }
   .file-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--sub-head-bg); }
   .file-head :global(.btn.chev) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
-  .file-head :global(.btn.file-name) { flex: 1; min-width: 0; justify-content: flex-start; font-size: var(--fs-xs); font-weight: 600; text-align: left; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-count { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .file-head :global(.btn.file-name) { flex: 1; min-width: 0; justify-content: flex-start; gap: var(--sp-3); font-size: var(--fs-xs); font-weight: 600; text-align: left; color: var(--color-text); overflow: hidden; }
+  .file-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-count { flex: none; margin-left: var(--sp-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .file-head :global(.btn:not(.chev, .file-name)) { font-weight: 400; color: var(--color-subtext); }
   .file-head :global(.btn:not(.chev, .file-name):hover) { color: var(--color-text); }
   .tracks { display: flex; flex-direction: column; }

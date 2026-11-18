@@ -5,6 +5,8 @@
     · « full » dans la colonne centrale (même place que le calage, `PlayerView`).
   Moteur : `createVideoStore` du calage (lecture directe, sinon aperçu à la demande, sinon proxy à extraits). Chaque taille
   a le sien ; agrandir / réduire passe la position et l'état de lecture par `mediaPlayer.hand` / `take`.
+  Agrandi : mêmes touches que le Studio (Espace, ← → 5 s, Maj+← → une image, J K L, Début / Fin) ; clic droit sur
+  l'image : lecture, position, boucle de 5 s, copier le temps, ouvrir dans le Studio.
   Pistes : audio (rang), sous-titre (aucun, interne, externe) et, pour un fichier terminé, source ou sortie. Les listes
   suivent le fichier (`playerTracks`) : une piste ajoutée apparaît, une piste retirée ramène sur un choix valide.
 -->
@@ -25,7 +27,11 @@
   import {
     AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play,
   } from "@lucide/svelte";
-  import { Button, Menu, MenuItem, Note, Segmented } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
+  import { loopAround } from "#lib/sync/audioMarkers";
+  import { openStudio } from "#lib/sync/openStudio";
   import Loader from "#components/Loader.svelte";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
   import type { AppFile } from "#lib/stores/types";
@@ -155,7 +161,10 @@
     return () => video.bindElement(null);
   });
 
-  function publish(sec: number) { currentMs = video.reportFrame(sec); }
+  function publish(sec: number) {
+    currentMs = video.reportFrame(sec);
+    if (loop && playing && currentMs >= loop.endMs) void video.seekReal(loop.startMs);
+  }
   function scheduleFrame() {
     if (!el || !("requestVideoFrameCallback" in el)) return;
     frameHandle = el.requestVideoFrameCallback((_now, meta) => { publish(meta.mediaTime); scheduleFrame(); });
@@ -200,6 +209,17 @@
     else currentMs = v;
   }
   const jump = (delta: number) => seek(currentMs + delta);
+  const frameMs = $derived(1000 / (file.fps && file.fps > 0 ? file.fps : 25));
+  function stepFrame(dir: -1 | 1) {
+    el?.pause();
+    jump(dir * frameMs);
+  }
+  /** Boucle de réécoute de 5 s autour de la position (comme le Studio). */
+  let loop = $state<{ startMs: number; endMs: number } | null>(null);
+  function toggleLoop() {
+    loop = loop ? null : loopAround(currentMs, 5_000, totalMs);
+    if (loop && !playing) { seek(loop.startMs); toggle(); }
+  }
 
   async function pickAudio(rank: number) {
     mediaPlayer.setChoice(file.path, { audio: rank });
@@ -250,14 +270,20 @@
     "sub-mute": () => playerVolume.toggleMute(),
     "sub-seek-start": () => seek(0),
     "sub-seek-end": () => seek(totalMs - 2000),
+    // Dans le lecteur, Maj + ← → avance d'une image (dans le calage, ces touches décalent le sous-titre).
+    "sub-offset-minus-100": () => stepFrame(-1),
+    "sub-offset-plus-100": () => stepFrame(1),
   };
+  /** J K L : reculer de 5 s, lecture / pause, avancer de 5 s (sans modificateur). */
+  const JKL: Record<string, () => void> = { j: () => jump(-5000), k: () => toggle(), l: () => jump(5000) };
   function onKey(e: KeyboardEvent) {
     if (variant !== "full" || e.defaultPrevented || shortcutsStore.capturing) return;
     const zone = viewKeyTarget(e.target, rootEl?.closest(".player-view") ?? rootEl);
     if (!zone.owns || isEditableTarget(e.target)) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
     const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
-    const run = hit ? KEY_ACTIONS[hit.id] : undefined;
+    const plain = !pressed.ctrl && !pressed.shift && !pressed.alt;
+    const run = hit ? KEY_ACTIONS[hit.id] : plain ? JKL[pressed.key.toLowerCase()] : undefined;
     if (!run) return;
     // Bouton ou liste de la vue ciblé : Espace garde son sens (cliquer, ouvrir).
     if (zone.inside && pressed.key === " " && (e.target as Element | null)?.closest?.('button, [role="button"], [role="combobox"]')) return;
@@ -305,13 +331,34 @@
     trackMenu = { kind, x: r.right, y: variant === "full" ? r.top - 4 : r.bottom + 4 };
   }
 
+  // ── Clic droit sur l'image (Maj+F10 / touche Menu) ──
+  let ctx = $state<{ x: number; y: number } | null>(null);
+  function openCtx(e: MouseEvent) {
+    if ((e.target as Element | null)?.closest?.(".mp-bar, .mp-scrub")) return;
+    e.preventDefault();
+    trackMenu = null;
+    ctx = menuPoint(e);
+  }
+  /** Exécute PUIS ferme. */
+  function act(fn: () => void) {
+    try { fn(); } finally { ctx = null; }
+  }
+  function copyTime() {
+    void navigator.clipboard?.writeText(playerTimecode(currentMs)).catch(() => {});
+  }
+  function toStudio() {
+    handOff();
+    if (variant === "full") onreduce?.();
+    openStudio(file);
+  }
+
   const busy = $derived(opened && (video.status === "probing" || (video.mode === "stream" && video.buffering)));
   const showAudio = $derived(audioOptions.length > 1);
   const showSubs = $derived(subOptions.length > 1);
 </script>
 
 <div class="mp mp--{variant}" bind:this={rootEl} tabindex="-1">
-  <div class="mp-frame" data-paused={!playing || undefined}>
+  <div class="mp-frame" data-paused={!playing || undefined} role="presentation" oncontextmenu={openCtx}>
     {#if !opened}
       {#if poster}
         <img class="mp-poster" src={poster} alt="Image du fichier à {playerTimecode(currentMs)}" draggable="false" />
@@ -357,6 +404,28 @@
   {#if subError}<p class="mp-notice">Sous-titre indisponible : {subError}</p>{/if}
 
 </div>
+
+{#if ctx}
+  <Menu x={ctx.x} y={ctx.y} label="Lecteur" class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-detect-info">{playerTimecode(currentMs)} / {playerTimecode(totalMs)}</div>
+    <MenuSeparator />
+    <MenuItem hint={variant === "full" ? "Espace" : undefined} onclick={() => act(toggle)}>{playing ? "Pause" : "Lecture"}</MenuItem>
+    <MenuItem hint={variant === "full" ? "←" : undefined} onclick={() => act(() => jump(-5000))}>Reculer de 5 s</MenuItem>
+    <MenuItem hint={variant === "full" ? "→" : undefined} onclick={() => act(() => jump(5000))}>Avancer de 5 s</MenuItem>
+    <MenuItem hint={variant === "full" ? "Maj+←" : undefined} disabled={!opened} onclick={() => act(() => stepFrame(-1))}>Image précédente</MenuItem>
+    <MenuItem hint={variant === "full" ? "Maj+→" : undefined} disabled={!opened} onclick={() => act(() => stepFrame(1))}>Image suivante</MenuItem>
+    <MenuItem onclick={() => act(toggleLoop)}>{loop ? "Arrêter la boucle" : "Boucle de 5 s ici"}</MenuItem>
+    <MenuItem hint={variant === "full" ? "Début" : undefined} onclick={() => act(() => seek(0))}>Revenir au début</MenuItem>
+    <MenuSeparator />
+    <MenuItem onclick={() => act(copyTime)}>Copier le temps ({playerTimecode(currentMs)})</MenuItem>
+    <MenuItem onclick={() => act(toStudio)}>Ouvrir dans le Studio</MenuItem>
+    {#if variant === "mini"}
+      <MenuItem onclick={() => act(expand)}>Agrandir le lecteur</MenuItem>
+    {:else}
+      <MenuItem hint="Échap" onclick={() => act(reduce)}>Réduire le lecteur</MenuItem>
+    {/if}
+  </Menu>
+{/if}
 
 {#if trackMenu}
   <Menu x={trackMenu.x} y={trackMenu.y} anchor="element" alignEnd above={variant === "full"} label={trackMenu.kind === "audio" ? "Piste audio" : "Sous-titre"} onclose={() => (trackMenu = null)}>

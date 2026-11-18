@@ -28,6 +28,8 @@
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import FileTile from "#components/fileTable/FileTile.svelte";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
   import { queueLayout, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
@@ -139,6 +141,19 @@
     if (idx == null) return null;
     const f = encoder.files[idx];
     return f && f.status === "encoding" ? f.path : null;
+  });
+
+  // Lot en cours (frise, heures prévues) : relevé au lancement, oublié à la fin.
+  $effect(() => { const on = encoder.encoding; untrack(() => { batchRun.sync(on); renderView.sync(on); }); });
+  // Clic droit sur un bloc de la frise du lot (barre du bas) : le menu du fichier, comme dans la file.
+  onMount(() => {
+    const onFileMenu = (e: Event) => {
+      const d = (e as CustomEvent<{ x: number; y: number; path: string }>).detail;
+      const f = encoder.files.find((x) => x.path === d.path);
+      if (f) ctxMenu = { x: d.x, y: d.y, file: f };
+    };
+    window.addEventListener("queue:file-menu", onFileMenu);
+    return () => window.removeEventListener("queue:file-menu", onFileMenu);
   });
 
   // ── Filtres codec / résolution / préréglage ───────────────────────────────
@@ -1221,6 +1236,7 @@
 <div
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
+  data-tour="queue"
   class="flex flex-col h-full overflow-hidden relative {isDragOver ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
   ondragenter={(e) => {
     e.preventDefault();
@@ -1273,7 +1289,13 @@
         </Button>
       {/if}
       <!-- Titre de la file (direction Studio) : la barre se lit comme un en-tête, nombre et poids du lot à côté. -->
-      <h2 class="bar-title">File d'attente</h2>
+      {#if encoder.encoding}
+        <!-- Pendant l'encodage : bascule vers la vue Rendu (même commande dans la barre du Rendu). -->
+        <Segmented compact label="Affichage" options={[{ id: "queue", label: "File d'attente" }, { id: "render", label: "Rendu" }]}
+          value="queue" onchange={(v) => renderView.show(v === "render")} />
+      {:else}
+        <h2 class="bar-title">File d'attente</h2>
+      {/if}
       <span class="bar-meta">{groupCountLabel(encoder.files.length)} · {formatSize(totalSizeMb)}</span>
       <div class="bar-sep" aria-hidden="true"></div>
 

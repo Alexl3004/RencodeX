@@ -23,8 +23,19 @@ export interface StartRecapState extends StartRecapInput {
 
 let current = $state<StartRecapState | null>(null);
 
+/** Bouton « Lancer » de la barre du bas pendant la revue : la revue le fournit (libellé, état, action). */
+export interface StartLauncher {
+  label: string;
+  disabled: boolean;
+  run: () => void;
+}
+let launcher = $state<StartLauncher | null>(null);
+
 export const startRecapUi = {
   get current() { return current; },
+  get launcher() { return launcher; },
+  /** La revue publie son bouton « Lancer » (`null` à sa fermeture). */
+  setLauncher(l: StartLauncher | null) { launcher = l; },
 
   /** Ouvre le récap et attend. Résout avec la décision, ou `null` (lot annulé / fenêtre fermée). */
   ask(input: StartRecapInput): Promise<StartDecision | null> {

@@ -19,6 +19,9 @@
 -->
 <script lang="ts">
   import BatchSegments from "#components/BatchSegments.svelte";
+  import BatchTimeline from "#components/encoding/BatchTimeline.svelte";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { clock } from "#lib/encoding/batchTimeline";
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
     import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
@@ -306,9 +309,12 @@
   <!-- ══ COMMANDES : tout à gauche ; Lancer est la seule action en accent ══ -->
   <div class="sb-run" role="group" aria-label="Commandes du lot">
     {#if mode === "review"}
-      <!-- Revue : le lot n'a pas démarré ; on ne peut que l'abandonner (le lancement se confirme dans la revue). -->
-      <Button variant="secondary" size="lg" title="Annuler le lot (Échap) — rien n'a été lancé" onclick={() => startRecapUi.close()}>
-        <X class="ico" /><span>Annuler le lot</span>
+      <!-- Revue : le lancement se confirme ici, au même endroit que le clic qui a ouvert la revue ; l'abandon est dans
+           le bandeau de la revue (et Échap). -->
+      {@const l = startRecapUi.launcher}
+      <Button variant="primary" size="lg" disabled={!l || l.disabled} title={withShortcut("Lancer l'encodage", "start-encoding")}
+        onclick={() => l?.run()}>
+        <Play class="ico" /><span>{l?.label ?? "Lancer"}</span>
       </Button>
     {:else if encoder.encoding}
       <Button variant="secondary" size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}
@@ -397,6 +403,9 @@
           <span class="filename" title={name}>{name}</span>
         {/if}
         <span class="spacer"></span>
+        {#if batchRun.timeline?.timed && batchRun.timeline.endMs}
+          <span class="item" title="Heure de fin prévue du lot">fin vers <b>{clock(batchRun.timeline.endMs)}</b></span>
+        {/if}
         <span class="item" title="Vitesse moyenne">
           <b>{#if speedKnown}<Num value={p.speed} decimals={1} suffix="x" />{:else}—{/if}</b>
         </span>
@@ -474,6 +483,10 @@
   </div>
   {#if mode === "extracting"}
     <BatchSegments files={[]} continuous percent={linePct} paused={isPaused} label={lineLabel} />
+  {:else if mode === "encoding" && batchRun.timeline}
+    <!-- Encodage : frise du lot (blocs au temps d'encodage, trait « maintenant ») à la place des segments. -->
+    <BatchTimeline variant="strip" onpick={(path) => inspector.showFileInfos(path)}
+      oncontext={(e, path) => window.dispatchEvent(new CustomEvent("queue:file-menu", { detail: { x: e.clientX, y: e.clientY, path } }))} />
   {:else if activeFiles.length > 0}
     <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
   {/if}

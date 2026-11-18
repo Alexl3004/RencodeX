@@ -12,21 +12,24 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, FolderLink, Select, Switch, type SelectOption } from "#components/base";
+  import { Button, FolderLink, Menu, MenuItem, MenuSeparator, Select, Switch, type SelectOption } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
+  import { commonValue, tailPath, trackLines } from "#lib/review/reviewView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
-  import { shortcutsStore, bindingEquals, eventKey, shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutsStore, bindingEquals, eventKey } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import {
-    allSame, chosenAction, describeTracks, forcesVerification, isInert, lacksAudio, plural, sourceCounts, totalSourceMb,
+    allSame, chosenAction, forcesVerification, isInert, lacksAudio, plural, sourceCounts, totalSourceMb,
     tracksAtRisk, type BatchNotifyChoice, type BatchSettings,
   } from "#lib/stores/encoding/startRecap";
   import { moveDirLabel } from "#lib/stores/encoding/sourceAction";
   import { formatSize } from "#lib/utils";
   import type { OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "#lib/stores/types";
-  import { CircleAlert, TriangleAlert, Info, ChevronUp, ChevronDown, Play, FolderCheck, FolderPlus } from "@lucide/svelte";
+  import { CircleAlert, TriangleAlert, Info, ChevronUp, ChevronDown, FolderCheck, FolderPlus } from "@lucide/svelte";
 
   const recap = $derived(startRecapUi.current);
   const allRows = $derived(recap?.rows ?? []);
@@ -75,8 +78,41 @@
   const presetGaps = $derived(rows.filter((r) => r.preset?.mismatch).length);
   const counts = $derived(sourceCounts(rows, choices));
   const libEditable = $derived(rows.filter((r) => r.library?.selectable && r.libraryEditable));
+  /** Fichiers inclus et rangés (un fichier retiré du lot ne compte pas). */
+  const libKept = $derived(libEditable.filter((r) => libChecked.has(r.key)).length);
   const libOn = $derived(rows.filter((r) => r.library && r.library.state === "ready" && (!r.libraryEditable || libChecked.has(r.key))).length);
   const hasLibrary = $derived(listed.some((r) => r.library));
+
+  /** Épisode de chaque source (« S01E03 »), en tête de la ligne de détail. */
+  const episodes = $derived(new Map(encoder.files.map((f) => [f.path, f.cleaned?.season_episode?.trim() ?? ""] as const)));
+  const presetLabel = (r: (typeof listed)[number]) => (r.preset ? `${r.preset.label}${r.preset.origin === "auto" ? " (auto)" : ""}` : "—");
+  const tracksKey = (r: (typeof listed)[number]) => { const t = trackLines(r.tracks); return `${t.kept}|${t.dropped ?? ""}`; };
+  // Colonnes communes à tout le lot : sorties du tableau et montrées une fois au-dessus (le tableau ne garde que ce qui
+  // diffère). Un lot avec un fichier marqué (sans audio, préréglage hors règles, tri bloqué) garde la colonne.
+  // Mise en page FIGÉE à l'ouverture (tout le lot, choix « Ranger » initiaux) : inclure / retirer un fichier, le ranger
+  // ou non, changer le sort d'une source ne modifie que sa ligne, jamais les colonnes des autres.
+  const commonDest = $derived(listed.some((r) => r.library?.state === "blocked") ? null : commonValue(listed, initialDest));
+  const commonTracks = $derived(listed.some((r) => lacksAudio(r.tracks)) ? null : commonValue(listed, tracksKey));
+  const commonPreset = $derived(listed.some((r) => r.preset?.mismatch) ? null : commonValue(listed, presetLabel));
+  /** Destination commune mais tri modifiable fichier par fichier : la colonne ne garde que la case « Ranger ». */
+  const destAsLib = $derived(commonDest !== null && hasLibrary && listed.some((r) => r.library?.selectable && r.libraryEditable));
+  const gridCols = $derived(
+    [
+      "72px", "minmax(200px, 2fr)",
+      commonDest === null ? "minmax(160px, 1.4fr)" : destAsLib ? "56px" : null,
+      commonTracks === null ? "minmax(110px, 0.9fr)" : null,
+      commonPreset === null ? "minmax(90px, 0.8fr)" : null,
+      "112px",
+    ].filter(Boolean).join(" "),
+  );
+
+  /** Destination prévue à l'ouverture de la revue (choix « Ranger » d'origine) : base de la mise en page figée. */
+  function initialDest(r: (typeof listed)[number]): string {
+    if (r.library && hasLibrary && r.library.state !== "blocked" && (!r.libraryEditable || !r.library.selectable || r.library.checked)) {
+      return r.library.to;
+    }
+    return r.outputDir;
+  }
 
   // ── Dossier de destination : celui où la sortie arrivera (bibliothèque si rangée, sinon dossier de sortie) ──
   function destOf(r: (typeof listed)[number]): string {
@@ -207,11 +243,35 @@
     });
   }
   function cancel() { recap?.settle(null); }
+  // Le bouton « Lancer » vit dans la barre du bas (même place que le clic qui a ouvert la revue).
+  $effect(() => {
+    startRecapUi.setLauncher(recap ? { label: startLabel, disabled: rows.length === 0, run: confirm } : null);
+  });
+  $effect(() => () => startRecapUi.setLauncher(null));
+
+  // ── Menu contextuel d'une ligne (clic droit, Maj+F10 / touche Menu) ──────────────────────────────────────────
+  let ctx = $state<{ x: number; y: number; key: string } | null>(null);
+  function openCtx(e: MouseEvent, key: string) {
+    e.preventDefault();
+    ctx = { ...menuPoint(e), key };
+  }
+  /** Clic droit dans le tableau : la ligne visée (délégation, les lignes ne sont pas focalisables). */
+  function onTableCtx(e: MouseEvent) {
+    const key = (e.target as Element | null)?.closest<HTMLElement>("[data-rv-key]")?.dataset.rvKey;
+    if (key) openCtx(e, key);
+  }
+  /** Exécute PUIS ferme : le contenu du menu se recalcule après `ctx = null`. */
+  function act(fn: (key: string) => void) {
+    if (!ctx) return;
+    const key = ctx.key;
+    try { fn(key); } finally { ctx = null; }
+  }
+  const ctxRow = $derived(ctx ? (listed.find((r) => r.key === ctx?.key) ?? null) : null);
+  const ctxIndex = $derived(ctx ? listed.findIndex((r) => r.key === ctx?.key) : -1);
 
   // ── Clavier : Échap annule le lot, le raccourci « Lancer l'encodage » (Ctrl+Entrée par défaut) le lance ──
   // Phase de capture : passe avant les raccourcis globaux. On s'efface devant ce qui possède déjà la touche : liste
   // ouverte (Select), menu, vraie modale, palette, capture d'un raccourci, champ texte (Échap y vide la saisie).
-  const startKey = $derived(shortcutLabel("start-encoding"));
   function overlayOpen(): boolean {
     return document.querySelector('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"]') !== null;
   }
@@ -270,11 +330,10 @@
       <div><dt>Fichiers</dt><dd>{excluded.size > 0 ? `${rows.length} / ${allRows.length}` : rows.length}</dd></div>
       <div><dt>Source</dt><dd>{totalSourceMb(rows) > 0 ? formatSize(totalSourceMb(rows)) : "—"}</dd></div>
       <div title={recap.estimate?.sizeTitle}><dt>Sortie estimée</dt><dd>{recap.estimate?.sizeLabel ?? "—"}</dd></div>
-      <div title={recap.estimate?.timeTitle}><dt>Durée estimée</dt><dd>{recap.estimate?.timeLabel ?? "—"}</dd></div>
+      <div title={recap.estimate?.timeTitle ?? "Durée estimée dès 3 fichiers encodés sur cette machine"}><dt>Durée estimée</dt><dd class:rv-unknown={!recap.estimate?.timeLabel}>{recap.estimate?.timeLabel ?? "inconnue"}</dd></div>
     </dl>
     <span class="rv-gap"></span>
-    <Button size="sm" onclick={cancel} title="Annuler le lot (Échap)">Annuler le lot</Button>
-    <Button size="sm" variant="primary" onclick={confirm} disabled={rows.length === 0} title={startKey ? `Lancer l'encodage (${startKey})` : "Lancer l'encodage"}><Play class="ico-sm" aria-hidden="true" />{startLabel}</Button>
+    <Button size="sm" onclick={cancel} title="Annuler le lot (Échap) — rien n'a été lancé">Annuler le lot</Button>
   </header>
 
   <div class="rv-scroll">
@@ -295,8 +354,8 @@
             placeholder="Mixte" onchange={setSourceAll} aria-label="Sort de toutes les sources" title="Appliquer le même sort à toutes les sources du lot" />
         </div>
         {#if libEditable.length > 0}
-          <label class="rv-set"><span>Ranger en bibliothèque <span class="rv-n">{libChecked.size}/{libEditable.length}</span></span>
-            <Switch checked={libChecked.size === libEditable.length} onchange={setLibAll} label="Ranger tous les fichiers en bibliothèque" /></label>
+          <label class="rv-set"><span>Ranger en bibliothèque <span class="rv-n">{libKept}/{libEditable.length}</span></span>
+            <Switch checked={libKept === libEditable.length} onchange={setLibAll} label="Ranger tous les fichiers en bibliothèque" /></label>
         {/if}
         <label class="rv-set"><span>Synthèse à la fin</span><Switch checked={summaryOn} onchange={(v) => (summary = v)} label="Synthèse à la fin du lot" /></label>
         <label class="rv-set"><span>Notification Windows</span><Switch checked={nativeOn} onchange={(v) => (notify = { ...notify, native: v })} label="Notification Windows de fin de lot" /></label>
@@ -327,19 +386,43 @@
       </ul>
     {/if}
 
-    <div class="rv-table" role="table" aria-label="Fichiers du lot">
+    {#if commonDest !== null || commonTracks !== null || commonPreset !== null}
+      {@const t0 = rows[0] ? trackLines(rows[0].tracks) : null}
+      <dl class="rv-common" aria-label="Commun à tout le lot">
+        <span class="rv-common-title">Commun aux {rows.length} fichiers</span>
+        {#if commonDest !== null}
+          {@const known = dirExists.get(commonDest)}
+          <div class="rv-common-item"><dt>Destination</dt>
+            <dd class="rv-dest" role="presentation" ondblclick={() => void openDest(commonDest)}>
+              {#if known === false}<span class="dir dir--new" title="Le dossier n'existe pas encore : il sera créé au lancement"><FolderPlus class="ico-sm" aria-hidden="true" />nouveau</span>{/if}
+              <FolderLink class="rv-path" path={commonDest} title={`${commonDest} — double-clic pour ouvrir le dossier`}>{commonDest}</FolderLink>
+            </dd></div>
+        {/if}
+        {#if commonTracks !== null && t0}
+          <div class="rv-common-item" title={rows[0].tracks.dropped.length ? `Retirées : ${rows[0].tracks.dropped.join(", ")}` : undefined}>
+            <dt>Pistes</dt><dd>{t0.kept}{#if t0.dropped}<span class="drop" class:meta--warn={atRisk > 0}> · {t0.dropped}</span>{/if}</dd></div>
+        {/if}
+        {#if commonPreset !== null}
+          <div class="rv-common-item"><dt>Préréglage</dt><dd>{commonPreset}</dd></div>
+        {/if}
+      </dl>
+    {/if}
+
+    <div class="rv-table" role="table" aria-label="Fichiers du lot" style:--rv-cols={gridCols} oncontextmenu={onTableCtx}>
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader" class="c-q"><span class="sr-only">Inclure et ordre</span></span>
         <span role="columnheader" class="c-name">Fichier</span>
-        <span role="columnheader" class="c-dest">Destination</span>
-        <span role="columnheader" class="c-tracks">Pistes</span>
-        <span role="columnheader" class="c-preset">Préréglage</span>
+        {#if commonDest === null}<span role="columnheader" class="c-dest">Destination</span>
+        {:else if destAsLib}<span role="columnheader" class="c-dest c-dest--lib" title="Ranger en bibliothèque">Ranger</span>{/if}
+        {#if commonTracks === null}<span role="columnheader" class="c-tracks">Pistes</span>{/if}
+        {#if commonPreset === null}<span role="columnheader" class="c-preset">Préréglage</span>{/if}
         <span role="columnheader" class="c-src">Source si OK</span>
       </div>
       {#each listed as r, i (r.key)}
         {@const action = chosenAction(r, choices)}
         {@const out = excluded.has(r.key)}
-        {@const parts = describeTracks(r.tracks).split(" · ")}
+        {@const tl = trackLines(r.tracks)}
+        {@const ep = episodes.get(r.key) ?? ""}
         <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row">
           <span class="c-q" role="cell">
             <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
@@ -351,10 +434,20 @@
           </span>
           <span class="c-name" role="cell">
             <span class="name" title={r.sourceName}>{r.outputName}</span>
-            <span class="meta">{r.detail}{r.sizeMb > 0 ? ` · ${formatSize(r.sizeMb)}` : ""}</span>
+            <span class="meta">{ep ? `${ep} · ` : ""}{r.detail}{r.sizeMb > 0 ? ` · ${formatSize(r.sizeMb)}` : ""}</span>
+            {#if !out && commonDest !== null && destOf(r) !== commonDest}
+              <span class="meta" title={destOf(r)}>Destination : {tailPath(destOf(r))}</span>
+            {/if}
             {#if !out && forcesVerification(r, choices)}<span class="meta">Vérification activée pour ce fichier</span>
             {:else if !out && isInert(r, choices)}<span class="meta meta--warn">Vérification désactivée : source non traitée</span>{/if}
           </span>
+          {#if destAsLib}
+            <span class="c-dest c-dest--lib" role="cell">
+              {#if r.library?.selectable && r.libraryEditable}
+                <input type="checkbox" checked={libChecked.has(r.key)} onchange={() => toggleLib(r.key)} aria-label={`Ranger ${r.outputName} en bibliothèque`} title="Ranger en bibliothèque" />
+              {/if}
+            </span>
+          {:else if commonDest === null}
           <span class="c-dest" role="cell">
             {#if r.library && hasLibrary && r.library.state === "blocked"}
               <span class="meta meta--warn" title={r.library.note}>Non trié — {r.library.note}</span>
@@ -373,22 +466,25 @@
                 <span class="rv-dest" role="presentation" ondblclick={() => void openDest(dest)}>
                   <FolderLink class="rv-path" path={dest} title={known === false ? `${dest}
 Sera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}
-Double-clic pour ouvrir le dossier`}>{dest || "dossier de sortie"}</FolderLink>
+Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie"}</FolderLink>
                 </span>
               </span>
             {/if}
           </span>
-          <span class="c-tracks meta" role="cell" class:meta--err={lacksAudio(r.tracks)} class:meta--warn={tracksAtRisk(r, choices)}
+          {/if}
+          {#if commonTracks === null}
+          <span class="c-tracks meta" role="cell" class:meta--err={lacksAudio(r.tracks)}
             title={r.tracks.dropped.length ? `Retirées : ${r.tracks.dropped.join(", ")}` : "Toutes les pistes sont conservées"}>
-            <span class="line">{parts[0]}</span>
-            {#if parts.length > 1 || r.tracks.dropped.length}
-              <span class="line">{parts.slice(1).join(" · ")}{parts.length > 1 && r.tracks.dropped.length ? " · " : ""}{r.tracks.dropped.length ? `${r.tracks.dropped.length} ${plural(r.tracks.dropped.length, "retirée")}` : ""}</span>
-            {/if}
+            <span class="line">{tl.kept}</span>
+            {#if tl.dropped}<span class="line drop" class:meta--warn={tracksAtRisk(r, choices)}>{tl.dropped}</span>{/if}
           </span>
+          {/if}
+          {#if commonPreset === null}
           <span class="c-preset meta" role="cell" class:meta--warn={r.preset?.mismatch}
             title={r.preset?.mismatch ? `Les règles automatiques donneraient « ${r.preset.expectedLabel ?? "aucun préréglage"} »` : undefined}>
-            {r.preset ? `${r.preset.label}${r.preset.origin === "auto" ? " (auto)" : ""}` : "—"}
+            {presetLabel(r)}
           </span>
+          {/if}
           <span class="c-src" role="cell">
             <Select size="sm" class={`rv-src rv-src--${action}`} options={SOURCE_SELECT} value={action} onchange={(a) => setSource(r.key, a)} disabled={out}
               aria-label={`Sort de la source de ${r.sourceName}`} title="Ce que devient la source si l'encodage réussit" />
@@ -404,6 +500,32 @@ Double-clic pour ouvrir le dossier`}>{dest || "dossier de sortie"}</FolderLink>
     {/if}
   </div>
 </section>
+
+{#if ctx && ctxRow}
+  {@const row = ctxRow}
+  {@const isOut = excluded.has(row.key)}
+  {@const dest = destOf(row)}
+  {@const action = chosenAction(row, choices)}
+  <Menu x={ctx.x} y={ctx.y} label={row.outputName} class="ctx-menu" onclose={() => (ctx = null)}>
+    <div class="ctx-filename"><span class="truncate" title={row.sourceName}>{row.outputName}</span></div>
+    <div class="ctx-detect-info">{row.detail}{row.sizeMb > 0 ? ` · ${formatSize(row.sizeMb)}` : ""}</div>
+    <MenuSeparator />
+    <MenuItem reserve="check" onclick={() => act((k) => inspector.setFocusedPath(k))}>Montrer dans l'inspecteur</MenuItem>
+    <MenuItem reserve="check" onclick={() => act(toggleIncluded)}>{isOut ? "Réinclure dans ce lot" : "Retirer de ce lot"}</MenuItem>
+    <MenuItem reserve="check" disabled={ctxIndex <= 0} onclick={() => act((k) => move(k, -1))}>Monter</MenuItem>
+    <MenuItem reserve="check" disabled={ctxIndex < 0 || ctxIndex >= listed.length - 1} onclick={() => act((k) => move(k, 1))}>Descendre</MenuItem>
+    <MenuSeparator />
+    <MenuItem reserve="check" disabled={!dest} onclick={() => act(() => void openDest(dest))}>{dirExists.get(dest) === false ? "Créer et ouvrir la destination" : "Ouvrir la destination"}</MenuItem>
+    {#if row.library && hasLibrary && row.libraryEditable && row.library.selectable}
+      <MenuItem checked={libChecked.has(row.key)} checkbox onclick={() => act(toggleLib)}>Ranger en bibliothèque</MenuItem>
+    {/if}
+    <MenuSeparator />
+    <div class="ctx-detect-info">Source si la vérification est OK</div>
+    {#each SOURCE_OPTIONS as o (o.id)}
+      <MenuItem checked={action === o.id} disabled={isOut} onclick={() => act((k) => setSource(k, o.id))}>{o.label}</MenuItem>
+    {/each}
+  </Menu>
+{/if}
 {/if}
 
 <style>
@@ -454,7 +576,7 @@ Double-clic pour ouvrir le dossier`}>{dest || "dossier de sortie"}</FolderLink>
   /* Le lot : grille de colonnes, en-tête comme celui du tableau, filets entre les lignes. */
   .rv-table { display: flex; flex-direction: column; min-width: 760px; }
   .rv-row {
-    display: grid; grid-template-columns: 72px minmax(200px, 2fr) minmax(160px, 1.4fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr) 112px;
+    display: grid; grid-template-columns: var(--rv-cols);
     align-items: center; gap: var(--sp-5); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line);
     font-size: var(--fs-xs);
   }
@@ -471,7 +593,8 @@ Double-clic pour ouvrir le dossier`}>{dest || "dossier de sortie"}</FolderLink>
   .q-mv { display: flex; flex-direction: column; }
   .q-mv :global(.btn.mv) { width: 20px; height: 13px; min-height: 0; padding: 0; background-color: transparent; }
   .c-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .name { font-family: var(--font-mono), monospace; font-weight: 600; font-size: var(--fs-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Nom de sortie en titre (texte courant, plus de monospace gras) ; épisode et détail dessous. */
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
   .meta { color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta--warn { color: var(--color-warning); }
   .meta--err { color: var(--color-danger); }
@@ -485,12 +608,27 @@ Double-clic pour ouvrir le dossier`}>{dest || "dossier de sortie"}</FolderLink>
   .dir--ok { color: var(--color-subtext2); }
   /* À créer : icône + mot en texte d'accent (pas de pastille : badges en texte brut). */
   .dir--new { color: var(--color-accent); font-size: var(--fs-2xs); font-weight: 600; }
-  /* Destination : chemin sur deux lignes au plus (coupé aux espaces si possible, complet en infobulle). */
+  /* Destination : une ligne, raccourcie par le début (derniers dossiers), chemin complet en infobulle. */
   .rv :global(.rv-path) {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-    min-width: 0; overflow: hidden; overflow-wrap: anywhere;
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.35; color: var(--color-subtext);
+    display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--fs-xs); color: var(--color-subtext);
   }
+  .c-dest--lib { display: flex; justify-content: center; }
+  /* Pistes retirées : neutres (c'est un choix) ; avertissement seulement si la source partira. */
+  .drop { color: var(--color-subtext); }
+  .drop.meta--warn { color: var(--color-warning); }
+
+  /* Commun à tout le lot : une rangée de paires, sous les points d'attention, avant le tableau. */
+  .rv-common {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-7); margin: 0;
+    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs);
+  }
+  .rv-common-title { font-weight: 600; color: var(--color-subtext); }
+  .rv-common-item { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; max-width: 100%; }
+  .rv-common dt { flex: none; color: var(--color-subtext); }
+  .rv-common dd { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; margin: 0; color: var(--color-text); }
+  .rv-common :global(.rv-path) { color: var(--color-text); }
+  .rv-unknown { font-weight: 400; color: var(--color-subtext); }
   .c-src { justify-self: stretch; min-width: 0; }
   /* Sort de la source : liste compacte ; « Déplacer » en accent, « Corbeille » en avertissement, « Conserver » neutre. */
   .c-src :global(.select.rv-src) { width: 100%; }

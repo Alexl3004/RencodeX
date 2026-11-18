@@ -1,0 +1,87 @@
+// renderModel.ts — chiffres de la vue Rendu (affichage seul) : taille de sortie estimée, bilan du lot en direct,
+// libellés d'état et de temps des lignes du tableau.
+//   · estimation de taille : taux de compression moyen des fichiers déjà terminés du lot, appliqué à la source ;
+//     aucun fichier terminé → inconnue (`null`), jamais inventée.
+
+import type { AppFile } from "#lib/stores/types";
+import { clock, type TimelineBlock } from "./batchTimeline";
+
+type RFile = Pick<AppFile, "path" | "status" | "size_mb"> & {
+  result?: { status?: string; original_mb: number; encoded_mb: number; encode_secs: number; verify?: { status: string } | null } | null;
+};
+
+function okResults(files: readonly RFile[]) {
+  return files.filter((f) => f.status === "done" && f.result && f.result.original_mb > 0 && f.result.encoded_mb > 0).map((f) => f.result!);
+}
+
+/** Taux sortie / source moyen des fichiers terminés (0–n) ; `null` sans fichier terminé. */
+export function doneRatio(files: readonly RFile[]): number | null {
+  const ok = okResults(files);
+  const orig = ok.reduce((s, r) => s + r.original_mb, 0);
+  const enc = ok.reduce((s, r) => s + r.encoded_mb, 0);
+  return orig > 0 ? enc / orig : null;
+}
+
+export function estimateOutputMb(sizeMb: number, ratio: number | null): number | null {
+  return ratio !== null && sizeMb > 0 ? sizeMb * ratio : null;
+}
+
+export interface Bilan {
+  done: number;
+  total: number;
+  failed: number;
+  savedMb: number;
+  /** Gain sur les terminés, en % de leur source ; `null` sans terminé. */
+  savedPct: number | null;
+  /** Sortie estimée du lot entier ; `null` sans terminé. */
+  outputMb: number | null;
+}
+
+export function bilan(files: readonly RFile[]): Bilan {
+  const ok = okResults(files);
+  const orig = ok.reduce((s, r) => s + r.original_mb, 0);
+  const enc = ok.reduce((s, r) => s + r.encoded_mb, 0);
+  const ratio = orig > 0 ? enc / orig : null;
+  const rest = files.filter((f) => f.status !== "done" && f.status !== "error" && f.status !== "cancelled" && f.status !== "skipped");
+  return {
+    done: files.filter((f) => f.status === "done").length,
+    total: files.length,
+    failed: files.filter((f) => f.status === "error").length,
+    savedMb: orig - enc,
+    savedPct: orig > 0 ? (100 * (orig - enc)) / orig : null,
+    outputMb: ratio !== null ? enc + rest.reduce((s, f) => s + f.size_mb * ratio, 0) : null,
+  };
+}
+
+/** « 3 min 50 », « 45 s », « 1 h 02 ». */
+export function shortSecs(secs: number): string {
+  if (!(secs > 0)) return "—";
+  const s = Math.round(secs);
+  if (s < 60) return `${s} s`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h} h ${String(m).padStart(2, "0")}`;
+  return `${m} min ${String(s % 60).padStart(2, "0")}`;
+}
+
+/** État d'une ligne du tableau. */
+export function rowState(b: TimelineBlock, f: RFile, paused: boolean): { text: string; tone: "ok" | "run" | "warn" | "err" | "muted" } {
+  if (b.state === "done") {
+    const v = f.result?.verify?.status;
+    if (v === "failed") return { text: "Terminé · vérification en échec", tone: "err" };
+    if (v === "warning") return { text: "Terminé · à vérifier", tone: "warn" };
+    return { text: v === "ok" ? "Terminé · vérifié" : "Terminé", tone: "ok" };
+  }
+  if (b.state === "run") return { text: `${paused ? "En pause" : "En cours"} · ${Math.round(b.progress * 100)} %`, tone: paused ? "warn" : "run" };
+  if (b.state === "error") return { text: "Échec", tone: "err" };
+  if (b.state === "skipped") return { text: "Ignoré", tone: "muted" };
+  return { text: b.startMs !== null ? `vers ${clock(b.startMs)}` : "En attente", tone: "muted" };
+}
+
+/** Temps d'encodage d'une ligne : réel (terminé), heure de fin (en cours), estimé (en attente). */
+export function rowTime(b: TimelineBlock, f: RFile): string {
+  if (b.state === "done" || b.state === "error") return shortSecs(f.result?.encode_secs ?? 0);
+  if (b.state === "run") return b.endMs !== null ? `fin ${clock(b.endMs)}` : "—";
+  if (b.state === "next" && b.startMs !== null && b.endMs !== null) return `≈ ${shortSecs((b.endMs - b.startMs) / 1000)}`;
+  return "—";
+}

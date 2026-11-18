@@ -9,6 +9,7 @@
              est mise en évidence. Clic droit / Maj+F10 : menu de l'œuvre (évènement `queue:work-menu`, rendu par
              FileTable avec ses actions de groupe). Clavier : un seul arrêt de tabulation, ↑ ↓ Début Fin, Entrée.
              Survol : infobulle de l'œuvre (affiche, type, année, saisons, taille, avancement).
+    Résumé : volume, durée, définitions et codecs des sources de la file (lecture seule).
     Pied : dossier de sortie (Ctrl+clic l'ouvre dans l'Explorateur).
   Repliable (en-tête, ou barre de la file) ; repliée d'office sur une fenêtre étroite (voir queueViews).
 -->
@@ -25,6 +26,7 @@
   import { menuPoint } from "#components/menus/menuPoint";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { queueSummary } from "#lib/fileTable/queueSummary";
 
   const pending = $derived(
     encoder.encoding ? computePendingPaths(encoder.files, encoder.progress?.file_index ?? -1) : new Set<string>(),
@@ -37,6 +39,8 @@
       return { w, files, progress: workProgress(files, pending) };
     }),
   );
+
+  const summary = $derived(queueSummary(encoder.files));
 
   /** Œuvre du fichier focalisé (curseur de la file / inspecteur). */
   const currentKey = $derived.by(() => {
@@ -192,6 +196,15 @@
     </div>
   {/if}
 
+  {#if encoder.files.length > 0}
+    <dl class="v-sum" aria-label="Résumé de la file">
+      <dt>Volume</dt><dd>{summary.size || "—"}</dd>
+      {#if summary.duration}<dt>Durée</dt><dd>{summary.duration}</dd>{/if}
+      {#if summary.resolutions}<dt>Définition</dt><dd title={summary.resolutions}>{summary.resolutions}</dd>{/if}
+      {#if summary.codecs}<dt>Codec</dt><dd title={summary.codecs}>{summary.codecs}</dd>{/if}
+    </dl>
+  {/if}
+
   <div class="v-foot">
     <span class="v-foot-label">Sortie</span>
     <span class="v-foot-path">
@@ -258,6 +271,14 @@
   .w-tip-line--strong { color: var(--color-text); }
   .w-tip-hint { margin-top: auto; padding-top: var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext2); }
 
+  /* Résumé : paires libellé / valeur alignées, filet au-dessus, au bas de la colonne (au-dessus du pied). */
+  .v-sum {
+    flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-2) var(--sp-5); margin: auto 0 0;
+    padding: var(--sp-4) var(--sp-6); border-top: 1px solid var(--color-border); font-size: var(--fs-xs);
+  }
+  .v-sum dt { color: var(--color-subtext); }
+  .v-sum dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .v-sum + .v-foot { margin-top: 0; }
   .v-foot {
     flex: none; margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-1);
     padding: var(--sp-4) var(--sp-6) var(--sp-5);

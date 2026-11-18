@@ -49,6 +49,8 @@
   } from "#lib/fileTable/rowSignals";
   import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
   import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { clock } from "#lib/encoding/batchTimeline";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
   import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
@@ -121,7 +123,9 @@
     reorderable && !inSelMode && (file.status === "ready" || file.status === "queued"),
   );
 
-  let statusLabel = $derived(getStatusLabel(file.status, encoder.paused, isPending));
+  // En attente dans le lot en cours : heure prévue (« vers 23:15 », même calcul que la frise du lot).
+  let eta = $derived(isPending || file.status === "queued" ? batchRun.eta.get(file.path) : undefined);
+  let statusLabel = $derived(eta !== undefined && !encoder.paused ? `vers ${clock(eta)}` : getStatusLabel(file.status, encoder.paused, isPending));
   let statusTone = $derived(getStatusTone(file.status, encoder.paused, isPending));
   let failure = $derived(
     file.status === "error" && file.error_msg !== undefined
