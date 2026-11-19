@@ -1327,7 +1327,7 @@
     {:else}
       <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
       {#if !queueViews.shown && queueViews.roomy}
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Afficher la colonne de vues" aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={withShortcut("Afficher la colonne de vues", "toggle-views")} aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
           <PanelLeftOpen class="ico" aria-hidden="true" />
         </Button>
       {/if}
@@ -1415,8 +1415,8 @@
 
       <!-- Disposition : liste (défaut) ou grille de vignettes -->
       <div class="layout-switch" role="group" aria-label="Disposition de la file">
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title="Liste" aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title="Grille" aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title={withShortcut("Liste", "queue-toggle-layout")} aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title={withShortcut("Grille", "queue-toggle-layout")} aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
         {#if grid}
           <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
           <Popover positioning={{ placement: "bottom-end" }}>
@@ -1493,8 +1493,8 @@
       </Popover>
 
       {#if grouped}
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={allCollapsed} title="Tout replier" aria-label="Replier tous les groupes" onclick={collapseAll}><ChevronsDownUp class="ico" aria-hidden="true" /></Button>
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={noneCollapsed} title="Tout déplier" aria-label="Déplier tous les groupes" onclick={expandAll}><ChevronsUpDown class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={allCollapsed} title={withShortcut("Tout replier", "queue-collapse-all")} aria-label="Replier tous les groupes" onclick={collapseAll}><ChevronsDownUp class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={noneCollapsed} title={withShortcut("Tout déplier", "queue-expand-all")} aria-label="Déplier tous les groupes" onclick={expandAll}><ChevronsUpDown class="ico" aria-hidden="true" /></Button>
       {/if}
 
       {#if filterText || filterStatus !== "all" || facetFilterActive}

@@ -91,10 +91,10 @@
     </MenuItem>
     {#if grouped}
       <MenuItem reserve="check" disabled={allCollapsed} onclick={() => act(oncollapseAll)}>
-        <ChevronsDownUp class="ico-sm shrink-0" /> Tout replier
+        <ChevronsDownUp class="ico-sm shrink-0" /> Tout replier <ShortcutKbd id="queue-collapse-all" />
       </MenuItem>
       <MenuItem reserve="check" disabled={noneCollapsed} onclick={() => act(onexpandAll)}>
-        <ChevronsUpDown class="ico-sm shrink-0" /> Tout déplier
+        <ChevronsUpDown class="ico-sm shrink-0" /> Tout déplier <ShortcutKbd id="queue-expand-all" />
       </MenuItem>
     {/if}
 
@@ -104,7 +104,7 @@
         <ListChecks class="ico-sm shrink-0" /> Tout sélectionner <ShortcutKbd id="select-all" />
       </MenuItem>
       <MenuItem reserve="check" disabled={doneCount === 0} onclick={() => act(() => encoder.clearDone())}>
-        <Eraser class="ico-sm shrink-0" /> Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}
+        <Eraser class="ico-sm shrink-0" /> Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""} <ShortcutKbd id="queue-clear-done" />
       </MenuItem>
       <MenuItem reserve="check" danger disabled={encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => act(onclearTable)}>
         <Trash2 class="ico-sm shrink-0" /> Vider le tableau

@@ -229,10 +229,7 @@
     "queue-clear-done": () => {
       // Comme « Retirer les terminés » de la synthèse : jamais pendant un encodage ; annulable (Ctrl+Z).
       if (encoder.encoding) return false;
-      const paths = encoder.files.filter((f) => f.status === "done").map((f) => f.path);
-      if (paths.length === 0) { notice.show("Aucun fichier terminé à retirer"); return; }
-      encoder.removeFiles(paths);
-      encoder.log(`${paths.length} fichier${paths.length > 1 ? "s" : ""} terminé${paths.length > 1 ? "s" : ""} retiré${paths.length > 1 ? "s" : ""} de la liste`, "info");
+      if (encoder.clearDone() === 0) notice.show("Aucun fichier terminé à retirer");
     },
     "queue-move-up":       () => fileAction("queue-move-up"),
     "queue-move-down":     () => fileAction("queue-move-down"),

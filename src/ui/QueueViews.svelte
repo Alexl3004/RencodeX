@@ -14,6 +14,7 @@
   Repliable (en-tête, ou barre de la file) ; repliée d'office sur une fenêtre étroite (voir queueViews).
 -->
 <script lang="ts">
+  import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { PanelLeftClose, Folder } from "@lucide/svelte";
   import { Button, FolderLink } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -130,7 +131,7 @@
 <nav class="views" aria-label="Vues de la file d'attente">
   <div class="v-head">
     <span class="v-title">Vues</span>
-    <Button variant="ghost" size="sm" class="v-toggle" title="Replier la colonne" aria-label="Replier la colonne de vues" onclick={() => queueViews.set(true)}>
+    <Button variant="ghost" size="sm" class="v-toggle" title={withShortcut("Replier la colonne", "toggle-views")} aria-label="Replier la colonne de vues" onclick={() => queueViews.set(true)}>
       <PanelLeftClose class="ico" aria-hidden="true" />
     </Button>
   </div>
