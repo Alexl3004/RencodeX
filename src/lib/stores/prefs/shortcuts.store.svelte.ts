@@ -31,6 +31,20 @@ export type ShortcutId =
   | "open-help"
   | "goto-settings"
   | "goto-logs"
+  | "goto-queue"
+  | "goto-presets"
+  | "goto-renaming"
+  | "goto-stats"
+  | "toggle-views"
+  | "queue-move-up"
+  | "queue-move-down"
+  | "queue-next-issue"
+  | "queue-prev-issue"
+  | "queue-goto-encoding"
+  | "queue-toggle-layout"
+  | "queue-collapse-all"
+  | "queue-expand-all"
+  | "queue-clear-done"
   | "rename-file"
   | "select-all"
   | "deselect-all"
@@ -110,6 +124,22 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
   { id: "open-help",       group: "Navigation", description: "Ouvrir l'Aide",                              binding: { key: "F1" } },
   { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
+  // Vues de la barre de gauche, dans son ordre (Ctrl+chiffre, comme les onglets d'un navigateur).
+  { id: "goto-queue",      group: "Navigation", description: "Aller à la File d'attente (ferme la vue ouverte)", binding: { ctrl: true, key: "1" } },
+  { id: "goto-presets",    group: "Navigation", description: "Aller aux Préréglages",                      binding: { ctrl: true, key: "2" } },
+  { id: "goto-renaming",   group: "Navigation", description: "Aller au Nommage",                           binding: { ctrl: true, key: "3" } },
+  { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "4" } },
+
+  { id: "toggle-views",        group: "File d'attente", description: "Replier / déplier la colonne de vues",            binding: { ctrl: true, key: "b" } },
+  { id: "queue-move-up",       group: "File d'attente", description: "Monter le fichier dans la file",                  binding: { alt: true, key: "ArrowUp" } },
+  { id: "queue-move-down",     group: "File d'attente", description: "Descendre le fichier dans la file",               binding: { alt: true, key: "ArrowDown" } },
+  { id: "queue-next-issue",    group: "File d'attente", description: "Fichier suivant à revoir (erreur, ignoré, avertissement)", binding: { key: "F8" } },
+  { id: "queue-prev-issue",    group: "File d'attente", description: "Fichier précédent à revoir",                      binding: { shift: true, key: "F8" } },
+  { id: "queue-goto-encoding", group: "File d'attente", description: "Aller au fichier en cours d'encodage",            binding: { ctrl: true, key: "j" } },
+  { id: "queue-toggle-layout", group: "File d'attente", description: "Basculer liste / vignettes",                      binding: { ctrl: true, key: "g" } },
+  { id: "queue-collapse-all",  group: "File d'attente", description: "Replier tous les groupes",                        binding: { ctrl: true, key: "ArrowLeft" } },
+  { id: "queue-expand-all",    group: "File d'attente", description: "Déplier tous les groupes",                        binding: { ctrl: true, key: "ArrowRight" } },
+  { id: "queue-clear-done",    group: "File d'attente", description: "Retirer les fichiers terminés (annulable)",       binding: { ctrl: true, shift: true, key: "Backspace" } },
   // Actions sur le fichier focalisé de la liste (anciennes touches fixes I / A / R / M).
   { id: "file-info",      group: "Inspecteur", description: "Ouvrir l'onglet Infos",          binding: { key: "i" } },
   { id: "file-thumbnail", group: "Inspecteur", description: "Ouvrir l'onglet Aperçu",          binding: { key: "a" } },
