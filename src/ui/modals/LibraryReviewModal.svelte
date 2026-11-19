@@ -11,7 +11,8 @@
   import { Button, Modal } from "#components/base";
   import { libraryReviewUi } from "#lib/stores/encoding/libraryReviewUi.svelte";
   import { recapCounts, type ReviewRow, type ReviewRowState } from "#lib/stores/encoding/libraryReview";
-  import { FolderTree } from "@lucide/svelte";
+  import { ArrowRight, CircleCheck, CircleMinus, CircleX, Folder, FolderTree, FolderX } from "@lucide/svelte";
+  import type { Component } from "svelte";
 
   const review = $derived(libraryReviewUi.current);
   const phase = $derived(review?.phase ?? "recap");
@@ -42,10 +43,50 @@
     checked = allChecked ? new Set() : new Set(selectable.map((r) => r.key));
   }
 
-  const STATE_ICON: Record<ReviewRowState, string> = { ready: "→", blocked: "–", moved: "✓", kept: "–", failed: "✕" };
+  const STATE_ICON: Record<ReviewRowState, Component<any>> = {
+    ready: ArrowRight, blocked: CircleMinus, moved: CircleCheck, kept: CircleMinus, failed: CircleX,
+  };
   const STATE_LABEL: Record<ReviewRowState, string> = {
     ready: "Sera rangé", blocked: "Non trié", moved: "Rangé", kept: "Laissé en place", failed: "Échec",
   };
+
+  // ── Regroupement par dossier de destination (présentation seule) ──
+  const SEP = /[\\/]/;
+  /** Racine commune des destinations, affichée une fois en tête ; les groupes montrent le chemin sous cette racine. */
+  const root = $derived.by(() => {
+    const dirs = [...new Set(rows.map((r) => r.to).filter(Boolean))].map((d) => d.split(SEP).filter(Boolean));
+    if (dirs.length === 0) return "";
+    // Un seul dossier : la racine est son parent, pour que le groupe garde un nom parlant.
+    let common = dirs.length === 1 ? dirs[0].slice(0, -1) : dirs[0];
+    for (const d of dirs.slice(1)) {
+      let i = 0;
+      while (i < common.length && i < d.length && common[i].toLowerCase() === d[i].toLowerCase()) i++;
+      common = common.slice(0, i);
+    }
+    return common.join("\\");
+  });
+  const rel = (dir: string) => {
+    const r = root ? dir.slice(root.length).replace(/^[\\/]+/, "") : dir;
+    return r || dir;
+  };
+  /** Groupes : un par dossier de destination (ordre d'apparition), puis les lignes sans destination. */
+  const groups = $derived.by(() => {
+    const out: { key: string; label: string; full: string; none: boolean; rows: ReviewRow[] }[] = [];
+    const byDir = new Map<string, (typeof out)[number]>();
+    for (const r of rows) {
+      const key = r.to || `__none__${r.state === "blocked" ? "blocked" : "other"}`;
+      let g = byDir.get(key);
+      if (!g) {
+        g = r.to
+          ? { key, label: rel(r.to), full: r.to, none: false, rows: [] }
+          : { key, label: r.state === "blocked" ? "Non triés" : "Sans destination", full: "", none: true, rows: [] };
+        byDir.set(key, g);
+        out.push(g);
+      }
+      g.rows.push(r);
+    }
+    return [...out.filter((g) => !g.none), ...out.filter((g) => g.none)];
+  });
 
   const title = $derived(
     phase === "before" ? "Valider le tri en bibliothèque"
@@ -53,10 +94,13 @@
     : "Récapitulatif du tri en bibliothèque",
   );
   const subtitle = $derived(`${rows.length} ${plural(rows.length, "fichier")}`);
-  const intro = $derived(
+  const help = $derived(
     phase === "before" ? "Décochez un fichier pour le laisser dans le dossier de sortie (pour ce lot seulement). Rien n'est déplacé avant la fin de son encodage."
     : phase === "after" ? "Les fichiers sont encodés et n'ont pas encore bougé. Seuls ceux qui sont cochés seront déplacés ; les autres restent dans le dossier de sortie."
-    : `${counts.moved} ${plural(counts.moved, "rangé")}${counts.kept ? ` · ${counts.kept} laissé${counts.kept > 1 ? "s" : ""} en place` : ""}${counts.failed ? ` · ${counts.failed} en échec` : ""}`,
+    : "",
+  );
+  const recapLine = $derived(
+    `${counts.moved} ${plural(counts.moved, "rangé")}${counts.kept ? ` · ${counts.kept} laissé${counts.kept > 1 ? "s" : ""} en place` : ""}${counts.failed ? ` · ${counts.failed} en échec` : ""}`,
   );
 
   function confirm() { review?.settle(rows.filter((r) => r.selectable && checked.has(r.key)).map((r) => r.key)); }
@@ -83,40 +127,51 @@
   onclose={cancel}
 >
   <div class="lr">
-    <p class="intro">{intro}</p>
+    <!-- En tête : compteur (et « tout cocher »), racine de la bibliothèque une seule fois. -->
+    <div class="top" title={help || undefined}>
+      {#if phase === "recap"}
+        <span class="count">{recapLine}</span>
+      {:else}
+        {#if selectable.length > 1}
+          <input type="checkbox" checked={allChecked} indeterminate={nChecked > 0 && !allChecked} onchange={toggleAll}
+            aria-label={allChecked ? "Tout décocher" : "Tout cocher"} />
+        {/if}
+        <span class="count"><strong>{nChecked}</strong> sur {selectable.length} à ranger</span>
+      {/if}
+      {#if root}<span class="root" title={root}><bdi>{root}</bdi></span>{/if}
+    </div>
 
-    {#if selectable.length > 1}
-      <label class="all">
-        <input type="checkbox" checked={allChecked} onchange={toggleAll} />
-        <span>{allChecked ? "Tout décocher" : "Tout cocher"}</span>
-        <span class="all-n">{nChecked}/{selectable.length}</span>
-      </label>
-    {/if}
-
-    <ul class="rows">
-      {#each rows as r (r.key)}
-        <li class="row row--{r.state}" class:row--off={r.selectable && !checked.has(r.key)}>
-          {#if phase === "recap"}
-            <span class="ic ic--{r.state}" aria-hidden="true" title={STATE_LABEL[r.state]}>{STATE_ICON[r.state]}</span>
-          {:else}
-            <input type="checkbox" class="chk" checked={checked.has(r.key)} disabled={!r.selectable}
-              aria-label={`Ranger ${r.name}`} onchange={() => toggle(r.key)} />
-          {/if}
-          <div class="main">
-            <span class="name" title={r.name}>{r.name}</span>
-            {#if r.to}
-              <span class="dest" title={r.to}><span class="arrow" aria-hidden="true">→</span>{r.to}</span>
-            {:else}
-              <span class="dest dest--none">{STATE_LABEL[r.state]}</span>
-            {/if}
-            {#if r.note}<span class="note note--{r.state}">{r.note}</span>{/if}
-            {#if r.selectable && !checked.has(r.key)}
-              <span class="note">Reste dans {r.from || "le dossier de sortie"}</span>
-            {/if}
-          </div>
-        </li>
-      {/each}
-    </ul>
+    {#each groups as g (g.key)}
+      <section class="group" aria-label={g.full || g.label}>
+        <div class="group-head" title={g.full || undefined}>
+          {#if g.none}<FolderX class="ico-sm" aria-hidden="true" />{:else}<Folder class="ico-sm" aria-hidden="true" />{/if}
+          <span class="group-label" class:group-label--path={!g.none}>{g.label}</span>
+          <span class="group-n">{g.rows.length}</span>
+        </div>
+        <ul class="rows">
+          {#each g.rows as r (r.key)}
+            {@const off = r.selectable && !checked.has(r.key)}
+            {@const Icon = STATE_ICON[r.state]}
+            <li class="row row--{r.state}" class:row--off={off}>
+              {#if phase === "recap"}
+                <Icon class="ico-sm ic ic--{r.state}" aria-label={STATE_LABEL[r.state]} />
+              {:else}
+                <input type="checkbox" checked={checked.has(r.key)} disabled={!r.selectable}
+                  aria-label={`Ranger ${r.name}`} onchange={() => toggle(r.key)} />
+              {/if}
+              <span class="name" title={r.to ? `${r.name} → ${r.to}` : r.name}>{r.name}</span>
+              {#if off}
+                <span class="note" title={r.from || undefined}>reste dans la sortie</span>
+              {:else if r.note}
+                <span class="note note--{r.state}" title={r.note}>{r.note}</span>
+              {:else if g.none}
+                <span class="note">{STATE_LABEL[r.state]}</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
   </div>
 
   <div class="actions">
@@ -129,9 +184,9 @@
         Lancer l'encodage{nChecked > 0 ? ` · ${nChecked} ${plural(nChecked, "rangé")}` : " · aucun rangé"}
       </Button>
     {:else}
-      <Button size="sm" onclick={cancel} title="Les fichiers restent dans le dossier de sortie">Laisser dans le dossier de sortie</Button>
+      <Button size="sm" onclick={cancel} title="Les fichiers restent dans le dossier de sortie">Laisser dans la sortie</Button>
       <Button size="sm" variant="primary" onclick={confirm} disabled={nChecked === 0}>
-        Ranger la sélection{nChecked > 0 ? ` (${nChecked})` : ""}
+        {nChecked > 0 ? `Ranger ${nChecked} ${plural(nChecked, "fichier")}` : "Ranger"}
       </Button>
     {/if}
   </div>
@@ -139,26 +194,27 @@
 {/if}
 
 <style>
-  .lr { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); }
+  .lr { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .lr > * { flex-shrink: 0; }
-  .intro { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .all { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); }
-  .all-n { margin-left: auto; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  /* Liste bord à bord de la fenêtre : filets entre les lignes ; l'état se lit à l'icône et au texte, pas à un fond teinté. */
-  .rows { list-style: none; padding: 0; margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); }
-  .row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); line-height: 1.45; }
-  .row + .row { border-top: 1px solid var(--row-line); }
-  .row--off .name, .row--off .dest { color: var(--color-subtext2); }
-  .chk { margin-top: 2px; }
-  .ic { flex-shrink: 0; width: 16px; text-align: center; font-weight: 600; color: var(--color-subtext); }
-  .ic--moved { color: var(--color-success); }
-  .ic--failed { color: var(--color-danger); }
-  .main { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; flex: 1; }
-  .name { font-family: var(--font-mono), monospace; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dest { font-family: var(--font-mono), monospace; color: var(--color-subtext); overflow-wrap: anywhere; }
-  .dest--none { font-family: inherit; color: var(--color-subtext2); }
-  .arrow { color: var(--color-subtext2); margin-right: var(--sp-3); }
-  .note { color: var(--color-subtext); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+  /* En tête : compteur et racine commune, filet dessous. */
+  .top { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: 0 var(--sp-5); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); }
+  .count { flex: none; color: var(--color-subtext); }
+  .count strong { font-weight: 600; color: var(--color-text); }
+  .root { flex: 1; min-width: 0; text-align: right; font-family: var(--font-mono), monospace; color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+  /* Groupes : en-tête = dossier de destination (couche des sous-titres) ; lignes d'une hauteur, filets fins. */
+  .group-head { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-md); padding: 0 var(--sp-5); background: var(--sub-head-bg); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .group-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-text); }
+  .group-label--path { font-family: var(--font-mono), monospace; font-weight: 400; }
+  .group-n { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: var(--sp-1) var(--sp-5); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); }
+  .row input { flex-shrink: 0; }
+  .row :global(.ic) { flex-shrink: 0; color: var(--color-subtext); }
+  .row :global(.ic--moved) { color: var(--color-success); }
+  .row :global(.ic--failed) { color: var(--color-danger); }
+  .name { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono), monospace; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row--off .name { color: var(--color-subtext2); }
+  .note { flex: 0 1 auto; min-width: 0; max-width: 50%; text-align: right; color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note--failed { color: var(--color-danger); }
   .note--blocked, .note--kept { color: var(--color-warning); }
   .actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); flex-shrink: 0; }
