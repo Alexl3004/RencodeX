@@ -6,14 +6,14 @@
 -->
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
-  import { Badge, Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { revealPath } from "#lib/revealPath";
-  import { ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
+  import { Check, ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { trackId, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
-  import { fileName, trackBadges } from "#lib/stores/extraction/extractionModel";
+  import { fileName } from "#lib/stores/extraction/extractionModel";
 
 
   let { plan, locked = false }: { plan: PlanFile[]; locked?: boolean } = $props();
@@ -52,6 +52,15 @@
     if (t.collision === "exists_overwrite") return "Existe déjà — sera écrasé";
     if (t.collision === "renamed") return "Renommé pour éviter un doublon";
     return null;
+  }
+
+  /** Détails d'une piste après la langue : « ASS · forced · SDH · défaut ». */
+  function trackMeta(t: PlanTrack): string {
+    const out = [t.codec];
+    if (t.forced) out.push("forced");
+    if (t.sdh) out.push("SDH");
+    if (t.default) out.push("défaut");
+    return out.join(" · ");
   }
 
   function moveFocus(from: HTMLElement, dir: 1 | -1) {
@@ -134,19 +143,19 @@
                 onkeydown={(e) => onKey(e, "track", f, t)}
                 onclick={() => extraction.toggleTrack(f.path, t)}
                 disabled={locked && !st}>
-                <span class="box" class:box--on={sel} aria-hidden="true">{sel ? "✓" : ""}</span>
+                <span class="box" class:box--on={sel} aria-hidden="true">{#if sel}<Check class="box-ico" />{/if}</span>
                 <span class="track-main">
-                  <span class="badges">
-                    {#if t.is_image}<ImageIcon class="ico-sm" aria-label="Sous-titre image" />{/if}
-                    {#each trackBadges(t) as b, i}
-                      <Badge tone={i === 0 ? "on" : "default"}>{b}</Badge>
-                    {/each}
+                  <span class="track-line">
+                    <span class="lang">{t.language}</span>
+                    {#if t.is_image}<ImageIcon class="ico-sm meta-ico" aria-label="Sous-titre image" />{/if}
+                    <span class="meta">{trackMeta(t)}</span>
                     {#if t.title}<span class="title" title={t.title}>« {t.title} »</span>{/if}
+                    {#if (sel || st) && !(t.note && (!t.extractable || t.action === "sup"))}
+                      <span class="out" title={t.out_path}><bdi>{fileName(t.out_path)}</bdi></span>
+                    {/if}
                   </span>
                   {#if t.note && (!t.extractable || t.action === "sup")}
                     <span class="sub sub--warn">{t.note}</span>
-                  {:else if sel || st}
-                    <span class="sub" title={t.out_path}>→ {fileName(t.out_path)}</span>
                   {/if}
                   {#if cl}<span class="sub sub--warn">{cl}</span>{/if}
                   {#if st === "error" && extraction.errors[id]}
@@ -173,36 +182,41 @@
 
 <style>
   :global(.st-warn) { color: var(--color-warning); }
-  .tree { display: flex; flex-direction: column; gap: var(--sp-3); }
-  .file { border: 1px solid var(--color-border); border-radius: var(--r-card); overflow: hidden; }
-  .file-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--sub-head-bg); }
+  /* Liste plate : fichiers en lignes d'en-tête, pistes en lignes ; séparation par filets, sans cartes. */
+  .tree { display: flex; flex-direction: column; }
+  .file-head { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-2); background: var(--sub-head-bg); border-bottom: 1px solid var(--row-line); }
   .file-head :global(.btn.chev) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
-  .file-head :global(.btn.file-name) { flex: 1; min-width: 0; justify-content: flex-start; gap: var(--sp-3); font-size: var(--fs-xs); font-weight: 600; text-align: left; color: var(--color-text); overflow: hidden; }
+  .file-head :global(.btn.file-name) { flex: 1; min-width: 0; justify-content: flex-start; padding: 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; text-align: left; color: var(--color-text); overflow: hidden; }
   .file-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-count { flex: none; margin-left: var(--sp-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .file-head :global(.btn:not(.chev, .file-name)) { font-weight: 400; color: var(--color-subtext); }
+  .file-count { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .file-head :global(.btn:not(.chev, .file-name)) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
   .file-head :global(.btn:not(.chev, .file-name):hover) { color: var(--color-text); }
   .tracks { display: flex; flex-direction: column; }
-  .track { border-top: 1px solid var(--row-line); }
-  .track--off .track-main, .track--off .box { opacity: 0.7; }
-  /* Piste : une ligne-bouton pleine largeur ; survol = voile de ligne (tokens du tableau). */
-  .track :global(.btn.track-btn) { width: 100%; align-items: flex-start; justify-content: flex-start; gap: var(--sp-4); min-height: 0; padding: var(--sp-4) var(--sp-5); border-radius: 0; font-weight: 400; text-align: left; color: var(--color-text); }
+  .track { border-bottom: 1px solid var(--row-line); }
+  .track--off .track-main, .track--off .box { opacity: 0.6; }
+  /* Piste : une ligne-bouton pleine largeur, alignée sous le nom du fichier ; survol = voile de ligne. */
+  .track :global(.btn.track-btn) { width: 100%; align-items: flex-start; justify-content: flex-start; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-2) + var(--ctl-h-sm) + var(--sp-2)); border-radius: 0; font-weight: 400; text-align: left; color: var(--color-text); }
   .track :global(.btn.track-btn:hover:not(:disabled)) { background-color: var(--row-hover); }
   .track :global(.btn.track-btn:disabled) { opacity: 1; }
-  .box { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; border-radius: var(--radius-xs); display: grid; place-items: center; border: 1px solid var(--color-control-stroke); font-size: var(--fs-2xs); line-height: 1; color: var(--color-on-accent); }
+  .box { width: var(--sp-6); height: var(--sp-6); flex-shrink: 0; margin-top: 1px; border-radius: var(--radius-xs); display: grid; place-items: center; border: 1px solid var(--color-control-stroke); color: var(--color-on-accent); }
   .box--on { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
+  .box :global(.box-ico) { width: var(--sp-5); height: var(--sp-5); stroke-width: 3; }
   .track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
-  .title { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14ch; }
+  .track-line { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; font-size: var(--fs-xs); }
+  .lang { flex: none; font-family: var(--font-mono), monospace; color: var(--color-text); }
+  .track-line :global(.meta-ico) { flex: none; align-self: center; color: var(--color-subtext); }
+  .meta { flex: none; color: var(--color-subtext); }
+  .title { min-width: 0; flex: 0 1 auto; max-width: 14ch; color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .out { flex: 1 1 0; min-width: 0; margin-left: auto; text-align: right; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; } /* ellipse à gauche : la fin du nom (langue, extension) reste lisible */
   .sub { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub--warn { color: var(--color-warning); }
   .sub--err { color: var(--color-danger); white-space: normal; }
-  .state { width: 20px; display: grid; place-items: center; flex-shrink: 0; }
-  .pending { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .state { min-width: var(--sp-6); display: grid; place-items: center; flex-shrink: 0; align-self: center; }
+  .pending { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .state :global(.st-ok) { color: var(--color-success); }
   .state :global(.st-err) { color: var(--color-danger); }
   .state :global(.st-muted) { color: var(--color-subtext2); }
-  .note { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); border-top: 1px solid var(--row-line); }
+  .note { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-3) calc(var(--sp-2) + var(--ctl-h-sm) + var(--sp-2)); font-size: var(--fs-xs); color: var(--color-subtext); border-bottom: 1px solid var(--row-line); }
   .note--err { color: var(--color-danger); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
