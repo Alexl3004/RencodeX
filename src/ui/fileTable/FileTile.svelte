@@ -18,6 +18,7 @@
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
+  import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { thumbAt, tileMeta } from "#lib/fileTable/gridModel";
   import { getStatusLabel } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -145,7 +146,7 @@
 >
   <span class="tile-img" use:visible>
     {#if thumb?.status === "ok"}
-      <img src={thumb.src} alt="" draggable="false" />
+      <img class:tile-veiled={spoilerGuard.blur} src={thumb.src} alt="" draggable="false" />
     {:else if thumb?.status === "error"}
       <ImageOff class="tile-ph" aria-hidden="true" />
     {:else if thumb?.status === "loading"}
@@ -226,6 +227,8 @@
     color: var(--color-subtext);
   }
   .tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* Anti-spoil : même réglage de flou que le Rendu et l'inspecteur (spoilerGuard). */
+  .tile-img img.tile-veiled { filter: blur(var(--spoiler-blur)); transform: scale(var(--spoiler-scale)); }
   /* Case de sélection : posée sur l'image (fond opaque + ombre de badge, lisible sur toute image). */
   .tile-check {
     position: absolute; top: var(--sp-2); left: var(--sp-2); z-index: 1;

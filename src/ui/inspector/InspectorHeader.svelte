@@ -10,7 +10,8 @@
 -->
 <script lang="ts">
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Check, Clapperboard, Copy, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
+  import { Check, Clapperboard, Copy, EyeOff, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
+  import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button } from "#components/base";
   import { appLog } from "#lib/stores/app/appLog";
@@ -75,8 +76,13 @@
           <Maximize2 class="ico" aria-hidden="true" />
         </Button>
       {/if}
+      <Button variant="ghost" size="sm" class="ih-btn" aria-pressed={spoilerGuard.blur} disabled={!inspectorPreview.shown}
+        title={spoilerGuard.blur ? "Ne plus flouter l'aperçu" : "Flouter l'aperçu (anti-spoil, levé pendant la lecture)"}
+        aria-label="Flouter l'aperçu image" onclick={() => spoilerGuard.toggleBlur()}>
+        <EyeOff class="ico" aria-hidden="true" />
+      </Button>
       <Button variant="ghost" size="sm" class="ih-btn" aria-pressed={inspectorPreview.shown}
-        title={inspectorPreview.shown ? "Masquer l'aperçu" : "Afficher l'aperçu"} aria-label={inspectorPreview.shown ? "Masquer l'aperçu image" : "Afficher l'aperçu image"}
+        title={inspectorPreview.shown ? "Masquer l'aperçu (l'affiche de l'œuvre reste dans le résumé)" : "Afficher l'aperçu"} aria-label={inspectorPreview.shown ? "Masquer l'aperçu image" : "Afficher l'aperçu image"}
         onclick={() => inspectorPreview.toggle()}>
         <Image class="ico" aria-hidden="true" />
       </Button>

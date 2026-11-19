@@ -24,6 +24,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import {
     AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play,
   } from "@lucide/svelte";
@@ -361,7 +362,7 @@
   <div class="mp-frame" data-paused={!playing || undefined} role="presentation" oncontextmenu={openCtx}>
     {#if !opened}
       {#if poster}
-        <img class="mp-poster" src={poster} alt="Image du fichier à {playerTimecode(currentMs)}" draggable="false" />
+        <img class="mp-poster" class:mp-poster--veiled={variant === "mini" && spoilerGuard.blur} src={poster} alt="Image du fichier à {playerTimecode(currentMs)}" draggable="false" />
       {:else if posterFail}
         <span class="mp-msg"><ImageOff class="ico" aria-hidden="true" />Image indisponible</span>
       {/if}
@@ -502,6 +503,8 @@
   .mp--mini .mp-frame { aspect-ratio: 16 / 9; width: 100%; border-radius: var(--r-ctl); }
   .mp--full .mp-frame { flex: 1 1 0; min-height: 200px; }
   .mp-poster, .mp-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  /* Anti-spoil (mini) : image fixe floutée ; levée dès la lecture (la vidéo remplace l'image). */
+  .mp-poster--veiled { filter: blur(var(--spoiler-blur)); transform: scale(var(--spoiler-scale)); }
   .mp-msg {
     position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: var(--sp-3); padding: var(--sp-4); font-size: var(--fs-xs); color: var(--player-fg-muted); text-align: center;
