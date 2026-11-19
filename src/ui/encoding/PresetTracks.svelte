@@ -2,8 +2,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { Note, SettingGroup, SettingRow, Switch } from "#components/base";
 
-  import PresetLanguages    from "./PresetLanguages.svelte";
-  import PresetDefaultSubs  from "./PresetDefaultSubs.svelte";
+  import PresetLangTable    from "./PresetLangTable.svelte";
 
   let {
     includeLangs = $bindable(false),
@@ -17,14 +16,18 @@
       encoder.defaultSubLang === "" ? "inchangé" : encoder.defaultSubLang === "__none__" ? "aucun" : encoder.defaultSubLang
     } · Audio par défaut : ${
       encoder.defaultAudioRules.enabled ? `${encoder.defaultAudioRules.rules.filter((r) => r.enabled).length} règle(s)` : "inchangé"
+    } · Selon le type : ${
+      encoder.autoTracksEnabled ? `${encoder.autoTrackRules.filter((r) => r.enabled).length} règle(s)` : "coupé"
     }`,
   );
 </script>
 
-<!-- Pistes du préréglage (ex-onglet Encodage › Pistes) : langues conservées, sous-titres par défaut. L'audio par défaut a
-     ses deux sections (PresetDefaultAudio, rendu par PresetsTab).
+<!-- Pistes du préréglage (ex-onglet Encodage › Pistes) : langues conservées. L'audio et les sous-titres par défaut sont
+     dans l'onglet « Pistes par défaut » (PresetDefaultAudioTable, PresetDefaultSubTable, rendus par PresetsTab).
      Ces réglages sont globaux ; « Mémoriser avec ce préréglage » les embarque dans le préréglage
-     (EncodePreset.defaultAudioLangs / defaultSubLangs / defaultSubLang / defaultAudioRules). -->
+     (EncodePreset.defaultAudioLangs / defaultSubLangs / defaultSubLang / defaultAudioRules / trackRules).
+     Les langues conservées et leurs exceptions par type de contenu forment un seul tableau (PresetLangTable) ; les
+     exceptions suivent le même interrupteur : mémorisées, elles s'appliquent aux fichiers qui utilisent ce préréglage. -->
 <SettingGroup
   title="Pistes"
   description="Langues cochées à l'ouverture d'un fichier, piste audio et piste de sous-titres lues d'office dans le fichier encodé."
@@ -32,7 +35,7 @@
   <SettingRow
     title="Mémoriser avec ce préréglage"
     description={includeLangs
-      ? "Appliqué à chaque activation du préréglage : langues conservées, audio et sous-titres par défaut."
+      ? "Appliqué à chaque activation du préréglage : langues conservées, règles par type de contenu, audio et sous-titres par défaut."
       : "Le préréglage n'y touche pas : ces réglages restent communs à tous les préréglages."}
   >
     <Switch checked={includeLangs} label="Mémoriser les pistes avec le préréglage" onchange={(v) => (includeLangs = v)} />
@@ -42,5 +45,5 @@
   <Note>{langsSummary}</Note>
 {/if}
 
-<PresetLanguages />
-<PresetDefaultSubs />
+<PresetLangTable memorized={includeLangs} />
+

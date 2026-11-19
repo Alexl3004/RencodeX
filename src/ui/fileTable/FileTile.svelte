@@ -108,7 +108,7 @@
   // Langues conservées (audio, sous-titres) : même calcul que les pastilles de la ligne de liste (« fre +2 »).
   function langBadge(type: "audio" | "subtitle") {
     const all = effectiveLangs(file, type, encoder.audioOverrides, encoder.subOverrides);
-    const sel = type === "audio" ? (encoder.fileSelAudio.get(file.path) ?? encoder.selAudio) : (encoder.fileSelSubs.get(file.path) ?? encoder.selSubs);
+    const sel = type === "audio" ? (encoder.audioSelFor(file)) : (encoder.subSelFor(file));
     const overrides = type === "audio" ? encoder.audioOverrides[file.path] : encoder.subOverrides[file.path];
     const kept = activeLangs(file, type, sel, overrides, encoder.trackEdits[file.path]);
     return langChips(all, { excluded: all.filter((l) => !kept.has(l)), capacity: 1, noun: type === "audio" ? "audio" : "sous-titre" });

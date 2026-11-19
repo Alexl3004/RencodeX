@@ -24,6 +24,7 @@ import type {
 } from "../types";
 import { normalizeVideoCodec } from "../types";
 import { cloneDefaultAudioRules, type DefaultAudioRules } from "./defaultAudio";
+import { cloneDefaultSubRules, type DefaultSubRulesState } from "./autoDefaultSub";
 
 /** Réglages d'encodage effectifs d'un fichier. */
 export interface EncodeSettings {
@@ -41,7 +42,10 @@ export interface EncodeSettings {
   /** Préserver Dolby Vision au réencodage. */
   preserveDv:        boolean;
   container:         ContainerFormat;
+  /** Sous-titres « par défaut » communs (ligne « Tous les autres ») ; un fichier passe d'abord par `defaultSubRules`. */
   defaultSubLang:    string;
+  /** Exceptions selon le type de contenu (facultatif : absent = aucune). Voir `defaultSubLangFor`. */
+  defaultSubRules?:  DefaultSubRulesState;
   defaultAudioRules: DefaultAudioRules;
   /** Titre du fichier de sortie (conservé / vidé / nom nettoyé). */
   titleMode:         TitleMode;
@@ -74,6 +78,7 @@ export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | und
     preserveDv:      p.preserveDv ?? base.preserveDv,
     container:       p.container ?? base.container,
     defaultSubLang:  p.defaultSubLang ?? base.defaultSubLang,
+    defaultSubRules: p.defaultSubRules !== undefined ? cloneDefaultSubRules(p.defaultSubRules) : base.defaultSubRules,
     defaultAudioRules:
       p.defaultAudioRules !== undefined
         ? cloneDefaultAudioRules(p.defaultAudioRules)

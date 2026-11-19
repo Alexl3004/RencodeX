@@ -1,0 +1,92 @@
+/*
+  ruleTable.css — grammaire commune des tableaux de règles de l'éditeur de préréglage (lus de haut en bas, la première
+  ligne qui correspond l'emporte) : Langues conservées (PresetLangTable), Audio par défaut (PresetDefaultAudioTable),
+  Sous-titres par défaut (PresetDefaultSubTable). Importée par chacun de ces composants.
+
+  Structure : .rt (role="table") › .rt-row (en-tête .rt-head, règles .rt-rule, ajout .rt-add, dernière ligne .rt-default).
+  Colonnes : priorité | « Si le fichier est » | valeur(s) | fichiers | actions. Le gabarit vient de `--rt-cols` ;
+  `.rt--two-values` (deux colonnes de valeur : audio + sous-titres) le redéfinit ; `.rt--narrow-crits` resserre les
+  menus de « Plus de critères » (quatre critères sur une ligne).
+  Le volet « fichiers » (Flyout) est rendu dans un Portal : ses classes .rt-fl-* sont globales par nature.
+*/
+
+.rt {
+  --rt-cols: calc(var(--sp-7) + var(--sp-4)) minmax(0, 1.4fr) minmax(0, 2fr) calc(var(--ctl-h-md) * 3) minmax(var(--ctl-h-md), auto);
+  display: flex; flex-direction: column; margin-top: calc(var(--sp-4) * -1);
+}
+.rt--two-values {
+  --rt-cols: calc(var(--sp-7) + var(--sp-4)) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) calc(var(--ctl-h-md) * 3) var(--ctl-h-md);
+}
+
+/* ── Lignes ─────────────────────────────────────────────────────────────── */
+.rt-row {
+  display: grid; align-items: center; column-gap: var(--sp-4);
+  grid-template-columns: var(--rt-cols);
+  min-height: var(--ctl-h-lg); padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--row-line);
+}
+.rt-head {
+  min-height: var(--ctl-h-sm); padding: 0;
+  font-size: var(--fs-2xs); color: var(--color-subtext2);
+  border-bottom-color: var(--color-border);
+}
+.rt-head-act { display: flex; justify-content: flex-end; }
+.rt .rt-head-act .btn { gap: var(--sp-2); font-weight: 400; font-size: var(--fs-xs); }
+.rt-rule:hover { background: var(--row-hover); }
+.rt-rule:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
+/* Règle inactive (ou exceptions coupées) : contenu atténué, actions et rang à pleine opacité. */
+.rt-row--dim > [role="cell"]:not(.rt-act):not(.rt-rank) { opacity: 0.55; }
+.rt-row--dragging { opacity: 0.4; }
+.rt-row--over { box-shadow: var(--sh-drop-before); }
+
+/* ── Priorité : rang, poignée visible au survol / focus ─────────────────── */
+.rt-rank { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--color-subtext2); }
+.rt-grip { display: inline-flex; cursor: grab; opacity: 0; transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease); }
+.rt-rule:hover .rt-grip, .rt-rule:focus-within .rt-grip { opacity: 0.7; }
+.rt-grip:active { cursor: grabbing; }
+.rt-n { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+
+/* ── Cellules ───────────────────────────────────────────────────────────── */
+.rt-type { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.rt .rt-type .rt-select { flex: 1 1 auto; min-width: 0; max-width: calc(var(--ctl-h-md) * 7); }
+/* Valeur unique (piste par défaut) : menu à largeur bornée. */
+.rt [role="cell"] .rt-value { width: 100%; max-width: calc(var(--ctl-h-md) * 8); }
+/* Piste visée (audio) : langue + région. */
+.rt-pick { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.rt .rt-pick .rt-lang { flex: 1 1 auto; min-width: 0; max-width: calc(var(--ctl-h-md) * 6); }
+.rt .rt-pick .rt-region { flex: none; width: calc(var(--ctl-h-md) * 4); }
+.rt-warn { display: inline-flex; color: var(--color-warning); }
+.rt-tag { font-size: var(--fs-2xs); color: var(--color-subtext2); }
+
+.rt-count { display: flex; justify-content: flex-start; min-width: 0; }
+.rt .rt-count .btn.rt-files { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); padding: 0 var(--sp-3); font-variant-numeric: tabular-nums; }
+.rt-none { padding: 0 var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext2); }
+.rt-act { display: flex; justify-content: flex-end; }
+
+/* ── « Plus de critères » : sous la ligne, de la colonne du type à la fin ── */
+.rt-more { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); padding: var(--sp-2) 0 var(--sp-1); }
+.rt-more-lbl { font-size: var(--fs-xs); color: var(--color-subtext2); }
+.rt-crit { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
+.rt .rt-crit .rt-select { width: calc(var(--ctl-h-md) * 5); }
+.rt--narrow-crits .rt-crit .rt-select { width: calc(var(--ctl-h-md) * 4); }
+.rt .rt-crit--any .select-value { color: var(--color-subtext2); }
+/* Critère « langues contenant » : déclencheur du volet de langues à largeur fixe. */
+.rt-pickwrap { display: inline-flex; width: calc(var(--ctl-h-md) * 5); }
+
+/* ── Ajout et dernière ligne (« Tous les autres » / « Sinon ») ──────────── */
+.rt-add { min-height: var(--ctl-h-md); }
+.rt-add-cell { grid-column: 2 / -1; display: flex; align-items: center; gap: var(--sp-4); }
+.rt .rt-add-cell .btn { gap: var(--sp-2); }
+.rt-hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
+.rt-default { border-top: 1px solid var(--color-border); border-bottom: 0; }
+.rt-default-lbl { padding-left: var(--sp-3); font-size: var(--fs-sm); color: var(--color-text); }
+
+/* ── Volet « fichiers » ─────────────────────────────────────────────────── */
+.rt-fl-title { margin: 0; }
+.rt-fl { list-style: none; margin: 0; padding: 0; }
+.rt-fl-row { display: flex; flex-direction: column; gap: 1px; padding: var(--sp-3) 0; border-top: 1px solid var(--row-line); }
+.rt-fl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+.rt-fl-meta { font-size: var(--fs-2xs); color: var(--color-subtext); }
+.rt-fl-warn { color: var(--color-warning); }
+.rt-fl-row .btn.rt-fl-act { align-self: flex-start; margin-top: var(--sp-1); }
+.rt-fl-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

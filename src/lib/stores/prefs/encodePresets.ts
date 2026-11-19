@@ -9,6 +9,8 @@ import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import { hasMetadataSettings } from "../encoding/outputMetadata";
 import type { ProfileKey } from "../encoding/contentProfiles";
 import { pickAutoPreset } from "../encoding/autoPreset";
+import { cloneTrackRulesState, trackRulesForPreset, type TrackRulesState } from "../encoding/autoTracks";
+import { cloneDefaultSubRules } from "../encoding/autoDefaultSub";
 import { mergePresets, type ConflictStrategy, type MergeResult } from "./configTransfer";
 import { planPresetImport, toExisting, type PresetImportPlan, type PresetImportStrategy } from "./presetTransfer";
 import { BUILTIN_PRESETS, FACTORY_DEFAULT_PRESET_ID } from "./builtinPresets";
@@ -69,6 +71,17 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     return FACTORY_DEFAULT_PRESET_ID;
   }
 
+  /** Règles de pistes globales (onglet Pistes en cours) : celles d'un fichier sans préréglage ou d'un préréglage qui n'en a pas. */
+  function globalTrackRules(): TrackRulesState {
+    return { enabled: s.autoTracksEnabled, rules: s.autoTrackRules };
+  }
+
+  /** Règles de pistes d'un fichier : celles de son préréglage s'il en embarque, sinon les globales. */
+  function trackRulesFor(presetId?: string | null): TrackRulesState {
+    const preset = presetId ? allEncodePresets().find((p) => p.id === presetId) : null;
+    return trackRulesForPreset(preset, globalTrackRules());
+  }
+
   function extraFields(opts?: PresetExtraOptions) {
     return {
       container:         opts?.includeContainer ? s.container : undefined,
@@ -82,6 +95,8 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       defaultSubLangs:   opts?.includeLangs ? [...s.defaultSubLangs] : undefined,
       defaultSubLang:    opts?.includeLangs ? s.defaultSubLang : undefined,
       defaultAudioRules: opts?.includeLangs ? cloneDefaultAudioRules(s.defaultAudio) : undefined,
+      trackRules:        opts?.includeLangs ? cloneTrackRulesState(globalTrackRules()) : undefined,
+      defaultSubRules:   opts?.includeLangs ? cloneDefaultSubRules(s.defaultSubRules) : undefined,
       useTemplate:       opts?.includeNaming ? s.useTemplate : undefined,
       namingTemplates:   opts?.includeNaming ? { ...s.namingTemplates } : undefined,
     };
@@ -124,7 +139,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     const resolvedOpts = opts ?? {
       includeContainer: existing.container !== undefined,
       includeMetadata: hasMetadataSettings(existing),
-      includeLangs: existing.defaultAudioLangs !== undefined || existing.defaultSubLangs !== undefined || existing.defaultSubLang !== undefined || existing.defaultAudioRules !== undefined,
+      includeLangs: existing.defaultAudioLangs !== undefined || existing.defaultSubLangs !== undefined || existing.defaultSubLang !== undefined || existing.defaultAudioRules !== undefined || existing.trackRules !== undefined || existing.defaultSubRules !== undefined,
       includeNaming: existing.useTemplate !== undefined || existing.namingTemplates !== undefined,
     };
     const patch = {
@@ -248,6 +263,8 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       defaultAudioLangs: src.defaultAudioLangs ? [...src.defaultAudioLangs] : undefined,
       defaultSubLangs:   src.defaultSubLangs ? [...src.defaultSubLangs] : undefined,
       defaultAudioRules: src.defaultAudioRules ? cloneDefaultAudioRules(src.defaultAudioRules) : undefined,
+      trackRules:        src.trackRules ? cloneTrackRulesState(src.trackRules) : undefined,
+      defaultSubRules:   src.defaultSubRules ? cloneDefaultSubRules(src.defaultSubRules) : undefined,
       namingTemplates:   src.namingTemplates ? { ...src.namingTemplates } : undefined,
     };
     s.customPresets = [...s.customPresets, dup];
@@ -377,7 +394,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       audioCodecRules: s.audioCodecRules, audioBitrate: s.audioBitrate,
       spatialAq: s.spatialAq, temporalAq: s.temporalAq, aqStrength: s.aqStrength,
       multipass: s.multipass, preserveDv: s.preserveDv,
-      container: s.container, defaultSubLang: s.defaultSubLang,
+      container: s.container, defaultSubLang: s.defaultSubLang, defaultSubRules: s.defaultSubRules,
       defaultAudioRules: s.defaultAudio,
       titleMode: s.titleMode, encoderTag: s.encoderTag, trackTitleMode: s.trackTitleMode,
       chaptersMode: s.chaptersMode, metadataMode: s.metadataMode, attachmentsMode: s.attachmentsMode,
@@ -425,6 +442,12 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     if (p.defaultSubLangs   !== undefined) s.defaultSubLangs   = [...p.defaultSubLangs];
     if (p.defaultSubLang    !== undefined) s.defaultSubLang    = p.defaultSubLang;
     if (p.defaultAudioRules !== undefined) s.defaultAudio      = cloneDefaultAudioRules(p.defaultAudioRules);
+    if (p.defaultSubRules !== undefined) s.defaultSubRules = cloneDefaultSubRules(p.defaultSubRules);
+    if (p.trackRules !== undefined) {
+      const t = cloneTrackRulesState(p.trackRules);
+      s.autoTracksEnabled = t.enabled;
+      s.autoTrackRules    = t.rules;
+    }
     if (p.useTemplate       !== undefined) s.useTemplate       = p.useTemplate;
     if (p.namingTemplates   !== undefined) s.namingTemplates   = { ...p.namingTemplates };
 
@@ -464,6 +487,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     importEncodeConfig,
     importEncodePreset,
     settingsFor,
+    trackRulesFor,
     applyPreset,
     autoPresetFor,
   };

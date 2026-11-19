@@ -19,10 +19,10 @@
   let audio_langs = $derived(file.audio_langs);
   let sub_langs = $derived(file.sub_langs);
   let initAudioLangs = $derived(
-    audio_langs.filter((l: string) => encoder.selAudio.has(l)),
+    audio_langs.filter((l: string) => encoder.audioSelFor(file).has(l)),
   );
   let initSubLangs = $derived(
-    sub_langs.filter((l: string) => encoder.selSubs.has(l)),
+    sub_langs.filter((l: string) => encoder.subSelFor(file).has(l)),
   );
 
   let editValue = $state("");

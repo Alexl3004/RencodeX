@@ -199,7 +199,9 @@
 
   // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
   let audioLangs = $derived(effectiveLangs(file, "audio", encoder.audioOverrides, encoder.subOverrides));
-  let audioSel = $derived(encoder.fileSelAudio.get(file.path) ?? encoder.selAudio);
+  let audioSel = $derived(encoder.audioSelFor(file));
+  /** Règle de pistes qui fixe les langues de ce fichier (sans choix manuel) : signalée dans l'infobulle. */
+  let trackRule = $derived(encoder.ruleSelFor(file));
   let hasAudioOverride = $derived(encoder.fileSelAudio.has(file.path));
   let audioActive = $derived(
     activeLangs(file, "audio", audioSel, encoder.audioOverrides[file.path], encoder.trackEdits[file.path]),
@@ -207,14 +209,14 @@
   let audioBadge = $derived(
     langChips(audioLangs, {
       excluded: audioLangs.filter((l) => !audioActive.has(l)),
-      note: hasAudioOverride ? "pistes personnalisées" : undefined,
+      note: hasAudioOverride ? "pistes personnalisées" : trackRule.audio ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
       capacity: 1,
       noun: "audio",
     }),
   );
 
   let subLangs = $derived(effectiveLangs(file, "subtitle", encoder.audioOverrides, encoder.subOverrides));
-  let subSel = $derived(encoder.fileSelSubs.get(file.path) ?? encoder.selSubs);
+  let subSel = $derived(encoder.subSelFor(file));
   let hasSubOverride = $derived(encoder.fileSelSubs.has(file.path));
   let subActive = $derived(
     activeLangs(file, "subtitle", subSel, encoder.subOverrides[file.path], encoder.trackEdits[file.path]),
@@ -222,7 +224,7 @@
   let subBadge = $derived(
     langChips(subLangs, {
       excluded: subLangs.filter((l) => !subActive.has(l)),
-      note: hasSubOverride ? "pistes personnalisées" : undefined,
+      note: hasSubOverride ? "pistes personnalisées" : trackRule.subs ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
       capacity: 1,
       noun: "sous-titre",
     }),

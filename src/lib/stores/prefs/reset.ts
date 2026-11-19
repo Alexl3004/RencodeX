@@ -15,6 +15,8 @@ import {
   DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules } from "../encoding/autoPreset";
+import { defaultTrackRules } from "../encoding/autoTracks";
+import { defaultDefaultSubRules } from "../encoding/autoDefaultSub";
 import type { EncodePreset, TagId } from "../types";
 import { normalizeVideoCodec } from "../types";
 import { BUILTIN_PRESETS, FACTORY_DEFAULT_PRESET_ID, SUB_RULES_DEFAULT } from "./builtinPresets";
@@ -116,6 +118,9 @@ export function createResetMethods(
     s.autoPresetEnabled    = true;
     s.autoPresetRules      = defaultAutoRules();
     s.autoFallbackPresetId = null;
+    s.autoTracksEnabled    = false;
+    s.autoTrackRules       = defaultTrackRules();
+    s.defaultSubRules      = defaultDefaultSubRules();
     s.resolutionCase       = "upper";
     s.titleCase            = "original";
     s.titleSource          = "file";

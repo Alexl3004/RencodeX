@@ -29,6 +29,8 @@ import {
   isTitleMode, isTrackTitleMode,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
+import { defaultTrackRules, type TrackRule } from "../encoding/autoTracks";
+import { cloneDefaultSubRules, type DefaultSubRulesState } from "../encoding/autoDefaultSub";
 import { pushLangTagMapping } from "./serialization.svelte";
 import type { PrefsState } from "./prefsState.svelte";
 
@@ -222,6 +224,32 @@ export function createSetters(
     schedule();
   }
 
+  // ─── Sélection automatique des pistes ─────────────────────────────────────
+
+  function setAutoTracksEnabled(v: boolean) {
+    s.autoTracksEnabled = v;
+    schedule();
+  }
+  function setAutoTrackRules(rules: TrackRule[]) {
+    s.autoTrackRules = rules.map((r) => ({
+      ...r,
+      conditions: r.conditions.map((c) => ({ ...c })),
+      audio: r.audio ? [...r.audio] : null,
+      subs: r.subs ? [...r.subs] : null,
+    }));
+    schedule();
+  }
+  /** Sous-titres « par défaut » : exceptions selon le type de contenu. */
+  function setDefaultSubRules(v: DefaultSubRulesState) {
+    s.defaultSubRules = cloneDefaultSubRules(v);
+    markCustom();
+    schedule();
+  }
+  function resetAutoTrackRules() {
+    s.autoTrackRules = defaultTrackRules();
+    schedule();
+  }
+
 
   // ─── Nommage ──────────────────────────────────────────────────────────────
 
@@ -293,6 +321,7 @@ export function createSetters(
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
     setShowExtractButton, setBatchSummaryAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
     setAutoPresetEnabled, setAutoPresetRules, setAutoFallbackPreset, resetAutoPresetRules,
+    setAutoTracksEnabled, setAutoTrackRules, resetAutoTrackRules, setDefaultSubRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
     setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,

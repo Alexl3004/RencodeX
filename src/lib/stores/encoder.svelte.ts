@@ -485,6 +485,11 @@ function createEncoder() {
     get selAudio()   { return filesStore.selAudio; },
     get selSubs()    { return filesStore.selSubs; },
     get fileSelAudio()          { return filesStore.fileSelAudio; },
+    /** Sélection effective d'un fichier : choix manuel > règle de pistes > sélection globale. */
+    audioSelFor: (f: import("./types").AppFile) => filesStore.audioSelFor(f),
+    subSelFor:   (f: import("./types").AppFile) => filesStore.subSelFor(f),
+    trackSelFor: (f: import("./types").AppFile, kind: import("./encoding/autoTracks").TrackKind) => filesStore.trackSelFor(f, kind),
+    ruleSelFor:  (f: import("./types").AppFile) => filesStore.ruleSelFor(f),
     get fileSelSubs()           { return filesStore.fileSelSubs; },
     get audioOverrides()        { return filesStore.audioOverrides; },
     get subOverrides()          { return filesStore.subOverrides; },
@@ -708,6 +713,14 @@ function createEncoder() {
       prefs.setAutoPresetEnabled(m === "rules");
       filesStore.reapplyAutoPresets();
     },
+    // Sélection automatique des pistes : lue à la volée (`audioSelFor`…), seuls les noms de sortie sont à recalculer.
+    get autoTracksEnabled()    { return prefs.autoTracksEnabled; },
+    get autoTrackRules()       { return prefs.autoTrackRules; },
+    /** Règles de pistes d'un fichier : celles de son préréglage s'il en embarque, sinon les globales. */
+    trackRulesFor:             (presetId?: string | null) => prefs.trackRulesFor(presetId),
+    setAutoTracksEnabled:      (v: boolean) => { prefs.setAutoTracksEnabled(v); filesStore.refreshOutputNames(); },
+    setAutoTrackRules:         (r: import("./encoding/autoTracks").TrackRule[]) => { prefs.setAutoTrackRules(r); filesStore.refreshOutputNames(); },
+    resetAutoTrackRules:       () => { prefs.resetAutoTrackRules(); filesStore.refreshOutputNames(); },
     get activePresetId()       { return prefs.activePresetId; },
     get defaultPresetId()      { return prefs.defaultPresetId; },
     get builtinsCustomized()   { return prefs.builtinsCustomized; },

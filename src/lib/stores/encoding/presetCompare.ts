@@ -58,6 +58,14 @@ function langsSummary(p: EncodePreset): string {
     parts.push(p.defaultSubLang === "__none__" ? "ST par défaut : aucun" : `ST par défaut : ${p.defaultSubLang}`);
   }
   if (p.defaultAudioRules !== undefined) parts.push("règles audio par défaut");
+  if (p.defaultSubRules?.enabled) {
+    const n = p.defaultSubRules.rules.filter((r) => r.enabled).length;
+    parts.push(`ST par défaut selon ${n} exception${n > 1 ? "s" : ""}`);
+  }
+  if (p.trackRules !== undefined) {
+    const n = p.trackRules.rules.filter((r) => r.enabled).length;
+    parts.push(p.trackRules.enabled ? `pistes selon ${n} règle${n > 1 ? "s" : ""}` : "règles de pistes coupées");
+  }
   return parts.length ? parts.join(" · ") : "Inchangé";
 }
 

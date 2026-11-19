@@ -1,6 +1,7 @@
 <!--
   ConfigLangsBlock — bloc « Langues à conserver » de Configuration multi (lot C4b).
-  · Conserver (défaut) : résumé en lecture seule, par type de piste (« fre, eng (2 langues, 3 fichiers) »).
+  · Conserver (défaut) : résumé en lecture seule, par type de piste (« fre, eng (2 langues, 3 fichiers) »), et d'où
+    vient la sélection (règle de pistes, choisie à la main, globale) quand des règles de pistes sont actives.
     Aucune interaction, aucun UND (l'utilisateur n'a pas exprimé l'intention de modifier les pistes sans langue).
   · Forcer : chips de langues (fréquence décroissante puis alphabétique ; au-delà de 8, les 6 premières + « + N autres »),
     « Tout sélectionner / désélectionner », et sous chaque type l'assignation GROUPÉE d'une langue aux pistes sans
@@ -42,12 +43,15 @@
     onUndSubsChange: (code: string | null) => void;
     /** Nom complet d'une langue (infobulle), undefined si inconnue. */
     langName: (code: string) => string | undefined;
+    /** Origine des sélections (règle de pistes, choix manuel, globale), par type ; vide = non affichée. */
+    audioOrigin?: string;
+    subsOrigin?: string;
   }
 
   let {
     mode, onModeChange, audio, subs, availableAudio, availableSubs, selectedAudio, selectedSubs,
     onAudioChange, onSubsChange, undAudioCount, undSubsCount, undAudioLang, undSubsLang, undLangOptions,
-    onUndAudioChange, onUndSubsChange, langName,
+    onUndAudioChange, onUndSubsChange, langName, audioOrigin = "", subsOrigin = "",
   }: Props = $props();
 
   const MODE_OPTIONS = [
@@ -89,7 +93,9 @@
 
 {#snippet keepLine(title: string, kind: LangKind)}
   {@const s = langsSummary(groups[kind].agg, groups[kind].noTrack)}
+  {@const origin = kind === "audio" ? audioOrigin : subsOrigin}
   <ConfigRow label={title} value={s.text} title={s.title} muted={s.muted} />
+  {#if origin}<ConfigRow label="Origine {title.toLowerCase()}" value={origin} muted />{/if}
 {/snippet}
 
 {#snippet forceGroup(kind: LangKind)}
