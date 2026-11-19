@@ -333,7 +333,8 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
    */
   function importEncodeConfig(data: EncodeConfigImport, strategy: ConflictStrategy): MergeResult<EncodePreset> {
     const incoming = sanitizeEncodePresets(data.presets);
-    const merged = mergePresets(s.customPresets, incoming, strategy, () => `enc_custom_${uid()}`);
+    // Presets actuels normalisés comme ceux du fichier : un preset identique est reconnu (et ignoré) quelle que soit sa forme en mémoire.
+    const merged = mergePresets(sanitizeEncodePresets(s.customPresets), incoming, strategy, () => `enc_custom_${uid()}`);
     s.customPresets = sanitizeEncodePresets(merged.result);
     saveCustomEncodePresets(s.customPresets);
 

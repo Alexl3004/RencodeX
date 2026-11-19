@@ -110,6 +110,28 @@ describe("mergePresets", () => {
       expect(r.result).toEqual([{ id: "9", label: "X", v: 3 }]);
     }
   });
+
+  it("ignore un preset identique (restauration d'une sauvegarde) au lieu de le dupliquer", () => {
+    type P = { id: string; label: string; v: number; modifiedAt?: number; opt?: string };
+    const cur: P[] = [{ id: "1", label: "A", v: 1, modifiedAt: 10 }, { id: "2", label: "B", v: 1, opt: undefined }];
+    // même contenu ; id, date de modification, casse du nom, ordre des clés et champs undefined ignorés
+    const backup: P[] = [{ v: 1, label: "a", id: "1", modifiedAt: 99 }, { id: "other", label: "B", v: 1 }];
+    for (const strategy of ["rename", "overwrite"] as const) {
+      const r = mergePresets(cur, backup, strategy, mk);
+      expect(r.result).toEqual(cur);
+      expect(r).toMatchObject({ added: 0, overwritten: 0, renamed: 0, unchanged: 2 });
+    }
+    // contenu différent : toujours conservé en double (« A (2) »)
+    const r = mergePresets(cur, [{ id: "1", label: "A", v: 2 }], "rename", mk);
+    expect(r.result.map((p) => p.label)).toEqual(["A", "B", "A (2)"]);
+    expect(r).toMatchObject({ renamed: 1, unchanged: 0 });
+    // deux fois le même preset dans le fichier : un seul ajouté
+    const twice = mergePresets([], [{ id: "x", label: "X", v: 1 }, { id: "y", label: "X", v: 1 }], "rename", mk);
+    expect(twice).toMatchObject({ added: 1, unchanged: 1 });
+    // les objets imbriqués comptent (règles, langues…)
+    const nested = mergePresets([{ id: "1", label: "A", r: { a: 1, b: [1] } }], [{ id: "1", label: "A", r: { b: [1], a: 1 } }], "rename", mk);
+    expect(nested.unchanged).toBe(1);
+  });
 });
 
 describe("sanitizeShortcutOverrides", () => {

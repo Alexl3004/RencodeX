@@ -77,7 +77,8 @@ export function createAudioPresetMethods(
     strategy: ConflictStrategy = "replace",
   ): Promise<MergeResult<AudioPreset>> {
     const incoming = sanitizeAudioPresets(raw);
-    const merged = mergePresets(s.customAudioPresets, incoming, strategy, () => `audio_custom_${uid()}`);
+    // Presets actuels normalisés comme ceux du fichier : un preset identique est reconnu (et ignoré) quelle que soit sa forme en mémoire.
+    const merged = mergePresets(sanitizeAudioPresets(s.customAudioPresets), incoming, strategy, () => `audio_custom_${uid()}`);
     s.customAudioPresets = sanitizeAudioPresets(merged.result);
     s.audioPresetsReady = true;
     await io.flush();

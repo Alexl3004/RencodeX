@@ -7,7 +7,8 @@
 //   - sections : cochées par défaut (`defaultSelection`) — tout sauf les « Chemins locaux », propres à chaque ordinateur ;
 //     la modale ConfigTransferModal les liste (avec leur résumé) AVANT l'export comme avant l'import, et chaque section
 //     peut y être activée ou désactivée ; seules les sections cochées sont écrites / appliquées ;
-//   - presets du même nom : « Conserver les deux » (`rename`) — rien n'est écrasé ni supprimé ;
+//   - presets du même nom : « Conserver les deux » (`rename`) — rien n'est écrasé ni supprimé ; un preset identique à
+//     un preset actuel (restauration d'une sauvegarde) est ignoré au lieu d'être dupliqué ;
 //   - une sauvegarde « pre-import » de l'état actuel est toujours créée avant l'import (filet de sécurité) ;
 //   - le token Discord n'est jamais exporté ni importé.
 // Le retour (succès, erreur) passe par le journal de l'application (`encoder.log`), comme « Sauvegarder maintenant ».
@@ -51,6 +52,17 @@ export async function exclusive<T>(fn: () => Promise<T>, whenBusy: T): Promise<T
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+/** « 2 ajouté(s), 1 renommé(s), 3 déjà présent(s) » : seuls les nombres non nuls (« rien de nouveau » sinon). */
+function mergeNote(r: { added: number; overwritten: number; renamed: number; unchanged: number }): string {
+  const parts = [
+    r.added && `${r.added} ajouté(s)`,
+    r.overwritten && `${r.overwritten} écrasé(s)`,
+    r.renamed && `${r.renamed} renommé(s)`,
+    r.unchanged && `${r.unchanged} déjà présent(s)`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : "rien de nouveau";
+}
 
 function formatDate(iso: string): string {
   try {
@@ -159,7 +171,7 @@ async function applyImport(json: string): Promise<boolean> {
     // 2) Presets audio (backend via le store, avec stratégie de conflit)
     if (ids.includes("audio_presets") && ui.audioPresets) {
       const r = await prefs.importCustomAudioPresets(ui.audioPresets, IMPORT_STRATEGY);
-      notes.push(`presets audio : ${r.added} ajouté(s), ${r.overwritten} écrasé(s), ${r.renamed} renommé(s)`);
+      notes.push(`presets audio : ${mergeNote(r)}`);
     }
 
     // 3) Presets d'encodage (localStorage)
@@ -168,7 +180,7 @@ async function applyImport(json: string): Promise<boolean> {
         { presets: ui.encodePresets, hidden: ui.builtinHidden, overrides: ui.builtinOverrides, defaultPresetId: ui.defaultPresetId },
         IMPORT_STRATEGY,
       );
-      notes.push(`presets d'encodage : ${r.added} ajouté(s), ${r.overwritten} écrasé(s), ${r.renamed} renommé(s)`);
+      notes.push(`presets d'encodage : ${mergeNote(r)}`);
     }
 
     // Le marqueur « préréglage actif » suit les réglages d'encodage qu'il décrit. Appliqué après les presets : l'id doit exister.
