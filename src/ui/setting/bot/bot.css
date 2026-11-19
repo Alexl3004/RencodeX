@@ -18,7 +18,6 @@
   font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
 }
 .bot-tab .access-error { font-size: var(--fs-xs); color: var(--color-danger); }
-.bot-tab .access-add-row { display: flex; align-items: center; gap: var(--sp-4); }
 
 /* Pastille d'accès : l'ID est un bouton discret (test direct), suivi de deux boutons-icônes. */
 .bot-tab .chip-test { min-height: 0; height: auto; gap: var(--sp-3); padding: 0 var(--sp-2); font: inherit; color: inherit; }
@@ -28,11 +27,9 @@
 .bot-tab .chip-btn--remove:hover:not(:disabled) { color: var(--color-danger); }
 
 /* ── Diagnostic ──────────────────────────────────────────────────────────── */
-.bot-tab .diag-body { display: flex; flex-direction: column; gap: var(--sp-5); }
 .bot-tab .cred-note { font-size: var(--fs-xs); color: var(--color-subtext); }
 .bot-tab .diag-note { margin: 0; line-height: 1.5; white-space: normal; }
-.bot-tab .diag-grid { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
-/* Pastilles de résultat ✓ / ✗ */
+/* Pastilles de résultat (icône réussi / échec) */
 .bot-tab .test-pill {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: var(--sp-6); height: var(--sp-6); border-radius: var(--radius-full);

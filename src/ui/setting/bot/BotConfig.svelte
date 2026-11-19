@@ -1,6 +1,6 @@
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
-  import { Eye, EyeOff, Plus, X, Pencil, Check } from "@lucide/svelte";
+  import { Eye, EyeOff, Plus, X, Pencil, Check, CircleCheck, CircleX } from "@lucide/svelte";
   import { Button, Field, Note, SettingGroup, SettingRow, Switch } from "#components/base";
   import { Save, RefreshCw } from "@lucide/svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
@@ -186,9 +186,10 @@
                 {#if diag.busyKey === `access:${id}`}
                   <Loader size={10} stroke={1.5} color="currentColor" />
                 {:else if `access:${id}` in diag.results}
-                  <span class="test-pill {diag.results[`access:${id}`] ? 'test-pill--ok' : 'test-pill--ko'}"
-                    role="img" aria-label={diag.results[`access:${id}`] ? "Test réussi" : "Test échoué"}
-                  >{diag.results[`access:${id}`] ? "✓" : "✗"}</span>
+                  {@const ok = diag.results[`access:${id}`]}
+                  <span class="test-pill {ok ? 'test-pill--ok' : 'test-pill--ko'}" title={diag.messages[`access:${id}`]}>
+                    {#if ok}<CircleCheck class="ico-sm" aria-label="Test réussi" />{:else}<CircleX class="ico-sm" aria-label="Test échoué" />{/if}
+                  </span>
                 {/if}
               </Button>
               <Button variant="ghost" size="sm" class="chip-btn" onclick={() => form.startEdit(id)} aria-label={`Modifier ${id}`} title="Modifier l'ID">

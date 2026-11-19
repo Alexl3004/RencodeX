@@ -149,14 +149,17 @@
         {@const isOpen  = openRow === row.notifType}
         <div class="collapsible" class:is-open={isOpen}>
           <div class="row-header">
+            <Button variant="ghost" class="row-expand" onclick={() => toggleRow(row.notifType)} aria-expanded={isOpen}
+              title={isOpen ? "Masquer le contenu du message" : "Choisir le contenu du message"}>
+              <span class="row-text">
+                <span class="row-label" class:label-on={isOn}>{row.label}</span>
+                <span class="row-desc">{row.desc}</span>
+              </span>
+              <span class="row-more">Contenu <ChevronDown class="ico-sm row-chevron {isOpen ? 'chevron-open' : ''}" aria-hidden="true" /></span>
+            </Button>
             <span class="row-switch">
               <Switch checked={isOn} onchange={() => { (form as any)[row.key] = !isOn; }} label={row.label} />
             </span>
-            <Button variant="ghost" class="row-expand" onclick={() => toggleRow(row.notifType)} aria-expanded={isOpen}>
-              <span class="row-label" class:label-on={isOn}>{row.label}</span>
-              <span class="row-desc">{row.desc}</span>
-              <ChevronDown class="ico-sm row-chevron {isOpen ? 'chevron-open' : ''}" aria-hidden="true" />
-            </Button>
           </div>
 
           {#if isOpen}
@@ -189,6 +192,7 @@
     <span class="skeleton skel-btn"></span>
   {:else}
     <div class="test-row">
+      <span class="test-hint">Poste dans le salon de logs un exemple de chaque notification activée.</span>
       <Button
         variant="secondary"
         class={testResult === "ok" ? "test-btn test-btn--ok" : testResult === "error" ? "test-btn test-btn--err" : "test-btn"}
@@ -279,49 +283,30 @@
   /* Sans boîte propre : ses groupes se rangent directement dans la colonne de la fenêtre (page en colonnes). */
   .content-section { display: contents; }
 
-  /* En-tête : simple ligne de texte atténué, alignée à droite (pas de pastille). */
-  .section-header {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--sp-5);
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-  }
+  /* En-tête : compteur en texte atténué, aligné à droite (pas de pastille). */
+  .section-header { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
   .active-count { font-variant-numeric: tabular-nums; }
   .env-note { display: inline-flex; align-items: center; gap: var(--sp-2); }
 
-  /* Liste groupée (comme un groupe de réglages) : une ligne par type, filets entre les lignes. */
-  .rows-wrap {
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--color-border);
-    border-radius: var(--r-card);
-    background: var(--color-layer-2);
-    overflow: hidden;
-  }
-  .collapsible + .collapsible,
-  .skel-row + .skel-row { border-top: 1px solid var(--color-border); }
-  .row-header { display: flex; align-items: center; gap: var(--sp-4); padding-left: var(--sp-6); }
+  /* Lignes de réglage, sans boîte : libellé + sous-texte à gauche, « Contenu » et interrupteur à droite ; filets fins. */
+  .rows-wrap { display: flex; flex-direction: column; border-top: 1px solid var(--row-line); }
+  .collapsible, .skel-row { border-bottom: 1px solid var(--row-line); }
+  .row-header { display: flex; align-items: center; gap: var(--sp-4); }
   .row-switch { display: inline-flex; flex-shrink: 0; }
-  /* Libellé cliquable : déplie la ligne. Bouton ghost pleine largeur, sans arrondi (la ligne est la surface). */
+  /* Zone cliquable (déplie le contenu du message) : bouton ghost pleine largeur, sans arrondi. */
   .row-header :global(.btn.row-expand) {
-    flex: 1;
-    min-width: 0;
-    min-height: var(--sr-min-h, 48px);
-    justify-content: flex-start;
-    gap: var(--sp-4);
-    padding: 0 var(--sp-6) 0 var(--sp-2);
-    border-radius: 0;
-    font-weight: 400;
-    text-align: left;
+    flex: 1; min-width: 0; min-height: var(--sr-min-h, 48px);
+    justify-content: flex-start; gap: var(--sp-4); padding: 0 var(--sp-3) 0 0;
+    border-radius: 0; font-weight: 400; text-align: left;
   }
-  .row-label { flex-shrink: 0; font-size: var(--fs-md); white-space: nowrap; color: var(--color-subtext); }
+  .row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .row-label { font-size: var(--fs-sm); white-space: nowrap; color: var(--color-subtext); }
   .row-label.label-on { color: var(--color-text); }
-  .row-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .row-header :global(.row-chevron) { color: var(--color-subtext); transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease); }
-  .row-header :global(.row-chevron.chevron-open) { transform: rotate(180deg); }
-  /* Corps déplié : un cran de couche sous la ligne, sans teinte. */
+  .row-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .row-more { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .row-header :global(.row-chevron) { color: var(--color-subtext); transform: rotate(-90deg); transition: transform calc(0.15s * var(--motion-scale, 1)) var(--ease); }
+  .row-header :global(.row-chevron.chevron-open) { transform: rotate(0deg); }
+  /* Corps déplié : sous la ligne, un cran de couche, sans teinte. */
   .row-body { padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--row-line); background: var(--color-layer-1); }
 
   /* Mentions */
@@ -337,7 +322,9 @@
 
   /* Test : bouton secondaire ; le résultat ne colore que le texte. */
   .notif-stack { display: flex; flex-direction: column; gap: var(--sp-5); }
-  .test-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
+  .test-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
+  .test-hint { flex: 1; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .test-message { flex-basis: 100%; }
   .test-row :global(.btn.test-btn--ok) { color: var(--color-success); }
   .test-row :global(.btn.test-btn--err) { color: var(--color-danger); }
   .test-message { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); word-break: break-word; }
@@ -345,7 +332,7 @@
 
   /* Chargement : blocs statiques (.skeleton, app.css), sans shimmer. */
   .skel-badge { display: block; width: 96px; height: 14px; }
-  .skel-row { display: flex; align-items: center; height: var(--sr-min-h, 48px); padding: 0 var(--sp-6); }
+  .skel-row { display: flex; align-items: center; height: var(--sr-min-h, 48px); }
   .skel-line { width: 60%; height: 12px; }
   .skel-btn { display: block; width: 240px; height: var(--ctl-h-md); }
 </style>
