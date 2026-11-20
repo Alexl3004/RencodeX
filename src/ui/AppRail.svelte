@@ -8,6 +8,7 @@
   comme la barre de titre.
 -->
 <script lang="ts">
+  import { withShortcut, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import type { Component } from "svelte";
   import { ListVideo, SlidersHorizontal, Tags, ChartColumnDecreasing, Terminal, Settings, CircleHelp } from "@lucide/svelte";
   import { Button } from "#components/base";
@@ -28,18 +29,20 @@
     window: WindowId | null;
     /** Espace dont les sections allument l'icône. */
     space?: SpaceId;
+    /** Raccourci affiché dans l'infobulle. */
+    shortcut?: ShortcutId;
   };
 
   const TOP: RailItem[] = [
-    { id: "queue", label: "File d'attente", icon: ListVideo, window: null },
-    { id: "presets", label: "Préréglages", icon: SlidersHorizontal, window: "encoding-presets", space: "presets" },
-    { id: "naming", label: "Nommage", icon: Tags, window: "renaming-template", space: "naming" },
-    { id: "stats", label: "Statistiques", icon: ChartColumnDecreasing, window: "stats-encoding", space: "stats" },
+    { id: "queue", label: "File d'attente", icon: ListVideo, window: null, shortcut: "goto-queue" },
+    { id: "presets", label: "Préréglages", icon: SlidersHorizontal, window: "encoding-presets", space: "presets", shortcut: "goto-presets" },
+    { id: "naming", label: "Nommage", icon: Tags, window: "renaming-template", space: "naming", shortcut: "goto-renaming" },
+    { id: "stats", label: "Statistiques", icon: ChartColumnDecreasing, window: "stats-encoding", space: "stats", shortcut: "goto-stats" },
   ];
   const BOTTOM: RailItem[] = [
-    { id: "logs", label: "Logs", icon: Terminal, window: "logs" },
-    { id: "help", label: "Aide", icon: CircleHelp, window: "help-about", space: "help" },
-    { id: "settings", label: "Paramètres", icon: Settings, window: "settings-home", space: "settings" },
+    { id: "logs", label: "Logs", icon: Terminal, window: "logs", shortcut: "goto-logs" },
+    { id: "help", label: "Aide", icon: CircleHelp, window: "help-about", space: "help", shortcut: "open-help" },
+    { id: "settings", label: "Paramètres", icon: Settings, window: "settings-home", space: "settings", shortcut: "goto-settings" },
   ];
 
   const readyCount = $derived(encoder.files.filter((f) => f.status === "ready").length);
@@ -72,6 +75,11 @@
     };
   });
 
+  /** Libellé d'infobulle avec le raccourci actuel (personnalisable) : « Préréglages (Ctrl+2) ». */
+  function tipLabel(it: RailItem): string {
+    return it.shortcut ? withShortcut(it.label, it.shortcut) : it.label;
+  }
+
   function isActive(it: RailItem): boolean {
     const cur = windows.current?.id ?? null;
     const sp = spaceOf(cur);
@@ -101,8 +109,8 @@
     aria-label={it.id === "queue" && run ? `${it.label}, ${run.label}` : it.label}
     aria-current={active ? "page" : undefined}
     data-tour="rail-{it.id}"
-    title={it.id === "help" && updateAvailable ? `${it.label} — mise à jour disponible` : it.id === "queue" && run ? `${it.label}
-${run.label}` : it.label}
+    title={it.id === "help" && updateAvailable ? `${tipLabel(it)} — mise à jour disponible` : it.id === "queue" && run ? `${tipLabel(it)}
+${run.label}` : tipLabel(it)}
     onclick={() => go(it)}
   >
     <Icon class="rail-ico" aria-hidden="true" />

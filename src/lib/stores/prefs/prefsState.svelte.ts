@@ -29,6 +29,8 @@ import {
   DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules, type AutoPresetRule } from "../encoding/autoPreset";
+import { defaultTrackRules, type TrackRule } from "../encoding/autoTracks";
+import { defaultDefaultSubRules, type DefaultSubRulesState } from "../encoding/autoDefaultSub";
 import { AUDIO_RULES_SMART, SUB_RULES_DEFAULT } from "./builtinPresets";
 import {
   loadBuiltinOverrides, loadCustomEncodePresets, loadHiddenBuiltinIds,
@@ -145,6 +147,13 @@ export interface PrefsState {
   autoPresetRules: AutoPresetRule[];
   /** Préréglage « Sinon » (aucune règle ne correspond) ; null = réglages globaux. */
   autoFallbackPresetId: string | null;
+
+  // Sélection automatique des pistes (langues audio / sous-titres selon le type détecté)
+  autoTracksEnabled: boolean;
+  autoTrackRules: TrackRule[];
+
+  /** Sous-titres « par défaut » : exceptions selon le type de contenu (avant `defaultSubLang`). */
+  defaultSubRules: DefaultSubRulesState;
 }
 
 /** Crée l'état réactif avec les valeurs de départ (préférences localStorage déjà relues). */
@@ -252,6 +261,11 @@ export function createPrefsState(): PrefsState {
     autoPresetEnabled: true,
     autoPresetRules: defaultAutoRules(),
     autoFallbackPresetId: null,
+
+    autoTracksEnabled: false,
+    autoTrackRules: defaultTrackRules(),
+
+    defaultSubRules: defaultDefaultSubRules(),
   });
   return s;
 }

@@ -14,6 +14,8 @@ import type {
 import type { EncodeSettings } from "./filePreset";
 import { cloneDefaultAudioRules } from "./defaultAudio";
 import { resolveDetection } from "../files/resolveDetection";
+import { detectProfileKey } from "./contentProfiles";
+import { defaultSubLangFor } from "./autoDefaultSub";
 import { cleanedTitleOf, sourceTitleOf } from "./outputMetadata";
 import { cloneTrackEdits } from "./trackEdits";
 import { customChaptersFor } from "./chapterEdits";
@@ -152,7 +154,8 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     color_space:             f.color_space     ?? "",
     hdr_tag:                 f.hdr_format      ?? "",
     preserve_dv:             eff.preserveDv,
-    default_sub_lang:        eff.defaultSubLang,
+    // Sous-titres « par défaut » : exception selon le type de contenu du fichier, sinon la valeur commune.
+    default_sub_lang:        defaultSubLangFor(eff, f.streams, detectProfileKey(f)),
     media_kind:              resolveDetection(f).kind,
     default_audio:           cloneDefaultAudioRules(eff.defaultAudioRules),
     external_subs:           (f.external_subs ?? []).map((s) => ({ ...s, offset_ms: s.offset_ms ?? 0 })),

@@ -83,7 +83,7 @@ export function buildTransferConfirm(
       : "Les chemins locaux sont exclus : le fichier peut être importé sur un autre ordinateur.");
   } else {
     if (ctx.sourceLine) notes.push(ctx.sourceLine);
-    notes.push("Presets du même nom : les deux sont conservés (« Nom (2) »). Vos chemins locaux ne sont pas modifiés.");
+    notes.push("Préréglages déjà présents à l'identique : ignorés. Même nom mais contenu différent : les deux sont conservés (« Nom (2) »). Vos chemins locaux ne sont pas modifiés.");
     notes.push("Une sauvegarde de votre configuration actuelle est créée avant l'import, puis l'application redémarre.");
     if (ctx.plainToken) warnings.push("Ce fichier contient un token Discord en clair : il sera ignoré (celui de cet ordinateur est conservé).");
   }

@@ -27,6 +27,7 @@ const P  = "Préréglages d'encodage";
 const PC = `${P} › Conteneur`;
 const PT = `${P} › Pistes`;
 const PS = `${P} › Sous-titres`;
+const PD = `${P} › Pistes par défaut`;
 
 const ENCODING_RAW: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
@@ -80,11 +81,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   // ── Préréglages › Pistes (ex-onglet Pistes) ───────────────────────────────────
   { window: "encoding-preset-editor", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },
   { window: "encoding-preset-editor", editor: true, label: "Langues sélectionnées", section: `${PT} › Langues conservées`, anchor: "Langues conservées", keywords: "onglet pistes langues audio sous-titres priorité ordre conserver fre eng jpn" },
-  { window: "encoding-preset-editor", editor: true, label: "Piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Audio par défaut", keywords: "onglet pistes lue d'office disposition flag" },
-  { window: "encoding-preset-editor", editor: true, label: "Règles de la piste audio par défaut", section: `${PT} › Audio par défaut`, anchor: "Règles de la piste audio par défaut", keywords: "onglet pistes conditions type contenu langue réordonner" },
-  { window: "encoding-preset-editor", editor: true, label: "Aperçu en direct (audio par défaut)", section: `${PT} › Audio par défaut`, anchor: "Aperçu en direct", keywords: "onglet pistes simulation pistes" },
-  { window: "encoding-preset-editor", editor: true, label: "Si aucune règle ne désigne de piste", section: `${PT} › Audio par défaut`, anchor: "Si aucune règle ne désigne de piste", keywords: "onglet pistes comportement repli source" },
-  { window: "encoding-preset-editor", editor: true, label: "Sous-titres par défaut", section: `${PT} › Sous-titres par défaut`, anchor: "Sous-titres par défaut", keywords: "onglet pistes forcés piste affichée d'office aucun" },
+  { window: "encoding-preset-editor", editor: true, label: "Piste audio par défaut", section: `${PD} › Audio par défaut`, anchor: "Choisir la piste audio par défaut", keywords: "onglet pistes par défaut lue d'office disposition flag règles type contenu langue région réordonner" },
+  { window: "encoding-preset-editor", editor: true, label: "Jeux de règles audio prêts à l'emploi", section: `${PD} › Audio par défaut`, anchor: "Jeux prêts à l'emploi", keywords: "démarrage rapide vo vf usine" },
+  { window: "encoding-preset-editor", editor: true, label: "Sous-titres par défaut", section: `${PD} › Sous-titres par défaut`, anchor: "Sous-titres par défaut", keywords: "onglet pistes par défaut forcés piste affichée d'office aucun type contenu animé série film exception" },
 ];
 
 export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;

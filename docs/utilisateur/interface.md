@@ -56,6 +56,15 @@ La liste de fichiers tient en **une colonne** : chaque fichier occupe une ligne 
 
 La liste offre aussi filtre, surlignage de recherche, sélection (clic, Maj, Ctrl, clavier), menu contextuel, glisser-déposer pour réordonner et renommage inline. Le menu **Fichier** regroupe **Ouvrir des fichiers…**, **Ouvrir un dossier…**, **Dossier de sortie** (sous-menu : dossiers proposés et « Parcourir… »), **Extraire les sous-titres…** et **Réessayer les échecs**. « Vider la liste » et « Vider la session » demandent une **confirmation** (boutons choisis aux flèches `←` `→`) ; `Ctrl+Z` restaure la liste. Les commandes du lot sont à droite de la **barre d'état du bas** : **Lancer** (ou **Réessayer** quand il ne reste que des échecs), remplacé pendant un encodage par **Pause** et **Annuler** (plus **Suivant** s'il reste des fichiers) ; ces boutons pilotent aussi l'extraction de sous-titres. La **barre d'état du bas** (`ProgressStrip`, 40 px) tient en une ligne de texte cliquable ; la progression du lot est un **filet de 2 px** au bord supérieur (accent pendant l'encodage, orange en pause, vert à la fin). À gauche : l'état et le lot (« Prêt · 12 fichiers · 48 Go → ~14 Go · durée estimée » au repos, suivi de la **ligne technique du fichier focalisé** quand un seul fichier est ciblé et analysé (« MKV · H.264 720p · 23m 45s », masquée en fenêtre étroite) ; « 3/12 · 25 % », nom du fichier, temps restant et vitesse pendant l'encodage ; « 11/12 », gain, tailles et durée à la fin). Le détail du fichier en cours (pourcentage, vitesse, temps restant) est dans la ligne du tableau et l'inspecteur. À droite : le **préréglage** (clic : onglet Encodage ; détail vidéo / audio / conteneur en infobulle), **Synthèse** en fin de lot (vérification et qualité moyenne), les pastilles **Contrôles avant encodage** (`PreflightPopover`, jamais bloquante) et **Tâches en cours** (`TasksPopover`, analyse en arrière-plan seulement), **une seule pastille d'erreurs** (clic : liste des fichiers, puis infos dans l'inspecteur) et le bouton **Logs** avec son badge. Le bouton de la barre des tâches Windows reflète la progression, clignote en fin de lot si la fenêtre est en arrière-plan et reste rouge en cas d'échec jusqu'au retour au premier plan. Les erreurs brutes (FFmpeg, système de fichiers, commandes Tauri) sont traduites par `errorExplain.ts` en cause + action suggérée (espace disque, accès refusé, fichier introuvable, FFmpeg introuvable, source corrompue…). Le réglage **Paramètres › Apparence › Lignes de la liste** propose **Deux lignes** (nom et détails, 56 px) ou **Une ligne** (nom seul, 32 px, façon Explorateur) : en mode une ligne, le type de média, la résolution et le nom source passent dans l'infobulle du nom. La liste affiche le nom de **sortie** ; quand il diffère du fichier source, le nom source remplace la ligne de détails au survol de la ligne (et figure dans l'infobulle du nom). Le tableau affiche des pastilles de statut (`StatusPill`) et une indication du préréglage appliqué à chaque fichier ; une ligne dont la source est déjà en AV1/HEVC efficace alors que le profil n'est pas en mode copie est teintée.
 
+### Aperçus et anti-spoil
+
+Les images tirées de la source sont **floutées par défaut** pour ne rien dévoiler de l'épisode : dans la vue Rendu pendant l'encodage, dans le mini-lecteur de l'inspecteur et dans les vignettes de la grille. Dans le lecteur, le flou se lève dès qu'on lance la lecture.
+
+- **Flouter l'aperçu** : bouton œil barré dans la vue Rendu et dans l'en-tête de l'inspecteur. Le réglage est commun aux deux.
+- **Masquer l'aperçu** (vue Rendu) : plus d'image de la source ; l'affiche TMDB la remplace quand l'œuvre est reconnue, sinon la zone disparaît. Dans l'inspecteur, le bouton « Masquer l'aperçu » existant joue ce rôle (l'affiche reste dans le résumé).
+
+Ces choix sont retenus d'un lancement à l'autre (voir [Stockage](configuration.md#stockage--configuration)).
+
 ## Apparence & thèmes
 
 Paramètres → Apparence. Les réglages sont persistés dans le `localStorage` (`rencodex.appearance`, `theme`, `accentColor`, `bgColor`) et inclus dans l'export de configuration (section `appearance`).
@@ -118,8 +127,16 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+Maj+T` / `Ctrl+Maj+U` / `Ctrl+Maj+V` | Attribution automatique / règles audio / vérification des encodages |
 | Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
 |                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / Aide                                         |
+|                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Statistiques |
+| File d'attente              | `Alt+↑` / `Alt+↓`                       | Monter / descendre le fichier dans la file                       |
+|                             | `F8` / `Maj+F8`                         | Fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement ou en échec) |
+|                             | `Ctrl+J`                                | Aller au fichier en cours d'encodage                             |
+|                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne de vues |
+|                             | `Ctrl+←` / `Ctrl+→`                     | Replier / déplier tous les groupes                               |
+|                             | `Ctrl+Maj+Retour arrière`               | Retirer les fichiers terminés (annulable)                        |
 | Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Nom de sortie · Commande                                |
 |                             | `P` · `C` · `S`                         | Onglets Pistes · Chapitre · Configuration                        |
+|                             | `T`                                     | Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)  |
 | Sélection clavier (liste de fichiers) | `↑` `↓` / `Maj+↑↓`            | Déplacer le curseur / étendre la sélection (non configurable)    |
 |                             | `R`                                     | Renommer (fenêtre)                                               |
 |                             | `M`                                     | Menu contextuel                                                  |
@@ -129,7 +146,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Maj+I` / `Maj+E`                       | Importer / exporter les chapitres en fichier texte               |
 | Interface                   | `Ctrl+K`                                | Palette de commandes                                             |
 
-Les touches de l'inspecteur et de la sélection clavier n'agissent que sur la liste de fichiers. Les raccourcis qui ouvrent une fenêtre sont suspendus quand une autre fenêtre est déjà ouverte.
+Les infobulles de la barre de gauche et des boutons de la file, ainsi que le menu de la file, affichent le raccourci actuel. Les touches de l'inspecteur et de la sélection clavier n'agissent que sur la liste de fichiers. Les raccourcis qui ouvrent une fenêtre sont suspendus quand une autre fenêtre est déjà ouverte.
 
 ### Actions d'état et sélection multiple
 

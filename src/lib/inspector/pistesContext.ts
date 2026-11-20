@@ -8,6 +8,8 @@ import type { AppFile, FileTrackEdits } from "#lib/stores/types";
 import type { EncodeSettings } from "#lib/stores/encoding/filePreset";
 import { EMPTY_TRACK_EDITS, type AttrFlag } from "#lib/stores/encoding/trackEdits";
 import { resolveAudioRules, resolveSubtitleRules } from "#lib/stores/encoding/jobBuilder";
+import { defaultSubLangFor } from "#lib/stores/encoding/autoDefaultSub";
+import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
 import {
   deriveTrackViews,
   deriveTracksForFile,
@@ -30,7 +32,7 @@ export interface TrackEnv {
   subLangOv: Readonly<Record<string, string>> | undefined;
   /** `encoder.regionOverrides[file.path]` (régions corrigées à la main : audio et sous-titres). */
   regionOv?: Readonly<Record<string, string>> | undefined;
-  /** Sélection propre au fichier, sinon globale (`fileSelAudio.get(path) ?? selAudio`). */
+  /** Sélection effective du fichier : choix manuel > règle de pistes > globale (`encoder.audioSelFor(file)`). */
   audioSel: ReadonlySet<string>;
   subSel: ReadonlySet<string>;
   /** `encoder.settingsFor(file.preset_id)`. */
@@ -52,7 +54,8 @@ export function buildTrackContext(file: AppFile, env: TrackEnv): TrackContext {
     subSel: env.subSel,
     audioRules: resolveAudioRules(file.streams, env.settings.audioCodecRules),
     subRules: resolveSubtitleRules(file.streams, env.subtitleCodecRules),
-    settings: env.settings,
+    // Sous-titres « par défaut » résolus pour CE fichier (exception selon son type, sinon valeur commune).
+    settings: { ...env.settings, defaultSubLang: defaultSubLangFor(env.settings, file.streams, detectProfileKey(file)) },
     externalSubLangs: (file.external_subs ?? []).map((e) => e.language),
     langLabel: env.langLabel,
   };

@@ -4,6 +4,8 @@
 
 import type { AudioPreset, EncodePreset } from "../types";
 import { sanitizeDefaultAudioRules } from "../encoding/defaultAudio";
+import { sanitizeTrackRulesState } from "../encoding/autoTracks";
+import { sanitizeDefaultSubRules } from "../encoding/autoDefaultSub";
 import {
   isChaptersMode,
   isMetadataMode,
@@ -124,6 +126,10 @@ export function sanitizePresetPatch(p: any): Partial<EncodePreset> {
   if (typeof p.defaultSubLang === "string") out.defaultSubLang = p.defaultSubLang;
   if (p.defaultAudioRules && typeof p.defaultAudioRules === "object")
     out.defaultAudioRules = sanitizeDefaultAudioRules(p.defaultAudioRules);
+  const trackRules = sanitizeTrackRulesState(p.trackRules);
+  if (trackRules) out.trackRules = trackRules;
+  const defaultSubRules = sanitizeDefaultSubRules(p.defaultSubRules);
+  if (defaultSubRules) out.defaultSubRules = defaultSubRules;
   if (typeof p.useTemplate === "boolean") out.useTemplate = p.useTemplate;
   if (p.namingTemplates && typeof p.namingTemplates === "object") out.namingTemplates = { ...p.namingTemplates };
   if (typeof p.description === "string") out.description = p.description.slice(0, 160);
@@ -226,6 +232,8 @@ export function sanitizeEncodePresets(parsed: unknown): EncodePreset[] {
       defaultAudioRules: p.defaultAudioRules && typeof p.defaultAudioRules === "object"
         ? sanitizeDefaultAudioRules(p.defaultAudioRules)
         : undefined,
+      trackRules:      sanitizeTrackRulesState(p.trackRules),
+      defaultSubRules: sanitizeDefaultSubRules(p.defaultSubRules),
       useTemplate:     typeof p.useTemplate === "boolean" ? p.useTemplate : undefined,
       namingTemplates: p.namingTemplates && typeof p.namingTemplates === "object"
         ? { ...p.namingTemplates }

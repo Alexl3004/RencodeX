@@ -1,7 +1,6 @@
-// renamingPreview.ts — noms d'aperçu (série / film) des fenêtres Nommage › Format, qualité et team et
-// Nommage › Aperçu des noms générés.
-// Source : le fichier sélectionné dans la liste (ses champs détectés : titre, source, provider…) ; sans sélection,
-// un exemple neutre (« Film » 2024 / « Série » S01E01), jamais une œuvre réelle.
+// renamingPreview.ts — nom d'aperçu du bandeau commun aux fenêtres du Nommage (NamingPreviewBar).
+// Source : le fichier sélectionné dans la liste, calculé comme dans la file (préréglage, pistes, tags de langue) ;
+// sans sélection, un exemple neutre (« Film » 2024 / « Série » S01E01), jamais une œuvre réelle.
 // Lire dans un `$derived` : `encoder.getDisplayName` lit les réglages réactifs.
 
 import { encoder } from "#lib/stores/encoder.svelte";
@@ -46,11 +45,17 @@ export function previewCleaned(mode: "series" | "movie", base: CleanedName): Cle
     : { ...base, year: "", season_episode: base.season_episode || "S01E01", title: base.title || "Série" };
 }
 
-export function previewName(mode: "series" | "movie" = "series"): string {
+/**
+ * Nom d'aperçu. Avec un fichier sélectionné, il est calculé sur ce fichier réel (son préréglage, ses pistes et ses
+ * tags de langue) ; le S/E et l'année suivent le type d'exemple, ou restent ceux du fichier si `mode` est `null`
+ * (c'est alors exactement le nom que montre la file).
+ */
+export function previewName(mode: "series" | "movie" | null = "series"): string {
   const f = selectedFile();
-  const base = f?.cleaned ?? { ...NEUTRAL_CLEANED, title: mode === "movie" ? "Film" : "Série" };
+  if (f?.cleaned) return encoder.getDisplayName(mode ? { ...f, cleaned: previewCleaned(mode, f.cleaned) } : f);
+  const base = { ...NEUTRAL_CLEANED, title: mode === "movie" ? "Film" : "Série" };
   return encoder.getDisplayName({
-    cleaned: previewCleaned(mode, base),
+    cleaned: previewCleaned(mode ?? "series", base),
     output_name: "VOSTFR AAC",
     path: "",
     filename: "",
@@ -65,4 +70,9 @@ export function previewName(mode: "series" | "movie" = "series"): string {
     sub_extract_status: "none",
     external_subs: [],
   });
+}
+
+/** Extension de l'aperçu : celle du fichier sélectionné, sinon `.mkv`. */
+export function previewExt(): string {
+  return selectedFile()?.output_ext || ".mkv";
 }

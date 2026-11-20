@@ -67,7 +67,7 @@
   /** Langues conservées d'un type (même règle que la colonne Langues de la file). */
   function keptLangs(f: AppFile, type: "audio" | "subtitle"): string[] {
     const all = effectiveLangs(f, type, encoder.audioOverrides, encoder.subOverrides);
-    const sel = type === "audio" ? (encoder.fileSelAudio.get(f.path) ?? encoder.selAudio) : (encoder.fileSelSubs.get(f.path) ?? encoder.selSubs);
+    const sel = type === "audio" ? (encoder.audioSelFor(f)) : (encoder.subSelFor(f));
     const overrides = type === "audio" ? encoder.audioOverrides[f.path] : encoder.subOverrides[f.path];
     const kept = activeLangs(f, type, sel, overrides, encoder.trackEdits[f.path]);
     return all.filter((l) => kept.has(l));
@@ -79,8 +79,8 @@
       audioLangOv: encoder.audioOverrides[f.path],
       subLangOv: encoder.subOverrides[f.path],
       regionOv: encoder.regionOverrides[f.path],
-      audioSel: encoder.fileSelAudio.get(f.path) ?? encoder.selAudio,
-      subSel: encoder.fileSelSubs.get(f.path) ?? encoder.selSubs,
+      audioSel: encoder.audioSelFor(f),
+      subSel: encoder.subSelFor(f),
       settings: encoder.settingsFor(f.preset_id),
       subtitleCodecRules: encoder.subtitleCodecRules,
       langLabel: langName,

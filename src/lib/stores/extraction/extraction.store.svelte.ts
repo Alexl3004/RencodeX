@@ -68,7 +68,9 @@ function createExtractionStore() {
 
   // ── Dérivés ─────────────────────────────────────────────────────────────
   function activeLangs(path: string): Set<string> {
-    return filesStore.fileSelSubs.get(path) ?? filesStore.selSubs;
+    // Sélection effective : choix manuel du fichier > règle de pistes > sélection globale.
+    const file = filesStore.files.find((f) => f.path === path);
+    return file ? filesStore.subSelFor(file) : (filesStore.fileSelSubs.get(path) ?? filesStore.selSubs);
   }
   function isSelected(path: string, t: PlanTrack): boolean {
     return isTrackSelected(path, t, overrides, activeLangs(path), local.includeUnd);

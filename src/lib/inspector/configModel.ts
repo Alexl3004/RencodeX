@@ -244,6 +244,11 @@ export interface LangsContext {
   selSubs: ReadonlyMap<string, ReadonlySet<string>>;
   audioOverrides: OverrideMap;
   subOverrides: OverrideMap;
+  /**
+   * Langues imposées par une règle de pistes au fichier (null = aucune règle pour ce type). Absent = pas de règles.
+   * Elles passent après la sélection explicite et ne retiennent que les langues présentes dans le fichier.
+   */
+  ruleLangs?: (f: AppFile, kind: LangKind) => readonly string[] | null;
 }
 
 /** Piste sans langue : « und » ou vide (les lectures tolèrent « » ≡ « und »). */
@@ -260,11 +265,14 @@ function presentLangs(f: AppFile, kind: LangKind, ctx: LangsContext): string[] {
 
 /**
  * Langues conservées d'un fichier. Priorité : sélection explicite (`fileSel*`, éventuellement vide),
- * sinon langues effectives du fichier.
+ * sinon langues de la règle de pistes (parmi celles présentes), sinon langues effectives du fichier.
  */
 export function fileLangs(f: AppFile, kind: LangKind, ctx: LangsContext): { codes: string[]; explicit: boolean } {
   const explicit = selOf(ctx, kind).get(f.path);
-  return explicit ? { codes: [...explicit], explicit: true } : { codes: presentLangs(f, kind, ctx), explicit: false };
+  if (explicit) return { codes: [...explicit], explicit: true };
+  const present = presentLangs(f, kind, ctx);
+  const rule = ctx.ruleLangs?.(f, kind);
+  return { codes: rule ? present.filter((c) => rule.includes(c)) : present, explicit: false };
 }
 
 function hasTracks(f: AppFile, kind: LangKind): boolean {

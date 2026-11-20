@@ -329,6 +329,9 @@
   } satisfies NamingOptions);
 
   function render(tpl: string): string {
+    // Exemple tiré du fichier sélectionné : calculé sur le fichier réel (son préréglage, ses pistes, ses tags de
+    // langue), comme dans la file ; sinon l'exemple fictif du type de média.
+    if (fromFile && selFile) return encoder.getDisplayName(selFile, tpl);
     const m = exampleFor(activeKind);
     return buildOutputNameFromTemplate(tpl, m.cleaned, m.tag, encoder.seasonEpisodeFormat, m.audioTag, encoder.team, options, undefined, m.extras);
   }

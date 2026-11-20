@@ -1,4 +1,6 @@
 import type { DefaultAudioRules } from "./encoding/defaultAudio";
+import type { TrackRulesState } from "./encoding/autoTracks";
+import type { DefaultSubRulesState } from "./encoding/autoDefaultSub";
 
 // ─── Types & Interfaces ───────────────────────────────────────────────────────
 
@@ -1025,6 +1027,13 @@ export interface EncodePreset {
   defaultSubLang?:    string;
   /** Règles de la piste audio « par défaut » par type de contenu. */
   defaultAudioRules?: DefaultAudioRules;
+  /**
+   * Règles de sélection des pistes par type de contenu (langues audio / sous-titres gardées), mémorisées avec les
+   * langues. Absent = le fichier suit les règles globales.
+   */
+  trackRules?: TrackRulesState;
+  /** Exceptions de la piste de sous-titres « par défaut » selon le type de contenu. Absent = exceptions communes. */
+  defaultSubRules?: DefaultSubRulesState;
   /**
    * Options de renommage en masse embarquées dans le préréglage (template actif,
    * texte des templates par type de média). Absent = ne touche pas au nommage.

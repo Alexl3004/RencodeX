@@ -259,3 +259,29 @@ export function detectAudioContentKind(file: KindInput): MediaKind {
 export function cloneDefaultAudioRules(r: DefaultAudioRules): DefaultAudioRules {
   return JSON.parse(JSON.stringify(r)) as DefaultAudioRules;
 }
+/** Valeur d'une condition, comparable (listes de langues triées, sans casse). */
+function whenValue(w: DefaultAudioWhen, key: keyof DefaultAudioWhen): string | undefined {
+  const v = w[key];
+  if (v === undefined) return undefined;
+  return Array.isArray(v) ? [...v].map((l) => l.toLowerCase()).sort().join(",") : String(v);
+}
+
+/**
+ * Index d'une règle antérieure qui rend la règle `index` inutile, ou -1. Une règle active A rend B inutile quand
+ * elle vise la même piste (langue et région) et que chacune de ses conditions figure aussi dans B : tout fichier
+ * qui satisfait B satisfait A, et la piste visée est la même (présente → A la choisit avant ; absente → B échoue
+ * aussi). Une règle désactivée ne rend rien inutile.
+ */
+export function defaultAudioShadowedBy(rules: readonly DefaultAudioRule[], index: number): number {
+  const b = rules[index];
+  if (!b || !b.enabled) return -1;
+  const samePick = (a: DefaultAudioRule) =>
+    norm(a.pick.lang) === norm(b.pick.lang) && (a.pick.region ?? "").toUpperCase() === (b.pick.region ?? "").toUpperCase();
+  for (let i = 0; i < index; i++) {
+    const a = rules[i];
+    if (!a.enabled || !samePick(a)) continue;
+    const keys = Object.keys(a.when) as (keyof DefaultAudioWhen)[];
+    if (keys.every((k) => whenValue(a.when, k) === whenValue(b.when, k))) return i;
+  }
+  return -1;
+}

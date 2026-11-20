@@ -7,16 +7,16 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import {
-    blockedCounts, blockedSummary, correctionLabels, hasCorrections,
-    overwrittenCorrections, previewHeadline,
+    blockedCounts, correctionLabels, hasCorrections,
+    overwrittenCorrections,
   } from "#lib/stores/files/sameStructure";
   import { filesLabel } from "#lib/stores/files/sessionHistory";
   import {
     CHAPTER_COPY_MODES, CHAPTER_COPY_MODE_HINTS, CHAPTER_COPY_MODE_LABELS,
     DEFAULT_CHAPTER_COPY_MODE, type ChapterCopyMode,
   } from "#lib/stores/encoding/chapterEdits";
-  import { Button, Modal, Select } from "#components/base";
-  import { CopyCheck, TriangleAlert } from "@lucide/svelte";
+  import { Button, Modal, Select, Switch } from "#components/base";
+  import { ChevronDown, ChevronRight, CopyCheck } from "@lucide/svelte";
 
   type Props = {
     /** Fichier source : celui dont on recopie les corrections. */
@@ -48,8 +48,10 @@
   let unchecked = $state<Set<string>>(new Set());
   const selected = $derived(plan.targets.filter((t) => !unchecked.has(t.path)));
 
-  const summary = $derived(blockedSummary(plan));
   const counts = $derived(blockedCounts(plan));
+  /** Libellé de la raison d'un fichier ignoré (mêmes libellés que le résumé). */
+  const reasonLabel = (reason: string) => counts.find((c) => c.reason === reason)?.label ?? reason;
+  let showBlocked = $state(false);
 
   const canConfirm = $derived(!encoder.encoding && hasCorrections(corrections) && selected.length > 0);
   const disabledReason = $derived.by(() => {
@@ -63,7 +65,6 @@
   const overwrites = $derived(
     new Map(plan.targets.map((t) => [t.path, overwrittenCorrections(corrections, encoder.correctionsOf(t.path))])),
   );
-  const overwriteCount = $derived(selected.filter((t) => (overwrites.get(t.path)?.length ?? 0) > 0).length);
 
   function toggle(path: string) {
     const next = new Set(unchecked);
@@ -104,102 +105,94 @@
 
 <Modal
   title="Même structure"
-  subtitle={file.filename}
+  subtitle="depuis {file.filename}"
   icon={CopyCheck}
   {position}
   size="md"
-  height={440}
+  height={460}
   resizable={{ minWidth: 380, minHeight: 280 }}
+  flush
   dim
   {onclose}
 >
-  <!-- Résumé : combien de fichiers, combien ignorés -->
-  <div class="headline">
-    <strong>{previewHeadline(selected.length, plan.targets.length)}</strong>
-    {#if summary}<span class="skipped">{summary}</span>{/if}
-  </div>
+  <div class="ss">
+    <!-- Ce qui sera recopié : une ligne. -->
+    <div class="line">
+      <span class="line-lbl">Recopié</span>
+      <span class="line-val" title={labels.join(" · ")}>{labels.length ? labels.join(" · ") : "rien"}</span>
+    </div>
 
-  <!-- Ce qui sera recopié -->
-  <div class="box">
-    <span class="section-title">Sera recopié depuis ce fichier</span>
-    <ul>
-      {#each labels as l (l)}<li>{l}</li>{/each}
-    </ul>
-  </div>
-
-  {#if hasChapters}
-    <div class="box">
-      <label class="opt">
-        <input type="checkbox" bind:checked={copyChapters} />
-        <span>Copier les chapitres</span>
-      </label>
-      {#if copyChapters}
-        <label class="opt opt--mode">
-          <span class="opt-label">Replacer les chapitres</span>
-          <Select size="sm" class="min-w-0 flex-1" bind:value={chapterMode} title={CHAPTER_COPY_MODE_HINTS[chapterMode]}
+    {#if hasChapters}
+      <!-- Chapitres : interrupteur et mode de placement sur une ligne ; l'aide en infobulle. -->
+      <div class="line">
+        <span class="line-lbl line-lbl--strong">Chapitres</span>
+        {#if copyChapters}
+          <Select size="sm" class="chap-mode" bind:value={chapterMode} aria-label="Replacer les chapitres" title={CHAPTER_COPY_MODE_HINTS[chapterMode]}
             options={CHAPTER_COPY_MODES.map((m) => ({ value: m, label: CHAPTER_COPY_MODE_LABELS[m] }))} />
-        </label>
-        <p class="muted opt-hint">{CHAPTER_COPY_MODE_HINTS[chapterMode]}</p>
-      {/if}
-    </div>
-  {/if}
+        {:else}
+          <span class="line-val line-val--off">non copiés</span>
+        {/if}
+        <span class="line-end"><Switch label="Copier les chapitres" checked={copyChapters} onchange={(v) => (copyChapters = v)} /></span>
+      </div>
+    {/if}
 
-  {#if overwriteCount > 0}
-    <div class="warn" role="status">
-      <TriangleAlert class="ico-sm shrink-0" />
-      <span>
-        {overwriteCount === 1 ? "1 fichier a déjà ses propres corrections" : `${overwriteCount} fichiers ont déjà leurs propres corrections`}
-        sur ces catégories : elles seront remplacées (annulable).
-      </span>
-    </div>
-  {/if}
+    {#if plan.targets.length > 0}
+      <!-- Fichiers concernés : compteur et « tout cocher », puis une ligne par fichier. -->
+      <div class="line line--count">
+        <input type="checkbox" checked={unchecked.size === 0} indeterminate={unchecked.size > 0 && selected.length > 0}
+          aria-label={unchecked.size === 0 ? "Tout décocher" : "Tout cocher"}
+          onchange={() => (unchecked.size === 0 ? selectNone() : selectAll())} />
+        <span class="count"><strong>{selected.length}</strong> {selected.length > 1 ? "fichiers" : "fichier"} sur {plan.targets.length}</span>
+        <span class="line-end tools">
+          <Button variant="ghost" size="sm" onclick={selectAll} disabled={unchecked.size === 0}>Tous</Button>
+          <Button variant="ghost" size="sm" onclick={selectNone} disabled={selected.length === 0}>Aucun</Button>
+        </span>
+      </div>
+      <ul class="files" aria-label="Fichiers concernés">
+        {#each plan.targets as t (t.path)}
+          {@const over = overwrites.get(t.path) ?? []}
+          {@const off = unchecked.has(t.path)}
+          <li>
+            <label class="row" class:row--off={off} title={t.filename}>
+              <input type="checkbox" checked={!off} onchange={() => toggle(t.path)} />
+              <span class="name">{t.filename}</span>
+              {#if over.length > 0 && !off}
+                <span class="over" title={`Remplacera : ${over.join(", ")} (annulable)`}>remplace ses corrections</span>
+              {/if}
+            </label>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="state-msg">Aucun autre fichier prêt n'a exactement les mêmes pistes audio / sous-titres.</p>
+    {/if}
 
-  <!-- Fichiers concernés -->
-  {#if plan.targets.length > 0}
-    <div class="list-head">
-      <span class="section-title">Fichiers concernés</span>
-      <span class="list-tools">
-        <Button variant="ghost" size="sm" onclick={selectAll} disabled={unchecked.size === 0}>Tous</Button>
-        <Button variant="ghost" size="sm" onclick={selectNone} disabled={selected.length === 0}>Aucun</Button>
-      </span>
-    </div>
-    <ul class="files" aria-label="Fichiers concernés">
-      {#each plan.targets as t (t.path)}
-        {@const over = overwrites.get(t.path) ?? []}
-        <li>
-          <label class="row" title={t.filename}>
-            <input type="checkbox" checked={!unchecked.has(t.path)} onchange={() => toggle(t.path)} />
-            <span class="name">{t.filename}</span>
-            {#if over.length > 0}
-              <span class="over" title={`Remplacera : ${over.join(", ")}`}>écrase</span>
-            {/if}
-          </label>
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <p class="state-msg">Aucun autre fichier prêt n'a exactement les mêmes pistes audio / sous-titres.</p>
-  {/if}
+    {#if plan.blocked.length > 0}
+      <!-- Ignorés : groupe repliable, la raison à droite de chaque fichier. -->
+      <section class="group">
+        <Button variant="ghost" class="group-toggle" aria-expanded={showBlocked} onclick={() => (showBlocked = !showBlocked)}>
+          {#if showBlocked}<ChevronDown class="ico-sm" aria-hidden="true" />{:else}<ChevronRight class="ico-sm" aria-hidden="true" />{/if}
+          Ignorés <span class="group-n">{plan.blocked.length}</span>
+        </Button>
+        {#if showBlocked}
+          <ul class="files" aria-label="Fichiers ignorés">
+            {#each plan.blocked as b (b.file.path)}
+              <li class="row row--static" title={b.file.filename}>
+                <span class="name name--muted">{b.file.filename}</span>
+                <span class="reason">{reasonLabel(b.reason)}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
 
-  <!-- Fichiers ignorés -->
-  {#if plan.blocked.length > 0}
-    <details class="ignored">
-      <summary>{plan.blocked.length === 1 ? "1 fichier ignoré" : `${plan.blocked.length} fichiers ignorés`}</summary>
-      {#each counts as c (c.reason)}
-        <div class="ign-group">
-          <span class="ign-reason">{c.label} ({c.count})</span>
-          <span class="ign-names">
-            {plan.blocked.filter((b) => b.reason === c.reason).map((b) => b.file.filename).join(" · ")}
-          </span>
-        </div>
-      {/each}
-    </details>
-  {/if}
-  {#if plan.different.length > 0}
-    <p class="muted">
-      {plan.different.length === 1 ? "1 autre fichier a" : `${plan.different.length} autres fichiers ont`} des pistes différentes : non concerné{plan.different.length > 1 ? "s" : ""}.
-    </p>
-  {/if}
+    {#if plan.different.length > 0}
+      <p class="foot-note">
+        {plan.different.length === 1 ? "1 autre fichier a" : `${plan.different.length} autres fichiers ont`} des pistes différentes : non concerné{plan.different.length > 1 ? "s" : ""}.
+      </p>
+    {/if}
+  </div>
 
   {#snippet footer()}
     {#if encoder.historyActive}
@@ -224,39 +217,38 @@
 </Modal>
 
 <style>
-  .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
-  .headline strong { font-size: var(--fs-sm); font-weight: 600; }
-  .skipped { color: var(--color-subtext); }
-
-  /* Blocs d'information : un titre de section et du texte, sans cadre. */
-  .box { padding: 0; }
-  .box ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-6); line-height: 1.5; }
-  .opt { display: flex; align-items: center; gap: var(--sp-4); }
-  .opt input[type="checkbox"] { accent-color: var(--color-accent); flex-shrink: 0; }
-  .opt--mode { margin-top: var(--sp-3); }
-  .opt-label { color: var(--color-subtext); white-space: nowrap; }
-  .opt-hint { margin-top: var(--sp-2); line-height: 1.4; }
-
-  /* Alerte : texte de couleur d'alerte, sans cadre ni fond teinté. */
-  .warn { display: flex; align-items: flex-start; gap: var(--sp-3); line-height: 1.4; color: var(--color-warning); }
-
-  .list-head { display: flex; align-items: center; justify-content: space-between; }
-  .list-tools { display: inline-flex; align-items: center; gap: var(--sp-1); }
-
-  .files { list-style: none; padding: 0; margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); min-height: 60px; overflow: auto; flex: 1; }
-  .row { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-5); }
-  .row:hover { background: var(--hover-veil); }
-  .row input { accent-color: var(--color-accent); flex-shrink: 0; }
-  .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* « Écrase » : mention de couleur d'alerte, sans cadre. */
-  .over { flex-shrink: 0; font-size: var(--fs-xs); color: var(--color-warning); }
-
-  .state-msg { color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; margin: 0; }
-  .muted { color: var(--color-subtext); margin: 0; }
-  .ignored { color: var(--color-subtext); }
-  .ign-group { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-2) 0 0 var(--sp-5); }
-  .ign-reason { font-weight: 600; color: var(--color-text); }
-  .ign-names { word-break: break-all; line-height: 1.4; }
+  .ss { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+  .ss > * { flex-shrink: 0; }
+  /* Lignes d'information : libellé discret, valeur, contrôle à droite ; filet dessous. */
+  .line { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-5); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); }
+  .line-lbl { flex: none; color: var(--color-subtext); }
+  .line-lbl--strong { color: var(--color-text); font-size: var(--fs-sm); }
+  .line-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
+  .line-val--off { color: var(--color-subtext2); }
+  .line :global(.chap-mode) { width: calc(var(--ctl-h-md) * 6); flex: none; }
+  .line-end { margin-left: auto; flex: none; display: inline-flex; align-items: center; }
+  .line--count { border-bottom-color: var(--color-border); }
+  .line input { flex-shrink: 0; }
+  .count { color: var(--color-subtext); }
+  .count strong { font-weight: 600; color: var(--color-text); }
+  .tools { gap: var(--sp-1); }
+  .tools :global(.btn) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .tools :global(.btn:hover:not(:disabled)) { color: var(--color-text); }
+  /* Fichiers : une ligne chacun, filets fins. */
+  .files { list-style: none; margin: 0; padding: 0; }
+  .row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: var(--sp-1) var(--sp-5); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); }
+  .row:not(.row--static):hover { background: var(--row-hover); }
+  .row input { flex-shrink: 0; }
+  .name { flex: 1; min-width: 0; font-family: var(--font-mono), monospace; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row--off .name, .name--muted { color: var(--color-subtext2); }
+  .over { flex: none; color: var(--color-warning); }
+  .reason { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-subtext); }
+  /* Ignorés : en-tête de groupe repliable (couche des sous-titres). */
+  .group :global(.btn.group-toggle) { display: flex; width: 100%; min-height: var(--ctl-h-md); justify-content: flex-start; gap: var(--sp-3); border-radius: 0; padding: 0 var(--sp-5) 0 var(--sp-4); background: var(--sub-head-bg); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .group :global(.btn.group-toggle:hover) { background: var(--row-hover); }
+  .group-n { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .state-msg { margin: 0; padding: var(--sp-6) var(--sp-5); text-align: center; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .foot-note { margin: 0; padding: var(--sp-3) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext2); }
   .hint { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hint--warn { color: var(--color-warning); }
   .actions-right { display: flex; align-items: center; gap: var(--sp-3); }

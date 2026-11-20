@@ -92,35 +92,36 @@
       {:else}
         {#if phase === "done"}
           <ExtractionResult />
+        {:else}
+          <ExtractionOptions disabled={running} />
         {/if}
 
-        <div class="summary" aria-live="off">
-          {#if phase === "ready" || phase === "probing"}
-            <strong>{c.files}</strong> fichier{c.files > 1 ? "s" : ""} ·
-            <strong>{c.selected}</strong> piste{c.selected > 1 ? "s" : ""} à extraire
-            {#if c.skippedImage > 0} · {c.skippedImage} image{c.skippedImage > 1 ? "s" : ""} ignorée{c.skippedImage > 1 ? "s" : ""}{/if}
-            {#if c.exists > 0} · {c.exists} existante{c.exists > 1 ? "s" : ""}{/if}
-            {#if extraction.plan.length > 1 && phase === "ready"}
-              <span class="bulk">
-                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(true)}>Tout cocher</Button>
-                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(false)}>Tout décocher</Button>
-              </span>
-            {/if}
-          {:else if running && prog}
-            Fichier <strong>{prog.fileIndex + 1}/{prog.fileTotal}</strong> · {fileName(prog.path)}
-            {#if paused}<span class="paused-tag">En pause</span>{/if}
-          {/if}
-        </div>
-
         {#if running && prog}
+          <div class="line">
+            <span>Fichier <strong>{prog.fileIndex + 1}</strong> sur {prog.fileTotal}</span>
+            <span class="line-file" title={prog.path}>{fileName(prog.path)}</span>
+            {#if paused}<span class="paused-tag">En pause</span>{/if}
+            <span class="line-end">{Math.round(prog.percent)} %</span>
+          </div>
           <div class="bar" class:bar--paused={paused} role="progressbar" aria-label="Progression du fichier en cours"
             aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(prog.percent)}>
             <div class="bar-fill" style:width="{prog.percent}%"></div>
           </div>
-        {/if}
-
-        {#if phase !== "done"}
-          <ExtractionOptions disabled={running} />
+        {:else if phase === "ready" || phase === "probing"}
+          <div class="line" aria-live="off">
+            <span>
+              <strong>{c.files}</strong> fichier{c.files > 1 ? "s" : ""} ·
+              <strong>{c.selected}</strong> piste{c.selected > 1 ? "s" : ""}
+              {#if c.skippedImage > 0}<span class="line-extra"> · {c.skippedImage} image{c.skippedImage > 1 ? "s" : ""} ignorée{c.skippedImage > 1 ? "s" : ""}</span>{/if}
+              {#if c.exists > 0}<span class="line-extra"> · {c.exists} existante{c.exists > 1 ? "s" : ""}</span>{/if}
+            </span>
+            {#if extraction.plan.length > 1 && phase === "ready"}
+              <span class="line-end bulk">
+                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(true)}>Tout</Button>
+                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(false)}>Aucune</Button>
+              </span>
+            {/if}
+          </div>
         {/if}
 
         <ExtractionPlanTree plan={extraction.plan} locked={running || phase === "done"} />
@@ -156,7 +157,7 @@
           onclick={() => extraction.start()}
           title="Ctrl+Entrée"
         >
-          <FileDown class="ico" /> Extraire ({c.selected})
+          <FileDown class="ico" /> Extraire {c.selected} piste{c.selected > 1 ? "s" : ""}
         </Button>
       {/if}
     </footer>
@@ -173,17 +174,22 @@
   .head h2 { flex: 1; margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); outline: none; }
   .head :global(.btn.icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   .head :global(.btn.icon-btn:hover) { color: var(--color-text); }
-  .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-5); }
-  .summary { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .summary strong { color: var(--color-text); font-weight: 600; }
-  .bulk { margin-left: var(--sp-4); display: inline-flex; gap: var(--sp-2); vertical-align: middle; }
-  .bar { height: 4px; border-radius: var(--radius-full); background: var(--color-track); overflow: hidden; }
+  /* Corps sans marge latérale : lignes et filets vont d'un bord à l'autre (grammaire du tableau). */
+  .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  .line { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .line strong { color: var(--color-text); font-weight: 600; }
+  .line-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line-end { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+  .bulk { display: inline-flex; gap: var(--sp-1); }
+  .bulk :global(.btn) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .bulk :global(.btn:hover) { color: var(--color-text); }
+  .bar { height: 2px; background: var(--color-track); overflow: hidden; }
   .bar--paused .bar-fill { background: var(--color-warning); }
-  .paused-tag { margin-left: var(--sp-3); font-weight: 600; color: var(--color-warning); }
-  .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
+  .paused-tag { flex: none; font-weight: 600; color: var(--color-warning); }
+  .bar-fill { height: 100%; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .empty { padding: var(--sp-7) var(--sp-5); text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
   .empty--err { color: var(--color-danger); }
-  .skeletons { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .skeletons { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); }
   .sk { height: 44px; }
   .sk--short { width: 70%; }
   .foot { display: flex; justify-content: flex-end; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); }

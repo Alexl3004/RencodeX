@@ -137,6 +137,10 @@
   /* Pastille posée sur l'image (timecode, état du calage) : voile sombre FIXE, dérivé du fond des visionneuses.
      `--scrim` s'éclaircit en mode clair (ombres adoucies) : du texte blanc dessus ne se lirait plus sur une image claire. */
   --player-chip: color-mix(in srgb, var(--color-viewer) 72%, transparent);
+  /* Anti-spoil : flou de l'image fixe d'une source (vue Rendu, mini-lecteur). Assez fort pour ne rien reconnaître ;
+     l'image est légèrement agrandie (--spoiler-scale) pour que le bord flou ne laisse pas de liseré clair. */
+  --spoiler-blur: 24px;
+  --spoiler-scale: 1.15;
   --sh-spotlight: 0 0 0 9999px color-mix(in srgb, var(--shadow-color) 60%, transparent), 0 0 0 2px var(--color-accent);  /* visite guidée : assombrit tout sauf l'élément visé, cerné d'un contour d'accent */
   /* Fond neutre des PISTES et cases vides (barre sans valeur, jour sans activité, compteur) : un cran au-dessus des
      couches en sombre (layer-3), un cran plus SOMBRE qu'elles en clair (où layer-3, celle des menus, est la plus claire).

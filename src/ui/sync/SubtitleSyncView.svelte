@@ -126,7 +126,7 @@
       entry = { path: sync.srtPath, codec: /\.(ass|ssa)$/i.test(sync.srtPath) ? "ass" : "subrip", offset_ms: sync.offsetMs };
     }
     filesStore.addExternalSub(file.path, { ...entry, language: form.lang, title: form.title.trim() });
-    const current = filesStore.fileSelSubs.get(file.path) ?? filesStore.selSubs;
+    const current = filesStore.subSelFor(file);
     if (!current.has(form.lang)) filesStore.setFileLangSel(file.path, null, new Set([...current, form.lang]));
     dropSession(key); // consommé : le sous-titre est désormais une piste externe du fichier
     onclose();

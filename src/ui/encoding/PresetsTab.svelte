@@ -25,7 +25,8 @@
   import PresetContainer from "./PresetContainer.svelte";
   import PresetTracks from "./PresetTracks.svelte";
   import PresetSubtitles from "./PresetSubtitles.svelte";
-  import PresetDefaultAudio from "./PresetDefaultAudio.svelte";
+  import PresetDefaultAudioTable from "./PresetDefaultAudioTable.svelte";
+  import PresetDefaultSubTable from "./PresetDefaultSubTable.svelte";
   import type { MultipassMode, EncodePreset, AudioCodecRules, AudioPreset } from "#lib/stores/types";
   import { Check, ChevronRight, Plus, X } from "@lucide/svelte";
   import { PRESET_ICONS } from "#lib/stores/encoding/presetIcons";
@@ -135,7 +136,7 @@
     { id: "quality", label: "Qualité", steps: [3, 4] },
     { id: "container", label: "Conteneur", steps: [] },
     { id: "tracks", label: "Pistes", steps: [] },
-    { id: "audiodef", label: "Audio par défaut", steps: [] },
+    { id: "audiodef", label: "Pistes par défaut", steps: [] },
     { id: "subs", label: "Sous-titres", steps: [] },
   ];
   /** Onglet affiché : « Récap » ou une section d'édition. */
@@ -227,8 +228,8 @@
       video:     stable([c.videoMode, c.videoCodec, c.preserveDv, c.audioCodecRules, c.audioBitrate]),
       quality:   stable([c.crf, c.preset, c.spatialAq, c.temporalAq, c.aqStrength, c.multipass]),
       container: stable([includeContainer, includeMetadata, c.container, c.titleMode, c.encoderTag, c.trackTitleMode, c.chaptersMode, c.metadataMode, c.attachmentsMode]),
-      tracks:    stable([includeLangs, encoder.defaultAudioLangs, encoder.defaultSubLangs, c.defaultSubLang]),
-      audiodef:  stable([c.defaultAudioRules]),
+      tracks:    stable([includeLangs, encoder.defaultAudioLangs, encoder.defaultSubLangs, encoder.autoTracksEnabled, encoder.autoTrackRules]),
+      audiodef:  stable([c.defaultAudioRules, c.defaultSubLang, c.defaultSubRules]),
       subs:      "",
     };
   }
@@ -285,6 +286,8 @@
       defaultSubLangs: includeLangs ? [...encoder.defaultSubLangs] : undefined,
       defaultSubLang: includeLangs ? c.defaultSubLang : undefined,
       defaultAudioRules: includeLangs ? c.defaultAudioRules : undefined,
+      trackRules: includeLangs ? { enabled: encoder.autoTracksEnabled, rules: encoder.autoTrackRules } : undefined,
+      defaultSubRules: includeLangs ? c.defaultSubRules : undefined,
       useTemplate: includeNaming ? encoder.useTemplate : undefined,
     };
   });
@@ -398,7 +401,7 @@
     confirmDelete = null;
     includeContainer = p.container !== undefined;
     includeMetadata = hasMetadataSettings(p);
-    includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined;
+    includeLangs = p.defaultAudioLangs !== undefined || p.defaultSubLangs !== undefined || p.defaultSubLang !== undefined || p.defaultAudioRules !== undefined || p.trackRules !== undefined || p.defaultSubRules !== undefined;
     includeNaming = p.useTemplate !== undefined || p.namingTemplates !== undefined;
     section = tab;
     editorOpen = true;
@@ -720,10 +723,9 @@
   {:else if id === "tracks"}
     <PresetTracks bind:includeLangs />
   {:else if id === "audiodef"}
-    <div class="ped-cols">
-      <div class="ped-col"><PresetDefaultAudio part="rules" /></div>
-      <div class="ped-col"><PresetDefaultAudio part="start" /></div>
-    </div>
+    <!-- Pistes par défaut : piste audio, puis piste de sous-titres (deux tableaux de même grammaire, pleine largeur). -->
+    <PresetDefaultAudioTable />
+    <PresetDefaultSubTable memorized={includeLangs} />
   {:else}
     <PresetSubtitles />
   {/if}

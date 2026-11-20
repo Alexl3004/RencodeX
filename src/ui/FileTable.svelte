@@ -64,6 +64,7 @@
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
   import { scrollBehavior } from "#lib/motion";
+  import { encodingPath, neighborPath, nextReviewPath } from "#lib/fileTable/queueNav";
   import { computeItemWindow, buildOffsets, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
 
   // ── Filtre / tri ──────────────────────────────────────────────────────────
@@ -776,7 +777,7 @@
       return;
     }
 
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey) {
       e.preventDefault();
       const nextIndex = nextFocusIndex(focusedIndex, files.length, e.key === "ArrowDown" ? 1 : -1);
       const nextFile = files[nextIndex];
@@ -935,6 +936,36 @@
     if (target !== null) scrollEl.scrollTo({ top: target, behavior: scrollBehavior() });
   }
 
+  // ── Raccourcis de la file (Alt+↑/↓, F8, Ctrl+J, Ctrl+←/→) : décisions dans queueNav.ts ──
+  /** Met le fichier en focus et le fait défiler en vue (sans toucher à la sélection). */
+  function focusFile(path: string) {
+    inspector.setFocusedPath(path);
+    scrollToFocused(path);
+  }
+  /** Alt+↑ / Alt+↓ : déplace le fichier focalisé d'un cran, avec les mêmes règles que le glisser-déposer. */
+  function moveFocused(dir: -1 | 1) {
+    if (!focusedPath || editingPath) return;
+    if (grouped) { notice.show("Déplacement impossible pendant un groupement : Grouper › Aucun"); return; }
+    if (!canReorder()) { notice.show("Déplacement impossible : retirez le tri pendant l'encodage"); return; }
+    const target = neighborPath(visualFiles, focusedPath, dir);
+    if (!target) return;
+    moveRow(focusedPath, target);
+    scrollToFocused(focusedPath);
+  }
+  /** F8 / Maj+F8 : fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement). */
+  function gotoReview(dir: -1 | 1) {
+    const path = nextReviewPath(visualFiles, focusedPath, dir);
+    if (path) focusFile(path);
+    else notice.show("Aucun fichier à revoir dans la liste affichée");
+  }
+  /** Ctrl+J : fichier en cours d'encodage. */
+  function gotoEncoding() {
+    const path = encodingPath(visualFiles) ?? encodingPath(encoder.files);
+    if (!path) { notice.show("Aucun fichier en cours d'encodage"); return; }
+    if (!visualFiles.some((f) => f.path === path)) { notice.show("Le fichier en cours est masqué (filtre ou groupe replié)"); return; }
+    focusFile(path);
+  }
+
   // ── Events custom dispatchés par ShortcutManager + navigation clavier ──────
   onMount(() => {
     const handlers: Record<string, EventListener> = {
@@ -955,6 +986,13 @@
       "shortcut:file-chapter-import": () => chapterActionFocused("import"),
       "shortcut:file-chapter-export": () => chapterActionFocused("export"),
       "shortcut:file-state": onStateShortcut,
+      "shortcut:queue-move-up": () => moveFocused(-1),
+      "shortcut:queue-move-down": () => moveFocused(1),
+      "shortcut:queue-next-issue": () => gotoReview(1),
+      "shortcut:queue-prev-issue": () => gotoReview(-1),
+      "shortcut:queue-goto-encoding": gotoEncoding,
+      "shortcut:queue-collapse-all": () => { if (grouped) collapseAll(); },
+      "shortcut:queue-expand-all": () => { if (grouped) expandAll(); },
     };
     const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);
     for (const [name, h] of Object.entries(handlers)) window.addEventListener(name, h);
@@ -1289,7 +1327,7 @@
     {:else}
       <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
       {#if !queueViews.shown && queueViews.roomy}
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title="Afficher la colonne de vues" aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={withShortcut("Afficher la colonne de vues", "toggle-views")} aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
           <PanelLeftOpen class="ico" aria-hidden="true" />
         </Button>
       {/if}
@@ -1377,8 +1415,8 @@
 
       <!-- Disposition : liste (défaut) ou grille de vignettes -->
       <div class="layout-switch" role="group" aria-label="Disposition de la file">
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title="Liste" aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title="Grille" aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title={withShortcut("Liste", "queue-toggle-layout")} aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title={withShortcut("Grille", "queue-toggle-layout")} aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
         {#if grid}
           <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
           <Popover positioning={{ placement: "bottom-end" }}>
@@ -1455,8 +1493,8 @@
       </Popover>
 
       {#if grouped}
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={allCollapsed} title="Tout replier" aria-label="Replier tous les groupes" onclick={collapseAll}><ChevronsDownUp class="ico" aria-hidden="true" /></Button>
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={noneCollapsed} title="Tout déplier" aria-label="Déplier tous les groupes" onclick={expandAll}><ChevronsUpDown class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={allCollapsed} title={withShortcut("Tout replier", "queue-collapse-all")} aria-label="Replier tous les groupes" onclick={collapseAll}><ChevronsDownUp class="ico" aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={noneCollapsed} title={withShortcut("Tout déplier", "queue-expand-all")} aria-label="Déplier tous les groupes" onclick={expandAll}><ChevronsUpDown class="ico" aria-hidden="true" /></Button>
       {/if}
 
       {#if filterText || filterStatus !== "all" || facetFilterActive}

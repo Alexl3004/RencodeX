@@ -240,6 +240,26 @@ export interface MergeResult<T> {
   added: number;
   overwritten: number;
   renamed: number;
+  /** Presets du fichier déjà présents à l'identique (ex. restauration d'une sauvegarde) : ignorés. */
+  unchanged: number;
+}
+
+/** Champs qui ne décrivent pas le contenu d'un preset : ignorés pour savoir si deux presets sont identiques. */
+const IDENTITY_FIELDS: ReadonlySet<string> = new Set(["id", "modifiedAt"]);
+
+/** JSON canonique (clés triées, `undefined` omis) du contenu d'un preset, nom normalisé. */
+function contentKey(p: Named): string {
+  const canon = (v: unknown, top = false): unknown => {
+    if (Array.isArray(v)) return v.map((x) => canon(x));
+    if (!isObj(v)) return v;
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(v).sort()) {
+      if (top && IDENTITY_FIELDS.has(k)) continue;
+      if (v[k] !== undefined) out[k] = canon(v[k]);
+    }
+    return out;
+  };
+  return JSON.stringify(canon({ ...p, label: norm(p.label) }, true));
 }
 
 /**
@@ -248,6 +268,8 @@ export interface MergeResult<T> {
  * - `overwrite` : un preset importé de même nom (ou même id) remplace l'existant
  *                 en gardant son id (le preset actif / par défaut reste valide) ;
  * - `rename`    : un doublon est ajouté sous un nom libre, avec un id libre.
+ * Hors `replace`, un preset importé identique (même nom, même contenu ; id et date de modification ignorés) à un
+ * preset existant est ignoré : restaurer une sauvegarde sur le même ordinateur ne crée pas de « Nom (2) ».
  * `makeId` fournit un nouvel identifiant quand l'id importé est déjà pris.
  */
 export function mergePresets<T extends Named>(
@@ -257,13 +279,17 @@ export function mergePresets<T extends Named>(
   makeId: () => string,
 ): MergeResult<T> {
   if (strategy === "replace") {
-    return { result: incoming.map((p) => ({ ...p })), added: incoming.length, overwritten: 0, renamed: 0 };
+    return { result: incoming.map((p) => ({ ...p })), added: incoming.length, overwritten: 0, renamed: 0, unchanged: 0 };
   }
 
   const result: T[] = existing.map((p) => ({ ...p }));
-  let added = 0, overwritten = 0, renamed = 0;
+  let added = 0, overwritten = 0, renamed = 0, unchanged = 0;
+  const present = new Set(result.map(contentKey));
 
   for (const inc of incoming) {
+    const key = contentKey(inc);
+    if (present.has(key)) { unchanged++; continue; }
+    present.add(key);
     const idx = result.findIndex((p) => p.id === inc.id || norm(p.label) === norm(inc.label));
     if (idx === -1) {
       result.push({ ...inc });
@@ -282,7 +308,7 @@ export function mergePresets<T extends Named>(
     result.push({ ...inc, id, label });
     renamed++;
   }
-  return { result, added, overwritten, renamed };
+  return { result, added, overwritten, renamed, unchanged };
 }
 
 // ── Raccourcis ──────────────────────────────────────────────────────────────

@@ -20,7 +20,7 @@ Un fichier peut avoir son **propre préréglage**, différent de celui de l'ongl
 | Point                        | Comportement                                                                                                                                                                                                                                      |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Indication sur la ligne      | Pastille accentuée avec icône pour un préréglage propre au fichier ; nom du préréglage global en discret sinon ; ⚠ si le préréglage choisi n'existe plus (les réglages globaux s'appliquent)                                                      |
-| Réglages surchargés          | CRF, preset NVENC, mode vidéo, règles et débit audio, AQ, multipass, conteneur, piste de sous-titres par défaut, règles d'audio par défaut (conteneur, piste de sous-titres et règles d'audio par défaut seulement si le préréglage les embarque) |
+| Réglages surchargés          | CRF, preset NVENC, mode vidéo, règles et débit audio, AQ, multipass, conteneur, piste de sous-titres par défaut, règles d'audio par défaut, règles de pistes par type de contenu (conteneur, pistes par défaut et règles de pistes seulement si le préréglage les embarque) |
 | Non surchargés               | Langues conservées (déjà propres à chaque fichier), règles de sous-titres par codec, options de nommage, Dolby Vision                                                                                                                             |
 | Nom de sortie                | Tags `codec`, `bitdepth` et `audioCodec` calculés avec le mode vidéo et les règles audio du préréglage du fichier                                                                                                                                 |
 | Estimations et aperçu        | Taille / durée du lot, aperçu de la commande FFmpeg et modales d'infos / de renommage utilisent les réglages effectifs du fichier                                                                                                                 |
@@ -55,6 +55,16 @@ Deux profils supplémentaires : **Film d'animation** et **Série d'animation**. 
 - **Film ou série** : marqueur d'épisode (`S01E03`, `E12`, `1x03`) → série, sinon film. Pour un fichier d'animation sans marqueur, repli sur la durée (15 à 50 min) et l'absence d'année dans le nom → série (jamais si le type a été corrigé à la main).
 - **Animation** : score d'indices (`scoreAnimation`, seuil 3) — dossier parent contenant « animation », « animé(e)s », « dessins animés » ou « cartoons » (+4) ; tag `genre` / `keywords` du conteneur mentionnant l'animation (+4, +2 pour `description`) ; mot-clé `animation` / `animated` / `animée` / `cartoon` / `dessin animé` dans le nom (+3) ; titre ou dossier présent dans la liste de titres connus `animationTitles.ts` (+3 ; une entrée « Soul (2020) » exige l'année) ; studio connu dans le nom (+2, insuffisant seul).
 - **Correction** : clic droit → Type de contenu → **Animation (hors animé)** → Détection automatique / Animation / Prise de vue réelle (champ `animation_override`, persisté avec la session). L'infobulle du badge de type détaille le score et le profil retenu.
+
+## Pistes selon le type de contenu
+
+L'éditeur de préréglage règle les pistes gardées et les pistes par défaut avec des **exceptions par type de contenu** (film, série, animé), complétées au besoin par d'autres critères (« Plus de critères » : résolution, codecs, et pour l'audio par défaut des critères sur les pistes présentes). Le vocabulaire est celui de l'attribution automatique des préréglages. Pour chaque fichier, la **première exception activée qui correspond** s'applique ; sinon, la ligne « Tous les autres ».
+
+- **Langues conservées** (onglet Pistes) : un seul tableau pour l'audio et les sous-titres. Une exception peut ne toucher qu'à l'audio ou qu'aux sous-titres. Exemples proposés : animés en VO japonaise sous-titrée en français, séries en VO + VF sous-titrées.
+- **Pistes par défaut** (ex-« Audio par défaut ») : un tableau pour la piste audio par défaut, un autre pour la piste de sous-titres par défaut (inchangée, aucune, ou une langue).
+- **Priorité** : sélection choisie à la main pour le fichier > exception > valeur commune. Rien n'est recopié dans le fichier : modifier une règle s'applique tout de suite aux fichiers chargés, et effacer un choix manuel rend le fichier aux règles.
+- **Préréglages** : quand un préréglage embarque ses langues, il enregistre aussi ces exceptions, qui s'appliquent aux fichiers qui l'utilisent. Sinon, ce sont les règles globales.
+- Les exceptions sont **désactivées par défaut** (interrupteur « Exceptions selon le type de contenu ») : une configuration existante se comporte comme avant.
 
 ## Alertes sur les sources déjà en HEVC / AV1
 

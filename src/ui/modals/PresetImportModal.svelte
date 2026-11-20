@@ -19,9 +19,11 @@
     dim
     onclose={() => presetImportConfirm.answer(false)}
   >
-    <p class="name">{m.name}</p>
-    <p class="summary">{m.summary}</p>
-    {#if m.sourceLine}<p class="src">{m.sourceLine}</p>{/if}
+    <div class="preset">
+      <p class="name">{m.name}</p>
+      <p class="summary">{m.summary}</p>
+      {#if m.sourceLine}<p class="src">{m.sourceLine}</p>{/if}
+    </div>
 
     {#if m.noConflictText}
       <p class="ok" role="status">{m.noConflictText}</p>
@@ -38,10 +40,8 @@
                 disabled={c.disabled}
                 onchange={() => presetImportConfirm.select(c.id)}
               />
-              <span class="body">
-                <span class="label">{c.label}</span>
-                <span class="result">{c.result}</span>
-              </span>
+              <span class="row-label">{c.label}</span>
+              <span class="result" title={c.result}>{c.result}</span>
             </label>
           </li>
         {/each}
@@ -83,24 +83,23 @@
 
 <style>
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* En-tête : le préréglage du fichier, filet dessous (bord à bord). */
+  .preset { margin: 0 calc(-1 * var(--sp-5)); padding: 0 var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
   .name { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
   .summary { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .src { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ok { margin: var(--sp-5) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .src { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .ok { margin: var(--sp-4) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   /* Alerte : texte de couleur d'alerte, sans cadre ni fond teinté. */
-  .warn { display: flex; gap: var(--sp-3); align-items: flex-start; margin: var(--sp-5) 0 var(--sp-4); font-size: var(--fs-xs); line-height: 1.4; color: var(--color-warning); }
-  /* Choix : lignes bord à bord séparées par des filets ; le bouton radio porte la sélection, la ligne retenue se détache
-     par la couche de sélection des listes. */
-  .choices { list-style: none; padding: 0; margin: 0 calc(-1 * var(--sp-5)); display: flex; flex-direction: column; border-block: 1px solid var(--color-border); }
-  .choices li + li { border-top: 1px solid var(--row-line); }
-  .row { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); }
-  .row:hover { background: var(--hover-veil); }
-  .row--on { background: var(--row-selected); }
-  .row--na .label, .row--na .result { color: var(--color-subtext2); }
-  .row input { margin-top: 3px; accent-color: var(--color-accent); flex-shrink: 0; }
-  .body { display: flex; flex-direction: column; min-width: 0; }
-  .label { font-size: var(--fs-sm); color: var(--color-text); }
-  .result { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  .warn { display: flex; gap: var(--sp-3); align-items: flex-start; margin: var(--sp-4) 0 var(--sp-3); font-size: var(--fs-xs); line-height: 1.4; color: var(--color-warning); }
+  /* Choix : une ligne chacun (radio, libellé, conséquence à droite) ; la ligne retenue prend la couche de sélection. */
+  .choices { list-style: none; padding: 0; margin: 0 calc(-1 * var(--sp-5)); display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: var(--sp-1) var(--sp-5); }
+  .row:hover:not(.row--na) { background: var(--row-hover); }
+  .row--on, .row--on:hover { background: var(--row-selected); }
+  .row input { flex-shrink: 0; }
+  .row-label { flex: none; font-size: var(--fs-sm); color: var(--color-text); }
+  .result { flex: 1; min-width: 0; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row--na .row-label, .row--na .result { color: var(--color-subtext2); }
   .diff-head { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
   .table-wrap { max-height: 170px; overflow: auto; margin: 0 calc(-1 * var(--sp-5)); border-block: 1px solid var(--color-border); }
   .diff { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }

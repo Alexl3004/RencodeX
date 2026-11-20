@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, Tabs } from "#components/base";
+  import { Button, Switch, Tabs } from "#components/base";
   import { ChevronRight } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
@@ -34,6 +34,7 @@
   } from "#lib/stores/app/dashboardModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import { formatSize, formatTime, formatVariation, frNum } from "#lib/utils";
+  import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
 
   const PREFIX = "stats-dash";
 
@@ -103,7 +104,9 @@
   const belowThreshold = $derived(vmafs.filter((x) => x < VMAF_THRESHOLD).length);
   const heaviest = $derived(cur.filter(isEncoded).reduce<(typeof cur)[number] | null>((a, r) => (!a || r.original_mb > a.original_mb ? r : a), null));
   const bestGain = $derived(cur.filter(isEncoded).reduce<(typeof cur)[number] | null>((a, r) => (!a || r.ratio_pct > a.ratio_pct ? r : a), null));
-  const sessions = $derived(v.encodeSessions);
+  /** Sessions sans gain (copies, remux) : grisées, ou masquées selon la préférence partagée avec l'historique. */
+  const noGainCount = $derived(v.encodeSessions.filter((x) => x.saved_mb <= 0).length);
+  const sessions = $derived(noGainSessions.hidden ? v.encodeSessions.filter((x) => x.saved_mb > 0) : v.encodeSessions);
   const sessionsMaxSaved = $derived(Math.max(1, ...sessions.map((x) => x.saved_mb)));
   /** Colonne VMAF seulement si au moins une session affichée est notée. */
   const sessionsVmaf = $derived(sessions.some((x) => x.quality_metric === "vmaf" && x.quality_score !== undefined));
@@ -223,16 +226,26 @@
             {#if heaviest || bestGain}
               <div class="records">
                 {#if heaviest}<div class="rec"><span class="rec-l">Record · plus lourd</span><span class="rec-v">{formatSize(heaviest.original_mb)}</span><span class="rec-s">→ {formatSize(heaviest.encoded_mb)}</span></div>{/if}
-                {#if bestGain}<div class="rec"><span class="rec-l">Record · meilleur gain</span><span class="rec-v">−{frNum(bestGain.ratio_pct, 1)} %</span><span class="rec-s" title={bestGain.name}>{bestGain.name}</span></div>{/if}
+                {#if bestGain}<div class="rec"><span class="rec-l">Record · meilleure compression</span><span class="rec-v">−{frNum(bestGain.ratio_pct, 1)} %</span><span class="rec-s" title={bestGain.name}>{bestGain.name}</span></div>{/if}
               </div>
             {/if}
           </div>
         </StatPanel>
-        <StatPanel fill title="Dernières sessions" sub="les plus récentes · sans gain : grisées">
+        <StatPanel fill title="Dernières sessions">
+          {#snippet actions()}
+            {#if noGainCount > 0}
+              <label class="ses-hide" title="Copies et remux : la taille ne change pas">
+                <span>Masquer les sessions sans gain ({noGainCount})</span>
+                <Switch checked={noGainSessions.hidden} onchange={(on) => noGainSessions.setHidden(on)} label="Masquer les sessions sans gain" />
+              </label>
+            {:else}
+              <span class="ses-sub">les plus récentes</span>
+            {/if}
+          {/snippet}
           {#if sessions.length}
             <div class="dt-wrap fill-scroll">
               <table class="dt">
-                <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="ses-bar">Économisé</th><th class="dt-r">Gain</th><th class="dt-r">Durée</th>{#if sessionsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Codec</th></tr></thead>
+                <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="ses-bar">Économisé</th><th class="dt-r">Variation</th><th class="dt-r">Durée</th>{#if sessionsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Codec</th></tr></thead>
                 <tbody>
                   {#each sessions as x, i (x.date + i)}
                     <tr class:ses-idle={x.saved_mb <= 0}>
@@ -252,7 +265,7 @@
               <Button variant="ghost" size="sm" onclick={() => windows.open({ id: "stats-history" })}>Historique complet <ChevronRight class="ico-sm" aria-hidden="true" /></Button>
             </div>
           {:else}
-            <p class="none">Aucune session sur cette période.</p>
+            <p class="none">{noGainCount > 0 ? "Aucune session avec gain sur cette période." : "Aucune session sur cette période."}</p>
           {/if}
         </StatPanel>
       </div>
@@ -446,6 +459,8 @@
   .rec-s { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Dernières sessions : économisé en barre, sessions sans gain (copies) en retrait. */
+  .ses-hide { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
+  .ses-sub { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .ses-bar { width: 32%; min-width: calc(var(--ctl-h-md) * 4); }
   .ses-idle td { color: var(--color-subtext2); }
   .ses-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }

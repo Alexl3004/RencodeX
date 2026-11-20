@@ -43,6 +43,7 @@
   } from "#lib/inspector/configModel";
   import ConfigMultiHeader from "./ConfigMultiHeader.svelte";
   import ConfigLangsBlock from "./ConfigLangsBlock.svelte";
+  import { trackOriginSummary, type TrackKind } from "#lib/stores/encoding/autoTracks";
   import ColsGrid from "./ColsGrid.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import PathField from "./PathField.svelte";
@@ -339,7 +340,18 @@
     selSubs: encoder.fileSelSubs,
     audioOverrides: encoder.audioOverrides,
     subOverrides: encoder.subOverrides,
+    ruleLangs: (f, kind) => {
+      const r = encoder.ruleSelFor(f);
+      return kind === "audio" ? r.audio : r.subs;
+    },
   });
+  /** Origine des sélections (affichée seulement quand des règles de pistes s'appliquent à l'un des fichiers). */
+  const originOf = (kind: TrackKind) =>
+    analysedFiles.some((f) => encoder.trackRulesFor(f.preset_id).enabled)
+      ? trackOriginSummary(analysedFiles.map((f) => ({ origin: encoder.trackSelFor(f, kind).origin, ruleIndex: encoder.ruleSelFor(f).ruleIndex })))
+      : "";
+  const audioOrigin = $derived(originOf("audio"));
+  const subsOrigin = $derived(originOf("subs"));
   const audioCur = $derived(aggregateAudioLangs(analysedFiles, langsCtx));
   const subsCur = $derived(aggregateSubLangs(analysedFiles, langsCtx));
   const availAudio = $derived(availableAudioLangs(analysedFiles, langsCtx));
@@ -548,6 +560,8 @@
     </ConfigSection>
 
     <ConfigLangsBlock
+      {audioOrigin}
+      {subsOrigin}
       mode={langsForced ? "force" : "keep"}
       onModeChange={setLangsMode}
       audio={audioCur}

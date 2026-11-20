@@ -254,8 +254,8 @@ function createEncodingStore() {
       // Tri du fichier encodé en bibliothèque : réglage global (hors préréglages), désactivé par défaut.
       libraryConfig: $state.snapshot(prefs.librarySort),
       selections: {
-        audioLangs:     [...(filesStore.fileSelAudio.get(f.path) ?? filesStore.selAudio)],
-        subLangs:       [...(filesStore.fileSelSubs.get(f.path)  ?? filesStore.selSubs)],
+        audioLangs:     [...(filesStore.audioSelFor(f))],
+        subLangs:       [...(filesStore.subSelFor(f))],
         audioOverrides: filesStore.audioOverrides[f.path] ?? {},
         subOverrides:   filesStore.subOverrides[f.path]   ?? {},
         regionOverrides: filesStore.regionOverrides[f.path],
@@ -675,10 +675,10 @@ function createEncodingStore() {
 
   async function startSubtitleExtraction(outputDir: string) {
     const files      = filesStore.files;
-    const selSubs    = filesStore.selSubs;
     const readyFiles = files.filter((f) => f.status === "ready");
 
-    if (readyFiles.length === 0 || selSubs.size === 0 || extractingSubs) return;
+    // Sélection effective par fichier (choix manuel > règle de pistes > globale) : rien à faire si elle est vide partout.
+    if (readyFiles.length === 0 || readyFiles.every((f) => filesStore.subSelFor(f).size === 0) || extractingSubs) return;
 
     const targetFiles =
       filesStore.selectedForExtraction.size > 0
@@ -754,7 +754,7 @@ function createEncodingStore() {
 
           const baseName = subtitleBaseName(file, prefs.subExtractNaming);
 
-          const activeSubs = filesStore.fileSelSubs.get(file.path) ?? selSubs;
+          const activeSubs = filesStore.subSelFor(file);
           const extracted: string[] = [];
 
           let trackCancelled = false;
@@ -812,7 +812,7 @@ function createEncodingStore() {
         }
       }
 
-      await stats.recordExtraction(filesStore.files, selSubs);
+      await stats.recordExtraction(filesStore.files, filesStore.selSubs);
     } catch (e) {
       log(`Erreur globale lors de l'extraction : ${e}`, "error");
     } finally {

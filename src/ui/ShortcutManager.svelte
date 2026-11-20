@@ -21,6 +21,9 @@
   import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { queueViews } from "#lib/stores/app/queueViews.svelte";
+  import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
   import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -211,6 +214,30 @@
     "open-auto-assign": () => openWindowFor("open-auto-assign"),
     "open-audio-rules": () => openWindowFor("open-audio-rules"),
     "open-verify":    () => openWindowFor("open-verify"),
+    // Vues de la barre de gauche (Ctrl+1…4) : mêmes fenêtres que les entrées de la barre ; Ctrl+1 revient à la file.
+    "goto-queue": () => {
+      if (!windows.anyOpen) return false;
+      if (windows.current) void windows.requestClose(windows.current.id);
+      if (windows.logsOpen) void windows.requestClose("logs");
+    },
+    "goto-presets":  () => openWindowFor("open-encoding"),
+    "goto-renaming": () => openWindowFor("open-renaming"),
+    "goto-stats":    () => openWindowFor("open-stats"),
+    // File d'attente
+    "toggle-views": () => { queueViews.toggle(); },
+    "queue-toggle-layout": () => { queueLayout.set(queueLayout.value === "grid" ? "list" : "grid"); },
+    "queue-clear-done": () => {
+      // Comme « Retirer les terminés » de la synthèse : jamais pendant un encodage ; annulable (Ctrl+Z).
+      if (encoder.encoding) return false;
+      if (encoder.clearDone() === 0) notice.show("Aucun fichier terminé à retirer");
+    },
+    "queue-move-up":       () => fileAction("queue-move-up"),
+    "queue-move-down":     () => fileAction("queue-move-down"),
+    "queue-next-issue":    () => fileAction("queue-next-issue"),
+    "queue-prev-issue":    () => fileAction("queue-prev-issue"),
+    "queue-goto-encoding": () => fileAction("queue-goto-encoding"),
+    "queue-collapse-all":  () => fileAction("queue-collapse-all"),
+    "queue-expand-all":    () => fileAction("queue-expand-all"),
     "create-preset":  () => {
       // Comme l'entrée de menu : jamais pendant un encodage ; ferme l'éventuel autre outil (garde consultée).
       if (encoder.encoding) return false;

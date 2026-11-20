@@ -12,6 +12,8 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
   let accessInput = $state("");
   /** Dernier résultat par test : true = ✓, false = ✗, absent = pas encore testé. */
   let results     = $state<Record<string, boolean>>({});
+  /** Message du dernier résultat par test (celui du Journal, sans le préfixe), affiché sur la ligne du test. */
+  let messages    = $state<Record<string, string>>({});
 
   const busy = $derived(!!busyKey || testingAll);
 
@@ -21,11 +23,13 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
     try {
       const r = await fn();
       results = { ...results, [key]: r.ok };
+      messages = { ...messages, [key]: r.message };
       log.add(`[Test ${label}] ${r.message}`, r.ok ? "success" : "error");
       if (!r.ok) log.open = true;
       return r.ok;
     } catch (e) {
       results = { ...results, [key]: false };
+      messages = { ...messages, [key]: `Erreur inattendue : ${e}` };
       log.add(`[Test ${label}] Erreur inattendue : ${e}`, "error");
       log.open = true;
       return false;
@@ -63,6 +67,7 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
     if (busyKey || testingAll) return;
     testingAll = true;
     results = {};
+    messages = {};
     try {
       if (!(await token())) return;
       const cmdOk = await cmdChannel();
@@ -83,6 +88,7 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
     get busyKey()     { return busyKey; },
     get testingAll()  { return testingAll; },
     get results()     { return results; },
+    get messages()    { return messages; },
     get accessInput() { return accessInput; },
     set accessInput(v: string) { accessInput = v; },
     token, cmdChannel, logChannel, panel, access, all,

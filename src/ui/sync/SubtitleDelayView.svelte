@@ -183,7 +183,7 @@
       if (!r.ok) { notice.show(`Création impossible : ${r.error}`, { ms: 8000 }); return; }
       if (ext) filesStore.removeExternalSub(file.path, ext.path);
       filesStore.addExternalSub(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: /\.ass$/i.test(r.path) ? "ass" : "subrip", offset_ms: 0 });
-      const current = filesStore.fileSelSubs.get(file.path) ?? filesStore.selSubs;
+      const current = filesStore.subSelFor(file);
       if (!current.has(form.lang)) filesStore.setFileLangSel(file.path, null, new Set([...current, form.lang]));
       finished = true;
       dropAudioSession(key);

@@ -13,7 +13,10 @@
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { SkipForward } from "@lucide/svelte";
+  import { EyeOff, ImageOff, SkipForward } from "@lucide/svelte";
+  import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
+  import { posters } from "#lib/stores/app/posters.svelte";
+  import { workTmdbRef } from "#lib/fileTable/posterModel";
   import { Button, Segmented, Switch } from "#components/base";
   import BatchTimeline from "./BatchTimeline.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -51,7 +54,8 @@
   let frameSec = $state(0);
   $effect(() => {
     const f = cur;
-    if (!f) { frame = null; return; }
+    // Aperçu masqué (anti-spoil) : aucune image demandée.
+    if (!f || spoilerGuard.renderHidden) { frame = null; return; }
     let alive = true;
     let busy = false;
     const grab = async () => {
@@ -68,6 +72,13 @@
     const id = setInterval(() => void grab(), 10_000);
     return () => { alive = false; clearInterval(id); };
   });
+  // ── Anti-spoil : aperçu masqué → affiche TMDB de l'œuvre si détectée, sinon pas de colonne image ──
+  const coverRef = $derived(cur ? workTmdbRef([cur]) : null);
+  const coverState = $derived(posters.get(coverRef));
+  let coverFailed = $state<string | null>(null);
+  const coverUrl = $derived(coverState?.status === "ok" && coverState.url !== coverFailed ? coverState.url : null);
+  $effect(() => { if (coverRef && spoilerGuard.renderHidden) posters.request(coverRef); });
+  const showFrame = $derived(!spoilerGuard.renderHidden || !!coverUrl);
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
   // ── Bilan (lot terminé) : mêmes calculs que la fenêtre « Synthèse du lot » ──
@@ -141,11 +152,17 @@
         {/if}
       </div>
     {:else if cur && runBlock}
-      <div class="rd-hero">
-        <div class="rd-frame">
-          {#if frame}<img src={frame} alt="Image de la source à {mmss(frameSec)}" draggable="false" />{/if}
-          {#if frame}<span class="rd-chip">{mmss(frameSec)} / {mmss(cur.duration_secs)}</span>{/if}
-        </div>
+      <div class="rd-hero" class:rd-hero--noframe={!showFrame}>
+        {#if showFrame}
+          <div class="rd-frame">
+            {#if spoilerGuard.renderHidden && coverUrl}
+              <img class="rd-cover" src={coverUrl} alt="Affiche de l'œuvre" draggable="false" onerror={() => (coverFailed = coverUrl)} />
+            {:else if frame}
+              <img class:rd-veiled={spoilerGuard.blur} src={frame} alt="Image de la source à {mmss(frameSec)}{spoilerGuard.blur ? ' (floutée)' : ''}" draggable="false" />
+              <span class="rd-chip">{mmss(frameSec)} / {mmss(cur.duration_secs)}</span>
+            {/if}
+          </div>
+        {/if}
         <div class="rd-info">
           <div class="rd-top">
             <div class="rd-names">
@@ -168,6 +185,17 @@
             <Button size="sm" variant="secondary" disabled={encoder.paused || (p?.file_total ?? 0) < 2} onclick={() => encoder.skipEncoding()}
               title={encoder.paused ? "Reprenez l'encodage pour passer au fichier suivant" : "Ignorer ce fichier et passer au suivant"}>
               <SkipForward class="ico-sm" aria-hidden="true" />Ignorer ce fichier
+            </Button>
+            <span class="rd-gap"></span>
+            <Button size="sm" variant="ghost" class="rd-tool" aria-pressed={spoilerGuard.blur} disabled={spoilerGuard.renderHidden}
+              title={spoilerGuard.blur ? "Ne plus flouter l'aperçu" : "Flouter l'aperçu (anti-spoil)"}
+              aria-label="Flouter l'aperçu" onclick={() => spoilerGuard.toggleBlur()}>
+              <EyeOff class="ico" aria-hidden="true" />
+            </Button>
+            <Button size="sm" variant="ghost" class="rd-tool" aria-pressed={spoilerGuard.renderHidden}
+              title={spoilerGuard.renderHidden ? "Afficher l'aperçu" : "Masquer l'aperçu (affiche de l'œuvre si détectée)"}
+              aria-label="Masquer l'aperçu" onclick={() => spoilerGuard.toggleRenderHidden()}>
+              <ImageOff class="ico" aria-hidden="true" />
             </Button>
           </div>
         </div>
@@ -226,6 +254,11 @@
   .rd-hero { display: grid; grid-template-columns: minmax(240px, 400px) minmax(0, 1fr); gap: var(--sp-7); padding: var(--sp-6) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .rd-frame { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-card); overflow: hidden; background: var(--color-track); }
   .rd-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* Anti-spoil : image floutée (agrandie pour cacher le bord flou) ; affiche centrée, entière, sur la piste. */
+  .rd-frame img.rd-veiled { filter: blur(var(--spoiler-blur)); transform: scale(var(--spoiler-scale)); }
+  .rd-frame img.rd-cover { object-fit: contain; }
+  .rd-hero--noframe { grid-template-columns: minmax(0, 1fr); }
+  .rd-actions :global(.rd-tool) { padding: var(--sp-2); min-width: 0; }
   .rd-chip { position: absolute; left: var(--sp-4); bottom: var(--sp-4); padding: var(--sp-1) var(--sp-3); border-radius: var(--r-ctl); background: var(--player-chip); color: var(--player-fg); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
   .rd-info { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
   .rd-top { display: flex; align-items: flex-start; gap: var(--sp-6); }

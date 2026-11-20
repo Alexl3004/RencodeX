@@ -1,4 +1,5 @@
-<!-- ExtractionResult — bilan d'un lot d'extraction. -->
+<!-- ExtractionResult — bilan d'un lot d'extraction : une ligne d'état (icône colorée, résumé, durée) puis les actions,
+     posées à plat en tête du panneau, au-dessus de la liste des pistes. -->
 <script lang="ts">
   import { Button } from "#components/base";
   import { Check, CircleCheck, TriangleAlert, FolderOpen, Copy, RotateCcw } from "@lucide/svelte";
@@ -36,15 +37,15 @@
     </div>
     <div class="actions">
       {#if okPaths.length > 0}
-        <Button onclick={() => extraction.reveal(okPaths[0])}>
+        <Button size="sm" onclick={() => extraction.reveal(okPaths[0])}>
           <FolderOpen class="ico" /> Ouvrir le dossier
         </Button>
-        <Button onclick={copyPaths}>
+        <Button size="sm" onclick={copyPaths}>
           {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier les chemins{/if}
         </Button>
       {/if}
       {#if s.errors > 0}
-        <Button variant="warn" onclick={() => extraction.retryFailed()}>
+        <Button size="sm" variant="warn" onclick={() => extraction.retryFailed()}>
           <RotateCcw class="ico" /> Réessayer les échecs
         </Button>
       {/if}
@@ -53,11 +54,11 @@
 {/if}
 
 <style>
-  /* Résultat : un groupe neutre (couche 2) ; seule l'icône porte la couleur de l'état. */
-  .result { border: 1px solid var(--color-border); background: var(--color-layer-2); border-radius: var(--r-card); padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-4); }
-  .head { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-sm); color: var(--color-text); }
+  /* À plat (pas de carte) : seule l'icône porte la couleur de l'état ; filet en bas comme la ligne « Sortie ». */
+  .result { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .head { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-text); }
   .head strong { font-weight: 600; }
-  .head :global(svg) { color: var(--color-success); }
+  .head :global(svg) { flex: none; color: var(--color-success); }
   .result--warn .head :global(svg) { color: var(--color-warning); }
   .time { margin-left: auto; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }

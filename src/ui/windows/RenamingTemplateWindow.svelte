@@ -6,6 +6,6 @@
 </script>
 
 <WindowBody dense>
-  {#snippet header()}<NamingPreviewBar />{/snippet}
+  {#snippet header()}<NamingPreviewBar fileOnly />{/snippet}
   <TemplateEditor />
 </WindowBody>

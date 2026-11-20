@@ -10,6 +10,7 @@
   import { statsView as v } from "#lib/stores/app/statsView.svelte";
   import { deleteCopy, pruneSelection, selectionState, toggleAll, toggleRow } from "#lib/stores/app/historyDelete";
   import { formatDateTimeFr, formatSize, formatTime, formatVariation, frNum, frPct } from "#lib/utils";
+  import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import SortButton from "./parts/SortButton.svelte";
   import StatsPage from "./parts/StatsPage.svelte";
@@ -62,13 +63,9 @@
   }
   const ariaSort = (col: SortCol) => (sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : undefined);
 
-  // Sessions sans gain (copies / remux, taille inchangée) : masquables, préférence retenue d'une session à l'autre.
-  const HIDE_KEY = "rencodex.stats.hideNoGain";
-  let hideNoGain = $state((() => { try { return localStorage.getItem(HIDE_KEY) === "1"; } catch { return false; } })());
-  function setHideNoGain(on: boolean) {
-    hideNoGain = on;
-    try { localStorage.setItem(HIDE_KEY, on ? "1" : "0"); } catch { /* stockage indisponible : réglage gardé en mémoire */ }
-  }
+  // Sessions sans gain (copies / remux, taille inchangée) : masquables, préférence partagée avec le tableau de bord.
+  const hideNoGain = $derived(noGainSessions.hidden);
+  const setHideNoGain = (on: boolean) => noGainSessions.setHidden(on);
   let noGainCount = $derived(encodeSessions.filter((s) => s.saved_mb <= 0).length);
 
   let sortedSessions = $derived(

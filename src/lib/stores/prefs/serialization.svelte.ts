@@ -42,6 +42,8 @@ import {
   sanitizeTrackTitleMode,
 } from "../encoding/outputMetadata";
 import { defaultAutoRules, migrateLegacyProfiles, sanitizeAutoFallback, sanitizeAutoRules, serializeAutoRules } from "../encoding/autoPreset";
+import { defaultTrackRules, readTrackRules, trackRulesElement } from "../encoding/autoTracks";
+import { defaultDefaultSubRules, defaultSubRulesElement, readDefaultSubRules } from "../encoding/autoDefaultSub";
 import { sanitizeContentProfiles } from "../encoding/contentProfiles";
 import type { PrefsState } from "./prefsState.svelte";
 
@@ -205,7 +207,13 @@ export function snapshotPrefs(s: PrefsState) {
     native_notify_file:      s.nativeNotifyFile,
     native_notify_batch:     s.nativeNotifyBatch,
     auto_preset_enabled:     s.autoPresetEnabled,
-    auto_preset_rules:       serializeAutoRules(s.autoPresetRules, s.autoFallbackPresetId),
+    // Les règles de pistes voyagent dans la même liste (élément marqué `tracks`, ignoré par les règles de
+    // préréglage) : les réglages Rust ne connaissent que ce champ JSON libre.
+    auto_preset_rules:       [
+      ...serializeAutoRules(s.autoPresetRules, s.autoFallbackPresetId),
+      trackRulesElement({ enabled: s.autoTracksEnabled, rules: s.autoTrackRules }),
+      defaultSubRulesElement(s.defaultSubRules),
+    ],
     // Anciens profils par type : migrés dans `auto_preset_rules` au chargement. Écrits vides (et
     // désactivés explicitement : le défaut côté Rust est « activé ») pour que la migration ne rejoue pas.
     content_profiles_enabled: false,
@@ -401,5 +409,11 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.autoPresetRules = merged.rules;
     s.autoPresetEnabled = merged.enabled;
     s.autoFallbackPresetId = sanitizeAutoFallback(p.auto_preset_rules);
+    // Absent (préférences d'avant la fonctionnalité) : règles d'exemple, interrupteur coupé.
+    const tracks = readTrackRules(p.auto_preset_rules);
+    s.autoTracksEnabled = tracks?.enabled ?? false;
+    s.autoTrackRules = tracks?.rules ?? defaultTrackRules();
+    // Sous-titres par défaut selon le type : absent → exemple, interrupteur coupé.
+    s.defaultSubRules = readDefaultSubRules(p.auto_preset_rules) ?? defaultDefaultSubRules();
   }
 }

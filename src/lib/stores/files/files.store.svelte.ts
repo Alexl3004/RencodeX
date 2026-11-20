@@ -27,6 +27,7 @@ export interface SimilarOptions {
   chapterMode?: ChapterCopyMode;
 }
 import { detectProfileKey } from "../encoding/contentProfiles";
+import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOrigin, type TrackRuleSelection } from "../encoding/autoTracks";
 import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
@@ -101,6 +102,24 @@ function createFilesStore() {
   let fileSelAudio = $state<Map<string, Set<string>>>(new Map());
   let fileSelSubs  = $state<Map<string, Set<string>>>(new Map());
 
+  // Sélection effective d'un fichier : choix manuel (`fileSel*`) > règle de pistes (type détecté…) > globale.
+  // Les règles sont celles du préréglage du fichier s'il en embarque, sinon les règles globales.
+  // Recalculée à chaque lecture : une règle modifiée s'applique tout de suite, et effacer le choix manuel
+  // (`clearFileLangSel`) rend le fichier aux règles.
+  function ruleSelFor(f: Pick<AppFile, "streams" | "preset_id"> & Parameters<typeof detectProfileKey>[0]): TrackRuleSelection {
+    const t = prefs.trackRulesFor(f.preset_id);
+    if (!t.enabled) return { ruleIndex: -1, audio: null, subs: null };
+    return trackRuleSelection(f.streams ?? [], detectProfileKey(f), t.rules, true);
+  }
+  function trackSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin } {
+    const rule = ruleSelFor(f);
+    return kind === "audio"
+      ? resolveTrackSelection(fileSelAudio.get(f.path), rule.audio, getSelAudio())
+      : resolveTrackSelection(fileSelSubs.get(f.path), rule.subs, getSelSubs());
+  }
+  const audioSelFor = (f: AppFile): Set<string> => trackSelFor(f, "audio").langs;
+  const subSelFor   = (f: AppFile): Set<string> => trackSelFor(f, "subs").langs;
+
   // Overrides de langues et codecs sur les streams
   let audioOverrides      = $state<Record<string, Record<string, string>>>({});
   let subOverrides        = $state<Record<string, Record<string, string>>>({});
@@ -142,8 +161,8 @@ function createFilesStore() {
     // Les pistes décochées à la main (panneau « Pistes ») ne figurent pas dans le nom.
     const kept = applyTrackInclusion(
       f.streams,
-      fileSelAudio.get(f.path) ?? getSelAudio(),
-      fileSelSubs.get(f.path)  ?? getSelSubs(),
+      audioSelFor(f),
+      subSelFor(f),
       audioOverrides[f.path],
       subOverrides[f.path],
       trackEdits[f.path],
@@ -548,14 +567,19 @@ function createFilesStore() {
       format_tags:   analysis.format_tags,
     });
     const autoPresetId = prefs.autoPresetFor(analysis.streams, contentKind);
-    // Pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`) et les langues cochées
-    // sont les globales (aucune sélection par fichier à ce stade).
+    // Pas de `hdrFormat` ici (le HDR vient de `cleanedWithHdr`). Aucune sélection par fichier à ce
+    // stade : langues de la règle de pistes si une correspond, sinon les globales.
+    // Règles de pistes du préréglage attribué (sinon globales).
+    const trackRules = prefs.trackRulesFor(autoPresetId);
+    const trackRule = trackRules.enabled
+      ? trackRuleSelection(analysis.streams, contentKind, trackRules.rules, true)
+      : null;
     const outName = computeFileOutputName(prefs, {
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
       presetId:        autoPresetId ?? undefined,
-      selAudio:        getSelAudio(),
-      selSubs:         getSelSubs(),
+      selAudio:        trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(),
+      selSubs:         trackRule?.subs  ? new Set(trackRule.subs)  : getSelSubs(),
       audioOverrides:  audioOverrides[path],
       subOverrides:    subOverrides[path],
       regionOverrides: regionOverrides[path],
@@ -1480,6 +1504,13 @@ function createFilesStore() {
     get selAudio()   { return getSelAudio(); },
     get selSubs()    { return getSelSubs(); },
     get fileSelAudio()   { return fileSelAudio; },
+    /** Sélection effective d'un fichier (choix manuel > règle de pistes > globale). */
+    audioSelFor,
+    subSelFor,
+    /** Sélection effective et son origine (« manual » | « rule » | « global »). */
+    trackSelFor,
+    /** Règle de pistes qui s'applique au fichier (interrupteur coupé ou aucune : `ruleIndex` = -1). */
+    ruleSelFor,
     get fileSelSubs()    { return fileSelSubs; },
     get audioOverrides() { return audioOverrides; },
     get subOverrides()   { return subOverrides; },
