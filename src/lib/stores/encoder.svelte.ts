@@ -180,7 +180,11 @@ function createEncoder() {
 
   // ─── Helpers nommage ──────────────────────────────────────────────────────
 
-  function getDisplayName(file: AppFile): string {
+  /**
+   * Nom affiché d'un fichier. `templateOverride` : modèle libre à essayer à la place de celui enregistré (aperçu de
+   * l'éditeur « Structure du nom ») ; il force le mode modèle, quel que soit le type de média détecté.
+   */
+  function getDisplayName(file: AppFile, templateOverride?: string): string {
     const fileSettings  = prefs.settingsFor(file.preset_id);   // préréglage propre au fichier, sinon global
     const fileVideoMode = fileSettings.videoMode;
     const codecTag = computeVideoCodecTag(file.streams, fileVideoMode, prefs.codecFormat, fileSettings.videoCodec);
@@ -203,9 +207,12 @@ function createEncoder() {
       episodeFormat:   prefs.episodeFormat,
       tmdb:            tmdbNamingOf(file.remote_kind, file.remote_state, prefs.titleSource),
       tmdbIdInName:    prefs.tmdbIdInName,
-    } satisfies NamingOptions, {
+    } satisfies NamingOptions, templateOverride === undefined ? {
       enabled:   prefs.useTemplate,
       templates: prefs.namingTemplates,
+    } : {
+      enabled:   true,
+      templates: { movie: templateOverride, series: templateOverride, anime: templateOverride },
     });
   }
 
