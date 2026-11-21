@@ -84,3 +84,7 @@ mod tests_utils_pure;
 // Lot 2 : lookup TMDB + cache (faux serveur HTTP local, base mémoire, aucun global).
 #[path = "tests_metadata_lookup.rs"]
 mod tests_metadata_lookup;
+
+// Boutons de miniature de la barre des tâches : description des boutons, action d'un clic, pictogrammes (pur).
+#[path = "tests_taskbar_buttons.rs"]
+mod tests_taskbar_buttons;

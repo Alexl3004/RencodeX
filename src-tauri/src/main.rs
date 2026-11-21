@@ -191,6 +191,8 @@ fn main() {
             commands::appearance::get_system_accent,
             commands::appearance::get_chrome_opaque,
             commands::appearance::show_snap_layouts,
+            // boutons de miniature (barre des tâches)
+            commands::taskbar::set_taskbar_controls,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,
@@ -335,6 +337,9 @@ fn main() {
         .setup(move |app| {
             // Le User-Agent OpenSubtitles doit porter la vraie version (tauri.conf.json).
             services::subtitles::opensubtitles::set_app_version(&app.package_info().version.to_string());
+
+            // Boutons Pause / Passer / Annuler sous l'aperçu de l'app dans la barre des tâches (masqués hors encodage).
+            services::taskbar::install(app.handle());
 
             // Filet de sécurité : la fenêtre est créée cachée et affichée par le
             // frontend. Si celui-ci ne charge jamais, on la montre quand même.
