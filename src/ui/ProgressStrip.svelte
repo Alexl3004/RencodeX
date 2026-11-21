@@ -73,9 +73,16 @@
     XCircle,
     Zap,
     ClipboardList,
+    FolderOutput,
   } from "@lucide/svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
+
+  // ── Destination du lot (repos) : à côté de « Lancer », pour savoir où iront les fichiers sans chercher ──
+  const outDir = $derived(encoder.outputDir || "");
+  const outName = $derived(outDir ? (outDir.split(/[\\/]/).filter(Boolean).pop() ?? outDir) : "à côté des sources");
+  const outTitle = $derived(`Sortie : ${outDir || "à côté de chaque source"}\nModifier dans Encodage › Sortie`);
 
   /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
   function signedGain(before: number, after: number): string {
@@ -351,7 +358,7 @@
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
-        title={canEncode ? withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding") : (blockReason ?? "Aucun fichier prêt à encoder")}
+        title={canEncode ? `${withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding")}\nSortie : ${outDir || "à côté de chaque source"}` : (blockReason ?? "Aucun fichier prêt à encoder")}
         onclick={() => encoder.startEncoding()}>
         <Play class="ico" fill="currentColor" stroke="none" />
         <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
@@ -472,6 +479,9 @@
             <span title={est.sizeTitle} class="item-est"><span class="lbl" aria-hidden="true">→</span> <b>{est.sizeLabel}</b></span>
           {/if}
         </span>
+        <Button variant="ghost" size="sm" class="sb-btn sb-btn--out" title={outTitle} onclick={() => void windows.open({ id: "settings-paths" })}>
+          <FolderOutput class="ico-sm" aria-hidden="true" /><span class="out-name">{outName}</span>
+        </Button>
         {#if est && !est.timeLabel}
           <span class="item dim opt-xwide" title={est.timeTitle}>durée connue après 3 encodages</span>
         {/if}
@@ -742,6 +752,9 @@
   .err-reason { max-width: 100%; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
+  /* Destination : nom du dossier seul (chemin complet en infobulle), tronqué si la barre manque de place. */
+  .sb :global(.sb-btn--out) { padding: 0 6px; min-width: 0; flex: 0 1 auto; }
+  .out-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
   .detail-pop {
     position: absolute; bottom: calc(100% + 4px); left: var(--sp-5); z-index: 30;
@@ -763,7 +776,7 @@
 
   /* Réduction progressive : on retire d'abord le moins important. */
   @container (max-width: 960px) { .opt-xwide { display: none; } }
-  @container (max-width: 760px) { .opt-wide { display: none; } }
+  @container (max-width: 760px) { .opt-wide, .sb :global(.sb-btn--out) { display: none; } }
   @container (max-width: 560px) {
     .filename, .spacer, .preset-val, .sb-figure { display: none; }
     .sb :global(.sb-btn--name) { display: none; }

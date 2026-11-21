@@ -11,10 +11,11 @@ describe("barre de menus réduite", () => {
     expect(quickMenuRows("file")).toEqual([]);
   });
 
-  it("place Règles audio, Vérification puis Dossier de sortie sous Encodage", () => {
+  it("place Règles audio, Vérification, Dossier de sortie puis Rangement sous Encodage", () => {
     const rows = quickMenuRows("encoding");
-    expect(subs("encoding")).toEqual(["encoding-audio", "encoding-verify", "output"]);
+    expect(subs("encoding")).toEqual(["encoding-audio", "encoding-verify", "output", "library"]);
     expect(rows[2].entry.windowId).toBe("settings-paths");
+    expect(rows[3].entry.windowId).toBe("settings-library");
   });
 
   it("garde les réglages rapides de Nommage et de Paramètres, dans l'ordre choisi", () => {

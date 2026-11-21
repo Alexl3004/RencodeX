@@ -4,8 +4,8 @@
 // Une fenêtre d'outil (WindowId) ne flotte plus au-dessus de l'Accueil : elle s'affiche EN PLACE, dans un espace qui
 // regroupe les sections d'un même menu, avec une navigation à gauche (SpaceView.svelte). Les espaces sont DÉRIVÉS de
 // `MENUS` (même ordre, mêmes libellés) : une seule source pour l'organisation des sections.
-//   Préréglages ← Encodage · Nommage ← Nommage · Statistiques ← Statistiques ·
-//   Paramètres ← Paramètres + « Dossiers et chemins » (porté par le menu Fichier) · Aide ← Aide (sans la visite guidée,
+//   Encodage ← Encodage (dont Sortie, Rangement, Déroulement du lot) · Nommage ← Nommage · Statistiques ← Statistiques ·
+//   Paramètres ← Paramètres · Aide ← Aide (sans la visite guidée,
 //   qui est une action).
 // Logs n'est dans aucun espace : c'est une console flottante, ancrée à son bouton.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -17,7 +17,7 @@ export type SpaceId = "presets" | "naming" | "stats" | "settings" | "help";
 export interface SpaceSection {
   windowId: WindowId;
   label: string;
-  /** Famille affichée en intertitre dans la navigation de l'espace (Paramètres seulement). */
+  /** Famille affichée en intertitre dans la navigation de l'espace (Encodage, Paramètres). */
   group?: string;
 }
 
@@ -32,17 +32,25 @@ type SectionGroup = { label: string; ids: readonly WindowId[] };
 /** Familles des Paramètres (navigation en intertitres). Une section absente d'ici reste à la fin, sans famille. */
 const SETTINGS_GROUPS: readonly SectionGroup[] = [
   { label: "Interface", ids: ["settings-appearance", "settings-shortcuts", "settings-notifications"] },
-  { label: "Encodage", ids: ["settings-ffmpeg", "settings-paths"] },
+  { label: "Outils", ids: ["settings-ffmpeg"] },
   { label: "Services en ligne", ids: ["settings-detection", "settings-opensubtitles", "settings-discord"] },
-  { label: "Médiathèque et données", ids: ["settings-library", "settings-backups"] },
+  { label: "Données", ids: ["settings-backups"] },
+];
+
+/** Familles de l'espace Encodage : préparer un encodage, puis son résultat, puis le lot. */
+const ENCODING_GROUPS: readonly SectionGroup[] = [
+  { label: "Réglages d'encodage", ids: ["encoding-presets", "encoding-auto-assign", "encoding-audio"] },
+  { label: "Résultat", ids: ["settings-paths", "settings-library", "encoding-verify"] },
+  { label: "Lot", ids: ["encoding-batch"] },
 ];
 
 /** Espace → menus d'où viennent ses sections (dans l'ordre), et familles éventuelles (qui imposent l'ordre). */
 const SOURCES: readonly { id: SpaceId; label: string; menus: readonly string[]; groups?: readonly SectionGroup[] }[] = [
-  { id: "presets", label: "Préréglages", menus: ["encoding"] },
+  // Identifiant historique « presets » (mémoire des sections, raccourci « goto-presets ») ; libellé = celui du menu.
+  { id: "presets", label: "Encodage", menus: ["encoding"], groups: ENCODING_GROUPS },
   { id: "naming", label: "Nommage", menus: ["renaming"] },
   { id: "stats", label: "Statistiques", menus: ["stats"] },
-  { id: "settings", label: "Paramètres", menus: ["settings", "file"], groups: SETTINGS_GROUPS },
+  { id: "settings", label: "Paramètres", menus: ["settings"], groups: SETTINGS_GROUPS },
   { id: "help", label: "Aide", menus: ["help"] },
 ];
 

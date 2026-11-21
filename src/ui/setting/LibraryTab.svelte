@@ -1,5 +1,5 @@
 <!--
-  LibraryTab — Paramètres › Bibliothèque : tri automatique du fichier ENCODÉ.
+  LibraryTab — Encodage › Rangement : tri automatique du fichier ENCODÉ.
   Même principe que la liste des préréglages : la liste des TYPES DE CONTENU (intégrés + personnalisés). Double-clic (ou Entrée,
   ou « Modifier » du menu contextuel) = configuration de ce type (LibraryTypeEditor : dossier de rangement, schéma, règles).
   Chaque type est indépendant des autres ; seuls quelques réglages communs (cas particuliers, contrôle) sont sous la liste.
@@ -115,7 +115,7 @@
   </div>
 {:else}
   <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
-  <SettingPage title="Bibliothèque" nav>
+  <SettingPage title="Rangement" nav>
     <SettingColumn>
     <SettingGroup title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">

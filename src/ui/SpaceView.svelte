@@ -35,7 +35,6 @@
   function open(id: WindowId) {
     if (id !== cur?.id) void windows.open({ id });
   }
-  const isSettings = $derived(space?.id === "settings");
 
   function back() {
     if (cur) void windows.requestClose(cur.id);
@@ -100,7 +99,7 @@
           <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
         </Button>
         <span class="sp-sep" aria-hidden="true"></span>
-        {#if isSettings && sectionGroup(id)}<span class="sp-crumb">{sectionGroup(id)}</span><span class="sp-crumb-sep" aria-hidden="true">›</span>{/if}
+        {#if sectionGroup(id)}<span class="sp-crumb">{sectionGroup(id)}</span><span class="sp-crumb-sep" aria-hidden="true">›</span>{/if}
         <h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>
       </header>
       <div class="sp-scroll">

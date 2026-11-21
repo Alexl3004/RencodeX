@@ -44,8 +44,8 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
   {
     id: "menu-encoding",
     target: "rail-presets",
-    title: "Préréglages : la qualité de vos vidéos",
-    text: "Créez et ajustez vos préréglages : vidéo, son, sous-titres, langues conservées, attribution automatique et vérification. Les réglages s'appliquent aux prochains traitements.",
+    title: "Encodage : tous les réglages d'un lot",
+    text: "Presets (vidéo, son, sous-titres, langues conservées), attribution automatique, règles audio, sortie, rangement, vérification et déroulement du lot : tout ce qui règle un encodage est ici.",
   },
   {
     id: "menu-renaming",

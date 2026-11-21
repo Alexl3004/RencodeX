@@ -30,7 +30,7 @@ const AP_SIZE  = `${AP} › Taille & densité`;
 const AP_STATE = `${AP} › Couleurs d'état`;
 const AP_ANIM  = `${AP} › Animations`;
 const N = "Notifications";
-const N_APP = "Notifications › Application";
+const BATCH = "Déroulement du lot";
 const N_WIN = "Notifications › Windows";
 const N_COD = "Notifications › Alertes codec";
 const D_BOT = "Bot Discord › Connexion";
@@ -71,9 +71,9 @@ const SETTINGS_RAW: SettingsEntry[] = [
 
   { window: "settings-notifications", sub: "windows", label: "Notification Windows : fin de lot", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau résumé lot terminé gain économisé annulation désactiver couper" },
   { window: "settings-notifications", sub: "windows", label: "Notification Windows : chaque fichier", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau fichier terminé échec ignoré annulé désactiver couper" },
-  { window: "settings-notifications", sub: "app", label: "Revue avant le lot", section: N_APP, anchor: "Revue avant le lot", keywords: "récapitulatif avant encodage lancement estimation contrôles tri sources démarrage lot fenêtre automatique" },
-  { window: "settings-notifications", sub: "app", label: "Synthèse de fin de lot : ouverture automatique", section: N_APP, anchor: "Synthèse à la fin d'un lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
-  { window: "settings-notifications", sub: "app", label: "Rapport de fin de fichier : ouvrir l'onglet Infos automatiquement", section: N_APP, anchor: "Rapport à la fin d'un fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
+  { window: "encoding-batch", label: "Revue avant le lot", section: BATCH, anchor: "Revue avant le lot", keywords: "récapitulatif avant encodage lancement estimation contrôles tri sources démarrage lot fenêtre automatique" },
+  { window: "encoding-batch", label: "Synthèse de fin de lot : ouverture automatique", section: BATCH, anchor: "Synthèse à la fin d'un lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
+  { window: "encoding-batch", label: "Rapport de fin de fichier : ouvrir l'onglet Infos automatiquement", section: BATCH, anchor: "Rapport à la fin d'un fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N_COD, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : quand alerter",   section: N_COD, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1 h264 h.264 réencodage" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N_COD, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
@@ -82,22 +82,22 @@ const SETTINGS_RAW: SettingsEntry[] = [
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },
 
-  // ── Chemins ────────────────────────────────────────────────────────────
-  { window: "settings-paths", label: "Chemins de sortie",          section: "Dossiers et chemins", keywords: "dossier destination presets dropzone historique" },
-  { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Dossiers et chemins", anchor: "Chemins de sortie", keywords: "téléchargements démarrage défaut" },
-  { window: "settings-paths", label: "Si la sortie existe déjà", section: "Dossiers et chemins", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
+  // ── Sortie (Encodage) ────────────────────────────────────────────────────────────
+  { window: "settings-paths", label: "Chemins de sortie",          section: "Sortie", keywords: "dossier destination presets dropzone historique chemins" },
+  { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Sortie", anchor: "Chemins de sortie", keywords: "dossiers et chemins téléchargements démarrage défaut" },
+  { window: "settings-paths", label: "Si la sortie existe déjà", section: "Sortie", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
 
-  // ── Bibliothèque ───────────────────────────────────────────────────────
-  { window: "settings-library", label: "Tri automatique en bibliothèque", section: "Bibliothèque", anchor: "Activation", keywords: "ranger classer trier fichiers encodés série saison film animé dossier plex jellyfin emby médiathèque activer" },
-  { window: "settings-library", label: "Racine de la bibliothèque", section: "Bibliothèque", anchor: "Activation", keywords: "dossier principal destination chemin racine disque" },
-  { window: "settings-library", label: "Organisation des dossiers (schéma)", section: "Bibliothèque", anchor: "Types de contenu", keywords: "schéma carte par catégorie sans saisons directement par titre arborescence structure dossiers films séries plex jellyfin" },
-  { window: "settings-library", label: "Règles par type de contenu", section: "Bibliothèque", anchor: "Types de contenu", keywords: "film série animé animation modèle dossier titre année saison jeton {title} {year} {season} racine propre" },
-  { window: "settings-library", label: "Si la saison est introuvable", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "épisode absolu sans saison omettre saison 1 ne pas trier one piece" },
-  { window: "settings-library", label: "Si le fichier existe déjà (bibliothèque)", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "doublon numéroter écraser ignorer existant" },
-  { window: "settings-library", label: "Trier seulement si la vérification est OK", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "vérification avertissement échec sécurité" },
-  { window: "settings-library", label: "Réutiliser un dossier de titre existant", section: "Bibliothèque", anchor: "Réutiliser un dossier", keywords: "fusionner variantes doublon dossier casse accents année dark série même dossier" },
-  { window: "settings-library", label: "Valider les déplacements avant le tri", section: "Bibliothèque", anchor: "Valider les déplacements", keywords: "aperçu tableau fichier destination confirmer cases décocher récapitulatif avant lot avant de déplacer désactiver" },
-  { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Bibliothèque", anchor: "Cas particuliers", keywords: "tmdb nom du fichier titre officiel année" },
+  // ── Rangement (Encodage) ───────────────────────────────────────────────────────
+  { window: "settings-library", label: "Tri automatique en bibliothèque", section: "Rangement", anchor: "Activation", keywords: "ranger classer trier fichiers encodés série saison film animé dossier plex jellyfin emby médiathèque activer" },
+  { window: "settings-library", label: "Racine de la bibliothèque", section: "Rangement", anchor: "Activation", keywords: "dossier principal destination chemin racine disque" },
+  { window: "settings-library", label: "Organisation des dossiers (schéma)", section: "Rangement", anchor: "Types de contenu", keywords: "schéma carte par catégorie sans saisons directement par titre arborescence structure dossiers films séries plex jellyfin" },
+  { window: "settings-library", label: "Règles par type de contenu", section: "Rangement", anchor: "Types de contenu", keywords: "film série animé animation modèle dossier titre année saison jeton {title} {year} {season} racine propre" },
+  { window: "settings-library", label: "Si la saison est introuvable", section: "Rangement", anchor: "Cas particuliers", keywords: "épisode absolu sans saison omettre saison 1 ne pas trier one piece" },
+  { window: "settings-library", label: "Si le fichier existe déjà (bibliothèque)", section: "Rangement", anchor: "Cas particuliers", keywords: "doublon numéroter écraser ignorer existant" },
+  { window: "settings-library", label: "Trier seulement si la vérification est OK", section: "Rangement", anchor: "Cas particuliers", keywords: "vérification avertissement échec sécurité" },
+  { window: "settings-library", label: "Réutiliser un dossier de titre existant", section: "Rangement", anchor: "Réutiliser un dossier", keywords: "fusionner variantes doublon dossier casse accents année dark série même dossier" },
+  { window: "settings-library", label: "Valider les déplacements avant le tri", section: "Rangement", anchor: "Valider les déplacements", keywords: "aperçu tableau fichier destination confirmer cases décocher récapitulatif avant lot avant de déplacer désactiver" },
+  { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Rangement", anchor: "Cas particuliers", keywords: "tmdb nom du fichier titre officiel année" },
 
   // ── Détection ──────────────────────────────────────────────────────────
   { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Activation", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },

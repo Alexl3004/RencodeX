@@ -74,6 +74,9 @@
       });
       if (paths.length === 0) {
         encoder.log(`Aucun fichier vidéo dans : ${folder}`, "warn");
+        // Retour à l'écran, là où on a agi (le journal seul passait inaperçu). Un dossier récent vidé peut être retiré.
+        const known = recentFolders.list.some((f) => f.path === folder);
+        notice.show(`Aucune vidéo dans ${folderName(folder)}`, known ? { action: { label: "Retirer des récents", run: () => recentFolders.forget(folder) } } : {});
         return;
       }
       recentFolders.remember(folder, paths.length);
@@ -81,7 +84,13 @@
     } catch (e) {
       recentFolders.forget(folder);
       encoder.log(`Erreur scan dossier : ${e}`, "error");
+      notice.show(`Impossible de lire ${folderName(folder)}`, { action: { label: "Voir le journal", run: () => void windows.open({ id: "logs" }) } });
     }
+  }
+
+  /** Nom du dossier (dernier segment) pour les messages courts. */
+  function folderName(folder: string): string {
+    return `« ${folder.split(/[\\/]/).filter(Boolean).pop() ?? folder} »`;
   }
 
   // État vide › Dossiers récents : `app:scan-folder` (detail = chemin) rescanne ce dossier.

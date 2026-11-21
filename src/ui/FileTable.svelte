@@ -20,7 +20,7 @@
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
   import WorkContextMenu from "#components/menus/WorkContextMenu.svelte";
-  import type { WorkView } from "#lib/fileTable/queueViewsModel";
+  import { workKeyOf, type WorkView } from "#lib/fileTable/queueViewsModel";
   import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
@@ -341,6 +341,7 @@
   function clearFilters() {
     filterText = "";
     filterStatus = "all";
+    tableView.work = null;
     resetFacetFilters();
   }
 
@@ -354,13 +355,20 @@
     prevDoneCount = d;
   });
 
-  let filteredFiles = $derived(
-    filterAndSortFiles(encoder.files, {
+  // Œuvre isolée depuis la colonne Vues (null = toutes) ; retombe sur « toutes » si l'œuvre a quitté la file.
+  let workFilter = $derived(tableView.work);
+  $effect(() => {
+    const w = tableView.work;
+    if (w && !encoder.files.some((f) => workKeyOf(f) === w)) untrack(() => (tableView.work = null));
+  });
+  let filteredFiles = $derived.by(() => {
+    const out = filterAndSortFiles(encoder.files, {
       status: filterStatus, text: filterText, sort, pending: pendingPaths,
       codec: filterCodec, resolution: filterResolution, preset: filterPreset,
       presetLabel: presetLabelOf, knownPresetIds,
-    }),
-  );
+    });
+    return workFilter ? out.filter((f) => workKeyOf(f) === workFilter) : out;
+  });
 
   // ── Groupement ────────────────────────────────────────────────────────────
   // Ordre : filtre → tri → groupement (le tri s'applique donc DANS chaque groupe). « Saison » / « Série » retombent sur
@@ -1236,11 +1244,13 @@
         {@const work = groupBy === "season" || groupBy === "series"}
         {@const title = work ? (item.group.parts[0] ?? item.group.label) : item.group.label}
         {@const rest = work ? item.group.parts.slice(1).filter(Boolean) : []}
+        {@const fullMeta = [...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}
         <span class="grp-chevron">{#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}</span>
         {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} size={compact ? "sm" : "md"} />{/if}
         <span class="grp-text">
           <span class="grp-label" title={item.group.label}>{title}</span>
-          <span class="grp-meta">{[...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}</span>
+          <!-- Compact (bloc étroit de la grille) : nombre et taille seulement, le reste en infobulle (sinon « Animé · Saison 1 · 1… »). -->
+          <span class="grp-meta" title={compact && rest.length ? fullMeta : undefined}>{compact ? [groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ") : fullMeta}</span>
         </span>
       </Button>
       {#if compact}
@@ -1742,9 +1752,11 @@
     height: var(--grp-h, 44px);
     background: var(--color-layer-0); border-bottom: 1px solid var(--color-border);
   }
+  /* L'en-tête prend la largeur de son texte : le préréglage de l'œuvre suit le titre au lieu d'être rejeté à l'autre
+     bout de la ligne (en compact, il garde toute la largeur : le bouton préréglage y est une icône en bout de bloc). */
   .grp-wrap :global(.btn.grp-head) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    flex: 1 1 0; min-width: 0; height: 100%; min-height: 0; padding: 0 var(--sp-3);
+    flex: 0 1 auto; min-width: 0; height: 100%; min-height: 0; padding: 0 var(--sp-3);
     border: 0; border-radius: 0; background-color: transparent;
     font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); text-align: left;
   }
@@ -1766,7 +1778,7 @@
   .grp-blk { display: flex; flex-direction: column; min-width: 0; }
   .grp-blk-cells { display: grid; }
   .grp-wrap.grp-wrap--compact { position: static; height: var(--ctl-h-lg); margin: 0 var(--sp-2); padding-right: var(--sp-1); border-bottom-color: var(--color-border); }
-  .grp-wrap--compact :global(.btn.grp-head) { gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
+  .grp-wrap--compact :global(.btn.grp-head) { flex: 1 1 0; gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
   .grp-wrap--compact .grp-meta { font-size: var(--fs-2xs); }
   .grp-wrap--compact :global(.btn.grp-preset-ico) { flex: none; min-height: 0; color: var(--color-subtext); }
   .grp-wrap--compact :global(.btn.grp-preset-ico:hover) { color: var(--color-text); }

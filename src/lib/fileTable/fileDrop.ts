@@ -6,6 +6,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { encoder } from "#lib/stores/encoder.svelte";
+import { notice } from "#lib/stores/app/notice.svelte";
 
 export const VIDEO_EXTENSIONS = ["mp4", "mkv", "avi", "mov", "flv"];
 
@@ -29,6 +30,7 @@ export function handleDroppedPaths(paths: string[]): void {
     .then((expanded) => {
       if (expanded.length === 0) {
         encoder.log("Aucun fichier vidéo dans les éléments déposés", "warn");
+        notice.show("Aucune vidéo dans les éléments déposés");
         return;
       }
       return encoder.addFiles(expanded);

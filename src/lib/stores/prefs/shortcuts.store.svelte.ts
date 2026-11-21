@@ -126,7 +126,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
   // Vues de la barre de gauche, dans son ordre (Ctrl+chiffre, comme les onglets d'un navigateur).
   { id: "goto-queue",      group: "Navigation", description: "Aller à la File d'attente (ferme la vue ouverte)", binding: { ctrl: true, key: "1" } },
-  { id: "goto-presets",    group: "Navigation", description: "Aller aux Préréglages",                      binding: { ctrl: true, key: "2" } },
+  { id: "goto-presets",    group: "Navigation", description: "Aller à l'espace Encodage",                 binding: { ctrl: true, key: "2" } },
   { id: "goto-renaming",   group: "Navigation", description: "Aller au Nommage",                           binding: { ctrl: true, key: "3" } },
   { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "4" } },
 

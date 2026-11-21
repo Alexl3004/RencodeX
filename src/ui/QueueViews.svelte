@@ -2,9 +2,9 @@
   QueueViews — colonne de vues de la file d'attente (direction « Studio », --views-w), entre le rail et la file.
     Vues : les filtres de statut de la file (ex-boutons de la barre d'outils), compteur et pastille de couleur d'état.
            Écrit `tableView.filters.status`, que FileTable lit : une seule source pour le filtre.
-    Œuvres : séries détectées dans les noms ; un clic déplie le groupe et fait défiler la file jusqu'à lui
-             (évènement `queue:reveal-series`, écouté par FileTable). Ce n'est pas un filtre. Les films suivent les séries :
-             un clic sélectionne le film et le fait apparaître (`queue:reveal-movie`).
+    Œuvres : séries détectées dans les noms, puis les films. Un clic n'affiche QUE cette œuvre dans la file
+             (`tableView.work`, lu par FileTable) et la fait apparaître (`queue:reveal-series` / `queue:reveal-movie`) ;
+             un second clic sur la même œuvre, ou « Tous les fichiers », rend la vue complète.
              Compteur « terminés / total » et pastille d'état (en cours, erreur, terminée) ; l'œuvre du fichier focalisé
              est mise en évidence. Clic droit / Maj+F10 : menu de l'œuvre (évènement `queue:work-menu`, rendu par
              FileTable avec ses actions de groupe). Clavier : un seul arrêt de tabulation, ↑ ↓ Début Fin, Entrée.
@@ -52,6 +52,17 @@
 
   function setStatus(key: StatusFilter) {
     tableView.filters = { ...tableView.filters, status: key };
+    if (key === "all") tableView.work = null; // « Tous les fichiers » : vue complète, œuvre isolée comprise
+  }
+  /** Œuvre isolée (filtre de la file) : c'est elle qui est en évidence ; sinon l'œuvre du fichier focalisé. */
+  const isolated = $derived(tableView.work);
+  const onKey = $derived(isolated ?? currentKey);
+  /** « Tous les fichiers » n'est plus « actif » quand une œuvre est isolée : la file n'affiche pas tout. */
+  const statusOn = (key: StatusFilter) => active === key && !(key === "all" && isolated);
+  /** Clic : isole l'œuvre (un second clic rend la vue complète), puis fait défiler la file jusqu'à elle. */
+  function pickWork(w: WorkView) {
+    tableView.toggleWork(w.key);
+    if (tableView.work) reveal(w);
   }
   function reveal(w: WorkView) {
     if (w.kind === "series") window.dispatchEvent(new CustomEvent("queue:reveal-series", { detail: w.norm }));
@@ -139,8 +150,8 @@
     {#each views as v (v.key)}
       <Button
         variant="ghost"
-        class="v-item {active === v.key ? 'v-item--on' : ''}"
-        aria-pressed={active === v.key}
+        class="v-item {statusOn(v.key) ? 'v-item--on' : ''}"
+        aria-pressed={statusOn(v.key)}
         onclick={() => setStatus(v.key)}
       >
         {#if v.key !== "all"}<span class="v-dot v-dot--{v.tone}" aria-hidden="true"></span>{/if}
@@ -162,12 +173,13 @@
       {#each works as { w, files, progress } (w.key)}
         <Button
           variant="ghost"
-          class="v-item {currentKey === w.key ? 'v-item--on' : ''}"
+          class="v-item {onKey === w.key ? 'v-item--on' : ''}"
           tabindex={tabKey === w.key ? 0 : -1}
           data-work-key={w.key}
-          aria-current={currentKey === w.key ? "true" : undefined}
-          aria-label="{w.title}, {countLabel(progress)}"
-          onclick={() => { hideTip(); rovingKey = w.key; reveal(w); }}
+          aria-pressed={isolated === w.key}
+          aria-current={!isolated && currentKey === w.key ? "true" : undefined}
+          aria-label="{w.title}, {countLabel(progress)}{isolated === w.key ? ', affichée seule' : ''}"
+          onclick={() => { hideTip(); rovingKey = w.key; pickWork(w); }}
           onfocus={() => (rovingKey = w.key)}
           onkeydown={onListKey}
           oncontextmenu={(e) => openMenu(e, w)}
@@ -192,7 +204,7 @@
         {#if tipSummary.meta}<span class="w-tip-line">{tipSummary.meta}</span>{/if}
         {#if tipSummary.content}<span class="w-tip-line">{tipSummary.content}</span>{/if}
         {#if tipSummary.progress}<span class="w-tip-line w-tip-line--strong">{tipSummary.progress}</span>{/if}
-        <span class="w-tip-hint">Clic droit pour les actions</span>
+        <span class="w-tip-hint">{tip.key === isolated ? "Clic : revenir à toute la file" : "Clic : afficher cette œuvre seule"} · clic droit : actions</span>
       </div>
     </div>
   {/if}

@@ -1,4 +1,4 @@
-<!-- SettingsPathsWindow.svelte — Fichier › Dossiers et chemins : UNE section, sans coquille de navigation.
+<!-- SettingsPathsWindow.svelte — Encodage › Sortie : UNE section, sans coquille de navigation.
      Deux colonnes : dossiers de sortie (PathsTab) et « Si le fichier existe » (OutputExistsGroup). -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -13,7 +13,7 @@
 
 <!-- Page à navigation : chemins enregistrés (ajout compris) et « Si la sortie existe déjà ». -->
 <WindowBody fit>
-  <SettingPage title="Dossiers et chemins" nav>
+  <SettingPage title="Sortie" nav>
     <SettingColumn>
       <PathsTab
         presets={cfg.form.output_dir_presets}

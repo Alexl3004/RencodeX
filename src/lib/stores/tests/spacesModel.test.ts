@@ -12,9 +12,17 @@ describe("espaces de travail", () => {
         else expect(owners, id).toHaveLength(1);
       }
     }
-    // range Dossiers et chemins dans Paramètres et retire les doublons de menu
+    // range Sortie, Rangement et Déroulement du lot dans l'espace Encodage et retire les doublons de menu
     {
-      expect(spaceOf("settings-paths")?.id).toBe("settings");
+      expect(spaceOf("settings-paths")?.id).toBe("presets");
+      expect(spaceOf("settings-library")?.id).toBe("presets");
+      expect(spaceOf("encoding-batch")?.id).toBe("presets");
+      const enc = SPACES.find((s) => s.id === "presets")!;
+      expect(enc.label).toBe("Encodage");
+      expect(enc.sections.map((x) => x.windowId)).toEqual([
+        "encoding-presets", "encoding-auto-assign", "encoding-audio", "settings-paths", "settings-library", "encoding-verify", "encoding-batch",
+      ]);
+      expect(enc.sections.find((x) => x.windowId === "settings-paths")?.group).toBe("Résultat");
       const naming = SPACES.find((s) => s.id === "naming")!;
       expect(naming.sections.filter((x) => x.windowId === "renaming-format-team")).toHaveLength(1);
     }
@@ -23,8 +31,9 @@ describe("espaces de travail", () => {
       const settings = SPACES.find((s) => s.id === "settings")!;
       // toutes les sections ont une famille, sauf l'accueil « Vue d'ensemble »
       expect(settings.sections.filter((x) => !x.group).map((x) => x.windowId)).toEqual(["settings-home"]);
-      expect(settings.sections.map((x) => x.windowId).slice(0, 6)).toEqual([
-        "settings-home", "settings-appearance", "settings-shortcuts", "settings-notifications", "settings-ffmpeg", "settings-paths",
+      expect(settings.sections.map((x) => x.windowId)).toEqual([
+        "settings-home", "settings-appearance", "settings-shortcuts", "settings-notifications", "settings-ffmpeg",
+        "settings-detection", "settings-opensubtitles", "settings-discord", "settings-backups",
       ]);
       expect(settings.sections.find((x) => x.windowId === "settings-discord")?.group).toBe("Services en ligne");
       expect(SPACES.find((s) => s.id === "stats")!.sections.some((x) => x.group)).toBe(false);

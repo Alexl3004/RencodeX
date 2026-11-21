@@ -2,7 +2,7 @@
   AppRail — rail d'icônes à gauche (direction « Studio », --rail-w) : les espaces de travail (#lib/stores/app/spacesModel).
   Une icône ouvre la première section de son espace (SpaceView, en place) ; File d'attente revient à l'Accueil.
     Haut : File d'attente (compteur des fichiers prêts ; pendant un encodage ou une extraction, anneau de progression du
-    lot, visible depuis tous les espaces), Préréglages, Nommage, Statistiques.
+    lot, visible depuis tous les espaces), Encodage, Nommage, Statistiques.
     Bas : Logs (console flottante, ouverte par-dessus l'espace affiché ; un second clic la ferme), Aide (point si une mise à jour est disponible), Paramètres.
   L'icône dont la section est affichée porte un liseré d'accent et `aria-current="page"`. Fond Mica (--chrome-bg),
   comme la barre de titre.
@@ -35,7 +35,7 @@
 
   const TOP: RailItem[] = [
     { id: "queue", label: "File d'attente", icon: ListVideo, window: null, shortcut: "goto-queue" },
-    { id: "presets", label: "Préréglages", icon: SlidersHorizontal, window: "encoding-presets", space: "presets", shortcut: "goto-presets" },
+    { id: "presets", label: "Encodage", icon: SlidersHorizontal, window: "encoding-presets", space: "presets", shortcut: "goto-presets" },
     { id: "naming", label: "Nommage", icon: Tags, window: "renaming-template", space: "naming", shortcut: "goto-renaming" },
     { id: "stats", label: "Statistiques", icon: ChartColumnDecreasing, window: "stats-encoding", space: "stats", shortcut: "goto-stats" },
   ];
@@ -75,7 +75,7 @@
     };
   });
 
-  /** Libellé d'infobulle avec le raccourci actuel (personnalisable) : « Préréglages (Ctrl+2) ». */
+  /** Libellé d'infobulle avec le raccourci actuel (personnalisable) : « Encodage (Ctrl+2) ». */
   function tipLabel(it: RailItem): string {
     return it.shortcut ? withShortcut(it.label, it.shortcut) : it.label;
   }

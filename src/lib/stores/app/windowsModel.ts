@@ -23,7 +23,7 @@
 import { NAV_ALLOWED, type NavState } from "./navModel";
 
 export const WINDOW_IDS = [
-  "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify",
+  "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify", "encoding-batch",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-home", "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
@@ -183,6 +183,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "encoding-auto-assign": { title: "Encodage › Attribution automatique", ...TOOL },
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
   "encoding-verify":      { title: "Encodage › Vérification des encodages",    ...TOOL },
+  "encoding-batch":       { title: "Encodage › Déroulement du lot",        ...TOOL },
   "renaming-template":    { title: "Nommage › Structure du nom",           ...TOOL },
   "renaming-langtags":    { title: "Nommage › Langues",       ...TOOL },
   "renaming-format-team": { title: "Nommage › Mise en forme", ...TOOL },
@@ -196,8 +197,8 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
-  "settings-paths":         { title: "Fichier › Dossiers et chemins",       ...TOOL },
-  "settings-library":       { title: "Paramètres › Bibliothèque",  ...TOOL },
+  "settings-paths":         { title: "Encodage › Sortie",                ...TOOL },
+  "settings-library":       { title: "Encodage › Rangement",       ...TOOL },
   "settings-detection":     { title: "Paramètres › Détection",     ...TOOL },
   "settings-opensubtitles": { title: "Paramètres › OpenSubtitles", ...TOOL },
   "settings-shortcuts":     { title: "Paramètres › Raccourcis",    ...TOOL },
@@ -218,7 +219,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
  *   - `tour`       : pas de fenêtre ; la visite guidée est un recouvrement (TourOverlay), lancé par le store.
  */
 export type WindowContentKey =
-  | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow"
+  | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow" | "EncodingBatchWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
@@ -228,7 +229,7 @@ export type WindowContentKey =
 
 export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "encoding-presets": "EncodingPresetsWindow", "encoding-preset-editor": "EncodingPresetEditorWindow", "encoding-auto-assign": "EncodingAutoAssignWindow",
-  "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow",
+  "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow", "encoding-batch": "EncodingBatchWindow",
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
@@ -302,7 +303,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   "naming-preview": "Banc d'essai",
   "encoding-audio": "Règles audio",
   "encoding-verify": "Vérification",
-  library: "Bibliothèque",
+  library: "Rangement",
   output: "Dossier de sortie",
   ffmpeg: "FFmpeg",
   "naming-langtags": "Langues",
@@ -336,12 +337,8 @@ export const PRESETS_SUBMENU_LABEL = "Préréglages";
 
 // Libellés des sections : un seul vocabulaire, repris par la palette (paletteModel.ts) et les titres de fenêtre.
 export const MENUS: readonly MenuDef[] = [
-  // « Fichier » : aucune fenêtre d'outil, ses entrées sont des actions (ouvrir, dossier de sortie…) rendues par MenuBar.
-  {
-    id: "file", label: "Fichier", dataTour: "menu-file",
-    // Ouvrir / Extraire / Réessayer sont des actions rendues par MenuBar ; « Dossier de sortie ▸ » porte la fenêtre « Dossiers et chemins ».
-    entries: [afterSeparator(item("Dossiers et chemins", "settings-paths", "output"))],
-  },
+  // « Fichier » : aucune fenêtre d'outil, ses entrées sont des actions (ouvrir, dossiers récents…) rendues par MenuBar.
+  { id: "file", label: "Fichier", dataTour: "menu-file", entries: [] },
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
@@ -350,6 +347,11 @@ export const MENUS: readonly MenuDef[] = [
       item("Attribution automatique…", "encoding-auto-assign", "presets-actions"),
       item("Règles audio", "encoding-audio", "encoding-audio"),
       item("Vérification des encodages", "encoding-verify", "encoding-verify"),
+      // Tout ce qui concerne le résultat d'un lot vit dans l'espace Encodage (un seul endroit où chercher) :
+      // « Sortie » (ex-« Fichier › Dossiers et chemins ») et « Rangement » (ex-« Paramètres › Bibliothèque »).
+      item("Sortie", "settings-paths", "output"),
+      item("Rangement", "settings-library", "library"),
+      item("Déroulement du lot", "encoding-batch"),
     ],
   },
   {
@@ -380,7 +382,6 @@ export const MENUS: readonly MenuDef[] = [
       afterSeparator(item("Apparence", "settings-appearance", "display")),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg", "ffmpeg"),
-      item("Bibliothèque", "settings-library", "library"),
       item("Détection", "settings-detection", "detection"),
       item("OpenSubtitles", "settings-opensubtitles", "opensubtitles"),
       item("Raccourcis", "settings-shortcuts"),

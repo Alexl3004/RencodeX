@@ -16,6 +16,7 @@
 import { ENCODING_INDEX, RENAMING_INDEX } from "../prefs/sectionsIndex";
 import { SETTINGS_INDEX, searchEntries, type SearchableEntry } from "../prefs/settingsIndex";
 import { MENUS, WINDOW_IDS, WINDOW_META, menuOf, type WindowId } from "./windowsModel";
+import { spaceOf } from "./spacesModel";
 
 /** Où mène une destination. Compatible avec `WindowRequest` : `windows.open(target)` suffit. */
 export interface NavTarget {
@@ -61,8 +62,9 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "settings-appearance": "réglages settings options configuration interface animations thème couleurs police densité taille mouvement",
   "settings-notifications": "alertes synthèse fin de lot hevc av1 windows toast centre de notifications récapitulatif",
   "settings-ffmpeg": "binaire ffmpeg.exe chemin version",
-  "settings-paths": "chemins dossier de sortie destination doublon existe déjà",
-  "settings-library": "bibliothèque tri trier ranger classement dossier série saison film animé plex jellyfin emby titre modèle racine organiser médiathèque",
+  "settings-paths": "sortie chemins dossiers et chemins dossier de sortie destination doublon existe déjà",
+  "encoding-batch": "déroulement du lot revue récapitulatif avant le lot synthèse fin de lot rapport fin de fichier onglet infos",
+  "settings-library": "rangement bibliothèque tri trier ranger classement dossier série saison film animé plex jellyfin emby titre modèle racine organiser médiathèque",
   "settings-detection": "tmdb base de métadonnées clé api type de contenu animation animé cache réseau en ligne",
   "settings-opensubtitles": "opensubtitles sous-titres srt recherche télécharger clé api identifiants mot de passe quota langues",
   "settings-shortcuts": "touches clavier ctrl bindings",
@@ -124,7 +126,8 @@ function indexEntries(): NavEntry[] {
   }));
   const set = SETTINGS_INDEX.map<NavEntry>((e) => ({
     label: e.label,
-    breadcrumb: `Paramètres › ${e.section}`,
+    // Fil d'Ariane de l'espace qui affiche la section : Sortie, Rangement et Déroulement du lot sont sous Encodage.
+    breadcrumb: crumb(spaceOf(e.window)?.label ?? "Paramètres", e.section),
     keywords: e.keywords ?? "",
     target: { id: e.window, ...(e.sub ? { sub: e.sub } : {}), anchor: e.anchor ?? e.label },
   }));
@@ -264,7 +267,7 @@ export function mergePaletteItems<A>(
 // ─── Réglages basculables ────────────────────────────────────────────────────
 
 /** Réglages Oui/Non proposés dans la palette : les mêmes que les bascules du menu Paramètres (pas de nouveau réglage). */
-export type ToggleId = "verifyEnabled" | "startRecap" | "batchSummary" | "autoOpenInfos" | "nativeBatch" | "nativeFile";
+export type ToggleId = "lightMode" | "verifyEnabled" | "startRecap" | "batchSummary" | "autoOpenInfos" | "nativeBatch" | "nativeFile";
 
 export interface ToggleDef {
   id: ToggleId;
@@ -276,10 +279,11 @@ export interface ToggleDef {
 }
 
 export const PALETTE_TOGGLES: readonly ToggleDef[] = [
+  { id: "lightMode", label: "Mode clair", keywords: "apparence thème sombre clair dark light nuit jour mode d'affichage", breadcrumb: "Paramètres › Apparence" },
   { id: "verifyEnabled", label: "Vérifier chaque fichier après l'encodage", keywords: "vérification contrôle ffprobe intégrité verify", breadcrumb: "Encodage › Vérification" },
-  { id: "startRecap", label: "Revue avant l'encodage", keywords: "récapitulatif confirmation lancer démarrer résumé recap", breadcrumb: "Paramètres › Notifications" },
-  { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Paramètres › Notifications" },
-  { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", keywords: "inspecteur ouverture automatique fichier terminé infos", breadcrumb: "Paramètres › Notifications" },
+  { id: "startRecap", label: "Revue avant l'encodage", keywords: "récapitulatif confirmation lancer démarrer résumé recap", breadcrumb: "Encodage › Déroulement du lot" },
+  { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Encodage › Déroulement du lot" },
+  { id: "autoOpenInfos", label: "Rapport à la fin d'un fichier", keywords: "inspecteur ouverture automatique fichier terminé infos onglet", breadcrumb: "Encodage › Déroulement du lot" },
   { id: "nativeBatch", label: "Notification Windows à la fin d'un lot", keywords: "notification native centre de notifications toast fin de lot windows", breadcrumb: "Paramètres › Notifications" },
   { id: "nativeFile", label: "Notification Windows pour chaque fichier", keywords: "notification native centre de notifications toast fichier windows", breadcrumb: "Paramètres › Notifications" },
 ];

@@ -248,7 +248,7 @@ export const REVIEW_OPTIONS: readonly { id: LibraryReviewMode; label: string; de
 ];
 
 export const FILE_MODE_OPTIONS: readonly { id: LibraryFileMode; label: string; desc: string }[] = [
-  { id: "auto",   label: "Auto",       desc: "Règles de Paramètres › Bibliothèque." },
+  { id: "auto",   label: "Auto",       desc: "Règles d'Encodage › Rangement." },
   { id: "off",    label: "Jamais",     desc: "Ce fichier n'est pas trié." },
   { id: "custom", label: "Dossier…",   desc: "Ce fichier est rangé dans un dossier précis." },
 ];
