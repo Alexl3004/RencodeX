@@ -1,8 +1,9 @@
 <!--
   InspectorHeader — en-tête FIXE de l'inspecteur (direction « Studio ») : UNE barre de 40 px (--bar-h), même hauteur et
   même fond que la barre de la file d'attente en face, pour que les filets se prolongent de part et d'autre du séparateur.
-    Mono : nom du fichier (infobulle = chemin complet) + actions « Studio » / « Fiche » (fiche détaillée) / « Aperçu » /
-    « Copier le chemin » / « Ouvrir le dossier ».
+    Mono : nom du fichier (infobulle = chemin complet) + actions « Studio » / « Fiche » (fiche détaillée) /
+    « Ouvrir le dossier », et un menu « … » pour les réglages d'affichage et le reste (flouter / masquer l'aperçu,
+    copier le chemin). Le Studio n'est qu'ici (plus dans le rail des sections).
     Multi : « N fichiers sélectionnés » + sous-ligne du modèle (« taille · durée ») à droite.
     Fantôme : « Aucun fichier sélectionné » en atténué.
   Les faits (type, taille, durée, conteneur) et le nom de sortie ne sont plus ici : ils sont dans les résumés et le
@@ -10,10 +11,10 @@
 -->
 <script lang="ts">
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Check, Clapperboard, Copy, EyeOff, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
+  import { Clapperboard, Copy, Ellipsis, EyeOff, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Button } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { appLog } from "#lib/stores/app/appLog";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
@@ -37,19 +38,22 @@
   const studioReason = $derived(file ? studioUnavailableReason(file, encoder.encoding) : "Fichier introuvable");
   const meta = $derived(model.kind === "multi" ? model.subtitle : "");
 
-  // Confirmation en place : l'icône devient ✓ pendant 1,2 s (même durée que les autres boutons « Copier » de l'app).
-  let copied = $state(false);
-  let copyTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => clearTimeout(copyTimer));
+  // Menu « … » : ouvert sous le bouton, aligné sur son bord droit (bord de la fenêtre).
+  let more = $state<{ x: number; y: number } | null>(null);
+  function openMore(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    more = { x: r.right, y: r.bottom + 2 };
+  }
+  function act(fn: () => void) {
+    more = null;
+    fn();
+  }
 
   async function copyPath() {
     if (!path) return;
     try {
       await navigator.clipboard.writeText(path);
       appLog(`Chemin copié : ${path}`, "info");
-      copied = true;
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => (copied = false), 1200);
     } catch {
       appLog("Impossible d'accéder au presse-papiers", "warn");
     }
@@ -76,25 +80,32 @@
           <Maximize2 class="ico" aria-hidden="true" />
         </Button>
       {/if}
-      <Button variant="ghost" size="sm" class="ih-btn" aria-pressed={spoilerGuard.blur} disabled={!inspectorPreview.shown}
-        title={spoilerGuard.blur ? "Ne plus flouter l'aperçu" : "Flouter l'aperçu (anti-spoil, levé pendant la lecture)"}
-        aria-label="Flouter l'aperçu image" onclick={() => spoilerGuard.toggleBlur()}>
-        <EyeOff class="ico" aria-hidden="true" />
-      </Button>
-      <Button variant="ghost" size="sm" class="ih-btn" aria-pressed={inspectorPreview.shown}
-        title={inspectorPreview.shown ? "Masquer l'aperçu (l'affiche de l'œuvre reste dans le résumé)" : "Afficher l'aperçu"} aria-label={inspectorPreview.shown ? "Masquer l'aperçu image" : "Afficher l'aperçu image"}
-        onclick={() => inspectorPreview.toggle()}>
-        <Image class="ico" aria-hidden="true" />
-      </Button>
-      <Button variant="ghost" size="sm" class="ih-btn" title={copied ? "Chemin copié" : "Copier le chemin"} aria-label={copied ? "Chemin copié" : "Copier le chemin du fichier"} onclick={copyPath}>
-        {#if copied}<Check class="ico" aria-hidden="true" />{:else}<Copy class="ico" aria-hidden="true" />{/if}
-      </Button>
       <Button variant="ghost" size="sm" class="ih-btn" title="Ouvrir le dossier" aria-label="Ouvrir le dossier du fichier" onclick={openFolder}>
         <FolderOpen class="ico" aria-hidden="true" />
+      </Button>
+      <Button variant="ghost" size="sm" class="ih-btn" title="Plus d'actions" aria-label="Plus d'actions" aria-haspopup="menu"
+        aria-expanded={!!more} onclick={openMore}>
+        <Ellipsis class="ico" aria-hidden="true" />
       </Button>
     </div>
   {/if}
 </header>
+
+{#if more}
+  <Menu x={more.x} y={more.y} alignEnd label="Plus d'actions" onclose={() => (more = null)}>
+    <MenuItem checked={inspectorPreview.shown} checkbox onclick={() => act(() => inspectorPreview.toggle())}>
+      <Image class="ico-sm" aria-hidden="true" />Afficher l'aperçu
+    </MenuItem>
+    <MenuItem checked={spoilerGuard.blur} checkbox disabled={!inspectorPreview.shown}
+      note={inspectorPreview.shown ? "Levé pendant la lecture" : "Aperçu masqué"} onclick={() => act(() => spoilerGuard.toggleBlur())}>
+      <EyeOff class="ico-sm" aria-hidden="true" />Flouter l'aperçu (anti-spoil)
+    </MenuItem>
+    <MenuSeparator />
+    <MenuItem reserve="check" onclick={() => act(() => void copyPath())}>
+      <Copy class="ico-sm" aria-hidden="true" />Copier le chemin
+    </MenuItem>
+  </Menu>
+{/if}
 
 <style>
   /* Barre de tête : hauteur et fond de la barre de la file (--bar-h, --bar-bg), filet compris. */

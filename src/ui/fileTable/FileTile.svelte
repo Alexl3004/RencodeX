@@ -10,7 +10,7 @@
   Clic, Ctrl/Maj+clic, double-clic, menu contextuel : gestionnaires de FileTable, les MÊMES que pour les lignes.
 -->
 <script lang="ts">
-  import { splitMiddle } from "#lib/fileTable/middleTrim";
+  import { splitFromEpisode, splitMiddle } from "#lib/fileTable/middleTrim";
   import { Captions, Check, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
   import { Button } from "#components/base";
@@ -30,7 +30,7 @@
   import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
-  import { langChips } from "#lib/fileTable/rowSignals";
+  import { langChips, removedByLabel } from "#lib/fileTable/rowSignals";
   import { langSummaryLabel } from "#lib/fileTable/rowModel";
   import { compactSize } from "#lib/fileTable/gridModel";
   import { estimateTitle } from "#lib/fileTable/outputEstimate";
@@ -43,11 +43,13 @@
     isFocused: boolean;
     /** Disposition de la cellule : carte (image à gauche, défaut) ou vignette (image au-dessus). */
     variant?: "cards" | "tiles";
+    /** File groupée par œuvre : le titre est dans l'en-tête du bloc, le nom part de l'épisode. */
+    workGrouped?: boolean;
     onclick: (e: MouseEvent, file: AppFile) => void;
     ondblclick: (e: MouseEvent, file: AppFile) => void;
     oncontextmenu: (e: MouseEvent, file: AppFile) => void;
   };
-  let { file, isCurrentEncoding, isPending, isFocused, variant = "cards", onclick, ondblclick, oncontextmenu }: Props = $props();
+  let { file, isCurrentEncoding, isPending, isFocused, variant = "cards", workGrouped = false, onclick, ondblclick, oncontextmenu }: Props = $props();
 
   const selected = $derived(
     encoder.selectedForEncoding.has(file.path) || encoder.selectedForState.has(file.path) || encoder.selectedForExtraction.has(file.path),
@@ -56,12 +58,18 @@
   const inSelMode = $derived(encoder.encodeSelectionMode || encoder.extractSelectionMode);
   const thumb = $derived(thumbnails.get(file.path));
   const analysed = $derived(file.status !== "pending" && file.status !== "analysing");
-  const meta = $derived(tileMeta(file));
   /** Fichier prêt : taille de sortie estimée (« 1,7 Go → ≈ 0,8 Go »), détail et base de calcul dans l'infobulle. */
   const estimate = $derived(fileEstimates.forFile(file));
   const name = $derived(file.output_name + file.output_ext);
   // Coupé au milieu : la tête (titre) cède la place en premier, la fin du nom (épisode, langue…) reste lisible.
-  const nameParts = $derived(splitMiddle(name, file.cleaned?.season_episode));
+  // Groupée par œuvre : nom à partir de l'épisode, une seule coupe (à droite), extension visible.
+  const nameParts = $derived(workGrouped ? splitFromEpisode(name, file.cleaned?.season_episode) : splitMiddle(name, file.cleaned?.season_episode));
+  const fromEpisode = $derived(workGrouped && !name.startsWith(nameParts.head));
+  // Le nom affiché commence par l'épisode (coupé dessus, ou nom qui commence déjà par lui) : ne pas le répéter en méta.
+  const leadsWithEpisode = $derived(
+    workGrouped && nameParts.head.toLowerCase().startsWith((file.cleaned?.season_episode ?? "").trim().toLowerCase() || "\u0000"),
+  );
+  const meta = $derived(tileMeta(file, leadsWithEpisode));
 
   // Signal d'alerte : même calcul et même priorité que la ligne de liste (FileListRow).
   const settings = $derived(encoder.settingsFor(file.preset_id));
@@ -116,7 +124,10 @@
     const sel = type === "audio" ? (encoder.audioSelFor(file)) : (encoder.subSelFor(file));
     const overrides = type === "audio" ? encoder.audioOverrides[file.path] : encoder.subOverrides[file.path];
     const kept = activeLangs(file, type, sel, overrides, encoder.trackEdits[file.path]);
-    return langChips(all, { excluded: all.filter((l) => !kept.has(l)), capacity: 1, noun: type === "audio" ? "audio" : "sous-titre" });
+    const rule = encoder.ruleSelFor(file);
+    const manual = (type === "audio" ? encoder.fileSelAudio : encoder.fileSelSubs).has(file.path) || !!encoder.trackEdits[file.path];
+    const removedBy = removedByLabel({ manual, ruleIndex: rule.ruleIndex, ruled: !!(type === "audio" ? rule.audio : rule.subs) });
+    return langChips(all, { excluded: all.filter((l) => !kept.has(l)), capacity: 1, noun: type === "audio" ? "audio" : "sous-titre", removedBy });
   }
   const audioB = $derived(analysed ? langBadge("audio") : null);
   const subsB = $derived(analysed ? langBadge("subtitle") : null);
@@ -171,7 +182,7 @@
     {/if}
   </span>
   <span class="tile-body">
-    <span class="tile-name"><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
+    <span class={["tile-name", fromEpisode && "tile-name--ep"]} title={name}><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
     {#if badge || meta.info || meta.size}
       <span class="tile-meta">
         {#if badge}
@@ -269,6 +280,9 @@
   /* Tête (titre) : jusqu'à la moitié de la carte ; queue (épisode…) : le reste. Chacune se termine par « … » si besoin. */
   .tile-name-head, .tile-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tile-name-head { max-width: 50%; }
+  /* Nom à partir de l'épisode : seule la tête se coupe, l'extension reste entière. */
+  .tile-name--ep .tile-name-head { max-width: none; }
+  .tile-name--ep .tile-name-tail { flex: none; }
   /* Méta : état (ou infos) à gauche, tronqué si besoin, taille épinglée à droite, toujours visible. */
   .tile-meta { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .tile-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -287,5 +301,6 @@
   /* Langues conservées : audio puis sous-titres, comme les pastilles de la liste (« fre +2 »). */
   .tile-langs { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tile-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; white-space: nowrap; }
-  .tile-lang--off { text-decoration: line-through; }
+  /* Langue retirée de la sortie : barrée ET atténuée. */
+  .tile-lang--off { text-decoration: line-through; color: var(--color-subtext2); }
 </style>

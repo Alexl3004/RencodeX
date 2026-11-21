@@ -19,7 +19,6 @@
   import { tick } from "svelte";
   import { EmptyState, Segmented } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
-  import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { cycleIndex, isEditableTarget } from "#lib/ui/focusZones";
@@ -144,10 +143,6 @@
     inspector.targets.length === 1 ? (encoder.files.find((f) => f.path === inspector.targets[0]) ?? null) : null,
   );
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
-  /** Studio depuis le rail : un seul fichier ciblé, prêt (même règle que le menu du fichier et l'en-tête). */
-  const studioReason = $derived(
-    monoFile ? studioUnavailableReason(monoFile, encoder.encoding) : inspector.targets.length > 1 ? "Un seul fichier à la fois" : "Aucun fichier sélectionné",
-  );
   /** État vide propre à un onglet d'un détail fusionné (ex. Pistes sans piste, mais Sous-titres affichable). */
   const emptyFor = (t: InspectorTab) => inspectorEmpty(t, inspector.targets.length, monoFile);
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
@@ -258,8 +253,7 @@
     {/if}
   {/if}
   </div>
-  <InspectorRail active={railActive} disabledReason={railReason} onselect={railSelect} inert={empty === "ghost"}
-    {studioReason} onstudio={() => { if (monoFile) openStudio(monoFile); }} />
+  <InspectorRail active={railActive} disabledReason={railReason} onselect={railSelect} inert={empty === "ghost"} />
   </div>
 </aside>
 

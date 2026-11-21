@@ -188,6 +188,17 @@ export function splitNameForEpisode(name: string, seasonEpisode?: string): NameS
   return out;
 }
 
+/**
+ * File groupée par œuvre : le titre de la série est déjà dans l'en-tête du groupe. On affiche donc le nom à partir du
+ * numéro d'épisode (« S01E03 VOSTFR 1080P… »), pour que la partie qui distingue les fichiers ne soit plus tronquée.
+ * Segments de `splitNameForEpisode` sans le préfixe ; inchangés s'il n'y a pas d'épisode ou rien avant lui (film, nom
+ * qui commence par l'épisode).
+ */
+export function episodeFirstSegments(segments: readonly NameSegment[]): NameSegment[] {
+  const i = segments.findIndex((s) => s.strong);
+  return i > 0 ? segments.slice(i) : [...segments];
+}
+
 // ── Colonne Résolution (mode « une ligne ») ──────────────────────────────────
 
 /** Résolution courte de la source pour la colonne de la liste : « 2160p », « 1080p », « 720p », « 480p » ; « — » si inconnue. */

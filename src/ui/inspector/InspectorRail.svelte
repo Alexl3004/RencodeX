@@ -1,7 +1,8 @@
 <!--
   InspectorRail — rail d'icônes vertical sur le bord droit de l'inspecteur : Résumé, puis une icône par section
-  (Détection, Pistes, Sortie, Vérification, Avancé). Un clic affiche la section sur toute la hauteur, sans « Retour ».
-  Sous un filet : « Ouvrir le Studio » (action, pas une section), grisé avec sa raison quand il est indisponible.
+  (Détection, Pistes, Sortie, Vérification, Avancé), chacune avec un libellé court sous l'icône (repérage sans survol).
+  Un clic affiche la section sur toute la hauteur, sans « Retour ». Le Studio (une action, pas une section) est dans
+  l'en-tête de l'inspecteur.
   Même grammaire que le rail principal (AppRail) : bouton icône, liseré d'accent sur l'élément affiché.
   Section sans contenu pour la cible (ex. Vérification avant l'encodage) : grisée, la raison en infobulle.
   Clavier : ↑ / ↓ déplacent le focus d'une icône à l'autre (Début / Fin aux extrémités), Entrée ou Espace ouvre.
@@ -14,11 +15,11 @@
 </script>
 
 <script lang="ts">
-  import { Clapperboard, FileOutput, LayoutList, ListVideo, Radar, Settings2, ShieldCheck } from "@lucide/svelte";
+  import { FileOutput, LayoutList, ListVideo, Radar, Settings2, ShieldCheck } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
 
-  let { active, disabledReason, onselect, inert = false, studioReason = null, onstudio }: {
+  let { active, disabledReason, onselect, inert = false }: {
     /** Entrée affichée (liseré d'accent). */
     active: RailId;
     /** Raison pour laquelle une section est indisponible (`null` = disponible). */
@@ -26,19 +27,16 @@
     onselect: (id: RailId) => void;
     /** Aucune cible : rail affiché mais inactif. */
     inert?: boolean;
-    /** Raison pour laquelle le Studio est indisponible (`null` = disponible). */
-    studioReason?: string | null;
-    /** Ouvre le Studio du fichier ciblé ; absent = pas d'entrée Studio. */
-    onstudio?: () => void;
   } = $props();
 
-  const ITEMS: { id: RailId; label: string; icon: typeof Radar; shortcut?: "file-expand" }[] = [
-    { id: "resume", label: "Résumé", icon: LayoutList },
-    { id: "detection", label: "Détection", icon: Radar },
-    { id: "pistes", label: "Pistes", icon: ListVideo, shortcut: "file-expand" },
-    { id: "sortie", label: "Sortie", icon: FileOutput },
-    { id: "verification", label: "Vérification", icon: ShieldCheck },
-    { id: "avance", label: "Avancé", icon: Settings2 },
+  // `short` : libellé affiché sous l'icône (le rail est étroit) ; `label` : nom complet (accessibilité, infobulle).
+  const ITEMS: { id: RailId; label: string; short: string; icon: typeof Radar; shortcut?: "file-expand" }[] = [
+    { id: "resume", label: "Résumé", short: "Résumé", icon: LayoutList },
+    { id: "detection", label: "Détection", short: "Détection", icon: Radar },
+    { id: "pistes", label: "Pistes", short: "Pistes", icon: ListVideo, shortcut: "file-expand" },
+    { id: "sortie", label: "Sortie", short: "Sortie", icon: FileOutput },
+    { id: "verification", label: "Vérification", short: "Vérif.", icon: ShieldCheck },
+    { id: "avance", label: "Avancé", short: "Avancé", icon: Settings2 },
   ];
 
   let navEl = $state<HTMLElement | null>(null);
@@ -72,28 +70,15 @@
       onkeydown={onKey}
     >
       <Icon class="irail-ico" aria-hidden="true" />
+      <span class="irail-lbl" aria-hidden="true">{it.short}</span>
     </Button>
   {/each}
-  {#if onstudio}
-    <span class="irail-sep" aria-hidden="true"></span>
-    <Button
-      variant="ghost"
-      class="irail-btn"
-      aria-label="Ouvrir le Studio"
-      disabled={!!studioReason}
-      title={studioReason ? `Studio · ${studioReason}` : withShortcut("Ouvrir le Studio : calage, chapitres, coupes, pistes", "open-studio")}
-      onclick={() => onstudio?.()}
-      onkeydown={onKey}
-    >
-      <Clapperboard class="irail-ico" aria-hidden="true" />
-    </Button>
-  {/if}
 </nav>
 
 <style>
   .irail {
     flex: none;
-    width: 40px;
+    width: 60px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -104,11 +89,15 @@
   }
   .irail :global(.btn.irail-btn) {
     position: relative;
-    width: 32px;
-    height: 32px;
+    width: 52px;
+    height: auto;
     min-height: 0;
-    padding: 0;
+    padding: var(--sp-3) 0 var(--sp-2);
     border: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-1);
     color: var(--color-subtext);
   }
   .irail :global(.btn.irail-btn:hover:not(:disabled)) { color: var(--color-text); }
@@ -124,6 +113,7 @@
     border-radius: 2px;
     background: var(--color-accent);
   }
-  .irail :global(.irail-ico) { width: 18px; height: 18px; }
-  .irail-sep { width: 20px; height: 1px; margin: var(--sp-2) 0; background: var(--color-border); }
+  .irail :global(.irail-ico) { width: 18px; height: 18px; flex: none; }
+  .irail-lbl { font-size: var(--fs-2xs); font-weight: 400; line-height: 1.2; white-space: nowrap; }
+  .irail :global(.btn.irail-btn--on > .irail-lbl) { font-weight: 500; }
 </style>

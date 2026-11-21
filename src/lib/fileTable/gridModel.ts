@@ -94,8 +94,12 @@ export function compactSize(mb: number): string {
 }
 
 /** Méta d'une tuile : `info` = épisode, résolution, durée (valeurs absentes omises) ; `size` = taille, affichée à part. */
-export function tileMeta(file: Pick<AppFile, "cleaned" | "streams" | "duration_secs" | "size_mb">): { info: string; size: string } {
-  const ep = file.cleaned?.season_episode?.trim() ?? "";
+export function tileMeta(
+  file: Pick<AppFile, "cleaned" | "streams" | "duration_secs" | "size_mb">,
+  /** Le nom affiché commence déjà par l'épisode (file groupée par œuvre) : ne pas le répéter dans la méta. */
+  omitEpisode = false,
+): { info: string; size: string } {
+  const ep = omitEpisode ? "" : (file.cleaned?.season_episode?.trim() ?? "");
   const res = resolutionCell(file);
   return {
     info: [ep, res === "—" ? "" : res, compactDuration(file.duration_secs)].filter(Boolean).join(" · "),

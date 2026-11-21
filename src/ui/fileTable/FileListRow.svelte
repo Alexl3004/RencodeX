@@ -47,9 +47,9 @@
   import { formatSize, formatTime } from "#lib/utils";
   import { effectiveLangs, activeLangs } from "#lib/fileTable/langs";
     import {
-    detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, type StatusSignalKind,
+    detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, removedByLabel, type StatusSignalKind,
   } from "#lib/fileTable/rowSignals";
-  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
+  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, episodeFirstSegments, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
   import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
@@ -82,6 +82,8 @@
     reorderable: boolean;
     /** Renommage inline en cours sur cette ligne. */
     editing: boolean;
+    /** File groupée par œuvre : le titre est dans l'en-tête du groupe, le nom affiché part de l'épisode. */
+    workGrouped?: boolean;
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -92,7 +94,7 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, dropEdge, isBeingDragged,
-    reorderable, editing,
+    reorderable, editing, workGrouped = false,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -201,7 +203,11 @@
     if (appearance.listLines !== "one" || !subText) return base;
     return `${base}\n${subText}${kindMarker ? ` — ${kindMarker.label}` : ""}`;
   });
-  let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
+  // Groupée par œuvre : nom à partir de l'épisode (le nom complet reste dans l'infobulle).
+  let nameSegments = $derived.by(() => {
+    const segs = splitNameForEpisode(file.output_name, file.cleaned?.season_episode);
+    return workGrouped ? episodeFirstSegments(segs) : segs;
+  });
   let resolution = $derived(resolutionCell(file));
 
   // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
@@ -216,6 +222,7 @@
   let audioBadge = $derived(
     langChips(audioLangs, {
       excluded: audioLangs.filter((l) => !audioActive.has(l)),
+      removedBy: removedByLabel({ manual: hasAudioOverride || !!encoder.trackEdits[file.path], ruleIndex: trackRule.ruleIndex, ruled: !!trackRule.audio }),
       note: hasAudioOverride ? "pistes personnalisées" : trackRule.audio ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
       capacity: 1,
       noun: "audio",
@@ -231,6 +238,7 @@
   let subBadge = $derived(
     langChips(subLangs, {
       excluded: subLangs.filter((l) => !subActive.has(l)),
+      removedBy: removedByLabel({ manual: hasSubOverride || !!encoder.trackEdits[file.path], ruleIndex: trackRule.ruleIndex, ruled: !!trackRule.subs }),
       note: hasSubOverride ? "pistes personnalisées" : trackRule.subs ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
       capacity: 1,
       noun: "sous-titre",
@@ -576,7 +584,8 @@
   @container frow (width < 640px) {
     .frow-lang--subs { display: none; }
   }
-  .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
+  /* Langue retirée de la sortie : barrée ET atténuée (le trait seul se voyait mal à 12 px). */
+  .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; color: var(--color-subtext2); }
   .lang-none { color: var(--color-subtext); }
   /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
      donc le texte atténué de la ligne utilise --color-subtext. Valable aussi pour les pastilles « muted » posées dans la ligne. */

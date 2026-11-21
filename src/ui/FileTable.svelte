@@ -379,6 +379,8 @@
   let groupByPref = $derived(tableView.groupBy);
   let groupBy = $derived(resolveGroupBy(groupByPref, encoder.files));
   let grouped = $derived(groupBy !== "none");
+  /** Groupée par œuvre (saison ou série) : les lignes et cartes affichent le nom à partir de l'épisode. */
+  let workGrouped = $derived(groupBy === "season" || groupBy === "series");
   let groups = $derived(groupFiles(filteredFiles, groupBy, pendingPaths));
   let collapsedKeys = $derived(new Set(tableView.collapsed));
   // Liste aplatie {group | file} : c'est ELLE qui est fenêtrée (les en-têtes comptent comme des lignes à part entière).
@@ -1224,6 +1226,7 @@
     isPending={pendingPaths.has(file.path)}
     isFocused={focusedPath === file.path}
     variant={queueLayout.gridStyle}
+    {workGrouped}
     onclick={handleRowClick}
     ondblclick={handleRowDblClick}
     oncontextmenu={openCtx}
@@ -1656,6 +1659,7 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}
               editing={editingPath === file.path}
+              {workGrouped}
               onrowclick={handleRowClick}
               onrowdblclick={handleRowDblClick}
               onrowcontextmenu={openCtx}

@@ -36,7 +36,6 @@
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
   import { donePaths } from "#lib/fileTable/doneFiles";
-  import { fileTechLine } from "#lib/fileTable/techLine";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { batchDetail, batchDetailHeading } from "#lib/stores/encoding/batchDetail";
@@ -154,15 +153,6 @@
 
   let view = $derived(s ? summarize(s) : null);
   let doneCount = $derived(donePaths(encoder.files).length);
-
-  // Ligne technique du fichier focalisé (repos, un seul fichier ciblé) : « MKV · H.264 720p · 23m 45s ».
-  let focusTech = $derived.by(() => {
-    if (inspector.targets.length !== 1) return null;
-    const f = encoder.files.find((x) => x.path === inspector.targets[0]);
-    if (!f || f.status === "pending" || f.status === "analysing") return null;
-    const line = fileTechLine(f);
-    return line ? { line, name: f.filename } : null;
-  });
 
   // Estimation durée / taille de sortie (repos uniquement : elle s'efface pendant un encodage).
   const estimate = useBatchEstimate(() => activeFiles);
@@ -393,7 +383,7 @@
 
   <!-- ══ CENTRE : ligne de texte (état du lot) + barre segmentée ══ -->
   <div class="sb-center">
-  <div class="sb-main">
+  <div class="sb-main" class:sb-main--fit={mode === "idle"}>
     {#if mode === "review"}
       <ClipboardList class="ico" aria-hidden="true" />
       <span class="state">Revue du lot</span>
@@ -512,10 +502,6 @@
         {/if}
         {#if agg.subCount > 0}
           <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> {agg.subCount > 1 ? "sous-titres" : "sous-titre"}</span>
-        {/if}
-        {#if focusTech}
-          <span class="sep opt-xwide" aria-hidden="true"></span>
-          <span class="item opt-xwide" title={`Fichier sélectionné : ${focusTech.name}`}>{focusTech.line}</span>
         {/if}
       {/if}
     {/if}
@@ -707,6 +693,9 @@
     display: flex; align-items: center; gap: var(--sp-4);
     overflow: hidden; white-space: nowrap;
   }
+  /* Repos : un élément qui ne tient plus passe à la ligne suivante, masquée (hauteur fixe) : il disparaît entier, dans
+     l'ordre inverse d'importance (les derniers d'abord), au lieu d'être tronqué en « Rangement au… ». */
+  .sb-main--fit { flex-wrap: wrap; align-content: flex-start; }
   /* Segments cliquables de la ligne de texte : compacts (la ligne ne fait que 20 px). */
   .sb-main :global(.sb-btn) { height: 20px; border-radius: var(--r-ctl); }
 
@@ -758,7 +747,8 @@
   .sb :global(.sb-btn[aria-expanded="true"]) { background: linear-gradient(var(--hover-veil), var(--hover-veil)); color: var(--color-text); }
   .sb :global(.sb-btn--danger) { color: var(--color-danger); }
   .sb :global(.sb-btn--name) { height: 100%; padding: 0 6px; min-width: 0; flex: 0 1 auto; color: var(--color-text); }
-  .preset-val { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
+  /* Préréglage : en entier (les noms sont courts) ; seuls les noms personnalisés très longs sont coupés, à 220 px. */
+  .preset-val { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); flex: none; }
 
   /* Erreurs : popover vers le HAUT (barre en bas), ancré à DROITE. */
   .err-wrap { position: relative; display: flex; align-items: stretch; }
@@ -777,9 +767,10 @@
   .err-reason { max-width: 100%; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
-  /* Destination : nom du dossier seul (chemin complet en infobulle), tronqué si la barre manque de place. */
-  .sb :global(.sb-btn--out) { padding: 0 6px; min-width: 0; flex: 0 1 auto; }
-  .out-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Destination : nom du dossier seul (chemin complet en infobulle). Jamais tronquée : elle disparaît entière quand la
+     barre manque de place (requêtes de conteneur plus bas). */
+  .sb :global(.sb-btn--out) { padding: 0 6px; flex: none; }
+  .out-name { white-space: nowrap; }
   .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
   .detail-pop {
     position: absolute; bottom: calc(100% + 4px); left: var(--sp-5); z-index: 30;
