@@ -30,7 +30,7 @@
   let ctx = $derived<ReportContext>({
     presetText:
       filePresetCell(encoder.filePresetState(file), globalPresetLabel, null).text +
-      (file.crf_override !== undefined ? ` · CRF ${file.crf_override}` : ""),
+      (file.crf_override !== undefined ? ` · CQ ${file.crf_override}` : ""),
     outputCodec: presetCodecBadge(settings),
     sourceCodec: codecShortLabel(file),
     qualityEnabled: encoder.qualityMetric !== "none",

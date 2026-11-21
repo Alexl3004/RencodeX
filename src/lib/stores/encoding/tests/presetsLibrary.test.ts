@@ -28,7 +28,7 @@ describe("bibliothèque de presets", () => {
     }
     // résume un preset en une ligne
     {
-      expect(libraryLine({ ...builtin, videoMode: "encode", videoCodec: "hevc", crf: 24 } as EncodePreset)).toMatch(/^H\.265 · CRF 24/);
+      expect(libraryLine({ ...builtin, videoMode: "encode", videoCodec: "hevc", crf: 24 } as EncodePreset)).toMatch(/^H\.265 · CQ 24/);
       expect(libraryLine({ ...builtin, videoMode: "copy" } as EncodePreset)).toMatch(/^Copie \(remux\)/);
     }
   });

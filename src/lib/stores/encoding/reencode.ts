@@ -2,12 +2,12 @@
 //
 // Quand un fichier échoue à un critère de qualité (score sous le seuil) ou de taille (sortie pas plus
 // légère que la source), le rapport propose de le relancer avec d'autres réglages — sans repasser par
-// les réglages globaux. Ce module décide : quel critère est en cause, dans quel sens bouger le CRF,
+// les réglages globaux. Ce module décide : quel critère est en cause, dans quel sens bouger le CQ,
 // et si le ré-encodage est possible.
 import type { AppFile, FileResult, VerifyCheck } from "../types";
 import { isSourceGone } from "./sourceAction";
 
-/** Bornes du CRF (`-cq` NVENC). */
+/** Bornes du CQ (`-cq` NVENC). */
 export const CRF_MIN = 1;
 export const CRF_MAX = 51;
 /** Pas de la suggestion : assez grand pour changer réellement le résultat, assez petit pour ne pas sauter une bande. */
@@ -15,32 +15,32 @@ export const CRF_STEP = 2;
 
 /**
  * Pourquoi le fichier est en défaut :
- * - `quality` : score de qualité sous le seuil → il faut PLUS de débit, donc un CRF plus BAS ;
- * - `size`    : sortie pas plus légère que la source → il faut MOINS de débit, donc un CRF plus HAUT.
+ * - `quality` : score de qualité sous le seuil → il faut PLUS de débit, donc un CQ plus BAS ;
+ * - `size`    : sortie pas plus légère que la source → il faut MOINS de débit, donc un CQ plus HAUT.
  */
 export type ReencodeReason = "quality" | "size";
 
 export interface ReencodeAdvice {
-  /** Critères en cause (peut en contenir deux : ils tirent le CRF en sens contraire). */
+  /** Critères en cause (peut en contenir deux : ils tirent le CQ en sens contraire). */
   reasons: ReencodeReason[];
   /** Raison qui décide du sens de la suggestion (la qualité prime : un score faible est le défaut le plus grave). */
   primary: ReencodeReason;
-  /** Sens de la suggestion : −1 = CRF plus bas, +1 = CRF plus haut. */
+  /** Sens de la suggestion : −1 = CQ plus bas, +1 = CQ plus haut. */
   direction: -1 | 1;
 }
 
-/** Borne un CRF à la plage valide ; une valeur non numérique donne `null`. */
+/** Borne un CQ à la plage valide ; une valeur non numérique donne `null`. */
 export function clampCrf(v: number): number | null {
   if (typeof v !== "number" || !Number.isFinite(v)) return null;
   return Math.min(CRF_MAX, Math.max(CRF_MIN, Math.round(v)));
 }
 
-/** CRF suggéré à partir du CRF actuel ; reste dans les bornes. */
+/** CQ suggéré à partir du CQ actuel ; reste dans les bornes. */
 export function suggestCrf(current: number, direction: -1 | 1): number {
   return clampCrf(current + direction * CRF_STEP) ?? current;
 }
 
-/** La suggestion a-t-elle encore de la marge ? (CRF déjà au plancher / plafond → rien à proposer.) */
+/** La suggestion a-t-elle encore de la marge ? (CQ déjà au plancher / plafond → rien à proposer.) */
 export function canMoveCrf(current: number, direction: -1 | 1): boolean {
   return suggestCrf(current, direction) !== current;
 }
@@ -51,7 +51,7 @@ function qualityCheck(result: FileResult): VerifyCheck | undefined {
 
 /**
  * Analyse un fichier encodé et dit s'il mérite une relance — `null` si tout va bien.
- * `video_copy` : un remux ne change pas de taille par le CRF, on ne propose rien côté taille.
+ * `video_copy` : un remux ne change pas de taille par le CQ, on ne propose rien côté taille.
  */
 export function reencodeAdvice(
   file: Pick<AppFile, "video_copy"> | null | undefined,
@@ -86,9 +86,9 @@ export function reencodeBlockedReason(
   return null;
 }
 
-/** Libellé du bouton rapide : « CRF 24 → 22 ». */
+/** Libellé du bouton rapide : « CQ 24 → 22 ». */
 export function crfShift(current: number, next: number): string {
-  return `CRF ${current} → ${next}`;
+  return `CQ ${current} → ${next}`;
 }
 
 /** Libellé court d'un critère en cause. */

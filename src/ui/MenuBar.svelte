@@ -5,6 +5,9 @@
   Notifications ▸, Bibliothèque ▸, Détection ▸, OpenSubtitles ▸, FFmpeg ▸, Bot Discord ▸, Sauvegardes ▸. Les actions de
   l'ancien menu Fichier sont dans la barre de la file (« Ajouter ▾ », « ⋯ ») et la palette. La description ci-dessous
   reste valable pour les sous-menus gardés (les autres restent dans le code, sans déclencheur dans la barre).
+  Rôle face au rail (choix produit, à conserver) : les menus donnent un accès DIRECT à une section ou à un réglage, le rail
+  ramène à un espace. Le titre du menu de l'espace affiché porte un trait d'accent (`aria-current`), son infobulle donne le
+  raccourci de l'espace, et l'entrée de la section affichée porte le liseré `current` de <MenuItem>.
 
   Chaque entrée porte le `WindowId` d'UNE section (une fenêtre = une section, voir windowsModel.ts) et l'ouvre via
   windows.open ; « Visite guidée » (`help-tour`) lance la visite, aussi via windows.open. Les menus sont des <Menu>
@@ -39,7 +42,8 @@
   import type { OutputExistsPolicy } from "#lib/stores/types";
   import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
-  import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutLabel, withShortcut, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { spaceOf, type SpaceId } from "#lib/stores/app/spacesModel";
   import { shortcutForWindow } from "#lib/stores/prefs/shortcutsModel";
   import { AUTO_ASSIGN_LABEL, AUTO_ASSIGN_VALUE, buildAutoAssignMenu, buildPresetMenuItems, presetsEntryValue, type AssignMode } from "#lib/stores/app/presetsMenuModel";
   import { openPresetCreator, openPresetsSection } from "#lib/stores/app/presetsCreate";
@@ -93,6 +97,25 @@
   /** Nouvelle version disponible : point sur « Aide » et pastille sur « À propos » (plus de notification). */
   const updateAvailable = $derived(about.status === "available");
   const def = $derived(openMenu ? BAR_MENUS.find((m) => m.id === openMenu!.id) ?? null : null);
+
+  // ── Rôle des menus face au rail : accès DIRECT à une section précise. Le menu de l'espace affiché porte le même
+  //    repère que l'icône du rail, la section affichée est marquée dans le menu, et l'infobulle du titre donne le
+  //    raccourci de l'espace (le même que celui du rail). ──
+  const SPACE_MENU: Record<SpaceId, MenuId> = { presets: "encoding", naming: "renaming", stats: "stats", settings: "settings", help: "help" };
+  const MENU_SHORTCUT: Partial<Record<MenuId, ShortcutId>> = {
+    encoding: "goto-presets", renaming: "goto-renaming", stats: "goto-stats", settings: "goto-settings", help: "open-help",
+  };
+  /** Section affichée (fenêtre d'outil en place), `null` sur l'Accueil. */
+  const currentWindow = $derived<WindowId | null>(windows.current?.id ?? null);
+  /** Menu dont l'espace est affiché. */
+  const activeMenu = $derived.by<MenuId | null>(() => {
+    const space = spaceOf(currentWindow);
+    return space ? SPACE_MENU[space.id] : null;
+  });
+  const triggerTitle = (id: MenuId, label: string): string | undefined => {
+    const sc = MENU_SHORTCUT[id];
+    return sc ? withShortcut(label, sc) : undefined;
+  };
   /** Sous-menu latéral ouvert (nom de l'entrée parente, `bind:sub` de <Menu>). */
   let sub = $state<string | null>(null);
   /** Sous-sous-menu ouvert (2ᵉ niveau, ex. Notifications › Windows), `bind:sub2` de <Menu>. */
@@ -807,11 +830,13 @@
     <Button
       variant="ghost"
       size="sm"
-      class="menubar-trigger"
+      class={activeMenu === m.id ? "menubar-trigger menubar-trigger--on" : "menubar-trigger"}
       data-menu-trigger={m.id}
       data-tour={m.dataTour}
       aria-haspopup="menu"
       aria-expanded={openMenu?.id === m.id}
+      aria-current={activeMenu === m.id ? "page" : undefined}
+      title={triggerTitle(m.id, m.label)}
       aria-label={m.id === "help" && updateAvailable ? `${m.label}, mise à jour disponible`
         : m.id === "settings" && discordAlert ? `${m.label}, bot Discord en erreur` : undefined}
       onclick={() => (openMenu?.id === m.id ? void hide(true) : show(m.id))}
@@ -837,7 +862,7 @@
         {/if}
       {/if}
       {#if presetsSubEntries.length > 0}
-        <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} onclick={() => (sub = "presets")}>
+        <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} current={currentWindow === "encoding-presets"} onclick={() => (sub = "presets")}>
           {PRESETS_SUBMENU_LABEL}
         </MenuItem>
       {/if}
@@ -854,6 +879,7 @@
             sub={row.sub}
             expanded={sub === row.sub}
             value={inlineValue(row.sub)}
+            current={row.entry.windowId === currentWindow}
             onclick={() => (sub = row.sub)}
           >
             {#if row.sub === "discord"}<span class="menu-dot" style:background={discordMenu.dotColor} aria-hidden="true"></span>{/if}
@@ -861,7 +887,7 @@
             {#if row.sub === "about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
           </MenuItem>
         {:else}
-          <MenuItem hint={hintOf(row.entry.windowId)} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
+          <MenuItem hint={hintOf(row.entry.windowId)} current={row.entry.windowId === currentWindow} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
       <!-- Encodage : bascule de la revue avant le lot (même réglage que Paramètres › Notifications) ; le menu reste ouvert. -->
@@ -1429,5 +1455,18 @@
   .menubar :global(.menubar-trigger[aria-expanded="true"]) {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
     color: var(--color-text);
+  }
+  /* Menu de l'espace affiché : texte plein et trait d'accent court sous le titre (pendant horizontal du liseré du rail). */
+  .menubar :global(.menubar-trigger--on) { position: relative; color: var(--color-text); }
+  .menubar :global(.menubar-trigger--on::after) {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 1px;
+    width: var(--sp-6);
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    translate: -50% 0;
   }
 </style>

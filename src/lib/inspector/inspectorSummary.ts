@@ -138,7 +138,7 @@ export function langCounts(perFile: readonly (readonly string[])[]): string {
 
 /** Sections du résumé : « Réglages » (valeurs modifiables d'abord), puis « Pistes conservées ». */
 export function summarySections(i: SummaryInput): SummarySection[] {
-  const name = row("Nom", i.outputName);
+  const name = row("Nom de sortie", i.outputName);
   const out: SummarySection[] = [{
     id: "settings",
     title: "Réglages",

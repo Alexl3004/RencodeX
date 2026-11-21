@@ -14,12 +14,12 @@ const PRESETS: EncodePreset[] = [...BUILTIN_PRESETS, MINE];
 
 describe("presetSummary", () => {
   it("presetSummary", () => {
-    // réencodage : CRF, vitesse NVENC, codec, audio
+    // réencodage : CQ, vitesse NVENC, codec, audio
     {
-      expect(presetSummary(preset())).toBe("CRF 22 · P5 · H.265 · Audio copy");
+      expect(presetSummary(preset())).toBe("CQ 22 · P5 · H.265 · Audio copy");
       expect(presetSummary(preset({ videoCodec: "h264" }))).toContain("H.264");
     }
-    // vidéo copiée : pas de CRF
+    // vidéo copiée : pas de CQ
     {
       expect(presetSummary(preset({ videoMode: "copy" }))).toBe("Vidéo copiée · Audio copy");
     }
@@ -57,7 +57,7 @@ describe("buildPresetImportModel — conflit de nom avec un preset personnel", (
       expect(m.choices.find((c) => c.id === "overwrite")).toMatchObject({ checked: true, disabled: false });
       expect(m.choices.find((c) => c.id === "overwrite")?.result).toMatch(/remplacé/);
       expect(m.diff?.targetLabel).toBe("Anime 1080p");
-      const crf = m.diff?.rows.find((r) => /crf/i.test(r.label));
+      const crf = m.diff?.rows.find((r) => /(CQ)/.test(r.label));
       expect(crf).toBeDefined();
       expect(crf!.diff).toBe(true);
       expect(m.diff!.rows.every((r) => r.diff)).toBe(true);

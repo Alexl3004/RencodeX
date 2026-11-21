@@ -23,12 +23,12 @@ const rowsOf = (jobs: EncodeJob[], lib = new Map<string, ReviewRow>(), editable?
 
 describe("describeJob", () => {
   it("describeJob", () => {
-    // réencodage : codec · CRF · conteneur
+    // réencodage : codec · CQ · conteneur
     {
-      expect(describeJob(job("a"))).toBe("HEVC · CRF 19 · MKV");
-      expect(describeJob(job("a", { video_codec: "h264", container: "mp4" }))).toBe("H.264 · CRF 19 · MP4");
+      expect(describeJob(job("a"))).toBe("HEVC · CQ 19 · MKV");
+      expect(describeJob(job("a", { video_codec: "h264", container: "mp4" }))).toBe("H.264 · CQ 19 · MP4");
     }
-    // copie vidéo : pas de CRF
+    // copie vidéo : pas de CQ
     {
       expect(describeJob(job("a", { video_mode: "copy" }))).toBe("Vidéo copiée · MKV");
     }

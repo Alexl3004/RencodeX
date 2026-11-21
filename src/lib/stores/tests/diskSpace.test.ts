@@ -204,7 +204,7 @@ describe("estimation indicative (valeurs par défaut)", () => {
       });
       expect(v.sizeLabel).toMatch(/^≈\s4[.,]00\s(GB|Go)$/);
       expect(v.sizeTitle).toContain("indicative");
-      expect(v.sizeTitle).toContain("codec et le CRF");
+      expect(v.sizeTitle).toContain("codec et le CQ");
       expect(v.sizeTitle).not.toMatch(/session|fichier encodé/);
     }
     // une estimation mesurée garde son libellé d'origine

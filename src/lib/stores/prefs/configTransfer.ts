@@ -394,7 +394,7 @@ export function buildSectionPreviews(
         const active = ui.activePresetId !== undefined ? " · préréglage actif inclus" : "";
         const nCustom = libraryCustomTypesOf(parsed).length;
         const types = nCustom ? ` · ${plural(nCustom, "type de contenu personnalisé", "types de contenu personnalisés")}` : "";
-        return { available: true, summary: `CRF ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}${active}${types}` };
+        return { available: true, summary: `CQ ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}${active}${types}` };
       }
       case "languages": {
         const m: any = isObj(ep.lang_tag_mapping) ? ep.lang_tag_mapping : {};

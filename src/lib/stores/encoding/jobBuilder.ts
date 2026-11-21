@@ -139,7 +139,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     stream_subtitle_rules: resolveSubtitleRules(f.streams, i.subtitleCodecRules),
     duration_secs:      cut ? Math.max(0, f.duration_secs - removedMs(cuts) / 1000) : f.duration_secs,
     fps:                     f.fps ?? 25,
-    crf:                     f.crf_override ?? eff.crf,   // CRF propre au fichier (ré-encodage depuis le rapport)
+    crf:                     f.crf_override ?? eff.crf,   // CQ propre au fichier (ré-encodage depuis le rapport)
     preset:                  eff.preset,
     video_mode:              cut ? "encode" : eff.videoMode,
     video_codec:             eff.videoCodec,

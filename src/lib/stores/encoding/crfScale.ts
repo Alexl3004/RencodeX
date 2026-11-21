@@ -1,13 +1,13 @@
 // crfScale.ts
-// Échelle de qualité (CRF / CQ NVENC) propre à chaque codec. Pur → testable seul.
+// Échelle de qualité (CQ / CQ NVENC) propre à chaque codec. Pur → testable seul.
 //
 // L'échelle de référence est calibrée pour le HEVC. À qualité visuelle égale, le H.264 demande
-// un CRF plus bas (de l'ordre de 3 points) : on décale donc les tranches et la borne basse du
+// un CQ plus bas (de l'ordre de 3 points) : on décale donc les tranches et la borne basse du
 // curseur, sans toucher à la valeur enregistrée dans les préréglages.
 
 import type { VideoCodec } from "../types";
 
-/** Décalage approximatif du CRF H.264 par rapport au HEVC, à qualité égale. */
+/** Décalage approximatif du CQ H.264 par rapport au HEVC, à qualité égale. */
 export const H264_CRF_OFFSET = 3;
 
 export interface CrfBandDef {

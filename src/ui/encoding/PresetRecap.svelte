@@ -17,6 +17,8 @@
   import type { EncodePreset } from "#lib/stores/types";
   import { comparePresets, type CompareRow } from "#lib/stores/encoding/presetCompare";
   import { libraryLine } from "#lib/stores/encoding/presetsListModel";
+  import { NO_OUTCOME, outcomeLine, outcomeTitle, presetOutcome } from "#lib/stores/encoding/presetOutcome";
+  import { stats } from "#lib/stores/app/stats.svelte";
 
   let { preset, presets, onsection, onswap }: {
     /** Preset affiché (enregistré, ou brouillon en cours d'édition). */
@@ -53,6 +55,8 @@
   const byId = $derived(new Map<string, CompareRow>(rows.map((r) => [r.id, r])));
   const diffCount = $derived(other ? rows.filter((r) => r.diff).length : 0);
   const line = $derived(libraryLine(preset));
+  /** Ce que donne ce préréglage sur l'historique de l'utilisateur (même calcul que la bibliothèque). */
+  const outcome = $derived(presetOutcome(preset, stats.encodedFiles));
 
   /** Lignes d'un groupe. */
   function groupRows(ids: readonly string[]): CompareRow[] {
@@ -73,6 +77,7 @@
 
 <div class="rc">
   <div class="rc-top">
+    <span class={["rc-outcome", !outcome && "rc-outcome--none"]} title={outcome ? outcomeTitle(outcome) : undefined}>{outcome ? outcomeLine(outcome) : NO_OUTCOME}</span>
     <span class="rc-line font-mono" title={line}>{line}</span>
     <span class="rc-gap"></span>
     <Select
@@ -135,7 +140,10 @@
 <style>
   .rc { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); container: preset-recap / inline-size; }
   .rc-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); }
-  .rc-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+  /* Résultat (texte courant, mis en avant) puis résumé technique (mono, un cran en retrait). */
+  .rc-outcome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body-lg); color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .rc-outcome--none { font-size: var(--fs-sm); color: var(--color-subtext); }
+  .rc-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-subtext); }
   .rc-gap { flex: 1 1 0; }
   .rc-top :global(.rc-select) { width: 220px; }
   .rc-top :global(.btn.rc-tool) { padding: var(--sp-2); min-width: 0; }

@@ -7,6 +7,7 @@
   import { saveTablePrefs } from "#lib/fileTable/tablePrefs";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -151,6 +152,8 @@
     const on = encoder.encoding && encoder.files.some((f) => f.status === "queued" || f.status === "encoding");
     untrack(() => { batchRun.sync(on); renderView.sync(on); });
   });
+  // Taille de sortie estimée par fichier (liste et grille) : ratios recalculés quand les réglages des fichiers prêts changent.
+  onMount(() => fileEstimates.start());
   // Clic droit sur un bloc de la frise du lot (barre du bas) : le menu du fichier, comme dans la file.
   onMount(() => {
     const onFileMenu = (e: Event) => {

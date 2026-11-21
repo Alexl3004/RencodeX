@@ -7,7 +7,7 @@
 // Règles de lecture des lignes :
 //   · « encodé » = `video_mode` différent de « copy » et `original_mb > 0` (les anciennes lignes, `video_mode` vide,
 //     comptent comme encodées) ;
-//   · le nuage CRF ↔ qualité et les boîtes VMAF n'utilisent que les lignes notées en VMAF (`quality_metric` « vmaf »,
+//   · le nuage CQ ↔ qualité et les boîtes VMAF n'utilisent que les lignes notées en VMAF (`quality_metric` « vmaf »,
 //     score non nul) ; le SSIM (0–1) n'est pas comparable et est ignoré ici ;
 //   · une valeur absente reste absente (`null`) : jamais de 0 inventé pour une moyenne sans données.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -271,7 +271,7 @@ export function dayDetail(rows: readonly Row[], date: string, now: number, days 
   return { date, day, savedMb: files.reduce((a, f) => a + f.savedMb, 0), cumulativeGb, files, copyCount };
 }
 
-// ─── Nuage CRF ↔ VMAF ────────────────────────────────────────────────────────
+// ─── Nuage CQ ↔ VMAF ────────────────────────────────────────────────────────
 
 export interface ScatterPoint { crf: number; score: number; originalMb: number; preset: string }
 export interface LineFit { slope: number; intercept: number }
@@ -285,7 +285,7 @@ export function scatterPoints(rows: readonly Row[]): ScatterPoint[] {
   return out;
 }
 
-/** Droite des moindres carrés (score en fonction du CRF) ; `null` sous 3 points ou si tous ont le même CRF. */
+/** Droite des moindres carrés (score en fonction du CQ) ; `null` sous 3 points ou si tous ont le même CQ. */
 export function fitLine(points: readonly ScatterPoint[]): LineFit | null {
   if (points.length < 3) return null;
   const mx = points.reduce((a, p) => a + p.crf, 0) / points.length;
@@ -298,7 +298,7 @@ export function fitLine(points: readonly ScatterPoint[]): LineFit | null {
 
 export const predictScore = (fit: LineFit, crf: number): number => fit.intercept + fit.slope * crf;
 
-/** Gain moyen des fichiers encodés à ce CRF ; `null` s'il n'y en a aucun. */
+/** Gain moyen des fichiers encodés à ce CQ ; `null` s'il n'y en a aucun. */
 export function meanGainAtCrf(rows: readonly Row[], crf: number): number | null {
   return mean(rows.filter((r) => isEncoded(r) && r.crf === crf).map((r) => r.ratio_pct));
 }
@@ -360,7 +360,7 @@ export interface SettingsGroup {
   avgSecs: number | null;
 }
 
-/** Réglages (codec · CRF · preset) les plus utilisés ; les lignes sans CRF ni preset (anciennes) sont ignorées. */
+/** Réglages (codec · CQ · preset) les plus utilisés ; les lignes sans CQ ni preset (anciennes) sont ignorées. */
 export function settingsGroups(rows: readonly Row[], limit = 8): SettingsGroup[] {
   const map = new Map<string, Row[]>();
   for (const r of rows) {

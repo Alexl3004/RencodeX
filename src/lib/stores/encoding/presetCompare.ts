@@ -40,7 +40,7 @@ export function audioSummary(rules: AudioCodecRules | undefined, bitrate: number
 }
 
 /**
- * Libellé de qualité associé à une valeur de CRF, selon l'échelle du codec (HEVC par défaut ;
+ * Libellé de qualité associé à une valeur de CQ, selon l'échelle du codec (HEVC par défaut ;
  * en H.264 les tranches sont décalées de 3 points, cf. crfScale.ts).
  */
 export function crfBand(crf: number, codec?: VideoCodec): string {
@@ -110,7 +110,7 @@ export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
   return [
     row("mode",      "Mode vidéo",   a.videoMode === "copy" ? "Copie (remux)" : "Encodage", b.videoMode === "copy" ? "Copie (remux)" : "Encodage"),
     row("codec",     "Codec",         onlyEnc(a, codecLabel(a)), onlyEnc(b, codecLabel(b))),
-    row("crf",       "Qualité (CRF)", onlyEnc(a, `${a.crf} · ${crfBand(a.crf, a.videoCodec)}`), onlyEnc(b, `${b.crf} · ${crfBand(b.crf, b.videoCodec)}`)),
+    row("crf",       "Qualité constante (CQ)", onlyEnc(a, `${a.crf} · ${crfBand(a.crf, a.videoCodec)}`), onlyEnc(b, `${b.crf} · ${crfBand(b.crf, b.videoCodec)}`)),
     row("speed",     "Vitesse",       onlyEnc(a, `${a.preset.toUpperCase()} · ${SPEED_LABELS[a.preset] ?? a.preset}`), onlyEnc(b, `${b.preset.toUpperCase()} · ${SPEED_LABELS[b.preset] ?? b.preset}`)),
     row("aq",        "AQ",            onlyEnc(a, aq(a)), onlyEnc(b, aq(b))),
     row("multipass", "Multipass",     onlyEnc(a, MULTIPASS_LABELS[a.multipass] ?? a.multipass), onlyEnc(b, MULTIPASS_LABELS[b.multipass] ?? b.multipass)),

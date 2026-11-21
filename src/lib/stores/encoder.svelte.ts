@@ -615,7 +615,7 @@ function createEncoder() {
     /** Encode ce seul fichier (prêt, annulé ou passé à la main). */
     encodeOnly:               (path: string) => { clearHistory(); selectedDetailPath = null; return encodingStore.encodeOnly(outputDir, path); },
     encodeMany:               (paths: string[]) => { selectedDetailPath = null; return encodingStore.encodeMany(outputDir, paths); },
-    /** Ré-encode un fichier déjà encodé avec un autre CRF / préréglage (rapport de vérification). */
+    /** Ré-encode un fichier déjà encodé avec un autre CQ / préréglage (rapport de vérification). */
     reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
     previewJobs:              (paths?: readonly string[]) => encodingStore.previewJobs(outputDir, paths),

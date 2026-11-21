@@ -39,7 +39,7 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Codec vidéo (H.265 / H.264)", section: P, anchor: "Codec", keywords: "codec vidéo h265 hevc h264 avc hevc_nvenc h264_nvenc 8 bits 10 bits compatibilité" },
   { window: "encoding-preset-editor", editor: true, label: "Préserver Dolby Vision",   section: P, anchor: "Dolby Vision", keywords: "dv hdr hdr10 métadonnées" },
   { window: "encoding-preset-editor", editor: true, label: "Bitrate audio (réencodage)", section: P, keywords: "débit kbps aac" },
-  { window: "encoding-preset-editor", editor: true, label: "Qualité vidéo (CRF)",    section: P, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
+  { window: "encoding-preset-editor", editor: true, label: "Qualité vidéo (CQ)",    section: P, anchor: "Qualité vidéo", keywords: "crf cq constant quality" },
   { window: "encoding-preset-editor", editor: true, label: "Vitesse d'encodage",     section: P, keywords: "preset p1 p7 lent rapide nvenc" },
   { window: "encoding-preset-editor", editor: true, label: "Quantification adaptative (AQ)", section: P, keywords: "aq spatiale temporelle force" },
   { window: "encoding-preset-editor", editor: true, label: "Multipass",              section: P, keywords: "deux passes qualité" },

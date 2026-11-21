@@ -32,7 +32,7 @@ describe("jobBuilder", () => {
       expect(resolveAudioRules(streams, {} as any)["2"]).toEqual({ action: "reencode", targetCodec: "aac" });
       expect(resolveSubtitleRules(streams, {} as any)["3"]).toEqual({ action: "copy", targetCodec: "srt" });
     }
-    // buildEncodeJob : sortie, CRF propre au fichier, conteneur
+    // buildEncodeJob : sortie, CQ propre au fichier, conteneur
     {
       const eff: any = { crf: 20, container: "mp4", audioCodecRules: {}, defaultAudioRules: { movie: [], series: [], anime: [] } };
       const job = buildEncodeJob({

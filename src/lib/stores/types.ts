@@ -793,8 +793,8 @@ export interface AppFile {
    */
   preset_auto?: boolean;
   /**
-   * CRF propre à ce fichier, posé par « Ré-encoder » dans le rapport de vérification : prime sur le
-   * CRF du préréglage / des réglages globaux, uniquement pour ce fichier. Absent = aucun.
+   * CQ propre à ce fichier, posé par « Ré-encoder » dans le rapport de vérification : prime sur le
+   * CQ du préréglage / des réglages globaux, uniquement pour ce fichier. Absent = aucun.
    */
   crf_override?: number;
   /**

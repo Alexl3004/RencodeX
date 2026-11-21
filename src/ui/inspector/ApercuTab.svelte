@@ -116,7 +116,7 @@
   const tmdbTitleCount = $derived(multi ? countTmdbTitles(files, encoder.titleSource, tmdbActive) : 0);
 
   // ── Taille ──────────────────────────────────────────────────────────────
-  const INDICATIVE_HINT = "Ordre de grandeur d'après le codec et le CRF : aucun fichier encodé avec ces réglages. Il sera remplacé par une estimation mesurée dès qu'il y aura assez d'historique.";
+  const INDICATIVE_HINT = "Ordre de grandeur d'après le codec et le CQ : aucun fichier encodé avec ces réglages. Il sera remplacé par une estimation mesurée dès qu'il y aura assez d'historique.";
   const size = $derived.by(() => {
     if (!single) return null;
     if (single.status === "done" && single.result && single.result.status === "ok") {

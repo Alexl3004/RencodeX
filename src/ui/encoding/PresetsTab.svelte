@@ -573,8 +573,8 @@
       <SettingRow
         title="Mode vidéo"
         description={encoder.videoMode === "copy"
-          ? "Mode copie : CRF, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
-          : "Ré-encode la vidéo avec NVENC (CRF, vitesse, AQ). Le codec se choisit ci-dessous."}
+          ? "Mode copie : CQ, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
+          : "Ré-encode la vidéo avec NVENC (CQ, vitesse, AQ). Le codec se choisit ci-dessous."}
       >
         <Segmented options={VIDEO_MODES} value={encoder.videoMode} onchange={(m) => encoder.setVideoMode(m)} label="Mode vidéo" />
       </SettingRow>
@@ -626,7 +626,7 @@
 {/snippet}
 {#snippet grpQuality()}
       <SettingGroup title="Qualité vidéo">
-        <SettingRow title="Qualité (CRF)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit">
+        <SettingRow title="Qualité constante (CQ)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit. Qualité constante NVENC (-cq) : les valeurs ne se comparent pas au CRF de x265.">
           <div class="slider-row">
             <input
               type="range"
@@ -635,14 +635,14 @@
               min={Math.min(scale.min, encoder.crf)}
               max={Math.max(scale.max, encoder.crf)}
               step="1"
-              aria-label="Valeur CRF"
+              aria-label="Valeur CQ"
             />
             <span class="slider-val band" style="--c: {currentBand.color}">{encoder.crf} · {currentBand.label}</span>
           </div>
         </SettingRow>
         {#if isH264}
           <Note>
-            Échelle H.264 : à qualité égale, il faut un CRF environ {H264_CRF_OFFSET} points plus bas qu'en H.265
+            Échelle H.264 : à qualité égale, il faut un CQ environ {H264_CRF_OFFSET} points plus bas qu'en H.265
             (les tranches ci-dessus sont déjà décalées). Le fichier restera plus lourd.
           </Note>
         {/if}
@@ -708,7 +708,7 @@
     </div>
   {:else if id === "quality"}
     {#if encoder.videoMode === "copy"}
-      <Note>Mode copie : la vidéo est copiée telle quelle ; qualité (CRF), vitesse, AQ et multipass ne s'appliquent pas.</Note>
+      <Note>Mode copie : la vidéo est copiée telle quelle ; qualité (CQ), vitesse, AQ et multipass ne s'appliquent pas.</Note>
     {:else}
       <div class="ped-cols">
         <div class="ped-col">{@render grpQuality()}</div>

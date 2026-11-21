@@ -170,7 +170,7 @@ export function presetLabel(
 export function videoSummary(videoMode: string, crf: number, preset: string | null | undefined): string {
   return videoMode === "copy"
     ? "Copie"
-    : `H.265 · CRF ${crf} · ${(preset ?? "p5").toUpperCase()}`;
+    : `H.265 · CQ ${crf} · ${(preset ?? "p5").toUpperCase()}`;
 }
 
 export function audioSummary(

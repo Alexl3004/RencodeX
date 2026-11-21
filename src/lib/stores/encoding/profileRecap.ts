@@ -30,7 +30,7 @@ export function profileRecap(s: EncodeSettings): RecapItem[] {
     out.push({ label: RECAP_LABELS.video, value: "Copie (remux)" });
   } else {
     const h264 = s.videoCodec === "h264";
-    out.push({ label: RECAP_LABELS.video, value: `${h264 ? "H.264" : "HEVC"} NVENC · CRF ${s.crf} (${crfBand(s.crf, s.videoCodec)})` });
+    out.push({ label: RECAP_LABELS.video, value: `${h264 ? "H.264" : "HEVC"} NVENC · CQ ${s.crf} (${crfBand(s.crf, s.videoCodec)})` });
     out.push({ label: RECAP_LABELS.speed, value: `${s.preset.toUpperCase()} · ${SPEED_LABELS[s.preset] ?? s.preset}` });
     const aq = [s.spatialAq && "spatiale", s.temporalAq && "temporelle"].filter(Boolean).join(" + ");
     out.push({ label: RECAP_LABELS.aq, value: aq ? `${aq} · force ${s.aqStrength}` : "Désactivée" });
@@ -44,14 +44,14 @@ export function profileRecap(s: EncodeSettings): RecapItem[] {
   return out;
 }
 
-/** Version d'une seule ligne : « CRF 23 · P5 · AQ spatiale · ¼ résolution · DV · AAC 192k · MKV ». */
+/** Version d'une seule ligne : « CQ 23 · P5 · AQ spatiale · ¼ résolution · DV · AAC 192k · MKV ». */
 export function profileRecapLine(s: EncodeSettings): string {
   const parts: string[] = [];
   if (s.videoMode === "copy") {
     parts.push("Copie vidéo");
   } else {
     if (s.videoCodec === "h264") parts.push("H.264");
-    parts.push(`CRF ${s.crf}`, s.preset.toUpperCase());
+    parts.push(`CQ ${s.crf}`, s.preset.toUpperCase());
     const aq = [s.spatialAq && "spatiale", s.temporalAq && "temporelle"].filter(Boolean).join("+");
     if (aq) parts.push(`AQ ${aq}`);
     if (s.multipass !== "disabled") parts.push(MULTIPASS_LABELS[s.multipass] ?? s.multipass);

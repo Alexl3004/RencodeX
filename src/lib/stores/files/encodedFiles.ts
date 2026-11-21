@@ -46,14 +46,14 @@ export function rowCodec(r: Pick<EncodedFileRow, "video_codec">): "hevc" | "h264
   return r.video_codec?.trim().toLowerCase() === "h264" ? "h264" : "hevc";
 }
 
-/** Libellé court des réglages d'une ligne : « HEVC · CRF 28 · SLOW », « Copie », « Non enregistré ». */
+/** Libellé court des réglages d'une ligne : « HEVC · CQ 28 · SLOW », « Copie », « Non enregistré ». */
 export function settingsLabel(r: Pick<EncodedFileRow, "video_mode" | "crf" | "preset" | "video_codec">): string {
   if (r.video_mode === "") return "Non enregistré";
   if (r.video_mode === "copy") return "Copie";
-  return `${rowCodec(r) === "h264" ? "H.264" : "HEVC"} · CRF ${r.crf} · ${r.preset.toUpperCase()}`;
+  return `${rowCodec(r) === "h264" ? "H.264" : "HEVC"} · CQ ${r.crf} · ${r.preset.toUpperCase()}`;
 }
 
-/** Clé de regroupement : codec + CRF + preset ; les fichiers en copie ignorent ces trois (sans effet). */
+/** Clé de regroupement : codec + CQ + preset ; les fichiers en copie ignorent ces trois (sans effet). */
 export function settingsKey(r: Pick<EncodedFileRow, "video_mode" | "crf" | "preset" | "video_codec">): string {
   if (r.video_mode === "") return "legacy";
   if (r.video_mode === "copy") return "copy";
@@ -182,7 +182,7 @@ export interface SublineField {
 }
 
 export const SUBLINE_FIELDS: readonly SublineField[] = [
-  { id: "settings",        label: "Réglage",            example: "HEVC · CRF 28 · SLOW" },
+  { id: "settings",        label: "Réglage",            example: "HEVC · CQ 28 · SLOW" },
   { id: "mode",            label: "Mode vidéo",         example: "Encodage / Copie" },
   { id: "date",            label: "Date d'encodage",    example: "17/10 18:43" },
   { id: "encode_time",     label: "Temps d'encodage",   example: "12m 04s" },

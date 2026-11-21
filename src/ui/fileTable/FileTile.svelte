@@ -32,6 +32,9 @@
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { langChips } from "#lib/fileTable/rowSignals";
   import { langSummaryLabel } from "#lib/fileTable/rowModel";
+  import { compactSize } from "#lib/fileTable/gridModel";
+  import { estimateTitle } from "#lib/fileTable/outputEstimate";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   type Props = {
     file: AppFile;
@@ -54,6 +57,8 @@
   const thumb = $derived(thumbnails.get(file.path));
   const analysed = $derived(file.status !== "pending" && file.status !== "analysing");
   const meta = $derived(tileMeta(file));
+  /** Fichier prêt : taille de sortie estimée (« 1,7 Go → ≈ 0,8 Go »), détail et base de calcul dans l'infobulle. */
+  const estimate = $derived(fileEstimates.forFile(file));
   const name = $derived(file.output_name + file.output_ext);
   // Coupé au milieu : la tête (titre) cède la place en premier, la fin du nom (épisode, langue…) reste lisible.
   const nameParts = $derived(splitMiddle(name, file.cleaned?.season_episode));
@@ -177,7 +182,11 @@
         {:else}
           <span class="tile-info">{meta.info}</span>
         {/if}
-        {#if meta.size}<span class="tile-size">{meta.size}</span>{/if}
+        {#if meta.size}
+          <span class="tile-size" title={estimate ? estimateTitle(estimate) : undefined}>
+            {meta.size}{#if estimate?.kind === "encode"}<span class="tile-size-arrow" aria-hidden="true">→</span><span class="tile-size-out"><span class="sr-only">, sortie estimée </span>≈&nbsp;{compactSize(estimate.expectedMb)}</span>{/if}
+          </span>
+        {/if}
       </span>
     {/if}
     {#if audioB && subsB && (!audioB.empty || !subsB.empty)}
@@ -264,6 +273,9 @@
   .tile-meta { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .tile-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile-size { flex: none; margin-left: auto; white-space: nowrap; }
+  /* Sortie estimée : un cran au-dessus de la taille source (c'est le résultat attendu), flèche discrète. */
+  .tile-size-arrow { margin: 0 var(--sp-2); color: var(--color-subtext2); }
+  .tile-size-out { color: var(--color-text); }
   .tile-state { display: inline-flex; align-items: center; gap: var(--sp-2); flex: 1 1 auto; min-width: 0; }
   .tile-state-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile-state :global(.ico-sm) { flex: none; }

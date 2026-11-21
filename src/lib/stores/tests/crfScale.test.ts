@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { crfBandIndex, crfBandLabel, crfScale, H264_CRF_OFFSET } from "../encoding/crfScale";
 import { crfBand } from "../encoding/presetCompare";
 
-describe("échelle CRF par codec", () => {
-  it("échelle CRF par codec", () => {
+describe("échelle CQ par codec", () => {
+  it("échelle CQ par codec", () => {
     // HEVC : 18–35, tranches d'origine
     {
       expect(crfScale("hevc")).toMatchObject({ min: 18, max: 35 });

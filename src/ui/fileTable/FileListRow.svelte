@@ -8,6 +8,8 @@
     codec vidéo, durée, conteneur · codec audio ; masquée pendant le renommage.
   - Mode « une ligne » (direction Studio) : la ligne devient une ligne de tableau, avec une colonne Résolution
     (resolutionCell) alignée sur l'en-tête ; la sous-ligne est reprise dans l'infobulle du nom.
+  - Sortie estimée (fichier prêt, fileEstimates) : Taille « source → ≈ sortie », et le gain attendu (« ≈ −52 % ») remplace
+    « Prêt » dans l'état ; « Prêt · copie » en mode copie. Base de calcul dans l'infobulle.
   - Pastilles : Taille (« source barrée → sortie » si terminé, « — » si inconnue), Audio et Sous-titres (« fre +7 »,
     infobulle = toutes les langues, grisée/barrée si exclue de la sortie, « — » si aucune, Loader pendant l'analyse).
   - Zone d'état : progression d'encodage (%, ETA, barre, pause), analyse, extraction de sous-titres, signal d'alerte UNIQUE
@@ -63,6 +65,8 @@
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
   import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
+  import { estimateTitle, formatGain } from "#lib/fileTable/outputEstimate";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   type Props = {
     file: AppFile;
@@ -107,6 +111,9 @@
   let codecBadge = $derived(getCodecBadge(file, encoder.settingsFor(file.preset_id)));
   let presetCell = $derived(filePresetCell(encoder.filePresetState(file), "", null));
   let subStatus = $derived(getSubExtractStatus(file));
+  /** Fichier prêt : sortie estimée (Taille « source → ≈ sortie », gain à la place de « Prêt » dans l'état). */
+  let estimate = $derived(fileEstimates.forFile(file));
+  let estimateTip = $derived(estimate ? estimateTitle(estimate) : "");
 
   let isEncodeEligible = $derived(file.status === "ready");
   let isStateEligible = $derived(isStateSelectable(file));
@@ -173,7 +180,7 @@
   let skipTip = $derived.by(() => {
     if (file.status !== "skipped" || !file.skip_reason) return "";
     const how = file.skip_reason.startsWith("Sortie plus lourde")
-      ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
+      ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CQ) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
       : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Encodage › Sortie.";
     return `${file.skip_reason}\n${how}`;
   });
@@ -338,6 +345,12 @@
             <span class="size-arrow" aria-hidden="true">→</span>
             <span class="size-to">{formatSize(file.result.encoded_mb)}</span>
           </span>
+        {:else if estimate?.kind === "encode"}
+          <span class="size-pair" title={estimateTip}>
+            <span class="size-src">{formatSize(estimate.sourceMb)}</span>
+            <span class="size-arrow" aria-hidden="true">→</span>
+            <span class="size-to"><span class="sr-only">sortie estimée </span>≈&nbsp;{formatSize(estimate.expectedMb)}</span>
+          </span>
         {:else}
           {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
         {/if}
@@ -405,10 +418,13 @@
             </span>
           </div>
         {:else}
-          <span class="status-inline" title={skipTip || undefined}>
-            {#if file.status === "ready" && !isPending}
+          <span class="status-inline" title={skipTip || (file.status === "ready" && !isPending && estimateTip) || undefined}>
+            {#if file.status === "ready" && !isPending && estimate?.kind === "encode"}
+              <!-- Prêt, avec estimation : le gain attendu remplace « Prêt » (même pastille neutre ; « Prêt » reste lu). -->
+              <StatusPill tone={statusTone} soft><span class="sr-only">{statusLabel}, gain estimé </span>≈&nbsp;{formatGain(estimate.gainPct)}</StatusPill>
+            {:else if file.status === "ready" && !isPending}
               <!-- État nominal : pastille neutre « Prêt » (soft), pas colorée : un état normal en masse ne doit pas crier. -->
-              <StatusPill tone={statusTone} soft>{statusLabel}</StatusPill>
+              <StatusPill tone={statusTone} soft>{statusLabel}{#if estimate?.kind === "copy"}<span>· copie</span>{/if}</StatusPill>
             {:else}
               <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
             {/if}
@@ -441,13 +457,8 @@
     container-name: frow;
     display: block;
   }
-  /* Un conteneur ne peut pas restyler sa propre boîte : les requêtes agissent sur des descendants. */
-  @container frow (width < 760px) {
-    .frow-size { display: none; }
-  }
-  @container frow (width < 640px) {
-    .frow-lang--subs { display: none; }
-  }
+  /* Requêtes de conteneur (Taille < 760 px, Sous-titres < 640 px) : APRÈS les règles de base des cellules, voir
+     plus bas ; placées avant, `.frow-lang { display: inline-flex }` les annulait et décalait les colonnes. */
 
   .frow {
     /* Calques de fond : état (survol / sélection / focus) au-dessus de la teinte de base (en cours / alerte copie). */
@@ -557,6 +568,14 @@
   .frow-res { display: none; width: var(--col-res); flex: none; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   :global(html.list-one-line) .frow-res { display: block; }
   .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
+  /* Masquage progressif, aux mêmes largeurs que l'en-tête (ColumnHeader). Un conteneur ne peut pas restyler sa propre
+     boîte : les requêtes agissent sur des descendants. Doit rester APRÈS les règles de base ci-dessus (même spécificité). */
+  @container frow (width < 760px) {
+    .frow-size { display: none; }
+  }
+  @container frow (width < 640px) {
+    .frow-lang--subs { display: none; }
+  }
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
   .lang-none { color: var(--color-subtext); }
   /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
@@ -568,6 +587,8 @@
   .size-to { color: var(--color-text); }
   .size-from { color: var(--color-subtext); text-decoration: line-through; }
   .size-arrow { color: var(--color-subtext); }
+  /* Avant encodage : la source n'est pas barrée (rien n'est encore fait), la sortie estimée porte « ≈ ». */
+  .size-src { color: var(--color-subtext); }
 
   /* ── Mode « une ligne » (Paramètres › Apparence › Lignes de la liste) : 32 px, le nom seul. La hauteur vient de
      `--row-h-done` (appearanceModel) ; ici on retire seulement ce qui ne tient plus : ligne de détails et taille source. ── */

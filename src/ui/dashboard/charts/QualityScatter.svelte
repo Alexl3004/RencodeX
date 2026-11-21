@@ -1,4 +1,4 @@
-<!-- QualityScatter.svelte — un point par fichier : CRF (x) ↔ VMAF (y). Couleur = préréglage, taille = taille de la source. -->
+<!-- QualityScatter.svelte — un point par fichier : CQ (x) ↔ VMAF (y). Couleur = préréglage, taille = taille de la source. -->
 <script lang="ts">
   import { VMAF_THRESHOLD, predictScore, type LineFit, type ScatterPoint } from "#lib/stores/app/dashboardModel";
   import { frNum } from "#lib/utils";
@@ -18,13 +18,13 @@
   const yTicks = $derived(Array.from({ length: Math.floor((100 - yMin) / 2) + 1 }, (_, i) => 100 - i * 2));
   const radius = (mb: number) => 2 + Math.sqrt(Math.min(1, mb / 30000)) * 4.5;
   const tone = (preset: string) => presets.indexOf(preset || "?") % 4;
-  // Léger décalage horizontal déterministe : les CRF sont entiers, les points s'empilent sinon.
+  // Léger décalage horizontal déterministe : les CQ sont entiers, les points s'empilent sinon.
   const jitter = (i: number) => (((i * 37) % 11) - 5) * 0.06;
 </script>
 
 <div class="qs" bind:clientWidth={w}>
   {#if w > 0}
-    <svg width={w} {height} viewBox="0 0 {w} {height}" role="img" aria-label="Nuage de points : CRF contre VMAF, {points.length} fichiers">
+    <svg width={w} {height} viewBox="0 0 {w} {height}" role="img" aria-label="Nuage de points : CQ contre VMAF, {points.length} fichiers">
       {#each yTicks as t (t)}
         <line class="grid" x1={L} x2={w - R} y1={py(t)} y2={py(t)} />
         <text class="lbl" x={L - 6} y={py(t) + 4} text-anchor="end">{t}</text>
@@ -43,7 +43,7 @@
         <rect class="note-bg" x={w - R - 206} y={T + 2} width="200" height="22" rx="6" />
         <text class="note" x={w - R - 196} y={T + 17}>{note}</text>
       {/if}
-      <text class="lbl" x={(L + w - R) / 2} y={height - 8} text-anchor="middle">CRF{fit ? ` · pente ${frNum(fit.slope, 2)} / point` : ""}</text>
+      <text class="lbl" x={(L + w - R) / 2} y={height - 8} text-anchor="middle">CQ{fit ? ` · pente ${frNum(fit.slope, 2)} / point` : ""}</text>
       {#each presets as p, i (p)}
         <circle class={["pt", `pt--${i % 4}`]} cx={L + 6 + i * 46} cy={height - 12} r="4" />
         <text class="lbl" x={L + 14 + i * 46} y={height - 8}>{p}</text>

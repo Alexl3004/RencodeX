@@ -33,9 +33,9 @@ describe("summarySections", () => {
   });
 
   it("Réglages : valeurs modifiables d'abord, origine atténuée, vérification si terminé", () => {
-    expect(settings().rows.map((r) => r.label)).toEqual(["Type", "Origine", "Préréglage", "Nom", "Dossier"]);
+    expect(settings().rows.map((r) => r.label)).toEqual(["Type", "Origine", "Préréglage", "Nom de sortie", "Dossier"]);
     expect(settings().rows[1]).toMatchObject({ value: "Corrigé à la main", muted: true });
-    expect(settings({ detection: null }).rows.map((r) => r.label)).toEqual(["Type", "Préréglage", "Nom", "Dossier"]);
+    expect(settings({ detection: null }).rows.map((r) => r.label)).toEqual(["Type", "Préréglage", "Nom de sortie", "Dossier"]);
     expect(settings({ verify: "OK" }).rows.at(-1)).toMatchObject({ label: "Vérification", value: "OK" });
   });
 
@@ -51,7 +51,7 @@ describe("summarySections", () => {
   });
 
   it("remplace une valeur absente par « — » atténué", () => {
-    expect(settings({ outputName: null }).rows.find((r) => r.label === "Nom")).toEqual({ label: "Nom", value: "—", muted: true });
+    expect(settings({ outputName: null }).rows.find((r) => r.label === "Nom de sortie")).toEqual({ label: "Nom de sortie", value: "—", muted: true });
   });
 
   it("marque les valeurs modifiables sur place", () => {
