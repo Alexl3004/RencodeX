@@ -80,9 +80,34 @@
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
 
   // ── Destination du lot (repos) : à côté de « Lancer », pour savoir où iront les fichiers sans chercher ──
+  // Rangement automatique actif : les fichiers encodés sont ensuite déplacés sous sa racine (règles par type) ; c'est
+  // donc elle qu'on montre, la sortie n'est plus qu'un dossier de passage (et de repli).
   const outDir = $derived(encoder.outputDir || "");
-  const outName = $derived(outDir ? (outDir.split(/[\\/]/).filter(Boolean).pop() ?? outDir) : "à côté des sources");
-  const outTitle = $derived(`Sortie : ${outDir || "à côté de chaque source"}\nModifier dans Encodage › Sortie`);
+  // Racines : la globale et celles propres à chaque type actif (une racine de type vide = la globale).
+  const lib = $derived(encoder.librarySort);
+  const libRoots = $derived.by(() => {
+    if (!lib.enabled) return [] as string[];
+    const rules = [lib.movie, lib.series, lib.anime, lib.animation_movie, lib.animation_series, ...(lib.custom_types ?? [])];
+    const roots = rules.filter((r) => r.enabled).map((r) => (r.root || lib.root || "").trim());
+    return [...new Set(roots.filter(Boolean))];
+  });
+  const lastSeg = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+  const outName = $derived(
+    lib.enabled
+      ? `Rangement auto${libRoots.length === 1 ? ` · ${lastSeg(libRoots[0])}` : libRoots.length > 1 ? ` · ${libRoots.length} dossiers` : ""}`
+      : outDir ? lastSeg(outDir) : "à côté des sources",
+  );
+  const destLine = $derived(
+    lib.enabled
+      ? `Rangement automatique dans : ${libRoots.length ? libRoots.join(", ") : "aucun dossier réglé"}`
+      : `Sortie : ${outDir || "à côté de chaque source"}`,
+  );
+  const outTitle = $derived(
+    lib.enabled
+      ? `${destLine} (dossier selon le type : série, film…)\nEncodé d'abord dans : ${outDir || "le dossier de chaque source"} (y reste si le rangement est impossible)\nModifier dans Encodage › Rangement`
+      : `${destLine}\nModifier dans Encodage › Sortie`,
+  );
+  const outWindow = $derived(lib.enabled ? "settings-library" : "settings-paths");
 
   /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
   function signedGain(before: number, after: number): string {
@@ -358,7 +383,7 @@
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
-        title={canEncode ? `${withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding")}\nSortie : ${outDir || "à côté de chaque source"}` : (blockReason ?? "Aucun fichier prêt à encoder")}
+        title={canEncode ? `${withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding")}\n${destLine}` : (blockReason ?? "Aucun fichier prêt à encoder")}
         onclick={() => encoder.startEncoding()}>
         <Play class="ico" fill="currentColor" stroke="none" />
         <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
@@ -479,7 +504,7 @@
             <span title={est.sizeTitle} class="item-est"><span class="lbl" aria-hidden="true">→</span> <b>{est.sizeLabel}</b></span>
           {/if}
         </span>
-        <Button variant="ghost" size="sm" class="sb-btn sb-btn--out" title={outTitle} onclick={() => void windows.open({ id: "settings-paths" })}>
+        <Button variant="ghost" size="sm" class="sb-btn sb-btn--out" title={outTitle} onclick={() => void windows.open({ id: outWindow })}>
           <FolderOutput class="ico-sm" aria-hidden="true" /><span class="out-name">{outName}</span>
         </Button>
         {#if est && !est.timeLabel}

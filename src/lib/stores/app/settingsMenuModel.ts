@@ -147,7 +147,7 @@ export function buildNotificationsMenu(i: NotificationsInput): NotificationsMenu
       group("notif-app", "Application", [
         { id: "startRecap", label: "Revue avant l'encodage", checked: i.startRecapAuto },
         { id: "batchSummary", label: "Synthèse à la fin d'un lot", checked: i.batchSummaryAuto },
-        { id: "autoOpenInfos", label: "Onglet Infos à la fin d'un fichier", checked: i.autoOpenInfos },
+        { id: "autoOpenInfos", label: "Rapport à la fin d'un fichier", checked: i.autoOpenInfos },
       ]),
       group("notif-windows", "Windows", [
         { id: "nativeBatch", label: "À la fin d'un lot", checked: i.nativeBatch },

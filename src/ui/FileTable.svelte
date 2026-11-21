@@ -1233,7 +1233,8 @@
     <!-- En-tête de groupe : collant, jamais sélectionnable, compte dans la virtualisation. -->
     <!-- Variante compacte (bloc d'œuvre de la grille) : non collante, affiche réduite, préréglage en bouton icône. -->
     <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}
-      oncontextmenu={(e) => openGroupCtx(e, item)}>
+      oncontextmenu={(e) => openGroupCtx(e, item)}
+      ondblclick={(e) => { if (e.target === e.currentTarget) toggleGroup(item.group.key); /* reste de la ligne seulement (souris ; le clavier passe par le titre) */ }}>
       <Button
         variant="ghost"
         class="grp-head"
