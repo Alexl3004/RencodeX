@@ -18,6 +18,7 @@
   import { ArrowRight, Check, CircleAlert, Copy, Info, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button, Segmented, Switch } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
+  import SampleTest from "./SampleTest.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import ColsGrid from "./ColsGrid.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -344,6 +345,8 @@
     {:else if single.status !== "ready"}
       <ConfigSection title="Taille" flush>{@render row("Source", formatSize(single.size_mb))}</ConfigSection>
     {/if}
+    <!-- Essai d'encodage (fichier prêt) : mesure ce que la taille estimée ci-dessus annonce. -->
+    {#if !ghost && single.status === "ready"}<SampleTest file={single} />{/if}
 
     <!-- 3. États : collision + alertes, seulement s'il y en a -->
     {#if issue || monoAlerts.length > 0}

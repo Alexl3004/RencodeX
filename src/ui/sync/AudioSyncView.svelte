@@ -29,7 +29,6 @@
   import { NO_MARKERS, type AudioMarkers } from "#lib/sync/audioMarkers";
   import { loadReferenceSubtitle, type ReferenceSource } from "#lib/sync/referenceSubtitle";
   // Départ : même position que l'aperçu de l'inspecteur (10 % de la durée) ; 0:00 est souvent une image noire.
-  import { startSecond } from "#lib/inspector/previewModel";
   import { langName } from "#lib/stores/naming";
   import type { AppFile } from "#lib/stores/types";
   import SyncShell from "./SyncShell.svelte";
@@ -225,7 +224,7 @@
       {video}
       path={file.path}
       resumeMs={session.resumeMs}
-      startAtMs={startSecond(file.duration_secs) * 1000}
+      startAtMs={0}
       durationMs={Math.round(file.duration_secs * 1000)}
       fps={file.fps}
       overlay={refTrack}

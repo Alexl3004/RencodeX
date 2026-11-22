@@ -54,7 +54,7 @@ const CONTAINER_LABEL: Record<string, string> = {
 export function containerLabel(file: Pick<AppFile, "container" | "filename">): string {
   const raw = (file.container ?? "").trim().toLowerCase();
   if (raw) {
-    const tokens = raw.split(",").map((t) => t.trim()).filter(Boolean);
+    const tokens = raw.split(/[,/]/).map((t) => t.trim()).filter(Boolean); // « matroska,webm » ou « Matroska / WebM »
     for (const t of tokens) if (CONTAINER_LABEL[t]) return CONTAINER_LABEL[t];
     if (tokens[0]) return tokens[0].toUpperCase();
   }

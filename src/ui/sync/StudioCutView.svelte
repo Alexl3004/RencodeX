@@ -32,7 +32,6 @@
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
   import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import { formatTimestamp, parseTimeInput } from "#lib/subtitles/syncModel";
-  import { startSecond } from "#lib/inspector/previewModel";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
   import type { TimelineTarget } from "#lib/sync/timelineModel";
   import {
@@ -283,7 +282,7 @@
     {video}
     path={file.path}
     resumeMs={session.resumeMs}
-    startAtMs={startSecond(file.duration_secs) * 1000}
+    startAtMs={0}
     {durationMs}
     fps={file.fps}
     badge={current >= 0 ? "Passage retiré" : ""}

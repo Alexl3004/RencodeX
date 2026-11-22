@@ -94,7 +94,8 @@
 
   let opened = $state(false);
   let playing = $state(false);
-  let currentMs = $state(untrack(() => startSecond(file.duration_secs) * 1000));
+  /** La lecture part du début du fichier (la vignette d'attente, elle, montre une image à 10 % : voir `poster`). */
+  let currentMs = $state(0);
   let mediaDurationMs = $state(0);
   /** Position à rejoindre dès que le moteur a une source, et lecture à relancer une fois l'image prête. */
   let resumeMs: number | null = null;
@@ -353,7 +354,8 @@
   $effect(() => {
     if (opened || variant !== "mini") return;
     const path = playPath;
-    const ts = toTimestamp(currentMs / 1000);
+    // Encore au début : image représentative (10 % de la durée) plutôt que la première, souvent noire.
+    const ts = toTimestamp(currentMs > 0 ? currentMs / 1000 : startSecond(file.duration_secs));
     const key = `${path}|${ts}`;
     const cached = posters.get(key);
     if (cached !== undefined) { poster = cached; posterFail = cached === null; posterLoading = false; return; }
@@ -541,7 +543,8 @@
 <style>
   .mp { display: flex; flex-direction: column; min-width: 0; outline: none; }
   .mp--mini { flex: none; padding: var(--sp-4) var(--sp-5) var(--sp-3); border-bottom: 1px solid var(--color-border); }
-  .mp--mini > * { width: min(100%, 360px); margin-inline: auto; }
+  /* Aperçu de l'inspecteur : toute la largeur du panneau (16:9). */
+  .mp--mini > * { width: 100%; }
   .mp--full { flex: 1 1 0; min-height: 0; outline: none; }
 
   .mp-frame {

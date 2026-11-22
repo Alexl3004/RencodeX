@@ -52,7 +52,6 @@
   import { langName } from "#lib/stores/naming";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
-  import SampleTest from "./SampleTest.svelte";
 
   let { files, detectionVisible, showInfo = true }: {
     /** Fichiers ciblés (1 = résumé du fichier, plusieurs = valeurs agrégées). */
@@ -273,6 +272,20 @@
     if (next && next !== single.output_name) encoder.renameFile(single.path, next);
     outDraft = single.output_name;
   }
+  // Hors saisie, le nom tient sur 2 lignes (CSS) ; s'il est plus long, un fondu en bas le signale (`out-field--clipped`).
+  // Au clic, le champ se déplie en entier.
+  let outBox = $state<HTMLElement | null>(null);
+  let outClipped = $state(false);
+  $effect(() => {
+    const ta = outBox?.querySelector("textarea");
+    if (!ta) return;
+    const check = () => { outClipped = ta.scrollHeight > ta.clientHeight + 1; };
+    const ro = new ResizeObserver(check);
+    ro.observe(ta);
+    void outDraft;
+    check();
+    return () => ro.disconnect();
+  });
   function onOutKey(e: KeyboardEvent) {
     const input = e.currentTarget as HTMLTextAreaElement;
     if (e.key === "Enter") { e.preventDefault(); input.blur(); }
@@ -306,7 +319,7 @@ Voir la détection (type, fiche TMDB, correction)"
         {/if}
       </div>
     </div>
-    <!-- Faits du fichier : grille libellé / valeur (deux paires par ligne si l'inspecteur est assez large). -->
+    <!-- Faits du fichier : une ligne par fait (deux paires par ligne seulement si l'inspecteur est très large). -->
     {#if facts.length > 0}
       <dl class="facts">
         {#each facts as fact (fact.label)}
@@ -363,7 +376,7 @@ Voir la détection (type, fiche TMDB, correction)"
           </ConfigRow>
         {:else if r.edit === "output" && single?.output_name}
           <ConfigRow label={r.label}>
-            <span class="out-field" class:out-field--locked={outLocked}>
+            <span class="out-field" class:out-field--locked={outLocked} class:out-field--clipped={outClipped && !outEditing} bind:this={outBox}>
               <Field
                 size="sm"
                 multiline
@@ -393,7 +406,7 @@ Voir la détection (type, fiche TMDB, correction)"
               <span class="dest-path" role="presentation" ondblclick={() => void openDest()}>
                 <FolderLink class="dest-link" path={dest} title={destExists === false ? `${dest}
 Sera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}
-Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
+Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\"), dest.lastIndexOf("/"))}<span class="dest-head">{cut > 0 ? dest.slice(0, cut) : dest}</span>{#if cut > 0}<span class="dest-tail">{dest.slice(cut)}</span>{/if}</FolderLink>
               </span>
             </span>
           </ConfigRow>
@@ -403,7 +416,6 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
       {/each}
     </ConfigSection>
   {/each}
-  {#if single && single.status === "ready"}<SampleTest file={single} />{/if}
 </div>
 
 <style>
@@ -415,13 +427,13 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
     min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2;
     font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; line-height: 1.3; color: var(--color-text);
   }
-  .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2) var(--sp-6); margin: 0; }
-  .fact { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: baseline; gap: var(--sp-4); min-width: 0; }
+  .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1) var(--sp-6); margin: 0; }
+  .fact { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: baseline; gap: var(--sp-4); min-width: 0; }
   .fact dt { font-size: var(--fs-xs); color: var(--color-subtext); }
-  /* Valeurs groupées (4 lignes) : elles passent à la ligne plutôt que d'être coupées. */
-  .fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: 1.35; color: var(--color-text); font-variant-numeric: tabular-nums; }
-  /* Inspecteur large : deux paires par ligne. */
-  @container inspector (min-width: 460px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* Une ligne chacun (le Résumé tient sans défiler) : une valeur trop longue est coupée, le détail est au survol (title). */
+  .fact dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); line-height: 1.35; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  /* Inspecteur très large : deux paires par ligne. */
+  @container inspector (min-width: 720px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .info-sub { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .info-line { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   /* Source de l'info : libellé en texte (comme les badges de app.css), sans cadre. */
@@ -441,6 +453,10 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
   .sum :global(.chead) { padding-top: var(--sp-4); padding-bottom: var(--sp-1); }
   .sum :global(.cbody--flush) { padding-bottom: var(--sp-2); }
   .sum :global(.irow) { padding-block: var(--sp-2); }
+  /* Colonne des libellés étroite (80 px au lieu de 112, écart de 8 px) : plus de largeur pour le nom de sortie et la
+     bibliothèque, donc moins de lignes ; alignée sur les faits du fichier au-dessus (.fact, même colonne). */
+  .sum { --irow-label: 5rem; }
+  .sum :global(.irow) { gap: var(--sp-4); }
 
   /* Valeurs modifiables : le contrôle occupe la colonne de valeur ; la ligne se centre sur lui (pas sur la ligne de base). */
   .sum :global(.irow:has(.sum-select, .out-field)) { align-items: center; padding-block: var(--sp-1); }
@@ -465,6 +481,16 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
   }
   .out-field :global(.out-input:hover), .out-field :global(.out-input:focus) { background-color: transparent; border-color: transparent; box-shadow: none; }
   .out-field--locked :global(.out-input) { color: var(--color-subtext); }
+  /* Repos : 2 lignes au plus (le Résumé garde sa hauteur) ; en saisie, le champ se déplie en entier. */
+  .out-field:not(:focus-within) :global(.out-input) { max-height: calc(2lh + 2 * var(--sp-3) + 2px); overflow: hidden; }
+  /* Nom coupé : fondu sur la fin de la 2e ligne, le nom complet est au survol (title) et au clic. */
+  .out-field--clipped :global(.out-input) {
+    /* Masque (seule l'opacité compte, d'où un jeton opaque) : 1re ligne entière, 2e ligne en fondu vers la fin, et rien
+       dessous (sinon le haut de la 3e ligne déborde dans la marge du bas). 1px = bordure, --sp-3 = marge du champ. */
+    mask:
+      linear-gradient(var(--color-text) 0 0) 0 0 / 100% calc(1px + var(--sp-3) + 1lh) no-repeat,
+      linear-gradient(to left, transparent var(--sp-4), var(--color-text) 4em) 0 calc(1px + var(--sp-3) + 1lh) / 100% 1lh no-repeat;
+  }
   .out-ext {
     flex: none; margin-bottom: var(--sp-1); padding: 0 var(--sp-2); border-radius: var(--radius-sm);
     background: var(--pressed-veil); font-size: var(--fs-xs); line-height: 1.6; color: var(--color-subtext); font-variant-numeric: tabular-nums;
@@ -476,13 +502,17 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
   .dir--ok { color: var(--color-subtext2); }
   .dir--new { color: var(--color-accent); font-size: var(--fs-2xs); font-weight: 600; }
   .dest-path { flex: 1 1 auto; min-width: 0; }
-  .dest :global(.dest-link) { display: block; overflow-wrap: anywhere; color: var(--color-text); user-select: text; outline: none; }
+  /* Une seule ligne, coupée au milieu : début du chemin en « … », dernier dossier toujours visible (« D:\Anime\…\S01 »).
+     Chemin complet au survol ; la copie (sélection) reste entière, les deux morceaux se suivent sans espace. */
+  .dest :global(.dest-link) { display: flex; min-width: 0; white-space: nowrap; color: var(--color-text); user-select: text; outline: none; }
+  .dest-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dest-tail { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
   .dest :global(.dest-link:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
 
   /* Pistes conservées : colonnes alignées comme ConfigRow (type dans la colonne de libellé), drapeaux à droite. */
   .trk { display: flex; flex-direction: column; }
   .trk-row {
-    display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
+    display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0;
     padding: var(--sp-2) var(--sp-5);
     border-bottom: 1px solid var(--row-line);
     font-size: var(--fs-sm); font-variant-numeric: tabular-nums;
@@ -490,7 +520,7 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
   /* Un changement de type (Audio → ST) se lit par un filet plein. */
   .trk-row:has(+ .trk-row .trk-kind:not(:empty)) { border-bottom-color: var(--color-border); }
   .trk:last-child .trk-row:last-child { border-bottom-color: transparent; }
-  .trk-kind { flex: 0 0 7rem; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .trk-kind { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .trk-lang { flex: 0 0 4.5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
   .trk-tech { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
   .trk-flags { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); }

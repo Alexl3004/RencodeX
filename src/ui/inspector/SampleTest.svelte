@@ -1,5 +1,5 @@
 <!--
-  SampleTest — section « Essai d'encodage » du résumé de l'inspecteur (fichier unique, prêt).
+  SampleTest — section « Essai d'encodage » de l'onglet Sortie de l'inspecteur (fichier unique, prêt), sous la taille estimée.
   Encode les passages choisis (30 s au milieu par défaut ; ▾ : 3 répartis ou positions choisies, SamplePassPicker)
   avec les vrais réglages (sampleEncode : Rust `sample_encode`), puis montre la taille
   finale estimée, le gain et la vitesse. L'extrait vit dans un dossier temporaire : ▶ le lit dans le lecteur de

@@ -29,15 +29,20 @@ export interface SummaryRow {
 /** Valeurs modifiables depuis le résumé : type de média, nom de sortie (fichier unique), préréglage. */
 export type SummaryEdit = "kind" | "output" | "preset";
 
-/** Une piste conservée, en une ligne : type (première du type seulement), langue, codec de sortie, drapeaux. */
+/** Pistes conservées d'un type, en UNE ligne (la hauteur du Résumé ne grandit pas avec le nombre de pistes) :
+ *  type, langues, codecs de sortie (« ×3 » s'il y a plusieurs pistes), drapeaux réunis. Le détail est dans l'onglet Pistes. */
 export interface SummaryTrack {
+  /** Index de la première piste du type (clé de rendu). */
   index: number;
-  /** « Audio » / « ST » sur la première piste de son type, `""` ensuite (colonne de type sans répétition). */
+  /** « Audio » / « ST ». */
   kind: string;
+  /** Langues distinctes, dans l'ordre de sortie : « fre », « jpn, eng ». */
   lang: string;
+  /** Codecs de sortie distincts, « ×N » si plusieurs pistes : « AAC · 2.0 », « ASS ×3 ». */
   tech: string;
-  /** Infobulle du codec : « Ré-encodé : AC3 (source) → AAC » ou « Copié tel quel (AAC) ». */
+  /** Infobulle : une ligne par piste (langue · codec · drapeaux), puis le détail du codec si une seule piste. */
   techTitle: string;
+  /** Drapeaux distincts réunis : « Forcé, Défaut, SDH ». */
   flags: string;
 }
 
@@ -93,16 +98,22 @@ export function trackFlags(v: FlagView): string {
 /** Pistes conservées (audio puis sous-titres, ordre de sortie). La vidéo n'y figure pas : elle est dans les faits du fichier. */
 export function summaryTracks(views: readonly TrackView[]): SummaryTrack[] {
   const out: SummaryTrack[] = [];
+  const uniq = (xs: readonly string[]) => [...new Set(xs.filter(Boolean))];
   for (const kind of ["audio", "subtitle"] as const) {
-    views.filter((v) => v.kind === kind && v.included).forEach((v, i) => {
-      out.push({
-        index: v.index,
-        kind: i === 0 ? (kind === "audio" ? "Audio" : "ST") : "",
-        lang: [v.lang.trim() || "und", v.region ? `(${v.region})` : ""].filter(Boolean).join(" "),
-        tech: v.output.text,
-        techTitle: v.output.title,
-        flags: trackFlags(v),
-      });
+    const kept = views.filter((v) => v.kind === kind && v.included);
+    if (kept.length === 0) continue;
+    const langOf = (v: TrackView) => [v.lang.trim() || "und", v.region ? `(${v.region})` : ""].filter(Boolean).join(" ");
+    const flagsOf = kept.map(trackFlags);
+    const techs = uniq(kept.map((v) => v.output.text));
+    out.push({
+      index: kept[0].index,
+      kind: kind === "audio" ? "Audio" : "ST",
+      lang: uniq(kept.map(langOf)).join(", "),
+      tech: `${techs.join(", ")}${kept.length > 1 ? ` ×${kept.length}` : ""}`,
+      techTitle: kept.length === 1
+        ? kept[0].output.title
+        : kept.map((v, i) => [langOf(v), v.output.text, flagsOf[i]].filter(Boolean).join(" · ")).join("\n"),
+      flags: uniq(flagsOf.flatMap((f) => f.split(", "))).join(", "),
     });
   }
   return out;
@@ -234,7 +245,7 @@ export interface FileFact {
   value: string;
 }
 
-const CHANNELS: Record<number, string> = { 1: "mono", 2: "stéréo", 6: "5.1", 8: "7.1" };
+const CHANNELS: Record<number, string> = { 1: "1.0", 2: "2.0", 6: "5.1", 8: "7.1" };
 
 export function fileFacts(f: AppFile): FileFact[] {
   const video = f.streams.find((s) => s.codec_type === "video");
@@ -266,8 +277,8 @@ export function fileFacts(f: AppFile): FileFact[] {
       label: "Contenu",
       value: join([
         audio.length ? `${plural(audio.length, "audio", "audio")} ${audioCodecs.join(", ")}` : "",
-        subs.length + ext > 0 ? [subs.length ? plural(subs.length, "sous-titre") : "", ext ? plural(ext, "externe") : ""].filter(Boolean).join(" + ") : "",
-        chapters > 0 ? plural(chapters, "chapitre") : "",
+        subs.length + ext > 0 ? [subs.length ? `${subs.length} ST` : "", ext ? plural(ext, "externe") : ""].filter(Boolean).join(" + ") : "",
+        chapters > 0 ? `${chapters} chap.` : "",
       ]),
     },
     { label: "Source", value: join([f.cleaned?.source, f.cleaned?.edition, f.cleaned?.provider]) },
