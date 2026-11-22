@@ -10,6 +10,7 @@
 
 import type { AppFile } from "#lib/stores/types";
 import { VERIFY_STATUS_LABEL } from "#lib/stores/encoding/verify";
+import { detectionMarker } from "#lib/fileTable/rowSignals";
 import { ADVANCED_TABS, type InspectorTab } from "./inspectorModel";
 
 export const INSPECTOR_SECTIONS = ["detection", "pistes", "sortie", "verification", "avance"] as const;
@@ -55,6 +56,31 @@ export function tabToOpen(
   const tabs = sectionTabs(section, visible);
   if (section === "avance" && lastAdvanced && tabs.includes(lastAdvanced)) return lastAdvanced;
   return tabs[0] ?? null;
+}
+
+/** Fichier dont la détection ne laisse aucun doute : type confirmé par TMDB avec une fiche exacte. */
+export function detectionSettled(file: Parameters<typeof detectionMarker>[0] & Pick<AppFile, "remote_kind">): boolean {
+  return detectionMarker(file)?.icon === "confirmed" && file.remote_kind?.confidence === "exact";
+}
+
+/**
+ * Divulgation progressive du rail : une section n'y figure que lorsqu'elle sert.
+ *  - Vérification : seulement quand elle a du contenu (fichier encodé), au lieu d'une icône grisée.
+ *  - Détection : seulement après l'analyse, et en cas de doute (fiche proche ou ambiguë, correction manuelle,
+ *    TMDB injoignable, type estimé). Sans doute, elle reste accessible depuis la ligne TMDB du résumé.
+ * La section ouverte n'est jamais masquée (elle ne disparaît pas sous les yeux). Les autres sections restent toujours
+ * affichées, grisées si besoin.
+ */
+export function railSectionHidden(
+  section: InspectorSectionId,
+  visible: readonly InspectorTab[],
+  files: readonly (Parameters<typeof detectionMarker>[0] & Pick<AppFile, "remote_kind">)[],
+  open: InspectorSectionId | null,
+): boolean {
+  if (section === open) return false;
+  if (section !== "verification" && section !== "detection") return false;
+  if (!tabToOpen(section, visible)) return true;
+  return section === "detection" && files.length > 0 && files.every(detectionSettled);
 }
 
 /** « 1 vidéo · 2 audio · 5 sous-titres » : composition du fichier source (résumé de la section Pistes). */

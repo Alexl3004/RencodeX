@@ -133,7 +133,7 @@
   </div>
 
   <p class="rc-foot">
-    « Modifier » ouvre l'onglet de la section (Vidéo, Qualité, Audio…). Modifier un préréglage l'active : ses réglages servent aux prochains encodages.
+    « Modifier » ouvre l'onglet de la section (Vidéo, Qualité, Audio…). Modifier un préréglage ne change pas celui qui est utilisé pour encoder : pour ça, choisissez « Utiliser ».
   </p>
 </div>
 

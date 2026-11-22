@@ -1,6 +1,7 @@
 <!--
   InspectorRail — rail d'icônes vertical sur le bord droit de l'inspecteur : Résumé, puis une icône par section
   (Détection, Pistes, Sortie, Vérification, Avancé), chacune avec un libellé court sous l'icône (repérage sans survol).
+  Détection et Vérification n'y figurent que lorsqu'elles servent (`hidden`, décidé par InspectorPanel).
   Un clic affiche la section sur toute la hauteur, sans « Retour ». Le Studio (une action, pas une section) est dans
   l'en-tête de l'inspecteur.
   Même grammaire que le rail principal (AppRail) : bouton icône, liseré d'accent sur l'élément affiché.
@@ -19,7 +20,7 @@
   import { Button } from "#components/base";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
 
-  let { active, disabledReason, onselect, inert = false }: {
+  let { active, disabledReason, onselect, inert = false, hidden = () => false }: {
     /** Entrée affichée (liseré d'accent). */
     active: RailId;
     /** Raison pour laquelle une section est indisponible (`null` = disponible). */
@@ -27,6 +28,8 @@
     onselect: (id: RailId) => void;
     /** Aucune cible : rail affiché mais inactif. */
     inert?: boolean;
+    /** Section absente du rail (divulgation progressive : `railSectionHidden`). Résumé est toujours là. */
+    hidden?: (id: InspectorSectionId) => boolean;
   } = $props();
 
   // `short` : libellé affiché sous l'icône (le rail est étroit) ; `label` : nom complet (accessibilité, infobulle).
@@ -55,7 +58,7 @@
 </script>
 
 <nav class="irail" aria-label="Sections de l'inspecteur" bind:this={navEl}>
-  {#each ITEMS as it (it.id)}
+  {#each ITEMS.filter((x) => inert || x.id === "resume" || !hidden(x.id)) as it (it.id)}
     {@const Icon = it.icon}
     {@const reason = inert ? "Aucun fichier sélectionné" : it.id === "resume" ? null : disabledReason(it.id)}
     {@const on = !inert && active === it.id}

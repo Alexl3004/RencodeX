@@ -23,7 +23,8 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { FolderCheck, FolderPlus } from "@lucide/svelte";
-  import { Field, FolderLink, Select } from "#components/base";
+  import { Button, Field, FolderLink, Select } from "#components/base";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { libraryJobFor } from "#lib/stores/encoding/librarySort";
@@ -288,7 +289,16 @@
       <div class="info-text">
         <span class="info-title" title="{info.title} · double-clic pour copier" use:copyOnDblClick={{ text: () => info?.title ?? "", done: "Titre copié" }}>{info.title}</span>
         {#if info.sub}<span class="info-sub">{info.sub}</span>{/if}
-        {#if info.tmdb}<p class="info-line" title={info.tmdb}><span class="info-tag">TMDB</span>{info.tmdb}</p>{/if}
+        {#if info.tmdb}
+          {#if detectionVisible}
+            <!-- Accès à la Détection, même quand le rail la masque (aucun doute sur la fiche). -->
+            <Button variant="ghost" size="sm" class="info-line info-line--link" title="{info.tmdb}
+Voir la détection (type, fiche TMDB, correction)"
+              onclick={() => inspector.setActiveTab("detection")}><span class="info-tag">TMDB</span>{info.tmdb}</Button>
+          {:else}
+            <p class="info-line" title={info.tmdb}><span class="info-tag">TMDB</span>{info.tmdb}</p>
+          {/if}
+        {/if}
       </div>
     </div>
     <!-- Faits du fichier : grille libellé / valeur (deux paires par ligne si l'inspecteur est assez large). -->
@@ -409,6 +419,14 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
   .info-sub { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .info-line { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   /* Source de l'info : libellé en texte (comme les badges de app.css), sans cadre. */
+  /* Ligne TMDB cliquable : même aspect que le texte, soulignement au survol (lien discret vers la Détection). */
+  :global(.btn.info-line--link) {
+    display: block; max-width: 100%; height: auto; min-height: 0; padding: 0; border: 0; background: transparent;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); font-variant-numeric: tabular-nums;
+    text-align: left; justify-content: flex-start;
+  }
+  :global(.btn.info-line--link:hover) { color: var(--color-text); text-decoration: underline; background: transparent; }
   .info-tag { margin-right: var(--sp-3); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext2); }
 
   /* Résumé : la dernière section garde son filet seulement si quelque chose suit. */

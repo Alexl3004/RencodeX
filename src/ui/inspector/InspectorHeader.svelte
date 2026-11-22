@@ -1,7 +1,7 @@
 <!--
   InspectorHeader — en-tête FIXE de l'inspecteur (direction « Studio ») : UNE barre de 40 px (--bar-h), même hauteur et
   même fond que la barre de la file d'attente en face, pour que les filets se prolongent de part et d'autre du séparateur.
-    Mono : nom du fichier (infobulle = chemin complet) + actions « Studio » / « Fiche » (fiche détaillée) /
+    Mono : « Source » + nom du fichier source (infobulle = chemin complet) + actions « Studio » / « Fiche » (fiche détaillée) /
     « Ouvrir le dossier », et un menu « … » pour les réglages d'affichage et le reste (flouter / masquer l'aperçu,
     copier le chemin). Le Studio n'est qu'ici (plus dans le rail des sections).
     Multi : « N fichiers sélectionnés » + sous-ligne du modèle (« taille · durée ») à droite.
@@ -66,7 +66,9 @@
 </script>
 
 <header class="ih" data-kind={model.kind}>
-  <div class="ih-name" class:ih-ph={ghost} title={ghost ? undefined : (path ?? model.title)}>{nameText}</div>
+  <!-- Fichier unique : le nom affiché ici est celui de la SOURCE (la file montre le nom de sortie) ; on le dit. -->
+  {#if model.kind === "single" && !ghost}<span class="ih-tag">Source</span>{/if}
+  <div class="ih-name" class:ih-ph={ghost} title={ghost ? undefined : model.kind === "single" ? `Fichier source : ${path ?? model.title}` : model.title}>{nameText}</div>
   {#if meta}<span class="ih-meta" title={meta}>{meta}</span>{/if}
   {#if model.kind === "single" && path}
     <div class="ih-side">
@@ -126,6 +128,8 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); user-select: text;
   }
+  /* Étiquette « Source » : même style que l'étiquette « TMDB » du résumé. */
+  .ih-tag { flex: none; margin-right: calc(var(--sp-4) * -1 + var(--sp-3)); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext2); }
   .ih-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   /* Libellé de remplacement (aucune cible) : atténué et non gras, mais lisible (pas d'opacité). */
   .ih-ph { font-weight: 400; color: var(--color-subtext); user-select: none; }

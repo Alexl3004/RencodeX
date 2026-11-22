@@ -27,7 +27,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { INSPECTOR_TAB_LABELS, isAdvancedTab, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
-  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen, type InspectorSectionId } from "#lib/inspector/inspectorSections";
+  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen, railSectionHidden, type InspectorSectionId } from "#lib/inspector/inspectorSections";
   import InspectorRail, { type RailId } from "./InspectorRail.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { panelDomId } from "#lib/ui/tabsModel";
@@ -109,6 +109,8 @@
     if (id === "detection") return "disponible après l'analyse du fichier";
     return "indisponible pour cette sélection";
   }
+  // Divulgation progressive : Détection en cas de doute, Vérification une fois le fichier encodé.
+  const railHidden = (id: InspectorSectionId) => railSectionHidden(id, visibleTabs, targetFiles, detailOpen ? openId : null);
   function railSelect(id: RailId) {
     if (id === "resume") { void closeDetail(false); return; }
     const target = tabToOpen(id, visibleTabs, lastAdvanced);
@@ -253,7 +255,7 @@
     {/if}
   {/if}
   </div>
-  <InspectorRail active={railActive} disabledReason={railReason} onselect={railSelect} inert={empty === "ghost"} />
+  <InspectorRail active={railActive} disabledReason={railReason} hidden={railHidden} onselect={railSelect} inert={empty === "ghost"} />
   </div>
 </aside>
 

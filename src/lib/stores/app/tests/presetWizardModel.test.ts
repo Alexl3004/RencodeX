@@ -15,12 +15,11 @@ describe("écran unique du préréglage : visite des sections", () => {
       const s = initialWizard();
       expect(visitSteps(s, [0, -1, 9])).toBe(s);
     }
-    // « Créer » attend que toutes les étapes aient été vues
+    // « Créer » : un nom valide suffit, sans parcourir les sections (l'intention a rempli les réglages)
     {
-      let s = visitSteps(initialWizard(), [1, 2, 3, 4]);
-      expect(canCreate(s, ctx)).toBe(false);
-      s = visitSteps(s, [5]);
-      expect(canCreate(s, ctx)).toBe(true);
+      expect(canCreate(initialWizard(), ctx)).toBe(true);
+      expect(canCreate(initialWizard(), { name: "  ", nameTaken: false })).toBe(false);
+      expect(canCreate(initialWizard(), { name: "Anime", nameTaken: true })).toBe(false);
     }
     // un écran tout juste ouvert se ferme sans confirmation
     {

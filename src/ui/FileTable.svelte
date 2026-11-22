@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Button, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import type { ListLines } from "#lib/stores/appearance/appearanceModel";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { listAnimate } from "#lib/actions/listAnimate";
@@ -317,6 +319,7 @@
     { id: "duration", label: "Durée" }, { id: "status", label: "Statut" },
   ];
   const GRID_STYLE_OPTIONS: { id: GridStyle; label: string }[] = [{ id: "cards", label: "Cartes" }, { id: "tiles", label: "Vignettes" }];
+  const LIST_LINES_OPTIONS: { id: ListLines; label: string }[] = [{ id: "two", label: "Deux lignes" }, { id: "one", label: "Une ligne" }];
   const GRID_SIZE_OPTIONS: { id: GridSize; label: string }[] = [{ id: "s", label: "Petite" }, { id: "m", label: "Moyenne" }, { id: "l", label: "Grande" }];
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
@@ -1434,7 +1437,25 @@
       <div class="layout-switch" role="group" aria-label="Disposition de la file">
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title={withShortcut("Liste", "queue-toggle-layout")} aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title={withShortcut("Grille", "queue-toggle-layout")} aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
-        {#if grid}
+        {#if !grid}
+          <!-- Disposition de la liste : une ligne (32 px, nom seul) ou deux lignes (nom et détails). Même réglage que
+               Paramètres › Apparence, mis à portée de main : il dépend du lot en cours (5 fichiers ou 80). -->
+          <Popover positioning={{ placement: "bottom-end" }}>
+            <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la liste" aria-label="Disposition de la liste">
+              <ChevronDown class="ico-sm" aria-hidden="true" />
+            </Popover.Trigger>
+            <Portal>
+              <Popover.Positioner>
+                <Popover.Content class="facet-popover">
+                  <div class="facet-group">
+                    <p class="facet-title">Lignes</p>
+                    <Segmented label="Lignes de la liste" options={LIST_LINES_OPTIONS} value={appearance.listLines} onchange={(v: ListLines) => appearance.setListLines(v)} />
+                  </div>
+                </Popover.Content>
+              </Popover.Positioner>
+            </Portal>
+          </Popover>
+        {:else}
           <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
           <Popover positioning={{ placement: "bottom-end" }}>
             <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la grille" aria-label="Disposition de la grille">
