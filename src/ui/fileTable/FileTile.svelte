@@ -31,7 +31,7 @@
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { langChips, removedByLabel } from "#lib/fileTable/rowSignals";
-  import { langSummaryLabel } from "#lib/fileTable/rowModel";
+  import { episodeTitleOf, langSummaryLabel } from "#lib/fileTable/rowModel";
   import { compactSize } from "#lib/fileTable/gridModel";
   import { estimateTitle } from "#lib/fileTable/outputEstimate";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -45,11 +45,13 @@
     variant?: "cards" | "tiles";
     /** File groupée par œuvre : le titre est dans l'en-tête du bloc, le nom part de l'épisode. */
     workGrouped?: boolean;
+    /** Titre dans les lignes › Épisode : une ligne sous le nom (réservée même vide, pour garder des cellules égales). */
+    showEpisodeTitle?: boolean;
     onclick: (e: MouseEvent, file: AppFile) => void;
     ondblclick: (e: MouseEvent, file: AppFile) => void;
     oncontextmenu: (e: MouseEvent, file: AppFile) => void;
   };
-  let { file, isCurrentEncoding, isPending, isFocused, variant = "cards", workGrouped = false, onclick, ondblclick, oncontextmenu }: Props = $props();
+  let { file, isCurrentEncoding, isPending, isFocused, variant = "cards", workGrouped = false, showEpisodeTitle = false, onclick, ondblclick, oncontextmenu }: Props = $props();
 
   const selected = $derived(
     encoder.selectedForEncoding.has(file.path) || encoder.selectedForState.has(file.path) || encoder.selectedForExtraction.has(file.path),
@@ -70,6 +72,7 @@
     workGrouped && nameParts.head.toLowerCase().startsWith((file.cleaned?.season_episode ?? "").trim().toLowerCase() || "\u0000"),
   );
   const meta = $derived(tileMeta(file, leadsWithEpisode));
+  const epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
 
   // Signal d'alerte : même calcul et même priorité que la ligne de liste (FileListRow).
   const settings = $derived(encoder.settingsFor(file.preset_id));
@@ -183,6 +186,7 @@
   </span>
   <span class="tile-body">
     <span class={["tile-name", fromEpisode && "tile-name--ep"]} title={name}><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
+    {#if showEpisodeTitle}<span class="tile-ep" title={epTitle || undefined}>{epTitle || "\u00a0"}</span>{/if}
     {#if badge || meta.info || meta.size}
       <span class="tile-meta">
         {#if badge}
@@ -276,6 +280,7 @@
   :global(.btn.tile--paused) .tile-prog-fill { background: var(--color-warning); }
 
   .tile-body { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .tile-ep { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tile-name { display: flex; min-width: 0; white-space: pre; font-size: var(--fs-sm); color: var(--color-text); }
   /* Tête (titre) : jusqu'à la moitié de la carte ; queue (épisode…) : le reste. Chacune se termine par « … » si besoin. */
   .tile-name-head, .tile-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

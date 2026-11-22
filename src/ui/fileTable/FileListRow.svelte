@@ -49,7 +49,7 @@
     import {
     detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, removedByLabel, type StatusSignalKind,
   } from "#lib/fileTable/rowSignals";
-  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, episodeFirstSegments, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
+  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, episodeFirstSegments, episodeTitleOf, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
   import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
@@ -84,6 +84,9 @@
     editing: boolean;
     /** File groupée par œuvre : le titre est dans l'en-tête du groupe, le nom affiché part de l'épisode. */
     workGrouped?: boolean;
+    /** Titre dans les lignes › Épisode : titre d'épisode lu dans le nom source (une ligne : après le numéro ; deux lignes :
+        en tête de la sous-ligne). */
+    showEpisodeTitle?: boolean;
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -94,7 +97,7 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, dropEdge, isBeingDragged,
-    reorderable, editing, workGrouped = false,
+    reorderable, editing, workGrouped = false, showEpisodeTitle = false,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -201,7 +204,8 @@
   let renamedOut = $derived(!!sourceName && sourceName !== file.output_name + file.output_ext);
   // Infobulle du nom : sortie / source ; en mode « une ligne », la ligne de détails masquée y est reprise.
   let nameTitle = $derived.by(() => {
-    const base = renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext;
+    const named = renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext;
+    const base = epTitle ? `${named}\nÉpisode : ${epTitle}` : named;
     if (appearance.listLines !== "one" || !subText) return base;
     return `${base}\n${subText}${kindMarker ? ` — ${kindMarker.label}` : ""}`;
   });
@@ -209,6 +213,15 @@
   let nameSegments = $derived.by(() => {
     const segs = splitNameForEpisode(file.output_name, file.cleaned?.season_episode);
     return workGrouped ? episodeFirstSegments(segs) : segs;
+  });
+  // Titre d'épisode (option « Titre dans les lignes › Épisode ») : vide si le nom source n'en a pas → nom seul.
+  let epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
+  // Une ligne : « S01E03 Titre d'épisode · reste du nom » — on coupe les segments juste après le numéro d'épisode.
+  let epSplit = $derived.by(() => {
+    if (!epTitle || appearance.listLines !== "one") return null;
+    const i = nameSegments.findIndex((seg) => seg.strong);
+    if (i < 0) return null;
+    return { head: nameSegments.slice(0, i + 1), rest: nameSegments.slice(i + 1).map((seg) => seg.text).join("").trim() };
   });
   let resolution = $derived(resolutionCell(file));
 
@@ -324,7 +337,11 @@
             {:else}
               <span class="sel-box sel-box--slot" aria-hidden="true"></span>
             {/if}
-            {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
+            {#if epSplit}
+              {#each epSplit.head as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ep-title">{" " + epTitle}</span><span class="ep-rest">{SUBLINE_SEP}{epSplit.rest}{file.output_ext}</span>
+            {:else}
+              {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
+            {/if}
           </span>
           <!-- Point « modifié » : hors du span tronqué, il reste visible même si le nom est coupé. -->
           {#if editParts.length > 0}
@@ -340,7 +357,7 @@
       {#if !editing && subText}
         <div class={["frow-sub", renamedOut && "frow-sub--src"]} title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
           {#if renamedOut}<span class="sub-src" title="Nom du fichier source">← {sourceName}</span>{/if}
-          <span class="sub-meta"><span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}</span>
+          <span class="sub-meta">{#if epTitle && !epSplit}<span class="sub-ep">{epTitle}</span>{SUBLINE_SEP}{/if}<span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}</span>
         </div>
       {/if}
     </div>
@@ -530,6 +547,10 @@
   .file-name { color: var(--color-text); font-size: var(--fs-md); }
   .ep { font-weight: 600; }
   .ext { color: var(--color-subtext); }
+  /* Titre d'épisode : une ligne → après le numéro, le reste du nom passe en secondaire ; deux lignes → tête de sous-ligne. */
+  .ep-title { color: var(--color-text); }
+  .ep-rest { color: var(--color-subtext); }
+  .sub-ep { color: var(--color-text); }
   .frow-sub {
     padding-left: var(--sel-gutter);  /* aligné sur le nom, décalé de la case de sélection */
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);

@@ -9,7 +9,8 @@
 // Réutilise `rowSignals.ts` (mediaKindBadge, codecShortLabel, langChips) et `autoPreset.ts`
 // (sourceInfo) : aucune règle n'est dupliquée ici, seulement de l'assemblage.
 
-import type { AppFile } from "#lib/stores/types";
+import type { AppFile, CleanedName } from "#lib/stores/types";
+import { nameBreakdown } from "#lib/inspector/analysisModel";
 import { sourceInfo } from "#lib/stores/encoding/autoPreset";
 import type { ProfileKey } from "#lib/stores/encoding/contentProfiles";
 import { codecShortLabel, mediaKindBadge, type LangChips } from "./rowSignals";
@@ -219,4 +220,27 @@ export function monogram(title: string): string {
   if (words.length === 0) return "?";
   if (words.length === 1) return (words[0] ?? "").slice(0, 2).toUpperCase();
   return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+// ── Titre d'épisode (option « Titre dans les lignes › Épisode ») ─────────────
+
+/**
+ * Titre de l'épisode lu dans le nom SOURCE : le texte qui suit le numéro d'épisode (SxxExx), jusqu'au champ reconnu
+ * suivant (résolution, source, codec…) ou à un crochet / une parenthèse. « Show - S01E03 - The School's Goddess.mkv »
+ * → « The School's Goddess ». Points et soulignés deviennent des espaces (« Show.S01E03.The.Title.1080p »).
+ * Vide si le nom n'a pas d'épisode reconnu ou rien après lui. Affichage seulement : le nom de sortie n'en dépend pas.
+ */
+export function episodeTitleOf(filename: string, cleaned: CleanedName | undefined | null): string {
+  if (!filename || !cleaned?.season_episode) return "";
+  const { segments } = nameBreakdown(filename, cleaned);
+  const at = segments.findIndex((s) => s.kind === "field" && s.field === "season_episode");
+  if (at < 0) return "";
+  let out = "";
+  for (const s of segments.slice(at + 1)) {
+    if (s.kind === "field") break;
+    if (s.kind === "sep" && /[[\](){}]/.test(s.text)) break;
+    out += s.text;
+  }
+  const title = out.replace(/[._]+/g, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:,+]+|[\s\-–—:,+]+$/g, "");
+  return /[\p{L}]/u.test(title) ? title : "";
 }

@@ -35,7 +35,7 @@
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
-  import { queueLayout, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import { queueLayout, ROW_TITLE_OPTIONS, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
@@ -202,6 +202,7 @@
   // (Ouvrir des fichiers / un dossier : menu Fichier, en haut à gauche.)
   // Mêmes chemins que le clavier (évènement app:run-shortcut → ShortcutManager) : mêmes gardes, un seul code.
   let barMenu = $state<{ id: "more"; x: number; y: number } | null>(null);
+  let barSub = $state<string | null>(null);
   function openBarMenu(id: "more", e: MouseEvent) {
     if (barMenu?.id === id) { barMenu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -384,6 +385,10 @@
   let grouped = $derived(groupBy !== "none");
   /** Groupée par œuvre (saison ou série) : les lignes et cartes affichent le nom à partir de l'épisode. */
   let workGrouped = $derived(groupBy === "season" || groupBy === "series");
+  // Titre dans les lignes (menu « ⋯ ») : `dropWorkTitle` retire le titre de l'œuvre du nom affiché (le nom commence à
+  // l'épisode) ; `showEpisodeTitle` ajoute le titre d'épisode lu dans le nom source. Le nom de sortie ne change pas.
+  let dropWorkTitle = $derived(queueLayout.rowTitle === "auto" ? workGrouped : queueLayout.rowTitle !== "work");
+  let showEpisodeTitle = $derived(queueLayout.rowTitle === "episode");
   let groups = $derived(groupFiles(filteredFiles, groupBy, pendingPaths));
   let collapsedKeys = $derived(new Set(tableView.collapsed));
   // Liste aplatie {group | file} : c'est ELLE qui est fenêtrée (les en-têtes comptent comme des lignes à part entière).
@@ -1229,7 +1234,8 @@
     isPending={pendingPaths.has(file.path)}
     isFocused={focusedPath === file.path}
     variant={queueLayout.gridStyle}
-    {workGrouped}
+    workGrouped={dropWorkTitle}
+    {showEpisodeTitle}
     onclick={handleRowClick}
     ondblclick={handleRowDblClick}
     oncontextmenu={openCtx}
@@ -1587,12 +1593,22 @@
   {/if}
 
   {#if barMenu?.id === "more"}
-    <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" onclose={() => (barMenu = null)}>
+    <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" bind:sub={barSub} flyLabel="Titre dans les lignes"
+      onclose={() => { barMenu = null; barSub = null; }}>
       <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
       <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => void clearTable()}>Vider le tableau</MenuItem>
+      <MenuSeparator />
+      <!-- Affichage : titre dans les lignes (liste et grille). Le nom écrit sur le disque n'en dépend pas. -->
+      <MenuItem sub="row-title" expanded={barSub === "row-title"} value={ROW_TITLE_OPTIONS.find((o) => o.id === queueLayout.rowTitle)?.label}
+        title="Ce que montre chaque ligne : le nom sur le disque ne change pas" onclick={() => (barSub = "row-title")}>Titre dans les lignes</MenuItem>
+      {#snippet fly()}
+        {#each ROW_TITLE_OPTIONS as o (o.id)}
+          <MenuItem checked={queueLayout.rowTitle === o.id} hint={o.hint} onclick={() => { queueLayout.setRowTitle(o.id); barMenu = null; barSub = null; }}>{o.label}</MenuItem>
+        {/each}
+      {/snippet}
     </Menu>
   {/if}
 
@@ -1680,7 +1696,8 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}
               editing={editingPath === file.path}
-              {workGrouped}
+              workGrouped={dropWorkTitle}
+              {showEpisodeTitle}
               onrowclick={handleRowClick}
               onrowdblclick={handleRowDblClick}
               onrowcontextmenu={openCtx}
