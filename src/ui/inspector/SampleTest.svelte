@@ -1,6 +1,7 @@
 <!--
   SampleTest — section « Essai d'encodage » du résumé de l'inspecteur (fichier unique, prêt).
-  Encode 30 s au milieu du fichier avec ses vrais réglages (sampleEncode : Rust `sample_encode`), puis montre la taille
+  Encode les passages choisis (30 s au milieu par défaut ; ▾ : 3 répartis ou positions choisies, SamplePassPicker)
+  avec les vrais réglages (sampleEncode : Rust `sample_encode`), puis montre la taille
   finale estimée, le gain et la vitesse. L'extrait vit dans un dossier temporaire : ▶ le lit dans le lecteur de
   l'inspecteur (choix « Source | Extrait », même scène), le menu « … » dans le lecteur Windows ou l'Explorateur. Un seul essai à la fois ; indisponible pendant un lot.
   Hauteur constante (l'inspecteur ne défile pas) : titre + 2 lignes dans tous les états.
@@ -13,11 +14,12 @@
   import { Button, Menu, MenuItem } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { sampleEncode } from "#lib/stores/encoding/sampleEncode.svelte";
-  import { sampleSummary } from "#lib/stores/encoding/sampleEncode";
+  import { modeLabel, sampleSummary } from "#lib/stores/encoding/sampleEncode";
   import { presetLabel } from "#lib/stores/encoding/progressView";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import type { AppFile } from "#lib/stores/types";
   import ConfigSection from "./ConfigSection.svelte";
+  import SamplePassPicker from "./SamplePassPicker.svelte";
 
   let { file }: { file: AppFile } = $props();
 
@@ -55,13 +57,15 @@
         `Extrait : ${summary.clip} (les mêmes secondes dans la source, puis encodées)`,
         `Taille finale estimée : ${summary.full}${summary.gain ? ` (${summary.gain})` : ""}`,
         `Vitesse : ${summary.speed}`,
-        "Estimation d'après une seule scène : un passage plus chargé que la moyenne compresse moins bien.",
+        st?.status === "done" && st.result.passes.length > 1
+          ? "Estimation d'après plusieurs scènes : plus représentative, mais une scène chargée reste possible ailleurs."
+          : "Estimation d'après une seule scène : un passage plus chargé que la moyenne compresse moins bien. ▾ : 3 passages répartis.",
         ...(summary.bigger ? ["Le fichier encodé serait plus gros que la source : la copie ou un CQ plus haut conviendrait mieux."] : []),
       ].join("\n")
     : undefined);
 </script>
 
-<ConfigSection title="Essai d'encodage" aside="30 s · {preset}">
+<ConfigSection title="Essai d'encodage" aside="{modeLabel(sampleEncode.mode)} · {preset}">
   {#snippet actions()}
     {#if st?.status === "running"}
       <Button variant="ghost" size="sm" onclick={() => sampleEncode.cancel()}><X class="ico-sm" aria-hidden="true" />Annuler</Button>
@@ -72,14 +76,17 @@
         <Button variant="ghost" size="sm" class="st-ico" title="Autres façons d'ouvrir l'extrait" aria-label="Autres façons d'ouvrir l'extrait"
           aria-haspopup="menu" aria-expanded={!!more} onclick={openMore}><Ellipsis class="ico-sm" aria-hidden="true" /></Button>
       {/if}
-      <Button size="sm" disabled={!!blocked} title={blocked ?? undefined} onclick={() => void sampleEncode.start(file.path)}>
-        <FlaskConical class="ico-sm" aria-hidden="true" />{st ? "Relancer" : "Lancer l'essai"}
-      </Button>
+      <span class="st-split">
+        <Button size="sm" class="st-run-btn" disabled={!!blocked} title={blocked ?? undefined} onclick={() => void sampleEncode.start(file.path)}>
+          <FlaskConical class="ico-sm" aria-hidden="true" />{st ? "Relancer" : "Lancer l'essai"}
+        </Button>
+        <SamplePassPicker path={file.path} durationSecs={file.duration_secs} disabled={!!blocked} />
+      </span>
     {/if}
   {/snippet}
 
   {#if summary}
-    <p class="st-desc">Extrait {summary.range} : {summary.clip}</p>
+    <p class="st-desc" title={summary.window}>{summary.where} · {summary.clip}</p>
   {:else}
     <p class="st-desc" title="Encode un extrait au milieu du fichier pour connaître la taille finale et la vitesse avant le lot.">
       Encode un extrait pour estimer la taille finale et la vitesse.
@@ -146,6 +153,11 @@
   .st-bar { flex: 1 1 auto; display: block; height: var(--sp-3); border-radius: var(--sp-2); background: var(--color-track); overflow: hidden; }
   .st-fill { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
   .st-pct { flex: none; min-width: 3rem; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+
+  /* Bouton scindé : « Lancer l'essai » + ▾ (passages), collés. */
+  .st-split { display: inline-flex; align-items: center; gap: 1px; }
+  .st-split :global(.btn.st-run-btn) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .st-split :global(.btn.spp-trigger) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 
   /* Boutons-icônes carrés, à la hauteur des petits contrôles. */
   :global(.btn.st-ico) { width: var(--ctl-h-sm); padding: 0; }

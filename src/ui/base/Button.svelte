@@ -51,7 +51,7 @@
   }
 </script>
 
-<button
+<!-- style-allow : c'est le composant <Button> lui-même --><button
   bind:this={el}
   {type}
   class={["btn", VARIANT[variant], SIZE[size], busy && "btn--busy", cls]}

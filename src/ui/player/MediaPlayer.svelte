@@ -50,7 +50,7 @@
   import { essaiPlayerKey, mediaPlayer, type PlayerSource } from "#lib/stores/app/mediaPlayer.svelte";
   import { sampleEncode } from "#lib/stores/encoding/sampleEncode.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
-  import { mapPlayerPosition, type SampleWindow } from "#lib/inspector/playerSample";
+  import { mapPlayerPosition, sampleTotalMs, type SampleWindow } from "#lib/inspector/playerSample";
   import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
   import VolumeControl from "./VolumeControl.svelte";
@@ -77,9 +77,9 @@
   /** Extrait de l'essai d'encodage de ce fichier (terminé), sinon null : il disparaît au nouvel essai. */
   const sampleWin = $derived.by<SampleWindow | null>(() => {
     const s = sampleEncode.forPath(file.path);
-    return s?.status === "done"
-      ? { path: s.result.path, startMs: Math.round(s.result.startSecs * 1000), clipMs: Math.round(s.result.clipSecs * 1000) }
-      : null;
+    if (s?.status !== "done") return null;
+    const passes = s.result.passes?.length ? s.result.passes : [{ startSecs: s.result.startSecs, clipSecs: s.result.clipSecs }];
+    return { path: s.result.path, passes: passes.map((p) => ({ startMs: Math.round(p.startSecs * 1000), clipMs: Math.round(p.clipSecs * 1000) })) };
   });
   const source = $derived<PlayerSource>(
     choice.source === "output" && outPath ? "output" : choice.source === "sample" && sampleWin ? "sample" : "source",
@@ -108,7 +108,7 @@
       : source !== "source" && video.probe
         ? Math.round(video.probe.duration * 1000)
         : source === "sample" && sampleWin
-          ? sampleWin.clipMs
+          ? sampleTotalMs(sampleWin)
           : Math.round(file.duration_secs * 1000),
   );
 
@@ -202,6 +202,12 @@
     const node = el;
     video.bindElement(node);
     return () => video.bindElement(null);
+  });
+
+  // Position de la source (aperçu ou lecteur agrandi, hors essai) : sert à « Position de l'aperçu » de l'essai.
+  $effect(() => {
+    const ms = currentMs;
+    if (!essai && source === "source") mediaPlayer.positions.set(file.path, ms);
   });
 
   function publish(sec: number) {

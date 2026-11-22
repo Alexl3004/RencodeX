@@ -190,7 +190,9 @@
   // ── Type, ligne 2, nom ──────────────────────────────────────────────────────────────────────────
   let kind = $derived(mediaKindBadge(detectProfileKey(file)));
   let kindMarker = $derived(detectionMarker(file));
-  let sub = $derived(sublineSplit(file, detectProfileKey(file)));
+  // L'épisode n'est pas répété en ligne 2 quand le nom affiché le contient déjà (segment en gras).
+  let nameHasEpisode = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode).some((seg) => seg.strong));
+  let sub = $derived(sublineSplit(file, detectProfileKey(file), { omitEpisode: nameHasEpisode }));
   let subText = $derived(sub.lead + (sub.rest ? SUBLINE_SEP + sub.rest : ""));
   let kindTitle = $derived(kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title);
   // Source ≠ sortie : la liste montre le nom de SORTIE ; le nom source apparaît au survol, à la place de la ligne

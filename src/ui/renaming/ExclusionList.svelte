@@ -247,10 +247,10 @@
             {#if toggleable}
               {@const off = disabledSet.has(b.toLowerCase())}
               <li>
-                <button
-                  type="button"
-                  class="chip chip--toggle font-mono"
-                  class:chip--off={off}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class={["chip chip--toggle font-mono", off && "chip--off"].filter(Boolean).join(" ")}
                   onclick={() => toggle(b)}
                   disabled={busy}
                   aria-pressed={!off}
@@ -260,7 +260,7 @@
                 >
                   {#if !off}<Check class="ico-sm" />{/if}
                   {b}
-                </button>
+                </Button>
               </li>
             {:else}
               <li class="chip font-mono">{b}</li>
@@ -326,12 +326,17 @@
   }
   .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
 
-  /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). */
-  .chip--toggle {color: var(--color-text); background: var(--color-muted); font-family: var(--font-mono), monospace; }
-  .chip--toggle:hover:not(:disabled) { border-color: var(--color-subtext2); }
-  .chip--toggle:disabled { cursor: default; }
-  .chip--off { color: var(--color-subtext); border-style: dashed; background: transparent; }
-  .chip--off:hover:not(:disabled) { color: var(--color-text); }
+  /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). Puce à bascule = <Button> : mêmes mesures que
+     .chip (taille, filet, police), le voile de survol de .btn s'ajoute par-dessus. */
+  .chip-list :global(.btn.chip--toggle) {
+    min-height: 0; gap: var(--sp-3); padding: var(--sp-1) var(--sp-4);
+    border-radius: var(--r-ctl); border: 1px solid var(--color-border2);
+    font-size: var(--fs-xs); font-weight: 400; font-family: var(--font-mono), monospace;
+    color: var(--color-text); background-color: var(--color-muted);
+  }
+  .chip-list :global(.btn.chip--toggle:hover:not(:disabled)) { border-color: var(--color-subtext2); }
+  .chip-list :global(.btn.chip--off) { color: var(--color-subtext); border-style: dashed; background-color: transparent; }
+  .chip-list :global(.btn.chip--off:hover:not(:disabled)) { color: var(--color-text); }
   .chip--sample { cursor: default; pointer-events: none; }
 
   .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); }

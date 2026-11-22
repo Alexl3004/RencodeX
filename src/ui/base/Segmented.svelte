@@ -67,7 +67,7 @@
     ></span>
   {/if}
   {#each options as o (String(o.id))}
-    <button
+    <!-- style-allow : composant de base (segments du contrôle) --><button
       type="button"
       class="segmented-btn"
       class:segmented-btn--on={value === o.id}

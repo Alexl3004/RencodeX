@@ -149,14 +149,15 @@
         class:rule--dragging={dragIndex === i}
         class:rule--over={dragOverIndex === i && dragIndex !== null && dragIndex !== i}
       >
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           class="grip"
           aria-label="Déplacer {TAG_LABELS[id]}"
           onpointerdown={(e) => onHandlePointerDown(e, i)}
         >
           <GripVertical class="ico" />
-        </button>
+        </Button>
 
         <span class="rank">{disabled ? "—" : rankOf(i)}</span>
 
@@ -237,10 +238,11 @@
   .rule:hover { background: var(--color-layer-1); }
   .rule--off .tag-label { color: var(--color-subtext); }
   .rule--dragging { opacity: 0.4; }
-  .rule--over { box-shadow: inset 0 2px 0 0 var(--color-border2); }
+  .rule--over { box-shadow: var(--sh-drop-before); }
 
-  .grip {
-    display: inline-flex;
+  /* Poignée = <Button> fantôme, sans voile ni marge : seule l'icône se voit, la main de saisie reste. */
+  .rule :global(.btn.grip) {
+    min-height: 0;
     padding: 0;
     border: none;
     background: transparent;
@@ -249,8 +251,8 @@
     color: var(--color-subtext);
     opacity: 0.6;
   }
-  .grip:hover { opacity: 1; }
-  .grip:active { cursor: grabbing; }
+  .rule :global(.btn.grip:hover) { opacity: 1; background-image: none; }
+  .rule :global(.btn.grip:active) { cursor: grabbing; }
   .rank {
     width: 18px;
     text-align: center;

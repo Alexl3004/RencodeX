@@ -91,17 +91,22 @@ export type SublineInput = Pick<AppFile, "streams" | "duration_secs" | "containe
 
 export const SUBLINE_SEP = " · ";
 
+export interface SublineOptions {
+  /** Ne pas répéter SxxExx : le nom affiché sur la ligne 1 le contient déjà. */
+  omitEpisode?: boolean;
+}
+
 /**
  * Segments de la ligne 2, dans l'ordre : type · SxxExx · résolution · codec vidéo · durée · conteneur ·
  * codec audio. Les segments inconnus (« — », 0 s, chaîne vide) sont omis, jamais remplacés par un tiret.
  * Le type vient toujours de `detectProfileKey(file)` : l'appelant le passe (`kind`), ce module ne
- * redécide rien.
+ * redécide rien. `omitEpisode` : le nom affiché montre déjà l'épisode (en gras), la ligne 2 ne le répète pas.
  */
-export function sublineParts(file: SublineInput, kind: ProfileKey): string[] {
+export function sublineParts(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): string[] {
   const codec = codecShortLabel(file);
   return [
     mediaKindBadge(kind).label,
-    file.cleaned?.season_episode,
+    opts.omitEpisode ? "" : file.cleaned?.season_episode,
     file.cleaned?.resolution,
     codec !== "—" ? codec : "",
     file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
@@ -111,8 +116,8 @@ export function sublineParts(file: SublineInput, kind: ProfileKey): string[] {
 }
 
 /** Texte de la ligne 2 (« Série · S01E03 · 1080p · HEVC · 42m10 · MKV · E-AC3 »). */
-export function sublineText(file: SublineInput, kind: ProfileKey): string {
-  return sublineParts(file, kind).join(SUBLINE_SEP);
+export function sublineText(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): string {
+  return sublineParts(file, kind, opts).join(SUBLINE_SEP);
 }
 
 /**
@@ -120,8 +125,8 @@ export function sublineText(file: SublineInput, kind: ProfileKey): string {
  * séparateur de tête (chaîne vide s'il n'y a rien d'autre). Sert à coller le marqueur de détection
  * (✓ / ✎ / ?) au type sans réécrire le texte : `lead + (rest ? SUBLINE_SEP + rest : "")` === `sublineText`.
  */
-export function sublineSplit(file: SublineInput, kind: ProfileKey): { lead: string; rest: string } {
-  const [lead, ...rest] = sublineParts(file, kind);
+export function sublineSplit(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): { lead: string; rest: string } {
+  const [lead, ...rest] = sublineParts(file, kind, opts);
   return { lead, rest: rest.join(SUBLINE_SEP) };
 }
 

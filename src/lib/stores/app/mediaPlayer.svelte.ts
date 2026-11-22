@@ -47,6 +47,10 @@ class MediaPlayerStore {
     this.reduceRequests++;
   }
 
+  /** Dernière position connue de l'aperçu, par fichier (ms) — non réactif : lue à la demande (essai d'encodage,
+   *  « Position de l'aperçu »). */
+  readonly positions = new Map<string, number>();
+
   hand(h: PlayerHandoff) {
     this.handoff = h;
   }

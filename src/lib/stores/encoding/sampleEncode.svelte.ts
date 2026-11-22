@@ -1,6 +1,7 @@
-// sampleEncode.svelte.ts — état de « Tester 30 s » (un test à la fois, pour un fichier).
-// Le job est celui du vrai encodage (`encoder.previewJobs`, mêmes réglages) ; Rust encode 30 s au milieu du fichier
-// dans un dossier temporaire (`sample_encode`) et émet `sample-encode-progress`. Rien n'est modifié dans la file.
+// sampleEncode.svelte.ts — état de l'essai d'encodage (un essai à la fois, pour un fichier).
+// Le job est celui du vrai encodage (`encoder.previewJobs`, mêmes réglages) ; Rust encode les passages choisis
+// (`mode` : 30 s au milieu par défaut, 3 répartis ou choisis) dans un dossier temporaire (`sample_encode`) et émet
+// `sample-encode-progress`. Rien n'est modifié dans la file. Le mode est retenu pour la session.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -8,7 +9,7 @@ import { encoder } from "#lib/stores/encoder.svelte";
 import { revealPath } from "#lib/revealPath";
 import { essaiPlayerKey, mediaPlayer } from "#lib/stores/app/mediaPlayer.svelte";
 import { syncView } from "#lib/stores/app/syncView.svelte";
-import type { SampleEncodeResult } from "./sampleEncode";
+import { modeStarts, type SampleEncodeResult, type SampleMode } from "./sampleEncode";
 
 export type SampleState =
   | { path: string; status: "running"; pct: number }
@@ -17,6 +18,7 @@ export type SampleState =
 
 function createSampleEncode() {
   let state = $state<SampleState | null>(null);
+  let mode = $state<SampleMode>({ kind: "middle" });
 
   /** État du test pour ce fichier (`null` si aucun test le concerne). */
   function forPath(path: string): SampleState | null {
@@ -37,7 +39,8 @@ function createSampleEncode() {
       }
     });
     try {
-      const result = await invoke<SampleEncodeResult>("sample_encode", { job, startSecs: null });
+      const starts = modeStarts(mode, job.duration_secs);
+      const result = await invoke<SampleEncodeResult>("sample_encode", { job, starts });
       state = { path, status: "done", result };
     } catch (e) {
       const message = String(e);
@@ -84,6 +87,9 @@ function createSampleEncode() {
   return {
     get state() { return state; },
     get running() { return state?.status === "running"; },
+    /** Passages de l'essai (retenus pour la session). */
+    get mode() { return mode; },
+    setMode(m: SampleMode) { mode = m; },
     forPath, start, cancel, playInApp, open, reveal, dismiss,
   };
 }
