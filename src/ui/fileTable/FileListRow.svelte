@@ -49,6 +49,7 @@
     import {
     detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, removedByLabel, type StatusSignalKind,
   } from "#lib/fileTable/rowSignals";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, episodeFirstSegments, episodeTitleOf, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
   import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -214,6 +215,22 @@
     const segs = splitNameForEpisode(file.output_name, file.cleaned?.season_episode);
     return workGrouped ? episodeFirstSegments(segs) : segs;
   });
+  // Fin d'encodage vue en direct (« encoding » → « done » pendant que la ligne est affichée) : le résultat arrive en
+  // fondu et la ligne prend une teinte de succès qui s'efface (app.css, .anim-done-*). Un fichier déjà terminé au
+  // montage (chargement, défilement de la liste virtualisée) ne s'anime pas.
+  let prevStatus: string | undefined;
+  let justDone = $state(false);
+  let doneTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const st = file.status;
+    if (prevStatus === "encoding" && st === "done") {
+      justDone = true;
+      clearTimeout(doneTimer);
+      doneTimer = setTimeout(() => (justDone = false), 1400);
+    }
+    prevStatus = st;
+  });
+  $effect(() => () => clearTimeout(doneTimer));
   // Titre d'épisode (option « Titre dans les lignes › Épisode ») : vide si le nom source n'en a pas → nom seul.
   let epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
   // Une ligne : « S01E03 Titre d'épisode · reste du nom » — on coupe les segments juste après le numéro d'épisode.
@@ -288,6 +305,8 @@
   <div
     class="frow group transition-colors
       {isCurrentEncoding ? 'is-encoding' : ''}
+      {justDone ? 'anim-done-tint' : ''}
+      {rowFlash.has(file.path) ? 'anim-row-hit' : ''}
       {isSelected ? 'is-selected' : ''}
       {inSelMode && isSelectable ? 'is-sel-mode' : ''}
       {!inSelMode ? 'is-clickable' : ''}
@@ -435,7 +454,7 @@
         {:else if file.status === "done" && file.result}
           {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
           <div class="status-cell">
-            <span class="status-inline" title={doneTip}>
+            <span class={["status-inline", justDone && "anim-done-in"]} title={doneTip}>
               <StatusPill tone="success">
                 {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
                 {#if file.result.encode_secs > 0}
@@ -506,6 +525,8 @@
     border-bottom: 1px solid var(--row-line);
     background-image:
       linear-gradient(var(--frow-state), var(--frow-state)),
+      linear-gradient(var(--hit-tint), var(--hit-tint)),
+      linear-gradient(var(--done-tint), var(--done-tint)),
       linear-gradient(var(--frow-base), var(--frow-base));
     /* Empêche la sélection de texte au Shift+clic / double-clic */
     user-select: none;

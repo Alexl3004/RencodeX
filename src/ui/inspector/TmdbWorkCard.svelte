@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { Film, Tv } from "@lucide/svelte";
+  import { fadeIn } from "#lib/actions/fadeIn";
   import type { Snippet } from "svelte";
   import type { TmdbPreview } from "#lib/stores/files/remoteKind";
 
@@ -18,6 +19,7 @@
 <div class="idprev" role="group" aria-label={label}>
   {#if showPoster}
     <img
+      use:fadeIn
       class="idposter"
       src={preview.poster_url}
       alt={`Affiche : ${preview.remote.title}`}

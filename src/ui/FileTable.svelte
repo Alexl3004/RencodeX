@@ -35,6 +35,7 @@
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { queueLayout, ROW_TITLE_OPTIONS, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
@@ -66,7 +67,8 @@
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
-  import { scrollBehavior } from "#lib/motion";
+  import { scrollBehavior, motionMs } from "#lib/motion";
+  import { slide } from "svelte/transition";
   import { encodingPath, neighborPath, nextReviewPath } from "#lib/fileTable/queueNav";
   import { computeItemWindow, buildOffsets, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
 
@@ -241,6 +243,7 @@
     const ok = editableOf(files);
     if (ok.length === 0 || encoder.encoding) return;
     const n = encoder.setFilePreset(ok.map((f) => f.path), id);
+    rowFlash.mark(ok.map((f) => f.path)); // lignes touchées : voile d'accent passager (affichage seulement)
     const label = id ? presetOptionLabel(id) : `Par défaut (${globalLabel})`;
     const skipped = files.length - ok.length;
     encoder.log(
@@ -475,11 +478,22 @@
   // Tout replier / tout déplier (liste groupée) : boutons à côté de « Grouper ».
   const allCollapsed = $derived(grouped && groups.length > 0 && groups.every((g) => collapsedKeys.has(g.key)));
   const noneCollapsed = $derived(groups.every((g) => !collapsedKeys.has(g.key)));
+  // Repli / dépli en cours : la liste anime alors les lignes qui entrent / sortent (listAnimate, mode file). Hors de
+  // cette fenêtre (ajout d'un lot, analyse), les nouvelles lignes apparaissent sans animation.
+  let groupToggling = false;
+  let groupToggleTimer: ReturnType<typeof setTimeout> | undefined;
+  function markGroupToggle() {
+    groupToggling = true;
+    clearTimeout(groupToggleTimer);
+    groupToggleTimer = setTimeout(() => (groupToggling = false), 400);
+  }
   function collapseAll() {
+    markGroupToggle();
     tableView.setCollapsed(groups.map((g) => g.key));
     if (scrollEl) { scrollEl.scrollTop = 0; scrollTop = 0; }
   }
   function expandAll() {
+    markGroupToggle();
     tableView.setCollapsed([]);
   }
 
@@ -500,6 +514,7 @@
     const idx = items.findIndex((it) => it.type === "group" && it.group.key === key);
     const wasOpen = idx >= 0 && !(items[idx] as Extract<ListItem, { type: "group" }>).collapsed;
     const top = idx >= 0 ? offsets[idx] : 0;
+    markGroupToggle();
     tableView.toggleCollapsed(key);
     if (wasOpen && scrollEl && top < scrollEl.scrollTop) {
       scrollEl.scrollTop = top;
@@ -928,6 +943,13 @@
   let blocks = $derived(grid ? gridBlocks(items) : []);
   /** Rangées de la grille : les petites œuvres (1 ou 2 fichiers) qui se suivent partagent une trame, en blocs côte à côte. */
   let gridRows = $derived(packGridBlocks(blocks));
+  /** Repli / dépli d'un groupe en grille : le bloc de tuiles se replie en hauteur avec un fondu (160 ms × vitesse ;
+   *  aucun si « Lignes du tableau » vaut « Aucun » ou si les animations sont coupées). Transition locale : l'affichage
+   *  initial de la grille ne joue rien. */
+  function gridFold(node: Element) {
+    const base = slide(node, { duration: appearance.resolvedMotion.table === "none" ? 0 : motionMs(160) });
+    return { ...base, css: (t: number, u: number) => `opacity: ${t};${(base.css?.(t, u) ?? "").replace(/opacity:[^;]*;/, "")}` };
+  }
   /** Tuiles par rangée, lues sur la première grille affichée (repli : 1). Sert à ↑ / ↓. */
   function gridCols(): number {
     const g = scrollEl?.querySelector<HTMLElement>(".tile-grid");
@@ -1105,6 +1127,7 @@
     queueCtx = menuPoint(e);
   }
   function collapseOthers(key: string) {
+    markGroupToggle();
     tableView.setCollapsed(groups.filter((g) => g.key !== key).map((g) => g.key));
   }
   /** « Sélectionner les fichiers prêts » d'un groupe : remplace la sélection, comme Ctrl+A limité au groupe. */
@@ -1261,7 +1284,7 @@
         {@const title = work ? (item.group.parts[0] ?? item.group.label) : item.group.label}
         {@const rest = work ? item.group.parts.slice(1).filter(Boolean) : []}
         {@const fullMeta = [...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}
-        <span class="grp-chevron">{#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}</span>
+        <span class="grp-chevron"><ChevronRight class="ico chev-toggle {item.collapsed ? '' : 'chev-toggle--open'}" /></span>
         {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} size={compact ? "sm" : "md"} />{/if}
         <span class="grp-text">
           <span class="grp-label" title={item.group.label}>{title}</span>
@@ -1647,7 +1670,8 @@
             {@const b = row.block}
             {#if b.group}{@render groupHeader(b.group)}{/if}
             {#if b.files.length > 0}
-              <div class="tile-grid">
+              <!-- Retrait, tri, filtre : les tuiles s'effacent et les voisines se replacent (réglage « Lignes du tableau »). -->
+              <div class="tile-grid" use:listAnimate={{ queue: true }} transition:gridFold>
                 {#each b.files as file (file.path)}{@render tile(file)}{/each}
               </div>
             {/if}
@@ -1658,7 +1682,7 @@
                 <div class="grp-blk" style:grid-column="span {Math.max(1, b.files.length)}">
                   {#if b.group}{@render groupHeader(b.group, true)}{/if}
                   {#if b.files.length > 0}
-                    <div class="grp-blk-cells" style:grid-template-columns="repeat({b.files.length}, minmax(0, 1fr))">
+                    <div class="grp-blk-cells" transition:gridFold style:grid-template-columns="repeat({b.files.length}, minmax(0, 1fr))">
                       {#each b.files as file (file.path)}{@render tile(file)}{/each}
                     </div>
                   {/if}
@@ -1680,7 +1704,7 @@
         data-file-list
         style:padding-top="{padTop}px"
         style:padding-bottom="{padBottom}px"
-        use:listAnimate={{ table: true, add: false, disabled: virtual || grouped }}
+        use:listAnimate={{ queue: true, enter: () => groupToggling, disabled: virtual }}
       >
         {#each renderedItems as item (item.key)}
           {#if item.type === "group"}

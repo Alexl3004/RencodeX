@@ -9,7 +9,7 @@
   import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, Select, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { tick, untrack } from "svelte";
-  import { RotateCcw, Plus, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TagOrderGroups from "./TagOrderGroups.svelte";
   import { selectedFile } from "#lib/renamingPreview";
@@ -441,7 +441,7 @@
         {/if}
         <span class="nb-gap"></span>
         <Button variant="ghost" size="sm" class="nb-raw-toggle" aria-expanded={rawOpen} onclick={() => (rawOpen = !rawOpen)}>
-          {#if rawOpen}<ChevronDown class="ico-sm" aria-hidden="true" />{:else}<ChevronRight class="ico-sm" aria-hidden="true" />{/if}
+          <ChevronRight class="ico-sm chev-toggle {rawOpen ? 'chev-toggle--open' : ''}" aria-hidden="true" />
           Modèle texte
         </Button>
       </div>

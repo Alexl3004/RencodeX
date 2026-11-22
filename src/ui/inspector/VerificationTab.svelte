@@ -330,7 +330,7 @@
       <!-- 4. Actions -->
       <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur les rapports">
         <Button size="sm" variant="secondary" onclick={copyAll} title="Copier les rapports de tous les fichiers vérifiés (texte brut)">
-          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier les rapports{/if}
+          {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier les rapports{/if}
         </Button>
       </div>
     {/if}
@@ -460,7 +460,7 @@
     <!-- 4. Actions : copier / ouvrir ; la source (déplacer, corbeille) est repliée -->
     <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le rapport">
       <Button size="sm" variant="secondary" onclick={copyReport} title="Copier le rapport en texte brut">
-        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier le rapport{/if}
+        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier le rapport{/if}
       </Button>
       <Button size="sm" variant="secondary" onclick={reveal} disabled={!destination}
         title="Afficher le fichier encodé dans l'explorateur">

@@ -148,7 +148,7 @@
 
 {#snippet copyAction(disabled: boolean)}
   <Button size="sm" variant="ghost" {disabled} onclick={copyAll} title="Copier toutes les informations (texte brut)">
-    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
   </Button>
 {/snippet}
 {#snippet copyOn()}{@render copyAction(false)}{/snippet}

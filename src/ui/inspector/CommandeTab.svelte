@@ -148,7 +148,7 @@
 {#snippet cmdActions(disabled: boolean, all: boolean)}
   <Button size="sm" variant="ghost" onclick={copyAll} disabled={disabled || loading || usable.length === 0}
     title={all ? "Copier toutes les commandes (une par ligne)" : "Copier la commande sur une seule ligne"}>
-    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> {all ? "Tout copier" : "Copier"}{/if}
+    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> {all ? "Tout copier" : "Copier"}{/if}
   </Button>
   <Button size="sm" variant="ghost" onclick={exportBat} disabled={disabled || loading || exporting || usable.length === 0}
     title="Enregistrer un script .bat Windows">

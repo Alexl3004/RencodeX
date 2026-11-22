@@ -25,6 +25,7 @@
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
     import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
+  import { motionMs, motionReduced } from "#lib/motion";
   import LogsButton from "#components/LogsButton.svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel, type AssignMode } from "#lib/stores/app/presetsMenuModel";
@@ -118,6 +119,17 @@
   type Mode = "review" | "encoding" | "extracting" | "summary" | "idle";
 
   // Revue avant encodage ouverte : le lot attend sa confirmation (rien n'a démarré, pas de pause possible).
+  /** Changement d'état de la barre (lancement, fin, revue…) : la ligne de texte arrive en fondu + 4 px (200 ms × vitesse ;
+   *  fondu seul en « Réduit », rien en « Aucun »). Pas joué à l'ouverture de l'app (intro Svelte). */
+  function stripIn(_node: Element) {
+    const lift = !motionReduced();
+    return {
+      duration: motionMs(200),
+      easing: (t: number) => 1 - Math.pow(1 - t, 3),
+      css: (t: number, u: number) => `opacity: ${t};${lift ? ` transform: translateY(${u * 4}px);` : ""}`,
+    };
+  }
+
   let mode = $derived<Mode>(
     startRecapUi.current ? "review"
     : encoder.encoding ? "encoding"
@@ -383,7 +395,8 @@
 
   <!-- ══ CENTRE : ligne de texte (état du lot) + barre segmentée ══ -->
   <div class="sb-center">
-  <div class="sb-main" class:sb-main--fit={mode === "idle"}>
+  {#key mode}
+  <div class="sb-main" class:sb-main--fit={mode === "idle"} in:stripIn>
     {#if mode === "review"}
       <ClipboardList class="ico" aria-hidden="true" />
       <span class="state">Revue du lot</span>
@@ -506,6 +519,7 @@
       {/if}
     {/if}
   </div>
+  {/key}
   {#if mode === "extracting"}
     <BatchSegments files={[]} continuous percent={linePct} paused={isPaused} label={lineLabel} />
   {:else if (mode === "encoding" || mode === "summary") && batchRun.timeline}

@@ -41,6 +41,7 @@
   import WorkPoster from "#components/WorkPoster.svelte";
   import { copyOnDblClick } from "#lib/actions/copyOnDblClick";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { fileTechLine } from "#lib/fileTable/techLine";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -234,7 +235,9 @@
       encoder.setContentKind(paths, o.content_kind_override);
       encoder.setAnimation(paths, o.animation_override);
       encoder.log(`Type de média « ${PROFILE_LABELS[v]} » appliqué`, "success");
-    }
+    } else return;
+    // Sélection multiple : les lignes touchées s'éclairent un instant dans la file.
+    if (paths.length > 1) rowFlash.mark(paths);
   }
 
   // ── Préréglage (sélecteur, nom seulement ; même écriture que l'onglet Configuration) ──
@@ -248,6 +251,7 @@
     if (presetLocked || v === null) return;
     const id = v === DEFAULT_PRESET ? null : v;
     const n = encoder.setFilePreset(presetEditable.map((f) => f.path), id);
+    if (presetEditable.length > 1) rowFlash.mark(presetEditable.map((f) => f.path));
     const label = id ? (allPresets.find((p) => p.id === id)?.label ?? id) : `Par défaut (${globalLabel})`;
     encoder.log(`Préréglage « ${label} » appliqué${files.length > 1 ? ` à ${n} fichier${n > 1 ? "s" : ""}` : ""}`, "success");
   }

@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { resetChartIntro } from "#lib/actions/chartIntro";
   import { Button, Switch, Tabs } from "#components/base";
   import { ChevronRight } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -36,6 +37,8 @@
   import { formatSize, formatTime, formatVariation, frNum } from "#lib/utils";
   import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
 
+  // Ouverture de la page : les graphiques rejouent leur tracé d'entrée (une fois chacun, voir chartIntro).
+  resetChartIntro();
   const PREFIX = "stats-dash";
 
   onMount(() => { stats.init(); });

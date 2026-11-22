@@ -305,7 +305,7 @@
 
 {#snippet nameActions(disabled: boolean)}
   <Button size="sm" variant="ghost" {disabled} onclick={copyRows} title="Copier « source → sortie »">
-    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
   </Button>
   <Button size="sm" variant="ghost" {disabled} onclick={() => void windows.open({ id: "renaming-template" })} title="Paramètres de nommage">
     <SlidersHorizontal class="ico" /> Nommage
@@ -403,7 +403,7 @@
     <!-- Tableau des renommages -->
     {#snippet lotActions()}
       <Button size="sm" variant="ghost" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
-        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
       </Button>
     {/snippet}
     <ConfigSection title="Renommages" aside={`${batch.renamedCount} sur ${batch.count}`} actions={lotActions} flush>

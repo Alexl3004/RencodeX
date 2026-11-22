@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import { splitFromEpisode, splitMiddle } from "#lib/fileTable/middleTrim";
+  import { fadeIn } from "#lib/actions/fadeIn";
   import { Captions, Check, CircleCheck, CircleX, ImageOff, TriangleAlert, Volume2 } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
   import { Button } from "#components/base";
@@ -32,6 +33,7 @@
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { langChips, removedByLabel } from "#lib/fileTable/rowSignals";
   import { episodeTitleOf, langSummaryLabel } from "#lib/fileTable/rowModel";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { compactSize } from "#lib/fileTable/gridModel";
   import { estimateTitle } from "#lib/fileTable/outputEstimate";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -91,6 +93,21 @@
     }),
   );
   const shownSignal = $derived(signal && signalReplacesStatusText(file, isCurrentEncoding) ? signal : null);
+
+  // Fin d'encodage vue en direct (« encoding » → « done ») : même animation que la ligne de liste (app.css, .anim-done-*).
+  let prevStatus: string | undefined;
+  let justDone = $state(false);
+  let doneTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const st = file.status;
+    if (prevStatus === "encoding" && st === "done") {
+      justDone = true;
+      clearTimeout(doneTimer);
+      doneTimer = setTimeout(() => (justDone = false), 1400);
+    }
+    prevStatus = st;
+  });
+  $effect(() => () => clearTimeout(doneTimer));
 
   /** État à afficher : seulement quand il y a quelque chose à dire (un fichier prêt montre sa méta à la place). */
   const badge = $derived.by((): { tone: "danger" | "warn" | "success" | "muted" | "run"; text: string; title?: string } | null => {
@@ -155,7 +172,7 @@
 
 <Button
   variant="ghost"
-  class="tile {variant === 'tiles' ? 'tile--v' : ''} {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
+  class="tile {variant === 'tiles' ? 'tile--v' : ''} {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {justDone ? 'tile--done' : ''} {rowFlash.has(file.path) ? 'tile--hit' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
   data-file-path={file.path}
   aria-pressed={selected}
   title={name}
@@ -165,7 +182,7 @@
 >
   <span class="tile-img" use:visible>
     {#if thumb?.status === "ok"}
-      <img class:tile-veiled={spoilerGuard.blur} src={thumb.src} alt="" draggable="false" />
+      <img use:fadeIn class:tile-veiled={spoilerGuard.blur} src={thumb.src} alt="" draggable="false" />
     {:else if thumb?.status === "error"}
       <ImageOff class="tile-ph" aria-hidden="true" />
     {:else if thumb?.status === "loading"}
@@ -190,7 +207,7 @@
     {#if badge || meta.info || meta.size}
       <span class="tile-meta">
         {#if badge}
-          <span class="tile-state tile-state--{badge.tone}" title={badge.title}>
+          <span class="tile-state tile-state--{badge.tone} {justDone && badge.tone === 'success' ? 'anim-done-in' : ''}" title={badge.title}>
             {#if badge.tone === "danger"}<CircleX class="ico-sm" aria-hidden="true" />{:else if badge.tone === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else if badge.tone === "success"}<CircleCheck class="ico-sm" aria-hidden="true" />{/if}
             <span class="tile-state-text">{badge.text}</span>
           </span>
@@ -235,6 +252,16 @@
   :global(.btn.tile:hover:not(:disabled)::before) { background: var(--row-hover); }
   :global(.btn.tile--sel::before), :global(.btn.tile--run::before) { background: var(--row-selected); border: 1px solid var(--color-accent); }
   :global(.btn.tile--focus::before) { box-shadow: var(--sh-focus-ring); }
+  /* Fin d'encodage : la plaque prend la teinte de succès qui s'efface (keyframes et garde-fous dans app.css). */
+  /* Calques des teintes passagères (fin d'encodage, action groupée) : transparents au repos. */
+  :global(.btn.tile::before) { background-image: linear-gradient(var(--hit-tint), var(--hit-tint)), linear-gradient(var(--done-tint), var(--done-tint)); }
+  :global(.btn.tile--done::before) { animation: motion-done-tint calc(1200ms * var(--motion-scale, 1)) ease-out; }
+  /* Action groupée : même voile d'accent que la ligne de liste (keyframes, style et garde-fous dans app.css). */
+  :global(.btn.tile--hit::before) { animation: motion-row-hit var(--hit-duration, 1.8s) ease-out; }
+  :global(html[data-m-hit="flash"] .btn.tile--hit::before) { animation-name: motion-row-hit-flash; animation-timing-function: linear; }
+  :global(html[data-m-hit="solid"] .btn.tile--hit::before) { animation-name: motion-row-hit-solid; animation-timing-function: linear; }
+  :global(html:is([data-m-hit="none"], [data-motion="none"]) .btn.tile--hit::before) { animation: none; }
+  :global(html:is([data-m-progress="instant"], [data-motion="none"], [data-motion="reduced"]) .btn.tile--done::before) { animation: none; }
   /* Liseré d'état (erreur, alerte) : barre arrondie à gauche, dans la plaque, comme l'indicateur des menus latéraux. */
   :global(.btn.tile--edge-danger::after), :global(.btn.tile--edge-warn::after) {
     content: ""; position: absolute; left: var(--sp-1); top: var(--sp-5); bottom: var(--sp-5); width: 3px;

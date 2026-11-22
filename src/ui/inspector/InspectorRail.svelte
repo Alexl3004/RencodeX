@@ -18,6 +18,7 @@
 <script lang="ts">
   import { FileOutput, LayoutList, ListVideo, Radar, Settings2, ShieldCheck } from "@lucide/svelte";
   import { Button } from "#components/base";
+  import { slideIndicator } from "#lib/actions/slideIndicator";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
 
   let { active, disabledReason, onselect, inert = false, hidden = () => false }: {
@@ -57,7 +58,7 @@
   }
 </script>
 
-<nav class="irail" aria-label="Sections de l'inspecteur" bind:this={navEl}>
+<nav class="irail" aria-label="Sections de l'inspecteur" bind:this={navEl} use:slideIndicator={{ selector: ".irail-btn--on", className: "irail-ind", inset: 8 }}>
   {#each ITEMS.filter((x) => inert || x.id === "resume" || !hidden(x.id)) as it (it.id)}
     {@const Icon = it.icon}
     {@const reason = inert ? "Aucun fichier sélectionné" : it.id === "resume" ? null : disabledReason(it.id)}
@@ -80,6 +81,7 @@
 
 <style>
   .irail {
+    position: relative;
     flex: none;
     width: 60px;
     display: flex;
@@ -105,17 +107,18 @@
   }
   .irail :global(.btn.irail-btn:hover:not(:disabled)) { color: var(--color-text); }
   .irail :global(.btn.irail-btn--on) { color: var(--color-text); background-color: var(--hover-veil); }
-  /* Liseré d'accent côté contenu (à gauche de l'icône), comme le rail principal. */
-  .irail :global(.btn.irail-btn--on::before) {
-    content: "";
+  /* Trait glissant (slideIndicator) : glisse en --dur-move ; placé sans transition au premier affichage. */
+  .irail :global(.irail-ind) {
     position: absolute;
-    left: calc(var(--sp-1) * -1);
-    top: 8px;
-    bottom: 8px;
+    top: 0;
+    left: calc((100% - 52px) / 2 - var(--sp-1)); /* 100 % = largeur intérieure (sans le filet gauche) */
     width: 3px;
     border-radius: 2px;
     background: var(--color-accent);
+    pointer-events: none;
+    transition: transform var(--dur-move) var(--ease), height var(--dur-move) var(--ease), opacity var(--dur-fast) ease-out;
   }
+  :global(html:is([data-motion="reduced"], [data-motion="none"])) .irail :global(.irail-ind) { transition: none; }
   .irail :global(.irail-ico) { width: 18px; height: 18px; flex: none; }
   .irail-lbl { font-size: var(--fs-2xs); font-weight: 400; line-height: 1.2; white-space: nowrap; }
   .irail :global(.btn.irail-btn--on > .irail-lbl) { font-weight: 500; }

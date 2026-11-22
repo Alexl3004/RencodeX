@@ -12,6 +12,7 @@
   import type { Component } from "svelte";
   import { ListVideo, SlidersHorizontal, Tags, ChartColumnDecreasing, Terminal, Settings, CircleHelp } from "@lucide/svelte";
   import { Button } from "#components/base";
+  import { slideIndicator } from "#lib/actions/slideIndicator";
   import { windows } from "#lib/stores/app/windows.svelte";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { spaceOf, type SpaceId } from "#lib/stores/app/spacesModel";
@@ -105,7 +106,7 @@
   {@const active = isActive(it)}
   <Button
     variant="ghost"
-    class="rail-btn {active ? 'rail-btn--on' : ''}"
+    class="rail-btn {active ? 'rail-btn--on' : ''} {it.id === 'logs' ? 'rail-btn--logs' : ''}"
     aria-label={it.id === "queue" && run ? `${it.label}, ${run.label}` : it.label}
     aria-current={active ? "page" : undefined}
     data-tour="rail-{it.id}"
@@ -124,7 +125,9 @@ ${run.label}` : tipLabel(it)}
   </Button>
 {/snippet}
 
-<nav class="rail" aria-label="Espaces de travail">
+<!-- Trait d'accent : un seul pour les espaces, qui glisse vers l'icône active. Logs (console flottante, ouverte en
+     plus d'un espace) garde son propre liseré fixe. -->
+<nav class="rail" aria-label="Espaces de travail" use:slideIndicator={{ selector: ".rail-btn--on:not(.rail-btn--logs)", className: "rail-ind", inset: 10 }}>
   {#each TOP as it (it.id)}{@render railButton(it)}{/each}
   <span class="rail-spacer"></span>
   {#each BOTTOM as it (it.id)}{@render railButton(it)}{/each}
@@ -132,6 +135,7 @@ ${run.label}` : tipLabel(it)}
 
 <style>
   .rail {
+    position: relative;
     flex: none;
     width: var(--rail-w);
     display: flex;
@@ -154,8 +158,20 @@ ${run.label}` : tipLabel(it)}
   }
   .rail :global(.btn.rail-btn:hover) { color: var(--color-text); }
   .rail :global(.btn.rail-btn--on) { color: var(--color-text); background-color: var(--hover-veil); }
-  /* Liseré d'accent à gauche de l'icône active (même grammaire que la sélection de ligne). */
-  .rail :global(.btn.rail-btn--on::before) {
+  /* Trait glissant (slideIndicator) : glisse en --dur-move ; placé sans transition au premier affichage. */
+  .rail :global(.rail-ind) {
+    position: absolute;
+    top: 0;
+    left: calc((var(--rail-w) - 36px) / 2 - var(--sp-3));
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+    pointer-events: none;
+    transition: transform var(--dur-move) var(--ease), height var(--dur-move) var(--ease), opacity var(--dur-fast) ease-out;
+  }
+  :global(html:is([data-motion="reduced"], [data-motion="none"])) .rail :global(.rail-ind) { transition: none; }
+  /* Logs : liseré fixe à gauche de l'icône (même grammaire que la sélection de ligne). */
+  .rail :global(.btn.rail-btn--on.rail-btn--logs::before) {
     content: "";
     position: absolute;
     left: calc(var(--sp-3) * -1);

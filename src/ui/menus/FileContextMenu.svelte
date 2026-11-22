@@ -3,6 +3,7 @@
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import type { AppFile, MediaKind } from "#lib/stores/types";
   import { resolveDetection } from "#lib/stores/files/resolveDetection";
@@ -286,6 +287,7 @@
   const releaseLabel = $derived(encoder.assignMode === "rules" ? "Rendre aux règles" : "Revenir au préréglage global");
   function releasePresets() {
     const n = encoder.releaseFilePresets(releasable.map((f) => f.path));
+    rowFlash.mark(releasable.map((f) => f.path));
     encoder.log(`${releaseLabel} : ${n} fichier${n > 1 ? "s" : ""}`, "success");
     onclose();
   }

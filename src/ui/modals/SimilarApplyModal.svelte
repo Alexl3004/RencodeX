@@ -16,7 +16,7 @@
     DEFAULT_CHAPTER_COPY_MODE, type ChapterCopyMode,
   } from "#lib/stores/encoding/chapterEdits";
   import { Button, Modal, Select, Switch } from "#components/base";
-  import { ChevronDown, ChevronRight, CopyCheck } from "@lucide/svelte";
+  import { ChevronRight, CopyCheck } from "@lucide/svelte";
 
   type Props = {
     /** Fichier source : celui dont on recopie les corrections. */
@@ -171,7 +171,7 @@
       <!-- Ignorés : groupe repliable, la raison à droite de chaque fichier. -->
       <section class="group">
         <Button variant="ghost" class="group-toggle" aria-expanded={showBlocked} onclick={() => (showBlocked = !showBlocked)}>
-          {#if showBlocked}<ChevronDown class="ico-sm" aria-hidden="true" />{:else}<ChevronRight class="ico-sm" aria-hidden="true" />{/if}
+          <ChevronRight class="ico-sm chev-toggle {showBlocked ? 'chev-toggle--open' : ''}" aria-hidden="true" />
           Ignorés <span class="group-n">{plan.blocked.length}</span>
         </Button>
         {#if showBlocked}

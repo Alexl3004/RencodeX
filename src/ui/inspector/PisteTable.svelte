@@ -557,6 +557,10 @@
   .flag-glyph--on { color: var(--color-text); }
   .flag-glyph--on :global(svg) { fill: currentColor; }
   .flag:hover .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
+  /* Appui : l'icône se tasse sous le clic puis revient (120 ms × vitesse) ; « Survol » instantané ou « Aucun » : sans retour animé. */
+  .flag-glyph { transition: transform var(--dur-fast) var(--ease); }
+  button.flag:active .flag-glyph { transform: scale(0.85); transition-duration: 0s; }
+  :global(html:is([data-m-hover="instant"], [data-motion="none"])) .flag-glyph { transition: none; }
   /* Drapeau posé sur une piste exclue : contour éteint barré d'un trait — l'état est gardé mais n'aura pas d'effet. */
   .flag-glyph--inert { position: relative; color: var(--color-subtext); }
   .flag-glyph--inert::after {

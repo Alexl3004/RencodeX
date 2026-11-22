@@ -717,7 +717,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
    ──────────────────────────────────────────────────────────────────────────
    • `--motion-scale` (posée sur <html>) multiplie TOUTES les durées : chaque
      transition / animation de l'application s'écrit
-     `calc(0.15s * var(--motion-scale, 1))`. Rapide 0,6 · Normale 1 · Lente 1,6 ·
+     `calc(0.15s * var(--motion-scale, 1))`. Rapide 0,8 · Normale 1 · Lente 1,6 ·
      niveau « Aucun » 0. Écrire les nouvelles durées de la même façon.
    • Exception volontaire : spinners (<Loader>, indicateurs de travail en cours). Plus de
      shimmer, de pulsation ni de reflet : seulement des changements d'état courts. Seule translation d'entrée :
@@ -732,6 +732,13 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
   --modal-close-size: 24px;
   /* Classes Tailwind `transition-*` (durée par défaut de 150 ms). */
   --default-transition-duration: calc(150ms * var(--motion-scale, 1));
+  /* Durées communes (audit des animations) : trois crans, toujours × --motion-scale. Les durées écrites en dur
+     migrent vers ces jetons au fil des retouches.
+     fast : survol, chevrons, fondus de contenu, confirmations · base : fondus enchaînés, images, fenêtres ·
+     move : tout ce qui se déplace (indicateurs, bandeau, voisins d'une liste). */
+  --dur-fast: calc(120ms * var(--motion-scale, 1));
+  --dur-base: calc(160ms * var(--motion-scale, 1));
+  --dur-move: calc(200ms * var(--motion-scale, 1));
 }
 
 @keyframes motion-fade {
@@ -780,6 +787,77 @@ html[data-m-menu="fade"] [data-surface="menu"] {
 html[data-motion="reduced"][data-m-menu="fade"] [data-surface="menu"] { animation-name: motion-fade !important; }
 html[data-m-menu="none"] [data-surface="menu"],
 html[data-m-menu="none"] [data-surface="menu"] .ctx-lang-panel { animation: none !important; }
+
+/* Fin d'encodage d'un fichier (ligne de liste, tuile de grille) : posé par le composant au passage
+   « encoding » → « done » pendant qu'il est affiché.
+   • `.anim-done-in` : le résultat (« ✓ −58 % ») arrive en fondu.
+   • `.anim-done-tint` : teinte de succès (22 %) qui s'efface en 1,2 s. Le composant peint `--done-tint` dans
+     ses calques de fond ; propriété enregistrée (@property) pour que la couleur s'anime.
+   Famille « Progression » en saut direct ou niveau « Aucun » : rien. Niveau « Réduit » : fondu seul, sans teinte. */
+@property --done-tint {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@keyframes motion-done-tint {
+  from { --done-tint: color-mix(in srgb, var(--color-success) 22%, transparent); }
+  to   { --done-tint: transparent; }
+}
+.anim-done-in { animation: motion-fade var(--dur-base) ease-out backwards; }
+.anim-done-tint { animation: motion-done-tint calc(1200ms * var(--motion-scale, 1)) ease-out; }
+html:is([data-m-progress="instant"], [data-motion="none"]) :is(.anim-done-in, .anim-done-tint),
+html[data-motion="reduced"] .anim-done-tint { animation: none; }
+
+/* Chevron de repli : une seule icône (ChevronRight) qui tourne d'un quart de tour à l'ouverture, au lieu d'échanger
+   deux icônes. `.chev-toggle` + `.chev-toggle--open`. */
+.chev-toggle { transition: transform var(--dur-fast) var(--ease); }
+.chev-toggle--open { transform: rotate(90deg); }
+html[data-motion="reduced"] .chev-toggle { transition: none; }
+
+/* Graphiques des Statistiques : tracé d'entrée, une fois par ouverture de la page (voir lib/actions/chartIntro.ts).
+   400 ms × vitesse (seule durée au-delà de --dur-move : un graphique se lit après coup, il ne bloque rien).
+   `.chart-reveal` : dévoilé de gauche à droite (courbe, barres empilées) ; `.chart-grow-y` : barre qui monte de sa base.
+   Réduit : fondu seul ; Aucun : rien. */
+@keyframes chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes chart-grow-y { from { transform: scaleY(0); } }
+.chart-reveal { animation: chart-reveal calc(400ms * var(--motion-scale, 1)) var(--ease) backwards; }
+.chart-grow-y { transform-box: fill-box; transform-origin: center bottom; animation: chart-grow-y calc(400ms * var(--motion-scale, 1)) var(--ease) backwards; }
+html[data-motion="reduced"] :is(.chart-reveal, .chart-grow-y) { animation-name: motion-fade; }
+html[data-motion="none"] :is(.chart-reveal, .chart-grow-y) { animation: none; }
+
+/* Confirmation « Copié » des boutons Copier : arrive en fondu (le retour à « Copier » reste net). */
+.swap-in { display: inline-flex; align-items: center; gap: inherit; animation: motion-fade var(--dur-fast) ease-out backwards; }
+html:is([data-m-hover="instant"], [data-motion="none"]) .swap-in { animation: none; }
+
+/* Image en fondu à son chargement (action `use:fadeIn`) : transparente tant qu'elle charge, puis apparaît. Une image
+   déjà en cache n'est pas concernée (l'action ne pose rien). */
+img.img-fading { opacity: 0; }
+img.img-fade-in { opacity: 1; transition: opacity var(--dur-base) ease-out; }
+
+/* Lignes touchées par une action groupée (rowFlash) : voile d'accent (26 %) qui s'efface. Peint par le composant via
+   `--hit-tint` dans ses calques de fond. Style et durée = réglage « Surlignage » (data-m-hit, --hit-duration) :
+   fondu (défaut), clignotement (trois éclats), fixe (tenu puis retiré), aucun. Pas de déplacement : gardé en « Réduit ». */
+@property --hit-tint {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@keyframes motion-row-hit {
+  from { --hit-tint: color-mix(in srgb, var(--color-accent) 26%, transparent); }
+  to   { --hit-tint: transparent; }
+}
+@keyframes motion-row-hit-flash {
+  0%, 30%, 60%      { --hit-tint: color-mix(in srgb, var(--color-accent) 26%, transparent); }
+  15%, 45%, 75%, 100% { --hit-tint: transparent; }
+}
+@keyframes motion-row-hit-solid {
+  0%, 92% { --hit-tint: color-mix(in srgb, var(--color-accent) 26%, transparent); }
+  100%    { --hit-tint: transparent; }
+}
+.anim-row-hit { animation: motion-row-hit var(--hit-duration, 1.8s) ease-out; }
+html[data-m-hit="flash"] .anim-row-hit { animation-name: motion-row-hit-flash; animation-timing-function: linear; }
+html[data-m-hit="solid"] .anim-row-hit { animation-name: motion-row-hit-solid; animation-timing-function: linear; }
+html:is([data-m-hit="none"], [data-motion="none"]) .anim-row-hit { animation: none; }
 
 /* Survol : changement immédiat des boutons, lignes, liens et champs
    (les interrupteurs gardent leur glissement : c'est un changement d'état, pas un survol). */

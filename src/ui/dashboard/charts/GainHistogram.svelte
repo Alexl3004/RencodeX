@@ -2,9 +2,12 @@
 <script lang="ts">
   import type { GainHistogram } from "#lib/stores/app/dashboardModel";
   import { frNum } from "#lib/utils";
+  import { takeChartIntro } from "#lib/actions/chartIntro";
 
   let { model, height = 238 }: { model: GainHistogram; height?: number } = $props();
 
+  /** Barres qui montent depuis la base, une fois par ouverture des Statistiques. */
+  const intro = takeChartIntro("gain-histogram");
   let w = $state(0);
   const L = 26, R = 6, T = 24, B = 34;
   const max = $derived(Math.max(1, ...model.bins.map((b) => b.count)));
@@ -23,7 +26,7 @@
         <text class="lbl" x={L - 4} y={base - bh(t) + 4} text-anchor="end">{t}</text>
       {/each}
       {#each model.bins as b, i (b.from)}
-        <rect class="bar" x={L + i * bw + 2} y={base - bh(b.count)} width={Math.max(1, bw - 4)} height={bh(b.count)} rx="2"><title>{b.from}–{b.from + 10} % : {b.count} fichier{b.count > 1 ? "s" : ""}</title></rect>
+        <rect class={["bar", intro && "chart-grow-y"]} x={L + i * bw + 2} y={base - bh(b.count)} width={Math.max(1, bw - 4)} height={bh(b.count)} rx="2"><title>{b.from}–{b.from + 10} % : {b.count} fichier{b.count > 1 ? "s" : ""}</title></rect>
         <text class="lbl" x={L + i * bw + bw / 2} y={base + 14} text-anchor="middle">{b.from}</text>
       {/each}
       {#if model.median !== null}

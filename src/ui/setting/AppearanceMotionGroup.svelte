@@ -38,7 +38,7 @@
     { id: "none",    label: "Aucun",   desc: "Tout est instantané. Allège aussi le processeur pendant un encodage." },
   ];
   const SPEEDS: { id: MotionSpeed; label: string; hint: string }[] = [
-    { id: "fast",   label: "Rapide",  hint: "×0,6" },
+    { id: "fast",   label: "Rapide",  hint: "×0,8" },
     { id: "normal", label: "Normale", hint: "×1" },
     { id: "slow",   label: "Lente",   hint: "×1,6" },
   ];
@@ -126,7 +126,7 @@
   <MotionOption label="Vitesse globale" options={SPEEDS} value={m.speed}
     onpick={(v) => appearance.setMotion({ speed: v })}
     limited={m.level === "none"} limitedNote="Sans effet au niveau « Aucun »."
-    hint="Multiplie la durée de toutes les transitions (Rapide ×0,6 · Lente ×1,6)." />
+    hint="Multiplie la durée de toutes les transitions (Rapide ×0,8 · Lente ×1,6)." />
 
   <MotionOption label="Réglage de Windows" options={OS_CHOICES} value={m.os}
     onpick={(v) => appearance.setMotion({ os: v })}
