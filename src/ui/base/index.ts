@@ -23,4 +23,5 @@ export { default as TabView } from "./TabView.svelte";
 export { default as Splitter } from "./Splitter.svelte";
 export { default as EmptyState } from "./EmptyState.svelte";
 export { default as Flyout } from "./Flyout.svelte";
+export { default as HelpTip } from "./HelpTip.svelte";
 export { default as SearchField } from "./SearchField.svelte";

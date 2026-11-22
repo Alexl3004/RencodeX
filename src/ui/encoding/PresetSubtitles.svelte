@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { OUTPUT_HELP } from "#lib/ui/settingsHelp";
   import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -201,11 +202,11 @@
 
   <!-- ── Extraction ────────────────────────────────────────────────────────── -->
   <SettingGroup title="Extraction des sous-titres" description="Réglages de l'extraction des sous-titres intégrés. Globaux : communs à tous les préréglages et à l'extraction depuis le tableau.">
-    <SettingRow title="Format des sous-titres extraits">
+    <SettingRow title="Format des sous-titres extraits" help={OUTPUT_HELP.subFormat}>
       <Segmented options={FORMATS} value={encoder.subExtractFormat} onchange={(v) => encoder.setSubExtractFormat(v)} label="Format des sous-titres extraits" />
     </SettingRow>
 
-    <SettingRow title="Nommage des sous-titres" description={encoder.subExtractNaming === "source" ? "Nom du fichier d'origine" : "Nom nettoyé, comme la sortie vidéo"}>
+    <SettingRow title="Nommage des sous-titres" help={OUTPUT_HELP.subNaming} description={encoder.subExtractNaming === "source" ? "Nom du fichier d'origine" : "Nom nettoyé, comme la sortie vidéo"}>
       <Segmented options={NAMINGS} value={encoder.subExtractNaming} onchange={(v) => encoder.setSubExtractNaming(v)} label="Nommage des sous-titres" />
     </SettingRow>
 

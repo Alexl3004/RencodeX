@@ -4,6 +4,7 @@
   nom + règles de rattachement. Travaille sur un BROUILLON ; « Enregistrer » ne remplace que CE type dans la config.
 -->
 <script lang="ts">
+  import { LIBRARY_HELP } from "#lib/ui/settingsHelp";
   import { Button, Field, Note, Segmented, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { Check, ChevronDown, ChevronLeft, ChevronUp, FolderOpen, Plus, RotateCcw, Trash2 } from "@lucide/svelte";
@@ -182,7 +183,7 @@
 
     <SettingGroup title="Ajuster le modèle" description="Facultatif : affinez la structure de ce type.">
       {#if parts}
-        <SettingRow title="Dossier de catégorie" description="Un dossier devant celui du titre (ex. Séries). Vide = aucun." stacked>
+        <SettingRow title="Dossier de catégorie" help={LIBRARY_HELP.category} description="Un dossier devant celui du titre (ex. Séries). Vide = aucun." stacked>
           <Field size="sm" value={parts.category} spellcheck="false" placeholder="ex. Séries" aria-label={`Dossier de catégorie : ${label}`}
             oninput={(e) => setParts({ category: (e.target as HTMLInputElement).value })} />
         </SettingRow>
@@ -190,12 +191,12 @@
           <Switch checked={parts.year} label={`Année dans le dossier du titre : ${label}`} onchange={(v) => setParts({ year: v })} />
         </SettingRow>
         {#if typeHasSeason(draft, typeRef) || parts.season !== "none"}
-          <SettingRow title="Dossier par saison">
+          <SettingRow title="Dossier par saison" help={LIBRARY_HELP.seasonFolder}>
             <Select size="sm" class="w-48" options={fromSegments(SEASON_STYLE_OPTIONS)} value={parts.season} aria-label={`Dossier de saison : ${label}`}
               onchange={(id) => setParts({ season: id })} />
           </SettingRow>
           {#if parts.season !== "none"}
-            <SettingRow title="Format du dossier de saison" description="« Saison 02 » ou le format court « S02 ».">
+            <SettingRow title="Format du dossier de saison" help={LIBRARY_HELP.seasonFormat} description="« Saison 02 » ou le format court « S02 ».">
               <Select size="sm" class="w-48" placeholder="Personnalisé"
                 options={fromSegments([{ id: "long", label: "Saison 02" }, { id: "short", label: "S02" }])}
                 value={parts.seasonJoined && parts.seasonLabel === "S" ? "short" : parts.seasonLabel === "Saison" && !parts.seasonJoined ? "long" : ""}
@@ -212,7 +213,7 @@
           {/if}
         {/if}
       {/if}
-      <SettingRow title="Modèle texte" description={parts ? "Pour les structures que les réglages ci-dessus ne couvrent pas." : "Relatif à la racine. Séparez les dossiers par /. {kind} = le nom du type."} stacked>
+      <SettingRow title="Modèle texte" help={LIBRARY_HELP.template} description={parts ? "Pour les structures que les réglages ci-dessus ne couvrent pas." : "Relatif à la racine. Séparez les dossiers par /. {kind} = le nom du type."} stacked>
         <div class="path">
           <Field size="sm" mono class="flex-1 min-w-0" value={rule.template} spellcheck="false"
             placeholder={custom ? "{kind}/{title}/Saison {season}" : DEFAULT_LIBRARY_TEMPLATES[typeRef as LibraryProfile]}
