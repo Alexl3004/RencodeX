@@ -1,13 +1,16 @@
 // crfScale.ts
-// Échelle de qualité (CRF / CQ NVENC) propre à chaque codec. Pur → testable seul.
+// Échelle de qualité (CQ / CQ NVENC) propre à chaque codec. Pur → testable seul.
 //
 // L'échelle de référence est calibrée pour le HEVC. À qualité visuelle égale, le H.264 demande
-// un CRF plus bas (de l'ordre de 3 points) : on décale donc les tranches et la borne basse du
+// un CQ plus bas (de l'ordre de 3 points) : on décale donc les tranches et la borne basse du
 // curseur, sans toucher à la valeur enregistrée dans les préréglages.
+//
+// Libellés alignés sur les préréglages intégrés (Archive 20, Haute qualité 24, Équilibré 28, Rapide 30 → Compact) :
+// le curseur ne dit plus « Web / Mobile » pour la valeur du préréglage « Équilibré ».
 
 import type { VideoCodec } from "../types";
 
-/** Décalage approximatif du CRF H.264 par rapport au HEVC, à qualité égale. */
+/** Décalage approximatif du CQ H.264 par rapport au HEVC, à qualité égale. */
 export const H264_CRF_OFFSET = 3;
 
 export interface CrfBandDef {
@@ -27,10 +30,10 @@ const HEVC_SCALE: CrfScale = {
   min: 18,
   max: 35,
   bands: [
-    { from: 18, to: 20, label: "Archivage" },
-    { from: 21, to: 23, label: "Home cinéma" },
-    { from: 24, to: 26, label: "Général" },
-    { from: 27, to: 29, label: "Web / Mobile" },
+    { from: 18, to: 20, label: "Archive" },
+    { from: 21, to: 23, label: "Très haute qualité" },
+    { from: 24, to: 26, label: "Haute qualité" },
+    { from: 27, to: 29, label: "Équilibré" },
     { from: 30, to: 35, label: "Compact" },
   ],
 };
@@ -39,10 +42,10 @@ const H264_SCALE: CrfScale = {
   min: HEVC_SCALE.min - H264_CRF_OFFSET,
   max: HEVC_SCALE.max,
   bands: [
-    { from: 15, to: 17, label: "Archivage" },
-    { from: 18, to: 20, label: "Home cinéma" },
-    { from: 21, to: 23, label: "Général" },
-    { from: 24, to: 26, label: "Web / Mobile" },
+    { from: 15, to: 17, label: "Archive" },
+    { from: 18, to: 20, label: "Très haute qualité" },
+    { from: 21, to: 23, label: "Haute qualité" },
+    { from: 24, to: 26, label: "Équilibré" },
     { from: 27, to: 35, label: "Compact" },
   ],
 };

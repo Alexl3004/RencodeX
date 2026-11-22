@@ -11,6 +11,7 @@
   import { Eye, ListChecks, Clapperboard, SlidersHorizontal, Copy, FolderSearch, Trash2 } from "@lucide/svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { formatSize } from "#lib/utils";
@@ -74,7 +75,8 @@
       encoder.setContentKind(paths, o.content_kind_override);
       encoder.setAnimation(paths, o.animation_override);
       encoder.log(`Type de média « ${PROFILE_LABELS[v]} » appliqué à ${paths.length} fichier${paths.length > 1 ? "s" : ""}`, "success");
-    }
+    } else return;
+    rowFlash.mark(paths);
   }
 
   const deleteReason = $derived(busyReason ?? (encoder.extractingSubs ? "Indisponible pendant une extraction" : undefined));

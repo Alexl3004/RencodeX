@@ -19,7 +19,6 @@
   import { tick } from "svelte";
   import { EmptyState, Segmented } from "#components/base";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
-  import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { cycleIndex, isEditableTarget } from "#lib/ui/focusZones";
@@ -28,7 +27,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { INSPECTOR_TAB_LABELS, isAdvancedTab, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
-  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen, type InspectorSectionId } from "#lib/inspector/inspectorSections";
+  import { SECTION_LABELS, sectionOf, sectionTabs, tabToOpen, railSectionHidden, type InspectorSectionId } from "#lib/inspector/inspectorSections";
   import InspectorRail, { type RailId } from "./InspectorRail.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { panelDomId } from "#lib/ui/tabsModel";
@@ -110,6 +109,8 @@
     if (id === "detection") return "disponible après l'analyse du fichier";
     return "indisponible pour cette sélection";
   }
+  // Divulgation progressive : Détection en cas de doute, Vérification une fois le fichier encodé.
+  const railHidden = (id: InspectorSectionId) => railSectionHidden(id, visibleTabs, targetFiles, detailOpen ? openId : null);
   function railSelect(id: RailId) {
     if (id === "resume") { void closeDetail(false); return; }
     const target = tabToOpen(id, visibleTabs, lastAdvanced);
@@ -144,10 +145,6 @@
     inspector.targets.length === 1 ? (encoder.files.find((f) => f.path === inspector.targets[0]) ?? null) : null,
   );
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
-  /** Studio depuis le rail : un seul fichier ciblé, prêt (même règle que le menu du fichier et l'en-tête). */
-  const studioReason = $derived(
-    monoFile ? studioUnavailableReason(monoFile, encoder.encoding) : inspector.targets.length > 1 ? "Un seul fichier à la fois" : "Aucun fichier sélectionné",
-  );
   /** État vide propre à un onglet d'un détail fusionné (ex. Pistes sans piste, mais Sous-titres affichable). */
   const emptyFor = (t: InspectorTab) => inspectorEmpty(t, inspector.targets.length, monoFile);
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
@@ -258,8 +255,7 @@
     {/if}
   {/if}
   </div>
-  <InspectorRail active={railActive} disabledReason={railReason} onselect={railSelect} inert={empty === "ghost"}
-    {studioReason} onstudio={() => { if (monoFile) openStudio(monoFile); }} />
+  <InspectorRail active={railActive} disabledReason={railReason} hidden={railHidden} onselect={railSelect} inert={empty === "ghost"} />
   </div>
 </aside>
 

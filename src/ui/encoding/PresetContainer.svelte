@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { OUTPUT_HELP } from "#lib/ui/settingsHelp";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type {
     AttachmentsMode,
@@ -129,7 +130,7 @@
      « Si la sortie existe déjà » est global : Fichier › Dossiers et chemins (OutputExistsGroup). -->
 {#if part !== "metadata"}
   <SettingGroup title="Format de sortie" description="Extension du fichier produit : .{container}">
-    <SettingRow title="Conteneur de sortie" description="MKV garde tout ; MP4 est plus compatible." stacked>
+    <SettingRow title="Conteneur de sortie" help={OUTPUT_HELP.container} description="MKV garde tout ; MP4 est plus compatible." stacked>
       <div class="formats" role="radiogroup" aria-label="Format de sortie">
         {#each CONTAINERS as c (c.id)}
           {@const on = container === c.id}

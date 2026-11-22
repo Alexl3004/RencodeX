@@ -1,8 +1,8 @@
 <!--
   VerificationTab — onglet « Vérification » de l'inspecteur (ancienne modale VerifyReportModal).
   Mono (1 cible avec rapport) : synthèse (statut, décompte), taille / qualité / source, critères regroupés par thème
-    (attendu face à constaté), « Ré-encoder ce fichier » (uniquement si qualité ou taille en défaut : CRF rapide ou
-    CRF / préréglage au choix, sans toucher aux réglages globaux), déplacer / corbeille la source après coup.
+    (attendu face à constaté), « Ré-encoder ce fichier » (uniquement si qualité ou taille en défaut : CQ rapide ou
+    CQ / préréglage au choix, sans toucher aux réglages globaux), déplacer / corbeille la source après coup.
     Copier le rapport · ouvrir le dossier de sortie.
   Mono sans rapport : état vide (EmptyState) — fichier non terminé, ou vérification désactivée.
   Multi (≥ 2) : même gabarit que le mono — bandeau de statut du lot (pire statut + décompte), verdict (fichiers · vérifiés ·
@@ -12,7 +12,7 @@
     Multi sans aucun rapport : état vide (EmptyState).
   Aucune cible : fantôme (prop `ghost`) — même structure que le mono (bandeau, verdict, critères, actions), valeurs « — »,
     contrôles désactivés ; l'invite « Sélectionnez un fichier » reste dans l'en-tête de l'inspecteur.
-  Échap : referme d'abord le sous-état ouvert (confirmation, sélecteur de CRF) ; sinon le comportement normal de l'inspecteur.
+  Échap : referme d'abord le sous-état ouvert (confirmation, sélecteur de CQ) ; sinon le comportement normal de l'inspecteur.
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
@@ -130,11 +130,11 @@
 
   let advice = $derived(reencodeAdvice(file, result));
   let reencodeBlocked = $derived(reencodeBlockedReason(result, encoder.encoding));
-  // CRF en vigueur : celui du ré-encodage précédent, sinon préréglage / réglages globaux.
+  // CQ en vigueur : celui du ré-encodage précédent, sinon préréglage / réglages globaux.
   let currentCrf = $derived(file ? (file.crf_override ?? encoder.settingsFor(file.preset_id).crf) : 0);
   let quickCrf = $derived(advice ? suggestCrf(currentCrf, advice.direction) : currentCrf);
   let quickPossible = $derived(!!advice && canMoveCrf(currentCrf, advice.direction));
-  // Préréglages proposables : ceux qui réencodent la vidéo (un « copie vidéo » ne change rien au CRF).
+  // Préréglages proposables : ceux qui réencodent la vidéo (un « copie vidéo » ne change rien au CQ).
   let presetChoices = $derived(encoder.allEncodePresets().filter((p) => p.videoMode !== "copy"));
   let pickedCrf = $derived(clampCrf(Number(String(pickCrf).replace(",", ".")))); // null = saisie invalide
   /** Libellé complet du préréglage choisi (infobulle : la liste native coupe les noms longs). */
@@ -143,7 +143,7 @@
     return p ? `${p.label} — ${presetSummary(p)}` : "Actuel du fichier";
   });
   let presetChanged = $derived(pickPresetId !== "" && pickPresetId !== (file?.preset_id ?? ""));
-  // Rien à relancer si on ne change ni le CRF ni le préréglage.
+  // Rien à relancer si on ne change ni le CQ ni le préréglage.
   let pickChanges = $derived((pickedCrf !== null && pickedCrf !== currentCrf) || presetChanged);
 
   function openPicker() {
@@ -330,7 +330,7 @@
       <!-- 4. Actions -->
       <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur les rapports">
         <Button size="sm" variant="secondary" onclick={copyAll} title="Copier les rapports de tous les fichiers vérifiés (texte brut)">
-          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier les rapports{/if}
+          {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier les rapports{/if}
         </Button>
       </div>
     {/if}
@@ -414,18 +414,18 @@
             title={reencodeBlocked
               ?? (quickPossible
                 ? (advice.direction < 0
-                    ? "Un CRF plus bas donne plus de débit, donc une meilleure qualité."
-                    : "Un CRF plus haut donne moins de débit, donc un fichier plus léger.")
-                : `CRF déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`)}>
+                    ? "Un CQ plus bas donne plus de débit, donc une meilleure qualité."
+                    : "Un CQ plus haut donne moins de débit, donc un fichier plus léger.")
+                : `CQ déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`)}>
             <RotateCcw class="ico" />
-            {advice.direction < 0 ? "CRF plus bas" : "CRF plus haut"}{quickPossible ? ` (${crfShift(currentCrf, quickCrf)})` : ""}
+            {advice.direction < 0 ? "CQ plus bas" : "CQ plus haut"}{quickPossible ? ` (${crfShift(currentCrf, quickCrf)})` : ""}
           </Button>
           <Button size="sm" variant="secondary" onclick={() => (pickerOpen ? (pickerOpen = false) : openPicker())}
-            aria-expanded={pickerOpen} disabled={!!reencodeBlocked} title={reencodeBlocked ?? "Choisir un CRF ou un autre préréglage"}>
+            aria-expanded={pickerOpen} disabled={!!reencodeBlocked} title={reencodeBlocked ?? "Choisir un CQ ou un autre préréglage"}>
             <SlidersHorizontal class="ico" /> Autre…
           </Button>
           {#if advice.reasons.length > 1}
-            <p class="fix-note">Qualité et taille tirent le CRF en sens inverse : la suggestion rapide suit la qualité.</p>
+            <p class="fix-note">Qualité et taille tirent le CQ en sens inverse : la suggestion rapide suit la qualité.</p>
           {/if}
         {/if}
         {#if reencodeBlocked}<p class="fix-note">{reencodeBlocked}</p>{/if}
@@ -433,7 +433,7 @@
         {#if pickerOpen && !reencodePending}
           <div class="picker">
             <label class="picker-f picker-f--crf">
-              <span class="picker-k">CRF <span class="picker-hint">(actuel {currentCrf})</span></span>
+              <span class="picker-k">CQ <span class="picker-hint">(actuel {currentCrf})</span></span>
               <Field size="sm" mono class="w-18" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
             </label>
             <label class="picker-f">
@@ -447,7 +447,7 @@
               />
             </label>
             <Button size="sm" variant="primary" onclick={askPicked} disabled={!pickChanges}
-              title={pickChanges ? "Ré-encoder avec ces réglages" : "Aucun changement : modifiez le CRF ou le préréglage"}>
+              title={pickChanges ? "Ré-encoder avec ces réglages" : "Aucun changement : modifiez le CQ ou le préréglage"}>
               Ré-encoder…
             </Button>
           </div>
@@ -460,7 +460,7 @@
     <!-- 4. Actions : copier / ouvrir ; la source (déplacer, corbeille) est repliée -->
     <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le rapport">
       <Button size="sm" variant="secondary" onclick={copyReport} title="Copier le rapport en texte brut">
-        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier le rapport{/if}
+        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier le rapport{/if}
       </Button>
       <Button size="sm" variant="secondary" onclick={reveal} disabled={!destination}
         title="Afficher le fichier encodé dans l'explorateur">
@@ -522,7 +522,7 @@
   .picker-f--crf { flex: 0 0 auto; }
   .picker-k { font-size: var(--fs-xs); color: var(--color-subtext); }
   .picker-hint { color: var(--color-subtext2); }
-  /* Inspecteur > 520 px : CRF, préréglage et bouton tiennent sur une seule ligne (2 colonnes + action) ; en dessous, ils passent à la ligne. */
+  /* Inspecteur > 520 px : CQ, préréglage et bouton tiennent sur une seule ligne (2 colonnes + action) ; en dessous, ils passent à la ligne. */
   @container inspector (min-width: 521px) {
     .picker { flex-wrap: nowrap; }
   }

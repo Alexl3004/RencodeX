@@ -22,6 +22,9 @@
 
   const req = $derived(syncView.current);
   const file = $derived(req ? (encoder.files.find((f) => f.path === req.path) ?? null) : null);
+  // Lecteur de l'essai d'encodage. Lu ici (et non `req.sample` dans le gabarit) : à la fermeture, `req` passe à null
+  // avant le démontage du lecteur, qui relit encore ses props.
+  const essai = $derived(req?.kind === "player" && !!req.sample);
 
   $effect(() => { if (req && !file) syncView.close(); });
 
@@ -48,7 +51,7 @@
     {:else if req.kind === "external"}
       <SubtitleDelayView {file} externalPath={req.externalPath} onclose={close} />
     {:else if req.kind === "player"}
-      <PlayerView {file} onclose={close} />
+      <PlayerView {file} sample={essai} onclose={close} />
     {:else if req.kind === "add"}
       <StudioAddView {file} onclose={close} />
     {:else if req.kind === "cut"}

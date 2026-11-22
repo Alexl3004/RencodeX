@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import type { AppFile } from "#lib/stores/types";
+  import { fadeIn } from "#lib/actions/fadeIn";
   import { workTmdbRef } from "#lib/fileTable/posterModel";
   import { monogram } from "#lib/fileTable/rowModel";
   import { posters } from "#lib/stores/app/posters.svelte";
@@ -23,7 +24,7 @@
 
 <span class="wp wp--{size}" aria-hidden="true">
   {#if url}
-    <img src={url} alt="" draggable="false" loading="lazy" onerror={() => (failedUrl = url)} />
+    <img use:fadeIn src={url} alt="" draggable="false" loading="lazy" onerror={() => (failedUrl = url)} />
   {:else}
     {monogram(title)}
   {/if}

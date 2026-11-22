@@ -37,22 +37,23 @@ describe("menuRows", () => {
         ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-changelog"],
       ]);
     }
-    // Paramètres : « Vue d'ensemble » en tête (entrée simple), puis Apparence, Notifications, FFmpeg, Bibliothèque, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée
+    // Paramètres : « Vue d'ensemble » en tête (entrée simple), puis Apparence, Notifications, FFmpeg, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée
     {
       const rows = rowsOf("settings");
-      expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "ffmpeg", "library", "detection", "opensubtitles", "discord", "backups"]);
+      expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "ffmpeg", "detection", "opensubtitles", "discord", "backups"]);
       expect(rows[0]).toMatchObject({ kind: "entry", entry: { windowId: "settings-home" } });
       expect(rows[1]).toMatchObject({ kind: "submenu", sub: "display" });
       expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
       expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
         .toEqual(["settings-home", "settings-shortcuts"]);
     }
-    // Fichier : « Dossiers et chemins » est portée par le sous-menu « Dossier de sortie »
+    // Fichier : plus de section ; « Sortie » (sous-menu « Dossier de sortie ») et « Rangement » sont sous Encodage
     {
-      const rows = rowsOf("file");
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ kind: "submenu", sub: "output" });
+      expect(rowsOf("file")).toHaveLength(0);
+      const enc = rowsOf("encoding").filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub);
+      expect(enc).toEqual(expect.arrayContaining(["output", "library"]));
       expect(INLINE_SUBMENU_LABELS.output).toBe("Dossier de sortie");
+      expect(INLINE_SUBMENU_LABELS.library).toBe("Rangement");
     }
     // Statistiques : entrées simples seulement (Période et Codec vivent dans chaque fenêtre), en deux groupes séparés par un trait
     {
@@ -73,12 +74,13 @@ describe("menuRows", () => {
       const formatRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-format")!;
       expect(teamRow.entry.windowId).toBe(formatRow.entry.windowId);
     }
-    // Encodage : Règles audio et Vérification sont des sous-menus ; les entrées des presets n'apparaissent pas comme lignes génériques
+    // Encodage : Règles audio, Vérification, Dossier de sortie et Rangement sont des sous-menus, Déroulement du lot une entrée ;
+    // les entrées des presets n'apparaissent pas comme lignes génériques
     {
       expect(rowsOf("encoding").map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
-        ["submenu", "encoding-audio"], ["submenu", "encoding-verify"],
+        ["submenu", "encoding-audio"], ["submenu", "encoding-verify"], ["submenu", "output"], ["submenu", "library"], ["entry", "encoding-batch"],
       ]);
-      expect(rowsOf("encoding").map((r) => r.entry.windowId)).toEqual(["encoding-audio", "encoding-verify"]);
+      expect(rowsOf("encoding").map((r) => r.entry.windowId)).toEqual(["encoding-audio", "encoding-verify", "settings-paths", "settings-library", "encoding-batch"]);
     }
   });
 });

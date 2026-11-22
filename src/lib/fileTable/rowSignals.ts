@@ -216,6 +216,16 @@ export function trackCountBadge(
 
 // ── Étiquettes de langue (Audio / Sous-titres) ──────────────────────
 
+/**
+ * Origine du retrait d'une langue, pour l'infobulle : choix manuel du fichier d'abord, puis règle de pistes
+ * (`ruleIndex` 0-based ; `ruled` = la règle fixe ce type de piste), sinon la sélection de langues du préréglage.
+ */
+export function removedByLabel(o: { manual: boolean; ruleIndex: number; ruled: boolean }): string {
+  if (o.manual) return "manuellement";
+  if (o.ruled && o.ruleIndex >= 0) return `par la règle de pistes ${o.ruleIndex + 1}`;
+  return "par le préréglage";
+}
+
 export interface LangChip {
   /** Code en minuscules, affiché tel quel en texte (« fre », « eng », « und »). */
   code: string;
@@ -242,14 +252,25 @@ export interface LangChips {
  */
 export function langChips(
   langs: readonly string[],
-  opts: { excluded?: readonly string[]; note?: string; capacity?: number; noun?: "audio" | "sous-titre" } = {},
+  opts: {
+    excluded?: readonly string[];
+    note?: string;
+    capacity?: number;
+    noun?: "audio" | "sous-titre";
+    /** Origine du retrait (« par la règle de pistes 2 », « manuellement »…), voir `removedByLabel`. */
+    removedBy?: string;
+  } = {},
 ): LangChips {
   const excl = new Set(opts.excluded ?? []);
   const up = (l: readonly string[]) => l.map((x) => x.toUpperCase()).join(" · ");
   const noun = opts.noun ?? "audio";
   let title = langs.length === 0 ? `Aucune piste ${noun}` : up(langs);
   if (opts.note) title += ` — ${opts.note}`;
-  if (excl.size > 0) title += `\nExclues de la sortie : ${up([...excl])}`;
+  if (excl.size > 0) {
+    title += opts.removedBy
+      ? `\n${excl.size > 1 ? "Retirées" : "Retirée"} ${opts.removedBy} : ${up([...excl])}`
+      : `\nExclues de la sortie : ${up([...excl])}`;
+  }
 
   const ordered = [...langs.filter((l) => !excl.has(l)), ...langs.filter((l) => excl.has(l))];
   const cap = Math.max(1, opts.capacity ?? ordered.length);

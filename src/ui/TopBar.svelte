@@ -60,7 +60,10 @@
       />
       <span class="logo-name" data-tauri-drag-region>RenCodeX</span>
     </div>
-    <!-- Menus : chaque entrée ouvre une fenêtre d'outil (remplacés par les espaces de travail au lot suivant). -->
+    <!-- Menus : accès DIRECT à une section précise, conservés à côté du rail (choix produit : changement rapide sans
+         passer par l'espace). Le rail ramène à un espace et montre l'état du travail ; les menus marquent l'espace et la
+         section affichés (voir MenuBar). -->
+
     <MenuBar />
     <!-- Zone de déplacement de la fenêtre, avec au centre l'entrée de la palette de commandes (Studio : la recherche
          est l'entrée principale). L'état du lot et Logs sont dans la barre de rendu du bas. -->

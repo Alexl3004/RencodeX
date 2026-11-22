@@ -41,7 +41,7 @@
           <FolderOpen class="ico" /> Ouvrir le dossier
         </Button>
         <Button size="sm" onclick={copyPaths}>
-          {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier les chemins{/if}
+          {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier les chemins{/if}
         </Button>
       {/if}
       {#if s.errors > 0}

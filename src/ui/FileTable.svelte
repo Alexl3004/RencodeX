@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Button, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import type { ListLines } from "#lib/stores/appearance/appearanceModel";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { listAnimate } from "#lib/actions/listAnimate";
@@ -7,6 +9,7 @@
   import { saveTablePrefs } from "#lib/fileTable/tablePrefs";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -20,7 +23,7 @@
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
   import WorkContextMenu from "#components/menus/WorkContextMenu.svelte";
-  import type { WorkView } from "#lib/fileTable/queueViewsModel";
+  import { workKeyOf, type WorkView } from "#lib/fileTable/queueViewsModel";
   import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
@@ -32,7 +35,8 @@
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
-  import { queueLayout, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
+  import { queueLayout, ROW_TITLE_OPTIONS, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
@@ -63,7 +67,8 @@
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
-  import { scrollBehavior } from "#lib/motion";
+  import { scrollBehavior, motionMs } from "#lib/motion";
+  import { slide } from "svelte/transition";
   import { encodingPath, neighborPath, nextReviewPath } from "#lib/fileTable/queueNav";
   import { computeItemWindow, buildOffsets, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
 
@@ -151,6 +156,8 @@
     const on = encoder.encoding && encoder.files.some((f) => f.status === "queued" || f.status === "encoding");
     untrack(() => { batchRun.sync(on); renderView.sync(on); });
   });
+  // Taille de sortie estimée par fichier (liste et grille) : ratios recalculés quand les réglages des fichiers prêts changent.
+  onMount(() => fileEstimates.start());
   // Clic droit sur un bloc de la frise du lot (barre du bas) : le menu du fichier, comme dans la file.
   onMount(() => {
     const onFileMenu = (e: Event) => {
@@ -197,6 +204,7 @@
   // (Ouvrir des fichiers / un dossier : menu Fichier, en haut à gauche.)
   // Mêmes chemins que le clavier (évènement app:run-shortcut → ShortcutManager) : mêmes gardes, un seul code.
   let barMenu = $state<{ id: "more"; x: number; y: number } | null>(null);
+  let barSub = $state<string | null>(null);
   function openBarMenu(id: "more", e: MouseEvent) {
     if (barMenu?.id === id) { barMenu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -235,6 +243,7 @@
     const ok = editableOf(files);
     if (ok.length === 0 || encoder.encoding) return;
     const n = encoder.setFilePreset(ok.map((f) => f.path), id);
+    rowFlash.mark(ok.map((f) => f.path)); // lignes touchées : voile d'accent passager (affichage seulement)
     const label = id ? presetOptionLabel(id) : `Par défaut (${globalLabel})`;
     const skipped = files.length - ok.length;
     encoder.log(
@@ -314,6 +323,7 @@
     { id: "duration", label: "Durée" }, { id: "status", label: "Statut" },
   ];
   const GRID_STYLE_OPTIONS: { id: GridStyle; label: string }[] = [{ id: "cards", label: "Cartes" }, { id: "tiles", label: "Vignettes" }];
+  const LIST_LINES_OPTIONS: { id: ListLines; label: string }[] = [{ id: "two", label: "Deux lignes" }, { id: "one", label: "Une ligne" }];
   const GRID_SIZE_OPTIONS: { id: GridSize; label: string }[] = [{ id: "s", label: "Petite" }, { id: "m", label: "Moyenne" }, { id: "l", label: "Grande" }];
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
@@ -341,6 +351,7 @@
   function clearFilters() {
     filterText = "";
     filterStatus = "all";
+    tableView.work = null;
     resetFacetFilters();
   }
 
@@ -354,13 +365,20 @@
     prevDoneCount = d;
   });
 
-  let filteredFiles = $derived(
-    filterAndSortFiles(encoder.files, {
+  // Œuvre isolée depuis la colonne Vues (null = toutes) ; retombe sur « toutes » si l'œuvre a quitté la file.
+  let workFilter = $derived(tableView.work);
+  $effect(() => {
+    const w = tableView.work;
+    if (w && !encoder.files.some((f) => workKeyOf(f) === w)) untrack(() => (tableView.work = null));
+  });
+  let filteredFiles = $derived.by(() => {
+    const out = filterAndSortFiles(encoder.files, {
       status: filterStatus, text: filterText, sort, pending: pendingPaths,
       codec: filterCodec, resolution: filterResolution, preset: filterPreset,
       presetLabel: presetLabelOf, knownPresetIds,
-    }),
-  );
+    });
+    return workFilter ? out.filter((f) => workKeyOf(f) === workFilter) : out;
+  });
 
   // ── Groupement ────────────────────────────────────────────────────────────
   // Ordre : filtre → tri → groupement (le tri s'applique donc DANS chaque groupe). « Saison » / « Série » retombent sur
@@ -368,6 +386,12 @@
   let groupByPref = $derived(tableView.groupBy);
   let groupBy = $derived(resolveGroupBy(groupByPref, encoder.files));
   let grouped = $derived(groupBy !== "none");
+  /** Groupée par œuvre (saison ou série) : les lignes et cartes affichent le nom à partir de l'épisode. */
+  let workGrouped = $derived(groupBy === "season" || groupBy === "series");
+  // Titre dans les lignes (menu « ⋯ ») : `dropWorkTitle` retire le titre de l'œuvre du nom affiché (le nom commence à
+  // l'épisode) ; `showEpisodeTitle` ajoute le titre d'épisode lu dans le nom source. Le nom de sortie ne change pas.
+  let dropWorkTitle = $derived(queueLayout.rowTitle === "auto" ? workGrouped : queueLayout.rowTitle !== "work");
+  let showEpisodeTitle = $derived(queueLayout.rowTitle === "episode");
   let groups = $derived(groupFiles(filteredFiles, groupBy, pendingPaths));
   let collapsedKeys = $derived(new Set(tableView.collapsed));
   // Liste aplatie {group | file} : c'est ELLE qui est fenêtrée (les en-têtes comptent comme des lignes à part entière).
@@ -454,11 +478,22 @@
   // Tout replier / tout déplier (liste groupée) : boutons à côté de « Grouper ».
   const allCollapsed = $derived(grouped && groups.length > 0 && groups.every((g) => collapsedKeys.has(g.key)));
   const noneCollapsed = $derived(groups.every((g) => !collapsedKeys.has(g.key)));
+  // Repli / dépli en cours : la liste anime alors les lignes qui entrent / sortent (listAnimate, mode file). Hors de
+  // cette fenêtre (ajout d'un lot, analyse), les nouvelles lignes apparaissent sans animation.
+  let groupToggling = false;
+  let groupToggleTimer: ReturnType<typeof setTimeout> | undefined;
+  function markGroupToggle() {
+    groupToggling = true;
+    clearTimeout(groupToggleTimer);
+    groupToggleTimer = setTimeout(() => (groupToggling = false), 400);
+  }
   function collapseAll() {
+    markGroupToggle();
     tableView.setCollapsed(groups.map((g) => g.key));
     if (scrollEl) { scrollEl.scrollTop = 0; scrollTop = 0; }
   }
   function expandAll() {
+    markGroupToggle();
     tableView.setCollapsed([]);
   }
 
@@ -479,6 +514,7 @@
     const idx = items.findIndex((it) => it.type === "group" && it.group.key === key);
     const wasOpen = idx >= 0 && !(items[idx] as Extract<ListItem, { type: "group" }>).collapsed;
     const top = idx >= 0 ? offsets[idx] : 0;
+    markGroupToggle();
     tableView.toggleCollapsed(key);
     if (wasOpen && scrollEl && top < scrollEl.scrollTop) {
       scrollEl.scrollTop = top;
@@ -907,6 +943,13 @@
   let blocks = $derived(grid ? gridBlocks(items) : []);
   /** Rangées de la grille : les petites œuvres (1 ou 2 fichiers) qui se suivent partagent une trame, en blocs côte à côte. */
   let gridRows = $derived(packGridBlocks(blocks));
+  /** Repli / dépli d'un groupe en grille : le bloc de tuiles se replie en hauteur avec un fondu (160 ms × vitesse ;
+   *  aucun si « Lignes du tableau » vaut « Aucun » ou si les animations sont coupées). Transition locale : l'affichage
+   *  initial de la grille ne joue rien. */
+  function gridFold(node: Element) {
+    const base = slide(node, { duration: appearance.resolvedMotion.table === "none" ? 0 : motionMs(160) });
+    return { ...base, css: (t: number, u: number) => `opacity: ${t};${(base.css?.(t, u) ?? "").replace(/opacity:[^;]*;/, "")}` };
+  }
   /** Tuiles par rangée, lues sur la première grille affichée (repli : 1). Sert à ↑ / ↓. */
   function gridCols(): number {
     const g = scrollEl?.querySelector<HTMLElement>(".tile-grid");
@@ -1084,6 +1127,7 @@
     queueCtx = menuPoint(e);
   }
   function collapseOthers(key: string) {
+    markGroupToggle();
     tableView.setCollapsed(groups.filter((g) => g.key !== key).map((g) => g.key));
   }
   /** « Sélectionner les fichiers prêts » d'un groupe : remplace la sélection, comme Ctrl+A limité au groupe. */
@@ -1213,6 +1257,8 @@
     isPending={pendingPaths.has(file.path)}
     isFocused={focusedPath === file.path}
     variant={queueLayout.gridStyle}
+    workGrouped={dropWorkTitle}
+    {showEpisodeTitle}
     onclick={handleRowClick}
     ondblclick={handleRowDblClick}
     oncontextmenu={openCtx}
@@ -1225,7 +1271,8 @@
     <!-- En-tête de groupe : collant, jamais sélectionnable, compte dans la virtualisation. -->
     <!-- Variante compacte (bloc d'œuvre de la grille) : non collante, affiche réduite, préréglage en bouton icône. -->
     <div class="grp-wrap" class:grp-wrap--compact={compact} role="none" data-group-header={compact ? undefined : true} data-group-key={item.group.key}
-      oncontextmenu={(e) => openGroupCtx(e, item)}>
+      oncontextmenu={(e) => openGroupCtx(e, item)}
+      ondblclick={(e) => { if (e.target === e.currentTarget) toggleGroup(item.group.key); /* reste de la ligne seulement (souris ; le clavier passe par le titre) */ }}>
       <Button
         variant="ghost"
         class="grp-head"
@@ -1236,11 +1283,13 @@
         {@const work = groupBy === "season" || groupBy === "series"}
         {@const title = work ? (item.group.parts[0] ?? item.group.label) : item.group.label}
         {@const rest = work ? item.group.parts.slice(1).filter(Boolean) : []}
-        <span class="grp-chevron">{#if item.collapsed}<ChevronRight class="ico" />{:else}<ChevronDown class="ico" />{/if}</span>
+        {@const fullMeta = [...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}
+        <span class="grp-chevron"><ChevronRight class="ico chev-toggle {item.collapsed ? '' : 'chev-toggle--open'}" /></span>
         {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} size={compact ? "sm" : "md"} />{/if}
         <span class="grp-text">
           <span class="grp-label" title={item.group.label}>{title}</span>
-          <span class="grp-meta">{[...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}</span>
+          <!-- Compact (bloc étroit de la grille) : nombre et taille seulement, le reste en infobulle (sinon « Animé · Saison 1 · 1… »). -->
+          <span class="grp-meta" title={compact && rest.length ? fullMeta : undefined}>{compact ? [groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ") : fullMeta}</span>
         </span>
       </Button>
       {#if compact}
@@ -1417,7 +1466,25 @@
       <div class="layout-switch" role="group" aria-label="Disposition de la file">
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={!grid} title={withShortcut("Liste", "queue-toggle-layout")} aria-label="Afficher en liste" onclick={() => queueLayout.set("list")}><List class="ico" aria-hidden="true" /></Button>
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" aria-pressed={grid} title={withShortcut("Grille", "queue-toggle-layout")} aria-label="Afficher en grille" onclick={() => queueLayout.set("grid")}><LayoutGrid class="ico" aria-hidden="true" /></Button>
-        {#if grid}
+        {#if !grid}
+          <!-- Disposition de la liste : une ligne (32 px, nom seul) ou deux lignes (nom et détails). Même réglage que
+               Paramètres › Apparence, mis à portée de main : il dépend du lot en cours (5 fichiers ou 80). -->
+          <Popover positioning={{ placement: "bottom-end" }}>
+            <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la liste" aria-label="Disposition de la liste">
+              <ChevronDown class="ico-sm" aria-hidden="true" />
+            </Popover.Trigger>
+            <Portal>
+              <Popover.Positioner>
+                <Popover.Content class="facet-popover">
+                  <div class="facet-group">
+                    <p class="facet-title">Lignes</p>
+                    <Segmented label="Lignes de la liste" options={LIST_LINES_OPTIONS} value={appearance.listLines} onchange={(v: ListLines) => appearance.setListLines(v)} />
+                  </div>
+                </Popover.Content>
+              </Popover.Positioner>
+            </Portal>
+          </Popover>
+        {:else}
           <!-- Disposition de la grille : cartes (image à gauche) ou vignettes (image au-dessus), et taille des cellules. -->
           <Popover positioning={{ placement: "bottom-end" }}>
             <Popover.Trigger class="btn btn-ghost btn-sm bar-btn bar-btn--caret" title="Disposition de la grille" aria-label="Disposition de la grille">
@@ -1549,12 +1616,22 @@
   {/if}
 
   {#if barMenu?.id === "more"}
-    <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" onclose={() => (barMenu = null)}>
+    <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" bind:sub={barSub} flyLabel="Titre dans les lignes"
+      onclose={() => { barMenu = null; barSub = null; }}>
       <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
       <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => void clearTable()}>Vider le tableau</MenuItem>
+      <MenuSeparator />
+      <!-- Affichage : titre dans les lignes (liste et grille). Le nom écrit sur le disque n'en dépend pas. -->
+      <MenuItem sub="row-title" expanded={barSub === "row-title"} value={ROW_TITLE_OPTIONS.find((o) => o.id === queueLayout.rowTitle)?.label}
+        title="Ce que montre chaque ligne : le nom sur le disque ne change pas" onclick={() => (barSub = "row-title")}>Titre dans les lignes</MenuItem>
+      {#snippet fly()}
+        {#each ROW_TITLE_OPTIONS as o (o.id)}
+          <MenuItem checked={queueLayout.rowTitle === o.id} hint={o.hint} onclick={() => { queueLayout.setRowTitle(o.id); barMenu = null; barSub = null; }}>{o.label}</MenuItem>
+        {/each}
+      {/snippet}
     </Menu>
   {/if}
 
@@ -1593,7 +1670,8 @@
             {@const b = row.block}
             {#if b.group}{@render groupHeader(b.group)}{/if}
             {#if b.files.length > 0}
-              <div class="tile-grid">
+              <!-- Retrait, tri, filtre : les tuiles s'effacent et les voisines se replacent (réglage « Lignes du tableau »). -->
+              <div class="tile-grid" use:listAnimate={{ queue: true }} transition:gridFold>
                 {#each b.files as file (file.path)}{@render tile(file)}{/each}
               </div>
             {/if}
@@ -1604,7 +1682,7 @@
                 <div class="grp-blk" style:grid-column="span {Math.max(1, b.files.length)}">
                   {#if b.group}{@render groupHeader(b.group, true)}{/if}
                   {#if b.files.length > 0}
-                    <div class="grp-blk-cells" style:grid-template-columns="repeat({b.files.length}, minmax(0, 1fr))">
+                    <div class="grp-blk-cells" transition:gridFold style:grid-template-columns="repeat({b.files.length}, minmax(0, 1fr))">
                       {#each b.files as file (file.path)}{@render tile(file)}{/each}
                     </div>
                   {/if}
@@ -1626,7 +1704,7 @@
         data-file-list
         style:padding-top="{padTop}px"
         style:padding-bottom="{padBottom}px"
-        use:listAnimate={{ table: true, add: false, disabled: virtual || grouped }}
+        use:listAnimate={{ queue: true, enter: () => groupToggling, disabled: virtual }}
       >
         {#each renderedItems as item (item.key)}
           {#if item.type === "group"}
@@ -1642,6 +1720,8 @@
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}
               editing={editingPath === file.path}
+              workGrouped={dropWorkTitle}
+              {showEpisodeTitle}
               onrowclick={handleRowClick}
               onrowdblclick={handleRowDblClick}
               onrowcontextmenu={openCtx}
@@ -1742,9 +1822,11 @@
     height: var(--grp-h, 44px);
     background: var(--color-layer-0); border-bottom: 1px solid var(--color-border);
   }
+  /* L'en-tête prend la largeur de son texte : le préréglage de l'œuvre suit le titre au lieu d'être rejeté à l'autre
+     bout de la ligne (en compact, il garde toute la largeur : le bouton préréglage y est une icône en bout de bloc). */
   .grp-wrap :global(.btn.grp-head) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    flex: 1 1 0; min-width: 0; height: 100%; min-height: 0; padding: 0 var(--sp-3);
+    flex: 0 1 auto; min-width: 0; height: 100%; min-height: 0; padding: 0 var(--sp-3);
     border: 0; border-radius: 0; background-color: transparent;
     font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); text-align: left;
   }
@@ -1766,7 +1848,7 @@
   .grp-blk { display: flex; flex-direction: column; min-width: 0; }
   .grp-blk-cells { display: grid; }
   .grp-wrap.grp-wrap--compact { position: static; height: var(--ctl-h-lg); margin: 0 var(--sp-2); padding-right: var(--sp-1); border-bottom-color: var(--color-border); }
-  .grp-wrap--compact :global(.btn.grp-head) { gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
+  .grp-wrap--compact :global(.btn.grp-head) { flex: 1 1 0; gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
   .grp-wrap--compact .grp-meta { font-size: var(--fs-2xs); }
   .grp-wrap--compact :global(.btn.grp-preset-ico) { flex: none; min-height: 0; color: var(--color-subtext); }
   .grp-wrap--compact :global(.btn.grp-preset-ico:hover) { color: var(--color-text); }

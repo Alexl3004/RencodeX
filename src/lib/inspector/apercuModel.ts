@@ -134,7 +134,7 @@ export interface SizeView {
   worstLabel: string | null;
   /** « ≈ 45 min » ; null si non estimable. */
   timeLabel: string | null;
-  /** true = taille tirée du codec et du CRF (aucun historique d'encodage) : à présenter comme un ordre de grandeur. */
+  /** true = taille tirée du codec et du CQ (aucun historique d'encodage) : à présenter comme un ordre de grandeur. */
   indicative: boolean;
 }
 

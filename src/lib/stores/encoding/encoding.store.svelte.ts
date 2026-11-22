@@ -544,7 +544,7 @@ function createEncodingStore() {
   // ─── Ré-encodage ciblé depuis le rapport de vérification ──────────────────
 
   /**
-   * Relance UN fichier déjà encodé avec d'autres réglages (CRF et/ou préréglage propres à ce
+   * Relance UN fichier déjà encodé avec d'autres réglages (CQ et/ou préréglage propres à ce
    * fichier), en remplaçant sa sortie. Les réglages globaux ne sont jamais modifiés.
    * Renvoie `true` si le lot a démarré. Le refus (lot en cours, source partie…) est écrit dans le journal.
    */
@@ -560,7 +560,7 @@ function createEncodingStore() {
     if (blocked) { log(blocked, "warn"); return false; }
 
     const crf = opts.crf === undefined ? undefined : clampCrf(opts.crf);
-    if (opts.crf !== undefined && crf === null) { log("CRF invalide.", "warn"); return false; }
+    if (opts.crf !== undefined && crf === null) { log("CQ invalide.", "warn"); return false; }
 
     const prev = { ...f };
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
@@ -576,7 +576,7 @@ function createEncodingStore() {
 
     log(
       `↻ Ré-encodage — ${f.filename}` +
-        (crf !== undefined && crf !== null ? ` (CRF ${crf})` : "") +
+        (crf !== undefined && crf !== null ? ` (CQ ${crf})` : "") +
         (opts.presetId ? " avec un autre préréglage" : ""),
       "info",
     );

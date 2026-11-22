@@ -367,7 +367,7 @@
           <div class="pv-block" title="Sous-titres simulés">
             <MessageSquare class="ico-sm pv-ico" />
             {#each ["fre", "eng", "jpn"] as l}
-              <button type="button" class="pill" class:pill--on={pvSubs.includes(l)} aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</button>
+              <Button variant="ghost" size="sm" class={pvSubs.includes(l) ? "pill pill--on" : "pill"} aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</Button>
             {/each}
           </div>
           <p class="pv-result">Tag produit <span class="pv-tag font-mono" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span></p>
@@ -432,7 +432,7 @@
   .rl-row--on, .rl-row--on:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .rl-row--off .rl-cond, .rl-row--off .rl-tag { opacity: 0.5; }
   .rl-row--dragging { opacity: 0.4; }
-  .rl-row--over { box-shadow: inset 0 2px 0 0 var(--color-border2); }
+  .rl-row--over { box-shadow: var(--sh-drop-before); }
   .rl-row :global(.btn.rl-main) {
     flex: 1 1 auto; min-width: 0; height: var(--ctl-h-md);
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
@@ -473,20 +473,20 @@
   /* Le Select se dimensionne sur son conteneur : sans largeur mini, « FRE » est tronqué dans la ligne qui passe à la ligne. */
   .pv-track :global(.select) { min-width: calc(var(--ctl-h-md) * 2); }
   .pv-result { margin: 0; display: flex; align-items: baseline; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .pill {
+  /* Pastilles à bascule = <Button> : mêmes mesures qu'avant (filet, champ, police normale). */
+  .pv-block :global(.btn.pill) {
     padding: var(--sp-1) var(--sp-4);
     min-height: var(--ctl-h-sm);
-    font-family: inherit;
     font-size: var(--fs-xs);
+    font-weight: 400;
     border-radius: var(--r-ctl);
     border: 1px solid var(--color-border2);
-    background: var(--color-field);
+    background-color: var(--color-field);
     color: var(--color-subtext);
-    transition: background calc(0.1s * var(--motion-scale, 1)) var(--ease), color calc(0.1s * var(--motion-scale, 1)) var(--ease);
   }
-  .pill:hover { color: var(--color-text); }
-  .pill--on,
-  .pill--on:hover { color: var(--color-text); background: var(--color-border2); }
+  .pv-block :global(.btn.pill:hover) { color: var(--color-text); }
+  .pv-block :global(.btn.pill--on),
+  .pv-block :global(.btn.pill--on:hover) { color: var(--color-text); background-color: var(--color-border2); }
   .pv-tag { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); line-height: 1.2; }
   .pv-tag--empty { font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext); }
 

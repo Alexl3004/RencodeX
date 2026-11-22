@@ -110,7 +110,7 @@ export function restoreRetryState(files: AppFile[], saved: Map<string, SavedRetr
   });
 }
 
-/** Prépare UN fichier déjà encodé pour un ré-encodage (CRF et/ou préréglage propres). */
+/** Prépare UN fichier déjà encodé pour un ré-encodage (CQ et/ou préréglage propres). */
 export function prepareReencode(
   f: AppFile,
   opts: { crf?: number | null; presetId?: string | null },

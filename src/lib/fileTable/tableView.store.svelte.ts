@@ -38,6 +38,16 @@ class TableViewStore {
    * partie de `snapshot()` (ni de la sauvegarde, de l'export ou de l'import de configuration).
    */
   filters = $state<TableFilters>(defaultTableFilters());
+  /**
+   * Œuvre affichée seule (clé `workKeyOf`, colonne Vues › Œuvres), `null` = toutes. En mémoire, comme les filtres.
+   * Un clic sur l'œuvre l'isole, un second clic (ou « Tous les fichiers ») rend la vue complète.
+   */
+  work = $state<string | null>(null);
+
+  /** Isole l'œuvre, ou rend la vue complète si elle l'était déjà. */
+  toggleWork(key: string) {
+    this.work = this.work === key ? null : key;
+  }
 
   constructor() {
     purgeLegacyColumnsPrefs(); // ancienne clé des colonnes (v2) : supprimée sans erreur si absente
@@ -76,6 +86,7 @@ class TableViewStore {
   /** Retire tous les filtres (en mémoire). */
   resetFilters() {
     this.filters = defaultTableFilters();
+    this.work = null;
   }
 
   /** Tri et groupement d'usine, persistés (les groupes repliés sont aussi dépliés). */

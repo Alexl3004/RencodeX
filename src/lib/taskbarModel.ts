@@ -115,3 +115,29 @@ export function windowTitle({ state, encoding, remainingSecs, review }: TitleInp
   }
   return `${parts.join(" · ")} — ${APP_TITLE}`;
 }
+
+// ─── Thumbnail toolbar (Pause / Skip / Cancel under the taskbar preview) ─────
+
+/** State sent to the `set_taskbar_controls` command (see src-tauri/src/services/taskbar.rs). */
+export interface ThumbControls {
+  /** Buttons shown: an encode batch is running. */
+  visible: boolean;
+  paused: boolean;
+  /** Same rule as the in-app « Passer » button: not paused, and a next file exists. */
+  canSkip: boolean;
+}
+
+export type ThumbAction = "pause" | "resume" | "skip" | "cancel";
+
+export function thumbControls(i: { encoding: boolean; paused: boolean; fileTotal: number }): ThumbControls {
+  return {
+    visible: i.encoding,
+    paused: i.encoding && i.paused,
+    canSkip: i.encoding && !i.paused && i.fileTotal >= 2,
+  };
+}
+
+export const thumbKey = (c: ThumbControls): string => `${+c.visible}${+c.paused}${+c.canSkip}`;
+
+export const isThumbAction = (v: unknown): v is ThumbAction =>
+  v === "pause" || v === "resume" || v === "skip" || v === "cancel";

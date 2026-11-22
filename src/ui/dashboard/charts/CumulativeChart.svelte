@@ -5,6 +5,7 @@
 <script lang="ts">
   import { dayKeyAt, type Cumulative } from "#lib/stores/app/dashboardModel";
   import { frNum } from "#lib/utils";
+  import { takeChartIntro } from "#lib/actions/chartIntro";
 
   let { model, height = 168, marker = null, now, onselect }: {
     model: Cumulative;
@@ -17,6 +18,8 @@
     onselect?: (day: number | null, anchor: DOMRect | null) => void;
   } = $props();
 
+  /** Tracé de gauche à droite, une fois par ouverture des Statistiques. */
+  const intro = takeChartIntro("cumulative");
   let w = $state(0);
   let svg = $state<SVGSVGElement | null>(null);
   /** Jour sous le curseur (ou au clavier) ; `null` hors de la courbe. */
@@ -73,10 +76,12 @@
         <line class="grid" x1={L} x2={w - R} y1={y(t)} y2={y(t)} />
         <text class="lbl" x={L - 6} y={y(t) + 4} text-anchor="end">{Math.round(t)}</text>
       {/each}
-      <path class="area" d={area} />
-      <path class="line" d={line} />
-      <path class="band" d={band} />
-      <line class="proj" x1={x(0)} y1={y(model.totalGb)} x2={x(model.horizonDays)} y2={y(model.projectedGb)} />
+      <g class={{ "chart-reveal": intro }}>
+        <path class="area" d={area} />
+        <path class="line" d={line} />
+        <path class="band" d={band} />
+        <line class="proj" x1={x(0)} y1={y(model.totalGb)} x2={x(model.horizonDays)} y2={y(model.projectedGb)} />
+      </g>
       <line class="today" x1={x(0)} x2={x(0)} y1={T} y2={height - B} />
       {#if hover !== null && hover !== marker?.day}
         <line class="hov" x1={x(hover)} x2={x(hover)} y1={T + 16} y2={height - B} />

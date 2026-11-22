@@ -13,8 +13,10 @@ pub mod restart;
 pub mod backups;
 pub mod ffmpeg_setup;
 pub mod encoder_test;
+pub mod sample_encode;
 pub mod metadata_lookup;
 pub mod appearance;
+pub mod taskbar;
 pub mod opensubtitles;
 pub mod subtitles_save;
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
+  import HelpTip from "./HelpTip.svelte";
 
   interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "class" | "children" | "title"> {
     title: string;
@@ -14,6 +15,11 @@
     mono?: boolean;
     /** « warn » : la description est une mise en garde (ex. réglage limité). */
     descriptionTone?: "default" | "warn";
+    /**
+     * Aide détaillée : une icône « ? » après le titre affiche une bulle au survol ou au focus (HelpTip). Paragraphes
+     * séparés par une ligne vide. La description courte reste affichée sous le titre ; la bulle donne le détail.
+     */
+    help?: string;
     class?: string;
     /** Icône optionnelle à gauche du titre. */
     icon?: Snippet;
@@ -31,6 +37,7 @@
     disabled = false,
     mono = false,
     descriptionTone = "default",
+    help,
     class: cls = "",
     icon,
     below,
@@ -42,11 +49,16 @@
 <div class={["setting-row", stacked && "setting-row--stacked", disabled && "setting-row--disabled", cls]} {...rest}>
   {#if icon}<span class="sr-icon">{@render icon()}</span>{/if}
   <div class="sr-text">
-    {#if forId}
-      <label class={["sr-title", mono && "font-mono"]} for={forId}>{title}</label>
-    {:else}
-      <div class={["sr-title", mono && "font-mono"]}>{title}</div>
-    {/if}
+    <div class="sr-head">
+      {#if forId}
+        <label class={["sr-title", mono && "font-mono"]} for={forId}>{title}</label>
+      {:else}
+        <div class={["sr-title", mono && "font-mono"]}>{title}</div>
+      {/if}
+      {#if help}
+        <HelpTip {title} text={help} />
+      {/if}
+    </div>
     {#if description}<div class={["sr-desc", descriptionTone === "warn" && "sr-desc--warn"]}>{description}</div>{/if}
   </div>
   {#if children}<div class="sr-control">{@render children()}</div>{/if}
@@ -70,6 +82,7 @@
     color: var(--color-text);
     line-height: 1.3;
   }
+  .sr-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
   .sr-desc {
     margin-top: 2px;
     font-size: var(--fs-xs);

@@ -55,6 +55,10 @@ windows                   = { version = "0.58", features = [
     "Wdk_System_SystemServices",
     "Win32_System_SystemInformation",
     "Win32_System_Registry",
+    # Boutons de miniature de la barre des tâches (ITaskbarList3, sous-classe de fenêtre, icônes dessinées)
+    "Win32_UI_Shell",
+    "Win32_System_Com",
+    "Win32_Graphics_Gdi",
 ] }
 
 # ── Discord — twilight (remplace serenity) ────────────────────────────────────

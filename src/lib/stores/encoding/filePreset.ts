@@ -113,9 +113,9 @@ export function presetCodecBadge(p: Pick<EncodePreset, "videoMode" | "videoCodec
   return p.videoCodec === "h264" ? "H.264" : "H.265";
 }
 
-/** Courte description d'un préréglage pour l'infobulle : « CRF 24 · P7 » ou « Copie vidéo ». */
+/** Courte description d'un préréglage pour l'infobulle : « CQ 24 · P7 » ou « Copie vidéo ». */
 export function presetSummary(p: Pick<EncodePreset, "crf" | "preset" | "videoMode">): string {
-  return p.videoMode === "copy" ? "Copie vidéo" : `CRF ${p.crf} · ${p.preset.toUpperCase()}`;
+  return p.videoMode === "copy" ? "Copie vidéo" : `CQ ${p.crf} · ${p.preset.toUpperCase()}`;
 }
 
 /**

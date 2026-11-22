@@ -180,7 +180,7 @@
     !libPreview ? "…"
     : libPreview.status === "ok" ? (libPreview.path ?? libPreview.dir ?? "")
     : libPreview.status === "kept" ? `Non trié : ${libPreview.reason ?? "réglage incomplet"}`
-    : encoder.librarySort.enabled ? "Ce fichier ne sera pas trié." : "Tri en bibliothèque désactivé (Paramètres › Bibliothèque).",
+    : encoder.librarySort.enabled ? "Ce fichier ne sera pas trié." : "Rangement automatique désactivé (Encodage › Rangement).",
   );
   // Type de bibliothèque : affectation manuelle d'un type personnalisé (prioritaire sur les règles et la détection).
   const customTypes = $derived(encoder.librarySort.custom_types);

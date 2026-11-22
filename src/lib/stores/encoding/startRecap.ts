@@ -27,7 +27,7 @@ export interface StartRecapRow {
   outputDir: string;
   /** Taille de la source (Mo) ; 0 si inconnue. */
   sizeMb: number;
-  /** Résumé de ce qui sera fait : « HEVC · CRF 19 · MKV », « Vidéo copiée · MKV ». */
+  /** Résumé de ce qui sera fait : « HEVC · CQ 19 · MKV », « Vidéo copiée · MKV ». */
   detail: string;
   /** Tri en bibliothèque : `null` = le tri ne concerne pas ce fichier. */
   library: ReviewRow | null;
@@ -134,12 +134,12 @@ export function describePreset(
 
 const CODEC_LABEL: Record<string, string> = { hevc: "HEVC", h264: "H.264", av1: "AV1" };
 
-/** « HEVC · CRF 19 · MKV » ; en copie vidéo : « Vidéo copiée · MKV ». */
+/** « HEVC · CQ 19 · MKV » ; en copie vidéo : « Vidéo copiée · MKV ». */
 export function describeJob(j: Pick<EncodeJob, "video_mode" | "video_codec" | "crf" | "container">): string {
   const container = (j.container || "mkv").toUpperCase();
   if (j.video_mode === "copy") return `Vidéo copiée · ${container}`;
   const codec = CODEC_LABEL[(j.video_codec ?? "").toLowerCase()] ?? (j.video_codec || "").toUpperCase();
-  return [codec, `CRF ${j.crf}`, container].filter(Boolean).join(" · ");
+  return [codec, `CQ ${j.crf}`, container].filter(Boolean).join(" · ");
 }
 
 export function sanitizeJobSourceAction(v: unknown): SourceAction {

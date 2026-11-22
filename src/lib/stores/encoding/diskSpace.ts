@@ -13,14 +13,14 @@ export interface RatioEstimate {
   pessimistic:  number;
   sessions_used: number;
   files_used:   number;
-  /** true = fichiers encodés avec le même CRF, preset et mode vidéo que le lot */
+  /** true = fichiers encodés avec le même CQ, preset et mode vidéo que le lot */
   exact_settings?: boolean;
-  /** true = aucune mesure : valeur indicative tirée du codec et du CRF (absent avec un ancien backend) */
+  /** true = aucune mesure : valeur indicative tirée du codec et du CQ (absent avec un ancien backend) */
   from_defaults?: boolean;
 }
 
 /** Libellé court d'une estimation sans historique (infobulles, journal). */
-export const DEFAULT_ESTIMATE_BASIS = "estimation indicative d'après le codec et le CRF (aucun historique d'encodage)";
+export const DEFAULT_ESTIMATE_BASIS = "estimation indicative d'après le codec et le CQ (aucun historique d'encodage)";
 
 export interface TimeEstimate {
   /** durée attendue du lot (secondes d'horloge) */
@@ -28,7 +28,7 @@ export interface TimeEstimate {
   /** scénario prudent (90ᵉ percentile pondéré, ≥ +15 %) */
   pessimistic_secs: number;
   files_used:       number;
-  /** true = fichiers encodés avec le même CRF, preset et mode vidéo que le lot */
+  /** true = fichiers encodés avec le même CQ, preset et mode vidéo que le lot */
   exact_settings:   boolean;
   jobs_counted:     number;
   /** jobs exclus : mode copie ou durée inconnue */

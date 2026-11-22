@@ -27,10 +27,10 @@ const LABELS: Record<string, string> = { hevc1080: "HEVC 1080p", hevc2160: "HEVC
 const labelOf = (id: string | null) => (id ? LABELS[id] : "Par défaut");
 
 const RECAPS: Record<string, RecapItem[]> = {
-  "": [{ label: "Vidéo", value: "HEVC NVENC · CRF 24" }, { label: "Conteneur", value: "MKV" }],
-  hevc1080: [{ label: "Vidéo", value: "HEVC NVENC · CRF 22" }, { label: "Conteneur", value: "MKV" }],
-  hevc2160: [{ label: "Vidéo", value: "H.264 NVENC · CRF 20" }, { label: "Conteneur", value: "MP4" }],
-  auto_series: [{ label: "Vidéo", value: "HEVC NVENC · CRF 26" }, { label: "Conteneur", value: "MKV" }],
+  "": [{ label: "Vidéo", value: "HEVC NVENC · CQ 24" }, { label: "Conteneur", value: "MKV" }],
+  hevc1080: [{ label: "Vidéo", value: "HEVC NVENC · CQ 22" }, { label: "Conteneur", value: "MKV" }],
+  hevc2160: [{ label: "Vidéo", value: "H.264 NVENC · CQ 20" }, { label: "Conteneur", value: "MP4" }],
+  auto_series: [{ label: "Vidéo", value: "HEVC NVENC · CQ 26" }, { label: "Conteneur", value: "MKV" }],
 };
 const deps = (over: Partial<PreviewDeps> = {}): PreviewDeps => ({
   recapFor: (id) => RECAPS[id ?? ""],
@@ -113,14 +113,14 @@ describe("aggregateEncodingRecap", () => {
     {
       const r = aggregateEncodingRecap([RECAPS[""]]);
       expect(r).toEqual([
-        { label: "Vidéo", values: ["HEVC NVENC · CRF 24"], isDistinct: false },
+        { label: "Vidéo", values: ["HEVC NVENC · CQ 24"], isDistinct: false },
         { label: "Conteneur", values: ["MKV"], isDistinct: false },
       ]);
     }
     // valeurs distinctes agrégées par libellé
     {
       const r = aggregateEncodingRecap([RECAPS.hevc1080, RECAPS.hevc2160, RECAPS.hevc1080]);
-      expect(r[0]).toEqual({ label: "Vidéo", values: ["HEVC NVENC · CRF 22", "H.264 NVENC · CRF 20"], isDistinct: true });
+      expect(r[0]).toEqual({ label: "Vidéo", values: ["HEVC NVENC · CQ 22", "H.264 NVENC · CQ 20"], isDistinct: true });
       expect(r[1]).toEqual({ label: "Conteneur", values: ["MKV", "MP4"], isDistinct: true });
     }
     // ligne absente pour certains fichiers : gardée avec les valeurs présentes
@@ -142,7 +142,7 @@ describe("brouillon : Forcer type", () => {
       expect(previewPresetId(files[0], p, deps())).toBe("auto_series");
       const r = applyPendingToRecap(files, p, deps());
       // Les deux fichiers → préréglage auto de la série : une seule valeur.
-      expect(r[0]).toEqual({ label: "Vidéo", values: ["HEVC NVENC · CRF 26"], isDistinct: false });
+      expect(r[0]).toEqual({ label: "Vidéo", values: ["HEVC NVENC · CQ 26"], isDistinct: false });
     }
     // préréglage choisi à la main : jamais touché
     {
@@ -171,7 +171,7 @@ describe("brouillon : Forcer préréglage", () => {
     // applique le préréglage unique à tous les fichiers éligibles
     {
       const r = applyPendingToRecap(files, { presetOverride: "hevc2160" }, deps());
-      expect(r[0]).toEqual({ label: "Vidéo", values: ["H.264 NVENC · CRF 20"], isDistinct: false });
+      expect(r[0]).toEqual({ label: "Vidéo", values: ["H.264 NVENC · CQ 20"], isDistinct: false });
       expect(r[1]).toEqual({ label: "Conteneur", values: ["MP4"], isDistinct: false });
     }
     // null = Par défaut (réglages globaux)

@@ -14,7 +14,7 @@ const estimate = (ratio: BatchEstimate["ratio"], expected = 4 * GB): BatchEstima
 
 describe("describeSize — estimation indicative", () => {
   it("describeSize — estimation indicative", () => {
-    // valeur par défaut (codec + CRF) → indicative
+    // valeur par défaut (codec + CQ) → indicative
     {
       const v = describeSize(10 * 1024, estimate({ expected: 0.4, pessimistic: 0.64, sessions_used: 0, files_used: 0, exact_settings: false, from_defaults: true }));
       expect(v.outputLabel).toMatch(/^≈\s4[.,]00\s(GB|Go)$/);

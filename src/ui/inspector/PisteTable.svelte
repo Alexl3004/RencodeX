@@ -400,6 +400,9 @@
       <!-- Défaut / Forcé -->
       {#each ["default", "forced"] as const as flag (flag)}
         {@const on = flagValue(v, flag)}
+        {@const inert = on && excluded}
+        {@const flagLabel = flag === "default" ? "Piste par défaut" : "Affichage forcé"}
+        {@const flagTip = inert ? (flag === "default" ? "Piste exclue : ne sera pas la piste par défaut" : "Piste exclue : ne sera pas forcée") : flagLabel}
         {@const dFlag = diff ? deltaOf(d, flag) : undefined}
         <span class="c-flag" role="gridcell">
           {#if t.kind === "video"}
@@ -410,18 +413,21 @@
               class={["flag", dFlag && "flag--changed"]}
               role="switch"
               aria-checked={on}
-              aria-label={flag === "default" ? "Piste par défaut" : "Affichage forcé"}
-              title={flag === "default" ? "Piste par défaut" : "Affichage forcé"}
+              aria-label={flagTip}
+              title={flagTip}
               onclick={(e) => toggle(e, t, flag)}
               onkeydown={(e) => e.stopPropagation()}
             >
-              <span class={["flag-glyph", on && "flag-glyph--on"]} aria-hidden="true">
+              <span class={["flag-glyph", on && !inert && "flag-glyph--on", inert && "flag-glyph--inert"]} aria-hidden="true">
                 {#if flag === "default"}<Star class="ico-sm" />{:else}<Flag class="ico-sm" />{/if}
               </span>
             </button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
-              {#if on}
+              {#if inert}
+                <span class="flag-glyph flag-glyph--inert" title={flagTip} aria-hidden="true">{#if flag === "default"}<Star class="ico-sm" />{:else}<Flag class="ico-sm" />{/if}</span>
+                <span class="sr-only">{flagTip}</span>
+              {:else if on}
                 <span class="flag-glyph flag-glyph--on" aria-hidden="true">{#if flag === "default"}<Star class="ico-sm" />{:else}<Flag class="ico-sm" />{/if}</span>
                 <span class="sr-only">Oui</span>
               {:else}<span class="sr-only">Non</span>{/if}
@@ -551,6 +557,16 @@
   .flag-glyph--on { color: var(--color-text); }
   .flag-glyph--on :global(svg) { fill: currentColor; }
   .flag:hover .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
+  /* Appui : l'icône se tasse sous le clic puis revient (120 ms × vitesse) ; « Survol » instantané ou « Aucun » : sans retour animé. */
+  .flag-glyph { transition: transform var(--dur-fast) var(--ease); }
+  button.flag:active .flag-glyph { transform: scale(0.85); transition-duration: 0s; }
+  :global(html:is([data-m-hover="instant"], [data-motion="none"])) .flag-glyph { transition: none; }
+  /* Drapeau posé sur une piste exclue : contour éteint barré d'un trait — l'état est gardé mais n'aura pas d'effet. */
+  .flag-glyph--inert { position: relative; color: var(--color-subtext); }
+  .flag-glyph--inert::after {
+    content: ""; position: absolute; left: -1px; right: -1px; top: 50%;
+    height: 1px; background: currentColor; transform: rotate(-45deg);
+  }
   .flag--ro { cursor: default; }
   .flag--ro:hover { background: transparent; }
   .flag--changed { box-shadow: var(--shadow-mark); }

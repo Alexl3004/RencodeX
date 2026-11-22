@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FFMPEG_HELP } from "#lib/ui/settingsHelp";
   import Loader from "#components/Loader.svelte";
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
@@ -137,7 +138,7 @@
   <SettingColumn>
   <!-- Test de l'encodeur : 1 s d'encodage (hevc_nvenc ou h264_nvenc), pour détecter un pilote NVIDIA manquant -->
   <SettingGroup title="Encodeur vidéo (NVENC)">
-    <SettingRow title="Tester l'encodeur" description="Encode 1 s (hevc_nvenc / h264_nvenc) pour détecter un pilote NVIDIA manquant.">
+    <SettingRow title="Tester l'encodeur" help={FFMPEG_HELP.testEncoder} description="Encode 1 s (hevc_nvenc / h264_nvenc) pour détecter un pilote NVIDIA manquant.">
       {#each ENCODERS as enc (enc.codec)}
         <Button
           variant="secondary"

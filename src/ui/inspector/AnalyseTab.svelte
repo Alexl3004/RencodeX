@@ -55,21 +55,28 @@
         {/if}
       {/each}
     </ol>
-    {#each name.rows as r (r.field)}
+    <!-- Champs trouvés : une ligne chacun ; champs absents du nom : regroupés sur une seule ligne secondaire. -->
+    {#each name.rows.filter((r) => r.value) as r (r.field)}
       <ConfigRow label={r.label}>
-        {#if r.value}
-          <span class="an-cell select-text">
-            <span class="an-v">{r.value}</span>
-            {#if !r.located}<span class="an-note" title="Valeur normalisée par l'analyse : elle n'apparaît pas telle quelle dans le nom">normalisée</span>{/if}
-          </span>
-        {:else}
-          <span class="an-none">—</span>
-        {/if}
+        <span class="an-cell select-text">
+          <span class="an-v">{r.value}</span>
+          {#if !r.located}<span class="an-note" title="Valeur normalisée par l'analyse : elle n'apparaît pas telle quelle dans le nom">normalisée</span>{/if}
+        </span>
       </ConfigRow>
     {/each}
+    {@const missing = name.rows.filter((r) => !r.value).map((r) => r.label)}
+    {#if missing.length > 0}
+      <ConfigRow label="Non trouvés" value={missing.join(" · ")} muted title="Champs absents du nom du fichier" />
+    {/if}
     <ConfigRow label="Ignorés" value={name.ignored.length > 0 ? name.ignored.join(" · ") : "Aucun"} muted />
-    {#if file.cleaned?.suggested}<ConfigRow label="Titre proposé" value={file.cleaned.suggested} />{/if}
-    <ConfigRow label="Nom de sortie" value={file.output_name ? file.output_name + file.output_ext : "—"} muted={!file.output_name} />
+    <!-- Deux noms à ne pas confondre : le premier est reconstruit depuis le seul nom source (tags d'origine, jamais utilisé
+         pour la sortie), le second est le nom final (Nommage + pistes copiées + préréglage). Le second clôt la section, en texte plein. -->
+    {#if file.cleaned?.suggested}
+      <ConfigRow label="Lu dans la source" value={file.cleaned.suggested} muted
+        title="Nom reconstruit depuis le nom source seul, avant pistes et préréglage. Le fichier encodé prend le nom de sortie." />
+    {/if}
+    <ConfigRow label="Nom de sortie" value={file.output_name ? file.output_name + file.output_ext : "—"} muted={!file.output_name}
+      title="Nom final : Nommage, pistes copiées et préréglage." />
   </ConfigSection>
 
   <ConfigSection title="Recherche TMDB" flush>
@@ -139,7 +146,6 @@
   .an-cell { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3); min-width: 0; }
   .an-v { font-size: var(--fs-sm); color: var(--color-text); overflow-wrap: anywhere; }
   .an-note { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .an-none { font-size: var(--fs-sm); color: var(--color-subtext2); }
   .an-list { margin: 0; padding: var(--sp-3) var(--sp-5); list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); }
   .an-list li { overflow-wrap: anywhere; }
   .an-head, .an-track {

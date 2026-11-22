@@ -30,7 +30,7 @@
   let ctx = $derived<ReportContext>({
     presetText:
       filePresetCell(encoder.filePresetState(file), globalPresetLabel, null).text +
-      (file.crf_override !== undefined ? ` · CRF ${file.crf_override}` : ""),
+      (file.crf_override !== undefined ? ` · CQ ${file.crf_override}` : ""),
     outputCodec: presetCodecBadge(settings),
     sourceCodec: codecShortLabel(file),
     qualityEnabled: encoder.qualityMetric !== "none",
@@ -95,12 +95,12 @@
       {#if actions.copyPath.visible}
         <Button size="sm" variant="secondary" disabled={!actions.copyPath.path} title={actions.copyPath.title}
           onclick={() => copy("path", actions.copyPath.path)}>
-          {#if copied === "path"}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Chemin{/if}
+          {#if copied === "path"}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Chemin{/if}
         </Button>
       {/if}
       {#if view.failure && view.failure.lines.length > 0}
         <Button size="sm" variant="secondary" title="Copier les dernières lignes ffmpeg" onclick={() => copy("log", view.failure?.copyText ?? null)}>
-          {#if copied === "log"}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Journal{/if}
+          {#if copied === "log"}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Journal{/if}
         </Button>
       {/if}
       {#if actions.advanced.visible}

@@ -3,26 +3,15 @@
   "style-color": {},
   "tw-arbitrary": {},
   "raw-button": {
-    "src/ui/base/Button.svelte": 1,
-    "src/ui/base/Segmented.svelte": 1,
-    "src/ui/base/Switch.svelte": 1,
     "src/ui/dashboard/parts/SortButton.svelte": 1,
     "src/ui/encoding/PresetContainer.svelte": 1,
-    "src/ui/encoding/PresetDefaultAudio.svelte": 3,
-    "src/ui/encoding/PresetDefaultSubs.svelte": 3,
-    "src/ui/encoding/PresetLanguages.svelte": 2,
     "src/ui/encoding/PresetsTab.svelte": 2,
     "src/ui/fileTable/ChapterTimeEdit.svelte": 1,
     "src/ui/fileTable/ChapterTitleEdit.svelte": 1,
     "src/ui/inspector/PisteTable.svelte": 1,
     "src/ui/KeyCapture.svelte": 1,
-    "src/ui/renaming/ExclusionList.svelte": 1,
-    "src/ui/renaming/LangTagsTab.svelte": 1,
-    "src/ui/renaming/TagOrderGroups.svelte": 1,
-    "src/ui/renaming/TemplateEditor.svelte": 4,
     "src/ui/setting/AboutTab.svelte": 2,
-    "src/ui/verify/VerifyBadge.svelte": 1,
-    "src/ui/WindowControls.svelte": 3
+    "src/ui/verify/VerifyBadge.svelte": 1
   },
   "svelte-ignore": {
     "src/ui/CommandPalette.svelte": 3,
@@ -33,8 +22,5 @@
   "select": {},
   "color-mix-badge": {},
   "icon-small": {},
-  "box-shadow": {
-    "src/ui/renaming/LangTagsTab.svelte": 1,
-    "src/ui/renaming/TagOrderGroups.svelte": 1
-  }
+  "box-shadow": {}
 }

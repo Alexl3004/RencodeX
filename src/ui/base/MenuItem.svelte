@@ -11,6 +11,7 @@
   `value` : valeur courante affichée à droite d'une entrée de sous-menu.
   `readonly` : ligne d'état (ex. « Personnalisé » cochée) : non activable, non focalisable, pleine opacité.
   Entrée qui ouvre le sous-menu latéral : `sub="nom"` (ancre de positionnement) + `expanded` ; le chevron est dessiné ici.
+  `current` : l'entrée ouvre la section affichée (`aria-current="page"`, liseré d'accent comme le rail).
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -42,6 +43,8 @@
     readonly?: boolean;
     /** Raison courte affichée sous le libellé (typiquement pourquoi l'entrée est désactivée). */
     note?: string;
+    /** Section actuellement affichée (`aria-current="page"`) : liseré d'accent à gauche, comme le rail. */
+    current?: boolean;
     class?: string;
     children?: Snippet;
   }
@@ -59,6 +62,7 @@
     reserve,
     readonly = false,
     note,
+    current = false,
     type = "button",
     disabled,
     class: cls = "",
@@ -73,7 +77,8 @@
   aria-checked={checked}
   tabindex="-1"
   disabled={disabled || readonly}
-  class={["menu-item", readonly && "menu-item--readonly", danger && "menu-item--danger", section && "menu-item--section", wrap && "menu-item--wrap", note && "menu-item--note", cls]}
+  class={["menu-item", readonly && "menu-item--readonly", danger && "menu-item--danger", section && "menu-item--section", wrap && "menu-item--wrap", note && "menu-item--note", current && "menu-item--current", cls]}
+  aria-current={current ? "page" : undefined}
   data-sub={sub}
   aria-haspopup={sub ? "menu" : undefined}
   aria-expanded={sub ? !!expanded : undefined}
@@ -142,6 +147,19 @@
   }
 
   .menu-item--danger { color: var(--color-danger); }
+
+  /* Section affichée : même repère que le rail et la navigation des espaces (liseré d'accent de 3 px à gauche). */
+  .menu-item--current { position: relative; }
+  .menu-item--current::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: var(--sp-3);
+    bottom: var(--sp-3);
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-accent);
+  }
 
   /* Colonne de tête de 14 px : coche (ou espace réservé) ; l'icône de l'entrée a la même largeur (w-3.5). */
   .menu-item-check { display: inline-flex; align-items: center; width: 14px; height: 14px; flex-shrink: 0; color: var(--color-accent); }

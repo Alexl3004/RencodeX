@@ -107,7 +107,7 @@
         { label: "Résolution et images/s", desc: "identiques à la source", severity: "failed", ids: ["video_resolution", "video_fps"] },
         { label: "HDR", desc: "primaires, transfert et espace colorimétrique conservés (source HDR)", severity: "failed", ids: ["hdr"] },
         { label: "Dolby Vision", desc: "données RPU présentes si « préserver DV » est activé", severity: "warning", ids: ["dolby_vision"] },
-        { label: "Débit", desc: "ni très bas ni très haut pour le CRF choisi (encodage seulement)", severity: "warning", ids: ["video_bitrate"] },
+        { label: "Débit", desc: "ni très bas ni très haut pour le CQ choisi (encodage seulement)", severity: "warning", ids: ["video_bitrate"] },
       ] },
     ],
     [

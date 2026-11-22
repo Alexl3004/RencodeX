@@ -67,7 +67,7 @@
     <span class="hint">Sortie stderr de FFmpeg</span>
     <div class="actions-right">
       <Button size="sm" onclick={copyError} disabled={!raw && !summary}>
-        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
       </Button>
       <Button
         size="sm"

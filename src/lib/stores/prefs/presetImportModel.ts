@@ -37,7 +37,7 @@ export interface PresetImportModel {
   sourceLine: string | null;
   /** Nom du preset du fichier. */
   name: string;
-  /** « CRF 22 · P5 · H.265 · Audio AAC 192k ». */
+  /** « CQ 22 · P5 · H.265 · Audio AAC 192k ». */
   summary: string;
   /** Phrase qui décrit le conflit, ou `null` s'il n'y en a pas. */
   conflictText: string | null;
@@ -56,11 +56,11 @@ const CHOICE_LABELS: Record<PresetImportStrategy, string> = {
   overwrite: "Remplacer le preset existant",
 };
 
-/** Résumé d'une ligne d'un preset : « CRF 22 · P5 · H.265 · Audio AAC 192k » (copie vidéo : « Vidéo copiée · … »). */
+/** Résumé d'une ligne d'un preset : « CQ 22 · P5 · H.265 · Audio AAC 192k » (copie vidéo : « Vidéo copiée · … »). */
 export function presetSummary(p: EncodePreset): string {
   const audio = audioSummary(p.audioCodecRules, p.audioBitrate);
   if (p.videoMode === "copy") return `Vidéo copiée · ${audio}`;
-  return `CRF ${p.crf} · ${p.preset.toUpperCase()} · ${p.videoCodec === "h264" ? "H.264" : "H.265"} · ${audio}`;
+  return `CQ ${p.crf} · ${p.preset.toUpperCase()} · ${p.videoCodec === "h264" ? "H.264" : "H.265"} · ${audio}`;
 }
 
 const q = (s: string) => `« ${s} »`;

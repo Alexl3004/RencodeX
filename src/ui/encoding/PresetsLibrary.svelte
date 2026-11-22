@@ -17,6 +17,8 @@
   import type { EncodePreset } from "#lib/stores/types";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { buildLibrary, type LibraryRow } from "#lib/stores/encoding/presetsListModel";
+  import { NO_OUTCOME, outcomeLine, outcomeTitle, presetOutcome } from "#lib/stores/encoding/presetOutcome";
+  import { stats } from "#lib/stores/app/stats.svelte";
   import PresetsTab from "./PresetsTab.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
@@ -114,6 +116,7 @@
 
 {#snippet libRow(r: LibraryRow)}
   {@const Ico = presetIconByKey(r.preset.icon)?.component}
+  {@const outcome = presetOutcome(r.preset, stats.encodedFiles)}
   <Button
     variant="ghost"
     class="lib-row {r.preset.id === shownId ? 'lib-row--on' : ''}"
@@ -127,7 +130,9 @@
     <span class="lib-ico" aria-hidden="true">{#if Ico}<Ico class="ico" />{/if}</span>
     <span class="lib-text">
       <span class="lib-name">{r.preset.label}{#if r.modified}<span class="lib-mod">{" · modifié"}</span>{/if}</span>
-      <span class="lib-line">{r.line}</span>
+      <!-- Résultat d'abord (ce que donne le préréglage sur vos fichiers), puis le résumé technique. -->
+      <span class={["lib-line", !outcome && "lib-line--none"]} title={outcome ? outcomeTitle(outcome) : undefined}>{outcome ? outcomeLine(outcome) : NO_OUTCOME}</span>
+      <span class="lib-tech">{r.line}</span>
     </span>
     {#if r.isDefault}<Star class="ico-sm lib-star" aria-label="Preset par défaut" />{/if}
     {#if r.active}<Check class="ico-sm lib-check" aria-label="Preset actif" />{/if}
@@ -235,7 +240,7 @@
   .lib-group { margin: var(--sp-4) 0 var(--sp-2); padding: 0 var(--sp-3); font-size: var(--fs-caption); color: var(--color-subtext); }
   .lib-list :global(.btn.lib-row) {
     flex: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    width: 100%; height: 44px; min-height: 0; padding: 0 var(--sp-3); border: 0; text-align: left; font-weight: 400;
+    width: 100%; height: auto; min-height: 44px; padding: var(--sp-3); border: 0; text-align: left; font-weight: 400;
   }
   .lib-list :global(.btn.lib-row--on) { position: relative; background-color: var(--pressed-veil); }
   .lib-list :global(.btn.lib-row--on::before) {
@@ -243,10 +248,12 @@
   }
   .lib-ico { flex: none; display: inline-flex; width: 16px; color: var(--color-subtext); }
   .lib-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .lib-name, .lib-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-name, .lib-line, .lib-tech { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lib-name { font-size: var(--fs-sm); color: var(--color-text); }
   .lib-mod { color: var(--color-subtext); }
   .lib-line { font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .lib-line--none { color: var(--color-subtext2); }
+  .lib-tech { font-size: var(--fs-2xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
   .lib-list :global(.lib-star) { flex: none; color: var(--color-subtext); }
   .lib-list :global(.lib-check) { flex: none; color: var(--color-accent); }
   .lib-empty { margin: var(--sp-6) 0; text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }

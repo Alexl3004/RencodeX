@@ -11,7 +11,7 @@
 </script>
 
 <!-- Styles : .toggle dans app.css. -->
-<button
+<!-- style-allow : composant de base (interrupteur) --><button
   type="button"
   role="switch"
   aria-checked={checked}

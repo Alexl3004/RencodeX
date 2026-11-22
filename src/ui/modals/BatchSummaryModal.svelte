@@ -180,7 +180,7 @@
         <section class="group" aria-label="Réussis">
           {#if problemRows.length > 0}
             <Button variant="ghost" class="group-toggle" aria-expanded={okOpen} onclick={() => (showOk = !showOk)}>
-              {#if okOpen}<ChevronDown class="ico-sm" aria-hidden="true" />{:else}<ChevronRight class="ico-sm" aria-hidden="true" />{/if}
+              <ChevronRight class="ico-sm chev-toggle {okOpen ? 'chev-toggle--open' : ''}" aria-hidden="true" />
               Réussis <span class="group-n"><Num value={okRows.length} /></span>
             </Button>
           {:else}

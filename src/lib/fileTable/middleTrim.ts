@@ -5,6 +5,19 @@
 
 const TAIL_FALLBACK = 14;
 
+/**
+ * File groupée par œuvre (le titre est dans l'en-tête du bloc) : le nom part de l'épisode, seule la tête est tronquée
+ * (à droite) et l'extension reste visible. Sans épisode repérable avant la fin du titre, coupe au milieu classique.
+ */
+export function splitFromEpisode(name: string, episode?: string | null): { head: string; tail: string } {
+  const ep = episode?.trim();
+  const i = ep ? name.toLowerCase().lastIndexOf(ep.toLowerCase()) : -1;
+  if (i <= 0) return splitMiddle(name, episode);
+  const rest = name.slice(i);
+  const dot = rest.lastIndexOf(".");
+  return dot > 0 ? { head: rest.slice(0, dot), tail: rest.slice(dot) } : { head: rest, tail: "" };
+}
+
 export function splitMiddle(name: string, episode?: string | null): { head: string; tail: string } {
   const ep = episode?.trim();
   if (ep) {

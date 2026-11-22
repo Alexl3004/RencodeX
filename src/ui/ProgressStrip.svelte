@@ -25,6 +25,7 @@
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
     import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
+  import { motionMs, motionReduced } from "#lib/motion";
   import LogsButton from "#components/LogsButton.svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel, type AssignMode } from "#lib/stores/app/presetsMenuModel";
@@ -36,7 +37,6 @@
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { formatTime, formatSize, gainPct } from "#lib/utils";
   import { donePaths } from "#lib/fileTable/doneFiles";
-  import { fileTechLine } from "#lib/fileTable/techLine";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { batchDetail, batchDetailHeading } from "#lib/stores/encoding/batchDetail";
@@ -73,9 +73,41 @@
     XCircle,
     Zap,
     ClipboardList,
+    FolderOutput,
   } from "@lucide/svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
+
+  // ── Destination du lot (repos) : à côté de « Lancer », pour savoir où iront les fichiers sans chercher ──
+  // Rangement automatique actif : les fichiers encodés sont ensuite déplacés sous sa racine (règles par type) ; c'est
+  // donc elle qu'on montre, la sortie n'est plus qu'un dossier de passage (et de repli).
+  const outDir = $derived(encoder.outputDir || "");
+  // Racines : la globale et celles propres à chaque type actif (une racine de type vide = la globale).
+  const lib = $derived(encoder.librarySort);
+  const libRoots = $derived.by(() => {
+    if (!lib.enabled) return [] as string[];
+    const rules = [lib.movie, lib.series, lib.anime, lib.animation_movie, lib.animation_series, ...(lib.custom_types ?? [])];
+    const roots = rules.filter((r) => r.enabled).map((r) => (r.root || lib.root || "").trim());
+    return [...new Set(roots.filter(Boolean))];
+  });
+  const lastSeg = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+  const outName = $derived(
+    lib.enabled
+      ? `Rangement auto${libRoots.length === 1 ? ` · ${lastSeg(libRoots[0])}` : libRoots.length > 1 ? ` · ${libRoots.length} dossiers` : ""}`
+      : outDir ? lastSeg(outDir) : "à côté des sources",
+  );
+  const destLine = $derived(
+    lib.enabled
+      ? `Rangement automatique dans : ${libRoots.length ? libRoots.join(", ") : "aucun dossier réglé"}`
+      : `Sortie : ${outDir || "à côté de chaque source"}`,
+  );
+  const outTitle = $derived(
+    lib.enabled
+      ? `${destLine} (dossier selon le type : série, film…)\nEncodé d'abord dans : ${outDir || "le dossier de chaque source"} (y reste si le rangement est impossible)\nModifier dans Encodage › Rangement`
+      : `${destLine}\nModifier dans Encodage › Sortie`,
+  );
+  const outWindow = $derived(lib.enabled ? "settings-library" : "settings-paths");
 
   /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
   function signedGain(before: number, after: number): string {
@@ -87,6 +119,17 @@
   type Mode = "review" | "encoding" | "extracting" | "summary" | "idle";
 
   // Revue avant encodage ouverte : le lot attend sa confirmation (rien n'a démarré, pas de pause possible).
+  /** Changement d'état de la barre (lancement, fin, revue…) : la ligne de texte arrive en fondu + 4 px (200 ms × vitesse ;
+   *  fondu seul en « Réduit », rien en « Aucun »). Pas joué à l'ouverture de l'app (intro Svelte). */
+  function stripIn(_node: Element) {
+    const lift = !motionReduced();
+    return {
+      duration: motionMs(200),
+      easing: (t: number) => 1 - Math.pow(1 - t, 3),
+      css: (t: number, u: number) => `opacity: ${t};${lift ? ` transform: translateY(${u * 4}px);` : ""}`,
+    };
+  }
+
   let mode = $derived<Mode>(
     startRecapUi.current ? "review"
     : encoder.encoding ? "encoding"
@@ -122,15 +165,6 @@
 
   let view = $derived(s ? summarize(s) : null);
   let doneCount = $derived(donePaths(encoder.files).length);
-
-  // Ligne technique du fichier focalisé (repos, un seul fichier ciblé) : « MKV · H.264 720p · 23m 45s ».
-  let focusTech = $derived.by(() => {
-    if (inspector.targets.length !== 1) return null;
-    const f = encoder.files.find((x) => x.path === inspector.targets[0]);
-    if (!f || f.status === "pending" || f.status === "analysing") return null;
-    const line = fileTechLine(f);
-    return line ? { line, name: f.filename } : null;
-  });
 
   // Estimation durée / taille de sortie (repos uniquement : elle s'efface pendant un encodage).
   const estimate = useBatchEstimate(() => activeFiles);
@@ -351,7 +385,7 @@
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
-        title={canEncode ? withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding") : (blockReason ?? "Aucun fichier prêt à encoder")}
+        title={canEncode ? `${withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding")}\n${destLine}` : (blockReason ?? "Aucun fichier prêt à encoder")}
         onclick={() => encoder.startEncoding()}>
         <Play class="ico" fill="currentColor" stroke="none" />
         <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
@@ -361,7 +395,8 @@
 
   <!-- ══ CENTRE : ligne de texte (état du lot) + barre segmentée ══ -->
   <div class="sb-center">
-  <div class="sb-main">
+  {#key mode}
+  <div class="sb-main" class:sb-main--fit={mode === "idle"} in:stripIn>
     {#if mode === "review"}
       <ClipboardList class="ico" aria-hidden="true" />
       <span class="state">Revue du lot</span>
@@ -472,19 +507,19 @@
             <span title={est.sizeTitle} class="item-est"><span class="lbl" aria-hidden="true">→</span> <b>{est.sizeLabel}</b></span>
           {/if}
         </span>
+        <Button variant="ghost" size="sm" class="sb-btn sb-btn--out" title={outTitle} onclick={() => void windows.open({ id: outWindow })}>
+          <FolderOutput class="ico-sm" aria-hidden="true" /><span class="out-name">{outName}</span>
+        </Button>
         {#if est && !est.timeLabel}
           <span class="item dim opt-xwide" title={est.timeTitle}>durée connue après 3 encodages</span>
         {/if}
         {#if agg.subCount > 0}
           <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> {agg.subCount > 1 ? "sous-titres" : "sous-titre"}</span>
         {/if}
-        {#if focusTech}
-          <span class="sep opt-xwide" aria-hidden="true"></span>
-          <span class="item opt-xwide" title={`Fichier sélectionné : ${focusTech.name}`}>{focusTech.line}</span>
-        {/if}
       {/if}
     {/if}
   </div>
+  {/key}
   {#if mode === "extracting"}
     <BatchSegments files={[]} continuous percent={linePct} paused={isPaused} label={lineLabel} />
   {:else if (mode === "encoding" || mode === "summary") && batchRun.timeline}
@@ -672,6 +707,9 @@
     display: flex; align-items: center; gap: var(--sp-4);
     overflow: hidden; white-space: nowrap;
   }
+  /* Repos : un élément qui ne tient plus passe à la ligne suivante, masquée (hauteur fixe) : il disparaît entier, dans
+     l'ordre inverse d'importance (les derniers d'abord), au lieu d'être tronqué en « Rangement au… ». */
+  .sb-main--fit { flex-wrap: wrap; align-content: flex-start; }
   /* Segments cliquables de la ligne de texte : compacts (la ligne ne fait que 20 px). */
   .sb-main :global(.sb-btn) { height: 20px; border-radius: var(--r-ctl); }
 
@@ -723,7 +761,8 @@
   .sb :global(.sb-btn[aria-expanded="true"]) { background: linear-gradient(var(--hover-veil), var(--hover-veil)); color: var(--color-text); }
   .sb :global(.sb-btn--danger) { color: var(--color-danger); }
   .sb :global(.sb-btn--name) { height: 100%; padding: 0 6px; min-width: 0; flex: 0 1 auto; color: var(--color-text); }
-  .preset-val { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
+  /* Préréglage : en entier (les noms sont courts) ; seuls les noms personnalisés très longs sont coupés, à 220 px. */
+  .preset-val { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); flex: none; }
 
   /* Erreurs : popover vers le HAUT (barre en bas), ancré à DROITE. */
   .err-wrap { position: relative; display: flex; align-items: stretch; }
@@ -742,6 +781,10 @@
   .err-reason { max-width: 100%; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
+  /* Destination : nom du dossier seul (chemin complet en infobulle). Jamais tronquée : elle disparaît entière quand la
+     barre manque de place (requêtes de conteneur plus bas). */
+  .sb :global(.sb-btn--out) { padding: 0 6px; flex: none; }
+  .out-name { white-space: nowrap; }
   .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
   .detail-pop {
     position: absolute; bottom: calc(100% + 4px); left: var(--sp-5); z-index: 30;
@@ -763,7 +806,7 @@
 
   /* Réduction progressive : on retire d'abord le moins important. */
   @container (max-width: 960px) { .opt-xwide { display: none; } }
-  @container (max-width: 760px) { .opt-wide { display: none; } }
+  @container (max-width: 760px) { .opt-wide, .sb :global(.sb-btn--out) { display: none; } }
   @container (max-width: 560px) {
     .filename, .spacer, .preset-val, .sb-figure { display: none; }
     .sb :global(.sb-btn--name) { display: none; }

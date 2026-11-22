@@ -34,7 +34,7 @@ describe("clampCrf / suggestCrf", () => {
       expect(canMoveCrf(24, -1)).toBe(true);
     }
     // formate le décalage
-    { expect(crfShift(24, 22)).toBe("CRF 24 → 22"); }
+    { expect(crfShift(24, 22)).toBe("CQ 24 → 22"); }
   });
 });
 
@@ -45,14 +45,14 @@ describe("reencodeAdvice", () => {
       expect(reencodeAdvice({}, result({}, "ok"))).toBeNull();
       expect(reencodeAdvice({}, null)).toBeNull();
     }
-    // qualité sous le seuil → CRF plus bas
+    // qualité sous le seuil → CQ plus bas
     {
       for (const st of ["warning", "failed"] as const) {
         const a = reencodeAdvice({}, result({}, st));
         expect(a).toEqual({ reasons: ["quality"], primary: "quality", direction: -1 });
       }
     }
-    // sortie plus lourde → CRF plus haut
+    // sortie plus lourde → CQ plus haut
     {
       const a = reencodeAdvice({}, result({ encoded_mb: 1200 }));
       expect(a).toEqual({ reasons: ["size"], primary: "size", direction: 1 });
@@ -68,7 +68,7 @@ describe("reencodeAdvice", () => {
       const a = reencodeAdvice({}, result({ encoded_mb: 1500 }, "failed"));
       expect(a).toEqual({ reasons: ["quality", "size"], primary: "quality", direction: -1 });
     }
-    // copie vidéo : le CRF ne sert à rien
+    // copie vidéo : le CQ ne sert à rien
     {
       expect(reencodeAdvice({ video_copy: true }, result({ encoded_mb: 1200 }))).toBeNull();
     }

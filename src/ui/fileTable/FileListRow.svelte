@@ -8,6 +8,8 @@
     codec vidéo, durée, conteneur · codec audio ; masquée pendant le renommage.
   - Mode « une ligne » (direction Studio) : la ligne devient une ligne de tableau, avec une colonne Résolution
     (resolutionCell) alignée sur l'en-tête ; la sous-ligne est reprise dans l'infobulle du nom.
+  - Sortie estimée (fichier prêt, fileEstimates) : Taille « source → ≈ sortie », et le gain attendu (« ≈ −52 % ») remplace
+    « Prêt » dans l'état ; « Prêt · copie » en mode copie. Base de calcul dans l'infobulle.
   - Pastilles : Taille (« source barrée → sortie » si terminé, « — » si inconnue), Audio et Sous-titres (« fre +7 »,
     infobulle = toutes les langues, grisée/barrée si exclue de la sortie, « — » si aucune, Loader pendant l'analyse).
   - Zone d'état : progression d'encodage (%, ETA, barre, pause), analyse, extraction de sous-titres, signal d'alerte UNIQUE
@@ -45,9 +47,10 @@
   import { formatSize, formatTime } from "#lib/utils";
   import { effectiveLangs, activeLangs } from "#lib/fileTable/langs";
     import {
-    detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, type StatusSignalKind,
+    detectionMarker, mediaKindBadge, pickStatusSignal, signalReplacesStatusText, langChips, removedByLabel, type StatusSignalKind,
   } from "#lib/fileTable/rowSignals";
-  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
+  import { sublineSplit, langSummaryLabel, shortDuration, splitNameForEpisode, episodeFirstSegments, episodeTitleOf, resolutionCell, SUBLINE_SEP } from "#lib/fileTable/rowModel";
   import { getStatusLabel, getStatusTone, getCopyWarning, getCodecBadge, getSubExtractStatus } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
@@ -63,6 +66,8 @@
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
   import { AlertTriangle, Check, CircleCheck, CircleX, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
+  import { estimateTitle, formatGain } from "#lib/fileTable/outputEstimate";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   type Props = {
     file: AppFile;
@@ -78,6 +83,11 @@
     reorderable: boolean;
     /** Renommage inline en cours sur cette ligne. */
     editing: boolean;
+    /** File groupée par œuvre : le titre est dans l'en-tête du groupe, le nom affiché part de l'épisode. */
+    workGrouped?: boolean;
+    /** Titre dans les lignes › Épisode : titre d'épisode lu dans le nom source (une ligne : après le numéro ; deux lignes :
+        en tête de la sous-ligne). */
+    showEpisodeTitle?: boolean;
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -88,7 +98,7 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, dropEdge, isBeingDragged,
-    reorderable, editing,
+    reorderable, editing, workGrouped = false, showEpisodeTitle = false,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -107,6 +117,9 @@
   let codecBadge = $derived(getCodecBadge(file, encoder.settingsFor(file.preset_id)));
   let presetCell = $derived(filePresetCell(encoder.filePresetState(file), "", null));
   let subStatus = $derived(getSubExtractStatus(file));
+  /** Fichier prêt : sortie estimée (Taille « source → ≈ sortie », gain à la place de « Prêt » dans l'état). */
+  let estimate = $derived(fileEstimates.forFile(file));
+  let estimateTip = $derived(estimate ? estimateTitle(estimate) : "");
 
   let isEncodeEligible = $derived(file.status === "ready");
   let isStateEligible = $derived(isStateSelectable(file));
@@ -173,15 +186,17 @@
   let skipTip = $derived.by(() => {
     if (file.status !== "skipped" || !file.skip_reason) return "";
     const how = file.skip_reason.startsWith("Sortie plus lourde")
-      ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CRF) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
-      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Fichier › Dossiers et chemins.";
+      ? "Le réencodage n'a pas réduit la taille : la sortie a été supprimée et la source n'a pas été touchée. Changez la qualité (CQ) puis cliquez sur « Réessayer », ou désactivez le garde-fou dans Encodage › Vérification des encodages."
+      : "Le fichier de sortie existe déjà : il n'est pas écrasé. Supprimez-le puis cliquez sur « Réessayer », ou choisissez Écraser / Numéroter dans Encodage › Sortie.";
     return `${file.skip_reason}\n${how}`;
   });
 
   // ── Type, ligne 2, nom ──────────────────────────────────────────────────────────────────────────
   let kind = $derived(mediaKindBadge(detectProfileKey(file)));
   let kindMarker = $derived(detectionMarker(file));
-  let sub = $derived(sublineSplit(file, detectProfileKey(file)));
+  // L'épisode n'est pas répété en ligne 2 quand le nom affiché le contient déjà (segment en gras).
+  let nameHasEpisode = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode).some((seg) => seg.strong));
+  let sub = $derived(sublineSplit(file, detectProfileKey(file), { omitEpisode: nameHasEpisode }));
   let subText = $derived(sub.lead + (sub.rest ? SUBLINE_SEP + sub.rest : ""));
   let kindTitle = $derived(kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title);
   // Source ≠ sortie : la liste montre le nom de SORTIE ; le nom source apparaît au survol, à la place de la ligne
@@ -190,11 +205,41 @@
   let renamedOut = $derived(!!sourceName && sourceName !== file.output_name + file.output_ext);
   // Infobulle du nom : sortie / source ; en mode « une ligne », la ligne de détails masquée y est reprise.
   let nameTitle = $derived.by(() => {
-    const base = renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext;
+    const named = renamedOut ? `Sortie : ${file.output_name + file.output_ext}\nSource : ${sourceName}` : file.output_name + file.output_ext;
+    const base = epTitle ? `${named}\nÉpisode : ${epTitle}` : named;
     if (appearance.listLines !== "one" || !subText) return base;
     return `${base}\n${subText}${kindMarker ? ` — ${kindMarker.label}` : ""}`;
   });
-  let nameSegments = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode));
+  // Groupée par œuvre : nom à partir de l'épisode (le nom complet reste dans l'infobulle).
+  let nameSegments = $derived.by(() => {
+    const segs = splitNameForEpisode(file.output_name, file.cleaned?.season_episode);
+    return workGrouped ? episodeFirstSegments(segs) : segs;
+  });
+  // Fin d'encodage vue en direct (« encoding » → « done » pendant que la ligne est affichée) : le résultat arrive en
+  // fondu et la ligne prend une teinte de succès qui s'efface (app.css, .anim-done-*). Un fichier déjà terminé au
+  // montage (chargement, défilement de la liste virtualisée) ne s'anime pas.
+  let prevStatus: string | undefined;
+  let justDone = $state(false);
+  let doneTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const st = file.status;
+    if (prevStatus === "encoding" && st === "done") {
+      justDone = true;
+      clearTimeout(doneTimer);
+      doneTimer = setTimeout(() => (justDone = false), 1400);
+    }
+    prevStatus = st;
+  });
+  $effect(() => () => clearTimeout(doneTimer));
+  // Titre d'épisode (option « Titre dans les lignes › Épisode ») : vide si le nom source n'en a pas → nom seul.
+  let epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
+  // Une ligne : « S01E03 Titre d'épisode · reste du nom » — on coupe les segments juste après le numéro d'épisode.
+  let epSplit = $derived.by(() => {
+    if (!epTitle || appearance.listLines !== "one") return null;
+    const i = nameSegments.findIndex((seg) => seg.strong);
+    if (i < 0) return null;
+    return { head: nameSegments.slice(0, i + 1), rest: nameSegments.slice(i + 1).map((seg) => seg.text).join("").trim() };
+  });
   let resolution = $derived(resolutionCell(file));
 
   // ── Langues (capacité 1 → « fre +N ») ───────────────────────────────
@@ -209,6 +254,7 @@
   let audioBadge = $derived(
     langChips(audioLangs, {
       excluded: audioLangs.filter((l) => !audioActive.has(l)),
+      removedBy: removedByLabel({ manual: hasAudioOverride || !!encoder.trackEdits[file.path], ruleIndex: trackRule.ruleIndex, ruled: !!trackRule.audio }),
       note: hasAudioOverride ? "pistes personnalisées" : trackRule.audio ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
       capacity: 1,
       noun: "audio",
@@ -224,6 +270,7 @@
   let subBadge = $derived(
     langChips(subLangs, {
       excluded: subLangs.filter((l) => !subActive.has(l)),
+      removedBy: removedByLabel({ manual: hasSubOverride || !!encoder.trackEdits[file.path], ruleIndex: trackRule.ruleIndex, ruled: !!trackRule.subs }),
       note: hasSubOverride ? "pistes personnalisées" : trackRule.subs ? `règle de pistes ${trackRule.ruleIndex + 1}` : undefined,
       capacity: 1,
       noun: "sous-titre",
@@ -258,6 +305,8 @@
   <div
     class="frow group transition-colors
       {isCurrentEncoding ? 'is-encoding' : ''}
+      {justDone ? 'anim-done-tint' : ''}
+      {rowFlash.has(file.path) ? 'anim-row-hit' : ''}
       {isSelected ? 'is-selected' : ''}
       {inSelMode && isSelectable ? 'is-sel-mode' : ''}
       {!inSelMode ? 'is-clickable' : ''}
@@ -307,7 +356,11 @@
             {:else}
               <span class="sel-box sel-box--slot" aria-hidden="true"></span>
             {/if}
-            {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
+            {#if epSplit}
+              {#each epSplit.head as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ep-title">{" " + epTitle}</span><span class="ep-rest">{SUBLINE_SEP}{epSplit.rest}{file.output_ext}</span>
+            {:else}
+              {#each nameSegments as seg}{#if seg.strong}<strong class="ep">{seg.text}</strong>{:else}{seg.text}{/if}{/each}<span class="ext">{file.output_ext}</span>
+            {/if}
           </span>
           <!-- Point « modifié » : hors du span tronqué, il reste visible même si le nom est coupé. -->
           {#if editParts.length > 0}
@@ -323,7 +376,7 @@
       {#if !editing && subText}
         <div class={["frow-sub", renamedOut && "frow-sub--src"]} title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
           {#if renamedOut}<span class="sub-src" title="Nom du fichier source">← {sourceName}</span>{/if}
-          <span class="sub-meta"><span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}</span>
+          <span class="sub-meta">{#if epTitle && !epSplit}<span class="sub-ep">{epTitle}</span>{SUBLINE_SEP}{/if}<span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if sub.rest}{SUBLINE_SEP}{sub.rest}{/if}</span>
         </div>
       {/if}
     </div>
@@ -337,6 +390,12 @@
             <span class="size-from">{formatSize(file.result.original_mb)}</span>
             <span class="size-arrow" aria-hidden="true">→</span>
             <span class="size-to">{formatSize(file.result.encoded_mb)}</span>
+          </span>
+        {:else if estimate?.kind === "encode"}
+          <span class="size-pair" title={estimateTip}>
+            <span class="size-src">{formatSize(estimate.sourceMb)}</span>
+            <span class="size-arrow" aria-hidden="true">→</span>
+            <span class="size-to"><span class="sr-only">sortie estimée </span>≈&nbsp;{formatSize(estimate.expectedMb)}</span>
           </span>
         {:else}
           {file.size_mb > 0 ? formatSize(file.size_mb) : "—"}
@@ -395,7 +454,7 @@
         {:else if file.status === "done" && file.result}
           {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
           <div class="status-cell">
-            <span class="status-inline" title={doneTip}>
+            <span class={["status-inline", justDone && "anim-done-in"]} title={doneTip}>
               <StatusPill tone="success">
                 {#if gain === "—"}{statusLabel}{:else}<span class="sr-only">{statusLabel} </span>{gain}{/if}
                 {#if file.result.encode_secs > 0}
@@ -405,10 +464,13 @@
             </span>
           </div>
         {:else}
-          <span class="status-inline" title={skipTip || undefined}>
-            {#if file.status === "ready" && !isPending}
+          <span class="status-inline" title={skipTip || (file.status === "ready" && !isPending && estimateTip) || undefined}>
+            {#if file.status === "ready" && !isPending && estimate?.kind === "encode"}
+              <!-- Prêt, avec estimation : le gain attendu remplace « Prêt » (même pastille neutre ; « Prêt » reste lu). -->
+              <StatusPill tone={statusTone} soft><span class="sr-only">{statusLabel}, gain estimé </span>≈&nbsp;{formatGain(estimate.gainPct)}</StatusPill>
+            {:else if file.status === "ready" && !isPending}
               <!-- État nominal : pastille neutre « Prêt » (soft), pas colorée : un état normal en masse ne doit pas crier. -->
-              <StatusPill tone={statusTone} soft>{statusLabel}</StatusPill>
+              <StatusPill tone={statusTone} soft>{statusLabel}{#if estimate?.kind === "copy"}<span>· copie</span>{/if}</StatusPill>
             {:else}
               <StatusPill tone={statusTone}>{statusLabel}</StatusPill>
             {/if}
@@ -441,13 +503,8 @@
     container-name: frow;
     display: block;
   }
-  /* Un conteneur ne peut pas restyler sa propre boîte : les requêtes agissent sur des descendants. */
-  @container frow (width < 760px) {
-    .frow-size { display: none; }
-  }
-  @container frow (width < 640px) {
-    .frow-lang--subs { display: none; }
-  }
+  /* Requêtes de conteneur (Taille < 760 px, Sous-titres < 640 px) : APRÈS les règles de base des cellules, voir
+     plus bas ; placées avant, `.frow-lang { display: inline-flex }` les annulait et décalait les colonnes. */
 
   .frow {
     /* Calques de fond : état (survol / sélection / focus) au-dessus de la teinte de base (en cours / alerte copie). */
@@ -468,6 +525,8 @@
     border-bottom: 1px solid var(--row-line);
     background-image:
       linear-gradient(var(--frow-state), var(--frow-state)),
+      linear-gradient(var(--hit-tint), var(--hit-tint)),
+      linear-gradient(var(--done-tint), var(--done-tint)),
       linear-gradient(var(--frow-base), var(--frow-base));
     /* Empêche la sélection de texte au Shift+clic / double-clic */
     user-select: none;
@@ -509,6 +568,10 @@
   .file-name { color: var(--color-text); font-size: var(--fs-md); }
   .ep { font-weight: 600; }
   .ext { color: var(--color-subtext); }
+  /* Titre d'épisode : une ligne → après le numéro, le reste du nom passe en secondaire ; deux lignes → tête de sous-ligne. */
+  .ep-title { color: var(--color-text); }
+  .ep-rest { color: var(--color-subtext); }
+  .sub-ep { color: var(--color-text); }
   .frow-sub {
     padding-left: var(--sel-gutter);  /* aligné sur le nom, décalé de la case de sélection */
     font-size: var(--fs-xs); line-height: 1.3; color: var(--color-subtext);
@@ -557,7 +620,16 @@
   .frow-res { display: none; width: var(--col-res); flex: none; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   :global(html.list-one-line) .frow-res { display: block; }
   .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
-  .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; }
+  /* Masquage progressif, aux mêmes largeurs que l'en-tête (ColumnHeader). Un conteneur ne peut pas restyler sa propre
+     boîte : les requêtes agissent sur des descendants. Doit rester APRÈS les règles de base ci-dessus (même spécificité). */
+  @container frow (width < 760px) {
+    .frow-size { display: none; }
+  }
+  @container frow (width < 640px) {
+    .frow-lang--subs { display: none; }
+  }
+  /* Langue retirée de la sortie : barrée ET atténuée (le trait seul se voyait mal à 12 px). */
+  .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; color: var(--color-subtext2); }
   .lang-none { color: var(--color-subtext); }
   /* Contraste ≥ 4.5:1 : --color-subtext2 tombe à ~4:1 sur une ligne survolée / sélectionnée / en alerte (thème par défaut),
      donc le texte atténué de la ligne utilise --color-subtext. Valable aussi pour les pastilles « muted » posées dans la ligne. */
@@ -568,6 +640,8 @@
   .size-to { color: var(--color-text); }
   .size-from { color: var(--color-subtext); text-decoration: line-through; }
   .size-arrow { color: var(--color-subtext); }
+  /* Avant encodage : la source n'est pas barrée (rien n'est encore fait), la sortie estimée porte « ≈ ». */
+  .size-src { color: var(--color-subtext); }
 
   /* ── Mode « une ligne » (Paramètres › Apparence › Lignes de la liste) : 32 px, le nom seul. La hauteur vient de
      `--row-h-done` (appearanceModel) ; ici on retire seulement ce qui ne tient plus : ligne de détails et taille source. ── */

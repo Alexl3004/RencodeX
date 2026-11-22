@@ -2,7 +2,7 @@
   ConfigSection — LA section des onglets de l'inspecteur (gabarit unique, même grammaire que SettingGroup, en plus dense) :
   titre 13 px semi-gras couleur texte, sans bandeau ; `aside` = compteur / résumé discret juste après le titre ;
   `actions` = boutons discrets alignés à droite du titre. Les sections sont séparées par un filet fin.
-  Sans `title` : simple bloc. `labelFor` : le titre devient un <label> du champ. `flush` : corps sans marge latérale
+  Sans contenu : le titre seul (pas de corps vide avec ses marges). Sans `title` : simple bloc. `labelFor` : le titre devient un <label> du champ. `flush` : corps sans marge latérale
   (suite de ConfigRow / KvRow à filets propres).
 -->
 <script lang="ts">
@@ -28,7 +28,7 @@
       {#if actions}<div class="cact">{@render actions()}</div>{/if}
     </header>
   {/if}
-  <div class={["cbody", flush && "cbody--flush", gap === "md" && "cbody--md", !title && "cbody--bare"]}>{@render children?.()}</div>
+  {#if children}<div class={["cbody", flush && "cbody--flush", gap === "md" && "cbody--md", !title && "cbody--bare"]}>{@render children()}</div>{/if}
 </section>
 
 <style>
@@ -47,6 +47,8 @@
     font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext);
   }
   .cact { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex: none; font-weight: 400; }
+  /* Titre seul (section sans contenu) : marge basse pour ne pas coller au filet. */
+  .csec:not(:has(.cbody)) .chead { padding-bottom: var(--sp-4); }
   .cbody { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5) var(--sp-5); min-width: 0; }
   .cbody--bare { padding-top: var(--sp-5); }
   .cbody--md { gap: var(--sp-5); }

@@ -22,6 +22,11 @@
     initialWizard, visitSteps, canCreate, canAbandon,
     type WizardContext,
   } from "#lib/stores/app/presetWizardModel";
+  import {
+    AUDIO_OPTIONS, DEFAULT_INTENT, PRIORITY_OPTIONS, USAGE_OPTIONS, intentSettings, intentSummary,
+    type IntentAudio, type IntentPriority, type IntentUsage, type PresetIntent,
+  } from "#lib/stores/app/presetIntent";
+  import { PRESET_HELP } from "#lib/ui/presetHelp";
   import PresetContainer from "./PresetContainer.svelte";
   import PresetTracks from "./PresetTracks.svelte";
   import PresetSubtitles from "./PresetSubtitles.svelte";
@@ -190,14 +195,31 @@
     const next = SECTIONS[sectionIndex + 1];
     if (next) openSection(next.id);
   }
-  let missingSections = $derived(wizardActive ? SECTIONS.filter((x) => x.steps.length > 0 && !sectionSeen(x.id) && x.id !== section) : []);
   let canCreateNow = $derived(wizardActive && canSave && canCreate(visitSteps(wiz, stepsOf(section)), wizCtx));
   let createReason = $derived.by(() => {
     if (!trimmedName) return "Donnez un nom au préréglage (en haut).";
     if (nameTaken) return "Un préréglage porte déjà ce nom.";
-    if (missingSections.length > 0) return `À parcourir avant de créer : ${missingSections.map((x) => x.label).join(", ")}.`;
     return null;
   });
+
+  // ── Création par intention : trois questions remplissent les réglages (presetIntent.ts) ──
+  // Rien n'est choisi à l'ouverture (les réglages en cours ne bougent pas) ; le premier choix complète les deux autres
+  // avec les valeurs par défaut, visibles, puis applique l'ensemble à l'éditeur.
+  let intent = $state<PresetIntent | null>(null);
+  function pickIntent<K extends keyof PresetIntent>(key: K, v: PresetIntent[K]) {
+    const next: PresetIntent = { ...(intent ?? DEFAULT_INTENT), [key]: v };
+    intent = next;
+    const st = intentSettings(next);
+    if (encoder.videoMode === "copy") encoder.setVideoMode("encode");
+    // Échelle H.264 décalée (crfScale.ts) : même qualité visuelle avec un CQ plus bas.
+    encoder.setCrf(isH264 ? Math.max(scale.min, st.crf - H264_CRF_OFFSET) : st.crf);
+    encoder.setPreset(st.preset);
+    encoder.setSpatialAq(st.spatialAq);
+    encoder.setTemporalAq(st.temporalAq);
+    encoder.setMultipass(st.multipass);
+    encoder.applyAudioPreset(st.audioPresetId);
+    encoder.setAudioBitrate(st.audioBitrate);
+  }
 
   /** « Abandonner la création ? » — seule confirmation, partagée par la fermeture de la fenêtre et une nouvelle demande de création. */
   const confirmAbandon = (): Promise<boolean> =>
@@ -380,6 +402,7 @@
     includeNaming = false;
     section = "general";
     wiz = initialWizard();
+    intent = null;
     baseline = null;
     editorOpen = true;
     onfocus?.(null);
@@ -555,6 +578,20 @@
       </SettingRow>
     </SettingGroup>
 {/snippet}
+{#snippet grpIntent()}
+    <SettingGroup title="Pour quel usage ?" description="Trois choix remplissent tous les réglages. Le détail reste modifiable dans les sections suivantes, sans obligation de les parcourir.">
+      <SettingRow title="Usage" description="Archive : qualité maximale, audio copié. Lecture TV : très bonne qualité. Partage : fichiers légers.">
+        <Segmented label="Usage" options={USAGE_OPTIONS} value={intent?.usage ?? ""} onchange={(v) => pickIntent("usage", v as IntentUsage)} />
+      </SettingRow>
+      <SettingRow title="Priorité" description="Taille : fichier plus petit. Qualité : image plus fine, fichier plus lourd.">
+        <Segmented label="Priorité" options={PRIORITY_OPTIONS} value={intent?.priority ?? ""} onchange={(v) => pickIntent("priority", v as IntentPriority)} />
+      </SettingRow>
+      <SettingRow title="Audio" description="Garder : pistes copiées, réencodées seulement si besoin. Alléger : toutes les pistes en AAC.">
+        <Segmented label="Audio" options={AUDIO_OPTIONS} value={intent?.audio ?? ""} onchange={(v) => pickIntent("audio", v as IntentAudio)} />
+      </SettingRow>
+      {#if intent}<Note>Réglages appliqués : {intentSummary(intent)}.</Note>{/if}
+    </SettingGroup>
+{/snippet}
 {#snippet grpAdvanced()}
     <SettingGroup
       title="Options avancées"
@@ -572,9 +609,10 @@
     <SettingGroup title="Mode vidéo">
       <SettingRow
         title="Mode vidéo"
+        help={PRESET_HELP.videoMode}
         description={encoder.videoMode === "copy"
-          ? "Mode copie : CRF, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
-          : "Ré-encode la vidéo avec NVENC (CRF, vitesse, AQ). Le codec se choisit ci-dessous."}
+          ? "Mode copie : CQ, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
+          : "Ré-encode la vidéo avec NVENC (CQ, vitesse, AQ). Le codec se choisit ci-dessous."}
       >
         <Segmented options={VIDEO_MODES} value={encoder.videoMode} onchange={(m) => encoder.setVideoMode(m)} label="Mode vidéo" />
       </SettingRow>
@@ -583,6 +621,7 @@
       {#if encoder.videoMode !== "copy"}
         <SettingRow
           title="Codec"
+          help={PRESET_HELP.codec}
           description={isH264
             ? "H.264 / AVC (h264_nvenc) : compatibilité maximale, fichiers plus lourds qu'en H.265 à qualité égale."
             : "H.265 / HEVC (hevc_nvenc) : meilleure compression, 10 bits, HDR et Dolby Vision possibles."}
@@ -601,6 +640,7 @@
       <!-- Dolby Vision : mémorisé avec le préréglage -->
       <SettingRow
         title="Dolby Vision"
+        help={PRESET_HELP.dolbyVision}
         description={encoder.videoMode === "copy"
           ? "Préserver Dolby Vision : en mode copie, les métadonnées sont conservées nativement."
           : isH264
@@ -614,11 +654,11 @@
 {/snippet}
 {#snippet grpAudio()}
     <SettingGroup title="Audio" description="Les règles fines par codec source restent réglables dans la section Règles audio.">
-      <SettingRow title="Traitement de l'audio" description={audioHint}>
+      <SettingRow title="Traitement de l'audio" help={PRESET_HELP.audioProcessing} description={audioHint}>
         <Select size="sm" class="w-48" placeholder="Personnalisé" options={fromSegments(audioSegOptions)} value={activeAudioPresetId ?? ""} onchange={(id) => encoder.applyAudioPreset(id)} aria-label="Traitement de l'audio" />
       </SettingRow>
       {#if audioReencodes}
-        <SettingRow title="Bitrate audio (réencodage)">
+        <SettingRow title="Bitrate audio (réencodage)" help={PRESET_HELP.audioBitrate}>
           <Select size="sm" class="w-48" options={fromSegments(BITRATE_OPTIONS)} value={encoder.audioBitrate} onchange={(b) => encoder.setAudioBitrate(b)} aria-label="Bitrate audio" />
         </SettingRow>
             {/if}
@@ -626,7 +666,7 @@
 {/snippet}
 {#snippet grpQuality()}
       <SettingGroup title="Qualité vidéo">
-        <SettingRow title="Qualité (CRF)" description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit">
+        <SettingRow title="Qualité constante (CQ)" help={PRESET_HELP.cq} description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit. Qualité constante NVENC (-cq) : les valeurs ne se comparent pas au CRF de x265.">
           <div class="slider-row">
             <input
               type="range"
@@ -635,19 +675,19 @@
               min={Math.min(scale.min, encoder.crf)}
               max={Math.max(scale.max, encoder.crf)}
               step="1"
-              aria-label="Valeur CRF"
+              aria-label="Valeur CQ"
             />
             <span class="slider-val band" style="--c: {currentBand.color}">{encoder.crf} · {currentBand.label}</span>
           </div>
         </SettingRow>
         {#if isH264}
           <Note>
-            Échelle H.264 : à qualité égale, il faut un CRF environ {H264_CRF_OFFSET} points plus bas qu'en H.265
+            Échelle H.264 : à qualité égale, il faut un CQ environ {H264_CRF_OFFSET} points plus bas qu'en H.265
             (les tranches ci-dessus sont déjà décalées). Le fichier restera plus lourd.
           </Note>
         {/if}
 
-        <SettingRow title="Vitesse d'encodage" description="{speedMeta[encoder.preset]?.label ?? encoder.preset} — P1 le plus rapide, P7 le plus lent et le plus fin.">
+        <SettingRow title="Vitesse d'encodage" help={PRESET_HELP.speed} description="{speedMeta[encoder.preset]?.label ?? encoder.preset} — P1 le plus rapide, P7 le plus lent et le plus fin.">
           <Select size="sm" class="w-48" options={fromSegments(SPEEDS)} value={encoder.preset} onchange={(p) => encoder.setPreset(p)} aria-label="Vitesse d'encodage" />
         </SettingRow>
       </SettingGroup>
@@ -655,14 +695,14 @@
 {#snippet grpAq()}
       <!-- Quantification adaptative -->
       <SettingGroup title="Quantification adaptative (AQ)">
-        <SettingRow title="AQ spatiale" description="Zones complexes.">
+        <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Zones complexes.">
           <Switch checked={encoder.spatialAq} label="AQ spatiale" onchange={(v) => encoder.setSpatialAq(v)} />
         </SettingRow>
-        <SettingRow title="AQ temporelle" description="Cohérence entre frames.">
+        <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq} description="Cohérence entre frames.">
           <Switch checked={encoder.temporalAq} label="AQ temporelle" onchange={(v) => encoder.setTemporalAq(v)} />
         </SettingRow>
         {#if encoder.spatialAq || encoder.temporalAq}
-          <SettingRow title="Force AQ" description="Doux (1) — agressif (15)">
+          <SettingRow title="Force AQ" help={PRESET_HELP.aqStrength} description="Doux (1) — agressif (15)">
             <div class="slider-row">
               <input
                 type="range"
@@ -682,7 +722,7 @@
 {#snippet grpMultipass()}
       <!-- Multipass -->
       <SettingGroup title="Multipass">
-        <SettingRow title="Multipass" description={MULTIPASS_OPTIONS.find((o) => o.val === encoder.multipass)?.hint}>
+        <SettingRow title="Multipass" help={PRESET_HELP.multipass} description={MULTIPASS_OPTIONS.find((o) => o.val === encoder.multipass)?.hint}>
           <Select size="sm" class="w-48" options={fromSegments(MULTIPASS_SEG)} value={encoder.multipass} onchange={(m) => encoder.setMultipass(m)} aria-label="Multipass" />
         </SettingRow>
       </SettingGroup>
@@ -690,6 +730,7 @@
 <!-- ── Contenu de chaque section (deux colonnes quand deux groupes vont ensemble). ── -->
 {#snippet sectionBody(id: SectionId)}
   {#if id === "general"}
+    {#if wizardActive}{@render grpIntent()}{/if}
     <div class="ped-cols">
       <div class="ped-col">{@render grpIdentity()}</div>
       <div class="ped-col">
@@ -708,7 +749,7 @@
     </div>
   {:else if id === "quality"}
     {#if encoder.videoMode === "copy"}
-      <Note>Mode copie : la vidéo est copiée telle quelle ; qualité (CRF), vitesse, AQ et multipass ne s'appliquent pas.</Note>
+      <Note>Mode copie : la vidéo est copiée telle quelle ; qualité (CQ), vitesse, AQ et multipass ne s'appliquent pas.</Note>
     {:else}
       <div class="ped-cols">
         <div class="ped-col">{@render grpQuality()}</div>

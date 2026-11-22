@@ -39,7 +39,7 @@
   </Button>
 {/snippet}
 {#snippet editEncoding()}{@render edit("encoding-presets", "Ouvrir la bibliothèque des préréglages")}{/snippet}
-{#snippet editOutput()}{@render edit("settings-paths", "Ouvrir Fichier › Dossiers et chemins")}{/snippet}
+{#snippet editOutput()}{@render edit("settings-paths", "Ouvrir Encodage › Sortie")}{/snippet}
 {#snippet editDetection()}{@render edit("settings-detection", "Ouvrir Paramètres › Détection")}{/snippet}
 
 <div class="idle" role="status">

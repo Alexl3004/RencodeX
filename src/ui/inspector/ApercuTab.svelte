@@ -18,6 +18,7 @@
   import { ArrowRight, Check, CircleAlert, Copy, Info, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button, Segmented, Switch } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
+  import SampleTest from "./SampleTest.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import ColsGrid from "./ColsGrid.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -116,7 +117,7 @@
   const tmdbTitleCount = $derived(multi ? countTmdbTitles(files, encoder.titleSource, tmdbActive) : 0);
 
   // ── Taille ──────────────────────────────────────────────────────────────
-  const INDICATIVE_HINT = "Ordre de grandeur d'après le codec et le CRF : aucun fichier encodé avec ces réglages. Il sera remplacé par une estimation mesurée dès qu'il y aura assez d'historique.";
+  const INDICATIVE_HINT = "Ordre de grandeur d'après le codec et le CQ : aucun fichier encodé avec ces réglages. Il sera remplacé par une estimation mesurée dès qu'il y aura assez d'historique.";
   const size = $derived.by(() => {
     if (!single) return null;
     if (single.status === "done" && single.result && single.result.status === "ok") {
@@ -305,7 +306,7 @@
 
 {#snippet nameActions(disabled: boolean)}
   <Button size="sm" variant="ghost" {disabled} onclick={copyRows} title="Copier « source → sortie »">
-    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
   </Button>
   <Button size="sm" variant="ghost" {disabled} onclick={() => void windows.open({ id: "renaming-template" })} title="Paramètres de nommage">
     <SlidersHorizontal class="ico" /> Nommage
@@ -344,6 +345,8 @@
     {:else if single.status !== "ready"}
       <ConfigSection title="Taille" flush>{@render row("Source", formatSize(single.size_mb))}</ConfigSection>
     {/if}
+    <!-- Essai d'encodage (fichier prêt) : mesure ce que la taille estimée ci-dessus annonce. -->
+    {#if !ghost && single.status === "ready"}<SampleTest file={single} />{/if}
 
     <!-- 3. États : collision + alertes, seulement s'il y en a -->
     {#if issue || monoAlerts.length > 0}
@@ -403,7 +406,7 @@
     <!-- Tableau des renommages -->
     {#snippet lotActions()}
       <Button size="sm" variant="ghost" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
-        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
       </Button>
     {/snippet}
     <ConfigSection title="Renommages" aside={`${batch.renamedCount} sur ${batch.count}`} actions={lotActions} flush>

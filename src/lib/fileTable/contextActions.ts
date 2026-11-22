@@ -101,7 +101,7 @@ function singleStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
       if (f.result?.verify) {
         out.push({ id: "report", label: "Voir le rapport de vérification" });
         if (reencodeAdvice(f, f.result)) {
-          out.push({ id: "reencode", label: "Ré-encoder avec d'autres réglages…", hint: "Ouvre le rapport : CRF plus bas / plus haut, autre préréglage" });
+          out.push({ id: "reencode", label: "Ré-encoder avec d'autres réglages…", hint: "Ouvre le rapport : CQ plus bas / plus haut, autre préréglage" });
         }
       }
       if (path) out.push({ id: "copy-output-path", label: "Copier le chemin du fichier encodé" });
@@ -121,7 +121,7 @@ function singleStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
       if (f.skip_reason !== undefined) {
         return [{
           id: "retry", label: "Réessayer ce fichier",
-          hint: "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Fichier › Dossiers et chemins)",
+          hint: "Relance ce fichier (supprimez d'abord la sortie existante, ou choisissez Écraser / Numéroter dans Encodage › Sortie)",
           disabled: busy,
         }];
       }

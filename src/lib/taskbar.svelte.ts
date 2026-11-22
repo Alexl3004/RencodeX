@@ -4,11 +4,16 @@
 // Single writer: every setProgressBar call goes through apply(). Errors are swallowed (outside Tauri,
 // or capability missing) and reported once in the console.
 
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow, ProgressBarStatus, UserAttentionType } from "@tauri-apps/api/window";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
 import { computeTotalPercent, computeExtractPercent, summarize } from "#lib/stores/encoding/progressView";
-import { taskbarState, taskbarKey, batchEndSignal, windowTitle, APP_TITLE, type TaskbarStatus } from "#lib/taskbarModel";
+import {
+  taskbarState, taskbarKey, batchEndSignal, windowTitle, APP_TITLE, type TaskbarStatus,
+  thumbControls, thumbKey, isThumbAction, type ThumbAction,
+} from "#lib/taskbarModel";
 
 const STATUS: Record<TaskbarStatus, ProgressBarStatus> = {
   none: ProgressBarStatus.None,
@@ -34,7 +39,36 @@ export function startTaskbarSync(): () => void {
   const onFocus = () => { holdError = false; };
   window.addEventListener("focus", onFocus);
 
+  // Thumbnail toolbar: clicks come back as `taskbar-action` and go through the same store calls as the UI buttons.
+  const runThumbAction: Record<ThumbAction, () => unknown> = {
+    pause: () => encoder.pauseEncoding(),
+    resume: () => encoder.resumeEncoding(),
+    skip: () => encoder.skipEncoding(),
+    cancel: () => encoder.cancelEncoding(),
+  };
+  let stopped = false;
+  let unlistenThumb: UnlistenFn | null = null;
+  listen<string>("taskbar-action", (e) => {
+    if (isThumbAction(e.payload)) void runThumbAction[e.payload]();
+  })
+    .then((u) => { if (stopped) u(); else unlistenThumb = u; })
+    .catch(warn);
+  let lastThumb = "";
+
   const stop = $effect.root(() => {
+    // Thumbnail toolbar buttons (Pause / Reprendre, Passer, Annuler), hidden outside an encode batch.
+    $effect(() => {
+      const controls = thumbControls({
+        encoding: encoder.encoding,
+        paused: encoder.paused,
+        fileTotal: encoder.progress?.file_total ?? 0,
+      });
+      const key = thumbKey(controls);
+      if (key === lastThumb) return;
+      lastThumb = key;
+      invoke("set_taskbar_controls", { controls }).catch(warn);
+    });
+
     // Progress bar.
     $effect(() => {
       const state = taskbarState({
@@ -100,6 +134,9 @@ export function startTaskbarSync(): () => void {
 
   return () => {
     stop();
+    stopped = true;
+    unlistenThumb?.();
+    invoke("set_taskbar_controls", { controls: thumbControls({ encoding: false, paused: false, fileTotal: 0 }) }).catch(() => {});
     window.removeEventListener("focus", onFocus);
     getCurrentWindow().setProgressBar({ status: ProgressBarStatus.None }).catch(() => {});
     document.title = APP_TITLE;

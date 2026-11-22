@@ -15,7 +15,8 @@
 
   let { file }: { file: AppFile } = $props();
 
-  const expanded = $derived(syncView.current?.kind === "player" && syncView.current.path === file.path);
+  // Le lecteur de l'essai d'encodage (`sample`) est un lecteur à part : l'aperçu reste affiché.
+  const expanded = $derived(syncView.current?.kind === "player" && !syncView.current.sample && syncView.current.path === file.path);
 
   const expand = () => syncView.open({ kind: "player", path: file.path });
   // Réduire depuis ici : la vue agrandie se ferme elle-même, après avoir rendu la position (`PlayerView`).

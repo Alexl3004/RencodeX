@@ -1,9 +1,9 @@
 <!--
   InfosTab — onglet « Infos » de l'inspecteur (lecture seule).
-  Mono : grille d'aperçu 3 colonnes (Durée, Taille, Conteneur, Vidéo, Audio, Débit), puis — sous un filet — les pistes
+  Mono : section « Source » (chemin, ligne vidéo détaillée : ce que le Résumé n'a pas), puis les pistes source
   sur 2 colonnes (Vidéo + Audio à gauche, Sous-titres à droite), une ligne compacte par piste (langue · codec / détail) ;
   au-delà de 4 pistes par groupe, « + N autres pistes » déplie. Avertissement cliquable (→ onglet Pistes filtré sur la
-  piste vidéo), « Copier les infos », détails repliés (chemin, vidéo complète, type, préréglage effectif).
+  piste vidéo), « Copier les infos » (texte complet). Durée, taille, codecs, type et préréglage sont dans le Résumé.
   Sous 480 px d'inspecteur (container query « inspector », posé par InspectorPanel) : 1 colonne partout.
   Le nom du fichier, son type, sa taille et sa durée sont dans l'en-tête fixe de l'inspecteur (InspectorHeader).
   Multi (C1, lecture seule) : barre « Résumé de la sélection » + Copier (les totaux sont dans l'en-tête), lignes « distincts »
@@ -14,7 +14,7 @@
   source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
   Mono + fichier en cours d'encodage : la progression est affichée par InspectorPanel, au-dessus des sections.
   La détection du type de contenu (TMDB) a son propre onglet : voir DetectionTab.
-  Aucune cible : fantôme (prop `ghost`), même structure que le mono (grille, pistes, action, détails), valeurs « — ».
+  Aucune cible : fantôme (prop `ghost`), même structure que le mono (source, pistes), valeurs « — ».
   Toute la logique est dans #lib/inspector/infosModel (pure, testée).
 -->
 <script lang="ts">
@@ -22,11 +22,8 @@
   import { Check, Copy, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
-  import type { VerdictItem } from "./VerdictStrip.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
-  import ColsGrid from "./ColsGrid.svelte";
-  import DetailsFold from "./DetailsFold.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
@@ -40,8 +37,8 @@
   import type { AppFile } from "#lib/stores/types";
   import { presetOriginLabel } from "#lib/stores/encoding/autoPreview";
   import {
-    INFO_KIND_LABEL, INFO_PRESET_LABEL,
-    aggregateDistinctRows, aggregateInfos, buildOverview, buildTracks, copyWarningMessage, detailRows, ghostOverview,
+    INFO_ROW_LABELS,
+    aggregateDistinctRows, aggregateInfos, buildTracks, copyWarningMessage, detailRows,
     ghostTracks, hiddenTrackCount, moreTracksLabel, visibleTrackLines, warningsText, formatFileInfo, infosToPlainText,
     type FileInfoView, type InfoContext, type TrackGroup,
   } from "#lib/inspector/infosModel";
@@ -50,7 +47,10 @@
   let { ghost = false }: { ghost?: boolean } = $props();
 
   // Structure du fantôme : mêmes cases / groupes que la vue réelle, valeurs « — ».
-  const ghostItems = ghostOverview();
+  const ghostRows = [
+    { key: "path", label: INFO_ROW_LABELS.path },
+    { key: "video", label: INFO_ROW_LABELS.video },
+  ];
   const ghostLayout = ghostTracks();
 
   let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
@@ -111,13 +111,6 @@
   }
 </script>
 
-{#snippet row(label: string, value: string)}
-  <div class="irow">
-    <span class="ilabel">{label}</span>
-    <span class="min-w-0 break-all text-body select-text" class:text-text={!ghost} class:text-subtext2={ghost}>{value}</span>
-  </div>
-{/snippet}
-
 {#snippet trackGroup(g: TrackGroup, path: string, isGhost: boolean)}
   {@const key = `${path}|${g.kind}`}
   {@const open = !!expanded[key]}
@@ -155,19 +148,19 @@
 
 {#snippet copyAction(disabled: boolean)}
   <Button size="sm" variant="ghost" {disabled} onclick={copyAll} title="Copier toutes les informations (texte brut)">
-    {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
   </Button>
 {/snippet}
 {#snippet copyOn()}{@render copyAction(false)}{/snippet}
 {#snippet copyOff()}{@render copyAction(true)}{/snippet}
 
-{#snippet overview(items: VerdictItem[], actions: Snippet)}
-  <ConfigSection title="Fichier" {actions} flush>
-    <ColsGrid from="md">
-      {#each items as it (it.label)}
-        <ConfigRow label={it.label} value={it.value} title={it.title} muted={it.tone === "muted"} />
-      {/each}
-    </ColsGrid>
+<!-- Source : seulement ce que le Résumé ne montre pas (chemin complet, ligne vidéo détaillée). Durée, taille, conteneur,
+     codecs et débit sont dans le Résumé ; type et préréglage s'y règlent. « Copier » garde tout le texte. -->
+{#snippet source(rows: { key: string; label: string; value?: string }[], actions: Snippet, isGhost: boolean)}
+  <ConfigSection title="Source" {actions} flush>
+    {#each rows as r (r.key)}
+      <ConfigRow label={r.label} value={r.value || "—"} muted={isGhost || !r.value} />
+    {/each}
   </ConfigSection>
 {/snippet}
 
@@ -192,8 +185,8 @@
       {#if reportFile}
         <ResultReport file={reportFile} />
       {/if}
-      <!-- 1. Fichier : Durée, Taille, Conteneur, Vidéo, Audio, Débit (2 colonnes quand l'inspecteur est large) ; Copier à droite du titre -->
-      {@render overview(buildOverview(single, tracks), copyOn)}
+      <!-- 1. Source : chemin et vidéo détaillée ; Copier à droite du titre -->
+      {@render source(detailRows(single), copyOn, false)}
       <!-- 2. Pistes : Vidéo + Audio à gauche, Sous-titres à droite (1 colonne sous 480 px) -->
       <ConfigSection title={reportFile ? "Pistes de la source" : "Pistes"} flush>
         <div class="itracks" role="group" aria-label="Pistes du fichier source">
@@ -207,20 +200,6 @@
         <!-- État -->
         {#if single.warning}<div class="iwarn">{@render warningLine(single)}</div>{/if}
       </ConfigSection>
-      <!-- 3. Détails repliés : ce que la grille ne montre pas (chemin, vidéo complète), type et préréglage -->
-      <DetailsFold title="Détails du fichier">
-        {#each detailRows(single) as r (r.key)}
-          {@render row(r.label, r.value)}
-        {/each}
-        <div class="irow">
-          <span class="ilabel">{INFO_KIND_LABEL}</span>
-          <span class="flex min-w-0 items-center gap-2 text-text text-body">
-            <Badge tone="muted">{single.kindBadge}</Badge>
-            {#if single.kindLabel !== single.kindBadge}<span>{single.kindLabel}</span>{/if}
-          </span>
-        </div>
-        {@render row(INFO_PRESET_LABEL, `${single.presetLabel} · ${single.presetTag}`)}
-      </DetailsFold>
 
     {:else if agg}
       <ConfigSection title="Sélection" aside={`${views.length} fichiers`} actions={copyOn} flush>
@@ -268,9 +247,9 @@
     {/if}
   </div>
 {:else if ghost}
-  <!-- Même structure que le mono : grille · pistes · action · détails repliés. Rien d'actif. -->
+  <!-- Même structure que le mono : source · pistes. Rien d'actif. -->
   <div class="flex flex-col">
-    {@render overview(ghostItems, copyOff)}
+    {@render source(ghostRows, copyOff, true)}
     <ConfigSection title="Pistes" flush>
       <div class="itracks">
         <div class="itracks-col">
@@ -281,7 +260,6 @@
         </div>
       </div>
     </ConfigSection>
-    <DetailsFold title="Détails du fichier" />
   </div>
 {/if}
 
@@ -323,5 +301,4 @@
   .tl-d { min-width: 0; max-width: 100%; margin-left: auto; text-align: right; overflow-wrap: anywhere; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tl-ghost .tl-l { color: var(--color-subtext2); }
   .iwarn { padding: var(--sp-4) var(--sp-5) 0; }
-  .ilabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

@@ -191,6 +191,8 @@ fn main() {
             commands::appearance::get_system_accent,
             commands::appearance::get_chrome_opaque,
             commands::appearance::show_snap_layouts,
+            // boutons de miniature (barre des tâches)
+            commands::taskbar::set_taskbar_controls,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,
@@ -222,6 +224,9 @@ fn main() {
             // encoding
             commands::encoding::check_ffmpeg,
             commands::encoder_test::test_encoder,
+            commands::sample_encode::sample_encode,
+            commands::sample_encode::cancel_sample_encode,
+            commands::sample_encode::open_sample_encode,
             commands::ffmpeg_setup::detect_ffmpeg,
             commands::ffmpeg_setup::apply_ffmpeg_path,
             commands::ffmpeg_setup::check_ffmpeg_update,
@@ -336,6 +341,12 @@ fn main() {
             // Le User-Agent OpenSubtitles doit porter la vraie version (tauri.conf.json).
             services::subtitles::opensubtitles::set_app_version(&app.package_info().version.to_string());
 
+            // Boutons Pause / Passer / Annuler sous l'aperçu de l'app dans la barre des tâches (masqués hors encodage).
+            services::taskbar::install(app.handle());
+
+            // Extraits « Tester 30 s » restés d'une session interrompue.
+            commands::sample_encode::cleanup();
+
             // Filet de sécurité : la fenêtre est créée cachée et affichée par le
             // frontend. Si celui-ci ne charge jamais, on la montre quand même.
             let fallback = app.handle().clone();
@@ -391,6 +402,8 @@ fn main() {
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // Extraits « Tester 30 s » : test arrêté, fichiers temporaires supprimés.
+                commands::sample_encode::cleanup();
                 let is_encoding = crate::state::ENCODING.load(std::sync::atomic::Ordering::Acquire);
 
                 if !is_encoding {

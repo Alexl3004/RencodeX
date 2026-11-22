@@ -14,7 +14,7 @@ describe("profileRecap", () => {
     // encodage : vidéo, vitesse, AQ, multipass, DV, audio, conteneur, titres
     {
       const r = Object.fromEntries(profileRecap(base).map((i) => [i.label, i.value]));
-      expect(r["Vidéo"]).toContain("CRF 23");
+      expect(r["Vidéo"]).toContain("CQ 23");
       expect(r["Vitesse"]).toContain("P5");
       expect(r["AQ"]).toBe("spatiale · force 8");
       expect(r["Multipass"]).toBe("¼ résolution");
@@ -35,7 +35,7 @@ describe("profileRecapLine", () => {
   it("profileRecapLine", () => {
     // encodage : une seule ligne compacte
     {
-      expect(profileRecapLine(base)).toBe("CRF 23 · P5 · AQ spatiale · ¼ résolution · DV · AAC 192k · MKV");
+      expect(profileRecapLine(base)).toBe("CQ 23 · P5 · AQ spatiale · ¼ résolution · DV · AAC 192k · MKV");
     }
     // copie vidéo
     {

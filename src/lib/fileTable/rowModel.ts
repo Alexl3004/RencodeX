@@ -9,7 +9,8 @@
 // Réutilise `rowSignals.ts` (mediaKindBadge, codecShortLabel, langChips) et `autoPreset.ts`
 // (sourceInfo) : aucune règle n'est dupliquée ici, seulement de l'assemblage.
 
-import type { AppFile } from "#lib/stores/types";
+import type { AppFile, CleanedName } from "#lib/stores/types";
+import { nameBreakdown } from "#lib/inspector/analysisModel";
 import { sourceInfo } from "#lib/stores/encoding/autoPreset";
 import type { ProfileKey } from "#lib/stores/encoding/contentProfiles";
 import { codecShortLabel, mediaKindBadge, type LangChips } from "./rowSignals";
@@ -53,7 +54,7 @@ const CONTAINER_LABEL: Record<string, string> = {
 export function containerLabel(file: Pick<AppFile, "container" | "filename">): string {
   const raw = (file.container ?? "").trim().toLowerCase();
   if (raw) {
-    const tokens = raw.split(",").map((t) => t.trim()).filter(Boolean);
+    const tokens = raw.split(/[,/]/).map((t) => t.trim()).filter(Boolean); // « matroska,webm » ou « Matroska / WebM »
     for (const t of tokens) if (CONTAINER_LABEL[t]) return CONTAINER_LABEL[t];
     if (tokens[0]) return tokens[0].toUpperCase();
   }
@@ -91,17 +92,22 @@ export type SublineInput = Pick<AppFile, "streams" | "duration_secs" | "containe
 
 export const SUBLINE_SEP = " · ";
 
+export interface SublineOptions {
+  /** Ne pas répéter SxxExx : le nom affiché sur la ligne 1 le contient déjà. */
+  omitEpisode?: boolean;
+}
+
 /**
  * Segments de la ligne 2, dans l'ordre : type · SxxExx · résolution · codec vidéo · durée · conteneur ·
  * codec audio. Les segments inconnus (« — », 0 s, chaîne vide) sont omis, jamais remplacés par un tiret.
  * Le type vient toujours de `detectProfileKey(file)` : l'appelant le passe (`kind`), ce module ne
- * redécide rien.
+ * redécide rien. `omitEpisode` : le nom affiché montre déjà l'épisode (en gras), la ligne 2 ne le répète pas.
  */
-export function sublineParts(file: SublineInput, kind: ProfileKey): string[] {
+export function sublineParts(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): string[] {
   const codec = codecShortLabel(file);
   return [
     mediaKindBadge(kind).label,
-    file.cleaned?.season_episode,
+    opts.omitEpisode ? "" : file.cleaned?.season_episode,
     file.cleaned?.resolution,
     codec !== "—" ? codec : "",
     file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
@@ -111,8 +117,8 @@ export function sublineParts(file: SublineInput, kind: ProfileKey): string[] {
 }
 
 /** Texte de la ligne 2 (« Série · S01E03 · 1080p · HEVC · 42m10 · MKV · E-AC3 »). */
-export function sublineText(file: SublineInput, kind: ProfileKey): string {
-  return sublineParts(file, kind).join(SUBLINE_SEP);
+export function sublineText(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): string {
+  return sublineParts(file, kind, opts).join(SUBLINE_SEP);
 }
 
 /**
@@ -120,8 +126,8 @@ export function sublineText(file: SublineInput, kind: ProfileKey): string {
  * séparateur de tête (chaîne vide s'il n'y a rien d'autre). Sert à coller le marqueur de détection
  * (✓ / ✎ / ?) au type sans réécrire le texte : `lead + (rest ? SUBLINE_SEP + rest : "")` === `sublineText`.
  */
-export function sublineSplit(file: SublineInput, kind: ProfileKey): { lead: string; rest: string } {
-  const [lead, ...rest] = sublineParts(file, kind);
+export function sublineSplit(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): { lead: string; rest: string } {
+  const [lead, ...rest] = sublineParts(file, kind, opts);
   return { lead, rest: rest.join(SUBLINE_SEP) };
 }
 
@@ -188,6 +194,17 @@ export function splitNameForEpisode(name: string, seasonEpisode?: string): NameS
   return out;
 }
 
+/**
+ * File groupée par œuvre : le titre de la série est déjà dans l'en-tête du groupe. On affiche donc le nom à partir du
+ * numéro d'épisode (« S01E03 VOSTFR 1080P… »), pour que la partie qui distingue les fichiers ne soit plus tronquée.
+ * Segments de `splitNameForEpisode` sans le préfixe ; inchangés s'il n'y a pas d'épisode ou rien avant lui (film, nom
+ * qui commence par l'épisode).
+ */
+export function episodeFirstSegments(segments: readonly NameSegment[]): NameSegment[] {
+  const i = segments.findIndex((s) => s.strong);
+  return i > 0 ? segments.slice(i) : [...segments];
+}
+
 // ── Colonne Résolution (mode « une ligne ») ──────────────────────────────────
 
 /** Résolution courte de la source pour la colonne de la liste : « 2160p », « 1080p », « 720p », « 480p » ; « — » si inconnue. */
@@ -203,4 +220,27 @@ export function monogram(title: string): string {
   if (words.length === 0) return "?";
   if (words.length === 1) return (words[0] ?? "").slice(0, 2).toUpperCase();
   return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+// ── Titre d'épisode (option « Titre dans les lignes › Épisode ») ─────────────
+
+/**
+ * Titre de l'épisode lu dans le nom SOURCE : le texte qui suit le numéro d'épisode (SxxExx), jusqu'au champ reconnu
+ * suivant (résolution, source, codec…) ou à un crochet / une parenthèse. « Show - S01E03 - The School's Goddess.mkv »
+ * → « The School's Goddess ». Points et soulignés deviennent des espaces (« Show.S01E03.The.Title.1080p »).
+ * Vide si le nom n'a pas d'épisode reconnu ou rien après lui. Affichage seulement : le nom de sortie n'en dépend pas.
+ */
+export function episodeTitleOf(filename: string, cleaned: CleanedName | undefined | null): string {
+  if (!filename || !cleaned?.season_episode) return "";
+  const { segments } = nameBreakdown(filename, cleaned);
+  const at = segments.findIndex((s) => s.kind === "field" && s.field === "season_episode");
+  if (at < 0) return "";
+  let out = "";
+  for (const s of segments.slice(at + 1)) {
+    if (s.kind === "field") break;
+    if (s.kind === "sep" && /[[\](){}]/.test(s.text)) break;
+    out += s.text;
+  }
+  const title = out.replace(/[._]+/g, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:,+]+|[\s\-–—:,+]+$/g, "");
+  return /[\p{L}]/u.test(title) ? title : "";
 }

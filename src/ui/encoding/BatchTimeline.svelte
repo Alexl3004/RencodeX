@@ -10,7 +10,7 @@
   Lecture seule : Pause / Annuler restent dans la barre du bas.
 -->
 <script lang="ts">
-  import { ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { ChevronRight } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -108,7 +108,7 @@
       <Button variant="ghost" size="sm" class="bt-toggle" aria-expanded={!batchRun.collapsed}
         title={batchRun.collapsed ? "Afficher la frise du lot" : "Replier la frise du lot"}
         onclick={() => batchRun.setCollapsed(!batchRun.collapsed)}>
-        {#if batchRun.collapsed}<ChevronRight class="ico-sm" aria-hidden="true" />{:else}<ChevronDown class="ico-sm" aria-hidden="true" />{/if}
+        <ChevronRight class="ico-sm chev-toggle {batchRun.collapsed ? '' : 'chev-toggle--open'}" aria-hidden="true" />
         <span class="bt-title">{batchRun.endedAt ? "Lot terminé" : encoder.paused ? "Lot en pause" : "Lot en cours"}</span>
       </Button>
       <span class="bt-count">{done}/{t.blocks.length}</span>

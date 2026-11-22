@@ -169,10 +169,10 @@ describe("cumulative", () => {
   });
 });
 
-describe("nuage CRF ↔ VMAF", () => {
+describe("nuage CQ ↔ VMAF", () => {
   const rows = [18, 20, 22, 24, 26].map((crf, i) => row({ crf, quality_score: 99 - i * 2 }));
-  it("nuage CRF ↔ VMAF", () => {
-    // ne garde que les fichiers encodés, avec CRF et VMAF
+  it("nuage CQ ↔ VMAF", () => {
+    // ne garde que les fichiers encodés, avec CQ et VMAF
     {
       const bad = [row({ crf: 0 }), row({ quality_metric: "ssim", quality_score: 0.9 }), row({ video_mode: "copy" }), row({ quality_score: null })];
       expect(scatterPoints([...rows, ...bad])).toHaveLength(5);
@@ -183,12 +183,12 @@ describe("nuage CRF ↔ VMAF", () => {
       expect(fit.slope).toBeCloseTo(-1);
       expect(predictScore(fit, 22)).toBeCloseTo(95);
     }
-    // refuse d'ajuster sous 3 points ou sans variation de CRF
+    // refuse d'ajuster sous 3 points ou sans variation de CQ
     {
       expect(fitLine(scatterPoints(rows.slice(0, 2)))).toBeNull();
       expect(fitLine(scatterPoints([row(), row(), row()]))).toBeNull();
     }
-    // donne le gain moyen à un CRF, ou null
+    // donne le gain moyen à un CQ, ou null
     {
       expect(meanGainAtCrf([row({ ratio_pct: 40 }), row({ ratio_pct: 60 })], 22)).toBe(50);
       expect(meanGainAtCrf(rows, 30)).toBeNull();
@@ -239,7 +239,7 @@ describe("qualityBand", () => {
 
 describe("settingsGroups", () => {
   it("settingsGroups", () => {
-    // regroupe par codec · CRF · preset, les plus fréquents d'abord
+    // regroupe par codec · CQ · preset, les plus fréquents d'abord
     {
       const rows = [row(), row(), row({ crf: 24, ratio_pct: 60 }), row({ crf: 0, preset: "" }), row({ video_mode: "copy" })];
       const g = settingsGroups(rows);

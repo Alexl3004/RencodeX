@@ -1,13 +1,16 @@
 <!--
   SettingsHomeWindow.svelte — Paramètres › Vue d'ensemble (direction C) : page d'accueil des Paramètres.
-    Haut : « État des outils et services » — une ligne par service (état, détail, action rapide existante).
+    Haut : champ « Rechercher dans tous les réglages » (ouvre la palette, qui indexe chaque réglage), puis
+           « État des outils et services » — une ligne par service (état, détail, action rapide existante).
+    Puis : « Modifiés par rapport aux valeurs par défaut » (modifiedSettings) — valeur, défaut, emplacement (ouvre la
+           section sur la ligne, surlignée) et « Rétablir » (mêmes setters que la section).
     Bas  : les 4 familles (spacesModel) en deux colonnes ; chaque section résume ses valeurs actuelles, un clic l'ouvre.
-  Tient sur un écran, sans défilement. Lecture seule sur les stores ; à l'ouverture, ne relance que les lectures que
+  Défile si la fenêtre est trop basse. Lecture seule sur les stores ; à l'ouverture, ne relance que les lectures que
   les pages concernées lancent déjà à leur montage (binaire FFmpeg, cache TMDB, quota OpenSubtitles, sauvegardes).
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ChevronRight } from "@lucide/svelte";
+  import { ChevronRight, RotateCcw, Search } from "@lucide/svelte";
   import { Button } from "#components/base";
   import WindowBody from "./WindowBody.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -25,6 +28,9 @@
   import { theme } from "#lib/stores/appearance/theme.svelte";
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { modifiedSettings, SETTING_DEFAULTS as D, type ModifiedRow, type TrackedSettingId } from "#lib/stores/app/modifiedSettings";
+  import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
 
   type Tone = "ok" | "warn" | "error" | "off" | "busy";
   type Action = { label: string; run: () => void | Promise<void>; disabled?: boolean };
@@ -56,6 +62,45 @@
   });
 
   const open = (id: WindowId) => void windows.open({ id });
+
+  // ── Recherche : la palette indexe chaque réglage (settingsIndex) ─────────
+  const paletteKey = $derived(shortcutLabel("command-palette"));
+  function openSearch() {
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }));
+  }
+
+  // ── Réglages modifiés ────────────────────────────────────────────────────
+  const modified = $derived(
+    modifiedSettings({
+      themeMode: theme.mode,
+      uiScale: appearance.uiScale,
+      onOutputExists: encoder.onOutputExists,
+      librarySortEnabled: encoder.librarySort.enabled,
+      verifyEnabled: encoder.verifyEnabled,
+      sourceAction: encoder.sourceAction,
+      startRecapAuto: encoder.startRecapAuto,
+      batchSummaryAuto: encoder.batchSummaryAuto,
+      autoOpenInfos: inspector.autoOpenInfos,
+      nativeNotifyBatch: encoder.nativeNotifyBatch,
+      nativeNotifyFile: encoder.nativeNotifyFile,
+    }),
+  );
+
+  /** Remet un réglage à sa valeur par défaut, par le setter qu'utilise sa section. */
+  const RESET: Record<TrackedSettingId, () => void> = {
+    themeMode: () => theme.setMode(D.themeMode),
+    uiScale: () => appearance.setUiScale(D.uiScale),
+    onOutputExists: () => encoder.setOnOutputExists(D.onOutputExists as Parameters<typeof encoder.setOnOutputExists>[0]),
+    librarySortEnabled: () => encoder.setLibrarySort({ ...encoder.librarySort, enabled: D.librarySortEnabled }),
+    verifyEnabled: () => encoder.setVerifyEnabled(D.verifyEnabled),
+    sourceAction: () => encoder.setSourceAction(D.sourceAction as Parameters<typeof encoder.setSourceAction>[0]),
+    startRecapAuto: () => encoder.setStartRecapAuto(D.startRecapAuto),
+    batchSummaryAuto: () => encoder.setBatchSummaryAuto(D.batchSummaryAuto),
+    autoOpenInfos: () => inspector.setAutoOpenInfos(D.autoOpenInfos),
+    nativeNotifyBatch: () => encoder.setNativeNotifyBatch(D.nativeNotifyBatch),
+    nativeNotifyFile: () => encoder.setNativeNotifyFile(D.nativeNotifyFile),
+  };
+  const openAt = (r: ModifiedRow) => void windows.open({ id: r.windowId, ...(r.anchor ? { anchor: r.anchor } : {}) });
 
   const FREQ: Record<number, string> = { 6: "toutes les 6 h", 12: "toutes les 12 h", 24: "quotidienne", 72: "tous les 3 jours", 168: "hebdomadaire" };
   const freqLabel = (h: number) => FREQ[h] ?? `toutes les ${h} h`;
@@ -137,7 +182,6 @@
 
   // ── Résumés des sections ──────────────────────────────────────────────────
   const MOTION: Record<string, string> = { full: "animations complètes", reduced: "animations réduites", none: "sans animation" };
-  const EXISTS: Record<string, string> = { skip: "ignorer", number: "numéroter", overwrite: "écraser" };
   const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
   const activeThemeName = $derived(
@@ -149,21 +193,16 @@
   const summaries = $derived.by((): Partial<Record<WindowId, string>> => {
     const custom = Object.keys(shortcutsStore.exportOverrides()).length;
     const notifs = [
-      encoder.startRecapAuto && "récapitulatif",
-      encoder.batchSummaryAuto && "synthèse de fin de lot",
-      (encoder.nativeNotifyBatch || encoder.nativeNotifyFile) && "notifications Windows",
+      encoder.nativeNotifyBatch && "fin de lot",
+      encoder.nativeNotifyFile && "chaque fichier",
     ].filter(Boolean) as string[];
     const codec = [appearance.codecAlert.hevc && "HEVC", appearance.codecAlert.av1 && "AV1"].filter(Boolean).join(" et ");
-    const lib = encoder.librarySort;
-    const presets = cfg.form.output_dir_presets?.length ?? 0;
     const langs = os.languages.map(languageLabel).join(", ");
     return {
       "settings-appearance": `${activeThemeName} · interface ${appearance.uiScale} % · ${MOTION[appearance.motion.level] ?? ""}`,
       "settings-shortcuts": `${plural(shortcutsStore.shortcuts.length, "raccourci", "raccourcis")}${custom ? ` · ${plural(custom, "personnalisé", "personnalisés")}` : ""}`,
-      "settings-notifications": [notifs.length ? notifs.join(", ") : "aucune notification automatique", codec ? `alertes ${codec}` : ""].filter(Boolean).join(" · "),
+      "settings-notifications": [notifs.length ? `Windows : ${notifs.join(", ")}` : "aucune notification Windows", codec ? `alertes ${codec}` : ""].filter(Boolean).join(" · "),
       "settings-ffmpeg": cfg.form.ffmpeg_path || "Détection automatique du binaire",
-      "settings-paths": `${plural(presets, "dossier enregistré", "dossiers enregistrés")} · sortie existante : ${EXISTS[encoder.onOutputExists] ?? "—"}`,
-      "settings-library": lib.enabled ? `Tri automatique · ${plural(5 + (lib.custom_types?.length ?? 0), "type", "types")} de contenu` : "Tri automatique désactivé",
       "settings-detection": det.active ? "Détection du type de contenu active" : det.enabled ? "Activée, clé API manquante" : "Détection désactivée",
       "settings-opensubtitles": os.enabled ? (langs ? `Langues : ${langs}` : "Aucune langue préférée") : "Recherche désactivée",
       "settings-discord": bot.enabled ? `Bot ${bot.status === "connected" ? "connecté" : "hors ligne"}` : "Bot désactivé",
@@ -187,6 +226,12 @@
 
 <WindowBody fit>
   <div class="home">
+    <Button variant="ghost" class="home-search" onclick={openSearch} aria-label="Rechercher dans tous les réglages">
+      <Search class="ico" aria-hidden="true" />
+      <span class="hs-ph">Rechercher dans tous les réglages</span>
+      {#if paletteKey}<kbd class="hs-kbd">{paletteKey}</kbd>{/if}
+    </Button>
+
     <section class="block" aria-labelledby="home-status">
       <h2 class="cap" id="home-status">État des outils et services</h2>
       <div class="status">
@@ -206,6 +251,28 @@
         {/each}
       </div>
     </section>
+
+    {#if modified.length}
+      <section class="block" aria-labelledby="home-modified">
+        <h2 class="cap" id="home-modified">Modifiés par rapport aux valeurs par défaut <span class="cap-n">{modified.length}</span></h2>
+        <div class="status">
+          {#each modified as r (r.id)}
+            <div class="st-row">
+              <Button variant="ghost" class="st-open mod-open" onclick={() => openAt(r)} title="Ouvrir {r.where}">
+                <span class="st-name">{r.label}</span>
+                <span class="mod-val">{r.value} <span class="mod-def">· par défaut : {r.defaultValue}</span></span>
+                <span class="mod-where">{r.where}</span>
+              </Button>
+              <div class="st-action">
+                <Button variant="ghost" size="sm" onclick={() => RESET[r.id]()} title="Remettre « {r.label} » sur {r.defaultValue}">
+                  <RotateCcw class="ico" aria-hidden="true" /><span>Rétablir</span>
+                </Button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
 
     <section class="families" aria-label="Sections des paramètres">
       {#each families as f (f.label)}
@@ -229,12 +296,33 @@
 <style>
   /* Page posée sur layer-0, largeur bornée et centrée ; séparation par filets et typographie, sans cartes. */
   .home {
-    height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden;
+    height: 100%; min-height: 0; box-sizing: border-box; overflow: auto;
     width: 100%; max-width: var(--settings-home-w); margin: 0 auto;
     padding: var(--sp-7) var(--sp-7) var(--sp-6);
     display: flex; flex-direction: column; gap: var(--sp-7);
   }
   .cap { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .cap-n { font-weight: 400; color: var(--color-subtext2); margin-left: var(--sp-2); }
+
+  /* Recherche : un champ qui ouvre la palette (même grammaire que le champ de la barre de titre). */
+  .home :global(.btn.home-search) {
+    flex: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
+    width: 100%; height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-4);
+    border: 1px solid var(--color-control-stroke); border-radius: var(--r-ctl); background: var(--color-field);
+    color: var(--color-subtext); font-weight: 400;
+  }
+  .hs-ph { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hs-kbd {
+    flex: none; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-subtext2);
+    padding: 0 var(--sp-2); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
+  }
+
+  /* Réglages modifiés : mêmes colonnes que l'état des services (nom · valeur · emplacement · action). */
+  .status :global(.btn.st-open.mod-open) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.9fr); }
+  .status :global(.btn.mod-open .st-name) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mod-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+  .mod-def { color: var(--color-subtext); }
+  .mod-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-accent); }
 
   /* ── État : colonnes alignées (service · état · détail · action) ── */
   .status { border-top: 1px solid var(--color-border); }
@@ -282,6 +370,6 @@
     .home { overflow: visible; height: auto; }
     .families { grid-template-columns: minmax(0, 1fr); }
     .status :global(.btn.st-open) { grid-template-columns: var(--settings-home-name-w) minmax(0, 1fr); }
-    .st-detail { display: none; }
+    .st-detail, .mod-where { display: none; }
   }
 </style>

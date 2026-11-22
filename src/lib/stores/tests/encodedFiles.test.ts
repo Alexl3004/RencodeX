@@ -37,8 +37,8 @@ describe("settingsLabel / settingsKey", () => {
   it("settingsLabel / settingsKey", () => {
     // décrit encodage, copie et anciennes lignes
     {
-      expect(settingsLabel(row())).toBe("HEVC · CRF 28 · SLOW");
-      expect(settingsLabel(row({ video_codec: "h264" }))).toBe("H.264 · CRF 28 · SLOW");
+      expect(settingsLabel(row())).toBe("HEVC · CQ 28 · SLOW");
+      expect(settingsLabel(row({ video_codec: "h264" }))).toBe("H.264 · CQ 28 · SLOW");
       expect(settingsLabel(row({ video_mode: "copy" }))).toBe("Copie");
       expect(settingsLabel(row({ video_mode: "", crf: 0, preset: "" }))).toBe("Non enregistré");
       expect(isLegacy(row({ video_mode: "" }))).toBe(true);
@@ -48,14 +48,14 @@ describe("settingsLabel / settingsKey", () => {
       expect(settingsKey(row({ video_mode: "copy", crf: 20 }))).toBe(settingsKey(row({ video_mode: "copy", crf: 30 })));
       expect(settingsKey(row({ video_mode: "copy", video_codec: "h264" }))).toBe(settingsKey(row({ video_mode: "copy" })));
     }
-    // sépare H.264 et HEVC au même CRF / preset ; une ligne sans codec vaut HEVC
+    // sépare H.264 et HEVC au même CQ / preset ; une ligne sans codec vaut HEVC
     {
       expect(settingsKey(row({ video_codec: "h264" }))).not.toBe(settingsKey(row({ video_codec: "hevc" })));
       expect(settingsKey(row())).toBe(settingsKey(row({ video_codec: "hevc" })));
       expect(settingsKey(row({ video_codec: "" }))).toBe(settingsKey(row({ video_codec: "hevc" })));
       const groups = groupBySettings([row({ video_codec: "h264" }), row({ video_codec: "hevc" }), row()]);
       expect(groups).toHaveLength(2);
-      expect(groups.map((g) => g.label).sort()).toEqual(["H.264 · CRF 28 · SLOW", "HEVC · CRF 28 · SLOW"]);
+      expect(groups.map((g) => g.label).sort()).toEqual(["H.264 · CQ 28 · SLOW", "HEVC · CQ 28 · SLOW"]);
     }
   });
 });
@@ -72,7 +72,7 @@ describe("groupBySettings", () => {
   it("groupBySettings", () => {
     // regroupe les réglages identiques et trie par nombre de fichiers
     {
-      expect(g[0].label).toBe("HEVC · CRF 28 · SLOW");
+      expect(g[0].label).toBe("HEVC · CQ 28 · SLOW");
       expect(g[0].count).toBe(2);
       expect(g.map((x) => x.count)).toEqual([2, 1, 1]);
     }
@@ -100,7 +100,7 @@ describe("summarize", () => {
     {
       expect(summarize([row()]).bestGroup).toBeNull();
       const s = summarize([row({ ratio_pct: 50 }), row({ ratio_pct: 70 }), row({ crf: 18, ratio_pct: 99 })]);
-      expect(s.bestGroup?.label).toBe("HEVC · CRF 28 · SLOW");
+      expect(s.bestGroup?.label).toBe("HEVC · CQ 28 · SLOW");
     }
     // compte les anciennes lignes
     {
@@ -138,11 +138,11 @@ describe("sous-titre configurable", () => {
   it("sous-titre configurable", () => {
     // défaut = ancien sous-titre (réglage · date · temps · vitesse)
     {
-      expect(buildSubline(sub, DEFAULT_SUBLINE_FIELDS, fmt)).toBe("HEVC · CRF 28 · SLOW · 17/10 18:43 · 3000s · 2×");
+      expect(buildSubline(sub, DEFAULT_SUBLINE_FIELDS, fmt)).toBe("HEVC · CQ 28 · SLOW · 17/10 18:43 · 3000s · 2×");
     }
     // respecte l'ordre canonique, pas l'ordre de sélection
     {
-      expect(buildSubline(sub, ["quality", "size", "settings"], fmt)).toBe("HEVC · CRF 28 · SLOW · 4000MB → 1500MB · VMAF 96.4");
+      expect(buildSubline(sub, ["quality", "size", "settings"], fmt)).toBe("HEVC · CQ 28 · SLOW · 4000MB → 1500MB · VMAF 96.4");
     }
     // omet les informations indisponibles
     {

@@ -110,7 +110,7 @@
         disabled={loading || !!error}
         title="Copier la commande sur une seule ligne"
       >
-        {#if copied}<Check class="ico" /> Copié{:else}<Copy class="ico" /> Copier{/if}
+        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
       </Button>
     </div>
   {/snippet}

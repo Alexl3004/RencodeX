@@ -87,7 +87,7 @@ export const LIST_ANIMS = ["none", "fade", "slide"] as const;
 export const LIST_DURATIONS = ["short", "normal", "long"] as const;
 
 /** Multiplicateur appliqué aux durées (même échelle que l'ancien réglage des notifications, avant la vitesse globale). */
-export const MOTION_SPEED_FACTOR: Record<MotionSpeed, number> = { fast: 0.6, normal: 1, slow: 1.6 };
+export const MOTION_SPEED_FACTOR: Record<MotionSpeed, number> = { fast: 0.8, normal: 1, slow: 1.6 }  // Rapide : 0,8 (à 0,6 les fondus de 120 ms devenaient imperceptibles);
 /** Durée du surlignage de recherche, en millisecondes. */
 export const HIT_DURATION_MS: Record<HitDuration, number> = { short: 1200, normal: 1800, long: 3200 };
 /** Durée de base des animations de listes, en millisecondes. */

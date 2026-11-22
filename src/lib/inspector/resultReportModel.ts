@@ -96,7 +96,7 @@ export interface ResultReportView {
 
 /** Ce que le composant sait et que le modèle ne peut pas deviner. */
 export interface ReportContext {
-  /** Préréglage effectif, CRF forcé compris (« HEVC Qualité · CRF 22 »). */
+  /** Préréglage effectif, CQ forcé compris (« HEVC Qualité · CQ 22 »). */
   presetText: string;
   /** Codec vidéo de SORTIE (« H.265 ») ; null quand la vidéo est copiée. */
   outputCodec: string | null;

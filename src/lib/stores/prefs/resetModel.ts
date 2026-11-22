@@ -33,7 +33,7 @@ export const RESET_SECTIONS: readonly ResetSectionDef[] = [
   { id: "workspace",       label: "Extraction & espace de travail",
     desc: "Options d'extraction, tri de la liste, barre latérale.", defaultChecked: false },
   { id: "naming_encoding", label: "Réglages d'encodage, nommage & langues",
-    desc: "CRF, preset, audio, sous-titres, format de nommage, ordre des langues, gabarits, règles automatiques.", defaultChecked: false },
+    desc: "CQ, preset, audio, sous-titres, format de nommage, ordre des langues, gabarits, règles automatiques.", defaultChecked: false },
   { id: "encode_presets",  label: "Préréglages d'encodage",
     desc: "Supprime ceux que vous avez créés, restaure les intégrés (masqués ou modifiés) et le préréglage par défaut.", defaultChecked: false },
   { id: "audio_presets",   label: "Préréglages audio",

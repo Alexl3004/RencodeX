@@ -9,7 +9,8 @@
 //   - « Suivant » valide l'étape courante (pas de bouton « Valider ») : grisé si elle est invalide (seul le nom l'est) ;
 //   - « Précédent » est possible à tout moment, grisé en étape 1 ;
 //   - une étape est « visitée » dès qu'on y arrive ; la barre de progression ne permet de revenir QUE sur une étape visitée ;
-//   - « Créer le préréglage » exige que les 6 étapes aient été visitées ET que le nom soit valide ;
+//   - « Créer le préréglage » n'exige qu'un nom valide : les trois questions d'intention (presetIntent.ts) donnent déjà
+//     des réglages complets, parcourir les sections est facultatif ;
 //   - fermer la fenêtre abandonne la création : confirmation « Abandonner la création ? » dès qu'il y a quelque chose à perdre.
 // La modification d'un préréglage existant n'utilise PAS l'assistant (éditeur classique).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -102,17 +103,13 @@ export function visitSteps(s: WizardState, indices: readonly number[]): WizardSt
 export const unvisitedSteps = (s: WizardState): number[] =>
   WIZARD_STEPS.flatMap((_, i) => (s.visited[i] ? [] : [i]));
 
-/** « Créer le préréglage » : toutes les étapes visitées + nom valide. */
-export function canCreate(s: WizardState, ctx: WizardContext): boolean {
-  return unvisitedSteps(s).length === 0 && stepValid(0, ctx);
+/** « Créer le préréglage » : un nom valide suffit (l'intention a déjà rempli les réglages). */
+export function canCreate(_s: WizardState, ctx: WizardContext): boolean {
+  return stepValid(0, ctx);
 }
 
 /** Pourquoi « Créer » est grisé (infobulle) ; `null` si possible. */
-export function createBlockedReason(s: WizardState, ctx: WizardContext): string | null {
-  const missing = unvisitedSteps(s);
-  if (missing.length > 0) {
-    return `Étape${missing.length > 1 ? "s" : ""} à visiter : ${missing.map((i) => WIZARD_STEPS[i].label).join(", ")}.`;
-  }
+export function createBlockedReason(_s: WizardState, ctx: WizardContext): string | null {
   if (!stepValid(0, ctx)) return ctx.nameTaken ? "Un préréglage porte déjà ce nom." : "Donnez un nom au préréglage.";
   return null;
 }

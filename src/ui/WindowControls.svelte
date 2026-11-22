@@ -43,8 +43,8 @@
 </script>
 
 <div class="wc" role="group" aria-label="Fenêtre">
-  <button type="button" class="wc-btn" onclick={minimize} aria-label="Réduire" tabindex="-1">&#xE921;</button>
-  <button
+  <!-- style-allow : bouton de légende natif Windows (glyphe Segoe Fluent, Snap) --><button type="button" class="wc-btn" onclick={minimize} aria-label="Réduire" tabindex="-1">&#xE921;</button>
+  <!-- style-allow : bouton de légende natif Windows (Agrandir, menu Snap au survol) --><button
     type="button"
     class="wc-btn"
     onclick={toggleMax}
@@ -56,7 +56,7 @@
   >
     {maximized ? "\uE923" : "\uE922"}
   </button>
-  <button type="button" class="wc-btn wc-close" onclick={close} aria-label="Fermer" tabindex="-1">&#xE8BB;</button>
+  <!-- style-allow : bouton de légende natif Windows (glyphe Segoe Fluent) --><button type="button" class="wc-btn wc-close" onclick={close} aria-label="Fermer" tabindex="-1">&#xE8BB;</button>
 </div>
 
 <style>

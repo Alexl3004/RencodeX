@@ -13,6 +13,7 @@
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import { fadeIn } from "#lib/actions/fadeIn";
   import { EyeOff, ImageOff, SkipForward } from "@lucide/svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { posters } from "#lib/stores/app/posters.svelte";
@@ -156,7 +157,7 @@
         {#if showFrame}
           <div class="rd-frame">
             {#if spoilerGuard.renderHidden && coverUrl}
-              <img class="rd-cover" src={coverUrl} alt="Affiche de l'œuvre" draggable="false" onerror={() => (coverFailed = coverUrl)} />
+              <img use:fadeIn class="rd-cover" src={coverUrl} alt="Affiche de l'œuvre" draggable="false" onerror={() => (coverFailed = coverUrl)} />
             {:else if frame}
               <img class:rd-veiled={spoilerGuard.blur} src={frame} alt="Image de la source à {mmss(frameSec)}{spoilerGuard.blur ? ' (floutée)' : ''}" draggable="false" />
               <span class="rd-chip">{mmss(frameSec)} / {mmss(cur.duration_secs)}</span>

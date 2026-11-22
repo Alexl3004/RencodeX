@@ -10,7 +10,7 @@
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { revealPath } from "#lib/revealPath";
-  import { Check, ChevronRight, ChevronDown, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
+  import { Check, ChevronRight, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { trackId, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
   import { fileName } from "#lib/stores/extraction/extractionModel";
@@ -109,7 +109,7 @@
     <div role="treeitem" aria-expanded={open} aria-selected="false" class="file">
       <div class="file-head" role="presentation" oncontextmenu={(e) => openCtx(e, f.path)}>
         <Button variant="ghost" size="sm" class="chev" tabindex={-1} aria-hidden="true" onclick={() => toggleCollapse(f.path)}>
-          {#if open}<ChevronDown class="ico-sm" />{:else}<ChevronRight class="ico-sm" />{/if}
+          <ChevronRight class="ico-sm chev-toggle {open ? 'chev-toggle--open' : ''}" />
         </Button>
         <Button variant="ghost" size="sm" class="file-name" data-nav title={f.path}
           onkeydown={(e) => onKey(e, "file", f)} onclick={() => toggleCollapse(f.path)}>

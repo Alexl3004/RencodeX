@@ -33,9 +33,9 @@ describe("summarySections", () => {
   });
 
   it("Réglages : valeurs modifiables d'abord, origine atténuée, vérification si terminé", () => {
-    expect(settings().rows.map((r) => r.label)).toEqual(["Type", "Origine", "Préréglage", "Nom", "Dossier"]);
+    expect(settings().rows.map((r) => r.label)).toEqual(["Type", "Origine", "Préréglage", "Nom de sortie", "Dossier"]);
     expect(settings().rows[1]).toMatchObject({ value: "Corrigé à la main", muted: true });
-    expect(settings({ detection: null }).rows.map((r) => r.label)).toEqual(["Type", "Préréglage", "Nom", "Dossier"]);
+    expect(settings({ detection: null }).rows.map((r) => r.label)).toEqual(["Type", "Préréglage", "Nom de sortie", "Dossier"]);
     expect(settings({ verify: "OK" }).rows.at(-1)).toMatchObject({ label: "Vérification", value: "OK" });
   });
 
@@ -51,7 +51,7 @@ describe("summarySections", () => {
   });
 
   it("remplace une valeur absente par « — » atténué", () => {
-    expect(settings({ outputName: null }).rows.find((r) => r.label === "Nom")).toEqual({ label: "Nom", value: "—", muted: true });
+    expect(settings({ outputName: null }).rows.find((r) => r.label === "Nom de sortie")).toEqual({ label: "Nom de sortie", value: "—", muted: true });
   });
 
   it("marque les valeurs modifiables sur place", () => {
@@ -60,11 +60,11 @@ describe("summarySections", () => {
     expect(edits({})).toEqual(["kind", "preset"]);
   });
 
-  it("pistes : une ligne par piste conservée, exclues en atténué", () => {
+  it("pistes : une ligne par type conservé, exclues en atténué", () => {
     const t = summarySections(input()).find((s) => s.id === "tracks");
     expect(t?.aside).toBe("2 audio · 1 ST");
     expect(t?.tracks?.map((x) => [x.kind, x.lang, x.flags])).toEqual([
-      ["Audio", "fre", "Défaut"], ["", "eng", "VO, +120 ms"], ["ST", "fre (CA)", "Forcé"],
+      ["Audio", "fre, eng", "Défaut, VO, +120 ms"], ["ST", "fre (CA)", "Forcé"],
     ]);
     expect(t?.rows).toEqual([{ label: "Exclues", value: "1 audio (ita) · 1 ST (eng)", muted: true }]);
   });
@@ -79,6 +79,17 @@ describe("aides du résumé", () => {
   it("trackFlags, summaryTracks, excludedSummary, keptAside", () => {
     expect(trackFlags(view({ isSdh: true, delayMs: -40 }))).toBe("SDH, −40 ms");
     expect(summaryTracks([view({ lang: "" })])[0].lang).toBe("und");
+    // une ligne par type : langues et codecs distincts, nombre de pistes, drapeaux réunis, détail en infobulle
+    const subs = [
+      view({ index: 4, kind: "subtitle", isForced: true, output: { text: "ASS", changed: false, title: "" } }),
+      view({ index: 5, kind: "subtitle", isDefault: true, output: { text: "ASS", changed: false, title: "" } }),
+      view({ index: 6, kind: "subtitle", isSdh: true, isDefault: true, output: { text: "ASS", changed: false, title: "" } }),
+    ];
+    expect(summaryTracks(subs)).toEqual([{
+      index: 4, kind: "ST", lang: "fre", tech: "ASS ×3", flags: "Forcé, Défaut, SDH",
+      techTitle: ["fre · ASS · Forcé", "fre · ASS · Défaut", "fre · ASS · Défaut, SDH"].join("\n"),
+    }]);
+    expect(summaryTracks(views).map((t) => [t.kind, t.lang, t.tech])).toEqual([["Audio", "fre, eng", "AAC · 5.1 ×2"], ["ST", "fre (CA)", "SUBRIP"]]);
     expect(excludedSummary(views.filter((v) => v.included))).toBe("");
     expect(keptAside([view({})])).toBe("1 audio");
   });
@@ -127,7 +138,7 @@ describe("fileFacts", () => {
       expect(Object.keys(facts)).toEqual(["Fichier", "Vidéo", "Contenu", "Source"]);
       expect(facts["Fichier"]).toMatch(/^47m.* · .*Go · .*b\/s · /);
       expect(facts["Vidéo"]).toMatch(/3840×2160 · 23,976 fps · HDR10$/);
-      expect(facts["Contenu"]).toMatch(/^1 audio .*5\.1 · 1 sous-titre \+ 1 externe · 2 chapitres$/);
+      expect(facts["Contenu"]).toMatch(/^1 audio .*5\.1 · 1 ST \+ 1 externe · 2 chap\.$/);
       expect(facts["Source"]).toBe("WEB-DL · NF");
     }
     // omet les infos absentes

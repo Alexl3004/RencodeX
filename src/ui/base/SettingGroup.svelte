@@ -51,8 +51,28 @@
   .sg-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); }
   .sg-head + .sg-body { margin-top: calc(var(--sp-3) * -1); }  /* les lignes commencent juste sous le filet */
   .sg-body--padded { padding-top: var(--sp-4); }
-  /* Lignes de réglages empilées : filet fin entre deux lignes. */
-  .sg-body > :global(.setting-row + .setting-row) { border-top: 1px solid var(--row-line); }
+  /* Lignes de réglages : grille de colonnes d'au moins 520 px (1 colonne en fenêtre étroite, 2 en plein écran, 3 sur un
+     très grand écran). La page reste remplie sur toute sa largeur, sans tasser le contenu d'un côté, et chaque contrôle
+     reste près de son libellé. `auto-fit` : un groupe d'une seule ligne garde toute la largeur (pas de colonne vide).
+     Écart large entre colonnes : un interrupteur ne se lit pas comme appartenant au libellé voisin.
+     Filets : chaque ligne porte un filet en haut ; ceux de la première rangée recouvrent exactement le filet du titre. */
+  .sg-body:not(.sg-body--padded) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+    column-gap: calc(var(--sp-7) * 2);
+  }
+  .sg-head + .sg-body:not(.sg-body--padded) { margin-top: calc(var(--sp-3) * -1 - 1px); }
+  /* `--row-line` est la couleur du filet de titre en semi-transparence : posé dessus, il ne change pas son rendu. */
+  .sg-body:not(.sg-body--padded) > :global(.setting-row) { border-top: 1px solid var(--row-line); }
+  /* Deux lignes voisines n'ont pas forcément la même hauteur : les titres s'alignent en haut (même ligne de lecture
+     d'une colonne à l'autre), le contrôle reste centré dans sa ligne. */
+  .sg-body:not(.sg-body--padded) > :global(.setting-row) { align-items: flex-start; }
+  .sg-body:not(.sg-body--padded) > :global(.setting-row > .sr-control) { align-self: center; }
+  /* Contenus larges sur toute la largeur : tout ce qui n'est pas une ligne simple (listes, éditeurs, aperçus), les lignes
+     empilées et celles qui ont un contenu sous elles. */
+  .sg-body:not(.sg-body--padded) > :global(:not(.setting-row)),
+  .sg-body:not(.sg-body--padded) > :global(.setting-row--stacked),
+  .sg-body:not(.sg-body--padded) > :global(.setting-row:has(> .sr-below)) { grid-column: 1 / -1; }
   .sg--danger .sg-title { color: var(--color-danger); }
   .sg--fill { flex: 1 1 0; min-height: 0; }
   .sg--fill > .sg-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }

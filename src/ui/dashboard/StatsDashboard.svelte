@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { resetChartIntro } from "#lib/actions/chartIntro";
   import { Button, Switch, Tabs } from "#components/base";
   import { ChevronRight } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -36,6 +37,8 @@
   import { formatSize, formatTime, formatVariation, frNum } from "#lib/utils";
   import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
 
+  // Ouverture de la page : les graphiques rejouent leur tracé d'entrée (une fois chacun, voir chartIntro).
+  resetChartIntro();
   const PREFIX = "stats-dash";
 
   onMount(() => { stats.init(); });
@@ -130,7 +133,7 @@
   const note = $derived.by(() => {
     if (!fit || refCrf === null) return undefined;
     const g = meanGainAtCrf(cur, refCrf);
-    return `CRF ${refCrf} → VMAF ${frNum(predictScore(fit, refCrf), 1)}${g !== null ? ` · gain ${frNum(g, 0)} %` : ""}`;
+    return `CQ ${refCrf} → VMAF ${frNum(predictScore(fit, refCrf), 1)}${g !== null ? ` · gain ${frNum(g, 0)} %` : ""}`;
   });
   const hist = $derived(gainHistogram(cur));
   const boxes = $derived(vmafBoxes(cur));
@@ -288,17 +291,17 @@
           <StatPanel fill title="Distribution des gains" sub={hist.mean !== null ? `moy. ${frNum(hist.mean, 1)} %` : undefined}>
             <div class="fill" bind:clientHeight={histH}><div><GainHistogram model={hist} height={Math.max(160, histH)} /></div></div>
           </StatPanel>
-          <StatPanel fill title="CRF ↔ qualité (VMAF)">
+          <StatPanel fill title="CQ ↔ qualité (VMAF)">
             <div class="q-empty">
               <b>Aucun fichier noté en VMAF</b>
-              <span>Activez le score de qualité pour comparer CRF et qualité perçue, et voir le VMAF par préréglage et par codec.</span>
+              <span>Activez le score de qualité pour comparer CQ et qualité perçue, et voir le VMAF par préréglage et par codec.</span>
               <Button variant="secondary" size="sm" onclick={() => windows.open({ id: "encoding-verify" })}>Ouvrir la vérification des encodages</Button>
             </div>
           </StatPanel>
         </div>
       {:else}
       <div class="row row--quality grow">
-        <StatPanel fill title="CRF ↔ qualité (VMAF)" sub="{points.length} fichier{points.length > 1 ? 's' : ''} noté{points.length > 1 ? 's' : ''}">
+        <StatPanel fill title="CQ ↔ qualité (VMAF)" sub="{points.length} fichier{points.length > 1 ? 's' : ''} noté{points.length > 1 ? 's' : ''}">
           <div class="fill" bind:clientHeight={scatterH}><div><QualityScatter {points} {fit} {note} height={Math.max(240, scatterH)} /></div></div>
         </StatPanel>
         <div class="col">
@@ -327,7 +330,7 @@
                 <tbody>
                   {#each groups as g (g.key)}
                     <tr>
-                      <td class="dt-text">{g.codec === "hevc" ? "H.265" : "H.264"} · CRF {g.crf} · {g.preset}</td>
+                      <td class="dt-text">{g.codec === "hevc" ? "H.265" : "H.264"} · CQ {g.crf} · {g.preset}</td>
                       <td class="dt-r">{g.files}</td>
                       <td><BarCell pct={(g.avgGain / 80) * 100} label="{frNum(g.avgGain, 1)} %" /></td>
                       <td>{#if g.avgSpeed !== null}<BarCell tone="accent2" pct={(g.avgSpeed / maxSpeed) * 100} label="×{frNum(g.avgSpeed, 1)}" />{:else}—{/if}</td>
@@ -342,7 +345,7 @@
               </table>
             </div>
           {:else}
-            <p class="none">Pas encore de fichier avec CRF et préréglage enregistrés sur cette période.</p>
+            <p class="none">Pas encore de fichier avec CQ et préréglage enregistrés sur cette période.</p>
           {/if}
         </StatPanel>
       </div>

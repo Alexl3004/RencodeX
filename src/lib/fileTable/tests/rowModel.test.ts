@@ -108,6 +108,10 @@ describe("sublineText / sublineParts", () => {
       const f = episode({ streams: [video("vc1")], duration_secs: 0 });
       expect(sublineText(f, "series")).toBe("Série · S01E03 · 1080p · VC1 · MKV");
     }
+    // nom affiché qui contient déjà l'épisode : la ligne 2 ne le répète pas
+    {
+      expect(sublineText(episode(), "series", { omitEpisode: true })).toBe("Série · 1080p · HEVC · 42m 10s · MKV · E-AC3");
+    }
     // libellés courts du type de média (mediaKindBadge)
     {
       expect(sublineParts(episode(), "animation_series")[0]).toBe("Série anim.");

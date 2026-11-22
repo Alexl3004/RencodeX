@@ -1,12 +1,13 @@
 // mediaPlayer.svelte.ts — état partagé du lecteur de l'inspecteur entre sa version mini et sa version agrandie.
 //
 // Chaque version a son propre moteur (`createVideoStore`) ; ce store ne garde que ce qui doit survivre au passage de
-// l'une à l'autre : pistes choisies (par fichier, pour la session), fichier lu (source ou sortie), et le relais
+// l'une à l'autre : pistes choisies (par fichier, pour la session), fichier lu (source, sortie ou extrait), et le relais
 // (position, lecture en cours) au moment d'agrandir ou de réduire. Aucune règle métier ici.
 
 import type { SubChoice } from "#lib/inspector/playerTracks";
 
-export type PlayerSource = "source" | "output";
+/** Fichier lu : la source, la sortie (fichier terminé) ou l'extrait de l'essai d'encodage. */
+export type PlayerSource = "source" | "output" | "sample";
 
 export interface PlayerChoice {
   audio: number;
@@ -19,6 +20,9 @@ export interface PlayerHandoff {
   ms: number;
   playing: boolean;
 }
+
+/** Clé des choix et du relais du lecteur de l'essai d'encodage : séparée de celle de l'aperçu (chemin source). */
+export const essaiPlayerKey = (path: string) => `${path}#essai`;
 
 const DEFAULT_CHOICE: PlayerChoice = { audio: 0, sub: "none", source: "source" };
 
@@ -42,6 +46,10 @@ class MediaPlayerStore {
   requestReduce() {
     this.reduceRequests++;
   }
+
+  /** Dernière position connue de l'aperçu, par fichier (ms) — non réactif : lue à la demande (essai d'encodage,
+   *  « Position de l'aperçu »). */
+  readonly positions = new Map<string, number>();
 
   hand(h: PlayerHandoff) {
     this.handoff = h;

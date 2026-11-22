@@ -29,6 +29,7 @@
   } from "#lib/stores/app/paletteModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { theme } from "#lib/stores/appearance/theme.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -87,6 +88,7 @@
 
   /** Valeurs actuelles des réglages basculables (réactives : la ligne affiche Oui / Non à jour). */
   const toggleValues = $derived<ToggleValues>({
+    lightMode: theme.lightActive,
     verifyEnabled: encoder.verifyEnabled,
     startRecap: encoder.startRecapAuto,
     batchSummary: encoder.batchSummaryAuto,
@@ -98,7 +100,8 @@
   /** Inverse un réglage (mêmes setters que les bascules du menu Paramètres). */
   function flip(t: ToggleItem) {
     const next = !t.on;
-    if (t.id === "verifyEnabled") encoder.setVerifyEnabled(next);
+    if (t.id === "lightMode") theme.setMode(next ? "light" : "dark");
+    else if (t.id === "verifyEnabled") encoder.setVerifyEnabled(next);
     else if (t.id === "startRecap") encoder.setStartRecapAuto(next);
     else if (t.id === "batchSummary") encoder.setBatchSummaryAuto(next);
     else if (t.id === "autoOpenInfos") inspector.setAutoOpenInfos(next);

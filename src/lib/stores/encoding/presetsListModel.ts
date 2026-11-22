@@ -123,7 +123,7 @@ export interface LibraryRow {
   modified: boolean;
   active: boolean;
   isDefault: boolean;
-  /** Ligne de résumé : « H.265 · CRF 24 · Opus 192k » ou « Copie (remux) · … ». */
+  /** Ligne de résumé : « H.265 · CQ 24 · Opus 192k » ou « Copie (remux) · … ». */
   line: string;
 }
 
@@ -131,7 +131,7 @@ export interface LibraryRow {
 export function libraryLine(p: EncodePreset): string {
   const audio = audioSummary(p.audioCodecRules, p.audioBitrate).replace(/^Audio /, "");
   if (p.videoMode === "copy") return ["Copie (remux)", audio].filter(Boolean).join(" · ");
-  return [p.videoCodec === "h264" ? "H.264" : "H.265", `CRF ${p.crf}`, audio].filter(Boolean).join(" · ");
+  return [p.videoCodec === "h264" ? "H.264" : "H.265", `CQ ${p.crf}`, audio].filter(Boolean).join(" · ");
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
