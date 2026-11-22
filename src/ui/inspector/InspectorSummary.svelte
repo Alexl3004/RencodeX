@@ -51,6 +51,7 @@
   import { langName } from "#lib/stores/naming";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
+  import SampleTest from "./SampleTest.svelte";
 
   let { files, detectionVisible, showInfo = true }: {
     /** Fichiers ciblés (1 = résumé du fichier, plusieurs = valeurs agrégées). */
@@ -398,6 +399,7 @@ Double-clic pour ouvrir le dossier`}>{dest}</FolderLink>
       {/each}
     </ConfigSection>
   {/each}
+  {#if single && single.status === "ready"}<SampleTest file={single} />{/if}
 </div>
 
 <style>

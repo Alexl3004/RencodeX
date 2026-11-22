@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Clapperboard, Copy, Ellipsis, EyeOff, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
+  import { Clapperboard, Copy, Ellipsis, EyeOff, FlaskConical, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
@@ -20,6 +20,7 @@
   import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
   import type { InspectorHeaderModel } from "#lib/inspector/headerModel";
   import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
+  import { sampleEncode } from "#lib/stores/encoding/sampleEncode.svelte";
 
   type Props = {
     model: InspectorHeaderModel;
@@ -103,6 +104,11 @@
       <EyeOff class="ico-sm" aria-hidden="true" />Flouter l'aperçu (anti-spoil)
     </MenuItem>
     <MenuSeparator />
+    <MenuItem reserve="check" disabled={file?.status !== "ready" || encoder.encoding || sampleEncode.running}
+      note={file?.status !== "ready" ? "Fichier pas prêt" : encoder.encoding ? "Encodage en cours" : sampleEncode.running ? "Essai en cours" : undefined}
+      onclick={() => act(() => { if (file) void sampleEncode.start(file.path); })}>
+      <FlaskConical class="ico-sm" aria-hidden="true" />Lancer un essai d'encodage (30 s)
+    </MenuItem>
     <MenuItem reserve="check" onclick={() => act(() => void copyPath())}>
       <Copy class="ico-sm" aria-hidden="true" />Copier le chemin
     </MenuItem>

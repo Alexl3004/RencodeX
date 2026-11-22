@@ -47,14 +47,19 @@
   import {
     audioOptionsFromProbe, audioOptionsFromStreams, keepChoice, playerTimecode, subtitleOptions, type SubChoice,
   } from "#lib/inspector/playerTracks";
-  import { mediaPlayer, type PlayerSource } from "#lib/stores/app/mediaPlayer.svelte";
+  import { essaiPlayerKey, mediaPlayer, type PlayerSource } from "#lib/stores/app/mediaPlayer.svelte";
+  import { sampleEncode } from "#lib/stores/encoding/sampleEncode.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { mapPlayerPosition, type SampleWindow } from "#lib/inspector/playerSample";
   import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
   import VolumeControl from "./VolumeControl.svelte";
 
-  let { file, variant, onexpand, onreduce }: {
+  let { file, variant, essai = false, onexpand, onreduce }: {
     file: AppFile;
     variant: "mini" | "full";
+    /** Lecteur de l'essai d'encodage : choix et relais sous leur propre clé, l'aperçu de l'inspecteur n'est pas touché. */
+    essai?: boolean;
     /** Mini : agrandir (le parent ouvre la vue centrale). */
     onexpand?: () => void;
     /** Agrandie : réduire (retour à la liste). */
@@ -65,10 +70,27 @@
   let el = $state<HTMLVideoElement | null>(null);
   let rootEl = $state<HTMLElement | null>(null);
 
-  const choice = $derived(mediaPlayer.choiceFor(file.path));
+  /** Clé des choix (pistes, fichier lu) et du relais : le chemin source, ou celle de l'essai d'encodage. */
+  const key = $derived(essai ? essaiPlayerKey(file.path) : file.path);
+  const choice = $derived(mediaPlayer.choiceFor(key));
   const outPath = $derived(file.status === "done" ? (file.result?.output_path ?? null) : null);
-  const source = $derived<PlayerSource>(choice.source === "output" && outPath ? "output" : "source");
-  const playPath = $derived(source === "output" && outPath ? outPath : file.path);
+  /** Extrait de l'essai d'encodage de ce fichier (terminé), sinon null : il disparaît au nouvel essai. */
+  const sampleWin = $derived.by<SampleWindow | null>(() => {
+    const s = sampleEncode.forPath(file.path);
+    return s?.status === "done"
+      ? { path: s.result.path, startMs: Math.round(s.result.startSecs * 1000), clipMs: Math.round(s.result.clipSecs * 1000) }
+      : null;
+  });
+  const source = $derived<PlayerSource>(
+    choice.source === "output" && outPath ? "output" : choice.source === "sample" && sampleWin ? "sample" : "source",
+  );
+  const playPath = $derived(source === "output" && outPath ? outPath : source === "sample" && sampleWin ? sampleWin.path : file.path);
+  /** Choix « Source | Sortie » ou « Source | Extrait » : seulement s'il y a un second fichier à lire. */
+  const sourceOptions = $derived<{ id: PlayerSource; label: string }[]>(
+    outPath ? [{ id: "source", label: "Source" }, { id: "output", label: "Sortie" }]
+    : sampleWin ? [{ id: "source", label: "Source" }, { id: "sample", label: "Extrait" }]
+    : [],
+  );
 
   let opened = $state(false);
   let playing = $state(false);
@@ -83,14 +105,16 @@
   const totalMs = $derived(
     video.mode === "direct" && mediaDurationMs > 0
       ? mediaDurationMs
-      : source === "output" && video.probe
+      : source !== "source" && video.probe
         ? Math.round(video.probe.duration * 1000)
-        : Math.round(file.duration_secs * 1000),
+        : source === "sample" && sampleWin
+          ? sampleWin.clipMs
+          : Math.round(file.duration_secs * 1000),
   );
 
   // ── Pistes ─────────────────────────────────────────────────────────────────
   const audioOptions = $derived(
-    source === "output"
+    source !== "source"
       ? audioOptionsFromProbe(video.probe?.audio_tracks ?? [], langName)
       : audioOptionsFromStreams(file.streams, langName),
   );
@@ -102,7 +126,7 @@
   $effect(() => {
     if (source !== "source") return;
     const next = sub;
-    if (untrack(() => choice.sub) !== next) untrack(() => mediaPlayer.setChoice(file.path, { sub: next }));
+    if (untrack(() => choice.sub) !== next) untrack(() => mediaPlayer.setChoice(key, { sub: next }));
   });
 
   let subTrack = $state.raw<SubtitleTrack | null>(null);
@@ -132,20 +156,38 @@
     await video.open(playPath, webViewCanPlay, { audioIndex: audio });
   }
 
-  // Lecture d'un autre fichier (source ↔ sortie) : on rouvre à la même position.
+  // Lecture d'un autre fichier (source ↔ sortie ↔ extrait) : on rouvre sur la même scène (`mapPlayerPosition` : même
+  // position pour la sortie, décalage de la fenêtre pour l'extrait).
   let lastPlayPath = untrack(() => playPath);
+  let lastSource = untrack(() => source);
+  let lastWin = untrack(() => sampleWin);
   $effect(() => {
     const p = playPath;
+    const s = source;
+    const w = sampleWin ?? lastWin;
+    if (sampleWin) lastWin = sampleWin;
     if (p === lastPlayPath) return;
+    const from = lastSource;
     lastPlayPath = p;
-    untrack(() => { if (opened) void reopen(); });
+    lastSource = s;
+    untrack(() => {
+      const ms = mapPlayerPosition(currentMs, from, s, w);
+      if (opened) void reopen(ms, playing);
+      else currentMs = ms;
+    });
   });
-  async function reopen() {
-    const wasPlaying = playing;
+  async function reopen(ms = currentMs, autoplay = playing) {
     el?.pause();
-    await video.close();
-    await openAt(currentMs, wasPlaying);
+    if (opened) await video.close();
+    currentMs = ms;
+    await openAt(ms, autoplay);
   }
+
+  // Aperçu (mini) : le lecteur de l'essai d'encodage de ce fichier s'ouvre à côté → pause (un seul son à la fois).
+  $effect(() => {
+    const v = syncView.current;
+    if (variant === "mini" && v?.kind === "player" && v.sample && v.path === file.path) untrack(() => el?.pause());
+  });
 
   $effect(() => {
     if (!video.src || resumeMs === null) return;
@@ -223,7 +265,7 @@
   }
 
   async function pickAudio(rank: number) {
-    mediaPlayer.setChoice(file.path, { audio: rank });
+    mediaPlayer.setChoice(key, { audio: rank });
     if (!opened || rank === video.audioIndex) return;
     const at = currentMs;
     pendingPlay = playing;
@@ -231,19 +273,19 @@
     resumeMs = at;
     if (video.src) { resumeMs = null; void video.seekReal(at); }
   }
-  const pickSub = (c: SubChoice) => mediaPlayer.setChoice(file.path, { sub: c });
-  const pickSource = (s: PlayerSource) => mediaPlayer.setChoice(file.path, { source: s });
+  const pickSub = (c: SubChoice) => mediaPlayer.setChoice(key, { sub: c });
+  const pickSource = (s: PlayerSource) => mediaPlayer.setChoice(key, { source: s });
 
   /** Relais pour l'autre taille (agrandir / réduire) : position et lecture en cours. */
   export function handOff() {
-    mediaPlayer.hand({ path: file.path, ms: currentMs, playing });
+    mediaPlayer.hand({ path: key, ms: currentMs, playing });
     el?.pause();
   }
   function expand() { handOff(); onexpand?.(); }
   function reduce() { handOff(); onreduce?.(); }
 
   onMount(() => {
-    const h = mediaPlayer.take(file.path);
+    const h = mediaPlayer.take(key);
     if (h) currentMs = h.ms;
     if (variant === "full") {
       void openAt(currentMs, h?.playing ?? false);
@@ -397,7 +439,7 @@
     {#if lines.length > 0}
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
     {/if}
-    {#if source === "output"}<span class="mp-chip">Sortie</span>{/if}
+    {#if source === "output"}<span class="mp-chip">Sortie</span>{:else if source === "sample"}<span class="mp-chip">Extrait</span>{/if}
     {@render controls()}
   </div>
 
@@ -477,8 +519,8 @@
             {#if subLoading}<Loader size={14} stroke={2} color="var(--color-subtext)" speed={0.8} />{:else if sub === "none"}<CaptionsOff class="ico" aria-hidden="true" />{:else}<Captions class="ico" aria-hidden="true" />{/if}
           </Button>
         {/if}
-      {#if outPath}
-        <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={[{ id: "source", label: "Source" }, { id: "output", label: "Sortie" }]} />
+      {#if sourceOptions.length > 0}
+        <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={sourceOptions} />
       {/if}
       <VolumeControl overlay compact={variant === "mini"} />
       {#if variant === "mini"}

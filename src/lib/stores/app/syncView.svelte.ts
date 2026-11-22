@@ -24,7 +24,8 @@ export type SyncRequest =
   /** Studio, onglet Chapitres : voir et éditer les chapitres sur l'image. */
   | { kind: "chapters"; path: string }
   /** Lecteur de l'inspecteur agrandi (même place que le calage). */
-  | { kind: "player"; path: string };
+  /** `sample` : lecteur de l'essai d'encodage, ouvert sur l'extrait, indépendant de l'aperçu (qui reste en place). */
+  | { kind: "player"; path: string; sample?: boolean };
 
 /** Clé d'affichage : même clé = même calage (le composant n'est pas recréé). */
 export function syncRequestKey(r: SyncRequest): string {
@@ -43,7 +44,7 @@ export function syncRequestKey(r: SyncRequest): string {
     case "chapters":
       return `chapters:${r.path}`;
     case "player":
-      return `player:${r.path}`;
+      return `player:${r.path}${r.sample ? ":essai" : ""}`;
   }
 }
 
