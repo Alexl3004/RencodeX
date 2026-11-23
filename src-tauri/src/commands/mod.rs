@@ -19,6 +19,7 @@ pub mod appearance;
 pub mod taskbar;
 pub mod opensubtitles;
 pub mod subtitles_save;
+pub mod explorer_menu;
 
 pub mod asset_scope;
 pub mod proxy;

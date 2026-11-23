@@ -78,6 +78,7 @@ rustls                    = { version = "0.23", features = ["ring"] }
 tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
 tauri-plugin-window-state = "2"
+tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
 tempfile = "3"

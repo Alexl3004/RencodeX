@@ -172,7 +172,14 @@ fn main() {
         );
     }
 
+    // Clic droit de l'Explorateur : chemins reçus par ce lancement, réclamés par le front une fois prêt.
+    commands::explorer_menu::queue_startup_args();
+
     tauri::Builder::default()
+        // En premier (exigence du plugin) : un 2e lancement passe ses fichiers à la fenêtre ouverte, puis se ferme.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            commands::explorer_menu::on_second_instance(app, argv, cwd);
+        }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -191,6 +198,10 @@ fn main() {
             commands::appearance::get_system_accent,
             commands::appearance::get_chrome_opaque,
             commands::appearance::show_snap_layouts,
+            // clic droit de l'Explorateur
+            commands::explorer_menu::take_launch_paths,
+            commands::explorer_menu::get_explorer_menu,
+            commands::explorer_menu::set_explorer_menu,
             // boutons de miniature (barre des tâches)
             commands::taskbar::set_taskbar_controls,
             // settings
@@ -346,6 +357,9 @@ fn main() {
 
             // Extraits « Tester 30 s » restés d'une session interrompue.
             commands::sample_encode::cleanup();
+
+            // Entrées « Ouvrir avec / Ajouter à RenCodeX » : réécrites si l'option est active (chemin de l'exe à jour).
+            commands::explorer_menu::refresh_on_startup();
 
             // Filet de sécurité : la fenêtre est créée cachée et affichée par le
             // frontend. Si celui-ci ne charge jamais, on la montre quand même.

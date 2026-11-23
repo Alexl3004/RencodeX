@@ -67,6 +67,7 @@
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { startLaunchPathsListener } from "#lib/fileTable/launchPaths";
   import { scrollBehavior, motionMs } from "#lib/motion";
   import { slide } from "svelte/transition";
   import { encodingPath, neighborPath, nextReviewPath } from "#lib/fileTable/queueNav";
@@ -1066,6 +1067,8 @@
       },
     ),
   );
+  // Fichiers et dossiers reçus par le clic droit de l'Explorateur : même chemin qu'un dépôt.
+  onMount(startLaunchPathsListener);
 
   // ── Modals (état dérivé de encoder.files pour rester à jour) ───────────────
   type Pos = { x: number; y: number };
