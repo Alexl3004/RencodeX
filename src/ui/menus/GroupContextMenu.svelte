@@ -81,7 +81,7 @@
 
 {#if menu}
   {@const g = menu.group}
-  <Menu x={menu.x} y={menu.y} {onclose} {sub} flyLabel="Préréglage du groupe" label="Groupe {g.label}" class="ctx-menu grp-ctx">
+  <Menu x={menu.x} y={menu.y} {onclose} bind:sub flyLabel="Préréglage du groupe" label="Groupe {g.label}" class="ctx-menu grp-ctx">
     <div class="ctx-filename"><span class="truncate" title={g.label}>{g.parts[0] || g.label}</span></div>
     <div class="ctx-detect-info">
       {[...g.parts.slice(1).filter(Boolean), `${files.length} fichier${files.length > 1 ? "s" : ""}`, formatSize(g.totalSizeMb)].join(" · ")}

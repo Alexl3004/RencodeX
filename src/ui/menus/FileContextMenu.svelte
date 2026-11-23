@@ -374,7 +374,7 @@
     y={menu.y}
     {onclose}
     class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
-    {sub}
+    bind:sub
     flyLabel={sub === "preset" ? "Préréglage" : "Ouvrir le Studio"}
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».

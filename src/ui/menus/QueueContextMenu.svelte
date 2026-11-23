@@ -55,7 +55,7 @@
 </script>
 
 {#if menu}
-  <Menu x={menu.x} y={menu.y} {onclose} {sub} flyLabel={sub ? FLY_LABEL[sub] : undefined} label="File d'attente">
+  <Menu x={menu.x} y={menu.y} {onclose} bind:sub flyLabel={sub ? FLY_LABEL[sub] : undefined} label="File d'attente">
     <MenuItem reserve="check" disabled={encoder.encoding} onclick={() => run("add-files")}>
       <FilePlus2 class="ico-sm shrink-0" /> Ajouter des fichiers… <ShortcutKbd id="add-files" />
     </MenuItem>
