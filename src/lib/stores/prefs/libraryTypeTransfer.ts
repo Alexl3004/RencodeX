@@ -112,3 +112,85 @@ export function planLibraryTypeImport(c: LibrarySortConfig, file: LibraryTypeFil
   const renamed = libraryTypeNameKey(name) !== libraryTypeNameKey(file.type.name);
   return { ok: true, action: "add", ref: created.id, label: name, ...(renamed ? { renamedFrom: file.type.name } : {}), config: next };
 }
+
+// ─── Export / import par lot ────────────────────────────────────────────────────────────────────────────
+// Plusieurs types dans un fichier : { format: "rencodex-library-types", schema_version: 1, exported_at, types: [{ builtin?, type }] }.
+// Un seul type exporté garde le format d'origine (« rencodex-library-type »), lisible par les versions précédentes.
+// À l'import, les deux formats sont acceptés ; chaque type suit la règle d'un import unitaire (ajout ou remplacement).
+
+export const LIBRARY_TYPES_FILE_FORMAT = "rencodex-library-types";
+export const LIBRARY_TYPES_FILE_VERSION = 1;
+
+export type LibraryTypeEntry = Pick<LibraryTypeFile, "builtin" | "type">;
+
+export interface LibraryTypesFile {
+  format: typeof LIBRARY_TYPES_FILE_FORMAT;
+  schema_version: number;
+  exported_at: string;
+  types: LibraryTypeEntry[];
+}
+
+/** Fichier d'export de `refs` (dans l'ordre de la liste) : format unitaire pour un seul type, format lot sinon. */
+export function buildLibraryTypesFile(c: LibrarySortConfig, refs: readonly LibraryTypeRef[], now: Date = new Date()): LibraryTypeFile | LibraryTypesFile | null {
+  const files = refs.map((r) => buildLibraryTypeFile(c, r, now)).filter((f): f is LibraryTypeFile => f !== null);
+  if (files.length === 0) return null;
+  if (files.length === 1) return files[0];
+  return {
+    format: LIBRARY_TYPES_FILE_FORMAT, schema_version: LIBRARY_TYPES_FILE_VERSION, exported_at: now.toISOString(),
+    types: files.map((f) => (f.builtin ? { builtin: f.builtin, type: f.type } : { type: f.type })),
+  };
+}
+
+export function libraryTypesFileName(labels: readonly string[]): string {
+  return labels.length === 1 ? libraryTypeFileName(labels[0]) : "rencodex-types.json";
+}
+
+export type LibraryTypeEntriesCheck = { ok: true; entries: LibraryTypeEntry[] } | { ok: false; error: string };
+
+/** Types d'un fichier lu, au format unitaire ou lot (entrées illisibles écartées). */
+export function readLibraryTypeEntries(raw: unknown): LibraryTypeEntriesCheck {
+  if (typeof raw === "object" && raw !== null && (raw as Record<string, unknown>).format === LIBRARY_TYPE_FILE_FORMAT) {
+    const one = readLibraryTypeFile(raw);
+    return one.ok ? { ok: true, entries: [{ ...(one.file.builtin ? { builtin: one.file.builtin } : {}), type: one.file.type }] } : one;
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, error: "fichier invalide — objet attendu." };
+  const o = raw as Record<string, unknown>;
+  if (o.format !== LIBRARY_TYPES_FILE_FORMAT) return { ok: false, error: "ce fichier n'est pas un type de contenu RencodeX." };
+  if (typeof o.schema_version !== "number" || !Number.isInteger(o.schema_version) || o.schema_version < 1) {
+    return { ok: false, error: "version du fichier illisible." };
+  }
+  if (o.schema_version > LIBRARY_TYPES_FILE_VERSION) {
+    return { ok: false, error: `fichier créé par une version plus récente de RencodeX (schéma v${o.schema_version}).` };
+  }
+  const entries: LibraryTypeEntry[] = [];
+  for (const e of Array.isArray(o.types) ? o.types : []) {
+    if (typeof e !== "object" || e === null) continue;
+    const one = readLibraryTypeFile({ ...(e as object), format: LIBRARY_TYPE_FILE_FORMAT, schema_version: LIBRARY_TYPE_FILE_VERSION });
+    if (one.ok) entries.push({ ...(one.file.builtin ? { builtin: one.file.builtin } : {}), type: one.file.type });
+  }
+  return entries.length ? { ok: true, entries } : { ok: false, error: "aucun type lisible dans le fichier." };
+}
+
+export interface LibraryTypesImportPlan {
+  config: LibrarySortConfig;
+  done: { action: "add" | "replace"; ref: LibraryTypeRef; label: string; renamedFrom?: string }[];
+  errors: string[];
+}
+
+/** Importe les entrées l'une après l'autre (un nom pris par une entrée précédente du même lot est aussi renommé). */
+export function planLibraryTypesImport(c: LibrarySortConfig, entries: readonly LibraryTypeEntry[]): LibraryTypesImportPlan {
+  let config = c;
+  const done: LibraryTypesImportPlan["done"] = [];
+  const errors: string[] = [];
+  for (const e of entries) {
+    const plan = planLibraryTypeImport(config, {
+      format: LIBRARY_TYPE_FILE_FORMAT, schema_version: LIBRARY_TYPE_FILE_VERSION, exported_at: "", ...(e.builtin ? { builtin: e.builtin } : {}), type: e.type,
+    });
+    if (!plan.ok) { errors.push(`« ${e.type.name} » : ${plan.error}`); continue; }
+    config = plan.config;
+    done.push(plan.action === "add" && plan.renamedFrom
+      ? { action: "add", ref: plan.ref, label: plan.label, renamedFrom: plan.renamedFrom }
+      : { action: plan.action, ref: plan.ref, label: plan.label });
+  }
+  return { config, done, errors };
+}

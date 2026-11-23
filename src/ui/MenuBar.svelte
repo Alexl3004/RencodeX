@@ -68,6 +68,8 @@
   import ClearSessionMenuItem from "./menus/ClearSessionMenuItem.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
+  import { activeLibraryProfile } from "#lib/stores/encoding/libraryProfiles";
+  import { profileSwitchBlocked, switchToLibraryProfile } from "#lib/actions/libraryProfiles.svelte";
   import {
     CUSTOM_TEMPLATE_ID, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTagsMenu, buildTeamMenu,
     buildTemplateMenu, matchTemplatePreset, namesToClipboard, templatesToClipboard, type FormatGroupId,
@@ -401,6 +403,15 @@
     }),
   );
 
+  // Profil de rangement : changement rapide (Bibliothèque ▸ Profil ▸), affiché à partir de deux profils.
+  const libraryProfiles = $derived(encoder.libraryProfiles);
+  const activeProfileName = $derived(activeLibraryProfile(libraryProfiles).name);
+  const showProfiles = $derived(libraryProfiles.items.length > 1);
+  function pickLibraryProfile(id: string) {
+    if (profileSwitchBlocked()) return;
+    if (switchToLibraryProfile(id)) void hide(true);
+  }
+
   function toggleLibrary(_id: LibraryToggleId, next: boolean) {
     encoder.patchLibrarySort({ enabled: next });
   }
@@ -540,7 +551,7 @@
       : name === "naming-team" ? teamMenu.value
       : name === "encoding-audio" ? audioMenu.value
       : name === "encoding-verify" ? verifyMenu.value
-      : name === "library" ? libraryMenu.value
+      : name === "library" ? (showProfiles ? `${libraryMenu.value} · ${activeProfileName}` : libraryMenu.value)
       : name === "output" ? (encoder.outputDir ? dirName(encoder.outputDir) : undefined)
       : undefined;
 
@@ -570,6 +581,7 @@
       "verify-size": verifyMenu.sizeHeading,
       "verify-source": verifyMenu.sourceHeading,
       "library-review": libraryMenu.reviewHeading,
+      "library-profile": "Profil de rangement",
       "library-file": libraryMenu.fileHeading ?? "",
       "output-default": "Dossier par défaut",
       "output-exists": "Si le fichier existe",
@@ -961,6 +973,10 @@
             <span class="preset-label">{verifyMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "library"}
+          {#if showProfiles}
+            {@render subEntry("library-profile", "Profil", activeProfileName)}
+            <MenuSeparator />
+          {/if}
           {#each libraryMenu.toggles as t (t.id)}
             <MenuItem checked={t.checked} checkbox onclick={() => toggleLibrary(t.id, !t.checked)}>
               <span class="preset-label">{t.label}</span>
@@ -1318,7 +1334,14 @@
             {#if verifyMenu.sourceLine}<MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sourceLine}</span></MenuItem>{/if}
           {/if}
         {:else if sub === "library"}
-          {#if sub2 === "library-review"}
+          {#if sub2 === "library-profile"}
+            {#each libraryProfiles.items as p (p.id)}
+              <MenuItem checked={p.id === libraryProfiles.active} aria-disabled={!!profileSwitchBlocked()} onclick={() => pickLibraryProfile(p.id)}>
+                <span class="preset-label">{p.name}</span>
+              </MenuItem>
+            {/each}
+            {#if profileSwitchBlocked()}<MenuItem readonly reserve="check"><span class="preset-label">{profileSwitchBlocked()}</span></MenuItem>{/if}
+          {:else if sub2 === "library-review"}
             {#each libraryMenu.reviewRadios as r (r.id)}
               <MenuItem checked={r.checked} aria-disabled={libraryMenu.detailsDisabled} onclick={() => pickLibrary({ review: r.id })}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}

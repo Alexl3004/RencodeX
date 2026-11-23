@@ -10,6 +10,7 @@ import { DEFAULT_SIZE_GUARD_MODE } from "../encoding/sizeGuard";
 import { DEFAULT_QUALITY_METRIC, DEFAULT_QUALITY_THRESHOLD_MODE } from "../encoding/qualityMetric";
 import { DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR } from "../encoding/sourceAction";
 import { defaultLibrarySortConfig } from "../encoding/librarySort";
+import { defaultLibraryProfiles } from "../encoding/libraryProfiles";
 import {
   DEFAULT_ATTACHMENTS_MODE, DEFAULT_CHAPTERS_MODE, DEFAULT_ENCODER_TAG, DEFAULT_METADATA_MODE,
   DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
@@ -89,6 +90,7 @@ export function createResetMethods(
     s.sourceAction          = DEFAULT_SOURCE_ACTION;
     s.sourceMoveDir         = DEFAULT_SOURCE_MOVE_DIR;
     s.librarySort           = defaultLibrarySortConfig();
+    s.libraryProfiles       = defaultLibraryProfiles();
     s.qualityMetric         = DEFAULT_QUALITY_METRIC;
     s.qualityThresholdMode  = DEFAULT_QUALITY_THRESHOLD_MODE;
     s.qualityThreshold      = 0;

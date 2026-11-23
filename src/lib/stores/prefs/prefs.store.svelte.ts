@@ -160,6 +160,7 @@ function createPrefsStore() {
     get sourceAction() { return s.sourceAction; },
     get sourceMoveDir() { return s.sourceMoveDir; },
     get librarySort() { return s.librarySort; },
+    get libraryProfiles() { return s.libraryProfiles; },
     get qualityMetric() { return s.qualityMetric; },
     get qualityThresholdMode() { return s.qualityThresholdMode; },
     get qualityThreshold() { return s.qualityThreshold; },

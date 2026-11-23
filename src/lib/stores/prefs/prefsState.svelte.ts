@@ -24,6 +24,7 @@ import { DEFAULT_SIZE_GUARD_MODE } from "../encoding/sizeGuard";
 import { DEFAULT_QUALITY_METRIC, DEFAULT_QUALITY_THRESHOLD_MODE } from "../encoding/qualityMetric";
 import { DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR } from "../encoding/sourceAction";
 import { defaultLibrarySortConfig } from "../encoding/librarySort";
+import { defaultLibraryProfiles, type LibraryProfilesState } from "../encoding/libraryProfiles";
 import {
   DEFAULT_CHAPTERS_MODE, DEFAULT_METADATA_MODE, DEFAULT_ATTACHMENTS_MODE,
   DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
@@ -112,6 +113,8 @@ export interface PrefsState {
   sourceMoveDir: string;
   /** Tri du fichier encodé en bibliothèque (global, hors préréglages). Désactivé par défaut. */
   librarySort: LibrarySortConfig;
+  /** Profils de rangement : l'actif (sa config est `librarySort`) et les autres (voir libraryProfiles.ts). */
+  libraryProfiles: LibraryProfilesState;
   qualityMetric: QualityMetric;
   qualityThresholdMode: QualityThresholdMode;
   qualityThreshold: number;
@@ -233,6 +236,7 @@ export function createPrefsState(): PrefsState {
     sourceAction: DEFAULT_SOURCE_ACTION,
     sourceMoveDir: DEFAULT_SOURCE_MOVE_DIR,
     librarySort: defaultLibrarySortConfig(),
+    libraryProfiles: defaultLibraryProfiles(),
     qualityMetric: DEFAULT_QUALITY_METRIC,
     // "off" = le score n'est qu'affiché ; 0 = seuil par défaut de la métrique.
     qualityThresholdMode: DEFAULT_QUALITY_THRESHOLD_MODE,

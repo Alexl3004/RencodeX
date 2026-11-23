@@ -33,6 +33,7 @@ import {
 } from "../encoding/qualityMetric";
 import { sanitizeSourceAction, sanitizeSourceMoveDir } from "../encoding/sourceAction";
 import { sanitizeLibrarySortConfig, cloneLibrarySortConfig } from "../encoding/librarySort";
+import { cloneLibraryProfiles, sanitizeLibraryProfiles, type LibraryProfilesState } from "../encoding/libraryProfiles";
 import {
   sanitizeAttachmentsMode,
   sanitizeChaptersMode,
@@ -86,6 +87,7 @@ export type LoadedPrefs = {
   source_action?: string;
   source_move_dir?: string;
   library_sort?: unknown;
+  library_profiles?: unknown;
   quality_metric?: string;
   quality_threshold_mode?: string;
   quality_threshold?: number;
@@ -192,6 +194,7 @@ export function snapshotPrefs(s: PrefsState) {
     source_action:           s.sourceAction,
     source_move_dir:         s.sourceMoveDir,
     library_sort:            cloneLibrarySortConfig($state.snapshot(s.librarySort) as LibrarySortConfig),
+    library_profiles:        cloneLibraryProfiles($state.snapshot(s.libraryProfiles) as LibraryProfilesState),
     quality_metric:          s.qualityMetric,
     quality_threshold_mode:  s.qualityThresholdMode,
     quality_threshold:       s.qualityThreshold,
@@ -366,6 +369,8 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   s.sourceAction          = sanitizeSourceAction(p.source_action);
   s.sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
   s.librarySort           = sanitizeLibrarySortConfig(p.library_sort);
+  // Absent (version d'avant) : la config actuelle devient le profil « Principal », inchangée.
+  s.libraryProfiles       = sanitizeLibraryProfiles(p.library_profiles);
   s.qualityMetric         = sanitizeQualityMetric(p.quality_metric);
   s.qualityThresholdMode  = sanitizeQualityThresholdMode(p.quality_threshold_mode);
   s.qualityThreshold      = sanitizeQualityThreshold(p.quality_threshold);

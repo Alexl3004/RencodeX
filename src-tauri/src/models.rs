@@ -1309,6 +1309,10 @@ pub struct EncodingPrefs {
     /// Réglages du tri en bibliothèque (voir `services::library_sort`). Désactivé par défaut.
     #[serde(default)]
     pub library_sort: crate::services::library_sort::LibrarySortConfig,
+    /// Profils de rangement INACTIFS + id / nom du profil actif (dont la config est `library_sort`).
+    /// `None` = jamais créés : le front migre alors `library_sort` en profil « Principal ». Opaque : validé côté frontend.
+    #[serde(default)]
+    pub library_profiles: Option<serde_json::Value>,
     /// Score de qualité après encodage : "none" (défaut) | "vmaf" | "ssim" (voir `EncodeJob::quality_metric`).
     #[serde(default = "default_quality_metric")]
     pub quality_metric: String,
@@ -1522,6 +1526,7 @@ impl Default for EncodingPrefs {
             source_action: default_source_action(),
             source_move_dir: default_source_move_dir(),
             library_sort: Default::default(),
+            library_profiles: None,
             quality_metric: default_quality_metric(),
             quality_threshold: None,
             quality_threshold_mode: default_quality_threshold_mode(),

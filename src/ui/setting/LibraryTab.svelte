@@ -7,7 +7,7 @@
 <script lang="ts">
   import { LIBRARY_HELP } from "#lib/ui/settingsHelp";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { ChevronDown, ChevronUp, Download, FolderOpen, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
+  import { ChevronDown, ChevronUp, Download, Ellipsis, FolderOpen, FolderTree, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
   import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -20,8 +20,18 @@
     TITLE_SOURCE_CHOICES, addCustomType, asksAboutSeason, detectTypeLayout, moveCustomType, removalSummary, removeCustomType,
     rootProblem, withTypeEnabled,
   } from "#lib/stores/app/libraryWizardModel";
-  import { exportLibraryType, importLibraryType } from "#lib/actions/libraryTypeTransfer.svelte";
+  import { applyLibraryTypesImport, exportLibraryType, exportLibraryTypes, readLibraryTypesFromDisk } from "#lib/actions/libraryTypeTransfer.svelte";
+  import type { LibraryTypeEntry as TypeFileEntry } from "#lib/stores/prefs/libraryTypeTransfer";
+  import {
+    createLibraryProfile, deleteLibraryProfile, exportLibraryProfiles, importLibraryProfiles, missingActiveRoots,
+    profileSwitchBlocked, readLibraryProfilesFromDisk, renameLibraryProfileTo, switchToLibraryProfile,
+  } from "#lib/actions/libraryProfiles.svelte";
+  import {
+    LIBRARY_PROFILES_MAX, LIBRARY_PROFILE_NAME_MAX, activeLibraryProfile, libraryConfigRoots, libraryProfileConfig,
+    validateLibraryProfileName, type LibraryProfilesFile,
+  } from "#lib/stores/encoding/libraryProfiles";
   import LibraryTypeEditor from "./LibraryTypeEditor.svelte";
+  import PickListModal, { type PickItem } from "#components/modals/PickListModal.svelte";
 
   let cfg = $derived(encoder.librarySort);
   let entries = $derived(libraryTypeEntries(cfg));
@@ -48,7 +58,6 @@
   // ── Actions ──────────────────────────────────────────────────────────────
   const edit = (e: LibraryTypeEntry) => { menu = null; selected = e.ref; editing = e.ref; };
   function exportRow(e: LibraryTypeEntry) { menu = null; void exportLibraryType(e.ref); }
-  async function importType() { const ref = await importLibraryType(); if (ref) selected = ref; }
   function toggle(e: LibraryTypeEntry, on: boolean) { menu = null; encoder.setLibrarySort(withTypeEnabled(cfg, e.ref, on)); }
   function move(e: LibraryTypeEntry, delta: -1 | 1) {
     menu = null;
@@ -105,6 +114,103 @@
     });
     if (ok) { encoder.setLibrarySort(defaultLibrarySortConfig()); editing = null; selected = null; }
   }
+
+  // ── Profils de rangement ─────────────────────────────────────────────────
+  // Un profil = toute la config de cette page. L'actif est celui de l'encodage ; changer = échanger les configs.
+  let profiles = $derived(encoder.libraryProfiles);
+  let active = $derived(activeLibraryProfile(profiles));
+  let switchBlocked = $derived(profileSwitchBlocked());
+  let profileOptions = $derived(fromSegments(profiles.items.map((i) => ({ id: i.id, label: i.name }))));
+  let profileMenu = $state<{ x: number; y: number } | null>(null);
+
+  /** Formulaire en ligne : nouveau profil (copie de l'actif ou vide) ou renommage de l'actif. */
+  let profileForm = $state<{ mode: "copy" | "empty" | "rename"; name: string } | null>(null);
+  let profileFormProblem = $derived.by(() => {
+    if (!profileForm || !profileForm.name.trim()) return null;
+    const v = validateLibraryProfileName(profiles, profileForm.name, profileForm.mode === "rename" ? active.id : undefined);
+    return v.ok ? null : v.message;
+  });
+  function openProfileForm(mode: "copy" | "empty" | "rename") {
+    profileMenu = null;
+    profileForm = { mode, name: mode === "rename" ? active.name : "" };
+  }
+  function submitProfileForm() {
+    if (!profileForm || !profileForm.name.trim() || profileFormProblem) return;
+    const err = profileForm.mode === "rename"
+      ? renameLibraryProfileTo(active.id, profileForm.name)
+      : createLibraryProfile(profileForm.name, profileForm.mode === "copy" ? active.id : null);
+    if (err) { encoder.log(err, "error"); return; }
+    profileForm = null;
+    editing = null;
+    selected = null;
+  }
+  function pickProfile(id: string) {
+    if (switchToLibraryProfile(id)) { editing = null; selected = null; profileForm = null; }
+  }
+
+  // Racines du profil actif introuvables (disque externe débranché…) : vérifiées après la frappe.
+  let missingRoots = $state<string[]>([]);
+  $effect(() => {
+    void libraryConfigRoots(cfg).join("|");
+    const t = setTimeout(() => { void missingActiveRoots().then((m) => (missingRoots = m)); }, 400);
+    return () => clearTimeout(t);
+  });
+
+  // ── Choix avant un export / import par lot ───────────────────────────────
+  type Pick =
+    | { kind: "export-profiles" }
+    | { kind: "import-profiles"; file: LibraryProfilesFile }
+    | { kind: "export-types" }
+    | { kind: "import-types"; entries: TypeFileEntry[] };
+  let pick = $state<Pick | null>(null);
+
+  function rootOf(c: { root: string }): string { return c.root.trim() || "aucune racine"; }
+  let pickItems = $derived.by<PickItem[]>(() => {
+    if (!pick) return [];
+    switch (pick.kind) {
+      case "export-profiles":
+        return profiles.items.map((i) => ({
+          id: i.id, label: i.id === active.id ? `${i.name} (actif)` : i.name,
+          detail: rootOf(libraryProfileConfig(profiles, cfg, i.id) ?? cfg),
+        }));
+      case "import-profiles":
+        return pick.file.profiles.map((p, i) => ({ id: String(i), label: p.name, detail: rootOf(p.config) }));
+      case "export-types":
+        return entries.map((e) => ({ id: e.ref, label: e.label, detail: e.builtin ? "intégré" : "personnalisé" }));
+      case "import-types":
+        return pick.entries.map((e, i) => ({
+          id: String(i), label: e.type.name,
+          detail: e.builtin ? "remplace le réglage actuel" : "ajouté", warn: !!e.builtin,
+        }));
+    }
+  });
+  const PICK_TEXT: Record<Pick["kind"], { title: string; verb: string; noun: [string, string] }> = {
+    "export-profiles": { title: "Exporter des profils", verb: "Exporter", noun: ["profil", "profils"] },
+    "import-profiles": { title: "Importer des profils", verb: "Importer", noun: ["profil", "profils"] },
+    "export-types":    { title: "Exporter des types", verb: "Exporter", noun: ["type", "types"] },
+    "import-types":    { title: "Importer des types", verb: "Importer", noun: ["type", "types"] },
+  };
+
+  async function startProfilesImport() {
+    profileMenu = null;
+    const file = await readLibraryProfilesFromDisk();
+    if (file) pick = { kind: "import-profiles", file };
+  }
+  async function startTypesImport() {
+    const list = await readLibraryTypesFromDisk();
+    if (!list) return;
+    if (list.length === 1) { const ref = await applyLibraryTypesImport(list); if (ref) selected = ref; }
+    else pick = { kind: "import-types", entries: list };
+  }
+  async function confirmPick(ids: string[]) {
+    const p = pick;
+    pick = null;
+    if (!p) return;
+    if (p.kind === "export-profiles") void exportLibraryProfiles(ids);
+    else if (p.kind === "import-profiles") importLibraryProfiles(p.file, ids.map(Number));
+    else if (p.kind === "export-types") void exportLibraryTypes(entries.filter((e) => ids.includes(e.ref)).map((e) => e.ref));
+    else { const ref = await applyLibraryTypesImport(p.entries.filter((_, i) => ids.includes(String(i)))); if (ref) selected = ref; }
+  }
 </script>
 
 {#if editing}
@@ -118,6 +224,40 @@
   <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
   <SettingPage title="Rangement" nav>
     <SettingColumn>
+    <SettingGroup title="Profil" description="Toute la configuration de cette page. Changez de profil selon les disques branchés : la configuration de l'autre profil est gardée telle quelle.">
+      <SettingRow title="Profil actif" description={switchBlocked ?? undefined}>
+        <div class="path">
+          <Select size="sm" class="w-48" options={profileOptions} value={active.id} disabled={!!switchBlocked} aria-label="Profil de rangement actif"
+            onchange={(id) => pickProfile(id as string)} />
+          <Button variant="secondary" size="sm" aria-label="Actions sur les profils" title="Nouveau, renommer, exporter…"
+            onclick={(ev: MouseEvent) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); profileMenu = { x: r.left, y: r.bottom + 4 }; }}>
+            <Ellipsis class="ico" />
+          </Button>
+        </div>
+      </SettingRow>
+      {#if profileForm}
+        <div class="create">
+          <Field size="sm" class="w-full" value={profileForm.name} spellcheck="false" maxlength={LIBRARY_PROFILE_NAME_MAX}
+            placeholder={profileForm.mode === "rename" ? "Nom du profil" : "Nom du profil, ex. Disques externes"}
+            invalid={!!profileFormProblem} aria-label={profileForm.mode === "rename" ? "Nouveau nom du profil" : "Nom du nouveau profil"}
+            oninput={(e) => { if (profileForm) profileForm.name = (e.target as HTMLInputElement).value; }}
+            onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter") submitProfileForm(); if (e.key === "Escape") profileForm = null; }} />
+          {#if profileFormProblem}<Note tone="warn">{profileFormProblem}</Note>{/if}
+          <div class="actions">
+            <Button variant="primary" size="sm" disabled={!profileForm.name.trim() || !!profileFormProblem} onclick={submitProfileForm}>
+              {profileForm.mode === "rename" ? "Renommer" : profileForm.mode === "copy" ? `Créer (copie de « ${active.name} »)` : "Créer un profil vide"}
+            </Button>
+            <Button variant="ghost" size="sm" onclick={() => (profileForm = null)}>Annuler</Button>
+          </div>
+        </div>
+      {/if}
+      {#if cfg.enabled && missingRoots.length > 0}
+        <Note tone="warn">
+          {missingRoots.length > 1 ? "Dossiers introuvables" : "Dossier introuvable"} : {missingRoots.join(", ")}. Disque débranché ? Les fichiers concernés ne pourront pas être rangés.
+        </Note>
+      {/if}
+    </SettingGroup>
+
     <SettingGroup title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
         <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
@@ -197,7 +337,8 @@
         <div class="actions">
           <Button variant="primary" size="sm" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX}
             onclick={() => { creating = true; newName = ""; newError = null; }}><Plus class="ico" /> Créer un type…</Button>
-          <Button variant="secondary" size="sm" onclick={() => void importType()}><Download class="ico" /> Importer un type…</Button>
+          <Button variant="secondary" size="sm" onclick={() => void startTypesImport()}><Download class="ico" /> Importer…</Button>
+          <Button variant="secondary" size="sm" onclick={() => (pick = { kind: "export-types" })}><Upload class="ico" /> Exporter…</Button>
           <Button variant="secondary" size="sm" disabled={!selected} onclick={() => { const e = entries.find((x) => x.ref === selected); if (e) edit(e); }}>
             <Pencil class="ico" /> Configurer
           </Button>
@@ -255,6 +396,32 @@
       <MenuItem danger onclick={() => remove(e)}><Trash2 class="ico-sm" /> Supprimer…</MenuItem>
     {/if}
   </Menu>
+{/if}
+
+{#if profileMenu}
+  <Menu x={profileMenu.x} y={profileMenu.y} label="Actions sur les profils" onclose={() => (profileMenu = null)}>
+    <MenuItem disabled={profiles.items.length >= LIBRARY_PROFILES_MAX} onclick={() => openProfileForm("copy")}><Plus class="ico-sm" /> Nouveau profil (copie de l'actif)…</MenuItem>
+    <MenuItem disabled={profiles.items.length >= LIBRARY_PROFILES_MAX} onclick={() => openProfileForm("empty")}><FolderTree class="ico-sm" /> Nouveau profil vide…</MenuItem>
+    <MenuItem onclick={() => openProfileForm("rename")}><Pencil class="ico-sm" /> Renommer « {active.name} »…</MenuItem>
+    <MenuSeparator />
+    <MenuItem onclick={() => { profileMenu = null; pick = { kind: "export-profiles" }; }}><Upload class="ico-sm" /> Exporter des profils…</MenuItem>
+    <MenuItem onclick={() => void startProfilesImport()}><Download class="ico-sm" /> Importer des profils…</MenuItem>
+    <MenuSeparator />
+    <MenuItem danger disabled={profiles.items.length <= 1 || !!switchBlocked} note={profiles.items.length <= 1 ? "Dernier profil" : (switchBlocked ?? undefined)}
+      onclick={() => { profileMenu = null; void deleteLibraryProfile(active.id); }}><Trash2 class="ico-sm" /> Supprimer « {active.name} »…</MenuItem>
+  </Menu>
+{/if}
+
+{#if pick}
+  {@const t = PICK_TEXT[pick.kind]}
+  <PickListModal
+    title={t.title}
+    icon={pick.kind.startsWith("export") ? Upload : Download}
+    items={pickItems}
+    confirmLabel={(n) => `${t.verb} ${n} ${n > 1 ? t.noun[1] : t.noun[0]}`}
+    onconfirm={(ids) => void confirmPick(ids)}
+    onclose={() => (pick = null)}
+  />
 {/if}
 
 <style>
