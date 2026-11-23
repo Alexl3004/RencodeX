@@ -93,6 +93,14 @@
     detailOpen = true;
   });
 
+  // Bascule de section : fondu seulement si elle vient d'un clic (rail, lien) ; jamais au clavier (raccourci, Ctrl+Tab,
+  // palette), répété trop souvent pour être animé. Instant du dernier appui pointeur dans l'inspecteur (non réactif).
+  let pointerAt = 0;
+  const animateSwitch = $derived.by(() => {
+    void inspector.navNonce;
+    return performance.now() - pointerAt < 600;
+  });
+
   async function closeDetail(restoreFocus = true) {
     detailOpen = false;
     if (!restoreFocus) return;
@@ -172,7 +180,8 @@
   });
 </script>
 
-<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}
+  onpointerdowncapture={() => (pointerAt = performance.now())}>
   <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null}
     onfiche={headerFile ? () => ficheView.open(headerFile.path, detailOpen ? tab : "resume") : undefined} />
 
@@ -183,6 +192,10 @@
     <!-- Aucune cible : les réglages qui s'appliqueront (préréglage, sortie, détection), au lieu d'un message isolé. -->
     <InspectorIdle />
   {:else}
+    <!-- Bande de section (32 px, --head-bg) : prolonge l'en-tête de colonnes du tableau, en face ; nomme la vue affichée. -->
+    <div class="detail-bar">
+      <h2 class="detail-title">{detailOpen ? SECTION_LABELS[openId] : "Résumé"}</h2>
+    </div>
     <!-- Encodage en cours (fichier unique) : visible sur la fiche comme dans le détail. -->
     {#if monoFile?.status === "encoding"}<EncodingProgress file={monoFile} />{/if}
 
@@ -196,12 +209,9 @@
     {:else}
       <!-- Section : toute la hauteur ; « Résumé » dans le rail (ou Échap) ramène à la fiche. -->
       <section class="detail" aria-label={SECTION_LABELS[openId]}>
-        <div class="detail-bar">
-          <h2 class="detail-title">{SECTION_LABELS[openId]}</h2>
-        </div>
         <div class="detail-body">
           {#key openId}
-            <div class="panel-in">
+            <div class={["panel", animateSwitch && "panel-in"]}>
               {#if openId === "avance" && advancedTabs.length > 1}
                 <div class="adv-bar">
                   <Segmented
@@ -263,35 +273,29 @@
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
-  /* Fond : même plan que la colonne Vues à gauche de la file (layer-1, opaque). Ce qui se posait « un cran au-dessus »
-     de layer-0 en layer-1 (titres de groupe, blocs de commande, squelettes) se décale d'un cran pour rester visible. */
-  .inspector-aside {
-    --inspector-bg: var(--color-layer-1);
-    --sub-head-bg: var(--color-layer-2);
-    --inspector-raise: var(--color-layer-2);
-    background: var(--inspector-bg);
-  }
-  .inspector-aside :global(.mono-block), .inspector-aside :global(.skeleton) { background: var(--color-layer-0); }
+  /* Fond : même plan de contenu que le tableau (layer-0) — l'inspecteur prolonge la zone de travail, ce n'est pas une
+     barre latérale. Les valeurs par défaut d'app.css (--inspector-bg, --sub-head-bg, --inspector-raise) s'appliquent
+     telles quelles, comme dans la fiche détaillée. */
+  .inspector-aside { background: var(--inspector-bg); }
 
   /* Fiche : seule à défiler (aperçu compris). */
   .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 
   /* Détail : barre de tête fixe, corps seul à défiler. */
-  .detail { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; animation: detail-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both; }
-  @keyframes detail-in {
-    from { opacity: 0; transform: translateX(8px); }
-    to   { opacity: 1; transform: none; }
-  }
-  :global(html[data-motion="reduced"]) .detail { animation-name: motion-fade; }
+  .detail { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   /* Corps : contenu (fiche ou section) à gauche, rail d'icônes à droite, sur toute la hauteur sous l'en-tête. */
   .insp-body { flex: 1 1 0; min-height: 0; display: flex; }
   .insp-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  /* Bande de section : même bandeau que l'en-tête de colonnes du tableau (hauteur, fond, filet, libellé discret),
+     pour que la ligne se prolonge de part et d'autre du séparateur. */
   .detail-bar {
     flex: none; display: flex; align-items: center; gap: var(--sp-4);
-    height: var(--head-h); padding: 0 var(--sp-5);
-    border-bottom: 1px solid var(--color-border);
+    /* content-box : 32 px + filet, exactement comme l'en-tête de colonnes (.chead 32 px + filet de .chead-wrap). */
+    box-sizing: content-box; height: var(--head-h); padding: 0 var(--sp-5);
+    background: var(--head-bg);
+    border-bottom: 1px solid var(--head-line);
   }
-  .detail-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .detail-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); font-weight: 400; color: var(--color-subtext); }
   .detail-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 
   .adv-bar {
@@ -304,15 +308,7 @@
   .sub { outline: none; }
   .sub + .sub { border-top: 1px solid var(--color-border); }
   .sub-title { margin: 0; padding: var(--sp-5) var(--sp-5) var(--sp-2); font-size: var(--fs-caption); font-weight: 600; color: var(--color-subtext); }
-  /* Bascule d'onglet : état, pas saisie. 120 ms, ease Windows 11, déplacement de 3 px (« Réduit » : fondu seul). */
-  .panel-in {
-    animation: panel-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
-  }
-  @keyframes panel-in {
-    from { opacity: 0; transform: translateX(3px); }
-    to   { opacity: 1; transform: none; }
-  }
-  :global(html[data-motion="reduced"]) .panel-in {
-    animation-name: motion-fade;
-  }
+  /* Bascule de section au clic : fondu seul, 120 ms (sections de même niveau : aucun déplacement qui suggérerait une
+     pile). Pas de classe au clavier : affichage immédiat. */
+  .panel-in { animation: motion-fade calc(0.12s * var(--motion-scale, 1)) ease-out both; }
 </style>

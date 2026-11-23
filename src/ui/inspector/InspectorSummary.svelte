@@ -423,8 +423,10 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
   .info { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .info-top { display: flex; align-items: flex-start; gap: var(--sp-5); min-width: 0; }
   .info-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-1); }
+  /* overflow-wrap: anywhere : un nom de release sans espace (« The.Lord.of.the.Rings…-FraMeSToR ») se coupe où il faut,
+     et la limite de 2 lignes pose son « … » au lieu de masquer le milieu du nom. */
   .info-title {
-    min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2;
+    min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2;
     font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; line-height: 1.3; color: var(--color-text);
   }
   .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1) var(--sp-6); margin: 0; }

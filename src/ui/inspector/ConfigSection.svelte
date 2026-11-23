@@ -1,6 +1,6 @@
 <!--
   ConfigSection — LA section des onglets de l'inspecteur (gabarit unique, même grammaire que SettingGroup, en plus dense) :
-  titre 13 px semi-gras couleur texte, sans bandeau ; `aside` = compteur / résumé discret juste après le titre ;
+  titre 12 px semi-gras couleur subtext (hiérarchie : le nom du fichier reste seul en texte plein), sans bandeau ; `aside` = compteur / résumé discret juste après le titre ;
   `actions` = boutons discrets alignés à droite du titre. Les sections sont séparées par un filet fin.
   Sans contenu : le titre seul (pas de corps vide avec ses marges). Sans `title` : simple bloc. `labelFor` : le titre devient un <label> du champ. `flush` : corps sans marge latérale
   (suite de ConfigRow / KvRow à filets propres).
@@ -37,7 +37,7 @@
     display: flex; align-items: center; gap: var(--sp-4); min-width: 0;
     min-height: var(--ctl-h-sm); padding: var(--sp-5) var(--sp-5) var(--sp-2);
     box-sizing: content-box;
-    font-size: var(--fs-sm); font-weight: 600; color: var(--color-text);
+    font-size: var(--fs-caption); font-weight: 600; color: var(--color-subtext);
   }
   .chead h3, .chead label { margin: 0; font: inherit; color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Avec un résumé : le titre (court) garde sa largeur, c'est le résumé qui s'abrège. */

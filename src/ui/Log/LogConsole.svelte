@@ -222,9 +222,7 @@
   .log-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; align-self: flex-start; margin-top: calc((1.6em - 6px) / 2); }
   .log-msg { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-all; }
 
-  /* Nouvelles lignes : fondu seul. Limité aux dernières lignes pour ne pas animer un journal de plusieurs milliers d'entrées. */
-  .log-row:nth-last-child(-n + 6) { animation: log-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards; }
-  @keyframes log-in { from { opacity: 0; } to { opacity: 1; } }
+  /* Nouvelles lignes : affichées directement (pas de fondu) — un journal se lit, il arrive par rafales. */
 
   /* Détail repliable (stderr FFmpeg complet d'un échec), aligné sur le message. */
   .log-row :global(.btn.log-toggle) { flex-shrink: 0; gap: var(--sp-1); min-height: 0; padding: 0 var(--sp-2); font-family: inherit; font-size: var(--fs-xs); font-weight: 400; color: inherit; }

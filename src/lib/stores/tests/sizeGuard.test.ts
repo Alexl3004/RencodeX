@@ -53,10 +53,12 @@ describe("messages", () => {
 
 describe("sizeDeltaText (colonne statut de la table)", () => {
   it("sizeDeltaText (colonne statut de la table)", () => {
-    // plus léger → « - », plus lourd → « + »
+    // plus léger → « − » (U+2212), plus lourd → « + » ; format français (virgule, espace insécable)
     {
-      expect(sizeDeltaText(100, 65)).toBe("-35.0%");
-      expect(sizeDeltaText(100, 104.1)).toBe("+4.1%");
+      expect(sizeDeltaText(100, 65)).toBe("−35,0 %");
+      expect(sizeDeltaText(100, 104.1)).toBe("+4,1 %");
+      expect(sizeDeltaText(41200, 46800)).toBe("+13,6 %");
+      expect(sizeDeltaText(100, 100.01)).toBe("0,0 %");
     }
     // source de taille inconnue → tiret, jamais NaN
     {

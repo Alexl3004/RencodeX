@@ -22,13 +22,13 @@ describe("sizeSummary", () => {
     // reports before/after and the saved percentage
     {
       const s = sizeSummary({ size_mb: 1000, result: result() });
-      expect(s).toMatchObject({ before: "1000,0 Mo", after: "650,0 Mo", delta: "-35.0%", gain: "35.0%", heavier: false });
+      expect(s).toMatchObject({ before: "1000,0 Mo", after: "650,0 Mo", delta: "−35,0 %", gain: "35.0%", heavier: false });
     }
     // flags an output heavier than the source
     {
       const s = sizeSummary({ size_mb: 1000, result: result({ encoded_mb: 1100 }) });
       expect(s.heavier).toBe(true);
-      expect(s.delta).toBe("+10.0%");
+      expect(s.delta).toBe("+10,0 %");
     }
     // falls back to the file size when there is no result
     {

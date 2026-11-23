@@ -1749,7 +1749,10 @@
   .table-bar--empty .bar-dim > :global(*) { opacity: 0.38; }
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: var(--sp-4);
-    padding: var(--sp-2) var(--sp-5);
+    /* Marge verticale réduite (2 px) : contrôle 32 + 2 × 2 + filet 1 = 37 ≤ 40, la barre garde exactement --bar-h
+       (avec 4 px, elle montait à 41 px et son filet passait 1 px sous ceux des Vues et de l'inspecteur). */
+    box-sizing: border-box;
+    padding: var(--sp-1) var(--sp-5);
     min-height: var(--bar-h);  /* même hauteur que l'en-tête du fichier actif (inspecteur) : les filets se prolongent de part et d'autre de la poignée */
     background: var(--bar-bg);
     border-bottom: 1px solid var(--color-border);
@@ -1779,8 +1782,9 @@
   .bar-dim :global(.ft-search) { flex: 0 1 200px; min-width: 120px; }
 
   :global(.facet-popover) {
-    display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
-    padding: 12px; border-radius: var(--radius-md, var(--radius-sm)); border: 1px solid var(--color-border);
+    /* Gabarit des volets (<Flyout>) : marges --sp-5, coins --r-card. */
+    display: flex; flex-direction: column; gap: var(--sp-4); min-width: 240px; max-width: 340px; max-height: 70vh; overflow-y: auto;
+    padding: var(--sp-5); border-radius: var(--r-card); border: 1px solid var(--color-border);
     background: var(--color-layer-3); box-shadow: var(--sh-popover); z-index: 60;
   }
   /* Titre de groupe du popover : casse normale, comme un en-tête de colonne. */

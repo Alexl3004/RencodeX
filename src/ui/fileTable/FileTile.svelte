@@ -197,7 +197,7 @@
     {/if}
     {#if percent !== null}
       <span class="tile-prog" role="progressbar" aria-label="Encodage" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(percent)}>
-        <span class="tile-prog-fill" style:width="{percent}%"></span>
+        <span class="tile-prog-fill progress-fill" style:transform="scaleX({percent / 100})"></span>
       </span>
     {/if}
   </span>
@@ -303,7 +303,7 @@
     position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: var(--sp-2); height: 4px;
     border-radius: 2px; background: var(--color-layer-3); box-shadow: var(--sh-badge); overflow: hidden;
   }
-  .tile-prog-fill { display: block; height: 100%; border-radius: 2px; background: var(--color-accent-fill); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
+  .tile-prog-fill { background: var(--color-accent-fill); }  /* remplissage : .progress-fill (app.css) */
   :global(.btn.tile--paused) .tile-prog-fill { background: var(--color-warning); }
 
   .tile-body { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
@@ -312,6 +312,8 @@
   /* Tête (titre) : jusqu'à la moitié de la carte ; queue (épisode…) : le reste. Chacune se termine par « … » si besoin. */
   .tile-name-head, .tile-name-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tile-name-head { max-width: 50%; }
+  /* Nom court, sans queue : la tête prend toute la largeur (sinon « Heart of the Beast (… » sur une carte à moitié vide). */
+  .tile-name-head:only-child { max-width: none; }
   /* Nom à partir de l'épisode : seule la tête se coupe, l'extension reste entière. */
   .tile-name--ep .tile-name-head { max-width: none; }
   .tile-name--ep .tile-name-tail { flex: none; }

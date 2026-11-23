@@ -90,7 +90,8 @@ export function compactDuration(secs: number): string {
 /** Taille compacte : « 2,3 Go », « 845 Mo » (une décimale en Go, aucune en Mo). */
 export function compactSize(mb: number): string {
   if (!(mb > 0)) return "";
-  return mb >= 1024 ? `${frNum(mb / 1024, 1)}${NBSP}Go` : `${frNum(mb, 0)}${NBSP}Mo`;
+  // Sous 10 Mo : une décimale (0,3 Mo ne doit pas s'afficher « 0 Mo »).
+  return mb >= 1024 ? `${frNum(mb / 1024, 1)}${NBSP}Go` : `${frNum(mb, mb < 10 ? 1 : 0)}${NBSP}Mo`;
 }
 
 /** Méta d'une tuile : `info` = épisode, résolution, durée (valeurs absentes omises) ; `size` = taille, affichée à part. */

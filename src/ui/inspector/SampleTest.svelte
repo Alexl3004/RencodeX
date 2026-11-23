@@ -96,7 +96,7 @@
   {#if st?.status === "running"}
     <div class="st-run">
       <span class="st-bar" role="progressbar" aria-label="Encodage de l'extrait" aria-valuemin="0" aria-valuemax="100" aria-valuenow={st.pct}>
-        <span class="st-fill" style:width="{st.pct}%"></span>
+        <span class="st-fill progress-fill" style:transform="scaleX({st.pct / 100})"></span>
       </span>
       <span class="st-pct">{st.pct} %</span>
     </div>
@@ -151,7 +151,7 @@
 
   .st-run { display: flex; align-items: center; gap: var(--sp-4); }
   .st-bar { flex: 1 1 auto; display: block; height: var(--sp-3); border-radius: var(--sp-2); background: var(--color-track); overflow: hidden; }
-  .st-fill { display: block; height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.3s * var(--motion-scale, 1)) ease-out; }
+  .st-fill { background: var(--color-accent-fill); }  /* remplissage : .progress-fill (app.css) */
   .st-pct { flex: none; min-width: 3rem; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
 
   /* Bouton scindé : « Lancer l'essai » + ▾ (passages), collés. */

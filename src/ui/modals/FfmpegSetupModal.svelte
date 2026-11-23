@@ -172,7 +172,8 @@
   .bar { height: 4px; border-radius: var(--radius-full); background: var(--pressed-veil); overflow: hidden; }
   .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .bar-fill--indet { width: 35%; animation: ffs-slide 1.1s ease-in-out infinite; }
-  @keyframes ffs-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+  /* translateX (composité) : % relatifs à la barre (35 % de la piste) → 100 / 35 ≈ 286 % pour sortir à droite. */
+  @keyframes ffs-slide { from { transform: translateX(-100%); } to { transform: translateX(286%); } }
   .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
 
   .actions { display: flex; justify-content: flex-end; gap: var(--sp-4); }

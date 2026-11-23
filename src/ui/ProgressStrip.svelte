@@ -20,6 +20,7 @@
 <script lang="ts">
   import BatchSegments from "#components/BatchSegments.svelte";
   import BatchTimeline from "#components/encoding/BatchTimeline.svelte";
+  import { segmentKind } from "#lib/stores/encoding/batchSegments";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
   import { encodeBlockReason } from "#lib/stores/encoding/encodeGate";
@@ -154,6 +155,9 @@
   let activeFiles = $derived(selectActiveFiles(encoder.files, sel));
   let selectionActive = $derived(isSelectionActive(sel));
   let agg = $derived(aggregateFiles(activeFiles));
+  // Au repos, une barre où tout est « en attente » n'est qu'une piste vide sur toute la largeur : on ne l'affiche
+  // que si elle dit quelque chose (au moins un fichier terminé, en erreur ou interrompu). Affichage seul.
+  let segmentsInformative = $derived(mode !== "idle" || activeFiles.some((f) => segmentKind(f.status) !== "wait"));
 
   let speedKnown = $derived(isSpeedKnown(p));
   let totalPercent = $derived(computeTotalPercent(p));
@@ -526,7 +530,7 @@
     <!-- Encodage : frise du lot (blocs au temps d'encodage, trait « maintenant ») à la place des segments. -->
     <BatchTimeline variant="strip" onpick={(path) => inspector.showFileInfos(path)}
       oncontext={(e, path) => window.dispatchEvent(new CustomEvent("queue:file-menu", { detail: { x: e.clientX, y: e.clientY, path } }))} />
-  {:else if activeFiles.length > 0}
+  {:else if activeFiles.length > 0 && segmentsInformative}
     <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
   {/if}
 

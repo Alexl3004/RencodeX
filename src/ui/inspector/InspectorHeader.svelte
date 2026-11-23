@@ -68,8 +68,10 @@
 
 <header class="ih" data-kind={model.kind}>
   <!-- Fichier unique : le nom affiché ici est celui de la SOURCE (la file montre le nom de sortie) ; on le dit. -->
-  {#if model.kind === "single" && !ghost}<span class="ih-tag">Source</span>{/if}
-  <div class="ih-name" class:ih-ph={ghost} title={ghost ? undefined : model.kind === "single" ? `Fichier source : ${path ?? model.title}` : model.title}>{nameText}</div>
+  <div class="ih-id">
+    {#if model.kind === "single" && !ghost}<span class="ih-tag">Source</span>{/if}
+    <div class="ih-name" class:ih-ph={ghost} title={ghost ? undefined : model.kind === "single" ? `Fichier source : ${path ?? model.title}` : model.title}>{nameText}</div>
+  </div>
   {#if meta}<span class="ih-meta" title={meta}>{meta}</span>{/if}
   {#if model.kind === "single" && path}
     <div class="ih-side">
@@ -129,13 +131,15 @@
     background: var(--bar-bg);
     border-bottom: 1px solid var(--color-border);
   }
+  /* Identité : étiquette « Source » + nom, avec leur propre écart (plus serré que celui des actions). */
+  .ih-id { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); }
   .ih-name {
     flex: 1 1 0; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); user-select: text;
   }
   /* Étiquette « Source » : même style que l'étiquette « TMDB » du résumé. */
-  .ih-tag { flex: none; margin-right: calc(var(--sp-4) * -1 + var(--sp-3)); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext2); }
+  .ih-tag { flex: none; font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext2); }
   .ih-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   /* Libellé de remplacement (aucune cible) : atténué et non gras, mais lisible (pas d'opacité). */
   .ih-ph { font-weight: 400; color: var(--color-subtext); user-select: none; }

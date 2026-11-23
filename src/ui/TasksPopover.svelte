@@ -53,7 +53,7 @@
                 aria-valuemax={100}
                 aria-valuenow={t.percent === null ? undefined : Math.floor(t.percent)}
               >
-                {#if t.percent !== null}<div class="task-fill" class:task-fill--paused={t.paused} style:width="{t.percent}%"></div>{/if}
+                {#if t.percent !== null}<div class="task-fill progress-fill" class:task-fill--paused={t.paused} style:transform="scaleX({t.percent / 100})"></div>{/if}
               </div>
             </li>
           {/each}
@@ -80,7 +80,7 @@
   :global(.tasks-popover .task-tag) { font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext); background: var(--color-field); border-radius: var(--r-ctl); padding: 1px 6px; }
   :global(.tasks-popover .task-detail) { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(.tasks-popover .task-bar) { position: relative; height: 4px; border-radius: 999px; background: var(--color-field); overflow: hidden; }
-  :global(.tasks-popover .task-fill) { height: 100%; border-radius: 999px; background: var(--color-accent-fill); transition: width calc(0.15s * var(--motion-scale, 1)); }
+  :global(.tasks-popover .task-fill) { background: var(--color-accent-fill); }  /* remplissage : .progress-fill (app.css) */
   :global(.tasks-popover .task-fill--paused) { opacity: 0.45; }
   :global(.tasks-popover .task-bar--indeterminate)::after {
     content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: 999px; background: var(--color-accent-fill);

@@ -101,6 +101,7 @@ describe("tileMeta", () => {
       expect(compactDuration(20)).toBe("1m");
       expect(compactSize(845.4)).toBe("845 Mo");
       expect(compactSize(0)).toBe("");
+      expect(compactSize(0.3)).toBe("0,3 Mo");  // sous 10 Mo : une décimale, jamais « 0 Mo »
     }
   });
 });

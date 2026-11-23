@@ -209,6 +209,8 @@
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
   --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
+  --rail-btn: 36px;   /* bouton carré d'un rail d'icônes : AppRail (gauche) et InspectorRail (droite), même gabarit */
+  --rail-ico: 20px;   /* icône d'un rail d'icônes (les deux rails) */
   --settings-home-w: 1120px;        /* Paramètres › Vue d'ensemble : largeur max de la page (centrée) */
   --settings-home-name-w: 120px;    /* … colonne « service » de l'état des outils */
   --settings-home-state-w: 140px;   /* … colonne « état » (pastille + libellé) */
@@ -623,65 +625,6 @@ html[data-window-inactive] .topbar-root :is(.menubar-trigger, .util-btn, .wc-btn
   transition: none;
 }
 
-/* ── Barres latérales internes : mode réduit (icônes seules) ─────────────
-   Seule la console Logs en porte encore une (les fenêtres de section n'ont plus de barre latérale).
-   Classe posée par chaque composant : `sidebar--collapsed` (uniquement en
-   navigation interne verticale). `aside.sidebar` ne cible PAS la navigation
-   globale (un <div class="sidebar"> dans +page.svelte). */
-aside.sidebar { transition: width calc(0.15s * var(--motion-scale, 1)) ease; }
-/* Largeur / densité réglables (Paramètres › Apparence). En layout horizontal les
-   règles propres à chaque page, plus spécifiques, reprennent la main. */
-aside.sidebar:not(.sidebar--collapsed) { width: var(--sidebar-w, 200px); }
-aside.sidebar .nav-item { min-height: var(--nav-item-h, 48px); }
-html.hide-nav-desc aside.sidebar .nav-item-desc { display: none; }
-html.hide-nav-desc aside.sidebar .nav-item { min-height: calc(var(--nav-item-h, 48px) * 0.75); }
-aside.sidebar .sidebar-header { position: relative; }
-/* Place pour le bouton réduire/déplier à droite du titre. */
-aside.sidebar:not(.sidebar--collapsed) .sidebar-header:has(> .sb-toggle) { padding-right: 40px; }
-
-aside.sidebar.sidebar--collapsed { width: 52px; min-width: 52px; }
-
-aside.sidebar.sidebar--collapsed .sidebar-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 46px;
-  padding: 0;
-}
-aside.sidebar.sidebar--collapsed .sidebar-title,
-aside.sidebar.sidebar--collapsed .sidebar-sub,
-aside.sidebar.sidebar--collapsed .nav-item-text,
-aside.sidebar.sidebar--collapsed .nav-group-label,
-aside.sidebar.sidebar--collapsed .sidebar-preview,
-aside.sidebar.sidebar--collapsed .collapsible-label { display: none; }
-
-aside.sidebar.sidebar--collapsed .nav-item {
-  position: relative;
-  justify-content: center;
-  gap: 0;
-  padding: 8px 0;
-  min-height: 44px;
-}
-aside.sidebar.sidebar--collapsed .nav-sep { margin: 6px 10px; }
-
-/* Compteur (Logs) : pastille en coin de l'icône. */
-aside.sidebar.sidebar--collapsed .nav-badge {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  margin: 0;
-  padding: 0 4px;
-  min-width: 14px;
-  font-size: var(--fs-2xs);
-  line-height: 14px;
-  text-align: center;
-}
-
-/* Pieds de page : boutons réduits à leur icône. */
-aside.sidebar.sidebar--collapsed .sidebar-footer { padding: 8px 6px; align-items: stretch; }
-aside.sidebar.sidebar--collapsed .sidebar-footer button { padding-left: 0; padding-right: 0; justify-content: center; gap: 0; }
-aside.sidebar.sidebar--collapsed .footer-actions { flex-direction: column; }
-
 /* ── Surlignage d'un résultat de recherche (Paramètres / Encodage / Renommage) ──
    Style et durée : Paramètres › Apparence › Animations (`data-m-hit`, `--hit-duration`).
    La classe est retirée par searchHighlight.ts au bout de la même durée. */
@@ -739,6 +682,7 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
   --dur-fast: calc(120ms * var(--motion-scale, 1));
   --dur-base: calc(160ms * var(--motion-scale, 1));
   --dur-move: calc(200ms * var(--motion-scale, 1));
+  --dur-progress: calc(300ms * var(--motion-scale, 1));  /* jauges : avancement continu, courbe linéaire */
 }
 
 @keyframes motion-fade {
@@ -762,13 +706,6 @@ html[data-m-hit="none"]  .settings-hit { animation: none; outline: none; }
   to   { opacity: 1; scale: 1; }
 }
 
-/* Changement d'onglet principal : glissement (défaut, défini dans +page.svelte), fondu, aucune. */
-html[data-m-tab="none"] .tab-page { animation: none !important; }
-html[data-m-tab="fade"] .tab-page { animation: motion-fade calc(0.15s * var(--motion-scale, 1)) ease-out !important; }
-
-/* Barre latérale : bascule instantanée plutôt que transition de largeur. */
-html[data-m-sidebar="instant"] aside.sidebar { transition: none !important; }
-
 /* Fenêtres (modales) : fondu (défaut), zoom léger, aucune. */
 html[data-m-modal="fade"] [data-surface="modal"] {
   animation: motion-fade calc(0.12s * var(--motion-scale, 1)) ease-out backwards !important;
@@ -787,6 +724,19 @@ html[data-m-menu="fade"] [data-surface="menu"] {
 html[data-motion="reduced"][data-m-menu="fade"] [data-surface="menu"] { animation-name: motion-fade !important; }
 html[data-m-menu="none"] [data-surface="menu"],
 html[data-m-menu="none"] [data-surface="menu"] .ctx-lang-panel { animation: none !important; }
+
+/* Popovers Skeleton (Trier, Grouper, Filtres, <Flyout>…) : même entrée que les menus, réglée par la même famille
+   (réglage Menus, data-m-menu) — ce sont des surfaces flottantes de même niveau. Le contenu reste monté et bascule
+   data-state="closed" → "open" : l'animation rejoue à chaque ouverture ; la fermeture reste instantanée.
+   Sens depuis l'ancre selon data-placement (bottom-* par défaut : du haut vers le bas). */
+[data-scope="popover"][data-part="content"][data-placement^="top"]   { --menu-from: 0 4px; }
+[data-scope="popover"][data-part="content"][data-placement^="right"] { --menu-from: -4px 0; }
+[data-scope="popover"][data-part="content"][data-placement^="left"]  { --menu-from: 4px 0; }
+/* Comme <Menu> : animé sauf « Aucune » (« zoom », valeur par défaut, et « fade » donnent la même entrée). */
+html:not([data-m-menu="none"]) [data-scope="popover"][data-part="content"][data-state="open"] {
+  animation: motion-menu-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
+}
+html[data-motion="reduced"] [data-scope="popover"][data-part="content"][data-state="open"] { animation-name: motion-fade; }
 
 /* Fin d'encodage d'un fichier (ligne de liste, tuile de grille) : posé par le composant au passage
    « encoding » → « done » pendant qu'il est affiché.
@@ -868,7 +818,16 @@ html[data-m-hover="instant"] :where(
 
 /* Barres de progression : saut direct plutôt que largeur animée
    (utile quand l'encodage envoie des mises à jour très fréquentes). */
-html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar) { transition: none !important; }
+html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar, .progress-fill, .rail-ring-fill) { transition: none !important; }
+
+/* Remplissage de jauge : scaleX depuis la gauche (composité, aucune mise en page), durée commune, linéaire (avancement
+   continu). La piste (parent) porte le fond, l'arrondi et `overflow: hidden` : c'est elle qui découpe les bouts. */
+.progress-fill {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+  transition: transform var(--dur-progress) linear;
+}
 
 /* ══════════════════════════════════════════════════════════════════════════
    Micro-interactions (réponse immédiate aux actions de l'utilisateur)

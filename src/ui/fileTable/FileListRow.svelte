@@ -430,7 +430,7 @@
               {/if}
             </StatusPill>
             <div class="prog-bar-wrap">
-              <div class="prog-bar-fill" style:width="{pg.percent}%"></div>
+              <div class="prog-bar-fill progress-fill" style:transform="scaleX({Math.max(pg.percent, 4) / 100})"></div>
             </div>
           </div></div>
         {:else if file.status === "analysing"}
@@ -675,10 +675,6 @@
   @container (max-width: 90px) { .status-eta { display: none; } }
   /* Barre de progression plate : 4 px, piste neutre, remplissage d'accent uni (pas de dégradé). */
   .prog-bar-wrap { width: min(100%, 96px); height: 4px; border-radius: var(--radius-full); background: var(--color-track); overflow: hidden; }
-  .prog-bar-fill {
-    height: 100%; border-radius: inherit;
-    background: var(--color-accent-fill);
-    transition: width calc(0.35s * var(--motion-scale, 1)) ease-out;
-    min-width: 4px;
-  }
+  /* Remplissage : .progress-fill (scaleX, app.css) ; plancher de 4 % dans la valeur (≈ 4 px sur 96 px). */
+  .prog-bar-fill { background: var(--color-accent-fill); }
 </style>

@@ -77,7 +77,7 @@
 {#if tour.visible}
   <div class="shield" role="presentation"></div>
   {#if hole}
-    <div class="hole" style={`top:${hole.top}px;left:${hole.left}px;width:${hole.width}px;height:${hole.height}px;`}></div>
+    <div class="hole" style={`transform:translate(${hole.left}px, ${hole.top}px);width:${hole.width}px;height:${hole.height}px;`}></div>
   {/if}
   <div class="bubble" class:bubble--ready={!!place} bind:this={bubbleEl}
        role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text"
@@ -107,13 +107,15 @@
 <style>
   .shield { position: fixed; inset: 0; z-index: 9990; background: transparent; }
   .hole {
-    position: fixed; z-index: 9991; pointer-events: none;
+    position: fixed; top: 0; left: 0; z-index: 9991; pointer-events: none;
     border-radius: var(--r-ctl);
     box-shadow: var(--sh-spotlight);
   }
   /* Le cadre glisse d'un élément à l'autre au rythme des déplacements de l'app (--dur-move, × vitesse) ; Windows
-     (animations coupées, sauf « Toujours animer ») est déjà géré globalement dans app.css. */
-  .hole { transition: top var(--dur-move) var(--ease), left var(--dur-move) var(--ease), width var(--dur-move) var(--ease), height var(--dur-move) var(--ease); }
+     (animations coupées, sauf « Toujours animer ») est déjà géré globalement dans app.css. Position par `transform`
+     seulement (composité) ; la taille change d'un coup : animer width/height recalculait la mise en page ET repeignait
+     l'ombre plein écran (--sh-spotlight) à chaque image. */
+  .hole { transition: transform var(--dur-move) var(--ease); }
   :global(html[data-motion="none"]) .hole { transition: none; }
   .bubble {
     position: fixed; z-index: 9992; width: 320px; max-width: calc(100vw - 24px); box-sizing: border-box;
