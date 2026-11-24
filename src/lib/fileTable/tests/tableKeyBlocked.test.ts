@@ -47,6 +47,13 @@ describe("tableKeyBlocked", () => {
       expect(tableKeyBlocked(rowButton, " ", false)).toBe(true);
       expect(tableKeyBlocked(rowButton, "ArrowDown", false)).toBe(false);
     }
+    // ne bloque pas Espace sur une tuile de la grille (un bouton qui EST le fichier), mais bien sur un bouton hors liste
+    {
+      const grid = new FakeEl(['[role="group"]', `[${FILE_LIST_ATTR}]`]);
+      const tile = new FakeEl(["button", "[data-file-path]"], grid);
+      expect(tableKeyBlocked(tile, " ", false)).toBe(false);
+      expect(tableKeyBlocked(new FakeEl(["button", "[data-file-path]"]), " ", false)).toBe(true);
+    }
     // bloque un autre listbox (ex. palette de commandes)
     {
       const palette = new FakeEl(['[role="listbox"]']);

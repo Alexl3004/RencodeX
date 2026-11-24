@@ -7,6 +7,34 @@ import type { AppFile, FileTrackEdits } from "../types";
 export const SESSION_KEY = "rencodex.session.v1";
 export const SESSION_VERSION = 1;
 export const SAVE_DEBOUNCE_MS = 400;
+/**
+ * Copie de secours de la dernière file NON VIDE, gardée quand une sauvegarde allait la remplacer par une file vide sans
+ * que l'utilisateur l'ait vidée lui-même (fichiers jugés introuvables au démarrage, disque pas encore monté…). Relue au
+ * démarrage suivant si la session principale est vide ; oubliée dès qu'une file non vide est enregistrée.
+ */
+export const SESSION_BACKUP_KEY = "rencodex.session.v1.backup";
+
+export type BackupAction = "keep" | "save" | "drop";
+
+/**
+ * Que faire de la copie de secours au moment d'écrire une session de `nextCount` fichiers, alors que la session
+ * enregistrée en compte `storedCount` ? `userEmptied` : la file a été vidée par l'utilisateur (retrait, vider la session).
+ */
+export function backupAction(nextCount: number, storedCount: number, userEmptied: boolean): BackupAction {
+  if (nextCount > 0 || userEmptied) return "drop";
+  return storedCount > 0 ? "save" : "keep";
+}
+
+/** Nombre de fichiers d'une session enregistrée (0 si absente ou illisible). */
+export function savedFileCount(raw: string | null): number {
+  if (!raw) return 0;
+  try {
+    const data = JSON.parse(raw);
+    return Array.isArray(data?.files) ? data.files.length : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export type SetMap = Map<string, Set<string>>;
 export type StreamOverrides = Record<string, Record<string, string>>;

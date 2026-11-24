@@ -32,6 +32,7 @@
   import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel, type AssignMode } from "#lib/stores/app/presetsMenuModel";
   import { presetIconByKey as iconOf } from "#lib/stores/encoding/presetIcons";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { retryCounts, retryTitle } from "#lib/encoding/retryLabel";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -320,6 +321,8 @@
   );
   let canEncode = $derived(!encoder.encoding && !encoder.analysis.active && encodeTargetCount > 0);
   let failedCount = $derived(encoder.files.filter(isRetryable).length);
+  // Échecs et fichiers ignorés (sortie déjà existante) sont relançables, mais pas nommés pareil.
+  let retryC = $derived(retryCounts(encoder.files));
   // Plus rien à encoder mais des échecs : « Réessayer » prend la place de « Lancer ».
   let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
@@ -370,7 +373,7 @@
         <SkipForward class="ico" />
       </Button>
     {:else if retryMode}
-      <Button variant="primary" size="lg" title={withShortcut(`Relancer les ${failedCount} fichier${failedCount > 1 ? "s" : ""} en échec`, "start-encoding")} onclick={() => encoder.retryFailed()}>
+      <Button variant="primary" size="lg" title={withShortcut(retryTitle(retryC), "start-encoding")} onclick={() => encoder.retryFailed()}>
         <RotateCcw class="ico" /><span>Réessayer {failedCount} fichier{failedCount > 1 ? "s" : ""}</span>
       </Button>
     {:else}

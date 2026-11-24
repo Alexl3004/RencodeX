@@ -11,6 +11,7 @@
   import QualitySummary from "#components/verify/QualitySummary.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
@@ -36,6 +37,7 @@
   const sv = $derived(summary ? buildBatchSummary(summary) : null);
   const folder = $derived(summary ? outputFolder(summary.files.filter((r) => r.status === "ok").map((r) => r.output_path ?? "")) : null);
   const retryable = $derived(encoder.files.filter(isRetryable).length);
+  const retryC = $derived(retryCounts(encoder.files));
   const doneCount = $derived(encoder.files.filter((f) => f.status === "done").length);
   const toCheck = $derived(sv?.rows.find((r) => r.hasReport && (r.kind === "warning" || r.kind === "error")) ?? null);
   const toCheckName = $derived.by(() => {
@@ -81,8 +83,8 @@
         <FolderOpen class="ico" aria-hidden="true" />Ouvrir le dossier de sortie
       </Button>
       {#if retryable > 0}
-        <Button onclick={retry} title="Relance l'encodage des fichiers en échec ou ignorés par le garde-fou">
-          <RotateCcw class="ico" aria-hidden="true" />Réessayer {retryable > 1 ? `les ${retryable} échecs` : "l'échec"}
+        <Button onclick={retry} title={retryTitle(retryC)}>
+          <RotateCcw class="ico" aria-hidden="true" />Réessayer ({retryNoun(retryC)})
         </Button>
       {/if}
       {#if toCheck}
@@ -118,8 +120,9 @@
     <header class="rs-head">En direct</header>
     <dl class="rs-kv">
       <div><dt>Terminés</dt><dd>{b.done} / {b.total}</dd></div>
-      <div><dt>Espace gagné</dt>
-        <dd class:rs-ok={b.savedMb > 0}>{b.savedPct === null ? "—" : `${formatSize(Math.abs(b.savedMb))} · ${b.savedMb >= 0 ? "−" : "+"}${frNum(Math.abs(b.savedPct), 0)} %`}</dd></div>
+      <!-- Lot plus lourd que la source : « Espace perdu », en alerte, plutôt qu'un « gain » précédé d'un « + ». -->
+      <div><dt>{b.savedMb < 0 ? "Espace perdu" : "Espace gagné"}</dt>
+        <dd class:rs-ok={b.savedMb > 0} class:rs-warn={b.savedMb < 0}>{b.savedPct === null ? "—" : `${formatSize(Math.abs(b.savedMb))} · ${b.savedMb >= 0 ? "−" : "+"}${frNum(Math.abs(b.savedPct), 0)} %`}</dd></div>
       <div title="D'après le taux de compression des fichiers terminés du lot"><dt>Sortie estimée du lot</dt><dd>{b.outputMb === null ? "—" : `≈ ${formatSize(b.outputMb)}`}</dd></div>
       <div><dt>Échecs</dt><dd class:rs-err={b.failed > 0}>{b.failed}</dd></div>
     </dl>
@@ -136,6 +139,7 @@
   .rs-kv dd { margin: 0; font-size: var(--fs-md); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
   .rs-ok { color: var(--color-success) !important; }
   .rs-err { color: var(--color-danger) !important; }
+  .rs-warn { color: var(--color-warning) !important; }
   .rs-note { margin: 0; padding: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
   .rs-actions { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .rs-actions :global(.btn) { justify-content: flex-start; }

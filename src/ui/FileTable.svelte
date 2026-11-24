@@ -3,6 +3,7 @@
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import type { ListLines } from "#lib/stores/appearance/appearanceModel";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { retryCounts, retryNoun } from "#lib/encoding/retryLabel";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { listAnimate } from "#lib/actions/listAnimate";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
@@ -1603,7 +1604,7 @@
       {#if !inspectorPanel.shown && inspectorPanel.roomy}
         <div class="bar-sep" aria-hidden="true"></div>
         <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={`${withShortcut("Afficher l'inspecteur", "toggle-inspector")}
-Inspecteur replié : Espace sur un fichier ouvre son aperçu rapide`}
+Inspecteur replié : Espace sur un fichier ouvre son aperçu rapide (hors encodage)`}
           aria-label="Afficher l'inspecteur" onclick={() => inspectorPanel.set(false)}>
           <PanelRightOpen class="ico" aria-hidden="true" />
         </Button>
@@ -1626,7 +1627,7 @@ Inspecteur replié : Espace sur un fichier ouvre son aperçu rapide`}
     <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" bind:sub={barSub} flyLabel="Titre dans les lignes"
       onclose={() => { barMenu = null; barSub = null; }}>
       <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
-      <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer les échecs{failedCount > 0 ? ` (${failedCount})` : ""}</MenuItem>
+      <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer{failedCount > 0 ? ` (${retryNoun(retryCounts(encoder.files))})` : " les échecs"}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
       <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => void clearTable()}>Vider le tableau</MenuItem>

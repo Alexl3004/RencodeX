@@ -9,6 +9,7 @@
 <script lang="ts">
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
   
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { buildBatchSummary, type BatchRowKind } from "#lib/stores/encoding/batchSummary";
@@ -224,8 +225,8 @@
         </Button>
         {#if retryable > 0}
           <Button size="sm" variant="primary" onclick={retry} disabled={busy}
-            title="Relance l'encodage des fichiers en échec ou ignorés par le garde-fou">
-            <RotateCcw class="ico" /> {retryable > 1 ? `Réessayer les ${retryable} échecs` : "Réessayer l'échec"}
+            title={retryTitle(retryCounts(encoder.files))}>
+            <RotateCcw class="ico" /> Réessayer ({retryNoun(retryCounts(encoder.files))})
           </Button>
         {:else}
           <Button size="sm" variant="primary" onclick={onclose}>Fermer</Button>

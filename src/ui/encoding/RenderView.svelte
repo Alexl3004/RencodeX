@@ -138,8 +138,8 @@
         </div>
         {#if sv}
           <dl class="rd-kv rd-kv--bilan">
-            <div><dt>Espace gagné</dt><dd class:rd-ok={sv.savedMb > 0}>{sv.savedMb < 0 ? "+" : ""}{formatSize(Math.abs(sv.savedMb))}</dd></div>
-            <div><dt>Gain</dt><dd>{sv.gainPct === null ? "—" : `${sv.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(sv.gainPct), 0)} %`}</dd></div>
+            <div><dt>{sv.savedMb < 0 ? "Espace perdu" : "Espace gagné"}</dt><dd class:rd-ok={sv.savedMb > 0} class:rd-warn={sv.savedMb < 0}>{formatSize(Math.abs(sv.savedMb))}</dd></div>
+            <div><dt>{sv.gainPct !== null && sv.gainPct < 0 ? "Écart" : "Gain"}</dt><dd>{sv.gainPct === null ? "—" : `${sv.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(sv.gainPct), 0)} %`}</dd></div>
             <div><dt>Durée</dt><dd>{formatTime(sv.totalSecs)}</dd></div>
           </dl>
         {/if}
@@ -273,6 +273,7 @@
   .rd-kv--bilan { flex: none; display: flex; gap: var(--sp-7); }
   .rd-kv--bilan dd { font-family: var(--font-display); font-size: var(--fs-subtitle); }
   .rd-ok { color: var(--color-success); }
+  .rd-warn { color: var(--color-warning); }
   .rd-wait { margin: 0; padding: var(--sp-6) var(--sp-5); font-size: var(--fs-sm); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
 
   /* Tableau du lot : grammaire du tableau de la file (en-tête, filets, survol, sélection). */

@@ -132,7 +132,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "4" } },
 
   { id: "toggle-views",        group: "File d'attente", description: "Replier / déplier la colonne de vues",            binding: { ctrl: true, key: "b" } },
-  { id: "toggle-inspector",    group: "File d'attente", description: "Replier / déplier l'inspecteur (replié : Espace ouvre l'aperçu rapide)", binding: { ctrl: true, key: "i" } },
+  { id: "toggle-inspector",    group: "File d'attente", description: "Replier / déplier l'inspecteur (replié, hors encodage : Espace ouvre l'aperçu rapide)", binding: { ctrl: true, key: "i" } },
   { id: "queue-move-up",       group: "File d'attente", description: "Monter le fichier dans la file",                  binding: { alt: true, key: "ArrowUp" } },
   { id: "queue-move-down",     group: "File d'attente", description: "Descendre le fichier dans la file",               binding: { alt: true, key: "ArrowDown" } },
   { id: "queue-next-issue",    group: "File d'attente", description: "Fichier suivant à revoir (erreur, ignoré, avertissement)", binding: { key: "F8" } },

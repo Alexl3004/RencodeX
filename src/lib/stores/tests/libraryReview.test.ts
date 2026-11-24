@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { EncodeJob, EncodeSummary, FileResult, LibraryPreview } from "../types";
 import {
   afterRows, baseName, beforeRows, dirName, excludeUnchecked, leftInPlace, movesFor, patchResult, patchSummary,
-  recapCounts, recapRows,
+  recapCounts, recapRows, withOutputPaths,
 } from "../encoding/libraryReview";
 import { defaultLibrarySortConfig } from "../encoding/librarySort";
 
@@ -150,4 +150,14 @@ describe("patchSummary / patchResult", () => {
   function pendingResult() {
     return result("a", { library_sort: { outcome: "pending", dir: "D:\\B", message: "p" } });
   }
+});
+
+describe("withOutputPaths", () => {
+  it("recopie le chemin de sortie absent du résumé Rust, sans écraser un chemin déjà connu", () => {
+    const a = result("a", { output_path: undefined });
+    const b = result("b");
+    const c = result("c", { output_path: undefined });
+    const out = withOutputPaths({ files: [a, b, c] } as EncodeSummary, new Map([[a.path, "E:/lib/a.mkv"], [b.path, "E:/autre.mkv"]]));
+    expect(out.files.map((r) => r.output_path)).toEqual(["E:/lib/a.mkv", b.output_path, undefined]);
+  });
 });

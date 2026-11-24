@@ -19,7 +19,8 @@ import { finishLibraryBatch, reviewBeforeBatch } from "./libraryReviewFlow";
 import { confirmBatchStart, type StartExtras } from "./startRecapFlow";
 import { describePreset } from "./startRecap";
 import { detectProfileKey } from "./contentProfiles";
-import { patchSummary, patchResult } from "./libraryReview";
+import { patchSummary, patchResult, withOutputPaths } from "./libraryReview";
+import { clearLastBatch, loadLastBatch } from "./lastBatch";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import { inspector } from "../app/inspector.store.svelte";
@@ -64,7 +65,8 @@ function createEncodingStore() {
   let encoding           = $state(false);
   let paused             = $state(false);
   let progress           = $state<ProgressEvent | null>(null);
-  let summary            = $state<EncodeSummary | null>(null);
+  // Bilan du dernier lot terminé : relu au démarrage (lastBatch) pour survivre à un rechargement.
+  let summary            = $state<EncodeSummary | null>(loadLastBatch()?.summary ?? null);
   // Ligne de commande FFmpeg du fichier en cours d'encodage (émise par Rust).
   let currentCommand     = $state<string | null>(null);
   // `detail` : texte replié sous la ligne (ex. stderr FFmpeg complet d'un échec).
@@ -414,6 +416,10 @@ function createEncodingStore() {
         // Notifications Windows / Discord de ce lot seulement (revue) ; absent = réglages enregistrés.
         notify: extras.notify ?? null,
       });
+      // Chemin de sortie réel de chaque fichier (posé par `encode-file-done`) : le bilan en a besoin pour son dossier.
+      summary = withOutputPaths(summary, new Map(
+        filesStore.files.flatMap((f) => (f.result?.output_path ? [[f.path, f.result.output_path] as [string, string]] : [])),
+      ));
       await stats.recordSummary(summary, sessionVideoCodec(jobs, summary));
 
       const out = summarizeBatch(summary, jobs.length);
@@ -826,6 +832,7 @@ function createEncodingStore() {
 
   function clearSummary() {
     summary  = null;
+    clearLastBatch();
     batchSummaryUi.close();
     progress = null;
     currentCommand = null;

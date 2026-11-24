@@ -1,7 +1,7 @@
 <!--
   QuickLook — aperçu rapide du fichier focalisé de la file, quand l'inspecteur est replié (inspectorPanel).
-    · Espace sur un fichier de la file : ouvre / ferme l'aperçu (à la place de cocher le fichier, ou de la pause pendant
-      un encodage : le bouton Pause de la barre du bas reste là) ;
+    · Espace sur un fichier de la file, au repos : ouvre / ferme l'aperçu (à la place de cocher le fichier). Pendant un
+      encodage, Espace reste la pause du lot ; l'aperçu passe alors par un double-clic → fiche, ou l'inspecteur ;
     · flèches : la file garde ses touches (← → en grille, ↑ ↓ en liste), l'aperçu suit le fichier focalisé ;
     · Entrée : ouvre la fiche détaillée (onglet Résumé), Échap ou clic ailleurs : ferme.
   Contenu selon le cycle de vie : en file (sortie estimée), en cours (progression), terminé (taille obtenue, gain,
@@ -122,7 +122,8 @@
     if (!available || e.ctrlKey || e.altKey || e.metaKey) return;
     if (isEditableTarget(e.target) || document.querySelector('[role="menu"], [aria-modal="true"]')) return;
     if (e.key === " " && !e.shiftKey) {
-      if (!open && (!inFileList(e.target) || !inspector.focusedPath)) return;
+      // Pendant un encodage, Espace reste la pause du lot (ShortcutManager) : l'aperçu ne s'ouvre qu'au repos.
+      if (!open && (encoder.encoding || !inFileList(e.target) || !inspector.focusedPath)) return;
       if (e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       e.preventDefault();
       e.stopImmediatePropagation();
