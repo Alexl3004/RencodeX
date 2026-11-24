@@ -23,11 +23,15 @@
   · Clic droit : `onContextMenu` (le parent porte le menu et ses actions) ; `renameTrack(index)` ouvre le renommage sur place.
   · Séries : quand plusieurs types sont affichés, un en-tête collant « Vidéo · 1 / Audio · 3 / Sous-titres · 12 » ouvre chaque série
     de pistes de même type (décoratif : chaque ligne annonce déjà son type). L'ordre des pistes n'est pas modifié.
+  · Variante « lignes » (`variant="lines"`, fichier seul) : pas d'en-tête de colonnes ; un titre par série (Vidéo, Audio,
+    Sous-titres), même s'il n'y a qu'un type ; chaque ligne lit « case · langue · codec de sortie · nom · Défaut / Forcé ».
+    Une piste exclue est barrée avec « hors sortie ». `detail` (snippet) s'affiche sous la ligne sélectionnée : les propriétés
+    de la piste s'ouvrent sur place au lieu d'un bloc séparé. Interactions identiques (clic, ↑/↓, F2, poignée, Alt+↑/↓).
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
   import { AudioLines, Captions, Film, Flag, GripVertical, Shapes, Star, TriangleAlert } from "@lucide/svelte";
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import { Badge } from "#components/base";
   import {
     KIND_LABEL,
@@ -78,6 +82,10 @@
     label?: string;
     /** Message quand il n'y a aucune ligne (défaut : filtre sans résultat). */
     emptyText?: string;
+    /** « table » (colonnes, multi-fichiers) ou « lines » (lignes groupées par type, fichier seul). */
+    variant?: "table" | "lines";
+    /** Contenu affiché sous la ligne sélectionnée (variante « lignes ») : propriétés de la piste. */
+    detail?: Snippet<[TrackView]>;
   };
 
   let {
@@ -98,14 +106,27 @@
     onContextMenu,
     label = "Pistes",
     emptyText = "Aucune piste ne correspond au filtre.",
+    variant = "table",
+    detail,
   }: Props = $props();
+  const lines = $derived(variant === "lines");
 
   /** « und » (langue indéterminée) : tiret estompé plutôt qu'un code technique. */
   const isUnd = (lang: string) => langCode(lang) === "und";
   const langText = (lang: string) => (isUnd(lang) ? "—" : langCode(lang));
 
   /** En-têtes de série (Vidéo / Audio / Sous-titres), seulement quand plusieurs types sont affichés. */
-  const heads = $derived(kindHeads(tracks));
+  const heads = $derived(lines ? seriesHeads(tracks) : kindHeads(tracks));
+  /** Variante « lignes » : chaque série a son titre, même quand un seul type est affiché. */
+  function seriesHeads(list: readonly TrackView[]) {
+    const out = new Map<number, { kind: TrackView["kind"]; count: number }>();
+    let start = -1;
+    list.forEach((t, i) => {
+      if (i === 0 || list[i - 1].kind !== t.kind) { start = i; out.set(i, { kind: t.kind, count: 1 }); }
+      else out.get(start)!.count++;
+    });
+    return out;
+  }
   const diff = $derived(mode === "diff");
   const selectable = $derived(onSelect !== undefined);
   const KIND_ICON = { video: Film, audio: AudioLines, subtitle: Captions } as const;
@@ -235,8 +256,9 @@
   }
 </script>
 
-<div class="tbl" role="grid" aria-label={label} aria-rowcount={tracks.length + 1} bind:this={tblEl}>
+<div class={["tbl", lines && "tbl--lines"]} role="grid" aria-label={label} aria-rowcount={tracks.length + 1} bind:this={tblEl}>
   <span class="sr-only" role="status" aria-live="polite">{announce}</span>
+  {#if !lines}
   <div class="row head" role="row">
     <span class="c-id" role="columnheader" title={reorderable ? "Numéro de la piste (ID) — Alt+↑ / Alt+↓ ou glisser la poignée pour changer l'ordre de sortie" : "Numéro de la piste (ID)"} aria-label="Numéro">#</span>
     <span class="c-copy" role="columnheader" title="Piste incluse dans le fichier de sortie">Copier</span>
@@ -250,6 +272,7 @@
     <span class="c-flag" role="columnheader" title="Piste par défaut">Défaut</span>
     <span class="c-flag" role="columnheader" title="Affichage forcé">Forcé</span>
   </div>
+  {/if}
 
   {#each tracks as t, i (t.index)}
     {@const v = shown(t)}
@@ -306,7 +329,7 @@
             onclick={(e) => e.stopPropagation()}
           ><GripVertical class="ico-sm" aria-hidden="true" /></span>
         {/if}
-        {t.index}
+        <span class="id-num">{t.index}</span>
       </span>
 
       <!-- Copier : case à cocher = piste dans la sortie (audio / sous-titres ; la vidéo est toujours incluse) -->
@@ -386,6 +409,7 @@
               {v.title || "—"}
             {/if}
           </span>
+          {#if lines && excluded}<span class="off-note">hors sortie</span>{/if}
           {#if t.warned && mode !== "before"}
             <span class="text-warning shrink-0" role="img" aria-label="Avertissement" title={warningTip(warningsOf?.(t))}>
               <TriangleAlert class="ico-sm" aria-hidden="true" />
@@ -456,6 +480,10 @@
           </Badge>
         {/each}
       </div>
+    {/if}
+
+    {#if detail && selected === t.index}
+      <div class="detail-row">{@render detail(t)}</div>
     {/if}
   {:else}
     <p class="m-0 py-4 text-center text-meta text-subtext">{emptyText}</p>
@@ -588,6 +616,30 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   .sub { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px var(--sp-5) 4px calc(var(--sp-5) + 70px); }
+
+  /* ── Variante « lignes » (fichier seul) ──
+     Ordre visuel : poignée · case · langue · codec · nom · Défaut · Forcé (propriété CSS `order`, le DOM ne change pas).
+     Sélecteurs à deux classes : ils l'emportent sur les container queries de la variante tableau ci-dessous. */
+  .tbl--lines { font-size: var(--fs-sm); }
+  .tbl--lines .row { --cols: 12px 20px 44px minmax(56px, 0.9fr) minmax(0, 1.3fr) 22px 22px; column-gap: var(--sp-3); padding: 0 var(--sp-5) 0 var(--sp-3); }
+  .tbl--lines .body { min-height: var(--ctl-h-md); }
+  .tbl--lines .c-type, .tbl--lines .x-wide, .tbl--lines .x-xwide, .tbl--lines .id-num { display: none; }
+  .tbl--lines .c-id { display: flex; }
+  .tbl--lines .c-lang { order: 1; font-weight: 600; color: var(--color-text); }
+  .tbl--lines .c-codec { order: 2; }
+  .tbl--lines .c-name { order: 3; color: var(--color-subtext); }
+  .tbl--lines .c-name .txt:not(.text-accent-ink) { color: var(--color-subtext); }
+  .tbl--lines .c-flag { order: 4; }
+  .tbl--lines .row--excluded .c-lang { text-decoration: line-through; color: var(--color-subtext); font-weight: 400; }
+  .off-note { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .tbl--lines .grp-row {
+    position: static; min-height: 30px; padding: 0 var(--sp-5);
+    background: transparent; border-bottom: 1px solid var(--row-line); border-top: 1px solid var(--color-border);
+    font-size: var(--fs-xs); font-weight: 600;
+  }
+  .tbl--lines .grp-row:first-of-type { border-top: 0; }
+  .detail-row { background: var(--row-selected); border-bottom: 1px solid var(--row-line); }
+  .detail-row :global(.props) { border-top: 0; background: transparent; }
 
   /* Étroit (< 400 px de tableau) : l'ID disparaît. La grille est posée sur .row (et non .tbl) pour que cette requête,
      sans nom, mesure bien le tableau. */

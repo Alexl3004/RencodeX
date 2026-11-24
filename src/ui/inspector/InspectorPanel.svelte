@@ -17,7 +17,10 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { EmptyState, Segmented } from "#components/base";
+  import { ChevronRight } from "@lucide/svelte";
+  import { Button, EmptyState } from "#components/base";
+  import { advancedSummary } from "#lib/inspector/advancedSummary";
+  import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -158,6 +161,27 @@
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
   const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs));
 
+  // « Avancé » en accordéon : cliquer la rubrique ouverte la referme ; une autre rubrique s'ouvre à sa place.
+  let advCollapsed = $state(false);
+  function toggleAdvanced(t: InspectorTab) {
+    if (t === tab) { advCollapsed = !advCollapsed; return; }
+    advCollapsed = false;
+    inspector.setActiveTab(t);
+  }
+  // Résumé d'une ligne de chaque rubrique (lecture seule, valeurs déjà calculées ailleurs).
+  const advInput = $derived.by(() => {
+    const f = monoFile;
+    const s = encoder.settingsFor(f?.preset_id);
+    return {
+      file: f, targetCount: inspector.targets.length,
+      profileLabel: f ? PROFILE_LABELS[detectProfileKey(f)] : undefined,
+      presetLabel: f ? filePresetCell(encoder.filePresetState(f), globalPresetLabel, null).text : globalPresetLabel,
+      outputDir: f ? effectiveOutputDir(f, encoder.outputDir) || undefined : undefined,
+      videoMode: s.videoMode, videoCodec: s.videoCodec, preset: s.preset, crf: s.crf,
+    };
+  });
+  const advSummary = (t: InspectorTab) => advancedSummary(t, advInput);
+
   // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent (ouvre le détail), seulement quand le focus est DANS l'inspecteur.
   // Échap dans le détail (hors champ, menu, modale) : retour à la fiche, AVANT que la page ne rende le focus à la table.
   let asideEl = $state<HTMLElement | null>(null);
@@ -179,6 +203,42 @@
     return () => window.removeEventListener("keydown", onKeydown, true);
   });
 </script>
+
+{#snippet tabPanel(t: InspectorTab)}
+  {@const e = emptyFor(t)}
+  <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
+    {#if shownTabs.length > 1 && t !== shownTabs[0] && (t !== "soustitres" || e)}
+      <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
+    {/if}
+    {#if e === "loading"}
+      <EmptyState title="Analyse en cours…" busy delay={200} />
+    {:else if e === "error"}
+      <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+    {:else if e === "no-tracks"}
+      <EmptyState title="Aucune piste détectée" />
+    {:else if t === "pistes"}
+      <PistesTab />
+    {:else if t === "infos"}
+      <InfosTab />
+    {:else if t === "detection"}
+      <DetectionTab />
+    {:else if t === "soustitres"}
+      <SubtitlesTab />
+    {:else if t === "verification"}
+      <VerificationTab />
+    {:else if t === "analyse"}
+      <AnalyseTab />
+    {:else if t === "chapitre"}
+      <ChapitreTab />
+    {:else if t === "commande"}
+      <CommandeTab />
+    {:else if t === "apercu"}
+      <ApercuTab />
+    {:else if t === "configuration"}
+      <ConfigurationTab />
+    {/if}
+  </div>
+{/snippet}
 
 <aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}
   onpointerdowncapture={() => (pointerAt = performance.now())}>
@@ -213,51 +273,22 @@
           {#key openId}
             <div class={["panel", animateSwitch && "panel-in"]}>
               {#if openId === "avance" && advancedTabs.length > 1}
-                <div class="adv-bar">
-                  <Segmented
-                    compact
-                    label="Sections avancées"
-                    options={advancedTabs.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }))}
-                    value={tab}
-                    onchange={(id) => inspector.setActiveTab(id)}
-                  />
+                <!-- Avancé : accordéon, une rubrique ouverte à la fois ; chaque ligne fermée résume son contenu. -->
+                <div class="adv" role="group" aria-label="Rubriques avancées">
+                  {#each advancedTabs as t (t)}
+                    {@const open = t === tab && !advCollapsed}
+                    <Button variant="ghost" class={["adv-row", open && "adv-row--open"].filter(Boolean).join(" ")} aria-expanded={open}
+                      aria-controls={panelDomId(ID_PREFIX, t)} onclick={() => toggleAdvanced(t)}>
+                      <span class="adv-name">{INSPECTOR_TAB_LABELS[t]}</span>
+                      <span class="adv-sum">{advSummary(t)}</span>
+                      <ChevronRight class="adv-chev" aria-hidden="true" />
+                    </Button>
+                    {#if open}{@render tabPanel(t)}{/if}
+                  {/each}
                 </div>
+              {:else}
+                {#each shownTabs as t (t)}{@render tabPanel(t)}{/each}
               {/if}
-              {#each shownTabs as t (t)}
-                {@const e = emptyFor(t)}
-                <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
-                  {#if shownTabs.length > 1 && t !== shownTabs[0] && (t !== "soustitres" || e)}
-                    <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
-                  {/if}
-                  {#if e === "loading"}
-                    <EmptyState title="Analyse en cours…" busy delay={200} />
-                  {:else if e === "error"}
-                    <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
-                  {:else if e === "no-tracks"}
-                    <EmptyState title="Aucune piste détectée" />
-                  {:else if t === "pistes"}
-                    <PistesTab />
-                  {:else if t === "infos"}
-                    <InfosTab />
-                  {:else if t === "detection"}
-                    <DetectionTab />
-                  {:else if t === "soustitres"}
-                    <SubtitlesTab />
-                  {:else if t === "verification"}
-                    <VerificationTab />
-                  {:else if t === "analyse"}
-                    <AnalyseTab />
-                  {:else if t === "chapitre"}
-                    <ChapitreTab />
-                  {:else if t === "commande"}
-                    <CommandeTab />
-                  {:else if t === "apercu"}
-                    <ApercuTab />
-                  {:else if t === "configuration"}
-                    <ConfigurationTab />
-                  {/if}
-                </div>
-              {/each}
             </div>
           {/key}
         </div>
@@ -298,12 +329,19 @@
   .detail-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); font-weight: 400; color: var(--color-subtext); }
   .detail-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 
-  .adv-bar {
-    position: sticky; top: 0; z-index: 1;
-    padding: var(--sp-3) var(--sp-5);
-    background: var(--inspector-bg);
-    border-bottom: 1px solid var(--row-line);
+  /* Avancé : rubriques en accordéon. Ligne = nom (largeur fixe, aligné) · résumé estompé · chevron ; filet entre les lignes. */
+  .adv { display: flex; flex-direction: column; }
+  .adv :global(.adv-row) {
+    display: grid; grid-template-columns: 7rem minmax(0, 1fr) 14px; align-items: center; column-gap: var(--sp-4);
+    width: 100%; height: auto; min-height: var(--ctl-h-lg); padding: 0 var(--sp-5);
+    border-radius: 0; border-bottom: 1px solid var(--row-line); text-align: left; font-weight: 400;
   }
+  .adv :global(.adv-row--open) { border-bottom-color: transparent; }
+  .adv-name { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .adv-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .adv :global(.adv-chev) { width: 14px; height: 14px; color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
+  .adv :global(.adv-row--open .adv-chev) { transform: rotate(90deg); }
+  .adv > .sub { border-bottom: 1px solid var(--color-border); }
   /* Partie d'un détail fusionné (ex. Sous-titres sous Pistes) : titre discret sous un filet, pas de carte. */
   .sub { outline: none; }
   .sub + .sub { border-top: 1px solid var(--color-border); }

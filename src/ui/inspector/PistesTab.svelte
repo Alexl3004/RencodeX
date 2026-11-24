@@ -121,6 +121,9 @@
   // ── Sélection (ligne dont PisteProps affiche les propriétés) ──
   // Repart de zéro au changement de fichier ; par défaut (ou si la piste sélectionnée est filtrée) : la 1ʳᵉ visible.
   let selectedIndex = $state<number | null>(null);
+  // Large (fiche détaillée, ≥ 960 px) : propriétés à droite du tableau ; sinon elles s'ouvrent sous la ligne choisie.
+  let splitW = $state(0);
+  const wide = $derived(splitW >= 960);
   const selectedTrack = $derived(visible.find((t) => t.index === selectedIndex) ?? visible[0] ?? null);
   const selectedBefore = $derived(selectedTrack ? views?.before.get(selectedTrack.index) : undefined);
   $effect(() => {
@@ -362,7 +365,7 @@
       onApplySameStructure={() => {}}
       disabled
     />
-    <PisteTable tracks={[]} {mode} label="Pistes" emptyText="—" />
+    <PisteTable tracks={[]} {mode} variant="lines" label="Pistes" emptyText="—" />
   </div>
 {:else if file && ctx && views && agg}
   <div>
@@ -408,10 +411,12 @@
 
         {#key file.path}
           <!-- Large (fiche détaillée) : tableau à gauche, propriétés de la piste à droite ; sinon empilés. -->
-          <div class="pt-split">
+          <div class="pt-split" bind:clientWidth={splitW}>
           <div class="pt-table">
           <PisteTable
             bind:this={table}
+            variant="lines"
+            detail={wide ? undefined : props}
             tracks={visible}
             {mode}
             before={views.before}
@@ -430,8 +435,12 @@
             label="Pistes de {file.filename}"
           />
           </div>
+          {#snippet props(_t: TrackView)}{@render propsPanel()}{/snippet}
+          {#if selectedTrack && wide}
+            <div class="pt-props">{@render propsPanel()}</div>
+          {/if}
+          {#snippet propsPanel()}
           {#if selectedTrack}
-            <div class="pt-props">
             <PisteProps
                 track={mode === "before" ? (selectedBefore ?? selectedTrack) : selectedTrack}
                 {mode}
@@ -444,8 +453,8 @@
                 onSyncAudio={file && selectedTrack.kind === "audio" && !readonly ? () => syncAudio(file, selectedTrack.index) : undefined}
                 onSyncSub={file && selectedTrack.kind === "subtitle" && !readonly ? () => syncSub(file, selectedTrack.index) : undefined}
               />
-            </div>
           {/if}
+          {/snippet}
           </div>
         {/key}
         <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly || !file ? undefined : (p) => syncExternal(file, p)} />

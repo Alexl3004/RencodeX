@@ -4,8 +4,9 @@
   Bloc « Titre & ID TMDB » (mono, multi, fantôme) : source du titre (fichier / TMDB exacte / TMDB proche) et option
   « ID TMDB dans le nom » ({tmdb-129}). Ces réglages sont GLOBAUX (les mêmes que Nommage) ; la logique de décision est
   dans #lib/stores/tmdbNaming et #lib/inspector/namingTmdbView.
-  Mono (1 cible) : nom de sortie (source → sortie, dossier, collision éventuelle), taille estimée avec variation
-    en % (ou taille réelle si le fichier est terminé), durée estimée, alertes (disque, HDR → H.264, copie
+  Mono (1 cible), présenté comme un résultat : fichier produit (nom complet, état, dossier en fil d'Ariane, source en
+    rappel), taille comparée en barres source / sortie (pire cas en partie claire ; taille réelle si le fichier est
+    terminé), durée estimée, alertes (disque, HDR → H.264, copie
     recommandée, avertissements de pistes, erreur / ignoré). Une alerte de pistes ouvre l'onglet Pistes.
   Multi (≥ 2) : résumé du lot (fichiers, taille source, sortie estimée, durée, renommés), alertes du lot,
     puis le tableau des renommages « source → sortie » avec les collisions mises en évidence.
@@ -15,7 +16,7 @@
   Reste à faire plus tard : aperçu visuel (vignette, avant / après) — voir ThumbnailModal.
 -->
 <script lang="ts">
-  import { ArrowRight, Check, CircleAlert, Copy, Info, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
+  import { ArrowRight, Check, ChevronRight, CircleAlert, Copy, Folder, Info, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
   import { Badge, Button, Segmented, Switch } from "#components/base";
   import ConfigSection from "./ConfigSection.svelte";
   import SampleTest from "./SampleTest.svelte";
@@ -44,7 +45,7 @@
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import {
     countOutcomes, describeActualSize, describeSize, localDuplicates, nameIssues,
-    outputFileName, renameRows, renameRowsToText, sortAlerts, summarizeBatch,
+    outputFileName, pathCrumbs, renameRows, renameRowsToText, sizeBars, sortAlerts, summarizeBatch,
     type ApercuAlert,
   } from "#lib/inspector/apercuModel";
 
@@ -124,6 +125,15 @@
       return describeActualSize(single.result.original_mb, single.result.encoded_mb);
     }
     return single.status === "ready" ? describeSize(single.size_mb, estimate) : null;
+  });
+  // Barres de comparaison (même source de vérité que `size` : résultat réel, sinon estimation).
+  const MB = 1_048_576;
+  const bars = $derived.by(() => {
+    if (!single) return null;
+    const r = single.result;
+    if (single.status === "done" && r && r.status === "ok") return sizeBars(r.original_mb * MB, r.encoded_mb * MB);
+    if (single.status !== "ready") return null;
+    return sizeBars(single.size_mb * MB, estimate?.expected_bytes ?? null, estimate?.worst_bytes ?? null);
   });
   const batch = $derived(summarizeBatch(files));
   const batchSize = $derived(multi && batch.readyCount > 0 ? describeSize(batch.readyMb, estimate) : null);
@@ -239,24 +249,6 @@
   {/if}
 {/snippet}
 
-{#snippet sizeRows(s: NonNullable<typeof size>, sourceLabel: string)}
-  {@render row(sourceLabel, s.sourceLabel)}
-  <div class="arow">
-    <span class="alabel">Sortie</span>
-    {#if s.outputLabel}
-      <span class="flex min-w-0 flex-wrap items-center gap-2 text-text text-body">
-        <span>{s.outputLabel}</span>
-        {#if s.deltaLabel}<Badge tone={s.smaller ? "success" : "warn"}>{s.deltaLabel}</Badge>{/if}
-        {#if s.worstLabel}<span class="text-meta text-subtext">({s.worstLabel})</span>{/if}
-        {#if s.indicative}<span class="text-meta text-subtext" title={INDICATIVE_HINT}>· indicatif</span>{/if}
-      </span>
-    {:else}
-      <span class="text-subtext text-body" title="Taille non estimable pour ce fichier">Estimation indisponible</span>
-    {/if}
-  </div>
-  {#if s.timeLabel}{@render row("Durée", s.timeLabel, "Durée d'encodage estimée")}{/if}
-{/snippet}
-
 {#snippet tmdbSection()}
   <div class="arow" title={sourceHint}>
     <span class="alabel">Titre</span>
@@ -316,32 +308,67 @@
 {#if single}
   {@const issue = issues.get(single.path)}
   {@const titleVerdict = singleSource?.state === "used" ? (sourceOptions.find((o) => o.id === encoder.titleSource)?.label ?? "TMDB") : "Fichier"}
+  {@const dir = effectiveOutputDir(single, encoder.outputDir)}
   <div class="flex flex-col">
-    <!-- 1. Source → sortie, dossier ; titre retenu et ID TMDB résumés à droite du titre de la section -->
-    {#snippet monoActions()}{@render nameActions(false)}{/snippet}
-    <ConfigSection title="Nom de sortie" flush actions={monoActions}
-      aside={`Titre : ${titleVerdict}${encoder.tmdbIdInName ? " · ID TMDB" : ""}`}>
-    {@render row("Source", single.filename)}
-    <div class="arow">
-      <span class="alabel">Sortie</span>
+    <!-- 1. Le fichier produit, comme un résultat : nom complet, état, dossier en fil d'Ariane, nom source en rappel. -->
+    <div class="ablock">
+      <div class="ahead">
+        <span class="atitle">Fichier produit</span>
+        <span class="flex-1"></span>
+        {@render nameActions(false)}
+      </div>
       {#if single.output_name}
-        <span class="flex min-w-0 flex-col gap-1">
-          <span class="break-all text-text text-body font-medium select-text">{outputFileName(single)}</span>
-          <span class="flex flex-wrap items-center gap-2 text-meta text-subtext">
-            {#if rows[0]?.renamed}<Badge tone="muted">Renommé</Badge>{:else}<Badge tone="muted">Nom inchangé</Badge>{/if}
-            {#if statusOf(single).label}<Badge pill tone={statusOf(single).tone}>{statusOf(single).label}</Badge>{/if}
-          </span>
-        </span>
+        <span class="aout select-text">{outputFileName(single)}</span>
       {:else}
         <span class="text-subtext text-body">Calcul en cours…</span>
       {/if}
+      <span class="flex flex-wrap items-center gap-2">
+        {#if single.output_name}
+          {#if rows[0]?.renamed}<Badge tone="muted">Renommé</Badge>{:else}<Badge tone="muted">Nom inchangé</Badge>{/if}
+        {/if}
+        {#if statusOf(single).label}<Badge pill tone={statusOf(single).tone}>{statusOf(single).label}</Badge>{/if}
+        <span class="text-meta text-subtext">Titre : {titleVerdict}{encoder.tmdbIdInName ? " · ID TMDB" : ""}</span>
+      </span>
+      {#if dir}
+        <span class="acrumb" title={dir}>
+          <Folder class="ico-sm shrink-0" aria-hidden="true" />
+          {#each pathCrumbs(dir) as part, i (i)}
+            {#if i > 0}<ChevronRight class="ico-sm shrink-0 text-subtext2" aria-hidden="true" />{/if}
+            <span class="acrumb-part select-text">{part}</span>
+          {/each}
+        </span>
+      {/if}
+      <span class="asrc" title={single.filename}>Source : <span class="select-text">{single.filename}</span></span>
     </div>
-    {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
-    </ConfigSection>
+
+    <!-- 2. Taille : la sortie comparée à la source, en barres (partie claire = pire cas). -->
     {#if size}
-      <ConfigSection title={single.status === "done" ? "Taille obtenue" : "Taille estimée"} flush>
-        <ColsGrid from="md">{@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}</ColsGrid>
-      </ConfigSection>
+      <div class="ablock">
+        <div class="ahead">
+          <span class="atitle">{single.status === "done" ? "Taille obtenue" : "Taille estimée"}</span>
+          <span class="flex-1"></span>
+          {#if size.deltaLabel}<Badge tone={size.smaller ? "success" : "warn"}>{size.deltaLabel}</Badge>{/if}
+        </div>
+        <div class="acmp">
+          <span class="acmp-k">{single.status === "done" ? "Avant" : "Source"}</span>
+          <span class="abar"><span class="abar-fill abar-fill--src" style:width="{(bars?.source ?? 1) * 100}%"></span></span>
+          <span class="acmp-v">{size.sourceLabel}</span>
+          <span class="acmp-k">Sortie</span>
+          <span class="abar">
+            {#if bars?.worst}<span class="abar-fill abar-fill--worst" style:width="{bars.worst * 100}%"></span>{/if}
+            {#if bars}<span class="abar-fill abar-fill--out" style:width="{bars.output * 100}%"></span>{/if}
+          </span>
+          <span class="acmp-v">{size.outputLabel ?? "—"}</span>
+        </div>
+        {#if !size.outputLabel || size.worstLabel || size.timeLabel || size.indicative}
+        <span class="text-meta text-subtext">
+          {#if !size.outputLabel}Taille de sortie non estimable pour ce fichier.{:else}
+            {[size.worstLabel ? `Partie claire : ${size.worstLabel} dans le pire des cas` : null, size.timeLabel ? `durée d'encodage ${size.timeLabel}` : null].filter(Boolean).join(" · ")}
+            {#if size.indicative}<span title={INDICATIVE_HINT}> · indicatif</span>{/if}
+          {/if}
+        </span>
+        {/if}
+      </div>
     {:else if single.status !== "ready"}
       <ConfigSection title="Taille" flush>{@render row("Source", formatSize(single.size_mb))}</ConfigSection>
     {/if}
@@ -356,7 +383,7 @@
       </div>
     {/if}
 
-    <!-- 3. Réglages du titre, repliés -->
+    <!-- 4. Réglages du titre, repliés -->
     <DetailsFold title="Titre &amp; ID TMDB (réglages)">
       {@render tmdbSection()}
     </DetailsFold>
@@ -469,6 +496,23 @@
   }
   .arow:last-child { border-bottom-color: transparent; }
   .alabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Sortie (fichier seul) : blocs séparés par un filet, titre discret à gauche, actions à droite. */
+  .ablock { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); min-width: 0; }
+  .ahead { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-h-sm); }
+  .atitle { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .aout { font-size: var(--fs-md); font-weight: 600; line-height: 1.35; color: var(--color-text); overflow-wrap: anywhere; }
+  .acrumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); min-width: 0; }
+  .acrumb-part { color: var(--color-text); overflow-wrap: anywhere; }
+  .asrc { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Barres : piste neutre, source en gris, sortie en accent de surface ; le pire cas prolonge la sortie, atténué. */
+  .acmp { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-4); row-gap: var(--sp-3); }
+  .acmp-k { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .acmp-v { font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums; text-align: right; }
+  .abar { position: relative; height: 8px; border-radius: 2px; background: var(--color-track); overflow: hidden; }
+  .abar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; }
+  .abar-fill--src { background: var(--color-subtext2); }
+  .abar-fill--out { background: var(--color-accent-fill); }
+  .abar-fill--worst { background: var(--color-accent-fill); opacity: 0.35; }
   .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
   .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }
   .aalert :global(svg) { margin-top: 3px; }
