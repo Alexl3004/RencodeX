@@ -37,20 +37,23 @@ class BatchRun {
       this.startedAt = last.startedAt;
       this.endedAt = last.endedAt;
     }
+    // Enregistre le bilan dès que le lot est fini ET que son résumé est là. Les deux n'arrivent pas toujours dans le
+    // même ordre : une annulation repasse l'encodage à l'arrêt avant que le résumé ne revienne du backend.
+    if (typeof window !== "undefined") {
+      $effect.root(() => {
+        $effect(() => {
+          const summary = encoder.summary;
+          const { paths, startedAt, endedAt } = this;
+          if (!summary || !paths || startedAt === null || endedAt === null) return;
+          saveLastBatch({ paths: [...paths], startedAt, endedAt, summary: $state.snapshot(summary) });
+        });
+      });
+    }
   }
 
   sync(encoding: boolean) {
     if (!encoding) {
-      if (this.paths && this.endedAt === null) {
-        this.endedAt = Date.now();
-        // Le résumé est posé avant la fin du lot (encodingStore) : on peut l'enregistrer avec lui.
-        const summary = encoder.summary;
-        if (summary && this.startedAt !== null) {
-          saveLastBatch({ paths: [...this.paths], startedAt: this.startedAt, endedAt: this.endedAt, summary: $state.snapshot(summary) });
-        } else {
-          clearLastBatch();
-        }
-      }
+      if (this.paths && this.endedAt === null) this.endedAt = Date.now();
       return;
     }
     if (this.paths && this.endedAt !== null) this.clear();

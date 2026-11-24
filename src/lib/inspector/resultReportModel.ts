@@ -215,6 +215,18 @@ export function buildCriteria(report: NonNullable<NonNullable<AppFile["result"]>
 const row = (key: string, label: string, value: string, extra: Partial<ReportRow> = {}): ReportRow =>
   ({ key, label, value, ...extra });
 
+/**
+ * Rapport court (Résumé de l'inspecteur) : « Taille » et « Écart » tiennent sur UNE ligne (« 888 Mo → 266 Mo · −70,1 % »),
+ * pour que le Résumé d'un fichier terminé tienne sans défiler. Le ton (plus lourd) suit l'écart. Pure.
+ */
+export function compactSizeRows(rows: readonly ReportRow[]): ReportRow[] {
+  const size = rows.find((r) => r.key === "size");
+  const delta = rows.find((r) => r.key === "delta");
+  if (!size || !delta) return [...rows];
+  const merged: ReportRow = { ...size, value: `${size.value} · ${delta.value}`, tone: delta.tone, hint: size.hint ?? delta.hint };
+  return rows.filter((r) => r !== delta).map((r) => (r === size ? merged : r));
+}
+
 export function buildResultReport(file: AppFile, ctx: ReportContext): ResultReportView {
   const state = reportState(file);
   if (state === "none") {

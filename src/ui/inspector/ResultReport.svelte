@@ -7,11 +7,11 @@
   Actions : ouvrir la destination, copier le chemin, réessayer (échec), « Vérification » (ouvre l'onglet
   Vérification de l'inspecteur : critères détaillés, ré-encodage ciblé, action différée sur la source).
   `compact` (Résumé de l'inspecteur, cycle de vie : Rapport) : synthèse, actions, cause courte d'un échec, sections
-  « Taille et débit » et « Qualité » seulement ; « Rapport complet » ouvre l'onglet Infos (rapport entier).
+  « Taille et débit » et « Qualité » seulement ; « Rapport complet » (à droite du titre de la première section) ouvre l'onglet Infos (rapport entier).
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Check, Copy, FolderOpen, RotateCcw, ShieldCheck } from "@lucide/svelte";
+  import { Check, ChevronRight, Copy, FolderOpen, RotateCcw, ShieldCheck } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
   import KvRow from "./KvRow.svelte";
@@ -23,7 +23,7 @@
   import { presetLabel } from "#lib/stores/encoding/progressView";
   import { codecShortLabel } from "#lib/fileTable/rowSignals";
   import type { AppFile } from "#lib/stores/types";
-  import { buildResultReport, reportActions, type ReportContext } from "#lib/inspector/resultReportModel";
+  import { buildResultReport, compactSizeRows, reportActions, type ReportContext } from "#lib/inspector/resultReportModel";
 
   let { file, compact = false }: { file: AppFile; compact?: boolean } = $props();
   const COMPACT_SECTIONS = new Set(["size", "quality"]);
@@ -41,7 +41,13 @@
     outputDir: encoder.outputDir,
   });
   let view = $derived(buildResultReport(file, ctx));
-  let sections = $derived(compact ? view.sections.filter((s) => COMPACT_SECTIONS.has(s.id)) : view.sections);
+  let sections = $derived(
+    compact
+      ? view.sections
+          .filter((s) => COMPACT_SECTIONS.has(s.id))
+          .map((s) => (s.id === "size" ? { ...s, rows: compactSizeRows(s.rows) } : s))
+      : view.sections,
+  );
   let actions = $derived(reportActions(file, ctx));
   let result = $derived(file.result);
 
@@ -70,6 +76,14 @@
     success: "success", warn: "warn", danger: "danger", muted: "muted",
   };
 </script>
+
+<!-- Suite du rapport court : à droite du titre de sa première section (en pied, elle coûtait une ligne au Résumé ;
+     dans la rangée d'actions, elle passait seule à la ligne quand l'inspecteur est étroit). -->
+{#snippet fullReport()}
+  <Button size="sm" variant="ghost" title="Ouvrir le rapport complet (onglet Infos)" onclick={() => inspector.setActiveTab("infos")}>
+    Rapport complet <ChevronRight class="ico" />
+  </Button>
+{/snippet}
 
 {#if view.state !== "none"}
   <div class="flex flex-col" aria-label="Rapport de fin — {file.filename}">
@@ -114,11 +128,6 @@
           <ShieldCheck class="ico" /> Vérification
         </Button>
       {/if}
-      {#if compact}
-        <Button size="sm" variant="ghost" class="ml-auto" title="Ouvrir le rapport complet (onglet Infos)" onclick={() => inspector.setActiveTab("infos")}>
-          Rapport complet
-        </Button>
-      {/if}
     </div>
 
     <!-- Échec : cause, piste de résolution, dernières lignes ffmpeg -->
@@ -139,13 +148,17 @@
     {/if}
 
     <!-- Sections : encodage, taille et débit, qualité, source, sortie -->
-    {#each sections as s (s.id)}
-      <KvGroup title={s.title}>
+    {#each sections as s, i (s.id)}
+      <KvGroup title={s.title} actions={compact && i === 0 ? fullReport : undefined}>
         {#each s.rows as r (r.key)}
           <KvRow label={r.label} value={r.value} tone={r.tone} mono={r.mono} hint={r.hint} />
         {/each}
       </KvGroup>
     {/each}
+
+    {#if compact && sections.length === 0}
+      <div class="flex justify-end px-3 pt-1 pb-2">{@render fullReport()}</div>
+    {/if}
   </div>
 {/if}
 

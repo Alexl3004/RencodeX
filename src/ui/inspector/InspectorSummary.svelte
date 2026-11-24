@@ -34,7 +34,7 @@
   import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
   import type { AppFile } from "#lib/stores/types";
   import { fileFacts, infoBlock, langCounts, summarySections } from "#lib/inspector/inspectorSummary";
-  import { buildTrackContext, derivePistesViews } from "#lib/inspector/pistesContext";
+  import { outputTrackViews } from "#lib/inspector/outputTrackViews";
   import { detectionMarker } from "#lib/fileTable/rowSignals";
   import { frNum, formatSize } from "#lib/utils";
   import { audioCodecLabel } from "#lib/fileTable/rowModel";
@@ -86,19 +86,7 @@
     return all.filter((l) => kept.has(l));
   }
   /** Vues des pistes de la sortie : même contexte que l'onglet Pistes. */
-  function trackViews(f: AppFile) {
-    return derivePistesViews(buildTrackContext(f, {
-      edits: encoder.trackEdits[f.path],
-      audioLangOv: encoder.audioOverrides[f.path],
-      subLangOv: encoder.subOverrides[f.path],
-      regionOv: encoder.regionOverrides[f.path],
-      audioSel: encoder.audioSelFor(f),
-      subSel: encoder.subSelFor(f),
-      settings: encoder.settingsFor(f.preset_id),
-      subtitleCodecRules: encoder.subtitleCodecRules,
-      langLabel: langName,
-    })).after;
-  }
+  const trackViews = outputTrackViews;
 
   const kindOf = (f: AppFile): string => PROFILE_LABELS[detectProfileKey(f)];
   const CONFIDENCE: Record<string, string> = { exact: "fiche exacte", close: "fiche proche", ambiguous: "fiche ambiguë" };
@@ -145,8 +133,10 @@
   const libraryNote = $derived(
     libPreview?.status === "kept" && encoder.librarySort.enabled ? `Non trié : ${libPreview.reason ?? "réglage incomplet"}` : null,
   );
-  /** Dossier où la sortie arrivera (bibliothèque si rangée, sinon dossier de sortie). */
-  const dest = $derived(single ? (libraryDir ?? effectiveOutputDir(single, encoder.outputDir)) : "");
+  // Fichier terminé : le dossier où la sortie a réellement été écrite (ou rangée).
+  const doneDir = $derived(single?.status === "done" ? (single.result?.output_path?.replace(/[\\/][^\\/]*$/, "") ?? null) : null);
+  /** Dossier où la sortie arrivera (bibliothèque si rangée, sinon dossier de sortie) ; terminé : là où elle est. */
+  const dest = $derived(single ? (doneDir ?? libraryDir ?? effectiveOutputDir(single, encoder.outputDir)) : "");
   /** Existence du dossier de destination ; `null` = pas encore connue (aucun indicateur). */
   let destExists = $state<boolean | null>(null);
   $effect(() => {
@@ -188,6 +178,7 @@
             libraryNote,
             preset: presetOf(single),
             verify: verifyOf(single),
+            finished: single.status === "done" ? { outputPath: single.result?.output_path ?? null } : null,
           }
         : {
             kind: common(files.map(kindOf)),
@@ -426,6 +417,8 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
               </span>
             </span>
           </ConfigRow>
+        {:else if r.oneLine}
+          <ConfigRow label={r.label} title={r.value}><span class="sum-one-line">{r.value}</span></ConfigRow>
         {:else}
           <ConfigRow label={r.label} value={r.value} muted={r.muted} />
         {/if}
@@ -529,6 +522,8 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
   .dest-tail { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
   .dest :global(.dest-link:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
 
+  /* Valeur longue d'un fichier terminé (nom de sortie) : une ligne, le nom entier en infobulle. */
+  .sum-one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
   /* Pistes conservées : colonnes alignées comme ConfigRow (type dans la colonne de libellé), drapeaux à droite. */
   .trk { display: flex; flex-direction: column; }
   .trk-row {

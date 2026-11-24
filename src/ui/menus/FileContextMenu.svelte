@@ -29,7 +29,10 @@
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
     FileDown, FolderSearch, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
+    Eye, FileText,
   } from "@lucide/svelte";
+  import { quickLook } from "#lib/stores/app/quickLook.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { formatSize } from "#lib/utils";
   import { syncEntries } from "#lib/inspector/syncEntries";
   import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
@@ -421,8 +424,18 @@
       <MenuSeparator />
     {/if}
 
-    <!-- Bloc 2 : renommer (un fichier), préréglage, sous-titres -->
+    <!-- Bloc 2 : aperçu rapide et fiche (un fichier ; le double-clic ouvre aussi l'aperçu), renommer, préréglage,
+         sous-titres -->
     {#if !multi}
+      <MenuItem onclick={() => { const p = menu!.file.path; onclose(); quickLook.show(p); }}>
+        <Eye class="ico-sm shrink-0" />
+        Aperçu rapide
+        <span class="ctx-hint">Double-clic</span>
+      </MenuItem>
+      <MenuItem onclick={() => { const p = menu!.file.path; onclose(); ficheView.open(p, "resume"); }}>
+        <FileText class="ico-sm shrink-0" />
+        Ouvrir la fiche
+      </MenuItem>
       <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
         <Pencil class="ico-sm shrink-0" />
         Renommer

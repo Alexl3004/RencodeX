@@ -24,6 +24,8 @@ export interface SummaryRow {
   edit?: SummaryEdit;
   /** Dossier de destination : affiché avec l'indicateur « existe / sera créé » (comme la revue avant encodage). */
   dir?: boolean;
+  /** Valeur longue tenue sur UNE ligne (points de suspension, valeur entière en infobulle). */
+  oneLine?: boolean;
 }
 
 /** Valeurs modifiables depuis le résumé : type de média, nom de sortie (fichier unique), préréglage. */
@@ -76,6 +78,12 @@ export interface SummaryInput {
   preset: string | null;
   /** État de la vérification ; `null` = aucun fichier terminé → ligne masquée. */
   verify: string | null;
+  /**
+   * Fichier unique TERMINÉ : chemin réel de la sortie (`null` si inconnu, ancienne session). La section devient « Sortie »,
+   * en lecture seule et courte : préréglage, nom et dossier réels. Type et préréglage ne se modifient plus, et la
+   * vérification est déjà dans l'en-tête du rapport.
+   */
+  finished?: { outputPath: string | null } | null;
 }
 
 const DASH = "—";
@@ -150,7 +158,7 @@ export function langCounts(perFile: readonly (readonly string[])[]): string {
 /** Sections du résumé : « Réglages » (valeurs modifiables d'abord), puis « Pistes conservées ». */
 export function summarySections(i: SummaryInput): SummarySection[] {
   const name = row("Nom de sortie", i.outputName);
-  const out: SummarySection[] = [{
+  const out: SummarySection[] = i.finished ? [finishedSection(i, i.finished.outputPath)] : [{
     id: "settings",
     title: "Réglages",
     rows: [
@@ -185,6 +193,22 @@ export function summarySections(i: SummaryInput): SummarySection[] {
     });
   }
   return out;
+}
+
+/** Section « Sortie » d'un fichier terminé : ce qui a été produit, où, avec quel préréglage. Lecture seule. */
+function finishedSection(i: SummaryInput, outputPath: string | null): SummarySection {
+  const cut = outputPath ? Math.max(outputPath.lastIndexOf("\\"), outputPath.lastIndexOf("/")) : -1;
+  const fileName = cut >= 0 ? outputPath!.slice(cut + 1) : i.outputName;
+  const dir = cut > 0 ? outputPath!.slice(0, cut) : (i.libraryDir ?? i.outputDir);
+  return {
+    id: "settings",
+    title: "Sortie",
+    rows: [
+      row("Préréglage", i.preset),
+      { ...row("Nom de sortie", fileName), oneLine: true },
+      { ...row("Dossier", dir), dir: !!dir?.trim() },
+    ],
+  };
 }
 
 // ── Bloc d'infos compact (entre l'aperçu et la fiche) ───────────────────────

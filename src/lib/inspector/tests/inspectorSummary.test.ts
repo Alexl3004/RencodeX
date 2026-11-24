@@ -148,3 +148,18 @@ describe("fileFacts", () => {
     }
   });
 });
+
+describe("summarySections · fichier terminé", () => {
+  it("section Sortie courte, en lecture seule : préréglage, nom et dossier réels", () => {
+    const s = settings({ finished: { outputPath: "E:/Biblio/Show/Show S01E01.mkv" }, verify: "OK" });
+    expect(s.title).toBe("Sortie");
+    expect(s.rows.map((r) => [r.label, r.value])).toEqual([
+      ["Préréglage", "Équilibré"], ["Nom de sortie", "Show S01E01.mkv"], ["Dossier", "E:/Biblio/Show"],
+    ]);
+    expect(s.rows.some((r) => r.edit)).toBe(false);
+  });
+  it("sans chemin connu (ancienne session) : nom et dossier prévus", () => {
+    const s = settings({ finished: { outputPath: null }, outputDir: "D:/Series" });
+    expect(s.rows.map((r) => r.value)).toEqual(["Équilibré", "Show.S01E01.mkv", "D:/Series"]);
+  });
+});

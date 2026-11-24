@@ -1,7 +1,7 @@
 // inspectorPanel.svelte.ts — préférence « inspecteur replié » (bouton de son en-tête, bouton de la barre de la file,
 // raccourci « toggle-inspector »). Même principe que la colonne de vues (queueViews) : choix persisté localement, et
 // repli d'office sous `INSPECTOR_MIN_WIDTH` de largeur de fenêtre sans toucher au choix enregistré.
-// Inspecteur replié : la file prend toute la largeur ; Espace sur un fichier ouvre l'aperçu rapide (QuickLook).
+// Inspecteur replié : la file prend toute la largeur (l'aperçu rapide d'un fichier s'ouvre au double-clic, QuickLook).
 // État d'affichage seul : l'inspecteur reste monté (onglet, défilement et brouillons conservés).
 
 export const INSPECTOR_PANEL_STORAGE_KEY = "rencodex.inspector.collapsed";

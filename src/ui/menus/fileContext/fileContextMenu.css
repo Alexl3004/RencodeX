@@ -39,3 +39,13 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-subtext);
 }
+
+/* Geste associé à une entrée (« Double-clic ») : même place et même ton que la pastille de raccourci (ShortcutKbd). */
+.ctx-hint {
+  margin-left: auto;
+  padding-left: var(--sp-6);
+  font-size: var(--fs-2xs);
+  color: var(--color-subtext2);
+  white-space: nowrap;
+  pointer-events: none;
+}

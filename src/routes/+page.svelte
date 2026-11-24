@@ -189,7 +189,7 @@
         </div>
       </main>
       {#if lotShown}<LotPanel />{/if}
-      <!-- Aperçu rapide (Espace, inspecteur replié) : popover sur le fichier focalisé de la file. -->
+      <!-- Aperçu rapide (double-clic sur un fichier) : popover posé sur le fichier. -->
       <QuickLook />
       </div>
 

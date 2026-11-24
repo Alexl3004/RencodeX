@@ -62,6 +62,7 @@
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { quickLook } from "#lib/stores/app/quickLook.svelte";
   import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, isStateSelectable, FILE_LIST_ATTR } from "#lib/fileTable/selection";
   import { batchOf, fileStateActions, stateActionOfShortcut } from "#lib/fileTable/contextActions";
   import { runStateAction, isRunnable } from "#lib/fileTable/stateRunner";
@@ -707,10 +708,11 @@
     if (plan.openDetail) encoder.setDetailFile(file.path);
   }
 
-  // Double-clic : fiche détaillée du fichier (onglet Résumé). La fenêtre d'infos reste dans le menu clic droit.
+  // Double-clic : aperçu rapide du fichier (QuickLook), inspecteur ouvert ou replié. La fiche détaillée s'ouvre depuis
+  // l'aperçu (Entrée), l'en-tête de l'inspecteur ou le menu clic droit.
   function handleRowDblClick(e: MouseEvent, file: AppFile) {
     if (innerButton(e)) return;
-    ficheView.open(file.path, "resume");
+    quickLook.show(file.path);
   }
   // Ordre affiché (tri et groupes compris) : « ‹ précédent · suivant › » de la fiche le suit.
   // Groupes repliés compris : la fiche passe aussi par les fichiers qu'on ne voit pas dans la liste.
@@ -1603,8 +1605,7 @@
       <!-- Inspecteur replié (choix de l'utilisateur) : ce bouton le rouvre. Fenêtre trop étroite : rien. -->
       {#if !inspectorPanel.shown && inspectorPanel.roomy}
         <div class="bar-sep" aria-hidden="true"></div>
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={`${withShortcut("Afficher l'inspecteur", "toggle-inspector")}
-Inspecteur replié : Espace sur un fichier ouvre son aperçu rapide (hors encodage)`}
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={withShortcut("Afficher l'inspecteur", "toggle-inspector")}
           aria-label="Afficher l'inspecteur" onclick={() => inspectorPanel.set(false)}>
           <PanelRightOpen class="ico" aria-hidden="true" />
         </Button>
@@ -1656,7 +1657,7 @@ Inspecteur replié : Espace sur un fichier ouvre son aperçu rapide (hors encoda
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div bind:this={scrollEl} class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
+  <div bind:this={scrollEl} data-file-scroll class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
       if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
       inspector.setFocusedPath(null);
