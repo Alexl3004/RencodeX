@@ -41,8 +41,9 @@
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, tick, untrack } from "svelte";
-  import { X, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, SlidersHorizontal, PanelLeftOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { X, Upload, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, SlidersHorizontal, PanelLeftOpen, PanelRightOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
+  import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
   import {
     computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles,
@@ -1384,13 +1385,7 @@
         </Button>
       {/if}
       <!-- Titre de la file (direction Studio) : la barre se lit comme un en-tête, nombre et poids du lot à côté. -->
-      {#if renderView.available}
-        <!-- Pendant l'encodage (et tant que le bilan du lot est disponible) : bascule vers la vue Rendu / Bilan. -->
-        <Segmented compact label="Affichage" options={[{ id: "queue", label: "File d'attente" }, { id: "render", label: renderView.isBilan ? "Bilan" : "Rendu" }]}
-          value="queue" onchange={(v) => renderView.show(v === "render")} />
-      {:else}
-        <h2 class="bar-title">File d'attente</h2>
-      {/if}
+      <h2 class="bar-title">File d'attente</h2>
       <span class="bar-meta">{groupCountLabel(encoder.files.length)} · {formatSize(totalSizeMb)}</span>
       <div class="bar-sep" aria-hidden="true"></div>
 
@@ -1604,6 +1599,15 @@
         onclick={(e) => openBarMenu("more", e)}>
         <Ellipsis class="ico" aria-hidden="true" />
       </Button>
+      <!-- Inspecteur replié (choix de l'utilisateur) : ce bouton le rouvre. Fenêtre trop étroite : rien. -->
+      {#if !inspectorPanel.shown && inspectorPanel.roomy}
+        <div class="bar-sep" aria-hidden="true"></div>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={`${withShortcut("Afficher l'inspecteur", "toggle-inspector")}
+Inspecteur replié : Espace sur un fichier ouvre son aperçu rapide`}
+          aria-label="Afficher l'inspecteur" onclick={() => inspectorPanel.set(false)}>
+          <PanelRightOpen class="ico" aria-hidden="true" />
+        </Button>
+      {/if}
   </div>
 
   {#if presetMenu}

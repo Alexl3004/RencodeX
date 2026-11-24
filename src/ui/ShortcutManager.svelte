@@ -22,6 +22,7 @@
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
+  import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
@@ -234,6 +235,7 @@
     "goto-stats":    () => openWindowFor("open-stats"),
     // File d'attente
     "toggle-views": () => { queueViews.toggle(); },
+    "toggle-inspector": () => { if (!inspectorPanel.roomy) return false; inspectorPanel.toggle(); },
     "queue-toggle-layout": () => { queueLayout.set(queueLayout.value === "grid" ? "list" : "grid"); },
     "queue-clear-done": () => {
       // Comme « Retirer les terminés » de la synthèse : jamais pendant un encodage ; annulable (Ctrl+Z).

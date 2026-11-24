@@ -1,12 +1,12 @@
 <!--
-  RenderView — vue « Rendu » de la colonne centrale pendant un encodage (à la place de la file, restée montée).
-    · barre : bascule File d'attente / Rendu, lot (n fichiers, démarrage), « Ouvrir au lancement » ;
+  RenderView — contenu du panneau Lot (LotPanel) pendant un encodage, posé par-dessus le bas de la file (restée montée).
+    · l'en-tête (titre, lot, « Ouvrir au lancement », fermer) est celui de LotPanel ;
     · fichier en cours : image de la SOURCE à la position atteinte (aperçu existant, rafraîchi ~10 s), nom, détail,
       % et barre, restant du fichier, vitesse, taille estimée (taux des terminés), fin du lot ; « Ignorer ce fichier » ;
     · frise du lot (BatchTimeline, version large) ;
     · tableau du lot : épisode, fichier, état, durée vidéo, temps d'encodage, taille avant → après, gain. Clic : sélection,
       double-clic / Entrée : le fichier dans la file ; clic droit / Maj+F10 : menu du fichier ; ↑ ↓ Début Fin.
-  Lecture seule : Pause / Annuler restent dans la barre du bas. Le bilan du lot est à droite (RenderSummary).
+  Lecture seule : Pause / Annuler restent dans la barre du bas. Le bilan du lot est à droite (RenderSummary, dans LotPanel).
   Lot terminé (« Bilan ») : l'en-tête du fichier en cours laisse place au verdict (ton du pire état, n encodés sur N,
   dossier de sortie) et aux chiffres du lot (espace gagné, gain, durée) ; la colonne « État » devient « Résultat » et
   les lignes à voir portent un liseré de couleur. Les actions sont à droite (RenderSummary, « Et maintenant »).
@@ -18,13 +18,13 @@
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { posters } from "#lib/stores/app/posters.svelte";
   import { workTmdbRef } from "#lib/fileTable/posterModel";
-  import { Button, Segmented, Switch } from "#components/base";
+  import { Button } from "#components/base";
   import BatchTimeline from "./BatchTimeline.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
-  import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
+  import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { bilanVerdict, doneRatio, estimateOutputMb, outputFolder, rowState, rowTime, shortSecs } from "#lib/encoding/renderModel";
   import { buildBatchSummary, type BatchRowKind } from "#lib/stores/encoding/batchSummary";
   import { revealPath } from "#lib/revealPath";
@@ -92,8 +92,6 @@
   );
   const ALERT: Partial<Record<BatchRowKind, string>> = { error: "err", warning: "warn", skipped: "warn" };
 
-  const VIEW_OPTIONS = $derived([{ id: "queue", label: "File d'attente" }, { id: "render", label: isBilan ? "Bilan" : "Rendu" }]);
-
   // ── Tableau : sélection, clavier, menus ──
   let selected = $state<string | null>(null);
   let listEl = $state<HTMLDivElement | null>(null);
@@ -125,12 +123,6 @@
 </script>
 
 <section class="rd" aria-label={isBilan ? "Bilan du lot terminé" : "Rendu du lot en cours"}>
-  <header class="rd-bar">
-    <Segmented compact label="Affichage" options={VIEW_OPTIONS} value="render" onchange={(v) => renderView.show(v === "render")} />
-    <span class="rd-bar-meta">Lot de {t?.blocks.length ?? 0} fichiers{isBilan && batchRun.startedAt && batchRun.endedAt ? ` · ${clock(batchRun.startedAt)} → ${clock(batchRun.endedAt)}` : batchRun.startedAt ? ` · démarré ${clock(batchRun.startedAt)}` : ""}</span>
-    <span class="rd-gap"></span>
-    <label class="rd-auto"><span>Ouvrir au lancement</span><Switch checked={renderView.autoOpen} onchange={(v) => renderView.setAutoOpen(v)} label="Ouvrir la vue Rendu au lancement d'un lot" /></label>
-  </header>
 
   <div class="rd-scroll">
     {#if isBilan}
@@ -242,13 +234,7 @@
 
 <style>
   .rd { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
-  .rd-bar {
-    flex: none; display: flex; align-items: center; gap: var(--sp-5); min-height: var(--bar-h); padding: 0 var(--sp-5);
-    background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
-  }
-  .rd-bar-meta { font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .rd-gap { flex: 1 1 auto; }
-  .rd-auto { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
   .rd-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 
   /* Fichier en cours : image 16:9 à gauche, chiffres à droite ; filet bas. */

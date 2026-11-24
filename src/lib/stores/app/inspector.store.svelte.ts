@@ -23,6 +23,7 @@ import {
   clampInspectorWidth, loadInspectorPrefs, resolveInspectorWidth,
   saveInspectorPrefs, type InspectorPrefs,
 } from "../../inspector/inspectorPrefs";
+import { inspectorPanel } from "./inspectorPanel.svelte";
 import { decideAutoOpenInfos, probeDocument, type AutoOpenDecision, type BusyReason } from "../../inspector/autoOpenInfos";
 
 /** Id DOM du préfixe des onglets de l'inspecteur (doit rester celui d'InspectorPanel). */
@@ -88,6 +89,7 @@ export class InspectorStore {
   /** Cible UN fichier et ouvre son onglet Infos (clic sur le titre du fichier en cours, barre de progression). Chemin inconnu : ignoré. */
   showFileInfos(path: string) {
     if (!filesStore.files.some((f) => f.path === path)) return;
+    inspectorPanel.reveal();
     this.focusSingle(path);
     this.setActiveTab("infos");
   }
@@ -95,6 +97,7 @@ export class InspectorStore {
   /** Cible UN fichier et ouvre son onglet Vérification (badge de la table, menu contextuel, résumé de lot). Chemin inconnu : ignoré. */
   showVerification(path: string) {
     if (!filesStore.files.some((f) => f.path === path)) return;
+    inspectorPanel.reveal();
     this.focusSingle(path);
     this.setActiveTab("verification");
   }
@@ -122,6 +125,7 @@ export class InspectorStore {
    */
   async focusTab(tab: InspectorTab) {
     if (!isInspectorTab(tab)) return;
+    inspectorPanel.reveal();
     const active = typeof document !== "undefined" ? document.activeElement : null;
     const inZone =
       !active || active === document.body ||

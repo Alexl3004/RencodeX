@@ -51,6 +51,8 @@
   import { VERIFY_STATUS_LABEL } from "#lib/stores/encoding/verify";
   import { langName } from "#lib/stores/naming";
   import ConfigSection from "./ConfigSection.svelte";
+  import PlanChanges from "./PlanChanges.svelte";
+  import ResultReport from "./ResultReport.svelte";
   import ConfigRow from "./ConfigRow.svelte";
 
   let { files, detectionVisible, showInfo = true }: {
@@ -62,6 +64,15 @@
   } = $props();
 
   const single = $derived(files.length === 1 ? files[0] : null);
+  // Cycle de vie du fichier unique : Plan (prêt / en file) → Live (bloc « Encodage en cours », posé par InspectorPanel)
+  // → Rapport (terminé, en échec). Le Résumé ouvre sur l'étape en cours ; le reste des sections ne change pas.
+  const stage = $derived.by((): "plan" | "report" | null => {
+    const f = single;
+    if (!f) return null;
+    if (f.status === "ready" || f.status === "queued") return f.streams.length > 0 ? "plan" : null;
+    if (f.status === "done" || (f.status === "error" && f.error_msg !== undefined)) return "report";
+    return null;
+  });
   /** Valeur commune à tous les fichiers, sinon « Mixte ». */
   const common = (values: string[]) => (new Set(values).size === 1 ? values[0] : "Mixte");
   const analysed = (f: AppFile) => f.status !== "pending" && f.status !== "analysing" && f.status !== "error";
@@ -331,6 +342,11 @@ Voir la détection (type, fiche TMDB, correction)"
 {/if}
 
 <div class="sum" aria-label="Résumé">
+  {#if single && stage === "plan"}
+    <PlanChanges file={single} />
+  {:else if single && stage === "report"}
+    <section class="sum-report" aria-label="Résultat"><ResultReport file={single} compact /></section>
+  {/if}
   {#each sections as s (s.id)}
     <ConfigSection title={s.title} aside={s.aside} flush>
       {#if s.tracks && s.tracks.length > 0}
@@ -419,6 +435,8 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
 </div>
 
 <style>
+  /* Rapport de fin en tête du Résumé : même filet que les sections (ConfigSection) qui suivent. */
+  .sum-report { padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
   /* Bloc d'infos : en-tête (affiche + identité) puis grille de faits ; typographie et filets, pas de carte. */
   .info { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .info-top { display: flex; align-items: flex-start; gap: var(--sp-5); min-width: 0; }

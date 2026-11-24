@@ -75,8 +75,8 @@ export const FILE_SHORTCUT_IDS: ReadonlySet<string> = new Set([
   // Sélection clavier (liste de fichiers)
   "file-rename", "file-menu", "file-chapter-import", "file-chapter-export",
   "file-encode", "file-retry", "file-open-output",
-  // File d'attente (ordre, revue, groupes, disposition, colonne de vues)
-  "toggle-views", "queue-move-up", "queue-move-down", "queue-next-issue", "queue-prev-issue", "queue-goto-encoding",
+  // File d'attente (ordre, revue, groupes, disposition, colonne de vues, inspecteur)
+  "toggle-views", "toggle-inspector", "queue-move-up", "queue-move-down", "queue-next-issue", "queue-prev-issue", "queue-goto-encoding",
   "queue-toggle-layout", "queue-collapse-all", "queue-expand-all", "queue-clear-done",
 ]);
 

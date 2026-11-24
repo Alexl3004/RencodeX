@@ -6,6 +6,8 @@
   États : terminé (OK / avertissements / échecs / sans vérification) · échec d'encodage · erreur d'analyse.
   Actions : ouvrir la destination, copier le chemin, réessayer (échec), « Vérification » (ouvre l'onglet
   Vérification de l'inspecteur : critères détaillés, ré-encodage ciblé, action différée sur la source).
+  `compact` (Résumé de l'inspecteur, cycle de vie : Rapport) : synthèse, actions, cause courte d'un échec, sections
+  « Taille et débit » et « Qualité » seulement ; « Rapport complet » ouvre l'onglet Infos (rapport entier).
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
@@ -23,7 +25,8 @@
   import type { AppFile } from "#lib/stores/types";
   import { buildResultReport, reportActions, type ReportContext } from "#lib/inspector/resultReportModel";
 
-  let { file }: { file: AppFile } = $props();
+  let { file, compact = false }: { file: AppFile; compact?: boolean } = $props();
+  const COMPACT_SECTIONS = new Set(["size", "quality"]);
 
   let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   let settings = $derived(encoder.settingsFor(file.preset_id));
@@ -38,6 +41,7 @@
     outputDir: encoder.outputDir,
   });
   let view = $derived(buildResultReport(file, ctx));
+  let sections = $derived(compact ? view.sections.filter((s) => COMPACT_SECTIONS.has(s.id)) : view.sections);
   let actions = $derived(reportActions(file, ctx));
   let result = $derived(file.result);
 
@@ -80,7 +84,8 @@
     </div>
 
     <!-- Actions -->
-    <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le résultat">
+    <!-- Même retrait que la synthèse au-dessus (px-3) : les boutons ne touchent pas le bord du panneau. -->
+    <div class="flex flex-wrap items-center gap-1 px-3 pt-2 pb-1" role="group" aria-label="Actions sur le résultat">
       {#if actions.retry.visible}
         <Button size="sm" variant="primary" disabled={!actions.retry.enabled} title={actions.retry.title}
           onclick={() => encoder.retryFailed([file.path])}>
@@ -109,6 +114,11 @@
           <ShieldCheck class="ico" /> Vérification
         </Button>
       {/if}
+      {#if compact}
+        <Button size="sm" variant="ghost" class="ml-auto" title="Ouvrir le rapport complet (onglet Infos)" onclick={() => inspector.setActiveTab("infos")}>
+          Rapport complet
+        </Button>
+      {/if}
     </div>
 
     <!-- Échec : cause, piste de résolution, dernières lignes ffmpeg -->
@@ -117,7 +127,9 @@
         <div class="px-3 py-1">
           <p class="m-0 text-meta text-text break-words select-text" title={view.failure.detail}>{view.failure.short}</p>
           {#if view.failure.hint}<p class="m-0 mt-1 text-meta text-accent-ink">→ {view.failure.hint}</p>{/if}
-          {#if view.failure.lines.length > 0}
+          {#if compact}
+            <!-- Résumé : la cause seule ; les dernières lignes ffmpeg sont dans le rapport complet. -->
+          {:else if view.failure.lines.length > 0}
             <pre class="log" aria-label="Dernières lignes ffmpeg">{view.failure.lines.join("\n")}</pre>
           {:else}
             <p class="m-0 mt-1 text-meta text-subtext">Aucun message ffmpeg n'a été capturé — voir les logs pour le détail.</p>
@@ -127,7 +139,7 @@
     {/if}
 
     <!-- Sections : encodage, taille et débit, qualité, source, sortie -->
-    {#each view.sections as s (s.id)}
+    {#each sections as s (s.id)}
       <KvGroup title={s.title}>
         {#each s.rows as r (r.key)}
           <KvRow label={r.label} value={r.value} tone={r.tone} mono={r.mono} hint={r.hint} />

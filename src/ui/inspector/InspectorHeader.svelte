@@ -11,7 +11,8 @@
 -->
 <script lang="ts">
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Clapperboard, Copy, Ellipsis, EyeOff, FlaskConical, FolderOpen, Image, Maximize2 } from "@lucide/svelte";
+  import { Clapperboard, Copy, Ellipsis, EyeOff, FlaskConical, FolderOpen, Image, Maximize2, PanelRightClose } from "@lucide/svelte";
+  import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
@@ -94,6 +95,12 @@
       </Button>
     </div>
   {/if}
+  <!-- Replier l'inspecteur (comme la colonne de vues) : la file prend toute la largeur ; rouvert depuis la barre de la file. -->
+  <span class="ih-sep" aria-hidden="true"></span>
+  <Button variant="ghost" size="sm" class="ih-btn" title={withShortcut("Replier l'inspecteur", "toggle-inspector")}
+    aria-label="Replier l'inspecteur" onclick={() => inspectorPanel.set(true)}>
+    <PanelRightClose class="ico" aria-hidden="true" />
+  </Button>
 </header>
 
 {#if more}
@@ -144,5 +151,6 @@
   /* Libellé de remplacement (aucune cible) : atténué et non gras, mais lisible (pas d'opacité). */
   .ih-ph { font-weight: 400; color: var(--color-subtext); user-select: none; }
   .ih-side { flex: 0 0 auto; display: flex; align-items: center; gap: var(--sp-1); }
-  .ih-side :global(.ih-btn) { padding: var(--sp-2); min-width: 0; }
+  .ih-side :global(.ih-btn), .ih > :global(.ih-btn) { padding: var(--sp-2); min-width: 0; }
+  .ih-sep { flex: none; width: 1px; height: var(--sp-6); background: var(--color-border); }
 </style>

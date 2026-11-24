@@ -1,6 +1,5 @@
 <!--
-  RenderSummary — panneau de droite de la vue Rendu, à la place de l'inspecteur (qui reste monté et revient dès qu'on
-  rebascule sur la file).
+  RenderSummary — colonne de droite du panneau Lot (LotPanel), à côté du tableau du lot.
     · encodage en cours : bilan en direct (terminés, espace gagné, sortie estimée, échecs), lecture seule ;
     · lot terminé (« Et maintenant ») : ouvrir le dossier de sortie, réessayer les échecs, ouvrir le rapport du premier
       fichier à vérifier, retirer les terminés ; qualité moyenne (si des scores existent) et export du rapport du lot.
@@ -73,7 +72,7 @@
   }
 </script>
 
-<aside class="rs" aria-label={isBilan ? "Et maintenant" : "Bilan du lot en cours"} style:width="{inspector.width}px">
+<aside class="rs" aria-label={isBilan ? "Et maintenant" : "Bilan du lot en cours"}>
   {#if isBilan}
     <header class="rs-head">Et maintenant</header>
     <div class="rs-actions">
@@ -116,7 +115,7 @@
     </div>
     <p class="rs-note">Le bilan reste disponible jusqu'au prochain lot : bouton « Synthèse » de la barre du bas.</p>
   {:else}
-    <header class="rs-head">Bilan du lot</header>
+    <header class="rs-head">En direct</header>
     <dl class="rs-kv">
       <div><dt>Terminés</dt><dd>{b.done} / {b.total}</dd></div>
       <div><dt>Espace gagné</dt>
@@ -124,12 +123,12 @@
       <div title="D'après le taux de compression des fichiers terminés du lot"><dt>Sortie estimée du lot</dt><dd>{b.outputMb === null ? "—" : `≈ ${formatSize(b.outputMb)}`}</dd></div>
       <div><dt>Échecs</dt><dd class:rs-err={b.failed > 0}>{b.failed}</dd></div>
     </dl>
-    <p class="rs-note">Le gain et la sortie estimée se précisent à chaque fichier terminé. Rebasculez sur la file pour retrouver l'inspecteur.</p>
+    <p class="rs-note">Le gain et la sortie estimée se précisent à chaque fichier terminé.</p>
   {/if}
 </aside>
 
 <style>
-  .rs { flex: none; min-height: 0; overflow: auto; display: flex; flex-direction: column; background: var(--color-layer-0); border-left: 1px solid var(--color-border); }
+  .rs { flex: none; width: var(--lot-side-w); min-height: 0; overflow: auto; display: flex; flex-direction: column; background: var(--color-layer-0); border-left: 1px solid var(--color-border); }
   .rs-head { flex: none; display: flex; align-items: center; min-height: var(--bar-h); padding: 0 var(--sp-5); background: var(--bar-bg); border-bottom: 1px solid var(--color-border); font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .rs-kv { display: flex; flex-direction: column; gap: var(--sp-5); margin: 0; padding: var(--sp-6) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .rs-kv div { display: flex; flex-direction: column; gap: var(--sp-1); }

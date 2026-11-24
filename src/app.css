@@ -47,6 +47,7 @@
   --color-subtext2: #989898;   /* ≥ 4,5:1 sur les 4 couches, layer-3 compris (4,58:1 sur Default) */
 
   /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
+  --z-quicklook: 9940; /* aperçu rapide (QuickLook) : au-dessus du contenu, sous les fenêtres d'outils et les modales */
   --z-window: 9950;
   --z-ctx-backdrop: 9960;
   --z-ctx: 9961;
@@ -216,6 +217,9 @@
   --settings-home-state-w: 140px;   /* … colonne « état » (pastille + libellé) */
   --settings-home-action-w: 200px;  /* … colonne de l'action rapide */
   --views-w: 216px;   /* colonne de vues de la file (Vues, Œuvres, Sortie), repliable */
+  --lot-side-w: 320px;  /* … colonne de droite du panneau Lot (bilan en direct, « Et maintenant ») */
+  --quicklook-w: 560px; /* aperçu rapide d'un fichier (QuickLook, inspecteur replié) */
+  --quicklook-thumb-w: 176px; /* … vignette 16:9 de l'aperçu rapide (même largeur que l'image d'une cellule de la grille) */
   --statusbar-h: 56px; /* barre de rendu du bas (.progress-dock, direction Studio : commandes + texte + barre segmentée) : les fenêtres d'outils ne la recouvrent jamais */
 }
 
