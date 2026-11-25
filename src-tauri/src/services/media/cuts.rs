@@ -33,6 +33,7 @@ pub fn normalized(cuts: &[CutRange]) -> Vec<(i64, i64)> {
 }
 
 /// Durée totale retirée (ms).
+#[cfg(test)]
 pub fn removed_ms(cuts: &[CutRange]) -> i64 {
     normalized(cuts).iter().map(|(s, e)| e - s).sum()
 }
