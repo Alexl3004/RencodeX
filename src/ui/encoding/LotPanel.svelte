@@ -12,17 +12,26 @@
 -->
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
-  import { Button, Splitter, Switch } from "#components/base";
+  import { Button, Select, Splitter, Switch } from "#components/base";
   import RenderView from "./RenderView.svelte";
   import RenderSummary from "./RenderSummary.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { isEditableTarget } from "#lib/ui/focusZones";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { endAction } from "#lib/stores/encoding/endAction.svelte";
+  import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
 
   const isBilan = $derived(renderView.isBilan);
   const count = $derived(batchRun.timeline?.blocks.length ?? 0);
   // Nombre de fichiers seulement : les heures (début, fin) sont dans l'en-tête de la frise, juste dessous.
   const meta = $derived(`${count} fichier${count > 1 ? "s" : ""}`);
+
+  // Action de fin de file (pendant le lot seulement) : appliquée tout de suite, suit aussi `/fin` sur Discord.
+  const endOptions = $derived(endActionOptions(endAction.hibernateAvailable).map((o) => ({ value: o.id, label: o.label })));
+  function setEnd(v: EndActionId) {
+    endAction.set(v).catch((e) => notice.show(`Action de fin de lot non programmée : ${e}`));
+  }
 
   // ── Hauteur (poignée du bord haut) ──
   /** Sous cette hauteur (px), relâcher la poignée ferme le panneau. */
@@ -68,6 +77,10 @@
     <h2 class="lot-title">{isBilan ? "Bilan du lot" : "Lot en cours"}</h2>
     <span class="lot-meta">{meta}</span>
     <span class="lot-gap"></span>
+    {#if !isBilan}
+      <div class="lot-auto"><span>À la fin</span><Select size="sm" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin du lot" /></div>
+      <span class="lot-sep" aria-hidden="true"></span>
+    {/if}
     <label class="lot-auto"><span>Ouvrir au lancement</span><Switch checked={renderView.autoOpen} onchange={(v) => renderView.setAutoOpen(v)} label="Ouvrir le panneau Lot au lancement d'un lot" /></label>
     <span class="lot-sep" aria-hidden="true"></span>
     <Button variant="ghost" size="sm" class="lot-close" title="Fermer le panneau (Échap)" aria-label="Fermer le panneau Lot" onclick={() => renderView.show(false)}>

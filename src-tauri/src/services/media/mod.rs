@@ -1240,6 +1240,10 @@ pub async fn start_encoding(
         "total": total,
     }));
 
+    // Action de fin de file (veille, arrêt…) : jamais après une annulation par l'utilisateur.
+    let cancelled_by_user = summary.files.iter().any(|f| f.status == "cancelled");
+    crate::services::end_action::on_batch_end(&app, cancelled_by_user);
+
     // Config fraîche : permet d'activer le résumé final après le démarrage.
     cfg = resolve_config(load_config());
 

@@ -32,15 +32,19 @@ export interface BotEvent { msg: string; at: number; kind: LogType }
 
 export type BotAction = "pause" | "resume" | "cancel" | "skip";
 
+/** Commandes slash : garder aligné avec `SLASH_COMMANDS` (src-tauri/src/services/discord_bot.rs). */
 export const BOT_COMMANDS = [
-  { cmd: "!status",  desc: "Progression de l'encodage en cours" },
-  { cmd: "!queue",   desc: "Liste des fichiers en attente" },
-  { cmd: "!skip",    desc: "Passer au fichier suivant" },
-  { cmd: "!pause",   desc: "Mettre l'encodage en pause" },
-  { cmd: "!resume",  desc: "Reprendre l'encodage" },
-  { cmd: "!cancel",  desc: "Annuler l'encodage" },
-  { cmd: "!panel",   desc: "Ouvrir le panneau interactif avec boutons" },
-  { cmd: "!help",    desc: "Afficher l'aide" },
+  { cmd: "/status",  desc: "Progression de l'encodage en cours" },
+  { cmd: "/queue",   desc: "Liste des fichiers en attente" },
+  { cmd: "/skip",    desc: "Passer au fichier suivant" },
+  { cmd: "/pause",   desc: "Mettre l'encodage en pause" },
+  { cmd: "/resume",  desc: "Reprendre l'encodage" },
+  { cmd: "/cancel",  desc: "Annuler l'encodage (avec confirmation)" },
+  { cmd: "/panel",   desc: "Publier le panneau de contrôle en direct" },
+  { cmd: "/history", desc: "Derniers encodages terminés (option : nombre)" },
+  { cmd: "/stats",   desc: "Bilan global des encodages" },
+  { cmd: "/fin",     desc: "Veille ou arrêt du PC à la fin du lot (liste blanche requise)" },
+  { cmd: "/help",    desc: "Afficher l'aide" },
 ] as const;
 
 // Cache UI seulement (évite le flash « Déconnecté » → « Connecté » au montage) :

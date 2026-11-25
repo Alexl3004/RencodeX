@@ -242,15 +242,14 @@ fn explain(err: impl std::fmt::Display) -> String {
 }
 
 /// Token à tester : celui du formulaire s'il est rempli, sinon celui sauvegardé.
-/// Même nettoyage défensif que `discord_bot::start`.
+/// Même nettoyage défensif que le bot (`discord_bot::clean_token`).
 fn test_token(form_token: String) -> Result<String, String> {
     let raw = if form_token.trim().is_empty() {
         crate::utils::resolve_config(load_config()).discord_bot_token
     } else {
         form_token
     };
-    let t = raw.trim().trim_matches('"').trim_matches('\'').trim();
-    let t = t.strip_prefix("Bot ").unwrap_or(t).trim().to_string();
+    let t = crate::services::discord_bot::clean_token(&raw);
     if t.is_empty() {
         Err("Token manquant".to_string())
     } else {

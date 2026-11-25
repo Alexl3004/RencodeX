@@ -3,6 +3,7 @@ pub mod encoding;
 pub mod files;
 pub mod extraction;
 pub mod discord;
+pub mod end_action;
 pub mod groups;
 pub mod tech_tags;
 pub mod providers;

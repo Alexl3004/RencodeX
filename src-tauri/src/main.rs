@@ -46,8 +46,14 @@ async fn supervise_discord_bot(
     app: tauri::AppHandle,
     cancel: CancellationToken,
 ) {
+    use services::discord_bot::SessionEnd;
+    use tauri::Emitter;
+
+    const MIN_BACKOFF_SECS: u64 = 5;
     const MAX_BACKOFF_SECS: u64 = 300;
-    let mut backoff_secs: u64 = 5;
+    /// Refus définitifs consécutifs (token refusé…) avant d'abandonner. Les coupures réseau ne comptent pas.
+    const MAX_FATAL_FAILURES: u32 = 5;
+    let mut backoff_secs: u64 = MIN_BACKOFF_SECS;
     let mut current_token = token;
     let mut current_channel = channel_id;
     let mut consecutive_auth_failures: u32 = 0;
@@ -60,15 +66,7 @@ async fn supervise_discord_bot(
     loop {
         eprintln!("[Discord bot] Démarrage…");
 
-        let session_cancel = CancellationToken::new();
-        {
-            let parent = cancel.clone();
-            let child  = session_cancel.clone();
-            tauri::async_runtime::spawn(async move {
-                parent.cancelled().await;
-                child.cancel();
-            });
-        }
+        let session_cancel = cancel.child_token();
 
         let result = services::discord_bot::start(
             current_token.clone(),
@@ -82,21 +80,33 @@ async fn supervise_discord_bot(
             return;
         }
 
-        if let Some(fatal_msg) = result {
-            consecutive_auth_failures += 1;
-            eprintln!(
-                "[Discord bot] Échec connexion ({}) : {}",
-                consecutive_auth_failures, fatal_msg
-            );
-            if consecutive_auth_failures >= 5 {
-                eprintln!(
-                    "[Discord bot] Supervision arrêtée après {} échecs consécutifs.",
-                    consecutive_auth_failures
-                );
-                return;
+        match result {
+            SessionEnd::Fatal(msg) => {
+                consecutive_auth_failures += 1;
+                eprintln!("[Discord bot] Échec connexion ({consecutive_auth_failures}) : {msg}");
+                if consecutive_auth_failures >= MAX_FATAL_FAILURES {
+                    eprintln!("[Discord bot] Supervision arrêtée après {consecutive_auth_failures} échecs consécutifs.");
+                    let _ = app.emit("discord-bot-error", serde_json::json!({
+                        "message": format!(
+                            "Bot arrêté après {consecutive_auth_failures} refus de Discord ({msg}). \
+                             Corrigez la configuration puis relancez-le depuis les réglages."
+                        ),
+                    }));
+                    return;
+                }
             }
-        } else {
-            consecutive_auth_failures = 0;
+            // Réseau absent (démarrage avant le Wi-Fi, panne) : réessai sans limite, sans compter d'échec.
+            SessionEnd::Unreachable(msg) => {
+                eprintln!("[Discord bot] Discord injoignable : {msg}");
+            }
+            SessionEnd::Ended { was_ready } => {
+                consecutive_auth_failures = 0;
+                // Une session qui s'était connectée remet le délai à zéro : les coupures espacées
+                // n'aboutissent pas à 5 min d'attente.
+                if was_ready {
+                    backoff_secs = MIN_BACKOFF_SECS;
+                }
+            }
         }
 
         eprintln!("[Discord bot] Déconnecté. Nouvelle tentative dans {}s.", backoff_secs);
@@ -333,6 +343,11 @@ fn main() {
 
             // discord
             commands::discord::send_discord_notification,
+            // action de fin de file
+            commands::end_action::get_end_action,
+            commands::end_action::set_end_action,
+            commands::end_action::cancel_end_action,
+            commands::end_action::run_end_action_now,
             commands::discord::send_discord_test_notification,
             commands::discord::preview_discord_embed,
             commands::discord::send_discord_start_notification,

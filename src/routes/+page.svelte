@@ -44,6 +44,8 @@
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
+  import EndActionCountdownModal from "#components/modals/EndActionCountdownModal.svelte";
+  import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
@@ -111,6 +113,7 @@
   void detectionSettings.init();
   // OpenSubtitles : réglages lus au démarrage (le menu contextuel sait si la recherche est active, fenêtre fermée).
   void openSubtitlesSettings.init();
+  void endAction.init(); // action de fin de file : choix du lot et compte à rebours (veille, arrêt)
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et
@@ -216,6 +219,7 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <ClearConfirmModal />
+<EndActionCountdownModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
 {/if}

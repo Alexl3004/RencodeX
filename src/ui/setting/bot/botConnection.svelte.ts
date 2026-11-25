@@ -214,7 +214,12 @@ export function createBotConnection(log: BotLog, initialDeps?: ConnectionDeps) {
         log.add(`Erreur : ${e.payload.message}`, "error");
       }),
 
-      await listen<{ user_id: string; name?: string | null; source: "message" | "button" }>(
+      // Non bloquant (commandes slash non enregistrées) : le bot reste connecté.
+      await listen<{ message: string }>("discord-bot-warning", (e) => {
+        log.add(e.payload.message, "error");
+      }),
+
+      await listen<{ user_id: string; name?: string | null; source: "command" | "button" }>(
         "discord-unauthorized",
         (e) => {
           const { user_id, name, source } = e.payload;

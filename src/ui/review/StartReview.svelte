@@ -22,6 +22,8 @@
   import { notice } from "#lib/stores/app/notice.svelte";
   import { shortcutsStore, bindingEquals, eventKey } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
+  import { endAction } from "#lib/stores/encoding/endAction.svelte";
+  import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
   import {
     allSame, chosenAction, forcesVerification, isInert, lacksAudio, plural, sourceCounts, totalSourceMb,
     tracksAtRisk, type BatchNotifyChoice, type BatchSettings,
@@ -43,6 +45,8 @@
   let settings = $state<BatchSettings>({});
   let notify = $state<BatchNotifyChoice>({});
   let summary = $state<boolean | undefined>(undefined);
+  /** Action de fin de file choisie dans la revue ; `undefined` : celle déjà programmée (ex. depuis Discord). */
+  let endChoice = $state<EndActionId | undefined>(undefined);
   let seeded: unknown = null;
   $effect.pre(() => {
     if (recap && seeded !== recap) {
@@ -54,6 +58,7 @@
       settings = {};
       notify = {};
       summary = undefined;
+      endChoice = undefined;
     }
   });
 
@@ -232,11 +237,17 @@
   const nativeOn = $derived(notify.native ?? encoder.nativeNotifyBatch);
   const discordOn = $derived(notify.discord ?? true);
   const summaryOn = $derived(summary ?? encoder.batchSummaryAuto);
+  const endOn = $derived(endChoice ?? endAction.action);
+  const END_OPTIONS = $derived(endActionOptions(endAction.hibernateAvailable).map((o) => ({ value: o.id, label: o.label })));
 
   // ── Lancement ─────────────────────────────────────────────────────────────
   const startLabel = $derived(`Lancer ${rows.length} ${plural(rows.length, "fichier")}`);
   function confirm() {
     if (rows.length === 0) return;
+    // Comme les autres choix de « Ce lot seulement » : appliqué au lancement seulement (« Annuler le lot » ne change rien).
+    if (endChoice !== undefined && endChoice !== endAction.action) {
+      void endAction.set(endChoice).catch((e) => notice.show(`Action de fin de lot non programmée : ${e}`));
+    }
     recap?.settle({
       libraryKept: new Set(libChecked), sources: new Map(choices), order: [...order], excluded: new Set(excluded),
       settings: { ...settings }, notify: { ...notify }, summary,
@@ -362,6 +373,7 @@
         {#if discordReady}
           <label class="rv-set"><span>Messages Discord</span><Switch checked={discordOn} onchange={(v) => (notify = { ...notify, discord: v })} label="Messages Discord pour ce lot" /></label>
         {/if}
+        <div class="rv-set"><span>À la fin du lot</span><Select size="sm" class="rv-select" options={END_OPTIONS} value={endOn} onchange={(v) => (endChoice = v)} aria-label="Action à la fin du lot" /></div>
       </div>
     </div>
 

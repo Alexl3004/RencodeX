@@ -9,20 +9,25 @@ use crate::state::{
     pause_ffmpeg_process, resume_ffmpeg_process, skip_ffmpeg_process,
 };
 use crate::commands::encoding::cancel_encoding_and_cleanup;
+use crate::services::discord_panel::{self as panel, DiskInfo, PanelView};
+use crate::services::discord_reply::{self as reply, Tone};
+use crate::services::end_action::{self, EndAction};
 
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
+use twilight_model::application::command::{Command, CommandType};
+use twilight_model::application::interaction::application_command::CommandOptionValue;
 use twilight_model::application::interaction::{
-    InteractionData, InteractionType,
+    Interaction, InteractionContextType, InteractionData, InteractionType,
 };
 use twilight_model::channel::message::component::{ActionRow, Button, ButtonStyle, Component};
-use twilight_model::channel::message::MessageFlags;
+use twilight_model::channel::message::{Embed, MessageFlags};
 use twilight_model::http::interaction::{
-    InteractionResponse, InteractionResponseType,
+    InteractionResponse, InteractionResponseData, InteractionResponseType,
 };
-use twilight_model::id::marker::ChannelMarker;
+use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
-use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
+use twilight_util::builder::command::{CommandBuilder, IntegerBuilder, StringBuilder};
 use twilight_util::builder::InteractionResponseDataBuilder;
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
@@ -34,11 +39,18 @@ const RATE_LIMIT_WINDOW_SECS: u64 = 10;
 type RateLimitMap = Mutex<HashMap<u64, Vec<Instant>>>;
 
 fn check_rate_limit(map: &RateLimitMap, user_id: u64) -> bool {
+    check_rate_limit_at(map, user_id, Instant::now())
+}
+
+/// Les utilisateurs dont la fenêtre est écoulée sont retirés : la table ne grossit pas avec le temps.
+fn check_rate_limit_at(map: &RateLimitMap, user_id: u64, now: Instant) -> bool {
     let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
-    let now = Instant::now();
     let window = std::time::Duration::from_secs(RATE_LIMIT_WINDOW_SECS);
+    guard.retain(|_, ts| {
+        ts.retain(|t| now.saturating_duration_since(*t) < window);
+        !ts.is_empty()
+    });
     let timestamps = guard.entry(user_id).or_default();
-    timestamps.retain(|t| now.duration_since(*t) < window);
     if timestamps.len() >= RATE_LIMIT_MAX {
         return false;
     }
@@ -46,27 +58,87 @@ fn check_rate_limit(map: &RateLimitMap, user_id: u64) -> bool {
     true
 }
 
+// ── Token ─────────────────────────────────────────────────────────────────────
+
+/// Nettoyage défensif d'un token collé : espaces, retours à la ligne, guillemets et préfixe `Bot `,
+/// dans n'importe quel ordre. Partagé avec les tests de connexion des réglages.
+pub fn clean_token(raw: &str) -> String {
+    let t = raw.trim().trim_matches('"').trim_matches('\'').trim();
+    t.strip_prefix("Bot ").unwrap_or(t).trim().to_string()
+}
+
+// ── Fin de session ────────────────────────────────────────────────────────────
+
+/// Pourquoi une session du bot s'est terminée : la supervision en déduit s'il faut réessayer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionEnd {
+    /// Refus définitif (token refusé, fermeture sans reconnexion possible) : compte comme un échec.
+    Fatal(String),
+    /// Discord injoignable avant la connexion (réseau absent, panne) : à réessayer sans limite.
+    Unreachable(String),
+    /// Session terminée ; `was_ready` : le bot avait réussi à se connecter.
+    Ended { was_ready: bool },
+}
+
+/// Statut HTTP d'une erreur de réponse Discord ; `None` pour une erreur réseau ou interne.
+fn http_status(e: &twilight_http::Error) -> Option<u16> {
+    match e.kind() {
+        twilight_http::error::ErrorType::Response { status, .. } => Some(status.get()),
+        _ => None,
+    }
+}
+
+/// Classe l'échec de validation du token : seul un 401 est un refus définitif.
+fn classify_auth_error(status: Option<u16>, message: String) -> SessionEnd {
+    if status == Some(401) {
+        SessionEnd::Fatal("Token refusé par Discord (401) : vérifie le token du bot.".to_string())
+    } else {
+        SessionEnd::Unreachable(message)
+    }
+}
+
+fn set_disconnected() {
+    crate::state::BOT_CONNECTED.store(false, Ordering::Release);
+    *crate::state::BOT_NAME.lock().unwrap_or_else(|e| e.into_inner()) = String::new();
+}
+
 // ── Contrôle d'accès (whitelist) ──────────────────────────────────────────────
 
 /// Relit la config à chaque commande pour que la whitelist s'applique sans
 /// redémarrage. Seuls les champs d'accès sont lus (le token n'est pas déchiffré).
 /// Échec fermé : si le fichier existe mais est illisible, on refuse.
-pub fn is_user_allowed(user_id: u64) -> bool {
-    #[derive(serde::Deserialize, Default)]
-    struct Access {
-        #[serde(default)]
-        restrict_access: bool,
-        #[serde(default, with = "crate::models::u64_list_as_strings")]
-        allowed_user_ids: Vec<u64>,
+#[derive(serde::Deserialize, Default)]
+struct Access {
+    #[serde(default)]
+    restrict_access: bool,
+    #[serde(default, with = "crate::models::u64_list_as_strings")]
+    allowed_user_ids: Vec<u64>,
+}
+
+impl Access {
+    fn allows(&self, user_id: u64) -> bool {
+        !self.restrict_access || self.allowed_user_ids.contains(&user_id)
     }
 
+    /// Liste blanche réellement active (cochée et non vide).
+    fn whitelist_active(&self) -> bool {
+        self.restrict_access && !self.allowed_user_ids.is_empty()
+    }
+}
+
+/// `Ok(None)` : pas de fichier de config (rien n'a pu être restreint). `Err` : fichier illisible.
+fn read_access() -> Result<Option<Access>, String> {
     let path = crate::utils::config_path();
     let Ok(data) = std::fs::read_to_string(&path) else {
-        // Pas de fichier de config : aucune restriction n'a pu être configurée.
-        return !path.exists();
+        return if path.exists() { Err("config illisible".into()) } else { Ok(None) };
     };
-    match serde_json::from_str::<Access>(&data) {
-        Ok(a) => !a.restrict_access || a.allowed_user_ids.contains(&user_id),
+    serde_json::from_str::<Access>(&data).map(Some).map_err(|e| e.to_string())
+}
+
+pub fn is_user_allowed(user_id: u64) -> bool {
+    match read_access() {
+        Ok(None) => true,
+        Ok(Some(a)) => a.allows(user_id),
         Err(e) => {
             eprintln!("[Discord bot] Config d'accès illisible, accès refusé : {e}");
             false
@@ -74,149 +146,217 @@ pub fn is_user_allowed(user_id: u64) -> bool {
     }
 }
 
+/// `true` si la liste blanche est active : condition pour programmer la veille ou l'arrêt depuis Discord.
+fn whitelist_active() -> bool {
+    matches!(read_access(), Ok(Some(a)) if a.whitelist_active())
+}
+
+// ── Commandes slash ───────────────────────────────────────────────────────────
+
+/// Commandes slash (nom, description) : source unique de l'enregistrement auprès de Discord et de `/help`.
+/// Garder la liste du front (`src/ui/setting/bot/botModel.ts`) alignée.
+pub const SLASH_COMMANDS: &[(&str, &str)] = &[
+    ("status", "Progression de l'encodage en cours"),
+    ("queue",  "Liste des fichiers en attente"),
+    ("skip",   "Passer au fichier suivant"),
+    ("pause",  "Mettre l'encodage en pause"),
+    ("resume", "Reprendre l'encodage"),
+    ("cancel", "Annuler l'encodage (avec confirmation)"),
+    ("panel",  "Publier le panneau de contrôle en direct"),
+    ("history", "Derniers encodages terminés"),
+    ("fin",    "Action à la fin du lot : veille, arrêt du PC…"),
+    ("stats",  "Bilan global des encodages"),
+    ("help",   "Afficher l'aide"),
+];
+
+/// Commande `/history` et son option facultative « nombre » (1 à 25).
+const HISTORY_COMMAND: &str = "history";
+const HISTORY_COUNT_OPTION: &str = "nombre";
+
+/// Commande `/fin` et son option obligatoire « action ».
+const END_COMMAND: &str = "fin";
+const END_ACTION_OPTION: &str = "action";
+/// Choix proposés par Discord : (libellé, identifiant `EndAction`).
+const END_CHOICES: [(&str, &str); 4] = [
+    ("Rien", "none"),
+    ("Mise en veille", "sleep"),
+    ("Veille prolongée", "hibernate"),
+    ("Arrêt du PC", "shutdown"),
+];
+/// Bouton « Annuler » du message de compte à rebours.
+const END_CANCEL_ID: &str = "end_cancel";
+
+/// Commande ouvrant le panneau (réponse avec embed + boutons, traitée à part).
+const PANEL_COMMAND: &str = "panel";
+
+/// Définitions envoyées à Discord, utilisables uniquement sur un serveur.
+fn slash_commands() -> Vec<Command> {
+    SLASH_COMMANDS
+        .iter()
+        .map(|(name, desc)| {
+            let mut b = CommandBuilder::new(*name, *desc, CommandType::ChatInput)
+                .contexts([InteractionContextType::Guild]);
+            if *name == END_COMMAND {
+                b = b.option(
+                    StringBuilder::new(END_ACTION_OPTION, "Ce que fait le PC une fois le lot terminé")
+                        .required(true)
+                        .choices(END_CHOICES),
+                );
+            }
+            if *name == HISTORY_COMMAND {
+                b = b.option(
+                    IntegerBuilder::new(
+                        HISTORY_COUNT_OPTION,
+                        format!("Nombre d'encodages à afficher ({} par défaut)", reply::HISTORY_DEFAULT),
+                    )
+                    .min_value(1)
+                    .max_value(reply::HISTORY_MAX as i64),
+                );
+            }
+            b.build()
+        })
+        .collect()
+}
+
+/// Action commune aux commandes slash et aux boutons du panneau (même nom des deux côtés).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Action { Status, Queue, Help, History, Stats, Skip, Pause, Resume, Cancel }
+
+impl Action {
+    fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "status" => Self::Status,
+            "queue"  => Self::Queue,
+            "help"   => Self::Help,
+            "history" => Self::History,
+            "stats"  => Self::Stats,
+            "skip"   => Self::Skip,
+            "pause"  => Self::Pause,
+            "resume" => Self::Resume,
+            "cancel" => Self::Cancel,
+            _ => return None,
+        })
+    }
+
+    /// Réponse visible par tout le salon pour les actions qui modifient l'encodage (on voit qui a agi) ;
+    /// les consultations restent éphémères pour ne pas encombrer le salon.
+    fn is_public(self) -> bool {
+        matches!(self, Self::Skip | Self::Pause | Self::Resume | Self::Cancel)
+    }
+}
+
+/// Embed de la réponse et boutons éventuels (confirmation d'annulation).
+struct Reply {
+    embed: Embed,
+    components: Vec<Component>,
+}
+
+impl From<Embed> for Reply {
+    fn from(embed: Embed) -> Self {
+        Self { embed, components: Vec::new() }
+    }
+}
+
+fn no_encoding() -> Embed {
+    reply::feedback(Tone::Neutral, "ℹ️ Aucun encodage en cours", None)
+}
+
+/// Réponse à `/fin` et sa visibilité (publique quand le choix est enregistré : on voit qui l'a programmé).
+fn end_command(app: &AppHandle, choice: Option<&str>, by: &str) -> (Embed, bool) {
+    if !whitelist_active() {
+        return (reply::feedback(Tone::Warning, "🔒 Liste blanche requise", Some(
+            "Activez la liste blanche (Réglages › Discord › Bot) pour programmer la veille ou l'arrêt depuis Discord.",
+        )), false);
+    }
+    let Some(action) = choice.and_then(EndAction::parse) else {
+        return (reply::feedback(Tone::Neutral, "ℹ️ Action inconnue", Some("Choisissez une action dans la liste.")), false);
+    };
+    match end_action::set_choice(app, action) {
+        Ok(()) => (reply::end_choice(action, by), true),
+        Err(e) => (reply::feedback(Tone::Danger, "⚠️ Action indisponible", Some(&e)), false),
+    }
+}
+
+/// Bouton « Annuler » du message de compte à rebours.
+fn end_cancel_components() -> Vec<Component> {
+    vec![Component::ActionRow(ActionRow {
+        components: vec![btn(END_CANCEL_ID, "↩ Annuler", ButtonStyle::Primary)],
+    })]
+}
+
+/// Nombre d'encodages demandé à `/history`, ramené dans les bornes.
+fn history_count(requested: Option<i64>) -> usize {
+    requested
+        .map(|n| n.clamp(1, reply::HISTORY_MAX as i64) as usize)
+        .unwrap_or(reply::HISTORY_DEFAULT)
+}
+
+/// `count` : option « nombre » de `/history` (ignorée par les autres actions).
+async fn run_action(action: Action, app: &AppHandle, count: Option<i64>) -> Reply {
+    match action {
+        Action::Status => {
+            let snap = snapshot();
+            reply::status(&snap, DiskInfo::read(&snap).as_ref(), end_action::choice()).into()
+        }
+        Action::History => match crate::db::load_encoded_files_from_db(history_count(count) as u64).await {
+            Ok(rows) => reply::history(&rows).into(),
+            Err(e) => reply::feedback(Tone::Danger, "⚠️ Historique illisible", Some(&e.to_string())).into(),
+        },
+        Action::Stats => match crate::db::load_stats_from_db().await {
+            Ok(st) => reply::stats(&st).into(),
+            Err(e) => reply::feedback(Tone::Danger, "⚠️ Statistiques illisibles", Some(&e.to_string())).into(),
+        },
+        Action::Queue  => reply::queue(&snapshot()).into(),
+        Action::Help   => reply::help(SLASH_COMMANDS, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_SECS).into(),
+        Action::Skip => {
+            if skip_ffmpeg_process() {
+                reply::feedback(Tone::Info, "⏭ Fichier actuel ignoré", Some("Passage au fichier suivant.")).into()
+            } else {
+                no_encoding().into()
+            }
+        }
+        Action::Pause => {
+            if pause_ffmpeg_process() {
+                let _ = app.emit("encode-paused", true);
+                reply::feedback(Tone::Warning, "⏸ Encodage mis en pause", None).into()
+            } else {
+                reply::feedback(Tone::Neutral, "ℹ️ Impossible de mettre en pause",
+                    Some("Aucun encodage actif, ou déjà en pause.")).into()
+            }
+        }
+        Action::Resume => {
+            if resume_ffmpeg_process() {
+                let _ = app.emit("encode-paused", false);
+                reply::feedback(Tone::Success, "▶️ Encodage repris", None).into()
+            } else {
+                reply::feedback(Tone::Neutral, "ℹ️ Impossible de reprendre", Some("Aucune pause active.")).into()
+            }
+        }
+        Action::Cancel => {
+            if ENCODING.load(Ordering::Acquire) {
+                Reply { embed: cancel_confirm_embed(), components: cancel_confirm_components() }
+            } else {
+                no_encoding().into()
+            }
+        }
+    }
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-fn format_help() -> String {
-    "**RenCodeX — Commandes disponibles**\n\
-     `!status`  — Progression de l'encodage en cours\n\
-     `!queue`   — Liste des fichiers en attente\n\
-     `!skip`    — Passer au fichier suivant\n\
-     `!pause`   — Mettre en pause\n\
-     `!resume`  — Reprendre\n\
-     `!cancel`  — Annuler l'encodage (avec confirmation)\n\
-     `!panel`   — Ouvrir le panneau de contrôle interactif\n\
-     `!help`    — Afficher cette aide"
-        .to_string()
-}
-
-/// Taille lisible : Mo en dessous de 1 Go, Go au-dessus.
-fn fmt_mb(mb: f64) -> String {
-    let mb = mb.max(0.0);
-    if mb >= 1024.0 { format!("{:.2} Go", mb / 1024.0) } else { format!("{:.0} Mo", mb) }
-}
-
-/// Durée lisible : `1h12`, `12m05s`, `45s`.
-fn fmt_dur(secs: u64) -> String {
-    let (h, m, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
-    if h > 0 { format!("{h}h{m:02}") } else if m > 0 { format!("{m}m{s:02}s") } else { format!("{s}s") }
-}
-
-/// Heure de fin estimée (heure locale). « demain »/date si elle tombe un autre jour.
-/// `None` tant que l'ETA est inconnue (vitesse pas encore mesurée).
-fn fmt_eta_clock(remaining_secs: f64) -> Option<String> {
-    if !remaining_secs.is_finite() || remaining_secs < 1.0 {
-        return None;
-    }
-    let now = chrono::Local::now();
-    let end = now + chrono::Duration::seconds(remaining_secs as i64);
-    let clock = end.format("%H:%M").to_string();
-    let days = (end.date_naive() - now.date_naive()).num_days();
-    let when = match days {
-        0 => clock,
-        1 => format!("demain {clock}"),
-        _ => format!("{} {clock}", end.format("%d/%m")),
-    };
-    Some(format!("{when} (dans {})", fmt_dur(remaining_secs as u64)))
-}
-
-/// Ligne « économie cumulée » des fichiers déjà terminés ; `None` si aucun n'est terminé.
-fn fmt_saved(original_mb: f64, encoded_mb: f64) -> Option<String> {
-    if original_mb <= 0.0 {
-        return None;
-    }
-    let saved = original_mb - encoded_mb;
-    let pct = 100.0 * saved / original_mb;
-    Some(if saved >= 0.0 {
-        format!("{} économisés ({:.1}%)", fmt_mb(saved), pct)
-    } else {
-        format!("{} de plus que les sources ({:.1}%)", fmt_mb(-saved), -pct)
+/// Message d'une fermeture du gateway sans reconnexion possible (règle de Twilight, `can_reconnect`) ;
+/// `None` si Twilight se reconnecte tout seul.
+fn fatal_close_message(code: u16) -> Option<String> {
+    use twilight_model::gateway::CloseCode;
+    let close = CloseCode::try_from(code).ok().filter(|c| !c.can_reconnect())?;
+    Some(match code {
+        4004 => "Token refusé par Discord (4004) : vérifie le token du bot.".to_string(),
+        4014 => "Intent non autorisé (4014) : active-le dans le portail développeur Discord.".to_string(),
+        _ => format!("Connexion refusée par Discord ({code} : {close})."),
     })
 }
 
-fn format_status() -> String {
-    let s = snapshot();
-    if !s.encoding {
-        return "💤 Aucun encodage en cours.".to_string();
-    }
-    let filled = ((s.percent / 100.0 * 20.0) as usize).min(20);
-    let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(20 - filled));
-    let mut out = format!(
-        "**📦 Encodage en cours{}**\n\
-         Fichier : `{}` ({}/{})\n\
-         {} **{:.1}%**\n\
-         Vitesse : `{:.2}x`  |  Restant : `{}`\n\
-         Temps écoulé : `{}`",
-        if s.pause { " — ⏸ en pause" } else { "" },
-        s.current_file, s.file_index + 1, s.file_total,
-        bar, s.percent, s.speed,
-        fmt_dur(s.remaining as u64), fmt_dur(s.elapsed_secs),
-    );
-    if let Some(eta) = fmt_eta_clock(s.remaining) {
-        out.push_str(&format!("\n🏁 Fin estimée : `{eta}`"));
-    }
-    if let Some(saved) = fmt_saved(s.done_original_mb, s.done_encoded_mb) {
-        out.push_str(&format!("\n💾 Déjà terminés : `{saved}`"));
-    }
-    out
-}
-
-/// Nombre max de lignes de fichiers listées (limite Discord : 2000 caractères par message).
-const QUEUE_MAX_LINES: usize = 15;
-
-fn format_queue() -> String {
-    let s = snapshot();
-    if s.queue_names.is_empty() {
-        return "📭 File vide.".to_string();
-    }
-    let mut out = format!(
-        "**📋 File d'attente — {}/{} fichiers**\n",
-        (s.file_index + 1).min(s.file_total.max(1)), s.file_total
-    );
-    if s.encoding {
-        if let Some(eta) = fmt_eta_clock(s.remaining) {
-            out.push_str(&format!("🏁 Fin estimée : `{eta}`\n"));
-        }
-    }
-    if let Some(saved) = fmt_saved(s.done_original_mb, s.done_encoded_mb) {
-        out.push_str(&format!("💾 Déjà terminés : `{saved}`\n"));
-    }
-
-    // Fenêtre autour du fichier en cours : les 15 lignes max restent sous 2000 caractères
-    // même avec de longs noms (tronqués).
-    let total = s.queue_names.len();
-    let start = if total <= QUEUE_MAX_LINES { 0 }
-        else { s.file_index.saturating_sub(2).min(total - QUEUE_MAX_LINES) };
-    let end = (start + QUEUE_MAX_LINES).min(total);
-    if start > 0 {
-        out.push_str(&format!("… {start} fichier(s) déjà traité(s)\n"));
-    }
-    for (i, name) in s.queue_names.iter().enumerate().skip(start).take(end - start) {
-        let prefix = if i < s.file_index { "✅" }
-            else if i == s.file_index && s.encoding { "⏳" }
-            else { "⏸" };
-        let short: String = if name.chars().count() > 60 {
-            format!("{}…", name.chars().take(59).collect::<String>())
-        } else { name.clone() };
-        out.push_str(&format!("{} `{}`\n", prefix, short));
-    }
-    if end < total {
-        out.push_str(&format!("… +{} autre(s) en attente\n", total - end));
-    }
-    out
-}
-
-// ── Envoi de messages / interactions via HTTP ─────────────────────────────────
-
-async fn say(http: &HttpClient, channel_id: Id<ChannelMarker>, text: &str) {
-    if let Err(e) = http
-        .create_message(channel_id)
-        .content(text)
-        .await
-    {
-        eprintln!("[Discord bot] Erreur envoi message : {e}");
-    }
-}
-
+// ── Réponses aux interactions ─────────────────────────────────────────────────
 
 fn btn(id: &str, label: &str, style: ButtonStyle) -> Component {
     Component::Button(Button {
@@ -228,6 +368,39 @@ fn btn(id: &str, label: &str, style: ButtonStyle) -> Component {
         url: None,
         sku_id: None,
     })
+}
+
+/// Réponse visible uniquement par l'auteur de l'interaction.
+fn ephemeral(embed: Embed) -> InteractionResponseData {
+    InteractionResponseDataBuilder::new()
+        .embeds([embed])
+        .flags(MessageFlags::EPHEMERAL)
+        .build()
+}
+
+/// Remplace le message d'origine (confirmation d'annulation) et retire ses boutons.
+fn replace_message(embed: Embed) -> InteractionResponseData {
+    InteractionResponseDataBuilder::new()
+        .embeds([embed])
+        .components([])
+        .build()
+}
+
+async fn respond(
+    http: &HttpClient,
+    app_id: Id<ApplicationMarker>,
+    interaction: &Interaction,
+    kind: InteractionResponseType,
+    data: InteractionResponseData,
+) {
+    let resp = InteractionResponse { kind, data: Some(data) };
+    if let Err(e) = http
+        .interaction(app_id)
+        .create_response(interaction.id, &interaction.token, &resp)
+        .await
+    {
+        eprintln!("[Discord bot] Erreur réponse interaction : {e}");
+    }
 }
 
 // ── Confirmation d'annulation ─────────────────────────────────────────────────
@@ -245,9 +418,15 @@ fn unix_now() -> u64 {
         .unwrap_or(0)
 }
 
-const CANCEL_CONFIRM_TEXT: &str =
-    "⚠️ **Annuler l'encodage en cours ?** Le fichier partiel sera supprimé et la file interrompue.\n\
-     Confirmez dans les 30 secondes.";
+fn cancel_confirm_embed() -> Embed {
+    reply::feedback(
+        Tone::Warning,
+        "⚠️ Annuler l'encodage en cours ?",
+        Some(&format!(
+            "Le fichier partiel sera supprimé et la file interrompue.\nConfirmez dans les {CANCEL_CONFIRM_TTL_SECS} secondes."
+        )),
+    )
+}
 
 fn cancel_confirm_components() -> Vec<Component> {
     vec![Component::ActionRow(ActionRow {
@@ -268,66 +447,268 @@ fn cancel_confirm_valid(custom_id: &str) -> bool {
 }
 
 /// Exécute réellement l'annulation (après confirmation).
-async fn do_cancel(app: &AppHandle) -> String {
+async fn do_cancel(app: &AppHandle) -> Embed {
     if ENCODING.load(Ordering::Acquire) {
         // BUG-02 : passe par le nettoyage partagé pour que le fichier partiel soit supprimé.
         cancel_encoding_and_cleanup(app.clone()).await;
         let _ = app.emit("encode-cancelled", ());
-        "⏹ Encodage annulé depuis Discord.".to_string()
+        // La suppression du partiel se fait juste après, en arrière-plan, et peut échouer.
+        reply::feedback(Tone::Danger, "⏹ Encodage annulé depuis Discord",
+            Some("Le fichier partiel va être supprimé."))
     } else {
-        "ℹ️ Aucun encodage en cours.".to_string()
+        no_encoding()
     }
 }
 
-/// Envoie (dans le salon) la demande de confirmation d'annulation avec ses boutons.
-async fn send_cancel_confirm(http: &HttpClient, channel_id: Id<ChannelMarker>) {
-    if let Err(e) = http
+// ── Panneau de contrôle en direct ─────────────────────────────────────────────
+
+/// Fréquence de lecture de l'état de l'encodeur par la tâche du panneau.
+const PANEL_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+/// Intervalle minimal entre deux modifications pour un simple avancement (changement d'état : immédiat).
+const PANEL_MIN_EDIT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Panneau suivi (un seul à la fois) et réveil de sa tâche de mise à jour.
+#[derive(Default)]
+struct LivePanel {
+    message: Mutex<Option<Id<MessageMarker>>>,
+    wake: tokio::sync::Notify,
+}
+
+impl LivePanel {
+    fn get(&self) -> Option<Id<MessageMarker>> {
+        *self.message.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Remplace le panneau suivi ; renvoie l'ancien.
+    fn replace(&self, message: Option<Id<MessageMarker>>) -> Option<Id<MessageMarker>> {
+        std::mem::replace(&mut *self.message.lock().unwrap_or_else(|e| e.into_inner()), message)
+    }
+
+    /// Mise à jour immédiate (après un clic ou une commande qui change l'état).
+    fn refresh(&self) {
+        self.wake.notify_one();
+    }
+}
+
+/// Envoie un panneau reflétant l'état actuel ; renvoie l'identifiant du message.
+async fn post_panel(http: &HttpClient, channel_id: Id<ChannelMarker>) -> Result<Id<MessageMarker>, String> {
+    let snap = snapshot();
+    let view = PanelView::of(&snap)
+        .with_disk(DiskInfo::read(&snap).as_ref())
+        .with_end_action(end_action::choice());
+    let msg = http
         .create_message(channel_id)
-        .content(CANCEL_CONFIRM_TEXT)
-        .components(&cancel_confirm_components())
+        .embeds(&[view.embed(&panel::now_clock())])
+        .components(&panel::components(view.state))
         .await
-    {
-        eprintln!("[Discord bot] Erreur envoi confirmation d'annulation : {e}");
-    }
+        .map_err(|e| e.to_string())?
+        .model()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(msg.id)
 }
 
-/// Envoie le panneau de contrôle avec embed + boutons.
+/// Envoie le panneau dans un salon sans le suivre (test du panneau depuis les réglages).
 pub async fn send_panel(http: &HttpClient, channel_id: Id<ChannelMarker>) -> Result<(), String> {
-    let embed = EmbedBuilder::new()
-        .title("🤖 RenCodeX — Panneau de Contrôle")
-        .description("Utilisez les boutons ci-dessous pour gérer vos encodages.")
-        .color(0x3498db)
-        .field(EmbedFieldBuilder::new("📊 Status", "Voir la progression en cours").inline())
-        .field(EmbedFieldBuilder::new("📋 Queue", "Fichiers en attente").inline())
-        .footer(EmbedFooterBuilder::new("RenCodeX Bot • Rust Edition"))
-        .build();
-
-    let row1 = Component::ActionRow(ActionRow {
-        components: vec![
-            btn("status",  "📊 Status",    ButtonStyle::Primary),
-            btn("queue",   "📋 Queue",     ButtonStyle::Secondary),
-            btn("pause",   "⏸️ Pause",    ButtonStyle::Secondary),
-            btn("resume",  "▶️ Reprendre", ButtonStyle::Success),
-        ],
-    });
-
-    let row2 = Component::ActionRow(ActionRow {
-        components: vec![
-            btn("skip",   "⏭️ Skip",    ButtonStyle::Primary),
-            btn("cancel", "🛑 Annuler", ButtonStyle::Danger),
-        ],
-    });
-
-    if let Err(e) = http
-        .create_message(channel_id)
-        .embeds(&[embed])
-        .components(&[row1, row2])
-        .await
-    {
+    post_panel(http, channel_id).await.map(|_| ()).map_err(|e| {
         eprintln!("[Discord bot] Erreur envoi panneau : {e}");
-        return Err(e.to_string());
+        e
+    })
+}
+
+/// `true` si Discord répond que le message n'existe plus (supprimé à la main).
+fn is_not_found(e: &twilight_http::Error) -> bool {
+    http_status(e) == Some(404)
+}
+
+/// Intervalle de relecture de l'espace disque pendant un encodage.
+const DISK_POLL: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Espace disque du lot en cours : relu toutes les 30 s, alerte publiée une seule fois par lot.
+#[derive(Default)]
+struct DiskWatch {
+    last_read: Option<Instant>,
+    disk: Option<DiskInfo>,
+    alerted: bool,
+}
+
+impl DiskWatch {
+    /// Met la mesure à jour si besoin ; `true` quand l'alerte « espace faible » doit être publiée.
+    fn update(
+        &mut self,
+        s: &crate::state::EncoderSnapshot,
+        now: Instant,
+        read: impl FnOnce(&crate::state::EncoderSnapshot) -> Option<DiskInfo>,
+    ) -> bool {
+        if !s.encoding {
+            // Fin du lot : le prochain lot pourra de nouveau alerter.
+            *self = Self::default();
+            return false;
+        }
+        if self.last_read.is_none_or(|t| now.saturating_duration_since(t) >= DISK_POLL) {
+            self.disk = read(s);
+            self.last_read = Some(now);
+        }
+        if !self.alerted && self.disk.as_ref().is_some_and(DiskInfo::is_low) {
+            self.alerted = true;
+            return true;
+        }
+        false
     }
-    Ok(())
+}
+
+/// Publie le message du compte à rebours de fin de file avec son bouton « Annuler », puis le remplace par l'issue
+/// (annulé, en cours, échec) une fois terminé.
+async fn sync_end_message(
+    http: &HttpClient,
+    channel: Id<ChannelMarker>,
+    end_msg: &mut Option<(u64, Id<MessageMarker>, EndAction)>,
+) {
+    if let Some((id, message, action)) = *end_msg {
+        if let Some(outcome) = end_action::finished(id) {
+            let embeds = [reply::end_finished(action, &outcome)];
+            let _ = http.update_message(channel, message).embeds(Some(&embeds)).components(Some(&[])).await;
+            *end_msg = None;
+        }
+    }
+    let Some(cd) = end_action::countdown() else { return };
+    if end_msg.is_some_and(|(id, _, _)| id == cd.id) {
+        return;
+    }
+    let sent = http
+        .create_message(channel)
+        .embeds(&[reply::end_countdown(cd.action, cd.deadline_unix)])
+        .components(&end_cancel_components())
+        .await;
+    match sent {
+        Ok(resp) => match resp.model().await {
+            Ok(msg) => *end_msg = Some((cd.id, msg.id, cd.action)),
+            Err(e) => eprintln!("[Discord bot] Message de fin de file illisible : {e}"),
+        },
+        Err(e) => {
+            eprintln!("[Discord bot] Message de fin de file non envoyé : {e}");
+            // Pas de nouvel essai toutes les 2 s : ce compte à rebours reste sans message.
+            *end_msg = Some((cd.id, Id::new(1), cd.action));
+        }
+    }
+}
+
+/// Garde le panneau suivi à jour tant que le bot tourne, et surveille l'espace disque.
+async fn run_live_panel(
+    http: std::sync::Arc<HttpClient>,
+    channel: Id<ChannelMarker>,
+    live: std::sync::Arc<LivePanel>,
+    cancel: CancellationToken,
+) {
+    let mut shown: Option<(Id<MessageMarker>, PanelView)> = None;
+    let mut last_edit: Option<Instant> = None;
+    let mut disk_watch = DiskWatch::default();
+    // Message « ⏻ … dans 60 s » publié pour le compte à rebours en cours : (id, message, action).
+    let mut end_msg: Option<(u64, Id<MessageMarker>, EndAction)> = None;
+    loop {
+        tokio::select! {
+            _ = cancel.cancelled() => break,
+            _ = live.wake.notified() => {}
+            _ = tokio::time::sleep(PANEL_POLL) => {}
+        }
+        let snap = snapshot();
+        if disk_watch.update(&snap, Instant::now(), DiskInfo::read) {
+            if let Some(disk) = &disk_watch.disk {
+                eprintln!("[Discord bot] Espace disque faible : {}", disk.label());
+                if let Err(e) = http.create_message(channel).embeds(&[reply::disk_alert(disk)]).await {
+                    eprintln!("[Discord bot] Alerte disque non envoyée : {e}");
+                }
+            }
+        }
+        sync_end_message(&http, channel, &mut end_msg).await;
+        let Some(message) = live.get() else {
+            shown = None;
+            continue;
+        };
+        let view = PanelView::of(&snap)
+            .with_disk(disk_watch.disk.as_ref())
+            .with_end_action(end_action::choice());
+        let due = match &shown {
+            Some((id, prev)) if *id == message => {
+                *prev != view
+                    && (prev.is_transition_to(&view)
+                        || last_edit.is_none_or(|t| t.elapsed() >= PANEL_MIN_EDIT))
+            }
+            _ => true, // nouveau panneau (ou reprise après redémarrage) : à afficher tout de suite
+        };
+        if !due {
+            continue;
+        }
+        let embeds = [view.embed(&panel::now_clock())];
+        let components = panel::components(view.state);
+        let res = http
+            .update_message(channel, message)
+            .embeds(Some(&embeds))
+            .components(Some(&components))
+            .await;
+        last_edit = Some(Instant::now());
+        match res {
+            Ok(_) => shown = Some((message, view)),
+            Err(e) if is_not_found(&e) => {
+                eprintln!("[Discord bot] Panneau supprimé dans Discord, il n'est plus suivi.");
+                // Ne pas oublier un panneau plus récent publié entre-temps.
+                let mut guard = live.message.lock().unwrap_or_else(|e| e.into_inner());
+                if *guard == Some(message) {
+                    *guard = None;
+                    panel::forget();
+                }
+                shown = None;
+            }
+            Err(e) => eprintln!("[Discord bot] Mise à jour du panneau impossible : {e}"),
+        }
+    }
+}
+
+// ── Enregistrement des commandes ──────────────────────────────────────────────
+
+/// Enregistre les commandes slash sur le serveur du salon de commandes. Commandes de serveur : disponibles
+/// immédiatement. La liste est écrasée à chaque fois, relancer ne crée donc pas de doublon.
+async fn register_commands(
+    http: &HttpClient,
+    app_id: Id<ApplicationMarker>,
+    channel: Id<ChannelMarker>,
+) -> Result<usize, String> {
+    let ch = http
+        .channel(channel)
+        .await
+        .map_err(|e| format!("salon de commandes inaccessible ({e})"))?
+        .model()
+        .await
+        .map_err(|e| e.to_string())?;
+    let guild_id = ch
+        .guild_id
+        .ok_or_else(|| "le salon de commandes n'appartient à aucun serveur".to_string())?;
+    let commands = slash_commands();
+    http.interaction(app_id)
+        .set_guild_commands(guild_id, &commands)
+        .await
+        .map_err(|e| format!("{e} — réinvite le bot avec le scope « applications.commands »"))?;
+    Ok(commands.len())
+}
+
+/// `true` si l'interaction vient du salon de commandes.
+fn in_command_channel(interaction: &Interaction, channel: Id<ChannelMarker>) -> bool {
+    interaction.channel.as_ref().map(|c| c.id) == Some(channel)
+}
+
+/// Origine d'une interaction acceptée par le bot.
+/// Options reçues avec une commande slash.
+#[derive(Default)]
+struct CommandArgs {
+    /// « nombre » de `/history`.
+    count: Option<i64>,
+    /// « action » de `/fin`.
+    end_action: Option<String>,
+}
+
+enum Trigger {
+    Command(String, CommandArgs),
+    Button(String),
 }
 
 // ── Boucle principale ─────────────────────────────────────────────────────────
@@ -337,53 +718,67 @@ pub async fn start(
     channel_id: u64,
     app: AppHandle,
     cancel: CancellationToken,
-) -> Option<String> {
-    // Nettoyage défensif du token : supprime espaces, guillemets, retours
-    // à la ligne et le préfixe "Bot " éventuel, dans n'importe quel ordre.
-    let token = token
-        .trim()
-        .trim_matches('"')   // guillemets JSON parasites
-        .trim_matches('\'')  // guillemets simples
-        .trim()
-        .to_string();
-    let token = token.strip_prefix("Bot ").unwrap_or(&token).trim().to_string();
+) -> SessionEnd {
+    let token = clean_token(&token);
 
+    // Les interactions (commandes slash, boutons) arrivent sans intent : aucun intent privilégié requis.
+    let intents = Intents::empty();
 
-
-    let intents = Intents::GUILD_MESSAGES
-        | Intents::DIRECT_MESSAGES
-        | Intents::MESSAGE_CONTENT;
-
-    // Construire le client HTTP
     let http = std::sync::Arc::new(HttpClient::new(format!("Bot {}", token)));
 
     // Valider le token et récupérer l'app_id via /users/@me.
     // On utilise current_user() (pas current_user_application() qui exige OAuth2).
     // Pour les bots, user.id == application_id.
-    let app_id = match http.current_user().await {
+    let app_id: Id<ApplicationMarker> = match http.current_user().await {
         Ok(resp) => match resp.model().await {
-            Ok(user) => {
-                // Convertir UserId → ApplicationId (même valeur numérique)
-                twilight_model::id::Id::new(user.id.get())
-            }
+            Ok(user) => Id::new(user.id.get()),
             Err(e) => {
-                eprintln!("[Discord bot] Impossible de lire l'utilisateur : {e}");
-                return Some(e.to_string());
+                eprintln!("[Discord bot] Réponse de Discord illisible : {e}");
+                return SessionEnd::Unreachable(e.to_string());
             }
         },
         Err(e) => {
-            eprintln!("[Discord bot] Erreur auth (token invalide ?) : {e}");
-            return Some(e.to_string());
+            let end = classify_auth_error(http_status(&e), e.to_string());
+            match &end {
+                SessionEnd::Fatal(msg) => {
+                    eprintln!("[Discord bot] {msg}");
+                    let _ = app.emit("discord-bot-error", serde_json::json!({ "message": msg }));
+                }
+                _ => eprintln!("[Discord bot] Discord injoignable : {e}"),
+            }
+            return end;
         }
     };
 
-    // Construire le shard (infaillible dans twilight 0.16+)
+    let channel = Id::<ChannelMarker>::new(channel_id);
+
+    // Non bloquant : sans commandes enregistrées, les boutons d'un panneau existant marchent encore.
+    match register_commands(&http, app_id, channel).await {
+        Ok(n) => eprintln!("[Discord bot] {n} commandes slash enregistrées."),
+        Err(e) => {
+            eprintln!("[Discord bot] Enregistrement des commandes slash impossible : {e}");
+            let _ = app.emit("discord-bot-warning", serde_json::json!({
+                "message": format!("Commandes slash non enregistrées : {e}"),
+            }));
+        }
+    }
+
+    // Infaillible dans twilight 0.16+ ; se reconnecte seul après une fermeture récupérable.
     let mut shard = Shard::new(ShardId::ONE, format!("Bot {}", token), intents);
 
-    let channel = Id::<ChannelMarker>::new(channel_id);
     let rate_limits: std::sync::Arc<RateLimitMap> =
         std::sync::Arc::new(Mutex::new(HashMap::new()));
 
+    // Panneau en direct : reprend celui mémorisé avant un redémarrage. La tâche s'arrête avec cette session
+    // (garde : quelle que soit la sortie de la fonction).
+    let live = std::sync::Arc::new(LivePanel::default());
+    live.replace(panel::load(channel));
+    let panel_cancel = cancel.child_token();
+    let _panel_guard = panel_cancel.clone().drop_guard();
+    tokio::spawn(run_live_panel(http.clone(), channel, live.clone(), panel_cancel));
+
+    let wanted = EventTypeFlags::READY | EventTypeFlags::RESUMED | EventTypeFlags::INTERACTION_CREATE;
+    let mut bot_name: Option<String> = None;
 
     loop {
         let event = tokio::select! {
@@ -392,30 +787,18 @@ pub async fn start(
                 shard.close(twilight_gateway::CloseFrame::NORMAL);
                 break;
             }
-            ev = shard.next_event(EventTypeFlags::all()) => {
+            // `GatewayClose` arrive toujours, sans filtre.
+            ev = shard.next_event(wanted) => {
                 match ev {
                     Some(Ok(ev)) => ev,
+                    // Jamais fatal avec Twilight (reconnexion, événement illisible) : les refus définitifs
+                    // arrivent par `GatewayClose`.
                     Some(Err(e)) => {
-                        let err_str = e.to_string();
-                        eprintln!("[Discord bot] Erreur gateway : {err_str}");
-                        // twilight 0.16 : pas de is_fatal(), on détecte via les
-                        // close codes Discord (4004 = auth failed, 4010/4011 = shard)
-                        let is_fatal = err_str.contains("4004")
-                            || err_str.contains("4010")
-                            || err_str.contains("4011")
-                            || err_str.contains("invalid token")
-                            || err_str.contains("authentication failed");
-                        if is_fatal {
-                            eprintln!("[Discord bot] Erreur fatale, arrêt.");
-                            crate::state::BOT_CONNECTED.store(false, Ordering::Release);
-                            *crate::state::BOT_NAME.lock().unwrap_or_else(|e| e.into_inner()) = String::new();
-                            let _ = app.emit("discord-bot-error", serde_json::json!({ "message": err_str }));
-                            return None;
-                        }
+                        eprintln!("[Discord bot] Erreur gateway : {e}");
                         continue;
                     }
                     None => {
-                        eprintln!("[Discord bot] Stream fermé.");
+                        eprintln!("[Discord bot] Connexion terminée.");
                         break;
                     }
                 }
@@ -429,222 +812,347 @@ pub async fn start(
                 crate::state::BOT_CONNECTED.store(true, Ordering::Release);
                 *crate::state::BOT_NAME.lock().unwrap_or_else(|e| e.into_inner()) = name.clone();
                 let _ = app.emit("discord-bot-connected", serde_json::json!({ "name": name }));
+                bot_name = Some(name);
             }
 
-            Event::MessageCreate(msg) => {
-                if msg.channel_id != channel { continue; }
-                if msg.author.bot { continue; }
-
-                let content = msg.content.trim().to_lowercase();
-                if !content.starts_with('!') { continue; }
-
-                let user_id = msg.author.id.get();
-                if !is_user_allowed(user_id) {
-                    eprintln!("[Discord bot] Commande ignorée (utilisateur {user_id} non autorisé).");
-                    // user_id en chaîne : un snowflake dépasse 2^53 côté JS.
-                    let _ = app.emit("discord-unauthorized", serde_json::json!({
-                        "user_id": user_id.to_string(),
-                        "name": msg.author.name,
-                        "source": "message",
-                    }));
-                    continue;
-                }
-                if !check_rate_limit(&rate_limits, user_id) {
-                    let text = format!(
-                        "⏱️ Trop de commandes. Limite : {} commandes / {}s.",
-                        RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_SECS
-                    );
-                    say(&http, channel, &text).await;
-                    continue;
-                }
-
-                if content.as_str() == "!panel" {
-                    let _ = send_panel(&http, channel).await;
-                    continue;
-                }
-
-                let reply = match content.as_str() {
-                    "!help"   => format_help(),
-                    "!status" => format_status(),
-                    "!queue"  => format_queue(),
-                    "!skip" => {
-                        if skip_ffmpeg_process() {
-                            "⏭ Fichier actuel ignoré, passage au suivant.".to_string()
-                        } else {
-                            "ℹ️ Aucun encodage en cours.".to_string()
-                        }
-                    }
-                    "!cancel" => {
-                        if ENCODING.load(Ordering::Acquire) {
-                            send_cancel_confirm(&http, channel).await;
-                            continue;
-                        } else {
-                            "ℹ️ Aucun encodage en cours.".to_string()
-                        }
-                    }
-                    "!pause" => {
-                        if pause_ffmpeg_process() {
-                            let _ = app.emit("encode-paused", true);
-                            "⏸ Encodage mis en pause.".to_string()
-                        } else {
-                            "ℹ️ Impossible de mettre en pause (aucun encodage actif ou déjà en pause).".to_string()
-                        }
-                    }
-                    "!resume" => {
-                        if resume_ffmpeg_process() {
-                            let _ = app.emit("encode-paused", false);
-                            "▶️ Encodage repris.".to_string()
-                        } else {
-                            "ℹ️ Impossible de reprendre (aucune pause active).".to_string()
-                        }
-                    }
-                    _ => continue,
-                };
-
-                say(&http, channel, &reply).await;
+            // Reprise de session après une fermeture récupérable : pas de nouveau `Ready`.
+            Event::Resumed => {
+                let name = bot_name.clone().unwrap_or_default();
+                eprintln!("[Discord bot] Session reprise.");
+                crate::state::BOT_CONNECTED.store(true, Ordering::Release);
+                *crate::state::BOT_NAME.lock().unwrap_or_else(|e| e.into_inner()) = name.clone();
+                let _ = app.emit("discord-bot-connected", serde_json::json!({ "name": name }));
             }
 
             Event::InteractionCreate(interaction) => {
-                if interaction.kind != InteractionType::MessageComponent { continue; }
+                let trigger = match (interaction.kind, &interaction.data) {
+                    (InteractionType::ApplicationCommand, Some(InteractionData::ApplicationCommand(d))) => {
+                        let mut args = CommandArgs::default();
+                        for o in &d.options {
+                            match (o.name.as_str(), &o.value) {
+                                (HISTORY_COUNT_OPTION, CommandOptionValue::Integer(n)) => args.count = Some(*n),
+                                (END_ACTION_OPTION, CommandOptionValue::String(v)) => args.end_action = Some(v.clone()),
+                                _ => {}
+                            }
+                        }
+                        Trigger::Command(d.name.clone(), args)
+                    }
+                    (InteractionType::MessageComponent, Some(InteractionData::MessageComponent(d))) => {
+                        Trigger::Button(d.custom_id.clone())
+                    }
+                    _ => continue,
+                };
 
-                let user_id = interaction
-                    .author_id()
-                    .map(|id| id.get())
-                    .unwrap_or(0);
+                let user_id = interaction.author_id().map(|id| id.get()).unwrap_or(0);
 
                 if !is_user_allowed(user_id) {
                     eprintln!("[Discord bot] Interaction refusée (utilisateur {user_id} non autorisé).");
+                    // user_id en chaîne : un snowflake dépasse 2^53 côté JS.
                     let _ = app.emit("discord-unauthorized", serde_json::json!({
                         "user_id": user_id.to_string(),
                         "name": interaction.author().map(|u| u.name.clone()),
-                        "source": "button",
+                        "source": if matches!(trigger, Trigger::Button(_)) { "button" } else { "command" },
                     }));
-                    let data = InteractionResponseDataBuilder::new()
-                        .content("⛔ Vous n'êtes pas autorisé à utiliser ce bot.")
-                        .flags(MessageFlags::EPHEMERAL)
-                        .build();
-                    let resp = InteractionResponse {
-                        kind: InteractionResponseType::ChannelMessageWithSource,
-                        data: Some(data),
-                    };
-                    let _ = http
-                        .interaction(app_id)
-                        .create_response(interaction.id, &interaction.token, &resp)
-                        .await;
+                    respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource,
+                        ephemeral(reply::feedback(Tone::Danger, "⛔ Accès refusé",
+                            Some("Vous n'êtes pas autorisé à utiliser ce bot.")))).await;
                     continue;
                 }
 
                 if !check_rate_limit(&rate_limits, user_id) {
-                    let data = InteractionResponseDataBuilder::new()
-                        .content(format!(
-                            "⏱️ Trop de commandes. Limite : {} commandes / {}s.",
-                            RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_SECS
-                        ))
-                        .flags(MessageFlags::EPHEMERAL)
-                        .build();
-                    let resp = InteractionResponse {
-                        kind: InteractionResponseType::ChannelMessageWithSource,
-                        data: Some(data),
-                    };
-                    let _ = http
-                        .interaction(app_id)
-                        .create_response(interaction.id, &interaction.token, &resp)
-                        .await;
+                    respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource,
+                        ephemeral(reply::feedback(Tone::Warning, "⏱️ Trop de commandes",
+                            Some(&format!("Limite : {RATE_LIMIT_MAX} commandes / {RATE_LIMIT_WINDOW_SECS} s."))))).await;
                     continue;
                 }
 
-                let custom_id = match &interaction.data {
-                    Some(InteractionData::MessageComponent(d)) => d.custom_id.clone(),
-                    _ => continue,
-                };
+                match trigger {
+                    Trigger::Command(name, args) => {
+                        if !in_command_channel(&interaction, channel) {
+                            respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource,
+                                ephemeral(reply::feedback(Tone::Warning, "ℹ️ Mauvais salon",
+                                    Some(&format!("Utilisez cette commande dans <#{channel}>."))))).await;
+                            continue;
+                        }
 
-                // Par défaut : nouveau message éphémère. Les boutons de confirmation
-                // remplacent au contraire le message de confirmation (boutons retirés).
-                let mut kind = InteractionResponseType::ChannelMessageWithSource;
-                let mut components: Vec<Component> = Vec::new();
+                        // Ancien panneau à supprimer une fois la réponse envoyée (délai de 3 s de Discord).
+                        let mut replaced = None;
+                        let data = if name == PANEL_COMMAND {
+                            match post_panel(&http, channel).await {
+                                Ok(id) => {
+                                    replaced = live.replace(Some(id)).filter(|old| *old != id);
+                                    panel::save(channel, id);
+                                    ephemeral(reply::feedback(Tone::Success, "📌 Panneau publié",
+                                        Some("Il se met à jour tout seul.")))
+                                }
+                                Err(e) => ephemeral(reply::feedback(Tone::Danger, "⚠️ Panneau impossible à publier", Some(&e))),
+                            }
+                        } else if name == END_COMMAND {
+                            let by = interaction.author().map(|u| u.name.clone()).unwrap_or_default();
+                            let (embed, public) = end_command(&app, args.end_action.as_deref(), &by);
+                            let builder = InteractionResponseDataBuilder::new().embeds([embed]);
+                            if public { builder.build() } else { builder.flags(MessageFlags::EPHEMERAL).build() }
+                        } else if let Some(action) = Action::parse(&name) {
+                            let reply = run_action(action, &app, args.count).await;
+                            let builder = InteractionResponseDataBuilder::new()
+                                .embeds([reply.embed])
+                                .components(reply.components);
+                            if action.is_public() { builder.build() }
+                            else { builder.flags(MessageFlags::EPHEMERAL).build() }
+                        } else {
+                            // Ancienne commande encore en cache côté Discord.
+                            ephemeral(reply::feedback(Tone::Neutral, "ℹ️ Commande inconnue", Some("Tapez `/help`.")))
+                        };
+                        respond(&http, app_id, &interaction, InteractionResponseType::ChannelMessageWithSource, data).await;
+                        if let Some(old) = replaced {
+                            let _ = http.delete_message(channel, old).await;
+                        }
+                        live.refresh();
+                    }
 
-                let response_text = match custom_id.as_str() {
-                    "status" => format_status(),
-                    "queue"  => format_queue(),
-                    "skip" => {
-                        if skip_ffmpeg_process() {
-                            "⏭ Fichier actuel ignoré, passage au suivant.".to_string()
+                    Trigger::Button(custom_id) => {
+                        // Les boutons de confirmation remplacent le message de confirmation (boutons retirés) ;
+                        // les autres répondent par un nouveau message éphémère.
+                        let (kind, data) = if custom_id == END_CANCEL_ID {
+                            // Annuler est l'action sûre : ouverte à tout utilisateur autorisé.
+                            let who = interaction.author().map(|u| u.name.clone()).unwrap_or_default();
+                            let pending = end_action::countdown();
+                            let embed = match pending {
+                                Some(cd) if end_action::cancel_countdown(&app, &format!("Discord ({who})")) => {
+                                    reply::end_finished(cd.action, &end_action::Finished::Cancelled {
+                                        by: format!("Discord ({who})"),
+                                    })
+                                }
+                                _ => reply::feedback(Tone::Neutral, "ℹ️ Plus rien à annuler",
+                                    Some("Le compte à rebours est déjà terminé.")),
+                            };
+                            (InteractionResponseType::UpdateMessage, replace_message(embed))
+                        } else if custom_id == CANCEL_ABORT_ID {
+                            (InteractionResponseType::UpdateMessage, replace_message(reply::feedback(
+                                Tone::Success, "↩ Annulation abandonnée", Some("L'encodage continue."))))
+                        } else if custom_id.starts_with(CANCEL_CONFIRM_PREFIX) {
+                            let embed = if cancel_confirm_valid(&custom_id) {
+                                do_cancel(&app).await
+                            } else {
+                                reply::feedback(Tone::Neutral, "⌛ Confirmation expirée",
+                                    Some("Rien n'a été annulé. Relancez `/cancel`."))
+                            };
+                            (InteractionResponseType::UpdateMessage, replace_message(embed))
+                        } else if let Some(action) = Action::parse(&custom_id) {
+                            let reply = run_action(action, &app, None).await;
+                            (InteractionResponseType::ChannelMessageWithSource, InteractionResponseDataBuilder::new()
+                                .embeds([reply.embed])
+                                .components(reply.components)
+                                .flags(MessageFlags::EPHEMERAL)
+                                .build())
                         } else {
-                            "ℹ️ Aucun encodage en cours.".to_string()
-                        }
+                            continue;
+                        };
+                        respond(&http, app_id, &interaction, kind, data).await;
+                        live.refresh();
                     }
-                    "pause" => {
-                        if pause_ffmpeg_process() {
-                            let _ = app.emit("encode-paused", true);
-                            "⏸ Encodage mis en pause.".to_string()
-                        } else {
-                            "ℹ️ Impossible de mettre en pause (aucun encodage actif ou déjà en pause).".to_string()
-                        }
-                    }
-                    "resume" => {
-                        if resume_ffmpeg_process() {
-                            let _ = app.emit("encode-paused", false);
-                            "▶️ Encodage repris.".to_string()
-                        } else {
-                            "ℹ️ Impossible de reprendre (aucune pause active).".to_string()
-                        }
-                    }
-                    "cancel" => {
-                        if ENCODING.load(Ordering::Acquire) {
-                            components = cancel_confirm_components();
-                            CANCEL_CONFIRM_TEXT.to_string()
-                        } else {
-                            "ℹ️ Aucun encodage en cours.".to_string()
-                        }
-                    }
-                    CANCEL_ABORT_ID => {
-                        kind = InteractionResponseType::UpdateMessage;
-                        "↩ Annulation abandonnée, l'encodage continue.".to_string()
-                    }
-                    id if id.starts_with(CANCEL_CONFIRM_PREFIX) => {
-                        kind = InteractionResponseType::UpdateMessage;
-                        if cancel_confirm_valid(id) {
-                            do_cancel(&app).await
-                        } else {
-                            "⌛ Confirmation expirée, rien n'a été annulé. Relancez `!cancel`.".to_string()
-                        }
-                    }
-                    _ => continue,
-                };
-
-                let mut builder = InteractionResponseDataBuilder::new()
-                    .content(response_text)
-                    .components(components);
-                // Éphémère uniquement pour une nouvelle réponse ; une mise à jour garde
-                // la visibilité du message d'origine.
-                if kind == InteractionResponseType::ChannelMessageWithSource {
-                    builder = builder.flags(MessageFlags::EPHEMERAL);
-                }
-                let data = builder.build();
-                let resp = InteractionResponse {
-                    kind,
-                    data: Some(data),
-                };
-                if let Err(e) = http
-                    .interaction(app_id)
-                    .create_response(interaction.id, &interaction.token, &resp)
-                    .await
-                {
-                    eprintln!("[Discord bot] Erreur réponse interaction : {e}");
                 }
             }
 
-            Event::GatewayClose(_) => {
-                eprintln!("[Discord bot] Gateway fermée.");
-                break;
+            Event::GatewayClose(frame) => {
+                let code = frame.as_ref().map(|f| f.code);
+                if let Some(msg) = code.and_then(fatal_close_message) {
+                    eprintln!("[Discord bot] {msg}");
+                    set_disconnected();
+                    let _ = app.emit("discord-bot-error", serde_json::json!({ "message": msg }));
+                    return SessionEnd::Fatal(msg);
+                }
+                // Fermeture récupérable (Discord demande une reconnexion, coupure réseau) : Twilight se
+                // reconnecte seul, `Ready` ou `Resumed` signalera le retour.
+                eprintln!("[Discord bot] Connexion fermée ({}), reconnexion automatique…",
+                    code.map_or_else(|| "sans code".to_string(), |c| c.to_string()));
+                set_disconnected();
+                let _ = app.emit("discord-bot-disconnected", ());
             }
 
             _ => {}
         }
     }
 
-    crate::state::BOT_CONNECTED.store(false, Ordering::Release);
-    *crate::state::BOT_NAME.lock().unwrap_or_else(|e| e.into_inner()) = String::new();
+    set_disconnected();
     let _ = app.emit("discord-bot-disconnected", ());
-    None
+    SessionEnd::Ended { was_ready: bot_name.is_some() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slash_commands_are_valid_and_unique() {
+        let mut names: Vec<&str> = SLASH_COMMANDS.iter().map(|(n, _)| *n).collect();
+        for (name, desc) in SLASH_COMMANDS {
+            let _ = CommandBuilder::new(*name, *desc, CommandType::ChatInput)
+                .validate()
+                .unwrap_or_else(|e| panic!("commande /{name} refusée par Discord : {e}"));
+        }
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), SLASH_COMMANDS.len(), "noms de commandes en double");
+        assert_eq!(slash_commands().len(), SLASH_COMMANDS.len());
+    }
+
+    #[test]
+    fn every_command_is_handled() {
+        for (name, _) in SLASH_COMMANDS {
+            assert!(
+                *name == PANEL_COMMAND || *name == END_COMMAND || Action::parse(name).is_some(),
+                "/{name} sans action",
+            );
+        }
+        assert_eq!(Action::parse("inconnue"), None);
+    }
+
+    #[test]
+    fn every_panel_button_maps_to_an_action() {
+        for row in panel::components(panel::PanelState::Running)
+            .into_iter()
+            .chain(panel::components(panel::PanelState::Paused))
+        {
+            let Component::ActionRow(row) = row else { panic!("rangée attendue") };
+            for c in row.components {
+                let Component::Button(b) = c else { panic!("bouton attendu") };
+                let id = b.custom_id.expect("bouton sans custom_id");
+                assert!(Action::parse(&id).is_some(), "bouton {id} sans action");
+            }
+        }
+    }
+
+    #[test]
+    fn whitelist_must_be_checked_and_filled() {
+        let a = |restrict_access, ids: Vec<u64>| Access { restrict_access, allowed_user_ids: ids };
+        assert!(a(true, vec![42]).whitelist_active());
+        assert!(!a(true, vec![]).whitelist_active(), "liste vide : restriction inactive");
+        assert!(!a(false, vec![42]).whitelist_active());
+        assert!(a(true, vec![42]).allows(42) && !a(true, vec![42]).allows(7));
+        assert!(a(false, vec![]).allows(7));
+    }
+
+    #[test]
+    fn end_command_offers_every_action() {
+        let cmd = slash_commands().into_iter().find(|c| c.name == END_COMMAND).expect("/fin");
+        assert_eq!(cmd.options.len(), 1);
+        assert_eq!(cmd.options[0].required, Some(true));
+        for (_, id) in END_CHOICES {
+            assert!(EndAction::parse(id).is_some(), "choix {id} inconnu du module de fin de file");
+        }
+    }
+
+    #[test]
+    fn history_count_is_bounded() {
+        assert_eq!(history_count(None), reply::HISTORY_DEFAULT);
+        assert_eq!(history_count(Some(3)), 3);
+        assert_eq!(history_count(Some(0)), 1);
+        assert_eq!(history_count(Some(500)), reply::HISTORY_MAX);
+    }
+
+    #[test]
+    fn history_command_has_count_option() {
+        let cmd = slash_commands().into_iter().find(|c| c.name == HISTORY_COMMAND).expect("/history");
+        assert_eq!(cmd.options.len(), 1);
+        assert_eq!(cmd.options[0].name, HISTORY_COUNT_OPTION);
+        assert!(slash_commands().iter()
+            .filter(|c| c.name != HISTORY_COMMAND && c.name != END_COMMAND)
+            .all(|c| c.options.is_empty()));
+    }
+
+    fn snap(encoding: bool) -> crate::state::EncoderSnapshot {
+        crate::state::EncoderSnapshot {
+            encoding, cancel: false, skip: false, pause: false, child_pid: None, percent: 0.0, speed: 0.0,
+            remaining: 0.0, file_index: 0, file_total: 1, current_file: String::new(),
+            current_out: Some("D:/out/film.mkv".into()), queue_names: vec![], elapsed_secs: 0,
+            done_original_mb: 0.0, done_encoded_mb: 0.0,
+        }
+    }
+
+    #[test]
+    fn disk_alert_once_per_batch() {
+        let low = || Some(DiskInfo { free: 1 << 30, total: 1 << 40, volume: "D:".into() });
+        let mut w = DiskWatch::default();
+        let t0 = Instant::now();
+        assert!(w.update(&snap(true), t0, |_| low()), "1re mesure sous le seuil : alerte");
+        assert!(!w.update(&snap(true), t0 + DISK_POLL, |_| low()), "déjà alerté pour ce lot");
+        assert!(!w.update(&snap(false), t0 + DISK_POLL * 2, |_| low()), "pas d'alerte hors encodage");
+        assert!(w.disk.is_none());
+        assert!(w.update(&snap(true), t0 + DISK_POLL * 3, |_| low()), "nouveau lot : nouvelle alerte");
+    }
+
+    #[test]
+    fn disk_is_read_every_30_seconds() {
+        let mut w = DiskWatch::default();
+        let t0 = Instant::now();
+        let mut reads = 0;
+        let mut read = |_: &crate::state::EncoderSnapshot| { reads += 1; None };
+        w.update(&snap(true), t0, &mut read);
+        w.update(&snap(true), t0 + std::time::Duration::from_secs(2), &mut read);
+        w.update(&snap(true), t0 + DISK_POLL, &mut read);
+        assert_eq!(reads, 2);
+    }
+
+    #[test]
+    fn only_encoding_changes_are_public() {
+        assert!(Action::Pause.is_public() && Action::Skip.is_public() && Action::Cancel.is_public());
+        assert!(!Action::Status.is_public() && !Action::Queue.is_public() && !Action::Help.is_public());
+        assert!(!Action::History.is_public() && !Action::Stats.is_public());
+    }
+
+    #[test]
+    fn help_lists_every_slash_command() {
+        let help = reply::help(SLASH_COMMANDS, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_SECS)
+            .description
+            .expect("aide sans description");
+        for (name, _) in SLASH_COMMANDS {
+            assert!(help.contains(&format!("`/{name}`")), "/{name} absent de l'aide");
+        }
+        assert!(!help.contains('!'), "l'aide mentionne encore une commande « ! »");
+    }
+
+    #[test]
+    fn fatal_close_codes_follow_twilight() {
+        assert!(fatal_close_message(4004).unwrap().contains("Token refusé"));
+        assert!(fatal_close_message(4014).unwrap().contains("Intent"));
+        assert!(fatal_close_message(4010).is_some(), "shard invalide : fatal");
+        assert!(fatal_close_message(4011).is_some(), "sharding requis : fatal");
+        // Récupérables : Twilight se reconnecte seul.
+        for code in [1000, 1001, 1006, 4000, 4007, 4008, 4009] {
+            assert!(fatal_close_message(code).is_none(), "{code} devrait être récupérable");
+        }
+    }
+
+    #[test]
+    fn only_401_is_a_definitive_auth_failure() {
+        assert!(matches!(classify_auth_error(Some(401), "x".into()), SessionEnd::Fatal(_)));
+        assert!(matches!(classify_auth_error(None, "dns".into()), SessionEnd::Unreachable(_)));
+        assert!(matches!(classify_auth_error(Some(503), "x".into()), SessionEnd::Unreachable(_)));
+        assert!(matches!(classify_auth_error(Some(429), "x".into()), SessionEnd::Unreachable(_)));
+    }
+
+    #[test]
+    fn clean_token_strips_paste_noise() {
+        assert_eq!(clean_token("  \"Bot abc.def\"\n"), "abc.def");
+        assert_eq!(clean_token("'abc'"), "abc");
+        assert_eq!(clean_token("Bot   abc "), "abc");
+        assert_eq!(clean_token("abc"), "abc");
+        assert_eq!(clean_token("   "), "");
+    }
+
+    #[test]
+    fn rate_limit_blocks_then_forgets_idle_users() {
+        let map: RateLimitMap = Mutex::new(HashMap::new());
+        let t0 = Instant::now();
+        assert!(check_rate_limit_at(&map, 1, t0));
+        assert!(check_rate_limit_at(&map, 1, t0));
+        assert!(!check_rate_limit_at(&map, 1, t0), "3e commande dans la fenêtre : refusée");
+        assert!(check_rate_limit_at(&map, 2, t0), "limite par utilisateur");
+
+        let later = t0 + std::time::Duration::from_secs(RATE_LIMIT_WINDOW_SECS + 1);
+        assert!(check_rate_limit_at(&map, 3, later));
+        let guard = map.lock().unwrap();
+        assert_eq!(guard.len(), 1, "utilisateurs inactifs retirés : {:?}", guard.keys());
+    }
 }

@@ -123,7 +123,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-discord", sub: "bot", label: "Salon de commandes",       section: D_BOT, keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
   { window: "settings-discord", sub: "bot", label: "Salon de logs",            section: D_BOT, keywords: "channel canal id journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
   { window: "settings-discord", sub: "bot", label: "Contrôle encodage",        section: D_BOT, keywords: "pause reprendre annuler skip boutons" },
-  { window: "settings-discord", sub: "bot", label: "Commandes Discord disponibles", section: D_BOT, keywords: "!panel aide liste commandes" },
+  { window: "settings-discord", sub: "bot", label: "Commandes Discord disponibles", section: D_BOT, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
   { window: "settings-discord", sub: "bot", label: "Journal du bot",           section: D_BOT, anchor: "Journal", keywords: "événements log" },
 
   // ── Discord › Notifications ────────────────────────────────────────────
