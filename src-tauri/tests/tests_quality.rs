@@ -9,7 +9,7 @@ use rencodex::db;
 use rencodex::entities::{encoded_files};
 use rencodex::models::{EncodeSession, };
 use rencodex::services::quality::{
-    build_quality_args, build_window_quality_args, parse_quality_score,
+    build_quality_args, build_window_quality_args, parse_quality_score, parse_video_size,
     QualityMetric,
 };
 use sea_orm::{
@@ -79,7 +79,7 @@ fn filter_graph(a: &[String]) -> &str {
 
 #[test]
 fn vmaf_command_compares_output_to_source() {
-    let a = build_quality_args(QualityMetric::Vmaf, "D:\\out\\Film.mkv", "D:\\in\\Film.mkv", 6).unwrap();
+    let a = build_quality_args(QualityMetric::Vmaf, "D:\\out\\Film.mkv", "D:\\in\\Film.mkv", None, 6).unwrap();
     // Ordre des inputs : sortie (distorted) PUIS source (reference).
     let ins: Vec<&str> = a.windows(2).filter(|w| w[0] == "-i").map(|w| w[1].as_str()).collect();
     assert_eq!(ins, vec!["D:\\out\\Film.mkv", "D:\\in\\Film.mkv"]);
@@ -284,4 +284,27 @@ fn window_args_reject_empty_window_and_no_metric() {
     let a = build_window_quality_args(QualityMetric::Vmaf, "o", "s", -3.0, 10.0, Some((0, 0)), 8).unwrap();
     assert_eq!(a[3], "0.000");
     assert!(!a.join(" ").contains("scale="));
+}
+
+// ─── Sortie réduite par le préréglage ───────────────────────────────────────
+
+#[test]
+fn encode_score_scales_the_output_to_the_source_size() {
+    let a = build_quality_args(QualityMetric::Vmaf, "out.mkv", "src.mkv", Some((1280, 720)), 8).unwrap();
+    assert_eq!(
+        filter_graph(&a),
+        "[0:v:0]setpts=PTS-STARTPTS,scale=1280:720:flags=bicubic[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]libvmaf=n_threads=8"
+    );
+    // Définition inconnue : graphe d'origine (aucune mise à l'échelle).
+    let b = build_quality_args(QualityMetric::Ssim, "out.mkv", "src.mkv", None, 8).unwrap();
+    assert!(!filter_graph(&b).contains("scale="));
+}
+
+#[test]
+fn video_size_is_read_from_ffprobe_csv() {
+    assert_eq!(parse_video_size("1920x1080\n"), Some((1920, 1080)));
+    assert_eq!(parse_video_size("\r\n 640x480,\r\n"), Some((640, 480)));
+    assert_eq!(parse_video_size(""), None);
+    assert_eq!(parse_video_size("0x0"), None);
+    assert_eq!(parse_video_size("N/A"), None);
 }

@@ -85,6 +85,7 @@ pub fn build_quality_args(
     metric: QualityMetric,
     output: &str,
     source: &str,
+    ref_size: Option<(u32, u32)>,
     n_threads: usize,
 ) -> Option<Vec<String>> {
     let compare = match metric {
@@ -94,8 +95,13 @@ pub fn build_quality_args(
     };
     // Premier input = distorted, second = reference (ordre attendu par libvmaf et ssim).
     // `setpts` aligne les deux horloges (un MKV encodé peut démarrer à un PTS différent).
+    // `ref_size` (définition de la source, lue par ffprobe) : la sortie y est remise — libvmaf et ssim
+    // exigent deux images de même taille, sinon une sortie réduite par le préréglage ferait échouer
+    // le calcul (« input width must match »). `scale` simple : valable quelle que soit la version de
+    // FFmpeg (`scale2ref` est déprécié, `scale=rw:rh` n'existe que depuis FFmpeg 7.1).
+    let scale = scale_to(ref_size);
     let graph = format!(
-        "[0:v:0]setpts=PTS-STARTPTS[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]{compare}"
+        "[0:v:0]setpts=PTS-STARTPTS{scale}[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]{compare}"
     );
     Some(vec![
         "-hide_banner".into(),
@@ -107,6 +113,39 @@ pub fn build_quality_args(
         "-f".into(), "null".into(),
         "-".into(),
     ])
+}
+
+/// Maillon de filtre qui remet la sortie à la définition de la source (vide si inconnue).
+fn scale_to(ref_size: Option<(u32, u32)>) -> String {
+    match ref_size {
+        Some((w, h)) if w > 0 && h > 0 => format!(",scale={w}:{h}:flags=bicubic"),
+        _ => String::new(),
+    }
+}
+
+/// Lit « 1920x1080 » (sortie `ffprobe -show_entries stream=width,height -of csv=p=0:s=x`).
+pub fn parse_video_size(text: &str) -> Option<(u32, u32)> {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let (w, h) = line.split_once('x')?;
+    let (w, h) = (w.trim().parse::<u32>().ok()?, h.trim().trim_end_matches(',').parse::<u32>().ok()?);
+    (w > 0 && h > 0).then_some((w, h))
+}
+
+/// Définition de la première piste vidéo (ffprobe) ; `None` si illisible.
+async fn video_size(path: &str) -> Option<(u32, u32)> {
+    let mut cmd = Command::new(crate::utils::ffprobe_path());
+    cmd.args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x"])
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let out = cmd.output().await.ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_video_size(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// Extrait le score final de la sortie (stderr) de FFmpeg.
@@ -345,7 +384,10 @@ pub async fn compute_quality_score(
     source: &str,
 ) -> Result<f32, String> {
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-    let args = build_quality_args(metric, output, source, threads)
+    // Définition de la source : inconnue (ffprobe absent ou en échec) → comparaison sans mise à
+    // l'échelle, comme avant (valable tant que la sortie garde la définition de la source).
+    let ref_size = video_size(source).await;
+    let args = build_quality_args(metric, output, source, ref_size, threads)
         .ok_or_else(|| "aucune métrique de qualité demandée".to_string())?;
 
     let mut cmd = Command::new(ffmpeg);
@@ -441,10 +483,7 @@ pub fn build_window_quality_args(
     if !(duration_secs > 0.0) || !start_secs.is_finite() {
         return None;
     }
-    let scale = match ref_size {
-        Some((w, h)) if w > 0 && h > 0 => format!(",scale={w}:{h}:flags=bicubic"),
-        _ => String::new(),
-    };
+    let scale = scale_to(ref_size);
     let graph = format!(
         "[0:v:0]setpts=PTS-STARTPTS{scale}[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]{compare}"
     );
