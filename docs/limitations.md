@@ -10,9 +10,8 @@
 - En repli audio (« toutes les pistes »), le flag « audio par défaut » n'est pas posé.
 - Les sous-titres image (PGS, VobSub) sont copiés et ne s'extraient pas en SRT/ASS ; ⚠️ leur copie vers MP4 n'a pas été vérifiée.
 - Pas de détection automatique de sous-titres externes ; extensions d'entrée limitées à `mp4`, `mkv`, `avi`, `mov`, `flv`.
-- Le backoff de reconnexion du bot ne se remet pas à zéro après une connexion réussie (5 s doublées jusqu'à 300 s).
 - Sans liste blanche activée, le bot n'a aucun contrôle d'accès hormis le salon et le rate limit.
-- Les **172 tests inline** de `src-tauri/src/` ne sont pas exécutés (`test = false` sur `[lib]` et `[[bin]]`), et deux fichiers de `src-tauri/tests/` (`tests_discord_mention.rs`, `tests_session_codec.rs` — 13 tests) ne sont rattachés à aucune cible : voir [Développement](dev/developpement.md#tests).
+- Deux fichiers de `src-tauri/tests/` (`tests_discord_mention.rs`, `tests_session_codec.rs` — 13 tests) ne sont rattachés à aucune cible et ne sont donc pas exécutés : voir [Développement](dev/developpement.md#tests).
 - La CI (`ci.yml`) n'exécute ni Vitest ni `cargo test` ; ils ne tournent qu'à la release.
 - Le score **VMAF** exige une build FFmpeg avec `libvmaf` ; la vérification, le score de qualité, la garde de taille et l'action sur la source sont **désactivés par défaut**. Une seule extraction de sous-titres à la fois.
 - Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; le préréglage n'est pas un critère de tri ; l'extension affichée dans le tableau reste `.mkv` même si le préréglage d'un fichier force MP4 (le fichier produit a bien la bonne extension).

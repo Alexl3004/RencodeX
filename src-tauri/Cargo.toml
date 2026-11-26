@@ -87,12 +87,11 @@ tempfile = "3"
 custom-protocol = ["tauri/custom-protocol"]
 
 # ── Cibles compilées par `cargo test` ────────────────────────────────────────
-# Le lib et le bin n'ont AUCUN test unitaire : sans ces lignes, cargo compile et
-# lie quand même deux exécutables « vides » (dont main.rs, énorme à cause de
-# tauri) ainsi que les doc-tests. Si vous ajoutez un jour des `#[cfg(test)]`
-# dans src/, remettez `test = true` sur la cible concernée.
+# Les tests inline (`#[cfg(test)]` dans src/) passent par le lib, qui déclare tous
+# les modules. Le bin déclare les mêmes modules : `test = false` évite de compiler
+# et lancer ces tests une seconde fois via main.rs (énorme à cause de tauri).
+# Pas de doc-tests.
 [lib]
-test    = false
 doctest = false
 
 [[bin]]
