@@ -34,7 +34,16 @@
   import { CircleAlert, TriangleAlert, Info, ChevronUp, ChevronDown, FolderCheck, FolderPlus } from "@lucide/svelte";
 
   const recap = $derived(startRecapUi.current);
-  const allRows = $derived(recap?.rows ?? []);
+  // Pistes en direct : modifiées dans l'inspecteur pendant la revue, la colonne et les alertes suivent.
+  const liveTracks = $derived(recap?.liveTracks?.() ?? null);
+  const allRows = $derived.by(() => {
+    const base = recap?.rows ?? [];
+    if (!liveTracks?.size) return base;
+    return base.map((r) => {
+      const t = liveTracks.get(r.key);
+      return t ? { ...r, tracks: t } : r;
+    });
+  });
 
   // ── État de la revue (une ouverture = un nouvel état) ─────────────────────
   let libChecked = $state<Set<string>>(new Set());

@@ -78,6 +78,36 @@ export function summarizeTracks(job: TrackJob): TrackSummary {
   return out;
 }
 
+/** Champs du job qui viennent des choix de pistes (inspecteur › Pistes, langues cochées, pistes externes). */
+const TRACK_FIELDS = [
+  "streams", "audio_langs", "sub_langs", "audio_overrides", "sub_overrides", "track_edits", "audio_order", "sub_order",
+  "external_subs", "external_audios",
+] as const satisfies readonly (keyof EncodeJob)[];
+
+/**
+ * Pistes modifiées PENDANT la revue : les jobs du lot ont été construits à son ouverture. Reprend, pour chaque job,
+ * les champs de pistes du job « frais » de même source (construit avec l'état actuel) ; le reste du job (choix de la
+ * revue : tri, sort de la source, vérification) n'est pas touché. Renvoie le nombre de jobs dont les pistes ont changé.
+ */
+export function refreshTrackFields(jobs: EncodeJob[], fresh: readonly EncodeJob[]): number {
+  const byPath = new Map(fresh.map((j) => [j.input_path, j] as const));
+  let changed = 0;
+  for (const job of jobs) {
+    const f = byPath.get(job.input_path);
+    if (!f) continue;
+    let diff = false;
+    const target = job as unknown as Record<string, unknown>;
+    const source = f as unknown as Record<string, unknown>;
+    for (const k of TRACK_FIELDS) {
+      if (JSON.stringify(target[k]) === JSON.stringify(source[k])) continue;
+      diff = true;
+      if (source[k] === undefined) delete target[k]; else target[k] = source[k];
+    }
+    if (diff) changed++;
+  }
+  return changed;
+}
+
 /** « audio 2/3 · sous-titres 1/4 (+1 externe) » ; type absent de la source → omis. */
 export function describeTracks(t: TrackSummary): string {
   const bits: string[] = [];

@@ -73,6 +73,26 @@ describe("confirmBatchStart", () => {
       await answer((ui) => ui.settle({ libraryKept: new Set(), sources: new Map(), notify: { native: false, discord: false }, summary: true }));
       expect(await p).toEqual({ notify: { native: false, discord: false }, summary: true });
     }
+    // pistes modifiées pendant la revue : la colonne les lit en direct, le lot part avec elles
+    {
+      resetBeforeTest();
+      backend();
+      const streams = [{ index: 0, codec_type: "video", language: "und", codec_name: "h264" }, { index: 1, codec_type: "audio", language: "und", codec_name: "aac" }];
+      const jobs = [job("a", "before", { streams, audio_langs: [] })];
+      jobs[0].library_sort.file_mode = "off";
+      let langs: string[] = [];
+      const liveJobs = () => [job("a", "before", { streams, audio_langs: langs, source_action: "trash" })];
+      const p = confirmBatchStart(jobs, { ...ctx(jobs), liveJobs }, log);
+      await answer((ui) => {
+        expect(ui.rows[0].tracks.audioKept).toBe(0);
+        langs = ["und"];
+        expect(ui.liveTracks?.().get(jobs[0].input_path)?.audioKept).toBe(1);
+        ui.settle({ libraryKept: new Set(), sources: new Map() });
+      });
+      expect(await p).not.toBeNull();
+      expect(jobs[0].audio_langs).toEqual(["und"]);
+      expect(jobs[0].source_action).toBe("keep"); // seuls les champs de pistes sont repris
+    }
     // annuler : le lot ne démarre pas, aucun job modifié
     {
       resetBeforeTest();

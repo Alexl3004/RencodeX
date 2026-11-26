@@ -12,7 +12,10 @@ import { describeBatchEstimate, estimateBatch, type BatchEstimateView } from "./
 import { baseName, beforeRows, type ReviewRow } from "./libraryReview";
 import { collectPreflight } from "./preflightCheck";
 import type { PreflightReport } from "./preflight";
-import { applyStartDecision, buildStartRows, describeBatchOptions, plural, type BatchNotifyChoice, type PresetInfo } from "./startRecap";
+import {
+  applyStartDecision, buildStartRows, describeBatchOptions, plural, refreshTrackFields, summarizeTracks, type BatchNotifyChoice,
+  type PresetInfo, type TrackSummary,
+} from "./startRecap";
 import { startRecapUi } from "./startRecapUi.svelte";
 
 export interface StartRecapContext {
@@ -22,6 +25,17 @@ export interface StartRecapContext {
   policy: OutputExistsPolicy;
   /** Préréglage de chaque fichier (clé = chemin source) ; absent = colonne non renseignée. */
   presets?: ReadonlyMap<string, PresetInfo>;
+  /**
+   * Jobs des mêmes fichiers d'après l'état ACTUEL (pistes comprises). La revue reste ouverte pendant qu'on modifie
+   * les pistes dans l'inspecteur : la colonne « Pistes » s'en sert en direct, et les jobs du lot en reprennent les
+   * pistes à la validation. Absent = pistes figées à l'ouverture.
+   */
+  liveJobs?: () => EncodeJob[];
+}
+
+/** Pistes de chaque fichier d'après l'état actuel ; vide si l'aperçu échoue (la revue garde alors sa photo). */
+function liveTracksOf(liveJobs: () => EncodeJob[]): ReadonlyMap<string, TrackSummary> {
+  try { return new Map(liveJobs().map((j) => [j.input_path, summarizeTracks(j)] as const)); } catch { return new Map(); }
 }
 
 /** Le tri est-il susceptible de toucher ce job ? (réglage global actif, ou dossier imposé pour ce fichier) */
@@ -91,10 +105,19 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     preflight,
     estimate,
     moveDir: jobs[0].source_move_dir,
+    liveTracks: ctx.liveJobs ? () => liveTracksOf(ctx.liveJobs!) : undefined,
   });
   if (decision === null) {
     log("Lot annulé au récapitulatif de lancement", "info");
     return null;
+  }
+
+  // Pistes modifiées pendant la revue : le lot part avec ce qui est affiché, pas avec la photo prise à l'ouverture.
+  if (ctx.liveJobs) {
+    try {
+      const n = refreshTrackFields(jobs, ctx.liveJobs());
+      if (n > 0) log(`🎚 Pistes mises à jour pour ${n} ${plural(n, "fichier")} (modifiées pendant le récapitulatif)`, "info");
+    } catch { /* aperçu impossible : les pistes restent celles de l'ouverture */ }
   }
 
   const done = applyStartDecision(jobs, rows, decision);

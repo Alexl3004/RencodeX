@@ -3,7 +3,7 @@ import type { EncodeJob, SourceAction } from "#lib/stores/types";
 import type { ReviewRow } from "#lib/stores/encoding/libraryReview";
 import {
   allSame, applyStartDecision, buildStartRows, chosenAction, describeBatchOptions, describeJob, describePreset,
-  describeTracks, forcesVerification, isInert, lacksAudio, sourceCounts, summarizeTracks, totalSourceMb, tracksAtRisk,
+  describeTracks, forcesVerification, isInert, lacksAudio, refreshTrackFields, sourceCounts, summarizeTracks, totalSourceMb, tracksAtRisk,
 } from "#lib/stores/encoding/startRecap";
 
 const job = (n: string, o: Record<string, unknown> = {}): EncodeJob => ({
@@ -341,5 +341,26 @@ describe("file : ordre et retrait du lot", () => {
       expect(keys(jobs)).toEqual(["a.mkv", "b.mkv", "c.mkv"]);
       expect(r).toMatchObject({ reordered: false, batchExcluded: 0 });
     }
+  });
+});
+
+describe("refreshTrackFields", () => {
+  it("refreshTrackFields", () => {
+    // reprend les pistes du job frais, garde les choix de la revue, ignore les sources absentes
+    const a = job("a", { audio_langs: [], track_edits: {}, source_action: "trash", verify_enabled: true });
+    const b = job("b", { audio_langs: ["eng"] });
+    const jobs = [a, b];
+    const n = refreshTrackFields(jobs, [job("a", { audio_langs: ["eng"], track_edits: { 1: { include: true } }, source_action: "keep" })]);
+    expect(n).toBe(1);
+    expect(a.audio_langs).toEqual(["eng"]);
+    expect(a.track_edits).toEqual({ 1: { include: true } });
+    expect(a.source_action).toBe("trash");
+    expect(a.verify_enabled).toBe(true);
+    expect(b.audio_langs).toEqual(["eng"]);
+    // rien de changé → 0 ; champ disparu du job frais → retiré
+    expect(refreshTrackFields(jobs, [job("b", { audio_langs: ["eng"] })])).toBe(0);
+    const c = job("c", { external_audios: [{ path: "x.ac3" }] });
+    expect(refreshTrackFields([c], [job("c")])).toBe(1);
+    expect("external_audios" in c).toBe(false);
   });
 });

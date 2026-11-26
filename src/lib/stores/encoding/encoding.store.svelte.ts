@@ -372,7 +372,12 @@ function createEncodingStore() {
         f.path,
         describePreset(f, f.streams?.length ? prefs.autoPresetFor(f.streams, detectProfileKey(f)) : null, labelOf),
       ] as const));
-      const decided = await confirmBatchStart(jobs, { sizes, presets, policy: opts?.onExists ?? prefs.onOutputExists }, log);
+      const batchPaths = targetFiles.map((f) => f.path);
+      const decided = await confirmBatchStart(jobs, {
+        sizes, presets, policy: opts?.onExists ?? prefs.onOutputExists,
+        // Pistes modifiées dans l'inspecteur pendant la revue : relues ici (colonne en direct, puis jobs du lot).
+        liveJobs: () => previewJobs(outputDir, batchPaths),
+      }, log);
       if (!decided) {
         encoding = false;
         return false;
