@@ -28,6 +28,8 @@
 - Avant le lancement de la lecture, la position est arrondie à la **seconde** (l'image d'attente) ; ensuite, à la milliseconde.
 - Une image pleine définition se calcule à la demande avec FFmpeg (environ 0,5 s en 1080p, davantage en 4K) ; les 6 dernières sont gardées en mémoire.
 - La touche `C` ne compare que lorsque le lecteur a le focus ; ailleurs, elle garde son rôle (onglet Chapitre).
+- **Mesure de la scène** : 10 s seulement autour de l'image comparée, donc indicative ; le score du fichier entier se calcule à l'encodage (option désactivée par défaut). Une seule mesure à la fois ; non enregistrée. La sortie est remise à la définition de la source avant comparaison. Si la sortie n'est pas alignée sur la source (coupes faites dans le Studio), la mesure compare deux moments différents et n'a pas de sens.
+- Le **score calculé à l'encodage**, lui, ne remet pas les deux vidéos à la même définition : avec un préréglage qui réduit la résolution, FFmpeg refuse la comparaison et aucun score n'est produit (avertissement).
 - Les réglages de la loupe sont locaux (`localStorage`, `rencodex.playerLens`) et ne font pas partie de l'export de configuration.
 
 ## Lecture vidéo et proxy de calage (sous-titres)

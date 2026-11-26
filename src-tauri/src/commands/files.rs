@@ -495,6 +495,52 @@ pub async fn generate_thumbnail(path: String, timestamp: Option<String>, full: O
     Ok(if full { format!("data:image/png;base64,{b64}") } else { b64 })
 }
 
+/// Score d'une scène mesuré à la demande (lecteur) : métrique effectivement utilisée et score.
+#[derive(serde::Serialize)]
+pub struct SceneQuality {
+    pub metric: String,
+    pub score: f32,
+}
+
+/// Mesure la qualité de la sortie face à la source sur une fenêtre courte (lecteur de l'inspecteur,
+/// comparaison d'un fichier terminé). VMAF si ce FFmpeg l'inclut, sinon SSIM. Une seule mesure à
+/// la fois (la précédente est arrêtée) ; indépendante de l'encodage ; rien n'est enregistré.
+/// `ref_width` / `ref_height` : définition de la source (la sortie y est remise si elle diffère).
+#[tauri::command]
+pub async fn measure_scene_quality(
+    output: String,
+    source: String,
+    start_secs: f64,
+    duration_secs: f64,
+    ref_width: Option<u32>,
+    ref_height: Option<u32>,
+) -> Result<SceneQuality, String> {
+    use crate::services::quality::{build_window_quality_args, measure_window, next_scene_gen, QualityMetric};
+    let gen = next_scene_gen();
+    let cfg = resolve_config(load_config());
+    let ffmpeg = std::path::PathBuf::from(&cfg.ffmpeg_path);
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let ref_size = ref_width.zip(ref_height);
+    let mut last = String::from("aucune métrique disponible");
+    for metric in [QualityMetric::Vmaf, QualityMetric::Ssim] {
+        let args = build_window_quality_args(metric, &output, &source, start_secs, duration_secs, ref_size, threads)
+            .ok_or("fenêtre de mesure invalide")?;
+        match measure_window(&ffmpeg, metric, args, gen).await {
+            Ok(score) => return Ok(SceneQuality { metric: metric.as_str().to_string(), score }),
+            // VMAF absent de ce build : on essaie SSIM.
+            Err(e) if e.missing_filter => last = e.message,
+            Err(e) => return Err(e.message),
+        }
+    }
+    Err(last)
+}
+
+/// Arrête la mesure de scène en cours (fichier changé, lecteur fermé).
+#[tauri::command]
+pub fn cancel_scene_quality() {
+    crate::services::quality::next_scene_gen();
+}
+
 /// Renvoie, parmi les chemins fournis, ceux qui existent encore sur le disque.
 /// Utilisé à la restauration de la session pour écarter les fichiers déplacés,
 /// supprimés ou situés sur un disque non monté.

@@ -315,7 +315,9 @@ fn main() {
             commands::extraction::resume_extraction,
             commands::extraction::skip_extraction,
             commands::extraction::reveal_in_explorer,
-            commands::files::generate_thumbnail, 
+            commands::files::generate_thumbnail,
+            commands::files::measure_scene_quality,
+            commands::files::cancel_scene_quality,
             // groupes de release
             commands::groups::get_known_groups,
             commands::groups::add_custom_group,

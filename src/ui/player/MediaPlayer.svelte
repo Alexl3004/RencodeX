@@ -13,6 +13,9 @@
   (source ↔ sortie) à la même image, sur place ; relâcher revient. Les deux versions sont alors des images fixes pleine
   définition (PNG sans perte, `generate_thumbnail` en mode `full`) au même temps, tirées des vrais fichiers, avant comme
   après le lancement de la lecture. Pendant le maintien : grand libellé SOURCE / SORTIE et cadre clair autour de l'image.
+  Mesure de la scène lancée d'office au maintien (et par le menu de l'image) : VMAF, sinon SSIM, sur ~10 s autour de
+  l'image (`measure_scene_quality`, une seule à la fois, jamais enregistrée) ; score du fichier entier sur la pastille
+  s'il a été calculé à l'encodage.
   Loupe (bouton loupe) : dessine sous le pointeur la version affichée. Molette : zoom ×2 à ×8 ; Maj + molette : taille ;
   clic droit sur le bouton : les mêmes réglages en menu. Réglages communs à tous les lecteurs, retenus d'un lancement à
   l'autre (`localStorage`, `rencodex.playerLens`).
@@ -32,6 +35,14 @@
   const STILLS_MAX = 6;
   const stills = new Map<string, string | null>();
   const stillsPending = new Map<string, Promise<string | null>>();
+  /** Mesures de scène déjà faites : « sortie|début|durée » → résultat. Mémoire seulement (jamais enregistrées). */
+  const SCENES_MAX = 40;
+  const sceneCache = new Map<string, { key: string; status: "done"; metric?: string; score?: number }>();
+  function putScene(key: string, v: { key: string; status: "done"; metric?: string; score?: number }) {
+    sceneCache.delete(key);
+    sceneCache.set(key, v);
+    if (sceneCache.size > SCENES_MAX) sceneCache.delete(sceneCache.keys().next().value as string);
+  }
 
   /** Réglages de la loupe : communs à tous les lecteurs (mini comme agrandi) et retenus d'un lancement à l'autre.
       Simple confort d'affichage : `localStorage` ; indisponible (stockage bloqué) → défaut, sans erreur. */
@@ -73,6 +84,7 @@
   import { loadPlayerSubtitle } from "#lib/subtitles/playerSubtitle";
   import { lensSource, startSecond, toPreciseTimestamp, toTimestamp } from "#lib/inspector/previewModel";
   import { describeActualSize } from "#lib/inspector/apercuModel";
+  import { formatQualityShort, qualityVerdict } from "#lib/stores/encoding/qualityMetric";
   import {
     audioOptionsFromProbe, audioOptionsFromStreams, keepChoice, playerTimecode, subtitleOptions, type SubChoice,
   } from "#lib/inspector/playerTracks";
@@ -475,9 +487,73 @@
     if (!altPath || holding) return;
     if (playing) el?.pause();
     holding = true;
-    // La pause vient d'être demandée : on laisse l'élément publier sa position avant de choisir le temps des images.
-    setTimeout(() => void preparePair(), playing ? 120 : 0);
+    // La pause vient d'être demandée : on laisse l'élément publier sa position avant de choisir le temps des images
+    // (et la fenêtre de la mesure de scène, lancée d'office : le chiffre arrive pendant qu'on regarde).
+    setTimeout(() => { void preparePair(); measureScene(); }, playing ? 120 : 0);
   }
+
+  // ── Mesure de la scène (VMAF, sinon SSIM) : ~10 s autour de l'image comparée, sortie face à la source ──
+  // À la demande (maintien, ou menu de l'image), jamais enregistrée ; une seule à la fois côté Rust.
+  const SCENE_SECS = 10;
+  /** Seconde de l'image comparée (même règle que `stillTs`). */
+  const stillSec = $derived(opened || currentMs > 0 ? currentMs / 1000 : startSecond(file.duration_secs));
+  const sceneWindow = $derived.by(() => {
+    const dur = file.duration_secs > 0 ? file.duration_secs : 0;
+    const len = dur > 0 ? Math.min(SCENE_SECS, dur) : SCENE_SECS;
+    let start = Math.max(0, stillSec - len / 2);
+    if (dur > 0) start = Math.min(start, Math.max(0, dur - len));
+    return { start: Math.round(start * 10) / 10, len };
+  });
+  const sceneKey = $derived(outPath ? `${outPath}|${sceneWindow.start}|${sceneWindow.len}` : "");
+  type SceneState = { key: string; status: "running" | "done" | "error"; metric?: string; score?: number; message?: string };
+  let scene = $state<SceneState | null>(null);
+  const sceneNow = $derived(scene && scene.key === sceneKey && !playing ? scene : null);
+  const sourceSize = $derived.by(() => {
+    const v = file.streams.find((s) => s.codec_type === "video");
+    return v?.width && v?.height ? { w: v.width, h: v.height } : null;
+  });
+
+  function measureScene(force = false) {
+    const key = sceneKey;
+    const out = outPath;
+    if (!out || !key) return;
+    const cached = sceneCache.get(key);
+    if (cached && !force) { scene = cached; return; }
+    if (scene?.key === key && scene.status === "running") return;
+    scene = { key, status: "running" };
+    const w = sceneWindow;
+    invoke<{ metric: string; score: number }>("measure_scene_quality", {
+      output: out, source: file.path, startSecs: w.start, durationSecs: w.len,
+      refWidth: sourceSize?.w ?? null, refHeight: sourceSize?.h ?? null,
+    }).then(
+      (r) => {
+        const done = { key, status: "done" as const, metric: r.metric, score: r.score };
+        putScene(key, done);
+        if (scene?.key === key) scene = done;
+      },
+      (e) => {
+        const message = String(e);
+        if (scene?.key !== key) return;
+        // Arrêtée parce qu'une autre mesure a pris la place (ou fichier changé) : rien à signaler.
+        scene = message.includes("interrompue") ? null : { key, status: "error", message };
+      },
+    );
+  }
+  function cancelScene() {
+    if (scene?.status === "running") void invoke("cancel_scene_quality").catch(() => {});
+    scene = null;
+  }
+  onDestroy(cancelScene);
+
+  /** Ligne de la mesure de scène (sous le grand libellé). */
+  const sceneLabel = $derived.by<string | null>(() => {
+    const s = sceneNow;
+    if (!s) return null;
+    if (s.status === "running") return "Mesure de la scène…";
+    if (s.status === "error") return "Mesure de la scène impossible";
+    const verdict = qualityVerdict(s.metric, s.score);
+    return `${formatQualityShort(s.metric, s.score)} sur la scène${verdict ? ` · ${verdict}` : ""}`;
+  });
   function holdEnd() { holding = false; }
   /** Survol / focus du bouton : on prépare d'avance (à l'arrêt seulement, sinon la position bouge). */
   function warmAlt() { void preparePair(); }
@@ -485,7 +561,7 @@
   // Autre fichier inspecté (ou bascule source ↔ sortie) : on repart de zéro.
   $effect(() => {
     void altPath;
-    untrack(() => { holding = false; pair = null; preparing = false; prepSeq++; });
+    untrack(() => { holding = false; pair = null; preparing = false; prepSeq++; cancelScene(); });
   });
 
   /** Touche C maintenue (sans modificateur) quand le lecteur a le focus : même effet que le bouton. */
@@ -534,9 +610,17 @@
     if (!outPath) return null;
     if (holding && pairFailed) return `Image ${altName === "sortie" ? "de la sortie" : "de la source"} indisponible`;
     if (shownSource === "output") {
-      return `Sortie${sizes?.outputLabel ? ` · ${sizes.outputLabel}` : ""}${sizes?.deltaLabel ? ` · ${sizes.deltaLabel}` : ""}`;
+      const q = fileQuality ? ` · ${fileQuality}` : "";
+      return `Sortie${sizes?.outputLabel ? ` · ${sizes.outputLabel}` : ""}${sizes?.deltaLabel ? ` · ${sizes.deltaLabel}` : ""}${q}`;
     }
     return `Source${sizes ? ` · ${sizes.sourceLabel}` : ""}`;
+  });
+  /** Score du fichier entier, s'il a été calculé à l'encodage (option « score de qualité »). */
+  const fileQuality = $derived(file.result ? formatQualityShort(file.result.quality_metric, file.result.quality_score) : "");
+  const chipTitle = $derived.by(() => {
+    if (!fileQuality || shownSource !== "output") return undefined;
+    const verdict = qualityVerdict(file.result?.quality_metric, file.result?.quality_score);
+    return `Score de qualité du fichier entier, calculé à l'encodage (sortie comparée à la source)${verdict ? ` : ${verdict}` : ""}.`;
   });
 
   // ── Loupe sous le pointeur (molette : zoom, Maj + molette : taille, clic droit sur le bouton : réglages) ──
@@ -723,16 +807,29 @@
       />
     {/if}
     <!-- Maintien : grand libellé de la version regardée (dès l'appui, anneau tant que les images se préparent). -->
-    {#if holding && altPath}
-      <span class="mp-badge" class:mp-badge--wait={!compareOn} role="status">
-        {#if !compareOn && preparing}<Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
-        {altSource === "output" ? "Sortie" : "Source"}
-      </span>
+    {#if (holding && altPath) || sceneLabel}
+      <div class="mp-tl">
+        {#if holding && altPath}
+          <span class="mp-badge" class:mp-badge--wait={!compareOn} role="status">
+            {#if !compareOn && preparing}<Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
+            {altSource === "output" ? "Sortie" : "Source"}
+          </span>
+        {/if}
+        {#if sceneLabel}
+          <span
+            class="mp-scene" role="status"
+            title={sceneNow?.status === "error" ? sceneNow.message : `Mesure sur ${sceneWindow.len} s autour de ${playerTimecode(sceneWindow.start * 1000)}, sortie comparée à la source. Indicatif : le score du fichier entier se calcule à l'encodage.`}
+          >
+            {#if sceneNow?.status === "running"}<Loader size={12} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
+            {sceneLabel}
+          </span>
+        {/if}
+      </div>
     {/if}
     {#if lines.length > 0}
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
     {/if}
-    {#if chip}<span class="mp-chip" class:mp-chip--alt={compareOn && holding} aria-live="polite">{chip}</span>{/if}
+    {#if chip}<span class="mp-chip" class:mp-chip--alt={compareOn && holding} class:mp-chip--tip={!!chipTitle} title={chipTitle} aria-live="polite">{chip}</span>{/if}
     {#if lensOn}
       <canvas
         bind:this={lensCanvas} class="mp-lens" class:mp-lens--on={lensVisible} aria-hidden="true"
@@ -766,6 +863,9 @@
     <MenuItem hint={variant === "full" ? "Début" : undefined} onclick={() => act(() => seek(0))}>Revenir au début</MenuItem>
     <MenuSeparator />
     <MenuItem onclick={() => act(copyTime)}>Copier le temps ({playerTimecode(currentMs)})</MenuItem>
+    {#if outPath}
+      <MenuItem onclick={() => act(() => { if (playing) el?.pause(); measureScene(true); })}>Mesurer la qualité de cette scène</MenuItem>
+    {/if}
     <MenuItem onclick={() => act(toStudio)}>Ouvrir dans le Studio</MenuItem>
     {#if variant === "mini"}
       <MenuItem onclick={() => act(expand)}>Agrandir le lecteur</MenuItem>
@@ -897,14 +997,28 @@
   .mp-chip--alt { outline: 1px solid var(--player-fg); outline-offset: -1px; }
   /* Maintien : grand libellé en haut à gauche (voile sombre FIXE, lisible en clair comme en sombre) et cadre clair
      autour de l'image, pour qu'on sache sans chercher qu'on regarde l'autre version. */
+  /* Coin haut gauche : libellé du maintien puis, dessous, la mesure de la scène. */
+  .mp-tl {
+    position: absolute; z-index: 2; top: var(--sp-3); left: var(--sp-3); right: 40%;
+    display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); pointer-events: none;
+  }
+  .mp--full .mp-tl { top: var(--sp-5); left: var(--sp-5); }
   .mp-badge {
-    position: absolute; z-index: 2; top: var(--sp-3); left: var(--sp-3);
     display: inline-flex; align-items: center; gap: var(--sp-3);
     padding: var(--sp-2) var(--sp-4); border-radius: var(--r-ctl); background: var(--player-chip);
     font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--player-fg);
     pointer-events: none;
   }
-  .mp--full .mp-badge { top: var(--sp-5); left: var(--sp-5); font-size: var(--fs-display); padding: var(--sp-3) var(--sp-5); }
+  .mp--full .mp-badge { font-size: var(--fs-display); padding: var(--sp-3) var(--sp-5); }
+  .mp-scene {
+    display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%;
+    padding: var(--sp-1) var(--sp-3); border-radius: var(--r-ctl); background: var(--player-chip);
+    font-size: var(--fs-2xs); line-height: 1.4; color: var(--player-fg); font-variant-numeric: tabular-nums;
+    pointer-events: auto;
+  }
+  .mp--full .mp-scene { font-size: var(--fs-xs); }
+  /* Pastille avec infobulle (score du fichier) : elle reçoit le survol. */
+  .mp-chip--tip { pointer-events: auto; }
   .mp-badge--wait { color: var(--player-fg-muted); }
   .mp-frame[data-alt]::after {
     content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
