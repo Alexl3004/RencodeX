@@ -424,36 +424,49 @@ pub fn reset_subtitle_extraction() {
     crate::state::reset_extraction_state();
 }
 
-/// Génère un thumbnail JPEG depuis un fichier vidéo via ffmpeg.
-/// Retourne le contenu de l'image encodé en base64.
-/// `timestamp` : position dans la vidéo au format "HH:MM:SS" (défaut : "00:00:30").
+/// Arguments ffmpeg d'une image fixe.
+/// - vignette (défaut) : JPEG 480 px de large, rapide (liste, chapitres, aperçu avant lecture) ;
+/// - `full` : pleine définition, PNG sans perte et 8 bits (`rgb24`), pour comparer source et sortie : seuls les défauts
+///   de l'encodage sont visibles, pas ceux d'une recompression JPEG.
+/// `-ss` avant `-i` : ffmpeg part de l'image clé précédente puis décode jusqu'au temps demandé (recherche exacte, active
+/// par défaut), donc deux fichiers interrogés au même temps donnent la même image.
+fn thumbnail_args(ts: &str, path: &str, out: &str, full: bool) -> Vec<String> {
+    let mut a: Vec<String> = vec!["-ss".into(), ts.into(), "-i".into(), path.into(), "-frames:v".into(), "1".into()];
+    if full {
+        a.extend(["-pix_fmt".into(), "rgb24".into()]);
+    } else {
+        a.extend(["-vf".into(), "scale=480:-1".into(), "-q:v".into(), "3".into()]);
+    }
+    a.extend(["-y".into(), out.into()]);
+    a
+}
+
+/// Génère une image fixe depuis un fichier vidéo via ffmpeg.
+/// Retourne le contenu encodé en base64 (vignette JPEG), ou une URI `data:image/png;base64,…` en mode `full`.
+/// `timestamp` : position au format "HH:MM:SS" ou "HH:MM:SS.mmm" (défaut : "00:00:30").
+/// `full` : pleine définition, PNG sans perte (comparaison source / sortie) ; absent = vignette 480 px.
 #[tauri::command]
-pub async fn generate_thumbnail(path: String, timestamp: Option<String>) -> Result<String, String> {
+pub async fn generate_thumbnail(path: String, timestamp: Option<String>, full: Option<bool>) -> Result<String, String> {
     let ts = timestamp.unwrap_or_else(|| "00:00:30".to_string());
+    let full = full.unwrap_or(false);
     let cfg = resolve_config(load_config());
 
-    // Fichier temporaire unique basé sur le hash du chemin + timestamp
+    // Fichier temporaire unique basé sur le hash du chemin + timestamp (+ mode)
     let hash = {
         use std::collections::hash_map::DefaultHasher;
         use std::hash::{Hash, Hasher};
         let mut h = DefaultHasher::new();
         path.hash(&mut h);
         ts.hash(&mut h);
+        full.hash(&mut h);
         h.finish()
     };
-    let tmp_path = std::env::temp_dir().join(format!("renc_thumb_{:x}.jpg", hash));
+    let ext = if full { "png" } else { "jpg" };
+    let tmp_path = std::env::temp_dir().join(format!("renc_thumb_{:x}.{}", hash, ext));
+    let out = tmp_path.to_str().ok_or("Chemin temporaire invalide")?;
 
-    // -ss AVANT -i pour un seek rapide (keyframe), scale 480px de large
     let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
-    cmd.args([
-        "-ss", &ts,
-        "-i", &path,
-        "-frames:v", "1",
-        "-vf", "scale=480:-1",
-        "-q:v", "3",
-        "-y",
-        tmp_path.to_str().ok_or("Chemin temporaire invalide")?,
-    ]);
+    cmd.args(thumbnail_args(&ts, &path, out, full));
     // Windows : pas de fenêtre console
     #[cfg(target_os = "windows")]
     cmd.creation_flags(0x08000000);
@@ -478,7 +491,8 @@ pub async fn generate_thumbnail(path: String, timestamp: Option<String>) -> Resu
     let _ = std::fs::remove_file(&tmp_path);
 
     use base64::Engine as _;
-    Ok(base64::engine::general_purpose::STANDARD.encode(&bytes))
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+    Ok(if full { format!("data:image/png;base64,{b64}") } else { b64 })
 }
 
 /// Renvoie, parmi les chemins fournis, ceux qui existent encore sur le disque.
@@ -634,5 +648,23 @@ mod dirs_exist_tests {
             "   ".into(),
         ]);
         assert_eq!(got, vec![true, false, false]);
+    }
+}
+
+#[cfg(test)]
+mod thumbnail_args_tests {
+    use super::thumbnail_args;
+
+    #[test]
+    fn vignette_reste_un_jpeg_480() {
+        let a = thumbnail_args("00:00:30", "in.mkv", "out.jpg", false);
+        assert_eq!(a, ["-ss", "00:00:30", "-i", "in.mkv", "-frames:v", "1", "-vf", "scale=480:-1", "-q:v", "3", "-y", "out.jpg"]);
+    }
+
+    #[test]
+    fn pleine_definition_sans_mise_a_l_echelle() {
+        let a = thumbnail_args("00:00:03.320", "in.mkv", "out.png", true);
+        assert_eq!(a, ["-ss", "00:00:03.320", "-i", "in.mkv", "-frames:v", "1", "-pix_fmt", "rgb24", "-y", "out.png"]);
+        assert!(!a.iter().any(|x| x.starts_with("scale")));
     }
 }

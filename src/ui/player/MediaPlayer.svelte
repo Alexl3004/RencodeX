@@ -9,6 +9,10 @@
   l'image : lecture, position, boucle de 5 s, copier le temps, ouvrir dans le Studio.
   Pistes : audio (rang), sous-titre (aucun, interne, externe) et, pour un fichier terminé, source ou sortie. Les listes
   suivent le fichier (`playerTracks`) : une piste ajoutée apparaît, une piste retirée ramène sur un choix valide.
+  Comparaison (fichier terminé) : maintenir le bouton ⇄ ou la touche C met la lecture en pause et montre L'AUTRE version
+  (source ↔ sortie) à la même image, sur place ; relâcher revient. Les deux versions sont alors des images fixes pleine
+  définition (PNG sans perte, `generate_thumbnail` en mode `full`) au même temps, tirées des vrais fichiers.
+  Loupe ×3 (bouton loupe) : dessine sous le pointeur la version affichée, pour juger les détails fins.
 -->
 <script lang="ts" module>
   /** Images fixes de la mini (avant lecture) : « chemin|seconde » → data URI, `null` = échec. Borné. */
@@ -19,6 +23,10 @@
     posters.set(key, v);
     if (posters.size > POSTERS_MAX) posters.delete(posters.keys().next().value as string);
   }
+  /** Images pleine définition de la comparaison (PNG, lourdes) : « chemin|temps » → data URI, `null` = échec. Peu nombreuses. */
+  const STILLS_MAX = 6;
+  const stills = new Map<string, string | null>();
+  const stillsPending = new Map<string, Promise<string | null>>();
 </script>
 
 <script lang="ts">
@@ -26,7 +34,8 @@
   import { invoke } from "@tauri-apps/api/core";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import {
-    AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play,
+    ArrowLeftRight, AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play,
+    ZoomIn,
   } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
@@ -43,7 +52,8 @@
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
   import { cueLines } from "#lib/subtitles/syncModel";
   import { loadPlayerSubtitle } from "#lib/subtitles/playerSubtitle";
-  import { startSecond, toTimestamp } from "#lib/inspector/previewModel";
+  import { lensSource, startSecond, toPreciseTimestamp, toTimestamp } from "#lib/inspector/previewModel";
+  import { describeActualSize } from "#lib/inspector/apercuModel";
   import {
     audioOptionsFromProbe, audioOptionsFromStreams, keepChoice, playerTimecode, subtitleOptions, type SubChoice,
   } from "#lib/inspector/playerTracks";
@@ -214,6 +224,7 @@
   function publish(sec: number) {
     currentMs = video.reportFrame(sec);
     if (loop && playing && currentMs >= loop.endMs) void video.seekReal(loop.startMs);
+    if (lensAt) drawLens();
   }
   function scheduleFrame() {
     if (!el || !("requestVideoFrameCallback" in el)) return;
@@ -348,6 +359,34 @@
   });
 
   // ── Image fixe (mini, avant lecture) ───────────────────────────────────────
+  /** Vignette (480 px) de `path` à `ts`, mise en cache ; `null` = échec. */
+  async function thumbAt(path: string, ts: string): Promise<string | null> {
+    const k = `${path}|${ts}`;
+    const cached = posters.get(k);
+    if (cached !== undefined) return cached;
+    let src: string | null = null;
+    try { src = toJpegDataUri(await invoke<string>("generate_thumbnail", { path, timestamp: ts })); } catch { src = null; }
+    putPoster(k, src);
+    return src;
+  }
+  /** Image pleine définition (PNG sans perte) de `path` à `ts` (« HH:MM:SS.mmm »), en cache ; `null` = échec. */
+  function stillAt(path: string, ts: string): Promise<string | null> {
+    const k = `${path}|${ts}`;
+    const cached = stills.get(k);
+    if (cached !== undefined) return Promise.resolve(cached);
+    const pending = stillsPending.get(k);
+    if (pending) return pending;
+    const p = invoke<string>("generate_thumbnail", { path, timestamp: ts, full: true })
+      .then((src): string | null => src, () => null)
+      .then((src) => {
+        stillsPending.delete(k);
+        stills.set(k, src);
+        if (stills.size > STILLS_MAX) stills.delete(stills.keys().next().value as string);
+        return src;
+      });
+    stillsPending.set(k, p);
+    return p;
+  }
   let poster = $state<string | null>(null);
   let posterFail = $state(false);
   let posterLoading = $state(false);
@@ -362,9 +401,7 @@
     posterLoading = true;
     let alive = true;
     const timer = setTimeout(async () => {
-      let src: string | null = null;
-      try { src = toJpegDataUri(await invoke<string>("generate_thumbnail", { path, timestamp: ts })); } catch { src = null; }
-      putPoster(key, src);
+      const src = await thumbAt(path, ts);
       if (!alive) return;
       poster = src;
       posterFail = src === null;
@@ -372,6 +409,172 @@
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
   });
+
+  // ── Comparaison (fichier terminé) : maintenir pour voir l'autre version ─────
+  // À l'arrêt, les DEUX versions sont montrées en images fixes pleine définition (PNG sans perte, même milliseconde),
+  // tirées des vrais fichiers : la comparaison ne dépend pas du mode de lecture (l'aperçu à la demande recompresse) et
+  // marche aussi pour une sortie HEVC que la WebView ne lit pas. Relâcher laisse l'image de la version lue ; reprendre
+  // la lecture ou déplacer la position rend la main à la vidéo.
+  /** L'autre version à montrer pendant le maintien (source si on regarde la sortie, sortie sinon) ; null hors fichier terminé. */
+  const altPath = $derived(outPath ? (source === "output" ? file.path : outPath) : null);
+  const altSource = $derived<PlayerSource>(source === "output" ? "source" : "output");
+  const altName = $derived(altSource === "output" ? "sortie" : "source");
+  const sizes = $derived(
+    file.status === "done" && file.result?.status === "ok" ? describeActualSize(file.result.original_mb, file.result.encoded_mb) : null,
+  );
+
+  /** Position des images fixes : à la milliseconde en lecture, sinon la seconde de l'image d'attente. */
+  const stillTs = $derived(
+    opened ? toPreciseTimestamp(currentMs) : toTimestamp(currentMs > 0 ? currentMs / 1000 : startSecond(file.duration_secs)),
+  );
+  const stillKey = $derived(altPath ? `${playPath}|${altPath}|${stillTs}` : "");
+
+  let holding = $state(false);
+  let preparing = $state(false);
+  /** Paire prête (même position) ; `failed` = au moins une des deux images n'a pas pu être produite. */
+  let pair = $state<{ key: string; main: string | null; alt: string | null } | null>(null);
+  let prepSeq = 0;
+  const compareOn = $derived(!!pair && pair.key === stillKey && !playing && !!pair.main && !!pair.alt);
+  const pairFailed = $derived(!!pair && pair.key === stillKey && (!pair.main || !pair.alt));
+  const shownStill = $derived(compareOn && pair ? (holding ? pair.alt : pair.main) : null);
+
+  /** Prépare la paire d'images à la position courante (sans l'afficher). */
+  async function preparePair(): Promise<void> {
+    const key = stillKey;
+    if (!altPath || !key || pair?.key === key || playing) return;
+    const my = ++prepSeq;
+    preparing = true;
+    try {
+      const [main, alt] = await Promise.all([stillAt(playPath, stillTs), stillAt(altPath, stillTs)]);
+      if (my === prepSeq) pair = { key, main, alt };
+    } finally {
+      if (my === prepSeq) preparing = false;
+    }
+  }
+
+  function holdStart() {
+    if (!altPath || holding) return;
+    if (playing) el?.pause();
+    holding = true;
+    // La pause vient d'être demandée : on laisse l'élément publier sa position avant de choisir le temps des images.
+    setTimeout(() => void preparePair(), playing ? 120 : 0);
+  }
+  function holdEnd() { holding = false; }
+  /** Survol / focus du bouton : on prépare d'avance (à l'arrêt seulement, sinon la position bouge). */
+  function warmAlt() { void preparePair(); }
+
+  // Autre fichier inspecté (ou bascule source ↔ sortie) : on repart de zéro.
+  $effect(() => {
+    void altPath;
+    untrack(() => { holding = false; pair = null; preparing = false; prepSeq++; });
+  });
+
+  /** Touche C maintenue (sans modificateur) quand le lecteur a le focus : même effet que le bouton. */
+  function onHoldKey(e: KeyboardEvent) {
+    if (e.key.toLowerCase() !== "c") return;
+    if (e.type === "keyup") { if (holding) holdEnd(); return; }
+    if (!altPath || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || shortcutsStore.capturing || isEditableTarget(e.target)) return;
+    const owns = variant === "full"
+      ? viewKeyTarget(e.target, rootEl?.closest(".player-view") ?? rootEl).owns
+      : !!rootEl?.contains(e.target as Node);
+    if (!owns) return;
+    e.preventDefault();
+    e.stopImmediatePropagation(); // sinon « C » ouvre aussi l'onglet Chapitre
+    if (!e.repeat) holdStart();
+  }
+  onMount(() => {
+    window.addEventListener("keydown", onHoldKey, true);
+    window.addEventListener("keyup", onHoldKey, true);
+    window.addEventListener("blur", holdEnd);
+    return () => {
+      window.removeEventListener("keydown", onHoldKey, true);
+      window.removeEventListener("keyup", onHoldKey, true);
+      window.removeEventListener("blur", holdEnd);
+    };
+  });
+
+  function onHoldPointerDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    holdStart();
+  }
+  function onHoldKeyDown(e: KeyboardEvent) {
+    if (e.key !== " " && e.key !== "Enter") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) holdStart();
+  }
+  function onHoldKeyUp(e: KeyboardEvent) {
+    if (e.key === " " || e.key === "Enter") holdEnd();
+  }
+
+  /** Pastille : ce qu'on voit (et, pour un fichier terminé, sa taille et le gain). */
+  const shownSource = $derived<PlayerSource>(compareOn && holding ? altSource : source);
+  const chip = $derived.by<string | null>(() => {
+    if (source === "sample") return "Extrait";
+    if (!outPath) return null;
+    if (holding && pairFailed) return `Image ${altName === "sortie" ? "de la sortie" : "de la source"} indisponible`;
+    if (shownSource === "output") {
+      return `Sortie${sizes?.outputLabel ? ` · ${sizes.outputLabel}` : ""}${sizes?.deltaLabel ? ` · ${sizes.deltaLabel}` : ""}`;
+    }
+    return `Source${sizes ? ` · ${sizes.sourceLabel}` : ""}`;
+  });
+
+  // ── Loupe ×3 sous le pointeur ──────────────────────────────────────────────
+  const LENS_ZOOM = 3;
+  const lensPx = $derived(variant === "mini" ? 96 : 160);
+  let lensOn = $state(false);
+  let lensAt = $state<{ x: number; y: number } | null>(null);
+  let lensVisible = $state(false);
+  let lensCanvas = $state<HTMLCanvasElement | null>(null);
+  let frameEl = $state<HTMLElement | null>(null);
+  let posterEl = $state<HTMLImageElement | null>(null);
+  let stillEl = $state<HTMLImageElement | null>(null);
+  /** Image d'attente floutée (anti-spoil, mini) : les images de comparaison le sont aussi, la loupe se coupe. */
+  const veiled = $derived(!opened && variant === "mini" && spoilerGuard.blur);
+
+  /** Ce qui est à l'écran, à dessiner dans la loupe (image d'origine et ses dimensions). */
+  function lensMedia(): { node: CanvasImageSource; w: number; h: number } | null {
+    if (shownStill) return stillEl && stillEl.naturalWidth > 0 ? { node: stillEl, w: stillEl.naturalWidth, h: stillEl.naturalHeight } : null;
+    // Anti-spoil : la loupe ne révèle pas l'image fixe floutée.
+    if (veiled) return null;
+    if (opened) return el && el.videoWidth > 0 ? { node: el, w: el.videoWidth, h: el.videoHeight } : null;
+    return posterEl && posterEl.naturalWidth > 0 ? { node: posterEl, w: posterEl.naturalWidth, h: posterEl.naturalHeight } : null;
+  }
+
+  function drawLens() {
+    const c = lensCanvas;
+    const f = frameEl;
+    const at = lensAt;
+    const m = lensMedia();
+    const r = f && at && m ? lensSource({ w: f.clientWidth, h: f.clientHeight }, { w: m.w, h: m.h }, at, lensPx, LENS_ZOOM) : null;
+    lensVisible = !!r;
+    if (!c || !r || !m) return;
+    const dpr = window.devicePixelRatio || 1;
+    const side = Math.round(lensPx * dpr);
+    if (c.width !== side) { c.width = side; c.height = side; }
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.imageSmoothingQuality = "high";
+    ctx.clearRect(0, 0, side, side);
+    try { ctx.drawImage(m.node, r.sx, r.sy, r.sw, r.sh, 0, 0, side, side); } catch { lensVisible = false; }
+  }
+  // Redessin quand le contenu affiché change (maintien, autre version prête, image fixe chargée).
+  $effect(() => {
+    void [lensAt, shownStill, poster, lensCanvas, currentMs];
+    if (lensOn) untrack(drawLens);
+  });
+
+  function onFramePointer(e: PointerEvent) {
+    if (!lensOn || !frameEl) return;
+    if ((e.target as Element | null)?.closest?.(".mp-ctrl")) { lensAt = null; lensVisible = false; return; }
+    const r = frameEl.getBoundingClientRect();
+    lensAt = { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function toggleLens() {
+    lensOn = !lensOn;
+    if (!lensOn) { lensAt = null; lensVisible = false; }
+  }
 
   // Mini : pistes en menus depuis la barre (pas de ligne de listes sous le lecteur).
   let trackMenu = $state<{ kind: "audio" | "sub"; x: number; y: number } | null>(null);
@@ -409,10 +612,13 @@
 </script>
 
 <div class="mp mp--{variant}" bind:this={rootEl} tabindex="-1">
-  <div class="mp-frame" data-paused={!playing || undefined} role="presentation" oncontextmenu={openCtx}>
+  <div
+    class="mp-frame" data-paused={!playing || undefined} role="presentation" bind:this={frameEl}
+    oncontextmenu={openCtx} onpointermove={onFramePointer} onpointerleave={() => { lensAt = null; lensVisible = false; }}
+  >
     {#if !opened}
       {#if poster}
-        <img class="mp-poster" class:mp-poster--veiled={variant === "mini" && spoilerGuard.blur} src={poster} alt="Image du fichier à {playerTimecode(currentMs)}" draggable="false" />
+        <img bind:this={posterEl} class="mp-poster" class:mp-poster--veiled={variant === "mini" && spoilerGuard.blur} src={poster} alt="Image du fichier à {playerTimecode(currentMs)}" draggable="false" />
       {:else if posterFail}
         <span class="mp-msg"><ImageOff class="ico" aria-hidden="true" />Image indisponible</span>
       {/if}
@@ -444,10 +650,27 @@
       ><track kind="captions" /></video>
       {#if busy}<span class="mp-corner" role="status" aria-label="Chargement"><Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} /></span>{/if}
     {/if}
+    <!-- Comparaison à l'arrêt : image fixe pleine définition de la version voulue, posée sur la vidéo / l'image d'attente.
+         Bascule instantanée (le src change), sans transition : c'est le changement brusque qui fait voir la différence. -->
+    {#if shownStill}
+      <img
+        bind:this={stillEl} class="mp-poster mp-still" class:mp-poster--veiled={veiled}
+        src={shownStill} alt="Image {shownSource === 'output' ? 'de la sortie' : 'de la source'} à {playerTimecode(currentMs)}" draggable="false"
+        onload={() => { if (lensAt) drawLens(); }}
+      />
+    {/if}
+    {#if holding && preparing}<span class="mp-corner" role="status" aria-label="Préparation des images"><Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} /></span>{/if}
     {#if lines.length > 0}
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
     {/if}
-    {#if source === "output"}<span class="mp-chip">Sortie</span>{:else if source === "sample"}<span class="mp-chip">Extrait</span>{/if}
+    {#if chip}<span class="mp-chip" class:mp-chip--alt={compareOn && holding} aria-live="polite">{chip}</span>{/if}
+    {#if lensOn}
+      <canvas
+        bind:this={lensCanvas} class="mp-lens" class:mp-lens--on={lensVisible} aria-hidden="true"
+        style:width="{lensPx}px" style:height="{lensPx}px"
+        style:left="{(lensAt?.x ?? 0) - lensPx / 2}px" style:top="{(lensAt?.y ?? 0) - lensPx / 2}px"
+      ></canvas>
+    {/if}
     {@render controls()}
   </div>
 
@@ -517,7 +740,7 @@
       {#if variant === "full"}
         <Button size="sm" variant="ghost" aria-label="Avancer de 5 secondes" title="+5 s (→)" onclick={() => jump(5000)}><ChevronsRight class="ico" aria-hidden="true" /></Button>
       {/if}
-      <span class="mp-time">{playerTimecode(currentMs)}<span class="mp-dur">{` / ${playerTimecode(totalMs)}`}</span></span>
+      <span class="mp-time">{playerTimecode(currentMs)}<span class="mp-dur" class:mp-dur--fold={!!altPath}>{` / ${playerTimecode(totalMs)}`}</span></span>
       <span class="mp-gap"></span>
       {#if showAudio}
           <Button size="sm" variant="ghost" aria-label="Piste audio" title="Piste audio : {audioOptions.find((o) => o.value === audio)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "audio"} onclick={(e) => openTrackMenu(e, "audio")}><AudioLines class="ico" aria-hidden="true" /></Button>
@@ -529,6 +752,21 @@
         {/if}
       {#if sourceOptions.length > 0}
         <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={sourceOptions} />
+      {/if}
+      {#if altPath}
+        <Button
+          size="sm" variant="ghost" aria-pressed={lensOn} aria-label="Loupe"
+          title="Loupe ×{LENS_ZOOM} sous le pointeur" onclick={toggleLens}
+        ><ZoomIn class="ico" aria-hidden="true" /></Button>
+        <Button
+          size="sm" variant="ghost" aria-pressed={holding}
+          aria-label="Maintenir pour voir la {altName}" title="Maintenir pour voir la {altName} (C)"
+          onpointerdown={onHoldPointerDown} onpointerup={holdEnd} onpointercancel={holdEnd} onlostpointercapture={holdEnd}
+          onkeydown={onHoldKeyDown} onkeyup={onHoldKeyUp} onblur={holdEnd}
+          onpointerenter={warmAlt} onfocus={warmAlt}
+        >
+          <ArrowLeftRight class="ico" aria-hidden="true" />{#if variant === "full"}<span>Voir la {altName}</span>{/if}
+        </Button>
       {/if}
       <VolumeControl overlay compact={variant === "mini"} />
       {#if variant === "mini"}
@@ -562,10 +800,22 @@
   }
   .mp-frame :global(.btn.mp-bigplay) { position: relative; z-index: 1; width: var(--ctl-h-lg); height: var(--ctl-h-lg); border-radius: 50%; padding: 0; }
   .mp-corner { position: absolute; z-index: 1; display: inline-flex; }
+  /* Pastille : voile sombre FIXE (--player-chip), lisible en mode clair aussi ; pendant le maintien, un liseré signale
+     qu'on regarde l'autre version. */
   .mp-chip {
     position: absolute; z-index: 1; top: var(--sp-3); right: var(--sp-3); height: 18px; padding: 0 var(--sp-3);
-    border-radius: var(--r-ctl); background: var(--scrim); font-size: var(--fs-2xs); line-height: 18px; color: var(--player-fg); pointer-events: none;
+    border-radius: var(--r-ctl); background: var(--player-chip); font-size: var(--fs-2xs); line-height: 18px; color: var(--player-fg);
+    font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
   }
+  .mp-chip--alt { outline: 1px solid var(--player-fg); outline-offset: -1px; }
+  /* Image de comparaison : au-dessus de la vidéo et de l'image d'attente, sous les commandes et le gros bouton. */
+  .mp-still { pointer-events: none; }
+  /* Loupe : disque posé sur l'image, liseré clair + contour sombre pour rester visible sur une image claire ou sombre. */
+  .mp-lens {
+    position: absolute; z-index: 2; border-radius: 50%; pointer-events: none; visibility: hidden;
+    border: 2px solid var(--player-fg); outline: 1px solid var(--player-chip); background: var(--color-viewer);
+  }
+  .mp-lens--on { visibility: visible; }
 
   /* Sous-titre : texte blanc liseré, en bas, taille proportionnelle à la hauteur de l'image. */
   .mp-subs {
@@ -638,6 +888,8 @@
   .mp-time { margin-left: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .mp--full .mp-time { font-size: var(--fs-sm); }
   .mp-dur { color: var(--color-subtext); }
+  /* Aperçu étroit avec les commandes de comparaison : la durée totale cède la place (la position reste). */
+  @container (max-width: 400px) { .mp-dur--fold { display: none; } }
   .mp-gap { flex: 1 1 auto; }
 
   /* Gros bouton Lecture sur l'image : voile sombre + icône claire, dans les deux modes. */

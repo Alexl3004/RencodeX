@@ -1,6 +1,7 @@
 // previewModel.ts — aperçu image de l'inspecteur (direction Studio), logique pure.
 // Les images viennent de la commande existante `generate_thumbnail` (480 px, position à la seconde) : on raisonne donc
 // en SECONDES entières. Avant / après seulement quand la sortie d'un fichier terminé est connue.
+// Comparaison source / sortie : images pleine définition (`full`), à la milliseconde (`toPreciseTimestamp`).
 
 import type { AppFile } from "#lib/stores/types";
 
@@ -39,4 +40,32 @@ export function startSecond(duration: number): number {
 export function clampSecond(sec: number, duration: number): number {
   const max = duration > 1 ? Math.floor(duration) - 1 : 0;
   return Math.max(0, Math.min(max, Math.round(sec)));
+}
+
+// ── Loupe (lecteur, comparaison source / sortie) ─────────────────────────────
+
+export interface Size2 { w: number; h: number }
+export interface LensRect { sx: number; sy: number; sw: number; sh: number }
+
+/**
+ * Zone de l'image (en pixels de l'image d'origine) à dessiner dans la loupe, centrée sous le pointeur.
+ * L'image est affichée en `object-fit: contain` dans le cadre ; `zoom` est relatif à la taille AFFICHÉE (×3 = trois fois
+ * plus grand qu'à l'écran). `null` si le pointeur est hors de l'image (bandes noires) ou si une taille est inconnue.
+ */
+export function lensSource(frame: Size2, media: Size2, point: { x: number; y: number }, lensPx: number, zoom: number): LensRect | null {
+  if (!(frame.w > 0 && frame.h > 0 && media.w > 0 && media.h > 0 && lensPx > 0 && zoom > 0)) return null;
+  const scale = Math.min(frame.w / media.w, frame.h / media.h);
+  const ox = (frame.w - media.w * scale) / 2;
+  const oy = (frame.h - media.h * scale) / 2;
+  const ix = (point.x - ox) / scale;
+  const iy = (point.y - oy) / scale;
+  if (ix < 0 || iy < 0 || ix > media.w || iy > media.h) return null;
+  const side = lensPx / (scale * zoom);
+  return { sx: ix - side / 2, sy: iy - side / 2, sw: side, sh: side };
+}
+
+/** Millisecondes → « HH:MM:SS.mmm » : position exacte d'une image pleine définition (`generate_thumbnail`, `full`). */
+export function toPreciseTimestamp(ms: number): string {
+  const t = Math.max(0, Math.round(ms));
+  return `${toTimestamp(t / 1000)}.${String(t % 1000).padStart(3, "0")}`;
 }
