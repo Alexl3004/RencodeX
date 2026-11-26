@@ -27,6 +27,12 @@
   const STILLS_MAX = 6;
   const stills = new Map<string, string | null>();
   const stillsPending = new Map<string, Promise<string | null>>();
+
+  /** Réglages de la loupe, gardés pour la session (d'un fichier à l'autre, mini comme agrandi). */
+  const LENS_ZOOMS = [2, 3, 4, 6, 8] as const;
+  const LENS_SIZES = { mini: [72, 96, 128], full: [120, 180, 260] } as const;
+  const LENS_SIZE_NAMES = ["Petite", "Moyenne", "Grande"] as const;
+  const lensPrefs = $state({ zoom: 1, size: 1 });
 </script>
 
 <script lang="ts">
@@ -520,10 +526,52 @@
     return `Source${sizes ? ` · ${sizes.sourceLabel}` : ""}`;
   });
 
-  // ── Loupe ×3 sous le pointeur ──────────────────────────────────────────────
-  const LENS_ZOOM = 3;
-  const lensPx = $derived(variant === "mini" ? 96 : 160);
+  // ── Loupe sous le pointeur (molette : zoom, Maj + molette : taille, clic droit sur le bouton : réglages) ──
+  const lensZoom = $derived(LENS_ZOOMS[lensPrefs.zoom]);
+  const lensPx = $derived(LENS_SIZES[variant][lensPrefs.size]);
   let lensOn = $state(false);
+  /** Indicateur « ×4 · Moyenne » sous la loupe, affiché un instant après un réglage. */
+  let lensTag = $state(false);
+  let lensTagTimer: ReturnType<typeof setTimeout> | undefined;
+  function flashLensTag() {
+    lensTag = true;
+    clearTimeout(lensTagTimer);
+    lensTagTimer = setTimeout(() => (lensTag = false), 900);
+  }
+  function setLensZoom(i: number) {
+    lensPrefs.zoom = Math.max(0, Math.min(LENS_ZOOMS.length - 1, i));
+    flashLensTag();
+  }
+  function setLensSize(i: number) {
+    lensPrefs.size = Math.max(0, Math.min(LENS_SIZE_NAMES.length - 1, i));
+    flashLensTag();
+  }
+  // Molette sur l'image, loupe active : un cran = un palier (les pavés tactiles envoient de petits deltas : on cumule).
+  // Écouteur non passif (preventDefault : la colonne ne défile pas pendant qu'on règle la loupe).
+  let wheelAcc = 0;
+  function onLensWheel(e: WheelEvent) {
+    if (!lensOn || !lensAt || (e.target as Element | null)?.closest?.(".mp-ctrl")) return;
+    e.preventDefault();
+    // Maj + molette : Chromium envoie un défilement horizontal (deltaX) au lieu de deltaY.
+    wheelAcc += e.deltaY || e.deltaX;
+    if (Math.abs(wheelAcc) < 50) return;
+    const step = wheelAcc < 0 ? 1 : -1;
+    wheelAcc = 0;
+    if (e.shiftKey) setLensSize(lensPrefs.size + step);
+    else setLensZoom(lensPrefs.zoom + step);
+  }
+  $effect(() => {
+    const node = frameEl;
+    if (!node) return;
+    node.addEventListener("wheel", onLensWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onLensWheel);
+  });
+  let lensMenu = $state<{ x: number; y: number } | null>(null);
+  function openLensMenu(e: MouseEvent) {
+    e.preventDefault();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    lensMenu = { x: r.right, y: variant === "full" ? r.top - 4 : r.bottom + 4 };
+  }
   let lensAt = $state<{ x: number; y: number } | null>(null);
   let lensVisible = $state(false);
   let lensCanvas = $state<HTMLCanvasElement | null>(null);
@@ -547,7 +595,7 @@
     const f = frameEl;
     const at = lensAt;
     const m = lensMedia();
-    const r = f && at && m ? lensSource({ w: f.clientWidth, h: f.clientHeight }, { w: m.w, h: m.h }, at, lensPx, LENS_ZOOM) : null;
+    const r = f && at && m ? lensSource({ w: f.clientWidth, h: f.clientHeight }, { w: m.w, h: m.h }, at, lensPx, lensZoom) : null;
     lensVisible = !!r;
     if (!c || !r || !m) return;
     const dpr = window.devicePixelRatio || 1;
@@ -561,7 +609,7 @@
   }
   // Redessin quand le contenu affiché change (maintien, autre version prête, image fixe chargée).
   $effect(() => {
-    void [lensAt, shownStill, poster, lensCanvas, currentMs];
+    void [lensAt, shownStill, poster, lensCanvas, currentMs, lensZoom, lensPx];
     if (lensOn) untrack(drawLens);
   });
 
@@ -613,7 +661,7 @@
 
 <div class="mp mp--{variant}" bind:this={rootEl} tabindex="-1">
   <div
-    class="mp-frame" data-paused={!playing || undefined} role="presentation" bind:this={frameEl}
+    class="mp-frame" data-paused={!playing || undefined} data-alt={(compareOn && holding) || undefined} role="presentation" bind:this={frameEl}
     oncontextmenu={openCtx} onpointermove={onFramePointer} onpointerleave={() => { lensAt = null; lensVisible = false; }}
   >
     {#if !opened}
@@ -659,7 +707,13 @@
         onload={() => { if (lensAt) drawLens(); }}
       />
     {/if}
-    {#if holding && preparing}<span class="mp-corner" role="status" aria-label="Préparation des images"><Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} /></span>{/if}
+    <!-- Maintien : grand libellé de la version regardée (dès l'appui, anneau tant que les images se préparent). -->
+    {#if holding && altPath}
+      <span class="mp-badge" class:mp-badge--wait={!compareOn} role="status">
+        {#if !compareOn && preparing}<Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
+        {altSource === "output" ? "Sortie" : "Source"}
+      </span>
+    {/if}
     {#if lines.length > 0}
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
     {/if}
@@ -670,6 +724,11 @@
         style:width="{lensPx}px" style:height="{lensPx}px"
         style:left="{(lensAt?.x ?? 0) - lensPx / 2}px" style:top="{(lensAt?.y ?? 0) - lensPx / 2}px"
       ></canvas>
+      {#if lensTag && lensVisible}
+        <span class="mp-lens-tag" style:left="{lensAt?.x ?? 0}px" style:top="{(lensAt?.y ?? 0) + lensPx / 2 + 6}px">
+          ×{lensZoom} · {LENS_SIZE_NAMES[lensPrefs.size]}
+        </span>
+      {/if}
     {/if}
     {@render controls()}
   </div>
@@ -715,6 +774,18 @@
   </Menu>
 {/if}
 
+{#if lensMenu}
+  <Menu x={lensMenu.x} y={lensMenu.y} anchor="element" alignEnd above={variant === "full"} label="Loupe" onclose={() => (lensMenu = null)}>
+    {#each LENS_ZOOMS as z, i (z)}
+      <MenuItem checked={lensPrefs.zoom === i} onclick={() => { lensMenu = null; lensOn = true; setLensZoom(i); }}>Zoom ×{z}</MenuItem>
+    {/each}
+    <MenuSeparator />
+    {#each LENS_SIZE_NAMES as name, i (name)}
+      <MenuItem checked={lensPrefs.size === i} onclick={() => { lensMenu = null; lensOn = true; setLensSize(i); }}>{name} loupe</MenuItem>
+    {/each}
+  </Menu>
+{/if}
+
 {#snippet controls()}
   <div class="mp-ctrl">
     <input
@@ -755,8 +826,9 @@
       {/if}
       {#if altPath}
         <Button
-          size="sm" variant="ghost" aria-pressed={lensOn} aria-label="Loupe"
-          title="Loupe ×{LENS_ZOOM} sous le pointeur" onclick={toggleLens}
+          size="sm" variant="ghost" aria-pressed={lensOn} aria-label="Loupe" aria-haspopup="menu"
+          title="Loupe ×{lensZoom} — molette : zoom · Maj + molette : taille · clic droit : réglages"
+          onclick={toggleLens} oncontextmenu={openLensMenu}
         ><ZoomIn class="ico" aria-hidden="true" /></Button>
         <Button
           size="sm" variant="ghost" aria-pressed={holding}
@@ -808,6 +880,27 @@
     font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
   }
   .mp-chip--alt { outline: 1px solid var(--player-fg); outline-offset: -1px; }
+  /* Maintien : grand libellé en haut à gauche (voile sombre FIXE, lisible en clair comme en sombre) et cadre clair
+     autour de l'image, pour qu'on sache sans chercher qu'on regarde l'autre version. */
+  .mp-badge {
+    position: absolute; z-index: 2; top: var(--sp-3); left: var(--sp-3);
+    display: inline-flex; align-items: center; gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-4); border-radius: var(--r-ctl); background: var(--player-chip);
+    font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--player-fg);
+    pointer-events: none;
+  }
+  .mp--full .mp-badge { top: var(--sp-5); left: var(--sp-5); font-size: var(--fs-display); padding: var(--sp-3) var(--sp-5); }
+  .mp-badge--wait { color: var(--player-fg-muted); }
+  .mp-frame[data-alt]::after {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    border: 2px solid var(--player-fg); border-radius: inherit;
+  }
+  /* Réglage de la loupe : rappel bref sous le disque. */
+  .mp-lens-tag {
+    position: absolute; z-index: 2; transform: translateX(-50%); height: 18px; padding: 0 var(--sp-3);
+    border-radius: var(--r-ctl); background: var(--player-chip); color: var(--player-fg);
+    font-size: var(--fs-2xs); line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none;
+  }
   /* Image de comparaison : au-dessus de la vidéo et de l'image d'attente, sous les commandes et le gros bouton. */
   .mp-still { pointer-events: none; }
   /* Loupe : disque posé sur l'image, liseré clair + contour sombre pour rester visible sur une image claire ou sombre. */
