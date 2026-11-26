@@ -69,3 +69,16 @@ export function toPreciseTimestamp(ms: number): string {
   const t = Math.max(0, Math.round(ms));
   return `${toTimestamp(t / 1000)}.${String(t % 1000).padStart(3, "0")}`;
 }
+
+/** Réglages de la loupe enregistrés (index de zoom et de taille) ; défaut si absent, illisible ou hors bornes. */
+export function parseLensPrefs(raw: string | null, zoomCount: number, sizeCount: number): { zoom: number; size: number } {
+  const def = { zoom: 1, size: 1 };
+  if (!raw) return def;
+  try {
+    const v = JSON.parse(raw) as { zoom?: unknown; size?: unknown };
+    const ok = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < max;
+    return { zoom: ok(v.zoom, zoomCount) ? v.zoom : def.zoom, size: ok(v.size, sizeCount) ? v.size : def.size };
+  } catch {
+    return def;
+  }
+}

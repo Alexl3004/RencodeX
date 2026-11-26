@@ -21,6 +21,15 @@
 - **Détection TMDB** : facultative, clé API personnelle requise. Sans réseau ou sans clé, le type vient de l'heuristique (nom, pistes, durée) et peut se tromper (par exemple « Bluey - 12 » reste classé Animé hors ligne, un drama japonais peut l'être aussi). La qualité du rapprochement titre ↔ œuvre sur des titres traduits ou en romaji n'est mesurée que sur un lot réel ([protocole](dev/mesure-detection.md)). Le logo TMDB doit être ajouté à la main avant diffusion, et la durée de conservation du cache (90 / 7 jours) reste à confirmer avec les conditions d'utilisation de l'API ⚠️.
 
 
+## Comparaison source / sortie (lecteur)
+
+- Réservée aux **fichiers terminés** dont la sortie est encore sur le disque ; sinon la pastille indique « Image … indisponible ».
+- Les images sont converties en **RVB 8 bits** sans adaptation HDR : une source ou une sortie HDR paraît délavée, des deux côtés de la même façon.
+- Avant le lancement de la lecture, la position est arrondie à la **seconde** (l'image d'attente) ; ensuite, à la milliseconde.
+- Une image pleine définition se calcule à la demande avec FFmpeg (environ 0,5 s en 1080p, davantage en 4K) ; les 6 dernières sont gardées en mémoire.
+- La touche `C` ne compare que lorsque le lecteur a le focus ; ailleurs, elle garde son rôle (onglet Chapitre).
+- Les réglages de la loupe sont locaux (`localStorage`, `rencodex.playerLens`) et ne font pas partie de l'export de configuration.
+
 ## Lecture vidéo et proxy de calage (sous-titres)
 
 - **Lecture directe** quand la WebView sait lire conteneur + codecs (`canPlayType`), sinon **proxy** : 3 extraits H.264 + AAC

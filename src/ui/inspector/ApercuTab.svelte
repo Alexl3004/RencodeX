@@ -13,7 +13,8 @@
     Clic sur une ligne → `inspector.focusSingle`. « Copier » = une ligne « source → sortie » par fichier.
   Estimations et contrôles : mêmes commandes que la barre du bas (estimate_batch, check_disk_space,
   check_output_collisions), anti-rebond, jamais bloquant. Logique de mise en forme : #lib/inspector/apercuModel.
-  Reste à faire plus tard : aperçu visuel (vignette, avant / après) — voir ThumbnailModal.
+  L'aperçu visuel avant / après d'un fichier terminé est dans le lecteur de l'inspecteur (comparaison source ↔ sortie et
+  loupe) : voir #components/player/MediaPlayer.
 -->
 <script lang="ts">
   import { ArrowRight, Check, ChevronRight, CircleAlert, Copy, Folder, Info, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";

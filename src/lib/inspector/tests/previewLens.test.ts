@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lensSource, toPreciseTimestamp } from "../previewModel";
+import { lensSource, parseLensPrefs, toPreciseTimestamp } from "../previewModel";
 
 describe("lensSource", () => {
   it("centre la zone sous le pointeur, à l'échelle de l'image d'origine", () => {
@@ -23,5 +23,15 @@ describe("toPreciseTimestamp", () => {
     expect(toPreciseTimestamp(3320)).toBe("00:00:03.320");
     expect(toPreciseTimestamp(3_725_007)).toBe("01:02:05.007");
     expect(toPreciseTimestamp(-5)).toBe("00:00:00.000");
+  });
+});
+
+describe("parseLensPrefs", () => {
+  it("relit les réglages valides et retombe sur le défaut sinon", () => {
+    expect(parseLensPrefs('{"zoom":3,"size":2}', 5, 3)).toEqual({ zoom: 3, size: 2 });
+    expect(parseLensPrefs(null, 5, 3)).toEqual({ zoom: 1, size: 1 });
+    expect(parseLensPrefs("pas du json", 5, 3)).toEqual({ zoom: 1, size: 1 });
+    expect(parseLensPrefs('{"zoom":9,"size":-1}', 5, 3)).toEqual({ zoom: 1, size: 1 });
+    expect(parseLensPrefs('{"zoom":2.5,"size":"2"}', 5, 3)).toEqual({ zoom: 1, size: 1 });
   });
 });

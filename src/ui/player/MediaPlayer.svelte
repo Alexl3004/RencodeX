@@ -11,10 +11,15 @@
   suivent le fichier (`playerTracks`) : une piste ajoutée apparaît, une piste retirée ramène sur un choix valide.
   Comparaison (fichier terminé) : maintenir le bouton ⇄ ou la touche C met la lecture en pause et montre L'AUTRE version
   (source ↔ sortie) à la même image, sur place ; relâcher revient. Les deux versions sont alors des images fixes pleine
-  définition (PNG sans perte, `generate_thumbnail` en mode `full`) au même temps, tirées des vrais fichiers.
-  Loupe ×3 (bouton loupe) : dessine sous le pointeur la version affichée, pour juger les détails fins.
+  définition (PNG sans perte, `generate_thumbnail` en mode `full`) au même temps, tirées des vrais fichiers, avant comme
+  après le lancement de la lecture. Pendant le maintien : grand libellé SOURCE / SORTIE et cadre clair autour de l'image.
+  Loupe (bouton loupe) : dessine sous le pointeur la version affichée. Molette : zoom ×2 à ×8 ; Maj + molette : taille ;
+  clic droit sur le bouton : les mêmes réglages en menu. Réglages communs à tous les lecteurs, retenus d'un lancement à
+  l'autre (`localStorage`, `rencodex.playerLens`).
 -->
 <script lang="ts" module>
+  import { parseLensPrefs } from "#lib/inspector/previewModel";
+
   /** Images fixes de la mini (avant lecture) : « chemin|seconde » → data URI, `null` = échec. Borné. */
   const POSTERS_MAX = 120;
   const posters = new Map<string, string | null>();
@@ -28,11 +33,19 @@
   const stills = new Map<string, string | null>();
   const stillsPending = new Map<string, Promise<string | null>>();
 
-  /** Réglages de la loupe, gardés pour la session (d'un fichier à l'autre, mini comme agrandi). */
+  /** Réglages de la loupe : communs à tous les lecteurs (mini comme agrandi) et retenus d'un lancement à l'autre.
+      Simple confort d'affichage : `localStorage` ; indisponible (stockage bloqué) → défaut, sans erreur. */
   const LENS_ZOOMS = [2, 3, 4, 6, 8] as const;
   const LENS_SIZES = { mini: [72, 96, 128], full: [120, 180, 260] } as const;
   const LENS_SIZE_NAMES = ["Petite", "Moyenne", "Grande"] as const;
-  const lensPrefs = $state({ zoom: 1, size: 1 });
+  const LENS_KEY = "rencodex.playerLens";
+  function readLensPrefs(): string | null {
+    try { return localStorage.getItem(LENS_KEY); } catch { return null; }
+  }
+  const lensPrefs = $state(parseLensPrefs(readLensPrefs(), LENS_ZOOMS.length, LENS_SIZE_NAMES.length));
+  function saveLensPrefs() {
+    try { localStorage.setItem(LENS_KEY, JSON.stringify({ zoom: lensPrefs.zoom, size: lensPrefs.size })); } catch { /* stockage indisponible */ }
+  }
 </script>
 
 <script lang="ts">
@@ -540,10 +553,12 @@
   }
   function setLensZoom(i: number) {
     lensPrefs.zoom = Math.max(0, Math.min(LENS_ZOOMS.length - 1, i));
+    saveLensPrefs();
     flashLensTag();
   }
   function setLensSize(i: number) {
     lensPrefs.size = Math.max(0, Math.min(LENS_SIZE_NAMES.length - 1, i));
+    saveLensPrefs();
     flashLensTag();
   }
   // Molette sur l'image, loupe active : un cran = un palier (les pavés tactiles envoient de petits deltas : on cumule).
