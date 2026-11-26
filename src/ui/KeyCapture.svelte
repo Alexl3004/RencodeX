@@ -1,5 +1,6 @@
 <!-- KeyCapture.svelte — affiche une combinaison et capture la prochaine frappe au clic. -->
 <script lang="ts">
+  import { Button } from "#components/base";
   import { shortcutsStore, bindingLabel, eventKey, type Binding } from "#lib/stores/prefs/shortcuts.store.svelte";
 
   let { value = $bindable<Binding | null>(null) }: { value?: Binding | null } = $props();
@@ -35,7 +36,7 @@
 
 <svelte:window onkeydowncapture={onKeydown} />
 
-<button type="button" class="capture" class:capturing onclick={() => setCapturing(true)}>
+<Button variant="bare" class="kc-capture {capturing ? 'kc-capture--on' : ''}" onclick={() => setCapturing(true)}>
   {#if capturing}
     Frappez une combinaison…
   {:else if value}
@@ -43,10 +44,11 @@
   {:else}
     —
   {/if}
-</button>
+</Button>
 
 <style>
-  .capture {
+  /* Rendu par <Button variant="bare"> : classes ciblées en :global, préfixées .btn-bare. */
+  :global(.btn-bare.kc-capture) {
     min-width: 120px;
     height: 24px;
     padding: 0 10px;
@@ -57,7 +59,7 @@
     border: 1px solid var(--color-border2);
     border-radius: var(--radius-xs);
   }
-  .capture.capturing {
+  :global(.btn-bare.kc-capture--on) {
     border-color: var(--color-accent);
     color: var(--color-accent);
   }

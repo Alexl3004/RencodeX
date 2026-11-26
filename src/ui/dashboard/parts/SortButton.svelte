@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ArrowUp, ArrowDown, ArrowUpDown } from "@lucide/svelte";
+  import { Button } from "#components/base";
 
   interface Props {
     label: string;
@@ -12,27 +13,23 @@
 </script>
 
 <!-- En-tête de colonne triable. L'élément <th> reste dans le parent (aria-sort, classes de colonne). -->
-<button type="button" class={["sb", active && "sb--on"]} onclick={onsort} aria-label={`Trier par ${label}`}>
+<Button variant="bare" class="sb {active ? 'sb--on' : ''}" onclick={onsort} aria-label={`Trier par ${label}`}>
   {label}
   <span class={["sb-icon", !active && "sb-icon--idle"]} aria-hidden="true">
     {#if !active}<ArrowUpDown class="ico-sm" />{:else if dir === "asc"}<ArrowUp class="ico-sm" />{:else}<ArrowDown class="ico-sm" />{/if}
   </span>
-</button>
+</Button>
 
 <style>
-  .sb {
+  /* Le bouton est rendu par <Button> : ses classes se ciblent en :global (préfixe .btn-bare pour rester local). */
+  :global(.btn-bare.sb) {
     display: inline-flex;
     align-items: center;
     gap: var(--sp-2);
-    padding: 0;
-    font: inherit;
-    color: inherit;
     white-space: nowrap;
-    background: transparent;
-    border: 0;
     transition: color calc(0.1s * var(--motion-scale, 1));
   }
-  .sb:hover, .sb--on { color: var(--color-text); }
+  :global(.btn-bare.sb:hover), :global(.btn-bare.sb--on) { color: var(--color-text); }
   .sb-icon { display: inline-flex; }
   .sb-icon--idle { opacity: 0.45; }
 </style>

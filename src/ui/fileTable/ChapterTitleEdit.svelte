@@ -3,6 +3,7 @@
   // Entrée / perte de focus = valider, Échap = annuler. Partagé par le panneau de pistes
   // et la fiche d'informations du fichier (aucune fenêtre supplémentaire).
   import { tick } from "svelte";
+  import { Button } from "#components/base";
 
   type Props = {
     /** Titre actuel (vide = chapitre sans titre, affiché via `placeholder`). */
@@ -57,20 +58,19 @@
     }}
   />
 {:else}
-  <button
-    type="button"
-    class="cte-text"
-    class:cte-text--empty={!title.trim()}
-    class:cte-text--editable={editable}
+  <Button
+    variant="bare"
+    class="cte-text {!title.trim() ? 'cte-text--empty' : ''} {editable ? 'cte-text--editable' : ''}"
     disabled={!editable}
     title={editable ? `${title.trim() || placeholder} — double-clic pour renommer` : title.trim() || placeholder}
     ondblclick={(e) => { e.stopPropagation(); start(); }}
     onkeydown={(e) => { if (editable && (e.key === "F2" || e.key === "Enter")) { e.preventDefault(); e.stopPropagation(); start(); } }}
-  >{title.trim() || placeholder}</button>
+  >{title.trim() || placeholder}</Button>
 {/if}
 
 <style>
-  .cte-text,
+  /* Le texte cliquable est rendu par <Button variant="bare"> : ses classes se ciblent en :global, préfixées .btn-bare. */
+  :global(.btn-bare.cte-text),
   .cte-input {
     min-width: 0;
     max-width: 220px;
@@ -82,7 +82,7 @@
     border-radius: var(--radius-xs);
     border: 1px solid transparent;
   }
-  .cte-text {
+  :global(.btn-bare.cte-text) {
     flex: 0 1 auto;
     color: var(--color-text);
     white-space: nowrap;
@@ -92,11 +92,11 @@
     text-align: left;
     background: transparent;
   }
-  .cte-text:disabled { cursor: default; opacity: 1; }
-  .cte-text--empty { color: var(--color-subtext2); font-style: italic; }
-  .cte-text--editable { cursor: text; }
-  .cte-text--editable:hover,
-  .cte-text--editable:focus-visible {
+  :global(.btn-bare.cte-text:disabled) { cursor: default; opacity: 1; }
+  :global(.btn-bare.cte-text--empty) { color: var(--color-subtext2); font-style: italic; }
+  :global(.btn-bare.cte-text--editable) { cursor: text; }
+  :global(.btn-bare.cte-text--editable:hover),
+  :global(.btn-bare.cte-text--editable:focus-visible) {
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
     border-color: color-mix(in srgb, var(--color-accent) 25%, transparent);
   }

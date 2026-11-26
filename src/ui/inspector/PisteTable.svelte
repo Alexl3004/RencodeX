@@ -32,7 +32,7 @@
 <script lang="ts">
   import { AudioLines, Captions, Film, Flag, GripVertical, Shapes, Star, TriangleAlert } from "@lucide/svelte";
   import { tick, type Snippet } from "svelte";
-  import { Badge } from "#components/base";
+  import { Badge, Button } from "#components/base";
   import {
     KIND_LABEL,
     deltaOf,
@@ -297,7 +297,6 @@
         <span class="grp-count">{head.count}</span>
       </div>
     {/if}
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class={[
         "row", "body", excluded && "row--excluded", selected === t.index && "row--selected", selectable && "row--pick",
@@ -312,6 +311,7 @@
       aria-label={`Piste ${t.index} — ${KIND_LABEL[t.kind]}`}
       onclick={() => onSelect?.(t.index)}
       onkeydown={(e) => onKey(e, i)}
+      ondblclick={(e) => { if ((e.target as Element).closest("[data-rename-title]")) startRename(t); }}
       oncontextmenu={onContextMenu ? (e) => { e.preventDefault(); onSelect?.(t.index); onContextMenu(e, t); } : undefined}
     >
       <!-- N° de piste : première colonne (comme MKVToolNix), ancre de lecture de la ligne -->
@@ -397,11 +397,11 @@
             onblur={() => (draftCheck.valid ? commitRename(t) : cancelRename())}
           />
         {:else}
-          <!-- svelte-ignore a11y_no_static_element_interactions -- F2 sur la ligne = équivalent clavier -->
+          <!-- Double-clic pour renommer : géré par la ligne (qui porte aussi F2, l'équivalent clavier). -->
           <span
             class={["txt", dTitle && "text-accent-ink", !v.title && !dTitle && "text-subtext", canRename(t) && "renamable"]}
             title={canRename(t) ? `${v.title || "Sans titre"} — double-clic pour renommer` : v.title}
-            ondblclick={() => startRename(t)}
+            data-rename-title
           >
             {#if dTitle}
               {fmtDelta(dTitle.to) || "Sans titre"}
@@ -432,9 +432,9 @@
           {#if t.kind === "video"}
             <span class="text-subtext" aria-hidden="true"></span>
           {:else if flagsEditable}
-            <button
-              type="button"
-              class={["flag", dFlag && "flag--changed"]}
+            <Button
+              variant="bare"
+              class="flag {dFlag ? 'flag--changed' : ''}"
               role="switch"
               aria-checked={on}
               aria-label={flagTip}
@@ -445,7 +445,7 @@
               <span class={["flag-glyph", on && !inert && "flag-glyph--on", inert && "flag-glyph--inert"]} aria-hidden="true">
                 {#if flag === "default"}<Star class="ico-sm" />{:else}<Flag class="ico-sm" />{/if}
               </span>
-            </button>
+            </Button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
               {#if inert}
@@ -573,21 +573,22 @@
   .renamable { cursor: text; }
   .rename { width: 100%; min-width: 0; height: 20px; min-height: 20px; padding: 0 var(--sp-3); font-size: var(--fs-xs); }
 
-  .flag {
+  /* .flag : bouton (<Button variant="bare">) ou span en lecture seule ; ciblé en :global sous la cellule .c-flag. */
+  .c-flag :global(.flag) {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 2px; margin: -2px; border: 0; border-radius: 3px;
     background: transparent; color: inherit; font: inherit;
   }
-  .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+  .c-flag :global(.flag:hover) { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
   /* Drapeau absent : cellule vide (seuls les ✓ se voient), mais la zone de clic de 14 px reste. */
   /* Bascule icône : étoile = défaut, drapeau = forcé. Éteint : contour pâle (affordance) ; allumé : plein, couleur du texte. */
   .flag-glyph { display: inline-flex; color: var(--color-control-stroke); } /* éteint : contour ≥ 3:1 (jeton des contrôles), sans opacité */
   .flag-glyph--on { color: var(--color-text); }
   .flag-glyph--on :global(svg) { fill: currentColor; }
-  .flag:hover .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
+  :global(.flag:hover) .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
   /* Appui : l'icône se tasse sous le clic puis revient (120 ms × vitesse) ; « Survol » instantané ou « Aucun » : sans retour animé. */
   .flag-glyph { transition: transform var(--dur-fast) var(--ease); }
-  button.flag:active .flag-glyph { transform: scale(0.85); transition-duration: 0s; }
+  :global(.btn-bare.flag:active) .flag-glyph { transform: scale(0.85); transition-duration: 0s; }
   :global(html:is([data-m-hover="instant"], [data-motion="none"])) .flag-glyph { transition: none; }
   /* Drapeau posé sur une piste exclue : contour éteint barré d'un trait — l'état est gardé mais n'aura pas d'effet. */
   .flag-glyph--inert { position: relative; color: var(--color-subtext); }
@@ -595,9 +596,9 @@
     content: ""; position: absolute; left: -1px; right: -1px; top: 50%;
     height: 1px; background: currentColor; transform: rotate(-45deg);
   }
-  .flag--ro { cursor: default; }
-  .flag--ro:hover { background: transparent; }
-  .flag--changed { box-shadow: var(--shadow-mark); }
+  .c-flag :global(.flag--ro) { cursor: default; }
+  .c-flag :global(.flag--ro:hover) { background: transparent; }
+  .c-flag :global(.flag--changed) { box-shadow: var(--shadow-mark); }
 
   .chk { margin: 0; width: 14px; height: 14px; accent-color: var(--color-accent); }
   .chk:disabled { cursor: default; opacity: 0.6; }

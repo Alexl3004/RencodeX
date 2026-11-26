@@ -3,13 +3,16 @@
   `busy` : action en cours (WinUI : anneau dans le bouton). Le libellé reste à sa place mais invisible — la largeur ne
   bouge pas et les lecteurs d'écran le lisent toujours —, l'anneau (Loader de l'app) s'affiche au centre, les clics
   sont ignorés (`aria-busy` + `aria-disabled`) sans retirer le focus, contrairement à `disabled`.
+  `variant="bare"` : bouton sans l'habillage .btn (classe .btn-bare), pour une commande que son composant dessine lui-même
+  (cellule éditable, carte ou pastille à choisir, en-tête de tri). Le composant pose son style via `:global(.btn-bare.…)`.
+  Pour une commande ordinaire, garder une vraie variante.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
   import Loader from "../Loader.svelte";
 
-  type Variant = "default" | "primary" | "secondary" | "ghost" | "danger" | "warn";
+  type Variant = "default" | "primary" | "secondary" | "ghost" | "danger" | "warn" | "bare";
   type Size = "sm" | "md" | "lg";
 
   interface Props extends Omit<HTMLButtonAttributes, "class" | "children"> {
@@ -42,6 +45,7 @@
     ghost: "btn-ghost",
     danger: "btn-danger",
     warn: "btn-warn",
+    bare: "btn-bare",
   };
   const SIZE: Record<Size, string> = { sm: "btn-sm", md: "", lg: "btn-lg" };
 
@@ -54,7 +58,7 @@
 <!-- style-allow : c'est le composant <Button> lui-même --><button
   bind:this={el}
   {type}
-  class={["btn", VARIANT[variant], SIZE[size], busy && "btn--busy", cls]}
+  class={[variant !== "bare" && "btn", VARIANT[variant], variant !== "bare" && SIZE[size], busy && "btn--busy", cls]}
   aria-busy={busy || undefined}
   aria-disabled={busy || undefined}
   {...rest}

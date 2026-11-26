@@ -552,27 +552,25 @@
       <!-- Icône (colonne « Préréglage » du tableau) -->
       <SettingRow title="Icône" description="Affichée dans la colonne « Préréglage » du tableau." stacked>
         <div class="icon-grid" role="radiogroup" aria-label="Icône du préréglage">
-          <button
-            type="button"
-            class="icon-choice"
-            class:icon-choice--on={iconInput === null}
+          <Button
+            variant="bare"
+            class="icon-choice {iconInput === null ? 'icon-choice--on' : ''}"
             role="radio"
             aria-checked={iconInput === null}
             title="Aucune icône"
             onclick={() => (iconInput = null)}
-          ><X class="ico-sm" aria-hidden="true" /></button>
+          ><X class="ico-sm" aria-hidden="true" /></Button>
           {#each PRESET_ICONS as ic (ic.key)}
             {@const Ico = ic.component}
-            <button
-              type="button"
-              class="icon-choice"
-              class:icon-choice--on={iconInput === ic.key}
+            <Button
+              variant="bare"
+              class="icon-choice {iconInput === ic.key ? 'icon-choice--on' : ''}"
               role="radio"
               aria-checked={iconInput === ic.key}
               aria-label={ic.label}
               title={ic.label}
               onclick={() => (iconInput = ic.key)}
-            ><Ico class="ico-sm" aria-hidden="true" /></button>
+            ><Ico class="ico-sm" aria-hidden="true" /></Button>
           {/each}
         </div>
       </SettingRow>
@@ -865,13 +863,14 @@
 <style>
   /* ── Éditeur ────────────────────────────────────────────────────────────── */
   .icon-grid { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .icon-choice {
+  /* Pastilles rendues par <Button variant="bare"> : ciblées en :global sous .icon-grid. */
+  .icon-grid :global(.btn-bare.icon-choice) {
     display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-md); height: var(--ctl-h-md);
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
     color: var(--color-subtext);
   }
-  .icon-choice:hover { color: var(--color-text); border-color: var(--color-subtext2); }
-  .icon-choice--on { color: var(--color-text); border-color: var(--color-accent); background: var(--color-muted); }
+  .icon-grid :global(.btn-bare.icon-choice:hover) { color: var(--color-text); border-color: var(--color-subtext2); }
+  .icon-grid :global(.btn-bare.icon-choice--on) { color: var(--color-text); border-color: var(--color-accent); background: var(--color-muted); }
 
   .slider-row { display: flex; align-items: center; gap: var(--sp-5); width: 280px; max-width: 100%; }
   .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }

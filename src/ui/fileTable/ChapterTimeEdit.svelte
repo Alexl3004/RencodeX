@@ -3,6 +3,7 @@
   // Entrée / perte de focus = valider, Échap = annuler. `onsave` reçoit le timecode saisi en secondes
   // (la validation métier — voisins, durée du fichier — reste côté appelant).
   import { tick } from "svelte";
+  import { Button } from "#components/base";
   import { formatTimecode, formatTimecodeMs, parseTimecode } from "#lib/stores/encoding/chapterEdits";
 
   type Props = {
@@ -59,19 +60,19 @@
     }}
   />
 {:else}
-  <button
-    type="button"
-    class="cti-text"
-    class:cti-text--editable={editable}
+  <Button
+    variant="bare"
+    class="cti-text {editable ? 'cti-text--editable' : ''}"
     disabled={!editable}
     title={editable ? `${formatTimecodeMs(secs)} — double-clic pour décaler le début` : formatTimecodeMs(secs)}
     ondblclick={(e) => { e.stopPropagation(); start(); }}
     onkeydown={(e) => { if (editable && (e.key === "F2" || e.key === "Enter")) { e.preventDefault(); e.stopPropagation(); start(); } }}
-  >{formatTimecode(secs)}</button>
+  >{formatTimecode(secs)}</Button>
 {/if}
 
 <style>
-  .cti-text,
+  /* Le texte cliquable est rendu par <Button variant="bare"> : ses classes se ciblent en :global, préfixées .btn-bare. */
+  :global(.btn-bare.cti-text),
   .cti-input {
     flex: none;
     box-sizing: border-box;
@@ -84,16 +85,16 @@
     border-radius: var(--radius-xs);
     border: 1px solid transparent;
   }
-  .cti-text {
+  :global(.btn-bare.cti-text) {
     color: var(--color-accent);
     background: transparent;
     text-align: left;
     user-select: none;
   }
-  .cti-text:disabled { cursor: default; opacity: 1; }
-  .cti-text--editable { cursor: text; }
-  .cti-text--editable:hover,
-  .cti-text--editable:focus-visible {
+  :global(.btn-bare.cti-text:disabled) { cursor: default; opacity: 1; }
+  :global(.btn-bare.cti-text--editable) { cursor: text; }
+  :global(.btn-bare.cti-text--editable:hover),
+  :global(.btn-bare.cti-text--editable:focus-visible) {
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
     border-color: color-mix(in srgb, var(--color-accent) 25%, transparent);
   }

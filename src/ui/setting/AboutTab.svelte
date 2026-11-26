@@ -171,9 +171,8 @@
     {/if}
 
     <div class="actions">
-      <button
-        type="button"
-        class="btn btn-secondary"
+      <Button
+        variant="secondary"
         onclick={() => about.checkNow()}
         disabled={working}
       >
@@ -182,18 +181,17 @@
           aria-hidden="true"
         />
         Vérifier les mises à jour
-      </button>
+      </Button>
 
       {#if about.status === "available"}
-        <button
-          type="button"
-          class="btn btn-primary"
+        <Button
+          variant="primary"
           onclick={() => about.install()}
           disabled={installBlocked}
         >
           <Download class="ico-sm" aria-hidden="true" />
           Installer v{about.latestVersion} et redémarrer
-        </button>
+        </Button>
       {/if}
     </div>
   </div>

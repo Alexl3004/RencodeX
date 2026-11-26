@@ -144,6 +144,13 @@
     void tick().then(() => listEl?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }));
   }
 
+  // Clic sur une ligne, délégué au panneau qui porte aussi le clavier (flèches + Entrée depuis le champ, via aria-activedescendant).
+  function onListClick(e: MouseEvent) {
+    const row = (e.target as Element).closest<HTMLElement>("li[data-i]");
+    const it = row ? results[Number(row.dataset.i)] : undefined;
+    if (it) run(it);
+  }
+
   function onKey(e: KeyboardEvent) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onclose(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(active + 1, results.length - 1); scrollActive(); }
@@ -180,19 +187,22 @@
   };
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="backdrop" class:backdrop--anchored={!!anchor} data-surface="modal-backdrop" role="dialog" aria-modal="true" aria-label="Palette de commandes" tabindex="-1" onclick={onclose}>
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<!-- Fond : un clic sur le vide (pas dans le panneau) ferme. Décoratif pour les lecteurs d'écran : le dialogue est le panneau. -->
+<div class="backdrop" class:backdrop--anchored={!!anchor} data-surface="modal-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onclose(); }}>
   <div
     class="panel"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Palette de commandes"
+    tabindex="-1"
     class:panel--anchored={!!anchor}
     data-surface="palette"
     style:top={anchor ? `${anchor.top}px` : undefined}
     style:left={anchor ? `${anchor.left}px` : undefined}
     style:width={anchor ? `${anchor.width}px` : undefined}
     style:--anchor-h={anchor ? `${anchor.height}px` : undefined}
-    onclick={(e) => e.stopPropagation()}
     onkeydown={onKey}
+    onclick={onListClick}
   >
     <div class="search">
       <Search size={15} aria-hidden="true" />
@@ -216,7 +226,6 @@
         {#if i === 0 || groupOf(results[i - 1]) !== groupOf(it)}
           <li class="head" role="presentation">{groupOf(it)}</li>
         {/if}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           id={rowId(it, i)}
           role="option"
@@ -226,8 +235,8 @@
           class:row--off={whyOff(it) !== null}
           class:row--nav={it.kind !== "action"}
           class:row--on={i === active}
+          data-i={i}
           onmousemove={() => (active = i)}
-          onclick={() => run(it)}
         >
           {#if it.kind === "action"}
             <span class="lbl">{it.action.label}</span>

@@ -6,6 +6,7 @@
   import { retryCounts, retryNoun } from "#lib/encoding/retryLabel";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { listAnimate } from "#lib/actions/listAnimate";
+  import { dropTarget } from "#lib/actions/dropTarget";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { saveTablePrefs } from "#lib/fileTable/tablePrefs";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -1323,32 +1324,21 @@
     </div>
 {/snippet}
 
-<!--
-  Zone de dépôt : le conteneur porte les handlers drag & drop souris.
-  `role="region"` est un rôle non-interactif → Svelte avertit sur les listeners
-  souris et sur un éventuel tabindex. Or la zone de drop est par nature
-  souris-only (le drag & drop clavier passe par le ShortcutManager global),
-  donc on silence explicitement le warning sans ajouter un rôle interactif
-  inapproprié (role="application" changerait le comportement lecteur d'écran).
--->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- Zone de dépôt : survol souris via l'action dropTarget (voir lib/actions/dropTarget.ts) ; le dépôt lui-même passe par Tauri. -->
 <div
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
   data-tour="queue"
   class="flex flex-col h-full overflow-hidden relative {isDragOver ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
-  ondragenter={(e) => {
-    e.preventDefault();
-    dragEnterCount++;
-    if (!encoder.encoding) { isDragOver = true; }
-  }}
-  ondragover={(e) => { e.preventDefault(); }}
-  ondragleave={() => {
-    dragEnterCount = Math.max(0, dragEnterCount - 1);
-    if (dragEnterCount === 0) { isDragOver = false; }
-  }}
-  ondrop={(e) => {
-    e.preventDefault();
+  use:dropTarget={{
+    onenter: () => {
+      dragEnterCount++;
+      if (!encoder.encoding) { isDragOver = true; }
+    },
+    onleave: () => {
+      dragEnterCount = Math.max(0, dragEnterCount - 1);
+      if (dragEnterCount === 0) { isDragOver = false; }
+    },
   }}
 >
   <!-- Overlay drop ─────────────────────────────────────────── -->
@@ -1655,9 +1645,9 @@
 
   <!-- Liste -->
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div bind:this={scrollEl} data-file-scroll class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
+  <!-- Conteneur de défilement sans sémantique propre (role="presentation") : le clic sur le vide, qui retire le détail,
+       est un simple raccourci souris. -->
+  <div bind:this={scrollEl} data-file-scroll role="presentation" class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
       if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
       inspector.setFocusedPath(null);

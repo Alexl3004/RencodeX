@@ -394,6 +394,9 @@ a[href] { cursor: pointer; }
 /* Désactivé : la couleur sémantique quitte aussi le texte (un bouton inactif n'alerte pas). */
 .btn-danger:disabled, .btn-warn:disabled { color: var(--color-text-disabled); }
 .btn-ghost { background: transparent; border-color: transparent; }
+/* <Button variant="bare"> : aucun habillage (pas de .btn), le composant dessine la commande lui-même. Focus : règle globale.
+   :where = spécificité nulle, toute classe du composant (ou .badge) l'emporte. */
+:where(.btn-bare) { margin: 0; padding: 0; font: inherit; color: inherit; text-align: inherit; background: none; border: 0; }
 /* Suppression : même geste partout, discrète au repos, rouge au survol. `btn-chip-x` = petit × dans une puce. */
 .btn.btn-del:hover:not(:disabled) { color: var(--color-danger); }
 .btn.btn-chip-x { min-height: 0; width: 18px; height: 18px; padding: 0; color: var(--color-subtext); }
