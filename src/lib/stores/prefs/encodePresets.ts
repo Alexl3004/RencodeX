@@ -449,7 +449,6 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
       s.autoTracksEnabled = t.enabled;
       s.autoTrackRules    = t.rules;
     }
-    if (p.useTemplate       !== undefined) s.useTemplate       = p.useTemplate;
     if (p.namingTemplates   !== undefined) s.namingTemplates   = { ...p.namingTemplates };
 
     s.activePresetId = id;

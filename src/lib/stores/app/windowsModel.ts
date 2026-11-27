@@ -184,9 +184,9 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
   "encoding-verify":      { title: "Encodage › Vérification des encodages",    ...TOOL },
   "encoding-batch":       { title: "Encodage › Déroulement du lot",        ...TOOL },
-  "renaming-template":    { title: "Nommage › Structure du nom",           ...TOOL },
+  "renaming-template":    { title: "Nommage › Nom de sortie",              ...TOOL },
   "renaming-langtags":    { title: "Nommage › Langues",       ...TOOL },
-  "renaming-format-team": { title: "Nommage › Mise en forme", ...TOOL },
+  "renaming-format-team": { title: "Nommage › Nom de sortie", ...TOOL },  // alias : ouvre « renaming-template »
   "renaming-exclusions":  { title: "Nommage › Mots exclus",       ...TOOL },
   "renaming-preview":     { title: "Nommage › Banc d'essai",           ...TOOL },
   "stats-encoding":       { title: "Statistiques › Encodage",    ...TOOL },
@@ -220,7 +220,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
  */
 export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow" | "EncodingBatchWindow"
-  | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingFormatTeamWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
+  | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
@@ -231,7 +231,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "encoding-presets": "EncodingPresetsWindow", "encoding-preset-editor": "EncodingPresetEditorWindow", "encoding-auto-assign": "EncodingAutoAssignWindow",
   "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow", "encoding-batch": "EncodingBatchWindow",
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
-  "renaming-format-team": "RenamingFormatTeamWindow", "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
+  "renaming-format-team": "RenamingTemplateWindow", /* alias, jamais monté (WINDOW_ALIASES) */ "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
@@ -249,7 +249,14 @@ export const isOverlayWindow = (id: WindowId): boolean => WINDOWS_CONTENT[id] ==
  * espace (spacesModel.ts). « Créer / modifier un preset » vit désormais dans la fiche de la Bibliothèque des presets :
  * l'entrée reste (menus, palette, recherche) mais ouvre la bibliothèque, l'éditeur en création ou en modification.
  */
-export const WINDOW_ALIASES: Partial<Record<WindowId, WindowId>> = { "encoding-preset-editor": "encoding-presets" };
+/**
+ * Fenêtres-alias : l'id reste valide (raccourcis, mémoire des espaces, anciennes ancres) mais ouvre sa cible.
+ * « Mise en forme » a fusionné dans « Nom de sortie » (`renaming-template`).
+ */
+export const WINDOW_ALIASES: Partial<Record<WindowId, WindowId>> = {
+  "encoding-preset-editor": "encoding-presets",
+  "renaming-format-team": "renaming-template",
+};
 
 /** Ancre appliquée quand la demande n'en porte pas. Le Journal est désormais sa propre fenêtre : l'ancre ne fait plus que surligner son titre. */
 export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> = {
@@ -297,7 +304,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   discord: "Bot Discord",
   detection: "Détection",
   opensubtitles: "OpenSubtitles",
-  "naming-template": "Structure du nom",
+  "naming-template": "Nom de sortie",
   "naming-format": "Mise en forme",
   "naming-team": "Team",
   "naming-preview": "Banc d'essai",
@@ -357,10 +364,11 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
-      item("Structure du nom", "renaming-template", "naming-template"),
-      item("Mise en forme", "renaming-format-team", "naming-format"),
-      // Même fenêtre que « Mise en forme » : « Team » y ouvre la section Assemblage (ancre « Nom de la team »).
-      item("Team", "renaming-format-team", "naming-team"),
+      // Une seule page « Nom de sortie » : structure du nom et mise en forme (ex-« Mise en forme ») ; les sous-menus
+      // rapides « Mise en forme ▸ » et « Team ▸ » de la barre de menus ouvrent la même page.
+      item("Nom de sortie", "renaming-template", "naming-template"),
+      item("Mise en forme", "renaming-template", "naming-format"),
+      item("Team", "renaming-template", "naming-team"),
       item("Langues", "renaming-langtags", "naming-langtags"),
       item("Mots exclus", "renaming-exclusions"),
       item("Banc d'essai", "renaming-preview", "naming-preview"),

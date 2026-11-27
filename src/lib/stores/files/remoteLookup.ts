@@ -192,6 +192,16 @@ export function applyKindLookup(
   if (lookup.state === "unreachable") return { files: stored, changes: [], stored: touched.size };
 
   const re = reapplyAuto(stored, deps.autoPresetFor, { nameFor: deps.nameFor, only: touched });
+  // Le verdict entre dans le nom (année TMDB d'une fiche exacte / proche, titre TMDB selon le réglage) : le nom est
+  // recalculé même si le préréglage automatique n'a pas changé. Un nom édité à la main n'est jamais touché.
+  if (deps.nameFor) {
+    const nameFor = deps.nameFor;
+    re.files = re.files.map((f) => {
+      if (!touched.has(f.path) || !f.cleaned || f.output_name_edited === true) return f;
+      const name = nameFor(f);
+      return name === f.output_name ? f : { ...f, output_name: name };
+    });
+  }
   const presetChanged = new Set(re.changedPaths);
   const changes: DetectionChange[] = [];
   for (const f of re.files) {

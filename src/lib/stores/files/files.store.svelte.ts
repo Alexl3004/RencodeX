@@ -28,7 +28,7 @@ export interface SimilarOptions {
 }
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOrigin, type TrackRuleSelection } from "../encoding/autoTracks";
-import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
+import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
 import { applyTrackInclusion, computeFileOutputName, isNameLocked } from "./outputName";
@@ -183,6 +183,9 @@ function createFilesStore() {
       remote:          f.remote_kind ?? null,
       remoteState:     f.remote_state ?? null,
       externalSubLangs: (f.external_subs ?? []).map((e) => e.language),
+      // Le type (correction manuelle, sinon détection) choisit le gabarit du nom.
+      kind:            f.content_kind_override ?? detectMediaKind(f.cleaned, isAnimeFile(f)),
+      outputExt:       f.output_ext,
     };
   }
 
@@ -586,6 +589,13 @@ function createFilesStore() {
       audioOverrides:  audioOverrides[path],
       subOverrides:    subOverrides[path],
       regionOverrides: regionOverrides[path],
+      kind:            detectMediaKind(cleanedWithHdr, isAnimeFile({
+        audio_langs:   analysis.audio_langs,
+        filename:      analysis.filename,
+        duration_secs: analysis.duration_secs,
+        cleaned:       cleanedWithHdr,
+      })),
+      outputExt:       ".mkv",
     });
 
     return {

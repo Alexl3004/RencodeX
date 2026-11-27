@@ -5,34 +5,38 @@
 // rafraîchissement global et le re-nettoyage.
 
 import type { AppFile, CleanedName, LangEntry, LookupState, RemoteKindResult, StreamInfo, TitleSource } from "../types";
-import { tmdbNamingOf } from "../tmdbNaming";
+import { tmdbNamingOf, withTmdbYear } from "../tmdbNaming";
 import type { EncodeSettings } from "../encoding/filePreset";
 import {
   computeTag,
   computeAudioTag,
   computeVideoCodecTag,
-  buildOutputName,
+  buildOutputNameFromTemplate,
+  detectMediaKind,
+  templateExtrasOf,
   sortedLangs,
+  withDetectedResolution,
 } from "../naming";
+import type { MediaKind, NamingTemplate } from "../types";
 import { collapseByLang } from "./langTags";
 import { includedIndexes } from "../encoding/trackEdits";
 import type { FileTrackEdits } from "../types";
 
-type BuildArgs = Parameters<typeof buildOutputName>;
+type BuildArgs = Parameters<typeof buildOutputNameFromTemplate>;
 type NamingOptions = NonNullable<BuildArgs[6]>;
 
 /** Réglages de nommage lus par le calcul (sous-ensemble de `prefs`). */
 export interface NamingPrefs {
-  tagOrder: NonNullable<BuildArgs[4]>;
-  seasonEpisodeFormat: NonNullable<BuildArgs[2]>;
+  /** Gabarit du nom par type de contenu (film, série, anime). */
+  namingTemplates: NamingTemplate;
+  seasonEpisodeFormat: NonNullable<BuildArgs[3]>;
   team: string;
   langOrder: Parameters<typeof sortedLangs>[1];
   langTagMapping: Parameters<typeof computeTag>[4];
-  disabledTags: NamingOptions["disabledTags"];
   resolutionCase: NamingOptions["resolutionCase"];
   titleCase: NamingOptions["titleCase"];
   titleSource: TitleSource;
-  tmdbIdInName: boolean;
+  tmdbYearFallback: boolean;
   codecFormat: NonNullable<NamingOptions["codecFormat"]>;
   sourceCase: NamingOptions["sourceCase"];
   yearFormat: NamingOptions["yearFormat"];
@@ -51,10 +55,9 @@ export interface NamingPrefs {
 /** Options de nommage issues des réglages globaux. */
 export function buildNamingOptions(p: NamingPrefs): NamingOptions {
   return {
-    disabledTags:    p.disabledTags,
     resolutionCase:  p.resolutionCase,
     titleCase:       p.titleCase,
-    tmdbIdInName:    p.tmdbIdInName,
+    tmdbYearFallback: p.tmdbYearFallback,
     codecFormat:     p.codecFormat,
     sourceCase:      p.sourceCase,
     yearFormat:      p.yearFormat,
@@ -138,7 +141,7 @@ export interface FileNameInput {
   cleaned: CleanedName;
   streams: StreamInfo[];
   presetId?: string | null;
-  /** Format HDR transmis à `buildOutputName` (absent = celui de `cleaned`). */
+  /** Format HDR transmis au gabarit (absent = celui de `cleaned`). */
   hdrFormat?: string;
   /** Langues audio / sous-titres cochées (par fichier, sinon globales). */
   selAudio: Set<string>;
@@ -151,6 +154,10 @@ export interface FileNameInput {
   remoteState?: LookupState | null;
   /** Langues des sous-titres externes ajoutés (toujours inclus dans la sortie). */
   externalSubLangs?: string[];
+  /** Type de contenu, qui choisit le gabarit (absent = déduit du S/E : film sans, série avec). */
+  kind?: MediaKind;
+  /** Extension de sortie (variable `{container}`). */
+  outputExt?: string;
 }
 
 /** Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre. */
@@ -171,12 +178,15 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
   const tag      = computeTag(effAudioLangs, effSubLangs, f.selAudio, selSubs, p.langTagMapping);
   const audioTag = computeAudioTag(f.streams, f.selAudio, own.audioCodecRules);
   const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat, own.videoCodec);
-  return buildOutputName(
-    f.cleaned,
+  const kind     = f.kind ?? detectMediaKind(f.cleaned, false);
+  return buildOutputNameFromTemplate(
+    p.namingTemplates[kind],
+    // Nom source sans qualité : `{resolution}` prend la définition détectée de la vidéo ;
+    // sans année : celle de la fiche TMDB (exacte ou proche).
+    withDetectedResolution(p.tmdbYearFallback ? withTmdbYear(f.cleaned, f.remote, f.remoteState) : f.cleaned, f.streams),
     tag,
     p.seasonEpisodeFormat,
     audioTag,
-    p.tagOrder,
     p.team,
     {
       ...buildNamingOptions(p),
@@ -186,6 +196,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
       tmdb:        tmdbNamingOf(f.remote, f.remoteState, p.titleSource),
     },
     f.hdrFormat,
+    templateExtrasOf({ streams: f.streams, output_ext: f.outputExt ?? ".mkv" }, kind),
   );
 }
 

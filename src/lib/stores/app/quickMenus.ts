@@ -5,7 +5,7 @@
 //   Fichier    : Ouvrir des fichiers…, Ouvrir un dossier…, Dossiers récents ▸ (actions rendues par MenuBar).
 //   Encodage   : Presets ▸ et Attribution automatique ▸ (rendus par MenuBar), Règles audio ▸, Vérification ▸,
 //                Dossier de sortie ▸, Rangement ▸.
-//   Nommage    : Structure du nom ▸, Mise en forme ▸, Team ▸, Langues ▸, Banc d'essai ▸.
+//   Nommage    : Nom de sortie ▸, Mise en forme ▸, Team ▸, Langues ▸, Banc d'essai ▸.
 //   Paramètres : Apparence ▸, Notifications ▸, Détection ▸, OpenSubtitles ▸, FFmpeg ▸, Bot Discord ▸,
 //                Sauvegardes ▸.
 //   Aide       : À propos ▸ (recherche de mise à jour), puis Visite guidée, Raccourcis clavier, Journal des modifications.

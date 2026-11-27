@@ -271,6 +271,7 @@ export function createSetters(
   function setTitleCase(v: TitleCaseMode)          { s.titleCase = v;        namingChanged(); }
   function setTitleSource(v: TitleSource)          { s.titleSource = v;      namingChanged(); }
   function setTmdbIdInName(v: boolean)             { s.tmdbIdInName = v;     namingChanged(); }
+  function setTmdbYearFallback(v: boolean)         { s.tmdbYearFallback = v; namingChanged(); }
   function setCodecFormat(v: CodecFormat)          { s.codecFormat = v;      namingChanged(); }
   function setSourceCase(v: SourceCase)            { s.sourceCase = v;       namingChanged(); }
   function setYearFormat(v: YearFormat)            { s.yearFormat = v;       namingChanged(); }
@@ -333,7 +334,7 @@ export function createSetters(
     setAutoPresetEnabled, setAutoPresetRules, setAutoFallbackPreset, resetAutoPresetRules,
     setAutoTracksEnabled, setAutoTrackRules, resetAutoTrackRules, setDefaultSubRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
-    setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
+    setTitleCase, setTitleSource, setTmdbIdInName, setTmdbYearFallback, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,
     setNamingTemplate, resetNamingTemplate, setUseTemplate,
     setDefaultAudioLangs, setDefaultSubLangs, setDefaultSubLang, setDefaultAudioRules,

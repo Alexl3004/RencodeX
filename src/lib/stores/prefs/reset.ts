@@ -38,6 +38,7 @@ export function createResetMethods(
     s.titleCase           = "original";
     s.titleSource         = "file";
     s.tmdbIdInName        = false;
+    s.tmdbYearFallback    = true;
     s.codecFormat         = "H265";
     s.sourceCase          = "original";
     s.yearFormat          = "parentheses";
@@ -127,6 +128,7 @@ export function createResetMethods(
     s.titleCase            = "original";
     s.titleSource          = "file";
     s.tmdbIdInName         = false;
+    s.tmdbYearFallback     = true;
     s.codecFormat          = "H265";
     s.sourceCase           = "original";
     s.yearFormat           = "parentheses";
@@ -142,7 +144,7 @@ export function createResetMethods(
     s.langTagMapping       = defaultLangTagMapping();
     pushLangTagMapping(s.langTagMapping);
     s.namingTemplates      = base.namingTemplates ? { ...base.namingTemplates } : { ...DEFAULT_TEMPLATES };
-    s.useTemplate          = base.useTemplate ?? false;
+    s.useTemplate          = true;   // plus d'« Ordre des tags » : le nom vient toujours des gabarits
     persistActivePresetId(base.id);
     io.flush();
   }

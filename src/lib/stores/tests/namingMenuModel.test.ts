@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
-  CUSTOM_TEMPLATE_ID, MAX_RECENT_TEAMS, NO_TEAM_LABEL, TEMPLATE_PRESETS, TEMPLATE_TOGGLE_LABEL, buildFormatMenu, buildLangTagsMenu,
-  buildTagsMenu, describeLangTagWhen, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, ellipsize, matchTemplatePreset,
+  CUSTOM_TEMPLATE_ID, MAX_RECENT_TEAMS, NO_TEAM_LABEL, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu,
+  describeLangTagWhen, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, ellipsize, matchTemplatePreset,
   namesToClipboard, pushRecentTeam, sanitizeRecentTeams, templatesToClipboard,
 } from "../app/namingMenuModel";
-import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES } from "../naming";
+import { DEFAULT_TEMPLATES } from "../naming";
 
 const TPL = { movie: "{title} {year} {team}", series: "{title} {se} {audio}", anime: "{title} {se}" };
 
@@ -21,39 +21,21 @@ describe("buildFormatMenu", () => {
   });
 });
 
-describe("buildTagsMenu", () => {
-  it("buildTagsMenu", () => {
-    // une case par tag dans l'ordre du nom, sans l'ID TMDB ; décochée si le tag est masqué
-    {
-      const m = buildTagsMenu(DEFAULT_TAG_ORDER, new Set(["hdr"]), false);
-      expect(m.toggles.some((t) => t.id === "tmdbid")).toBe(false);
-      expect(m.toggles.length).toBe(DEFAULT_TAG_ORDER.length - 1);
-      expect(m.toggles.find((t) => t.id === "hdr")?.checked).toBe(false);
-      expect(m.toggles.find((t) => t.id === "codec")?.checked).toBe(true);
-      expect(m.inactiveNote).toBeNull();
-    }
-    // mode gabarit : les cases sont signalées sans effet
-    {
-      expect(buildTagsMenu(DEFAULT_TAG_ORDER, new Set(), true).inactiveNote).not.toBeNull();
-    }
-  });
-});
-
 describe("modèles prêts à l'emploi", () => {
   it("modèles prêts à l'emploi", () => {
     // reconnaît le modèle correspondant aux gabarits, sinon « Personnalisé » coché
     {
       expect(matchTemplatePreset(DEFAULT_TEMPLATES)?.id).toBe("full");
-      const def = buildTemplateMenu({ useTemplate: true, templates: DEFAULT_TEMPLATES, activeKind: null });
+      const def = buildTemplateMenu({ templates: DEFAULT_TEMPLATES, activeKind: null });
       expect(def.presets.filter((r) => r.checked).map((r) => r.id)).toEqual(["full"]);
       expect(def.presets.some((r) => r.id === CUSTOM_TEMPLATE_ID)).toBe(false);
-      const custom = buildTemplateMenu({ useTemplate: true, templates: TPL, activeKind: null });
+      const custom = buildTemplateMenu({ templates: TPL, activeKind: null });
       expect(custom.presets.filter((r) => r.checked).map((r) => r.id)).toEqual([CUSTOM_TEMPLATE_ID]);
     }
     // gabarit personnalisé mis de côté : « Personnalisé » reste proposé pour y revenir
     {
       const plex = TEMPLATE_PRESETS.find((p) => p.id === "plex")!.templates;
-      const m = buildTemplateMenu({ useTemplate: true, templates: plex, activeKind: null, savedCustom: TPL });
+      const m = buildTemplateMenu({ templates: plex, activeKind: null, savedCustom: TPL });
       expect(m.presets.find((r) => r.id === CUSTOM_TEMPLATE_ID)).toEqual({ id: CUSTOM_TEMPLATE_ID, label: "Personnalisé", checked: false });
       expect(m.presets.find((r) => r.id === "plex")?.checked).toBe(true);
     }
@@ -69,22 +51,24 @@ describe("modèles prêts à l'emploi", () => {
 
 describe("buildTemplateMenu", () => {
   it("buildTemplateMenu", () => {
-    // modèle personnalisé inactif : tags, gabarits marqués inactifs
+    // gabarits personnalisés : les trois listés, valeur « Personnalisé »
     {
-      const m = buildTemplateMenu({ useTemplate: false, templates: TPL, activeKind: null });
-      expect(m.toggle).toEqual({ label: TEMPLATE_TOGGLE_LABEL, checked: false });
-      expect(m.value).toBe("Tags");
-      expect(m.heading).toBe("Gabarits (inactif)");
+      const m = buildTemplateMenu({ templates: TPL, activeKind: null });
+      expect(m.value).toBe("Personnalisé");
+      expect(m.heading).toBe("Gabarits");
       expect(m.lines.map((l) => l.kind)).toEqual(["movie", "series", "anime"]);
       expect(m.lines[0].label).toBe("Film : {title} {year} {team}");
     }
     // un fichier ciblé : seul son gabarit est affiché
     {
-      const m = buildTemplateMenu({ useTemplate: true, templates: TPL, activeKind: "anime" });
-      expect(m.toggle.checked).toBe(true);
-      expect(m.value).toBe("Gabarit");
+      const m = buildTemplateMenu({ templates: TPL, activeKind: "anime" });
+      expect(m.value).toBe("Personnalisé");
       expect(m.heading).toBe("Gabarit anime");
       expect(m.lines).toEqual([{ kind: "anime", label: "{title} {se}" }]);
+    }
+    // modèle prêt reconnu : son nom court en valeur
+    {
+      expect(buildTemplateMenu({ templates: DEFAULT_TEMPLATES, activeKind: null }).value).toBe("Complet");
     }
   });
 });

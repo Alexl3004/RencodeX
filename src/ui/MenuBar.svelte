@@ -71,7 +71,7 @@
   import { activeLibraryProfile } from "#lib/stores/encoding/libraryProfiles";
   import { profileSwitchBlocked, switchToLibraryProfile } from "#lib/actions/libraryProfiles.svelte";
   import {
-    CUSTOM_TEMPLATE_ID, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTagsMenu, buildTeamMenu,
+    CUSTOM_TEMPLATE_ID, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTeamMenu,
     buildTemplateMenu, matchTemplatePreset, namesToClipboard, templatesToClipboard, type FormatGroupId,
   } from "#lib/stores/app/namingMenuModel";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
@@ -454,7 +454,7 @@
   /** Gabarits personnalisés mis de côté quand on choisit un modèle prêt (session) : « Personnalisé » les rétablit. */
   let savedCustomTemplates = $state<Record<MediaKind, string> | null>(null);
   const templateMenu = $derived(
-    buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind, savedCustom: savedCustomTemplates }),
+    buildTemplateMenu({ templates: encoder.namingTemplates, activeKind, savedCustom: savedCustomTemplates }),
   );
   const formatMenu = $derived(
     buildFormatMenu({
@@ -462,9 +462,8 @@
       codecFormat: encoder.codecFormat, providerCase: encoder.providerCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat,
     }),
   );
-  const tagsMenu = $derived(buildTagsMenu(encoder.tagOrder, encoder.disabledTags, encoder.useTemplate));
 
-  /** « Modèle › Modèles prêts » : applique les trois gabarits et active le mode gabarit (le menu reste ouvert). */
+  /** « Modèle › Modèles prêts » : applique les trois gabarits (le menu reste ouvert). */
   function pickTemplatePreset(id: string) {
     const current = { ...encoder.namingTemplates };
     const target = id === CUSTOM_TEMPLATE_ID ? savedCustomTemplates : TEMPLATE_PRESETS.find((p) => p.id === id)?.templates;
@@ -474,7 +473,6 @@
     for (const kind of ["movie", "series", "anime"] as const) {
       if (current[kind] !== target[kind]) encoder.setNamingTemplate(kind, target[kind]);
     }
-    if (!encoder.useTemplate) encoder.setUseTemplate(true);
   }
 
   /** « Copier le gabarit » : celui du type du fichier sélectionné, sinon les trois. Ferme le menu. */
@@ -595,7 +593,6 @@
       "discord-notif": discordMenu.notifHeading,
       ...Object.fromEntries(notificationsMenu.groups.map((g) => [g.id, g.label])),
       ...Object.fromEntries(formatMenu.groups.map((g) => [`format-${g.id}`, g.heading])),
-      "format-tags": tagsMenu.heading,
     };
     return labels[name];
   };
@@ -1050,10 +1047,6 @@
             <span class="preset-label">{ffmpegMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-template"}
-          <MenuItem checked={templateMenu.toggle.checked} checkbox onclick={() => encoder.setUseTemplate(!templateMenu.toggle.checked)}>
-            <span class="preset-label">{templateMenu.toggle.label}</span>
-          </MenuItem>
-          <MenuSeparator />
           <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.presetsHeading}</span></MenuItem>
           {#each templateMenu.presets as r (r.id)}
             <MenuItem checked={r.checked} onclick={() => { if (!r.checked) pickTemplatePreset(r.id); }}><span class="preset-label">{r.label}</span></MenuItem>
@@ -1072,9 +1065,8 @@
           {#each formatMenu.groups as g (g.id)}
             {@render subEntry(`format-${g.id}`, g.heading, checkedLabel(g.radios))}
           {/each}
-          {@render subEntry("format-tags", tagsMenu.heading)}
           <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("renaming-format-team")} onclick={() => pick("renaming-format-team")}>
+          <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
             <span class="preset-label">{formatMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-team"}
@@ -1088,7 +1080,7 @@
             {/each}
           {/if}
           <MenuSeparator />
-          <MenuItem reserve="check" onclick={() => pick("renaming-format-team", "Nom de la team")}>
+          <MenuItem reserve="check" onclick={() => pick("renaming-template", "Team")}>
             <span class="preset-label">{teamMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-preview"}
@@ -1289,12 +1281,6 @@
               {/each}
             {/if}
           {/each}
-          {#if sub2 === "format-tags"}
-            {#if tagsMenu.inactiveNote}<MenuItem readonly reserve="check"><span class="preset-label">{tagsMenu.inactiveNote}</span></MenuItem>{/if}
-            {#each tagsMenu.toggles as t (t.id)}
-              <MenuItem checked={t.checked} checkbox onclick={() => encoder.toggleTag(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
-            {/each}
-          {/if}
         {:else if sub === "encoding-audio"}
           {#if sub2 === "audio-preset"}
             {#each audioMenu.presets as r (r.id)}

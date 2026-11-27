@@ -4,7 +4,7 @@ import { prefs } from "./prefs/prefs.store.svelte";
 import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
-import { applySeFormat, DEFAULT_TAG_ORDER, computeVideoCodecTag } from "./naming";
+import { applySeFormat, computeVideoCodecTag, templateHasVar, withTmdbIdVar } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
 import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, LibraryCustomTypeId, RemoteMediaType } from "./types";
 import type { TmdbPreview } from "./files/remoteKind";
@@ -182,14 +182,13 @@ function createEncoder() {
 
   /**
    * Nom affiché d'un fichier. `templateOverride` : modèle libre à essayer à la place de celui enregistré (aperçu de
-   * l'éditeur « Structure du nom ») ; il force le mode modèle, quel que soit le type de média détecté.
+   * l'éditeur « Nom de sortie ») ; il remplace le gabarit, quel que soit le type de média détecté.
    */
   function getDisplayName(file: AppFile, templateOverride?: string): string {
     const fileSettings  = prefs.settingsFor(file.preset_id);   // préréglage propre au fichier, sinon global
     const fileVideoMode = fileSettings.videoMode;
     const codecTag = computeVideoCodecTag(file.streams, fileVideoMode, prefs.codecFormat, fileSettings.videoCodec);
-    return applySeFormat(file, prefs.seasonEpisodeFormat, prefs.tagOrder, prefs.team, {
-      disabledTags:    prefs.disabledTags,
+    return applySeFormat(file, prefs.seasonEpisodeFormat, prefs.team, {
       resolutionCase:  prefs.resolutionCase,
       titleCase:       prefs.titleCase,
       codecFormat:     codecTag as import("./types").CodecFormat,
@@ -206,41 +205,10 @@ function createEncoder() {
       videoCodec:      fileSettings.videoCodec,
       episodeFormat:   prefs.episodeFormat,
       tmdb:            tmdbNamingOf(file.remote_kind, file.remote_state, prefs.titleSource),
-      tmdbIdInName:    prefs.tmdbIdInName,
-    } satisfies NamingOptions, templateOverride === undefined ? {
-      enabled:   prefs.useTemplate,
-      templates: prefs.namingTemplates,
-    } : {
-      enabled:   true,
-      templates: { movie: templateOverride, series: templateOverride, anime: templateOverride },
-    });
-  }
-
-  // ─── Tag order helpers ────────────────────────────────────────────────────
-
-  function moveTag(id: import("./types").TagId, dir: -1 | 1) {
-    const order  = prefs.tagOrder;
-    const idx    = order.indexOf(id);
-    if (idx < 0) return;
-    const newIdx = idx + dir;
-    if (newIdx < 0 || newIdx >= order.length) return;
-    const next = [...order];
-    [next[idx], next[newIdx]] = [next[newIdx], next[idx]];
-    prefs.setTagOrder(next);
-    filesStore.refreshOutputNames();
-  }
-
-  function toggleTag(id: import("./types").TagId) {
-    const next = new Set(prefs.disabledTags);
-    next.has(id) ? next.delete(id) : next.add(id);
-    prefs.setDisabledTags(next);
-    filesStore.refreshOutputNames();
-  }
-
-  function resetTagOrder() {
-    prefs.setTagOrder([...DEFAULT_TAG_ORDER]);
-    prefs.setDisabledTags(new Set());
-    filesStore.refreshOutputNames();
+      tmdbYearFallback: prefs.tmdbYearFallback,
+    } satisfies NamingOptions, templateOverride === undefined
+      ? prefs.namingTemplates
+      : { movie: templateOverride, series: templateOverride, anime: templateOverride });
   }
 
   // ─── Wrappers setters prefs ───────────────────────────────────────────────
@@ -251,10 +219,6 @@ function createEncoder() {
   }
   function setEpisodeFormat(v: import("./types").EpisodeOnlyFormat) {
     prefs.setEpisodeFormat(v);
-    filesStore.refreshOutputNames();
-  }
-  function setTagOrder(v: import("./types").TagId[]) {
-    prefs.setTagOrder(v);
     filesStore.refreshOutputNames();
   }
   function setResolutionCase(v: import("./types").ResolutionCase) {
@@ -277,8 +241,19 @@ function createEncoder() {
     prefs.setTitleSource(v);
     filesStore.refreshOutputNames();
   }
+  /** L'ID TMDB est dans le nom s'il figure dans un des gabarits ; l'interrupteur l'ajoute à tous ou le retire de tous. */
+  function tmdbIdInName(): boolean {
+    return Object.values(prefs.namingTemplates).some((t) => templateHasVar(t, "tmdbid"));
+  }
   function setTmdbIdInName(v: boolean) {
-    prefs.setTmdbIdInName(v);
+    for (const kind of ["movie", "series", "anime"] as MediaKind[]) {
+      const next = withTmdbIdVar(prefs.namingTemplates[kind], v);
+      if (next !== prefs.namingTemplates[kind]) prefs.setNamingTemplate(kind, next);
+    }
+    filesStore.refreshOutputNames();
+  }
+  function setTmdbYearFallback(v: boolean) {
+    prefs.setTmdbYearFallback(v);
     filesStore.refreshOutputNames();
   }
   function setYearFormat(v: import("./types").YearFormat) {
@@ -323,10 +298,6 @@ function createEncoder() {
   }
   function resetNamingTemplate(kind: MediaKind) {
     prefs.resetNamingTemplate(kind);
-    filesStore.refreshOutputNames();
-  }
-  function setUseTemplate(v: boolean) {
-    prefs.setUseTemplate(v);
     filesStore.refreshOutputNames();
   }
   function resetFormatOptions() {
@@ -639,12 +610,11 @@ function createEncoder() {
     get preset()               { return prefs.preset; },
     get seasonEpisodeFormat()  { return prefs.seasonEpisodeFormat; },
     get episodeFormat()        { return prefs.episodeFormat; },
-    get tagOrder()             { return prefs.tagOrder; },
-    get disabledTags()         { return prefs.disabledTags; },
     get resolutionCase()       { return prefs.resolutionCase; },
     get titleCase()            { return prefs.titleCase; },
     get titleSource()          { return prefs.titleSource; },
-    get tmdbIdInName()         { return prefs.tmdbIdInName; },
+    get tmdbIdInName()         { return tmdbIdInName(); },
+    get tmdbYearFallback()     { return prefs.tmdbYearFallback; },
     get codecFormat()          { return prefs.codecFormat; },
     get sourceCase()           { return prefs.sourceCase; },
     get yearFormat()           { return prefs.yearFormat; },
@@ -657,7 +627,6 @@ function createEncoder() {
     get bitDepthFormat()       { return prefs.bitDepthFormat; },
     get audioCodecStyle()      { return prefs.audioCodecStyle; },
     get namingTemplates()      { return prefs.namingTemplates; },
-    get useTemplate()          { return prefs.useTemplate; },
     get preserveDv()           { return prefs.preserveDv; },
     get onOutputExists()       { return prefs.onOutputExists; },
     get videoMode()            { return prefs.videoMode; },
@@ -774,14 +743,11 @@ function createEncoder() {
     setPreset:               prefs.setPreset,
     setSeasonEpisodeFormat,
     setEpisodeFormat,
-    setTagOrder,
-    moveTag,
-    toggleTag,
-    resetTagOrder,
     setResolutionCase,
     setTitleCase,
     setTitleSource,
     setTmdbIdInName,
+    setTmdbYearFallback,
     setCodecFormat,
     setSourceCase,
     setYearFormat,
@@ -795,7 +761,6 @@ function createEncoder() {
     setAudioCodecStyle,
     setNamingTemplate,
     resetNamingTemplate,
-    setUseTemplate,
     setPreserveDv:           prefs.setPreserveDv,
     setOnOutputExists:       prefs.setOnOutputExists,
     setVideoMode:            prefs.setVideoMode,

@@ -95,7 +95,8 @@ describe("applyKindLookup", () => {
     }
     // un verdict qui confirme l'heuristique est rangé mais ne génère aucune ligne de changement
     {
-      const f = file({ cleaned: { title: "Show", season_episode: "E12", year: "" } as any });
+      // nom déjà à jour (le faux calcul de nom ne dépend que du préréglage, inchangé ici)
+      const f = file({ output_name: "NOM[-]", cleaned: { title: "Show", season_episode: "E12", year: "" } as any });
       // Japonais + animation : l'heuristique disait déjà « animé »
       const r = applyKindLookup([f], paths(f.path), resolved({ original_language: "ja", origin_country: ["JP"], title: "Show" }), { ...deps, autoPresetFor: (() => null) as any });
       expect(r.files[0].remote_kind).toBeDefined();
@@ -115,8 +116,16 @@ describe("applyKindLookup", () => {
     {
       const f = file({ preset_id: "manuel" });
       const r = applyKindLookup([f], paths(f.path), resolved(), deps);
-      expect(r.files[0]).toMatchObject({ preset_id: "manuel", output_name: "Bluey calculé", remote_state: "resolved" });
+      // le nom est recalculé avec le verdict (année / titre TMDB), le préréglage manuel ne bouge pas
+      expect(r.files[0]).toMatchObject({ preset_id: "manuel", output_name: "NOM[manuel]", remote_state: "resolved" });
       expect(r.files[0].preset_auto).toBeUndefined();
+    }
+    // le verdict change le nom sans changer le préréglage (ex. année d'une fiche exacte) : nom recalculé
+    {
+      const f = file({ preset_id: "p", preset_auto: true, output_name: "Bluey S01E12" });
+      const byYear = { autoPresetFor: (() => "p") as any, nameFor: (x: AppFile) => (x.remote_kind?.year ? `Bluey (${x.remote_kind.year}) S01E12` : "Bluey S01E12") };
+      const r = applyKindLookup([f], paths(f.path), resolved(), byYear);
+      expect(r.files[0]).toMatchObject({ preset_id: "p", output_name: "Bluey (2018) S01E12" });
     }
     // renommage manuel : le nom reste, même si le préréglage automatique change
     {

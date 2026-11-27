@@ -310,7 +310,7 @@
       defaultAudioRules: includeLangs ? c.defaultAudioRules : undefined,
       trackRules: includeLangs ? { enabled: encoder.autoTracksEnabled, rules: encoder.autoTrackRules } : undefined,
       defaultSubRules: includeLangs ? c.defaultSubRules : undefined,
-      useTemplate: includeNaming ? encoder.useTemplate : undefined,
+      namingTemplates: includeNaming ? { ...encoder.namingTemplates } : undefined,
     };
   });
   let recapPreset = $derived(editorOpen ? draft : shown);
@@ -597,7 +597,7 @@
     >
       <SettingRow
         title="Renommage en masse"
-        description={encoder.useTemplate ? "Modèle de nommage libre actif." : "Tags de nommage standards."}
+        description="Gabarits du nom de sortie (film, série, anime)."
       >
         <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
       </SettingRow>

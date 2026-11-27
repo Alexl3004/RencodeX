@@ -115,6 +115,7 @@ function createPrefsStore() {
     get titleCase() { return s.titleCase; },
     get titleSource() { return s.titleSource; },
     get tmdbIdInName() { return s.tmdbIdInName; },
+    get tmdbYearFallback() { return s.tmdbYearFallback; },
     get codecFormat() { return s.codecFormat; },
     get sourceCase() { return s.sourceCase; },
     get yearFormat() { return s.yearFormat; },

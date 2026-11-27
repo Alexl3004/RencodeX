@@ -15,7 +15,7 @@
 
 import { ENCODING_INDEX, RENAMING_INDEX } from "../prefs/sectionsIndex";
 import { SETTINGS_INDEX, searchEntries, type SearchableEntry } from "../prefs/settingsIndex";
-import { MENUS, WINDOW_IDS, WINDOW_META, menuOf, type WindowId } from "./windowsModel";
+import { MENUS, WINDOW_ALIASES, WINDOW_IDS, WINDOW_META, menuOf, type WindowId } from "./windowsModel";
 import { spaceOf } from "./spacesModel";
 
 /** Où mène une destination. Compatible avec `WindowRequest` : `windows.open(target)` suffit. */
@@ -49,7 +49,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "encoding-auto-assign": "attribution automatique presets profils type de contenu règles source film série animé résolution codec",
   "encoding-audio": "audio codec aac ac3 eac3 opus débit bitrate",
   "encoding-verify": "vérification contrôle ffprobe intégrité taille source garde-fou",
-  "renaming-template": "modèle renommage renaming rename template tags ordre des tags nom libre variables noms fichiers",
+  "renaming-template": "modèle renommage renaming rename template gabarit nom de sortie tags nom libre variables noms fichiers",
   "renaming-langtags": "étiquettes tags de langue langues vf vfq vostfr multi tag produit alias",
   "renaming-format-team": "format et groupe qualité format team groupe casse séparateurs saison épisode codec provider année",
   "renaming-exclusions": "exclusions mots exclus groupes tags providers ignorer liste noire",
@@ -96,7 +96,7 @@ function sectionEntries(): NavEntry[] {
     }
   }
   for (const id of WINDOW_IDS) {
-    if (menuOf(id)) continue; // Logs : seule fenêtre sans menu
+    if (menuOf(id) || WINDOW_ALIASES[id]) continue; // Logs : seule fenêtre sans menu ; un alias ouvre sa cible, déjà listée
     out.push({
       label: WINDOW_META[id].title,
       breadcrumb: WINDOW_META[id].title,

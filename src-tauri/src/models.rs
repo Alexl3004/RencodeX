@@ -1362,6 +1362,9 @@ pub struct EncodingPrefs {
     /// Ajoute `{tmdb-ID}` au nom de sortie (mode tags) quand l'identifiant TMDB est connu.
     #[serde(default)]
     pub tmdb_id_in_name: bool,
+    /// Nom source sans année : celle de la fiche TMDB (exacte ou proche) la complète. Absent = activé.
+    #[serde(default = "default_tmdb_year_fallback")]
+    pub tmdb_year_fallback: bool,
     #[serde(default = "default_codec_format")]
     pub codec_format: String,
     #[serde(default = "default_source_case")]
@@ -1481,6 +1484,7 @@ fn default_auto_preset_enabled() -> bool { true }
 fn default_resolution_case()   -> String { "upper".to_string() }
 fn default_title_case()        -> String { "original".to_string() }
 fn default_title_source()      -> String { "file".to_string() }
+fn default_tmdb_year_fallback() -> bool { true }
 fn default_codec_format()      -> String { "H265".to_string() }
 fn default_source_case()       -> String { "original".to_string() }
 fn default_year_parentheses()  -> String { "parentheses".to_string() }
@@ -1546,6 +1550,7 @@ impl Default for EncodingPrefs {
             title_case: default_title_case(),
             title_source: default_title_source(),
             tmdb_id_in_name: false,
+            tmdb_year_fallback: true,
             codec_format: default_codec_format(),
             source_case: default_source_case(),
             tag_separator: default_tag_separator(),

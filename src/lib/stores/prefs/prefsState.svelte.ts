@@ -62,6 +62,8 @@ export interface PrefsState {
   titleSource: TitleSource;
   /** Mode tags : ajoute `{tmdb-ID}` au nom quand l'identifiant est connu. */
   tmdbIdInName: boolean;
+  /** Nom source sans année : celle de la fiche TMDB (exacte ou proche) la complète. */
+  tmdbYearFallback: boolean;
   codecFormat: CodecFormat;
   sourceCase: SourceCase;
   yearFormat: YearFormat;
@@ -182,6 +184,7 @@ export function createPrefsState(): PrefsState {
     titleCase: "original",
     titleSource: "file",
     tmdbIdInName: false,
+    tmdbYearFallback: true,
     codecFormat: "H265",
     sourceCase: "original",
     yearFormat: "parentheses",
@@ -204,9 +207,10 @@ export function createPrefsState(): PrefsState {
     defaultAudio: makeDefaultAudioRules(),
     // Tags de langue personnalisables (VF/VFQ/VOSTFR/MULTI…) : règles + alias de région.
     langTagMapping: defaultLangTagMapping(),
-    // Template de nommage libre (remplace tagOrder/disabledTags quand activé).
+    // Gabarits du nom par type. `useTemplate` reste à true : il ne sert plus qu'à marquer une config déjà
+    // convertie depuis l'ancien « Ordre des tags » (tagOrder / disabledTags, gardés pour cette conversion).
     namingTemplates: { ...DEFAULT_TEMPLATES },
-    useTemplate: false,
+    useTemplate: true,
 
     videoMode: "encode",
     videoCodec: "hevc",

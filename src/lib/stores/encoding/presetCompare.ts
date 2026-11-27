@@ -70,8 +70,7 @@ function langsSummary(p: EncodePreset): string {
 }
 
 function namingSummary(p: EncodePreset): string {
-  if (p.useTemplate !== undefined) return p.useTemplate ? "Template" : "Tags";
-  if (p.namingTemplates !== undefined) return "Templates inclus";
+  if (p.namingTemplates !== undefined) return "Gabarits inclus";
   return "Inchangé";
 }
 

@@ -72,6 +72,7 @@ function createWindows() {
     if (req.id === LOGS) { logsOpen = true; return true; }
     // Fenêtre-alias (« Créer / modifier un preset ») : on ouvre sa cible ; l'éditeur y est demandé une fois ouverte.
     const target = WINDOW_ALIASES[req.id];
+    if (target && target !== "encoding-presets") return open({ ...req, id: target });
     if (target) {
       const opened = await open({ ...req, id: target, editor: false });
       // Recherche (ancre de l'éditeur) : modification du preset courant ; menu, palette : création.

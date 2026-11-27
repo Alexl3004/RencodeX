@@ -3,20 +3,18 @@
 // « Aperçu ▸ ». Logique pure, testable (aucune dépendance Svelte / Tauri / DOM) : MenuBar fournit l'état des réglages
 // et reçoit les lignes à dessiner.
 //
-// Modèle : case « Utiliser le modèle personnalisé » (bascule tags ↔ gabarit sans ouvrir l'éditeur), gabarits prêts à
-// l'emploi (radios), gabarit actif en lecture seule, « Copier le gabarit » + « Modèle du nom… ». Format : radios Titre /
-// Saison-épisode / Résolution / Codec / Plateforme / Séparateur / Année, cases « Tags affichés » + « Format, qualité et
-// team… ». Team : team courante en lecture seule, « Aucune team », dernières utilisées + « Nom de la team… ».
+// Modèle : gabarits prêts à l'emploi (radios), gabarit actif en lecture seule, « Copier le gabarit » + « Nom de
+// sortie… ». Format : radios Titre / Saison-épisode / Résolution / Codec / Plateforme / Séparateur / Année. Team : team courante en lecture seule, « Aucune team », dernières utilisées + « Nom de la team… ».
 // Aperçu : copier le(s) nom(s) généré(s) du fichier sélectionné, régénérer les noms + « Aperçu des noms générés… ».
 // Tags de langue : une case par règle (activer / désactiver sans ouvrir l'éditeur) + « Tags de langue… ».
 // Dans ces sous-menus, un choix ne ferme pas le menu (comme « Apparence ▸ »).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type {
-  CodecFormat, LangTagWhen, MediaKind, ProviderCase, ResolutionCase, SeasonEpisodeFormat, TagId, TagSeparator,
+  CodecFormat, LangTagWhen, MediaKind, ProviderCase, ResolutionCase, SeasonEpisodeFormat, TagSeparator,
   TitleCaseMode, YearFormat,
 } from "../types";
-import { DEFAULT_TEMPLATES, TAG_LABELS } from "../naming";
+import { DEFAULT_TEMPLATES } from "../naming";
 import { buildRadios, type RadioChoice, type RadioRow } from "./radioMenuModel";
 
 // ─── Format ▸ ────────────────────────────────────────────────────────────────
@@ -44,7 +42,7 @@ export interface FormatMenuModel {
   manageLabel: string;
 }
 
-// Mêmes libellés que la fenêtre « Format, qualité et team » (FormatTab).
+// Mêmes libellés que les réglages des blocs de la page « Nom de sortie » (blockSettingsModel).
 export const TITLE_CASE_CHOICES: readonly RadioChoice<TitleCaseMode>[] = [
   { id: "original", label: "Original" },
   { id: "upper", label: "MAJUSCULES" },
@@ -103,30 +101,9 @@ export function buildFormatMenu(i: FormatInput): FormatMenuModel {
   };
 }
 
-// ─── Format › Tags affichés ▸ ────────────────────────────────────────────────
-
-export interface TagsMenuModel {
-  heading: string;
-  /** Une case par tag, dans l'ordre du nom. L'ID TMDB a son propre réglage (fenêtre) : il n'y figure pas. */
-  toggles: { id: TagId; label: string; checked: boolean }[];
-  /** Mode gabarit actif : les cases n'ont pas d'effet (le gabarit choisit lui-même ses variables). */
-  inactiveNote: string | null;
-}
-
-export const TAGS_MENU_HEADING = "Tags affichés";
-
-export function buildTagsMenu(order: readonly TagId[], disabled: ReadonlySet<TagId>, useTemplate: boolean): TagsMenuModel {
-  return {
-    heading: TAGS_MENU_HEADING,
-    toggles: order.filter((id) => id !== "tmdbid").map((id) => ({ id, label: TAG_LABELS[id], checked: !disabled.has(id) })),
-    inactiveNote: useTemplate ? "Sans effet : le modèle personnalisé est utilisé" : null,
-  };
-}
-
 // ─── Modèle ▸ ────────────────────────────────────────────────────────────────
 
 export interface TemplateInput {
-  useTemplate: boolean;
   templates: Readonly<Record<MediaKind, string>>;
   /** Gabarits personnalisés mis de côté par le choix d'un modèle prêt (session), pour pouvoir y revenir. */
   savedCustom?: Readonly<Record<MediaKind, string>> | null;
@@ -176,7 +153,6 @@ export function templatesToClipboard(templates: Readonly<Record<MediaKind, strin
 }
 
 export interface TemplateMenuModel {
-  toggle: { label: string; checked: boolean };
   /** Modèles prêts (radios) ; la ligne « Personnalisé » n'apparaît que si les gabarits ne correspondent à aucun. */
   presetsHeading: string;
   presets: { id: string; label: string; checked: boolean }[];
@@ -186,14 +162,13 @@ export interface TemplateMenuModel {
   /** Gabarits en lecture seule (texte tronqué pour le menu). */
   lines: { kind: MediaKind; label: string }[];
   manageLabel: string;
-  /** Valeur à droite de « Modèle ▸ » : mode de nommage actif. */
+  /** Valeur à droite de « Modèle ▸ » : modèle prêt utilisé, sinon « Personnalisé ». */
   value: string;
 }
 
-export const TEMPLATE_TOGGLE_LABEL = "Utiliser le modèle personnalisé";
 export const TEMPLATE_PRESETS_HEADING = "Modèles prêts à l'emploi";
 export const TEMPLATE_COPY_LABEL = "Copier le gabarit";
-export const TEMPLATE_MANAGE_LABEL = "Structure du nom…";
+export const TEMPLATE_MANAGE_LABEL = "Nom de sortie…";
 export const TEMPLATE_KIND_LABELS: Readonly<Record<MediaKind, string>> = { movie: "Film", series: "Série", anime: "Anime" };
 const TEMPLATE_KINDS: readonly MediaKind[] = ["movie", "series", "anime"];
 export const MENU_TEXT_MAX = 44;
@@ -210,20 +185,19 @@ export function buildTemplateMenu(i: TemplateInput): TemplateMenuModel {
   const match = matchTemplatePreset(i.templates);
   const showCustom = match === null || (i.savedCustom != null && matchTemplatePreset(i.savedCustom) === null);
   return {
-    toggle: { label: TEMPLATE_TOGGLE_LABEL, checked: i.useTemplate },
     presetsHeading: TEMPLATE_PRESETS_HEADING,
     presets: [
       ...TEMPLATE_PRESETS.map((p) => ({ id: p.id, label: p.label, checked: match?.id === p.id })),
       ...(showCustom ? [{ id: CUSTOM_TEMPLATE_ID, label: "Personnalisé", checked: match === null }] : []),
     ],
     copyLabel: i.activeKind ? TEMPLATE_COPY_LABEL : "Copier les gabarits",
-    heading: i.useTemplate ? base : `${base} (inactif)`,
+    heading: base,
     lines: kinds.map((kind) => ({
       kind,
       label: i.activeKind ? ellipsize(i.templates[kind]) : `${TEMPLATE_KIND_LABELS[kind]} : ${ellipsize(i.templates[kind], MENU_TEXT_MAX - 9)}`,
     })),
     manageLabel: TEMPLATE_MANAGE_LABEL,
-    value: i.useTemplate ? "Gabarit" : "Tags",
+    value: match ? match.label.replace(/\s*\(.*\)$/, "") : "Personnalisé",
   };
 }
 
