@@ -63,6 +63,8 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
+  import RowThumb from "./RowThumb.svelte";
+  import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import { fileEditParts, fileEditTitle } from "#lib/stores/encoding/fileEdits";
   import { AlertTriangle, Check, CircleCheck, CircleX, Clock, Pencil, ShieldX, SlidersHorizontal, Gauge, Languages } from "@lucide/svelte";
   import { isStateSelectable } from "#lib/fileTable/selection";
@@ -91,6 +93,8 @@
     /** Groupée par œuvre : le type (« Animé ») est déjà dans l'en-tête du groupe, la sous-ligne ne le répète pas
         (maquette L1-03 : « 1080p · H.264 · 23 min 40 s · MKV · AAC »). */
     kindInGroup?: boolean;
+    /** Rang impair dans la file (lignes alternées) : calculé par le parent sur la liste entière, stable au défilement. */
+    odd?: boolean;
     onrowclick: (e: MouseEvent, file: AppFile) => void;
     onrowdblclick: (e: MouseEvent, file: AppFile) => void;
     onrowcontextmenu: (e: MouseEvent, file: AppFile) => void;
@@ -103,7 +107,7 @@
   };
   let {
     file, isCurrentEncoding, isPending, isFocused, dropEdge, isBeingDragged,
-    reorderable, editing, workGrouped = false, showEpisodeTitle = false, kindInGroup = false,
+    reorderable, editing, workGrouped = false, showEpisodeTitle = false, kindInGroup = false, odd = false,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag, onshowerror,
     onstartrename, oncommitrename, oncancelrename,
   }: Props = $props();
@@ -210,14 +214,21 @@
   let kindMarker = $derived(detectionMarker(file));
   // L'épisode n'est pas répété en ligne 2 quand le nom affiché le contient déjà (segment en gras).
   let nameHasEpisode = $derived(splitNameForEpisode(file.output_name, file.cleaned?.season_episode).some((seg) => seg.strong));
-  let sub = $derived(sublineSplit(file, detectProfileKey(file), { omitEpisode: nameHasEpisode }));
+  let sub = $derived(sublineSplit(file, detectProfileKey(file), { omitEpisode: nameHasEpisode, fields: queueLayout.display.subline }));
   // Écriture de la maquette (affichage seul) : « 1080p » en minuscule, durée « 23 min 40 s » / « 1 h 05 min ».
   const displayRest = (t: string) => t
     .replace(/\b(\d{3,4})P\b/g, "$1p")
     .replace(/(\d+)h\u00a0(\d\d)m/, "$1\u00a0h $2\u00a0min")
     .replace(/(\d+)m\u00a0(\d\d)s/, (_m, mm: string, ss: string) => `${mm}\u00a0min ${Number(ss)}\u00a0s`);
   let subRest = $derived(displayRest(sub.rest));
-  let subText = $derived(kindInGroup ? subRest : sub.lead + (subRest ? SUBLINE_SEP + subRest : ""));
+  let subText = $derived(kindInGroup ? subRest : [sub.lead, subRest].filter(Boolean).join(SUBLINE_SEP));
+  // Affichage de la file : miniature, colonnes facultatives (calculées seulement si elles sont affichées).
+  let thumbKind = $derived(queueLayout.display.listThumb);
+  let durationText = $derived(file.duration_secs > 0 ? displayRest(shortDuration(file.duration_secs)) : "—");
+  let presetText = $derived.by(() => {
+    if (!queueLayout.display.listCols.preset) return "";
+    return presetCell.text || (encoder.allEncodePresets().find((p) => p.id === encoder.activePresetId)?.label ?? "—");
+  });
   let kindTitle = $derived(kindMarker ? `${kind.title} — ${kindMarker.label}` : kind.title);
   // Source ≠ sortie : la liste montre le nom de SORTIE ; le nom source apparaît au survol, à la place de la ligne
   // de méta (même hauteur : la liste est virtualisée), et dans l'infobulle du nom.
@@ -335,7 +346,10 @@
       {isFocused ? 'is-focused' : ''}
       {canDrag ? 'is-draggable' : ''}
       {dropEdge === 'before' ? 'is-drop-before' : dropEdge === 'after' ? 'is-drop-after' : ''}
-      {isBeingDragged ? 'is-being-dragged' : ''}"
+      {isBeingDragged ? 'is-being-dragged' : ''}
+      {odd ? 'is-odd' : ''}
+      {thumbKind !== 'none' ? 'frow--thumb' : ''}"
+    style:--p={isCurrentEncoding && encoder.progress ? Math.max(encoder.progress.percent, 0) : null}
     role="option"
     aria-selected={isSelected}
     aria-disabled={inSelMode && !isSelectable ? true : undefined}
@@ -348,6 +362,7 @@
     ondblclick={(e) => onrowdblclick(e, file)}
     title={rowTitle}
   >
+    {#if thumbKind !== "none"}<RowThumb {file} kind={thumbKind} />{/if}
     <!-- Gauche : ligne 1 (nom) + ligne 2 (méta). Double-clic = renommage inline, isolé du double-clic de ligne. -->
     <div
       class="frow-main"
@@ -398,7 +413,7 @@
       {:else if !editing && subText}
         <div class={["frow-sub", renamedOut && "frow-sub--src"]} title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
           {#if renamedOut}<span class="sub-src" title="Nom du fichier source">← {sourceName}</span>{/if}
-          <span class="sub-meta">{#if epTitle && !epSplit}<span class="sub-ep">{epTitle}</span>{SUBLINE_SEP}{/if}{#if kindInGroup}{subRest}{:else}<span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{#if subRest}{SUBLINE_SEP}{subRest}{/if}{/if}</span>
+          <span class="sub-meta">{#if epTitle && !epSplit}<span class="sub-ep">{epTitle}</span>{SUBLINE_SEP}{/if}{#if kindInGroup}{subRest}{:else}{#if sub.lead}<span title={kindTitle}>{sub.lead}{#if kindMarker}<span class="kind-marker" role="img" aria-label={kindMarker.label}>{#if kindMarker.icon === "confirmed"}<Check class="kind-ico" aria-hidden="true" />{:else if kindMarker.icon === "edited"}<Pencil class="kind-ico" aria-hidden="true" />{:else}<span class="kind-q" aria-hidden="true">?</span>{/if}</span>{/if}</span>{/if}{#if subRest}{#if sub.lead}{SUBLINE_SEP}{/if}{subRest}{/if}{/if}</span>
         </div>
       {/if}
     </div>
@@ -406,6 +421,8 @@
     <!-- Droite : Résolution (une ligne) · Taille · Audio · Sous-titres · état (progression / signal / statut). -->
     <div class="frow-side">
       <span class="frow-res">{resolution}</span>
+      <span class="frow-dur">{durationText}</span>
+      <span class="frow-preset" title={presetCell.title}>{presetText}</span>
       <span class="frow-size">
         {#if file.status === "done" && file.result && file.result.encoded_mb > 0}
           <span class="size-pair" title={`Source : ${formatSize(file.result.original_mb)} → sortie : ${formatSize(file.result.encoded_mb)}`}>
@@ -541,6 +558,7 @@
      la Taille d'abord, puis la pastille Sous-titres. Le nom, l'Audio et l'état restent toujours visibles. */
   .frow-wrap {
     --frow-h: var(--list-row-h, var(--row-h-done, 56px));
+    --rthumb-h: calc(var(--frow-h) - 2 * var(--sp-3));  /* miniature : hauteur de ligne moins une marge (mêmes calculs dans ColumnHeader) */
     container-type: inline-size;
     container-name: frow;
     display: block;
@@ -573,6 +591,21 @@
     /* Empêche la sélection de texte au Shift+clic / double-clic */
     user-select: none;
   }
+
+  /* Miniature (Affichage de la file) : une colonne de plus à gauche, sans changer la hauteur de ligne. */
+  .frow.frow--thumb { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "thumb main side"; column-gap: var(--sp-5); }
+  /* Lignes alternées : teinte de base très légère une ligne sur deux (sous le survol, la sélection et les alertes). */
+  :global(html[data-qd~="zebra"]) .frow.is-odd:not(.is-encoding, .is-copy-warn) { --frow-base: var(--row-zebra); }
+  /* Progression « ligne remplie » : la ligne en cours se remplit de gauche à droite (la petite barre disparaît). */
+  :global(html[data-qd~="prog-fill"]) .frow.is-encoding {
+    background-image:
+      linear-gradient(var(--frow-state), var(--frow-state)),
+      linear-gradient(90deg, var(--row-progress) calc(var(--p, 0) * 1%), transparent 0),
+      linear-gradient(var(--hit-tint), var(--hit-tint)),
+      linear-gradient(var(--done-tint), var(--done-tint)),
+      linear-gradient(var(--frow-base), var(--frow-base));
+  }
+  :global(html[data-qd~="prog-fill"]) .frow.is-encoding .prog-bar-wrap { display: none; }
 
   /* ── États (priorité croissante : survol < en cours < sélection < focus < alerte copie pour le liseré) ── */
   .frow.is-clickable:hover { --frow-state: var(--row-hover); }
@@ -662,6 +695,12 @@
   /* Résolution : colonne du mode « une ligne » seulement (en deux lignes, elle est déjà dans la sous-ligne). */
   .frow-res { display: none; width: var(--col-res); flex: none; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   :global(html.list-one-line) .frow-res { display: block; }
+  /* Colonnes facultatives (Affichage de la file) : Durée et Préréglage masquées par défaut. */
+  .frow-dur { display: none; width: var(--col-dur); flex: none; text-align: right; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .frow-preset { display: none; width: var(--col-preset); flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text); }
+  :global(html[data-qd~="col-duration-on"]) .frow-dur { display: block; }
+  :global(html[data-qd~="col-preset-on"]) .frow-preset { display: block; }
+  :global(html[data-qd~="col-res-off"]) .frow-res { display: none; }
   .frow-lang { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: var(--col-lang); white-space: nowrap; }
   /* Masquage progressif, aux mêmes largeurs que l'en-tête (ColumnHeader). Un conteneur ne peut pas restyler sa propre
      boîte : les requêtes agissent sur des descendants. Doit rester APRÈS les règles de base ci-dessus (même spécificité). */
@@ -671,6 +710,10 @@
   @container frow (width < 640px) {
     .frow-lang--subs { display: none; }
   }
+  /* Colonnes masquées par l'utilisateur : après les règles de base (même spécificité, l'ordre décide). */
+  :global(html[data-qd~="col-size-off"]) .frow-size,
+  :global(html[data-qd~="col-audio-off"]) .frow-lang:not(.frow-lang--subs),
+  :global(html[data-qd~="col-subs-off"]) .frow-lang--subs { display: none; }
   /* Langue retirée de la sortie : barrée ET atténuée (le trait seul se voyait mal à 12 px). */
   .frow-lang :global(.lang-chip--excluded) { text-decoration: line-through; color: var(--color-subtext2); }
   .lang-none { color: var(--color-subtext); }

@@ -32,8 +32,11 @@
   import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
-  import { langChips, removedByLabel } from "#lib/fileTable/rowSignals";
-  import { episodeTitleOf, langSummaryLabel } from "#lib/fileTable/rowModel";
+  import { codecShortLabel, langChips, removedByLabel } from "#lib/fileTable/rowSignals";
+  import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
+  import { posters } from "#lib/stores/app/posters.svelte";
+  import { workTmdbRef } from "#lib/fileTable/posterModel";
+  import { episodeTitleOf, langSummaryLabel, resolutionCell } from "#lib/fileTable/rowModel";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { estimateTitle, formatGain } from "#lib/fileTable/outputEstimate";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -61,6 +64,17 @@
   const selectable = $derived(file.status === "ready" || isStateSelectable(file));
   const inSelMode = $derived(encoder.encodeSelectionMode || encoder.extractSelectionMode);
   const thumb = $derived(thumbnails.get(file.path));
+  // Image « Affiche 2:3 » (Affichage de la file) : affiche TMDB de l'œuvre, la capture en repli (œuvre non identifiée,
+  // fiche sans affiche, image qui ne charge pas).
+  const posterRef = $derived(queueLayout.display.tileImage === "poster" ? workTmdbRef([file]) : null);
+  const poster = $derived(posterRef ? posters.get(posterRef) : undefined);
+  let failedPoster = $state<string | null>(null);
+  const posterUrl = $derived(poster?.status === "ok" && poster.url !== failedPoster ? poster.url : null);
+  $effect(() => { if (posterRef) posters.request(posterRef); });
+  /** Badges facultatifs posés sur l'image (résolution, codec) : masqués par défaut, affichés par les jetons data-qd. */
+  /** Résolution lue sur la piste vidéo (comme la colonne Résolution de la liste), pas dans le nom. */
+  const resBadge = $derived.by(() => { const r = resolutionCell(file); return r === "—" ? "" : r; });
+  const codecBadgeText = $derived.by(() => { const c = codecShortLabel(file); return c === "—" ? "" : c; });
   const analysed = $derived(file.status !== "pending" && file.status !== "analysing");
   /** Fichier prêt : taille de sortie estimée (« 1,7 Go → ≈ 0,8 Go »), détail et base de calcul dans l'infobulle. */
   const estimate = $derived(fileEstimates.forFile(file));
@@ -193,7 +207,9 @@
   oncontextmenu={(e) => oncontextmenu(e, file)}
 >
   <span class="tile-img" use:visible>
-    {#if thumb?.status === "ok"}
+    {#if posterUrl}
+      <img use:fadeIn src={posterUrl} alt="" draggable="false" loading="lazy" onerror={() => (failedPoster = posterUrl)} />
+    {:else if thumb?.status === "ok"}
       <img use:fadeIn class:tile-veiled={spoilerGuard.blur} src={thumb.src} alt="" draggable="false" />
     {:else if thumb?.status === "error"}
       <ImageOff class="tile-ph" aria-hidden="true" />
@@ -205,6 +221,12 @@
            Ctrl+clic), toujours visible en sélection. -->
       <span class="tile-check {inSelMode ? '' : 'tile-check--idle'} {selected ? 'tile-check--on' : ''}" data-sel-box title={inSelMode ? undefined : "Sélectionner"} aria-hidden="true">
         {#if selected}<Check class="tile-check-ico" />{/if}
+      </span>
+    {/if}
+    {#if (resBadge || codecBadgeText) && percent === null}
+      <span class="tile-badges">
+        {#if resBadge}<span class="tile-badge tile-badge--res"><span class="sr-only">Résolution </span>{resBadge}</span>{/if}
+        {#if codecBadgeText}<span class="tile-badge tile-badge--codec"><span class="sr-only">Codec </span>{codecBadgeText}</span>{/if}
       </span>
     {/if}
     {#if durationClock && percent === null}
@@ -220,23 +242,23 @@
     <span class={["tile-name", fromEpisode && "tile-name--ep"]} title={name}><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
     {#if showEpisodeTitle}<span class="tile-ep" title={epTitle || undefined}>{epTitle || "\u00a0"}</span>{/if}
     <!-- Ligne 2 : tailles (source → sortie estimée). -->
-    <span class="tile-meta">
+    <span class="tile-meta tile-meta--size">
       <span class="tile-info" title={estimate ? estimateTitle(estimate) : undefined}>
         {sizeFrom || "\u00a0"}{#if estimate?.kind === "encode"}<span class="tile-size-arrow" aria-hidden="true">→</span><span class="tile-size-out"><span class="sr-only">, sortie estimée </span>≈&nbsp;{formatSize(estimate.expectedMb, 0)}</span>{/if}
       </span>
     </span>
     <!-- Ligne 3 : état à gauche, gain à droite (« Prêt … ≈ −55 % »). Sans état à dire : la méta (« 1080p · 47m »). -->
-    <span class="tile-meta">
+    <span class="tile-meta tile-meta--state">
       {#if badge}
         <span class="tile-state tile-state--{badge.tone} {justDone && badge.tone === 'success' ? 'anim-done-in' : ''}" title={badge.title}>
           {#if badge.tone === "danger"}<CircleX class="ico-sm" aria-hidden="true" />{:else if badge.tone === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else if badge.tone === "success"}<CircleCheck class="ico-sm" aria-hidden="true" />{/if}
           <span class="tile-state-text">{badge.text}</span>
         </span>
       {:else if file.status === "ready" && !isPending}
-        <span class="tile-info">Prêt{#if estimate?.kind === "copy"}{" · copie"}{/if}</span>
+        <span class="tile-info tile-info--state">Prêt{#if estimate?.kind === "copy"}{" · copie"}{/if}</span>
         {#if readyGain}<span class="tile-size"><span class="sr-only">gain estimé </span>≈&nbsp;{readyGain}</span>{/if}
       {:else}
-        <span class="tile-info">{meta.info || "\u00a0"}</span>
+        <span class="tile-info tile-info--state">{meta.info || "\u00a0"}</span>
       {/if}
     </span>
     {#if audioB && subsB && (!audioB.empty || !subsB.empty)}
@@ -326,6 +348,30 @@
     font-size: var(--fs-2xs); line-height: 1; color: var(--color-text); font-variant-numeric: tabular-nums;
   }
   .tile-img :global(.tile-ph) { width: 16px; height: 16px; }
+  /* Badges facultatifs (résolution, codec) : en bas à gauche, même pastille que la durée. Masqués par défaut. */
+  .tile-badges { position: absolute; left: var(--sp-2); bottom: var(--sp-2); display: flex; gap: var(--sp-1); }
+  .tile-badge {
+    display: none; padding: var(--sp-1) var(--sp-2); border-radius: 3px;
+    background: var(--color-layer-3); box-shadow: var(--sh-badge);
+    font-size: var(--fs-2xs); line-height: 1; color: var(--color-text); white-space: nowrap;
+  }
+  :global(html[data-qd~="badge-resolution-on"]) .tile-badge--res,
+  :global(html[data-qd~="badge-codec-on"]) .tile-badge--codec { display: block; }
+  :global(html[data-qd~="badge-duration-off"]) .tile-dur { display: none; }
+  /* Affiche 2:3 : image en hauteur ; en cartes (image à gauche), plus étroite pour garder la hauteur de cellule. */
+  :global(html[data-qd~="tile-poster"]) .tile-img { aspect-ratio: 2 / 3; }
+  :global(html[data-qd~="tile-poster"] .btn.tile:not(.tile--v)) { grid-template-columns: calc(var(--cell-thumb, 96px) * var(--grid-k, 1) * 0.6) minmax(0, 1fr); }
+  /* Espacement (Affichage de la file) : « Serré » réduit la marge intérieure des cellules (l'écart entre cellules est
+     réglé par FileTable). */
+  :global(html[data-qd~="gap-tight"] .btn.tile) { padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-3); }
+  :global(html[data-qd~="gap-tight"] .btn.tile.tile--v) { padding: var(--sp-2); }
+  /* Infos sous l'image masquées par l'utilisateur. */
+  :global(html[data-qd~="tile-size-off"]) .tile-meta--size,
+  :global(html[data-qd~="tile-state-off"]) .tile-state,
+  :global(html[data-qd~="tile-state-off"]) .tile-info--state,
+  :global(html[data-qd~="tile-gain-off"]) .tile-size,
+  :global(html[data-qd~="tile-langs-off"]) .tile-langs { display: none; }
+  :global(html[data-qd~="tile-state-off"][data-qd~="tile-gain-off"]) .tile-meta--state { display: none; }
   /* Fichier en cours : jauge posée en bas de l'image, sur un fond opaque avec une ombre légère (lisible sur toute image). */
   .tile-prog {
     position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: var(--sp-2); height: 4px;

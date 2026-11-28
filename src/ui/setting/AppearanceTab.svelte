@@ -17,6 +17,7 @@
   import AppearanceSizeGroup from "./AppearanceSizeGroup.svelte";
   import AppearanceStatusGroup from "./AppearanceStatusGroup.svelte";
   import AppearanceMotionGroup from "./AppearanceMotionGroup.svelte";
+  import AppearanceQueueGroup from "./AppearanceQueueGroup.svelte";
   import ResetPanel from "./ResetPanel.svelte";
 
   let {
@@ -130,6 +131,7 @@
     {@render tabTheme()}
     {@render tabInterface()}
     {@render tabMotion()}
+    <AppearanceQueueGroup />
     {@render tabReset()}
   </SettingGrid>
 </SettingPage>

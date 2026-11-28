@@ -39,6 +39,8 @@
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { queueLayout, ROW_TITLE_OPTIONS, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { GRID_GAP_OPTIONS, LIST_THUMB_OPTIONS, TILE_IMAGE_OPTIONS, type GridGap, type ListThumb, type TileImage } from "#lib/stores/app/queueDisplayModel";
   import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
   import { fileDragOver } from "#lib/stores/app/fileDragOver.svelte";
@@ -452,6 +454,22 @@
   // L'en-tête remonté occupe sa hauteur au-dessus de la fenêtre : on la retire du padding pour que rien ne bouge.
   let padTop = $derived(pinnedGroup ? Math.max(0, win.padTop - groupH) : win.padTop);
   let padBottom = $derived(win.padBottom);
+  /** « Plus d'options d'affichage… » (menus de disposition) : Paramètres › Apparence, sur la carte « Affichage de la file ». */
+  function openDisplaySettings() {
+    void windows.open({ id: "settings-appearance", anchor: "Affichage de la file" });
+  }
+  // Lignes alternées (Affichage de la file) : rang dans la liste ENTIÈRE, recommencé à chaque en-tête de groupe, pour
+  // que la teinte ne saute pas d'une ligne à l'autre pendant le défilement virtualisé. Calculé seulement si activé.
+  let oddPaths = $derived.by((): Set<string> => {
+    const out = new Set<string>();
+    if (!queueLayout.display.zebra) return out;
+    let n = 0;
+    for (const it of items) {
+      if (it.type === "group") { n = 0; continue; }
+      if (n++ % 2 === 1) out.add(it.file.path);
+    }
+    return out;
+  });
 
   // Hauteur réelle d'une ligne et d'un en-tête : relues quand la fenêtre change (densité, police…) et à chaque
   // redimensionnement (voir le ResizeObserver plus haut). Toutes les lignes ont la même hauteur (hauteur fixe, bordure
@@ -1484,6 +1502,13 @@
                     <p class="facet-title">Lignes</p>
                     <Segmented label="Lignes de la liste" options={LIST_LINES_OPTIONS} value={appearance.listLines} onchange={(v: ListLines) => appearance.setListLines(v)} />
                   </div>
+                  <div class="facet-group">
+                    <p class="facet-title">Miniature</p>
+                    <Segmented label="Miniature dans la liste" options={LIST_THUMB_OPTIONS} value={queueLayout.display.listThumb} onchange={(v: ListThumb) => queueLayout.setDisplay({ listThumb: v })} />
+                  </div>
+                  <div class="facet-foot">
+                    <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
+                  </div>
                 </Popover.Content>
               </Popover.Positioner>
             </Portal>
@@ -1508,6 +1533,17 @@
                   <div class="facet-group">
                     <p class="facet-title">Taille des éléments</p>
                     <GridSizeControls part="scale" />
+                  </div>
+                  <div class="facet-group">
+                    <p class="facet-title">Image</p>
+                    <Segmented label="Image de la grille" options={TILE_IMAGE_OPTIONS} value={queueLayout.display.tileImage} onchange={(v: TileImage) => queueLayout.setDisplay({ tileImage: v })} />
+                  </div>
+                  <div class="facet-group">
+                    <p class="facet-title">Espacement</p>
+                    <Segmented label="Espacement de la grille" options={GRID_GAP_OPTIONS} value={queueLayout.display.gridGap} onchange={(v: GridGap) => queueLayout.setDisplay({ gridGap: v })} />
+                  </div>
+                  <div class="facet-foot">
+                    <Button variant="ghost" size="sm" class="facet-clear" onclick={openDisplaySettings}>Plus d'options d'affichage…</Button>
                   </div>
                 </Popover.Content>
               </Popover.Positioner>
@@ -1740,6 +1776,7 @@
               editing={editingPath === file.path}
               workGrouped={dropWorkTitle}
               kindInGroup={groupBy === "season" || groupBy === "series"}
+              odd={oddPaths.has(file.path)}
               {showEpisodeTitle}
               onrowclick={handleRowClick}
               onrowdblclick={handleRowDblClick}
@@ -1838,6 +1875,13 @@
   .file-grid--fixed .tile-grid { grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr)); }
   .file-grid--fixed :global(.btn.tile:not(.tile--v)) { grid-template-columns: min(calc(var(--cell-thumb, 96px) * var(--grid-k)), 50%) minmax(0, 1fr); }
   .file-grid--fixed.file-grid--tiles :global(.tile-img) { aspect-ratio: 16 / calc(9 * (0.5 + var(--grid-k) / 2)); }
+  /* Affichage de la file : affiche 2:3 (cellules de vignettes plus étroites, image plus haute) et espacement. */
+  :global(html[data-qd~="tile-poster"]) .file-grid--tiles { --grid-shape: 0.42; }
+  :global(html[data-qd~="tile-poster"]) .file-grid--fixed :global(.btn.tile:not(.tile--v)) { grid-template-columns: min(calc(var(--cell-thumb, 96px) * var(--grid-k) * 0.6), 40%) minmax(0, 1fr); }
+  :global(html[data-qd~="tile-poster"]) .file-grid--fixed.file-grid--tiles :global(.tile-img) { aspect-ratio: 2 / calc(3 * (0.5 + var(--grid-k) / 2)); }
+  :global(html[data-qd~="gap-tight"]) .tile-grid { padding: var(--sp-1) var(--sp-2); }
+  :global(html[data-qd~="gap-loose"]) .tile-grid { gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); }
+  :global(html[data-qd~="gap-loose"]) .grp-blk-cells { gap: var(--sp-5); }
   .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
 
   /* ── En-têtes de groupe ──

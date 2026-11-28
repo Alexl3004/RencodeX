@@ -159,6 +159,8 @@
   --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */
   --col-lang: 64px;
   --col-state: 112px;
+  --col-dur: 56px;                                       /* colonne Durée (facultative, Apparence › Affichage de la file) */
+  --col-preset: 112px;                                   /* colonne Préréglage (facultative) */
   --sel-gutter: calc(14px + var(--sp-3));                 /* case de sélection devant le nom (liste) : place toujours réservée, la case n'apparaît qu'au survol ou en sélection, les noms ne bougent pas */
   --head-bg: var(--color-layer-2);
   --bar-bg: var(--color-layer-1);                          /* barres : filtres (tableau), fichier actif (inspecteur), barre d'état. Un cran sous le bandeau de tête : deux niveaux seulement */
@@ -170,6 +172,8 @@
   --row-line: color-mix(in srgb, var(--color-border) 55%, transparent);
   --row-hover: color-mix(in srgb, var(--color-accent-fill) 6%, transparent);
   --row-selected: color-mix(in srgb, var(--color-accent-fill) 11%, transparent);
+  --row-zebra: color-mix(in srgb, var(--color-text) 3%, transparent);           /* lignes alternées (Affichage de la file) : sous le survol */
+  --row-progress: color-mix(in srgb, var(--color-accent-fill) 16%, transparent); /* progression « ligne remplie » : au-dessus de la teinte d'encodage */
   --sh-row-bar: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent);  /* repère de ligne sélectionnée */
   --sh-row-bar-strong: inset 2px 0 0 var(--color-accent);                                  /* ligne sous le curseur clavier */
   --sh-drop-before: inset 0 2px 0 var(--color-accent);   /* réordonnancement : trait d'insertion au-dessus de la ligne */

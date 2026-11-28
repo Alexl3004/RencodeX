@@ -29,6 +29,7 @@ const AP_THEME = `${AP} › Thème`;
 const AP_SIZE  = `${AP} › Taille & densité`;
 const AP_STATE = `${AP} › Couleurs d'état`;
 const AP_ANIM  = `${AP} › Animations`;
+const AP_QUEUE = `${AP} › Affichage de la file`;
 const N = "Notifications";
 const BATCH = "Déroulement du lot";
 const N_WIN = "Notifications › Windows";
@@ -51,6 +52,16 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Lignes de la liste",      section: AP_SIZE, keywords: "liste fichiers une ligne deux lignes détails compact explorateur densité hauteur nom source" },
   { window: "settings-appearance", label: "Éléments par ligne",      section: AP_SIZE, keywords: "grille vignettes colonnes nombre par ligne file d'attente cartes" },
   { window: "settings-appearance", label: "Taille des éléments",     section: AP_SIZE, keywords: "grille vignettes taille curseur agrandir réduire cartes file d'attente" },
+  { window: "settings-appearance", label: "Affichage de la file",    section: AP_QUEUE, keywords: "liste grille colonnes vignettes cartes aperçu personnaliser file d'attente" },
+  { window: "settings-appearance", label: "Colonnes",                section: AP_QUEUE, keywords: "liste colonnes taille audio sous-titres résolution durée préréglage masquer afficher" },
+  { window: "settings-appearance", label: "Infos de la sous-ligne",  section: AP_QUEUE, keywords: "liste deux lignes détails type épisode résolution codec durée conteneur audio" },
+  { window: "settings-appearance", label: "Miniature",               section: AP_QUEUE, keywords: "liste image capture affiche poster tmdb vignette ligne" },
+  { window: "settings-appearance", label: "Lignes alternées",        section: AP_QUEUE, keywords: "liste zébrage zebra fond une ligne sur deux lisibilité" },
+  { window: "settings-appearance", label: "Progression",             section: AP_QUEUE, keywords: "liste barre ligne remplie encodage en cours avancement" },
+  { window: "settings-appearance", label: "Infos sous l'image",      section: AP_QUEUE, keywords: "grille vignettes taille état gain langues infos" },
+  { window: "settings-appearance", label: "Image",                   section: AP_QUEUE, keywords: "grille capture affiche poster 16:9 2:3 tmdb format" },
+  { window: "settings-appearance", label: "Badges sur l'image",      section: AP_QUEUE, keywords: "grille durée résolution codec pastilles vignette" },
+  { window: "settings-appearance", label: "Espacement",              section: AP_QUEUE, keywords: "grille écart serré normal aéré marge vignettes" },
   { window: "settings-appearance", label: "Arrondi des coins",       section: AP_SIZE, keywords: "interface rayon radius carré arrondi bordures style" },
   { window: "settings-appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
   { window: "settings-appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },

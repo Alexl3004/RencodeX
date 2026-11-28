@@ -2,6 +2,8 @@
 // En grille : deux dispositions de cellule (cartes : image à gauche, texte à droite ; vignettes : image au-dessus),
 // un nombre d'éléments par ligne (automatique ou fixe) et une taille en pourcentage, elles aussi persistées. Titre dans les lignes (RowTitle) : persisté de même.
 
+import { DEFAULT_QUEUE_DISPLAY, displayTokens, sanitizeQueueDisplay, type QueueDisplay } from "./queueDisplayModel";
+
 export type QueueLayout = "list" | "grid";
 export type GridStyle = "cards" | "tiles";
 /** Éléments par ligne en grille : 0 = automatique (selon la taille), sinon un nombre fixe. */
@@ -32,6 +34,24 @@ export const GRID_SIZE_STORAGE_KEY = "rencodex.gridSize";
 export const GRID_SCALE_STORAGE_KEY = "rencodex.gridScale";
 export const GRID_COLS_STORAGE_KEY = "rencodex.gridCols";
 export const ROW_TITLE_STORAGE_KEY = "rencodex.rowTitle";
+/** Affichage de la file (colonnes, sous-ligne, miniature, infos et badges de la grille…) : un objet JSON. */
+export const QUEUE_DISPLAY_STORAGE_KEY = "rencodex.queueDisplay";
+
+function readDisplay(): QueueDisplay {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(QUEUE_DISPLAY_STORAGE_KEY) : null;
+    return sanitizeQueueDisplay(raw ? JSON.parse(raw) : null);
+  } catch {
+    return sanitizeQueueDisplay(null);
+  }
+}
+/** Jetons d'affichage sur <html data-qd> : la liste, l'en-tête, les vignettes et l'aperçu s'y accrochent en CSS. */
+function applyDisplay(d: QueueDisplay) {
+  if (typeof document === "undefined") return;
+  const t = displayTokens(d);
+  if (t.length) document.documentElement.dataset.qd = t.join(" ");
+  else delete document.documentElement.dataset.qd;
+}
 
 function read<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   try {
@@ -88,6 +108,27 @@ class QueueLayoutStore {
   gridScale = $state<number>(initialScale());
   gridCols = $state<number>(readInt(GRID_COLS_STORAGE_KEY, GRID_COLS_MIN, GRID_COLS_MAX, 0, true));
   rowTitle = $state<RowTitle>(read(ROW_TITLE_STORAGE_KEY, ["auto", "work", "episode", "none"], "auto"));
+  display = $state<QueueDisplay>(readDisplay());
+
+  constructor() {
+    applyDisplay(this.display);
+  }
+
+  /** Change une partie de l'affichage (fusion superficielle ; les objets de cases sont remplacés en entier). */
+  setDisplay(patch: Partial<QueueDisplay>) {
+    this.display = sanitizeQueueDisplay({ ...this.display, ...patch });
+    write(QUEUE_DISPLAY_STORAGE_KEY, JSON.stringify(this.display));
+    applyDisplay(this.display);
+  }
+
+  /** Bascule une case d'un groupe (colonnes, sous-ligne, infos ou badges de la grille). */
+  toggleDisplay<K extends "listCols" | "subline" | "tileFields" | "tileBadges">(group: K, id: keyof QueueDisplay[K], on: boolean) {
+    this.setDisplay({ [group]: { ...this.display[group], [id]: on } } as Partial<QueueDisplay>);
+  }
+
+  resetDisplay() {
+    this.setDisplay(structuredClone(DEFAULT_QUEUE_DISPLAY));
+  }
 
   set(v: QueueLayout) {
     this.value = v;
