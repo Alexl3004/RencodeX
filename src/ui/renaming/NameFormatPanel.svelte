@@ -108,8 +108,10 @@
 
 <div class="nf">
   <section class="nf-blocks" aria-labelledby="nf-blocks-title">
-    <h3 id="nf-blocks-title" class="nf-title">Réglages des blocs</h3>
-    <p class="nf-desc">Dans l'ordre du nom. Cliquer un bloc au-dessus met sa ligne en avant.</p>
+    <header class="nf-head">
+      <h3 id="nf-blocks-title" class="nf-title">Réglages des blocs</h3>
+      <p class="nf-desc">Dans l'ordre du nom. Cliquer un bloc au-dessus met sa ligne en avant.</p>
+    </header>
     <div class="nf-table" role="list">
       {#each rows as r, i (r.def.id)}
         {#if !r.inName && (i === 0 || rows[i - 1].inName)}
@@ -147,8 +149,10 @@
   </section>
 
   <section class="nf-global" aria-labelledby="nf-global-title">
-    <h3 id="nf-global-title" class="nf-title">Partout dans le nom</h3>
-    <p class="nf-desc">S'applique à tous les blocs et à tous les gabarits.</p>
+    <header class="nf-head">
+      <h3 id="nf-global-title" class="nf-title">Partout dans le nom</h3>
+      <p class="nf-desc">S'applique à tous les blocs et à tous les gabarits.</p>
+    </header>
     {#each GLOBAL_OPTIONS as o (o.id)}
       <div class="nf-grow">
         <span class="nf-name">
@@ -171,17 +175,25 @@
 </div>
 
 <style>
-  .nf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); border-top: 1px solid var(--color-border); }
-  .nf-blocks { padding: var(--sp-6) var(--sp-6) 0 0; min-width: 0; }
-  .nf-global { padding: var(--sp-6) 0 0 var(--sp-6); border-left: 1px solid var(--color-border); min-width: 0; }
-  .nf-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .nf-desc { margin: var(--sp-2) 0 var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Direction B : deux cartes (réglages des blocs | partout dans le nom) ; une colonne si la fenêtre est étroite. */
+  .nf { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); align-items: stretch; gap: var(--sp-5); }
+  @media (max-width: 1100px) { .nf { grid-template-columns: minmax(0, 1fr); } }
+  .nf-blocks, .nf-global {
+    min-width: 0; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .nf-global { padding: 0 var(--sp-5) var(--sp-5); }
+  .nf-head { padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .nf-global > .nf-head { margin: 0 calc(-1 * var(--sp-5)); }
+  .nf-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .nf-desc { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
   .nf-table { display: flex; flex-direction: column; }
   .nf-row {
     display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; gap: var(--sp-5);
-    min-height: var(--ctl-h-lg); padding: var(--sp-2) var(--sp-5); border-bottom: 1px solid var(--color-border);
+    min-height: var(--ctl-h-lg); padding: var(--sp-2) var(--sp-5);
   }
+  .nf-row + .nf-row { border-top: 1px solid var(--row-line); }
   .nf-row:hover { background: var(--row-hover); }
   .nf-row--on { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .nf-row--on:hover { background: var(--row-selected); }
@@ -200,7 +212,7 @@
 
   .nf-grow {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-5);
-    min-height: var(--ctl-h-lg); padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-border);
+    min-height: var(--ctl-h-lg); padding: var(--sp-2) 0; border-bottom: 1px solid var(--row-line);
   }
   .nf-foot { margin-top: var(--sp-5); }
 </style>

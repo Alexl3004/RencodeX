@@ -8,7 +8,8 @@
      Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, Segmented, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Button, Segmented, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { THEME_MODES, theme } from "#lib/stores/appearance/theme.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -31,15 +32,36 @@
     /** Une ou plusieurs parties viennent d'être remises à zéro : recharger l'écran. */
     onResetPartDone?: () => void;
   } = $props();
+
+  // Direction B : chiffres clés en tête de page.
+  const MOTION: Record<string, string> = { full: "Complètes", reduced: "Réduites", none: "Aucune" };
+  const DENSITY: Record<string, string> = { compact: "Compacte", normal: "Normale", comfortable: "Confortable" };
+  const stats = $derived.by((): StatItem[] => {
+    const t = appearance.allThemes.find((x) =>
+      theme.backgroundColor.toLowerCase() === x.bg && theme.accent.toLowerCase() === x.accent && theme.dark === x.dark);
+    const mode = THEME_MODES.find((m) => m.id === theme.mode)?.label ?? theme.mode;
+    const lvl = appearance.motion.level;
+    return [
+      { label: "Mode", value: mode, detail: theme.mode === "system" ? `Suit Windows : ${theme.lightActive ? "clair" : "sombre"}` : "Choisi à la main", tone: "ok" },
+      { label: "Thème", value: t?.label ?? "Personnalisé", detail: t ? `Version ${theme.lightActive ? "claire" : "sombre"}` : "Non enregistré", tone: t ? "ok" : "warn" },
+      { label: "Taille de l'interface", value: `${appearance.uiScale} %`, detail: `Densité ${(DENSITY[appearance.density] ?? appearance.density).toLowerCase()}`, tone: "ok" },
+      { label: "Animations", value: MOTION[lvl] ?? lvl, detail: lvl === "full" ? "Toutes les transitions" : lvl === "reduced" ? "Transitions courtes" : "Aucune transition", tone: lvl === "none" ? "off" : "ok" },
+    ];
+  });
 </script>
 
-{#snippet tabTheme()}
-  <SettingGroup title="Mode">
+{#snippet tabMode()}
+  <SettingGroup boxed title="Mode">
     <SettingRow title="Mode d'affichage" description="Sombre, clair, ou celui de Windows. Chaque thème a sa version claire.">
       <Segmented label="Mode d'affichage" options={THEME_MODES} value={theme.mode} onchange={(m) => theme.setMode(m)} />
     </SettingRow>
   </SettingGroup>
+{/snippet}
+
+{#snippet tabTheme()}
   <SettingGroup
+    boxed
+    wide
     title="Thème"
     description="Cliquez sur un thème pour l'appliquer. Le menu « ⋯ » de chaque carte permet de le modifier, le dupliquer ou le supprimer."
     padded
@@ -58,7 +80,7 @@
 
 {#snippet tabReset()}
   <!-- Remise à zéro : par parties, ou totale (redémarre l'application) -->
-  <SettingGroup title="Réinitialisation" tone="danger">
+  <SettingGroup boxed wide title="Réinitialisation" tone="danger">
     <SettingRow title="Réinitialiser l'apparence" description="Taille, densité, arrondi, polices, couleurs d'état…">
       <Button variant="secondary" onclick={() => appearance.reset()}>
         <RotateCcw class="ico" /> Réinitialiser
@@ -99,9 +121,15 @@
   title="Apparence"
   nav
 >
-  {@render tabTheme()}
-  {@render tabInterface()}
-  <AppearanceStatusGroup />
-  {@render tabMotion()}
-  {@render tabReset()}
+  <SettingStats items={stats} label="Apparence" />
+  <!-- Direction B : Mode | Couleurs d'état (deux cartes courtes), Thème (pleine largeur), Taille & densité | Animations,
+       Réinitialisation (pleine largeur). L'ordre du balisage fixe aussi celui du sommaire. -->
+  <SettingGrid>
+    {@render tabMode()}
+    <AppearanceStatusGroup />
+    {@render tabTheme()}
+    {@render tabInterface()}
+    {@render tabMotion()}
+    {@render tabReset()}
+  </SettingGrid>
 </SettingPage>

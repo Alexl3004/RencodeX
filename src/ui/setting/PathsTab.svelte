@@ -10,12 +10,15 @@
     onAdd,
     onRemove,
     onSetDefault,
+    boxed = false,
   }: {
     presets: string[];
     defaultPath: string;
     onAdd: (path: string) => Promise<void>;
     onRemove: (path: string) => Promise<void>;
     onSetDefault: (path: string | null) => Promise<void>;
+    /** Direction B : le groupe tient dans une carte ; les chemins y sont des lignes à plat séparées par des filets. */
+    boxed?: boolean;
   } = $props();
 
   let newPreset = $state("");
@@ -44,7 +47,7 @@
 
 <!-- Maquette L4-05 : « Dossiers de sortie » ; champ + Parcourir + Ajouter ; une carte par chemin (dossier, « Défaut » ou
      « Définir par défaut », corbeille). -->
-  <SettingGroup title="Dossiers de sortie" description="Chemins prédéfinis proposés dans l'inspecteur. Le dossier par défaut sert au démarrage.">
+  <SettingGroup {boxed} title="Dossiers de sortie" description="Chemins prédéfinis proposés dans l'inspecteur. Le dossier par défaut sert au démarrage.">
     {#snippet toolbar()}
     <div class="add-row">
       <Field
@@ -59,7 +62,7 @@
     </div>
     {/snippet}
     {#if presets.length > 0}
-      <ul class="preset-list" aria-label="Chemins prédéfinis" use:listAnimate>
+      <ul class="preset-list" class:preset-list--flat={boxed} aria-label="Chemins prédéfinis" use:listAnimate>
         {#each [...new Set(presets)] as preset (preset)}
           {@const isDefault = preset === defaultPath}
           <li class="preset-row">
@@ -91,6 +94,8 @@
     display: flex; align-items: center; gap: var(--sp-4); min-height: 44px; padding: 0 var(--sp-3) 0 var(--sp-5);
     background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
+  .preset-list--flat { gap: 0; margin: var(--sp-3) calc(-1 * var(--sp-5)) calc(-1 * var(--sp-4)); }
+  .preset-list--flat .preset-row { background: none; border: 0; border-radius: 0; border-top: 1px solid var(--row-line); }
   .preset-row :global(.preset-ico) { flex: none; color: var(--color-subtext); }
   .preset-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-size: var(--fs-body-lg); color: var(--color-text); }
   .preset-row :global(.btn.default-pill) { min-height: 0; height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--radius-full); background: var(--color-accent-fill); color: var(--color-on-accent); font-size: var(--fs-xs); font-weight: 600; }

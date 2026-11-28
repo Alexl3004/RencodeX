@@ -24,6 +24,8 @@
     },
   ];
 
+  /** Direction B : groupe posé dans une seule carte. */
+  let { boxed = false }: { boxed?: boolean } = $props();
   let onExists = $derived(encoder.onOutputExists);
   let current = $derived(EXISTS_OPTIONS.find((o) => o.id === onExists));
   let note = $derived(
@@ -36,7 +38,7 @@
 </script>
 
 <!-- Politique globale (pas par préréglage : un préréglage « Écraser » appliqué par erreur détruirait des fichiers). -->
-<SettingGroup title="Si la sortie existe déjà" description="S'applique à tous les encodages, quel que soit le préréglage.">
+<SettingGroup {boxed} title="Si la sortie existe déjà" description="S'applique à tous les encodages, quel que soit le préréglage.">
   <SettingRow title="Fichier du même nom" description="Comportement quand le dossier de sortie contient déjà le fichier.">
     <Select size="sm" class="w-48" options={fromSegments(EXISTS_OPTIONS)} value={onExists} onchange={(id) => encoder.setOnOutputExists(id as OutputExistsPolicy)} aria-label="Fichier du même nom" />
     {#snippet below()}

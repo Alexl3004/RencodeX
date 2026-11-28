@@ -7,7 +7,8 @@
   Sous le nom, NameFormatPanel range la mise en forme par bloc (la ligne du bloc cliqué est mise en avant).
 -->
 <script lang="ts">
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, SettingPage } from "#components/base";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, SettingPage, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { tick, untrack } from "svelte";
   import { RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -349,6 +350,18 @@
   let panelValues = $derived(Object.fromEntries(
     [...new Set([...panelBlocks, ...TEMPLATE_VARIABLES.map((v) => v.id)])].map((id) => [id, render(`{${id}}`)]),
   ));
+
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const used = new Set(panelBlocks).size;
+    const full = preview ? `${preview}.mkv` : "";
+    return [
+      { label: "Gabarit", value: MEDIA_KIND_LABELS[activeKind], detail: fromFile ? "Fichier sélectionné" : "Exemple intégré", tone: "ok" },
+      { label: "Blocs dans le nom", value: `${used} / ${TEMPLATE_VARIABLES.length}`, detail: `${inactiveVars.length} non utilisé${inactiveVars.length > 1 ? "s" : ""}`, tone: used ? "ok" : "warn" },
+      { label: "Modèle", value: isDefault ? "Par défaut" : "Personnalisé", detail: isDefault ? "Modèle d'origine de ce type" : "« Rétablir » revient à l'origine", tone: isDefault ? "ok" : "warn" },
+      { label: "Nom d'exemple", value: full ? `${full.length} caractères` : "—", detail: full ? "Extension comprise" : "Nom vide", tone: full ? "ok" : "error" },
+    ];
+  });
 </script>
 
 {#snippet engineTemplate()}
@@ -514,15 +527,21 @@
 {/snippet}
 
 <!-- Une seule page : l'éditeur du modèle, puis la mise en forme rangée par bloc. -->
-<SettingPage title="Nom de sortie">
+<!-- Direction B : titre, chiffres clés, l'éditeur du gabarit en carte, puis les deux cartes de mise en forme. -->
+<SettingPage title="Nom de sortie" heading description="Le nom du fichier encodé, bloc par bloc, pour chaque type de média ; et l'écriture de chaque bloc.">
+  {#snippet intro()}<SettingStats items={stats} label="Nom de sortie" />{/snippet}
   {@render engineTemplate()}
   <NameFormatPanel inName={panelBlocks} values={panelValues} selected={selectedBlock} />
 </SettingPage>
 
 <style>
-  .nb { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+  .nb {
+    display: flex; flex-direction: column; gap: 0; min-width: 0; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .nb > :global(.note) { margin: 0 var(--sp-5) var(--sp-4); }
   /* Maquette L4-09 : « Gabarit » en 14/600, segmenté, exemple à côté, « Rétablir » au bout. */
-  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-5); }
+  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-5); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .nb-gap { flex: 1 1 0; }
   .nb-lbl { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
   .nb-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
@@ -531,8 +550,7 @@
   /* Le nom en blocs, dans une carte : libellé du rôle au-dessus, valeur en 600 dessous. */
   .nb-seq {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
-    min-height: 64px; padding: var(--sp-4); box-sizing: border-box;
-    border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-1);
+    min-height: 64px; padding: var(--sp-5); box-sizing: border-box;
   }
   .nb-seq--dragging { cursor: grabbing; user-select: none; }
   .nb-tok { display: inline-flex; }
@@ -557,7 +575,7 @@
   .nb-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
   /* Blocs non utilisés : pastilles arrondies « + Libellé ». */
-  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--row-line); }
   .nb-pool-label { margin-right: var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .nb-pool :global(.btn.nb-add) {
     gap: var(--sp-1); min-height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--radius-full);
@@ -570,6 +588,6 @@
   .nb-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
 
   /* Modèle texte (replié par défaut). */
-  .nb-raw { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
+  .nb-raw { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5) var(--sp-5); border-top: 1px solid var(--row-line); }
   .nb-raw-label { font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

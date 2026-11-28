@@ -3,7 +3,8 @@
      Les retours d'action vont dans le journal ; le résultat du test de connexion reste affiché sous la clé. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, EmptyState, Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Button, EmptyState, Field, Note, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import TmdbAttribution from "./TmdbAttribution.svelte";
   import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
   import { activationStatus, formatCacheSize, formatEntries, formatTtl } from "#lib/stores/prefs/detectionModel";
@@ -31,10 +32,23 @@
       encoder.log(`Copie du rapport de détection impossible : ${e}`, "warn");
     }
   }
+
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const n = detectionHistory.entries.length;
+    return [
+      d.active ? { label: "Détection", value: "Active", detail: "Base TMDB", tone: "ok" }
+        : d.enabled ? { label: "Détection", value: "Clé manquante", detail: "Aucune requête ne part", tone: "warn" }
+        : { label: "Détection", value: "Désactivée", detail: "Nom et pistes seulement", tone: "off" },
+      { label: "Clé API", value: d.hasKey ? "Enregistrée" : "Absente", detail: d.hasKey ? "Chiffrée sur ce PC" : "themoviedb.org", tone: d.hasKey ? "ok" : d.enabled ? "warn" : "off" },
+      { label: "Cache", value: d.stats ? formatEntries(d.stats.entries) : "—", detail: d.stats ? formatCacheSize(d.stats.size_bytes) : undefined, tone: d.stats ? "ok" : "off" },
+      { label: "Requêtes de la session", value: String(n), detail: n ? "100 dernières gardées" : "Aucune requête", tone: n ? "ok" : "off" },
+    ];
+  });
 </script>
 
 {#snippet tabSettings()}
-  <SettingGroup title="Activation">
+  <SettingGroup boxed title="Activation">
     <SettingRow
       title="Détecter le type de contenu avec la base TMDB"
       description={activationStatus(d.config)}
@@ -60,7 +74,7 @@
     <Note>Données envoyées : seul le titre nettoyé du fichier (et son année, si elle est connue) part vers TMDB. Ni le chemin, ni le contenu, ni le nom d'utilisateur.</Note>
   </SettingGroup>
 
-  <SettingGroup title="Clé API TMDB">
+  <SettingGroup boxed title="Clé API TMDB">
     <SettingRow
       title="Clé API (v3)"
       for={KEY_ID}
@@ -98,7 +112,7 @@
 {/snippet}
 
 {#snippet tabCache()}
-  <SettingGroup title="Cache">
+  <SettingGroup boxed title="Cache">
     <SettingRow title="Entrées en cache" description="Une entrée = une recherche déjà faite (titre + type). Servie hors ligne tant qu'elle n'est pas trop ancienne.">
       <span class="value">{d.stats ? formatEntries(d.stats.entries) : "—"}</span>
     </SettingRow>
@@ -114,7 +128,7 @@
     {#if d.statsError}<Note tone="warn">{d.statsError}</Note>{/if}
   </SettingGroup>
 
-  <SettingGroup title="Mesure">
+  <SettingGroup boxed title="Mesure">
     <SettingRow
       title="Copier le rapport de détection"
       description="Copie un tableau Markdown (nom du fichier, type obtenu, source, confiance) des fichiers actuellement dans la liste, à coller dans un document de suivi. Aucun chemin n'est copié."
@@ -125,19 +139,18 @@
     </SettingRow>
   </SettingGroup>
 
-  <SettingGroup title="Attribution" padded>
-    <TmdbAttribution />
-  </SettingGroup>
 {/snippet}
 
 {#snippet tabHistory()}
-  <SettingGroup title="Historique des requêtes" fill>
+  <SettingGroup boxed wide title="Historique des requêtes">
     <SettingRow
       title="Session en cours"
       description="Les requêtes envoyées à TMDB depuis le lancement de l'application (100 dernières). Gardé en mémoire seulement : rien n'est écrit sur le disque. Le titre est le seul élément envoyé, avec l'année."
     >
       <Button variant="secondary" disabled={detectionHistory.entries.length === 0} onclick={() => detectionHistory.clear()}>Effacer l'historique</Button>
     </SettingRow>
+    <!-- Résumé et requêtes dans une carte, comme les lignes de réglage au-dessus. -->
+    <div class="hist-card">
     <p class="hist-summary" role="status">{summarizeHistory(detectionHistory.entries)}</p>
     {#if detectionHistory.entries.length === 0}
       <EmptyState title="Aucune requête" description={d.active ? "Ajoutez des fichiers : chaque titre cherché apparaîtra ici." : "La détection est désactivée ou sans clé : aucune requête ne part."} />
@@ -162,23 +175,33 @@
         </table>
       </div>
     {/if}
+    </div>
   </SettingGroup>
 {/snippet}
 
 <!-- Page à navigation : une section à la fois (activation, clé, cache, mesure, attribution, historique). -->
 <SettingPage title="Détection" nav heading description="Reconnaît films, séries et animes avec la base TMDB pour choisir le bon gabarit de nom.">
-  <SettingColumn>{@render tabSettings()}</SettingColumn>
-  <SettingColumn>{@render tabCache()}</SettingColumn>
-  <SettingColumn>{@render tabHistory()}</SettingColumn>
+  <!-- Deux colonnes équilibrées : réglages et historique à gauche, cache et mesure à droite. -->
+  <SettingStats items={stats} label="État de la détection" />
+  <!-- Direction B : Activation | Clé API, Cache | Mesure, puis l'historique et l'attribution sur toute la largeur. -->
+  <SettingGrid>
+    {@render tabSettings()}
+    {@render tabCache()}
+    {@render tabHistory()}
+    <SettingGroup boxed wide title="Attribution" padded>
+      <TmdbAttribution />
+    </SettingGroup>
+  </SettingGrid>
 </SettingPage>
 
 <style>
-  .key-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); }
-  .key-line :global(input) { flex: 1 1 18rem; min-width: 12rem; }
+  .key-line { width: 100%; display: flex; align-items: center; gap: var(--sp-3); }
+  .key-line :global(input) { flex: 1 1 auto; min-width: 0; }
   .value { font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }
   .test-result { margin: var(--sp-2, 8px) 0 0; font-size: var(--fs-sm); color: var(--color-text); }
   .test-result--error { color: var(--color-danger); }
-  .hist-summary { margin: 0; padding: var(--sp-2, 8px) var(--sp-3, 12px); font-size: var(--fs-sm); color: var(--color-text-muted, var(--color-text)); }
+  .hist-card { min-width: 0; padding-top: var(--sp-4); }
+  .hist-summary { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .hist-wrap { overflow-x: auto; }
   .hist { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); color: var(--color-text); }
   .hist th { text-align: left; font-weight: 500; padding: var(--sp-1, 4px) var(--sp-3, 12px); color: var(--color-text-muted, var(--color-text)); white-space: nowrap; }

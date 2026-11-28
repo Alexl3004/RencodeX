@@ -2,7 +2,8 @@
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { Download, FolderOpen, RotateCcw, Trash2, Save, Upload, CheckCircle, XCircle } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, Select, SettingColumn, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, EmptyState, Select, SettingGrid, SettingGroup, SettingRow, SettingStats, Switch } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import {
     createBackup, getBackupsDir, getBackupSettings, setBackupSettings, listBackups, runAutoBackup,
     DEFAULT_BACKUP_SETTINGS,
@@ -48,6 +49,19 @@
     if (feedbackTimer) clearTimeout(feedbackTimer);
     feedbackTimer = setTimeout(() => (feedback = null), 4000);
   }
+
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const last = backups.reduce<BackupInfo | null>((a, b) => (!a || b.createdAt > a.createdAt ? b : a), null);
+    const total = backups.reduce((n, b) => n + b.size, 0);
+    const freq = FREQUENCIES.find((f) => f.hours === settings.intervalHours)?.label ?? `Toutes les ${settings.intervalHours} h`;
+    return [
+      { label: "Sauvegarde auto", value: settings.enabled ? "Activée" : "Désactivée", detail: settings.enabled ? freq : "Seulement avant import et réinitialisation", tone: settings.enabled ? "ok" : "off" },
+      { label: "Dernière sauvegarde", value: last ? formatDate(last.createdAt) : loading ? "…" : "Aucune", detail: last ? REASON_LABEL[last.reason] : undefined, tone: last ? "ok" : "off" },
+      { label: "Conservées", value: String(backups.length), detail: "5 dernières de chaque type", tone: backups.length ? "ok" : "off" },
+      { label: "Espace utilisé", value: formatSize(total), detail: "Dossier backups", tone: "off" },
+    ];
+  });
 
   function formatDate(ms: number): string {
     return new Date(ms).toLocaleString("fr-FR", {
@@ -131,9 +145,11 @@
   }
 </script>
 
-<!-- Deux colonnes (la fenêtre est une page en colonnes) : réglages et export/import · sauvegardes disponibles. -->
-<SettingColumn>
+<!-- Direction B : chiffres clés, puis réglages | export et import, et la liste des sauvegardes sur toute la largeur. -->
+<SettingStats items={stats} label="État des sauvegardes" />
+<SettingGrid>
 <SettingGroup
+  boxed
   title="Sauvegardes de la configuration"
   description="Une sauvegarde est créée automatiquement avant chaque import et chaque réinitialisation, et périodiquement si elle est activée. Les 5 dernières de chaque type sont conservées. « Restaurer » demande confirmation, puis applique toutes les sections sauf les chemins locaux."
 >
@@ -180,6 +196,7 @@
 </SettingGroup>
 
 <SettingGroup
+  boxed
   title="Export et import"
   description="Un export est un fichier JSON transportable d'un ordinateur à l'autre : presets, réglages de nommage, langues, raccourcis, thème, espace de travail, sources, Discord… Le token Discord n'est jamais inclus. Ces mêmes actions sont dans le menu Paramètres › Sauvegardes ▸. L'import conserve vos chemins locaux, ignore les presets déjà présents à l'identique, garde les deux en cas de même nom et crée d'abord une sauvegarde de l'état actuel."
 >
@@ -197,10 +214,8 @@
     </Button>
   </SettingRow>
 </SettingGroup>
-</SettingColumn>
 
-<SettingColumn>
-<SettingGroup title="Sauvegardes disponibles" fill>
+<SettingGroup boxed wide title="Sauvegardes disponibles">
   {#if loading}
     <EmptyState title="Chargement…" busy delay={200} />
   {:else if backups.length === 0}
@@ -231,7 +246,7 @@
     {/each}
   {/if}
 </SettingGroup>
-</SettingColumn>
+</SettingGrid>
 
 <style>
   .fb { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); }

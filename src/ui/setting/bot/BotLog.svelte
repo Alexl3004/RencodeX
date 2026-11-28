@@ -15,7 +15,7 @@
   );
 </script>
 
-<BotCollapsible icon={Activity} {label} bind:open={log.open}>
+<BotCollapsible icon={Activity} {label} wide bind:open={log.open}>
   <div class="log-body" aria-live="polite" aria-label="Journal du bot Discord">
     {#if log.entries.length > 0}
       <div class="log-filter" role="group" aria-label="Filtrer le journal">

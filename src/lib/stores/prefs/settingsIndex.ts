@@ -82,6 +82,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N_COD, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
 
   // ── FFmpeg ─────────────────────────────────────────────────────────────
+  { window: "settings-ffmpeg", label: "Installer automatiquement les mises à jour", section: "FFmpeg", keywords: "mise à jour automatique ffmpeg build stable démarrage installer" },
   { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },
 
   // ── Sortie (Encodage) ────────────────────────────────────────────────────────────

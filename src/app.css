@@ -212,7 +212,7 @@
   --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
   --rail-btn: 36px;   /* bouton carré d'un rail d'icônes : AppRail (gauche) et InspectorRail (droite), même gabarit */
   --rail-ico: 20px;   /* icône d'un rail d'icônes (les deux rails) */
-  --settings-home-w: 1120px;        /* Paramètres › Vue d'ensemble : largeur max de la page (centrée) */
+  --settings-home-w: 100%;          /* Paramètres › Vue d'ensemble : toute la largeur, comme les autres pages */
   --settings-home-name-w: 120px;    /* … colonne « service » de l'état des outils */
   --settings-home-state-w: 140px;   /* … colonne « état » (pastille + libellé) */
   --settings-home-action-w: 200px;  /* … colonne de l'action rapide */

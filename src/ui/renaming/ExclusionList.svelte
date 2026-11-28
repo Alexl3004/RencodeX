@@ -146,6 +146,7 @@
 <div class="el">
 <div class="el-col">
 <SettingGroup
+  boxed
   title="Ajouter un {config.singular}"
   description="{config.rule} Insensible à la casse. Pour les fichiers déjà en liste : « Appliquer aux fichiers chargés », en haut de la page."
   padded
@@ -184,6 +185,7 @@
 </SettingGroup>
 
 <SettingGroup
+  boxed
   fill
   title="Vos {config.plural}"
   description={custom.length === 0 ? undefined : `${custom.length} ajouté${custom.length > 1 ? "s" : ""}`}
@@ -215,6 +217,7 @@
 </div>
 <div class="el-col">
 <SettingGroup
+  boxed
   fill
   title="{cap(config.plural)} intégrés"
   description={toggleable
@@ -285,8 +288,9 @@
 </div>
 
 <style>
-  .el { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-7); }
-  .el-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); }
+  /* Direction B : deux colonnes de cartes de même hauteur. */
+  .el { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); }
+  .el-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
   @container win (max-width: 1000px) { .el { grid-template-columns: minmax(0, 1fr); height: auto; } }
   code { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
 
@@ -352,10 +356,8 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: var(--sp-5);
-    border-radius: var(--r-card);
-    border: 1px solid var(--color-border);
-    background: var(--color-layer-1);
+    /* Posée à plat dans la carte : pas de second cadre. */
+    padding: var(--sp-1) 0;
   }
   .empty { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
   .count-hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

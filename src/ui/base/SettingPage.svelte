@@ -26,11 +26,14 @@
     showAll?: boolean;
     /** Mode `nav` : barre au-dessus de la section (filtre, actions de page). */
     toolbar?: Snippet;
+    /** Direction B : bloc sous le titre de page (chiffres clés <SettingStats>). Avec `nav="tabs"`, titre et bloc
+     *  sont posés au-dessus de la barre d'onglets. */
+    intro?: Snippet;
     class?: string;
     children?: Snippet;
   }
 
-  let { title, description, heading = false, fit = false, cols = 2, nav = false, showAll = false, toolbar, class: cls = "", children }: Props = $props();
+  let { title, description, heading = false, fit = false, cols = 2, nav = false, showAll = false, toolbar, intro, class: cls = "", children }: Props = $props();
 
   // La page ne change jamais de mode après montage : `nav` et `title` sont lus une fois.
   const navState = (() => (nav ? new SettingNav(title, () => showAll, nav === true || nav === "anchors") : null))();
@@ -85,6 +88,12 @@
 {#if navState && top}
   <!-- Navigation en barre au-dessus (page dans un espace qui a déjà sa colonne de navigation). -->
   <section class={["sp-t", cls]} aria-label={title}>
+    {#if heading || intro}
+      <div class="sp-t-head">
+        {#if heading}{@render pageHead()}{/if}
+        {@render intro?.()}
+      </div>
+    {/if}
     <div class="sp-t-bar" role={navState.scroll ? "navigation" : "tablist"} aria-label="Sections — {title}" tabindex="-1" onkeydown={onNavKey}>
       {#each navState.entries as e (e.uid)}
         {@const on = navState.scroll ? navState.active === e : !navState.showAll && navState.active === e}
@@ -111,6 +120,7 @@
   <section class={["sp-a", heading && "sp-a--heading", cls]} aria-label={title}>
     <div class="sp-a-body" bind:this={bodyEl} onscroll={onBodyScroll}>
       {#if heading}{@render pageHead()}{/if}
+      {@render intro?.()}
       {#if toolbar}<div class="sp-n-toolbar">{@render toolbar()}</div>{/if}
       {@render children?.()}
     </div>
@@ -134,6 +144,7 @@
   <!-- Page de réglages : une suite de <SettingGroup>. `title` = nom accessible de la région (la barre de titre de la fenêtre porte déjà « Groupe › Section »). -->
   <section class={["sp", fit && "sp--fit", cls]} aria-label={title} style:--sp-cols={fit ? cols : undefined}>
     {#if heading}{@render pageHead()}{/if}
+    {@render intro?.()}
     {@render children?.()}
   </section>
 {/if}
@@ -161,7 +172,9 @@
   .sp-n-toolbar { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
 
   /* ── Page des Paramètres : sections à la suite + sommaire à droite ─────────────────────────────────────────── */
-  .sp-head { min-width: 0; max-width: 780px; margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
+  /* Pleine ligne (sinon une colonne remonterait à côté) ; seule la description garde une largeur de lecture. */
+  .sp-head { min-width: 0; margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
+  .sp-head :global(p) { max-width: 780px; }
   .sp-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
   .sp-head p { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .sp--fit > .sp-head { grid-column: 1 / -1; margin-bottom: 0; }
@@ -169,14 +182,14 @@
   .sp-a-body {
     flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box; scroll-padding-top: var(--sp-6);
     padding: var(--win-pad-page, 28px 32px 40px);
-    /* Maquettes L4 / L5 : les colonnes de la page côte à côte (une seule : 780 px au plus, comme une page Paramètres). */
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-content: start; gap: var(--sp-7) var(--sp-6);
+    /* Les colonnes de la page (SettingColumn, ou SettingSection posées à plat) se partagent toute la largeur, à parts
+       égales, et passent les unes sous les autres sous 440 px chacune. Le reste (titre, barre, contenu libre) prend une
+       ligne entière. Même grammaire pour Encodage, Nommage et Paramètres. */
+    display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: var(--sp-7) var(--sp-6);
   }
+  .sp-a-body > :global(*) { flex: 1 1 100%; min-width: 0; }
+  .sp-a-body > :global(.sc), .sp-a-body :global(.ss:not(.sc .ss, .ss .ss)) { flex: 1 1 min(100%, 440px); min-width: 0; }
   .sp-a-body > :global(.sc) { overflow: visible; gap: var(--sp-7); }
-  .sp-a-body > :global(.sc:only-of-type) { max-width: 780px; }
-  .sp-a-body > :global(:not(.sc)) { grid-column: 1 / -1; }
-  /* Maquettes L5 : sous le titre de page, une seule colonne de 780 px au plus (les colonnes se suivent). */
-  .sp-a--heading .sp-a-body { grid-template-columns: minmax(0, 780px); }
   /* Une liste « fill » (historique, sauvegardes) ne peut plus prendre « le reste » d'une page qui défile : hauteur bornée. */
   .sp-a-body :global(.sg--fill) { flex: none; }
   .sp-a-body :global(.sg--fill > .sg-body) { flex: none; max-height: 420px; }
@@ -204,6 +217,12 @@
 
   /* ── Navigation en barre au-dessus ─────────────────────────────────────────────────────────────────────────── */
   .sp-t { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  /* Titre de page et chiffres clés au-dessus des onglets (direction B) ; même marge que le contenu. */
+  .sp-t-head {
+    flex: none; display: flex; flex-direction: column; gap: var(--sp-6);
+    padding: var(--win-pad-page, 28px 32px 40px); padding-bottom: var(--sp-6);
+  }
+  .sp-t-head > .sp-head { margin-bottom: 0; }
   .sp-t-bar {
     flex: none; display: flex; align-items: stretch; gap: var(--sp-2); height: var(--head-h); padding: 0 var(--sp-6);
     border-bottom: 1px solid var(--color-border); outline: none; overflow-x: auto;

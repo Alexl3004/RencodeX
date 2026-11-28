@@ -37,7 +37,7 @@
   const MONO_FONTS = ["Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "Source Code Pro", "Courier New", "Lucida Console"];
 </script>
 
-<SettingGroup title="Taille & densité" description="Zoom, textes, coins et polices de l'interface.">
+<SettingGroup boxed title="Taille & densité" description="Zoom, textes, coins et polices de l'interface.">
   <SettingRow title="Taille de l'interface" description="Zoom global de toute l'interface.">
     <Select size="sm" class="w-48"
       aria-label="Taille de l'interface"

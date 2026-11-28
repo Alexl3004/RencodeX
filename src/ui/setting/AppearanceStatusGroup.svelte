@@ -13,7 +13,7 @@
   ] as const;
 </script>
 
-<SettingGroup title="Couleurs d'état" description="Couleurs des messages de réussite, d'avertissement et d'erreur.">
+<SettingGroup boxed title="Couleurs d'état" description="Couleurs des messages de réussite, d'avertissement et d'erreur.">
   <SettingRow title="Pastilles de couleur" description="Cliquez sur une pastille pour la modifier.">
     <div class="status-row">
       {#each STATUS as st}

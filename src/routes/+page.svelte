@@ -33,6 +33,7 @@
   import { startTaskbarSync } from "#lib/taskbar.svelte";
   import { startBackupScheduler } from "#lib/stores/prefs/backup";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { ffmpegAutoUpdate } from "#lib/stores/app/ffmpegAutoUpdate.svelte";
   import FfmpegSetupModal from "#components/modals/FfmpegSetupModal.svelte";
   import OnboardingModal from "#components/modals/OnboardingModal.svelte";
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
@@ -119,7 +120,7 @@
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et
   // le préréglage. Sinon, FFmpeg absent ? propose de le localiser ou de le télécharger.
   void onboarding.maybeStart().then((shown) => { if (!shown) ffmpegSetup.check(); });
-  setTimeout(() => void ffmpegSetup.checkUpdate(true), 20_000); // mise à jour FFmpeg ? (log discret)
+  setTimeout(() => void ffmpegAutoUpdate.checkAtStartup(), 20_000); // mise à jour FFmpeg ? (log discret ; installe si le réglage l'autorise)
 });
 
   onMount(() => { stats.init(); });

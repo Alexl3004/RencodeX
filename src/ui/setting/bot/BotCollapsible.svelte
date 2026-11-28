@@ -7,10 +7,12 @@
   import { cubicOut } from "svelte/easing";
   import { motionMs, motionReduced } from "#lib/motion";
 
-  let { icon: Icon, label, open = $bindable(false), children }: {
+  let { icon: Icon, label, open = $bindable(false), wide = false, children }: {
     icon: Component<any>;
     label: string;
     open?: boolean;
+    /** Dans la grille de la page : carte sur toute la largeur (journal). */
+    wide?: boolean;
     children: Snippet;
   } = $props();
 
@@ -19,7 +21,7 @@
 </script>
 
 {#if flat}
-<SettingGroup title={label} padded>{@render children()}</SettingGroup>
+<SettingGroup title={label} boxed {wide} padded>{@render children()}</SettingGroup>
 {:else}
 <div class="commands-section">
   <Button variant="ghost" class="commands-toggle" onclick={() => (open = !open)} aria-expanded={open}>

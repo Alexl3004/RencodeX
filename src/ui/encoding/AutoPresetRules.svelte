@@ -470,26 +470,32 @@
 </div>
 
 <style>
-  .ar { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(calc(var(--ctl-h-md) * 16), 6fr) minmax(0, 5fr); }
+  /* Direction B : deux cartes de même hauteur (liste des règles | fiche), une colonne si la fenêtre est étroite. */
+  .ar { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--sp-5); }
+  @media (max-width: 1100px) { .ar { grid-template-columns: minmax(0, 1fr); } }
 
   /* ── Liste ─────────────────────────────────────────────────────────────── */
   /* Maquette L4-03 : règles en cartes (couche 1, filet, rayon), « Ajouter une règle », carte « Sinon ». */
-  .ar-list { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-5) 0 var(--sp-7); }
-  .ar-list-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-5) 0 var(--sp-2); }
-  .ar-list-head :global(.btn) { gap: var(--sp-2); }
-  .rl { flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-  .rl-row {
-    position: relative; display: flex; align-items: center; gap: var(--sp-4); min-height: 60px; padding: 0 var(--sp-4) 0 var(--sp-3);
+  .ar-list {
+    min-width: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden;
     background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .ar-list-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .ar-list-head :global(.btn) { gap: var(--sp-2); }
+  /* Règles à plat dans la carte, séparées par des filets ; la sélection prend le fond de ligne choisie. */
+  .rl { flex: 0 1 auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+  .rl-row {
+    position: relative; display: flex; align-items: center; gap: var(--sp-4); min-height: 60px; padding: 0 var(--sp-5) 0 var(--sp-4);
+    background: none; border: 0; border-bottom: 1px solid var(--row-line); border-radius: 0;
     transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .rl-row:hover { background: var(--color-layer-2); }
-  .rl-row--on, .rl-row--on:hover { background: var(--color-layer-2); border-color: var(--color-border2); }
+  .rl-row:hover { background: var(--row-hover); }
+  .rl-row--on, .rl-row--on:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .rl-row--off .rl-text { opacity: 0.5; }
   .rl-row--dragging { opacity: 0.4; }
   .rl-row--over { box-shadow: var(--sh-drop-before); }
-  .rl-row--fallback { flex: none; margin-top: var(--sp-4); padding-left: var(--sp-4); }
-  .rl-add { flex: none; padding-top: var(--sp-2); }
+  .rl-row--fallback { flex: none; padding-left: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .rl-add { flex: none; padding: var(--sp-4) var(--sp-5); }
   .rl-add :global(.btn) { gap: var(--sp-3); }
   .rl-if { font-size: var(--fs-xs); color: var(--color-subtext); }
   .rl-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -512,12 +518,13 @@
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
-  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-3) 0 var(--sp-5); }
+  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }
+  .rl-foot:empty { display: none; }
   .rl-hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .confirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* ── Fiche ─────────────────────────────────────────────────────────────── */
-  .ar-edit { --sr-pad-x: 0px; align-self: start; max-height: calc(100% - var(--sp-7)); min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); margin: var(--sp-5) var(--sp-7) var(--sp-5) 0; padding: var(--sp-5) var(--sp-6); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  .ar-edit { --sr-pad-x: 0px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .ed-head { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
   .ed-head :global(.btn) { gap: var(--sp-2); }
   .ed-title { flex: 1 1 auto; min-width: 0; }

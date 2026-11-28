@@ -59,7 +59,7 @@
   </SettingRow>
 {/snippet}
 
-<SettingGroup title="Identifiants du bot" description="Token et salons Discord utilisés par le bot de commandes.">
+<SettingGroup boxed title="Identifiants du bot" description="Token et salons Discord utilisés par le bot de commandes.">
   <SettingRow title="Token du bot" for="bot-token" description="Jeton secret du bot (portail développeur Discord).">
     <div class="token-line">
       <Field
@@ -100,7 +100,7 @@
   </SettingRow>
 </SettingGroup>
 
-<SettingGroup title="Accès" description="Limitez le pilotage du bot à des utilisateurs Discord précis.">
+<SettingGroup boxed title="Accès" description="Limitez le pilotage du bot à des utilisateurs Discord précis.">
   <SettingRow
     title="Restreindre l'accès"
     description={form.ids.length === 0

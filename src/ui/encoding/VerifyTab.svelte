@@ -8,7 +8,8 @@
   (`setVerifyCheckOverride(ids, null)`), ce qui donne la même vérification qu'un réglage forcé identique.
 -->
 <script lang="ts">
-  import { Button, Field, Note, SettingGroup, SettingRow, Switch, Select } from "#components/base";
+  import { Button, Field, Note, SettingGrid, SettingGroup, SettingRow, SettingStats, Switch, Select } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { parseTolerance } from "#lib/stores/encoding/verify";
@@ -129,11 +130,29 @@
   let changedCount = $derived(ALL_ROWS.filter((r) => effective(r) !== r.severity).length);
   let anyOverride = $derived(Object.keys(overrides).length > 0);
   let counts = $derived(LEVELS.map((l) => ALL_ROWS.filter((r) => effective(r) === l).length));
+
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const q = QUALITY_OPTIONS.find((o) => o.id === quality);
+    const src = SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction);
+    return [
+      { label: "Contrôle du fichier", value: enabled ? "Activé" : "Désactivé", detail: enabled ? `Durée : ± ${tolSecs} s ou ${tolPct} %` : "Aucun critère évalué", tone: enabled ? "ok" : "off" },
+      { label: "Score de qualité", value: q && quality !== "none" ? q.label : "Aucun", detail: quality !== "none" ? `Seuil ${threshold} · ${QUALITY_THRESHOLD_OPTIONS.find((o) => o.id === thresholdMode)?.label ?? ""}` : "Pas de calcul", tone: quality !== "none" ? "ok" : "off" },
+      { label: "Critères", value: `${counts[0]} échec · ${counts[1]} avert.`, detail: changedCount ? `${changedCount} réglage${changedCount > 1 ? "s" : ""} changé${changedCount > 1 ? "s" : ""}` : "Sévérités par défaut", tone: enabled ? (changedCount ? "warn" : "ok") : "off" },
+      { label: "Source après vérification", value: src?.label ?? sourceAction, detail: sourceAction === "move" ? sourceMoveDir || DEFAULT_SOURCE_MOVE_DIR : sourceAction === "trash" ? "Corbeille Windows" : "Jamais touchée", tone: sourceAction === "keep" ? "off" : "warn" },
+    ];
+  });
 </script>
 
 <div class="vm">
-  <div class="vm-set" role="group" aria-label="Réglages de la vérification">
-    <SettingGroup title="Contrôle du fichier">
+  <header class="vm-page">
+    <h1>Vérification des encodages</h1>
+    <p>Comparer chaque encodage à sa source, noter sa qualité et décider du sort de la source.</p>
+  </header>
+  <SettingStats items={stats} label="Vérification des encodages" />
+  <!-- Direction B : Contrôle | Qualité, Volume | Taille et source, puis la matrice des critères sur toute la largeur. -->
+  <SettingGrid>
+    <SettingGroup boxed title="Contrôle du fichier">
       <SettingRow title="Vérifier chaque fichier après l'encodage" description="Relu avec ffprobe et comparé à vos réglages. Sans effet sur l'encodage.">
         <Switch checked={enabled} label="Vérifier chaque fichier après l'encodage" onchange={(v) => encoder.setVerifyEnabled(v)} />
       </SettingRow>
@@ -155,7 +174,7 @@
       </SettingRow>
     </SettingGroup>
 
-    <SettingGroup title="Score de qualité">
+    <SettingGroup boxed title="Score de qualité">
       <SettingRow title="Score de qualité" description={qualityDesc}>
         <Select size="md" class="w-40" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
       </SettingRow>
@@ -176,13 +195,13 @@
       {#if !enabled && quality !== "none" && thresholdMode !== "off"}<Note tone="warn">Le contrôle est désactivé : le seuil n'est pas appliqué.</Note>{/if}
     </SettingGroup>
 
-    <SettingGroup title="Volume audio">
+    <SettingGroup boxed title="Volume audio">
       <SettingRow title="Contrôler le volume audio" description="Piste muette ou écrêtée (avertissement, jamais un échec). Décode chaque piste de sortie : de quelques secondes à quelques dizaines de secondes par fichier.">
         <Switch checked={audioCheck} label="Contrôler le volume audio de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
       </SettingRow>
     </SettingGroup>
 
-    <SettingGroup title="Taille et source">
+    <SettingGroup boxed title="Taille et source">
       <SettingRow title="Si la sortie est plus lourde que la source" description={`Réencodage vidéo seulement. ${sizeGuardDesc}`}>
         <Select size="md" class="w-40" options={fromSegments(SIZE_GUARD_OPTIONS)} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id)} aria-label="Taille de la sortie" />
       </SettingRow>
@@ -209,9 +228,8 @@
         </Note>
       {/if}
     </SettingGroup>
-  </div>
 
-  <section class="vm-crit" aria-labelledby="vm-crit-title">
+  <section class="vm-crit sg--wide" aria-labelledby="vm-crit-title">
     <header class="vm-head">
       <div class="vm-title">
         <h2 id="vm-crit-title">Critères comparés à la source</h2>
@@ -225,14 +243,14 @@
     {/if}
 
     <div class="vm-cols" class:vm-cols--off={!enabled}>
-      <div class="vm-colhead" aria-hidden="true">
-        <span>Critère</span>
-        <span class="lv lv--failed">Échec</span>
-        <span class="lv lv--warning">Avert.</span>
-        <span class="lv lv--off">Ignoré</span>
-      </div>
       {#each CHECK_COLUMNS as col, ci (ci)}
         <div class="vm-col">
+          <div class="vm-colhead" aria-hidden="true">
+            <span>Critère</span>
+            <span class="lv lv--failed">Échec</span>
+            <span class="lv lv--warning">Avert.</span>
+            <span class="lv lv--off">Ignoré</span>
+          </div>
           {#each col as g (g.title)}
             <h3 class="vm-group section-title">{g.title}</h3>
             {#each g.rows as r (r.label)}
@@ -275,18 +293,19 @@
       être effacés, et un drapeau « par défaut » faux n'est qu'un avertissement.
     </p>
   </section>
+  </SettingGrid>
 </div>
 
 <style>
   /* Maquette L4-08 : réglages en cartes à gauche, matrice des critères en carte à droite. */
+  /* Direction B : titre de page, chiffres clés, puis la grille de cartes (même grammaire que les pages Paramètres). */
   .vm {
     height: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box;
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--sp-6);
-    padding: var(--sp-6) var(--sp-7);
+    display: flex; flex-direction: column; gap: var(--sp-7);
+    padding: var(--win-pad-page, 28px 32px 40px);
   }
-  @container win (max-width: 900px) { .vm { grid-template-columns: minmax(0, 1fr); } }
-  .vm-set { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
-  .vm-set :global(.note) { margin: 0; }
+  .vm-page h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .vm-page p { margin: var(--sp-2) 0 0; max-width: 780px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .unit { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-subtext); }
   .path :global(.btn) { gap: var(--sp-3); }
 
@@ -305,14 +324,19 @@
   .path { display: flex; align-items: center; gap: var(--sp-3); }
 
   /* ── Critères ── */
-  .vm-crit { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
-  .vm-head { flex: none; display: flex; align-items: center; gap: var(--sp-5); }
+  /* Matrice : une carte pleine largeur ; en-tête séparé par un filet, colonnes de critères côte à côte. */
+  .vm-crit {
+    min-width: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .vm-head { flex: none; display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
   .vm-title { flex: 1; min-width: 0; }
   .vm-title h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .vm-title p { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .vm-crit > :global(.note) { margin: 0; }
+  .vm-crit > :global(.note) { margin: var(--sp-4) var(--sp-5) 0; }
 
-  .vm-cols { display: flex; flex-direction: column; background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); overflow: hidden; }
+  .vm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .vm-col + .vm-col { border-left: 1px solid var(--color-border); }
   .vm-cols--off .vm-name { color: var(--color-subtext); }
   .vm-col { min-width: 0; display: flex; flex-direction: column; }
 
@@ -353,5 +377,5 @@
   .vm-radios :global(.vm-radio--def .vm-dot) { outline: 1px solid var(--color-accent); outline-offset: 2px; }
   .vm-radios--fixed { opacity: 0.6; }
 
-  .vm-foot { flex: none; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
+  .vm-foot { flex: none; margin: 0; padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
 </style>

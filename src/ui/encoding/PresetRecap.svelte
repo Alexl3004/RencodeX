@@ -99,11 +99,13 @@
 
   <!-- Tableau unique : Réglage | ce préréglage, et une colonne de plus quand on compare (même mise en page). -->
   <div class="cm" class:cm--two={!other} role="table" aria-label={other ? `Comparaison de ${preset.label} et ${other.label}` : `Récap de ${preset.label}`}>
-    <div class="cm-row cm-head" role="row">
-      <span role="columnheader" class="cm-k">Réglage</span>
-      <span role="columnheader" class="cm-a">{#if other}{preset.label} <span class="cm-tag">ce préréglage</span>{:else}ce préréglage{/if}</span>
-      {#if other}<span role="columnheader" class="cm-b">{other.label}</span>{/if}
-    </div>
+    {#if other}
+      <div class="cm-row cm-head" role="row">
+        <span role="columnheader" class="cm-k">Réglage</span>
+        <span role="columnheader" class="cm-a">{preset.label} <span class="cm-tag">ce préréglage</span></span>
+        <span role="columnheader" class="cm-b">{other.label}</span>
+      </div>
+    {/if}
     {#snippet group(g: (typeof FLAT)[number])}
       <div class="cm-gh" role="row">
         <span role="rowheader" class="cm-gt">{g.title}</span>
@@ -118,7 +120,13 @@
       {/each}
     {/snippet}
     {#if !other}
-      {#each FLAT as g (g.title)}{@render group(g)}{/each}
+      <!-- Sans comparaison : les thèmes par paires, en deux colonnes (Vidéo | Qualité, Audio | Pistes…) : le Récap
+           tient dans la fiche sans défiler. -->
+      <div class="cm-grid">
+        {#each GROUPS as pair, pi (pi)}
+          {#each pair as g (g.title)}<div class="cm-col" role="rowgroup">{@render group(g)}</div>{/each}
+        {/each}
+      </div>
     {:else}
       {#each diffGroups as g (g.title)}{@render group(g)}{/each}
       {#if sameGroups.length > 0}
@@ -139,7 +147,7 @@
 </div>
 
 <style>
-  .rc { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); container: preset-recap / inline-size; }
+  .rc { min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5); container: preset-recap / inline-size; }
   .rc-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); }
   .rc-cmp-l { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
   .rc-outcome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
@@ -158,7 +166,7 @@
     padding: var(--sp-1) 0; font-size: var(--fs-sm);
   }
   .cm--two .cm-row { grid-template-columns: 236px minmax(0, 1fr); }
-  .cm-head { position: sticky; top: 0; z-index: 1; align-items: center; padding: var(--sp-2) 0; background: var(--color-layer-0); }
+  .cm-head { position: sticky; top: 0; z-index: 1; align-items: center; padding: var(--sp-2) 0; background: var(--color-layer-1); }
   .cm-head .cm-k, .cm-head .cm-a, .cm-head .cm-b { font-size: var(--fs-xs); color: var(--color-subtext); font-weight: 400; }
   .cm-tag { margin-left: var(--sp-2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext2); }
   .cm-k { color: var(--color-subtext); }
@@ -171,6 +179,16 @@
     margin-top: var(--sp-3); padding: var(--sp-3) 0 var(--sp-1); border-top: 1px solid var(--color-border);
   }
   .cm-head + .cm-gh { margin-top: 0; border-top: 0; padding-top: var(--sp-1); }
+  /* Récap sans comparaison : deux colonnes de thèmes ; filet au-dessus de chaque paire sauf la première. */
+  .cm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-7); }
+  .cm-col { min-width: 0; display: flex; flex-direction: column; padding: var(--sp-3) 0; border-top: 1px solid var(--color-border); }
+  .cm-col:nth-child(-n + 2) { padding-top: 0; border-top: 0; }
+  .cm-col > .cm-gh { margin-top: 0; padding-top: 0; border-top: 0; }
+  .cm-col .cm-row { grid-template-columns: minmax(7rem, 2fr) minmax(0, 3fr); }
+  @container preset-recap (max-width: 720px) {
+    .cm-grid { grid-template-columns: minmax(0, 1fr); }
+    .cm-col:nth-child(2) { padding-top: var(--sp-3); border-top: 1px solid var(--color-border); }
+  }
   .cm-gt { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .cm-gh :global(.btn.rc-edit), .cm-same-row :global(.btn.rc-edit) { gap: var(--sp-1); min-height: 0; padding: 0 var(--sp-2); font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
   .cm-gh :global(.btn.rc-edit:hover), .cm-same-row :global(.btn.rc-edit:hover) { color: var(--color-text); }

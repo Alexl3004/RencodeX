@@ -233,7 +233,7 @@
 
 <style>
 
-  .ab { width: 100%; max-width: 780px; display: flex; flex-direction: column; gap: var(--sp-7); }
+  .ab { width: 100%; display: flex; flex-direction: column; gap: var(--sp-7); }
   .ab-head { display: flex; align-items: center; gap: var(--sp-5); }
   .ab-ico {
     flex: none; display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px;

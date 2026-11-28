@@ -64,35 +64,16 @@
   const usableHeight = () => window.innerHeight - cssPx("--statusbar-h", 40);
 
   /**
-   * Placement de Logs, calculé ici (pas par <Modal>) pour ne dépendre d'aucune mesure du DOM de la fenêtre : ancrée au bouton
-   * « Logs » qui l'a ouverte : barre de rendu → bord DROIT aligné sur le sien (elle s'ouvre vers la gauche), bord bas à GAP px au-dessus ; rail → collée à droite du rail (panneau qui sort de la
-   * barre). La hauteur est plafonnée à la place disponible entre la barre de titre et le bouton : la fenêtre ne dépasse
-   * donc jamais l'écran. Bouton introuvable (barre masquée) : centrée, juste sous la barre de titre.
+   * Placement de Logs (maquette L5-17) : panneau ANCRÉ en bas, sur toute la largeur à droite du rail, posé sur la barre
+   * d'état. Seule la hauteur se règle (poignée du haut) ; elle est plafonnée à la place entre la barre de titre et la
+   * barre d'état. Calculé ici, sans mesure du DOM de la fenêtre.
    */
-  function logsPlacement(width: number, wantedHeight: number) {
+  function logsPlacement(wantedHeight: number) {
     const top = titlebar() + GAP;
-    const btn = document.querySelector<HTMLElement>('[data-tour="logs"]');
-    if (!btn) {
-      return {
-        pos: { x: Math.max(12, Math.round((window.innerWidth - width) / 2)), y: top },
-        height: Math.max(0, Math.min(wantedHeight, usableHeight() - top - GAP)),
-      };
-    }
-    // Ouverte depuis le RAIL (bouton Logs à gauche) : collée à droite du rail, bord bas aligné sur le bouton.
-    const rail = document.activeElement?.closest?.<HTMLElement>('[data-tour="rail-logs"]') ?? null;
-    if (rail) {
-      const rr = rail.getBoundingClientRect();
-      const height = Math.max(0, Math.min(wantedHeight, rr.bottom - top));
-      return { pos: { x: Math.round(rr.right + GAP), y: Math.round(rr.bottom - height) }, height };
-    }
-    // Ouverte depuis la barre de rendu (bouton à droite) : la console s'ouvre vers la GAUCHE, bord droit collé à celui
-    // du bouton, bord bas juste au-dessus de lui.
-    const r = btn.getBoundingClientRect();
-    const height = Math.max(0, Math.min(wantedHeight, r.top - GAP - top));
-    return {
-      pos: { x: Math.max(12, Math.min(Math.round(r.right - width), window.innerWidth - width - 12)), y: Math.round(r.top - GAP - height) },
-      height,
-    };
+    const left = Math.round(document.querySelector<HTMLElement>("nav.rail")?.getBoundingClientRect().right ?? 0);
+    const bottom = usableHeight();
+    const height = Math.max(0, Math.min(wantedHeight, bottom - top));
+    return { pos: { x: left, y: Math.round(bottom - height) }, height, width: Math.max(0, window.innerWidth - left) };
   }
 
   const cur = $derived(windows.current);
@@ -148,8 +129,8 @@
   {@const Content = key === "tour" ? null : COMPONENTS[key]}
   {@const fixed = FIXED_SIZE.has(id)}
   {@const ov = overrideFor(id)}
-  {@const width = ov?.width ?? Math.min(meta.width, window.innerWidth - 24)}
-  {@const placement = fixed ? logsPlacement(width, ov?.height ?? meta.height) : null}
+  {@const placement = fixed ? logsPlacement(ov?.height ?? meta.height) : null}
+  {@const width = placement ? placement.width : ov?.width ?? Math.min(meta.width, window.innerWidth - 24)}
   {@const fixedHeight = placement ? placement.height : ov?.height}
   {#key id}
     <Modal
@@ -162,7 +143,8 @@
       {width}
       height={fixedHeight}
       closeOnOutside={!fixed && key !== "tour"}
-      resizable={{ minWidth: meta.minWidth, minHeight: meta.minHeight }}
+      resizable={fixed ? { minWidth: meta.minWidth, minHeight: meta.minHeight, handles: ["n"] } : { minWidth: meta.minWidth, minHeight: meta.minHeight }}
+      movable={!fixed}
       position={placement?.pos}
       onresizestart={() => (resizing = true)}
       onresized={(size) => onResized(id, size)}
@@ -215,7 +197,9 @@
     translate: -50% 0;
   }
   /* Logs : posée sur la barre d'état → ombre portée vers le haut (celle des fenêtres, très diffuse vers le bas, déborderait sur la barre). */
-  :global(.modal.win-logs) { box-shadow: var(--sh-dock); }
+  :global(.modal.win-logs) { box-shadow: var(--sh-dock); border-radius: var(--r-card) var(--r-card) 0 0; border-bottom: 0; }
+  /* Panneau ancré : la barre de titre ne déplace rien (le curseur « main » posé par `draggable` est neutralisé). */
+  :global(.modal.win-logs .modal-titlebar) { cursor: default !important; }
   /* Hauteur auto : celle du contenu, plafonnée à l'écran. `!important` : `draggable` pose `max-height: none` en ligne ;
      la classe est retirée pendant et après un redimensionnement manuel (l'override prend alors le relais). */
   :global(.modal.win-auto) {

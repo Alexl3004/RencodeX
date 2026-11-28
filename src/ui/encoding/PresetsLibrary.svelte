@@ -10,7 +10,8 @@
 <script lang="ts">
   import { ask } from "@tauri-apps/plugin-dialog";
   import { CircleCheck, Copy, Ellipsis, EyeOff, FileDown, Pencil, Plus, Star, StarOff, Trash2, Upload } from "@lucide/svelte";
-  import { Button, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, SearchField, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
@@ -34,6 +35,21 @@
   const presets = $derived(encoder.allEncodePresets());
   const lib = $derived(buildLibrary({ presets, activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId, filter }));
   const allRows = $derived([...lib.custom, ...lib.builtin]);
+
+  // Direction B : chiffres clés en tête de page (sur toute la bibliothèque, filtre ignoré).
+  const libAll = $derived(buildLibrary({ presets, activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId }));
+  const pageStats = $derived.by((): StatItem[] => {
+    const rows = [...libAll.builtin, ...libAll.custom];
+    const active = rows.find((r) => r.active);
+    const def = rows.find((r) => r.isDefault);
+    const modified = libAll.builtin.filter((r) => r.modified).length;
+    return [
+      { label: "Préréglages", value: String(rows.length), detail: `${libAll.builtin.length} intégré${libAll.builtin.length > 1 ? "s" : ""} · ${libAll.custom.length} perso`, tone: rows.length ? "ok" : "off" },
+      { label: "Actif", value: active?.preset.label ?? "Aucun", detail: active ? active.line : "Aucun préréglage actif", tone: active ? "ok" : "warn" },
+      { label: "Par défaut", value: def?.preset.label ?? "Aucun", detail: "Pour les nouveaux fichiers", tone: def ? "ok" : "off" },
+      { label: "Intégrés modifiés", value: String(modified), detail: modified ? "« Réinitialiser » revient à l'origine" : "Tous d'origine", tone: modified ? "warn" : "ok" },
+    ];
+  });
 
   // Preset affiché : choix de l'utilisateur s'il existe encore, sinon l'actif, sinon le premier.
   const shownId = $derived(
@@ -147,6 +163,13 @@
   </Button>
 {/snippet}
 
+<!-- Direction B : titre, chiffres clés, puis la bibliothèque et la fiche en deux cartes sur toute la hauteur. -->
+<div class="lib-page">
+<header class="lib-head">
+  <h1>Bibliothèque des presets</h1>
+  <p>Les préréglages d'encodage : celui utilisé pour encoder, celui donné aux nouveaux fichiers, et le détail de chacun.</p>
+</header>
+<SettingStats items={pageStats} label="Bibliothèque des presets" />
 <div class="lib" data-anchor-root>
   <!-- ── Bibliothèque ── -->
   <div class="lib-side">
@@ -205,6 +228,7 @@
     {/if}
   </div>
 </div>
+</div>
 
 {#if more && shownRow}
   <Menu x={more.x} y={more.y} anchor="element" alignEnd label="Autres actions" onclose={() => (more = null)}>
@@ -249,11 +273,20 @@
 {/if}
 
 <style>
-  .lib { flex: 1 1 0; min-height: 0; display: flex; }
+  .lib-page {
+    flex: 1 1 0; min-width: 0; min-height: 0; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: var(--sp-7);
+    /* Même marge que les autres pages de l'espace Encodage (WindowBody dense : 16 / 24 / 24). */
+    padding: var(--sp-6) var(--sp-7) var(--sp-7);
+  }
+  .lib-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .lib-head p { margin: var(--sp-2) 0 0; max-width: 780px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .lib { flex: 1 1 0; min-height: 0; display: flex; gap: var(--sp-5); }
+  .lib-side, .sheet { background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); overflow: hidden; }
 
   /* Bibliothèque (maquette L4-01) : outils en md, lignes à pastille d'icône, pied « Réinitialiser… ». */
-  .lib-side { flex: none; width: 380px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--color-border); }
-  .lib-tools { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-5) var(--sp-5) var(--sp-3); }
+  .lib-side { flex: none; width: 380px; min-height: 0; display: flex; flex-direction: column; }
+  .lib-tools { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .lib-tools :global(.lib-search) { flex: 1 1 0; }
   .lib-tools :global(.btn.lib-tool) { width: var(--ctl-h-md); padding: 0; min-width: 0; color: var(--color-subtext); }
   .lib-tools :global(.btn.lib-tool--add) { color: var(--color-on-accent); }
@@ -278,16 +311,16 @@
   .lib-pill { flex: none; padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-full); background: var(--color-layer-2); font-size: var(--fs-xs); color: var(--color-subtext); }
   .lib-pill--on { background: var(--color-accent-fill); color: var(--color-on-accent); font-weight: 600; }
   .lib-mod { flex: none; font-size: var(--fs-xs); color: var(--color-warning); }
-  .lib-foot { flex: none; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+  .lib-foot { flex: none; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--color-border); }
   .lib-foot :global(.btn.lib-reset) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
   .lib-empty { margin: var(--sp-6) 0; text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
 
   /* Fiche : la tête (nom, badges, actions), puis les onglets de PresetsTab ; seul l'onglet affiché défile. */
-  .sheet { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--sp-6) var(--sp-7) var(--sp-6); }
+  .sheet { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--sp-5); }
   .sheet-head { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-lg); padding-bottom: var(--sp-5); }
   .sheet-ico { flex: none; display: grid; place-items: center; width: var(--ctl-h-lg); height: var(--ctl-h-lg); margin-right: var(--sp-3); border-radius: var(--r-card); background: var(--color-layer-2); color: var(--color-subtext); }
   .sheet-id { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .sheet-title { margin: 0; min-width: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .sheet-title { margin: 0; min-width: 0; font-family: var(--font-display); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .sheet-sub { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
   .sheet-gap { flex: 1 1 0; }
   .sheet-head :global(.btn) { flex: none; gap: var(--sp-2); }

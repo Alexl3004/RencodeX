@@ -8,7 +8,8 @@
   import { LIBRARY_HELP } from "#lib/ui/settingsHelp";
   import { ask } from "@tauri-apps/plugin-dialog";
   import { ChevronDown, ChevronUp, Download, Ellipsis, FolderOpen, FolderTree, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, HelpTip, Menu, MenuItem, MenuSeparator, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
+  import { Badge, Button, Field, HelpTip, Menu, MenuItem, MenuSeparator, Note, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch, Select } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { LibraryExistsPolicy, LibraryReviewMode, LibraryTypeRef, NoSeasonPolicy, TitleSource } from "#lib/stores/types";
@@ -36,6 +37,17 @@
   let cfg = $derived(encoder.librarySort);
   let entries = $derived(libraryTypeEntries(cfg));
   let rootMsg = $derived(cfg.root.trim() ? rootProblem(cfg) : null);
+  // Direction B : chiffres clés en tête de page (le profil actif est lu plus bas, d'où la fonction).
+  const statsOf = (profileName: string): StatItem[] => {
+    const on = entries.filter((e) => e.rule.enabled).length;
+    const root = cfg.root.trim();
+    return [
+      { label: "Profil actif", value: profileName, detail: "Configuration de cette page", tone: "ok" },
+      { label: "Tri automatique", value: cfg.enabled ? "Activé" : "Désactivé", detail: cfg.enabled ? "Après chaque encodage" : "Les fichiers restent en sortie", tone: cfg.enabled ? "ok" : "off" },
+      { label: "Racine commune", value: root ? (root.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || root) : "Non définie", detail: rootMsg ?? (root || "Types avec leur propre dossier seulement"), tone: rootMsg ? "warn" : root ? "ok" : "off", mono: !!root && !rootMsg },
+      { label: "Types rangés", value: `${on} / ${entries.length}`, detail: "Types de contenu actifs", tone: on ? "ok" : "off" },
+    ];
+  };
 
   /** Type en cours de configuration (`null` = la liste). */
   let editing = $state<LibraryTypeRef | null>(null);
@@ -222,9 +234,11 @@
   </div>
 {:else}
   <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
-  <SettingPage title="Rangement" nav>
-    <SettingColumn>
-    <SettingGroup title="Profil" description="Toute la configuration de cette page. Changez de profil selon les disques branchés : la configuration de l'autre profil est gardée telle quelle.">
+  <SettingPage title="Rangement" nav heading description="Ranger chaque fichier encodé dans votre bibliothèque, selon son type, son titre et sa saison.">
+    <SettingStats items={statsOf(active.name)} label="Rangement" />
+    <!-- Direction B : Profil | Activation, Racine | Cas particuliers, Types (pleine largeur), Contrôle | Réinitialiser. -->
+    <SettingGrid>
+    <SettingGroup boxed title="Profil" description="Toute la configuration de cette page. Changez de profil selon les disques branchés : la configuration de l'autre profil est gardée telle quelle.">
       <SettingRow title="Profil actif" description={switchBlocked ?? undefined}>
         <div class="path">
           <Select size="sm" class="w-48" options={profileOptions} value={active.id} disabled={!!switchBlocked} aria-label="Profil de rangement actif"
@@ -258,14 +272,14 @@
       {/if}
     </SettingGroup>
 
-    <SettingGroup title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
+    <SettingGroup boxed title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
         <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
       </SettingRow>
     </SettingGroup>
 
     <!-- Maquette L4-07 : « Racine commune » en groupe à part, champ large et « Parcourir ». -->
-    <SettingGroup title="Racine commune" description="Utilisée par les types qui n'ont pas leur propre dossier.">
+    <SettingGroup boxed title="Racine commune" description="Utilisée par les types qui n'ont pas leur propre dossier.">
       <div class="path">
         <Field size="md" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
           aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
@@ -275,7 +289,7 @@
       {#if rootMsg}<Note tone="warn">{rootMsg}</Note>{/if}
     </SettingGroup>
 
-    <SettingGroup title="Types de contenu" description="Double-clic sur un type pour configurer son dossier de rangement. Chaque type est indépendant.">
+    <SettingGroup boxed wide title="Types de contenu" description="Double-clic sur un type pour configurer son dossier de rangement. Chaque type est indépendant.">
       <div class="table-wrap">
         <table class="pl-table">
           <caption class="sr-only">Types de contenu. Entrée : configurer. Touche Menu : actions.</caption>
@@ -349,9 +363,7 @@
       {/if}
     </SettingGroup>
 
-    </SettingColumn>
-    <SettingColumn>
-        <SettingGroup title="Cas particuliers">
+        <SettingGroup boxed title="Cas particuliers">
           {#if asksAboutSeason(cfg)}
             <SettingRow title="Si la saison est introuvable" help={LIBRARY_HELP.noSeason} description="Par exemple un épisode absolu (EP1180) sans numéro de saison.">
               <Select size="sm" class="w-48" options={fromSegments(NO_SEASON_OPTIONS)} value={cfg.no_season} aria-label="Saison introuvable" onchange={(id) => encoder.patchLibrarySort({ no_season: id as NoSeasonPolicy })} />
@@ -364,7 +376,7 @@
             <Select size="sm" class="w-48" options={fromSegments(TITLE_SOURCE_CHOICES)} value={cfg.title_source} aria-label="Source du titre" onchange={(id) => encoder.patchLibrarySort({ title_source: id as TitleSource })} />
           </SettingRow>
         </SettingGroup>
-        <SettingGroup title="Contrôle avant déplacement">
+        <SettingGroup boxed title="Contrôle avant déplacement">
           <SettingRow title="Valider les déplacements" help={LIBRARY_HELP.review}>
             <Select size="sm" class="w-48" options={fromSegments(REVIEW_OPTIONS)} value={cfg.review} aria-label="Validation des déplacements" onchange={(id) => encoder.patchLibrarySort({ review: id as LibraryReviewMode })} />
           </SettingRow>
@@ -375,12 +387,12 @@
             <Switch checked={cfg.only_if_verified} label="Trier seulement si la vérification est OK" onchange={(v) => encoder.patchLibrarySort({ only_if_verified: v })} />
           </SettingRow>
         </SettingGroup>
-        <SettingGroup title="Réinitialiser">
+        <SettingGroup boxed title="Réinitialiser">
           <SettingRow title="Rétablir les réglages par défaut de la bibliothèque" description="Tri désactivé, racines vides, types personnalisés supprimés.">
             <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
           </SettingRow>
         </SettingGroup>
-    </SettingColumn>
+    </SettingGrid>
   </SettingPage>
 {/if}
 
@@ -437,7 +449,8 @@
   .muted { color: var(--color-subtext2); }
 
   /* Maquette L4-07 : tableau des types en carte (couche 1), en-tête léger, lignes de 40 px. */
-  .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  /* Dans sa carte : tableau bord à bord, sans second cadre. */
+  .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-4)); }
   .pl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
   .pl-table th, .pl-table td { height: var(--ctl-h-lg); padding: 0 var(--sp-5); text-align: left; white-space: nowrap; border-top: 1px solid var(--row-line); vertical-align: middle; }
   .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; border-bottom: 1px solid var(--color-border); background: var(--color-layer-1); color: var(--color-subtext); font-weight: 400; }

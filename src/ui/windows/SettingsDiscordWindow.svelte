@@ -5,7 +5,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { SettingPage, SettingSection } from "#components/base";
+  import { SettingGrid, SettingPage, SettingSection, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import WindowBody from "./WindowBody.svelte";
   import SaveBar from "./SaveBar.svelte";
   import BotTab from "#components/setting/BotTab.svelte";
@@ -69,6 +70,25 @@
   // Connexion unique du bot (voir botConnection) : lue par la bande d'état ; BotTab s'y attache pour la piloter.
   const botConn = getBotConnection();
 
+  // Direction B : chiffres clés en tête de page.
+  const NOTIF_KEYS = ["discord_notify_start", "discord_notify_file_done", "discord_notify_progress", "discord_notify_summary", "discord_notify_error"] as const;
+  const stats = $derived.by((): StatItem[] => {
+    const st = botConn.status;
+    const state: StatItem = !botConn.enabled ? { label: "Bot", value: "Désactivé", tone: "off" }
+      : st === "connected" ? { label: "Bot", value: "Connecté", detail: botConn.uptimeStr || undefined, tone: "ok" }
+      : st === "connecting" ? { label: "Bot", value: "Connexion…", tone: "busy" }
+      : st === "error" ? { label: "Bot", value: "Erreur", tone: "error" }
+      : { label: "Bot", value: "Hors ligne", tone: "off" };
+    const on = NOTIF_KEYS.filter((k) => cfg.form[k]).length;
+    const ids = cfg.form.allowed_user_ids?.length ?? 0;
+    return [
+      state,
+      { label: "Compte", value: botConn.botName ?? "—", detail: "Nom du bot sur Discord", tone: botConn.botName ? "ok" : "off" },
+      { label: "Notifications", value: `${on} / ${NOTIF_KEYS.length}`, detail: "Activées dans le salon de logs", tone: on ? "ok" : "off" },
+      { label: "Accès", value: cfg.form.restrict_access ? "Restreint" : "Ouvert", detail: cfg.form.restrict_access ? `${ids} utilisateur${ids > 1 ? "s" : ""} autorisé${ids > 1 ? "s" : ""}` : "Tout le salon peut piloter", tone: cfg.form.restrict_access ? "ok" : "warn" },
+    ];
+  });
+
   // « Sauvegarder » (notifications, mentions) n'apparaît qu'avec des modifications en attente. Les identifiants et
   // l'accès ont leur propre enregistrement dans la section Connexion : ils ne comptent pas ici.
   const OWN_SAVE = new Set(["discord_bot_token", "discord_cmd_channel_id", "discord_log_channel_id", "discord_enabled",
@@ -101,6 +121,8 @@
     {#if botConn.encoding}<BotControlPanel conn={botConn} />{/if}
   {/snippet}
   <SettingPage title="Bot Discord" nav heading description="Suivre et piloter les lots depuis un salon Discord.">
+    <SettingStats items={stats} label="État du bot Discord" />
+    <SettingGrid>
       <BotTab
         discordEnabled={cfg.form.discord_enabled}
         discordBotToken={cfg.form.discord_bot_token}
@@ -144,6 +166,7 @@
           </SettingSection>
         {/snippet}
       </BotTab>
+    </SettingGrid>
   </SettingPage>
 </WindowBody>
 

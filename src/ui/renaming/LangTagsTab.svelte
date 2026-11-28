@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   /**
    * Nommage › Langues : règles ordonnées (la première qui correspond gagne) en liste lisible + éditeur de la règle
    * choisie, test sur pistes simulées, alias de région, restauration des défauts.
@@ -199,6 +200,20 @@
       mapping,
     ),
   );
+  // Direction B : chiffres clés au-dessus des onglets.
+  const stats = $derived.by((): StatItem[] => {
+    const rules = mapping.rules;
+    const on = rules.filter((r) => r.enabled).length;
+    const tags = new Set(rules.filter((r) => r.enabled && r.tag).map((r) => r.tag)).size;
+    const n = aliasEntries.length;
+    return [
+      { label: "Règles actives", value: `${on} / ${rules.length}`, detail: "La première qui correspond gagne", tone: on ? "ok" : "off" },
+      { label: "Tags différents", value: String(tags), detail: "Produits par les règles actives", tone: tags ? "ok" : "off" },
+      { label: "Alias de région", value: String(n), detail: "Reconnus dans les pistes", tone: n ? "ok" : "off" },
+      { label: "Règle choisie", value: sel ? sel.tag || "aucun tag" : "—", detail: sel ? `Règle ${selIndex + 1}${sel.enabled ? "" : " · désactivée"}` : "Aucune règle", tone: sel?.enabled ? "ok" : "off" },
+    ];
+  });
+
   function togglePvSub(l: string) {
     pvSubs = pvSubs.includes(l)
       ? pvSubs.filter((x) => x !== l)
@@ -207,13 +222,16 @@
 </script>
 
 <!-- Page à navigation : Règles (liste lisible + éditeur de la règle choisie) · Alias de région · Réinitialisation. -->
-<SettingPage title="Langues" nav="tabs">
+<SettingPage title="Langues" nav="tabs" heading description="Le tag de langue du nom (VFF, VOSTFR, MULTI…), choisi d'après les pistes audio et sous-titres du fichier.">
+  {#snippet intro()}<SettingStats items={stats} label="Langues" />{/snippet}
+  <!-- Direction B : une carte par section ; Règles = liste | règle choisie, séparées par un filet. -->
   <SettingGroup
+    boxed
     fill
     title="Règles"
     description="{mapping.rules.length} règle{mapping.rules.length > 1 ? 's' : ''} · la première qui correspond gagne ; glissez pour réordonner."
   >
-    <div class="ld">
+    <div class="ld sg-flush">
       <!-- Liste : une phrase par règle. -->
       <div class="ld-list">
         <ol class="rl" aria-label="Règles de tag de langue">
@@ -376,7 +394,7 @@
     </div>
   </SettingGroup>
 
-  <SettingGroup fill title="Alias de région" description="{aliasEntries.length} alias" padded>
+  <SettingGroup boxed fill title="Alias de région" description="{aliasEntries.length} alias" padded>
     <div class="alias-body">
       <Note>
         Reconnu tel quel dans le tag langue brut (<code>fr-ca</code>) ou comme mot entier dans le titre de la piste
@@ -408,7 +426,7 @@
     </div>
   </SettingGroup>
 
-  <SettingGroup title="Réinitialisation">
+  <SettingGroup boxed title="Réinitialisation">
     <SettingRow title="Valeurs par défaut" description="Rétablit les règles et les alias d'origine. Vos règles personnalisées sont perdues.">
       <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser règles et alias</Button>
     </SettingRow>
@@ -422,10 +440,7 @@
   .ld { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
   .ld-list { min-height: 0; display: flex; flex-direction: column; }
   /* Maquette L4-11 : règles dans une carte (couche 1, filet, rayon), lignes de 40 px. */
-  .rl {
-    flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0;
-    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
-  }
+  .rl { flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--row-line); }
   .rl-row {
     position: relative; display: flex; align-items: center; gap: var(--sp-3);
     min-height: var(--ctl-h-lg); padding: 0 var(--sp-4) 0 var(--sp-4);
@@ -450,14 +465,13 @@
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
-  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-4) 0; }
+  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
   .rl-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  .ld { gap: var(--sp-6); }
+  .ld { gap: 0; }
   .ld-edit {
-    align-self: start; max-height: 100%; box-sizing: border-box;
-    min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5);
-    padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+    box-sizing: border-box; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5);
+    padding: var(--sp-5); border-left: 1px solid var(--color-border);
   }
   .ed-head { display: flex; flex-direction: column; gap: var(--sp-1); }
   .ed-kicker { font-size: var(--fs-xs); color: var(--color-subtext); }

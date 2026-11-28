@@ -9,7 +9,8 @@
     type ShortcutId,
     type Binding,
   } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { Button, SettingGroup, SettingPage, SettingRow, SearchField } from "#components/base";
+  import { Button, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, SearchField } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import KeyCapture from "#components/KeyCapture.svelte";
 
   let editingId = $state<ShortcutId | null>(null);
@@ -46,6 +47,22 @@
   const total = $derived(shortcutsStore.shortcuts.length);
   const shown = $derived(groups.reduce((n, g) => n + g.shortcuts.length, 0));
 
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const all = shortcutsStore.shortcuts;
+    const custom = Object.keys(shortcutsStore.exportOverrides()).length;
+    // Une même touche dans deux catégories peut être voulue (contextes différents) : seuls les doublons d'une même
+    // catégorie comptent comme conflits.
+    const conflicts = all.filter((s) => all.some((o) => o.id !== s.id && o.group === s.group && shortcutsStore.conflict(s.binding, s.id)?.id === o.id)).length;
+    const cats = new Set(all.map((s) => s.group)).size;
+    return [
+      { label: "Raccourcis", value: String(all.length), detail: `${cats} catégories`, tone: "ok" },
+      { label: "Personnalisés", value: String(custom), detail: custom ? "Modifiés par vous" : "Tous par défaut", tone: custom ? "ok" : "off" },
+      { label: "Conflits", value: String(conflicts), detail: conflicts ? "Même touche dans une catégorie" : "Aucune touche en double", tone: conflicts ? "warn" : "ok" },
+      { label: "Affichés", value: filter.trim() ? `${shown} / ${all.length}` : "Tous", detail: filter.trim() ? `Filtre : « ${filter.trim()} »` : "Aucun filtre", tone: filter.trim() ? "busy" : "off" },
+    ];
+  });
+
   const conflictWith = $derived(
     pendingBind && editingId ? (shortcutsStore.conflict(pendingBind, editingId) ?? null) : null,
   );
@@ -68,9 +85,9 @@
 <!-- Un groupe de raccourcis = une SettingGroup, dans l'ordre du store. -->
 {#snippet groupList(list: typeof groups)}
   {#each list as group (group.label)}
-    <SettingGroup title={group.label}>
+    <SettingGroup boxed title={group.label}>
       {#each group.shortcuts as s (s.id)}
-        <SettingRow title={s.description} class={editingId === s.id ? "row--editing" : ""}>
+        <SettingRow title={s.description} class={editingId === s.id ? "sc-row row--editing" : "sc-row"}>
           {#if editingId === s.id}
             {#if conflictWith}
               <span class="conflict">⚠ Conflit : {conflictWith.description}</span>
@@ -121,13 +138,19 @@
   </div>
 
   {/snippet}
+  <SettingStats items={stats} label="État des raccourcis" />
   {#if groups.length === 0}
     <div class="empty">Aucun raccourci ne correspond à « {filter.trim()} ».</div>
   {/if}
-  {@render groupList(groups)}
+  <!-- Direction B : une carte par catégorie, deux par ligne. -->
+  <SettingGrid>
+    {@render groupList(groups)}
+  </SettingGrid>
 </SettingPage>
 
 <style>
+  /* Lignes de raccourci compactes (beaucoup d'entrées par carte). */
+  :global(.sg--boxed > .sg-body > .setting-row.sc-row) { --sr-min-h: var(--ctl-h-lg); padding-block: var(--sp-2); }
   /* Boutons-icônes des lignes (<Button ghost>) : carrés de 24 px, texte atténué au repos. */
   :global(.btn.sc-icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   :global(.btn.sc-icon-btn:hover:not(:disabled)) { color: var(--color-text); }
