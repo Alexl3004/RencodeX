@@ -142,3 +142,22 @@ export function parseQualityThreshold(raw: string, metric: QualityMetric): numbe
   if (!Number.isFinite(n) || n <= 0 || (max !== null && n > max)) return null;
   return n;
 }
+
+/** Libellé compact pour une pastille : « VMAF 94.8 » | « SSIM 0.98 » | « » sans score exploitable. */
+export function formatQualityShort(metric: unknown, score: unknown): string {
+  return formatQualityScore(metric, score).replace(": ", " ");
+}
+
+/**
+ * Lecture simple d'un score (repères usuels, pas une vérité absolue) :
+ * VMAF ≥ 95 / SSIM ≥ 0,99 imperceptible · ≥ 90 / 0,98 très proche · ≥ 80 / 0,95 visible de près · en dessous visible.
+ */
+export function qualityVerdict(metric: unknown, score: unknown): string {
+  if (typeof score !== "number" || !Number.isFinite(score)) return "";
+  const steps = metric === "vmaf" ? [95, 90, 80] : metric === "ssim" ? [0.99, 0.98, 0.95] : null;
+  if (!steps) return "";
+  if (score >= steps[0]) return "différence imperceptible";
+  if (score >= steps[1]) return "très proche";
+  if (score >= steps[2]) return "différences visibles de près";
+  return "différences visibles";
+}

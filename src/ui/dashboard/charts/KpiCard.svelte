@@ -49,10 +49,10 @@
 {/if}
 
 <style>
-  /* Cellule du bandeau de chiffres (pas de carte) : le filet vient de la grille parente. */
+  /* Maquette L5-10 : chaque chiffre dans sa carte. */
   .kpi {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-width: 0;
-    padding: var(--sp-4) var(--sp-6); background: var(--color-layer-0);
+    padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
   .kpi-main { min-width: 0; }
   .kpi-label { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -63,7 +63,7 @@
   .kpi-delta--down { color: var(--color-danger); }
 
   /* Chiffre principal : la valeur porte la hiérarchie, l'écart et le contexte passent dessous. */
-  .kpi--hero { align-items: flex-end; padding: var(--sp-5) var(--sp-6) var(--sp-4); }
+  .kpi--hero { align-items: flex-end; padding: var(--sp-5) var(--sp-5) var(--sp-4); }
   .kpi--hero .kpi-value {
     margin: 2px 0; font-family: var(--font-display); font-size: calc(var(--fs-display) * 1.3); line-height: 1.15; letter-spacing: -0.01em;
   }

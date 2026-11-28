@@ -28,8 +28,11 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, FolderSearch, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
+    FileDown, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
+    Eye, Maximize2, Info, SquareTerminal,
   } from "@lucide/svelte";
+  import { quickLook } from "#lib/stores/app/quickLook.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { formatSize } from "#lib/utils";
   import { syncEntries } from "#lib/inspector/syncEntries";
   import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
@@ -374,7 +377,7 @@
     y={menu.y}
     {onclose}
     class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
-    {sub}
+    bind:sub
     flyLabel={sub === "preset" ? "Préréglage" : "Ouvrir le Studio"}
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
@@ -398,6 +401,20 @@
 
     <MenuSeparator />
 
+    <!-- Maquette L1-12 : aperçu rapide et fiche détaillée en tête (un fichier ; le double-clic ouvre aussi l'aperçu). -->
+    {#if !multi}
+      <MenuItem onclick={() => { const p = menu!.file.path; onclose(); quickLook.show(p); }}>
+        <Eye class="ico-sm shrink-0" />
+        Aperçu rapide
+        <span class="ctx-hint">Double-clic</span>
+      </MenuItem>
+      <MenuItem onclick={() => { const p = menu!.file.path; onclose(); ficheView.open(p, "resume"); }}>
+        <Maximize2 class="ico-sm shrink-0" />
+        Fiche détaillée
+      </MenuItem>
+      <MenuSeparator />
+    {/if}
+
     <!-- Bloc 1 : actions propres à l'état du fichier (terminé, annulé, en cours, en échec…).
          Omis, séparateur compris, si aucune n'est disponible. -->
     {#if stateActions.length > 0 || selectionEncode}
@@ -418,17 +435,8 @@
           {/if}
         </MenuItem>
       {/each}
-      <MenuSeparator />
     {/if}
 
-    <!-- Bloc 2 : renommer (un fichier), préréglage, sous-titres -->
-    {#if !multi}
-      <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
-        <Pencil class="ico-sm shrink-0" />
-        Renommer
-        <ShortcutKbd id="file-rename" />
-      </MenuItem>
-    {/if}
 
     <MenuItem sub="preset" expanded={sub === "preset"} disabled={!!presetReason} note={presetReason}
       value={presetCurrent === null ? "Mixte" : presetCurrent === "" ? "Par défaut" : (presets.find((p) => p.id === presetCurrent)?.label ?? undefined)}
@@ -444,6 +452,14 @@
       >
         <Undo2 class="ico-sm shrink-0" />
         {releaseLabel}{releasable.length > 1 ? ` (${releasable.length})` : ""}
+      </MenuItem>
+    {/if}
+
+    {#if !multi}
+      <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
+        <Pencil class="ico-sm shrink-0" />
+        Renommer la sortie…
+        <ShortcutKbd id="file-rename" />
       </MenuItem>
     {/if}
 
@@ -470,7 +486,7 @@
       title={subSearchReason ?? "Chercher des sous-titres sur OpenSubtitles"}
       onclick={searchSubs}
     >
-      <Captions class="ico shrink-0" />
+      <Captions class="ico-sm shrink-0" />
       {subSearchLabel}
     </MenuItem>
 
@@ -519,15 +535,26 @@
       <MenuSeparator />
     {/if}
 
-    <!-- Bloc 4 : chemin et Explorateur -->
+    <!-- Bloc 4 (maquette L1-12) : dossier source, chemin, infos et commande FFmpeg. -->
+    <MenuItem onclick={() => revealSource(menu!.file.path)}>
+      <FolderOpen class="ico-sm shrink-0" />
+      Ouvrir le dossier source
+    </MenuItem>
     <MenuItem onclick={() => void copyPaths()}>
       <Copy class="ico-sm shrink-0" />
       {multi ? `Copier les chemins (${scope.length})` : "Copier le chemin"}
     </MenuItem>
-    <MenuItem onclick={() => revealSource(menu!.file.path)}>
-      <FolderSearch class="ico-sm shrink-0" />
-      Révéler dans l'Explorateur
-    </MenuItem>
+    {#if !multi}
+      <MenuItem onclick={() => { oninfo(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
+        <Info class="ico-sm shrink-0" />
+        Infos du fichier…
+      </MenuItem>
+      <MenuItem disabled={menu.file.status === "pending" || menu.file.status === "analysing"}
+        onclick={() => { onffmpeg(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
+        <SquareTerminal class="ico-sm shrink-0" />
+        Commande FFmpeg…
+      </MenuItem>
+    {/if}
 
     <MenuSeparator />
 
@@ -535,7 +562,7 @@
     <MenuItem danger disabled={!!deleteReason} note={deleteReason}
       onclick={() => { if (multi) ondelete(selection.map((f) => f.path)); else encoder.removeFile(menu!.file.path); onclose(); }}>
       <Trash2 class="ico-sm shrink-0" />
-      {multi ? `Supprimer (${selection.length})` : "Supprimer"}
+      {multi ? `Retirer de la file (${selection.length})` : "Retirer de la file"}
       <ShortcutKbd id="delete-selected" />
     </MenuItem>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Note, SettingGroup, SettingPage, SettingSection } from "#components/base";
+  import { Button, Note, SettingGroup, SettingPage, SettingSection, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { onMount } from "svelte";
   import ExclusionList, {
@@ -147,6 +148,21 @@
   }
 
   onMount(load);
+
+  // Direction B : chiffres clés au-dessus des onglets.
+  const uniq = (a: string[]) => new Set(a.map((x) => x.toLowerCase())).size;
+  const stats = $derived.by((): StatItem[] => {
+    const tTotal = uniq([...tBuiltin, ...tCustom]);
+    const pTotal = uniq([...pBuiltin, ...pCustom]);
+    const sTotal = sData.builtin.length + sData.custom.length;
+    const sOff = sData.disabled.length;
+    return [
+      { label: "Groupes", value: String(uniq([...gBuiltin, ...gCustom])), detail: gCustom.length ? `dont ${gCustom.length} ajouté${gCustom.length > 1 ? "s" : ""}` : "Liste intégrée", tone: "ok" },
+      { label: "Tags retirés", value: `${tTotal - tDisabled.length} / ${tTotal}`, detail: tDisabled.length ? `${tDisabled.length} conservé${tDisabled.length > 1 ? "s" : ""} dans le titre` : "Tous retirés du titre", tone: tDisabled.length ? "warn" : "ok" },
+      { label: "Providers retirés", value: `${pTotal - pDisabled.length} / ${pTotal}`, detail: pDisabled.length ? `${pDisabled.length} conservé${pDisabled.length > 1 ? "s" : ""} dans le titre` : "Tous retirés du titre", tone: pDisabled.length ? "warn" : "ok" },
+      { label: "Sources reconnues", value: `${sTotal - sOff} / ${sTotal}`, detail: sData.custom.length ? `dont ${sData.custom.length} perso` : "Sources intégrées", tone: sOff ? "warn" : "ok" },
+    ];
+  });
 </script>
 
 <!-- Chargement ou erreur : page simple. Sinon page à navigation : une section par type (Groupes · Tags · Providers ·
@@ -170,7 +186,8 @@
     {/if}
   </SettingPage>
 {:else}
-  <SettingPage title="Mots exclus" nav="tabs">
+  <SettingPage title="Mots exclus" nav="tabs" heading description="Les groupes, tags, providers et sources retirés du nom d'un fichier avant de construire le nom de sortie.">
+    {#snippet intro()}<SettingStats items={stats} label="Mots exclus" />{/snippet}
     {#snippet toolbar()}
       <div class="ex-apply">
         <span class="ex-apply-txt">S'appliquent aux fichiers ajoutés ensuite. Les noms modifiés à la main sont conservés.</span>

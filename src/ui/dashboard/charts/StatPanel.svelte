@@ -16,11 +16,11 @@
 </section>
 
 <style>
-  .sp { min-width: 0; padding: var(--sp-5) var(--sp-6); background: var(--color-layer-0); }
+  .sp { min-width: 0; padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .sp--fill { min-height: 0; display: flex; flex-direction: column; }
   .sp-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-4); }
   /* Avec actions : hauteur d'un contrôle sm, centrée, pour que l'en-tête ne bouge pas quand elles apparaissent. */
   .sp-head--act { align-items: center; margin-top: calc(-1 * var(--sp-2)); margin-bottom: var(--sp-2); }
-  h4 { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  h4 { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .sp-head span { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
 </style>

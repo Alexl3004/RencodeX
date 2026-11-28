@@ -18,7 +18,7 @@
     ATTACHMENTS_OPTIONS,
   } from "#lib/stores/encoding/outputMetadata";
   import { Check } from "@lucide/svelte";
-  import { Badge, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
 
   let {
     includeContainer = $bindable(false),
@@ -134,12 +134,11 @@
       <div class="formats" role="radiogroup" aria-label="Format de sortie">
         {#each CONTAINERS as c (c.id)}
           {@const on = container === c.id}
-          <button
-            type="button"
+          <Button
+            variant="bare"
             role="radio"
             aria-checked={on}
-            class="format"
-            class:format--on={on}
+            class="format {on ? 'format--on' : ''}"
             onclick={() => encoder.setContainer(c.id)}
           >
             <span class="format-top">
@@ -152,7 +151,7 @@
                 <li><Check class="ico-sm" aria-hidden="true" />{f}</li>
               {/each}
             </ul>
-          </button>
+          </Button>
         {/each}
       </div>
       {#snippet below()}
@@ -188,22 +187,23 @@
   .current { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
   .formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); width: 100%; }
-  .format {
+  /* Cartes rendues par <Button variant="bare"> : ciblées en :global sous .formats. */
+  .formats :global(.btn-bare.format) {
     display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-5);
-    text-align: left; font-family: inherit;
+    text-align: left;
     border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
     transition: border-color calc(0.12s * var(--motion-scale, 1)) var(--ease), background calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .format:hover:not(.format--on) { border-color: var(--color-subtext2); }
-  .format--on { border-color: var(--color-accent); background: var(--color-muted); }
+  .formats :global(.btn-bare.format:hover:not(.format--on)) { border-color: var(--color-subtext2); }
+  .formats :global(.btn-bare.format--on) { border-color: var(--color-accent); background: var(--color-muted); }
   .format-top { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; }
   .format-name { font-size: var(--fs-lg); font-weight: 700; line-height: 1; color: var(--color-subtext); }
-  .format--on .format-name { color: var(--color-text); }
+  :global(.btn-bare.format--on) .format-name { color: var(--color-text); }
   .format-sub { flex: 1; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
   .format-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .format-features li { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
   .format-features :global(svg) { flex-shrink: 0; color: var(--color-subtext2); }
-  .format--on .format-features :global(svg) { color: var(--color-text); }
+  :global(.btn-bare.format--on) .format-features :global(svg) { color: var(--color-text); }
 
 
   @media (max-width: 560px) { .formats { grid-template-columns: 1fr; } }

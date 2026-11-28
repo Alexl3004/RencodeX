@@ -127,7 +127,7 @@ ${run.label}` : tipLabel(it)}
 
 <!-- Trait d'accent : un seul pour les espaces, qui glisse vers l'icône active. Logs (console flottante, ouverte en
      plus d'un espace) garde son propre liseré fixe. -->
-<nav class="rail" aria-label="Espaces de travail" use:slideIndicator={{ selector: ".rail-btn--on:not(.rail-btn--logs)", className: "rail-ind", inset: 10 }}>
+<nav class="rail" aria-label="Espaces de travail" data-tip-side="right" use:slideIndicator={{ selector: ".rail-btn--on:not(.rail-btn--logs)", className: "rail-ind", inset: 10 }}>
   {#each TOP as it (it.id)}{@render railButton(it)}{/each}
   <span class="rail-spacer"></span>
   {#each BOTTOM as it (it.id)}{@render railButton(it)}{/each}
@@ -149,8 +149,8 @@ ${run.label}` : tipLabel(it)}
   .rail-spacer { flex: 1; }
   .rail :global(.btn.rail-btn) {
     position: relative;
-    width: 36px;
-    height: 36px;
+    width: var(--rail-btn);
+    height: var(--rail-btn);
     min-height: 0;
     padding: 0;
     border: 0;
@@ -158,16 +158,17 @@ ${run.label}` : tipLabel(it)}
   }
   .rail :global(.btn.rail-btn:hover) { color: var(--color-text); }
   .rail :global(.btn.rail-btn--on) { color: var(--color-text); background-color: var(--hover-veil); }
-  /* Trait glissant (slideIndicator) : glisse en --dur-move ; placé sans transition au premier affichage. */
+  /* Trait de l'espace actif (slideIndicator) : SAUTE vers l'entrée active, sans glisser — navigation principale, souvent
+     au clavier (Ctrl+1…), répétée trop souvent pour être animée. Seule son apparition se fait en fondu court. */
   .rail :global(.rail-ind) {
     position: absolute;
     top: 0;
-    left: calc((var(--rail-w) - 36px) / 2 - var(--sp-3));
+    left: calc((var(--rail-w) - var(--rail-btn)) / 2 - var(--sp-3));
     width: 3px;
     border-radius: 2px;
     background: var(--color-accent);
     pointer-events: none;
-    transition: transform var(--dur-move) var(--ease), height var(--dur-move) var(--ease), opacity var(--dur-fast) ease-out;
+    transition: opacity var(--dur-fast) ease-out;
   }
   :global(html:is([data-motion="reduced"], [data-motion="none"])) .rail :global(.rail-ind) { transition: none; }
   /* Logs : liseré fixe à gauche de l'icône (même grammaire que la sélection de ligne). */
@@ -181,7 +182,7 @@ ${run.label}` : tipLabel(it)}
     border-radius: 2px;
     background: var(--color-accent);
   }
-  .rail :global(.rail-ico) { width: 20px; height: 20px; }
+  .rail :global(.rail-ico) { width: var(--rail-ico); height: var(--rail-ico); }
   /* Anneau de progression du lot autour de l'icône File d'attente (piste vide + remplissage d'accent, orange en pause). */
   .rail-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
   .rail-ring circle { fill: none; stroke-width: 2; }
@@ -189,7 +190,7 @@ ${run.label}` : tipLabel(it)}
   .rail-ring-fill {
     stroke: var(--color-accent-fill);
     stroke-linecap: round;
-    transition: stroke-dasharray calc(400ms * var(--motion-scale, 1)) ease-out;
+    transition: stroke-dasharray var(--dur-progress) linear;
   }
   .rail-ring--paused .rail-ring-fill { stroke: var(--color-warning); }
   /* Démarrage (aucune progression reçue) : un quart d'anneau qui tourne. */

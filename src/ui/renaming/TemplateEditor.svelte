@@ -1,17 +1,18 @@
 <!--
-  TemplateEditor — « Structure du nom » (Nommage). Deux modes : l'ordre des tags (TagOrderGroups), ou un modèle libre par
-  type de média. En modèle libre, l'aperçu EST l'éditeur : le nom de l'exemple s'affiche en blocs qui montrent leur vraie
+  TemplateEditor — Nommage › Nom de sortie (ex-« Structure du nom » + « Mise en forme »). Le nom de sortie vient d'un modèle
+  libre par type de média (l'ancien « Ordre des tags » a été converti en modèles). L'aperçu EST l'éditeur : le nom de l'exemple s'affiche en blocs qui montrent leur vraie
   valeur (« Severance », « S02E03 ») avec leur rôle dessous. Glisser (ou ← →) réordonne, « + » insère un bloc entre deux,
   un clic ouvre les options du bloc (forme, retirer). Les blocs inutilisés sont proposés sous le nom ; le modèle texte
   (variables, modificateurs, blocs optionnels) reste disponible, replié derrière « Modèle texte ».
+  Sous le nom, NameFormatPanel range la mise en forme par bloc (la ligne du bloc cliqué est mise en avant).
 -->
 <script lang="ts">
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, Select, SettingGroup, SettingPage, SettingRow } from "#components/base";
-  import { fromSegments } from "#lib/ui/selectModel";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, SettingPage, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { tick, untrack } from "svelte";
   import { RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import TagOrderGroups from "./TagOrderGroups.svelte";
+  import NameFormatPanel from "./NameFormatPanel.svelte";
   import { selectedFile } from "#lib/renamingPreview";
   import { fileMediaKind } from "#lib/fileTable/sortFilter";
   import {
@@ -128,6 +129,9 @@
   let rawOpen      = $state(false); // « Modèle texte » déplié
   let seqEl: HTMLDivElement | undefined = $state();
   let newBlockEl: HTMLInputElement | undefined = $state();
+
+  /** Bloc sélectionné (variable) : sa ligne est mise en avant dans les réglages des blocs. */
+  let selectedBlock = $state<string | null>(null);
 
   /** Menu ouvert : options d'un bloc, ou insertion à une position. */
   let menu = $state<{ kind: "block" | "insert"; i: number; x: number; y: number } | null>(null);
@@ -290,6 +294,7 @@
 
   function onBlockClick(e: MouseEvent, i: number) {
     if (suppressClick) { suppressClick = false; return; }
+    selectedBlock = varsOf(tokens[i]?.text ?? "")[0] ?? null;
     openMenu("block", i, e);
   }
 
@@ -340,30 +345,40 @@
   /** Valeur de chaque bloc pour l'exemple ; `""` = vide pour cet exemple (le bloc disparaîtra du nom). */
   let values = $derived(tokens.map((t) => (varsOf(t.text).length === 0 && !t.text.startsWith("<") ? t.text : render(t.text))));
 
-  // ── Mode de composition : un seul affiché (tags par défaut, ou modèle libre) ─────────────────────────────
-  const COMPOSE_MODES = [
-    { id: "tags" as const, label: "Ordre des tags" },
-    { id: "template" as const, label: "Modèle libre" },
-  ];
+  // ── Réglages des blocs (bas de page) : blocs du nom et valeur d'exemple de chacun ─────────────────────────────
+  let panelBlocks = $derived(tokens.flatMap((t) => varsOf(t.text)));
+  let panelValues = $derived(Object.fromEntries(
+    [...new Set([...panelBlocks, ...TEMPLATE_VARIABLES.map((v) => v.id)])].map((id) => [id, render(`{${id}}`)]),
+  ));
+
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const used = new Set(panelBlocks).size;
+    const full = preview ? `${preview}.mkv` : "";
+    return [
+      { label: "Gabarit", value: MEDIA_KIND_LABELS[activeKind], detail: fromFile ? "Fichier sélectionné" : "Exemple intégré", tone: "ok" },
+      { label: "Blocs dans le nom", value: `${used} / ${TEMPLATE_VARIABLES.length}`, detail: `${inactiveVars.length} non utilisé${inactiveVars.length > 1 ? "s" : ""}`, tone: used ? "ok" : "warn" },
+      { label: "Modèle", value: isDefault ? "Par défaut" : "Personnalisé", detail: isDefault ? "Modèle d'origine de ce type" : "« Rétablir » revient à l'origine", tone: isDefault ? "ok" : "warn" },
+      { label: "Nom d'exemple", value: full ? `${full.length} caractères` : "—", detail: full ? "Extension comprise" : "Nom vide", tone: full ? "ok" : "error" },
+    ];
+  });
 </script>
 
 {#snippet engineTemplate()}
-  <SettingGroup title="Modèle" description="Le nom de l'exemple, bloc par bloc : glissez pour réordonner, « + » insère entre deux blocs, un clic ouvre les options du bloc." padded>
     <div class="nb">
       <div class="nb-bar">
+        <span class="nb-lbl">Gabarit</span>
         <Segmented
-          compact
           options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
           value={activeKind}
           onchange={selectKind}
           label="Type de média"
         />
-        <span class="nb-gap"></span>
         <span class="nb-hint" title="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
           {fromFile ? "Fichier sélectionné" : "Exemple"} : {exampleFor(activeKind).cleaned.title}{exampleFor(activeKind).cleaned.season_episode ? ` ${exampleFor(activeKind).cleaned.season_episode}` : ""}
         </span>
         <Button variant="ghost" size="sm" onclick={resetKind} disabled={isDefault} title="Rétablir le modèle par défaut de ce type">
-          <RotateCcw class="ico-sm" /> Réinitialiser
+          <RotateCcw class="ico-sm" /> Rétablir
         </Button>
       </div>
 
@@ -384,7 +399,7 @@
           <div class="nb-tok" role="listitem" data-tok={i}>
             <Button
               variant="ghost"
-              class="nb-blk {dragIdx === i ? 'nb-blk--drag' : ''} {menu?.kind === 'block' && menu.i === i ? 'nb-blk--open' : ''} {values[i] ? '' : 'nb-blk--empty'}"
+              class="nb-blk {dragIdx === i ? 'nb-blk--drag' : ''} {menu?.kind === 'block' && menu.i === i ? 'nb-blk--open' : ''} {selectedBlock && varsOf(t.text)[0] === selectedBlock ? 'nb-blk--sel' : ''} {values[i] ? '' : 'nb-blk--empty'}"
               title="{varsOf(t.text)[0] ? varLabel(varsOf(t.text)[0]) : roleOf(t.text)} · {t.text}"
               aria-label="{roleOf(t.text)} : {values[i] || 'vide pour cet exemple'}. Entrée pour les options, flèches gauche et droite pour déplacer, Suppr pour retirer."
               aria-haspopup="menu"
@@ -392,8 +407,8 @@
               onkeydown={(e) => onTokKey(e, i)}
               onclick={(e) => onBlockClick(e, i)}
             >
-              <span class="nb-val">{values[i] || "vide"}</span>
               <span class="nb-role">{roleOf(t.text)}</span>
+              <span class="nb-val">{values[i] || "vide"}</span>
             </Button>
           </div>
         {/each}
@@ -481,7 +496,6 @@
         </div>
       {/if}
     </div>
-  </SettingGroup>
 
   {#if menu?.kind === "block" && tokens[menu.i]}
     {@const i = menu.i}
@@ -512,71 +526,59 @@
   {/if}
 {/snippet}
 
-<!-- Page à navigation : le mode de composition, puis UNIQUEMENT les réglages du mode actif (plus deux moteurs côte à côte). -->
-<SettingPage title="Structure du nom">
-  <SettingGroup title="Mode de composition">
-    <SettingRow
-      title="Composer le nom avec"
-      description={encoder.useTemplate ? "Un modèle libre par type de média (film, série, anime)." : "Les tags, dans l'ordre choisi. Mode par défaut."}
-    >
-      <Select
-        size="sm"
-        class="w-48"
-        options={fromSegments(COMPOSE_MODES)}
-        value={encoder.useTemplate ? "template" : "tags"}
-        onchange={(v) => encoder.setUseTemplate(v === "template")}
-        aria-label="Mode de composition"
-      />
-    </SettingRow>
-    <Note>La casse, le séparateur et la team (Nommage › Mise en forme) s'appliquent dans les deux modes.</Note>
-  </SettingGroup>
-
-  {#if encoder.useTemplate}
-    {@render engineTemplate()}
-  {:else}
-    <TagOrderGroups />
-  {/if}
+<!-- Une seule page : l'éditeur du modèle, puis la mise en forme rangée par bloc. -->
+<!-- Direction B : titre, chiffres clés, l'éditeur du gabarit en carte, puis les deux cartes de mise en forme. -->
+<SettingPage title="Nom de sortie" heading description="Le nom du fichier encodé, bloc par bloc, pour chaque type de média ; et l'écriture de chaque bloc.">
+  {#snippet intro()}<SettingStats items={stats} label="Nom de sortie" />{/snippet}
+  {@render engineTemplate()}
+  <NameFormatPanel inName={panelBlocks} values={panelValues} selected={selectedBlock} />
 </SettingPage>
 
 <style>
-  .nb { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); }
+  .nb {
+    display: flex; flex-direction: column; gap: 0; min-width: 0; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .nb > :global(.note) { margin: 0 var(--sp-5) var(--sp-4); }
+  /* Maquette L4-09 : « Gabarit » en 14/600, segmenté, exemple à côté, « Rétablir » au bout. */
+  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-5); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .nb-gap { flex: 1 1 0; }
-  .nb-hint { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .nb-lbl { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .nb-bar :global(.btn) { gap: var(--sp-2); }
 
-  /* Le nom en blocs : chaque bloc montre sa valeur (police mono, comme un nom de fichier) et son rôle dessous. */
+  /* Le nom en blocs, dans une carte : libellé du rôle au-dessus, valeur en 600 dessous. */
   .nb-seq {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
-    min-height: var(--ctl-h-lg); padding: var(--sp-4);
-    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
+    min-height: 64px; padding: var(--sp-5); box-sizing: border-box;
   }
   .nb-seq--dragging { cursor: grabbing; user-select: none; }
   .nb-tok { display: inline-flex; }
   .nb-seq :global(.btn.nb-blk) {
-    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-1);
     height: auto; min-height: 0; padding: var(--sp-2) var(--sp-4);
-    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background-color: var(--color-layer-1);
+    border: 1px solid transparent; border-radius: var(--r-ctl); background-color: var(--color-layer-2);
     font-weight: 400; text-align: left; touch-action: none; user-select: none;
   }
-  .nb-seq :global(.btn.nb-blk:hover) { border-color: var(--color-subtext2); }
-  .nb-seq :global(.btn.nb-blk--open) { border-color: var(--color-accent); box-shadow: var(--sh-focus-ring); }
+  .nb-seq :global(.btn.nb-blk:hover) { border-color: var(--color-border2); }
+  .nb-seq :global(.btn.nb-blk--open), .nb-seq :global(.btn.nb-blk--sel) { border-color: var(--color-accent); box-shadow: var(--sh-focus-ring); }
   .nb-seq :global(.btn.nb-blk--drag) { opacity: 0.55; border-color: var(--color-subtext); }
-  .nb-val { font-family: var(--font-mono), monospace; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .nb-role { font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
+  .nb-val { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-role { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
   /* Vide pour cet exemple (ex. l'année d'une série) : le bloc reste, en pointillés, il disparaîtra du nom. */
-  .nb-seq :global(.btn.nb-blk--empty) { border-style: dashed; background-color: transparent; }
+  .nb-seq :global(.btn.nb-blk--empty) { border: 1px dashed var(--color-border2); background-color: transparent; }
   :global(.btn.nb-blk--empty) .nb-val { font-weight: 400; font-style: italic; color: var(--color-subtext2); }
   /* « + » entre deux blocs : discret, il s'affirme au survol ou au focus. */
   .nb-seq :global(.btn.nb-plus) { min-width: 0; width: var(--sp-6); padding: 0; color: var(--color-subtext2); opacity: 0.6; }
   .nb-seq :global(.btn.nb-plus:hover), .nb-seq :global(.btn.nb-plus:focus-visible) { opacity: 1; color: var(--color-text); }
-  .nb-ext { margin-left: var(--sp-2); font-family: var(--font-mono), monospace; font-size: var(--fs-sm); color: var(--color-subtext2); }
+  .nb-ext { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--color-subtext2); }
   .nb-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
-  /* Blocs non utilisés : puces « + Libellé ». */
-  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-  .nb-pool-label { margin-right: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
+  /* Blocs non utilisés : pastilles arrondies « + Libellé ». */
+  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--row-line); }
+  .nb-pool-label { margin-right: var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .nb-pool :global(.btn.nb-add) {
-    gap: var(--sp-1); min-height: var(--ctl-h-sm); padding: 0 var(--sp-4);
+    gap: var(--sp-1); min-height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--radius-full);
     border: 1px solid var(--color-border2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext);
   }
   .nb-pool :global(.btn.nb-add:hover) { color: var(--color-text); }
@@ -586,6 +588,6 @@
   .nb-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
 
   /* Modèle texte (replié par défaut). */
-  .nb-raw { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
+  .nb-raw { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5) var(--sp-5); border-top: 1px solid var(--row-line); }
   .nb-raw-label { font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

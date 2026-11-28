@@ -38,7 +38,7 @@
         aria-valuemax="100"
         aria-valuenow={Math.round(percent)}
       >
-        <div class="analysis-bar-fill" style:width="{percent}%"></div>
+        <div class="analysis-bar-fill progress-fill" style:transform="scaleX({percent / 100})"></div>
       </div>
       <p class="analysis-hint">Les fichiers s'afficheront tous ensemble à la fin de l'analyse.</p>
       {#if oncancel}
@@ -55,7 +55,7 @@
       <Button size="sm" variant="ghost" class="analysis-cancel" onclick={oncancel}>Annuler</Button>
     {/if}
     <div class="analysis-banner-bar" aria-hidden="true">
-      <div class="analysis-bar-fill" style:width="{percent}%"></div>
+      <div class="analysis-bar-fill progress-fill" style:transform="scaleX({percent / 100})"></div>
     </div>
   </div>
 {/if}
@@ -109,12 +109,7 @@
     border-radius: var(--radius-full);
     background: var(--color-track);
   }
-  .analysis-bar-fill {
-    height: 100%;
-    border-radius: inherit;
-    background: var(--color-accent-fill);
-    transition: width calc(0.2s * var(--motion-scale, 1)) ease-out;
-  }
+  .analysis-bar-fill { background: var(--color-accent-fill); }  /* remplissage : .progress-fill (app.css) */
 
   /* Bandeau au-dessus du tableau (des fichiers sont déjà listés). */
   .analysis-banner {

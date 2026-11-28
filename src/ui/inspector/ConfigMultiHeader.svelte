@@ -21,15 +21,16 @@
   {#if lockedText}
     <Note tone="warn">{lockedText}</Note>
   {/if}
-  <p class="m-0 text-text text-body">
-    {filesCount} fichier{filesCount > 1 ? "s" : ""} sélectionné{filesCount > 1 ? "s" : ""}
-  </p>
+  <div class="hbox">
+    <strong>{filesCount} fichier{filesCount > 1 ? "s" : ""} · réglages communs</strong>
+    <span>Une valeur différente s'affiche « Valeurs mixtes ».</span>
+  </div>
 </div>
 
 <style>
-  /* Même barre que l'en-tête des autres onglets (Infos : `.ibar`). */
-  .hdr {
-    display: flex; flex-direction: column; gap: var(--sp-3);
-    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border);
-  }
+  /* Encart d'explication (maquette L2-17) : un cran de couche, titre 12/600 et rappel discret. */
+  .hdr { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-6) 0; }
+  .hbox { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-ctl); background: var(--inspector-raise); }
+  .hbox strong { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .hbox span { font-size: var(--fs-2xs); color: var(--color-subtext); }
 </style>

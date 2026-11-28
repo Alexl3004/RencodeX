@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { FileAudio, X } from "@lucide/svelte";
+  import { Plus, X } from "@lucide/svelte";
   import { Badge, Button, Field, Select } from "#components/base";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
@@ -58,11 +58,6 @@
     <h3 class="ea-title">Pistes audio</h3>
     <span class="ea-count">{tracks.length === 0 ? "aucune ajoutée" : `${tracks.length} ajoutée${tracks.length > 1 ? "s" : ""}`}</span>
   </div>
-  <Button size="sm" variant="secondary" disabled={!editable || busy} busy={busy}
-    title={editable ? "Ajouter une piste audio externe (.mka, .m4a, .ac3, .flac…), écrite après celles du fichier" : "Fichier déjà traité ou en cours : ajout impossible"}
-    onclick={() => void add()}>
-    <FileAudio class="ico" aria-hidden="true" /> Ajouter une piste audio…
-  </Button>
   {#if tracks.length > 0}
     <ul class="ea-list">
       {#each tracks as t (t.path)}
@@ -89,15 +84,20 @@
       {/each}
     </ul>
   {/if}
+  <Button size="md" variant="secondary" disabled={!editable || busy} busy={busy}
+    title={editable ? "Ajouter une piste audio externe (.mka, .m4a, .ac3, .flac…), écrite après celles du fichier" : "Fichier déjà traité ou en cours : ajout impossible"}
+    onclick={() => void add()}>
+    <Plus class="ico" aria-hidden="true" /> Ajouter une piste audio…
+  </Button>
 </section>
 
 <style>
-  .ea { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .ea { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-6) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .ea-head { display: flex; align-items: baseline; gap: var(--sp-3); }
-  .ea-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .ea-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .ea-count { font-size: var(--fs-xs); color: var(--color-subtext); }
   .ea-list { list-style: none; margin: 0; padding: 0; align-self: stretch; display: flex; flex-direction: column; gap: var(--sp-3); }
-  .ea-row { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-1); }
+  .ea-row { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--r-ctl); background: var(--color-layer-2); }
   .ea-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
   .ea-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text); }
   .ea-line :global(.ea-x) { padding: var(--sp-2); min-width: 0; }

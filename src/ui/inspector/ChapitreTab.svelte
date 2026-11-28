@@ -16,22 +16,19 @@
 -->
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
-  import { Plus, RotateCcw, Trash2, Merge, ChevronsUpDown, ChevronsDownUp, Film, Pencil, Clock, ListPlus } from "@lucide/svelte";
-  import { Badge, Button, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
+  import { Plus, RotateCcw, Trash2, Merge, ChevronsUpDown, ChevronsDownUp, Film, Pencil, Clock, ListPlus, Scissors, Video } from "@lucide/svelte";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
-  import ChapterTimeEdit from "#components/fileTable/ChapterTimeEdit.svelte";
-  import ChapterTitleEdit from "#components/fileTable/ChapterTitleEdit.svelte";
   import { openStudio } from "#lib/sync/openStudio";
   import ChapitreGroup from "./ChapitreGroup.svelte";
   import ConfigSection from "./ConfigSection.svelte";
-  import DetailsFold from "./DetailsFold.svelte";
   import { aggregateChapters, chaptersSummary, formatFileChapters } from "#lib/inspector/chaptersModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
     addChapter, chapterLabel, effectiveChapters, formatTimecodeMs, hasChapterEdits, mergeWithNext,
-    removeChapter, renameChapter, shiftChapterStart,
+    parseTimecode, removeChapter, renameChapter, shiftChapterStart,
   } from "#lib/stores/encoding/chapterEdits";
   import { lockedNote } from "#lib/inspector/liveModel";
 
@@ -160,8 +157,31 @@
   }
   // ── Menu contextuel d'une ligne (clic droit, Maj+F10 / touche Menu) ──
   // Mêmes actions que la ligne et les boutons du bas ; « Renommer » et « Modifier le début » ouvrent l'édition en ligne.
-  let titleEds = $state<(ChapterTitleEdit | undefined)[]>([]);
-  let timeEds = $state<(ChapterTimeEdit | undefined)[]>([]);
+  // Maquette L2-14 : début et titre sont des champs toujours visibles ; Entrée ou la perte du focus valide, Échap rétablit.
+  const fieldId = (kind: "time" | "title", i: number) => `chap-${kind}-${i}`;
+  function focusField(kind: "time" | "title", i: number) {
+    const el = document.getElementById(fieldId(kind, i));
+    if (el instanceof HTMLInputElement) { el.focus(); el.select(); }
+  }
+  function fieldKeys(e: KeyboardEvent, original: string) {
+    // Évite les raccourcis globaux (flèches, espace, Échap qui fermerait l'inspecteur…).
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLInputElement;
+    if (e.key === "Enter") { e.preventDefault(); el.blur(); }
+    else if (e.key === "Escape") { e.preventDefault(); el.value = original; el.blur(); }
+  }
+  function commitTime(i: number, el: HTMLInputElement) {
+    const text = el.value.trim();
+    const next = parseTimecode(text);
+    const cur = rows[i]?.start_secs ?? 0;
+    if (next === null) { badTimecode(text); el.value = formatTimecodeMs(cur, true); return; }
+    if (Math.abs(next - cur) >= 0.0005) shift(i, next);
+    el.value = formatTimecodeMs(rows[i]?.start_secs ?? cur, true);
+  }
+  function commitTitle(i: number, el: HTMLInputElement) {
+    const next = el.value.trim();
+    if (next !== (rows[i]?.title ?? "").trim()) write(renameChapter(rows, i, next));
+  }
   let ctx = $state<{ x: number; y: number; i: number } | null>(null);
   function openCtx(e: MouseEvent, i: number) {
     e.preventDefault();
@@ -187,7 +207,7 @@
     }
     write(next);
     await tick();
-    void titleEds[i + 1]?.start();
+    focusField("title", i + 1);
   }
 
   const badTimecode = (text: string) =>
@@ -238,7 +258,7 @@
     <p class="text-subtext text-meta">Fichier non chargé</p>
   </div>
 {:else}
-  <div class="flex flex-col">
+  <div class="cwrap flex flex-col">
     <!-- 1. Titre + résumé : nombre, durée du fichier, liste d'origine ou éditée -->
     <ConfigSection title="Chapitres" flush
       aside={[String(rows.length), file.duration_secs > 0 ? formatTimecodeMs(file.duration_secs) : null, edited ? "liste éditée" : "liste d'origine"].filter(Boolean).join(" · ")}>
@@ -247,38 +267,30 @@
     {#if rows.length === 0}
       <p class="m-0 py-6 text-center text-subtext text-body">Aucun chapitre</p>
     {:else}
-      <ol class="m-0 flex list-none flex-col p-0">
-        {#each rows as c, i (i)}
-          <li class="group crow flex items-center gap-2 text-body" oncontextmenu={(e) => openCtx(e, i)}>
-            <span class="w-5 shrink-0 text-right text-subtext text-meta tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-            <ChapterTimeEdit bind:this={timeEds[i]} secs={c.start_secs} {editable} oninvalid={badTimecode} onsave={(t) => shift(i, t)} />
-            <span class="flex min-w-0 flex-1">
-              <ChapterTitleEdit
-                bind:this={titleEds[i]}
-                title={c.title}
-                placeholder={chapterLabel("", i)}
-                {editable}
-                onsave={(t) => write(renameChapter(rows, i, t))}
-              />
-            </span>
+      <ol class="clist">
+        {#each rows as c, i (`${i}|${c.start_secs}|${c.title}`)}
+          <li class="crow" oncontextmenu={(e) => openCtx(e, i)}>
+            <span class="cnum">{i + 1}</span>
+            <Field size="md" mono class="ctime" id={fieldId("time", i)} disabled={!editable}
+              value={formatTimecodeMs(c.start_secs, true)} spellcheck="false" aria-label="Début du chapitre {i + 1}"
+              title="Début (1:02:03 ou 1:02:03.250) — Entrée pour valider"
+              onkeydown={(e: KeyboardEvent) => fieldKeys(e, formatTimecodeMs(c.start_secs, true))}
+              onchange={(e: Event) => commitTime(i, e.currentTarget as HTMLInputElement)} />
+            <Field size="md" class="ctitle" id={fieldId("title", i)} disabled={!editable}
+              value={c.title} placeholder={chapterLabel("", i)} spellcheck="false" aria-label="Titre du chapitre {i + 1}"
+              onkeydown={(e: KeyboardEvent) => fieldKeys(e, c.title)}
+              onchange={(e: Event) => commitTitle(i, e.currentTarget as HTMLInputElement)} />
             {#if editable}
-              <span class="flex shrink-0 items-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+              <span class="ctools">
+                <Button size="sm" variant="ghost" onclick={() => void insertAfter(i)}
+                  aria-label="Couper le chapitre {i + 1} en deux" title="Couper ce chapitre en deux, au milieu"><Scissors class="ico" /></Button>
                 {#if i + 1 < rows.length}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onclick={() => write(mergeWithNext(rows, i, file.duration_secs))}
+                  <Button size="sm" variant="ghost" onclick={() => write(mergeWithNext(rows, i, file.duration_secs))}
                     aria-label="Fusionner le chapitre {i + 1} avec le suivant"
-                    title="Fusionner avec le chapitre suivant (garde ce début et ce titre)"
-                  ><Merge class="ico" /></Button>
+                    title="Fusionner avec le chapitre suivant (garde ce début et ce titre)"><Merge class="ico" /></Button>
                 {/if}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onclick={() => remove(i)}
-                  aria-label="Supprimer le chapitre {i + 1}"
-                  title="Supprimer ce chapitre (le précédent absorbe sa durée)"
-                ><Trash2 class="ico" /></Button>
+                <Button size="sm" variant="ghost" onclick={() => remove(i)}
+                  aria-label="Supprimer le chapitre {i + 1}" title="Supprimer ce chapitre (le précédent absorbe sa durée)"><Trash2 class="ico" /></Button>
               </span>
             {/if}
           </li>
@@ -312,22 +324,25 @@
     {/if}
 
     <!-- 4. Actions -->
-    <div class="cact">
-      <Button size="sm" variant="secondary" disabled={!editable} onclick={add} title="Ajouter un chapitre à la fin (+ 5 min)">
+    <div class="cact cact--main">
+      <Button size="md" variant="secondary" disabled={!editable} onclick={add} title="Ajouter un chapitre à la fin (+ 5 min)">
         <Plus class="ico" /> Ajouter
       </Button>
       <Button
-        size="sm"
+        size="md"
         variant="secondary"
         disabled={!editable}
         onclick={() => openStudio(file, "chapters")}
         title="Voir et éditer les chapitres sur la vidéo, dans le Studio"
       >
-        <Film class="ico" /> Éditer avec la vidéo
+        <Video class="ico" /> Voir dans le Studio
       </Button>
+    </div>
+    <div class="cact">
       <Button
-        size="sm"
+        size="md"
         variant="ghost"
+        class="creload"
         disabled={!editable || !edited || confirmReload}
         onclick={() => (confirmReload = true)}
         title="Revenir aux chapitres du fichier source"
@@ -335,14 +350,10 @@
         <RotateCcw class="ico" /> Recharger depuis la source
       </Button>
     </div>
-    </ConfigSection>
-
-    <!-- 5. Aide, repliée -->
     {#if editable && rows.length > 0}
-      <DetailsFold title="Astuces d'édition">
-        <p class="m-0 px-3 py-2 text-subtext text-meta">Double-clic sur un titre pour le renommer, sur un timecode pour décaler le début.</p>
-      </DetailsFold>
+      <p class="chelp">Entrée valide un champ · Ctrl+Z annule · les durées se recalculent seules.</p>
     {/if}
+    </ConfigSection>
   </div>
 {/if}
 
@@ -355,10 +366,10 @@
     <div class="ctx-filename"><span class="truncate" title={c.title || chapterLabel("", i)}>{c.title || chapterLabel("", i)}</span></div>
     <div class="ctx-detect-info">Chapitre {String(i + 1).padStart(2, "0")} · {formatTimecodeMs(c.start_secs)}</div>
     <MenuSeparator />
-    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct((n) => void titleEds[n]?.start())}>
+    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct((n) => focusField("title", n))}>
       <Pencil class="ico-sm shrink-0" /> Renommer
     </MenuItem>
-    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct((n) => void timeEds[n]?.start())}>
+    <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct((n) => focusField("time", n))}>
       <Clock class="ico-sm shrink-0" /> Modifier le début
     </MenuItem>
     <MenuItem disabled={!editable} note={locked} title="Coupe ce chapitre en deux, au milieu" onclick={() => ctxAct((n) => void insertAfter(n))}>
@@ -370,7 +381,7 @@
     </MenuItem>
     <MenuSeparator />
     <MenuItem disabled={!editable} note={locked} onclick={() => ctxAct(() => { if (file) openStudio(file, "chapters"); })}>
-      <Film class="ico-sm shrink-0" /> Éditer avec la vidéo
+      <Film class="ico-sm shrink-0" /> Voir dans le Studio
     </MenuItem>
     <MenuSeparator />
     <MenuItem danger disabled={!editable} note={locked} title="Le précédent absorbe sa durée (Annuler dans le bandeau ou Ctrl+Z)" onclick={() => ctxAct((n) => remove(n))}>
@@ -382,7 +393,20 @@
 <style>
   /* Bandeaux (confirmation, statut) : un cran au-dessus du fond des onglets (voir --inspector-raise). */
   .raise { background: var(--inspector-raise); }
-  .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5) var(--sp-2); }
-  /* Lignes de chapitre : filet fin entre chaque ligne, comme les lignes de l'onglet Infos. */
-  .crow { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
+  .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-6) 0; }
+  .cact--main { padding-top: var(--sp-5); }
+  /* Résumé de la liste calé à droite du titre (maquette). */
+  .cwrap :global(.caside) { margin-left: auto; }
+  .cact :global(.creload) { margin-left: calc(-1 * var(--sp-3)); font-weight: 400; color: var(--color-subtext); }
+  /* Liste (maquette L2-14) : n°, champ de début (mono), champ de titre ; outils de la ligne au survol / focus. */
+  .clist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+  .crow { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-6); }
+  .crow:hover, .crow:focus-within { background: var(--row-hover); }
+  .cnum { flex: 0 0 var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .crow :global(.ctime) { flex: 0 0 7rem; width: 7rem; }
+  .crow :global(.ctitle) { flex: 1 1 0; min-width: 0; }
+  /* Outils au survol / focus : le champ de titre leur cède la place (maquette). */
+  .ctools { display: none; flex-shrink: 0; align-items: center; }
+  .crow:hover .ctools, .crow:focus-within .ctools { display: flex; }
+  .chelp { margin: 0; padding: var(--sp-6) var(--sp-6) var(--sp-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 </style>

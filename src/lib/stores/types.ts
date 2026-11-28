@@ -959,6 +959,8 @@ export interface NamingOptions {
   tmdb?:            TmdbNaming | null;
   /** Mode « tags » : insère `{tmdb-ID}` dans le nom. Le template libre l'insère dès que `{tmdbid}` y figure. */
   tmdbIdInName?:    boolean;
+  /** Nom source sans année : celle de la fiche TMDB (exacte ou proche) la complète. Absent = activé. */
+  tmdbYearFallback?: boolean;
   codecFormat?:     CodecTag;
   sourceCase?:      SourceCase;
   yearFormat?:      YearFormat;

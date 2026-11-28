@@ -177,3 +177,23 @@ export function patchResult<T extends Pick<FileResult, "path" | "output_path" | 
   if (!u) return r;
   return { ...r, library_sort: u, ...(u.outcome === "moved" && u.target ? { output_path: u.target } : {}) };
 }
+
+/**
+ * Le résumé renvoyé par `start_encoding` ne porte pas le chemin de sortie (`FileResult` côté Rust n'a pas ce champ) ;
+ * l'événement `encode-file-done`, si (chemin réel, déjà renuméroté). On le recopie depuis le résultat déjà posé sur
+ * chaque fichier (clé = chemin source) pour que le bilan sache ouvrir le dossier de sortie. Pure.
+ */
+export function withOutputPaths(
+  summary: EncodeSummary,
+  outputs: ReadonlyMap<string, string>,
+): EncodeSummary {
+  if (outputs.size === 0) return summary;
+  return {
+    ...summary,
+    files: summary.files.map((r) => {
+      if (r.output_path) return r;
+      const out = outputs.get(r.path);
+      return out ? { ...r, output_path: out } : r;
+    }),
+  };
+}

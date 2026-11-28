@@ -58,6 +58,23 @@ export function tmdbNamingOf(
   return { title: title || null, year: remote.year ?? null, id, mediaType };
 }
 
+/**
+ * `cleaned` dont l'année VIDE est complétée par celle de TMDB, quel que soit le réglage « Source du titre » (le titre
+ * reste celui du fichier). Fiche exacte ou proche seulement : une fiche ambiguë peut désigner une autre œuvre du même
+ * nom. Une année déjà tirée du nom source n'est jamais remplacée. Même objet rendu sinon.
+ */
+export function withTmdbYear(
+  cleaned: CleanedName,
+  remote: RemoteKindResult | null | undefined,
+  state: LookupState | null | undefined,
+): CleanedName {
+  if (cleaned.year.trim() || !remote || state === "unreachable") return cleaned;
+  if (remote.confidence !== "exact" && remote.confidence !== "close") return cleaned;
+  const y = remote.year;
+  if (typeof y !== "number" || !Number.isInteger(y) || y < 1800 || y > 2200) return cleaned;
+  return { ...cleaned, year: String(y) };
+}
+
 /** `cleaned` dont le titre (et l'année) sont remplacés par ceux de TMDB quand ils existent ; sinon le même objet. */
 export function applyTmdbToCleaned(cleaned: CleanedName, tmdb: TmdbNaming | null | undefined): CleanedName {
   if (!tmdb || !tmdb.title) return cleaned;

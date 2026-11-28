@@ -5,7 +5,7 @@
   import { tick, untrack } from "svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
   import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "#lib/stores/app/tourModel";
-  import { ChevronLeft, ChevronRight, X } from "@lucide/svelte";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
 
   /** Ramène l'interface sur l'Accueil, où se trouvent les éléments des premières étapes. */
   let { closeAllWindows }: { closeAllWindows: () => Promise<boolean> } = $props();
@@ -77,25 +77,27 @@
 {#if tour.visible}
   <div class="shield" role="presentation"></div>
   {#if hole}
-    <div class="hole" style={`top:${hole.top}px;left:${hole.left}px;width:${hole.width}px;height:${hole.height}px;`}></div>
+    <div class="hole" style={`transform:translate(${hole.left}px, ${hole.top}px);width:${hole.width}px;height:${hole.height}px;`}></div>
   {/if}
   <div class="bubble" class:bubble--ready={!!place} bind:this={bubbleEl}
        role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text"
        data-side={place?.side}
        style={place ? `top:${place.top}px;left:${place.left}px;--arrow:${place.arrow}px;` : "top:-9999px;left:-9999px;"}>
     <span class="arrow" aria-hidden="true"></span>
-    <Button variant="ghost" size="sm" class="close" aria-label="Passer la visite" onclick={() => tour.close()}><X class="ico-sm" aria-hidden="true" /></Button>
-    <div class="count">Visite guidée · {tour.index + 1} sur {tour.count}</div>
+    <!-- Maquette L5-16 : « Étape N sur M » et « Passer la visite » en tête ; points, Précédent, Suivant en pied. -->
+    <div class="top">
+      <div class="count">Étape {tour.index + 1} sur {tour.count}</div>
+      <Button variant="ghost" size="sm" class="link" onclick={() => tour.close()}>Passer la visite</Button>
+    </div>
     <h2 id="tour-title">{tour.step.title}</h2>
     <p id="tour-text">{tour.step.text}</p>
-    <div class="dots" aria-hidden="true">
-      {#each Array(tour.count) as _, i}<span class="d" class:d--on={i === tour.index}></span>{/each}
-    </div>
     <div class="foot">
-      <Button variant="ghost" size="sm" class="link" onclick={() => tour.close()}>Passer la visite</Button>
+      <div class="dots" aria-hidden="true">
+        {#each Array(tour.count) as _, i}<span class="d" class:d--done={i < tour.index} class:d--on={i === tour.index}></span>{/each}
+      </div>
       <span class="spacer"></span>
       {#if !tour.isFirst}
-        <Button variant="secondary" onclick={() => tour.back()}><ChevronLeft class="ico" aria-hidden="true" /> Précédent</Button>
+        <Button variant="ghost" onclick={() => tour.back()}><ChevronLeft class="ico" aria-hidden="true" /> Précédent</Button>
       {/if}
       <Button variant="primary" bind:el={nextBtn} onclick={() => tour.next()}>
         {tour.isLast ? "Terminer" : "Suivant"}{#if !tour.isLast}<ChevronRight class="ico" />{/if}
@@ -107,13 +109,15 @@
 <style>
   .shield { position: fixed; inset: 0; z-index: 9990; background: transparent; }
   .hole {
-    position: fixed; z-index: 9991; pointer-events: none;
+    position: fixed; top: 0; left: 0; z-index: 9991; pointer-events: none;
     border-radius: var(--r-ctl);
     box-shadow: var(--sh-spotlight);
   }
   /* Le cadre glisse d'un élément à l'autre au rythme des déplacements de l'app (--dur-move, × vitesse) ; Windows
-     (animations coupées, sauf « Toujours animer ») est déjà géré globalement dans app.css. */
-  .hole { transition: top var(--dur-move) var(--ease), left var(--dur-move) var(--ease), width var(--dur-move) var(--ease), height var(--dur-move) var(--ease); }
+     (animations coupées, sauf « Toujours animer ») est déjà géré globalement dans app.css. Position par `transform`
+     seulement (composité) ; la taille change d'un coup : animer width/height recalculait la mise en page ET repeignait
+     l'ombre plein écran (--sh-spotlight) à chaque image. */
+  .hole { transition: transform var(--dur-move) var(--ease); }
   :global(html[data-motion="none"]) .hole { transition: none; }
   .bubble {
     position: fixed; z-index: 9992; width: 320px; max-width: calc(100vw - 24px); box-sizing: border-box;
@@ -124,18 +128,18 @@
     visibility: hidden;
   }
   .bubble--ready { visibility: visible; }
-  .count { font-size: var(--fs-xs); color: var(--color-subtext); padding-right: 24px; }
-  h2 { margin: 0; font-size: var(--fs-md, 14px); font-weight: 600; }
-  p { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
-  .bubble :global(.btn.close) { position: absolute; top: var(--sp-3); right: var(--sp-3); width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
-  .bubble :global(.btn.close:hover) { color: var(--color-text); }
-  .dots { display: flex; gap: 5px; }
-  .d { width: 6px; height: 6px; border-radius: 50%; background: var(--color-border); }
-  .d--on { background: var(--color-accent); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+  .count { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .top :global(.btn.link) { min-height: 0; padding: 0; font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); background: transparent; }
+  .top :global(.btn.link:hover) { color: var(--color-text); }
+  h2 { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; }
+  p { margin: 0; font-size: var(--fs-body-lg); color: var(--color-text); line-height: 1.5; }
+  .dots { display: flex; align-items: center; gap: var(--sp-2); }
+  .d { width: var(--sp-2); height: var(--sp-2); border-radius: var(--radius-full); background: var(--color-border2); }
+  .d--done { background: var(--color-subtext); }
+  .d--on { width: var(--sp-6); background: var(--color-accent-fill); }
   .foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
   .spacer { flex: 1; }
-  .foot :global(.btn.link) { font-weight: 400; color: var(--color-subtext); }
-  .foot :global(.btn.link:hover) { color: var(--color-text); }
 
   /* Flèche : petit carré tourné sur le bord de la bulle tourné vers l'élément visé. */
   .arrow {

@@ -85,6 +85,7 @@ pub fn build_quality_args(
     metric: QualityMetric,
     output: &str,
     source: &str,
+    ref_size: Option<(u32, u32)>,
     n_threads: usize,
 ) -> Option<Vec<String>> {
     let compare = match metric {
@@ -94,8 +95,13 @@ pub fn build_quality_args(
     };
     // Premier input = distorted, second = reference (ordre attendu par libvmaf et ssim).
     // `setpts` aligne les deux horloges (un MKV encodé peut démarrer à un PTS différent).
+    // `ref_size` (définition de la source, lue par ffprobe) : la sortie y est remise — libvmaf et ssim
+    // exigent deux images de même taille, sinon une sortie réduite par le préréglage ferait échouer
+    // le calcul (« input width must match »). `scale` simple : valable quelle que soit la version de
+    // FFmpeg (`scale2ref` est déprécié, `scale=rw:rh` n'existe que depuis FFmpeg 7.1).
+    let scale = scale_to(ref_size);
     let graph = format!(
-        "[0:v:0]setpts=PTS-STARTPTS[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]{compare}"
+        "[0:v:0]setpts=PTS-STARTPTS{scale}[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]{compare}"
     );
     Some(vec![
         "-hide_banner".into(),
@@ -107,6 +113,39 @@ pub fn build_quality_args(
         "-f".into(), "null".into(),
         "-".into(),
     ])
+}
+
+/// Maillon de filtre qui remet la sortie à la définition de la source (vide si inconnue).
+fn scale_to(ref_size: Option<(u32, u32)>) -> String {
+    match ref_size {
+        Some((w, h)) if w > 0 && h > 0 => format!(",scale={w}:{h}:flags=bicubic"),
+        _ => String::new(),
+    }
+}
+
+/// Lit « 1920x1080 » (sortie `ffprobe -show_entries stream=width,height -of csv=p=0:s=x`).
+pub fn parse_video_size(text: &str) -> Option<(u32, u32)> {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let (w, h) = line.split_once('x')?;
+    let (w, h) = (w.trim().parse::<u32>().ok()?, h.trim().trim_end_matches(',').parse::<u32>().ok()?);
+    (w > 0 && h > 0).then_some((w, h))
+}
+
+/// Définition de la première piste vidéo (ffprobe) ; `None` si illisible.
+async fn video_size(path: &str) -> Option<(u32, u32)> {
+    let mut cmd = Command::new(crate::utils::ffprobe_path());
+    cmd.args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x"])
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let out = cmd.output().await.ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_video_size(&String::from_utf8_lossy(&out.stdout))
 }
 
 /// Extrait le score final de la sortie (stderr) de FFmpeg.
@@ -345,7 +384,10 @@ pub async fn compute_quality_score(
     source: &str,
 ) -> Result<f32, String> {
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-    let args = build_quality_args(metric, output, source, threads)
+    // Définition de la source : inconnue (ffprobe absent ou en échec) → comparaison sans mise à
+    // l'échelle, comme avant (valable tant que la sortie garde la définition de la source).
+    let ref_size = video_size(source).await;
+    let args = build_quality_args(metric, output, source, ref_size, threads)
         .ok_or_else(|| "aucune métrique de qualité demandée".to_string())?;
 
     let mut cmd = Command::new(ffmpeg);
@@ -404,5 +446,127 @@ pub async fn compute_quality_score(
             .ok_or_else(|| "score introuvable dans la sortie de FFmpeg".to_string()),
         Ok(s) => Err(format!("FFmpeg a échoué ({s}) pendant le calcul du score")),
         Err(e) => Err(format!("attente de FFmpeg impossible : {e}")),
+    }
+}
+
+// ── Mesure ponctuelle d'une scène (lecteur de l'inspecteur) ──────────────────────────────
+//
+// Indépendante de l'encodage : n'utilise ni `CHILD_PID` ni `CANCEL` / `SKIP` (une mesure lancée
+// pendant un lot ne doit ni le gêner ni être tuée par Pause / Annuler). Une seule mesure à la
+// fois : chaque nouvelle demande (ou `cancel_scene_quality`) incrémente `SCENE_GEN`, ce qui tue
+// la précédente. Rien n'est enregistré (ni historique, ni résultat du fichier).
+
+static SCENE_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Nouvelle génération de mesure : la mesure en cours (s'il y en a une) s'arrête.
+pub fn next_scene_gen() -> u64 {
+    SCENE_GEN.fetch_add(1, Ordering::AcqRel) + 1
+}
+
+/// Arguments FFmpeg d'une mesure sur la fenêtre `[start, start + duration]` des deux fichiers.
+/// `ref_size` (définition de la source) : la sortie y est remise avant comparaison — libvmaf et
+/// ssim exigent deux images de même taille (une sortie réduite échouerait sinon).
+pub fn build_window_quality_args(
+    metric: QualityMetric,
+    output: &str,
+    source: &str,
+    start_secs: f64,
+    duration_secs: f64,
+    ref_size: Option<(u32, u32)>,
+    n_threads: usize,
+) -> Option<Vec<String>> {
+    let compare = match metric {
+        QualityMetric::None => return None,
+        QualityMetric::Vmaf => format!("libvmaf=n_threads={}", n_threads.max(1)),
+        QualityMetric::Ssim => "ssim".to_string(),
+    };
+    if !(duration_secs > 0.0) || !start_secs.is_finite() {
+        return None;
+    }
+    let scale = scale_to(ref_size);
+    let graph = format!(
+        "[0:v:0]setpts=PTS-STARTPTS{scale}[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]{compare}"
+    );
+    let ss = format!("{:.3}", start_secs.max(0.0));
+    let t = format!("{:.3}", duration_secs);
+    Some(vec![
+        "-hide_banner".into(),
+        "-nostdin".into(),
+        "-ss".into(), ss.clone(), "-t".into(), t.clone(), "-i".into(), output.to_string(),
+        "-ss".into(), ss, "-t".into(), t, "-i".into(), source.to_string(),
+        "-filter_complex".into(), graph,
+        "-an".into(), "-sn".into(), "-dn".into(),
+        "-f".into(), "null".into(),
+        "-".into(),
+    ])
+}
+
+/// Échec d'une mesure de scène : `missing_filter` = la métrique n'existe pas dans ce FFmpeg
+/// (l'appelant peut essayer l'autre).
+#[derive(Debug)]
+pub struct SceneMeasureError {
+    pub missing_filter: bool,
+    pub message: String,
+}
+
+/// Lance la mesure (arguments de `build_window_quality_args`) ; abandonnée dès que `SCENE_GEN`
+/// ne vaut plus `gen`.
+pub async fn measure_window(
+    ffmpeg: &std::path::Path,
+    metric: QualityMetric,
+    args: Vec<String>,
+    gen: u64,
+) -> Result<f32, SceneMeasureError> {
+    let err = |missing_filter: bool, message: String| SceneMeasureError { missing_filter, message };
+    let mut cmd = Command::new(ffmpeg);
+    cmd.args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+
+    let mut child = cmd.spawn().map_err(|e| err(false, format!("lancement de FFmpeg impossible : {e}")))?;
+    const MAX_LINES: usize = 200;
+    let stderr = child.stderr.take().ok_or_else(|| err(false, "stderr indisponible".into()))?;
+    let reader_task = tokio::spawn(async move {
+        let mut ring = std::collections::VecDeque::<String>::with_capacity(MAX_LINES + 1);
+        let mut lines = BufReader::new(stderr).lines();
+        while let Ok(Some(l)) = lines.next_line().await {
+            if ring.len() >= MAX_LINES {
+                ring.pop_front();
+            }
+            ring.push_back(l);
+        }
+        ring.into_iter().collect::<Vec<_>>().join("\n")
+    });
+
+    let mut aborted = false;
+    let status = loop {
+        tokio::select! {
+            r = child.wait() => break r,
+            _ = tokio::time::sleep(Duration::from_millis(100)) => {
+                if SCENE_GEN.load(Ordering::Acquire) != gen {
+                    let _ = child.kill().await;
+                    aborted = true;
+                    break child.wait().await;
+                }
+            }
+        }
+    };
+    let log = reader_task.await.unwrap_or_default();
+
+    if aborted {
+        return Err(err(false, "mesure interrompue".into()));
+    }
+    if let Some(msg) = missing_filter_message(metric, &log) {
+        return Err(err(true, msg));
+    }
+    match status {
+        Ok(s) if s.success() => parse_quality_score(metric, &log)
+            .ok_or_else(|| err(false, "score introuvable dans la sortie de FFmpeg".into())),
+        Ok(s) => Err(err(false, format!("FFmpeg a échoué ({s}) pendant la mesure"))),
+        Err(e) => Err(err(false, format!("attente de FFmpeg impossible : {e}"))),
     }
 }

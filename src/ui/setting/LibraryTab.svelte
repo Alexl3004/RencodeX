@@ -7,8 +7,9 @@
 <script lang="ts">
   import { LIBRARY_HELP } from "#lib/ui/settingsHelp";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { ChevronDown, ChevronUp, Download, FolderOpen, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
+  import { ChevronDown, ChevronUp, Download, Ellipsis, FolderOpen, FolderTree, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
+  import { Badge, Button, Field, HelpTip, Menu, MenuItem, MenuSeparator, Note, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch, Select } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { LibraryExistsPolicy, LibraryReviewMode, LibraryTypeRef, NoSeasonPolicy, TitleSource } from "#lib/stores/types";
@@ -20,12 +21,33 @@
     TITLE_SOURCE_CHOICES, addCustomType, asksAboutSeason, detectTypeLayout, moveCustomType, removalSummary, removeCustomType,
     rootProblem, withTypeEnabled,
   } from "#lib/stores/app/libraryWizardModel";
-  import { exportLibraryType, importLibraryType } from "#lib/actions/libraryTypeTransfer.svelte";
+  import { applyLibraryTypesImport, exportLibraryType, exportLibraryTypes, readLibraryTypesFromDisk } from "#lib/actions/libraryTypeTransfer.svelte";
+  import type { LibraryTypeEntry as TypeFileEntry } from "#lib/stores/prefs/libraryTypeTransfer";
+  import {
+    createLibraryProfile, deleteLibraryProfile, exportLibraryProfiles, importLibraryProfiles, missingActiveRoots,
+    profileSwitchBlocked, readLibraryProfilesFromDisk, renameLibraryProfileTo, switchToLibraryProfile,
+  } from "#lib/actions/libraryProfiles.svelte";
+  import {
+    LIBRARY_PROFILES_MAX, LIBRARY_PROFILE_NAME_MAX, activeLibraryProfile, libraryConfigRoots, libraryProfileConfig,
+    validateLibraryProfileName, type LibraryProfilesFile,
+  } from "#lib/stores/encoding/libraryProfiles";
   import LibraryTypeEditor from "./LibraryTypeEditor.svelte";
+  import PickListModal, { type PickItem } from "#components/modals/PickListModal.svelte";
 
   let cfg = $derived(encoder.librarySort);
   let entries = $derived(libraryTypeEntries(cfg));
   let rootMsg = $derived(cfg.root.trim() ? rootProblem(cfg) : null);
+  // Direction B : chiffres clés en tête de page (le profil actif est lu plus bas, d'où la fonction).
+  const statsOf = (profileName: string): StatItem[] => {
+    const on = entries.filter((e) => e.rule.enabled).length;
+    const root = cfg.root.trim();
+    return [
+      { label: "Profil actif", value: profileName, detail: "Configuration de cette page", tone: "ok" },
+      { label: "Tri automatique", value: cfg.enabled ? "Activé" : "Désactivé", detail: cfg.enabled ? "Après chaque encodage" : "Les fichiers restent en sortie", tone: cfg.enabled ? "ok" : "off" },
+      { label: "Racine commune", value: root ? (root.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || root) : "Non définie", detail: rootMsg ?? (root || "Types avec leur propre dossier seulement"), tone: rootMsg ? "warn" : root ? "ok" : "off", mono: !!root && !rootMsg },
+      { label: "Types rangés", value: `${on} / ${entries.length}`, detail: "Types de contenu actifs", tone: on ? "ok" : "off" },
+    ];
+  };
 
   /** Type en cours de configuration (`null` = la liste). */
   let editing = $state<LibraryTypeRef | null>(null);
@@ -48,7 +70,6 @@
   // ── Actions ──────────────────────────────────────────────────────────────
   const edit = (e: LibraryTypeEntry) => { menu = null; selected = e.ref; editing = e.ref; };
   function exportRow(e: LibraryTypeEntry) { menu = null; void exportLibraryType(e.ref); }
-  async function importType() { const ref = await importLibraryType(); if (ref) selected = ref; }
   function toggle(e: LibraryTypeEntry, on: boolean) { menu = null; encoder.setLibrarySort(withTypeEnabled(cfg, e.ref, on)); }
   function move(e: LibraryTypeEntry, delta: -1 | 1) {
     menu = null;
@@ -105,6 +126,103 @@
     });
     if (ok) { encoder.setLibrarySort(defaultLibrarySortConfig()); editing = null; selected = null; }
   }
+
+  // ── Profils de rangement ─────────────────────────────────────────────────
+  // Un profil = toute la config de cette page. L'actif est celui de l'encodage ; changer = échanger les configs.
+  let profiles = $derived(encoder.libraryProfiles);
+  let active = $derived(activeLibraryProfile(profiles));
+  let switchBlocked = $derived(profileSwitchBlocked());
+  let profileOptions = $derived(fromSegments(profiles.items.map((i) => ({ id: i.id, label: i.name }))));
+  let profileMenu = $state<{ x: number; y: number } | null>(null);
+
+  /** Formulaire en ligne : nouveau profil (copie de l'actif ou vide) ou renommage de l'actif. */
+  let profileForm = $state<{ mode: "copy" | "empty" | "rename"; name: string } | null>(null);
+  let profileFormProblem = $derived.by(() => {
+    if (!profileForm || !profileForm.name.trim()) return null;
+    const v = validateLibraryProfileName(profiles, profileForm.name, profileForm.mode === "rename" ? active.id : undefined);
+    return v.ok ? null : v.message;
+  });
+  function openProfileForm(mode: "copy" | "empty" | "rename") {
+    profileMenu = null;
+    profileForm = { mode, name: mode === "rename" ? active.name : "" };
+  }
+  function submitProfileForm() {
+    if (!profileForm || !profileForm.name.trim() || profileFormProblem) return;
+    const err = profileForm.mode === "rename"
+      ? renameLibraryProfileTo(active.id, profileForm.name)
+      : createLibraryProfile(profileForm.name, profileForm.mode === "copy" ? active.id : null);
+    if (err) { encoder.log(err, "error"); return; }
+    profileForm = null;
+    editing = null;
+    selected = null;
+  }
+  function pickProfile(id: string) {
+    if (switchToLibraryProfile(id)) { editing = null; selected = null; profileForm = null; }
+  }
+
+  // Racines du profil actif introuvables (disque externe débranché…) : vérifiées après la frappe.
+  let missingRoots = $state<string[]>([]);
+  $effect(() => {
+    void libraryConfigRoots(cfg).join("|");
+    const t = setTimeout(() => { void missingActiveRoots().then((m) => (missingRoots = m)); }, 400);
+    return () => clearTimeout(t);
+  });
+
+  // ── Choix avant un export / import par lot ───────────────────────────────
+  type Pick =
+    | { kind: "export-profiles" }
+    | { kind: "import-profiles"; file: LibraryProfilesFile }
+    | { kind: "export-types" }
+    | { kind: "import-types"; entries: TypeFileEntry[] };
+  let pick = $state<Pick | null>(null);
+
+  function rootOf(c: { root: string }): string { return c.root.trim() || "aucune racine"; }
+  let pickItems = $derived.by<PickItem[]>(() => {
+    if (!pick) return [];
+    switch (pick.kind) {
+      case "export-profiles":
+        return profiles.items.map((i) => ({
+          id: i.id, label: i.id === active.id ? `${i.name} (actif)` : i.name,
+          detail: rootOf(libraryProfileConfig(profiles, cfg, i.id) ?? cfg),
+        }));
+      case "import-profiles":
+        return pick.file.profiles.map((p, i) => ({ id: String(i), label: p.name, detail: rootOf(p.config) }));
+      case "export-types":
+        return entries.map((e) => ({ id: e.ref, label: e.label, detail: e.builtin ? "intégré" : "personnalisé" }));
+      case "import-types":
+        return pick.entries.map((e, i) => ({
+          id: String(i), label: e.type.name,
+          detail: e.builtin ? "remplace le réglage actuel" : "ajouté", warn: !!e.builtin,
+        }));
+    }
+  });
+  const PICK_TEXT: Record<Pick["kind"], { title: string; verb: string; noun: [string, string] }> = {
+    "export-profiles": { title: "Exporter des profils", verb: "Exporter", noun: ["profil", "profils"] },
+    "import-profiles": { title: "Importer des profils", verb: "Importer", noun: ["profil", "profils"] },
+    "export-types":    { title: "Exporter des types", verb: "Exporter", noun: ["type", "types"] },
+    "import-types":    { title: "Importer des types", verb: "Importer", noun: ["type", "types"] },
+  };
+
+  async function startProfilesImport() {
+    profileMenu = null;
+    const file = await readLibraryProfilesFromDisk();
+    if (file) pick = { kind: "import-profiles", file };
+  }
+  async function startTypesImport() {
+    const list = await readLibraryTypesFromDisk();
+    if (!list) return;
+    if (list.length === 1) { const ref = await applyLibraryTypesImport(list); if (ref) selected = ref; }
+    else pick = { kind: "import-types", entries: list };
+  }
+  async function confirmPick(ids: string[]) {
+    const p = pick;
+    pick = null;
+    if (!p) return;
+    if (p.kind === "export-profiles") void exportLibraryProfiles(ids);
+    else if (p.kind === "import-profiles") importLibraryProfiles(p.file, ids.map(Number));
+    else if (p.kind === "export-types") void exportLibraryTypes(entries.filter((e) => ids.includes(e.ref)).map((e) => e.ref));
+    else { const ref = await applyLibraryTypesImport(p.entries.filter((_, i) => ids.includes(String(i)))); if (ref) selected = ref; }
+  }
 </script>
 
 {#if editing}
@@ -116,23 +234,62 @@
   </div>
 {:else}
   <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
-  <SettingPage title="Rangement" nav>
-    <SettingColumn>
-    <SettingGroup title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
+  <SettingPage title="Rangement" nav heading description="Ranger chaque fichier encodé dans votre bibliothèque, selon son type, son titre et sa saison.">
+    <SettingStats items={statsOf(active.name)} label="Rangement" />
+    <!-- Direction B : Profil | Activation, Racine | Cas particuliers, Types (pleine largeur), Contrôle | Réinitialiser. -->
+    <SettingGrid>
+    <SettingGroup boxed title="Profil" description="Toute la configuration de cette page. Changez de profil selon les disques branchés : la configuration de l'autre profil est gardée telle quelle.">
+      <SettingRow title="Profil actif" description={switchBlocked ?? undefined}>
+        <div class="path">
+          <Select size="sm" class="w-48" options={profileOptions} value={active.id} disabled={!!switchBlocked} aria-label="Profil de rangement actif"
+            onchange={(id) => pickProfile(id as string)} />
+          <Button variant="secondary" size="sm" aria-label="Actions sur les profils" title="Nouveau, renommer, exporter…"
+            onclick={(ev: MouseEvent) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); profileMenu = { x: r.left, y: r.bottom + 4 }; }}>
+            <Ellipsis class="ico" />
+          </Button>
+        </div>
+      </SettingRow>
+      {#if profileForm}
+        <div class="create">
+          <Field size="sm" class="w-full" value={profileForm.name} spellcheck="false" maxlength={LIBRARY_PROFILE_NAME_MAX}
+            placeholder={profileForm.mode === "rename" ? "Nom du profil" : "Nom du profil, ex. Disques externes"}
+            invalid={!!profileFormProblem} aria-label={profileForm.mode === "rename" ? "Nouveau nom du profil" : "Nom du nouveau profil"}
+            oninput={(e) => { if (profileForm) profileForm.name = (e.target as HTMLInputElement).value; }}
+            onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter") submitProfileForm(); if (e.key === "Escape") profileForm = null; }} />
+          {#if profileFormProblem}<Note tone="warn">{profileFormProblem}</Note>{/if}
+          <div class="actions">
+            <Button variant="primary" size="sm" disabled={!profileForm.name.trim() || !!profileFormProblem} onclick={submitProfileForm}>
+              {profileForm.mode === "rename" ? "Renommer" : profileForm.mode === "copy" ? `Créer (copie de « ${active.name} »)` : "Créer un profil vide"}
+            </Button>
+            <Button variant="ghost" size="sm" onclick={() => (profileForm = null)}>Annuler</Button>
+          </div>
+        </div>
+      {/if}
+      {#if cfg.enabled && missingRoots.length > 0}
+        <Note tone="warn">
+          {missingRoots.length > 1 ? "Dossiers introuvables" : "Dossier introuvable"} : {missingRoots.join(", ")}. Disque débranché ? Les fichiers concernés ne pourront pas être rangés.
+        </Note>
+      {/if}
+    </SettingGroup>
+
+    <SettingGroup boxed title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
         <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
       </SettingRow>
-      <SettingRow title="Racine commune" help={LIBRARY_HELP.root} description="Utilisée par les types qui n'ont pas leur propre dossier." stacked>
-        <div class="path">
-          <Field size="sm" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
-            aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
-          <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browseRoot}><FolderOpen class="ico" /></Button>
-        </div>
-        {#if rootMsg}<Note tone="warn">{rootMsg}</Note>{/if}
-      </SettingRow>
     </SettingGroup>
 
-    <SettingGroup title="Types de contenu" description="Double-clic sur un type pour configurer son dossier de rangement. Chaque type est indépendant.">
+    <!-- Maquette L4-07 : « Racine commune » en groupe à part, champ large et « Parcourir ». -->
+    <SettingGroup boxed title="Racine commune" description="Utilisée par les types qui n'ont pas leur propre dossier.">
+      <div class="path">
+        <Field size="md" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
+          aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
+        <Button variant="secondary" size="md" onclick={browseRoot}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
+        <HelpTip title="Racine commune" text={LIBRARY_HELP.root} />
+      </div>
+      {#if rootMsg}<Note tone="warn">{rootMsg}</Note>{/if}
+    </SettingGroup>
+
+    <SettingGroup boxed wide title="Types de contenu" description="Double-clic sur un type pour configurer son dossier de rangement. Chaque type est indépendant.">
       <div class="table-wrap">
         <table class="pl-table">
           <caption class="sr-only">Types de contenu. Entrée : configurer. Touche Menu : actions.</caption>
@@ -164,13 +321,13 @@
                 </td>
                 <td class="c-name">
                   <span class="name">{e.label}</span>
-                  {#if !e.builtin}<Badge tone="muted">personnalisé</Badge>{/if}
+                  {#if !e.builtin}<span class="own">personnalisé</span>{/if}
                 </td>
                 <td>{e.rule.enabled ? layoutLabel(e.ref) : NONE}</td>
                 <td class="c-path" title={f.path}>
                   {#if !e.rule.enabled}{NONE}
                   {:else if !f.path}<Badge tone="warn">Aucun dossier</Badge>
-                  {:else}<span class="mono">{f.path}</span>{#if f.own}<Badge tone="on">propre</Badge>{/if}{/if}
+                  {:else}<span class="pathv">{f.path}</span>{#if f.own}<span class="own">propre</span>{/if}{/if}
                 </td>
                 <td class="c-num">{#if e.builtin}{NONE}{:else if rulesOf(e)}{rulesOf(e)}{:else}<span class="muted">manuel</span>{/if}</td>
               </tr>
@@ -195,19 +352,18 @@
         </div>
       {:else}
         <div class="actions">
-          <Button variant="primary" size="sm" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX}
+          <Button variant="primary" size="md" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX}
             onclick={() => { creating = true; newName = ""; newError = null; }}><Plus class="ico" /> Créer un type…</Button>
-          <Button variant="secondary" size="sm" onclick={() => void importType()}><Download class="ico" /> Importer un type…</Button>
-          <Button variant="secondary" size="sm" disabled={!selected} onclick={() => { const e = entries.find((x) => x.ref === selected); if (e) edit(e); }}>
+          <Button variant="secondary" size="md" onclick={() => void startTypesImport()}><Download class="ico" /> Importer…</Button>
+          <Button variant="secondary" size="md" onclick={() => (pick = { kind: "export-types" })}><Upload class="ico" /> Exporter…</Button>
+          <Button variant="secondary" size="md" disabled={!selected} onclick={() => { const e = entries.find((x) => x.ref === selected); if (e) edit(e); }}>
             <Pencil class="ico" /> Configurer
           </Button>
         </div>
       {/if}
     </SettingGroup>
 
-    </SettingColumn>
-    <SettingColumn>
-        <SettingGroup title="Cas particuliers">
+        <SettingGroup boxed title="Cas particuliers">
           {#if asksAboutSeason(cfg)}
             <SettingRow title="Si la saison est introuvable" help={LIBRARY_HELP.noSeason} description="Par exemple un épisode absolu (EP1180) sans numéro de saison.">
               <Select size="sm" class="w-48" options={fromSegments(NO_SEASON_OPTIONS)} value={cfg.no_season} aria-label="Saison introuvable" onchange={(id) => encoder.patchLibrarySort({ no_season: id as NoSeasonPolicy })} />
@@ -220,7 +376,7 @@
             <Select size="sm" class="w-48" options={fromSegments(TITLE_SOURCE_CHOICES)} value={cfg.title_source} aria-label="Source du titre" onchange={(id) => encoder.patchLibrarySort({ title_source: id as TitleSource })} />
           </SettingRow>
         </SettingGroup>
-        <SettingGroup title="Contrôle avant déplacement">
+        <SettingGroup boxed title="Contrôle avant déplacement">
           <SettingRow title="Valider les déplacements" help={LIBRARY_HELP.review}>
             <Select size="sm" class="w-48" options={fromSegments(REVIEW_OPTIONS)} value={cfg.review} aria-label="Validation des déplacements" onchange={(id) => encoder.patchLibrarySort({ review: id as LibraryReviewMode })} />
           </SettingRow>
@@ -231,12 +387,12 @@
             <Switch checked={cfg.only_if_verified} label="Trier seulement si la vérification est OK" onchange={(v) => encoder.patchLibrarySort({ only_if_verified: v })} />
           </SettingRow>
         </SettingGroup>
-        <SettingGroup title="Réinitialiser">
+        <SettingGroup boxed title="Réinitialiser">
           <SettingRow title="Rétablir les réglages par défaut de la bibliothèque" description="Tri désactivé, racines vides, types personnalisés supprimés.">
             <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
           </SettingRow>
         </SettingGroup>
-    </SettingColumn>
+    </SettingGrid>
   </SettingPage>
 {/if}
 
@@ -257,31 +413,60 @@
   </Menu>
 {/if}
 
+{#if profileMenu}
+  <Menu x={profileMenu.x} y={profileMenu.y} label="Actions sur les profils" onclose={() => (profileMenu = null)}>
+    <MenuItem disabled={profiles.items.length >= LIBRARY_PROFILES_MAX} onclick={() => openProfileForm("copy")}><Plus class="ico-sm" /> Nouveau profil (copie de l'actif)…</MenuItem>
+    <MenuItem disabled={profiles.items.length >= LIBRARY_PROFILES_MAX} onclick={() => openProfileForm("empty")}><FolderTree class="ico-sm" /> Nouveau profil vide…</MenuItem>
+    <MenuItem onclick={() => openProfileForm("rename")}><Pencil class="ico-sm" /> Renommer « {active.name} »…</MenuItem>
+    <MenuSeparator />
+    <MenuItem onclick={() => { profileMenu = null; pick = { kind: "export-profiles" }; }}><Upload class="ico-sm" /> Exporter des profils…</MenuItem>
+    <MenuItem onclick={() => void startProfilesImport()}><Download class="ico-sm" /> Importer des profils…</MenuItem>
+    <MenuSeparator />
+    <MenuItem danger disabled={profiles.items.length <= 1 || !!switchBlocked} note={profiles.items.length <= 1 ? "Dernier profil" : (switchBlocked ?? undefined)}
+      onclick={() => { profileMenu = null; void deleteLibraryProfile(active.id); }}><Trash2 class="ico-sm" /> Supprimer « {active.name} »…</MenuItem>
+  </Menu>
+{/if}
+
+{#if pick}
+  {@const t = PICK_TEXT[pick.kind]}
+  <PickListModal
+    title={t.title}
+    icon={pick.kind.startsWith("export") ? Upload : Download}
+    items={pickItems}
+    confirmLabel={(n) => `${t.verb} ${n} ${n > 1 ? t.noun[1] : t.noun[0]}`}
+    onconfirm={(ids) => void confirmPick(ids)}
+    onclose={() => (pick = null)}
+  />
+{/if}
+
 <style>
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .path { display: flex; align-items: center; gap: 6px; }
-  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: var(--sp-3, 10px); }
-  .create { display: flex; flex-direction: column; gap: var(--sp-3, 8px); margin-top: var(--sp-3, 10px); }
+  .path { display: flex; align-items: center; gap: var(--sp-4); }
+  .path :global(.btn) { gap: var(--sp-3); }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-4); }
+  .actions :global(.btn) { gap: var(--sp-3); }
+  .create { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
   .muted { color: var(--color-subtext2); }
-  .mono { font-family: var(--font-mono), monospace; }
 
-  .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  /* Maquette L4-07 : tableau des types en carte (couche 1), en-tête léger, lignes de 40 px. */
+  /* Dans sa carte : tableau bord à bord, sans second cadre. */
+  .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-4)); }
   .pl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
-  .pl-table th, .pl-table td { padding: 4px 8px; text-align: left; white-space: nowrap; border-top: 1px solid var(--color-border); vertical-align: middle; }
-  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; background: var(--color-layer-2); color: var(--color-subtext); font-weight: 600; }
+  .pl-table th, .pl-table td { height: var(--ctl-h-lg); padding: 0 var(--sp-5); text-align: left; white-space: nowrap; border-top: 1px solid var(--row-line); vertical-align: middle; }
+  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; border-bottom: 1px solid var(--color-border); background: var(--color-layer-1); color: var(--color-subtext); font-weight: 400; }
   .pl-table tbody tr { color: var(--color-subtext); cursor: default; }
   .pl-table tbody tr:first-child td { border-top: none; }
-  .pl-table tbody tr:hover { background: var(--color-muted); }
+  .pl-table tbody tr:hover { background: var(--row-hover); }
   .pl-table tbody tr:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-  .row-active { color: var(--color-text); background: var(--color-muted); }
+  .row-active, .row-active:hover { color: var(--color-text); background: var(--row-selected); }
   .row-active .name { font-weight: 600; }
   .row-off .name { opacity: 0.6; }
-  .c-on { width: 54px; }
+  .pl-table .c-on { width: 3.5rem; padding-right: 0; }
   .c-num { text-align: right; font-variant-numeric: tabular-nums; }
-  .c-name { display: flex; align-items: center; gap: 4px; }
-  .name { color: var(--color-text); }
+  .name { font-size: var(--fs-body-lg); color: var(--color-text); }
+  .pathv { color: var(--color-text); }
+  .own { margin-left: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext2); }
   .c-path { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
-  .c-path :global(.badge) { margin-left: 6px; }
 
   .lib-editor { height: 100%; min-height: 0; overflow-y: auto; }
 </style>

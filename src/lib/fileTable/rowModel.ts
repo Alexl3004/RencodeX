@@ -13,6 +13,7 @@ import type { AppFile, CleanedName } from "#lib/stores/types";
 import { nameBreakdown } from "#lib/inspector/analysisModel";
 import { sourceInfo } from "#lib/stores/encoding/autoPreset";
 import type { ProfileKey } from "#lib/stores/encoding/contentProfiles";
+import type { SublineFieldId } from "#lib/stores/app/queueDisplayModel";
 import { codecShortLabel, mediaKindBadge, type LangChips } from "./rowSignals";
 
 // ── Durée compacte ───────────────────────────────────────────────────────────
@@ -95,6 +96,8 @@ export const SUBLINE_SEP = " · ";
 export interface SublineOptions {
   /** Ne pas répéter SxxExx : le nom affiché sur la ligne 1 le contient déjà. */
   omitEpisode?: boolean;
+  /** Infos à garder (Paramètres › Apparence › Affichage de la file) ; absent = toutes. */
+  fields?: Readonly<Record<SublineFieldId, boolean>>;
 }
 
 /**
@@ -105,14 +108,15 @@ export interface SublineOptions {
  */
 export function sublineParts(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): string[] {
   const codec = codecShortLabel(file);
+  const on = (id: SublineFieldId) => !opts.fields || opts.fields[id];
   return [
-    mediaKindBadge(kind).label,
-    opts.omitEpisode ? "" : file.cleaned?.season_episode,
-    file.cleaned?.resolution,
-    codec !== "—" ? codec : "",
-    file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
-    containerLabel(file),
-    audioCodecLabel(file),
+    on("kind") ? mediaKindBadge(kind).label : "",
+    opts.omitEpisode || !on("episode") ? "" : file.cleaned?.season_episode,
+    on("resolution") ? file.cleaned?.resolution : "",
+    on("codec") && codec !== "—" ? codec : "",
+    on("duration") && file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
+    on("container") ? containerLabel(file) : "",
+    on("audio") ? audioCodecLabel(file) : "",
   ].filter((p): p is string => Boolean(p));
 }
 
@@ -127,7 +131,9 @@ export function sublineText(file: SublineInput, kind: ProfileKey, opts: SublineO
  * (✓ / ✎ / ?) au type sans réécrire le texte : `lead + (rest ? SUBLINE_SEP + rest : "")` === `sublineText`.
  */
 export function sublineSplit(file: SublineInput, kind: ProfileKey, opts: SublineOptions = {}): { lead: string; rest: string } {
-  const [lead, ...rest] = sublineParts(file, kind, opts);
+  // Type masqué : pas de tête (le marqueur de détection n'a plus où se coller), tout passe dans `rest`.
+  if (opts.fields && !opts.fields.kind) return { lead: "", rest: sublineParts(file, kind, opts).join(SUBLINE_SEP) };
+  const [lead = "", ...rest] = sublineParts(file, kind, opts);
   return { lead, rest: rest.join(SUBLINE_SEP) };
 }
 

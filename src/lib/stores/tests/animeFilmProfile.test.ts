@@ -123,7 +123,7 @@ describe("film d'animation japonais → préréglage « Film d'animation », aud
       const f = { ...ghibliVO({ cleaned }), output_name: "Le Voyage de Chihiro", status: "ready" } as unknown as AppFile;
       expect(isAnimeFile(f)).toBe(true);
       expect(detectMediaKind(f.cleaned, isAnimeFile(f))).toBe("movie");
-      const name = applySeFormat(f, "S01E01", undefined, "", {}, { enabled: true, templates: { ...DEFAULT_TEMPLATES } });
+      const name = applySeFormat(f, "S01E01", "", {}, { ...DEFAULT_TEMPLATES });
       expect(name).toContain("Le Voyage de Chihiro (2001)");
       expect(name).not.toMatch(/S\d{2}E\d{2}/);
     }

@@ -99,7 +99,6 @@
           <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
         </Button>
         <span class="sp-sep" aria-hidden="true"></span>
-        {#if sectionGroup(id)}<span class="sp-crumb">{sectionGroup(id)}</span><span class="sp-crumb-sep" aria-hidden="true">›</span>{/if}
         <h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>
       </header>
       <div class="sp-scroll">
@@ -125,25 +124,24 @@
   }
   .sp-nav-head {
     flex: none; display: flex; align-items: center; height: var(--bar-h); padding: 0 var(--sp-6);
-    border-bottom: 1px solid var(--color-border);
   }
-  .sp-nav-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .sp-nav-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .sp-nav-list { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-4); }
   .sp-nav :global(.btn.sp-item) {
     flex: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
     width: 100%; height: 32px; min-height: 0; padding: 0 var(--sp-4); border: 0;
-    font-size: var(--fs-sm); font-weight: 400; color: var(--color-subtext); text-align: left;
+    font-size: var(--fs-body-lg); font-weight: 400; color: var(--color-subtext); text-align: left;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .sp-nav :global(.btn.sp-item:hover) { color: var(--color-text); }
-  /* Famille (Paramètres) : filet de séparation + petit titre en capitales espacées, nettement distinct des sections. */
+  /* Famille (Paramètres) : petit titre en casse normale (comme les titres de groupe du reste de l'app), distinct des
+     sections par le poids, la taille et la couleur, et par l'espace au-dessus. */
   .sp-nav-cap {
-    flex: none; margin-top: var(--sp-4); padding: var(--sp-5) var(--sp-4) var(--sp-2);
-    border-top: 1px solid var(--color-border);
-    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-subtext2);
+    flex: none; margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-2);
+    font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext);
   }
   /* Section affichée : voile neutre + liseré d'accent (même grammaire que le rail et la sélection de ligne). */
-  .sp-nav :global(.btn.sp-item--on) { position: relative; color: var(--color-text); background-color: var(--pressed-veil); }
+  .sp-nav :global(.btn.sp-item--on) { position: relative; color: var(--color-text); font-weight: 600; background-color: var(--pressed-veil); }
   .sp-nav :global(.btn.sp-item--on::before) {
     content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--color-accent);
   }
@@ -157,9 +155,7 @@
   .sp-head :global(.btn.sp-back) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
   .sp-head :global(.btn.sp-back:hover) { color: var(--color-text); }
   .sp-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
-  .sp-crumb { flex: none; font-size: var(--fs-md); color: var(--color-subtext); white-space: nowrap; }
-  .sp-crumb-sep { flex: none; margin: 0 calc(var(--sp-2) * -1); color: var(--color-subtext2); }
-  .sp-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .sp-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
 
   /* Contenu : la section (WindowBody) défile elle-même et garde son pied fixe (Sauvegarder…) ; l'espace lui donne
      toute la hauteur. Largeur de lecture bornée, comme une page de Paramètres. Défilement de secours sur l'hôte pour

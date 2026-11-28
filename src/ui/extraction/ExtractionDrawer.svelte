@@ -7,8 +7,6 @@
 -->
 <script lang="ts">
   import { Button } from "#components/base";
-  import { slide } from "svelte/transition";
-  import { motionMs } from "#lib/motion";
   import { tick } from "svelte";
   import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -68,7 +66,6 @@
     role="dialog"
     aria-modal="false"
     aria-labelledby="extraction-title"
-    transition:slide={{ axis: "x", duration: motionMs(150) }}
   >
    <div class="drawer-inner">
     <header class="head">
@@ -105,7 +102,7 @@
           </div>
           <div class="bar" class:bar--paused={paused} role="progressbar" aria-label="Progression du fichier en cours"
             aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(prog.percent)}>
-            <div class="bar-fill" style:width="{prog.percent}%"></div>
+            <div class="bar-fill progress-fill" style:transform="scaleX({prog.percent / 100})"></div>
           </div>
         {:else if phase === "ready" || phase === "probing"}
           <div class="line" aria-live="off">
@@ -166,10 +163,13 @@
 {/if}
 
 <style>
-  /* Colonne du layout (plus d'ancrage absolu). Le `slide` anime la largeur de cette coque ; le contenu garde une
-     largeur fixe (`.drawer-inner`) pour ne pas se recomposer pendant l'animation. */
+  /* Colonne du layout (plus d'ancrage absolu) : prend sa largeur d'un coup (un seul recalcul de la file et de
+     l'inspecteur, au lieu d'un par image) ; seul le contenu arrive en fondu (opacity, composité). Fermeture instantanée. */
   .drawer { flex: 0 0 auto; min-height: 0; overflow: hidden; background: var(--color-layer-1); border-left: 1px solid var(--color-border); }
-  .drawer-inner { width: clamp(360px, 34vw, 460px); height: 100%; display: flex; flex-direction: column; }
+  .drawer-inner {
+    width: clamp(360px, 34vw, 460px); height: 100%; display: flex; flex-direction: column;
+    animation: motion-fade calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
+  }
   .head { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .head h2 { flex: 1; margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); outline: none; }
   .head :global(.btn.icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
@@ -186,7 +186,7 @@
   .bar { height: 2px; background: var(--color-track); overflow: hidden; }
   .bar--paused .bar-fill { background: var(--color-warning); }
   .paused-tag { flex: none; font-weight: 600; color: var(--color-warning); }
-  .bar-fill { height: 100%; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
+  .bar-fill { background: var(--color-accent-fill); }  /* remplissage : .progress-fill (app.css) */
   .empty { padding: var(--sp-7) var(--sp-5); text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
   .empty--err { color: var(--color-danger); }
   .skeletons { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); }

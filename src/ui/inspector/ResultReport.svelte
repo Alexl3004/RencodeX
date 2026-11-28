@@ -6,10 +6,12 @@
   États : terminé (OK / avertissements / échecs / sans vérification) · échec d'encodage · erreur d'analyse.
   Actions : ouvrir la destination, copier le chemin, réessayer (échec), « Vérification » (ouvre l'onglet
   Vérification de l'inspecteur : critères détaillés, ré-encodage ciblé, action différée sur la source).
+  `compact` (Résumé de l'inspecteur, cycle de vie : Rapport) : synthèse, actions, cause courte d'un échec, sections
+  « Taille et débit » et « Qualité » seulement ; « Rapport complet » (à droite du titre de la première section) ouvre l'onglet Infos (rapport entier).
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Check, Copy, FolderOpen, RotateCcw, ShieldCheck } from "@lucide/svelte";
+  import { Check, ChevronRight, Copy, FolderOpen, RotateCcw, ShieldCheck } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
   import KvRow from "./KvRow.svelte";
@@ -21,9 +23,10 @@
   import { presetLabel } from "#lib/stores/encoding/progressView";
   import { codecShortLabel } from "#lib/fileTable/rowSignals";
   import type { AppFile } from "#lib/stores/types";
-  import { buildResultReport, reportActions, type ReportContext } from "#lib/inspector/resultReportModel";
+  import { buildResultReport, compactSizeRows, reportActions, type ReportContext } from "#lib/inspector/resultReportModel";
 
-  let { file }: { file: AppFile } = $props();
+  let { file, compact = false }: { file: AppFile; compact?: boolean } = $props();
+  const COMPACT_SECTIONS = new Set(["size", "quality"]);
 
   let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   let settings = $derived(encoder.settingsFor(file.preset_id));
@@ -38,6 +41,13 @@
     outputDir: encoder.outputDir,
   });
   let view = $derived(buildResultReport(file, ctx));
+  let sections = $derived(
+    compact
+      ? view.sections
+          .filter((s) => COMPACT_SECTIONS.has(s.id))
+          .map((s) => (s.id === "size" ? { ...s, rows: compactSizeRows(s.rows) } : s))
+      : view.sections,
+  );
   let actions = $derived(reportActions(file, ctx));
   let result = $derived(file.result);
 
@@ -67,6 +77,14 @@
   };
 </script>
 
+<!-- Suite du rapport court : à droite du titre de sa première section (en pied, elle coûtait une ligne au Résumé ;
+     dans la rangée d'actions, elle passait seule à la ligne quand l'inspecteur est étroit). -->
+{#snippet fullReport()}
+  <Button size="sm" variant="ghost" title="Ouvrir le rapport complet (onglet Infos)" onclick={() => inspector.setActiveTab("infos")}>
+    Rapport complet <ChevronRight class="ico" />
+  </Button>
+{/snippet}
+
 {#if view.state !== "none"}
   <div class="flex flex-col" aria-label="Rapport de fin — {file.filename}">
     <!-- Synthèse : badges + phrase sur une seule ligne qui se replie si besoin -->
@@ -80,7 +98,8 @@
     </div>
 
     <!-- Actions -->
-    <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le résultat">
+    <!-- Même retrait que la synthèse au-dessus (px-3) : les boutons ne touchent pas le bord du panneau. -->
+    <div class="flex flex-wrap items-center gap-1 px-3 pt-2 pb-1" role="group" aria-label="Actions sur le résultat">
       {#if actions.retry.visible}
         <Button size="sm" variant="primary" disabled={!actions.retry.enabled} title={actions.retry.title}
           onclick={() => encoder.retryFailed([file.path])}>
@@ -117,7 +136,9 @@
         <div class="px-3 py-1">
           <p class="m-0 text-meta text-text break-words select-text" title={view.failure.detail}>{view.failure.short}</p>
           {#if view.failure.hint}<p class="m-0 mt-1 text-meta text-accent-ink">→ {view.failure.hint}</p>{/if}
-          {#if view.failure.lines.length > 0}
+          {#if compact}
+            <!-- Résumé : la cause seule ; les dernières lignes ffmpeg sont dans le rapport complet. -->
+          {:else if view.failure.lines.length > 0}
             <pre class="log" aria-label="Dernières lignes ffmpeg">{view.failure.lines.join("\n")}</pre>
           {:else}
             <p class="m-0 mt-1 text-meta text-subtext">Aucun message ffmpeg n'a été capturé — voir les logs pour le détail.</p>
@@ -127,13 +148,17 @@
     {/if}
 
     <!-- Sections : encodage, taille et débit, qualité, source, sortie -->
-    {#each view.sections as s (s.id)}
-      <KvGroup title={s.title}>
+    {#each sections as s, i (s.id)}
+      <KvGroup title={s.title} actions={compact && i === 0 ? fullReport : undefined}>
         {#each s.rows as r (r.key)}
           <KvRow label={r.label} value={r.value} tone={r.tone} mono={r.mono} hint={r.hint} />
         {/each}
       </KvGroup>
     {/each}
+
+    {#if compact && sections.length === 0}
+      <div class="flex justify-end px-3 pt-1 pb-2">{@render fullReport()}</div>
+    {/if}
   </div>
 {/if}
 

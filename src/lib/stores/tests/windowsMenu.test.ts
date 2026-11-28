@@ -5,9 +5,9 @@ import {
 
 describe("barre de menus", () => {
   it("barre de menus", () => {
-    // chaque fenêtre (sauf Logs et la visite) est dans un seul menu
+    // chaque fenêtre (sauf Logs, la visite et « Mise en forme », alias de « Nom de sortie ») est dans un seul menu
     {
-      for (const id of WINDOW_IDS.filter((w) => w !== "logs")) {
+      for (const id of WINDOW_IDS.filter((w) => w !== "logs" && w !== "renaming-format-team")) {
         expect(MENUS.filter((m) => m.entries.some((e) => e.windowId === id)), id).toHaveLength(1);
       }
     }

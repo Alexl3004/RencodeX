@@ -253,7 +253,7 @@
   <div class="ar-list">
     <div class="ar-list-head">
       <span class="section-title">Règles · par priorité</span>
-      <Button variant="primary" size="sm" disabled={presets.length === 0} onclick={add}><Plus class="ico-sm" aria-hidden="true" />Règle</Button>
+      <span class="rl-hint">Glisser ou Alt+↑/↓ pour changer la priorité.</span>
     </div>
 
     <ol class="rl" aria-label="Règles, par ordre de priorité">
@@ -277,31 +277,39 @@
             ondragstart={() => (dragFrom = i)}
             ondragend={() => { dragFrom = null; dragOver = null; }}
           ><GripVertical class="ico-sm" /></span>
+          <Switch checked={rule.enabled} label={`Règle ${i + 1} active`} onchange={(v) => patch(rule.id, { enabled: v })} />
+          <!-- Maquette L4-03 : « Si le fichier… » puis ses critères en pastilles ; clic = ouvrir la règle à droite. -->
           <Button
             variant="ghost"
             class="rl-main"
             data-item={rule.id}
             aria-pressed={rule.id === selId}
             aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+            title={`Règle ${i + 1} : ${describe(rule)} → ${presetLabel(rule.presetId)}`}
             onclick={() => (selectedId = rule.id)}
             onkeydown={(e: KeyboardEvent) => onItemKey(e, i, rule.id)}
           >
-            <span class="rl-rank">{i + 1}</span>
             <span class="rl-text">
-              <span class="rl-when">{describe(rule)}</span>
-              <span class="rl-preset">→ {presetLabel(rule.presetId)}</span>
-            </span>
-            <span class="rl-count" class:rl-count--warn={warn}>
-              {#if warn}<TriangleAlert class="ico-sm" aria-label="Règle à vérifier" />{/if}
-              {rule.enabled ? counts[i] : "inactive"}
+              <span class="rl-if">Si le fichier…</span>
+              <span class="rl-chips">
+                {#each rule.conditions as c (c.kind)}<span class="rl-chip">{KIND_LABELS[c.kind]} : {valueLabel(c)}</span>{:else}<span class="rl-chip">Aucun critère</span>{/each}
+              </span>
             </span>
           </Button>
+          <Select size="md" class="rl-preset-sel" aria-label={`Préréglage de la règle ${i + 1}`} disabled={!rule.enabled}
+            value={rule.presetId} onchange={(v) => patch(rule.id, { presetId: v })}
+            options={presetExists(rule.presetId) ? presets.map((p) => ({ value: p.id, label: p.label })) : [{ value: rule.presetId, label: "Préréglage introuvable" }, ...presets.map((p) => ({ value: p.id, label: p.label }))]} />
+          <span class="rl-count" class:rl-count--warn={warn} title={warn ? "Règle à vérifier (préréglage introuvable ou règle masquée par une autre)" : undefined}>
+            <span class="rl-n">{#if warn}<TriangleAlert class="ico-sm" aria-label="Règle à vérifier" />{/if}{rule.enabled ? counts[i] : 0}</span>
+            <span class="rl-pris">{rule.enabled ? "pris" : "inactive"}</span>
+          </span>
         </li>
       {/each}
       {#if rules.length === 0}
         <li class="rl-empty">Aucune règle : tous les fichiers suivent « Sinon ».</li>
       {/if}
     </ol>
+    <div class="rl-add"><Button variant="secondary" size="md" disabled={presets.length === 0} onclick={add}><Plus class="ico" aria-hidden="true" />Ajouter une règle</Button></div>
 
     <div class="rl-row rl-row--fallback" class:rl-row--on={selId === FALLBACK}>
       <Button
@@ -312,12 +320,11 @@
         onclick={() => (selectedId = FALLBACK)}
         onkeydown={onFallbackKey}
       >
-        <span class="rl-rank"></span>
         <span class="rl-text">
           <span class="rl-when">Sinon</span>
-          <span class="rl-preset">→ {fallbackLabel}</span>
+          <span class="rl-preset">Ce que reçoit un fichier qu'aucune règle ne prend : {fallbackLabel}</span>
         </span>
-        <span class="rl-count">{fallbackRows.length}</span>
+        <span class="rl-count"><span class="rl-n">{fallbackRows.length}</span><span class="rl-pris">pris</span></span>
       </Button>
     </div>
 
@@ -329,7 +336,6 @@
           <Button variant="secondary" size="sm" onclick={() => (confirmReset = false)}>Annuler</Button>
         </span>
       {:else}
-        <span class="rl-hint">Glisser ou Alt+↑/↓ pour changer la priorité.</span>
         {#if !isDefault}<Button variant="ghost" size="sm" onclick={() => (confirmReset = true)}>Rétablir par défaut</Button>{/if}
       {/if}
     </div>
@@ -464,43 +470,61 @@
 </div>
 
 <style>
-  .ar { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(calc(var(--ctl-h-md) * 10), 2fr) minmax(0, 5fr); }
+  /* Direction B : deux cartes de même hauteur (liste des règles | fiche), une colonne si la fenêtre est étroite. */
+  .ar { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--sp-5); }
+  @media (max-width: 1100px) { .ar { grid-template-columns: minmax(0, 1fr); } }
 
   /* ── Liste ─────────────────────────────────────────────────────────────── */
-  .ar-list { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--color-border); background: var(--color-layer-1); }
-  .ar-list-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-5) var(--sp-5) var(--sp-3); }
+  /* Maquette L4-03 : règles en cartes (couche 1, filet, rayon), « Ajouter une règle », carte « Sinon ». */
+  .ar-list {
+    min-width: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .ar-list-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
   .ar-list-head :global(.btn) { gap: var(--sp-2); }
-  .rl { flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
-  .rl-row { position: relative; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-3) 0 var(--sp-3); transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease); }
-  .rl-row + .rl-row { border-top: 1px solid var(--row-line); }
+  /* Règles à plat dans la carte, séparées par des filets ; la sélection prend le fond de ligne choisie. */
+  .rl { flex: 0 1 auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+  .rl-row {
+    position: relative; display: flex; align-items: center; gap: var(--sp-4); min-height: 60px; padding: 0 var(--sp-5) 0 var(--sp-4);
+    background: none; border: 0; border-bottom: 1px solid var(--row-line); border-radius: 0;
+    transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
+  }
   .rl-row:hover { background: var(--row-hover); }
   .rl-row--on, .rl-row--on:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .rl-row--off .rl-text { opacity: 0.5; }
   .rl-row--dragging { opacity: 0.4; }
   .rl-row--over { box-shadow: var(--sh-drop-before); }
-  .rl-row--fallback { flex: none; border-top: 1px solid var(--color-border); padding-left: var(--sp-7); }
+  .rl-row--fallback { flex: none; padding-left: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .rl-add { flex: none; padding: var(--sp-4) var(--sp-5); }
+  .rl-add :global(.btn) { gap: var(--sp-3); }
+  .rl-if { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rl-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .rl-chip { padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-full); background: var(--color-layer-3); font-size: var(--fs-xs); color: var(--color-text); white-space: nowrap; }
+  .rl-row :global(.rl-preset-sel) { flex: 0 0 10rem; width: 10rem; }
+  .rl-n { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .rl-pris { font-size: var(--fs-xs); color: var(--color-subtext); }
   .rl-row :global(.btn.rl-main) {
     flex: 1 1 auto; min-width: 0; height: auto; min-height: var(--ctl-h-lg);
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
     padding: var(--sp-3) var(--sp-2); border: 0; background: transparent; box-shadow: none;
     font-weight: 400; text-align: left; white-space: normal;
   }
-  .rl-rank { flex: none; min-width: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
   .rl-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .rl-when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
   .rl-preset { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .rl-count { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .rl-count--warn { color: var(--color-warning); }
+  .rl-count { flex: none; min-width: 2.5rem; display: inline-flex; flex-direction: column; align-items: flex-start; font-variant-numeric: tabular-nums; }
+  .rl-count--warn .rl-n { color: var(--color-warning); }
   .rl-empty { padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
-  .rl-foot { margin-top: auto; flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--color-border); }
+  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }
+  .rl-foot:empty { display: none; }
   .rl-hint { font-size: var(--fs-xs); color: var(--color-subtext2); }
   .confirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* ── Fiche ─────────────────────────────────────────────────────────────── */
-  .ar-edit { --sr-pad-x: 0px; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-6) var(--sp-7); }
+  .ar-edit { --sr-pad-x: 0px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .ed-head { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
   .ed-head :global(.btn) { gap: var(--sp-2); }
   .ed-title { flex: 1 1 auto; min-width: 0; }
@@ -526,7 +550,7 @@
   .fl-row :global(.btn.fl-act) { align-self: flex-start; margin-top: var(--sp-1); }
   .fl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
   .fl-meta { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .fl-tags { min-width: 0; font-family: var(--font-mono), monospace; }
+  .fl-tags { min-width: 0; }
   .fl-sep { padding: 0 var(--sp-2); }
   .fl-hit { color: var(--color-text); font-weight: 600; }
   .fl-why { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }

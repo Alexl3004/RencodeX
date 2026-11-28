@@ -7,6 +7,7 @@
   Aucune logique métier : tout vient de configApply.ts via ConfigurationTab.
 -->
 <script lang="ts">
+  import { Check } from "@lucide/svelte";
   import { Button } from "#components/base";
 
   interface Props {
@@ -16,22 +17,42 @@
     onApply: () => void;
     /** Présent seulement juste après une application annulable. */
     onUndo?: (() => void) | null;
+    /** Nombre de réglages modifiés dans le brouillon (maquette L2-17 : « 1 modification »). */
+    changes?: number;
+    /** Nombre de fichiers ciblés (« Appliquer aux 3 »). */
+    files?: number;
+    /** Abandonne le brouillon. */
+    onDiscard?: (() => void) | null;
   }
 
-  let { canApply, reason = "", loading = false, onApply, onUndo = null }: Props = $props();
+  let { canApply, reason = "", loading = false, onApply, onUndo = null, changes = 0, files = 0, onDiscard = null }: Props = $props();
 </script>
 
-<div class="flex items-center justify-end gap-2 px-3 py-2">
+<div class="abar">
+  <span class="abar-n">{changes === 0 ? "Aucune modification" : `${changes} modification${changes > 1 ? "s" : ""}`}</span>
   {#if onUndo}
-    <Button size="sm" variant="ghost" onclick={onUndo}>Annuler</Button>
+    <Button size="md" variant="ghost" onclick={onUndo} title="Défaire la dernière application">Annuler</Button>
+  {:else}
+    <Button size="md" variant="ghost" disabled={changes === 0 || loading} onclick={() => onDiscard?.()} title="Abandonner les modifications en attente">Annuler</Button>
   {/if}
   <Button
+    size="md"
     variant="primary"
     disabled={!canApply || loading}
     title={!canApply && reason ? reason : undefined}
     aria-busy={loading}
     onclick={onApply}
   >
-    {loading ? "Application…" : "Appliquer à la sélection"}
+    {#if loading}Application…{:else}<Check class="ico" aria-hidden="true" /> {files > 0 ? `Appliquer aux ${files}` : "Appliquer à la sélection"}{/if}
   </Button>
 </div>
+
+<style>
+  /* Collée au bas de l'inspecteur (maquette L2-17) ; même fond que le panneau, un filet au-dessus. */
+  .abar {
+    position: sticky; bottom: 0; z-index: 1; margin-top: auto;
+    display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4);
+    padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); background: var(--inspector-bg);
+  }
+  .abar-n { margin-right: auto; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+</style>

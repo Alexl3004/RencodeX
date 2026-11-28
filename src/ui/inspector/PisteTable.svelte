@@ -23,12 +23,16 @@
   · Clic droit : `onContextMenu` (le parent porte le menu et ses actions) ; `renameTrack(index)` ouvre le renommage sur place.
   · Séries : quand plusieurs types sont affichés, un en-tête collant « Vidéo · 1 / Audio · 3 / Sous-titres · 12 » ouvre chaque série
     de pistes de même type (décoratif : chaque ligne annonce déjà son type). L'ordre des pistes n'est pas modifié.
+  · Variante « lignes » (`variant="lines"`, fichier seul) : pas d'en-tête de colonnes ; un titre par série (Vidéo, Audio,
+    Sous-titres), même s'il n'y a qu'un type ; chaque ligne lit « case · langue · codec de sortie · nom · Défaut / Forcé ».
+    Une piste exclue est barrée avec « hors sortie ». `detail` (snippet) s'affiche sous la ligne sélectionnée : les propriétés
+    de la piste s'ouvrent sur place au lieu d'un bloc séparé. Interactions identiques (clic, ↑/↓, F2, poignée, Alt+↑/↓).
   Composant de présentation : aucun accès aux stores.
 -->
 <script lang="ts">
   import { AudioLines, Captions, Film, Flag, GripVertical, Shapes, Star, TriangleAlert } from "@lucide/svelte";
-  import { tick } from "svelte";
-  import { Badge } from "#components/base";
+  import { tick, type Snippet } from "svelte";
+  import { Badge, Button } from "#components/base";
   import {
     KIND_LABEL,
     deltaOf,
@@ -78,6 +82,10 @@
     label?: string;
     /** Message quand il n'y a aucune ligne (défaut : filtre sans résultat). */
     emptyText?: string;
+    /** « table » (colonnes, multi-fichiers) ou « lines » (lignes groupées par type, fichier seul). */
+    variant?: "table" | "lines";
+    /** Contenu affiché sous la ligne sélectionnée (variante « lignes ») : propriétés de la piste. */
+    detail?: Snippet<[TrackView]>;
   };
 
   let {
@@ -98,14 +106,27 @@
     onContextMenu,
     label = "Pistes",
     emptyText = "Aucune piste ne correspond au filtre.",
+    variant = "table",
+    detail,
   }: Props = $props();
+  const lines = $derived(variant === "lines");
 
   /** « und » (langue indéterminée) : tiret estompé plutôt qu'un code technique. */
   const isUnd = (lang: string) => langCode(lang) === "und";
   const langText = (lang: string) => (isUnd(lang) ? "—" : langCode(lang));
 
   /** En-têtes de série (Vidéo / Audio / Sous-titres), seulement quand plusieurs types sont affichés. */
-  const heads = $derived(kindHeads(tracks));
+  const heads = $derived(lines ? seriesHeads(tracks) : kindHeads(tracks));
+  /** Variante « lignes » : chaque série a son titre, même quand un seul type est affiché. */
+  function seriesHeads(list: readonly TrackView[]) {
+    const out = new Map<number, { kind: TrackView["kind"]; count: number }>();
+    let start = -1;
+    list.forEach((t, i) => {
+      if (i === 0 || list[i - 1].kind !== t.kind) { start = i; out.set(i, { kind: t.kind, count: 1 }); }
+      else out.get(start)!.count++;
+    });
+    return out;
+  }
   const diff = $derived(mode === "diff");
   const selectable = $derived(onSelect !== undefined);
   const KIND_ICON = { video: Film, audio: AudioLines, subtitle: Captions } as const;
@@ -235,8 +256,9 @@
   }
 </script>
 
-<div class="tbl" role="grid" aria-label={label} aria-rowcount={tracks.length + 1} bind:this={tblEl}>
+<div class={["tbl", lines && "tbl--lines"]} role="grid" aria-label={label} aria-rowcount={tracks.length + 1} bind:this={tblEl}>
   <span class="sr-only" role="status" aria-live="polite">{announce}</span>
+  {#if !lines}
   <div class="row head" role="row">
     <span class="c-id" role="columnheader" title={reorderable ? "Numéro de la piste (ID) — Alt+↑ / Alt+↓ ou glisser la poignée pour changer l'ordre de sortie" : "Numéro de la piste (ID)"} aria-label="Numéro">#</span>
     <span class="c-copy" role="columnheader" title="Piste incluse dans le fichier de sortie">Copier</span>
@@ -250,6 +272,7 @@
     <span class="c-flag" role="columnheader" title="Piste par défaut">Défaut</span>
     <span class="c-flag" role="columnheader" title="Affichage forcé">Forcé</span>
   </div>
+  {/if}
 
   {#each tracks as t, i (t.index)}
     {@const v = shown(t)}
@@ -274,7 +297,6 @@
         <span class="grp-count">{head.count}</span>
       </div>
     {/if}
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class={[
         "row", "body", excluded && "row--excluded", selected === t.index && "row--selected", selectable && "row--pick",
@@ -289,6 +311,7 @@
       aria-label={`Piste ${t.index} — ${KIND_LABEL[t.kind]}`}
       onclick={() => onSelect?.(t.index)}
       onkeydown={(e) => onKey(e, i)}
+      ondblclick={(e) => { if ((e.target as Element).closest("[data-rename-title]")) startRename(t); }}
       oncontextmenu={onContextMenu ? (e) => { e.preventDefault(); onSelect?.(t.index); onContextMenu(e, t); } : undefined}
     >
       <!-- N° de piste : première colonne (comme MKVToolNix), ancre de lecture de la ligne -->
@@ -306,7 +329,7 @@
             onclick={(e) => e.stopPropagation()}
           ><GripVertical class="ico-sm" aria-hidden="true" /></span>
         {/if}
-        {t.index}
+        <span class="id-num">{t.index}</span>
       </span>
 
       <!-- Copier : case à cocher = piste dans la sortie (audio / sous-titres ; la vidéo est toujours incluse) -->
@@ -374,11 +397,11 @@
             onblur={() => (draftCheck.valid ? commitRename(t) : cancelRename())}
           />
         {:else}
-          <!-- svelte-ignore a11y_no_static_element_interactions -- F2 sur la ligne = équivalent clavier -->
+          <!-- Double-clic pour renommer : géré par la ligne (qui porte aussi F2, l'équivalent clavier). -->
           <span
             class={["txt", dTitle && "text-accent-ink", !v.title && !dTitle && "text-subtext", canRename(t) && "renamable"]}
             title={canRename(t) ? `${v.title || "Sans titre"} — double-clic pour renommer` : v.title}
-            ondblclick={() => startRename(t)}
+            data-rename-title
           >
             {#if dTitle}
               {fmtDelta(dTitle.to) || "Sans titre"}
@@ -386,6 +409,7 @@
               {v.title || "—"}
             {/if}
           </span>
+          {#if lines && excluded}<span class="off-note">hors sortie</span>{/if}
           {#if t.warned && mode !== "before"}
             <span class="text-warning shrink-0" role="img" aria-label="Avertissement" title={warningTip(warningsOf?.(t))}>
               <TriangleAlert class="ico-sm" aria-hidden="true" />
@@ -408,9 +432,9 @@
           {#if t.kind === "video"}
             <span class="text-subtext" aria-hidden="true"></span>
           {:else if flagsEditable}
-            <button
-              type="button"
-              class={["flag", dFlag && "flag--changed"]}
+            <Button
+              variant="bare"
+              class="flag {dFlag ? 'flag--changed' : ''}"
               role="switch"
               aria-checked={on}
               aria-label={flagTip}
@@ -421,7 +445,7 @@
               <span class={["flag-glyph", on && !inert && "flag-glyph--on", inert && "flag-glyph--inert"]} aria-hidden="true">
                 {#if flag === "default"}<Star class="ico-sm" />{:else}<Flag class="ico-sm" />{/if}
               </span>
-            </button>
+            </Button>
           {:else}
             <span class={["flag flag--ro", dFlag && "flag--changed"]}>
               {#if inert}
@@ -456,6 +480,10 @@
           </Badge>
         {/each}
       </div>
+    {/if}
+
+    {#if detail && selected === t.index}
+      <div class="detail-row">{@render detail(t)}</div>
     {/if}
   {:else}
     <p class="m-0 py-4 text-center text-meta text-subtext">{emptyText}</p>
@@ -545,21 +573,22 @@
   .renamable { cursor: text; }
   .rename { width: 100%; min-width: 0; height: 20px; min-height: 20px; padding: 0 var(--sp-3); font-size: var(--fs-xs); }
 
-  .flag {
+  /* .flag : bouton (<Button variant="bare">) ou span en lecture seule ; ciblé en :global sous la cellule .c-flag. */
+  .c-flag :global(.flag) {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 2px; margin: -2px; border: 0; border-radius: 3px;
     background: transparent; color: inherit; font: inherit;
   }
-  .flag:hover { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
+  .c-flag :global(.flag:hover) { background: color-mix(in srgb, var(--color-text) 10%, transparent); }
   /* Drapeau absent : cellule vide (seuls les ✓ se voient), mais la zone de clic de 14 px reste. */
   /* Bascule icône : étoile = défaut, drapeau = forcé. Éteint : contour pâle (affordance) ; allumé : plein, couleur du texte. */
   .flag-glyph { display: inline-flex; color: var(--color-control-stroke); } /* éteint : contour ≥ 3:1 (jeton des contrôles), sans opacité */
   .flag-glyph--on { color: var(--color-text); }
   .flag-glyph--on :global(svg) { fill: currentColor; }
-  .flag:hover .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
+  :global(.flag:hover) .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
   /* Appui : l'icône se tasse sous le clic puis revient (120 ms × vitesse) ; « Survol » instantané ou « Aucun » : sans retour animé. */
   .flag-glyph { transition: transform var(--dur-fast) var(--ease); }
-  button.flag:active .flag-glyph { transform: scale(0.85); transition-duration: 0s; }
+  :global(.btn-bare.flag:active) .flag-glyph { transform: scale(0.85); transition-duration: 0s; }
   :global(html:is([data-m-hover="instant"], [data-motion="none"])) .flag-glyph { transition: none; }
   /* Drapeau posé sur une piste exclue : contour éteint barré d'un trait — l'état est gardé mais n'aura pas d'effet. */
   .flag-glyph--inert { position: relative; color: var(--color-subtext); }
@@ -567,9 +596,9 @@
     content: ""; position: absolute; left: -1px; right: -1px; top: 50%;
     height: 1px; background: currentColor; transform: rotate(-45deg);
   }
-  .flag--ro { cursor: default; }
-  .flag--ro:hover { background: transparent; }
-  .flag--changed { box-shadow: var(--shadow-mark); }
+  .c-flag :global(.flag--ro) { cursor: default; }
+  .c-flag :global(.flag--ro:hover) { background: transparent; }
+  .c-flag :global(.flag--changed) { box-shadow: var(--shadow-mark); }
 
   .chk { margin: 0; width: 14px; height: 14px; accent-color: var(--color-accent); }
   .chk:disabled { cursor: default; opacity: 0.6; }
@@ -588,6 +617,41 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   .sub { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px var(--sp-5) 4px calc(var(--sp-5) + 70px); }
+
+  /* ── Variante « lignes » (fichier seul) ──
+     Ordre visuel : poignée · case · langue · codec · nom · Défaut · Forcé (propriété CSS `order`, le DOM ne change pas).
+     Sélecteurs à deux classes : ils l'emportent sur les container queries de la variante tableau ci-dessous. */
+  /* Maquette L2-04 : rangées de 36 px (poignée · case · langue 14 px gras · codec · titre atténué · étoile · drapeau),
+     filet en retrait de 16 px ; bandes de série de 28 px sur le fond des en-têtes. */
+  .tbl--lines { font-size: var(--fs-xs); }
+  .tbl--lines .row { --cols: 12px 16px 40px 76px minmax(0, 1fr) 16px 16px; column-gap: var(--sp-4); padding: 0 var(--sp-6) 0 var(--sp-2); }
+  .tbl--lines .body {
+    min-height: 36px; border-bottom: 0;
+    background-image: linear-gradient(var(--row-line), var(--row-line));
+    background-size: calc(100% - 2 * var(--sp-6)) 1px; background-position: var(--sp-6) 100%; background-repeat: no-repeat;
+  }
+  .tbl--lines .chk { width: 16px; height: 16px; accent-color: var(--color-accent-fill); }
+  .tbl--lines .c-flag { justify-content: center; }
+  .tbl--lines .row--selected, .tbl--lines .row--selected:hover { background-color: var(--color-layer-2); box-shadow: var(--sh-row-bar-strong); }
+  .tbl--lines .c-type, .tbl--lines .x-wide, .tbl--lines .x-xwide, .tbl--lines .id-num { display: none; }
+  .tbl--lines .c-id { display: flex; }
+  .tbl--lines .c-lang { order: 1; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .tbl--lines .c-codec { order: 2; }
+  .tbl--lines .c-name { order: 3; color: var(--color-subtext); }
+  .tbl--lines .c-name .txt:not(.text-accent-ink) { color: var(--color-subtext); }
+  .tbl--lines .c-flag { order: 4; }
+  /* Piste exclue (maquette) : toute la ligne atténuée, case vide. */
+  .tbl--lines .row--excluded .c-lang, .tbl--lines .row--excluded .c-codec { color: var(--color-subtext); }
+  .off-note { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .tbl--lines .grp-row {
+    position: static; min-height: 28px; padding: 0 var(--sp-6); gap: var(--sp-4);
+    background: var(--head-bg); border: 0;
+    font-size: var(--fs-xs); font-weight: 600;
+  }
+  .tbl--lines .grp-count { color: var(--color-subtext); }
+  /* Propriétés de la piste dépliée : fond des en-têtes, même liseré d'accent que la ligne. */
+  .detail-row { background: var(--head-bg); box-shadow: var(--sh-row-bar-strong); }
+  .detail-row :global(.props) { border-top: 0; background: transparent; }
 
   /* Étroit (< 400 px de tableau) : l'ID disparaît. La grille est posée sur .row (et non .tbl) pour que cette requête,
      sans nom, mesure bien le tableau. */

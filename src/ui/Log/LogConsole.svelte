@@ -86,6 +86,8 @@
     error:   "log-error",
     success: "log-success",
   };
+  /** Maquette L5-17 : le niveau s'écrit en toutes lettres, dans sa couleur. */
+  const LEVEL_LABEL: Record<string, string> = { info: "INFO", warn: "AVERT.", error: "ERREUR", success: "SUCCÈS" };
 
   // ── Actions ─────────────────────────────────────────────────────────────────
   async function copyAll() {
@@ -105,7 +107,7 @@
 <div class="page-root">
   <!-- Barre d'outils : filtre par niveau (avec compteurs), recherche, suivi, copie, effacement. -->
   <div class="log-tools">
-    <Segmented compact label="Filtrer par niveau" options={filterOptions} value={activeFilter} onchange={(id) => (activeFilter = id)} />
+    <Segmented label="Filtrer par niveau" options={filterOptions} value={activeFilter} onchange={(id) => (activeFilter = id)} />
     {#if isFiltered && filteredLogs.length !== encoder.logs.length}
       <span class="log-count"><Num value={filteredLogs.length} grouping /> sur <Num value={encoder.logs.length} grouping /></span>
     {/if}
@@ -166,7 +168,7 @@
         {@const parts = splitTime(entry.msg)}
         <div class="log-row {LEVEL_CLASS[entry.level] ?? 'log-info'}">
           <span class="log-time">{parts.time}</span>
-          <span class="log-dot"></span>
+          <span class="log-lvl">{LEVEL_LABEL[entry.level] ?? "INFO"}</span>
           <span class="log-msg">{parts.text}</span>
           {#if entry.detail}
             <Button
@@ -214,30 +216,27 @@
   /* ── Entrées : texte technique (mono) ; le niveau se lit au point et à la couleur ── */
   .log-body { flex: 1; overflow-y: auto; padding: var(--sp-3) 0; display: flex; flex-direction: column; }
   .log-row {
-    position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4);
-    padding: var(--sp-1) var(--sp-5); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.6;
+    position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6);
+    padding: var(--sp-2) var(--sp-5); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.6;
   }
   .log-row:hover { background: var(--row-hover); }
   .log-time { flex: none; min-width: 8ch; color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .log-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; align-self: flex-start; margin-top: calc((1.6em - 6px) / 2); }
+  .log-lvl { flex: none; width: 7ch; font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.02em; }
   .log-msg { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-all; }
 
-  /* Nouvelles lignes : fondu seul. Limité aux dernières lignes pour ne pas animer un journal de plusieurs milliers d'entrées. */
-  .log-row:nth-last-child(-n + 6) { animation: log-in calc(0.15s * var(--motion-scale, 1)) ease-out backwards; }
-  @keyframes log-in { from { opacity: 0; } to { opacity: 1; } }
+  /* Nouvelles lignes : affichées directement (pas de fondu) — un journal se lit, il arrive par rafales. */
 
   /* Détail repliable (stderr FFmpeg complet d'un échec), aligné sur le message. */
   .log-row :global(.btn.log-toggle) { flex-shrink: 0; gap: var(--sp-1); min-height: 0; padding: 0 var(--sp-2); font-family: inherit; font-size: var(--fs-xs); font-weight: 400; color: inherit; }
   .log-detail { flex-basis: 100%; margin: var(--sp-2) 0 var(--sp-1) calc(8ch + var(--sp-7)); padding: var(--sp-4) var(--sp-5); max-height: 260px; overflow: auto; border-radius: var(--radius-sm); background: var(--color-layer-2); color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; white-space: pre-wrap; word-break: break-all; user-select: text; }
 
   /* Niveaux : point + couleur du message ; une erreur porte en plus un liseré à gauche (même grammaire que la file). */
-  .log-info .log-msg { color: var(--color-text); }
-  .log-info .log-dot { background: var(--color-subtext2); }
-  .log-warning .log-msg { color: var(--color-warning); }
-  .log-warning .log-dot { background: var(--color-warning); }
-  .log-error .log-msg { color: var(--color-danger); }
-  .log-error .log-dot { background: var(--color-danger); }
+  .log-info .log-msg { color: var(--color-subtext); }
+  .log-info .log-lvl { color: var(--color-subtext); }
+  .log-warning .log-msg, .log-error .log-msg, .log-success .log-msg { color: var(--color-text); }
+  .log-warning .log-lvl { color: var(--color-warning); }
+  .log-error .log-lvl { color: var(--color-danger); }
+  .log-error { background: var(--row-hover); }
   .log-error::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--color-danger); }
-  .log-success .log-msg { color: var(--color-success); }
-  .log-success .log-dot { background: var(--color-success); }
+  .log-success .log-lvl { color: var(--color-success); }
 </style>

@@ -28,7 +28,7 @@ export interface SimilarOptions {
 }
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOrigin, type TrackRuleSelection } from "../encoding/autoTracks";
-import { formatDuration, formatMb, langName, sortedLangs } from "../naming";
+import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
 import { applyTrackInclusion, computeFileOutputName, isNameLocked } from "./outputName";
@@ -61,7 +61,10 @@ import { detectionHistory } from "../prefs/detectionHistory.svelte";
 import { describeLookup, errorEntry, type HistoryCommand, type NewHistoryEntry } from "../prefs/detectionHistory";
 import {
   SESSION_KEY,
+  SESSION_BACKUP_KEY,
   SAVE_DEBOUNCE_MS,
+  backupAction,
+  savedFileCount,
   serializeSession,
   parseSession,
   planRestore,
@@ -180,6 +183,9 @@ function createFilesStore() {
       remote:          f.remote_kind ?? null,
       remoteState:     f.remote_state ?? null,
       externalSubLangs: (f.external_subs ?? []).map((e) => e.language),
+      // Le type (correction manuelle, sinon détection) choisit le gabarit du nom.
+      kind:            f.content_kind_override ?? detectMediaKind(f.cleaned, isAnimeFile(f)),
+      outputExt:       f.output_ext,
     };
   }
 
@@ -583,6 +589,13 @@ function createFilesStore() {
       audioOverrides:  audioOverrides[path],
       subOverrides:    subOverrides[path],
       regionOverrides: regionOverrides[path],
+      kind:            detectMediaKind(cleanedWithHdr, isAnimeFile({
+        audio_langs:   analysis.audio_langs,
+        filename:      analysis.filename,
+        duration_secs: analysis.duration_secs,
+        cleaned:       cleanedWithHdr,
+      })),
+      outputExt:       ".mkv",
     });
 
     return {
@@ -752,6 +765,7 @@ function createFilesStore() {
   }
 
   function removeFile(path: string) {
+    _userEmptied = true;
     const f = files.find((f) => f.path === path);
     if (f) _log(`Retiré : ${f.filename}`, "info");
     files = files.filter((f) => f.path !== path);
@@ -770,6 +784,7 @@ function createFilesStore() {
    */
   function removeFiles(paths: string[]) {
     if (paths.length === 0) return;
+    _userEmptied = true;
     const gone = new Set(paths);
     const before = files.length;
     files = files.filter((f) => !gone.has(f.path));
@@ -1304,7 +1319,10 @@ function createFilesStore() {
 
   let _saveTimer: ReturnType<typeof setTimeout> | undefined;
   let _pendingJson: string | null = null;
+  let _pendingCount = 0;
   let _stopAutoSave: (() => void) | null = null;
+  /** La file a été vidée par l'utilisateur (retrait, vider la session) : une session vide est alors voulue. */
+  let _userEmptied = false;
 
   function _snapshot() {
     return serializeSession({
@@ -1321,8 +1339,15 @@ function createFilesStore() {
     });
   }
 
-  function _writeSession(json: string) {
+  function _writeSession(json: string, count: number) {
     try {
+      // Ne jamais perdre une file non vide sur une sauvegarde vide que l'utilisateur n'a pas demandée : on la garde
+      // en secours (relue au prochain démarrage, voir restoreSession).
+      const stored = count === 0 && !_userEmptied ? localStorage.getItem(SESSION_KEY) : null;
+      const action = backupAction(count, savedFileCount(stored), _userEmptied);
+      if (action === "save" && stored) localStorage.setItem(SESSION_BACKUP_KEY, stored);
+      else if (action === "drop") localStorage.removeItem(SESSION_BACKUP_KEY);
+      if (count > 0) _userEmptied = false;
       localStorage.setItem(SESSION_KEY, json);
       _pendingJson = null;
     } catch (e) {
@@ -1338,9 +1363,11 @@ function createFilesStore() {
       $effect(() => {
         // La lecture de tout l'état ici déclenche l'effet à chaque modification
         const json = JSON.stringify(_snapshot());
+        const count = files.length;
         _pendingJson = json;
+        _pendingCount = count;
         clearTimeout(_saveTimer);
-        _saveTimer = setTimeout(() => _writeSession(json), SAVE_DEBOUNCE_MS);
+        _saveTimer = setTimeout(() => _writeSession(json, count), SAVE_DEBOUNCE_MS);
       });
     });
   }
@@ -1349,7 +1376,7 @@ function createFilesStore() {
   function flushSession() {
     clearTimeout(_saveTimer);
     if (_pendingJson !== null && typeof localStorage !== "undefined") {
-      _writeSession(_pendingJson);
+      _writeSession(_pendingJson, _pendingCount);
     }
   }
 
@@ -1367,7 +1394,13 @@ function createFilesStore() {
     } catch {
       return none;
     }
-    const data = parseSession(raw);
+    let data = parseSession(raw);
+    // Session principale vide alors qu'une file non vide a été mise de côté (voir _writeSession) : on la reprend.
+    let fromBackup = false;
+    if (!data) {
+      try { data = parseSession(localStorage.getItem(SESSION_BACKUP_KEY)); } catch { data = null; }
+      fromBackup = data !== null;
+    }
     if (!data) return none;
 
     const saved: AppFile[] = data.files;
@@ -1408,7 +1441,14 @@ function createFilesStore() {
 
     rebuildLangs();
 
-    if (usable.length > 0) _log(`Session restaurée : ${usable.length} fichier(s)`, "info");
+    if (usable.length > 0) {
+      _log(
+        fromBackup
+          ? `File de la session précédente récupérée : ${usable.length} fichier(s) (elle avait été enregistrée vide sans que vous la vidiez)`
+          : `Session restaurée : ${usable.length} fichier(s)`,
+        fromBackup ? "warn" : "info",
+      );
+    }
     if (missing > 0)
       _log(`${missing} fichier(s) introuvable(s) sur le disque — retiré(s) de la liste`, "warn");
 
@@ -1441,11 +1481,13 @@ function createFilesStore() {
 
   /** Vide les données ; les modes de sélection restent. */
   function clearAll() {
+    _userEmptied = true;
     _resetState();
   }
 
   /** Vide les données ET sort des modes de sélection. */
   function clearSession() {
+    _userEmptied = true;
     _resetState();
     extractSelectionMode = false;
     encodeSelectionMode  = false;

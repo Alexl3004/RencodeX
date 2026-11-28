@@ -109,6 +109,7 @@
 </script>
 
 <SettingGroup
+  boxed
   title="Animations"
   description="Transitions, survols, défilement et indicateurs. Réduisez-les si l'interface vous paraît lente ou si l'encodage sollicite trop le processeur."
 >

@@ -97,14 +97,14 @@
   .control-empty { margin: 0; padding: var(--sp-3) 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .progress-block { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) 0; }
   .progress-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
-  .progress-filename { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
-  .progress-pos { flex-shrink: 0; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .progress-filename { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text); }
+  .progress-pos { flex-shrink: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .progress-bar-wrap { height: 4px; overflow: hidden; border-radius: var(--radius-full); background: var(--color-track); }
   .progress-bar { height: 100%; border-radius: var(--radius-full); background: var(--color-accent-fill); transition: width calc(0.5s * var(--motion-scale, 1)) ease; }
   .progress-stats { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
   .prog-stat { display: flex; align-items: baseline; gap: var(--sp-2); }
   .prog-stat-label { font-size: var(--fs-2xs); color: var(--color-subtext); }
-  .prog-stat-val { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .prog-stat-val { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-text); }
   .paused-badge { display: inline-flex; align-items: center; gap: var(--sp-2); width: fit-content; font-size: var(--fs-xs); font-weight: 600; color: var(--color-warning); }
   .control-btns { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-left: auto; padding: var(--sp-3) 0; }
 </style>

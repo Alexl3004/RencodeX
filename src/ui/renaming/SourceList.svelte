@@ -84,6 +84,7 @@
 <SearchField mono hotkey class="sl-search" placeholder="Filtrer les sources…" label="Filtrer les sources" bind:value={filter} />
 <div class="sl-col">
 <SettingGroup
+  boxed
   title="Nouvelle source"
   description="Plusieurs graphies en entrée, un seul libellé en sortie. « WEB-HR » reconnaît aussi WEB.HR, WEB HR et WEBHR."
   padded
@@ -116,17 +117,17 @@
 </SettingGroup>
 
 {#if data.custom.length}
-  <SettingGroup fill title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
-    <div class="items" use:listAnimate>
+  <SettingGroup boxed fill title="Sources personnalisées" description="{data.custom.length} ajoutée{data.custom.length > 1 ? 's' : ''}">
+    <div class="items sg-flush" use:listAnimate>
       {#each data.custom.filter((c) => match(c.label, c.aliases)) as c (c.label)}
         <div class="item">
           <div class="item-head">
-            <strong class="item-label font-mono">{c.label}</strong>
+            <strong class="item-label">{c.label}</strong>
             <Button variant="secondary" size="sm" class="btn-del" onclick={() => removeSource(c)} disabled={busy}>Supprimer</Button>
           </div>
           <div class="chips">
             {#each c.aliases as a (a)}
-              <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></Button></span>
+              <span class="chip chip--custom">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></Button></span>
             {/each}
           </div>
           <Field
@@ -147,16 +148,17 @@
 </div>
 <div class="sl-col">
 <SettingGroup
+  boxed
   fill
   title="Sources intégrées"
   description="{data.builtin.filter(enabled).length}/{data.builtin.length} actives. Désactivée, une source n'est plus reconnue dans les noms."
 >
-  <div class="items">
+  <div class="items sg-flush">
     {#each data.builtin.filter((b) => match(b.label, b.aliases)) as b (b.label)}
       {@const on = enabled(b)}
       <div class="item" class:item--off={!on}>
         <div class="item-head">
-          <strong class="item-label font-mono">{b.label}</strong>
+          <strong class="item-label">{b.label}</strong>
           <Switch
             checked={on}
             disabled={busy}
@@ -165,9 +167,9 @@
           />
         </div>
         <div class="chips">
-          {#each b.aliases as a (a)}<span class="chip font-mono">{a}</span>{/each}
+          {#each b.aliases as a (a)}<span class="chip">{a}</span>{/each}
           {#each userAliases(b.label) as a (a)}
-            <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></Button></span>
+            <span class="chip chip--custom">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></Button></span>
           {/each}
         </div>
         <Field
@@ -188,9 +190,10 @@
 </div>
 
 <style>
-  .sl { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-5) var(--sp-7); }
+  /* Direction B : filtre pleine largeur, puis deux colonnes de cartes ; les lignes sont à plat dans leur carte. */
+  .sl { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--sp-5); }
   .sl > :global(.sl-search) { grid-column: 1 / -1; }
-  .sl-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--win-gap, var(--sp-7)); }
+  .sl-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-5); }
   @container win (max-width: 1000px) { .sl { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; } }
   .add { display: flex; flex-direction: column; gap: var(--sp-4); }
   .row { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
@@ -205,7 +208,7 @@
     padding: var(--sp-4) var(--sp-6);
     transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
-  .item + .item { border-top: 1px solid var(--color-border); }
+  .item + .item { border-top: 1px solid var(--row-line); }
   .item--off .item-label { color: var(--color-subtext); }
   .item-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
   .item-label { font-size: var(--fs-sm); font-weight: 600; }

@@ -276,3 +276,26 @@ export function sortAlerts(alerts: readonly ApercuAlert[]): ApercuAlert[] {
     .sort((x, y) => RANK[x.a.tone] - RANK[y.a.tone] || x.i - y.i)
     .map((x) => x.a);
 }
+
+// ── Barres de comparaison source / sortie (onglet Sortie) ───────────────────
+
+export interface SizeBars {
+  /** Largeurs en fraction (0–1) de la plus grande des trois valeurs. */
+  source: number;
+  output: number;
+  /** Pire cas (au-delà de la sortie attendue) ; null si inconnu ou identique. */
+  worst: number | null;
+}
+
+/** Largeurs des barres « Source » et « Sortie » ; null si la sortie n'est pas connue. */
+export function sizeBars(sourceBytes: number, outputBytes: number | null, worstBytes: number | null = null): SizeBars | null {
+  if (!(sourceBytes > 0) || outputBytes === null || !Number.isFinite(outputBytes) || outputBytes < 0) return null;
+  const worst = worstBytes !== null && worstBytes > outputBytes ? worstBytes : null;
+  const max = Math.max(sourceBytes, outputBytes, worst ?? 0);
+  return { source: sourceBytes / max, output: outputBytes / max, worst: worst !== null ? worst / max : null };
+}
+
+/** Chemin découpé en segments pour un fil d'Ariane (« D: › Anime › Encoder »). */
+export function pathCrumbs(dir: string): string[] {
+  return dir.split(/[\\/]+/).filter(Boolean);
+}

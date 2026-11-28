@@ -43,11 +43,11 @@
   title={summary || undefined}
 >
   {#if continuous}
-    <span class="seg seg--track"><span class="fill" style:width="{percent}%"></span></span>
+    <span class="seg seg--track"><span class="fill progress-fill" style:transform="scaleX({percent / 100})"></span></span>
   {:else}
     {#each segs as s, i (i)}
       {#if s.kind === "run" && runPercent !== null}
-        <span class="seg seg--track" style:flex-grow={s.weight}><span class="fill" style:width="{Math.max(0, Math.min(100, runPercent))}%"></span></span>
+        <span class="seg seg--track" style:flex-grow={s.weight}><span class="fill progress-fill" style:transform="scaleX({Math.max(0, Math.min(100, runPercent)) / 100})"></span></span>
       {:else}
         <span class="seg seg--{s.kind}" style:flex-grow={s.weight}></span>
       {/if}
@@ -79,11 +79,11 @@
   .segbar--paused .seg--run { background: var(--color-warning); }
 
   .seg--track { position: relative; overflow: hidden; }
+  /* Pleine largeur : c'est le scaleX de .progress-fill (app.css) qui réduit. */
   .fill {
     position: absolute;
-    inset: 0 auto 0 0;
+    inset: 0;
     background: var(--color-accent-fill);
-    transition: width calc(0.3s * var(--motion-scale, 1)) ease;
   }
   .segbar--paused .fill { background: var(--color-warning); }
 </style>

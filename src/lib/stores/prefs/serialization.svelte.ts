@@ -17,6 +17,7 @@ import {
   DEFAULT_TEMPLATES,
   EPISODE_ONLY_FORMATS,
   SEASON_EPISODE_FORMATS,
+  templatesFromTagOrder,
 } from "../naming";
 import { sanitizeDefaultAudioRules } from "../encoding/defaultAudio";
 import {
@@ -33,6 +34,7 @@ import {
 } from "../encoding/qualityMetric";
 import { sanitizeSourceAction, sanitizeSourceMoveDir } from "../encoding/sourceAction";
 import { sanitizeLibrarySortConfig, cloneLibrarySortConfig } from "../encoding/librarySort";
+import { cloneLibraryProfiles, sanitizeLibraryProfiles, type LibraryProfilesState } from "../encoding/libraryProfiles";
 import {
   sanitizeAttachmentsMode,
   sanitizeChaptersMode,
@@ -86,6 +88,7 @@ export type LoadedPrefs = {
   source_action?: string;
   source_move_dir?: string;
   library_sort?: unknown;
+  library_profiles?: unknown;
   quality_metric?: string;
   quality_threshold_mode?: string;
   quality_threshold?: number;
@@ -110,6 +113,7 @@ export type LoadedPrefs = {
   title_case?: string;
   title_source?: string;
   tmdb_id_in_name?: boolean;
+  tmdb_year_fallback?: boolean;
   codec_format?: string;
   source_case?: string;
   year_format?: string;
@@ -147,6 +151,7 @@ export function snapshotPrefs(s: PrefsState) {
     title_case:              s.titleCase,
     title_source:            s.titleSource,
     tmdb_id_in_name:         s.tmdbIdInName,
+    tmdb_year_fallback:      s.tmdbYearFallback,
     codec_format:            s.codecFormat,
     source_case:             s.sourceCase,
     year_format:             s.yearFormat,
@@ -192,6 +197,7 @@ export function snapshotPrefs(s: PrefsState) {
     source_action:           s.sourceAction,
     source_move_dir:         s.sourceMoveDir,
     library_sort:            cloneLibrarySortConfig($state.snapshot(s.librarySort) as LibrarySortConfig),
+    library_profiles:        cloneLibraryProfiles($state.snapshot(s.libraryProfiles) as LibraryProfilesState),
     quality_metric:          s.qualityMetric,
     quality_threshold_mode:  s.qualityThresholdMode,
     quality_threshold:       s.qualityThreshold,
@@ -257,6 +263,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.titleCase = p.title_case as TitleCaseMode;
   if (isTitleSource(p.title_source)) s.titleSource = p.title_source as TitleSource;
   if (typeof p.tmdb_id_in_name === "boolean") s.tmdbIdInName = p.tmdb_id_in_name;
+  if (typeof p.tmdb_year_fallback === "boolean") s.tmdbYearFallback = p.tmdb_year_fallback;
   if (["H265", "H.265", "HEVC"].includes(p.codec_format ?? ""))
     s.codecFormat = p.codec_format as CodecFormat;
   if (["original", "upper", "lower"].includes(p.source_case ?? ""))
@@ -305,7 +312,13 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     }
     s.namingTemplates = next;
   }
-  if (typeof p.use_template === "boolean") s.useTemplate = p.use_template;
+  // L'ancien mode « Ordre des tags » n'existe plus : une config qui l'utilisait (use_template à false, ou config
+  // antérieure aux gabarits mais avec un ordre des tags) est convertie une fois en gabarits donnant les mêmes noms.
+  // Ensuite `use_template` est enregistré à true et la conversion ne se refait pas.
+  if (p.use_template === false || (p.use_template === undefined && Array.isArray(p.tag_order))) {
+    s.namingTemplates = templatesFromTagOrder(s.tagOrder, s.disabledTags, s.tmdbIdInName);
+  }
+  s.useTemplate = true;
   if (p.video_mode === "encode" || p.video_mode === "copy")
     s.videoMode = p.video_mode;
   s.videoCodec = normalizeVideoCodec(p.video_codec);
@@ -366,6 +379,8 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   s.sourceAction          = sanitizeSourceAction(p.source_action);
   s.sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
   s.librarySort           = sanitizeLibrarySortConfig(p.library_sort);
+  // Absent (version d'avant) : la config actuelle devient le profil « Principal », inchangée.
+  s.libraryProfiles       = sanitizeLibraryProfiles(p.library_profiles);
   s.qualityMetric         = sanitizeQualityMetric(p.quality_metric);
   s.qualityThresholdMode  = sanitizeQualityThresholdMode(p.quality_threshold_mode);
   s.qualityThreshold      = sanitizeQualityThreshold(p.quality_threshold);

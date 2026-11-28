@@ -17,7 +17,11 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { EmptyState, Segmented } from "#components/base";
+  import { ChevronRight, CircleX, Info, ListMusic } from "@lucide/svelte";
+  import Loader from "#components/Loader.svelte";
+  import { Button, EmptyState } from "#components/base";
+  import { advancedSummary } from "#lib/inspector/advancedSummary";
+  import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { inspectorHeader } from "#lib/inspector/headerModel";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -93,6 +97,14 @@
     detailOpen = true;
   });
 
+  // Bascule de section : fondu seulement si elle vient d'un clic (rail, lien) ; jamais au clavier (raccourci, Ctrl+Tab,
+  // palette), répété trop souvent pour être animé. Instant du dernier appui pointeur dans l'inspecteur (non réactif).
+  let pointerAt = 0;
+  const animateSwitch = $derived.by(() => {
+    void inspector.navNonce;
+    return performance.now() - pointerAt < 600;
+  });
+
   async function closeDetail(restoreFocus = true) {
     detailOpen = false;
     if (!restoreFocus) return;
@@ -147,8 +159,31 @@
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
   /** État vide propre à un onglet d'un détail fusionné (ex. Pistes sans piste, mais Sous-titres affichable). */
   const emptyFor = (t: InspectorTab) => inspectorEmpty(t, inspector.targets.length, monoFile);
+  /** Maquettes L2-18 à L2-20 : le Résumé d'un fichier en analyse, illisible ou sans piste est un état centré. */
+  const summaryEmpty = $derived(inspectorEmpty("pistes", inspector.targets.length, monoFile));
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
   const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs));
+
+  // « Avancé » en accordéon : cliquer la rubrique ouverte la referme ; une autre rubrique s'ouvre à sa place.
+  let advCollapsed = $state(false);
+  function toggleAdvanced(t: InspectorTab) {
+    if (t === tab) { advCollapsed = !advCollapsed; return; }
+    advCollapsed = false;
+    inspector.setActiveTab(t);
+  }
+  // Résumé d'une ligne de chaque rubrique (lecture seule, valeurs déjà calculées ailleurs).
+  const advInput = $derived.by(() => {
+    const f = monoFile;
+    const s = encoder.settingsFor(f?.preset_id);
+    return {
+      file: f, targetCount: inspector.targets.length,
+      profileLabel: f ? PROFILE_LABELS[detectProfileKey(f)] : undefined,
+      presetLabel: f ? filePresetCell(encoder.filePresetState(f), globalPresetLabel, null).text : globalPresetLabel,
+      outputDir: f ? effectiveOutputDir(f, encoder.outputDir) || undefined : undefined,
+      videoMode: s.videoMode, videoCodec: s.videoCodec, preset: s.preset, crf: s.crf,
+    };
+  });
+  const advSummary = (t: InspectorTab) => advancedSummary(t, advInput);
 
   // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent (ouvre le détail), seulement quand le focus est DANS l'inspecteur.
   // Échap dans le détail (hors champ, menu, modale) : retour à la fiche, AVANT que la page ne rende le focus à la table.
@@ -172,7 +207,47 @@
   });
 </script>
 
-<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}>
+{#snippet tabPanel(t: InspectorTab)}
+  {@const e = emptyFor(t)}
+  <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
+    {#if shownTabs.length > 1 && t !== shownTabs[0] && (t !== "soustitres" || e)}
+      <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
+    {/if}
+    {#if e === "loading"}
+      <EmptyState title="Analyse en cours…" busy delay={200} />
+    {:else if e === "error"}
+      <!-- États bloquants : centrés dans le panneau, avec la cause (erreur FFprobe si connue) plutôt qu'une ligne en haut. -->
+      <EmptyState variant="zone" title="Erreur lors de l'analyse"
+        description={monoFile?.error_msg ? `Ce fichier n'a pas pu être lu : ${monoFile.error_msg}` : "Ce fichier n'a pas pu être lu."} />
+    {:else if e === "no-tracks"}
+      <EmptyState variant="zone" title="Aucune piste détectée"
+        description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le fichier est complet." />
+    {:else if t === "pistes"}
+      <PistesTab />
+    {:else if t === "infos"}
+      <InfosTab />
+    {:else if t === "detection"}
+      <DetectionTab />
+    {:else if t === "soustitres"}
+      <SubtitlesTab />
+    {:else if t === "verification"}
+      <VerificationTab />
+    {:else if t === "analyse"}
+      <AnalyseTab />
+    {:else if t === "chapitre"}
+      <ChapitreTab />
+    {:else if t === "commande"}
+      <CommandeTab />
+    {:else if t === "apercu"}
+      <ApercuTab />
+    {:else if t === "configuration"}
+      <ConfigurationTab />
+    {/if}
+  </div>
+{/snippet}
+
+<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}
+  onpointerdowncapture={() => (pointerAt = performance.now())}>
   <InspectorHeader model={header} ghost={header.kind === "ghost"} path={headerFile?.path ?? null}
     onfiche={headerFile ? () => ficheView.open(headerFile.path, detailOpen ? tab : "resume") : undefined} />
 
@@ -180,9 +255,15 @@
   <div class="insp-main">
 
   {#if empty === "ghost"}
-    <!-- Aucune cible : les réglages qui s'appliqueront (préréglage, sortie, détection), au lieu d'un message isolé. -->
+    <!-- Aucune cible : bande « Résumé » puis les réglages qui s'appliqueront (maquette L1-01). -->
+    <div class="detail-bar"><h2 class="detail-title">Résumé</h2></div>
     <InspectorIdle />
   {:else}
+    <!-- Bande de section (32 px, --head-bg) : prolonge l'en-tête de colonnes du tableau, en face ; nomme la vue affichée. -->
+    <div class="detail-bar">
+      <!-- Maquette L2-06 : « Pistes › Sous-titres » quand la partie Sous-titres est demandée. -->
+      <h2 class="detail-title">{detailOpen ? (tab === "soustitres" ? `${SECTION_LABELS[openId]} › Sous-titres` : SECTION_LABELS[openId]) : "Résumé"}</h2>
+    </div>
     <!-- Encodage en cours (fichier unique) : visible sur la fiche comme dans le détail. -->
     {#if monoFile?.status === "encoding"}<EncodingProgress file={monoFile} />{/if}
 
@@ -190,64 +271,53 @@
       <!-- Résumé : aperçu (masquable) puis les aperçus en lecture seule. -->
       <div class="summary-scroll">
         <!-- Un seul lecteur à la fois : celui de la fiche détaillée quand elle est ouverte. -->
-        {#if monoFile && inspectorPreview.shown && !ficheView.current}<InspectorPlayer file={monoFile} />{/if}
-        <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} />
+        {#if monoFile && inspectorPreview.shown && !ficheView.current && !summaryEmpty}<InspectorPlayer file={monoFile} />{/if}
+        {#if summaryEmpty === "loading" || summaryEmpty === "error" || summaryEmpty === "no-tracks"}
+          <div class="sempty" role="status">
+            {#if summaryEmpty === "loading"}
+              <Loader size={24} />
+              <p class="sempty-t">Analyse en cours…</p>
+              <p class="sempty-d">Lecture des pistes, du conteneur et recherche de l'œuvre sur TMDB.</p>
+            {:else if summaryEmpty === "error"}
+              <CircleX class="sempty-i sempty-i--danger" aria-hidden="true" />
+              <p class="sempty-t">Erreur lors de l'analyse</p>
+              <p class="sempty-d">{monoFile?.error_msg ? `Ce fichier n'a pas pu être lu : ${monoFile.error_msg}` : "Ce fichier n'a pas pu être lu."}</p>
+            {:else}
+              <ListMusic class="sempty-i" aria-hidden="true" />
+              <p class="sempty-t">Aucune piste détectée</p>
+              <p class="sempty-d">Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet.</p>
+              <Button size="md" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>
+                <Info class="ico" aria-hidden="true" /> Voir les infos du fichier
+              </Button>
+            {/if}
+          </div>
+        {:else}
+          <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} />
+        {/if}
       </div>
     {:else}
       <!-- Section : toute la hauteur ; « Résumé » dans le rail (ou Échap) ramène à la fiche. -->
       <section class="detail" aria-label={SECTION_LABELS[openId]}>
-        <div class="detail-bar">
-          <h2 class="detail-title">{SECTION_LABELS[openId]}</h2>
-        </div>
         <div class="detail-body">
           {#key openId}
-            <div class="panel-in">
+            <div class={["panel", animateSwitch && "panel-in"]}>
               {#if openId === "avance" && advancedTabs.length > 1}
-                <div class="adv-bar">
-                  <Segmented
-                    compact
-                    label="Sections avancées"
-                    options={advancedTabs.map((id) => ({ id, label: INSPECTOR_TAB_LABELS[id] }))}
-                    value={tab}
-                    onchange={(id) => inspector.setActiveTab(id)}
-                  />
+                <!-- Avancé : accordéon, une rubrique ouverte à la fois ; chaque ligne fermée résume son contenu. -->
+                <div class="adv" role="group" aria-label="Rubriques avancées">
+                  {#each advancedTabs as t (t)}
+                    {@const open = t === tab && !advCollapsed}
+                    <Button variant="ghost" class={["adv-row", open && "adv-row--open"].filter(Boolean).join(" ")} aria-expanded={open}
+                      aria-controls={panelDomId(ID_PREFIX, t)} onclick={() => toggleAdvanced(t)}>
+                      <span class="adv-name">{INSPECTOR_TAB_LABELS[t]}</span>
+                      <span class="adv-sum">{advSummary(t)}</span>
+                      <ChevronRight class="adv-chev" aria-hidden="true" />
+                    </Button>
+                    {#if open}{@render tabPanel(t)}{/if}
+                  {/each}
                 </div>
+              {:else}
+                {#each shownTabs as t (t)}{@render tabPanel(t)}{/each}
               {/if}
-              {#each shownTabs as t (t)}
-                {@const e = emptyFor(t)}
-                <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
-                  {#if shownTabs.length > 1 && t !== shownTabs[0] && (t !== "soustitres" || e)}
-                    <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
-                  {/if}
-                  {#if e === "loading"}
-                    <EmptyState title="Analyse en cours…" busy delay={200} />
-                  {:else if e === "error"}
-                    <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
-                  {:else if e === "no-tracks"}
-                    <EmptyState title="Aucune piste détectée" />
-                  {:else if t === "pistes"}
-                    <PistesTab />
-                  {:else if t === "infos"}
-                    <InfosTab />
-                  {:else if t === "detection"}
-                    <DetectionTab />
-                  {:else if t === "soustitres"}
-                    <SubtitlesTab />
-                  {:else if t === "verification"}
-                    <VerificationTab />
-                  {:else if t === "analyse"}
-                    <AnalyseTab />
-                  {:else if t === "chapitre"}
-                    <ChapitreTab />
-                  {:else if t === "commande"}
-                    <CommandeTab />
-                  {:else if t === "apercu"}
-                    <ApercuTab />
-                  {:else if t === "configuration"}
-                    <ConfigurationTab />
-                  {/if}
-                </div>
-              {/each}
             </div>
           {/key}
         </div>
@@ -263,56 +333,55 @@
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
      (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
-  /* Fond : même plan que la colonne Vues à gauche de la file (layer-1, opaque). Ce qui se posait « un cran au-dessus »
-     de layer-0 en layer-1 (titres de groupe, blocs de commande, squelettes) se décale d'un cran pour rester visible. */
-  .inspector-aside {
-    --inspector-bg: var(--color-layer-1);
-    --sub-head-bg: var(--color-layer-2);
-    --inspector-raise: var(--color-layer-2);
-    background: var(--inspector-bg);
-  }
-  .inspector-aside :global(.mono-block), .inspector-aside :global(.skeleton) { background: var(--color-layer-0); }
+  /* Fond : même plan de contenu que le tableau (layer-0) — l'inspecteur prolonge la zone de travail, ce n'est pas une
+     barre latérale. Les valeurs par défaut d'app.css (--inspector-bg, --sub-head-bg, --inspector-raise) s'appliquent
+     telles quelles, comme dans la fiche détaillée. */
+  .inspector-aside { background: var(--inspector-bg); }
 
   /* Fiche : seule à défiler (aperçu compris). */
-  .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  /* États vides du Résumé (maquettes L2-18 à L2-20) : centrés, icône 24 px, titre 13/600, explication, action éventuelle. */
+  .sempty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-7) var(--sp-7); text-align: center; color: var(--color-subtext); }
+  .sempty :global(.sempty-i) { width: 24px; height: 24px; color: var(--color-subtext); }
+  .sempty :global(.sempty-i--danger) { color: var(--color-danger); }
+  .sempty-t { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .sempty-d { margin: 0 0 var(--sp-4); max-width: 18rem; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
   /* Détail : barre de tête fixe, corps seul à défiler. */
-  .detail { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; animation: detail-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both; }
-  @keyframes detail-in {
-    from { opacity: 0; transform: translateX(8px); }
-    to   { opacity: 1; transform: none; }
-  }
-  :global(html[data-motion="reduced"]) .detail { animation-name: motion-fade; }
+  .detail { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   /* Corps : contenu (fiche ou section) à gauche, rail d'icônes à droite, sur toute la hauteur sous l'en-tête. */
   .insp-body { flex: 1 1 0; min-height: 0; display: flex; }
   .insp-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  /* Bande de section : même bandeau que l'en-tête de colonnes du tableau (hauteur, fond, filet, libellé discret),
+     pour que la ligne se prolonge de part et d'autre du séparateur. */
   .detail-bar {
     flex: none; display: flex; align-items: center; gap: var(--sp-4);
-    height: var(--head-h); padding: 0 var(--sp-5);
-    border-bottom: 1px solid var(--color-border);
+    /* content-box : 32 px + filet, exactement comme l'en-tête de colonnes (.chead 32 px + filet de .chead-wrap). */
+    box-sizing: content-box; height: var(--head-h); padding: 0 var(--sp-6);
+    background: var(--head-bg);
+    border-bottom: 1px solid var(--head-line);
   }
-  .detail-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .detail-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); font-weight: 400; color: var(--color-subtext); }
   .detail-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 
-  .adv-bar {
-    position: sticky; top: 0; z-index: 1;
-    padding: var(--sp-3) var(--sp-5);
-    background: var(--inspector-bg);
-    border-bottom: 1px solid var(--row-line);
+  /* Avancé : rubriques en accordéon. Ligne = nom (largeur fixe, aligné) · résumé estompé · chevron ; filet entre les lignes. */
+  .adv { display: flex; flex-direction: column; }
+  .adv :global(.adv-row) {
+    display: grid; grid-template-columns: 7rem minmax(0, 1fr) 16px; align-items: center; column-gap: var(--sp-4);
+    width: 100%; height: auto; min-height: var(--ctl-h-lg); padding: 0 var(--sp-6);
+    border-radius: 0; border-bottom: 1px solid var(--color-border); text-align: left; font-weight: 400;
   }
+  .adv :global(.adv-row--open) { border-bottom-color: transparent; }
+  .adv-name { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .adv-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .adv :global(.adv-chev) { width: 16px; height: 16px; color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
+  .adv :global(.adv-row--open .adv-chev) { transform: rotate(90deg); }
+  .adv > .sub { border-bottom: 1px solid var(--color-border); }
   /* Partie d'un détail fusionné (ex. Sous-titres sous Pistes) : titre discret sous un filet, pas de carte. */
   .sub { outline: none; }
   .sub + .sub { border-top: 1px solid var(--color-border); }
   .sub-title { margin: 0; padding: var(--sp-5) var(--sp-5) var(--sp-2); font-size: var(--fs-caption); font-weight: 600; color: var(--color-subtext); }
-  /* Bascule d'onglet : état, pas saisie. 120 ms, ease Windows 11, déplacement de 3 px (« Réduit » : fondu seul). */
-  .panel-in {
-    animation: panel-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
-  }
-  @keyframes panel-in {
-    from { opacity: 0; transform: translateX(3px); }
-    to   { opacity: 1; transform: none; }
-  }
-  :global(html[data-motion="reduced"]) .panel-in {
-    animation-name: motion-fade;
-  }
+  /* Bascule de section au clic : fondu seul, 120 ms (sections de même niveau : aucun déplacement qui suggérerait une
+     pile). Pas de classe au clavier : affichage immédiat. */
+  .panel-in { animation: motion-fade calc(0.12s * var(--motion-scale, 1)) ease-out both; }
 </style>

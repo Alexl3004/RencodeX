@@ -121,7 +121,7 @@
 
 <section class="content-section">
   <!-- Notifications : compteur, une ligne dépliable par type, puis le test (une section de la navigation de la page). -->
-  <SettingGroup title="Notifications Discord" padded>
+  <SettingGroup boxed title="Notifications Discord" padded>
   <div class="notif-stack">
   <!-- ── En-tête : nombre de notifications activées ─────────────────────────── -->
   <header class="section-header">
@@ -223,7 +223,7 @@
 
   <!-- ── Mentions ────────────────────────────────────────────────────────── -->
   {#if ready}
-    <SettingGroup title="Mentions" description="Ping uniquement sur les erreurs et/ou le résumé." padded>
+    <SettingGroup title="Mentions" description="Ping uniquement sur les erreurs et/ou le résumé." boxed padded>
       <div class="mention-body">
         <div class="mention-grid">
           <label class="mention-field">

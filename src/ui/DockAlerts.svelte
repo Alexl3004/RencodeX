@@ -18,7 +18,12 @@
   const running = useRunningTasks();
   // Seules les tâches de fond (analyse) : encodage / extraction sont déjà dans la bande.
   const background = $derived(running.tasks.filter((t) => t.kind === "analyse"));
-  const backgroundLabel = $derived(tasksLabel(background));
+  // « Analyse 2 sur 5 » (maquette L1-07) quand l'avancement est connu ; sinon le libellé générique.
+  const backgroundLabel = $derived(
+    background.length === 1 && encoder.analysis.total > 0
+      ? `Analyse ${Math.min(encoder.analysis.done + 1, encoder.analysis.total)} sur ${encoder.analysis.total}`
+      : tasksLabel(background),
+  );
 
   // Mêmes fichiers que le prochain « Encoder » ; anti-rebond, jamais bloquant, silencieux si tout va bien.
   let preflight = $state<PreflightReport | null>(null);
@@ -48,6 +53,8 @@
   let preflightLabel = $derived(
     `${preflightCount} point${preflightCount > 1 ? "s" : ""} à vérifier avant l'encodage`,
   );
+  /** Libellé court du bouton (maquette L1-15 : « ⚠ 2 contrôles ») ; la phrase complète reste l'étiquette accessible. */
+  let preflightShort = $derived(`${preflightCount} contrôle${preflightCount > 1 ? "s" : ""}`);
 </script>
 
 {#if preflight && preflightAttention && !encoder.encoding}
@@ -57,8 +64,7 @@
     triggerClass="tasks-btn preflight-btn preflight-btn--{preflight.level}"
   >
     <TriangleAlert class="ico" aria-hidden="true" />
-    <span class="tasks-label">{preflightLabel}</span>
-    <span class="tasks-count" aria-hidden="true">{preflightCount}</span>
+    <span>{preflightShort}</span>
   </PreflightPopover>
 {/if}
 
@@ -66,7 +72,6 @@
   <TasksPopover tasks={background} label={backgroundLabel} triggerClass="tasks-btn">
     <Loader class="ico tasks-spin" aria-hidden="true" />
     <span class="tasks-label">{backgroundLabel}</span>
-    <span class="tasks-count" aria-hidden="true">{background.length}</span>
   </TasksPopover>
 {/if}
 
@@ -81,6 +86,12 @@
   }
   :global(.tasks-btn .ico) { width: 12px; height: 12px; flex-shrink: 0; }
   :global(.tasks-btn:hover), :global(.tasks-btn[data-state="open"]) { background: var(--color-surface); color: var(--color-text); }
+  /* Contrôles avant encodage (maquette L1-15) : pastille sur la couche des groupes, coins de contrôle. */
+  :global(.tasks-btn.preflight-btn) {
+    align-self: center; height: var(--ctl-h-md); gap: var(--sp-3); padding: 0 var(--sp-4); margin: 0 var(--sp-3);
+    border-radius: var(--r-ctl); background: var(--color-layer-2); color: var(--color-text); font-weight: 400;
+  }
+  :global(.tasks-btn.preflight-btn .ico) { width: 14px; height: 14px; }
   :global(.preflight-btn--warn .ico) { color: var(--color-warning); }
   :global(.preflight-btn--error .ico) { color: var(--color-danger); }
   :global(.tasks-btn .tasks-spin) { animation: tasks-spin 1.2s linear infinite; }

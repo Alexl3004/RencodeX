@@ -346,7 +346,7 @@ describe("applySeFormat", () => {
       const file = makeAppFile({ output_name: "Ma Serie S01E01 VF", cleaned: undefined });
       expect(applySeFormat(file, "1x01")).toBe("Ma Serie 1x01 VF");
     }
-    // reconstruit le nom complet via buildOutputName si cleaned est présent
+    // reconstruit le nom complet via les gabarits par défaut si cleaned est présent
     {
       const file = makeAppFile({
         output_name: "Mon Film (2020) VF 1080P AAC",
@@ -356,19 +356,16 @@ describe("applySeFormat", () => {
       expect(out).toContain("Mon Film");
       expect(out).toContain("(2020)");
     }
-    // utilise le template libre si templateConfig.enabled est vrai
+    // utilise le gabarit du type (film ici : pas de S/E)
     {
       const file = makeAppFile({
         output_name: "Mon Film (2020) VF AAC",
         cleaned: makeCleaned({ season_episode: "" }),
       });
-      const out = applySeFormat(file, "S01E01", DEFAULT_TAG_ORDER, "", {}, {
-        enabled: true,
-        templates: {
-          movie: "{title} - {year}",
-          series: "{title} {se}",
-          anime: "{title} {se}",
-        },
+      const out = applySeFormat(file, "S01E01", "", {}, {
+        movie: "{title} - {year}",
+        series: "{title} {se}",
+        anime: "{title} {se}",
       });
       expect(out).toBe("Mon Film - (2020)");
     }

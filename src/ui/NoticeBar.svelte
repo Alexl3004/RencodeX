@@ -10,7 +10,7 @@
   Entrée : fondu + 4 px vers le haut (120 ms × --motion-scale) ; mouvement réduit : fondu seul.
 -->
 <script lang="ts">
-  import { X } from "@lucide/svelte";
+  import { Check, X } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { notice } from "#lib/stores/app/notice.svelte";
 
@@ -43,9 +43,11 @@
         onfocusin={() => notice.pause("focus")}
         onfocusout={onFocusOut}
       >
+        <!-- Maquette L1-15 : coche (action réussie et annulable seulement : le même bandeau dit aussi les échecs), message, « Annuler » en lien de texte, fermer. -->
+        {#if n.action}<Check class="ico-sm notice-ico" aria-hidden="true" />{/if}
         <span class="notice-text">{n.text}</span>
         {#if n.action}
-          <Button size="sm" variant="secondary" onclick={() => notice.runAction()}>{n.action.label}</Button>
+          <Button size="sm" variant="ghost" class="notice-action" onclick={() => notice.runAction()}>{n.action.label}</Button>
         {/if}
         <Button variant="ghost" size="sm" aria-label="Fermer le message" title="Fermer" onclick={() => notice.dismiss()}>
           <X class="ico-sm" aria-hidden="true" />
@@ -70,6 +72,7 @@
     max-width: min(480px, calc(100vw - 2 * var(--sp-6)));
     min-height: var(--ctl-h-lg);
     padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5);
+    min-width: min(440px, calc(100vw - 2 * var(--sp-6)));
     background: var(--color-layer-3);
     border: 1px solid var(--color-border2);
     border-radius: var(--r-card);
@@ -78,6 +81,8 @@
     color: var(--color-text);
     animation: notice-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
   }
+  .notice :global(.notice-ico) { flex: none; color: var(--color-text); }
+  .notice :global(.btn.notice-action) { font-weight: 600; color: var(--color-text); }
   .notice-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @keyframes notice-in {
     from { opacity: 0; translate: 0 4px; }

@@ -15,7 +15,7 @@
       </div>
     {/each}
     <div class="cmd-note">
-      Limite : 2 commandes / 10 s par utilisateur · Les boutons via <code class="cmd-name-inline">!panel</code> répondent de façon éphémère.
+      Tapez <code class="cmd-name-inline">/</code> dans le salon de commandes pour les voir · Limite : 2 commandes / 10 s par utilisateur · Consultations et boutons du panneau répondent en privé.
     </div>
   </div>
 </BotCollapsible>

@@ -2,9 +2,11 @@
   import { FFMPEG_HELP } from "#lib/ui/settingsHelp";
   import Loader from "#components/Loader.svelte";
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
-  import { invoke } from "@tauri-apps/api/core";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
-  import { Button, Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { ffmpegAutoUpdate } from "#lib/stores/app/ffmpegAutoUpdate.svelte";
+  import { encoderTest, NVENC_ENCODERS, type TestCodec } from "#lib/stores/app/encoderTest.svelte";
+  import { Button, Field, Note, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
   type FfmpegCheckResult = {
@@ -31,30 +33,35 @@
     onBrowse: (path: string) => void;
   } = $props();
 
-  // ── Test de l'encodeur (hevc_nvenc / h264_nvenc) ──
-  type EncoderTest = { ok: boolean; durationMs: number; hint: string | null; detail: string };
-  const ENCODERS = [
-    { codec: "hevc", name: "hevc_nvenc", label: "H.265" },
-    { codec: "h264", name: "h264_nvenc", label: "H.264" },
-  ] as const;
-  type TestCodec = (typeof ENCODERS)[number]["codec"];
-  /** Codec en cours de test (un seul à la fois : NVENC est lancé sur le même GPU). */
-  let encTesting = $state<TestCodec | null>(null);
-  let encResults = $state<Record<TestCodec, EncoderTest | null>>({ hevc: null, h264: null });
-  let encErrors = $state<Record<TestCodec, string | null>>({ hevc: null, h264: null });
+  // ── Test de l'encodeur (hevc_nvenc / h264_nvenc) : résultat partagé avec la Vue d'ensemble ──
+  const ENCODERS = NVENC_ENCODERS;
+  const testEncoder = (codec: TestCodec) => encoderTest.test(codec, ffmpegPath);
 
-  async function testEncoder(codec: TestCodec) {
-    encTesting = codec;
-    encResults[codec] = null;
-    encErrors[codec] = null;
-    try {
-      encResults[codec] = await invoke<EncoderTest>("test_encoder", { path: ffmpegPath, codec });
-    } catch (e) {
-      encErrors[codec] = typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
-    } finally {
-      encTesting = null;
-    }
-  }
+  // ── Direction B : chiffres clés en tête de page ──
+  const stats = $derived.by((): StatItem[] => {
+    const c = ffmpegCheck;
+    const bin: StatItem = ffmpegChecking
+      ? { label: "Binaire", value: "Vérification…", tone: "busy" }
+      : !c ? { label: "Binaire", value: "Non vérifié", tone: "off" }
+      : !c.exists ? { label: "Binaire", value: "Introuvable", detail: c.path || undefined, tone: "error" }
+      : !c.executable ? { label: "Binaire", value: "Non exécutable", detail: c.path, tone: "error" }
+      : { label: "Binaire", value: "Prêt", detail: c.version ?? c.path, tone: "ok", mono: true };
+    const done = ENCODERS.filter((e) => encoderTest.results[e.codec] || encoderTest.errors[e.codec]);
+    const ok = done.filter((e) => encoderTest.results[e.codec]?.ok).length;
+    const nv: StatItem = encoderTest.testing
+      ? { label: "Encodeur NVENC", value: "Test…", tone: "busy" }
+      : done.length === 0 ? { label: "Encodeur NVENC", value: "Non testé", detail: "H.265 et H.264", tone: "off" }
+      : { label: "Encodeur NVENC", value: `${ok} / ${done.length} OK`, detail: done.map((e) => e.label).join(" · "), tone: ok === done.length ? "ok" : ok ? "warn" : "error" };
+    const u = ffmpegSetup.update;
+    const upd: StatItem = ffmpegSetup.updateChecking
+      ? { label: "Mise à jour", value: "Recherche…", tone: "busy" }
+      : !u ? { label: "Mise à jour", value: "Non vérifiée", tone: "off" }
+      : u.status === "update_available" ? { label: "Mise à jour", value: `${u.latestVersion} disponible`, detail: "Build stable", tone: "warn" }
+      : u.status === "up_to_date" ? { label: "Mise à jour", value: "À jour", tone: "ok" }
+      : { label: "Mise à jour", value: "Inconnue", tone: "off" };
+    const auto: StatItem = { label: "Installation auto", value: ffmpegAutoUpdate.enabled ? "Activée" : "Désactivée", detail: "Au démarrage", tone: ffmpegAutoUpdate.enabled ? "ok" : "off" };
+    return [bin, nv, upd, auto];
+  });
 
   // Resynchronise le champ quand l'assistant (détection / téléchargement) applique un chemin.
   let seenApplied = ffmpegSetup.appliedSeq;
@@ -67,10 +74,11 @@
   });
 </script>
 
-<SettingPage title="FFmpeg" nav>
+<SettingPage title="FFmpeg" nav heading description="Le binaire utilisé pour analyser et encoder, et le test de l'encodeur NVIDIA.">
 
-  <SettingColumn>
-  <SettingGroup title="Binaire FFmpeg">
+  <SettingStats items={stats} label="État de FFmpeg" />
+  <SettingGrid>
+  <SettingGroup title="Binaire FFmpeg" boxed>
     <SettingRow title="Chemin vers ffmpeg.exe" for="ffmpeg-path" stacked>
       <div class="path-line">
         <Field
@@ -133,28 +141,26 @@
       </Button>
     </SettingRow>
   </SettingGroup>
-  </SettingColumn>
 
-  <SettingColumn>
   <!-- Test de l'encodeur : 1 s d'encodage (hevc_nvenc ou h264_nvenc), pour détecter un pilote NVIDIA manquant -->
-  <SettingGroup title="Encodeur vidéo (NVENC)">
+  <SettingGroup title="Encodeur vidéo (NVENC)" boxed>
     <SettingRow title="Tester l'encodeur" help={FFMPEG_HELP.testEncoder} description="Encode 1 s (hevc_nvenc / h264_nvenc) pour détecter un pilote NVIDIA manquant.">
       {#each ENCODERS as enc (enc.codec)}
         <Button
           variant="secondary"
-          disabled={encTesting !== enc.codec && (encTesting !== null || ffmpegChecking || !ffmpegCheck?.executable)}
-          busy={encTesting === enc.codec}
+          disabled={encoderTest.testing !== enc.codec && (encoderTest.testing !== null || ffmpegChecking || !ffmpegCheck?.executable)}
+          busy={encoderTest.testing === enc.codec}
           onclick={() => testEncoder(enc.codec)}
         >
           <Cpu class="ico" aria-hidden="true" /> Tester {enc.label}
         </Button>
       {/each}
       {#snippet below()}
-        {#if ENCODERS.some((e) => encResults[e.codec] || encErrors[e.codec])}
+        {#if ENCODERS.some((e) => encoderTest.results[e.codec] || encoderTest.errors[e.codec])}
           <div class="status-slot" aria-live="polite">
             {#each ENCODERS as enc (enc.codec)}
-              {@const res = encResults[enc.codec]}
-              {@const err = encErrors[enc.codec]}
+              {@const res = encoderTest.results[enc.codec]}
+              {@const err = encoderTest.errors[enc.codec]}
               {#if res?.ok}
                 <span class="ffmpeg-status--ok">
                   <CircleCheck class="ico-sm shrink-0" aria-hidden="true" />
@@ -179,11 +185,14 @@
       {/snippet}
     </SettingRow>
   </SettingGroup>
-  </SettingColumn>
 
-  <SettingColumn>
   <!-- Mise à jour du FFmpeg utilisé (externe ou installé par RenCodeX) -->
-  <SettingGroup title="Mise à jour">
+  <SettingGroup title="Mise à jour" boxed wide>
+    <!-- Maquette L5-04 : mise à jour automatique (au démarrage, FFmpeg installé par RenCodeX seulement). -->
+    <SettingRow title="Installer automatiquement les mises à jour"
+      description="Au démarrage, installe la dernière build stable si le FFmpeg utilisé est celui installé par RenCodeX et qu'aucun encodage ne tourne. Un FFmpeg externe n'est jamais remplacé.">
+      <Switch label="Installer automatiquement les mises à jour" checked={ffmpegAutoUpdate.enabled} onchange={(v: boolean) => ffmpegAutoUpdate.set(v)} />
+    </SettingRow>
     <SettingRow title="Version de FFmpeg" description={ffmpegCheck?.exists && ffmpegCheck.version ? ffmpegCheck.version : undefined}>
       <Button
         variant="secondary"
@@ -265,7 +274,7 @@
       {/snippet}
     </SettingRow>
   </SettingGroup>
-  </SettingColumn>
+  </SettingGrid>
 </SettingPage>
 
 <style>

@@ -516,6 +516,13 @@ pub fn free_space_for_output(output_path: &str) -> Option<u64> {
     fs4::available_space(&dir).ok()
 }
 
+/// Espace disponible et taille totale (octets) du volume qui accueillera `output_path`.
+/// `None` si le volume est illisible.
+pub fn space_for_output(output_path: &str) -> Option<(u64, u64)> {
+    let dir = existing_ancestor(output_path)?;
+    Some((fs4::available_space(&dir).ok()?, fs4::total_space(&dir).ok()?))
+}
+
 fn parent_display(output_path: &str) -> String {
     Path::new(output_path)
         .parent()

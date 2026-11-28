@@ -28,6 +28,8 @@ pub mod color {
     pub const DANGER:  u32 = 0xE74C3C;
     pub const INFO:    u32 = 0x3498DB;
     pub const STATS:   u32 = 0x9B59B6;
+    /// État inactif ou retour sans effet (bot).
+    pub const NEUTRAL: u32 = 0x95A5A6;
 }
 
 // Limites de l'API Discord (https://discord.com/developers/docs/resources/message#embed-object-embed-limits)

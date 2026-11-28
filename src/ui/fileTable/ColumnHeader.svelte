@@ -12,7 +12,7 @@
 <script lang="ts">
   import { ArrowUp, ArrowDown } from "@lucide/svelte";
   import Button from "#components/base/Button.svelte";
-  import { FILE_COLUMNS, ariaSortFor, sortHint, type FileColumn } from "#lib/fileTable/columns";
+  import { DURATION_COLUMN, FILE_COLUMNS, ariaSortFor, sortHint, type FileColumn } from "#lib/fileTable/columns";
   import type { SortKey, SortState } from "#lib/fileTable/sortFilter";
 
   interface Props {
@@ -25,6 +25,8 @@
 
   const nameCol = FILE_COLUMNS[0];
   const sideCols = FILE_COLUMNS.slice(1);
+  /** Colonne Durée (facultative, Affichage de la file) : triable, la clé de tri existe déjà. */
+  const durationCol = DURATION_COLUMN;
 </script>
 
 {#snippet head(col: FileColumn)}
@@ -55,6 +57,8 @@
     {@render head(nameCol)}
     <div class="chead-side" role="none">
       <div class="chead-cell chead-res" role="columnheader"><span class="chead-static">Résolution</span></div>
+      {@render head(durationCol)}
+      <div class="chead-cell chead-preset" role="columnheader"><span class="chead-static">Préréglage</span></div>
       {#each sideCols as col (col.id)}
         {@render head(col)}
       {/each}
@@ -92,9 +96,22 @@
   .chead-status :global(.btn.chead-btn) { margin-left: calc(var(--sp-2) * -1); }
   .chead-res { display: none; width: var(--col-res); flex: none; }
   :global(html.list-one-line) .chead-res { display: flex; }
+  /* Colonnes facultatives (Affichage de la file) : mêmes largeurs et mêmes jetons que FileListRow. */
+  .chead-duration { display: none; width: var(--col-dur); flex: none; justify-content: flex-end; }
+  .chead-preset { display: none; width: var(--col-preset); flex: none; }
+  :global(html[data-qd~="col-duration-on"]) .chead-duration { display: flex; }
+  :global(html[data-qd~="col-preset-on"]) .chead-preset { display: flex; }
+  :global(html[data-qd~="col-res-off"]) .chead-res { display: none; }
+  /* Miniature dans les lignes : « Nom » se décale de sa largeur (+ l'écart de colonne), comme le nom des lignes. */
+  .chead-wrap { --rthumb-h: calc(var(--list-row-h, var(--row-h-done, 56px)) - 2 * var(--sp-3)); }
+  :global(html[data-qd~="thumb-capture"]) .chead > .chead-cell:first-child { padding-left: calc(var(--sel-gutter) + var(--rthumb-h) * 16 / 9 + var(--sp-5)); }
+  :global(html[data-qd~="thumb-poster"]) .chead > .chead-cell:first-child { padding-left: calc(var(--sel-gutter) + var(--rthumb-h) * 2 / 3 + var(--sp-5)); }
   .chead-static { font-size: var(--fs-caption); color: var(--color-subtext); white-space: nowrap; }
   @container frow (width < 760px) { .chead-size { display: none; } }
   @container frow (width < 640px) { .chead-subs { display: none; } }
+  :global(html[data-qd~="col-size-off"]) .chead-size,
+  :global(html[data-qd~="col-audio-off"]) .chead-audio,
+  :global(html[data-qd~="col-subs-off"]) .chead-subs { display: none; }
 
   .chead :global(.btn.chead-btn) {
     min-height: var(--ctl-h-sm);

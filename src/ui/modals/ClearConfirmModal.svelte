@@ -31,7 +31,7 @@
     {#snippet footer()}
       <span></span>
       <div class="actions-right" role="toolbar" tabindex="-1" aria-label={copy.title} bind:this={actionsEl} onkeydown={onKeydown}>
-        <Button variant="secondary" data-clear-cancel onclick={() => clearConfirm.answer(false)}>Annuler</Button>
+        <Button variant="ghost" data-clear-cancel onclick={() => clearConfirm.answer(false)}>Annuler</Button>
         <Button variant="danger" onclick={() => clearConfirm.answer(true)}>{copy.confirm}</Button>
       </div>
     {/snippet}
@@ -39,6 +39,6 @@
 {/if}
 
 <style>
-  .actions-right { display: flex; align-items: center; gap: 6px; }
-  .msg { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--color-text); }
+  .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
+  .msg { margin: 0; font-size: var(--fs-body-lg); line-height: 1.5; color: var(--color-text); }
 </style>

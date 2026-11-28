@@ -4,7 +4,7 @@
   Usage dans la table : <VerifyBadge report={file.result?.verify} compact />
 -->
 <script lang="ts">
-  import { Badge } from "#components/base";
+  import { Badge, Button } from "#components/base";
   import type { VerifyReport } from "#lib/stores/types";
   import { VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, verifyTooltip } from "#lib/stores/encoding/verify";
 
@@ -22,8 +22,8 @@
 
 {#if report}
   {#if onopen}
-    <button
-      type="button"
+    <Button
+      variant="bare"
       class="badge badge--{tone} vbadge--btn"
       title={`${verifyTooltip(report)}\n\nCliquer pour ouvrir le rapport détaillé`}
       aria-label={`Vérification : ${VERIFY_STATUS_LABEL[report.status]} — ouvrir le rapport`}
@@ -34,7 +34,7 @@
       {#if !compact}<span>{VERIFY_STATUS_LABEL[report.status]}</span>{/if}
       <!-- Indice de découvrabilité : sans lui, ce n'est qu'une pastille ✓ rien n'indique qu'elle ouvre un rapport. -->
       {#if !compact}<span class="open-hint">Rapport</span>{/if}
-    </button>
+    </Button>
   {:else}
     <Badge
       {tone}
@@ -49,9 +49,10 @@
 {/if}
 
 <style>
-  .vbadge--btn {transition: filter calc(0.1s * var(--motion-scale, 1)); }
-  .vbadge--btn:hover { filter: brightness(1.25); }
+  /* Badge cliquable rendu par <Button variant="bare"> : ciblé en :global. */
+  :global(.btn-bare.vbadge--btn) { transition: filter calc(0.1s * var(--motion-scale, 1)); }
+  :global(.btn-bare.vbadge--btn:hover) { filter: brightness(1.25); }
   .icon { font-weight: 700; }
   .open-hint { font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
-  .vbadge--btn:hover .open-hint { text-decoration-color: currentColor; }
+  :global(.btn-bare.vbadge--btn:hover) .open-hint { text-decoration-color: currentColor; }
 </style>

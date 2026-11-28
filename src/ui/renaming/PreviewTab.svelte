@@ -3,7 +3,8 @@
    * Nommage › Banc d'essai : un nom de fichier brut collé passe dans `clean_filename` (backend) puis dans les réglages
    * de nommage actuels. Le nom généré sur le fichier sélectionné est dans le bandeau commun (NamingPreviewBar).
    */
-  import { Field, Note, SettingColumn, SettingGroup, SettingPage, SettingRow } from "#components/base";
+  import { Field, Note, SettingPage, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { CleanedName } from "#lib/stores/types";
@@ -91,73 +92,102 @@
         ]
       : [],
   );
+
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const empty = !testInput.trim();
+    const found = testFields.filter((f) => f.val).length;
+    return [
+      { label: "État", value: empty ? "En attente" : testError ? "Erreur" : testLoading ? "Analyse…" : "Analysé", detail: empty ? "Collez un nom de fichier" : testError ? "Le backend a refusé ce nom" : "Avec les réglages actuels", tone: empty ? "off" : testError ? "error" : testLoading ? "busy" : "ok" },
+      { label: "Champs reconnus", value: testCleaned ? `${found} / ${testFields.length}` : "—", detail: "Titre, année, saison, source…", tone: testCleaned ? (found ? "ok" : "warn") : "off" },
+      { label: "Titre extrait", value: testCleaned?.title || "—", detail: testCleaned?.title ? "Après retrait des mots exclus" : "Aucun titre", tone: testCleaned?.title ? "ok" : "off" },
+      { label: "Nom final", value: testFinalName ? `${testFinalName.length} caractères` : "—", detail: testFinalName ? "Extension comprise" : "Rien à nommer", tone: testFinalName ? "ok" : "off" },
+    ];
+  });
 </script>
 
-<!-- Sans défilement : le nom à tester à gauche, ce que le backend en extrait et le nom final à droite. -->
-<SettingPage title="Banc d'essai" fit cols={2}>
-  <SettingColumn>
-    <SettingGroup
-      title="Tester un nom de fichier brut"
-      description="Collez un nom de fichier : le résultat utilise la liste de groupes de release actuelle du backend."
-    >
-      <SettingRow title="Nom de fichier brut" for="pv-test-input" stacked>
-        <Field
-          id="pv-test-input"
-          size="lg"
-          mono
-          class="w-full"
-          bind:value={testInput}
-          placeholder="ex : [SubsPlease] Show Name - 05 (1080p) [ABCD1234].mkv"
-          spellcheck="false"
-          autocomplete="off"
-        />
-        {#snippet below()}
-          {#if testError}
-            <p class="test-error font-mono" role="alert">{testError}</p>
-          {:else if testInput.trim() === ""}
-            <Note>Un groupe encore présent dans « Titre » n'est pas reconnu : ajoutez-le dans Nommage › Mots exclus.</Note>
-          {/if}
-        {/snippet}
-      </SettingRow>
-    </SettingGroup>
-  </SettingColumn>
-  <SettingColumn>
+<!-- Maquette L4-13 : le champ pleine largeur sous son titre, puis deux cartes : ce que le backend extrait, et le nom. -->
+<SettingPage title="Banc d'essai" heading description="Tester un nom de fichier brut sans l'importer : ce que l'analyse en extrait, et le nom produit par les réglages actuels.">
+  {#snippet intro()}<SettingStats items={stats} label="Banc d'essai" />{/snippet}
+  <!-- Direction B : le champ dans une carte pleine largeur, puis les deux cartes de résultat côte à côte. -->
+  <div class="bt">
+    <section class="bt-in" aria-labelledby="bt-title">
+      <header class="bt-head">
+        <h3 id="bt-title" class="bt-h">Tester un nom de fichier brut</h3>
+        <p class="bt-d">Collez un nom de fichier : le résultat utilise la liste de groupes de release actuelle du backend.</p>
+      </header>
+      <div class="bt-body">
+      <Field
+        id="pv-test-input"
+        size="lg"
+        mono
+        class="w-full"
+        aria-label="Nom de fichier brut"
+        bind:value={testInput}
+        placeholder="ex : [SubsPlease] Show Name - 05 (1080p) [ABCD1234].mkv"
+        spellcheck="false"
+        autocomplete="off"
+      />
+      {#if testError}
+        <p class="test-error font-mono" role="alert">{testError}</p>
+      {:else if testInput.trim() === ""}
+        <Note>Un groupe encore présent dans « Titre » n'est pas reconnu : ajoutez-le dans Nommage › Mots exclus.</Note>
+      {/if}
+      </div>
+    </section>
+
     {#if testCleaned && !testError}
-      <SettingGroup title="Résultat de clean_filename" class={testLoading ? "opacity-60" : ""}>
-        {#each testFields as f (f.key)}
-          <SettingRow title={f.key}>
-            <span class={["val font-mono", !f.val && "val--empty"]}>{f.val || "—"}</span>
-          </SettingRow>
-        {/each}
-        <SettingRow title="Nom suggéré (backend)" stacked>
-          <div class="name font-mono">{testCleaned.suggested || "—"}</div>
-        </SettingRow>
-        <SettingRow title="Nom final" description="Réglages actuels, sans pistes." stacked>
-          <div class="name font-mono">{testFinalName || "—"}</div>
-        </SettingRow>
-      </SettingGroup>
+      <div class="bt-cards" class:opacity-60={testLoading}>
+        <section class="bt-card" aria-labelledby="bt-clean">
+          <h3 id="bt-clean" class="bt-h">Résultat de clean_filename</h3>
+          <dl class="bt-dl">
+            {#each testFields as f (f.key)}
+              <dt>{f.key}</dt><dd class={["val", !f.val && "val--empty"]}>{f.val || "—"}</dd>
+            {/each}
+          </dl>
+        </section>
+        <section class="bt-card" aria-labelledby="bt-res">
+          <h3 id="bt-res" class="bt-h">Résultat</h3>
+          <p class="bt-d">Réglages actuels, sans pistes.</p>
+          <span class="bt-k">Nom suggéré (backend)</span>
+          <div class="name">{testCleaned.suggested || "—"}</div>
+          <span class="bt-k">Nom final</span>
+          <div class="name name--final">{testFinalName || "—"}</div>
+        </section>
+      </div>
     {:else}
-      <SettingGroup title="Résultat" padded>
+      <section class="bt-card bt-card--empty" aria-labelledby="bt-res">
+        <h3 id="bt-res" class="bt-h">Résultat</h3>
         <p class="empty">Le détail (titre, saison, source, provider…) et le nom final apparaissent ici.</p>
-      </SettingGroup>
+      </section>
     {/if}
-  </SettingColumn>
+  </div>
 </SettingPage>
 
 <style>
-  .val { font-size: var(--fs-sm); color: var(--color-text); }
-  .val--empty { color: var(--color-subtext2); }
-  .name {
-    width: 100%;
-    padding: var(--sp-4) var(--sp-5);
-    font-size: var(--fs-sm);
-    line-height: 1.5;
-    color: var(--color-text);
-    word-break: break-all;
-    background: var(--color-field);
-    border: 1px solid var(--color-border2);
-    border-radius: var(--r-ctl);
+  .bt { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+  .bt-in {
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
+  .bt-head { padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .bt-body { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); }
+  .bt-h { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .bt-d { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .bt-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); align-items: stretch; }
+  @media (max-width: 1100px) { .bt-cards { grid-template-columns: minmax(0, 1fr); } }
+  .bt-card {
+    display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
+    padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .bt-dl { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--sp-3) var(--sp-5); margin: var(--sp-4) 0 0; font-size: var(--fs-body-lg); }
+  .bt-dl dt { color: var(--color-subtext); }
+  .bt-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .bt-k { margin-top: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .val { color: var(--color-text); }
+  .val--empty { color: var(--color-subtext2); }
+  .name { font-size: var(--fs-body-lg); line-height: 1.5; color: var(--color-text); word-break: break-all; }
+  .name--final { font-size: var(--fs-subtitle); font-weight: 600; }
   .test-error { margin: 0; font-size: var(--fs-xs); color: var(--color-danger); word-break: break-all; }
-  .empty { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .empty { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 </style>

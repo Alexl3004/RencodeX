@@ -15,6 +15,8 @@
   import { spaceOf } from "#lib/stores/app/spacesModel";
   import QueueViews from "#components/QueueViews.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
+  import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
+  import QuickLook from "#components/QuickLook.svelte";
   import FileTable from "#components/FileTable.svelte";
   import InspectorPanel from "#components/inspector/InspectorPanel.svelte";
   import { Splitter } from "#components/base";
@@ -31,6 +33,7 @@
   import { startTaskbarSync } from "#lib/taskbar.svelte";
   import { startBackupScheduler } from "#lib/stores/prefs/backup";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { ffmpegAutoUpdate } from "#lib/stores/app/ffmpegAutoUpdate.svelte";
   import FfmpegSetupModal from "#components/modals/FfmpegSetupModal.svelte";
   import OnboardingModal from "#components/modals/OnboardingModal.svelte";
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
@@ -38,11 +41,12 @@
   import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartReview from "#components/review/StartReview.svelte";
-  import RenderView from "#components/encoding/RenderView.svelte";
-  import RenderSummary from "#components/encoding/RenderSummary.svelte";
+  import LotPanel from "#components/encoding/LotPanel.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
+  import EndActionCountdownModal from "#components/modals/EndActionCountdownModal.svelte";
+  import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
@@ -56,12 +60,13 @@
   // Largeur de fenêtre → bornes de l'inspecteur (420 px → 50 % de la fenêtre, défaut 540).
   let viewportWidth = $state(0);
   $effect(() => { inspector.setViewportWidth(viewportWidth); });
-  $effect(() => { if (viewportWidth > 0) queueViews.viewportWidth = viewportWidth; });
+  $effect(() => { if (viewportWidth > 0) { queueViews.viewportWidth = viewportWidth; inspectorPanel.viewportWidth = viewportWidth; } });
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
   // Fiche détaillée affichée (un calage, le lecteur agrandi ou la revue avant encodage passent devant).
   let ficheShown = $derived(!!ficheView.current && !syncView.current && !startRecapUi.current);
-  // Vue Rendu : seulement pendant un encodage, et jamais par-dessus la revue, le Studio ou la fiche.
-  let renderShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
+  // Panneau Lot (ex-vue Rendu) : pendant un encodage ou tant que le bilan est disponible ; jamais par-dessus la revue,
+  // le Studio ou la fiche. Il se pose au-dessus de la barre du bas, la file reste visible au-dessus.
+  let lotShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {
@@ -109,12 +114,13 @@
   void detectionSettings.init();
   // OpenSubtitles : réglages lus au démarrage (le menu contextuel sait si la recherche est active, fenêtre fermée).
   void openSubtitlesSettings.init();
+  void endAction.init(); // action de fin de file : choix du lot et compte à rebours (veille, arrêt)
   checkForUpdateAtStartup(); // propose seulement, n'installe jamais automatiquement
   startBackupScheduler();    // sauvegarde périodique de la configuration (backups/)
   // Installation vierge : l'assistant de premier lancement gère FFmpeg, le dossier de sortie et
   // le préréglage. Sinon, FFmpeg absent ? propose de le localiser ou de le télécharger.
   void onboarding.maybeStart().then((shown) => { if (!shown) ffmpegSetup.check(); });
-  setTimeout(() => void ffmpegSetup.checkUpdate(true), 20_000); // mise à jour FFmpeg ? (log discret)
+  setTimeout(() => void ffmpegAutoUpdate.checkAtStartup(), 20_000); // mise à jour FFmpeg ? (log discret ; installe si le réglage l'autorise)
 });
 
   onMount(() => { stats.init(); });
@@ -154,7 +160,7 @@
       <!-- Revue avant encodage : elle remplace la file, donc l'Accueil repasse devant un espace ouvert le temps de la revue. -->
       {#if !startRecapUi.current}<SpaceView />{/if}
       <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label="Accueil">
-        <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur non repliable en v1. -->
+        <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur repliable (inspectorPanel). -->
         <div class="workspace">
           <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
                l'inspecteur reste visible à droite, sur le fichier calé. -->
@@ -162,11 +168,9 @@
           {#if syncView.current}<div class="sync-slot" class:center--hidden={!!startRecapUi.current}><SyncHost /></div>{/if}
           <!-- Revue avant encodage : remplace la colonne centrale (vues + liste, restées montées), comme le calage. -->
           {#if startRecapUi.current}<StartReview />{/if}
-          <!-- Vue Rendu (pendant l'encodage) : remplace la file (restée montée) ; le bilan du lot remplace l'inspecteur. -->
-          {#if renderShown}<RenderView />{/if}
           <!-- Fiche détaillée : remplace la file ET l'inspecteur (restés montés). Un calage ou le lecteur agrandi passent devant. -->
           {#if ficheShown}<div class="sync-slot"><FicheView /></div>{/if}
-          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || ficheShown || renderShown}>
+          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || ficheShown}>
             <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
             {#if queueViews.shown}<QueueViews />{/if}
             <section class="filetable-slot">
@@ -174,7 +178,8 @@
             </section>
           </div>
           <!-- Studio (calage, ajout) : il prend toute la zone, l'inspecteur est masqué (resté monté) ; pas avec le lecteur agrandi. -->
-          <div class="sync-slot" class:center--hidden={ficheShown || renderShown || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
+          <!-- Inspecteur replié (bouton, Ctrl+I, fenêtre étroite) : masqué mais monté ; la file prend toute la largeur. -->
+          <div class="sync-slot" class:center--hidden={ficheShown || !inspectorPanel.shown || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -185,9 +190,11 @@
           />
           <InspectorPanel />
           </div>
-          {#if renderShown}<RenderSummary />{/if}
         </div>
       </main>
+      {#if lotShown}<LotPanel />{/if}
+      <!-- Aperçu rapide (double-clic sur un fichier) : popover posé sur le fichier. -->
+      <QuickLook />
       </div>
 
       <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
@@ -213,6 +220,7 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <ClearConfirmModal />
+<EndActionCountdownModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
 {/if}
@@ -251,7 +259,7 @@
   }
 
   .view-row { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: row; }
-  .view-main { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .view-main { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
   /* ── Accueil ────────────────────────────────────────────────────────────── */
   /* Accueil masqué pendant qu'un espace est affiché : il reste monté (défilement, sélection, inspecteur conservés). */

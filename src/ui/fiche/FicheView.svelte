@@ -19,7 +19,11 @@
   import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
   import { INSPECTOR_TAB_LABELS, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
-  import { fileFacts, infoBlock } from "#lib/inspector/inspectorSummary";
+  import { infoBlock, longClock } from "#lib/inspector/inspectorSummary";
+  import { SECTION_LABELS, INSPECTOR_SECTIONS, sectionOf, sectionTabs, type InspectorSectionId } from "#lib/inspector/inspectorSections";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
+  import { formatGain } from "#lib/fileTable/outputEstimate";
+  import { formatSize } from "#lib/utils";
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import { copyOnDblClick } from "#lib/actions/copyOnDblClick";
@@ -40,10 +44,6 @@
 
   type FicheTab = "resume" | InspectorTab;
   const ID_PREFIX = "fiche";
-  /** Ordre des onglets de la fiche (les onglets masqués pour le fichier sont retirés). */
-  const ORDER: readonly InspectorTab[] = [
-    "detection", "pistes", "soustitres", "apercu", "verification", "infos", "analyse", "chapitre", "commande", "configuration",
-  ];
 
   const file = $derived(ficheView.current ? (encoder.files.find((f) => f.path === ficheView.current) ?? null) : null);
   // Fichier retiré de la liste pendant que la fiche est ouverte : retour à la file.
@@ -55,9 +55,12 @@
   });
 
   const visible = $derived(file ? visibleInspectorTabs([file], 1) : []);
+  // Maquette L3-01 : mêmes sections que le rail de l'inspecteur (Résumé, Détection, Pistes, Sortie, Vérification, Avancé) ;
+  // une section à plusieurs onglets (Pistes + Sous-titres, Avancé) les affiche sous une seconde rangée d'onglets.
+  const sections = $derived(INSPECTOR_SECTIONS.filter((sec) => sectionTabs(sec, visible).length > 0));
   const tabs = $derived([
     { id: "resume", label: "Résumé" },
-    ...ORDER.filter((t) => visible.includes(t)).map((t) => ({ id: t, label: INSPECTOR_TAB_LABELS[t] })),
+    ...sections.map((sec) => ({ id: sec, label: SECTION_LABELS[sec] })),
   ]);
 
   // Onglet affiché : Résumé à l'ouverture par double-clic ; l'onglet de l'inspecteur si on vient de son bouton « Fiche »
@@ -75,9 +78,16 @@
     if (t) { tab = t; ficheView.openedOn = null; }
   });
   const shown = $derived<FicheTab>(tab === "resume" || visible.includes(tab) ? tab : "resume");
+  const shownSection = $derived<"resume" | InspectorSectionId>(shown === "resume" ? "resume" : sectionOf(shown));
+  /** Onglets de la section affichée (rangée secondaire quand il y en a plusieurs). */
+  const subTabs = $derived(shownSection === "resume" ? [] : sectionTabs(shownSection, visible));
   function select(id: string) {
     if (id === "resume") { tab = "resume"; return; }
-    inspector.setActiveTab(id as InspectorTab);
+    const sec = id as InspectorSectionId;
+    // Ouvre le premier onglet de la section (Avancé : le dernier utilisé s'il est dans la section).
+    const list = sectionTabs(sec, visible);
+    const keep = shown !== "resume" && list.includes(shown) ? shown : list[0];
+    if (keep) inspector.setActiveTab(keep);
   }
 
   const info = $derived(
@@ -93,7 +103,23 @@
         })
       : null,
   );
-  const facts = $derived(file && file.status !== "pending" && file.status !== "analysing" ? fileFacts(file) : []);
+  // Chiffres clés (maquette L3-01) : Durée · Taille · Vidéo · Pistes · Gain estimé.
+  const estimate = $derived(file ? fileEstimates.forFile(file) : null);
+  const facts = $derived.by(() => {
+    if (!file || file.status === "pending" || file.status === "analysing") return [];
+    const v = file.streams.find((x) => x.codec_type === "video");
+    const na = file.streams.filter((x) => x.codec_type === "audio").length;
+    const ns = file.streams.filter((x) => x.codec_type === "subtitle").length + (file.external_subs?.length ?? 0);
+    const codec = v ? (v.codec_name === "h264" ? "H.264" : v.codec_name === "hevc" ? "H.265" : (v.codec_name ?? "").toUpperCase()) : "";
+    const out: { label: string; value: string; good?: boolean }[] = [
+      { label: "Durée", value: file.duration_secs > 0 ? longClock(file.duration_secs) : "—" },
+      { label: "Taille", value: file.size_mb > 0 ? formatSize(file.size_mb) : "—" },
+      { label: "Vidéo", value: [codec, v?.height ? `${v.height}p` : ""].filter(Boolean).join(" · ") || "—" },
+      { label: "Pistes", value: [`${na} audio`, `${ns} sous-titre${ns > 1 ? "s" : ""}`].join(" · ") },
+    ];
+    if (estimate?.kind === "encode") out.push({ label: "Gain estimé", value: `≈ ${formatGain(estimate.gainPct)}`, good: estimate.gainPct < 0 });
+    return out;
+  });
   const prev = $derived(ficheView.current ? ficheView.neighbour(-1) : null);
   const next = $derived(ficheView.current ? ficheView.neighbour(1) : null);
   const nameOf = (p: string | null) => (p ? (encoder.files.find((f) => f.path === p)?.filename ?? "") : "");
@@ -117,7 +143,7 @@
         <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
       </Button>
       <span class="fiche-sep" aria-hidden="true"></span>
-      <span class="fiche-name" title={file.path}>{file.filename}</span>
+      <span class="fiche-name" title={file.path}>{file.output_name ? file.output_name + file.output_ext : file.filename}</span>
       <span class="fiche-gap"></span>
       <Button variant="ghost" size="sm" class="fiche-nav" disabled={!prev} title={prev ? `Précédent : ${nameOf(prev)}` : "Premier fichier de la file"}
         aria-label="Fichier précédent" onclick={() => prev && ficheView.open(prev)}>
@@ -135,21 +161,27 @@
         <h1 class="fiche-title" title="{info?.title ?? ''} · double-clic pour copier"
           use:copyOnDblClick={{ text: () => info?.title ?? "", done: "Titre copié" }}>{info?.title ?? file.filename}</h1>
         {#if info?.sub}<p class="fiche-sub">{info.sub}</p>{/if}
-        {#if info?.tmdb}<p class="fiche-sub"><span class="fiche-tag">TMDB</span>{info.tmdb}</p>{/if}
+        {#if info?.tmdb}<p class="fiche-sub fiche-sub--tmdb"><span class="fiche-tag">TMDB</span>{info.tmdb}</p>{/if}
         {#if facts.length > 0}
           <dl class="fiche-facts">
-            {#each facts as f (f.label)}<div class="fiche-fact"><dt>{f.label}</dt><dd title={f.value}>{f.value}</dd></div>{/each}
+            {#each facts as f (f.label)}<div class="fiche-fact"><dt>{f.label}</dt><dd class:fiche-good={f.good} title={f.value}>{f.value}</dd></div>{/each}
           </dl>
         {/if}
       </div>
     </header>
     {#if file.status === "encoding"}<EncodingProgress {file} />{/if}
 
-    <Tabs {tabs} activeId={shown} onChange={select} label="Sections de la fiche" idPrefix={ID_PREFIX} band />
+    <Tabs {tabs} activeId={shownSection} onChange={select} label="Sections de la fiche" idPrefix={ID_PREFIX} band />
+    {#if subTabs.length > 1}
+      <div class="fiche-sub-tabs">
+        <Tabs tabs={subTabs.map((t) => ({ id: t, label: INSPECTOR_TAB_LABELS[t] }))} activeId={shown} onChange={(id) => inspector.setActiveTab(id as InspectorTab)}
+          label="Rubriques de {shownSection === 'resume' ? '' : SECTION_LABELS[shownSection]}" idPrefix="{ID_PREFIX}-sub" />
+      </div>
+    {/if}
 
     <div class="fiche-body">
       {#key shown}
-        <div class="fiche-panel" role="tabpanel" id={panelDomId(ID_PREFIX, shown)} aria-labelledby={tabDomId(ID_PREFIX, shown)}>
+        <div class="fiche-panel" role="tabpanel" id={panelDomId(ID_PREFIX, shownSection)} aria-labelledby={tabDomId(ID_PREFIX, shownSection)}>
           {#if shown === "resume"}
             <div class="fiche-resume">
               {#if inspectorPreview.shown}<div class="fiche-player"><InspectorPlayer {file} /></div>{/if}
@@ -193,33 +225,42 @@
   .fiche-bar :global(.btn.fiche-nav) { padding: 0 var(--sp-2); color: var(--color-subtext); }
   .fiche-bar :global(.btn.fiche-nav:hover:not(:disabled)) { color: var(--color-text); }
   .fiche-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
-  .fiche-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .fiche-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text); }
   .fiche-gap { flex: 1 1 0; }
 
-  .fiche-head { flex: none; display: flex; align-items: flex-start; gap: var(--sp-6); padding: var(--sp-6) var(--sp-6) var(--sp-5); }
+  .fiche-head { flex: none; display: flex; align-items: flex-start; gap: var(--sp-7); padding: var(--sp-7) var(--sp-7) var(--sp-6); }
   .fiche-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .fiche-title {
     margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.25; color: var(--color-text);
   }
   .fiche-sub { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .fiche-tag { margin-right: var(--sp-3); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext2); }
+  /* Pastille « TMDB » (maquette L3-01) : un cran de couche, petites capitales. */
+  .fiche-sub--tmdb { display: flex; align-items: center; margin-top: var(--sp-2); }
+  .fiche-tag { display: inline-flex; align-items: center; height: 20px; margin-right: var(--sp-4); padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext); }
+  .fiche-good { color: var(--color-success) !important; }
+  .fiche-sub-tabs { flex: none; padding: 0 var(--sp-7); border-bottom: 1px solid var(--color-border); }
+  /* Chiffres clés en bandeau : libellé au-dessus, valeur dessous (une seule ligne), colonnes à la largeur de leur
+     contenu. Se lit d'un coup d'œil, sans valeurs coupées en plein milieu (« 23,976 / fps »). */
   .fiche-facts {
-    margin: var(--sp-3) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-2) var(--sp-7);
+    margin: var(--sp-6) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 10.5rem)); gap: var(--sp-5) var(--sp-5);
   }
-  .fiche-fact { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: baseline; gap: var(--sp-4); min-width: 0; }
+  .fiche-fact { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: 100%; }
   .fiche-fact dt { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .fiche-fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .fiche-fact dd {
+    margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums;
+  }
 
   /* Corps : seul à défiler ; se déclare comme un inspecteur large (les onglets ajoutent leurs colonnes). */
   .fiche-body { flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; }
   .fiche-panel { max-width: 1400px; }
   /* Résumé : lecteur à gauche, fiche résumée à droite quand la place le permet. */
   .fiche-resume { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .fiche-player { padding: var(--sp-5) var(--sp-5) 0; }
+  .fiche-player { padding: var(--sp-7) var(--sp-7) 0; }
   @container inspector (min-width: 900px) {
     .fiche-resume { grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr); align-items: start; }
-    .fiche-player { padding: var(--sp-5); }
+    .fiche-player { padding: var(--sp-7); }
     .fiche-summary { border-left: 1px solid var(--color-border); }
   }
 </style>

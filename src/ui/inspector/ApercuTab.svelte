@@ -4,21 +4,26 @@
   Bloc « Titre & ID TMDB » (mono, multi, fantôme) : source du titre (fichier / TMDB exacte / TMDB proche) et option
   « ID TMDB dans le nom » ({tmdb-129}). Ces réglages sont GLOBAUX (les mêmes que Nommage) ; la logique de décision est
   dans #lib/stores/tmdbNaming et #lib/inspector/namingTmdbView.
-  Mono (1 cible) : nom de sortie (source → sortie, dossier, collision éventuelle), taille estimée avec variation
-    en % (ou taille réelle si le fichier est terminé), durée estimée, alertes (disque, HDR → H.264, copie
-    recommandée, avertissements de pistes, erreur / ignoré). Une alerte de pistes ouvre l'onglet Pistes.
+  Mono (1 cible, maquettes L2-08 / L2-09) : bandeau « Ce nom existe déjà » en cas de collision ; « Nom de sortie » (lien
+    « Paramètres de nommage »), source en rappel, nom complet dans un cadre, blocs du nom avec leur origine (nameTokens) ;
+    puis Titre retenu, Source du titre, ID TMDB dans le nom, « Si la sortie existe » (collision), Dossier, Taille estimée ;
+    alertes (disque, HDR → H.264, copie recommandée, pistes, erreur / ignoré) ; « Copier « source → sortie » » et
+    « Renommer… ». Gardés en plus : l'essai d'encodage, le pire cas et la durée (infobulle de la taille).
   Multi (≥ 2) : résumé du lot (fichiers, taille source, sortie estimée, durée, renommés), alertes du lot,
     puis le tableau des renommages « source → sortie » avec les collisions mises en évidence.
     Clic sur une ligne → `inspector.focusSingle`. « Copier » = une ligne « source → sortie » par fichier.
   Estimations et contrôles : mêmes commandes que la barre du bas (estimate_batch, check_disk_space,
   check_output_collisions), anti-rebond, jamais bloquant. Logique de mise en forme : #lib/inspector/apercuModel.
-  Reste à faire plus tard : aperçu visuel (vignette, avant / après) — voir ThumbnailModal.
+  L'aperçu visuel avant / après d'un fichier terminé est dans le lecteur de l'inspecteur (comparaison source ↔ sortie et
+  loupe) : voir #components/player/MediaPlayer.
 -->
 <script lang="ts">
-  import { ArrowRight, Check, CircleAlert, Copy, Info, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
-  import { Badge, Button, Segmented, Switch } from "#components/base";
+  import { ArrowRight, Check, CircleAlert, Copy, Info, Pencil, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
+  import { Badge, Button, Segmented, Select, Switch } from "#components/base";
+  import ConfigRow from "./ConfigRow.svelte";
+  import { nameTokens } from "#lib/inspector/nameTokens";
+  import type { OutputExistsPolicy } from "#lib/stores/types";
   import ConfigSection from "./ConfigSection.svelte";
-  import SampleTest from "./SampleTest.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import ColsGrid from "./ColsGrid.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -30,7 +35,6 @@
   import { countTmdbTitles, namingSourceView } from "#lib/inspector/namingTmdbView";
   import { langName } from "#lib/stores/naming";
   import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
-  import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import {
     estimateBatch, fetchDiskReport, formatApproxDuration,
     type BatchEstimate, type DiskCheckReport, type EstimateJobInput,
@@ -125,6 +129,18 @@
     }
     return single.status === "ready" ? describeSize(single.size_mb, estimate) : null;
   });
+  // Blocs du nom (maquette L2-08) : découpage indicatif du nom de sortie, avec l'origine de chaque bloc.
+  const tokens = $derived(
+    single?.output_name
+      ? nameTokens(single.output_name, { seasonEpisode: single.cleaned?.season_episode, titleFromTmdb: singleSource?.state === "used", separator: encoder.tagSeparator })
+      : [],
+  );
+  const EXISTS_OPTIONS: { value: OutputExistsPolicy; label: string }[] = [
+    { value: "number", label: "Ajouter un suffixe (1)" },
+    { value: "skip", label: "Ignorer le fichier" },
+    { value: "overwrite", label: "Écraser" },
+  ];
+  const renameFile = () => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "file-rename" }));
   const batch = $derived(summarizeBatch(files));
   const batchSize = $derived(multi && batch.readyCount > 0 ? describeSize(batch.readyMb, estimate) : null);
 
@@ -208,11 +224,6 @@
     }
   }
 
-  type BadgeTone = "default" | "on" | "off" | "muted" | "success" | "warn" | "danger";
-  const statusOf = (f: AppFile): { label: string; tone: BadgeTone } => {
-    const t = getStatusTone(f.status, encoder.paused, false);
-    return { label: getStatusLabel(f.status, encoder.paused, false), tone: (t === "accent" ? "on" : t) as BadgeTone };
-  };
 </script>
 
 {#snippet row(label: string, value: string, title?: string)}
@@ -237,24 +248,6 @@
       <span class="min-w-0">{a.text}</span>
     </div>
   {/if}
-{/snippet}
-
-{#snippet sizeRows(s: NonNullable<typeof size>, sourceLabel: string)}
-  {@render row(sourceLabel, s.sourceLabel)}
-  <div class="arow">
-    <span class="alabel">Sortie</span>
-    {#if s.outputLabel}
-      <span class="flex min-w-0 flex-wrap items-center gap-2 text-text text-body">
-        <span>{s.outputLabel}</span>
-        {#if s.deltaLabel}<Badge tone={s.smaller ? "success" : "warn"}>{s.deltaLabel}</Badge>{/if}
-        {#if s.worstLabel}<span class="text-meta text-subtext">({s.worstLabel})</span>{/if}
-        {#if s.indicative}<span class="text-meta text-subtext" title={INDICATIVE_HINT}>· indicatif</span>{/if}
-      </span>
-    {:else}
-      <span class="text-subtext text-body" title="Taille non estimable pour ce fichier">Estimation indisponible</span>
-    {/if}
-  </div>
-  {#if s.timeLabel}{@render row("Durée", s.timeLabel, "Durée d'encodage estimée")}{/if}
 {/snippet}
 
 {#snippet tmdbSection()}
@@ -315,51 +308,97 @@
 
 {#if single}
   {@const issue = issues.get(single.path)}
-  {@const titleVerdict = singleSource?.state === "used" ? (sourceOptions.find((o) => o.id === encoder.titleSource)?.label ?? "TMDB") : "Fichier"}
+  {@const dir = effectiveOutputDir(single, encoder.outputDir)}
   <div class="flex flex-col">
-    <!-- 1. Source → sortie, dossier ; titre retenu et ID TMDB résumés à droite du titre de la section -->
-    {#snippet monoActions()}{@render nameActions(false)}{/snippet}
-    <ConfigSection title="Nom de sortie" flush actions={monoActions}
-      aside={`Titre : ${titleVerdict}${encoder.tmdbIdInName ? " · ID TMDB" : ""}`}>
-    {@render row("Source", single.filename)}
-    <div class="arow">
-      <span class="alabel">Sortie</span>
-      {#if single.output_name}
-        <span class="flex min-w-0 flex-col gap-1">
-          <span class="break-all text-text text-body font-medium select-text">{outputFileName(single)}</span>
-          <span class="flex flex-wrap items-center gap-2 text-meta text-subtext">
-            {#if rows[0]?.renamed}<Badge tone="muted">Renommé</Badge>{:else}<Badge tone="muted">Nom inchangé</Badge>{/if}
-            {#if statusOf(single).label}<Badge pill tone={statusOf(single).tone}>{statusOf(single).label}</Badge>{/if}
-          </span>
-        </span>
-      {:else}
-        <span class="text-subtext text-body">Calcul en cours…</span>
-      {/if}
-    </div>
-    {#if effectiveOutputDir(single, encoder.outputDir)}{@render row("Dossier", effectiveOutputDir(single, encoder.outputDir))}{/if}
-    </ConfigSection>
-    {#if size}
-      <ConfigSection title={single.status === "done" ? "Taille obtenue" : "Taille estimée"} flush>
-        <ColsGrid from="md">{@render sizeRows(size, single.status === "done" ? "Avant" : "Source")}</ColsGrid>
-      </ConfigSection>
-    {:else if single.status !== "ready"}
-      <ConfigSection title="Taille" flush>{@render row("Source", formatSize(single.size_mb))}</ConfigSection>
+    {#if issue}
+      <!-- Maquette L2-09 : la sortie existe déjà (ou porte le même nom qu'un autre fichier de la file). -->
+      <div class="abanner abanner--{issue.outcome === 'blocked' ? 'err' : 'warn'}" role="status">
+        <TriangleAlert class="ico abanner-ico" aria-hidden="true" />
+        <div class="abanner-text">
+          <span class="abanner-title">Ce nom existe déjà</span>
+          <span class="abanner-sub">{issue.label}{dir ? ` · ${dir}` : ""}</span>
+        </div>
+      </div>
     {/if}
-    <!-- Essai d'encodage (fichier prêt) : mesure ce que la taille estimée ci-dessus annonce. -->
-    {#if !ghost && single.status === "ready"}<SampleTest file={single} />{/if}
 
-    <!-- 3. États : collision + alertes, seulement s'il y en a -->
-    {#if issue || monoAlerts.length > 0}
+    <!-- 1. Nom de sortie : source en rappel, nom complet, blocs du nom et leur origine. -->
+    <ConfigSection title="Nom de sortie" flush>
+      {#snippet actions()}
+        <Button variant="ghost" size="sm" class="alink" onclick={() => void windows.open({ id: "renaming-template" })}>Paramètres de nommage</Button>
+      {/snippet}
+      <span class="asrc" title={single.filename}>Source : <span class="select-text">{single.filename}</span></span>
+      {#if single.output_name}
+        <span class="aout select-text">{outputFileName(single)}</span>
+      {:else}
+        <span class="aout aout--pending">Calcul en cours…</span>
+      {/if}
+      {#if tokens.length > 0}
+        <ul class="atokens" aria-label="Blocs du nom de sortie">
+          {#each tokens as t, i (i)}
+            <li class="atok" title={`${t.text} · ${t.origin}`}>
+              <span class="atok-chip" class:atok-chip--warn={t.origin === "suffixe"}>{t.label}</span>
+              <span class="atok-origin">{t.origin}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </ConfigSection>
+
+    <!-- 2. Réglages du titre, collision, dossier, taille. -->
+    <ConfigSection flush>
+      {#if singleSource}
+        <ConfigRow label="Titre retenu" title={singleSource.note ?? undefined}>
+          <span class="arow-val" title={singleSource.state === "used" ? singleSource.title : "Nom du fichier"}>
+            {singleSource.state === "used" ? singleSource.title : "Nom du fichier"}{#if singleSource.idLabel}<span class="text-subtext">{` · ${singleSource.idLabel}`}</span>{/if}
+          </span>
+        </ConfigRow>
+      {/if}
+      <ConfigRow label="Source du titre" title={sourceHint}>
+        <Segmented options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie" fill onchange={(v) => encoder.setTitleSource(v)} />
+      </ConfigRow>
+      <ConfigRow label="ID TMDB dans le nom" title="Ajoute {'{tmdb-129}'} au nom de sortie">
+        <span class="aswitch"><Switch checked={encoder.tmdbIdInName} label="Ajouter l'ID TMDB au nom de sortie" onchange={(v) => encoder.setTmdbIdInName(v)} /></span>
+      </ConfigRow>
+      {#if encoder.titleSource !== "file" && !tmdbActive}
+        <div class="aact">
+          <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>Activer la détection (clé TMDB)</Button>
+        </div>
+      {/if}
+      {#if issue}
+        <ConfigRow label="Si la sortie existe">
+          <Select class="aselect" aria-label="Si la sortie existe déjà" value={encoder.onOutputExists} options={EXISTS_OPTIONS}
+            onchange={(v) => encoder.setOnOutputExists(v)} />
+        </ConfigRow>
+      {/if}
+      {#if dir}<ConfigRow label="Dossier" value={dir} />{/if}
+      {#if size}
+        <ConfigRow label={single.status === "done" ? "Taille obtenue" : "Taille estimée"}
+          title={[size.worstLabel ? `Pire cas : ${size.worstLabel}` : "", size.timeLabel ? `Durée d'encodage ${size.timeLabel}` : "", size.indicative ? INDICATIVE_HINT : ""].filter(Boolean).join("\n") || undefined}>
+          {#if size.outputLabel}
+            {size.outputLabel}{#if size.deltaLabel} · {size.deltaLabel}{/if}{#if size.indicative}<span class="aind">· indicatif</span>{/if}
+          {:else}<span class="text-subtext">Non estimable pour ce fichier</span>{/if}
+        </ConfigRow>
+      {:else if single.status !== "ready"}
+        <ConfigRow label="Taille" value={formatSize(single.size_mb)} />
+      {/if}
+    </ConfigSection>
+
+    <!-- 3. Alertes, seulement s'il y en a -->
+    {#if monoAlerts.length > 0}
       <div class="alerts">
-        {#if issue}{@render alertLine({ id: "issue", tone: issue.outcome === "blocked" ? "error" : issue.outcome === "overwritten" ? "warn" : "info", text: issue.label })}{/if}
         {#each monoAlerts as a (a.id)}{@render alertLine(a)}{/each}
       </div>
     {/if}
 
-    <!-- 3. Réglages du titre, repliés -->
-    <DetailsFold title="Titre &amp; ID TMDB (réglages)">
-      {@render tmdbSection()}
-    </DetailsFold>
+    <!-- 4. Actions (maquette) -->
+    <div class="aacts">
+      <Button variant="secondary" onclick={copyRows} title="Copier « source → sortie »">
+        {#if copied}<span class="swap-in"><Check class="ico" />Copié</span>{:else}<Copy class="ico" />Copier « source → sortie »{/if}
+      </Button>
+      <Button variant="ghost" class="aghost" onclick={renameFile} title="Renommer la sortie (fenêtre)"><Pencil class="ico" />Renommer…</Button>
+    </div>
+
+    <!-- Gardé (absent de la maquette) : essai d'encodage d'un extrait. -->
   </div>
 {:else if multi}
   <div class="flex flex-col">
@@ -469,7 +508,55 @@
   }
   .arow:last-child { border-bottom-color: transparent; }
   .alabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+  /* Sortie (maquette L2-08) : source en rappel, nom dans un cadre (couche des groupes, liseré bas), blocs du nom en
+     pastilles avec leur origine dessous. */
+  :global(.btn.alink) { height: auto; min-height: 0; padding: 0; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
+  :global(.btn.alink:hover) { background: transparent; color: var(--color-text); text-decoration: underline; }
+  .atokens { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-3); margin: 0; padding: var(--sp-5) var(--sp-6) var(--sp-2); list-style: none; }
+  .atok { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+  .atok-chip { padding: var(--sp-1) var(--sp-4); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .atok-chip--warn { color: var(--color-warning); }
+  .atok-origin { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .arow-val { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aswitch { display: flex; justify-content: flex-end; }
+  /* Libellé long (« ID TMDB dans le nom ») : sur une ligne, l'interrupteur reste à droite. */
+  :global(.irow:has(.aswitch) .ilabel) { flex-basis: auto; white-space: nowrap; }
+  .aind { margin-left: var(--sp-5); color: var(--color-subtext); }
+  .aact { padding: var(--sp-2) var(--sp-6); }
+  :global(.aselect) { width: 100%; min-width: 0; }
+  :global(.irow:has(.aselect, .seg)) { align-items: center; padding-block: var(--sp-2); }
+  .aacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .aacts :global(.btn.aghost) { color: var(--color-subtext); }
+  .abanner { display: flex; gap: var(--sp-5); margin: var(--sp-6) var(--sp-6) 0; padding: var(--sp-5); border-radius: var(--r-ctl); background: var(--tint-warning); }
+  .abanner--err { background: var(--tint-danger); }
+  .abanner :global(.abanner-ico) { flex: none; margin-top: var(--sp-1); color: var(--color-warning); }
+  .abanner--err :global(.abanner-ico) { color: var(--color-danger); }
+  .abanner-text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .abanner-title { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .abanner-sub { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  /* Sortie (fichier seul) : blocs séparés par un filet, titre discret à gauche, actions à droite. */
+  .ablock { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); min-width: 0; }
+  .ahead { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-h-sm); }
+  .atitle { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .aout {
+    margin: var(--sp-5) var(--sp-6) 0; padding: var(--sp-4) var(--sp-4); border-radius: var(--r-ctl);
+    background: var(--color-layer-2);
+    font-size: var(--fs-body-lg); line-height: 1.43; color: var(--color-text); overflow-wrap: anywhere;
+  }
+  .aout--pending { color: var(--color-subtext); }
+  .acrumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); min-width: 0; }
+  .acrumb-part { color: var(--color-text); overflow-wrap: anywhere; }
+  .asrc { display: block; padding: 0 var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  /* Barres : piste neutre, source en gris, sortie en accent de surface ; le pire cas prolonge la sortie, atténué. */
+  .acmp { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-4); row-gap: var(--sp-3); }
+  .acmp-k { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .acmp-v { font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums; text-align: right; }
+  .abar { position: relative; height: 8px; border-radius: 2px; background: var(--color-track); overflow: hidden; }
+  .abar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; }
+  .abar-fill--src { background: var(--color-subtext2); }
+  .abar-fill--out { background: var(--color-accent-fill); }
+  .abar-fill--worst { background: var(--color-accent-fill); opacity: 0.35; }
+  .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
   .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }
   .aalert :global(svg) { margin-top: 3px; }
   .aalert--error { color: var(--color-danger); }

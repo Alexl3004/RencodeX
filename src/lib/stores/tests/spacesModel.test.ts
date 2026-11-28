@@ -24,7 +24,9 @@ describe("espaces de travail", () => {
       ]);
       expect(enc.sections.find((x) => x.windowId === "settings-paths")?.group).toBe("Résultat");
       const naming = SPACES.find((s) => s.id === "naming")!;
-      expect(naming.sections.filter((x) => x.windowId === "renaming-format-team")).toHaveLength(1);
+      // « Mise en forme » a fusionné dans « Nom de sortie » : une seule section pour la page fusionnée
+      expect(naming.sections.filter((x) => x.windowId === "renaming-template")).toHaveLength(1);
+      expect(naming.sections.some((x) => x.windowId === "renaming-format-team")).toBe(false);
     }
     // range les Paramètres en familles, dans l'ordre des familles
     {

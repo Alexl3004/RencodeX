@@ -1,7 +1,7 @@
 // Colonnes de la liste de fichiers (en-tête cliquable) — logique pure, sans UI ni store.
 import type { SortKey, SortState } from "#lib/fileTable/sortFilter";
 
-export type FileColumnId = "name" | "size" | "audio" | "subs" | "status";
+export type FileColumnId = "name" | "size" | "audio" | "subs" | "status" | "duration";
 
 export interface FileColumn {
   id: FileColumnId;
@@ -18,6 +18,9 @@ export const FILE_COLUMNS: readonly FileColumn[] = [
   { id: "subs", label: "Sous-titres", sortKey: "subs" },
   { id: "status", label: "État", sortKey: "status" },
 ] as const;
+
+/** Colonne Durée : facultative (Paramètres › Apparence › Affichage de la file), hors de l'ordre par défaut. */
+export const DURATION_COLUMN: FileColumn = { id: "duration", label: "Durée", sortKey: "duration" };
 
 /** Libellés des clés de tri affichés dans le menu « Trier » (toutes les clés proposées par l'UI). */
 export const SORT_KEY_LABELS: Partial<Record<SortKey, string>> = {

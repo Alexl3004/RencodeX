@@ -1,14 +1,15 @@
 <!--
-  VerifyTab — Encodage › Vérification des encodages (direction « Matrice de sévérité ») :
-    · en tête, un bandeau de cinq cases (Contrôle, Score de qualité, Volume audio, Taille, Source) : chacune résume son
-      réglage et ouvre un volet (Flyout) avec les contrôles complets ;
-    · dessous, les 17 critères en matrice : une ligne par critère, trois choix Échec / Avert. / Ignoré. Un anneau marque
+  VerifyTab — Encodage › Vérification des encodages (maquette L4-08) :
+    · à gauche, les réglages en cartes (Contrôle du fichier, Score de qualité, Volume audio, Taille et source), tous
+      les contrôles et mises en garde affichés directement (plus de volets) ;
+    · à droite, les 17 critères en matrice dans une carte : une ligne par critère, trois choix Échec / Avert. / Ignoré. Un anneau marque
       la sévérité par défaut ; une ligne qui s'en écarte est surlignée.
   Logique inchangée : mêmes appels à l'encodeur. Choisir la sévérité par défaut d'un critère efface son réglage
   (`setVerifyCheckOverride(ids, null)`), ce qui donne la même vérification qu'un réglage forcé identique.
 -->
 <script lang="ts">
-  import { Button, Field, Flyout, Note, Switch, Select } from "#components/base";
+  import { Button, Field, Note, SettingGrid, SettingGroup, SettingRow, SettingStats, Switch, Select } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { parseTolerance } from "#lib/stores/encoding/verify";
@@ -19,7 +20,7 @@
     QUALITY_OPTIONS, QUALITY_COST_WARNING, QUALITY_THRESHOLD_OPTIONS,
     defaultQualityThreshold, parseQualityThreshold,
   } from "#lib/stores/encoding/qualityMetric";
-  import { ChevronDown, FolderOpen } from "@lucide/svelte";
+  import { FolderOpen } from "@lucide/svelte";
 
   let enabled = $derived(encoder.verifyEnabled);
   let tolSecs = $derived(encoder.verifyDurationTolSecs);
@@ -62,28 +63,6 @@
     if (v === null) input.value = String(current);
     else apply(v);
   }
-
-  /* ── Bandeau : résumé de chaque réglage ─────────────────────────────────────────────────────────────────────── */
-  const num = (n: number) => String(n).replace(".", ",");
-  const label = <T extends { id: string; label: string }>(opts: readonly T[], id: string) => opts.find((o) => o.id === id)?.label ?? "—";
-
-  let tolSummary = $derived(
-    [tolSecs > 0 ? `± ${num(tolSecs)} s` : null, tolPct > 0 ? `± ${num(tolPct)} %` : null].filter(Boolean).join(" ou ") || "durée non comparée",
-  );
-  let qualityValue = $derived(
-    quality === "none" ? "Aucun score" : `${label(QUALITY_OPTIONS, quality)} ≥ ${num(threshold || thresholdDefault || 0)}`,
-  );
-  let qualityHint = $derived(
-    quality === "none" ? "VMAF ou SSIM, plus lent"
-      : thresholdMode === "off" ? "score affiché seulement"
-      : `sous le seuil : ${label(QUALITY_THRESHOLD_OPTIONS, thresholdMode).toLowerCase()}`,
-  );
-  let sourceHint = $derived(
-    !enabled ? "contrôle désactivé"
-      : sourceAction === "move" ? (sourceMoveDir || DEFAULT_SOURCE_MOVE_DIR)
-      : sourceAction === "trash" ? "corbeille de Windows"
-      : "en échec : toujours conservée",
-  );
 
   /* ── Critères ──────────────────────────────────────────────────────────────────────────────────────────────── */
   type Severity = "failed" | "warning";
@@ -151,152 +130,112 @@
   let changedCount = $derived(ALL_ROWS.filter((r) => effective(r) !== r.severity).length);
   let anyOverride = $derived(Object.keys(overrides).length > 0);
   let counts = $derived(LEVELS.map((l) => ALL_ROWS.filter((r) => effective(r) === l).length));
+
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const q = QUALITY_OPTIONS.find((o) => o.id === quality);
+    const src = SOURCE_ACTION_OPTIONS.find((o) => o.id === sourceAction);
+    return [
+      { label: "Contrôle du fichier", value: enabled ? "Activé" : "Désactivé", detail: enabled ? `Durée : ± ${tolSecs} s ou ${tolPct} %` : "Aucun critère évalué", tone: enabled ? "ok" : "off" },
+      { label: "Score de qualité", value: q && quality !== "none" ? q.label : "Aucun", detail: quality !== "none" ? `Seuil ${threshold} · ${QUALITY_THRESHOLD_OPTIONS.find((o) => o.id === thresholdMode)?.label ?? ""}` : "Pas de calcul", tone: quality !== "none" ? "ok" : "off" },
+      { label: "Critères", value: `${counts[0]} échec · ${counts[1]} avert.`, detail: changedCount ? `${changedCount} réglage${changedCount > 1 ? "s" : ""} changé${changedCount > 1 ? "s" : ""}` : "Sévérités par défaut", tone: enabled ? (changedCount ? "warn" : "ok") : "off" },
+      { label: "Source après vérification", value: src?.label ?? sourceAction, detail: sourceAction === "move" ? sourceMoveDir || DEFAULT_SOURCE_MOVE_DIR : sourceAction === "trash" ? "Corbeille Windows" : "Jamais touchée", tone: sourceAction === "keep" ? "off" : "warn" },
+    ];
+  });
 </script>
 
 <div class="vm">
-  <!-- Bandeau : un résumé par réglage, chacun ouvre son volet. -->
-  <div class="vm-strip" role="group" aria-label="Réglages de la vérification">
-    <Flyout label="Contrôle du fichier" variant="ghost" triggerClass="vm-cell" width={380}>
-      {#snippet trigger()}
-        <span class="vm-k">Contrôle du fichier <ChevronDown class="ico-sm" aria-hidden="true" /></span>
-        <span class="vm-v" class:vm-v--idle={!enabled}>{enabled ? "Activé" : "Désactivé"}</span>
-        <span class="vm-h">{enabled ? tolSummary : "relu par ffprobe après l'encodage"}</span>
-      {/snippet}
-      <div class="fo-row">
-        <div class="fo-text"><span class="fo-title">Vérifier chaque fichier après l'encodage</span><span class="fo-desc">Relu avec ffprobe et comparé à vos réglages. Sans effet sur l'encodage.</span></div>
+  <header class="vm-page">
+    <h1>Vérification des encodages</h1>
+    <p>Comparer chaque encodage à sa source, noter sa qualité et décider du sort de la source.</p>
+  </header>
+  <SettingStats items={stats} label="Vérification des encodages" />
+  <!-- Direction B : Contrôle | Qualité, Volume | Taille et source, puis la matrice des critères sur toute la largeur. -->
+  <SettingGrid>
+    <SettingGroup boxed title="Contrôle du fichier">
+      <SettingRow title="Vérifier chaque fichier après l'encodage" description="Relu avec ffprobe et comparé à vos réglages. Sans effet sur l'encodage.">
         <Switch checked={enabled} label="Vérifier chaque fichier après l'encodage" onchange={(v) => encoder.setVerifyEnabled(v)} />
-      </div>
-      <div class="fo-block">
-        <span class="fo-title">Tolérance sur la durée</span>
+      </SettingRow>
+      <SettingRow title="Tolérance sur la durée" description="Le plus large des deux s'applique (% de la durée source) ; 0 = neutralisé.">
         <div class="tol">
-          <label class="tol-item">
-            <span>±</span>
-            <Field size="sm" class="w-22" type="number" min="0" step="0.5" inputmode="decimal"
+          <label class="unit">
+            <Field size="md" class="w-22" type="number" min="0" step="0.5" inputmode="decimal"
               aria-label="Tolérance de durée en secondes" value={tolSecs} disabled={!enabled}
               onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolSecs(v), tolSecs)} />
             <span>s</span>
           </label>
-          <span class="or">ou</span>
-          <label class="tol-item">
-            <span>±</span>
-            <Field size="sm" class="w-22" type="number" min="0" step="0.1" inputmode="decimal"
+          <label class="unit">
+            <Field size="md" class="w-22" type="number" min="0" step="0.1" inputmode="decimal"
               aria-label="Tolérance de durée en pourcentage de la source" value={tolPct} disabled={!enabled}
               onchange={(e) => commit(e, (v) => encoder.setVerifyDurationTolPct(v), tolPct)} />
             <span>%</span>
           </label>
         </div>
-        <span class="fo-desc">Le plus large des deux s'applique (% de la durée source) ; 0 = neutralisé.</span>
-      </div>
-    </Flyout>
+      </SettingRow>
+    </SettingGroup>
 
-    <Flyout label="Score de qualité" variant="ghost" triggerClass="vm-cell" width={420}>
-      {#snippet trigger()}
-        <span class="vm-k">Score de qualité <ChevronDown class="ico-sm" aria-hidden="true" /></span>
-        <span class="vm-v" class:vm-v--idle={quality === "none"}>{qualityValue}</span>
-        <span class="vm-h">{qualityHint}</span>
-      {/snippet}
-      <div class="fo-block">
-        <span class="fo-title">Score de qualité</span>
-        <Select size="sm" class="w-48" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
-        <span class="fo-desc">{qualityDesc}</span>
-        {#if quality !== "none"}
-          <Note tone="warn">{QUALITY_COST_WARNING} Sans libvmaf dans FFmpeg, le score n'est pas calculé : simple avertissement.</Note>
-        {/if}
-      </div>
-      <div class="fo-block">
-        <span class="fo-title">Sous le seuil</span>
-        <fieldset class="bare" disabled={quality === "none"}>
-          <Select size="sm" class="w-48" options={fromSegments(QUALITY_THRESHOLD_OPTIONS)} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} aria-label="Seuil de qualité" />
-        </fieldset>
-        <span class="fo-desc">{quality === "none" ? "Choisissez VMAF ou SSIM d'abord." : thresholdDesc}</span>
-        <div class="tol">
-          <label class="tol-item">
-            <span>Score minimal</span>
-            <Field size="sm" class="w-22" type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
-              aria-label="Score minimal accepté"
-              disabled={quality === "none" || thresholdMode === "off"}
-              placeholder={thresholdDefault === null ? "" : String(thresholdDefault)}
-              value={threshold === 0 ? "" : threshold}
-              onchange={commitThreshold} />
-          </label>
-          <span class="or">{thresholdDefault === null ? "choisissez d'abord une métrique" : `vide = ${quality === "vmaf" ? "VMAF ≥ 93" : "SSIM ≥ 0,98"}`}</span>
-        </div>
-        {#if !enabled && quality !== "none" && thresholdMode !== "off"}<Note tone="warn">Le contrôle est désactivé : le seuil n'est pas appliqué.</Note>{/if}
-      </div>
-    </Flyout>
+    <SettingGroup boxed title="Score de qualité">
+      <SettingRow title="Score de qualité" description={qualityDesc}>
+        <Select size="md" class="w-40" options={fromSegments(QUALITY_OPTIONS)} value={quality} onchange={(id) => encoder.setQualityMetric(id)} aria-label="Score de qualité" />
+      </SettingRow>
+      {#if quality !== "none"}
+        <Note tone="warn">{QUALITY_COST_WARNING} Sans libvmaf dans FFmpeg, le score n'est pas calculé : simple avertissement.</Note>
+      {/if}
+      <SettingRow title="Score minimal" description={thresholdDefault === null ? "Choisissez d'abord une métrique." : `En dessous : la vérification signale le fichier. Vide = ${quality === "vmaf" ? "VMAF ≥ 93" : "SSIM ≥ 0,98"}.`}>
+        <Field size="md" class="w-24" type="number" min="0" step={quality === "ssim" ? 0.01 : 0.5} inputmode="decimal"
+          aria-label="Score minimal accepté"
+          disabled={quality === "none" || thresholdMode === "off"}
+          placeholder={thresholdDefault === null ? "" : String(thresholdDefault)}
+          value={threshold === 0 ? "" : threshold}
+          onchange={commitThreshold} />
+      </SettingRow>
+      <SettingRow title="Sous le seuil" description={quality === "none" ? "Choisissez VMAF ou SSIM d'abord." : thresholdDesc}>
+        <Select size="md" class="w-40" disabled={quality === "none"} options={fromSegments(QUALITY_THRESHOLD_OPTIONS)} value={thresholdMode} onchange={(id) => encoder.setQualityThresholdMode(id)} aria-label="Seuil de qualité" />
+      </SettingRow>
+      {#if !enabled && quality !== "none" && thresholdMode !== "off"}<Note tone="warn">Le contrôle est désactivé : le seuil n'est pas appliqué.</Note>{/if}
+    </SettingGroup>
 
-    <Flyout label="Volume audio" variant="ghost" triggerClass="vm-cell" width={360}>
-      {#snippet trigger()}
-        <span class="vm-k">Volume audio <ChevronDown class="ico-sm" aria-hidden="true" /></span>
-        <span class="vm-v" class:vm-v--idle={!audioCheck}>{audioCheck ? "Mesuré" : "Non mesuré"}</span>
-        <span class="vm-h">piste muette ou écrêtée</span>
-      {/snippet}
-      <div class="fo-row">
-        <div class="fo-text">
-          <span class="fo-title">Contrôler le volume audio</span>
-          <span class="fo-desc">Détecte une piste muette ou écrêtée (avertissement, jamais un échec). Décode chaque piste de sortie : de quelques secondes à quelques dizaines de secondes par fichier.</span>
-        </div>
+    <SettingGroup boxed title="Volume audio">
+      <SettingRow title="Contrôler le volume audio" description="Piste muette ou écrêtée (avertissement, jamais un échec). Décode chaque piste de sortie : de quelques secondes à quelques dizaines de secondes par fichier.">
         <Switch checked={audioCheck} label="Contrôler le volume audio de chaque piste" onchange={(v) => encoder.setAudioCheckEnabled(v)} />
-      </div>
-    </Flyout>
+      </SettingRow>
+    </SettingGroup>
 
-    <Flyout label="Si la sortie est plus lourde que la source" variant="ghost" triggerClass="vm-cell" width={420}>
-      {#snippet trigger()}
-        <span class="vm-k">Si la sortie est plus lourde <ChevronDown class="ico-sm" aria-hidden="true" /></span>
-        <span class="vm-v" class:vm-v--idle={sizeGuard === "off"}>{label(SIZE_GUARD_OPTIONS, sizeGuard)}</span>
-        <span class="vm-h">réencodage vidéo seulement</span>
-      {/snippet}
-      <div class="fo-block">
-        <span class="fo-title">Si la sortie est plus lourde que la source</span>
-        <Select size="sm" class="w-48" options={fromSegments(SIZE_GUARD_OPTIONS)} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id)} aria-label="Taille de la sortie" />
-        <span class="fo-desc">{sizeGuardDesc}</span>
-        <Note>Seule la sortie peut être supprimée, jamais la source ; un fichier supprimé est marqué « ignoré » et peut être relancé avec « Réessayer ». Une copie (remux) n'est pas concernée.</Note>
-      </div>
-    </Flyout>
+    <SettingGroup boxed title="Taille et source">
+      <SettingRow title="Si la sortie est plus lourde que la source" description={`Réencodage vidéo seulement. ${sizeGuardDesc}`}>
+        <Select size="md" class="w-40" options={fromSegments(SIZE_GUARD_OPTIONS)} value={sizeGuard} onchange={(id) => encoder.setSizeGuardMode(id)} aria-label="Taille de la sortie" />
+      </SettingRow>
+      <Note>Seule la sortie peut être supprimée, jamais la source ; un fichier supprimé est marqué « ignoré » et peut être relancé avec « Réessayer ». Une copie (remux) n'est pas concernée.</Note>
+      <SettingRow title="Fichier source (vérification OK)" description={`${enabled ? sourceActionDesc : "Le contrôle est désactivé : la source n'est jamais touchée."} En avertissement ou en échec, la source est toujours conservée.`}>
+        <Select size="md" class="w-40" disabled={!enabled} options={fromSegments(SOURCE_ACTION_OPTIONS)} value={sourceAction} onchange={(id) => encoder.setSourceAction(id)} aria-label="Fichier source" />
+      </SettingRow>
+      {#if sourceAction === "move"}
+        <div class="path">
+          <Field size="md" mono class="flex-1 min-w-0" value={sourceMoveDir} placeholder={DEFAULT_SOURCE_MOVE_DIR}
+            aria-label="Dossier de déplacement des fichiers source" spellcheck="false" disabled={!enabled}
+            oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)} />
+          <Button variant="secondary" size="md" disabled={!enabled} onclick={browseMoveDir}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
+        </div>
+        <Note>
+          Chemin relatif (ex. <code>{DEFAULT_SOURCE_MOVE_DIR}</code>) : dossier créé à côté de chaque source.
+          Chemin absolu : un seul dossier pour tous les fichiers. Un fichier du même nom n'est jamais écrasé
+          (un numéro est ajouté). Les sous-titres externes restent en place.
+        </Note>
+      {:else if sourceAction === "trash"}
+        <Note tone="warn">
+          Limite de Windows : un fichier plus gros que la capacité de la corbeille du disque, ou sur un disque
+          sans corbeille (réseau, amovible), peut être supprimé définitivement.
+        </Note>
+      {/if}
+    </SettingGroup>
 
-    <Flyout label="Si la vérification est OK" variant="ghost" triggerClass="vm-cell" width={440} placement="bottom-end">
-      {#snippet trigger()}
-        <span class="vm-k">Si la vérification est OK <ChevronDown class="ico-sm" aria-hidden="true" /></span>
-        <span class="vm-v" class:vm-v--idle={!enabled || sourceAction === "keep"}>{enabled ? `Source : ${label(SOURCE_ACTION_OPTIONS, sourceAction).toLowerCase()}` : "Source conservée"}</span>
-        <span class="vm-h" title={sourceHint}>{sourceHint}</span>
-      {/snippet}
-      <div class="fo-block">
-        <span class="fo-title">Fichier source (vérification OK)</span>
-        <fieldset class="bare" disabled={!enabled}>
-          <Select size="sm" class="w-48" options={fromSegments(SOURCE_ACTION_OPTIONS)} value={sourceAction} onchange={(id) => encoder.setSourceAction(id)} aria-label="Fichier source" />
-        </fieldset>
-        <span class="fo-desc">{enabled ? sourceActionDesc : "Le contrôle est désactivé : la source n'est jamais touchée."} En avertissement ou en échec, la source est toujours conservée.</span>
-        {#if sourceAction === "move"}
-          <div class="path">
-            <Field size="sm" mono class="flex-1 min-w-0" value={sourceMoveDir} placeholder={DEFAULT_SOURCE_MOVE_DIR}
-              aria-label="Dossier de déplacement des fichiers source" spellcheck="false" disabled={!enabled}
-              oninput={(e) => encoder.setSourceMoveDir((e.target as HTMLInputElement).value)} />
-            <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" disabled={!enabled} onclick={browseMoveDir}>
-              <FolderOpen class="ico" />
-            </Button>
-          </div>
-          <Note>
-            Chemin relatif (ex. <code>{DEFAULT_SOURCE_MOVE_DIR}</code>) : dossier créé à côté de chaque source.
-            Chemin absolu : un seul dossier pour tous les fichiers. Un fichier du même nom n'est jamais écrasé
-            (un numéro est ajouté). Les sous-titres externes restent en place.
-          </Note>
-        {:else if sourceAction === "trash"}
-          <Note tone="warn">
-            Limite de Windows : un fichier plus gros que la capacité de la corbeille du disque, ou sur un disque
-            sans corbeille (réseau, amovible), peut être supprimé définitivement.
-          </Note>
-        {/if}
-      </div>
-    </Flyout>
-  </div>
-
-  <section class="vm-crit" aria-labelledby="vm-crit-title">
+  <section class="vm-crit sg--wide" aria-labelledby="vm-crit-title">
     <header class="vm-head">
       <div class="vm-title">
         <h2 id="vm-crit-title">Critères comparés à la source</h2>
         <p>{counts[0]} en échec · {counts[1]} en avertissement · {counts[2]} ignoré{counts[2] > 1 ? "s" : ""}{changedCount > 0 ? ` · ${changedCount} réglage${changedCount > 1 ? "s" : ""} changé${changedCount > 1 ? "s" : ""}` : ""}</p>
       </div>
-      <Button variant="secondary" size="sm" disabled={!anyOverride} onclick={() => encoder.resetVerifyCheckOverrides()}>Tout remettre par défaut</Button>
+      <Button variant="ghost" size="sm" disabled={!anyOverride} onclick={() => encoder.resetVerifyCheckOverrides()}>Tout remettre par défaut</Button>
     </header>
 
     {#if !enabled}
@@ -354,30 +293,21 @@
       être effacés, et un drapeau « par défaut » faux n'est qu'un avertissement.
     </p>
   </section>
+  </SettingGrid>
 </div>
 
 <style>
-  .vm { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-
-  /* ── Bandeau ── */
-  .vm-strip {
-    flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-    border-bottom: 1px solid var(--color-border); background: var(--color-layer-1);
+  /* Maquette L4-08 : réglages en cartes à gauche, matrice des critères en carte à droite. */
+  /* Direction B : titre de page, chiffres clés, puis la grille de cartes (même grammaire que les pages Paramètres). */
+  .vm {
+    height: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: var(--sp-7);
+    padding: var(--win-pad-page, 28px 32px 40px);
   }
-  .vm-strip :global(.btn.vm-cell) {
-    height: auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px;
-    padding: var(--sp-4) var(--sp-6); border: 0; border-right: 1px solid var(--color-border); border-radius: 0;
-    background-color: transparent; font-weight: 400; text-align: left;
-  }
-  .vm-strip :global(.btn.vm-cell[aria-expanded="true"]) { background-color: var(--pressed-veil); }
-  .vm-k {
-    display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%;
-    font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-subtext2);
-  }
-  .vm-v, .vm-h { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vm-v { font-size: var(--fs-sm); color: var(--color-text); }
-  .vm-v--idle { color: var(--color-subtext); }
-  .vm-h { font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .vm-page h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .vm-page p { margin: var(--sp-2) 0 0; max-width: 780px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .unit { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-subtext); }
+  .path :global(.btn) { gap: var(--sp-3); }
 
   /* ── Volets ── */
   .fo-row { display: flex; align-items: flex-start; gap: var(--sp-5); }
@@ -394,37 +324,39 @@
   .path { display: flex; align-items: center; gap: var(--sp-3); }
 
   /* ── Critères ── */
+  /* Matrice : une carte pleine largeur ; en-tête séparé par un filet, colonnes de critères côte à côte. */
   .vm-crit {
-    flex: 1 1 0; min-height: 0; overflow-y: auto; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-7) var(--sp-6);
+    min-width: 0; display: flex; flex-direction: column; gap: 0; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
-  .vm-head { flex: none; display: flex; align-items: center; gap: var(--sp-5); }
+  .vm-head { flex: none; display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
   .vm-title { flex: 1; min-width: 0; }
-  .vm-title h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .vm-title h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .vm-title p { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .vm-crit > :global(.note) { margin: 0; }
+  .vm-crit > :global(.note) { margin: var(--sp-4) var(--sp-5) 0; }
 
-  .vm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-7); align-items: start; }
-  @container win (max-width: 900px) { .vm-cols { grid-template-columns: minmax(0, 1fr); } }
+  .vm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .vm-col + .vm-col { border-left: 1px solid var(--color-border); }
   .vm-cols--off .vm-name { color: var(--color-subtext); }
   .vm-col { min-width: 0; display: flex; flex-direction: column; }
 
   .vm-colhead, .vm-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, calc(var(--ctl-h-md) * 1.75)); align-items: center; }
+  .vm-colhead, .vm-row { padding-right: var(--sp-3); }
   .vm-colhead {
-    height: var(--ctl-h-md); border-bottom: 1px solid var(--color-border);
+    height: var(--ctl-h-lg); padding-left: var(--sp-5); border-bottom: 1px solid var(--color-border);
     font-size: var(--fs-xs); color: var(--color-subtext2);
   }
   .lv { text-align: center; }
   .lv--failed { color: var(--color-danger); }
   .lv--warning { color: var(--color-warning); }
-  .vm-group { margin: var(--sp-5) 0 var(--sp-2); }
+  .vm-group { margin: 0; padding: var(--sp-4) var(--sp-5) var(--sp-2); }
 
-  .vm-row { min-height: var(--ctl-h-md); border-bottom: 1px solid var(--row-line); }
+  .vm-row { min-height: var(--ctl-h-lg); border-top: 1px solid var(--row-line); }
   .vm-row:hover { background: var(--row-hover); }
   .vm-row--changed, .vm-row--changed:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .vm-name {
-    min-width: 0; padding-left: var(--sp-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-sm); color: var(--color-text);
+    min-width: 0; padding-left: var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--fs-body-lg); color: var(--color-text);
   }
   .vm-row--off .vm-name { color: var(--color-subtext2); }
 
@@ -445,5 +377,5 @@
   .vm-radios :global(.vm-radio--def .vm-dot) { outline: 1px solid var(--color-accent); outline-offset: 2px; }
   .vm-radios--fixed { opacity: 0.6; }
 
-  .vm-foot { flex: none; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
+  .vm-foot { flex: none; margin: 0; padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
 </style>

@@ -22,7 +22,7 @@
   Logique pure : #lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, FolderLink, Menu, MenuItem, Note, Segmented, Select } from "#components/base";
+  import { Badge, Button, FolderLink, Menu, MenuItem, Note, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
@@ -49,6 +49,7 @@
   import PathField from "./PathField.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import DetailsFold from "./DetailsFold.svelte";
+  import SampleTest from "./SampleTest.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
   import { open } from "@tauri-apps/plugin-dialog";
@@ -72,10 +73,6 @@
   const AUTO = "auto";
   const DEFAULT_PRESET = "";
   const TYPE_OPTIONS = profileSelectOptions();
-  const MODE_OPTIONS = [
-    { id: "keep", label: "Conserver par fichier" },
-    { id: "force", label: "Forcer" },
-  ] as const;
 
   const multi = $derived(inspector.targets.length > 1);
   const path = $derived(inspector.targets[0] ?? null);
@@ -322,6 +319,20 @@
   function onMultiPreset(v: string) {
     setPending({ ...pending, presetOverride: v === DEFAULT_PRESET ? null : v });
   }
+  // Maquette L2-17 : chaque liste montre la valeur commune (ou « Valeurs mixtes (N) ») ; en choisir une autre l'impose
+  // à la sélection, revenir à la première la rend à chaque fichier. Même brouillon `pending`, mêmes écritures.
+  const KEEP = "__keep";
+  const keepLabel = (agg: { values: readonly unknown[] }, text: string) =>
+    agg.values.length > 1 ? `Valeurs mixtes (${agg.values.length})` : text;
+  function onTypePick(v: string) {
+    if (v === KEEP) setTypeMode(false);
+    else onMultiType(v);
+  }
+  function onPresetPick(v: string) {
+    if (v === KEEP) setPresetMode(false);
+    else onMultiPreset(v);
+  }
+  const changeCount = $derived(Object.values(pending).filter((v) => v !== undefined).length);
 
   // Lecture seule : aucune écriture dans les stores (autoPresetFor ne fait que calculer).
   const previewDeps: PreviewDeps = {
@@ -470,12 +481,13 @@
 </script>
 
 {#snippet dirActions()}
-  <Button size="sm" variant="ghost" disabled={dirLocked} onclick={onPickFileDir} title="Choisir un dossier de sortie pour ce fichier">
-    <FolderOpen class="ico" aria-hidden="true" /> Choisir…
-  </Button>
-  <Button size="sm" variant="ghost" disabled={dirLocked || !ownDir} onclick={onResetFileDir} title="Revenir au dossier par défaut">
-    <RotateCcw class="ico" aria-hidden="true" /> Par défaut
-  </Button>
+  {#if ownDir}
+    <Button size="sm" variant="ghost" disabled={dirLocked} onclick={onResetFileDir} title="Revenir au dossier par défaut">
+      <RotateCcw class="ico" aria-hidden="true" /> Par défaut
+    </Button>
+  {:else}
+    <span title="Le dossier de sortie par défaut s'applique">Par défaut</span>
+  {/if}
 {/snippet}
 
 {#snippet row(label: string, value: string)}
@@ -483,81 +495,73 @@
 {/snippet}
 
 {#if multi}
-  <div class="flex flex-col">
+  <div class="flex min-h-full flex-col">
     <ConfigMultiHeader filesCount={multiFiles.length} lockedText={lockedText(lockedSummary(multiFiles))} />
 
+    <div class="cfg cfg--multi">
     <ColsGrid from="lg">
     <ConfigSection title="Type de média">
-      <Segmented
-        label="Type de média"
-        options={MODE_OPTIONS}
-        value={typeForced ? "force" : "keep"}
-        onchange={(id) => setTypeMode(id === "force")}
+      <Select
+        size="md"
+        class="w-full"
+        aria-label="Type de média"
+        title={typeCurrent.title}
+        value={typeForced ? (pending.typeOverride as string) : KEEP}
+        onchange={onTypePick}
+        options={[
+          { value: KEEP, label: keepLabel(typeAgg, `Actuel (${typeCurrent.text})`) },
+          { value: AUTO as string, label: "Auto (détection automatique)" },
+          ...TYPE_OPTIONS.map((o) => ({ value: o.value as string, label: o.label })),
+        ]}
       />
-      {#if typeForced}
-        <div class="flex" transition:slide={{ duration: motionMs(120) }}>
-          <Select
-            size="sm"
-            class="w-full"
-            aria-label="Type de média imposé à la sélection"
-            value={pending.typeOverride as string}
-            onchange={onMultiType}
-            options={[{ value: AUTO as string, label: "Auto (détection automatique)" }, ...TYPE_OPTIONS.map((o) => ({ value: o.value as string, label: o.label }))]}
-          />
-        </div>
-      {/if}
-      <span class="min-w-0 truncate text-subtext text-meta" title={typeCurrent.title}>Actuels : {typeCurrent.text}</span>
+      <span class="cfg-note" title={typeCurrent.title}>{typeForced ? `Imposé aux ${multiFiles.length} fichiers` : `Chaque fichier garde le sien : ${typeCurrent.text}`}</span>
     </ConfigSection>
 
     <ConfigSection title="Préréglage du fichier">
-      <Segmented
-        label="Préréglage du fichier"
-        options={MODE_OPTIONS}
-        value={presetForced ? "force" : "keep"}
-        onchange={(id) => setPresetMode(id === "force")}
-      />
-      {#if presetForced}
-        <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
-          <Select
-            size="sm"
-            class="min-w-0 flex-1 basis-36"
-            title={presets.find((p) => p.id === pending.presetOverride)?.label ?? `Global (${globalLabel})`}
-            aria-label="Préréglage imposé à la sélection"
-            value={pending.presetOverride ?? DEFAULT_PRESET}
-            onchange={onMultiPreset}
-            options={presetOptions}
-          />
-          <Button size="sm" variant="secondary" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
-            Voir le détail
-          </Button>
-        </div>
-      {/if}
-      <span class="min-w-0 truncate text-subtext text-meta" title={presetCurrent.title}>Actuels : {presetCurrent.text}</span>
+      <div class="cfg-line">
+        <Select
+          size="md"
+          class="cfg-sel"
+          aria-label="Préréglage du fichier"
+          title={presetForced ? (presets.find((p) => p.id === pending.presetOverride)?.label ?? `Global (${globalLabel})`) : presetCurrent.title}
+          value={presetForced ? (pending.presetOverride ?? DEFAULT_PRESET) : KEEP}
+          onchange={onPresetPick}
+          options={[{ value: KEEP, label: keepLabel(presetAgg, presetCurrent.text) }, ...presetOptions]}
+        />
+        <Button size="md" variant="ghost" class="cfg-link" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
+          Voir le détail
+        </Button>
+      </div>
     </ConfigSection>
     </ColsGrid>
 
     <ConfigSection title="Dossier de sortie">
-      <Segmented
-        label="Dossier de sortie"
-        options={MODE_OPTIONS}
-        value={dirForced ? "force" : "keep"}
-        onchange={(id) => setDirMode(id === "force")}
-      />
-      {#if dirForced}
-        <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
+      {#snippet actions()}
+        {#if dirForced && pending.outputDirOverride !== null}
+          <Button size="sm" variant="ghost" onclick={() => setPending({ ...pending, outputDirOverride: null })} title="Imposer le dossier par défaut">
+            <RotateCcw class="ico" aria-hidden="true" /> Par défaut
+          </Button>
+        {:else}
+          <span>{dirForced ? "Par défaut" : dirAgg.values.length > 1 ? "Mixte" : "Actuel"}</span>
+        {/if}
+      {/snippet}
+      <div class="cfg-line">
+        <span class="cfg-path">
+          <FolderOpen class="cfg-path-i" aria-hidden="true" />
           <PathField
-            class="min-w-0 flex-1 basis-36"
-            value={pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`}
-            editValue={pending.outputDirOverride ?? ""}
+            class="min-w-0 flex-1"
+            value={dirForced
+              ? (pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`)
+              : keepLabel(dirAgg, dirCurrent.text)}
+            editValue={pending.outputDirOverride ?? (dirAgg.values.length === 1 ? (dirAgg.values[0] ?? "") : "")}
             onCommit={onCommitMultiDir}
           />
-          <Button size="sm" variant="secondary" onclick={onPickMultiDir}>Choisir…</Button>
-          <Button size="sm" variant="secondary" disabled={pending.outputDirOverride === null}
-            onclick={() => setPending({ ...pending, outputDirOverride: null })}>Par défaut</Button>
-        </div>
-      {/if}
-      <span class="min-w-0 truncate text-subtext text-meta" title={dirCurrent.title}>Actuels : {dirCurrent.text}</span>
+        </span>
+        <Button size="md" variant="secondary" onclick={onPickMultiDir}>Choisir…</Button>
+      </div>
+      <span class="cfg-note" title={dirCurrent.title}>Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
+    </div>
 
     <ConfigLangsBlock
       {audioOrigin}
@@ -626,6 +630,9 @@
       loading={applying}
       onApply={onApply}
       onUndo={undoId !== null ? onUndoApply : null}
+      changes={changeCount}
+      files={multiFiles.length}
+      onDiscard={() => setPending({})}
     />
   </div>
 {:else if ghost}
@@ -664,37 +671,38 @@
   </div>
 {:else}
   <div class="flex flex-col">
-    <!-- 1. Contenu : type, préréglage, dossier (2 colonnes au-delà de 680 px d'inspecteur : ColsGrid) -->
+    <!-- 1. Contenu (maquette L2-16) : type, préréglage, dossier, bibliothèque, d'un seul bloc ; 2 colonnes au-delà de 680 px -->
+    <div class="cfg">
     <ColsGrid from="lg">
     <ConfigSection title="Type de média" labelFor="insp-cfg-type">
       <Select
         id="insp-cfg-type"
-        size="sm"
+        size="md"
         class="w-full"
         value={typeValue as string}
         disabled={typeLocked}
         onchange={onType}
         options={[{ value: AUTO as string, label: `Auto (${PROFILE_LABELS[autoKey]})` }, ...TYPE_OPTIONS.map((o) => ({ value: o.value as string, label: o.label }))]}
       />
-      <span class="text-subtext text-meta">
-        {hasOverride ? `Détecté automatiquement : ${PROFILE_LABELS[autoKey]}` : "Automatique"}
+      <span class="cfg-note">
+        {hasOverride ? `Détecté automatiquement : ${PROFILE_LABELS[autoKey]}` : "Détecté automatiquement"}
       </span>
     </ConfigSection>
 
     <ConfigSection title="Préréglage du fichier" labelFor="insp-cfg-preset">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="cfg-line">
         <Select
           id="insp-cfg-preset"
-          size="sm"
-          class="min-w-0 flex-1 basis-36"
+          size="md"
+          class="cfg-sel"
           title={presetValue === DEFAULT_PRESET ? `Par défaut (${globalLabel})` : (presets.find((p) => p.id === presetValue)?.label ?? "")}
           value={presetValue}
           disabled={presetLocked}
           onchange={onPreset}
           options={presetOptions}
         />
-        <Badge tone="muted">{presetTag}</Badge>
-        <Button size="sm" variant="secondary" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
+        <span class="cfg-tag">{presetTag}</span>
+        <Button size="md" variant="ghost" class="cfg-link" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
           Voir le détail
         </Button>
       </div>
@@ -706,19 +714,25 @@
 
     <ColsGrid from="lg">
     <ConfigSection title="Dossier de sortie" actions={dirActions}>
-      <div class="flex flex-wrap items-center gap-2">
-        <PathField class="min-w-0 flex-1 basis-36" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
-        <Badge tone="muted">{ownDir ? "Personnalisé" : "Par défaut"}</Badge>
+      <div class="cfg-line">
+        <span class="cfg-path">
+          <FolderOpen class="cfg-path-i" aria-hidden="true" />
+          <PathField class="min-w-0 flex-1" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
+        </span>
+        <Button size="md" variant="secondary" disabled={dirLocked} onclick={onPickFileDir} title="Choisir un dossier de sortie pour ce fichier">Choisir…</Button>
       </div>
-      <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
+      <span class="cfg-note">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
     </ConfigSection>
 
     <ConfigSection title="Bibliothèque">
-      <Select size="sm" class="w-40" aria-label="Tri en bibliothèque" options={fromSegments(FILE_MODE_OPTIONS)} value={libMode} disabled={libLocked} onchange={onLibMode} />
+      <div class="cfg-line">
+        <Select size="md" class="cfg-sel cfg-sel--lib" aria-label="Tri en bibliothèque" options={fromSegments(FILE_MODE_OPTIONS)} value={libMode} disabled={libLocked} onchange={onLibMode} />
+        <span class="cfg-tag cfg-tag--wrap">{libModeDesc}</span>
+      </div>
       {#if libMode === "custom"}
         <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
           <PathField class="min-w-0 flex-1 basis-36" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} openOnCtrlClick onCommit={onCommitLibDir} />
-          <Button size="sm" variant="secondary" disabled={libLocked} onclick={onPickLibDir}>Choisir…</Button>
+          <Button size="md" variant="secondary" disabled={libLocked} onclick={onPickLibDir}>Choisir…</Button>
         </div>
       {/if}
       {#if customTypes.length > 0 || libTypeId}
@@ -733,10 +747,15 @@
           <Note tone="warn">Le type affecté à ce fichier n'existe plus ou est désactivé : la détection normale s'applique.</Note>
         {/if}
       {/if}
-      <span class="text-subtext text-meta">{libModeDesc}</span>
-      <FolderLink class="min-w-0 break-all text-subtext text-meta" path={libPreview?.status === "ok" ? (libPreview.dir ?? "") : ""} title={libPreviewText}>Destination : {libPreviewText}</FolderLink>
+      {#if libMode !== "off"}
+        <FolderLink class="min-w-0 break-all text-subtext text-meta" path={libPreview?.status === "ok" ? (libPreview.dir ?? "") : ""} title={libPreviewText}>Destination : {libPreviewText}</FolderLink>
+      {/if}
     </ConfigSection>
     </ColsGrid>
+    </div>
+
+    <!-- Essai d'encodage (venu de l'onglet Sortie) : fichier prêt uniquement -->
+    {#if file.status === "ready"}<SampleTest {file} />{/if}
 
     <!-- 2. États -->
     {#if (typeLocked || presetLocked || dirLocked || libLocked) && lockReason}
@@ -779,3 +798,23 @@
     </div>
   </Menu>
 {/if}
+
+<style>
+  /* Bloc de réglages (maquette L2-16) : les quatre groupes se suivent sans filet ; un seul filet sous le bloc. */
+  .cfg { border-bottom: 1px solid var(--color-border); padding-bottom: var(--sp-3); }
+  .cfg--multi { border-bottom: 0; }
+  .cfg :global(.csec) { border-bottom: 0; }
+  .cfg :global(.cbody) { padding-bottom: var(--sp-2); }
+  .cfg :global(.chead) { padding-top: var(--sp-5); }
+  .cfg-note { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .cfg-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .cfg-line :global(.cfg-sel) { flex: 0 1 12.5rem; min-width: 8rem; }
+  .cfg-line :global(.cfg-sel--lib) { flex-basis: 10rem; }
+  .cfg-tag { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .cfg-tag--wrap { flex: 1 1 8rem; min-width: 0; }
+  .cfg-line :global(.btn.cfg-link) { padding-inline: var(--sp-3); font-size: var(--fs-xs); font-weight: 400; }
+  /* Dossier : icône de dossier devant le chemin, dans le champ. */
+  .cfg-path { position: relative; flex: 1 1 10rem; min-width: 0; display: flex; }
+  .cfg-path :global(.cfg-path-i) { position: absolute; left: var(--sp-4); top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--color-subtext); pointer-events: none; z-index: 1; }
+  .cfg-path :global(.pf-view), .cfg-path :global(.ctl-input) { flex: 1 1 auto; min-height: var(--ctl-h-md); height: var(--ctl-h-md); padding-left: calc(var(--sp-4) + 16px + var(--sp-4)); font-size: var(--fs-xs); }
+</style>

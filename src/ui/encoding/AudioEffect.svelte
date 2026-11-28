@@ -52,14 +52,20 @@
 </script>
 
 <script lang="ts">
-  import { EmptyState } from "#components/base";
+  import { Button, EmptyState } from "#components/base";
 
-  let { files = [], selected = null }: { files?: EffectFile[]; selected?: string | null } = $props();
+  let { files = [], selected = null, onclear }: { files?: EffectFile[]; selected?: string | null; onclear?: () => void } = $props();
 
   let shown = $derived(selected ? files.filter((f) => f.tracks.some((t) => t.srcId === selected)) : files);
   let all = $derived(files.flatMap((f) => f.tracks));
   let reencoded = $derived(all.filter((t) => !t.copy).length);
   const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  /* Maquette L4-04 : synthèse Copiées / Réencodées / Retirées. */
+  const uniq = (xs: string[]) => [...new Set(xs)].join(", ");
+  const codecOf = (t: EffectTrack) => t.src.split(" · ")[0];
+  let copiedTracks = $derived(all.filter((t) => t.copy));
+  let reTracks = $derived(all.filter((t) => !t.copy));
+  let dropped = $derived(files.reduce((n, f) => n + f.dropped, 0));
 </script>
 
 <section class="fx" aria-label="Effet sur vos fichiers">
@@ -67,9 +73,19 @@
     <h3>Effet sur vos fichiers</h3>
     <p>
       {#if files.length === 0}Ce que deviennent les pistes audio des fichiers prêts.
-      {:else}{plural(all.length, "piste")} audio · {plural(all.length - reencoded, "copiée")} · {plural(reencoded, "réencodée")}{selected ? ` · ${shown.length} fichier${shown.length > 1 ? "s" : ""} avec ce codec` : ""}{/if}
+      {:else}{plural(files.length, "fichier")} prêt{files.length > 1 ? "s" : ""} · {plural(all.length, "piste")} audio gardée{all.length > 1 ? "s" : ""}{selected ? ` · ${shown.length} fichier${shown.length > 1 ? "s" : ""} avec ce codec` : ""}{/if}
     </p>
   </header>
+  {#if files.length > 0}
+    <dl class="fx-sum">
+      <dt>Copiées</dt><dd>{copiedTracks.length === 0 ? "aucune" : `${plural(copiedTracks.length, "piste")} · ${uniq(copiedTracks.map(codecOf))}`}</dd>
+      <dt>Réencodées</dt><dd class:fx-re={reencoded > 0}>{reencoded === 0 ? "aucune" : `${plural(reencoded, "piste")} · ${uniq(reTracks.map((t) => `${codecOf(t)} ${t.out}`))}`}</dd>
+      <dt>Retirées</dt><dd>{dropped === 0 ? "aucune" : plural(dropped, "piste")}</dd>
+    </dl>
+    {#if selected}<Button variant="ghost" size="sm" class="fx-clear" onclick={() => onclear?.()}>Ne plus mettre en évidence</Button>
+    {:else}<p class="fx-hint">Cliquer un codec à gauche met ses pistes en évidence dans vos fichiers.</p>{/if}
+    <h4 class="fx-detail">Détail par fichier</h4>
+  {/if}
 
   {#if files.length === 0}
     <EmptyState title="Aucun fichier prêt" description="Ajoutez des fichiers à la file : leurs pistes audio s'affichent ici avec ce que les règles en font." />
@@ -96,11 +112,18 @@
 </section>
 
 <style>
-  .fx { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
-  .fx-head { flex: none; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
-  .fx-head h3 { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .fx { flex: 0 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
+  .fx-head { flex: none; }
+  .fx-head h3 { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .fx-head p { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .fx-list { flex: 1 1 0; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+  .fx-sum { flex: none; display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--sp-3) var(--sp-4); margin: 0; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); font-size: var(--fs-body-lg); }
+  .fx-sum dt { color: var(--color-subtext); }
+  .fx-sum dd { margin: 0; min-width: 0; color: var(--color-text); }
+  .fx-sum dd.fx-re { color: var(--color-warning); }
+  .fx-hint { flex: none; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .fx :global(.btn.fx-clear) { align-self: flex-start; }
+  .fx-detail { flex: none; margin: var(--sp-2) 0 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .fx-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
   .fx-file { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) 0; border-bottom: 1px solid var(--row-line); }
   .fx-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
   .fx-own, .fx-drop { font-size: var(--fs-xs); color: var(--color-subtext2); }
@@ -111,7 +134,7 @@
   }
   .fx-track--on { background: var(--row-selected); box-shadow: var(--sh-row-bar); color: var(--color-text); }
   .fx-track--dim { opacity: 0.55; }
-  .fx-lang { font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); }
+  .fx-lang { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .fx-src { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fx-out { white-space: nowrap; }
   .fx-out--re { color: var(--color-text); font-weight: 600; }

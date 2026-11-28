@@ -212,8 +212,8 @@
 
 <SyncShell title="Caler l'audio" {file} trackKey={`audio:${streamIndex}`} icon={Volume2} class="audio-sync-view" help={SHORTCUT_IDS} {onclose}>
   {#snippet actions()}
-    <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    <Button size="sm" variant="primary" disabled={!stream || !dirty} onclick={apply} title="Écrire le décalage dans les corrections du fichier (Ctrl+Entrée)">Appliquer</Button>
+    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+    <Button size="md" variant="primary" disabled={!stream || !dirty} onclick={apply} title="Écrire le décalage dans les corrections du fichier (Ctrl+Entrée)">Appliquer</Button>
   {/snippet}
 
   {#if !stream || rank === null}

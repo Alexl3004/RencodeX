@@ -1,7 +1,7 @@
 import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat, StreamInfo, AppFile, VideoMode, VideoCodec, TagId, AudioCodecRules, MediaKind, NamingTemplate, LangEntry, LangTagMapping } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
 import { resolveDetection } from "./files/resolveDetection";
-import { applyTmdbToCleaned, tmdbIdTag } from "./tmdbNaming";
+import { applyTmdbToCleaned, tmdbIdTag, withTmdbYear } from "./tmdbNaming";
 import { formatSize } from "../utils";
 import { CHANNELS } from "./encoding/trackTitles";
 
@@ -62,6 +62,51 @@ export const DEFAULT_TEMPLATES: NamingTemplate = {
   series: "{title} {year} {se} {edition} {audio} {resolution} {provider} {source} {hdr} {codec} {bitdepth} {audioCodec} {team} {japver}",
   anime:  "{title} {se} {audio} {resolution} {provider} {source} {hdr} {codec} {bitdepth} {audioCodec} {team} {japver}",
 };
+
+/**
+ * Migration de l'ancien mode « Ordre des tags » : un gabarit par type reproduisant exactement l'ancien nom
+ * (tags dans l'ordre, sans les désactivés ; l'ID TMDB seulement s'il était ajouté au nom). L'ancien mode ne
+ * distinguait pas les types : séries et animes gardent le même gabarit, les films le même sans `{se}`
+ * (le S/E d'un film est vide de toute façon).
+ */
+export function templatesFromTagOrder(
+  tagOrder: readonly TagId[],
+  disabledTags: ReadonlySet<TagId> = new Set(),
+  tmdbIdInName = false,
+): NamingTemplate {
+  const ids = tagOrder.filter((id) => !disabledTags.has(id) && (id !== "tmdbid" || tmdbIdInName));
+  const join = (list: readonly TagId[]) => list.map((id) => `{${id}}`).join(" ") || "{title}";
+  const series = join(ids);
+  return {
+    movie: join(ids.filter((id) => id !== "se")),
+    series,
+    anime: series,
+  };
+}
+
+const varRe = (id: string) => new RegExp(`\\{${id}(?::[^{}]*)?\\}`);
+
+/** Le gabarit contient-il la variable `id` (avec ou sans modificateur) ? */
+export function templateHasVar(template: string, id: string): boolean {
+  return varRe(id).test(template);
+}
+
+/**
+ * Ajoute ou retire `{tmdbid}` d'un gabarit (interrupteur « ID TMDB dans le nom ») : ajouté juste après l'année,
+ * sinon après le titre, sinon en tête ; retiré partout. Gabarit inchangé s'il est déjà dans l'état voulu.
+ */
+export function withTmdbIdVar(template: string, on: boolean): string {
+  if (!on) return template.replace(new RegExp(varRe("tmdbid").source, "g"), "").replace(/\s{2,}/g, " ").trim();
+  if (templateHasVar(template, "tmdbid")) return template;
+  for (const after of ["year", "title"]) {
+    const m = template.match(varRe(after));
+    if (m && m.index !== undefined) {
+      const at = m.index + m[0].length;
+      return `${template.slice(0, at)} {tmdbid}${template.slice(at)}`;
+    }
+  }
+  return `{tmdbid} ${template}`.trim();
+}
 
 export const MEDIA_KIND_LABELS: Record<MediaKind, string> = {
   movie:  "Film",
@@ -358,6 +403,45 @@ export function computeVideoCodecTag(
     wmv3:        "WMV",
   };
   return MAP[video.codec_name.toLowerCase()] ?? video.codec_name.toUpperCase();
+}
+
+// ─── Définition détectée (repli du tag « résolution ») ──────────────────────
+
+/**
+ * Libellé de définition d'une vidéo, pour le tag `{resolution}` quand le nom source n'en donne aucune.
+ * Largeur OU hauteur, comme `resolutionBucket` : un film en 1920×800 (bandes noires rognées) reste du 1080p.
+ * Sous le 720p : 576p (PAL) ou 480p. Vide si la taille est inconnue.
+ */
+export function definitionLabel(width?: number, height?: number): string {
+  const w = width ?? 0;
+  const h = height ?? 0;
+  if (w <= 0 && h <= 0) return "";
+  if (w >= 3200 || h >= 2000) return "2160p";
+  if (w >= 1800 || h >= 1000) return "1080p";
+  if (w >= 1200 || h >= 700) return "720p";
+  if (h >= 540) return "576p";
+  return "480p";
+}
+
+/** Définition du premier flux vidéo, vide si aucun. */
+export function definitionOfStreams(streams: readonly StreamInfo[]): string {
+  const v = streams.find((s) => s.codec_type === "video");
+  return v ? definitionLabel(v.width, v.height) : "";
+}
+
+/** Le texte mentionne-t-il déjà une qualité (480p, 1080i, 4K, UHD, FHD…) ? */
+export function hasQualityHint(text: string): boolean {
+  return /(?<![a-z0-9])(?:\d{3,4}[pi]|[248]k|uhd|fhd|qhd)(?![a-z0-9])/i.test(text);
+}
+
+/**
+ * Nom nettoyé dont la résolution est complétée par la définition détectée, quand ni le nom source
+ * (résolution extraite) ni le titre ne donnent déjà de qualité. Même objet rendu sinon.
+ */
+export function withDetectedResolution(cleaned: CleanedName, streams: readonly StreamInfo[]): CleanedName {
+  if (cleaned.resolution.trim() || hasQualityHint(cleaned.title)) return cleaned;
+  const resolution = definitionOfStreams(streams);
+  return resolution ? { ...cleaned, resolution } : cleaned;
 }
 
 // ─── Construction du nom de sortie ───────────────────────────────────────────
@@ -713,21 +797,19 @@ export function buildOutputNameFromTemplate(
   return options.stripAccents ? stripAccents(out.trim()) : out.trim();
 }
 
-/** Configuration template transmise à `applySeFormat`. */
-export interface TemplateConfig {
-  enabled: boolean;
-  templates: NamingTemplate;
-}
-
 export function applySeFormat(
   file: AppFile,
   seFormat: SeasonEpisodeFormat,
-  tagOrder: TagId[] = DEFAULT_TAG_ORDER,
   team: string = "",
   options: NamingOptions = {},
-  templateConfig?: TemplateConfig,
+  templates: NamingTemplate = DEFAULT_TEMPLATES,
 ): string {
   if (file.cleaned) {
+    // Nom source sans qualité / sans année : définition détectée et année TMDB (comme `computeFileOutputName`).
+    const cleaned = withDetectedResolution(
+      options.tmdbYearFallback === false ? file.cleaned : withTmdbYear(file.cleaned, file.remote_kind, file.remote_state),
+      file.streams ?? [],
+    );
     // Tags issus du mapping (personnalisables) + tags historiques : un tag
     // renommé (MULTi, VF-QC…) est donc bien retrouvé dans le nom existant.
     const tag = extractLangTag(
@@ -741,29 +823,17 @@ export function applySeFormat(
         new RegExp(`\\b${c}\\b`, "i").test(file.output_name),
       ) ?? "AAC";
     const audioTag = formatAudioCodecTag(found, "codec");
-    if (templateConfig?.enabled) {
-      const kind = file.content_kind_override ?? detectMediaKind(file.cleaned, isAnimeFile(file));
-      return buildOutputNameFromTemplate(
-        templateConfig.templates[kind],
-        file.cleaned,
-        tag,
-        seFormat,
-        audioTag,
-        team,
-        options,
-        file.hdr_format,
-        templateExtrasOf(file, kind),
-      );
-    }
-    return buildOutputName(
-      file.cleaned,
+    const kind = file.content_kind_override ?? detectMediaKind(file.cleaned, isAnimeFile(file));
+    return buildOutputNameFromTemplate(
+      templates[kind],
+      cleaned,
       tag,
       seFormat,
       audioTag,
-      tagOrder,
       team,
       options,
       file.hdr_format,
+      templateExtrasOf(file, kind),
     );
   }
   return file.output_name.replace(

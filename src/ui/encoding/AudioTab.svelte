@@ -7,8 +7,8 @@
       en évidence. Logique inchangée : mêmes appels à l'encodeur (règles, débit, profils).
 -->
 <script lang="ts">
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Select } from "#components/base";
-  import { fromSegments } from "#lib/ui/selectModel";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Select, SettingStats } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import AudioCodecTable from "./AudioCodecTable.svelte";
   import AudioEffect, { audioEffectRows } from "./AudioEffect.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
@@ -66,6 +66,19 @@
     ...allAudioPresets.map((p) => ({ value: p.id, label: p.builtin ? p.label : `${p.label} (perso)` })),
   ]);
 
+  // Direction B : chiffres clés en tête de page.
+  const stats = $derived.by((): StatItem[] => {
+    const all = [...KNOWN_CODECS, DEFAULT_SRC];
+    const re = all.filter((c) => rule(c.id).action === "reencode").length;
+    const kept = effect.reduce((n, f) => n + f.tracks.length, 0);
+    return [
+      { label: "Profil audio", value: active?.label ?? "Réglages modifiés", detail: active ? (active.builtin ? "Profil intégré" : "Profil perso") : "Aucun profil ne correspond", tone: active ? "ok" : "warn" },
+      { label: "Codecs réencodés", value: `${re} / ${all.length}`, detail: "Les autres sont copiés tels quels", tone: re ? "ok" : "off" },
+      { label: "Débit de réencodage", value: anyReencode ? `${audioBitrate} kb/s` : "Non utilisé", detail: anyReencode ? "Pistes réencodées" : "Aucun codec réencodé", tone: anyReencode ? "ok" : "off" },
+      { label: "Pistes gardées", value: String(kept), detail: effect.length ? `${effect.length} fichier${effect.length > 1 ? "s" : ""} prêt${effect.length > 1 ? "s" : ""}` : "Aucun fichier prêt", tone: kept ? "ok" : "off" },
+    ];
+  });
+
   let menu = $state<{ x: number; y: number } | null>(null);
   function openMenu(e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -94,18 +107,20 @@
   }
 </script>
 
+<!-- Maquette L4-04 : « Profil audio » + ⋯ à gauche, « Débit de réencodage » à droite ; tableau en carte ;
+     « Enregistrer les règles comme profil… » dessous ; carte « Effet sur vos fichiers » à droite (détail par fichier gardé). -->
 <div class="au">
-  <header class="au-head">
-    <div class="au-title">
-      <h2>Règles par codec source</h2>
-      <p>
-        {#if active}Profil <strong>{active.label}</strong>{active.builtin ? "" : " (perso)"} · pour chaque codec, copier la piste telle quelle ou la réencoder.
-        {:else}Réglages modifiés : ces règles ne correspondent à aucun profil. Enregistrez-les pour les retrouver.{/if}
-      </p>
-    </div>
+  <header class="au-page">
+    <h1>Règles audio</h1>
+    <p>Pour chaque codec audio source, copier la piste telle quelle ou la réencoder, et l'effet sur les fichiers prêts.</p>
+  </header>
+  <SettingStats items={stats} label="Règles audio" />
+  <!-- Direction B : le profil dans une carte pleine largeur, puis règles | effet en deux cartes de même hauteur. -->
+  <section class="au-head" aria-label="Profil audio">
+    <span class="au-lbl">Profil audio</span>
     {#if naming}
       <div class="au-name">
-        <Field size="sm" class="w-48"
+        <Field size="md" class="w-60"
           placeholder={naming === "save" ? "Nom du profil…" : "Nouveau nom…"}
           bind:value={nameInput}
           aria-label={naming === "save" ? "Nom du nouveau profil" : "Nouveau nom du profil"}
@@ -114,27 +129,30 @@
             if (e.key === "Escape") naming = null;
           }}
         />
-        <Button variant="primary" size="sm" disabled={!nameInput.trim()} onclick={confirmName}>{naming === "save" ? "Enregistrer" : "Renommer"}</Button>
-        <Button variant="ghost" size="sm" onclick={() => (naming = null)}>Annuler</Button>
+        <Button variant="primary" size="md" disabled={!nameInput.trim()} onclick={confirmName}>{naming === "save" ? "Enregistrer" : "Renommer"}</Button>
+        <Button variant="ghost" size="md" onclick={() => (naming = null)}>Annuler</Button>
       </div>
     {:else}
-      <Select size="sm" class="w-48" value={activeId ?? CUSTOM} options={profileOptions}
+      <Select size="md" class="w-60" value={activeId ?? CUSTOM} options={profileOptions}
         onchange={(id) => { if (id !== CUSTOM) encoder.applyAudioPreset(id); }} aria-label="Profil audio" />
-      <Button variant="ghost" size="sm" aria-label="Actions du profil" title="Actions du profil" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>
+      <Button variant="ghost" size="md" aria-label="Actions du profil" title="Actions du profil" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>
         <Ellipsis class="ico" />
       </Button>
     {/if}
-  </header>
+    <span class="au-bitrate" class:au-bitrate--off={!anyReencode} title={anyReencode ? undefined : "Aucun codec réencodé"}>
+      <span>Débit de réencodage</span>
+      <Select size="md" class="w-36" options={BITRATES.map((b) => ({ value: b.id, label: `${b.id} kb/s` }))} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} aria-label="Débit de réencodage (kbps)" disabled={!anyReencode} />
+    </span>
+  </section>
 
   <div class="au-body">
     <section class="au-rules" aria-label="Règles par codec source">
-      <div class="au-rules-head">
-        <span class="section-title">Codec source · que faire de ses pistes</span>
-        <span class="au-bitrate" class:au-bitrate--off={!anyReencode}>
-          <span>Débit de réencodage</span>
-          <Select size="sm" class="w-24" options={fromSegments(BITRATES)} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} aria-label="Débit de réencodage (kbps)" disabled={!anyReencode} />
-          <span class="au-unit">{anyReencode ? "kbps" : "aucun codec réencodé"}</span>
-        </span>
+      <div class="au-rhead">
+      <h2 class="au-h">Règles par codec source</h2>
+      <p class="au-sub">
+        {#if active}Profil <strong>{active.label}</strong>{active.builtin ? "" : " (perso)"} · pour chaque codec, copier la piste telle quelle ou la réencoder.
+        {:else}Réglages modifiés : ces règles ne correspondent à aucun profil. Enregistrez-les pour les retrouver.{/if}
+      </p>
       </div>
       <div class="au-scroll">
         <AudioCodecTable
@@ -147,15 +165,16 @@
           onaction={setAction}
           ontarget={setTarget}
         />
+        <div class="au-save"><Button variant="secondary" size="md" onclick={() => startNaming("save")}>Enregistrer les règles comme profil…</Button></div>
+        <p class="au-foot">
+          Le point signale un codec présent dans vos fichiers. « Autres codecs » couvre tout codec absent de la liste.
+          {#if container === "mp4"}OPUS n'est pas disponible en MP4 : il n'est proposé qu'avec MKV.{/if}
+        </p>
       </div>
-      <p class="au-foot">
-        Le point signale un codec présent dans vos fichiers. « Autres codecs » couvre tout codec absent de la liste.
-        {#if container === "mp4"}OPUS n'est pas disponible en MP4 : il n'est proposé qu'avec MKV.{/if}
-      </p>
     </section>
 
     <aside class="au-fx">
-      <AudioEffect files={effect} {selected} />
+      <AudioEffect files={effect} {selected} onclear={() => (selected = null)} />
     </aside>
   </div>
 </div>
@@ -172,23 +191,40 @@
 {/if}
 
 <style>
-  .au { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-  .au-head { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-7); border-bottom: 1px solid var(--color-border); }
+  /* Direction B : titre de page, chiffres clés, carte du profil, puis règles | effet en deux cartes. */
+  .au {
+    height: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: var(--sp-7); padding: var(--win-pad-page, 28px 32px 40px);
+  }
+  .au-page h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .au-page p { margin: var(--sp-2) 0 0; max-width: 780px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .au-head {
+    flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); padding: var(--sp-5);
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
   .au-head :global(.btn) { gap: var(--sp-2); }
-  .au-title { flex: 1 1 auto; min-width: 0; }
-  .au-title h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .au-title p { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .au-title strong { font-weight: 600; color: var(--color-text); }
+  .au-lbl, .au-bitrate { font-size: var(--fs-body-lg); color: var(--color-text); }
+  .au-lbl { margin-right: var(--sp-4); }
   .au-name { display: flex; align-items: center; gap: var(--sp-3); }
-
-  .au-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(calc(var(--ctl-h-md) * 12), 2fr); }
-  .au-rules { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-7); }
-  .au-rules-head { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--color-border); }
-  .au-bitrate { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-text); }
+  .au-bitrate { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-6); }
   .au-bitrate--off { color: var(--color-subtext2); }
-  .au-unit { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .au-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+
+  .au-body { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--sp-5); }
+  @media (max-width: 1100px) { .au-body { grid-template-columns: minmax(0, 1fr); } }
+  .au-rules {
+    min-width: 0; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .au-rhead { padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .au-h { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .au-sub { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .au-sub strong { font-weight: 600; color: var(--color-text); }
+  .au-scroll { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: var(--sp-5); }
+  /* Le tableau est posé à plat dans la carte : pas de second cadre. */
+  .au-scroll :global(.ct) { background: none; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; }
+  .au-save, .au-foot { padding: 0 var(--sp-5); }
+  .au-save { flex: none; }
   .au-foot { flex: none; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
 
-  .au-fx { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--sp-5) var(--sp-6); border-left: 1px solid var(--color-border); background: var(--color-layer-1); }
+  .au-fx { min-width: 0; display: flex; flex-direction: column; padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
 </style>

@@ -14,6 +14,8 @@
     type CodecAlertRow, type CodecAlertScope,
   } from "#lib/stores/appearance/codecAlertPrefsModel";
 
+  /** Direction B : groupe posé dans une seule carte (page Notifications). */
+  let { boxed = false }: { boxed?: boolean } = $props();
   const prefs = $derived(appearance.codecAlert);
   const off = $derived(isCodecAlertOff(prefs));
   const changed = $derived(JSON.stringify(prefs) !== JSON.stringify(DEFAULT_CODEC_ALERT_PREFS));
@@ -31,6 +33,7 @@
 </script>
 
 <SettingGroup
+  {boxed}
   title="Sources déjà en HEVC / AV1"
   description="Réencoder une source déjà en HEVC ou AV1 ajoute une seconde compression avec perte, pour un gain souvent faible. Ces alertes la signalent et proposent la copie. Un réencodage vers H.264 est toujours signalé."
 >

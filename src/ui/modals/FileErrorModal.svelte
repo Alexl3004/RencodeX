@@ -1,9 +1,17 @@
+<!--
+  FileErrorModal — détail d'un échec d'encodage (maquette L1-08), ouvert depuis l'état « Erreur » de la ligne ou le menu
+  du fichier. Titre « Échec de l'encodage », la dernière erreur FFmpeg (bloc mono), l'explication et le conseil quand la
+  cause est reconnue, puis Réessayer · Copier l'erreur (stderr complet) · Journal (le stderr complet y est replié).
+  Le pourcentage et le temps atteints au moment de l'échec (« Échec à 41 % · 9 min 42 s ») ne sont pas transmis par
+  l'encodeur : le titre reste générique.
+-->
 <script lang="ts">
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
   import { explainError, summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
   import { Button, Modal } from "#components/base";
-  import { CircleX, Copy, Check, RotateCcw } from "@lucide/svelte";
+  import { CircleX, Copy, Check, RotateCcw, SquareTerminal } from "@lucide/svelte";
 
   type Props = {
     file: AppFile;
@@ -13,14 +21,11 @@
 
   let { file, position, onclose }: Props = $props();
 
-  // ── Contenu ──────────────────────────────────────────────────────────────
   // Les retours chariot de la progression FFmpeg deviennent de vrais sauts de ligne.
   let raw = $derived((file.error_msg ?? "").replace(/\r\n?/g, "\n").trim());
   let summary = $derived(summarizeFfmpegError(raw));
   let explained = $derived(summary ? explainError(summary) : null);
-  let canRetry = $derived(
-    file.status === "error" && file.error_msg !== undefined && !encoder.encoding,
-  );
+  let canRetry = $derived(file.status === "error" && file.error_msg !== undefined && !encoder.encoding);
   let copied = $state(false);
 
   async function copyError() {
@@ -38,45 +43,41 @@
     encoder.retryFailed([file.path]);
   }
 
+  function openLog() {
+    onclose();
+    void windows.open({ id: "logs" });
+  }
 </script>
 
 <Modal
-  title="Erreur FFmpeg"
+  title="Échec de l'encodage"
   subtitle={file.filename}
   icon={CircleX}
   tone="danger"
   {position}
   size="md"
-  height={300}
-  resizable={{ minWidth: 340, minHeight: 160 }}
   {onclose}
 >
-  {#if explained?.hint}
-    <div class="cause">
-      <strong>{explained.message}</strong>
-      <span>→ {explained.hint}</span>
-    </div>
-  {/if}
-  {#if raw}
-    <pre class="mono-block err">{raw}</pre>
+  {#if summary}
+    <pre class="mono-block err">{summary}</pre>
   {:else}
     <p class="state-msg">Aucun message FFmpeg n'a été capturé pour ce fichier.</p>
   {/if}
+  {#if explained?.hint}
+    <p class="cause">{explained.message} {explained.hint}</p>
+  {/if}
 
   {#snippet footer()}
-    <span class="hint">Sortie stderr de FFmpeg</span>
-    <div class="actions-right">
-      <Button size="sm" onclick={copyError} disabled={!raw && !summary}>
-        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
-      </Button>
-      <Button
-        size="sm"
-        variant="primary"
-        onclick={retry}
-        disabled={!canRetry}
-        title={encoder.encoding ? "Indisponible pendant un encodage" : "Relancer l'encodage de ce fichier"}
-      >
+    <div class="actions">
+      <Button size="sm" variant="primary" onclick={retry} disabled={!canRetry}
+        title={encoder.encoding ? "Indisponible pendant un encodage" : "Relancer l'encodage de ce fichier"}>
         <RotateCcw class="ico" /> Réessayer
+      </Button>
+      <Button size="sm" variant="ghost" onclick={copyError} disabled={!raw && !summary} title="Copier la sortie FFmpeg complète">
+        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier l'erreur{/if}
+      </Button>
+      <Button size="sm" variant="ghost" onclick={openLog} title="Ouvrir le journal (sortie FFmpeg complète)">
+        <SquareTerminal class="ico" /> Journal
       </Button>
     </div>
   {/snippet}
@@ -84,26 +85,8 @@
 
 <style>
   .state-msg { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
-
-  .cause {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-1);
-    color: var(--color-danger);
-    font-size: var(--fs-sm);
-    line-height: 1.4;
-  }
-
-  /* Recette commune `.mono-block` (app.css) ; ici seulement le retour à la ligne et la hauteur. */
-  .err { white-space: pre-wrap; word-break: break-all; flex: 1; min-height: 0; }
-
-  .hint {
-    font-size: var(--fs-xs);
-    color: var(--color-subtext);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
+  /* Recette commune `.mono-block` (app.css) ; ici seulement le retour à la ligne. */
+  .err { white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .cause { margin: var(--sp-4) 0 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-subtext); }
+  .actions { display: flex; align-items: center; gap: var(--sp-3); }
 </style>

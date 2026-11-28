@@ -1,10 +1,12 @@
 // batchRun.svelte.ts — le lot EN COURS vu par l'interface : quels fichiers il contient (relevés au lancement), quand il
 // a démarré, et sa frise horaire (`batchTimeline`). État d'affichage seul : l'encodage ne lit rien d'ici.
 // `sync()` est appelé par un effet de la file (FileTable) à chaque changement de `encoder.encoding`.
-// En fin de lot, le lot est GARDÉ (`endedAt`) pour le bilan de la vue Rendu, jusqu'au lot suivant ou `clear()`.
+// En fin de lot, le lot est GARDÉ (`endedAt`) pour le bilan du panneau Lot, jusqu'au lot suivant ou `clear()` ; il est
+// aussi enregistré (lastBatch) pour être retrouvé après un rechargement ou un redémarrage.
 
 import { encoder } from "#lib/stores/encoder.svelte";
 import { batchTimeline, etaByPath, type Timeline } from "#lib/encoding/batchTimeline";
+import { clearLastBatch, loadLastBatch, saveLastBatch } from "./lastBatch";
 
 // Relevé une fois les fichiers du lot mis en file (voir l'effet de FileTable) : les fichiers restés « prêts » n'en sont pas.
 const IN_BATCH = new Set(["queued", "encoding"]);
@@ -22,11 +24,32 @@ class BatchRun {
     try { localStorage.setItem(COLLAPSED_KEY, v ? "1" : "0"); } catch { /* stockage indisponible : on garde l'état en mémoire */ }
   }
 
-  /** Chemins du lot (relevés au lancement) ; `null` = aucun lot. */
+  /** Chemins du lot (relevés au lancement) ; `null` = aucun lot. Au démarrage : le dernier lot terminé, s'il y en a un. */
   paths = $state<ReadonlySet<string> | null>(null);
   startedAt = $state<number | null>(null);
   /** Fin du lot (horloge, ms) ; `null` pendant l'encodage ou sans lot. */
   endedAt = $state<number | null>(null);
+
+  constructor() {
+    const last = loadLastBatch();
+    if (last) {
+      this.paths = new Set(last.paths);
+      this.startedAt = last.startedAt;
+      this.endedAt = last.endedAt;
+    }
+    // Enregistre le bilan dès que le lot est fini ET que son résumé est là. Les deux n'arrivent pas toujours dans le
+    // même ordre : une annulation repasse l'encodage à l'arrêt avant que le résumé ne revienne du backend.
+    if (typeof window !== "undefined") {
+      $effect.root(() => {
+        $effect(() => {
+          const summary = encoder.summary;
+          const { paths, startedAt, endedAt } = this;
+          if (!summary || !paths || startedAt === null || endedAt === null) return;
+          saveLastBatch({ paths: [...paths], startedAt, endedAt, summary: $state.snapshot(summary) });
+        });
+      });
+    }
+  }
 
   sync(encoding: boolean) {
     if (!encoding) {
@@ -40,7 +63,7 @@ class BatchRun {
   }
 
   /** Oublie le lot terminé (le bilan disparaît). */
-  clear() { this.paths = null; this.startedAt = null; this.endedAt = null; }
+  clear() { this.paths = null; this.startedAt = null; this.endedAt = null; clearLastBatch(); }
 
   /** Frise du lot (ordre de la file) ; `null` hors encodage. Recalculée à chaque évènement de progression. */
   readonly timeline = $derived.by((): Timeline | null => {

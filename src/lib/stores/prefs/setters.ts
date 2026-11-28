@@ -24,6 +24,7 @@ import {
 } from "../encoding/qualityMetric";
 import { isSourceAction } from "../encoding/sourceAction";
 import { sanitizeLibrarySortConfig, sanitizeLibraryRule } from "../encoding/librarySort";
+import { sanitizeLibraryProfiles, type LibraryProfilesState } from "../encoding/libraryProfiles";
 import {
   isAttachmentsMode, isChaptersMode, isEncoderTagMode, isMetadataMode,
   isTitleMode, isTrackTitleMode,
@@ -186,6 +187,15 @@ export function createSetters(
     s.librarySort = sanitizeLibrarySortConfig({ ...cur, [profile]: sanitizeLibraryRule({ ...cur[profile], ...patch }, profile) });
     schedule();
   }
+  /**
+   * Profils de rangement : nouvel état de la liste et, s'il change (changement / suppression de l'actif), la config
+   * active. Les deux sont écrits ensemble : la config d'un profil ne peut pas se retrouver sous le nom d'un autre.
+   */
+  function setLibraryProfiles(profiles: LibraryProfilesState, config?: LibrarySortConfig) {
+    s.libraryProfiles = sanitizeLibraryProfiles(profiles);
+    if (config) s.librarySort = sanitizeLibrarySortConfig(config);
+    schedule();
+  }
   function setOnOutputExists(v: OutputExistsPolicy) {
     if (!OUTPUT_EXISTS_POLICIES.includes(v)) return;
     s.onOutputExists = v;
@@ -261,6 +271,7 @@ export function createSetters(
   function setTitleCase(v: TitleCaseMode)          { s.titleCase = v;        namingChanged(); }
   function setTitleSource(v: TitleSource)          { s.titleSource = v;      namingChanged(); }
   function setTmdbIdInName(v: boolean)             { s.tmdbIdInName = v;     namingChanged(); }
+  function setTmdbYearFallback(v: boolean)         { s.tmdbYearFallback = v; namingChanged(); }
   function setCodecFormat(v: CodecFormat)          { s.codecFormat = v;      namingChanged(); }
   function setSourceCase(v: SourceCase)            { s.sourceCase = v;       namingChanged(); }
   function setYearFormat(v: YearFormat)            { s.yearFormat = v;       namingChanged(); }
@@ -317,13 +328,13 @@ export function createSetters(
     setVerifyCheckOverride, resetVerifyCheckOverrides, setVerifyEnabled,
     setVerifyDurationTolSecs, setVerifyDurationTolPct,
     setQualityMetric, setQualityThresholdMode, setQualityThreshold,
-    setAudioCheckEnabled, setSubtitleStyle, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setOnOutputExists,
+    setAudioCheckEnabled, setSubtitleStyle, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setLibraryProfiles, setOnOutputExists,
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
     setShowExtractButton, setBatchSummaryAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
     setAutoPresetEnabled, setAutoPresetRules, setAutoFallbackPreset, resetAutoPresetRules,
     setAutoTracksEnabled, setAutoTrackRules, resetAutoTrackRules, setDefaultSubRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,
-    setTitleCase, setTitleSource, setTmdbIdInName, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
+    setTitleCase, setTitleSource, setTmdbIdInName, setTmdbYearFallback, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,
     setNamingTemplate, resetNamingTemplate, setUseTemplate,
     setDefaultAudioLangs, setDefaultSubLangs, setDefaultSubLang, setDefaultAudioRules,

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Badge, Button, Field, Note, Select, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   /**
    * Nommage › Langues : règles ordonnées (la première qui correspond gagne) en liste lisible + éditeur de la règle
    * choisie, test sur pistes simulées, alias de région, restauration des défauts.
@@ -199,6 +200,20 @@
       mapping,
     ),
   );
+  // Direction B : chiffres clés au-dessus des onglets.
+  const stats = $derived.by((): StatItem[] => {
+    const rules = mapping.rules;
+    const on = rules.filter((r) => r.enabled).length;
+    const tags = new Set(rules.filter((r) => r.enabled && r.tag).map((r) => r.tag)).size;
+    const n = aliasEntries.length;
+    return [
+      { label: "Règles actives", value: `${on} / ${rules.length}`, detail: "La première qui correspond gagne", tone: on ? "ok" : "off" },
+      { label: "Tags différents", value: String(tags), detail: "Produits par les règles actives", tone: tags ? "ok" : "off" },
+      { label: "Alias de région", value: String(n), detail: "Reconnus dans les pistes", tone: n ? "ok" : "off" },
+      { label: "Règle choisie", value: sel ? sel.tag || "aucun tag" : "—", detail: sel ? `Règle ${selIndex + 1}${sel.enabled ? "" : " · désactivée"}` : "Aucune règle", tone: sel?.enabled ? "ok" : "off" },
+    ];
+  });
+
   function togglePvSub(l: string) {
     pvSubs = pvSubs.includes(l)
       ? pvSubs.filter((x) => x !== l)
@@ -207,13 +222,16 @@
 </script>
 
 <!-- Page à navigation : Règles (liste lisible + éditeur de la règle choisie) · Alias de région · Réinitialisation. -->
-<SettingPage title="Langues" nav="tabs">
+<SettingPage title="Langues" nav="tabs" heading description="Le tag de langue du nom (VFF, VOSTFR, MULTI…), choisi d'après les pistes audio et sous-titres du fichier.">
+  {#snippet intro()}<SettingStats items={stats} label="Langues" />{/snippet}
+  <!-- Direction B : une carte par section ; Règles = liste | règle choisie, séparées par un filet. -->
   <SettingGroup
+    boxed
     fill
     title="Règles"
     description="{mapping.rules.length} règle{mapping.rules.length > 1 ? 's' : ''} · la première qui correspond gagne ; glissez pour réordonner."
   >
-    <div class="ld">
+    <div class="ld sg-flush">
       <!-- Liste : une phrase par règle. -->
       <div class="ld-list">
         <ol class="rl" aria-label="Règles de tag de langue">
@@ -246,7 +264,7 @@
               <Button variant="ghost" class="rl-main" onclick={() => (selectedId = rule.id)} aria-pressed={i === selIndex}>
                 <span class="rl-rank">{i + 1}</span>
                 <span class="rl-cond">{describe(rule.when)}</span>
-                <span class="rl-tag font-mono" class:rl-tag--empty={!rule.tag}>{rule.tag || "aucun tag"}</span>
+                <span class="rl-tag" class:rl-tag--empty={!rule.tag}>{rule.tag || "aucun tag"}</span>
               </Button>
             </li>
           {/each}
@@ -263,7 +281,7 @@
           {@const i = selIndex}
           <header class="ed-head">
             <span class="ed-kicker">Règle {i + 1}{sel.enabled ? "" : " · désactivée"}</span>
-            <span class="ed-title">{describe(sel.when)} → <span class="font-mono">{sel.tag || "aucun tag"}</span></span>
+            <span class="ed-title">{describe(sel.when)} → <span>{sel.tag || "aucun tag"}</span></span>
           </header>
           <div class="ed-grid">
             <div class="ed-f">
@@ -370,13 +388,13 @@
               <Button variant="ghost" size="sm" class={pvSubs.includes(l) ? "pill pill--on" : "pill"} aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</Button>
             {/each}
           </div>
-          <p class="pv-result">Tag produit <span class="pv-tag font-mono" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span></p>
+          <p class="pv-result">Tag produit <span class="pv-tag" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span></p>
         </section>
       </div>
     </div>
   </SettingGroup>
 
-  <SettingGroup fill title="Alias de région" description="{aliasEntries.length} alias" padded>
+  <SettingGroup boxed fill title="Alias de région" description="{aliasEntries.length} alias" padded>
     <div class="alias-body">
       <Note>
         Reconnu tel quel dans le tag langue brut (<code>fr-ca</code>) ou comme mot entier dans le titre de la piste
@@ -408,7 +426,7 @@
     </div>
   </SettingGroup>
 
-  <SettingGroup title="Réinitialisation">
+  <SettingGroup boxed title="Réinitialisation">
     <SettingRow title="Valeurs par défaut" description="Rétablit les règles et les alias d'origine. Vos règles personnalisées sont perdues.">
       <Button onclick={() => prefs.resetLangTagMapping()}><RotateCcw class="ico" /> Réinitialiser règles et alias</Button>
     </SettingRow>
@@ -421,10 +439,11 @@
   /* ── Règles : liste lisible + éditeur ──────────────────────────────────── */
   .ld { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
   .ld-list { min-height: 0; display: flex; flex-direction: column; }
-  .rl { flex: 1 1 0; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: var(--sp-2) 0; }
+  /* Maquette L4-11 : règles dans une carte (couche 1, filet, rayon), lignes de 40 px. */
+  .rl { flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--row-line); }
   .rl-row {
     position: relative; display: flex; align-items: center; gap: var(--sp-3);
-    min-height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-4);
+    min-height: var(--ctl-h-lg); padding: 0 var(--sp-4) 0 var(--sp-4);
     transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .rl-row + .rl-row { border-top: 1px solid var(--row-line); }
@@ -440,22 +459,23 @@
     font-weight: 400; text-align: left;
   }
   .rl-rank { flex: none; min-width: var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .rl-cond { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
-  .rl-tag { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .rl-cond { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body-lg); color: var(--color-text); }
+  .rl-tag { flex: none; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .rl-tag--empty { font-weight: 400; color: var(--color-subtext2); }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
-  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--color-border); }
+  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
   .rl-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
 
+  .ld { gap: 0; }
   .ld-edit {
-    min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5);
-    padding: var(--sp-5) var(--sp-6); border-left: 1px solid var(--color-border);
+    box-sizing: border-box; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5);
+    padding: var(--sp-5); border-left: 1px solid var(--color-border);
   }
   .ed-head { display: flex; flex-direction: column; gap: var(--sp-1); }
   .ed-kicker { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ed-title { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+  .ed-title { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
   .ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
   .ed-f { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .ed-f--wide { grid-column: span 2; }
@@ -466,7 +486,9 @@
   .ed-empty { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 
   /* ── Tester les règles ─────────────────────────────────────────────────── */
-  .pv-box { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: auto; padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  /* « Tester les règles » : titre 14/600 au-dessus d'un filet, comme une carte dans la carte de l'éditeur. */
+  .pv-box { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .pv-box > .ed-kicker { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .pv-block { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
   :global(.pv-ico) { color: var(--color-subtext); }
   .pv-track { display: inline-flex; align-items: center; gap: var(--sp-2); }

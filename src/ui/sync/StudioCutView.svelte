@@ -273,8 +273,8 @@
 
 <SyncShell title="Couper" {file} icon={Scissors} class="studio-cut-view" {onclose}>
   {#snippet actions()}
-    <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    <Button size="sm" variant="primary" disabled={!dirty} onclick={apply} title="Écrire les passages sur le fichier ; ils sont retirés à l'encodage">Appliquer</Button>
+    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+    <Button size="md" variant="primary" disabled={!dirty} onclick={apply} title="Écrire les passages sur le fichier ; ils sont retirés à l'encodage">Appliquer</Button>
   {/snippet}
 
   <StudioPlayer
@@ -298,55 +298,51 @@
 
   {#snippet side()}
     <div class="cut-panel">
+      <!-- Maquette L3-11 : en-tête « N passages retirés · −durée », puis une carte par passage. -->
       <div class="cut-sum">
-        <div class="cut-sum-row"><span class="cut-k">Durée finale</span><span class="cut-v">{ts(finalMs).slice(0, 8)}</span></div>
-        <div class="cut-sum-row">
-          <span class="cut-k">Retiré</span>
-          <span class="cut-v">{draft.length === 0 ? "rien" : `${describeLength(removedMs(draft))} · ${draft.length} passage${draft.length > 1 ? "s" : ""}`}</span>
-        </div>
+        <h3 class="cut-title">{draft.length === 0 ? "Aucun passage retiré" : `${draft.length} passage${draft.length > 1 ? "s" : ""} retiré${draft.length > 1 ? "s" : ""}`}</h3>
+        {#if draft.length > 0}<span class="cut-k">−{describeLength(removedMs(draft))}</span>{/if}
       </div>
-
-      {#if focus !== null}
-        {@const c = draft[focus]}
-        <section class="cut-edit" aria-label="Réglage du passage {focus + 1}">
-          <h3 class="cut-h">Passage {focus + 1} <span class="cut-h-len">{describeLength(c.end_ms - c.start_ms)}</span></h3>
-          {#each [["start", "Début", c.start_ms], ["end", "Fin", c.end_ms]] as const as [edge, label, ms] (edge)}
-            <div class="cut-edge">
-              <span class="cut-k cut-edge-l">{label}</span>
-              {#key ms}
-                <Field size="sm" mono class="cut-time" value={ts(ms)} aria-label="{label} du passage {focus + 1}" title="Saisir un temps (HH:MM:SS.mmm), Entrée pour valider"
-                  onchange={(e: Event) => typedEdge(focus, edge, (e.currentTarget as HTMLInputElement).value)} />
-              {/key}
-              <span class="cut-nudge" role="group" aria-label="Ajuster le {label.toLowerCase()}">
-                <Button size="sm" variant="ghost" class="cut-ico" title="−100 ms" aria-label="{label} −100 ms" onclick={() => setEdge(focus, edge, ms - 100)}><ChevronsLeft class="ico-sm" aria-hidden="true" /></Button>
-                <Button size="sm" variant="ghost" class="cut-ico" title="−1 image" aria-label="{label} −1 image" onclick={() => setEdge(focus, edge, ms - frameMs)}><ChevronLeft class="ico-sm" aria-hidden="true" /></Button>
-                <Button size="sm" variant="ghost" class="cut-ico" title="+1 image" aria-label="{label} +1 image" onclick={() => setEdge(focus, edge, ms + frameMs)}><ChevronRight class="ico-sm" aria-hidden="true" /></Button>
-                <Button size="sm" variant="ghost" class="cut-ico" title="+100 ms" aria-label="{label} +100 ms" onclick={() => setEdge(focus, edge, ms + 100)}><ChevronsRight class="ico-sm" aria-hidden="true" /></Button>
-                <Button size="sm" variant="ghost" class="cut-ico" title="Mettre sur la position ({ts(currentTimeMs)})" aria-label="{label} sur la position" onclick={() => setEdge(focus, edge, now())}><Crosshair class="ico-sm" aria-hidden="true" /></Button>
-              </span>
-            </div>
-          {/each}
-          <div class="cut-edit-acts">
-            <Button size="sm" variant="secondary" title="3 s avant, le raccord, 3 s après" onclick={() => playJoin(focus)}><Play class="ico-sm" aria-hidden="true" />Lire le raccord</Button>
-            <Button size="sm" variant="ghost" title="Garder ce passage (Suppr)" onclick={() => remove(focus)}><Trash2 class="ico-sm" aria-hidden="true" />Garder</Button>
-          </div>
-        </section>
-      {/if}
+      <div class="cut-final"><span class="cut-k">Durée finale</span><span class="cut-v">{ts(finalMs).slice(0, 8)}</span></div>
 
       {#if draft.length === 0}
         <p class="cut-empty">Placez la tête de lecture au début du passage à retirer, appuyez sur « Début ici » (I), puis à sa fin sur « Fin ici » (O). Sur la frise : Maj + glisser, ou clic droit.</p>
       {:else}
         <ol class="cut-list" aria-label="Passages retirés">
           {#each draft as c, i (c.start_ms)}
-            <li class="cut-row" class:cut-row--on={i === current} class:cut-row--sel={i === sel} oncontextmenu={(e) => openRowCtx(e, i)}>
+            <li class="cut-card" class:cut-card--on={i === current} class:cut-card--sel={i === sel} oncontextmenu={(e) => openRowCtx(e, i)}>
               <Button variant="ghost" class="cut-go" title="Sélectionner et aller au début du passage (clic droit : actions)" aria-current={i === sel ? "true" : undefined} onclick={() => goCut(i)}>
-                <span class="cut-n">{i + 1}</span>
-                <span class="cut-times">{ts(c.start_ms)} → {ts(c.end_ms)}</span>
+                <Scissors class="ico cut-sc" aria-hidden="true" />
+                <span class="cut-ct">Passage retiré</span>
                 <span class="cut-len">{describeLength(c.end_ms - c.start_ms)}</span>
               </Button>
-              <Button variant="ghost" size="sm" class="cut-ico" title="Garder ce passage (Suppr)" aria-label="Supprimer le passage {i + 1}" onclick={() => remove(i)}>
-                <Trash2 class="ico-sm" aria-hidden="true" />
-              </Button>
+              <div class="cut-edges">
+                {#each [["start", "Début", c.start_ms], ["end", "Fin", c.end_ms]] as const as [edge, label, ms] (edge)}
+                  <span class="cut-edge">
+                    <span class="cut-k">{label}</span>
+                    {#key ms}
+                      <Field size="sm" mono class="cut-time" value={ts(ms)} aria-label="{label} du passage {i + 1}" title="Saisir un temps (HH:MM:SS.mmm), Entrée pour valider"
+                        onchange={(e: Event) => typedEdge(i, edge, (e.currentTarget as HTMLInputElement).value)} />
+                    {/key}
+                  </span>
+                {/each}
+              </div>
+              {#if i === focus}
+                {#each [["start", "début", c.start_ms], ["end", "fin", c.end_ms]] as const as [edge, label, ms] (edge)}
+                  <span class="cut-nudge" role="group" aria-label="Ajuster la {label}">
+                    <span class="cut-k cut-nudge-l">{label === "début" ? "Début" : "Fin"}</span>
+                    <Button size="sm" variant="ghost" class="cut-ico" title="−100 ms" aria-label="{label} −100 ms" onclick={() => setEdge(i, edge, ms - 100)}><ChevronsLeft class="ico-sm" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" class="cut-ico" title="−1 image" aria-label="{label} −1 image" onclick={() => setEdge(i, edge, ms - frameMs)}><ChevronLeft class="ico-sm" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" class="cut-ico" title="+1 image" aria-label="{label} +1 image" onclick={() => setEdge(i, edge, ms + frameMs)}><ChevronRight class="ico-sm" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" class="cut-ico" title="+100 ms" aria-label="{label} +100 ms" onclick={() => setEdge(i, edge, ms + 100)}><ChevronsRight class="ico-sm" aria-hidden="true" /></Button>
+                    <Button size="sm" variant="ghost" class="cut-ico" title="Mettre sur la position ({ts(currentTimeMs)})" aria-label="{label} sur la position" onclick={() => setEdge(i, edge, now())}><Crosshair class="ico-sm" aria-hidden="true" /></Button>
+                  </span>
+                {/each}
+              {/if}
+              <div class="cut-acts">
+                <Button size="sm" variant="ghost" class="cut-keep" title="Garder ce passage (Suppr)" onclick={() => remove(i)}>Garder ce passage</Button>
+                <Button size="sm" variant="ghost" class="cut-keep" title="3 s avant, le raccord, 3 s après" onclick={() => playJoin(i)}><Play class="ico-sm" aria-hidden="true" />Lire le raccord</Button>
+              </div>
             </li>
           {/each}
         </ol>
@@ -354,7 +350,7 @@
 
       {#if chapters.length > 0}
         <section class="cut-chapters" aria-label="Chapitres du fichier">
-          <h3 class="cut-h"><ListVideo class="ico-sm" aria-hidden="true" /> Chapitres</h3>
+          <h3 class="cut-title">Retirer rapidement</h3>
           <ul class="cut-ch-list">
             {#each chapters as ch, k (k)}
               {@const s = Math.round(ch.start_secs * 1000)}
@@ -459,31 +455,30 @@
   :global(.studio-cut-view) :global(.cut-ico) { padding: var(--sp-2); min-width: 0; }
 
   .cut-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-  .cut-sum { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
-  .cut-sum-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); }
+  .cut-sum { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-6) var(--sp-5) var(--sp-1); }
+  .cut-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .cut-final { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: 0 var(--sp-5) var(--sp-4); }
   .cut-k { font-size: var(--fs-xs); color: var(--color-subtext); }
   .cut-v { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
-  .cut-h { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .cut-h-len { font-weight: 400; color: var(--color-subtext); }
-  .cut-empty { margin: 0; padding: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
-
-  .cut-edit { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); background: var(--color-layer-1); }
-  .cut-edge { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-  .cut-edge-l { flex: none; width: 3rem; }
-  .cut-edge :global(.cut-time) { flex: 1 1 auto; min-width: 0; }
-  .cut-nudge { flex: none; display: flex; }
-  .cut-edit-acts { display: flex; gap: var(--sp-2); }
-
-  .cut-list { list-style: none; margin: 0; padding: 0; }
-  .cut-row { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-3) 0 0; border-bottom: 1px solid var(--color-border); border-left: 2px solid transparent; }
-  .cut-row--on { border-left-color: var(--color-danger); }
-  .cut-row--sel { background: var(--pressed-veil); }
-  .cut-row :global(.cut-go) { flex: 1 1 auto; min-width: 0; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: 0; }
-  .cut-n { flex: none; min-width: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .cut-times { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .cut-empty { margin: 0; padding: 0 var(--sp-5) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
+  /* Une carte par passage retiré : ciseaux (danger), durée, Début / Fin, « Garder ce passage ». */
+  .cut-list { list-style: none; margin: 0; padding: 0 var(--sp-5) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); border-bottom: 1px solid var(--color-border); }
+  .cut-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-1); }
+  .cut-card--on { border-color: var(--color-danger); }
+  .cut-card--sel { background: var(--color-layer-2); }
+  .cut-card :global(.btn.cut-go) { justify-content: flex-start; gap: var(--sp-3); margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); font-weight: 400; }
+  .cut-card :global(.cut-sc) { flex: none; color: var(--color-danger); }
+  .cut-ct { flex: 1 1 auto; text-align: left; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .cut-len { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .cut-edges { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+  .cut-edge { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+  .cut-edge :global(.cut-time) { flex: 1 1 auto; min-width: 0; }
+  .cut-nudge { display: flex; align-items: center; gap: var(--sp-1); }
+  .cut-nudge-l { width: 3rem; }
+  .cut-acts { display: flex; align-items: center; gap: var(--sp-4); }
+  .cut-acts :global(.btn.cut-keep) { min-height: 0; padding: 0; gap: var(--sp-2); font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); background: transparent; }
 
-  .cut-chapters { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5) var(--sp-3); }
+  .cut-chapters { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-5) var(--sp-4); }
   .cut-ch-list { list-style: none; margin: 0; padding: 0; }
   .cut-ch { display: flex; align-items: center; gap: var(--sp-2); }
   .cut-ch :global(.cut-ch-go) { flex: 1 1 auto; min-width: 0; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); }

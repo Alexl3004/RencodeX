@@ -2,14 +2,36 @@
      (revue avant le lot, synthèse de fin de lot, rapport de fin de fichier). Ces réglages vivaient dans
      Paramètres › Notifications, alors que ce ne sont pas des notifications : mêmes stores, mêmes setters. -->
 <script lang="ts">
-  import { SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Select, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { endAction } from "#lib/stores/encoding/endAction.svelte";
+  import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
+
+  /* Maquette L4-06 : « À la fin du lot » — même store et même setter que le bandeau du rendu (RenderSummary). */
+  const endOptions = $derived(endActionOptions(endAction.hibernateAvailable).map((o) => ({ value: o.id, label: o.label })));
+  // Direction B : chiffres clés en tête de page.
+  const onOff = (v: boolean, on = "Activée", off = "Désactivée") => (v ? on : off);
+  const stats = $derived.by((): StatItem[] => {
+    const end = endOptions.find((o) => o.value === endAction.action)?.label ?? "Rien";
+    return [
+      { label: "Revue avant le lot", value: onOff(encoder.startRecapAuto), detail: encoder.startRecapAuto ? "Avant chaque lancement" : "Le lot démarre directement", tone: encoder.startRecapAuto ? "ok" : "off" },
+      { label: "Synthèse de fin", value: onOff(encoder.batchSummaryAuto, "Automatique", "Sur demande"), detail: "Lots de plusieurs fichiers", tone: encoder.batchSummaryAuto ? "ok" : "off" },
+      { label: "Rapport de fichier", value: onOff(inspector.autoOpenInfos, "Automatique", "Sur demande"), detail: "Onglet Infos de l'inspecteur", tone: inspector.autoOpenInfos ? "ok" : "off" },
+      { label: "À la fin du lot", value: end, detail: endAction.action === "none" ? "Le PC reste allumé" : "Compte à rebours de 60 s", tone: endAction.action === "none" ? "off" : "warn" },
+    ];
+  });
+  function setEnd(v: EndActionId) {
+    endAction.set(v).catch((e) => notice.show(`Action de fin de lot non programmée : ${e}`));
+  }
 </script>
 
-<SettingPage title="Déroulement du lot" nav>
-  <SettingColumn>
-    <SettingGroup title="Avant et après l'encodage">
+<SettingPage title="Déroulement du lot" nav heading description="Ce qui s'affiche avant, pendant et après un lot, et ce que fait le PC à la fin.">
+  <SettingStats items={stats} label="Déroulement du lot" />
+  <SettingGrid>
+    <SettingGroup boxed title="Avant et après l'encodage">
       <SettingRow
         title="Revue avant le lot"
         description="La file laisse place à la revue du lot : estimation, contrôles, réglages, notifications et sort des sources, fichier par fichier. Désactivé : le lot démarre directement."
@@ -41,5 +63,13 @@
         />
       </SettingRow>
     </SettingGroup>
-  </SettingColumn>
+    <SettingGroup boxed title="À la fin du lot">
+      <SettingRow
+        title="Action à la fin du lot"
+        description="Un compte à rebours de 60 s permet d'annuler. Vaut pour le lot en cours ou le prochain, puis revient à « Rien »."
+      >
+        <Select size="md" class="w-50" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin du lot" />
+      </SettingRow>
+    </SettingGroup>
+  </SettingGrid>
 </SettingPage>

@@ -10,7 +10,14 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ChevronRight, RotateCcw, Search } from "@lucide/svelte";
+  import { Captions, ChevronRight, Cpu, Globe, RotateCcw, Save, ScanSearch, Search, SquareTerminal } from "@lucide/svelte";
+  /** Maquette L5-01 : une icône par carte d'état. */
+  const STATUS_ICON: Partial<Record<string, typeof Search>> = {
+    "settings-ffmpeg": SquareTerminal, "settings-detection": ScanSearch, "settings-opensubtitles": Captions,
+    "settings-discord": Globe, "settings-backups": Save,
+  };
+  /** Carte « Encodeur NVENC » : même page que FFmpeg, mais une clé de liste à part. */
+  const NVENC_KEY = "nvenc";
   import { Button } from "#components/base";
   import WindowBody from "./WindowBody.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -18,6 +25,7 @@
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
+  import { encoderTest, NVENC_ENCODERS } from "#lib/stores/app/encoderTest.svelte";
   import { detectionSettings as det } from "#lib/stores/prefs/detectionSettings.svelte";
   import { formatCacheSize, formatEntries } from "#lib/stores/prefs/detectionModel";
   import { openSubtitlesSettings as os } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
@@ -34,7 +42,7 @@
 
   type Tone = "ok" | "warn" | "error" | "off" | "busy";
   type Action = { label: string; run: () => void | Promise<void>; disabled?: boolean };
-  type StatusRow = { id: WindowId; name: string; tone: Tone; state: string; detail: string; action?: Action };
+  type StatusRow = { id: WindowId; key?: string; name: string; tone: Tone; state: string; detail: string; action?: Action };
 
   const bot = getBotConnection();
 
@@ -123,6 +131,28 @@
     return { ...base, tone: "ok", state: "Prêt", detail: [c.version, c.path].filter(Boolean).join(" · ") };
   });
 
+  // Maquette L5-01 : carte « Encodeur NVENC » (test de 1 s par codec, lancé à la demande ; résultat partagé avec FFmpeg).
+  const nvencRow = $derived.by((): StatusRow => {
+    const base = { id: "settings-ffmpeg" as const, key: NVENC_KEY, name: "Encodeur NVENC" };
+    const ffOk = !!cfg.ffmpegCheck?.executable;
+    const action: Action = {
+      label: "Tester l'encodeur", run: () => encoderTest.testAll(cfg.form.ffmpeg_path),
+      disabled: !ffOk || cfg.ffmpegChecking || encoderTest.testing !== null,
+    };
+    const t = encoderTest.testing;
+    if (t) return { ...base, tone: "busy", state: "Test…", detail: `Test de ${NVENC_ENCODERS.find((e) => e.codec === t)?.name ?? t}…`, action };
+    const done = NVENC_ENCODERS.filter((e) => encoderTest.results[e.codec] || encoderTest.errors[e.codec]);
+    if (done.length === 0) return { ...base, tone: "off", state: "Non testé", detail: ffOk ? "H.265 et H.264, 1 s d'encodage chacun" : "FFmpeg requis", action };
+    const ok = done.filter((e) => encoderTest.results[e.codec]?.ok);
+    const bad = done.filter((e) => !encoderTest.results[e.codec]?.ok);
+    const detail = [
+      ok.length ? `${ok.map((e) => e.label).join(" et ")} : ${ok.length > 1 ? "fonctionnent" : "fonctionne"}` : "",
+      bad.length ? `${bad.map((e) => e.label).join(" et ")} : échec` : "",
+    ].filter(Boolean).join(" · ");
+    if (bad.length === 0) return { ...base, tone: "ok", state: "Prêt", detail, action };
+    return { ...base, tone: ok.length ? "warn" : "error", state: ok.length ? "Partiel" : "Échec", detail, action };
+  });
+
   const tmdbRow = $derived.by((): StatusRow => {
     const base = { id: "settings-detection" as const, name: "TMDB" };
     const cache = det.stats ? `${formatEntries(det.stats.entries)} en cache · ${formatCacheSize(det.stats.size_bytes)}` : "Cache non lu";
@@ -178,7 +208,7 @@
     action: { label: "Sauvegarder maintenant", run: backupNow, disabled: backupBusy },
   }));
 
-  const statusRows = $derived([ffmpegRow, tmdbRow, osRow, botRow, backupRow]);
+  const statusRows = $derived([ffmpegRow, nvencRow, tmdbRow, osRow, botRow, backupRow]);
 
   // ── Résumés des sections ──────────────────────────────────────────────────
   const MOTION: Record<string, string> = { full: "animations complètes", reduced: "animations réduites", none: "sans animation" };
@@ -226,26 +256,35 @@
 
 <WindowBody fit>
   <div class="home">
+    <header class="home-head">
+      <h1>Vue d'ensemble</h1>
+      <p>L'état des outils et des services, et un accès direct à chaque réglage.</p>
+    </header>
     <Button variant="ghost" class="home-search" onclick={openSearch} aria-label="Rechercher dans tous les réglages">
       <Search class="ico" aria-hidden="true" />
       <span class="hs-ph">Rechercher dans tous les réglages</span>
       {#if paletteKey}<kbd class="hs-kbd">{paletteKey}</kbd>{/if}
     </Button>
 
+    <!-- Maquette L5-01 : « État » en grille de cartes (icône, nom, pastille d'état, détail, action ou accès). -->
     <section class="block" aria-labelledby="home-status">
-      <h2 class="cap" id="home-status">État des outils et services</h2>
-      <div class="status">
-        {#each statusRows as r (r.id)}
-          <div class="st-row">
-            <Button variant="ghost" class="st-open" onclick={() => open(r.id)} title="Ouvrir {r.name}">
-              <span class="st-name">{r.name}</span>
+      <h2 class="cap" id="home-status">État</h2>
+      <div class="cards">
+        {#each statusRows as r (r.key ?? r.id)}
+          {@const Icon = r.key === NVENC_KEY ? Cpu : STATUS_ICON[r.id]}
+          <div class="card">
+            <div class="card-head">
+              {#if Icon}<Icon class="ico card-ico" aria-hidden="true" />{/if}
+              <span class="card-name">{r.name}</span>
               <span class="st-state st-state--{r.tone}"><span class="dot" aria-hidden="true"></span>{r.state}</span>
-              <span class="st-detail">{r.detail}</span>
-            </Button>
-            <div class="st-action">
+            </div>
+            <!-- Détail en police normale ; seule la ligne FFmpeg (version, chemin) se lit comme du code. -->
+            <span class={["st-detail", r.id === "settings-ffmpeg" && !r.key && "font-mono"]} title={r.detail}>{r.detail || " "}</span>
+            <div class="card-acts">
               {#if r.action}
-                <Button variant="secondary" size="sm" disabled={r.action.disabled} onclick={() => void r.action?.run()}>{r.action.label}</Button>
+                <Button variant="secondary" size="md" disabled={r.action.disabled} onclick={() => void r.action?.run()}>{r.action.label}</Button>
               {/if}
+              <Button variant="ghost" size="md" onclick={() => open(r.id)} title="Ouvrir {r.name}">{r.name}</Button>
             </div>
           </div>
         {/each}
@@ -253,7 +292,7 @@
     </section>
 
     {#if modified.length}
-      <section class="block" aria-labelledby="home-modified">
+      <section class="block block--mod" aria-labelledby="home-modified">
         <h2 class="cap" id="home-modified">Modifiés par rapport aux valeurs par défaut <span class="cap-n">{modified.length}</span></h2>
         <div class="status">
           {#each modified as r (r.id)}
@@ -296,12 +335,36 @@
 <style>
   /* Page posée sur layer-0, largeur bornée et centrée ; séparation par filets et typographie, sans cartes. */
   .home {
-    height: 100%; min-height: 0; box-sizing: border-box; overflow: auto;
-    width: 100%; max-width: var(--settings-home-w); margin: 0 auto;
+    /* La page ne défile pas : seule la liste des réglages modifiés défile si elle devient longue. */
+    height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden;
+    width: 100%; max-width: var(--settings-home-w); margin: 0;
     padding: var(--sp-7) var(--sp-7) var(--sp-6);
     display: flex; flex-direction: column; gap: var(--sp-7);
   }
+  .home-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .home-head p { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .home-head + :global(.btn.home-search) { margin-top: calc(var(--sp-3) - var(--sp-7)); }
   .cap { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  #home-status { margin-bottom: var(--sp-4); font-size: var(--fs-body-lg); color: var(--color-text); }
+
+  /* ── État : cartes (couche 1, filet, rayon), deux par ligne ── */
+  /* Les six services sur une ligne en plein écran (sans défilement de page) ; ils passent à la ligne si la fenêtre se rétrécit. */
+  .home > :global(*) { flex: none; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--sp-4); }
+  .card-head .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .home > .block--mod { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .block--mod > .status { min-height: 0; overflow-y: auto; }
+  .card {
+    min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3);
+    padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .card-head { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .card-head :global(.card-ico) { flex: none; color: var(--color-subtext); }
+  .card-name { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .card .st-state { flex: none; padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-full); background: var(--color-layer-2); font-size: var(--fs-xs); font-weight: 600; }
+  .card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-left: calc(-1 * var(--sp-4)); }
+  .card-acts :global(.btn:only-child), .card-acts :global(.btn.btn-ghost) { font-weight: 400; }
+  .card-acts :global(.btn.btn-secondary) { margin-left: var(--sp-4); }
   .cap-n { font-weight: 400; color: var(--color-subtext2); margin-left: var(--sp-2); }
 
   /* Recherche : un champ qui ouvre la palette (même grammaire que le champ de la barre de titre). */
@@ -347,12 +410,14 @@
   .st-state--busy .dot { background: var(--color-subtext2); }
   .st-detail {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-subtext);
+    font-size: var(--fs-xs); color: var(--color-subtext);
   }
   .st-action { display: flex; justify-content: flex-end; padding-right: var(--sp-4); }
 
   /* ── Familles : grille 2 × 2, une ligne cliquable par section (nom + résumé) ── */
-  .families { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(var(--sp-7) * 2); row-gap: var(--sp-7); align-content: start; }
+  /* Les quatre familles sur une ligne (deux colonnes si la fenêtre est étroite). */
+  .families { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--sp-7); row-gap: var(--sp-7); align-content: start; }
+  @container win (max-width: 1300px) { .families { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .family { min-width: 0; display: flex; flex-direction: column; }
   .family :global(.btn.sec) {
     display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5);

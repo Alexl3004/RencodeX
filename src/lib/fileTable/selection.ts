@@ -101,10 +101,14 @@ export const FILE_LIST_ATTR = "data-file-list";
 const FILE_LIST = `[${FILE_LIST_ATTR}]`;
 // Contrôles activés par Espace : sur eux, Espace clique au lieu de cocher la ligne.
 const SPACE_ACTIVATED = 'button, a[href], summary, [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [role="menuitem"], [role="tab"]';
+// Élément d'un fichier (ligne ou tuile de la grille). La tuile EST un <Button> : Espace doit pourtant y cocher le fichier,
+// comme sur une ligne, au lieu de cliquer la tuile.
+const FILE_ITEM = "[data-file-path]";
 
 /**
  * Vrai si le clavier appartient à autre chose que la table : une fenêtre ou un menu est ouvert,
- * le focus est dans un champ ou un contrôle qui gère ces touches, ou (pour Espace) sur un bouton.
+ * le focus est dans un champ ou un contrôle qui gère ces touches, ou (pour Espace) sur un bouton — sauf la tuile
+ * d'un fichier dans la grille, qui est un bouton mais se coche à l'Espace comme une ligne.
  * Une ligne de la liste de fichiers (role="option" dans le listbox de FileTable) n'est PAS un tel contrôle :
  * sinon, dès qu'une ligne a le focus (après un clic), flèches, Début / Fin et Page seraient ignorées.
  */
@@ -115,7 +119,11 @@ export function tableKeyBlocked(target: NavTarget | null, key: string, overlayOp
   // Un autre listbox (palette, menu déroulant…) garde ses touches ; celui de la liste de fichiers non.
   const listbox = target.closest(ANY_LISTBOX);
   if (listbox && listbox !== target.closest(FILE_LIST)) return true;
-  return key === " " && !!target.closest(SPACE_ACTIVATED);
+  if (key !== " ") return false;
+  const control = target.closest(SPACE_ACTIVATED);
+  if (!control) return false;
+  // Tuile de la grille (role="group", pas listbox) ou ligne : c'est le fichier lui-même, Espace le coche.
+  return !(control === target.closest(FILE_ITEM) && target.closest(FILE_LIST) !== null);
 }
 
 export interface RowClickInput {

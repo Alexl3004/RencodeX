@@ -34,7 +34,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Download, Plus } from "@lucide/svelte";
+  import { CircleCheck, Download, Folder, HardDrive, Layers, ListVideo, Pause, Play, Plus, SlidersHorizontal, Volume1 } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -68,8 +68,10 @@
   import ClearSessionMenuItem from "./menus/ClearSessionMenuItem.svelte";
   import { buildAudioMenu, buildVerifyMenu, type VerifyToggleId } from "#lib/stores/app/encodingMenuModel";
   import { buildLibraryMenu, type LibraryToggleId } from "#lib/stores/app/libraryMenuModel";
+  import { activeLibraryProfile } from "#lib/stores/encoding/libraryProfiles";
+  import { profileSwitchBlocked, switchToLibraryProfile } from "#lib/actions/libraryProfiles.svelte";
   import {
-    CUSTOM_TEMPLATE_ID, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTagsMenu, buildTeamMenu,
+    CUSTOM_TEMPLATE_ID, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu, buildPreviewMenu, buildTeamMenu,
     buildTemplateMenu, matchTemplatePreset, namesToClipboard, templatesToClipboard, type FormatGroupId,
   } from "#lib/stores/app/namingMenuModel";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
@@ -401,6 +403,15 @@
     }),
   );
 
+  // Profil de rangement : changement rapide (Bibliothèque ▸ Profil ▸), affiché à partir de deux profils.
+  const libraryProfiles = $derived(encoder.libraryProfiles);
+  const activeProfileName = $derived(activeLibraryProfile(libraryProfiles).name);
+  const showProfiles = $derived(libraryProfiles.items.length > 1);
+  function pickLibraryProfile(id: string) {
+    if (profileSwitchBlocked()) return;
+    if (switchToLibraryProfile(id)) void hide(true);
+  }
+
   function toggleLibrary(_id: LibraryToggleId, next: boolean) {
     encoder.patchLibrarySort({ enabled: next });
   }
@@ -443,7 +454,7 @@
   /** Gabarits personnalisés mis de côté quand on choisit un modèle prêt (session) : « Personnalisé » les rétablit. */
   let savedCustomTemplates = $state<Record<MediaKind, string> | null>(null);
   const templateMenu = $derived(
-    buildTemplateMenu({ useTemplate: encoder.useTemplate, templates: encoder.namingTemplates, activeKind, savedCustom: savedCustomTemplates }),
+    buildTemplateMenu({ templates: encoder.namingTemplates, activeKind, savedCustom: savedCustomTemplates }),
   );
   const formatMenu = $derived(
     buildFormatMenu({
@@ -451,9 +462,8 @@
       codecFormat: encoder.codecFormat, providerCase: encoder.providerCase, tagSeparator: encoder.tagSeparator, yearFormat: encoder.yearFormat,
     }),
   );
-  const tagsMenu = $derived(buildTagsMenu(encoder.tagOrder, encoder.disabledTags, encoder.useTemplate));
 
-  /** « Modèle › Modèles prêts » : applique les trois gabarits et active le mode gabarit (le menu reste ouvert). */
+  /** « Modèle › Modèles prêts » : applique les trois gabarits (le menu reste ouvert). */
   function pickTemplatePreset(id: string) {
     const current = { ...encoder.namingTemplates };
     const target = id === CUSTOM_TEMPLATE_ID ? savedCustomTemplates : TEMPLATE_PRESETS.find((p) => p.id === id)?.templates;
@@ -463,7 +473,6 @@
     for (const kind of ["movie", "series", "anime"] as const) {
       if (current[kind] !== target[kind]) encoder.setNamingTemplate(kind, target[kind]);
     }
-    if (!encoder.useTemplate) encoder.setUseTemplate(true);
   }
 
   /** « Copier le gabarit » : celui du type du fichier sélectionné, sinon les trois. Ferme le menu. */
@@ -540,7 +549,7 @@
       : name === "naming-team" ? teamMenu.value
       : name === "encoding-audio" ? audioMenu.value
       : name === "encoding-verify" ? verifyMenu.value
-      : name === "library" ? libraryMenu.value
+      : name === "library" ? (showProfiles ? `${libraryMenu.value} · ${activeProfileName}` : libraryMenu.value)
       : name === "output" ? (encoder.outputDir ? dirName(encoder.outputDir) : undefined)
       : undefined;
 
@@ -570,6 +579,7 @@
       "verify-size": verifyMenu.sizeHeading,
       "verify-source": verifyMenu.sourceHeading,
       "library-review": libraryMenu.reviewHeading,
+      "library-profile": "Profil de rangement",
       "library-file": libraryMenu.fileHeading ?? "",
       "output-default": "Dossier par défaut",
       "output-exists": "Si le fichier existe",
@@ -583,7 +593,6 @@
       "discord-notif": discordMenu.notifHeading,
       ...Object.fromEntries(notificationsMenu.groups.map((g) => [g.id, g.label])),
       ...Object.fromEntries(formatMenu.groups.map((g) => [`format-${g.id}`, g.heading])),
-      "format-tags": tagsMenu.heading,
     };
     return labels[name];
   };
@@ -633,6 +642,11 @@
 
   // ── Fichier : ouvrir des fichiers / un dossier, même évènement que le clavier (ShortcutManager) : mêmes gardes ──
   const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
+  // Menu Encodage (maquette L1-11) : une icône par entrée ; les sous-menus de réglage rapide restent (valeur à droite).
+  const ENCODING_ICONS: Partial<Record<string, typeof Folder>> = {
+    "encoding-audio": Volume1, "encoding-verify": CircleCheck, output: Folder, library: HardDrive,
+  };
+  const ENCODING_LABELS: Partial<Record<string, string>> = { output: "Sortie" };
 
   // ── Fichier › Dossiers récents ▸ : mêmes dossiers que l'état vide de la file ; un clic rescanne le dossier
   //    (évènement `app:scan-folder`, même chemin que « Ouvrir un dossier… », voir ShortcutManager). ──
@@ -863,18 +877,23 @@
       {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} current={currentWindow === "encoding-presets"} onclick={() => (sub = "presets")}>
-          {PRESETS_SUBMENU_LABEL}
+          <SlidersHorizontal class="ico-sm shrink-0" aria-hidden="true" />{PRESETS_SUBMENU_LABEL}
+        </MenuItem>
+        <!-- Maquette L1-11 : « Créer un preset… » directement dans le menu. -->
+        <MenuItem hint={shortcutLabel("create-preset") ?? undefined} onclick={() => { void hide(false); runShortcut("create-preset"); }}>
+          <Plus class="ico-sm shrink-0" aria-hidden="true" />Créer un preset…
         </MenuItem>
       {/if}
       <!-- Après « Presets ▸ », avant « Règles audio » : sous-menu de bascule rapide + « Configurer… » (ouvre ses réglages). -->
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="auto-assign" expanded={sub === "auto-assign"} value={autoAssignValue} onclick={() => (sub = "auto-assign")}>
-          {AUTO_ASSIGN_LABEL}
+          <Layers class="ico-sm shrink-0" aria-hidden="true" />{AUTO_ASSIGN_LABEL}
         </MenuItem>
       {/if}
       {#each rows as row (row.kind === "submenu" ? row.sub : row.entry.windowId)}
-        {#if row.entry.separatorBefore}<MenuSeparator />{/if}
+        {#if row.entry.separatorBefore || (openMenu.id === "encoding" && row.kind === "submenu" && row.sub === "output")}<MenuSeparator />{/if}
         {#if row.kind === "submenu"}
+          {@const RowIcon = openMenu.id === "encoding" ? ENCODING_ICONS[row.sub] : undefined}
           <MenuItem
             sub={row.sub}
             expanded={sub === row.sub}
@@ -883,7 +902,8 @@
             onclick={() => (sub = row.sub)}
           >
             {#if row.sub === "discord"}<span class="menu-dot" style:background={discordMenu.dotColor} aria-hidden="true"></span>{/if}
-            {INLINE_SUBMENU_LABELS[row.sub]}
+            {#if RowIcon}<RowIcon class="ico-sm shrink-0" aria-hidden="true" />{/if}
+            {(openMenu.id === "encoding" ? ENCODING_LABELS[row.sub] : undefined) ?? INLINE_SUBMENU_LABELS[row.sub]}
             {#if row.sub === "about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
           </MenuItem>
         {:else}
@@ -892,11 +912,21 @@
       {/each}
       <!-- Encodage : bascule de la revue avant le lot (même réglage que Paramètres › Notifications) ; le menu reste ouvert. -->
       {#if openMenu.id === "encoding"}
-        <MenuSeparator />
+        <!-- Maquette L1-11 : « Déroulement du lot », puis Lancer / Mettre en pause ; la bascule de la revue reste ici. -->
+        <MenuItem hint={hintOf("encoding-batch")} current={currentWindow === "encoding-batch"} onclick={() => pick("encoding-batch")}>
+          <ListVideo class="ico-sm shrink-0" aria-hidden="true" />Déroulement du lot
+        </MenuItem>
         <MenuItem checked={encoder.startRecapAuto} checkbox
           title="Afficher la revue du lot (réglages, fichiers, destinations) avant chaque lancement ; décoché : le lot démarre directement"
           onclick={() => encoder.setStartRecapAuto(!encoder.startRecapAuto)}>
           <span class="preset-label">Revue avant l'encodage</span>
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("start-encoding") ?? undefined} onclick={() => { void hide(false); runShortcut("start-encoding"); }}>
+          <Play class="ico-sm shrink-0" aria-hidden="true" />Lancer l'encodage
+        </MenuItem>
+        <MenuItem disabled={!encoder.encoding} hint={shortcutLabel("pause-resume") ?? undefined} onclick={() => { void hide(false); runShortcut("pause-resume"); }}>
+          <Pause class="ico-sm shrink-0" aria-hidden="true" />{encoder.paused ? "Reprendre" : "Mettre en pause"}
         </MenuItem>
       {/if}
       <!-- Aide : « Vider la session », confirmé dans le menu (premier clic : « Confirmer », second : exécute). -->
@@ -961,6 +991,10 @@
             <span class="preset-label">{verifyMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "library"}
+          {#if showProfiles}
+            {@render subEntry("library-profile", "Profil", activeProfileName)}
+            <MenuSeparator />
+          {/if}
           {#each libraryMenu.toggles as t (t.id)}
             <MenuItem checked={t.checked} checkbox onclick={() => toggleLibrary(t.id, !t.checked)}>
               <span class="preset-label">{t.label}</span>
@@ -1034,10 +1068,6 @@
             <span class="preset-label">{ffmpegMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-template"}
-          <MenuItem checked={templateMenu.toggle.checked} checkbox onclick={() => encoder.setUseTemplate(!templateMenu.toggle.checked)}>
-            <span class="preset-label">{templateMenu.toggle.label}</span>
-          </MenuItem>
-          <MenuSeparator />
           <MenuItem readonly reserve="check"><span class="preset-label">{templateMenu.presetsHeading}</span></MenuItem>
           {#each templateMenu.presets as r (r.id)}
             <MenuItem checked={r.checked} onclick={() => { if (!r.checked) pickTemplatePreset(r.id); }}><span class="preset-label">{r.label}</span></MenuItem>
@@ -1056,9 +1086,8 @@
           {#each formatMenu.groups as g (g.id)}
             {@render subEntry(`format-${g.id}`, g.heading, checkedLabel(g.radios))}
           {/each}
-          {@render subEntry("format-tags", tagsMenu.heading)}
           <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("renaming-format-team")} onclick={() => pick("renaming-format-team")}>
+          <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
             <span class="preset-label">{formatMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-team"}
@@ -1072,7 +1101,7 @@
             {/each}
           {/if}
           <MenuSeparator />
-          <MenuItem reserve="check" onclick={() => pick("renaming-format-team", "Nom de la team")}>
+          <MenuItem reserve="check" onclick={() => pick("renaming-template", "Team")}>
             <span class="preset-label">{teamMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-preview"}
@@ -1273,12 +1302,6 @@
               {/each}
             {/if}
           {/each}
-          {#if sub2 === "format-tags"}
-            {#if tagsMenu.inactiveNote}<MenuItem readonly reserve="check"><span class="preset-label">{tagsMenu.inactiveNote}</span></MenuItem>{/if}
-            {#each tagsMenu.toggles as t (t.id)}
-              <MenuItem checked={t.checked} checkbox onclick={() => encoder.toggleTag(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
-            {/each}
-          {/if}
         {:else if sub === "encoding-audio"}
           {#if sub2 === "audio-preset"}
             {#each audioMenu.presets as r (r.id)}
@@ -1318,7 +1341,14 @@
             {#if verifyMenu.sourceLine}<MenuItem readonly reserve="check"><span class="preset-label">{verifyMenu.sourceLine}</span></MenuItem>{/if}
           {/if}
         {:else if sub === "library"}
-          {#if sub2 === "library-review"}
+          {#if sub2 === "library-profile"}
+            {#each libraryProfiles.items as p (p.id)}
+              <MenuItem checked={p.id === libraryProfiles.active} aria-disabled={!!profileSwitchBlocked()} onclick={() => pickLibraryProfile(p.id)}>
+                <span class="preset-label">{p.name}</span>
+              </MenuItem>
+            {/each}
+            {#if profileSwitchBlocked()}<MenuItem readonly reserve="check"><span class="preset-label">{profileSwitchBlocked()}</span></MenuItem>{/if}
+          {:else if sub2 === "library-review"}
             {#each libraryMenu.reviewRadios as r (r.id)}
               <MenuItem checked={r.checked} aria-disabled={libraryMenu.detailsDisabled} onclick={() => pickLibrary({ review: r.id })}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}

@@ -3,7 +3,7 @@
 
 import type { BatchEstimateView } from "./diskSpace";
 import type { PreflightReport } from "./preflight";
-import type { BatchOption, StartDecision, StartRecapRow } from "./startRecap";
+import type { BatchOption, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
 
 export interface StartRecapInput {
   rows: StartRecapRow[];
@@ -14,6 +14,11 @@ export interface StartRecapInput {
   estimate: BatchEstimateView | null;
   /** Nom du dossier de déplacement des sources (« _originals » par défaut), pour l'infobulle du choix « Déplacer ». */
   moveDir: string;
+  /**
+   * Pistes de chaque fichier d'après l'état actuel (clé = chemin source), lues de façon réactive : la colonne « Pistes »
+   * suit les modifications faites dans l'inspecteur pendant la revue. Absent = pistes de `rows` (photo d'ouverture).
+   */
+  liveTracks?: () => ReadonlyMap<string, TrackSummary>;
 }
 
 export interface StartRecapState extends StartRecapInput {

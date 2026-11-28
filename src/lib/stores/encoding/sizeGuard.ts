@@ -2,6 +2,7 @@
 // Miroir de `services::size_guard` côté Rust : mêmes valeurs, même défaut ("off").
 import type { SizeGuardHit, SizeGuardMode } from "../types";
 import { SIZE_GUARD_MODES } from "../types";
+import { frNum } from "#lib/utils";
 
 /** Défaut = comportement historique : aucun garde-fou. */
 export const DEFAULT_SIZE_GUARD_MODE: SizeGuardMode = "off";
@@ -45,9 +46,10 @@ export function sizeGuardTooltip(hit: SizeGuardHit): string {
   return `La sortie n'est pas plus légère que la source (${sizeGuardSizes(hit)}).`;
 }
 
-/** Écart de taille pour la table : « -35.2% » (plus léger) ou « +4.1% » (plus lourd). */
+/** Écart de taille pour la table, au format français de l'app : « −35,2 % » (plus léger) ou « +4,1 % » (plus lourd).
+ *  Vrai signe moins (U+2212) et espace insécable, comme `formatGain` ; signe d'après la valeur arrondie (« 0,0 % »). */
 export function sizeDeltaText(originalMb: number, encodedMb: number): string {
   if (!(originalMb > 0) || !Number.isFinite(encodedMb)) return "—";
-  const delta = ((encodedMb - originalMb) / originalMb) * 100;
-  return `${delta > 0 ? "+" : "-"}${Math.abs(delta).toFixed(1)}%`;
+  const delta = Math.round(((encodedMb - originalMb) / originalMb) * 1000) / 10;
+  return `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${frNum(Math.abs(delta), 1)} %`;
 }

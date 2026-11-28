@@ -65,3 +65,36 @@ describe("export / import d'un type de contenu", () => {
     }
   });
 });
+
+describe("export / import de plusieurs types", () => {
+  it("un seul type garde le format unitaire ; plusieurs types partent dans un fichier lot", async () => {
+    const { buildLibraryTypesFile } = await import("../prefs/libraryTypeTransfer");
+    const { cfg, id } = withDocs();
+    expect(buildLibraryTypesFile(cfg, [id])?.format).toBe("rencodex-library-type");
+    expect(buildLibraryTypesFile(cfg, ["movie", id])?.format).toBe("rencodex-library-types");
+  });
+
+  it("aller-retour : intégré remplacé, personnalisé ajouté, les deux formats sont lus", async () => {
+    const { buildLibraryTypesFile, readLibraryTypeEntries, planLibraryTypesImport } = await import("../prefs/libraryTypeTransfer");
+    const { cfg, id } = withDocs();
+    const src: LibrarySortConfig = { ...cfg, movie: { ...cfg.movie, root: "F:\Films" } };
+    const lot = readLibraryTypeEntries(JSON.parse(JSON.stringify(buildLibraryTypesFile(src, ["movie", id]))));
+    if (!lot.ok) throw new Error(lot.error);
+    expect(lot.entries).toHaveLength(2);
+    const plan = planLibraryTypesImport(defaultLibrarySortConfig(), lot.entries);
+    expect(plan.done.map((d) => d.action)).toEqual(["replace", "add"]);
+    expect(plan.config.movie.root).toBe("F:\Films");
+    expect(plan.config.custom_types.map((t) => t.name)).toEqual(["Documentaire"]);
+
+    const single = readLibraryTypeEntries(JSON.parse(JSON.stringify(buildLibraryTypesFile(src, [id]))));
+    expect(single.ok && single.entries.length).toBe(1);
+  });
+
+  it("deux types du même nom dans un lot : le second est renommé", async () => {
+    const { planLibraryTypesImport } = await import("../prefs/libraryTypeTransfer");
+    const { cfg, id } = withDocs();
+    const t = buildLibraryTypeFile(cfg, id)!.type;
+    const plan = planLibraryTypesImport(defaultLibrarySortConfig(), [{ type: t }, { type: t }]);
+    expect(plan.config.custom_types.map((x) => x.name)).toEqual(["Documentaire", "Documentaire (2)"]);
+  });
+});

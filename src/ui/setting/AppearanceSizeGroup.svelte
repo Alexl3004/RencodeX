@@ -6,6 +6,7 @@
   import { Field, SettingGroup, SettingRow, Segmented, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale, type ListLines } from "#lib/stores/appearance/appearanceModel";
 
   const DENSITIES: { id: Density; label: string; hint: string }[] = [
@@ -36,7 +37,7 @@
   const MONO_FONTS = ["Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "Source Code Pro", "Courier New", "Lucida Console"];
 </script>
 
-<SettingGroup title="Taille & densité" description="Zoom, textes, coins et polices de l'interface.">
+<SettingGroup boxed title="Taille & densité" description="Zoom, textes, coins et polices de l'interface.">
   <SettingRow title="Taille de l'interface" description="Zoom global de toute l'interface.">
     <Select size="sm" class="w-48"
       aria-label="Taille de l'interface"
@@ -74,6 +75,14 @@
       value={appearance.listLines}
       onchange={(v) => appearance.setListLines(v)}
     />
+  </SettingRow>
+
+  <SettingRow title="Éléments par ligne" description="File d'attente en grille : automatique (selon la taille et la largeur) ou un nombre fixe de vignettes par ligne.">
+    <GridSizeControls part="cols" />
+  </SettingRow>
+
+  <SettingRow title="Taille des éléments" description="File d'attente en grille : en automatique, la largeur des vignettes ; avec un nombre fixe par ligne, la taille de l'image.">
+    <GridSizeControls part="scale" />
   </SettingRow>
 
   <SettingRow title="Arrondi des coins" description="Préréglages du rayon des angles.">

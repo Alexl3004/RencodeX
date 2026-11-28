@@ -16,7 +16,7 @@
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Check, Circle, CircleCheck, CircleX, Copy, FolderInput, FolderOpen, RotateCcw, SlidersHorizontal, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { Check, Circle, CircleCheck, CircleX, Copy, FolderInput, FolderOpen, RotateCcw, Trash2, TriangleAlert, X } from "@lucide/svelte";
   import { Badge, Button, EmptyState, Field, Select } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
   import VerdictStrip, { type VerdictItem } from "./VerdictStrip.svelte";
@@ -27,9 +27,10 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
     VERIFY_CHECK_LABEL, VERIFY_GROUP_LABEL, VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, filesWithReport, formatVerifyReport,
-    formatVerifyReports, sortBySeverity, summarizeVerify, verifyHeadline, worstStatus,
+    formatVerifyReports, groupVerifyChecks, sortBySeverity, summarizeVerify, verifyHeadline, worstStatus,
   } from "#lib/stores/encoding/verify";
-  import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
+  import { formatQualityScoreExact, formatQualityShort } from "#lib/stores/encoding/qualityMetric";
+  import { durText } from "#lib/encoding/renderModel";
   import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
   import {
     canApplySourceLater, isSourceGone, laterConfirmText, moveDirLabel, sourceLaterBlockedReason,
@@ -67,9 +68,67 @@
   let headline = $derived(report ? verifyHeadline(report) : "");
   let status = $derived(report?.status ?? "ok");
   let hasAnomalies = $derived(!!criteria && (criteria.tally.warning > 0 || criteria.tally.failed > 0));
-  // Un fichier OK n'a rien d'autre à montrer que sa liste : on la déplie d'office.
-  let showOkFor = $state<string | null>(null);
-  let okOpen = $derived(!hasAnomalies || (!!file && showOkFor === file.path));
+  // Tous les critères sont listés (maquette L2-11) ; avec des anomalies, un bouton masque les critères OK.
+  let hideOkFor = $state<string | null>(null);
+  let okOpen = $derived(!hasAnomalies || !file || hideOkFor !== file.path);
+  let groups = $derived(report ? groupVerifyChecks(report) : []);
+  let total = $derived(criteria ? criteria.tally.ok + criteria.tally.warning + criteria.tally.failed : 0);
+  /** Titre du bandeau : « Conforme », « 2 avertissements », « 1 échec · 1 avertissement ». */
+  let bannerTitle = $derived.by(() => {
+    if (!criteria) return "";
+    const { warning: w, failed: f } = criteria.tally;
+    if (w === 0 && f === 0) return "Conforme";
+    return [f > 0 ? `${f} échec${f > 1 ? "s" : ""}` : "", w > 0 ? `${w} avertissement${w > 1 ? "s" : ""}` : ""]
+      .filter(Boolean).join(" · ");
+  });
+  /** Mot court de lecture du score (repères usuels VMAF / SSIM). */
+  function qualityWord(metric: string, score: number): string {
+    const steps = metric === "vmaf" ? [95, 90, 80] : [0.99, 0.98, 0.95];
+    return score >= steps[0] ? "excellent" : score >= steps[1] ? "très bon" : score >= steps[2] ? "correct" : "faible";
+  }
+  const frNum = (t: string) => t.replace(".", ",");
+  type Fact = { label: string; value: string; tone?: "warn" | "danger" | "muted" | "strong"; title?: string };
+  let facts = $derived.by<Fact[]>(() => {
+    if (!result || !report) return [];
+    const q = report.checks.find((c) => c.id === "quality");
+    const out: Fact[] = [];
+    out.push(result.quality_metric && result.quality_score !== undefined
+      ? {
+          label: "Score qualité",
+          value: `${frNum(formatQualityShort(result.quality_metric, result.quality_score))} · ${qualityWord(result.quality_metric, result.quality_score)}`,
+          tone: q && q.status !== "ok" ? (q.status === "failed" ? "danger" : "warn") : "strong",
+          title: `${formatQualityScoreExact(result.quality_metric, result.quality_score)}, sortie vs source`,
+        }
+      : { label: "Score qualité", value: "Non calculé", tone: "muted", title: "Réglage « Score de qualité »" });
+    const delta = sizeDelta(result);
+    out.push({
+      label: "Taille",
+      value: `${formatSize(result.original_mb)} → ${formatSize(result.encoded_mb)}${delta ? ` · ${delta}` : ""}`,
+      tone: result.size_guard ? "warn" : undefined,
+      title: result.size_guard ? "Sortie plus lourde que la source" : undefined,
+    });
+    const media = result.duration_secs || file?.duration_secs || 0;
+    if (result.encode_secs > 0) {
+      const speed = media > 0 ? ` · ${frNum((media / result.encode_secs).toFixed(1))}×` : "";
+      out.push({ label: "Encodage", value: `${durText(result.encode_secs)}${speed}`, title: "Durée de l'encodage · vitesse par rapport au temps réel" });
+    }
+    if (result.source_action) {
+      out.push({
+        label: "Source",
+        value: SOURCE_OUTCOME_LABEL[result.source_action.outcome],
+        tone: result.source_action.outcome === "failed" ? "warn" : undefined,
+        title: result.source_action.target ?? result.source_action.message,
+      });
+    }
+    return out;
+  });
+  /** Valeur d'un critère à droite : constaté (et l'attendu pour une anomalie) ; à défaut, le message. */
+  function checkValue(c: { status: string; expected: string; actual: string; message: string }): string {
+    if (!c.actual) return c.message;
+    return c.status !== "ok" && c.expected ? `${c.actual} · attendu ${c.expected}` : c.actual;
+  }
+  const checkTitle = (c: { expected: string; actual: string; message: string }) =>
+    c.expected || c.actual ? `${c.message} — attendu : ${c.expected || "—"} · constaté : ${c.actual || "—"}` : c.message;
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,18 +151,6 @@
     try { await invoke("reveal_in_explorer", { path: destination.path }); }
     catch (e) { console.error("reveal_in_explorer", e); }
   }
-
-  let verdictItems = $derived.by<VerdictItem[]>(() => {
-    if (!result) return [];
-    const delta = sizeDelta(result);
-    return [
-      { label: "Taille", value: delta || formatSize(result.encoded_mb), title: `${formatSize(result.original_mb)} → ${formatSize(result.encoded_mb)}`, tone: result.size_guard ? "warn" : "default" },
-      result.quality_metric && result.quality_score !== undefined
-        ? { label: "Qualité", value: formatQualityScoreExact(result.quality_metric, result.quality_score), title: `${result.quality_metric.toUpperCase()}, sortie vs source` }
-        : { label: "Qualité", value: "Non calculée", title: "Réglage « Score de qualité »", tone: "muted" },
-      { label: "Source", value: result.source_action ? SOURCE_OUTCOME_LABEL[result.source_action.outcome] : "Conservée", title: result.source_action?.target ?? result.source_action?.message },
-    ];
-  });
 
   // ── Action différée sur la source ───────────────────────────────────────────
   // « pending » = en attente de confirmation, « busy » = appel en cours.
@@ -146,6 +193,19 @@
   // Rien à relancer si on ne change ni le CQ ni le préréglage.
   let pickChanges = $derived((pickedCrf !== null && pickedCrf !== currentCrf) || presetChanged);
 
+  let reChoice = $derived<"quick" | "custom">(pickerOpen || !quickPossible ? "custom" : "quick");
+  let reOptions = $derived(advice ? [
+    ...(quickPossible ? [{ value: "quick", label: `${advice.direction < 0 ? "Qualité" : "Taille"} (CQ ${quickCrf})` }] : []),
+    { value: "custom", label: "Autre réglage…" },
+  ] : []);
+  function onChoice(v: string) {
+    if (v === "custom") openPicker();
+    else pickerOpen = false;
+  }
+  function runReencode() {
+    if (reChoice === "quick") askQuick();
+    else askPicked();
+  }
   function openPicker() {
     pickCrf = String(quickPossible ? quickCrf : currentCrf);
     pickPresetId = "";
@@ -342,135 +402,123 @@
     <EmptyState title="Aucun rapport de vérification" description="Fichier non terminé, ou vérification désactivée." />
   {/if}
 {:else}
-  <div class="flex flex-col" bind:this={rootEl} aria-label="Rapport de vérification — {file.filename}">
-    <!-- 1. Statut -->
-    <div class="vpad">
-    <div class="hero hero--{status}">
+  <div class="vt" bind:this={rootEl} aria-label="Rapport de vérification — {file.filename}">
+    <!-- 1. Bandeau de statut -->
+    <div class="vban vban--{status}" title={headline}>
       {@render statusIcon(status)}
-      <span class="hero-text"><strong>{VERIFY_STATUS_LABEL[status]}</strong><span>{headline}</span></span>
-      <span class="flex items-center gap-1" role="group" aria-label="Répartition des critères">
-        <Badge pill tone="success" title="Critères OK">✓ {criteria.tally.ok}</Badge>
-        <Badge pill tone={criteria.tally.warning > 0 ? "warn" : "muted"} title="Avertissements">! {criteria.tally.warning}</Badge>
-        <Badge pill tone={criteria.tally.failed > 0 ? "danger" : "muted"} title="Échecs">✕ {criteria.tally.failed}</Badge>
-      </span>
-    </div>
-
-    </div>
-    <!-- 2. Verdict -->
-    <div class="vgap"></div>
-    <VerdictStrip items={verdictItems} />
-    {#if result.size_guard || result.source_action?.message}
-      <div class="vpad flex flex-col gap-1">
-        {#if result.size_guard}<div class="vnote vnote--warn">Sortie plus lourde que la source</div>{/if}
-        {#if result.source_action?.message}<div class="vnote">{result.source_action.message}</div>{/if}
+      <div class="vban-t">
+        <strong>{bannerTitle}</strong>
+        <span>{criteria.tally.ok} critère{criteria.tally.ok > 1 ? "s" : ""} sur {total} OK</span>
       </div>
-    {/if}
-    <!-- 3. Critères et ré-encodage éventuel -->
-    <div class="flex flex-col">
-    <!-- Critères : un seul bloc, thèmes en sous-titres, anomalies d'abord ; critères OK sur une ligne chacun -->
-    <KvGroup title="Critères" aside={`✓ ${criteria.tally.ok} · ! ${criteria.tally.warning} · ✕ ${criteria.tally.failed}`}>
-      {#each criteria.groups as g (g.id)}
-        {#if g.anomalies.length > 0 || okOpen}
-          <div class="sub">{g.label}</div>
-          {#each g.anomalies as a (a.id)}
-            <KvRow
-              label={a.label}
-              lead={a.icon}
-              tone={STATUS_TONE[a.status]}
-              description={a.expected || a.actual ? `${a.message} — attendu : ${a.expected || "—"} · constaté : ${a.actual || "—"}` : a.message}
-            />
+    </div>
+    <!-- 2. Faits : qualité, taille, encodage (et la source quand une action a eu lieu) -->
+    <div class="vfacts">
+      {#each facts as f (f.label)}
+        <div class="vfact" title={f.title}>
+          <span class="vfact-l">{f.label}</span>
+          <span class={["vfact-v", f.tone && `vfact-v--${f.tone}`]}>{f.value}</span>
+        </div>
+      {/each}
+      {#if result.source_action?.message && result.source_action.outcome === "failed"}
+        <p class="vnote vnote--warn">{result.source_action.message}</p>
+      {/if}
+    </div>
+    <!-- 3. Critères par thème, dans l'ordre ; une anomalie garde sa place, colorée -->
+    <div class="vcrit">
+      {#each groups as g (g.id)}
+        {@const shown = okOpen ? g.checks : g.checks.filter((c) => c.status !== "ok")}
+        {#if shown.length > 0}
+          <div class="vsub">{g.label}</div>
+          {#each shown as c (c.id)}
+            <div class="vcheck vcheck--{c.status}" title={checkTitle(c)}>
+              {#if c.status === "ok"}<Check class="vcheck-i" aria-label="OK" />
+              {:else if c.status === "warning"}<TriangleAlert class="vcheck-i" aria-label="Avertissement" />
+              {:else}<X class="vcheck-i" aria-label="Échec" />{/if}
+              <span class="vcheck-l">{VERIFY_CHECK_LABEL[c.id] ?? c.id}</span>
+              <span class="vcheck-v">{checkValue(c)}</span>
+            </div>
           {/each}
-          {#if okOpen}
-            {#each g.oks as o (o.id)}
-              <KvRow label={o.label} lead={o.icon} tone="success" value={o.message} hint={o.message} />
-            {/each}
-          {/if}
         {/if}
       {/each}
-    </KvGroup>
-
-    {#if hasAnomalies}
-      <Button size="sm" variant="ghost" class="vmore" onclick={() => (showOkFor = okOpen ? null : file.path)}>
-        {okOpen ? "Masquer les critères OK" : `Afficher les ${criteria.tally.ok} critères OK`}
-      </Button>
-    {/if}
+      {#if hasAnomalies}
+        <Button size="sm" variant="ghost" class="vmore" onclick={() => (hideOkFor = okOpen ? file.path : null)}>
+          {okOpen ? "Masquer les critères OK" : `Afficher les ${criteria.tally.ok} critères OK`}
+        </Button>
+      {/if}
     </div>
+    <!-- 4. Ré-encodage ciblé : uniquement si un critère de qualité / taille est en défaut -->
     {#if advice}
-    <div class="vpad">
-    <!-- Ré-encodage ciblé : uniquement si un critère de qualité / taille est en défaut -->
-    {#if advice}
-      <div class="box box--fix" role="group" aria-label="Ré-encoder ce fichier">
-        <div class="fix-head">
-          <strong>Ré-encoder ce fichier</strong>
-          <span class="fix-why">{advice.reasons.map((r) => REENCODE_REASON_LABEL[r]).join(" · ")}</span>
+      <div class="vsec" role="group" aria-label="Ré-encoder ce fichier">
+        <div class="vsec-h">
+          <span class="vsec-t">Ré-encoder ce fichier</span>
+          <span class="vsec-a">{advice.reasons.map((r) => REENCODE_REASON_LABEL[r]).join(" · ")}</span>
         </div>
         {#if reencodePending}
           <p class="confirm-q">{pendingText(reencodePending)}</p>
-          <Button size="sm" variant="warn" onclick={confirmReencode} disabled={!!reencodeBlocked}>Confirmer</Button>
-          <Button size="sm" variant="secondary" onclick={() => (reencodePending = null)}>Annuler</Button>
+          <div class="vrow">
+            <Button size="md" variant="warn" onclick={confirmReencode} disabled={!!reencodeBlocked}>Confirmer</Button>
+            <Button size="md" variant="secondary" onclick={() => (reencodePending = null)}>Annuler</Button>
+          </div>
         {:else}
-          <Button size="sm" variant="primary" onclick={askQuick}
-            disabled={!!reencodeBlocked || !quickPossible}
-            title={reencodeBlocked
-              ?? (quickPossible
+          <div class="vrow">
+            <Select
+              size="md"
+              class="vre-sel"
+              value={reChoice}
+              options={reOptions}
+              onchange={onChoice}
+              disabled={!!reencodeBlocked}
+              aria-label="Réglage du ré-encodage"
+              title={quickPossible
                 ? (advice.direction < 0
                     ? "Un CQ plus bas donne plus de débit, donc une meilleure qualité."
                     : "Un CQ plus haut donne moins de débit, donc un fichier plus léger.")
-                : `CQ déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`)}>
-            <RotateCcw class="ico" />
-            {advice.direction < 0 ? "CQ plus bas" : "CQ plus haut"}{quickPossible ? ` (${crfShift(currentCrf, quickCrf)})` : ""}
-          </Button>
-          <Button size="sm" variant="secondary" onclick={() => (pickerOpen ? (pickerOpen = false) : openPicker())}
-            aria-expanded={pickerOpen} disabled={!!reencodeBlocked} title={reencodeBlocked ?? "Choisir un CQ ou un autre préréglage"}>
-            <SlidersHorizontal class="ico" /> Autre…
-          </Button>
+                : `CQ déjà à la limite (${advice.direction < 0 ? CRF_MIN : CRF_MAX}) : choisissez un autre préréglage.`}
+            />
+            <Button size="md" variant="secondary" class="vre-btn" onclick={runReencode}
+              disabled={!!reencodeBlocked || (reChoice === "quick" ? !quickPossible : !pickChanges)}
+              title={reencodeBlocked ?? (reChoice === "custom" && !pickChanges ? "Aucun changement : modifiez le CQ ou le préréglage" : "Ré-encoder avec ce réglage")}>
+              <RotateCcw class="ico" /> Ré-encoder
+            </Button>
+          </div>
+          {#if pickerOpen}
+            <div class="picker">
+              <label class="picker-f picker-f--crf">
+                <span class="picker-k">CQ <span class="picker-hint">(actuel {currentCrf})</span></span>
+                <Field size="md" mono class="w-18" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
+              </label>
+              <label class="picker-f">
+                <span class="picker-k">Préréglage</span>
+                <Select
+                  size="md"
+                  class="w-full"
+                  title={pickPresetTitle}
+                  bind:value={pickPresetId}
+                  options={[{ value: "", label: "Actuel du fichier" }, ...presetChoices.map((p) => ({ value: p.id, label: `${p.label} — ${presetSummary(p)}` }))]}
+                />
+              </label>
+            </div>
+          {/if}
           {#if advice.reasons.length > 1}
             <p class="fix-note">Qualité et taille tirent le CQ en sens inverse : la suggestion rapide suit la qualité.</p>
           {/if}
         {/if}
         {#if reencodeBlocked}<p class="fix-note">{reencodeBlocked}</p>{/if}
-
-        {#if pickerOpen && !reencodePending}
-          <div class="picker">
-            <label class="picker-f picker-f--crf">
-              <span class="picker-k">CQ <span class="picker-hint">(actuel {currentCrf})</span></span>
-              <Field size="sm" mono class="w-18" type="number" min={CRF_MIN} max={CRF_MAX} step="1" inputmode="numeric" bind:value={pickCrf} />
-            </label>
-            <label class="picker-f">
-              <span class="picker-k">Préréglage</span>
-              <Select
-                size="sm"
-                class="w-full"
-                title={pickPresetTitle}
-                bind:value={pickPresetId}
-                options={[{ value: "", label: "Actuel du fichier" }, ...presetChoices.map((p) => ({ value: p.id, label: `${p.label} — ${presetSummary(p)}` }))]}
-              />
-            </label>
-            <Button size="sm" variant="primary" onclick={askPicked} disabled={!pickChanges}
-              title={pickChanges ? "Ré-encoder avec ces réglages" : "Aucun changement : modifiez le CQ ou le préréglage"}>
-              Ré-encoder…
-            </Button>
-          </div>
-        {/if}
       </div>
     {/if}
-
-    </div>
-    {/if}
-    <!-- 4. Actions : copier / ouvrir ; la source (déplacer, corbeille) est repliée -->
-    <div class="vpad flex flex-wrap items-center gap-1" role="group" aria-label="Actions sur le rapport">
-      <Button size="sm" variant="secondary" onclick={copyReport} title="Copier le rapport en texte brut">
+    <!-- 5. Actions : copier / ouvrir ; la source (déplacer, corbeille) est repliée -->
+    <div class="vacts" role="group" aria-label="Actions sur le rapport">
+      <Button size="md" variant="ghost" onclick={copyReport} title="Copier le rapport en texte brut">
         {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier le rapport{/if}
       </Button>
-      <Button size="sm" variant="secondary" onclick={reveal} disabled={!destination}
+      <Button size="md" variant="ghost" onclick={reveal} disabled={!destination}
         title="Afficher le fichier encodé dans l'explorateur">
         <FolderOpen class="ico" /> Ouvrir le dossier
       </Button>
     </div>
     {#if !sourceGone}
-      <div class="vgap"></div>
       <DetailsFold title="Source : déplacer ou mettre à la corbeille">
-        <div class="vpad flex flex-wrap items-center gap-1">
+        <div class="vfold flex flex-wrap items-center gap-2">
           {#if !pending}
             <Button size="sm" variant="secondary" onclick={() => (pending = "move")} disabled={!canLater}
               title={laterBlocked ?? `Déplacer la source vers « ${moveDir} » (sans réencoder)`}>
@@ -494,7 +542,49 @@
 {/if}
 
 <style>
-  .vpad { padding: var(--sp-4) var(--sp-5) 0; }
+  .vpad { padding: var(--sp-6) var(--sp-6) 0; }
+  /* ── Mono (maquettes L2-10 / L2-11) ── */
+  .vt { display: flex; flex-direction: column; }
+  /* Bandeau de statut : teinte sémantique, icône 20 px, titre 16/600 et décompte. */
+  .vban { display: flex; align-items: flex-start; gap: var(--sp-5); margin: var(--sp-6) var(--sp-6) 0; padding: var(--sp-6); border-radius: var(--r-card); background: var(--tint-success); }
+  .vban--warning { background: var(--tint-warning); }
+  .vban--failed { background: var(--tint-danger); }
+  .vban :global(.hero-icon) { width: 20px; height: 20px; flex-shrink: 0; margin-top: var(--sp-1); }
+  .vban :global(.hero-icon--ok) { color: var(--color-success); }
+  .vban :global(.hero-icon--warning) { color: var(--color-warning); }
+  .vban :global(.hero-icon--failed) { color: var(--color-danger); }
+  .vban-t { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .vban-t strong { font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .vban-t span { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .vfacts { display: flex; flex-direction: column; padding: var(--sp-6) var(--sp-6) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .vfact { display: flex; align-items: baseline; min-height: 20px; font-size: var(--fs-xs); line-height: 1.42; }
+  .vfact-l { flex: 0 0 6rem; padding-right: var(--sp-4); color: var(--color-subtext); }
+  .vfact-v { flex: 1 1 0; min-width: 0; color: var(--color-text); overflow-wrap: anywhere; }
+  .vfact-v--strong { font-weight: 600; }
+  .vfact-v--warn { font-weight: 600; color: var(--color-warning); }
+  .vfact-v--danger { font-weight: 600; color: var(--color-danger); }
+  .vfact-v--muted { color: var(--color-subtext); }
+  .vcrit { display: flex; flex-direction: column; padding: var(--sp-3) var(--sp-6) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .vsub { padding: var(--sp-5) 0 var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .vcheck { display: flex; align-items: center; gap: var(--sp-4); min-height: 22px; font-size: var(--fs-xs); }
+  .vcheck :global(.vcheck-i) { width: 16px; height: 16px; flex-shrink: 0; color: var(--color-subtext); }
+  .vcheck--warning :global(.vcheck-i) { color: var(--color-warning); }
+  .vcheck--failed :global(.vcheck-i) { color: var(--color-danger); }
+  .vcheck-l { flex: 1 1 auto; min-width: 0; color: var(--color-text); }
+  .vcheck-v { flex: 0 1 auto; min-width: 0; text-align: right; color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vcheck--warning .vcheck-v { font-weight: 600; color: var(--color-warning); }
+  .vcheck--failed .vcheck-v { font-weight: 600; color: var(--color-danger); }
+  .vsec { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6) var(--sp-6) 0; }
+  .vsec-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); }
+  .vsec-t { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .vsec-a { min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext2); text-align: right; }
+  .vrow { display: flex; align-items: center; gap: var(--sp-4); }
+  .vrow :global(.vre-sel) { flex: 1 1 0; min-width: 0; }
+  .vrow :global(.vre-btn) { flex: 0 0 auto; min-width: 8.25rem; }
+  .vacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-6) var(--sp-5); }
+  .vfold { padding: 0 var(--sp-6) var(--sp-6); }
+  /* Actions discrètes (maquette) : texte courant, gris ; le survol garde le voile du bouton fantôme. */
+  .vacts :global(.btn), .vcrit :global(.btn.vmore) { font-weight: 400; color: var(--color-subtext); }
   .vgap { height: var(--sp-3); }
   /* Notes sous le verdict : texte simple ; seule l'alerte se colore (pas de cadre ni de fond teinté). */
   .vnote { font-size: var(--fs-xs); line-height: 1.4; color: var(--color-subtext); }
@@ -517,7 +607,7 @@
   /* subtext (et non subtext2) : sur le fond de .box (couche 1), subtext2 serait trop près de 4,5:1. */
   .fix-note { flex: 1 1 100%; margin: 0; font-size: var(--fs-2xs); color: var(--color-subtext); }
 
-  .picker { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; padding-top: var(--sp-3); border-top: 1px solid var(--row-line); }
+  .picker { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-4); }
   .picker-f { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 10rem; }
   .picker-f--crf { flex: 0 0 auto; }
   .picker-k { font-size: var(--fs-xs); color: var(--color-subtext); }
@@ -530,7 +620,7 @@
   /* Thème de critères : sous-titre discret (sans bandeau), au-dessus de ses lignes. */
   .sub { padding: var(--sp-4) var(--sp-5) var(--sp-1); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
   .sub:first-child { padding-top: var(--sp-1); }
-  :global(.btn.vmore) { align-self: flex-start; margin: var(--sp-2) var(--sp-4) 0; }
+  :global(.btn.vmore) { align-self: flex-start; margin: var(--sp-4) 0 0 calc(-1 * var(--sp-4)); }
 
   /* Ligne de fichier (multi) : pastille de statut + nom / synthèse. Un filet fin entre les lignes, comme KvRow. */
   :global(.frow) { height: auto; width: 100%; justify-content: flex-start; gap: var(--sp-4); border-radius: 0; padding: var(--sp-3) var(--sp-5); }

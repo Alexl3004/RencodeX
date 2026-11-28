@@ -228,7 +228,7 @@
 
 <SyncShell title="Caler le sous-titre" {file} trackLabel={sourceLabel} icon={Captions} class="sub-sync-view" help={SHORTCUT_IDS} onclose={onclose}>
   {#snippet actions()}
-    <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
     <Flyout label="Ajouter au fichier" bind:open={addOpen} variant="primary" placement="bottom-end" width={380} disabled={!ready} title={addBlockedReason ?? "Vérifier la langue, le titre et la destination, puis ajouter (Ctrl+Entrée ajoute directement)"}>
       {#snippet trigger()}Ajouter au fichier<ChevronDown class="ico" aria-hidden="true" />{/snippet}
       <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
@@ -271,6 +271,13 @@
         <div class="state"><Note tone="warn">Le fichier n'est pas en UTF-8 : FFmpeg lit les sous-titres en UTF-8, les accents risquent d'être abîmés dans la sortie.</Note></div>
       {/if}
       <CueList {sync} mp4={encoder.container === "mp4"} />
+      <section class="calage" aria-label="Caler sur la parole">
+        <h3>Caler sur la parole</h3>
+        <p>Sélectionnez une réplique, placez la lecture où elle est dite, puis :</p>
+        <div class="calage-row">
+          <SubtitleMethods {sync} />
+        </div>
+      </section>
     {/if}
   {/snippet}
 </SyncShell>
@@ -287,11 +294,15 @@
 
 {#snippet delayBar()}
   <DelayBar kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} message={offsetMessage}>
-    <SubtitleMethods {sync} />
   </DelayBar>
 {/snippet}
 
 <style>
+  /* Maquette L3-07 : « Caler sur la parole » sous la liste des répliques. */
+  .calage { flex: none; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); }
+  .calage h3 { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .calage p { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .calage-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
   .add-foot { display: flex; justify-content: flex-end; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
   .state { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
 </style>

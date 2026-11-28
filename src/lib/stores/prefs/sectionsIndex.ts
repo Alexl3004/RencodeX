@@ -90,23 +90,19 @@ export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;
 
 
 const RENAMING_RAW: RenamingEntry[] = [
-  // ── Nommage › Structure du nom ────────────────────────────────────────
-  { window: "renaming-template", label: "Mode de composition", section: "Structure du nom", anchor: "Composer le nom avec", keywords: "mode tags template utiliser le template activer remplace ordre des tags modèle libre" },
-  { window: "renaming-template", label: "Ordre des tags", section: "Structure du nom › Ordre des tags", anchor: "Ordre des tags", keywords: "onglet tags glisser activer désactiver résolution source codec audio provider année" },
-  { window: "renaming-template", label: "Modèle libre", section: "Structure du nom › Modèle", anchor: "Modèle", keywords: "template nom libre variables blocs séparateur team" },
-  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Structure du nom › Édition avancée", keywords: "avancé variables" },
-
-  // ── Nommage › Mise en forme ───────────────────────────────────────────
-  { window: "renaming-format-team", label: "Titre et numérotation", section: "Mise en forme", keywords: "format des noms casse séparateurs options" },
-  { window: "renaming-format-team", label: "Titre", section: "Mise en forme › Titre et numérotation", keywords: "casse majuscules minuscules" },
-  { window: "renaming-format-team", label: "Format saison / épisode", section: "Mise en forme › Titre et numérotation", anchor: "Saison / épisode", keywords: "s01e01 1x01 numérotation s/e format" },
-  { window: "renaming-format-team", label: "Version japonaise", section: "Mise en forme › Titre et numérotation", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
-  { window: "renaming-format-team", label: "Année (films)", section: "Mise en forme › Titre et numérotation", keywords: "parenthèses crochets" },
-  { window: "renaming-format-team", label: "Résolution", section: "Mise en forme › Qualité", keywords: "1080p 720p casse majuscules minuscules" },
-  { window: "renaming-format-team", label: "Codec vidéo", section: "Mise en forme › Qualité", keywords: "codec x265 x264 h265 hevc h264 avc" },
-  { window: "renaming-format-team", label: "Provider", section: "Mise en forme › Source et provider", keywords: "amzn nf netflix plateforme source web" },
-  { window: "renaming-format-team", label: "Séparateur de tags", section: "Mise en forme › Assemblage", anchor: "Séparateur", keywords: "point espace tiret underscore" },
-  { window: "renaming-format-team", label: "Nom de la team", section: "Mise en forme › Assemblage", anchor: "Nom de la team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
+  // ── Nommage › Nom de sortie (structure + mise en forme) ────────────────────────────────────────
+  { window: "renaming-template", label: "Modèle libre", section: "Nom de sortie › Gabarit", anchor: "Gabarit", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
+  { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle texte", keywords: "avancé variables" },
+  { window: "renaming-template", label: "Réglages des blocs", section: "Nom de sortie", anchor: "Réglages des blocs", keywords: "mise en forme format des noms casse options" },
+  { window: "renaming-template", label: "Casse du titre", section: "Nom de sortie › Réglages des blocs", anchor: "Titre", keywords: "casse majuscules minuscules source du titre tmdb" },
+  { window: "renaming-template", label: "Format saison / épisode", section: "Nom de sortie › Réglages des blocs", anchor: "Saison/Épisode", keywords: "s01e01 1x01 numérotation s/e format ep1180" },
+  { window: "renaming-template", label: "Version japonaise", section: "Nom de sortie › Réglages des blocs", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
+  { window: "renaming-template", label: "Année", section: "Nom de sortie › Réglages des blocs", anchor: "Année", keywords: "parenthèses crochets année tmdb si absente films" },
+  { window: "renaming-template", label: "Résolution", section: "Nom de sortie › Réglages des blocs", anchor: "Résolution", keywords: "1080p 720p casse majuscules minuscules" },
+  { window: "renaming-template", label: "Codec vidéo", section: "Nom de sortie › Réglages des blocs", anchor: "Codec vidéo", keywords: "codec x265 x264 h265 hevc h264 avc" },
+  { window: "renaming-template", label: "Provider", section: "Nom de sortie › Réglages des blocs", anchor: "Provider", keywords: "amzn nf netflix plateforme source web" },
+  { window: "renaming-template", label: "Séparateur de tags", section: "Nom de sortie › Partout dans le nom", anchor: "Séparateur", keywords: "point espace tiret underscore accents" },
+  { window: "renaming-template", label: "Nom de la team", section: "Nom de sortie › Réglages des blocs", anchor: "Team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
 
   // ── Nommage › Langues ─────────────────────────────────────────────────
   { window: "renaming-langtags", label: "Règles de tag de langue", section: "Langues › Règles", anchor: "Règles", keywords: "tag produit vf vfq vostfr vo multi règles" },

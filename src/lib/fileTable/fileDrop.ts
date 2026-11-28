@@ -50,7 +50,7 @@ export function handleDroppedPaths(paths: string[]): void {
  */
 export function startFileDropListener(
   ondrop?: () => void,
-  onhover?: (over: boolean) => void,
+  onhover?: (over: boolean, paths?: string[]) => void,
 ): () => void {
   const unlisteners: UnlistenFn[] = [];
   let disposed = false;
@@ -70,7 +70,8 @@ export function startFileDropListener(
       keep(
         await getCurrentWebview().onDragDropEvent((event) => {
           const p = event.payload;
-          if (p.type === "enter" || p.type === "over") onhover?.(true);
+          if (p.type === "enter") onhover?.(true, p.paths);
+          else if (p.type === "over") onhover?.(true);
           else if (p.type === "leave") onhover?.(false);
           else if (p.type === "drop") dropped(p.paths);
         }),

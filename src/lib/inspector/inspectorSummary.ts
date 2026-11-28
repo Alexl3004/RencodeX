@@ -8,9 +8,9 @@
 import type { AppFile } from "#lib/stores/types";
 import type { TrackView } from "./tracksModel";
 import { formatBitrate, formatFps, videoCodecLabel } from "./infosModel";
-import { audioCodecLabel, containerLabel } from "#lib/fileTable/rowModel";
+import { containerLabel } from "#lib/fileTable/rowModel";
 import { formatSize } from "#lib/utils";
-import { formatDuration } from "#lib/stores/naming";
+import { langName } from "#lib/stores/naming";
 
 export type SummarySectionId = "settings" | "tracks";
 
@@ -24,6 +24,10 @@ export interface SummaryRow {
   edit?: SummaryEdit;
   /** Dossier de destination : affiché avec l'indicateur « existe / sera créé » (comme la revue avant encodage). */
   dir?: boolean;
+  /** Seconde ligne atténuée sous la valeur (ligne « Encodage » : bits, AQ, passes). */
+  sub?: string;
+  /** Valeur longue tenue sur UNE ligne (points de suspension, valeur entière en infobulle). */
+  oneLine?: boolean;
 }
 
 /** Valeurs modifiables depuis le résumé : type de média, nom de sortie (fichier unique), préréglage. */
@@ -74,8 +78,16 @@ export interface SummaryInput {
   /** Tri activé mais ce fichier ne sera pas rangé : raison (« Non trié : … ») ; `null` = rien à signaler. */
   libraryNote?: string | null;
   preset: string | null;
+  /** Réglages d'encodage du préréglage (deux lignes) ; absent = ligne masquée (multi-sélection). */
+  encode?: { line: string; sub: string } | null;
   /** État de la vérification ; `null` = aucun fichier terminé → ligne masquée. */
   verify: string | null;
+  /**
+   * Fichier unique TERMINÉ : chemin réel de la sortie (`null` si inconnu, ancienne session). La section devient « Sortie »,
+   * en lecture seule et courte : préréglage, nom et dossier réels. Type et préréglage ne se modifient plus, et la
+   * vérification est déjà dans l'en-tête du rapport.
+   */
+  finished?: { outputPath: string | null } | null;
 }
 
 const DASH = "—";
@@ -134,7 +146,7 @@ export function excludedSummary(views: readonly TrackView[]): string {
 export function keptAside(views: readonly TrackView[]): string {
   const a = views.filter((v) => v.kind === "audio" && v.included).length;
   const s = views.filter((v) => v.kind === "subtitle" && v.included).length;
-  return [`${a} audio`, s ? `${s} ST` : ""].filter(Boolean).join(" · ");
+  return [`${a} audio`, s ? `${s} sous-titre${s > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
 }
 
 /** Langues conservées sur plusieurs fichiers : « fre ×3, eng ×2 » (nombre de fichiers qui gardent la langue), les plus fréquentes d'abord. */
@@ -150,13 +162,15 @@ export function langCounts(perFile: readonly (readonly string[])[]): string {
 /** Sections du résumé : « Réglages » (valeurs modifiables d'abord), puis « Pistes conservées ». */
 export function summarySections(i: SummaryInput): SummarySection[] {
   const name = row("Nom de sortie", i.outputName);
-  const out: SummarySection[] = [{
+  const out: SummarySection[] = i.finished ? [finishedSection(i, i.finished.outputPath)] : [{
     id: "settings",
     title: "Réglages",
     rows: [
       editable(row("Type", i.kind), "kind"),
       ...(i.detection !== null ? [row("Origine", i.detection, true)] : []),
       editable(row("Préréglage", i.preset), "preset"),
+      // Maquette L2-01 : réglages d'encodage du préréglage, sur deux lignes (détail dans Avancé › Configuration).
+      ...(i.encode ? [{ ...row("Encodage", i.encode.line), sub: i.encode.sub || undefined }] : []),
       i.outputEditable ? editable(name, "output") : name,
       // Destination réelle : la bibliothèque si le fichier y sera rangé, sinon le dossier de sortie.
       i.libraryDir ? { ...row("Bibliothèque", i.libraryDir), dir: true } : { ...row("Dossier", i.outputDir), dir: !!i.outputDir?.trim() },
@@ -185,6 +199,22 @@ export function summarySections(i: SummaryInput): SummarySection[] {
     });
   }
   return out;
+}
+
+/** Section « Sortie » d'un fichier terminé : ce qui a été produit, où, avec quel préréglage. Lecture seule. */
+function finishedSection(i: SummaryInput, outputPath: string | null): SummarySection {
+  const cut = outputPath ? Math.max(outputPath.lastIndexOf("\\"), outputPath.lastIndexOf("/")) : -1;
+  const fileName = cut >= 0 ? outputPath!.slice(cut + 1) : i.outputName;
+  const dir = cut > 0 ? outputPath!.slice(0, cut) : (i.libraryDir ?? i.outputDir);
+  return {
+    id: "settings",
+    title: "Sortie",
+    rows: [
+      row("Préréglage", i.preset),
+      { ...row("Nom de sortie", fileName), oneLine: true },
+      { ...row("Dossier", dir), dir: !!dir?.trim() },
+    ],
+  };
 }
 
 // ── Bloc d'infos compact (entre l'aperçu et la fiche) ───────────────────────
@@ -245,7 +275,23 @@ export interface FileFact {
   value: string;
 }
 
-const CHANNELS: Record<number, string> = { 1: "1.0", 2: "2.0", 6: "5.1", 8: "7.1" };
+/** « 23 min 40 s », « 1 h 02 min 08 s », « 45 s ». */
+export function longClock(secs: number): string {
+  const t = Math.floor(secs), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  if (h > 0) return `${h} h ${p2(m)} min ${p2(s)} s`;
+  return m > 0 ? `${m} min ${p2(s)} s` : `${s} s`;
+}
+
+/** Adjectif féminin d'une langue pour « VO japonaise », « VO anglaise » (d'après son nom : « Japonais » → « japonaise »). */
+export function voAdjective(code: string): string {
+  const n = langName(code).toLowerCase();
+  if (!n || n === code.toLowerCase()) return code.toUpperCase();
+  if (/(ais|ois)$/.test(n)) return `${n}e`;
+  if (/en$/.test(n)) return `${n}ne`;
+  if (/e$/.test(n)) return n;
+  return `${n}e`;
+}
 
 export function fileFacts(f: AppFile): FileFact[] {
   const video = f.streams.find((s) => s.codec_type === "video");
@@ -254,31 +300,28 @@ export function fileFacts(f: AppFile): FileFact[] {
   const ext = f.external_subs?.length ?? 0;
   const chapters = (f.custom_chapters ?? f.chapters ?? []).length;
   const dv = f.dolby_vision?.profile ? `Dolby Vision ${f.dolby_vision.profile}` : "";
-  const audioCodecs = [...new Set(audio.map((s) => {
-    const c = audioCodecLabel({ streams: [s] }) || s.codec_name.toUpperCase();
-    const ch = s.channels ? CHANNELS[s.channels] ?? `${s.channels} can.` : "";
-    return [c, ch].filter(Boolean).join(" ");
-  }))];
   const join = (parts: readonly (string | null | undefined)[]) => parts.map((x) => x?.trim() ?? "").filter(Boolean).join(" · ");
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
   // Quatre lignes (fiche sans défilement) : le fichier, l'image, les pistes, la provenance.
+  // Maquette L2-01 : « 23 min 40 s · 1,35 Go · 8,18 Mb/s · MKV », « … · 23,976 i/s », « 1 audio · 1 sous-titre · 3 chapitres »
+  // (les codecs audio sont dans « Pistes conservées », juste dessous).
   const facts: FileFact[] = [
     {
       label: "Fichier",
-      value: join([f.duration_secs > 0 ? formatDuration(f.duration_secs) : "", f.size_mb > 0 ? formatSize(f.size_mb) : "", formatBitrate(f.bit_rate), containerLabel(f)]),
+      value: join([f.duration_secs > 0 ? longClock(f.duration_secs) : "", f.size_mb > 0 ? formatSize(f.size_mb) : "", formatBitrate(f.bit_rate), containerLabel(f)]),
     },
     {
       label: "Vidéo",
       value: video
-        ? join([videoCodecLabel(video.codec_name), video.width && video.height ? `${video.width}×${video.height}` : "", formatFps(f.fps), f.hdr_format ?? "", dv])
+        ? join([videoCodecLabel(video.codec_name), video.width && video.height ? `${video.width}×${video.height}` : "", formatFps(f.fps).replace(/ fps$/, " i/s"), f.hdr_format ?? "", dv])
         : join([f.hdr_format ?? "", dv]),
     },
     {
       label: "Contenu",
       value: join([
-        audio.length ? `${plural(audio.length, "audio", "audio")} ${audioCodecs.join(", ")}` : "",
-        subs.length + ext > 0 ? [subs.length ? `${subs.length} ST` : "", ext ? plural(ext, "externe") : ""].filter(Boolean).join(" + ") : "",
-        chapters > 0 ? `${chapters} chap.` : "",
+        audio.length ? plural(audio.length, "audio", "audio") : "",
+        subs.length + ext > 0 ? [subs.length ? plural(subs.length, "sous-titre") : "", ext ? plural(ext, "externe") : ""].filter(Boolean).join(" + ") : "",
+        chapters > 0 ? plural(chapters, "chapitre") : "",
       ]),
     },
     { label: "Source", value: join([f.cleaned?.source, f.cleaned?.edition, f.cleaned?.provider]) },

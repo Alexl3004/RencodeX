@@ -10,7 +10,7 @@
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { revealPath } from "#lib/revealPath";
-  import { Check, ChevronRight, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
+  import { Check, Minus, ChevronRight, CircleCheck, CircleAlert, CircleSlash, PauseCircle, Image as ImageIcon } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { trackId, type PlanFile, type PlanTrack } from "#lib/stores/extraction/extraction.types";
   import { fileName } from "#lib/stores/extraction/extractionModel";
@@ -111,16 +111,17 @@
         <Button variant="ghost" size="sm" class="chev" tabindex={-1} aria-hidden="true" onclick={() => toggleCollapse(f.path)}>
           <ChevronRight class="ico-sm chev-toggle {open ? 'chev-toggle--open' : ''}" />
         </Button>
+        <Button variant="ghost" size="sm" class="fbox" disabled={locked || c.total === 0} aria-label={c.sel < c.total ? "Cocher toutes ses pistes" : "Décocher toutes ses pistes"}
+          title={c.sel < c.total ? "Cocher toutes ses pistes" : "Décocher toutes ses pistes"} onclick={() => extraction.setFileAll(f.path, c.sel < c.total)}>
+          <span class="box" class:box--on={c.total > 0 && c.sel === c.total} class:box--mixed={c.sel > 0 && c.sel < c.total} aria-hidden="true">
+            {#if c.total > 0 && c.sel === c.total}<Check class="box-ico" />{:else if c.sel > 0}<Minus class="box-ico" />{/if}
+          </span>
+        </Button>
         <Button variant="ghost" size="sm" class="file-name" data-nav title={f.path}
           onkeydown={(e) => onKey(e, "file", f)} onclick={() => toggleCollapse(f.path)}>
           <span class="file-t">{fileName(f.path)}</span>
         </Button>
         <span class="file-count" aria-label="{c.sel} sur {c.total} pistes sélectionnées">{c.sel}/{c.total}</span>
-        {#if !locked && c.total > 0}
-          <Button variant="ghost" size="sm" onclick={() => extraction.setFileAll(f.path, c.sel < c.total)}>
-            {c.sel < c.total ? "Tout" : "Aucune"}
-          </Button>
-        {/if}
       </div>
 
       {#if open}
@@ -151,7 +152,8 @@
                     <span class="meta">{trackMeta(t)}</span>
                     {#if t.title}<span class="title" title={t.title}>« {t.title} »</span>{/if}
                     {#if (sel || st) && !(t.note && (!t.extractable || t.action === "sup"))}
-                      <span class="out" title={t.out_path}><bdi>{fileName(t.out_path)}</bdi></span>
+                      <!-- Extension seule (« .ass ») : le nom complet, long et répétitif, reste dans l'infobulle. -->
+                      <span class="out" title={t.out_path}>{fileName(t.out_path).match(/\.[^.\\/]+$/)?.[0] ?? fileName(t.out_path)}</span>
                     {/if}
                   </span>
                   {#if t.note && (!t.extractable || t.action === "sup")}
@@ -184,9 +186,12 @@
   :global(.st-warn) { color: var(--color-warning); }
   /* Liste plate : fichiers en lignes d'en-tête, pistes en lignes ; séparation par filets, sans cartes. */
   .tree { display: flex; flex-direction: column; }
-  .file-head { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-2); background: var(--sub-head-bg); border-bottom: 1px solid var(--row-line); }
+  /* Maquette L3-12 : chevron, case du fichier (toutes ses pistes), nom, compte. Pas de bandeau de fond. */
+  .file-head { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-h-lg); padding: 0 var(--sp-5) 0 var(--sp-3); }
+  .file-head :global(.btn.fbox) { width: var(--ctl-h-sm); padding: 0; }
+  .box--mixed { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
   .file-head :global(.btn.chev) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
-  .file-head :global(.btn.file-name) { flex: 1; min-width: 0; justify-content: flex-start; padding: 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; text-align: left; color: var(--color-text); overflow: hidden; }
+  .file-head :global(.btn.file-name) { flex: 1; min-width: 0; justify-content: flex-start; padding: 0 var(--sp-2); font-size: var(--fs-body-lg); font-weight: 600; text-align: left; color: var(--color-text); overflow: hidden; }
   .file-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .file-count { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .file-head :global(.btn:not(.chev, .file-name)) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
@@ -203,11 +208,11 @@
   .box :global(.box-ico) { width: var(--sp-5); height: var(--sp-5); stroke-width: 3; }
   .track-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
   .track-line { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; font-size: var(--fs-xs); }
-  .lang { flex: none; font-family: var(--font-mono), monospace; color: var(--color-text); }
+  .lang { flex: none; color: var(--color-text); }
   .track-line :global(.meta-ico) { flex: none; align-self: center; color: var(--color-subtext); }
   .meta { flex: none; color: var(--color-subtext); }
   .title { min-width: 0; flex: 0 1 auto; max-width: 14ch; color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .out { flex: 1 1 0; min-width: 0; margin-left: auto; text-align: right; font-family: var(--font-mono), monospace; font-size: var(--fs-2xs); color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; } /* ellipse à gauche : la fin du nom (langue, extension) reste lisible */
+  .out { flex: 1 1 0; min-width: 0; margin-left: auto; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub--warn { color: var(--color-warning); }
   .sub--err { color: var(--color-danger); white-space: normal; }

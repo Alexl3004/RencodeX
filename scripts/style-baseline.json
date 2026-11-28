@@ -2,22 +2,8 @@
   "hex": {},
   "style-color": {},
   "tw-arbitrary": {},
-  "raw-button": {
-    "src/ui/dashboard/parts/SortButton.svelte": 1,
-    "src/ui/encoding/PresetContainer.svelte": 1,
-    "src/ui/encoding/PresetsTab.svelte": 2,
-    "src/ui/fileTable/ChapterTimeEdit.svelte": 1,
-    "src/ui/fileTable/ChapterTitleEdit.svelte": 1,
-    "src/ui/inspector/PisteTable.svelte": 1,
-    "src/ui/KeyCapture.svelte": 1,
-    "src/ui/setting/AboutTab.svelte": 2,
-    "src/ui/verify/VerifyBadge.svelte": 1
-  },
-  "svelte-ignore": {
-    "src/ui/CommandPalette.svelte": 3,
-    "src/ui/FileTable.svelte": 3,
-    "src/ui/inspector/PisteTable.svelte": 2
-  },
+  "raw-button": {},
+  "svelte-ignore": {},
   "cursor-pointer": {},
   "select": {},
   "color-mix-badge": {},

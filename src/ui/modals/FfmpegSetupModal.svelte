@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button, Modal } from "#components/base";
   import { ffmpegSetup as s } from "#lib/stores/app/ffmpegSetup.svelte";
-  import { Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, Check } from "@lucide/svelte";
+  import { ChevronRight, Clapperboard, Download, FolderInput, CircleCheck, TriangleAlert, Check } from "@lucide/svelte";
 
   const d = $derived(s.detection);
   const running = $derived(["prepare", "download", "verify", "extract"].includes(s.phase));
@@ -108,6 +108,7 @@
                 Installé dans <code>{d?.installDir ?? "le dossier de données de RenCodeX"}</code>.
               </small>
             </span>
+            <ChevronRight class="ico choice-chev" aria-hidden="true" />
           </Button>
           <Button variant="ghost" class="choice" onclick={() => s.browse()}>
             <FolderInput class="ico" aria-hidden="true" />
@@ -115,11 +116,12 @@
               <strong>Localiser ffmpeg.exe…</strong>
               <small>Si FFmpeg est déjà installé ailleurs sur votre PC.</small>
             </span>
+            <ChevronRight class="ico choice-chev" aria-hidden="true" />
           </Button>
         </div>
 
         <div class="actions">
-          <Button variant="secondary" onclick={() => s.close()}>Plus tard</Button>
+          <Button variant="ghost" onclick={() => s.close()}>Plus tard</Button>
         </div>
       {/if}
 
@@ -144,27 +146,27 @@
   .state div { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .state strong { color: var(--color-text); }
   .state--ok  { color: var(--color-success); }
-  .state--err { color: var(--color-danger); }
+  /* Maquette L5-21 : l'échec dans une carte marquée d'un liseré rouge. */
+  .state--err { color: var(--color-danger); padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-left: 3px solid var(--color-danger); border-radius: var(--r-card); }
   .state span { color: var(--color-subtext); word-break: break-word; }
 
   .group { display: flex; flex-direction: column; gap: var(--sp-3); }
-  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); margin: 0 calc(-1 * var(--bleed)); padding: var(--sp-4) var(--bleed); border-block: 1px solid var(--color-border); }
-  .cand + .cand { border-top-color: var(--row-line); margin-top: -1px; }
+  .cand { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .cand-info { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
 
-  /* Choix : lignes bord à bord séparées par des filets (icône, titre, explication) ; ni carte ni contour. */
-  .choices { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--bleed)); border-block: 1px solid var(--color-border); }
-  .choices > :global(* + *) { border-top: 1px solid var(--row-line) !important; }
+  /* Maquette L5-20 : chaque option est une carte (icône dans un carré, titre, explication, chevron). */
+  .choices { display: flex; flex-direction: column; gap: var(--sp-4); }
   .choices :global(.btn.choice) {
-    display: flex; gap: var(--sp-5); align-items: flex-start; justify-content: flex-start; min-height: 0;
-    padding: var(--sp-5) var(--bleed); text-align: left; font-weight: 400;
-    border: none; border-radius: 0; background-color: transparent; color: var(--color-text);
+    display: flex; gap: var(--sp-5); align-items: center; justify-content: flex-start; min-height: 0;
+    padding: var(--sp-5); text-align: left; font-weight: 400;
+    border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-1); color: var(--color-text);
   }
-  .choices :global(.btn.choice > svg) { margin-top: var(--sp-1); color: var(--color-subtext); }
-  .choices :global(.choice span) { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .choices :global(.choice strong) { font-size: var(--fs-sm); font-weight: 600; }
+  .choices :global(.btn.choice > svg:first-child) { flex: none; box-sizing: content-box; padding: var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-3); color: var(--color-text); }
+  .choices :global(.btn.choice > .choice-chev) { flex: none; margin-left: auto; color: var(--color-subtext); }
+  .choices :global(.choice span) { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .choices :global(.choice strong) { font-size: var(--fs-body-lg); font-weight: 600; }
   .choices :global(.choice small) { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; white-space: normal; }
 
   /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
@@ -172,7 +174,8 @@
   .bar { height: 4px; border-radius: var(--radius-full); background: var(--pressed-veil); overflow: hidden; }
   .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
   .bar-fill--indet { width: 35%; animation: ffs-slide 1.1s ease-in-out infinite; }
-  @keyframes ffs-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+  /* translateX (composité) : % relatifs à la barre (35 % de la piste) → 100 / 35 ≈ 286 % pour sortir à droite. */
+  @keyframes ffs-slide { from { transform: translateX(-100%); } to { transform: translateX(286%); } }
   .meta { display: flex; justify-content: space-between; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
 
   .actions { display: flex; justify-content: flex-end; gap: var(--sp-4); }

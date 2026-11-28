@@ -9,7 +9,7 @@ use rencodex::db;
 use rencodex::entities::{encoded_files};
 use rencodex::models::{EncodeSession, };
 use rencodex::services::quality::{
-    build_quality_args, parse_quality_score,
+    build_quality_args, build_window_quality_args, parse_quality_score, parse_video_size,
     QualityMetric,
 };
 use sea_orm::{
@@ -79,7 +79,7 @@ fn filter_graph(a: &[String]) -> &str {
 
 #[test]
 fn vmaf_command_compares_output_to_source() {
-    let a = build_quality_args(QualityMetric::Vmaf, "D:\\out\\Film.mkv", "D:\\in\\Film.mkv", 6).unwrap();
+    let a = build_quality_args(QualityMetric::Vmaf, "D:\\out\\Film.mkv", "D:\\in\\Film.mkv", None, 6).unwrap();
     // Ordre des inputs : sortie (distorted) PUIS source (reference).
     let ins: Vec<&str> = a.windows(2).filter(|w| w[0] == "-i").map(|w| w[1].as_str()).collect();
     assert_eq!(ins, vec!["D:\\out\\Film.mkv", "D:\\in\\Film.mkv"]);
@@ -256,4 +256,55 @@ mod threshold {
         assert_eq!((s.status, s.expected.as_str(), s.actual.as_str()), (VerifyStatus::Failed, "SSIM ≥ 0.9800", "0.9712"));
     }
 
+}
+
+// ── Mesure ponctuelle d'une scène (lecteur) ──────────────────────────────────
+
+#[test]
+fn window_args_cut_the_same_window_in_both_files() {
+    let a = build_window_quality_args(QualityMetric::Vmaf, "out.mkv", "src.mkv", 245.5, 10.0, None, 8).unwrap();
+    let s = a.join(" ");
+    assert!(s.starts_with("-hide_banner -nostdin -ss 245.500 -t 10.000 -i out.mkv -ss 245.500 -t 10.000 -i src.mkv "));
+    assert!(s.contains("[0:v:0]setpts=PTS-STARTPTS[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]libvmaf=n_threads=8"));
+    assert!(s.ends_with("-an -sn -dn -f null -"));
+}
+
+#[test]
+fn window_args_scale_the_output_to_the_source_size() {
+    let a = build_window_quality_args(QualityMetric::Ssim, "out.mkv", "src.mkv", 0.0, 10.0, Some((1920, 1080)), 4).unwrap();
+    let graph = &a[a.iter().position(|x| x == "-filter_complex").unwrap() + 1];
+    assert_eq!(graph, "[0:v:0]setpts=PTS-STARTPTS,scale=1920:1080:flags=bicubic[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]ssim");
+}
+
+#[test]
+fn window_args_reject_empty_window_and_no_metric() {
+    assert!(build_window_quality_args(QualityMetric::Vmaf, "o", "s", 5.0, 0.0, None, 8).is_none());
+    assert!(build_window_quality_args(QualityMetric::None, "o", "s", 5.0, 10.0, None, 8).is_none());
+    // début négatif ramené à 0, taille nulle ignorée
+    let a = build_window_quality_args(QualityMetric::Vmaf, "o", "s", -3.0, 10.0, Some((0, 0)), 8).unwrap();
+    assert_eq!(a[3], "0.000");
+    assert!(!a.join(" ").contains("scale="));
+}
+
+// ─── Sortie réduite par le préréglage ───────────────────────────────────────
+
+#[test]
+fn encode_score_scales_the_output_to_the_source_size() {
+    let a = build_quality_args(QualityMetric::Vmaf, "out.mkv", "src.mkv", Some((1280, 720)), 8).unwrap();
+    assert_eq!(
+        filter_graph(&a),
+        "[0:v:0]setpts=PTS-STARTPTS,scale=1280:720:flags=bicubic[dist];[1:v:0]setpts=PTS-STARTPTS[ref];[dist][ref]libvmaf=n_threads=8"
+    );
+    // Définition inconnue : graphe d'origine (aucune mise à l'échelle).
+    let b = build_quality_args(QualityMetric::Ssim, "out.mkv", "src.mkv", None, 8).unwrap();
+    assert!(!filter_graph(&b).contains("scale="));
+}
+
+#[test]
+fn video_size_is_read_from_ffprobe_csv() {
+    assert_eq!(parse_video_size("1920x1080\n"), Some((1920, 1080)));
+    assert_eq!(parse_video_size("\r\n 640x480,\r\n"), Some((640, 480)));
+    assert_eq!(parse_video_size(""), None);
+    assert_eq!(parse_video_size("0x0"), None);
+    assert_eq!(parse_video_size("N/A"), None);
 }

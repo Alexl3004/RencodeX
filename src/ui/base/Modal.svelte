@@ -39,6 +39,8 @@
     height?: number;
     /** Redimensionnement par les bords (voir `draggable`). */
     resizable?: boolean | ResizableOptions;
+    /** Faux : la barre de titre ne déplace pas la fenêtre (panneau ancré, ex. console Logs). */
+    movable?: boolean;
     /** Échap et clic en dehors ferment la fenêtre (défaut : oui). */
     dismissible?: boolean;
     /** Clic en dehors ferme la fenêtre (défaut : oui ; non pour un assistant ou une installation). */
@@ -88,6 +90,7 @@
     width,
     height,
     resizable = false,
+    movable = true,
     dismissible = true,
     closeOnBackdrop = true,
     busy = false,
@@ -267,7 +270,7 @@
   data-surface="modal"
   use:draggable={{
     handle: ".modal-titlebar",
-    ignoreFrom: "button, input, select, textarea, a, summary",
+    ignoreFrom: movable ? "button, input, select, textarea, a, summary" : "*",
     resizable: resizeOpts || undefined,
     onResizeStart: onresizestart,
     onResizeEnd: onresized,

@@ -3,6 +3,7 @@ pub mod encoding;
 pub mod files;
 pub mod extraction;
 pub mod discord;
+pub mod end_action;
 pub mod groups;
 pub mod tech_tags;
 pub mod providers;
@@ -19,6 +20,7 @@ pub mod appearance;
 pub mod taskbar;
 pub mod opensubtitles;
 pub mod subtitles_save;
+pub mod explorer_menu;
 
 pub mod asset_scope;
 pub mod proxy;

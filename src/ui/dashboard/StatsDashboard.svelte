@@ -383,14 +383,13 @@
 </div>
 
 <style>
-  /* Direction Studio : pas de cartes. Bandeau de chiffres et blocs sont posés sur la page, séparés par des filets de
-     1 px (grilles à écart de 1 px sur fond de bordure). */
+  /* Maquette L5-10 : chiffres et blocs en cartes (couche 1, filet, rayon) séparées par un écart de 12 px. */
   .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-layer-0); }
-  .sd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-  .kpis, .row, .col, .solo { gap: 1px; background: var(--color-border); border-bottom: 1px solid var(--color-border); }
+  .sd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
+  .kpis, .row, .col, .solo { gap: var(--sp-5); }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row { display: grid; min-width: 0; }
-  .col { display: flex; flex-direction: column; min-width: 0; border-bottom: 0; }
+  .col { display: flex; flex-direction: column; min-width: 0; }
   /* Colonne de droite (Qualité) : le premier bloc (histogramme) prend la hauteur, le second garde la sienne. */
   .col > :global(.sp:first-child) { flex: 1 1 0; }
   .row--settings { grid-template-columns: minmax(0, 1fr); }
@@ -435,7 +434,7 @@
   /* Chiffres secondaires : une ligne compacte sous les 4 chiffres principaux. */
   .minor {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3) var(--sp-7);
-    padding: var(--sp-3) var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border);
+    padding: var(--sp-3) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
     font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
   }
   .mi { display: inline-flex; align-items: baseline; gap: var(--sp-3); white-space: nowrap; }

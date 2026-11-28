@@ -24,6 +24,7 @@ import { DEFAULT_SIZE_GUARD_MODE } from "../encoding/sizeGuard";
 import { DEFAULT_QUALITY_METRIC, DEFAULT_QUALITY_THRESHOLD_MODE } from "../encoding/qualityMetric";
 import { DEFAULT_SOURCE_ACTION, DEFAULT_SOURCE_MOVE_DIR } from "../encoding/sourceAction";
 import { defaultLibrarySortConfig } from "../encoding/librarySort";
+import { defaultLibraryProfiles, type LibraryProfilesState } from "../encoding/libraryProfiles";
 import {
   DEFAULT_CHAPTERS_MODE, DEFAULT_METADATA_MODE, DEFAULT_ATTACHMENTS_MODE,
   DEFAULT_ENCODER_TAG, DEFAULT_TITLE_MODE, DEFAULT_TRACK_TITLE_MODE,
@@ -61,6 +62,8 @@ export interface PrefsState {
   titleSource: TitleSource;
   /** Mode tags : ajoute `{tmdb-ID}` au nom quand l'identifiant est connu. */
   tmdbIdInName: boolean;
+  /** Nom source sans année : celle de la fiche TMDB (exacte ou proche) la complète. */
+  tmdbYearFallback: boolean;
   codecFormat: CodecFormat;
   sourceCase: SourceCase;
   yearFormat: YearFormat;
@@ -112,6 +115,8 @@ export interface PrefsState {
   sourceMoveDir: string;
   /** Tri du fichier encodé en bibliothèque (global, hors préréglages). Désactivé par défaut. */
   librarySort: LibrarySortConfig;
+  /** Profils de rangement : l'actif (sa config est `librarySort`) et les autres (voir libraryProfiles.ts). */
+  libraryProfiles: LibraryProfilesState;
   qualityMetric: QualityMetric;
   qualityThresholdMode: QualityThresholdMode;
   qualityThreshold: number;
@@ -179,6 +184,7 @@ export function createPrefsState(): PrefsState {
     titleCase: "original",
     titleSource: "file",
     tmdbIdInName: false,
+    tmdbYearFallback: true,
     codecFormat: "H265",
     sourceCase: "original",
     yearFormat: "parentheses",
@@ -201,9 +207,10 @@ export function createPrefsState(): PrefsState {
     defaultAudio: makeDefaultAudioRules(),
     // Tags de langue personnalisables (VF/VFQ/VOSTFR/MULTI…) : règles + alias de région.
     langTagMapping: defaultLangTagMapping(),
-    // Template de nommage libre (remplace tagOrder/disabledTags quand activé).
+    // Gabarits du nom par type. `useTemplate` reste à true : il ne sert plus qu'à marquer une config déjà
+    // convertie depuis l'ancien « Ordre des tags » (tagOrder / disabledTags, gardés pour cette conversion).
     namingTemplates: { ...DEFAULT_TEMPLATES },
-    useTemplate: false,
+    useTemplate: true,
 
     videoMode: "encode",
     videoCodec: "hevc",
@@ -233,6 +240,7 @@ export function createPrefsState(): PrefsState {
     sourceAction: DEFAULT_SOURCE_ACTION,
     sourceMoveDir: DEFAULT_SOURCE_MOVE_DIR,
     librarySort: defaultLibrarySortConfig(),
+    libraryProfiles: defaultLibraryProfiles(),
     qualityMetric: DEFAULT_QUALITY_METRIC,
     // "off" = le score n'est qu'affiché ; 0 = seuil par défaut de la métrique.
     qualityThresholdMode: DEFAULT_QUALITY_THRESHOLD_MODE,

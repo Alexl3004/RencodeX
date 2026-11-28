@@ -66,8 +66,8 @@ export function detectionSettled(file: Parameters<typeof detectionMarker>[0] & P
 /**
  * Divulgation progressive du rail : une section n'y figure que lorsqu'elle sert.
  *  - Vérification : seulement quand elle a du contenu (fichier encodé), au lieu d'une icône grisée.
- *  - Détection : seulement après l'analyse, et en cas de doute (fiche proche ou ambiguë, correction manuelle,
- *    TMDB injoignable, type estimé). Sans doute, elle reste accessible depuis la ligne TMDB du résumé.
+ *  - Détection : dès l'analyse terminée, même sans doute sur la fiche (maquettes L2-01 / L2-02 : l'icône est toujours
+ *    là une fois le fichier analysé).
  * La section ouverte n'est jamais masquée (elle ne disparaît pas sous les yeux). Les autres sections restent toujours
  * affichées, grisées si besoin.
  */
@@ -79,8 +79,8 @@ export function railSectionHidden(
 ): boolean {
   if (section === open) return false;
   if (section !== "verification" && section !== "detection") return false;
-  if (!tabToOpen(section, visible)) return true;
-  return section === "detection" && files.length > 0 && files.every(detectionSettled);
+  void files;
+  return !tabToOpen(section, visible);
 }
 
 /** « 1 vidéo · 2 audio · 5 sous-titres » : composition du fichier source (résumé de la section Pistes). */

@@ -389,12 +389,11 @@ export function buildSectionPreviews(
         return { available: true, summary: parts.join(" · ") };
       }
       case "naming_encoding": {
-        const order = arr(ep.tag_order).length;
-        const tpl = isObj(ep.naming_templates) && ep.use_template ? " · gabarits actifs" : "";
+        const tpl = isObj(ep.naming_templates) || Array.isArray(ep.tag_order) ? ", gabarits du nom" : "";
         const active = ui.activePresetId !== undefined ? " · préréglage actif inclus" : "";
         const nCustom = libraryCustomTypesOf(parsed).length;
         const types = nCustom ? ` · ${plural(nCustom, "type de contenu personnalisé", "types de contenu personnalisés")}` : "";
-        return { available: true, summary: `CQ ${ep.crf ?? "—"}, ${order} tags ordonnés${tpl}${active}${types}` };
+        return { available: true, summary: `CQ ${ep.crf ?? "—"}${tpl}${active}${types}` };
       }
       case "languages": {
         const m: any = isObj(ep.lang_tag_mapping) ? ep.lang_tag_mapping : {};

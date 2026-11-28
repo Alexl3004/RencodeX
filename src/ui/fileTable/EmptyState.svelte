@@ -5,18 +5,17 @@
       dossier » ;
     · Dossiers récents (#lib/stores/app/recentFolders) : un clic rescanne le dossier (évènement `app:scan-folder`, même
       chemin que « Ajouter un dossier », voir ShortcutManager) ;
-    · Raccourcis ACTUELS (personnalisables) : Ajouter, Commandes, et le lien « Visite guidée ».
+    · Raccourcis ACTUELS (personnalisables) d'ajout, écrits dans la zone (maquette L1-01).
   « no-results » : des fichiers existent mais la recherche / les filtres les masquent — dit lesquels. Même centrage.
 -->
 <script lang="ts">
-  import { Copy, Download, Folder, FolderPlus, FolderSearch, Plus, X } from "@lucide/svelte";
+  import { Copy, Folder, FolderPlus, FolderSearch, Plus, Upload, X } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
   import { recentFolders, type RecentFolder } from "#lib/stores/app/recentFolders.svelte";
-  import { windows } from "#lib/stores/app/windows.svelte";
   import { revealPath } from "#lib/revealPath";
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
@@ -28,8 +27,12 @@
     activeFilters?: string[];
     /** Variante « no-results » : vide la recherche et les filtres (sinon pas de bouton). */
     onClearFilters?: () => void;
+    /** Variante « empty » : des fichiers survolent la fenêtre — la zone de dépôt s'allume (« Relâchez pour ajouter »). */
+    dragOver?: boolean;
+    /** Chemins survolant la fenêtre, quand le glisser natif les donne : le titre dit combien (maquette L1-02). */
+    dragPaths?: string[];
   };
-  let { variant, activeFilters = [], onClearFilters }: Props = $props();
+  let { variant, activeFilters = [], onClearFilters, dragOver = false, dragPaths = [] }: Props = $props();
 
   // Même chemin que le clavier / la palette : mêmes gardes (ex. encodage en cours).
   function run(id: "add-files" | "scan-folder") {
@@ -63,36 +66,51 @@
   }
 
   // Raccourcis lus dans le store : suivent les personnalisations, absents s'ils sont retirés.
-  let addKeys = $derived(shortcutKeys("add-files"));
-  let paletteKeys = $derived(shortcutKeys("command-palette"));
-  const formats = VIDEO_EXTENSIONS.map((e) => e.toUpperCase()).join(" · ");
+  // « Ctrl+O pour ouvrir des fichiers · Ctrl+Maj+O pour un dossier » (absent si le raccourci est retiré).
+  const keyText = (parts: string[] | null | undefined) => (parts && parts.length > 0 ? parts.join("+").replace(/Shift|⇧/g, "Maj") : null);
+  let keyLine = $derived.by(() => {
+    const add = keyText(shortcutKeys("add-files"));
+    const scan = keyText(shortcutKeys("scan-folder"));
+    return [add && `${add} pour ouvrir des fichiers`, scan && `${scan} pour un dossier`].filter(Boolean).join(" · ");
+  });
+  // « Relâchez pour ajouter 5 fichiers » : « fichiers » seulement si tous sont des vidéos (un dossier n'est pas un
+  // fichier) ; le nombre d'œuvres et la taille de la maquette ne sont connus qu'après l'analyse, donc absents.
+  let dragTitle = $derived.by(() => {
+    const n = dragPaths.length;
+    if (n === 0) return "Relâchez pour ajouter les vidéos";
+    const allVideos = dragPaths.every((p) => VIDEO_EXTENSIONS.includes(p.split(".").pop()?.toLowerCase() ?? ""));
+    const noun = allVideos ? "fichier" : "élément";
+    return `Relâchez pour ajouter ${n} ${noun}${n > 1 ? "s" : ""}`;
+  });
+  // Hauteur de la zone au repos : gardée pendant le survol, où boutons et raccourcis disparaissent et le titre se centre.
+  let restH = $state(0);
+  const formats = VIDEO_EXTENSIONS.map((e) => e.toUpperCase()).join(", ");
 </script>
-
-{#snippet keys(parts: string[] | null | undefined)}
-  {#if parts && parts.length > 0}
-    <span class="kbd-group" aria-label="Raccourci : {parts.join(' plus ')}">
-      {#each parts as k, i}{#if i > 0}<span class="kbd-plus" aria-hidden="true">+</span>{/if}<kbd class="kbd" aria-hidden="true">{k}</kbd>{/each}
-    </span>
-  {/if}
-{/snippet}
 
 <!-- Remplit toute la hauteur du conteneur parent -->
 <div class="empty-state-full">
   <div class="empty-state" role="status">
     {#if variant === "empty"}
       <!-- Zone de dépôt : le dépôt fonctionne partout dans la liste, ce cadre ne fait que le montrer. -->
-      <div class="drop-zone">
-        <Download class="drop-ico" aria-hidden="true" />
-        <p class="empty-title">Déposez des vidéos ou un dossier</p>
-        <p class="empty-hint">{formats} · les séries sont regroupées automatiquement</p>
-        <div class="empty-actions">
-          <Button variant="primary" size="lg" onclick={() => run("add-files")}><Plus class="ico" aria-hidden="true" />Ajouter des fichiers</Button>
-          <Button variant="secondary" size="lg" onclick={() => run("scan-folder")}><FolderPlus class="ico" aria-hidden="true" />Ajouter un dossier</Button>
+      <div class="drop-zone" class:drop-zone--over={dragOver} style:min-height={dragOver && restH ? `${restH}px` : undefined} bind:offsetHeight={() => restH, (h) => { if (!dragOver) restH = h; }}>
+        <Upload class="drop-ico" aria-hidden="true" />
+        {#if dragOver}
+          <p class="empty-title">{dragTitle}</p>
+          <p class="empty-hint">Les séries sont regroupées automatiquement</p>
+        {:else}
+          <p class="empty-title">Déposez vos vidéos ici</p>
+          <p class="empty-hint">{formats} · fichiers ou dossiers entiers</p>
+        {/if}
+        <div class="empty-actions" class:drop-gone={dragOver}>
+          <Button variant="primary" onclick={() => run("add-files")}><Plus class="ico" aria-hidden="true" />Ajouter des fichiers</Button>
+          <Button variant="secondary" onclick={() => run("scan-folder")}><Folder class="ico" aria-hidden="true" />Ajouter un dossier</Button>
         </div>
+        <!-- Raccourcis ACTUELS (personnalisables), dans la zone (maquette L1-01). -->
+        {#if keyLine}<p class="drop-keys" class:drop-gone={dragOver}>{keyLine}</p>{/if}
       </div>
 
       {#if recentFolders.list.length > 0}
-        <div class="recent">
+        <div class="recent" class:empty-actions--hidden={dragOver}>
           <p class="recent-title">Dossiers récents</p>
           {#each recentFolders.list as f (f.path)}
             <Button variant="ghost" class="recent-row" title="Ajouter les vidéos de {f.path}" onclick={() => rescan(f.path)} oncontextmenu={(e) => openCtx(e, f)}>
@@ -104,11 +122,6 @@
         </div>
       {/if}
 
-      <div class="empty-keys">
-        {#if addKeys && addKeys.length > 0}<span class="key-item">{@render keys(addKeys)} Ajouter</span>{/if}
-        {#if paletteKeys && paletteKeys.length > 0}<span class="key-item">{@render keys(paletteKeys)} Commandes</span>{/if}
-        <Button variant="ghost" size="sm" class="tour-link" onclick={() => void windows.open({ id: "help-tour" })}>Visite guidée</Button>
-      </div>
     {:else}
       <p class="empty-title empty-title--sm">Aucun fichier ne correspond</p>
       {#if activeFilters.length > 0}
@@ -160,19 +173,19 @@
     flex-direction: column;
     align-items: center;
     gap: var(--sp-2);
-    width: min(560px, 100%);
+    width: min(480px, 100%);
     text-align: center;
   }
   .empty-title {
     margin: 0;
-    font-size: var(--fs-subtitle);
+    font-size: var(--fs-body-lg);
     font-weight: 600;
     color: var(--color-text);
   }
   .empty-title--sm { font-size: var(--fs-body-lg); }
   .empty-hint {
     margin: 0;
-    font-size: var(--fs-body);
+    font-size: var(--fs-xs);
     color: var(--color-subtext);
   }
   /* Deux actions côte à côte ; repassent l'une sous l'autre si la liste est étroite. */
@@ -194,21 +207,32 @@
     flex-direction: column;
     align-items: center;
     gap: var(--sp-3);
-    padding: var(--sp-7) var(--sp-6);
+    padding: calc(var(--sp-7) + var(--sp-5)) var(--sp-6);
     border: 1px dashed var(--color-border2);
     border-radius: var(--r-card);
   }
-  .drop-zone :global(.drop-ico) { width: 32px; height: 32px; margin-bottom: var(--sp-2); color: var(--color-subtext); }
-  .drop-zone .empty-actions { margin-top: var(--sp-4); }
+  .drop-zone :global(.drop-ico) { width: 28px; height: 28px; margin-bottom: var(--sp-3); color: var(--color-subtext); }
+  .drop-zone .empty-actions { margin-top: var(--sp-5); }
+  .drop-keys { margin: var(--sp-6) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Survol de fichiers (maquette L1-02) : fond plus clair (couche des groupes), filet pointillé épais couleur du texte ;
+     boutons, raccourcis et dossiers récents s'effacent en gardant leur place (rien ne saute). */
+  .drop-zone--over {
+    border: 2px dashed var(--color-text); background: var(--color-layer-2);
+    padding: calc(var(--sp-7) + var(--sp-5) - 1px) calc(var(--sp-6) - 1px);  /* compense le filet de 2 px : le contenu ne bouge pas */
+  }
+  .drop-zone--over :global(.drop-ico) { color: var(--color-text); }
+  .empty-actions--hidden { visibility: hidden; }
+  .drop-gone { display: none; }
+  .drop-zone--over { justify-content: center; }
   .drop-zone :global(.btn) { gap: var(--sp-3); }
 
-  /* Dossiers récents : lignes de liste, pas de cartes. */
-  .recent { width: 100%; display: flex; flex-direction: column; margin-top: var(--sp-6); text-align: left; }
-  .recent-title { margin: 0 0 var(--sp-2); padding: 0 var(--sp-4); font-size: var(--fs-caption); color: var(--color-subtext); }
+  /* Dossiers récents (maquette L1-01) : lignes sans filet, voile au survol, coins arrondis. */
+  .recent { width: 100%; display: flex; flex-direction: column; gap: 1px; margin-top: var(--sp-6); text-align: left; }
+  .recent-title { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
   .recent :global(.btn.recent-row) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
     width: 100%; height: var(--ctl-h-md); min-height: 0; padding: 0 var(--sp-4);
-    border: 0; border-bottom: 1px solid var(--row-line); border-radius: 0;
+    border: 0; border-radius: var(--r-ctl); background-color: transparent;
     font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); text-align: left;
   }
   .recent :global(.btn.recent-row .ico) { flex: none; color: var(--color-subtext); }
@@ -216,12 +240,4 @@
   .recent-path { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
   .recent-count { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
 
-  /* Raccourcis sur une ligne, sous le reste. */
-  .empty-keys {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-3) var(--sp-6);
-    margin-top: var(--sp-6); font-size: var(--fs-caption); color: var(--color-subtext);
-  }
-  .key-item { display: inline-flex; align-items: center; gap: var(--sp-3); }
-  .empty-keys :global(.btn.tour-link) { font-size: var(--fs-caption); font-weight: 400; color: var(--color-subtext); }
-  .empty-keys :global(.btn.tour-link:hover) { color: var(--color-text); }
 </style>
