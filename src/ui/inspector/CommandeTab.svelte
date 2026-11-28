@@ -9,7 +9,7 @@
   Audio, Sous-titres, Métadonnées, Sortie), chacune repliable. La copie et le .bat utilisent la version une ligne.
 -->
 <script lang="ts">
-  import { Check, Copy, Download, TriangleAlert } from "@lucide/svelte";
+  import { Check, Copy, Download, Save, TriangleAlert } from "@lucide/svelte";
   import { Button, Note } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
@@ -19,7 +19,6 @@
     COMMAND_SECTION_TITLES, batFilename, commandSections, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
   } from "#lib/inspector/commandModel";
   import CommandeSection from "./CommandeSection.svelte";
-  import type { VerdictItem } from "./VerdictStrip.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
 
@@ -86,19 +85,6 @@
   // Mono (un seul fichier) : commande complète en carte, familles repliées. Multi / fantôme : vue d'origine.
   const monoEntry = $derived(entries.length === 1 ? entries[0] : null);
   const monoSecs = $derived(monoEntry && !monoEntry.error && !liveRunning ? commandSections(monoEntry.multiline || monoEntry.command) : []);
-  const monoVerdict = $derived.by<VerdictItem[]>(() => {
-    const items: VerdictItem[] = [{
-      label: "Origine",
-      value: liveRunning ? "Lancée" : "Aperçu",
-      title: liveRunning ? "Copie fidèle de la commande réellement lancée" : "Générée à partir des réglages actuels",
-    }];
-    if (!liveRunning) {
-      items.push({ label: "Familles", value: String(monoSecs.length) });
-      items.push({ label: "Lignes", value: String(monoSecs.reduce((n, sec) => n + sec.lines.length, 0)) });
-    }
-    return items;
-  });
-
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyAll() {
@@ -155,15 +141,16 @@
     <Download class="ico" /> .bat
   </Button>
 {/snippet}
-{#snippet monoActions()}{@render cmdActions(false, false)}{/snippet}
 {#snippet multiActions()}{@render cmdActions(false, multi)}{/snippet}
 {#snippet ghostActions()}{@render cmdActions(true, false)}{/snippet}
 
 {#if monoEntry}
   {@const e = monoEntry}
   <!-- 1. Titre + résumé (origine · familles · lignes), actions à droite ; la commande complète -->
-  <ConfigSection title="Commande" actions={monoActions} flush
-    aside={monoVerdict.map((i) => i.label === "Origine" ? i.value : `${i.value} ${i.label.toLowerCase()}`).join(" · ")}>
+  <!-- Maquette L2-15 : « Commande FFmpeg », l'état à droite, la commande complète puis Copier / Enregistrer un script .bat. -->
+  <div class="cmono">
+  <ConfigSection title="Commande FFmpeg" flush
+    aside={liveRunning ? "lancée, copie fidèle" : "générée, pas encore lancée"}>
   {#if e.error}
     <div class="cnote cnote--danger"><TriangleAlert class="ico-sm shrink-0" /> {e.error}</div>
   {:else}
@@ -172,7 +159,18 @@
     {#if e.warning}<div class="cnote cnote--warn"><TriangleAlert class="ico-sm shrink-0" /> {e.warning}</div>{/if}
     {#if liveRunning}<div class="cnote">Commande en cours d'exécution (copie fidèle de ce qui a été lancé).</div>{/if}
   {/if}
+  <div class="cbar">
+    <Button size="md" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
+      title="Copier la commande sur une seule ligne">
+      {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
+    </Button>
+    <Button size="md" variant="ghost" class="cbat" onclick={exportBat} disabled={loading || exporting || usable.length === 0}
+      title="Enregistrer un script .bat Windows">
+      <Save class="ico" /> Enregistrer un script .bat
+    </Button>
+  </div>
   </ConfigSection>
+  </div>
   <!-- 2. Détail par famille, replié -->
   {#if monoSecs.length > 0}
     <DetailsFold title={`Détail par famille (${monoSecs.length})`}>
@@ -216,8 +214,11 @@
     border: 1px solid var(--color-border); border-radius: var(--r-ctl);
     font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
   }
-  .ccard { margin: var(--sp-2) var(--sp-5) var(--sp-3); white-space: pre-wrap; word-break: break-all; max-height: 16rem; overflow: auto; }
-  .cnote { display: flex; align-items: flex-start; gap: 6px; margin: 0 var(--sp-5) var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ccard { margin: var(--sp-2) var(--sp-6) 0; padding: var(--sp-5); border-radius: var(--r-card); line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 24rem; overflow: auto; }
+  .cmono :global(.caside) { margin-left: auto; }
+  .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6) 0; }
+  .cbar :global(.cbat) { font-weight: 400; color: var(--color-subtext); }
+  .cnote { display: flex; align-items: flex-start; gap: 6px; margin: var(--sp-4) var(--sp-6) 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
   .cnote--warn { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-warning) 8%, transparent); }
   .cnote--danger { margin-top: var(--sp-4); color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border)); }
   /* Dans un fichier (multi) : les familles sont imbriquées, sans filet doublé. */

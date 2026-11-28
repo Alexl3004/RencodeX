@@ -8,7 +8,7 @@
   import { LIBRARY_HELP } from "#lib/ui/settingsHelp";
   import { ask } from "@tauri-apps/plugin-dialog";
   import { ChevronDown, ChevronUp, Download, Ellipsis, FolderOpen, FolderTree, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, Menu, MenuItem, MenuSeparator, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
+  import { Badge, Button, Field, HelpTip, Menu, MenuItem, MenuSeparator, Note, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { LibraryExistsPolicy, LibraryReviewMode, LibraryTypeRef, NoSeasonPolicy, TitleSource } from "#lib/stores/types";
@@ -262,14 +262,17 @@
       <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
         <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
       </SettingRow>
-      <SettingRow title="Racine commune" help={LIBRARY_HELP.root} description="Utilisée par les types qui n'ont pas leur propre dossier." stacked>
-        <div class="path">
-          <Field size="sm" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
-            aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
-          <Button variant="secondary" size="sm" aria-label="Parcourir" title="Parcourir" onclick={browseRoot}><FolderOpen class="ico" /></Button>
-        </div>
-        {#if rootMsg}<Note tone="warn">{rootMsg}</Note>{/if}
-      </SettingRow>
+    </SettingGroup>
+
+    <!-- Maquette L4-07 : « Racine commune » en groupe à part, champ large et « Parcourir ». -->
+    <SettingGroup title="Racine commune" description="Utilisée par les types qui n'ont pas leur propre dossier.">
+      <div class="path">
+        <Field size="md" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
+          aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
+        <Button variant="secondary" size="md" onclick={browseRoot}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
+        <HelpTip title="Racine commune" text={LIBRARY_HELP.root} />
+      </div>
+      {#if rootMsg}<Note tone="warn">{rootMsg}</Note>{/if}
     </SettingGroup>
 
     <SettingGroup title="Types de contenu" description="Double-clic sur un type pour configurer son dossier de rangement. Chaque type est indépendant.">
@@ -304,13 +307,13 @@
                 </td>
                 <td class="c-name">
                   <span class="name">{e.label}</span>
-                  {#if !e.builtin}<Badge tone="muted">personnalisé</Badge>{/if}
+                  {#if !e.builtin}<span class="own">personnalisé</span>{/if}
                 </td>
                 <td>{e.rule.enabled ? layoutLabel(e.ref) : NONE}</td>
                 <td class="c-path" title={f.path}>
                   {#if !e.rule.enabled}{NONE}
                   {:else if !f.path}<Badge tone="warn">Aucun dossier</Badge>
-                  {:else}<span class="mono">{f.path}</span>{#if f.own}<Badge tone="on">propre</Badge>{/if}{/if}
+                  {:else}<span class="pathv">{f.path}</span>{#if f.own}<span class="own">propre</span>{/if}{/if}
                 </td>
                 <td class="c-num">{#if e.builtin}{NONE}{:else if rulesOf(e)}{rulesOf(e)}{:else}<span class="muted">manuel</span>{/if}</td>
               </tr>
@@ -335,11 +338,11 @@
         </div>
       {:else}
         <div class="actions">
-          <Button variant="primary" size="sm" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX}
+          <Button variant="primary" size="md" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX}
             onclick={() => { creating = true; newName = ""; newError = null; }}><Plus class="ico" /> Créer un type…</Button>
-          <Button variant="secondary" size="sm" onclick={() => void startTypesImport()}><Download class="ico" /> Importer…</Button>
-          <Button variant="secondary" size="sm" onclick={() => (pick = { kind: "export-types" })}><Upload class="ico" /> Exporter…</Button>
-          <Button variant="secondary" size="sm" disabled={!selected} onclick={() => { const e = entries.find((x) => x.ref === selected); if (e) edit(e); }}>
+          <Button variant="secondary" size="md" onclick={() => void startTypesImport()}><Download class="ico" /> Importer…</Button>
+          <Button variant="secondary" size="md" onclick={() => (pick = { kind: "export-types" })}><Upload class="ico" /> Exporter…</Button>
+          <Button variant="secondary" size="md" disabled={!selected} onclick={() => { const e = entries.find((x) => x.ref === selected); if (e) edit(e); }}>
             <Pencil class="ico" /> Configurer
           </Button>
         </div>
@@ -426,29 +429,31 @@
 
 <style>
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .path { display: flex; align-items: center; gap: 6px; }
-  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: var(--sp-3, 10px); }
-  .create { display: flex; flex-direction: column; gap: var(--sp-3, 8px); margin-top: var(--sp-3, 10px); }
+  .path { display: flex; align-items: center; gap: var(--sp-4); }
+  .path :global(.btn) { gap: var(--sp-3); }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-4); }
+  .actions :global(.btn) { gap: var(--sp-3); }
+  .create { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
   .muted { color: var(--color-subtext2); }
-  .mono { font-family: var(--font-mono), monospace; }
 
-  .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  /* Maquette L4-07 : tableau des types en carte (couche 1), en-tête léger, lignes de 40 px. */
+  .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
   .pl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
-  .pl-table th, .pl-table td { padding: 4px 8px; text-align: left; white-space: nowrap; border-top: 1px solid var(--color-border); vertical-align: middle; }
-  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; background: var(--color-layer-2); color: var(--color-subtext); font-weight: 600; }
+  .pl-table th, .pl-table td { height: var(--ctl-h-lg); padding: 0 var(--sp-5); text-align: left; white-space: nowrap; border-top: 1px solid var(--row-line); vertical-align: middle; }
+  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; border-bottom: 1px solid var(--color-border); background: var(--color-layer-1); color: var(--color-subtext); font-weight: 400; }
   .pl-table tbody tr { color: var(--color-subtext); cursor: default; }
   .pl-table tbody tr:first-child td { border-top: none; }
-  .pl-table tbody tr:hover { background: var(--color-muted); }
+  .pl-table tbody tr:hover { background: var(--row-hover); }
   .pl-table tbody tr:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
-  .row-active { color: var(--color-text); background: var(--color-muted); }
+  .row-active, .row-active:hover { color: var(--color-text); background: var(--row-selected); }
   .row-active .name { font-weight: 600; }
   .row-off .name { opacity: 0.6; }
-  .c-on { width: 54px; }
+  .pl-table .c-on { width: 3.5rem; padding-right: 0; }
   .c-num { text-align: right; font-variant-numeric: tabular-nums; }
-  .c-name { display: flex; align-items: center; gap: 4px; }
-  .name { color: var(--color-text); }
+  .name { font-size: var(--fs-body-lg); color: var(--color-text); }
+  .pathv { color: var(--color-text); }
+  .own { margin-left: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext2); }
   .c-path { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
-  .c-path :global(.badge) { margin-left: 6px; }
 
   .lib-editor { height: 100%; min-height: 0; overflow-y: auto; }
 </style>

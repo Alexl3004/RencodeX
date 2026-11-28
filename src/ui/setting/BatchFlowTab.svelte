@@ -2,9 +2,18 @@
      (revue avant le lot, synthèse de fin de lot, rapport de fin de fichier). Ces réglages vivaient dans
      Paramètres › Notifications, alors que ce ne sont pas des notifications : mêmes stores, mêmes setters. -->
 <script lang="ts">
-  import { SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
+  import { Select, SettingColumn, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { endAction } from "#lib/stores/encoding/endAction.svelte";
+  import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
+
+  /* Maquette L4-06 : « À la fin du lot » — même store et même setter que le bandeau du rendu (RenderSummary). */
+  const endOptions = $derived(endActionOptions(endAction.hibernateAvailable).map((o) => ({ value: o.id, label: o.label })));
+  function setEnd(v: EndActionId) {
+    endAction.set(v).catch((e) => notice.show(`Action de fin de lot non programmée : ${e}`));
+  }
 </script>
 
 <SettingPage title="Déroulement du lot" nav>
@@ -39,6 +48,14 @@
           label="Ouvrir l'onglet Infos quand le fichier inspecté se termine"
           onchange={(v) => inspector.setAutoOpenInfos(v)}
         />
+      </SettingRow>
+    </SettingGroup>
+    <SettingGroup title="À la fin du lot">
+      <SettingRow
+        title="Action à la fin du lot"
+        description="Un compte à rebours de 60 s permet d'annuler. Vaut pour le lot en cours ou le prochain, puis revient à « Rien »."
+      >
+        <Select size="md" class="w-50" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin du lot" />
       </SettingRow>
     </SettingGroup>
   </SettingColumn>

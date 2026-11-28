@@ -62,7 +62,7 @@ describe("summarySections", () => {
 
   it("pistes : une ligne par type conservé, exclues en atténué", () => {
     const t = summarySections(input()).find((s) => s.id === "tracks");
-    expect(t?.aside).toBe("2 audio · 1 ST");
+    expect(t?.aside).toBe("2 audio · 1 sous-titre");
     expect(t?.tracks?.map((x) => [x.kind, x.lang, x.flags])).toEqual([
       ["Audio", "fre, eng", "Défaut, VO, +120 ms"], ["ST", "fre (CA)", "Forcé"],
     ]);
@@ -136,9 +136,9 @@ describe("fileFacts", () => {
       } as unknown as AppFile;
       const facts = Object.fromEntries(fileFacts(f).map((x) => [x.label, x.value]));
       expect(Object.keys(facts)).toEqual(["Fichier", "Vidéo", "Contenu", "Source"]);
-      expect(facts["Fichier"]).toMatch(/^47m.* · .*Go · .*b\/s · /);
-      expect(facts["Vidéo"]).toMatch(/3840×2160 · 23,976 fps · HDR10$/);
-      expect(facts["Contenu"]).toMatch(/^1 audio .*5\.1 · 1 ST \+ 1 externe · 2 chap\.$/);
+      expect(facts["Fichier"]).toMatch(/^47 min 06 s · .*Go · .*b\/s · /);
+      expect(facts["Vidéo"]).toMatch(/3840×2160 · 23,976 i\/s · HDR10$/);
+      expect(facts["Contenu"]).toBe("1 audio · 1 sous-titre + 1 externe · 2 chapitres");
       expect(facts["Source"]).toBe("WEB-DL · NF");
     }
     // omet les infos absentes

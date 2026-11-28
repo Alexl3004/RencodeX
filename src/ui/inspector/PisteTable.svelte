@@ -621,25 +621,36 @@
   /* ── Variante « lignes » (fichier seul) ──
      Ordre visuel : poignée · case · langue · codec · nom · Défaut · Forcé (propriété CSS `order`, le DOM ne change pas).
      Sélecteurs à deux classes : ils l'emportent sur les container queries de la variante tableau ci-dessous. */
-  .tbl--lines { font-size: var(--fs-sm); }
-  .tbl--lines .row { --cols: 12px 20px 44px minmax(56px, 0.9fr) minmax(0, 1.3fr) 22px 22px; column-gap: var(--sp-3); padding: 0 var(--sp-5) 0 var(--sp-3); }
-  .tbl--lines .body { min-height: var(--ctl-h-md); }
+  /* Maquette L2-04 : rangées de 36 px (poignée · case · langue 14 px gras · codec · titre atténué · étoile · drapeau),
+     filet en retrait de 16 px ; bandes de série de 28 px sur le fond des en-têtes. */
+  .tbl--lines { font-size: var(--fs-xs); }
+  .tbl--lines .row { --cols: 12px 16px 40px 76px minmax(0, 1fr) 16px 16px; column-gap: var(--sp-4); padding: 0 var(--sp-6) 0 var(--sp-2); }
+  .tbl--lines .body {
+    min-height: 36px; border-bottom: 0;
+    background-image: linear-gradient(var(--row-line), var(--row-line));
+    background-size: calc(100% - 2 * var(--sp-6)) 1px; background-position: var(--sp-6) 100%; background-repeat: no-repeat;
+  }
+  .tbl--lines .chk { width: 16px; height: 16px; accent-color: var(--color-accent-fill); }
+  .tbl--lines .c-flag { justify-content: center; }
+  .tbl--lines .row--selected, .tbl--lines .row--selected:hover { background-color: var(--color-layer-2); box-shadow: var(--sh-row-bar-strong); }
   .tbl--lines .c-type, .tbl--lines .x-wide, .tbl--lines .x-xwide, .tbl--lines .id-num { display: none; }
   .tbl--lines .c-id { display: flex; }
-  .tbl--lines .c-lang { order: 1; font-weight: 600; color: var(--color-text); }
+  .tbl--lines .c-lang { order: 1; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .tbl--lines .c-codec { order: 2; }
   .tbl--lines .c-name { order: 3; color: var(--color-subtext); }
   .tbl--lines .c-name .txt:not(.text-accent-ink) { color: var(--color-subtext); }
   .tbl--lines .c-flag { order: 4; }
-  .tbl--lines .row--excluded .c-lang { text-decoration: line-through; color: var(--color-subtext); font-weight: 400; }
+  /* Piste exclue (maquette) : toute la ligne atténuée, case vide. */
+  .tbl--lines .row--excluded .c-lang, .tbl--lines .row--excluded .c-codec { color: var(--color-subtext); }
   .off-note { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tbl--lines .grp-row {
-    position: static; min-height: 30px; padding: 0 var(--sp-5);
-    background: transparent; border-bottom: 1px solid var(--row-line); border-top: 1px solid var(--color-border);
+    position: static; min-height: 28px; padding: 0 var(--sp-6); gap: var(--sp-4);
+    background: var(--head-bg); border: 0;
     font-size: var(--fs-xs); font-weight: 600;
   }
-  .tbl--lines .grp-row:first-of-type { border-top: 0; }
-  .detail-row { background: var(--row-selected); border-bottom: 1px solid var(--row-line); }
+  .tbl--lines .grp-count { color: var(--color-subtext); }
+  /* Propriétés de la piste dépliée : fond des en-têtes, même liseré d'accent que la ligne. */
+  .detail-row { background: var(--head-bg); box-shadow: var(--sh-row-bar-strong); }
   .detail-row :global(.props) { border-top: 0; background: transparent; }
 
   /* Étroit (< 400 px de tableau) : l'ID disparaît. La grille est posée sur .row (et non .tbl) pour que cette requête,

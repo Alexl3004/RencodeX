@@ -19,9 +19,11 @@
     compact?: boolean;
     /** Tout le groupe grisé et non cliquable. */
     disabled?: boolean;
+    /** Occupe toute la largeur disponible, options de largeur égale (en-tête de panneau). */
+    fill?: boolean;
   }
 
-  let { options, value, onchange, label, class: cls = "", compact = false, disabled = false }: Props = $props();
+  let { options, value, onchange, label, class: cls = "", compact = false, disabled = false, fill = false }: Props = $props();
 
   // Pastille de l'option choisie : un seul élément, placé sous le bouton actif et qui glisse vers le nouveau choix.
   // Mesurée sur le DOM (le groupe peut passer à la ligne) ; tant qu'elle n'est pas placée, le bouton actif garde son fond.
@@ -51,7 +53,7 @@
 
 <div
   bind:this={root}
-  class={["segmented", compact && "segmented--compact", thumb && "segmented--thumb", cls]}
+  class={["segmented", compact && "segmented--compact", fill && "segmented--fill", thumb && "segmented--thumb", cls]}
   role="group"
   aria-label={label}
   aria-disabled={disabled || undefined}
@@ -133,6 +135,9 @@
   .segmented-btn:disabled { background: transparent; color: var(--color-text-disabled); }
   .segmented-btn--on:disabled { background: var(--color-muted); }
   .segmented[aria-disabled="true"] .segmented-thumb { opacity: 0.5; }
+  /* Pleine largeur : options égales, libellé centré (la pastille suit, elle est mesurée sur le bouton). */
+  .segmented--fill { display: flex; flex-wrap: nowrap; width: 100%; box-sizing: border-box; }
+  .segmented--fill .segmented-btn { flex: 1 1 0; justify-content: center; min-width: 0; }
   .segmented--compact { flex-wrap: nowrap; padding: 1px; }
   .segmented--compact .segmented-btn { min-height: 20px; padding: 0 8px; font-size: var(--fs-xs); }
   .segmented-hint { font-size: var(--fs-2xs); opacity: 0.6; }

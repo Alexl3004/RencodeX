@@ -194,7 +194,7 @@
   {:else}
     <ul class="chip-list" use:listAnimate>
       {#each custom as c (c)}
-        <li class="chip chip--custom font-mono">
+        <li class="chip chip--custom">
           <span>{c}</span>
           <Button
             variant="ghost"
@@ -226,11 +226,11 @@
     {#if toggleable}
       <div class="legend">
         <span class="legend-item">
-          <span class="chip chip--toggle chip--sample font-mono"><Check class="ico-sm" />ABC</span>
+          <span class="chip chip--toggle chip--sample"><Check class="ico-sm" />ABC</span>
           Retiré du titre
         </span>
         <span class="legend-item">
-          <span class="chip chip--toggle chip--off chip--sample font-mono">ABC</span>
+          <span class="chip chip--toggle chip--off chip--sample">ABC</span>
           Conservé dans le titre
         </span>
       </div>
@@ -250,7 +250,7 @@
                 <Button
                   variant="ghost"
                   size="sm"
-                  class={["chip chip--toggle font-mono", off && "chip--off"].filter(Boolean).join(" ")}
+                  class={["chip chip--toggle", off && "chip--off"].filter(Boolean).join(" ")}
                   onclick={() => toggle(b)}
                   disabled={busy}
                   aria-pressed={!off}
@@ -263,7 +263,7 @@
                 </Button>
               </li>
             {:else}
-              <li class="chip font-mono">{b}</li>
+              <li class="chip">{b}</li>
             {/if}
           {/each}
         </ul>
@@ -294,10 +294,10 @@
   .how-example { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
   .ex-label { font-size: var(--fs-xs); color: var(--color-subtext); }
   .ex {
-    padding: var(--sp-1) var(--sp-4);
+    padding: var(--sp-2) var(--sp-4);
     border-radius: var(--r-ctl);
-    background: var(--color-field);
-    border: 1px solid var(--color-border2);
+    background: var(--color-layer-1);
+    border: 1px solid var(--color-border);
     word-break: break-all;
   }
   .ex-removed {
@@ -316,26 +316,29 @@
     display: inline-flex;
     align-items: center;
     gap: var(--sp-3);
-    padding: var(--sp-1) var(--sp-4);
-    border-radius: var(--r-ctl);
-    border: 1px solid var(--color-border2);
-    background: var(--color-field);
-    color: var(--color-subtext);
+    min-height: var(--ctl-h-sm);
+    box-sizing: border-box;
+    padding: 0 var(--sp-4);
+    border-radius: var(--radius-full);
+    border: 1px solid transparent;
+    background: var(--color-layer-2);
+    color: var(--color-text);
     font-size: var(--fs-xs);
     user-select: text;
   }
-  .chip--custom { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); color: var(--color-text); background: var(--color-muted); }
+  /* Maquette L4-12 : pastilles arrondies (couche 2), croix de retrait à droite. */
+  .chip--custom { padding: 0 var(--sp-2) 0 var(--sp-4); background: var(--color-layer-3); }
 
   /* Actif = retiré du titre (coche), désactivé = conservé (pointillé). Puce à bascule = <Button> : mêmes mesures que
      .chip (taille, filet, police), le voile de survol de .btn s'ajoute par-dessus. */
   .chip-list :global(.btn.chip--toggle) {
-    min-height: 0; gap: var(--sp-3); padding: var(--sp-1) var(--sp-4);
-    border-radius: var(--r-ctl); border: 1px solid var(--color-border2);
-    font-size: var(--fs-xs); font-weight: 400; font-family: var(--font-mono), monospace;
-    color: var(--color-text); background-color: var(--color-muted);
+    min-height: var(--ctl-h-sm); gap: var(--sp-3); padding: 0 var(--sp-4);
+    border-radius: var(--radius-full); border: 1px solid transparent;
+    font-size: var(--fs-xs); font-weight: 400;
+    color: var(--color-text); background-color: var(--color-layer-2);
   }
   .chip-list :global(.btn.chip--toggle:hover:not(:disabled)) { border-color: var(--color-subtext2); }
-  .chip-list :global(.btn.chip--off) { color: var(--color-subtext); border-style: dashed; background-color: transparent; }
+  .chip-list :global(.btn.chip--off) { color: var(--color-subtext); border: 1px dashed var(--color-border2); background-color: transparent; }
   .chip-list :global(.btn.chip--off:hover:not(:disabled)) { color: var(--color-text); }
   .chip--sample { cursor: default; pointer-events: none; }
 
@@ -350,9 +353,9 @@
     min-height: 0;
     overflow-y: auto;
     padding: var(--sp-5);
-    border-radius: var(--r-ctl);
+    border-radius: var(--r-card);
     border: 1px solid var(--color-border);
-    background: var(--color-layer-0);
+    background: var(--color-layer-1);
   }
   .empty { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
   .count-hint { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

@@ -33,10 +33,10 @@
 
 <style>
   .csec { border-bottom: 1px solid var(--color-border); }
+  /* Maquettes du lot 2 : titre à 16 px du filet et des bords, 6 px avant la première rangée. */
   .chead {
     display: flex; align-items: center; gap: var(--sp-4); min-width: 0;
-    min-height: var(--ctl-h-sm); padding: var(--sp-5) var(--sp-5) var(--sp-2);
-    box-sizing: content-box;
+    padding: var(--sp-6) var(--sp-6) var(--sp-3);
     font-size: var(--fs-caption); font-weight: 600; color: var(--color-subtext);
   }
   .chead h3, .chead label { margin: 0; font: inherit; color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -46,11 +46,13 @@
     flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext);
   }
-  .cact { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex: none; font-weight: 400; }
+  .cact { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex: none; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
   /* Titre seul (section sans contenu) : marge basse pour ne pas coller au filet. */
-  .csec:not(:has(.cbody)) .chead { padding-bottom: var(--sp-4); }
-  .cbody { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5) var(--sp-5); min-width: 0; }
-  .cbody--bare { padding-top: var(--sp-5); }
+  .csec:not(:has(.cbody)) .chead { padding-bottom: var(--sp-6); }
+  .cbody { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-6) var(--sp-6); min-width: 0; }
+  .cbody--bare { padding-top: var(--sp-6); }
   .cbody--md { gap: var(--sp-5); }
-  .cbody--flush { gap: 0; padding: 0 0 var(--sp-3); }
+  .cbody--flush { gap: 0; padding: 0 0 var(--sp-5); }
+  /* Section sans titre (suite de rangées) : même marge haute qu'après un titre. */
+  .cbody--flush.cbody--bare { padding-top: var(--sp-5); }
 </style>

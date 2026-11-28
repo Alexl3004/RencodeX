@@ -23,9 +23,9 @@
   const section = useNavSection(() => title);
 </script>
 
-<!-- Groupe de réglages (direction Studio) : titre et description, un filet, puis les lignes séparées par des filets fins.
-     Pas de carte : la séparation vient des filets et de la typographie (règle du skill rencodex-design). Les lignes n'ont
-     pas de marge horizontale (`--sr-pad-x: 0`) : elles s'alignent sur le titre. -->
+<!-- Groupe de réglages (maquettes validées L4 / L5) : titre 14/600 et description, puis une carte par ligne de réglage
+     (couche 1, filet, rayon de groupe), les cartes empilées avec un petit écart. Les autres contenus (listes, éditeurs,
+     aperçus) restent posés tels quels sous le titre. -->
 <section
   class={["sg", tone === "danger" && "sg--danger", fill && "sg--fill", cls]}
   hidden={section.hidden}
@@ -43,30 +43,25 @@
 </section>
 
 <style>
-  .sg { --sr-pad-x: 0px; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .sg { --sr-pad-x: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-4); }
   .sg[hidden] { display: none; }
-  .sg-head { padding-bottom: var(--sp-3); border-bottom: 1px solid var(--color-border); }
-  .sg-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
+  .sg-head { padding-bottom: 0; }
+  .sg-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .sg-desc { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   .sg-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-4); }
-  .sg-head + .sg-body { margin-top: calc(var(--sp-3) * -1); }  /* les lignes commencent juste sous le filet */
-  .sg-body--padded { padding-top: var(--sp-4); }
-  /* Lignes de réglages : grille de colonnes d'au moins 520 px (1 colonne en fenêtre étroite, 2 en plein écran, 3 sur un
-     très grand écran). La page reste remplie sur toute sa largeur, sans tasser le contenu d'un côté, et chaque contrôle
-     reste près de son libellé. `auto-fit` : un groupe d'une seule ligne garde toute la largeur (pas de colonne vide).
-     Écart large entre colonnes : un interrupteur ne se lit pas comme appartenant au libellé voisin.
-     Filets : chaque ligne porte un filet en haut ; ceux de la première rangée recouvrent exactement le filet du titre. */
+  .sg-body--padded { padding-top: 0; }
+  /* Cartes de réglages : grille de colonnes d'au moins 520 px (1 colonne en fenêtre étroite, 2 en plein écran) ;
+     `auto-fit` : un groupe d'une seule ligne garde toute la largeur. */
   .sg-body:not(.sg-body--padded) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
-    column-gap: calc(var(--sp-7) * 2);
+    gap: var(--sp-2) var(--sp-6);
+    align-content: start;
   }
-  .sg-head + .sg-body:not(.sg-body--padded) { margin-top: calc(var(--sp-3) * -1 - 1px); }
-  /* `--row-line` est la couleur du filet de titre en semi-transparence : posé dessus, il ne change pas son rendu. */
-  .sg-body:not(.sg-body--padded) > :global(.setting-row) { border-top: 1px solid var(--row-line); }
-  /* Deux lignes voisines n'ont pas forcément la même hauteur : les titres s'alignent en haut (même ligne de lecture
-     d'une colonne à l'autre), le contrôle reste centré dans sa ligne. */
-  .sg-body:not(.sg-body--padded) > :global(.setting-row) { align-items: flex-start; }
+  .sg-body > :global(.setting-row) {
+    --sr-min-h: 56px;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
   .sg-body:not(.sg-body--padded) > :global(.setting-row > .sr-control) { align-self: center; }
   /* Contenus larges sur toute la largeur : tout ce qui n'est pas une ligne simple (listes, éditeurs, aperçus), les lignes
      empilées et celles qui ont un contenu sous elles. */

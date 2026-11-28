@@ -33,7 +33,7 @@
   <Portal>
     <Popover.Positioner>
       <Popover.Content class="preflight-popover" aria-label="Contrôles avant encodage">
-        <p class="pf-title">Avant de lancer l'encodage</p>
+        <p class="pf-title">Contrôles avant encodage</p>
         <ul class="pf-list">
           {#each report.items as item (item.id)}
             <li class="pf-item pf-item--{item.severity}">
@@ -54,6 +54,7 @@
             </li>
           {/each}
         </ul>
+        <p class="pf-foot">Informatif : ne bloque pas le lancement.</p>
       </Popover.Content>
     </Popover.Positioner>
   </Portal>
@@ -62,12 +63,18 @@
 <style>
   /* Le contenu est rendu dans un Portal : hors du scope du composant, d'où :global. */
   :global(.preflight-popover) {
-    display: flex; flex-direction: column; gap: 8px; width: 340px; max-width: 90vw; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: var(--sp-4); width: 400px; max-width: 90vw; padding: var(--sp-5) var(--sp-5) var(--sp-4);
     border-radius: var(--r-card); border: 1px solid var(--color-border);
     background: var(--color-layer-3); box-shadow: var(--sh-popover); z-index: 60;
     font-family: var(--font-ui), sans-serif;
   }
-  :global(.preflight-popover .pf-title) { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext2); }
+  /* Titre : le nom du panneau, en texte plein (c'est la seule hiérarchie du popover). */
+  :global(.preflight-popover .pf-title) { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  /* Pied : rappelle que rien ici n'empêche de lancer ; séparé par un filet, pleine largeur du popover. */
+  :global(.preflight-popover .pf-foot) {
+    margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-4)); padding: var(--sp-3) var(--sp-5);
+    border-top: 1px solid var(--color-border); font-size: var(--fs-2xs); color: var(--color-subtext2);
+  }
   :global(.preflight-popover .pf-list) { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
   :global(.preflight-popover .pf-item) { display: flex; gap: 8px; min-width: 0; }
   :global(.preflight-popover .pf-ico) { flex-shrink: 0; margin-top: 1px; color: var(--color-subtext); }
@@ -76,8 +83,7 @@
   :global(.preflight-popover .pf-body) { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   :global(.preflight-popover .pf-head) { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   :global(.preflight-popover .pf-lines) { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; }
-  :global(.preflight-popover .pf-lines li) {
-    font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
+  /* Détail sur plusieurs lignes (maquette L1-15 : la phrase entière se lit sans infobulle). */
+  :global(.preflight-popover .pf-lines li) { font-size: var(--fs-xs); line-height: 1.45; color: var(--color-subtext); }
   :global(.preflight-popover .pf-lines .pf-more) { color: var(--color-subtext2); }
 </style>

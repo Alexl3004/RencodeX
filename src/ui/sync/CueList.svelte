@@ -24,7 +24,7 @@
   import StyleEditor from "./StyleEditor.svelte";
   import PreviewDisplay from "./PreviewDisplay.svelte";
 
-  const ROW_H = 28;
+  const ROW_H = 46; // maquette L3-07 : n° + temps, puis le texte
   let { sync, mp4 }: { sync: SyncStore; mp4: boolean } = $props();
 
   // ── Recherche / remplacement ──────────────────────────────────────────────────────────────────────
@@ -142,7 +142,7 @@
 <div class="cl">
   <div class="cl-tools">
     <div class="cl-row">
-      <Field size="sm" class="cl-search" placeholder="Rechercher dans les répliques" aria-label="Rechercher dans les répliques" bind:value={query} oninput={() => (result = null)} />
+      <Field size="md" class="cl-search" placeholder="Rechercher dans les répliques…" aria-label="Rechercher dans les répliques" bind:value={query} oninput={() => (result = null)} />
       {#if query}<Button size="sm" variant="ghost" aria-label="Effacer la recherche" title="Effacer la recherche" onclick={() => { query = ""; result = null; }}><X class="ico" aria-hidden="true" /></Button>{/if}
       <Button size="sm" variant={replaceOpen ? "secondary" : "ghost"} aria-label="Remplacer" aria-pressed={replaceOpen} title="Rechercher et remplacer" onclick={() => { replaceOpen = !replaceOpen; result = null; }}><Replace class="ico" aria-hidden="true" /></Button>
     </div>
@@ -247,7 +247,7 @@
 
 <style>
   .cl { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-  .cl-tools { flex: none; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .cl-tools { flex: none; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-4) var(--sp-3); }
   .cl-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
   .cl-row :global(input.cl-search) { flex: 1 1 0; min-width: 0; }
   .cl-row :global(.btn) { gap: var(--sp-2); }
@@ -262,19 +262,18 @@
   .cl-preview { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
   .cl-h { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
 
-  .cl-list { flex: 1 1 0; min-height: 0; overflow-y: auto; background: var(--color-layer-0); }
+  .cl-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 var(--sp-2); }
   .cl-cue {
-    display: grid; grid-template-columns: 2.5rem 6.5rem minmax(0, 1fr); align-items: center; gap: var(--sp-3);
-    height: 28px; padding: 0 var(--sp-4); border-bottom: 1px solid var(--row-line); font-size: var(--fs-sm);
+    display: grid; grid-template-columns: 2rem minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: var(--sp-4);
+    height: 46px; padding: 0 var(--sp-4); border-radius: var(--r-ctl); font-size: var(--fs-body-lg);
   }
   .cl-cue:hover { background: var(--row-hover); }
   .cl-cue:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
   .cl-cue--active { background: var(--row-selected); }
   .cl-cue--open { background: var(--row-selected); box-shadow: var(--sh-row-bar-strong); border-bottom-color: transparent; }
-  .cl-n { font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; text-align: right; }
-  .cl-ts { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .cl-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
-  .cl-cue--open .cl-txt { font-weight: 600; }
+  .cl-n { grid-row: 1; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .cl-ts { grid-row: 1; grid-column: 2; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .cl-txt { grid-row: 2; grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
   .cl-empty { margin: 0; padding: var(--sp-5); font-size: var(--fs-sm); color: var(--color-subtext); }
 
   .cl-foot { flex: none; display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-md); padding: 0 var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }

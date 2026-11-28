@@ -246,7 +246,7 @@
               <Button variant="ghost" class="rl-main" onclick={() => (selectedId = rule.id)} aria-pressed={i === selIndex}>
                 <span class="rl-rank">{i + 1}</span>
                 <span class="rl-cond">{describe(rule.when)}</span>
-                <span class="rl-tag font-mono" class:rl-tag--empty={!rule.tag}>{rule.tag || "aucun tag"}</span>
+                <span class="rl-tag" class:rl-tag--empty={!rule.tag}>{rule.tag || "aucun tag"}</span>
               </Button>
             </li>
           {/each}
@@ -263,7 +263,7 @@
           {@const i = selIndex}
           <header class="ed-head">
             <span class="ed-kicker">Règle {i + 1}{sel.enabled ? "" : " · désactivée"}</span>
-            <span class="ed-title">{describe(sel.when)} → <span class="font-mono">{sel.tag || "aucun tag"}</span></span>
+            <span class="ed-title">{describe(sel.when)} → <span>{sel.tag || "aucun tag"}</span></span>
           </header>
           <div class="ed-grid">
             <div class="ed-f">
@@ -370,7 +370,7 @@
               <Button variant="ghost" size="sm" class={pvSubs.includes(l) ? "pill pill--on" : "pill"} aria-pressed={pvSubs.includes(l)} onclick={() => togglePvSub(l)}>{l.toUpperCase()}</Button>
             {/each}
           </div>
-          <p class="pv-result">Tag produit <span class="pv-tag font-mono" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span></p>
+          <p class="pv-result">Tag produit <span class="pv-tag" class:pv-tag--empty={!pvRaw}>{pvRaw || "aucun tag"}</span></p>
         </section>
       </div>
     </div>
@@ -421,10 +421,14 @@
   /* ── Règles : liste lisible + éditeur ──────────────────────────────────── */
   .ld { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
   .ld-list { min-height: 0; display: flex; flex-direction: column; }
-  .rl { flex: 1 1 0; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: var(--sp-2) 0; }
+  /* Maquette L4-11 : règles dans une carte (couche 1, filet, rayon), lignes de 40 px. */
+  .rl {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0;
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
   .rl-row {
     position: relative; display: flex; align-items: center; gap: var(--sp-3);
-    min-height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-4);
+    min-height: var(--ctl-h-lg); padding: 0 var(--sp-4) 0 var(--sp-4);
     transition: opacity calc(0.12s * var(--motion-scale, 1)) var(--ease);
   }
   .rl-row + .rl-row { border-top: 1px solid var(--row-line); }
@@ -440,22 +444,24 @@
     font-weight: 400; text-align: left;
   }
   .rl-rank { flex: none; min-width: var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .rl-cond { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
-  .rl-tag { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .rl-cond { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body-lg); color: var(--color-text); }
+  .rl-tag { flex: none; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .rl-tag--empty { font-weight: 400; color: var(--color-subtext2); }
   .grip { display: inline-flex; cursor: grab; color: var(--color-subtext); opacity: 0.6; }
   .grip:hover { opacity: 1; }
   .grip:active { cursor: grabbing; }
-  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--color-border); }
+  .rl-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-4) 0; }
   .rl-hint { font-size: var(--fs-xs); color: var(--color-subtext); }
 
+  .ld { gap: var(--sp-6); }
   .ld-edit {
+    align-self: start; max-height: 100%; box-sizing: border-box;
     min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5);
-    padding: var(--sp-5) var(--sp-6); border-left: 1px solid var(--color-border);
+    padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
   .ed-head { display: flex; flex-direction: column; gap: var(--sp-1); }
   .ed-kicker { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .ed-title { font-size: var(--fs-md); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+  .ed-title { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
   .ed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
   .ed-f { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
   .ed-f--wide { grid-column: span 2; }
@@ -466,7 +472,9 @@
   .ed-empty { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 
   /* ── Tester les règles ─────────────────────────────────────────────────── */
-  .pv-box { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: auto; padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  /* « Tester les règles » : titre 14/600 au-dessus d'un filet, comme une carte dans la carte de l'éditeur. */
+  .pv-box { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .pv-box > .ed-kicker { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .pv-block { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
   :global(.pv-ico) { color: var(--color-subtext); }
   .pv-track { display: inline-flex; align-items: center; gap: var(--sp-2); }

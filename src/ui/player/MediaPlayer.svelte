@@ -64,10 +64,10 @@
   import { invoke } from "@tauri-apps/api/core";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import {
-    ArrowLeftRight, AudioLines, Captions, CaptionsOff, ChevronsLeft, ChevronsRight, ImageOff, Maximize2, Minimize2, Pause, Play,
-    ZoomIn,
+    ArrowLeftRight, AudioLines, Captions, CaptionsOff, ImageOff, Maximize2, Minimize2, Pause, Play,
+    ZoomIn, Search, SkipBack, SkipForward, RotateCcw, RotateCw,
   } from "@lucide/svelte";
-  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented, Select } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { loopAround } from "#lib/sync/audioMarkers";
@@ -842,8 +842,9 @@
         </span>
       {/if}
     {/if}
-    {@render controls()}
+    {#if variant !== "full"}{@render controls()}{/if}
   </div>
+  {#if variant === "full"}{@render controls()}{/if}
 
   {#if video.notice && opened}<p class="mp-notice">{video.notice}</p>{/if}
   {#if subError}<p class="mp-notice">Sous-titre indisponible : {subError}</p>{/if}
@@ -918,16 +919,29 @@
 
     <div class="mp-bar" role="toolbar" aria-label="Lecture">
       {#if variant === "full"}
-        <Button size="sm" variant="ghost" aria-label="Reculer de 5 secondes" title="−5 s (←)" onclick={() => jump(-5000)}><ChevronsLeft class="ico" aria-hidden="true" /></Button>
+        <Button size="md" variant="ghost" class="mp-sq" aria-label="Revenir au début" title="Début" onclick={() => seek(0)}><SkipBack class="ico" aria-hidden="true" /></Button>
+        <Button size="md" variant="ghost" class="mp-sq" aria-label="Reculer de 5 secondes" title="−5 s (←)" onclick={() => jump(-5000)}><RotateCcw class="ico" aria-hidden="true" /></Button>
       {/if}
-      <Button size="sm" variant="ghost" aria-label={playing ? "Pause" : "Lecture"} title={variant === "full" ? (playing ? "Pause (Espace)" : "Lecture (Espace)") : playing ? "Pause" : "Lecture"} onclick={toggle}>
+      <Button size={variant === "full" ? "md" : "sm"} variant={variant === "full" ? "secondary" : "ghost"} class={variant === "full" ? "mp-sq" : ""} aria-label={playing ? "Pause" : "Lecture"} title={variant === "full" ? (playing ? "Pause (Espace)" : "Lecture (Espace)") : playing ? "Pause" : "Lecture"} onclick={toggle}>
         {#if playing}<Pause class="ico" aria-hidden="true" />{:else}<Play class="ico" aria-hidden="true" />{/if}
       </Button>
       {#if variant === "full"}
-        <Button size="sm" variant="ghost" aria-label="Avancer de 5 secondes" title="+5 s (→)" onclick={() => jump(5000)}><ChevronsRight class="ico" aria-hidden="true" /></Button>
+        <Button size="md" variant="ghost" class="mp-sq" aria-label="Avancer de 5 secondes" title="+5 s (→)" onclick={() => jump(5000)}><RotateCw class="ico" aria-hidden="true" /></Button>
+        <Button size="md" variant="ghost" class="mp-sq" aria-label="Aller à la fin" title="Fin" onclick={() => seek(totalMs)}><SkipForward class="ico" aria-hidden="true" /></Button>
       {/if}
       <span class="mp-time">{playerTimecode(currentMs)}<span class="mp-dur" class:mp-dur--fold={!!altPath}>{` / ${playerTimecode(totalMs)}`}</span></span>
       <span class="mp-gap"></span>
+      {#if variant === "full" && sourceOptions.length > 0}
+        <Segmented label="Fichier lu" value={source} onchange={pickSource} options={sourceOptions} />
+      {/if}
+      {#if variant === "full"}
+        {#if audioOptions.length > 0}
+          <Select size="md" class="mp-track" options={audioOptions} value={audio} onchange={(v) => void pickAudio(v)} aria-label="Piste audio" />
+        {/if}
+        {#if showSubs}
+          <Select size="md" class="mp-track" options={subOptions} value={sub} onchange={(v) => pickSub(v)} aria-label="Sous-titre" />
+        {/if}
+      {:else}
       {#if showAudio}
           <Button size="sm" variant="ghost" aria-label="Piste audio" title="Piste audio : {audioOptions.find((o) => o.value === audio)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "audio"} onclick={(e) => openTrackMenu(e, "audio")}><AudioLines class="ico" aria-hidden="true" /></Button>
         {/if}
@@ -936,7 +950,8 @@
             {#if subLoading}<Loader size={14} stroke={2} color="var(--color-subtext)" speed={0.8} />{:else if sub === "none"}<CaptionsOff class="ico" aria-hidden="true" />{:else}<Captions class="ico" aria-hidden="true" />{/if}
           </Button>
         {/if}
-      {#if sourceOptions.length > 0}
+      {/if}
+      {#if variant !== "full" && sourceOptions.length > 0}
         <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={sourceOptions} />
       {/if}
       {#if altPath}
@@ -944,7 +959,7 @@
           size="sm" variant="ghost" aria-pressed={lensOn} aria-label="Loupe" aria-haspopup="menu"
           title="Loupe ×{lensZoom} — molette : zoom · Maj + molette : taille · clic droit : réglages"
           onclick={toggleLens} oncontextmenu={openLensMenu}
-        ><ZoomIn class="ico" aria-hidden="true" /></Button>
+        >{#if variant === "full"}<Search class="ico" aria-hidden="true" />{:else}<ZoomIn class="ico" aria-hidden="true" />{/if}</Button>
         <Button
           size="sm" variant="ghost" aria-pressed={holding}
           aria-label="Maintenir pour voir la {altName}" title="Maintenir pour voir la {altName} (C)"
@@ -952,7 +967,7 @@
           onkeydown={onHoldKeyDown} onkeyup={onHoldKeyUp} onblur={holdEnd}
           onpointerenter={warmAlt} onfocus={warmAlt}
         >
-          <ArrowLeftRight class="ico" aria-hidden="true" />{#if variant === "full"}<span>Voir la {altName}</span>{/if}
+          <ArrowLeftRight class="ico" aria-hidden="true" />
         </Button>
       {/if}
       <VolumeControl overlay compact={variant === "mini"} />
@@ -967,7 +982,8 @@
 
 <style>
   .mp { display: flex; flex-direction: column; min-width: 0; outline: none; }
-  .mp--mini { flex: none; padding: var(--sp-4) var(--sp-5) var(--sp-3); border-bottom: 1px solid var(--color-border); }
+  /* Maquette L2-01 : aperçu à 16 px des bords, sans filet dessous (le titre de l'œuvre suit à 16 px). */
+  .mp--mini { flex: none; padding: var(--sp-6) var(--sp-6) 0; }
   /* Aperçu de l'inspecteur : toute la largeur du panneau (16:9). */
   .mp--mini > * { width: 100%; }
   .mp--full { flex: 1 1 0; min-height: 0; outline: none; }
@@ -1084,7 +1100,7 @@
   /* Commandes POSÉES SUR L'IMAGE (dégradé translucide en bas) : visibles à l'arrêt, au survol de l'image et au focus
      clavier ; effacées pendant la lecture quand la souris quitte l'image. `--ctl-band` = hauteur réservée aux sous-titres. */
   .mp--mini { --ctl-band: 44px; }
-  .mp--full { --ctl-band: 72px; }
+  .mp--full { --ctl-band: 0px; }
   /* Sur l'image, les tokens de texte et de voile sont remplacés par leur version « sur l'image » (toujours claire) :
      boutons, heure, volume et contrôle segmenté restent lisibles en mode clair. */
   .mp-ctrl {
@@ -1100,15 +1116,27 @@
     padding: var(--sp-6) var(--sp-2) var(--sp-1); background: var(--player-veil);
     opacity: 0; transition: opacity calc(150ms * var(--motion-scale, 1));
   }
-  .mp--full .mp-ctrl { padding: var(--sp-7) var(--sp-5) var(--sp-3); }
+  /* Agrandi (maquette L3-04) : bande opaque sous l'image, toujours visible ; tokens du thème (pas ceux « sur l'image »). */
+  .mp--full .mp-ctrl {
+    --color-text: inherit; --color-subtext: inherit; --color-subtext2: inherit; --hover-veil: inherit;
+    --pressed-veil: inherit; --color-layer-3: inherit; --color-border2: inherit;
+    position: static; flex: none; opacity: 1; padding: var(--sp-5) var(--sp-7) var(--sp-5);
+    background: var(--color-layer-1); border-top: 1px solid var(--color-border);
+  }
+  .mp--full .mp-scrub { --h: 4px; height: 16px; }
+  .mp--full .mp-scrub::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--color-text) var(--pct, 0%), var(--color-track) var(--pct, 0%)); }
+  .mp--full .mp-scrub::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: calc((var(--h) - 14px) / 2); background: var(--color-text); transform: scale(1); }
+  .mp--full .mp-bar { gap: var(--sp-4); margin-top: var(--sp-5); }
+  .mp--full .mp-bar :global(.btn.mp-sq) { width: var(--ctl-h-md); padding: 0; }
+  .mp--full .mp-bar :global(.select.mp-track) { flex: 0 1 11rem; min-width: 8rem; }
   .mp-frame:hover .mp-ctrl, .mp-frame:focus-within .mp-ctrl, .mp-frame[data-paused] .mp-ctrl { opacity: 1; }
   .mp-frame :global(.btn.mp-bigplay) { margin-bottom: var(--sp-6); }
   .mp-corner { top: var(--sp-3); bottom: auto; left: var(--sp-3); right: auto; }
   /* Sous-titre remonté au-dessus des commandes quand elles sont visibles. */
   .mp-frame:hover .mp-subs, .mp-frame:focus-within .mp-subs, .mp-frame[data-paused] .mp-subs { bottom: calc(6cqh + var(--ctl-band)); }
-  .mp--full .mp-bar { margin-top: var(--sp-1); }
   .mp-time { margin-left: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .mp--full .mp-time { font-size: var(--fs-sm); }
+  .mp--full .mp-time { margin-left: var(--sp-6); font-family: var(--font-ui); font-size: var(--fs-body-lg); font-weight: 600; }
+  .mp--full .mp-dur { margin-left: var(--sp-4); font-weight: 400; font-size: var(--fs-sm); }
   .mp-dur { color: var(--color-subtext); }
   /* Aperçu étroit avec les commandes de comparaison : la durée totale cède la place (la position reste). */
   @container (max-width: 400px) { .mp-dur--fold { display: none; } }

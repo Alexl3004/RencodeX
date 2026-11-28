@@ -19,7 +19,7 @@
 -->
 <script lang="ts" generics="T">
   import { tick } from "svelte";
-  import { Check, ChevronsUpDown } from "@lucide/svelte";
+  import { Check, ChevronDown } from "@lucide/svelte";
   import { createTypeahead, typeaheadIndex } from "#lib/menu/menuBehavior";
   import { moveIndex, edgeIndex, placeList, selectKeyAction, type SelectOption } from "#lib/ui/selectModel";
 
@@ -197,7 +197,8 @@
   onblur={() => close(false)}
 >
   <span class={["select-value", !selected && "select-value--empty"]}>{selected?.label ?? placeholder}</span>
-  <ChevronsUpDown class="select-chevron" aria-hidden="true" />
+  <!-- Chevron vers le bas (maquettes L1-16, L2-01…). -->
+  <ChevronDown class="select-chevron" aria-hidden="true" />
 </button>
 
 {#if open}
@@ -278,7 +279,7 @@
   .select-value--empty { color: var(--color-subtext); }
   /* `margin: 0` : l'utilitaire `select` de Skeleton (pensé pour les <select> natifs) pose `margin-top` sur `> * + *`,
      ce qui décalait la flèche de 8 px vers le bas. */
-  .select :global(.select-chevron) { width: 14px; height: 14px; flex: none; margin: 0; color: var(--color-subtext); }
+  .select :global(.select-chevron) { width: 16px; height: 16px; flex: none; margin: 0; color: var(--color-subtext); }
   .select:disabled :global(.select-chevron) { color: var(--color-subtext2); }
 
   /* Liste : surface de menu (couche 3, ombre flottante), au-dessus des modales ; coins un cran plus ronds que le champ. */

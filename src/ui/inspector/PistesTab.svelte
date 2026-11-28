@@ -20,7 +20,7 @@
     affichée, avec un bouton « Tout afficher ».
 -->
 <script lang="ts">
-  import { ArrowDown, ArrowUp, Languages, Pencil, Timer, X } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, Flag, Languages, Pencil, Star, Timer, X } from "@lucide/svelte";
   import { Badge, Button, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
@@ -31,6 +31,8 @@
   import PisteGroup from "./PisteGroup.svelte";
   import ExternalSubRows from "./ExternalSubRows.svelte";
   import PistesHeader from "./PistesHeader.svelte";
+  import ConfigSection from "./ConfigSection.svelte";
+  import ConfigRow from "./ConfigRow.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { externalSubRows } from "#lib/inspector/externalSubsModel";
@@ -109,6 +111,24 @@
   const extras = $derived(file ? pisteExtrasOf(file.streams, file.stream_extras) : undefined);
 
   const externalRows = $derived(externalSubRows(file?.external_subs, langName));
+
+  // ── Résultat (maquette L2-04) : ce que la sortie gardera, ce qui est retiré, les pistes par défaut ──
+  const result = $derived.by(() => {
+    if (!views) return null;
+    const out = views.after.filter((t) => t.kind !== "video");
+    const kept = out.filter((t) => !isExcluded(t));
+    const a = kept.filter((t) => t.kind === "audio").length;
+    const st = kept.filter((t) => t.kind === "subtitle").length + externalRows.length;
+    const removed = out.filter((t) => isExcluded(t)).map((t) => [langCode(t.lang), t.codec, t.title].filter(Boolean).join(" · "));
+    const def = kept.filter((t) => flagValue(t, "default"));
+    const defAudio = def.filter((t) => t.kind === "audio").map((t) => langCode(t.lang));
+    const defSub = def.filter((t) => t.kind === "subtitle").map((t) => langCode(t.lang));
+    return {
+      aside: [`${a} audio`, `${st} sous-titre${st > 1 ? "s" : ""}`].join(" · "),
+      removed: removed.join(", "),
+      defaults: [defAudio.length ? `Audio ${defAudio.join(", ")}` : "", defSub.length ? `Sous-titres ${defSub.join(", ")}` : ""].filter(Boolean).join(" · "),
+    };
+  });
 
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
@@ -458,6 +478,19 @@
           </div>
         {/key}
         <ExternalSubRows rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly || !file ? undefined : (p) => syncExternal(file, p)} />
+        {#if !readonly}
+          <!-- Légende des gestes et des drapeaux de la liste (les icônes étoile / drapeau n'ont pas de libellé). -->
+          <p class="pt-legend">
+            {#if reorderable}Glissez une piste pour changer son ordre. {/if}<Star class="pt-legend-ico" aria-hidden="true" /> défaut · <Flag class="pt-legend-ico" aria-hidden="true" /> forcée.
+          </p>
+        {/if}
+        {#if result}
+          <ConfigSection title="Résultat" flush>
+            {#snippet actions()}{result.aside}{/snippet}
+            <ConfigRow label="Retirée" value={result.removed || "Aucune"} muted={!result.removed} />
+            <ConfigRow label="Par défaut" value={result.defaults || "Aucune"} muted={!result.defaults} />
+          </ConfigSection>
+        {/if}
       </div>
     {/if}
   </div>
@@ -514,6 +547,11 @@
   {/if}
 {/if}
 <style>
+  .pt-legend {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1);
+    margin: 0; padding: var(--sp-6); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .pt-legend :global(.pt-legend-ico) { width: 12px; height: 12px; flex: none; }
   /* Tableau et propriétés : empilés dans l'inspecteur ; côte à côte quand il est large (fiche détaillée). */
   .pt-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
   @container inspector (min-width: 960px) {

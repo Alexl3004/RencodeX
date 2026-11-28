@@ -40,20 +40,21 @@
   ] as const;
 </script>
 
+<!-- Maquette L4-03 : titre, puis le segmenté du mode à gauche et l'explication à côté ; pas de filet. -->
 <div class="aa">
   <header class="aa-head">
-    <div class="aa-title">
-      <h2>Préréglage des nouveaux fichiers</h2>
+    <h2>Préréglage des nouveaux fichiers</h2>
+    <div class="aa-line">
+      <Segmented options={MODES} value={on ? "rules" : "none"} onchange={(id) => encoder.setAssignMode(id)} label="Mode d'attribution" />
       <p>
         {#if on}
-          Chaque nouveau fichier prend le préréglage de la première règle qui lui correspond{rows.length > 0 ? ` · ${ruled} / ${rows.length} fichiers chargés pris par une règle` : ""}.
+          Chaque fichier chargé est pris par une règle ou choisi à la main{rows.length > 0 ? ` · ${ruled} / ${rows.length} fichiers chargés pris par une règle` : ""}.
         {:else}
           Tous les nouveaux fichiers prennent <strong>{globalLabel}</strong> (barre d'outils) ; les règles ci-dessous sont prêtes mais ne s'appliquent pas.
         {/if}
-        Un préréglage choisi à la main n'est jamais remplacé (clic droit sur le fichier › Rendre aux règles).
+        <span title="Clic droit sur le fichier › Rendre aux règles">Un préréglage choisi à la main n'est jamais remplacé.</span>
       </p>
     </div>
-    <Segmented options={MODES} value={on ? "rules" : "none"} onchange={(id) => encoder.setAssignMode(id)} label="Mode d'attribution" />
   </header>
 
   <AutoPresetRules active={on} {rows} />
@@ -61,12 +62,9 @@
 
 <style>
   .aa { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-  .aa-head {
-    flex: none; display: flex; align-items: center; gap: var(--sp-6);
-    padding: var(--sp-5) var(--sp-7); border-bottom: 1px solid var(--color-border);
-  }
-  .aa-title { flex: 1 1 auto; min-width: 0; }
-  .aa-title h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .aa-title p { margin: 2px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .aa-title strong { font-weight: 600; color: var(--color-text); }
+  .aa-head { flex: none; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-6) var(--sp-7) var(--sp-3); }
+  .aa-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .aa-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); }
+  .aa-line p { flex: 1 1 20rem; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .aa-line strong { font-weight: 600; color: var(--color-text); }
 </style>

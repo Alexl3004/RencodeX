@@ -274,7 +274,7 @@
 
 <SyncShell title="Caler le sous-titre" {file} {trackKey} icon={Captions} class="sub-delay-view" help={SHORTCUT_IDS} {onclose}>
   {#snippet actions()}
-    <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
     {#if needsFile}
       <Flyout label="Créer un sous-titre externe" bind:open={createOpen} variant="primary" placement="bottom-end" width={380} title="Vérifier la langue, le titre et la destination du sous-titre corrigé (Ctrl+Entrée le crée directement)">
         {#snippet trigger()}Créer un sous-titre externe<ChevronDown class="ico" aria-hidden="true" />{/snippet}
@@ -320,6 +320,17 @@
       <div class="state"><Note tone="warn">{previewError} Le décalage reste réglable (valeur numérique, sous la vidéo) et sera appliqué à l'encodage.</Note></div>
     {:else if textReady}
       <CueList {sync} mp4={encoder.container === "mp4"} />
+      <section class="calage" aria-label="Caler sur la parole">
+        <h3>Caler sur la parole</h3>
+        <p>Sélectionnez une réplique, placez la lecture où elle est dite, puis :</p>
+        <div class="calage-row">
+          <SubtitleMethods {sync} onapplied={fromTools}>
+            {#snippet scaleNote()}
+              <Note tone="info">Une échelle ne peut pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe » enregistre le sous-titre corrigé et l'ajoute au fichier.</Note>
+            {/snippet}
+          </SubtitleMethods>
+        </div>
+      </section>
     {/if}
     <p class="hint">{isExternal ? "Enregistré avec le sous-titre externe ; appliqué à l'encodage." : "Écrit dans les corrections du fichier ; appliqué à l'encodage (copie ou ré-encodage)."}</p>
   {/snippet}
@@ -336,18 +347,15 @@
 {/snippet}
 
 {#snippet delayBar()}
-  <DelayBar kind="subtitle" delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay}>
-    {#if textReady}
-      <SubtitleMethods {sync} onapplied={fromTools}>
-        {#snippet scaleNote()}
-          <Note tone="info">Une échelle ne peut pas s'appliquer à {isExternal ? "ce sous-titre" : "une piste interne"} à l'encodage : « Créer un sous-titre externe » enregistre le sous-titre corrigé et l'ajoute au fichier.</Note>
-        {/snippet}
-      </SubtitleMethods>
-    {/if}
-  </DelayBar>
+  <DelayBar kind="subtitle" delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay} />
 {/snippet}
 
 <style>
+  /* Maquette L3-07 : « Caler sur la parole » sous la liste des répliques. */
+  .calage { flex: none; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); }
+  .calage h3 { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .calage p { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .calage-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
   .gone { padding: var(--sp-6); }
   .add-foot { display: flex; justify-content: flex-end; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); }
   .state { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }

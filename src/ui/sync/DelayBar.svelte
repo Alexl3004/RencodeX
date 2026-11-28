@@ -49,7 +49,7 @@
     <span class="db-lbl">Décalage</span>
     <div class="db-steps">
       {#each [...NUDGE_STEPS_MS].reverse() as step (step)}
-        <Button size="sm" variant="ghost" class="db-step" {disabled} title={`Avancer ${noun} de ${step >= 1000 ? stepLabel(step) : `${step} ms`}`} onclick={() => set(delayMs - step)}>−{stepLabel(step)}</Button>
+        <Button size="sm" variant="secondary" class="db-step" {disabled} title={`Avancer ${noun} de ${step >= 1000 ? stepLabel(step) : `${step} ms`}`} onclick={() => set(delayMs - step)}>−{stepLabel(step)}</Button>
       {/each}
       <Field
         mono
@@ -64,11 +64,12 @@
         onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape" && text !== null) { e.preventDefault(); text = null; } }}
       />
       {#each NUDGE_STEPS_MS as step (step)}
-        <Button size="sm" variant="ghost" class="db-step" {disabled} title={`Retarder ${noun} de ${step >= 1000 ? stepLabel(step) : `${step} ms`}`} onclick={() => set(delayMs + step)}>+{stepLabel(step)}</Button>
+        <Button size="sm" variant="secondary" class="db-step" {disabled} title={`Retarder ${noun} de ${step >= 1000 ? stepLabel(step) : `${step} ms`}`} onclick={() => set(delayMs + step)}>+{stepLabel(step)}</Button>
       {/each}
     </div>
-    <span class="db-value" class:db-value--zero={delayMs === 0} aria-live="polite">{describeDelay(delayMs)}</span>
+    <span class="db-file">Valeur du fichier : {describeDelay(initialMs)}</span>
     <span class="db-gap"></span>
+    <span class="db-value" class:db-value--zero={delayMs === 0} aria-live="polite">{describeDelay(delayMs)}</span>
     <Button size="sm" variant="ghost" aria-label="Aucun décalage" title="Aucun décalage" disabled={disabled || delayMs === 0} onclick={() => set(0)}><RotateCcw class="ico" aria-hidden="true" /></Button>
     <Button size="sm" variant="ghost" aria-label="Valeur du fichier" title={`Revenir à la valeur du fichier (${describeDelay(initialMs)})`} disabled={disabled || delayMs === initialMs} onclick={() => set(initialMs)}><Undo2 class="ico" aria-hidden="true" /></Button>
   </div>
@@ -77,13 +78,18 @@
 </div>
 
 <style>
-  .db { flex: none; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); background: var(--color-layer-1); border-top: 1px solid var(--color-border); }
+  /* Maquette L3-06 : barre de décalage en carte sous la scène. */
+  .db {
+    flex: none; display: flex; flex-direction: column; gap: var(--sp-3); margin: var(--sp-4) var(--sp-5); padding: var(--sp-4) var(--sp-5);
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
   .db-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
-  .db-lbl { flex: none; width: 5.5rem; font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
-  .db-steps { display: flex; align-items: center; gap: var(--sp-1); }
+  .db-lbl { flex: none; width: 5.5rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .db-steps { display: flex; align-items: center; gap: var(--sp-3); }
+  .db-file { margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
   .db-steps :global(.btn.db-step) { min-width: 0; padding: 0 var(--sp-3); font-variant-numeric: tabular-nums; }
   .db-steps :global(input.db-field) { width: 6.5rem; text-align: center; }
-  .db-value { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .db-value { font-size: var(--fs-sm); font-weight: 600; color: var(--color-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .db-value--zero { color: var(--color-subtext); }
   .db-gap { flex: 1 1 0; }
   .db-methods { padding-left: calc(5.5rem + var(--sp-3)); }

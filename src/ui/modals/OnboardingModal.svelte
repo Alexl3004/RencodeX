@@ -42,9 +42,9 @@
 
 {#if o.visible}
   <Modal
-    title="Bienvenue dans RenCodeX"
+    title="Pour bien commencer"
     icon={Clapperboard}
-    width={600}
+    width={640}
     flush
     dim
     busy={running}
@@ -61,7 +61,6 @@
           <Button variant="ghost" size="sm" class="dot" disabled={i > o.step || running}
                   aria-label={`Étape ${i + 1} : ${label}`} aria-current={i === o.step ? "step" : undefined}
                   onclick={() => o.goTo(i)}>
-            {#if i < o.step}<Check class="ico-sm" aria-hidden="true" />{:else}{i + 1}{/if}
           </Button>
         </li>
       {/each}
@@ -288,7 +287,7 @@
     </div>
 
     {#snippet footer()}
-      <Button variant="secondary" disabled={running} onclick={() => o.skip()} title="Fermer sans rien changer. Vous pourrez rouvrir l'assistant depuis Paramètres › FFmpeg.">Passer l'assistant</Button>
+      <Button variant="ghost" disabled={running} onclick={() => o.skip()} title="Fermer sans rien changer. Vous pourrez rouvrir l'assistant depuis Paramètres › FFmpeg.">Passer l'assistant</Button>
       <div class="spacer"></div>
       {#if o.step > 0}
         <Button variant="secondary" disabled={running} onclick={() => o.back()}>Retour</Button>
@@ -301,27 +300,31 @@
 {/if}
 
 <style>
-  /* Progression : filet de 2 px sous la barre de titre. */
-  .progress { height: 2px; background: var(--color-border); flex-shrink: 0; }
+  /* Maquettes L5-18/19 : la progression se lit aux 7 segments ; la barre reste pour les lecteurs d'écran. */
+  .progress { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .progress-fill { height: 100%; background: var(--color-accent-fill); transition: width calc(0.2s * var(--motion-scale, 1)) var(--ease); }
 
   /* Étapes : c'est une vraie séquence, d'où les numéros. Étape courante : contour d'accent ; étapes faites : coche. */
-  .steps { display: flex; gap: var(--sp-3); margin: 0; padding: var(--sp-5) var(--sp-7) 0; list-style: none; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .steps li { display: inline-flex; align-items: center; flex: 1; justify-content: center; }
-  .steps :global(.btn.dot) { width: var(--ctl-h-sm); min-height: var(--ctl-h-sm); height: var(--ctl-h-sm); padding: 0; border-radius: var(--radius-full); border-color: var(--color-border); font-size: var(--fs-2xs); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .steps :global(.btn.dot:disabled) { opacity: 1; }
-  .steps li.active :global(.btn.dot) { border-color: var(--color-accent); color: var(--color-text); font-weight: 600; }
-  .steps li.done :global(.btn.dot) { color: var(--color-text); }
-  .step-label { flex-shrink: 0; padding: var(--sp-4) var(--sp-7) 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .step-label strong { color: var(--color-text); font-weight: 600; }
+  /* Étapes : 7 segments (cliquables pour revenir à une étape faite) ; faits et courant en accent de surface. */
+  .steps { display: flex; gap: var(--sp-3); margin: 0; padding: var(--sp-6) var(--sp-7) 0; list-style: none; }
+  .steps li { display: flex; flex: 1; }
+  .steps :global(.btn.dot) {
+    flex: 1; width: 100%; min-height: 0; height: var(--sp-4); padding: var(--sp-1) 0; border: 0; border-radius: var(--radius-full);
+    background-color: var(--color-track); background-clip: content-box;
+  }
+  .steps :global(.btn.dot:disabled), .steps :global(.btn.dot.btn-ghost:disabled) { opacity: 1; background-color: var(--color-border2); }
+  .steps li.active :global(.btn.dot), .steps li.done :global(.btn.dot) { background-color: var(--color-accent-fill); }
+  .step-label { flex-shrink: 0; padding: var(--sp-3) var(--sp-7) 0; font-size: var(--fs-xs); color: var(--color-subtext); display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
+  .step-label strong { color: var(--color-subtext); font-weight: 400; }
+  .step-label span { color: var(--color-subtext2); }
 
   /* « Recommandé » : mention en texte, pas une pastille teintée. */
   .reco { margin-left: var(--sp-3); font-style: normal; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
 
   /* --bleed = marge latérale du corps : les listes s'étendent bord à bord. */
   .body { --bleed: var(--sp-7); flex: 1; padding: var(--sp-6) var(--bleed) var(--sp-7); display: flex; flex-direction: column; gap: var(--sp-6); overflow-y: auto; min-height: 220px; }
-  .lead { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
-  .sub  { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); line-height: 1.5; }
+  .lead { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.3; color: var(--color-text); }
+  .sub  { margin: calc(-1 * var(--sp-3)) 0 0; font-size: var(--fs-body-lg); color: var(--color-subtext); line-height: 1.5; }
 
   /* États : icône de couleur sémantique, texte. */
   .state { display: flex; gap: var(--sp-4); align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; }
@@ -341,21 +344,21 @@
   .ver  { font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* Choix : lignes bord à bord séparées par des filets (icône, titre, explication) ; ni carte ni contour. */
-  .choices { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--bleed)); border-block: 1px solid var(--color-border); }
-  .choices > :global(* + *) { border-top: 1px solid var(--row-line) !important; }
+  /* Maquette L5-19 : chaque choix est une carte ; le choix retenu prend un filet plus marqué. */
+  .choices { display: flex; flex-direction: column; gap: var(--sp-4); }
   /* Le choix recommandé n'a pas de couleur à part : la mention suffit. */
   .choices :global(.btn.choice), .choices label.choice {
     display: flex; gap: var(--sp-5); align-items: flex-start; justify-content: flex-start; min-height: 0;
-    padding: var(--sp-5) var(--bleed); text-align: left; font-weight: 400;
-    border: none; border-radius: 0; background-color: transparent; color: var(--color-text);
+    padding: var(--sp-5); text-align: left; font-weight: 400;
+    border: 1px solid var(--color-border); border-radius: var(--r-card); background-color: var(--color-layer-1); color: var(--color-text);
   }
   .choices :global(.btn.choice > svg) { margin-top: var(--sp-1); color: var(--color-subtext); }
   .choices label.choice:hover { background-image: linear-gradient(var(--hover-veil), var(--hover-veil)); }
   /* Préréglage choisi : couche de sélection des listes (le bouton radio porte l'accent). */
-  .choices label.choice--sel { background-color: var(--row-selected); }
+  .choices label.choice--sel { border-color: var(--color-text); }
   .choice input[type="radio"] { margin-top: 3px; accent-color: var(--color-accent); }
   .choices :global(.choice span) { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .choices :global(.choice strong) { font-size: var(--fs-sm); font-weight: 600; }
+  .choices :global(.choice strong) { font-size: var(--fs-body-lg); font-weight: 600; }
   .choices :global(.choice small) { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; white-space: normal; }
 
   /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
@@ -371,12 +374,15 @@
   .spacer { flex: 1; }
   .note { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 
-  /* Fonctionnalités : une liste simple (icône atténuée, titre, phrase), sans cartes. */
-  .features { display: flex; flex-direction: column; gap: var(--sp-5); }
-  .feature { display: flex; gap: var(--sp-5); align-items: flex-start; color: var(--color-subtext); }
-  .feature > :global(svg) { margin-top: 2px; }
+  /* Maquette L5-18 : fonctionnalités en cartes, icône dans un carré. */
+  .features { display: flex; flex-direction: column; gap: var(--sp-4); }
+  .feature {
+    display: flex; gap: var(--sp-5); align-items: center; padding: var(--sp-5);
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); color: var(--color-text);
+  }
+  .feature > :global(svg) { flex: none; box-sizing: content-box; padding: var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-3); }
   .feature span { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .feature strong { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .feature strong { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .feature small { font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
 
   /* Langues : liste ordonnée (rang, nom, boutons-icônes) puis langues à ajouter. */

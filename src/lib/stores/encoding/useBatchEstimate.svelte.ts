@@ -54,5 +54,7 @@ export function useBatchEstimate(getFiles: () => AppFile[]) {
   return {
     /** `null` tant qu'il n'y a rien à estimer ; sinon libellés + infobulles (voir describeBatchEstimate). */
     get view() { return view; },
+    /** Estimation brute (octets source / attendus), pour le gain affiché (« −55 % ») ; lecture seule. */
+    get raw() { return estimate; },
   };
 }

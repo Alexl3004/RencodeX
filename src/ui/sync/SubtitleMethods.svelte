@@ -9,7 +9,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Button, Field, Flyout, Note, Select } from "#components/base";
-  import { ChevronDown, Crosshair } from "@lucide/svelte";
+  import { ChevronDown, Flag } from "@lucide/svelte";
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { FPS_PRESETS, formatTimestamp, parseTimeInput, type TwoPointDraft } from "#lib/subtitles/syncModel";
 
@@ -42,12 +42,12 @@
 </script>
 
 <Button
-  size="sm"
+  size="md"
   variant="secondary"
   disabled={sync.selectedCueIndex === null}
   title={sync.selectedCueIndex === null ? "Sélectionnez d'abord une réplique (liste ou frise)" : "La réplique sélectionnée commence à l'image affichée"}
   onclick={() => run(sync.syncOnSelectedCue())}
-><Crosshair class="ico" aria-hidden="true" />Caler la réplique ici</Button>
+><Flag class="ico" aria-hidden="true" />Caler la réplique ici</Button>
 {#if ba}
   <span class="sm-ba" aria-live="polite" title="Réplique sélectionnée : avant → après calage">{ts(ba.beforeStart)} → <span class="sm-after">{ts(ba.afterStart)}</span></span>
 {/if}
@@ -72,7 +72,7 @@
   {#if message && twoOpen}<Note tone="warn">{message}</Note>{/if}
 </Flyout>
 
-<Select size="sm" class="sm-fps" aria-label="Correction de cadence" value={sync.fpsPreset ?? ""} options={fpsOptions} onchange={pickFps} />
+<Select size="md" class="sm-fps" aria-label="Correction de cadence" value={sync.fpsPreset ?? ""} options={fpsOptions} onchange={pickFps} />
 
 {#if sync.scale !== 1}
   <span class="sm-scale" title="Échelle appliquée aux temps">Échelle <span class="mono">{sync.scale.toFixed(5)}</span></span>

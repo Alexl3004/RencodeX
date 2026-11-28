@@ -31,7 +31,8 @@
   import { moveDirLabel } from "#lib/stores/encoding/sourceAction";
   import { formatSize } from "#lib/utils";
   import type { OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "#lib/stores/types";
-  import { CircleAlert, TriangleAlert, Info, ChevronUp, ChevronDown, FolderCheck, FolderPlus } from "@lucide/svelte";
+  import { CircleAlert, TriangleAlert, Info, ArrowUp, ArrowDown, FolderCheck, FolderPlus } from "@lucide/svelte";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   const recap = $derived(startRecapUi.current);
   // Pistes en direct : modifiées dans l'inspecteur pendant la revue, la colonne et les alertes suivent.
@@ -97,8 +98,12 @@
   const libOn = $derived(rows.filter((r) => r.library && r.library.state === "ready" && (!r.libraryEditable || libChecked.has(r.key))).length);
   const hasLibrary = $derived(listed.some((r) => r.library));
 
-  /** Épisode de chaque source (« S01E03 »), en tête de la ligne de détail. */
-  const episodes = $derived(new Map(encoder.files.map((f) => [f.path, f.cleaned?.season_episode?.trim() ?? ""] as const)));
+  const estimates = $derived(new Map(encoder.files.map((f) => [f.path, fileEstimates.forFile(f)] as const)));
+  function sizeCell(r: (typeof listed)[number]): string {
+    const src = r.sizeMb > 0 ? formatSize(r.sizeMb) : "—";
+    const e = estimates.get(r.key);
+    return e?.kind === "encode" ? `${src} → ≈ ${formatSize(e.expectedMb)}` : src;
+  }
   const presetLabel = (r: (typeof listed)[number]) => (r.preset ? `${r.preset.label}${r.preset.origin === "auto" ? " (auto)" : ""}` : "—");
   const tracksKey = (r: (typeof listed)[number]) => { const t = trackLines(r.tracks); return `${t.kept}|${t.dropped ?? ""}`; };
   // Colonnes communes à tout le lot : sorties du tableau et montrées une fois au-dessus (le tableau ne garde que ce qui
@@ -112,11 +117,11 @@
   const destAsLib = $derived(commonDest !== null && hasLibrary && listed.some((r) => r.library?.selectable && r.libraryEditable));
   const gridCols = $derived(
     [
-      "72px", "minmax(200px, 2fr)",
+      "48px", "minmax(200px, 2fr)",
       commonDest === null ? "minmax(160px, 1.4fr)" : destAsLib ? "56px" : null,
       commonTracks === null ? "minmax(110px, 0.9fr)" : null,
       commonPreset === null ? "minmax(90px, 0.8fr)" : null,
-      "112px",
+      "minmax(150px, 0.8fr)", "140px", "56px",
     ].filter(Boolean).join(" "),
   );
 
@@ -217,11 +222,6 @@
     const key = known[i];
     inspector.setFocusedPath(key);
     document.querySelector(`[data-rv-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" });
-  }
-  function alertKeydown(e: KeyboardEvent, id: string, keys: readonly string[]) {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    showAlert(id, keys);
   }
   const alertTitle = (n: number) => (n > 1 ? `Montrer les ${n} fichiers concernés, un par clic` : "Montrer le fichier concerné");
 
@@ -324,22 +324,17 @@
 </script>
 
 {#snippet alert(id: string, severity: "error" | "warn" | "info", keys: readonly string[], title: string, detail: string, tip?: string)}
-  <li class="rv-alert rv-alert--{severity}">
+  <li class="rv-alert rv-alert--{severity}" title={tip}>
+    {@render alertBody(severity, title, detail)}
     {#if keys.length > 0}
-      <span class="rv-alert-row rv-alert-row--link" role="button" tabindex="0"
-        title={[tip, alertTitle(keys.length)].filter(Boolean).join("\n")}
-        onclick={() => showAlert(id, keys)} onkeydown={(e) => alertKeydown(e, id, keys)}>
-        {@render alertBody(severity, title, detail)}
-      </span>
-    {:else}
-      <span class="rv-alert-row" title={tip}>{@render alertBody(severity, title, detail)}</span>
+      <Button size="sm" variant="ghost" class="rv-show" title={alertTitle(keys.length)} onclick={() => showAlert(id, keys)}>Montrer</Button>
     {/if}
   </li>
 {/snippet}
 
 {#snippet alertBody(severity: "error" | "warn" | "info", title: string, detail: string)}
   {#if severity === "error"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else if severity === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else}<Info class="ico-sm" aria-hidden="true" />{/if}
-  <span><b>{title}</b>{detail ? ` — ${detail}` : ""}</span>
+  <b>{title}</b>{#if detail}<span class="rv-alert-detail">{detail}</span>{/if}
 {/snippet}
 
 {#if recap}
@@ -353,43 +348,44 @@
       <div title={recap.estimate?.timeTitle ?? "Durée estimée dès 3 fichiers encodés sur cette machine"}><dt>Durée estimée</dt><dd class:rv-unknown={!recap.estimate?.timeLabel}>{recap.estimate?.timeLabel ?? "inconnue"}</dd></div>
     </dl>
     <span class="rv-gap"></span>
-    <Button size="sm" onclick={cancel} title="Annuler le lot (Échap) — rien n'a été lancé">Annuler le lot</Button>
+    <Button size="md" onclick={cancel} title="Annuler le lot (Échap) — rien n'a été lancé">Annuler le lot</Button>
   </header>
 
   <div class="rv-scroll">
     <div class="rv-settings">
       <div class="rv-group" role="group" aria-labelledby="rv-g1">
-        <span class="rv-group-title" id="rv-g1">Réglages</span>
+        <span class="rv-group-title" id="rv-g1" title="Ces réglages sont enregistrés : les changer ici les change aussi pour les prochains lots.">Réglages</span>
         <label class="rv-set"><span>Vérification</span><Switch checked={verifyNow} onchange={setVerify} label="Vérification des sorties" /></label>
-        <div class="rv-set"><span>Score qualité</span><Select size="sm" class="rv-select" options={QUALITY} value={settings.quality ?? encoder.qualityMetric} onchange={setQuality} aria-label="Score qualité" /></div>
-        <div class="rv-set"><span>Garde-fou taille</span><Select size="sm" class="rv-select" options={GUARD} value={settings.sizeGuard ?? encoder.sizeGuardMode} onchange={setGuard} aria-label="Garde-fou taille" /></div>
-        <div class="rv-set"><span>Si la sortie existe</span><Select size="sm" class="rv-select" options={EXISTS} value={encoder.onOutputExists} onchange={setExists} aria-label="Si la sortie existe" /></div>
-        <p class="rv-hint">Ces réglages sont enregistrés : les changer ici les change aussi pour les prochains lots.</p>
+        <div class="rv-set"><span>Score qualité</span><Select size="md" class="rv-select" options={QUALITY} value={settings.quality ?? encoder.qualityMetric} onchange={setQuality} aria-label="Score qualité" /></div>
+        <div class="rv-set"><span>Garde-fou taille</span><Select size="md" class="rv-select" options={GUARD} value={settings.sizeGuard ?? encoder.sizeGuardMode} onchange={setGuard} aria-label="Garde-fou taille" /></div>
+        <div class="rv-set"><span>Si la sortie existe</span><Select size="md" class="rv-select" options={EXISTS} value={encoder.onOutputExists} onchange={setExists} aria-label="Si la sortie existe" /></div>
       </div>
       <div class="rv-group" role="group" aria-labelledby="rv-g2">
         <span class="rv-group-title" id="rv-g2">Ce lot seulement</span>
         <div class="rv-set" title={`Appliqué seulement si la vérification du fichier est OK — « Déplacer » : vers « ${moveDirLabel(recap.moveDir)} »`}>
           <span>Sources si OK</span>
-          <Select size="sm" class={`rv-select rv-src rv-src--${bulkValue || "mixed"}`} options={SOURCE_SELECT} value={bulkValue as SourceAction}
+          <Select size="md" class={`rv-select rv-src rv-src--${bulkValue || "mixed"}`} options={SOURCE_SELECT} value={bulkValue as SourceAction}
             placeholder="Mixte" onchange={setSourceAll} aria-label="Sort de toutes les sources" title="Appliquer le même sort à toutes les sources du lot" />
         </div>
         {#if libEditable.length > 0}
           <label class="rv-set"><span>Ranger en bibliothèque <span class="rv-n">{libKept}/{libEditable.length}</span></span>
             <Switch checked={libKept === libEditable.length} onchange={setLibAll} label="Ranger tous les fichiers en bibliothèque" /></label>
         {/if}
+        <div class="rv-pair">
         <label class="rv-set"><span>Synthèse à la fin</span><Switch checked={summaryOn} onchange={(v) => (summary = v)} label="Synthèse à la fin du lot" /></label>
         <label class="rv-set"><span>Notification Windows</span><Switch checked={nativeOn} onchange={(v) => (notify = { ...notify, native: v })} label="Notification Windows de fin de lot" /></label>
+        </div>
         {#if discordReady}
           <label class="rv-set"><span>Messages Discord</span><Switch checked={discordOn} onchange={(v) => (notify = { ...notify, discord: v })} label="Messages Discord pour ce lot" /></label>
         {/if}
-        <div class="rv-set"><span>À la fin du lot</span><Select size="sm" class="rv-select" options={END_OPTIONS} value={endOn} onchange={(v) => (endChoice = v)} aria-label="Action à la fin du lot" /></div>
+        <div class="rv-set"><span>À la fin du lot</span><Select size="md" class="rv-select" options={END_OPTIONS} value={endOn} onchange={(v) => (endChoice = v)} aria-label="Action à la fin du lot" /></div>
       </div>
     </div>
 
     {#if lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
       <ul class="rv-alerts" aria-label="Points d'attention du lot">
         {#if lackAudio > 0}
-          {@render alert("audio", "error", alertKeys.audio, `${lackAudio} ${plural(lackAudio, "fichier")} sans piste audio en sortie`, "vérifiez les langues cochées ou le panneau « Pistes ».")}
+          {@render alert("audio", "error", alertKeys.audio, `${lackAudio} ${plural(lackAudio, "fichier")} sans piste audio en sortie`, "vérifiez les langues cochées ou le panneau Pistes.")}
         {/if}
         {#if atRisk > 0}
           {@render alert("risk", "warn", alertKeys.risk, `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et source traitée`, "elles ne seront plus récupérables.")}
@@ -437,28 +433,28 @@
         {:else if destAsLib}<span role="columnheader" class="c-dest c-dest--lib" title="Ranger en bibliothèque">Ranger</span>{/if}
         {#if commonTracks === null}<span role="columnheader" class="c-tracks">Pistes</span>{/if}
         {#if commonPreset === null}<span role="columnheader" class="c-preset">Préréglage</span>{/if}
+        <span role="columnheader" class="c-size">Taille estimée</span>
         <span role="columnheader" class="c-src">Source si OK</span>
+        <span role="columnheader" class="c-mv"><span class="sr-only">Ordre</span></span>
       </div>
       {#each listed as r, i (r.key)}
         {@const action = chosenAction(r, choices)}
         {@const out = excluded.has(r.key)}
         {@const tl = trackLines(r.tracks)}
-        {@const ep = episodes.get(r.key) ?? ""}
         <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row">
           <span class="c-q" role="cell">
             <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
             <span class="q-n" aria-hidden="true">{i + 1}</span>
-            <span class="q-mv">
-              <Button size="sm" variant="ghost" class="mv" disabled={i === 0} onclick={() => move(r.key, -1)} aria-label={`Monter ${r.outputName}`} title="Monter dans la file"><ChevronUp class="ico-sm" /></Button>
-              <Button size="sm" variant="ghost" class="mv" disabled={i === listed.length - 1} onclick={() => move(r.key, 1)} aria-label={`Descendre ${r.outputName}`} title="Descendre dans la file"><ChevronDown class="ico-sm" /></Button>
-            </span>
           </span>
           <span class="c-name" role="cell">
             <span class="name" title={r.sourceName}>{r.outputName}</span>
-            <span class="meta">{ep ? `${ep} · ` : ""}{r.detail}{r.sizeMb > 0 ? ` · ${formatSize(r.sizeMb)}` : ""}</span>
+            <span class="meta">{r.detail}</span>
             {#if !out && commonDest !== null && destOf(r) !== commonDest}
               <span class="meta" title={destOf(r)}>Destination : {tailPath(destOf(r))}</span>
             {/if}
+            {#if out}<span class="meta">Exclu de ce lot</span>
+            {:else if lacksAudio(r.tracks)}<span class="meta meta--warn">Aucune piste audio en sortie</span>
+            {:else if tracksAtRisk(r, choices)}<span class="meta meta--warn" title={r.tracks.dropped.join(", ")}>Pistes retirées : {r.tracks.dropped.join(", ")} · source {action === "trash" ? "à la corbeille" : "déplacée"}</span>{/if}
             {#if !out && forcesVerification(r, choices)}<span class="meta">Vérification activée pour ce fichier</span>
             {:else if !out && isInert(r, choices)}<span class="meta meta--warn">Vérification désactivée : source non traitée</span>{/if}
           </span>
@@ -506,10 +502,15 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
             {presetLabel(r)}
           </span>
           {/if}
+          <span class="c-size" role="cell" title={estimates.get(r.key)?.kind === "encode" ? "Taille source → taille de sortie estimée" : undefined}>{sizeCell(r)}</span>
           <span class="c-src" role="cell">
-            <Select size="sm" class={`rv-src rv-src--${action}`} options={SOURCE_SELECT} value={action} onchange={(a) => setSource(r.key, a)} disabled={out}
+            <Select size="md" class={`rv-src rv-src--${action}`} options={SOURCE_SELECT} value={action} onchange={(a) => setSource(r.key, a)} disabled={out}
               aria-label={`Sort de la source de ${r.sourceName}`} title="Ce que devient la source si l'encodage réussit" />
           </span>
+          <span class="c-mv" role="cell">
+              <Button size="sm" variant="ghost" class="mv" disabled={i === 0} onclick={() => move(r.key, -1)} aria-label={`Monter ${r.outputName}`} title="Monter dans la file"><ArrowUp class="ico-sm" /></Button>
+              <Button size="sm" variant="ghost" class="mv" disabled={i === listed.length - 1} onclick={() => move(r.key, 1)} aria-label={`Descendre ${r.outputName}`} title="Descendre dans la file"><ArrowDown class="ico-sm" /></Button>
+            </span>
         </div>
       {/each}
     </div>
@@ -554,12 +555,13 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
 
   /* Bandeau : même hauteur et même fond que la barre de la file. */
   .rv-head {
-    flex: none; display: flex; align-items: center; gap: var(--sp-5); min-height: var(--bar-h); padding: 0 var(--sp-5);
+    flex: none; display: flex; align-items: center; gap: var(--sp-7); min-height: 64px; padding: var(--sp-4) var(--sp-7);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
-  .rv-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .rv-stats { display: flex; gap: var(--sp-6); margin: 0; min-width: 0; overflow: hidden; }
-  .rv-stats div { display: flex; align-items: baseline; gap: var(--sp-2); white-space: nowrap; }
+  .rv-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; margin-right: var(--sp-7); }
+  .rv-stats { display: flex; gap: var(--sp-7); margin: 0; min-width: 0; overflow: hidden; }
+  /* Chiffres clés empilés (libellé au-dessus), comme le bandeau de la fiche détaillée. */
+  .rv-stats div { display: flex; flex-direction: column; gap: 1px; min-width: 7rem; white-space: nowrap; }
   .rv-stats dt { font-size: var(--fs-xs); color: var(--color-subtext); }
   .rv-stats dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
   .rv-gap { flex: 1 1 auto; }
@@ -568,37 +570,42 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
 
   /* Réglages : deux groupes côte à côte, lignes « libellé — contrôle », séparés par un filet. */
   .rv-settings {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-5) var(--sp-7);
-    padding: var(--sp-5); border-bottom: 1px solid var(--color-border);
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-6);
+    padding: var(--sp-6) var(--sp-7) 0;
   }
-  .rv-group { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .rv-group-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); padding-bottom: var(--sp-1); }
-  .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-sm); font-size: var(--fs-sm); color: var(--color-text); }
+  /* Maquette L3-02 : deux groupes en carte (couche 1, filet, rayon de groupe). */
+  .rv-group {
+    display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6);
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .rv-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-7); }
+  .rv-group-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); padding-bottom: var(--sp-2); }
+  .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); font-size: var(--fs-body-lg); color: var(--color-text); }
   .rv-set > span:first-child { flex: none; white-space: nowrap; }
   /* Listes : largeur fixe, alignées à droite comme les interrupteurs (le libellé garde sa ligne). */
   .rv-set :global(.select.rv-select) { flex: 0 0 200px; width: 200px; }
   .rv-n { margin-left: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .rv-hint { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* Points d'attention : une ligne chacun, icône de couleur sémantique, sans cadre. */
-  .rv-alerts { list-style: none; margin: 0; padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); border-bottom: 1px solid var(--color-border); }
-  .rv-alert { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .rv-alert-row { display: flex; align-items: flex-start; gap: var(--sp-3); }
-  .rv-alert b { font-weight: 600; color: var(--color-text); }
-  .rv-alert-row > :global(svg) { flex: none; margin-top: 1px; color: var(--color-subtext); }
-  .rv-alert--error .rv-alert-row > :global(svg) { color: var(--color-danger); }
-  .rv-alert--warn .rv-alert-row > :global(svg) { color: var(--color-warning); }
-  /* Cliquable : montre le fichier concerné. Voile au survol, anneau de focus au clavier (flèche : convention Windows). */
-  .rv-alert-row--link { margin-inline: calc(-1 * var(--sp-2)); padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm); }
-  .rv-alert-row--link:hover { background: var(--hover-veil); }
-  .rv-alert-row--link:hover b { text-decoration: underline; text-underline-offset: 2px; }
-  .rv-alert-row--link:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
+  .rv-alerts { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7) 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .rv-alert {
+    display: flex; align-items: center; gap: var(--sp-4); min-height: 36px; padding: 0 var(--sp-3) 0 var(--sp-5);
+    border-radius: var(--r-ctl); background: var(--tint-neutral); font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .rv-alert--error { background: var(--tint-danger); }
+  .rv-alert--warn { background: var(--tint-warning); }
+  .rv-alert b { flex: none; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .rv-alert-detail { flex: 1 1 auto; min-width: 0; margin-left: var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rv-alert > :global(svg) { flex: none; width: 18px; height: 18px; color: var(--color-subtext); }
+  .rv-alert--error > :global(svg) { color: var(--color-danger); }
+  .rv-alert--warn > :global(svg) { color: var(--color-warning); }
+  .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* Le lot : grille de colonnes, en-tête comme celui du tableau, filets entre les lignes. */
-  .rv-table { display: flex; flex-direction: column; min-width: 760px; }
+  .rv-table { display: flex; flex-direction: column; min-width: 760px; margin: 0 var(--sp-7) var(--sp-6); }
   .rv-row {
     display: grid; grid-template-columns: var(--rv-cols);
-    align-items: center; gap: var(--sp-5); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line);
+    align-items: center; gap: var(--sp-5); min-height: 44px; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border);
     font-size: var(--fs-xs);
   }
   .rv-row:hover:not(.rv-row--head) { background: var(--row-hover); }
@@ -606,16 +613,17 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .rv-row.rv-row--focus, .rv-row.rv-row--focus:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .rv-row--head {
     position: sticky; top: 0; z-index: 1; min-height: var(--head-h); padding-block: 0;
-    background: var(--head-bg); box-shadow: var(--sh-head); font-weight: 500; color: var(--color-subtext);
+    background: var(--color-layer-0); font-weight: 400; color: var(--color-subtext);
   }
   .rv-row--out .name, .rv-row--out .meta, .rv-row--out :global(.rv-path) { color: var(--color-subtext2); }
   .c-q { display: flex; align-items: center; gap: var(--sp-2); }
   .q-n { min-width: 16px; text-align: right; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .q-mv { display: flex; flex-direction: column; }
-  .q-mv :global(.btn.mv) { width: 20px; height: 13px; min-height: 0; padding: 0; background-color: transparent; }
+  .c-mv { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-1); }
+  .c-mv :global(.btn.mv) { width: var(--ctl-h-sm); padding: 0; background-color: transparent; }
+  .c-size { color: var(--color-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .c-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   /* Nom de sortie en titre (texte courant, plus de monospace gras) ; épisode et détail dessous. */
-  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 500; color: var(--color-text); }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); }
   .meta { color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta--warn { color: var(--color-warning); }
   .meta--err { color: var(--color-danger); }
@@ -642,9 +650,9 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   /* Commun à tout le lot : une rangée de paires, sous les points d'attention, avant le tableau. */
   .rv-common {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-7); margin: 0;
-    padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs);
+    padding: var(--sp-6) var(--sp-7) var(--sp-4); font-size: var(--fs-xs);
   }
-  .rv-common-title { font-weight: 600; color: var(--color-subtext); }
+  .rv-common-title { font-weight: 600; color: var(--color-text); margin-right: var(--sp-5); }
   .rv-common-item { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; max-width: 100%; }
   .rv-common dt { flex: none; color: var(--color-subtext); }
   .rv-common dd { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; margin: 0; color: var(--color-text); }
@@ -656,5 +664,5 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .rv :global(.select.rv-src--move .select-value) { color: var(--color-accent); }
   .rv :global(.select.rv-src--trash .select-value) { color: var(--color-warning); }
   .rv-dest { display: block; min-width: 0; }
-  .rv-foot { margin: 0; padding: var(--sp-4) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rv-foot { margin: 0; padding: 0 var(--sp-7) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

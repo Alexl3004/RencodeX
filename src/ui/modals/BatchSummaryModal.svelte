@@ -22,7 +22,7 @@
   import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
   import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
   import type { FileResult } from "#lib/stores/types";
-  import { RotateCcw, Eraser, Download, CircleCheck, TriangleAlert, CircleX, CircleMinus, SkipForward, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { RotateCcw, Trash2, Download, CircleCheck, TriangleAlert, CircleX, CircleMinus, SkipForward, ChevronDown, ChevronRight } from "@lucide/svelte";
   import type { Component } from "svelte";
 
   type Props = { onclose: () => void };
@@ -166,8 +166,10 @@
               {@const Icon = KIND_ICON[r.kind]}
               <li class="row row--{r.kind}">
                 <Icon class="ico-sm ic ic--{r.kind}" aria-label={KIND_LABEL[r.kind]} />
-                <span class="row-label" title={r.name}>{r.name}</span>
-                <span class="row-msg" title={r.detail || KIND_LABEL[r.kind]}>{r.detail || KIND_LABEL[r.kind]}</span>
+                <span class="row-main">
+                  <span class="row-label" title={r.name}>{r.name}</span>
+                  <span class="row-msg" title={r.detail || KIND_LABEL[r.kind]}>{r.detail || KIND_LABEL[r.kind]}</span>
+                </span>
                 {#if r.hasReport}
                   <Button variant="ghost" size="sm" class="mini" onclick={() => openReport(r.path, r.hasReport)} title="Ouvrir le rapport de vérification">Rapport</Button>
                 {/if}
@@ -219,17 +221,17 @@
         </div>
       </Flyout>
       <div class="actions-right">
-        <Button size="sm" onclick={clearDone} disabled={doneCount === 0 || busy}
+        <Button size="md" variant="ghost" onclick={clearDone} disabled={doneCount === 0 || busy}
           title="Retire de la liste les fichiers terminés (annulable)">
-          <Eraser class="ico" /> Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}
+          <Trash2 class="ico" /> Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}
         </Button>
         {#if retryable > 0}
-          <Button size="sm" variant="primary" onclick={retry} disabled={busy}
+          <Button size="md" variant="primary" onclick={retry} disabled={busy}
             title={retryTitle(retryCounts(encoder.files))}>
             <RotateCcw class="ico" /> Réessayer ({retryNoun(retryCounts(encoder.files))})
           </Button>
         {:else}
-          <Button size="sm" variant="primary" onclick={onclose}>Fermer</Button>
+          <Button size="md" variant="primary" onclick={onclose}>Fermer</Button>
         {/if}
       </div>
     </div>
@@ -243,32 +245,32 @@
   .win-body { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .win-body > * { flex-shrink: 0; }
   /* Chiffres : valeur semibold, libellé atténué dessous ; une ligne, filet dessous. */
-  .metrics { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-7); padding: var(--sp-5); border-bottom: 1px solid var(--color-border); }
-  .metric { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .metric-v { font-variant-numeric: tabular-nums; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  /* Maquette L3-14 : quatre chiffres en grand sur une grille, libellé dessous ; filet dessous. */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: var(--sp-4) var(--sp-6); margin: 0 var(--sp-6); padding: var(--sp-6) 0 var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .metric { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+  .metric-v { font-variant-numeric: tabular-nums; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; }
   .metric-v--neg { color: var(--color-warning); }
   .metric-k { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
-  /* Groupes : en-tête de section (couche des sous-titres), lignes d'une hauteur, filets fins. */
-  .group { border-bottom: 1px solid var(--color-border); }
-  .group-head { display: flex; align-items: center; gap: var(--sp-3); margin: 0; min-height: var(--ctl-h-md); padding: 0 var(--sp-5); background: var(--sub-head-bg); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .group :global(.btn.group-toggle) { display: flex; width: 100%; min-height: var(--ctl-h-md); justify-content: flex-start; gap: var(--sp-3); border-radius: 0; padding: 0 var(--sp-5) 0 var(--sp-4); background: var(--sub-head-bg); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .group :global(.btn.group-toggle:hover) { background: var(--row-hover); }
-  .group-n { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .rows { list-style: none; margin: 0; padding: 0; }
-  .row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-5); border-top: 1px solid var(--row-line); font-size: var(--fs-xs); }
-  .row :global(.ic) { flex-shrink: 0; color: var(--color-subtext); }
+  /* Groupes : titre discret (sans bandeau), lignes sans filet. */
+  .group { padding: var(--sp-4) var(--sp-6) var(--sp-2); }
+  .group-head { display: flex; align-items: center; gap: var(--sp-4); margin: 0; min-height: var(--ctl-h-sm); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .group :global(.btn.group-toggle) { display: flex; width: auto; min-height: var(--ctl-h-sm); justify-content: flex-start; gap: var(--sp-3); margin-left: calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .group-n { font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .rows { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); font-size: var(--fs-sm); }
+  .row :global(.ic) { flex-shrink: 0; width: 18px; height: 18px; color: var(--color-subtext); }
   .row :global(.ic--ok) { color: var(--color-success); }
   .row :global(.ic--warning) { color: var(--color-warning); }
   .row :global(.ic--error) { color: var(--color-danger); }
-  .row-label { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono), monospace; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row-msg { flex: 0 1 auto; min-width: 0; max-width: 55%; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .row-label { flex: 1 1 auto; min-width: 0; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-msg { min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row-msg--num { flex: none; font-variant-numeric: tabular-nums; }
   .row--error .row-msg { color: var(--color-danger); }
   .row--warning .row-msg { color: var(--color-warning); }
-  .row :global(.btn.mini) { flex-shrink: 0; font-weight: 400; color: var(--color-subtext); }
-  .row :global(.btn.mini:hover) { color: var(--color-text); }
+  .row :global(.btn.mini) { flex-shrink: 0; font-weight: 400; color: var(--color-text); }
   /* Pied : même fond que le pied des fenêtres (Modal). */
-  .actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); flex-shrink: 0; }
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); flex-shrink: 0; }
   .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
   .export-list { display: flex; flex-direction: column; }
   .export-list :global(.btn.export-item) { justify-content: flex-start; font-weight: 400; }

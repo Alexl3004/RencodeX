@@ -1,10 +1,10 @@
 <!--
   FileTile — cellule de la vue GRILLE de la file (trame jointive, filets de 1 px). Un <Button> (pas de div cliquable) :
-    vignette 16:9 à gauche (vraie image, via le store `thumbnails` → commande `generate_thumbnail`, demandée à l'apparition
-    de la cellule ; barre de progression posée dessus pendant l'encodage), trois lignes à droite :
-      nom de sortie ; état en couleur (le MÊME signal que la ligne de liste : pickStatusSignal — erreur, vérification,
-      préréglage manquant, copie conseillée… —, sinon progression, gain, ignoré…) ou, sans état, la méta « 1080p · 47m »,
-      taille épinglée à droite ; langues conservées.
+    vignette 16:9 (vraie image, via le store `thumbnails` → commande `generate_thumbnail`, demandée à l'apparition
+    de la cellule ; barre de progression posée dessus pendant l'encodage), trois lignes (maquette L1-04) :
+      nom de sortie ; tailles « 1,35 Go → ≈ 606 Mo » ; état à gauche (« Prêt », ou le MÊME signal que la ligne de liste :
+      pickStatusSignal — erreur, vérification, préréglage manquant… —, progression, ignoré…) et gain calé à droite.
+    Sous ces trois lignes : les langues conservées (absentes de la maquette, gardées à la demande).
     États portés par la cellule, comme une ligne de liste : teinte --row-selected + trait d'accent en haut (sélection,
     encodage), anneau de focus (curseur clavier), liseré gauche de la couleur d'état (erreur, alerte).
   Clic, Ctrl/Maj+clic, double-clic, menu contextuel : gestionnaires de FileTable, les MÊMES que pour les lignes.
@@ -21,6 +21,7 @@
   import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { thumbAt, tileMeta } from "#lib/fileTable/gridModel";
+  import { formatSize } from "#lib/utils";
   import { getStatusLabel } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
@@ -34,8 +35,7 @@
   import { langChips, removedByLabel } from "#lib/fileTable/rowSignals";
   import { episodeTitleOf, langSummaryLabel } from "#lib/fileTable/rowModel";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
-  import { compactSize } from "#lib/fileTable/gridModel";
-  import { estimateTitle } from "#lib/fileTable/outputEstimate";
+  import { estimateTitle, formatGain } from "#lib/fileTable/outputEstimate";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   type Props = {
@@ -73,7 +73,17 @@
   const leadsWithEpisode = $derived(
     workGrouped && nameParts.head.toLowerCase().startsWith((file.cleaned?.season_episode ?? "").trim().toLowerCase() || "\u0000"),
   );
-  const meta = $derived(tileMeta(file, leadsWithEpisode));
+  // La durée est posée en badge sur l'image (« 23:40 ») : la méta ne la répète pas.
+  const meta = $derived(tileMeta({ ...file, duration_secs: 0 }, leadsWithEpisode));
+  /** Durée du fichier en horloge (« 23:40 », « 1:05:12 ») pour le badge de l'image. */
+  const durationClock = $derived.by(() => {
+    const t = Math.round(file.duration_secs);
+    if (!(t > 0)) return "";
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, "0");
+    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  });
+  /** Prêt avec estimation : ligne « Prêt … ≈ −55 % » (même lecture que la colonne État de la liste). */
+  const readyGain = $derived(file.status === "ready" && !isPending && estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null);
   const epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
 
   // Signal d'alerte : même calcul et même priorité que la ligne de liste (FileListRow).
@@ -151,6 +161,8 @@
   }
   const audioB = $derived(analysed ? langBadge("audio") : null);
   const subsB = $derived(analysed ? langBadge("subtitle") : null);
+  /** Tailles comme la colonne Taille de la liste : sans décimale sous 1 Go (« 1,35 Go → ≈ 606 Mo »). */
+  const sizeFrom = $derived(estimate?.kind === "encode" ? formatSize(estimate.sourceMb, 0) : file.size_mb > 0 ? formatSize(file.size_mb, 0) : "");
 
   const percent = $derived(isCurrentEncoding && encoder.progress ? Math.max(0, Math.min(100, encoder.progress.percent)) : null);
 
@@ -195,6 +207,9 @@
         {#if selected}<Check class="tile-check-ico" />{/if}
       </span>
     {/if}
+    {#if durationClock && percent === null}
+      <span class="tile-dur"><span class="sr-only">Durée </span>{durationClock}</span>
+    {/if}
     {#if percent !== null}
       <span class="tile-prog" role="progressbar" aria-label="Encodage" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(percent)}>
         <span class="tile-prog-fill progress-fill" style:transform="scaleX({percent / 100})"></span>
@@ -204,23 +219,26 @@
   <span class="tile-body">
     <span class={["tile-name", fromEpisode && "tile-name--ep"]} title={name}><span class="tile-name-head">{nameParts.head}</span>{#if nameParts.tail}<span class="tile-name-tail">{nameParts.tail}</span>{/if}</span>
     {#if showEpisodeTitle}<span class="tile-ep" title={epTitle || undefined}>{epTitle || "\u00a0"}</span>{/if}
-    {#if badge || meta.info || meta.size}
-      <span class="tile-meta">
-        {#if badge}
-          <span class="tile-state tile-state--{badge.tone} {justDone && badge.tone === 'success' ? 'anim-done-in' : ''}" title={badge.title}>
-            {#if badge.tone === "danger"}<CircleX class="ico-sm" aria-hidden="true" />{:else if badge.tone === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else if badge.tone === "success"}<CircleCheck class="ico-sm" aria-hidden="true" />{/if}
-            <span class="tile-state-text">{badge.text}</span>
-          </span>
-        {:else}
-          <span class="tile-info">{meta.info}</span>
-        {/if}
-        {#if meta.size}
-          <span class="tile-size" title={estimate ? estimateTitle(estimate) : undefined}>
-            {meta.size}{#if estimate?.kind === "encode"}<span class="tile-size-arrow" aria-hidden="true">→</span><span class="tile-size-out"><span class="sr-only">, sortie estimée </span>≈&nbsp;{compactSize(estimate.expectedMb)}</span>{/if}
-          </span>
-        {/if}
+    <!-- Ligne 2 : tailles (source → sortie estimée). -->
+    <span class="tile-meta">
+      <span class="tile-info" title={estimate ? estimateTitle(estimate) : undefined}>
+        {sizeFrom || "\u00a0"}{#if estimate?.kind === "encode"}<span class="tile-size-arrow" aria-hidden="true">→</span><span class="tile-size-out"><span class="sr-only">, sortie estimée </span>≈&nbsp;{formatSize(estimate.expectedMb, 0)}</span>{/if}
       </span>
-    {/if}
+    </span>
+    <!-- Ligne 3 : état à gauche, gain à droite (« Prêt … ≈ −55 % »). Sans état à dire : la méta (« 1080p · 47m »). -->
+    <span class="tile-meta">
+      {#if badge}
+        <span class="tile-state tile-state--{badge.tone} {justDone && badge.tone === 'success' ? 'anim-done-in' : ''}" title={badge.title}>
+          {#if badge.tone === "danger"}<CircleX class="ico-sm" aria-hidden="true" />{:else if badge.tone === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else if badge.tone === "success"}<CircleCheck class="ico-sm" aria-hidden="true" />{/if}
+          <span class="tile-state-text">{badge.text}</span>
+        </span>
+      {:else if file.status === "ready" && !isPending}
+        <span class="tile-info">Prêt{#if estimate?.kind === "copy"}{" · copie"}{/if}</span>
+        {#if readyGain}<span class="tile-size"><span class="sr-only">gain estimé </span>≈&nbsp;{readyGain}</span>{/if}
+      {:else}
+        <span class="tile-info">{meta.info || "\u00a0"}</span>
+      {/if}
+    </span>
     {#if audioB && subsB && (!audioB.empty || !subsB.empty)}
       <span class="tile-langs">
         <span class="tile-lang" title={audioB.title}><Volume2 class="ico-sm" aria-hidden="true" /><span class="sr-only">Audio : </span><span class:tile-lang--off={!audioB.empty && audioB.chips[0].excluded}>{audioB.empty ? "—" : langSummaryLabel(audioB)}</span></span>
@@ -251,6 +269,9 @@
   }
   :global(.btn.tile:hover:not(:disabled)::before) { background: var(--row-hover); }
   :global(.btn.tile--sel::before), :global(.btn.tile--run::before) { background: var(--row-selected); border: 1px solid var(--color-accent); }
+  /* Fichier courant en vignette (maquette L1-04) : contour d'accent autour de l'image au lieu de l'anneau sur la plaque. */
+  :global(.btn.tile--v.tile--focus::before) { box-shadow: none; }
+  :global(.btn.tile--v.tile--focus) .tile-img { outline: 2px solid var(--color-accent); outline-offset: 0; }
   :global(.btn.tile--focus::before) { box-shadow: var(--sh-focus-ring); }
   /* Fin d'encodage : la plaque prend la teinte de succès qui s'efface (keyframes et garde-fous dans app.css). */
   /* Calques des teintes passagères (fin d'encodage, action groupée) : transparents au repos. */
@@ -297,6 +318,13 @@
     .tile-check { border-color: ButtonText; }
     .tile-check--on { background: Highlight; border-color: Highlight; color: HighlightText; }
   }
+  /* Durée : badge en bas à droite de l'image, fond opaque + ombre de badge (lisible sur toute image, les deux modes). */
+  .tile-dur {
+    position: absolute; right: var(--sp-2); bottom: var(--sp-2);
+    padding: var(--sp-1) var(--sp-2); border-radius: 3px;
+    background: var(--color-layer-3); box-shadow: var(--sh-badge);
+    font-size: var(--fs-2xs); line-height: 1; color: var(--color-text); font-variant-numeric: tabular-nums;
+  }
   .tile-img :global(.tile-ph) { width: 16px; height: 16px; }
   /* Fichier en cours : jauge posée en bas de l'image, sur un fond opaque avec une ombre légère (lisible sur toute image). */
   .tile-prog {
@@ -322,8 +350,7 @@
   .tile-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile-size { flex: none; margin-left: auto; white-space: nowrap; }
   /* Sortie estimée : un cran au-dessus de la taille source (c'est le résultat attendu), flèche discrète. */
-  .tile-size-arrow { margin: 0 var(--sp-2); color: var(--color-subtext2); }
-  .tile-size-out { color: var(--color-text); }
+  .tile-size-arrow { margin: 0 var(--sp-2); }
   .tile-state { display: inline-flex; align-items: center; gap: var(--sp-2); flex: 1 1 auto; min-width: 0; }
   .tile-state-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile-state :global(.ico-sm) { flex: none; }

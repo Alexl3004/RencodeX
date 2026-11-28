@@ -64,6 +64,17 @@ export function shortSecs(secs: number): string {
   return `${m} min ${String(s % 60).padStart(2, "0")}`;
 }
 
+/** Durée longue des tableaux du panneau Lot : « 9 min 31 s », « 45 s », « 1 h 02 min ». */
+export function durText(secs: number): string {
+  if (!(secs > 0)) return "—";
+  const s = Math.round(secs);
+  if (s < 60) return `${s} s`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h} h ${String(m).padStart(2, "0")} min`;
+  return `${m} min ${String(s % 60).padStart(2, "0")} s`;
+}
+
 /** État d'une ligne du tableau. */
 export function rowState(b: TimelineBlock, f: RFile, paused: boolean): { text: string; tone: "ok" | "run" | "warn" | "err" | "muted" } {
   if (b.state === "done") {

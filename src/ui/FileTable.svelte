@@ -38,8 +38,10 @@
   import WorkPoster from "#components/WorkPoster.svelte";
   import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
-  import { queueLayout, ROW_TITLE_OPTIONS, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import { queueLayout, ROW_TITLE_OPTIONS, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
+  import { fileDragOver } from "#lib/stores/app/fileDragOver.svelte";
   import AnalysisState from "#components/fileTable/AnalysisState.svelte";
   import ColumnHeader from "#components/fileTable/ColumnHeader.svelte";
   import { onMount, onDestroy, tick, untrack } from "svelte";
@@ -329,7 +331,6 @@
   ];
   const GRID_STYLE_OPTIONS: { id: GridStyle; label: string }[] = [{ id: "cards", label: "Cartes" }, { id: "tiles", label: "Vignettes" }];
   const LIST_LINES_OPTIONS: { id: ListLines; label: string }[] = [{ id: "two", label: "Deux lignes" }, { id: "one", label: "Une ligne" }];
-  const GRID_SIZE_OPTIONS: { id: GridSize; label: string }[] = [{ id: "s", label: "Petite" }, { id: "m", label: "Moyenne" }, { id: "l", label: "Grande" }];
   const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
     { id: "none", label: "Aucun" }, { id: "season", label: "Saison" }, { id: "series", label: "Série" }, { id: "status", label: "Statut" },
   ];
@@ -947,8 +948,14 @@
   // ── Vue grille (direction Studio) : mêmes items (groupes, repli, filtres, tri) rangés en tuiles ──
   let grid = $derived(queueLayout.value === "grid");
   let blocks = $derived(grid ? gridBlocks(items) : []);
-  /** Rangées de la grille : les petites œuvres (1 ou 2 fichiers) qui se suivent partagent une trame, en blocs côte à côte. */
+  /** Rangées de la grille : les grandes œuvres ont leur rangée ; les petites (1 ou 2 fichiers) se suivent côte à côte
+   *  sur la même rangée, pour une vraie grille. Leur titre passe sur deux lignes au lieu d'être coupé. */
   let gridRows = $derived(packGridBlocks(blocks));
+  /** Éléments par ligne fixés (0 = automatique) et facteur de taille (curseur, 100 % = 1). */
+  let fixedCols = $derived(queueLayout.gridCols);
+  let gridK = $derived(queueLayout.gridScale / 100);
+  /** Colonnes occupées par un bloc d'œuvre rangé côte à côte : ses fichiers, sans dépasser le nombre fixé. */
+  const blockSpan = (n: number) => Math.max(1, fixedCols > 0 ? Math.min(n, fixedCols) : n);
   /** Repli / dépli d'un groupe en grille : le bloc de tuiles se replie en hauteur avec un fondu (160 ms × vitesse ;
    *  aucun si « Lignes du tableau » vaut « Aucun » ou si les animations sont coupées). Transition locale : l'affichage
    *  initial de la grille ne joue rien. */
@@ -1056,6 +1063,10 @@
   // Listener Tauri unique : voir #lib/fileTable/fileDrop.ts. Ici on ne gère que
   // l'état visuel (overlay) piloté par les events DOM du conteneur.
   let isDragOver = $state(false);
+  /** Chemins survolant la fenêtre (connus à l'entrée du glisser natif) : « Relâchez pour ajouter N fichiers ». */
+  let dragPaths = $state<string[]>([]);
+  // Partagé avec la bande du bas (« N fichiers à ajouter », maquette L1-02) : affichage seul.
+  $effect(() => fileDragOver.set(isDragOver, dragPaths));
   let dragEnterCount = 0; // compteur pour ignorer les events des enfants
 
   onMount(() =>
@@ -1066,9 +1077,10 @@
       },
       // Survol piloté par Tauri : les events DOM dragenter/dragleave ne partent pas quand la
       // webview intercepte le glisser natif (dragDropEnabled).
-      (over) => {
+      (over, paths) => {
         isDragOver = over && !encoder.encoding;
-        if (!over) dragEnterCount = 0;
+        if (paths) dragPaths = paths;
+        if (!over) { dragEnterCount = 0; dragPaths = []; }
       },
     ),
   );
@@ -1248,7 +1260,6 @@
   groupBy={groupByPref}
   ongroup={setGroupBy}
   gridStyleOptions={GRID_STYLE_OPTIONS}
-  gridSizeOptions={GRID_SIZE_OPTIONS}
   {grouped}
   {allCollapsed}
   {noneCollapsed}
@@ -1291,13 +1302,14 @@
         {@const work = groupBy === "season" || groupBy === "series"}
         {@const title = work ? (item.group.parts[0] ?? item.group.label) : item.group.label}
         {@const rest = work ? item.group.parts.slice(1).filter(Boolean) : []}
-        {@const fullMeta = [...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ")}
+        {@const detecting = item.group.files.every((f) => f.status === "analysing" || f.status === "pending")}
+        {@const fullMeta = detecting ? "Détection en cours…" : [...rest, groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb, 0)].join(" · ")}
         <span class="grp-chevron"><ChevronRight class="ico chev-toggle {item.collapsed ? '' : 'chev-toggle--open'}" /></span>
         {#if work && isWorkGroupKey(item.group.key)}<WorkPoster {title} files={item.group.files} size={compact ? "sm" : "md"} />{/if}
         <span class="grp-text">
           <span class="grp-label" title={item.group.label}>{title}</span>
           <!-- Compact (bloc étroit de la grille) : nombre et taille seulement, le reste en infobulle (sinon « Animé · Saison 1 · 1… »). -->
-          <span class="grp-meta" title={compact && rest.length ? fullMeta : undefined}>{compact ? [groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb)].join(" · ") : fullMeta}</span>
+          <span class="grp-meta" title={compact && rest.length ? fullMeta : undefined}>{compact ? [groupCountLabel(item.group.files.length), formatSize(item.group.totalSizeMb, 0)].join(" · ") : fullMeta}</span>
         </span>
       </Button>
       {#if compact}
@@ -1314,7 +1326,7 @@
           aria-label="Préréglage de l'œuvre : {preset}. Changer"
           title="Changer le préréglage des {editable} fichier{editable > 1 ? 's' : ''} modifiable{editable > 1 ? 's' : ''} de l'œuvre"
           onclick={(e) => openPresetMenu(e, item.group.files)}>
-          <SlidersHorizontal class="ico-sm" aria-hidden="true" /><span class="grp-preset-label">{preset}</span><ChevronDown class="ico-sm" aria-hidden="true" />
+          <SlidersHorizontal class="ico-sm" aria-hidden="true" /><span class="grp-preset-label">{preset}</span>
         </Button>
       {:else}
         <span class="grp-preset" title={encoder.encoding ? "Indisponible pendant un encodage" : "Aucun fichier modifiable : en file, en cours ou terminé"}>
@@ -1329,7 +1341,7 @@
   role="region"
   aria-label="Liste des fichiers — zone de dépôt"
   data-tour="queue"
-  class="flex flex-col h-full overflow-hidden relative {isDragOver ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
+  class="flex flex-col h-full overflow-hidden relative {isDragOver && encoder.files.length > 0 ? 'outline-2 -outline-offset-2 outline-accent' : ''}"
   use:dropTarget={{
     onenter: () => {
       dragEnterCount++;
@@ -1342,7 +1354,8 @@
   }}
 >
   <!-- Overlay drop ─────────────────────────────────────────── -->
-  {#if isDragOver}
+  <!-- File vide : c'est la zone de dépôt de l'écran vide qui s'allume (EmptyState), pas de voile par-dessus. -->
+  {#if isDragOver && encoder.files.length > 0}
     <div class="drop-overlay" aria-hidden="true">
       <div class="drop-overlay-inner">
         <Upload class="drop-icon" />
@@ -1373,13 +1386,13 @@
     {:else}
       <!-- Colonne de vues repliée (choix de l'utilisateur) : ce bouton la rouvre. Fenêtre trop étroite : rien. -->
       {#if !queueViews.shown && queueViews.roomy}
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={withShortcut("Afficher la colonne de vues", "toggle-views")} aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon bar-keep" title={withShortcut("Afficher la colonne de vues", "toggle-views")} aria-label="Afficher la colonne de vues" onclick={() => queueViews.set(false)}>
           <PanelLeftOpen class="ico" aria-hidden="true" />
         </Button>
       {/if}
       <!-- Titre de la file (direction Studio) : la barre se lit comme un en-tête, nombre et poids du lot à côté. -->
       <h2 class="bar-title">File d'attente</h2>
-      <span class="bar-meta">{groupCountLabel(encoder.files.length)} · {formatSize(totalSizeMb)}</span>
+      <span class="bar-meta">{encoder.files.length === 0 ? "Aucun fichier" : `${groupCountLabel(encoder.files.length)} · ${formatSize(totalSizeMb)}`}</span>
       <div class="bar-sep" aria-hidden="true"></div>
 
       <div class="bar-dim" inert={encoder.files.length === 0}>
@@ -1489,8 +1502,12 @@
                     <Segmented label="Disposition de la grille" options={GRID_STYLE_OPTIONS} value={queueLayout.gridStyle} onchange={(v: GridStyle) => queueLayout.setGridStyle(v)} />
                   </div>
                   <div class="facet-group">
-                    <p class="facet-title">Taille</p>
-                    <Segmented label="Taille des cellules" options={GRID_SIZE_OPTIONS} value={queueLayout.gridSize} onchange={(v: GridSize) => queueLayout.setGridSize(v)} />
+                    <p class="facet-title">Éléments par ligne</p>
+                    <GridSizeControls part="cols" />
+                  </div>
+                  <div class="facet-group">
+                    <p class="facet-title">Taille des éléments</p>
+                    <GridSizeControls part="scale" />
                   </div>
                 </Popover.Content>
               </Popover.Positioner>
@@ -1595,7 +1612,7 @@
       <!-- Inspecteur replié (choix de l'utilisateur) : ce bouton le rouvre. Fenêtre trop étroite : rien. -->
       {#if !inspectorPanel.shown && inspectorPanel.roomy}
         <div class="bar-sep" aria-hidden="true"></div>
-        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" title={withShortcut("Afficher l'inspecteur", "toggle-inspector")}
+        <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon bar-keep" title={withShortcut("Afficher l'inspecteur", "toggle-inspector")}
           aria-label="Afficher l'inspecteur" onclick={() => inspectorPanel.set(false)}>
           <PanelRightOpen class="ico" aria-hidden="true" />
         </Button>
@@ -1641,7 +1658,8 @@
 
   <!-- En-tête de colonnes : tri au clic (hors zone défilante, donc hors virtualisation). Toujours affiché : c'est le squelette du
        tableau, l'état vide, l'analyse en cours et « aucun résultat » s'affichent DANS le tableau, sous l'en-tête (grisé si aucun fichier). -->
-  {#if !grid}<ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} disabled={encoder.files.length === 0} />{/if}
+  <!-- File vide (maquette L1-01) : pas d'en-têtes de colonnes, seulement la zone de dépôt. -->
+  {#if !grid && encoder.files.length > 0}<ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} />{/if}
 
   <!-- Liste -->
   <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
@@ -1656,14 +1674,15 @@
       {#if encoder.analysis.active}
         <AnalysisState variant="full" done={encoder.analysis.done} total={encoder.analysis.total} oncancel={() => encoder.cancelAnalysis()} />
       {:else}
-        <EmptyState variant="empty" />
+        <EmptyState variant="empty" dragOver={isDragOver} {dragPaths} />
       {/if}
     {:else if filteredFiles.length === 0}
       <EmptyState variant="no-results" activeFilters={activeFilterLabels} onClearFilters={clearFilters} />
     {:else if grid}
       <!-- Grille de vignettes : mêmes en-têtes de groupe (collants), tuiles en rangées ; pas de virtualisation (seules les
            tuiles visibles chargent leur vignette), pas de réordonnancement par glisser-déposer (disponible en liste). -->
-      <div class="file-grid file-grid--{queueLayout.gridStyle} file-grid--{queueLayout.gridSize}" role="group" aria-label="Fichiers (grille)" data-file-list>
+      <div class="file-grid file-grid--{queueLayout.gridStyle}" class:file-grid--fixed={fixedCols > 0}
+        style:--grid-k={gridK} style:--grid-cols={fixedCols > 0 ? fixedCols : null} role="group" aria-label="Fichiers (grille)" data-file-list>
         {#each gridRows as row (row.kind === "single" ? (row.block.group?.key ?? "all") : `pack:${row.blocks[0].group?.key}`)}
           {#if row.kind === "single"}
             {@const b = row.block}
@@ -1678,10 +1697,10 @@
             <!-- Petites œuvres côte à côte : chaque bloc (en-tête compact + ses cellules) occupe une colonne par fichier. -->
             <div class="tile-grid tile-grid--packed">
               {#each row.blocks as b (b.group?.key)}
-                <div class="grp-blk" style:grid-column="span {Math.max(1, b.files.length)}">
+                <div class="grp-blk" style:grid-column="span {blockSpan(b.files.length)}">
                   {#if b.group}{@render groupHeader(b.group, true)}{/if}
                   {#if b.files.length > 0}
-                    <div class="grp-blk-cells" transition:gridFold style:grid-template-columns="repeat({b.files.length}, minmax(0, 1fr))">
+                    <div class="grp-blk-cells" transition:gridFold style:grid-template-columns="repeat({blockSpan(b.files.length)}, minmax(0, 1fr))">
                       {#each b.files as file (file.path)}{@render tile(file)}{/each}
                     </div>
                   {/if}
@@ -1720,11 +1739,13 @@
               reorderable={canDragReorder()}
               editing={editingPath === file.path}
               workGrouped={dropWorkTitle}
+              kindInGroup={groupBy === "season" || groupBy === "series"}
               {showEpisodeTitle}
               onrowclick={handleRowClick}
               onrowdblclick={handleRowDblClick}
               onrowcontextmenu={openCtx}
               onarmdrag={drag.arm}
+              onshowerror={(e, f) => { errorPath = f.path; errorPosition = { x: e.clientX, y: e.clientY + 8 }; }}
               onstartrename={startInlineRename}
               oncommitrename={commitInlineRename}
               oncancelrename={cancelInlineRename}
@@ -1742,7 +1763,9 @@
   /* Groupes de contrôles sans objet quand la liste est vide : transparents pour la mise en page (display: contents),
      estompés et inertes (attribut `inert`) tant qu'il n'y a aucun fichier. */
   .bar-dim { display: contents; }
-  .table-bar--empty .bar-dim > :global(*) { opacity: 0.38; }
+  /* File vide (maquette L1-01) : seuls le titre et « Aucun fichier » restent, plus les boutons qui rouvrent la colonne de
+     vues et l'inspecteur ; filtres, tri, recherche, Liste / Grille et « ⋯ » n'ont pas d'objet. */
+  .table-bar--empty > :global(:not(.bar-title, .bar-meta, .bar-keep, .flex-1)) { display: none; }
   .table-bar {
     display: flex; align-items: center; flex-wrap: wrap; flex-shrink: 0; gap: var(--sp-4);
     /* Marge verticale réduite (2 px) : contrôle 32 + 2 × 2 + filet 1 = 37 ≤ 40, la barre garde exactement --bar-h
@@ -1805,13 +1828,16 @@
     display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k)), 1fr));
     padding: var(--sp-2) var(--sp-3);
   }
-  /* Taille des cellules (S / M / L) : facteur appliqué à la largeur mini et à l'image. Vignettes (image au-dessus) :
-     cellules plus étroites que les cartes, l'image prenant toute la largeur. */
+  /* Taille des éléments (curseur, --grid-k = % / 100) : facteur appliqué à la largeur mini et à l'image. Vignettes
+     (image au-dessus) : cellules plus étroites que les cartes, l'image prenant toute la largeur. */
   .file-grid { --grid-k: 1; --grid-shape: 1; }
-  .file-grid--s { --grid-k: 0.75; }
-  .file-grid--l { --grid-k: 1.6; }
   .file-grid--tiles { --grid-shape: 0.6; }
   .file-grid--tiles .tile-grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--cell-min, 300px) * var(--grid-k) * var(--grid-shape)), 1fr)); }
+  /* Éléments par ligne fixés : exactement N colonnes ; la taille règle alors l'image (largeur en cartes, plafonnée à la
+     moitié de la cellule ; hauteur en vignettes). */
+  .file-grid--fixed .tile-grid { grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr)); }
+  .file-grid--fixed :global(.btn.tile:not(.tile--v)) { grid-template-columns: min(calc(var(--cell-thumb, 96px) * var(--grid-k)), 50%) minmax(0, 1fr); }
+  .file-grid--fixed.file-grid--tiles :global(.tile-img) { aspect-ratio: 16 / calc(9 * (0.5 + var(--grid-k) / 2)); }
   .layout-switch { display: inline-flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
 
   /* ── En-têtes de groupe ──
@@ -1825,21 +1851,24 @@
     height: var(--grp-h, 44px);
     background: var(--color-layer-0); border-bottom: 1px solid var(--color-border);
   }
-  /* L'en-tête prend la largeur de son texte : le préréglage de l'œuvre suit le titre au lieu d'être rejeté à l'autre
-     bout de la ligne (en compact, il garde toute la largeur : le bouton préréglage y est une icône en bout de bloc). */
+  /* Le titre prend la place disponible ; le préréglage de l'œuvre se cale sur la colonne État (même largeur
+     --col-state, même marge droite que les lignes), pour que les en-têtes forment une colonne régulière. */
   .grp-wrap :global(.btn.grp-head) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    flex: 0 1 auto; min-width: 0; height: 100%; min-height: 0; padding: 0 var(--sp-3);
+    flex: 1 1 auto; min-width: 0; height: 100%; min-height: 0; padding: 0 var(--sp-3);
     border: 0; border-radius: 0; background-color: transparent;
-    font-size: var(--fs-sm); font-weight: 400; color: var(--color-text); text-align: left;
+    font-size: var(--fs-md); font-weight: 400; color: var(--color-text); text-align: left;
   }
   .grp-chevron { display: inline-flex; flex: none; color: var(--color-subtext2); }
   .grp-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .grp-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .grp-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .grp-preset {
-    flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 40%;
-    height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--r-ctl); border: 1px solid var(--color-border2);
+  /* Sans bordure, contenu aligné sur le début de la colonne État : la boîte déborde de --sp-2 de chaque côté (zone de
+     survol), compensée par la marge droite négative. */
+  .grp-preset, .grp-wrap :global(.btn.grp-preset) {
+    flex: none; display: inline-flex; align-items: center; justify-content: flex-start; gap: var(--sp-2);
+    box-sizing: border-box; width: calc(var(--col-state) + 2 * var(--sp-2)); margin-right: calc(-1 * var(--sp-2));
+    height: var(--ctl-h-sm); padding: 0 var(--sp-2); border-radius: var(--r-ctl);
     font-size: var(--fs-xs); color: var(--color-subtext);
   }
   .grp-preset-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1850,9 +1879,12 @@
      (plusieurs en-têtes côte à côte se chevaucheraient), affiche réduite, préréglage en bouton icône (nom au survol). */
   .grp-blk { display: flex; flex-direction: column; min-width: 0; }
   .grp-blk-cells { display: grid; }
-  .grp-wrap.grp-wrap--compact { position: static; height: var(--ctl-h-lg); margin: 0 var(--sp-2); padding-right: var(--sp-1); border-bottom-color: var(--color-border); }
+  .grp-wrap.grp-wrap--compact { position: static; height: calc(var(--ctl-h-lg) + var(--sp-5)); padding-block: var(--sp-2); margin: 0 var(--sp-2); padding-right: var(--sp-1); border-bottom-color: var(--color-border); }
   .grp-wrap--compact :global(.btn.grp-head) { flex: 1 1 0; gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
   .grp-wrap--compact .grp-meta { font-size: var(--fs-2xs); }
+  /* Bloc étroit : le titre de l'œuvre passe sur deux lignes au lieu d'être coupé. */
+  .grp-wrap--compact .grp-label { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.3; }
+  .grp-wrap--compact :global(.btn.grp-head) { height: auto; min-height: var(--ctl-h-lg); text-align: left; }
   .grp-wrap--compact :global(.btn.grp-preset-ico) { flex: none; min-height: 0; color: var(--color-subtext); }
   .grp-wrap--compact :global(.btn.grp-preset-ico:hover) { color: var(--color-text); }
 

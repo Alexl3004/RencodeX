@@ -17,7 +17,8 @@
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { ChevronRight } from "@lucide/svelte";
+  import { ChevronRight, CircleX, Info, ListMusic } from "@lucide/svelte";
+  import Loader from "#components/Loader.svelte";
   import { Button, EmptyState } from "#components/base";
   import { advancedSummary } from "#lib/inspector/advancedSummary";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
@@ -158,6 +159,8 @@
   const empty = $derived(inspectorEmpty(tab, inspector.targets.length, monoFile));
   /** État vide propre à un onglet d'un détail fusionné (ex. Pistes sans piste, mais Sous-titres affichable). */
   const emptyFor = (t: InspectorTab) => inspectorEmpty(t, inspector.targets.length, monoFile);
+  /** Maquettes L2-18 à L2-20 : le Résumé d'un fichier en analyse, illisible ou sans piste est un état centré. */
+  const summaryEmpty = $derived(inspectorEmpty("pistes", inspector.targets.length, monoFile));
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
   const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs));
 
@@ -213,9 +216,12 @@
     {#if e === "loading"}
       <EmptyState title="Analyse en cours…" busy delay={200} />
     {:else if e === "error"}
-      <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+      <!-- États bloquants : centrés dans le panneau, avec la cause (erreur FFprobe si connue) plutôt qu'une ligne en haut. -->
+      <EmptyState variant="zone" title="Erreur lors de l'analyse"
+        description={monoFile?.error_msg ? `Ce fichier n'a pas pu être lu : ${monoFile.error_msg}` : "Ce fichier n'a pas pu être lu."} />
     {:else if e === "no-tracks"}
-      <EmptyState title="Aucune piste détectée" />
+      <EmptyState variant="zone" title="Aucune piste détectée"
+        description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le fichier est complet." />
     {:else if t === "pistes"}
       <PistesTab />
     {:else if t === "infos"}
@@ -249,12 +255,14 @@
   <div class="insp-main">
 
   {#if empty === "ghost"}
-    <!-- Aucune cible : les réglages qui s'appliqueront (préréglage, sortie, détection), au lieu d'un message isolé. -->
+    <!-- Aucune cible : bande « Résumé » puis les réglages qui s'appliqueront (maquette L1-01). -->
+    <div class="detail-bar"><h2 class="detail-title">Résumé</h2></div>
     <InspectorIdle />
   {:else}
     <!-- Bande de section (32 px, --head-bg) : prolonge l'en-tête de colonnes du tableau, en face ; nomme la vue affichée. -->
     <div class="detail-bar">
-      <h2 class="detail-title">{detailOpen ? SECTION_LABELS[openId] : "Résumé"}</h2>
+      <!-- Maquette L2-06 : « Pistes › Sous-titres » quand la partie Sous-titres est demandée. -->
+      <h2 class="detail-title">{detailOpen ? (tab === "soustitres" ? `${SECTION_LABELS[openId]} › Sous-titres` : SECTION_LABELS[openId]) : "Résumé"}</h2>
     </div>
     <!-- Encodage en cours (fichier unique) : visible sur la fiche comme dans le détail. -->
     {#if monoFile?.status === "encoding"}<EncodingProgress file={monoFile} />{/if}
@@ -263,8 +271,29 @@
       <!-- Résumé : aperçu (masquable) puis les aperçus en lecture seule. -->
       <div class="summary-scroll">
         <!-- Un seul lecteur à la fois : celui de la fiche détaillée quand elle est ouverte. -->
-        {#if monoFile && inspectorPreview.shown && !ficheView.current}<InspectorPlayer file={monoFile} />{/if}
-        <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} />
+        {#if monoFile && inspectorPreview.shown && !ficheView.current && !summaryEmpty}<InspectorPlayer file={monoFile} />{/if}
+        {#if summaryEmpty === "loading" || summaryEmpty === "error" || summaryEmpty === "no-tracks"}
+          <div class="sempty" role="status">
+            {#if summaryEmpty === "loading"}
+              <Loader size={24} />
+              <p class="sempty-t">Analyse en cours…</p>
+              <p class="sempty-d">Lecture des pistes, du conteneur et recherche de l'œuvre sur TMDB.</p>
+            {:else if summaryEmpty === "error"}
+              <CircleX class="sempty-i sempty-i--danger" aria-hidden="true" />
+              <p class="sempty-t">Erreur lors de l'analyse</p>
+              <p class="sempty-d">{monoFile?.error_msg ? `Ce fichier n'a pas pu être lu : ${monoFile.error_msg}` : "Ce fichier n'a pas pu être lu."}</p>
+            {:else}
+              <ListMusic class="sempty-i" aria-hidden="true" />
+              <p class="sempty-t">Aucune piste détectée</p>
+              <p class="sempty-d">Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet.</p>
+              <Button size="md" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>
+                <Info class="ico" aria-hidden="true" /> Voir les infos du fichier
+              </Button>
+            {/if}
+          </div>
+        {:else}
+          <InspectorSummary files={targetFiles} detectionVisible={visibleTabs.includes("detection")} />
+        {/if}
       </div>
     {:else}
       <!-- Section : toute la hauteur ; « Résumé » dans le rail (ou Échap) ramène à la fiche. -->
@@ -310,7 +339,13 @@
   .inspector-aside { background: var(--inspector-bg); }
 
   /* Fiche : seule à défiler (aperçu compris). */
-  .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  .summary-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  /* États vides du Résumé (maquettes L2-18 à L2-20) : centrés, icône 24 px, titre 13/600, explication, action éventuelle. */
+  .sempty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-7) var(--sp-7); text-align: center; color: var(--color-subtext); }
+  .sempty :global(.sempty-i) { width: 24px; height: 24px; color: var(--color-subtext); }
+  .sempty :global(.sempty-i--danger) { color: var(--color-danger); }
+  .sempty-t { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .sempty-d { margin: 0 0 var(--sp-4); max-width: 18rem; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
   /* Détail : barre de tête fixe, corps seul à défiler. */
   .detail { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
@@ -322,7 +357,7 @@
   .detail-bar {
     flex: none; display: flex; align-items: center; gap: var(--sp-4);
     /* content-box : 32 px + filet, exactement comme l'en-tête de colonnes (.chead 32 px + filet de .chead-wrap). */
-    box-sizing: content-box; height: var(--head-h); padding: 0 var(--sp-5);
+    box-sizing: content-box; height: var(--head-h); padding: 0 var(--sp-6);
     background: var(--head-bg);
     border-bottom: 1px solid var(--head-line);
   }
@@ -332,14 +367,14 @@
   /* Avancé : rubriques en accordéon. Ligne = nom (largeur fixe, aligné) · résumé estompé · chevron ; filet entre les lignes. */
   .adv { display: flex; flex-direction: column; }
   .adv :global(.adv-row) {
-    display: grid; grid-template-columns: 7rem minmax(0, 1fr) 14px; align-items: center; column-gap: var(--sp-4);
-    width: 100%; height: auto; min-height: var(--ctl-h-lg); padding: 0 var(--sp-5);
-    border-radius: 0; border-bottom: 1px solid var(--row-line); text-align: left; font-weight: 400;
+    display: grid; grid-template-columns: 7rem minmax(0, 1fr) 16px; align-items: center; column-gap: var(--sp-4);
+    width: 100%; height: auto; min-height: var(--ctl-h-lg); padding: 0 var(--sp-6);
+    border-radius: 0; border-bottom: 1px solid var(--color-border); text-align: left; font-weight: 400;
   }
   .adv :global(.adv-row--open) { border-bottom-color: transparent; }
-  .adv-name { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .adv-name { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .adv-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .adv :global(.adv-chev) { width: 14px; height: 14px; color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
+  .adv :global(.adv-chev) { width: 16px; height: 16px; color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
   .adv :global(.adv-row--open .adv-chev) { transform: rotate(90deg); }
   .adv > .sub { border-bottom: 1px solid var(--color-border); }
   /* Partie d'un détail fusionné (ex. Sous-titres sous Pistes) : titre discret sous un filet, pas de carte. */

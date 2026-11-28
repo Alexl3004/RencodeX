@@ -34,7 +34,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Download, Plus } from "@lucide/svelte";
+  import { CircleCheck, Download, Folder, HardDrive, Layers, ListVideo, Pause, Play, Plus, SlidersHorizontal, Volume1 } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -642,6 +642,11 @@
 
   // ── Fichier : ouvrir des fichiers / un dossier, même évènement que le clavier (ShortcutManager) : mêmes gardes ──
   const runShortcut = (id: string) => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: id }));
+  // Menu Encodage (maquette L1-11) : une icône par entrée ; les sous-menus de réglage rapide restent (valeur à droite).
+  const ENCODING_ICONS: Partial<Record<string, typeof Folder>> = {
+    "encoding-audio": Volume1, "encoding-verify": CircleCheck, output: Folder, library: HardDrive,
+  };
+  const ENCODING_LABELS: Partial<Record<string, string>> = { output: "Sortie" };
 
   // ── Fichier › Dossiers récents ▸ : mêmes dossiers que l'état vide de la file ; un clic rescanne le dossier
   //    (évènement `app:scan-folder`, même chemin que « Ouvrir un dossier… », voir ShortcutManager). ──
@@ -872,18 +877,23 @@
       {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} current={currentWindow === "encoding-presets"} onclick={() => (sub = "presets")}>
-          {PRESETS_SUBMENU_LABEL}
+          <SlidersHorizontal class="ico-sm shrink-0" aria-hidden="true" />{PRESETS_SUBMENU_LABEL}
+        </MenuItem>
+        <!-- Maquette L1-11 : « Créer un preset… » directement dans le menu. -->
+        <MenuItem hint={shortcutLabel("create-preset") ?? undefined} onclick={() => { void hide(false); runShortcut("create-preset"); }}>
+          <Plus class="ico-sm shrink-0" aria-hidden="true" />Créer un preset…
         </MenuItem>
       {/if}
       <!-- Après « Presets ▸ », avant « Règles audio » : sous-menu de bascule rapide + « Configurer… » (ouvre ses réglages). -->
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="auto-assign" expanded={sub === "auto-assign"} value={autoAssignValue} onclick={() => (sub = "auto-assign")}>
-          {AUTO_ASSIGN_LABEL}
+          <Layers class="ico-sm shrink-0" aria-hidden="true" />{AUTO_ASSIGN_LABEL}
         </MenuItem>
       {/if}
       {#each rows as row (row.kind === "submenu" ? row.sub : row.entry.windowId)}
-        {#if row.entry.separatorBefore}<MenuSeparator />{/if}
+        {#if row.entry.separatorBefore || (openMenu.id === "encoding" && row.kind === "submenu" && row.sub === "output")}<MenuSeparator />{/if}
         {#if row.kind === "submenu"}
+          {@const RowIcon = openMenu.id === "encoding" ? ENCODING_ICONS[row.sub] : undefined}
           <MenuItem
             sub={row.sub}
             expanded={sub === row.sub}
@@ -892,7 +902,8 @@
             onclick={() => (sub = row.sub)}
           >
             {#if row.sub === "discord"}<span class="menu-dot" style:background={discordMenu.dotColor} aria-hidden="true"></span>{/if}
-            {INLINE_SUBMENU_LABELS[row.sub]}
+            {#if RowIcon}<RowIcon class="ico-sm shrink-0" aria-hidden="true" />{/if}
+            {(openMenu.id === "encoding" ? ENCODING_LABELS[row.sub] : undefined) ?? INLINE_SUBMENU_LABELS[row.sub]}
             {#if row.sub === "about" && updateAvailable}<span class="menu-update">Mise à jour{about.latestVersion ? ` v${about.latestVersion}` : ""}</span>{/if}
           </MenuItem>
         {:else}
@@ -901,11 +912,21 @@
       {/each}
       <!-- Encodage : bascule de la revue avant le lot (même réglage que Paramètres › Notifications) ; le menu reste ouvert. -->
       {#if openMenu.id === "encoding"}
-        <MenuSeparator />
+        <!-- Maquette L1-11 : « Déroulement du lot », puis Lancer / Mettre en pause ; la bascule de la revue reste ici. -->
+        <MenuItem hint={hintOf("encoding-batch")} current={currentWindow === "encoding-batch"} onclick={() => pick("encoding-batch")}>
+          <ListVideo class="ico-sm shrink-0" aria-hidden="true" />Déroulement du lot
+        </MenuItem>
         <MenuItem checked={encoder.startRecapAuto} checkbox
           title="Afficher la revue du lot (réglages, fichiers, destinations) avant chaque lancement ; décoché : le lot démarre directement"
           onclick={() => encoder.setStartRecapAuto(!encoder.startRecapAuto)}>
           <span class="preset-label">Revue avant l'encodage</span>
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("start-encoding") ?? undefined} onclick={() => { void hide(false); runShortcut("start-encoding"); }}>
+          <Play class="ico-sm shrink-0" aria-hidden="true" />Lancer l'encodage
+        </MenuItem>
+        <MenuItem disabled={!encoder.encoding} hint={shortcutLabel("pause-resume") ?? undefined} onclick={() => { void hide(false); runShortcut("pause-resume"); }}>
+          <Pause class="ico-sm shrink-0" aria-hidden="true" />{encoder.paused ? "Reprendre" : "Mettre en pause"}
         </MenuItem>
       {/if}
       <!-- Aide : « Vider la session », confirmé dans le menu (premier clic : « Confirmer », second : exécute). -->

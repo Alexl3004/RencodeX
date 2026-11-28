@@ -121,12 +121,12 @@
       {#each data.custom.filter((c) => match(c.label, c.aliases)) as c (c.label)}
         <div class="item">
           <div class="item-head">
-            <strong class="item-label font-mono">{c.label}</strong>
+            <strong class="item-label">{c.label}</strong>
             <Button variant="secondary" size="sm" class="btn-del" onclick={() => removeSource(c)} disabled={busy}>Supprimer</Button>
           </div>
           <div class="chips">
             {#each c.aliases as a (a)}
-              <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></Button></span>
+              <span class="chip chip--custom">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(c.label, a, c)} disabled={busy}><X class="ico-sm" /></Button></span>
             {/each}
           </div>
           <Field
@@ -156,7 +156,7 @@
       {@const on = enabled(b)}
       <div class="item" class:item--off={!on}>
         <div class="item-head">
-          <strong class="item-label font-mono">{b.label}</strong>
+          <strong class="item-label">{b.label}</strong>
           <Switch
             checked={on}
             disabled={busy}
@@ -165,9 +165,9 @@
           />
         </div>
         <div class="chips">
-          {#each b.aliases as a (a)}<span class="chip font-mono">{a}</span>{/each}
+          {#each b.aliases as a (a)}<span class="chip">{a}</span>{/each}
           {#each userAliases(b.label) as a (a)}
-            <span class="chip chip--custom font-mono">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></Button></span>
+            <span class="chip chip--custom">{a}<Button variant="ghost" class="btn-chip-x btn-del" aria-label="Retirer {a}" title="Retirer" onclick={() => removeAlias(b.label, a)} disabled={busy}><X class="ico-sm" /></Button></span>
           {/each}
         </div>
         <Field

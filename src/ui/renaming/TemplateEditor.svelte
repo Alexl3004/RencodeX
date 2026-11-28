@@ -356,18 +356,16 @@
       <div class="nb-bar">
         <span class="nb-lbl">Gabarit</span>
         <Segmented
-          compact
           options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
           value={activeKind}
           onchange={selectKind}
           label="Type de média"
         />
-        <span class="nb-gap"></span>
         <span class="nb-hint" title="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
           {fromFile ? "Fichier sélectionné" : "Exemple"} : {exampleFor(activeKind).cleaned.title}{exampleFor(activeKind).cleaned.season_episode ? ` ${exampleFor(activeKind).cleaned.season_episode}` : ""}
         </span>
         <Button variant="ghost" size="sm" onclick={resetKind} disabled={isDefault} title="Rétablir le modèle par défaut de ce type">
-          <RotateCcw class="ico-sm" /> Réinitialiser
+          <RotateCcw class="ico-sm" /> Rétablir
         </Button>
       </div>
 
@@ -396,8 +394,8 @@
               onkeydown={(e) => onTokKey(e, i)}
               onclick={(e) => onBlockClick(e, i)}
             >
-              <span class="nb-val">{values[i] || "vide"}</span>
               <span class="nb-role">{roleOf(t.text)}</span>
+              <span class="nb-val">{values[i] || "vide"}</span>
             </Button>
           </div>
         {/each}
@@ -523,45 +521,46 @@
 
 <style>
   .nb { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); }
+  /* Maquette L4-09 : « Gabarit » en 14/600, segmenté, exemple à côté, « Rétablir » au bout. */
+  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-5); }
   .nb-gap { flex: 1 1 0; }
-  .nb-lbl { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
-  .nb-lbl + :global(*) { margin-left: calc(var(--sp-2) * -1); }
-  .nb-hint { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .nb-lbl { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .nb-bar :global(.btn) { gap: var(--sp-2); }
 
-  /* Le nom en blocs : chaque bloc montre sa valeur (police mono, comme un nom de fichier) et son rôle dessous. */
+  /* Le nom en blocs, dans une carte : libellé du rôle au-dessus, valeur en 600 dessous. */
   .nb-seq {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
-    min-height: var(--ctl-h-lg); padding: var(--sp-4);
-    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background: var(--color-field);
+    min-height: 64px; padding: var(--sp-4); box-sizing: border-box;
+    border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-1);
   }
   .nb-seq--dragging { cursor: grabbing; user-select: none; }
   .nb-tok { display: inline-flex; }
   .nb-seq :global(.btn.nb-blk) {
-    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-1);
     height: auto; min-height: 0; padding: var(--sp-2) var(--sp-4);
-    border: 1px solid var(--color-border2); border-radius: var(--r-ctl); background-color: var(--color-layer-1);
+    border: 1px solid transparent; border-radius: var(--r-ctl); background-color: var(--color-layer-2);
     font-weight: 400; text-align: left; touch-action: none; user-select: none;
   }
-  .nb-seq :global(.btn.nb-blk:hover) { border-color: var(--color-subtext2); }
+  .nb-seq :global(.btn.nb-blk:hover) { border-color: var(--color-border2); }
   .nb-seq :global(.btn.nb-blk--open), .nb-seq :global(.btn.nb-blk--sel) { border-color: var(--color-accent); box-shadow: var(--sh-focus-ring); }
   .nb-seq :global(.btn.nb-blk--drag) { opacity: 0.55; border-color: var(--color-subtext); }
-  .nb-val { font-family: var(--font-mono), monospace; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .nb-role { font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
+  .nb-val { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-role { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
   /* Vide pour cet exemple (ex. l'année d'une série) : le bloc reste, en pointillés, il disparaîtra du nom. */
-  .nb-seq :global(.btn.nb-blk--empty) { border-style: dashed; background-color: transparent; }
+  .nb-seq :global(.btn.nb-blk--empty) { border: 1px dashed var(--color-border2); background-color: transparent; }
   :global(.btn.nb-blk--empty) .nb-val { font-weight: 400; font-style: italic; color: var(--color-subtext2); }
   /* « + » entre deux blocs : discret, il s'affirme au survol ou au focus. */
   .nb-seq :global(.btn.nb-plus) { min-width: 0; width: var(--sp-6); padding: 0; color: var(--color-subtext2); opacity: 0.6; }
   .nb-seq :global(.btn.nb-plus:hover), .nb-seq :global(.btn.nb-plus:focus-visible) { opacity: 1; color: var(--color-text); }
-  .nb-ext { margin-left: var(--sp-2); font-family: var(--font-mono), monospace; font-size: var(--fs-sm); color: var(--color-subtext2); }
+  .nb-ext { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--color-subtext2); }
   .nb-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
 
-  /* Blocs non utilisés : puces « + Libellé ». */
-  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
-  .nb-pool-label { margin-right: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
+  /* Blocs non utilisés : pastilles arrondies « + Libellé ». */
+  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+  .nb-pool-label { margin-right: var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .nb-pool :global(.btn.nb-add) {
-    gap: var(--sp-1); min-height: var(--ctl-h-sm); padding: 0 var(--sp-4);
+    gap: var(--sp-1); min-height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--radius-full);
     border: 1px solid var(--color-border2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext);
   }
   .nb-pool :global(.btn.nb-add:hover) { color: var(--color-text); }

@@ -94,8 +94,9 @@
 
 <!-- Page à navigation : une section à la fois (thème · taille et densité · couleurs d'état · animations · remise à zéro). -->
 <SettingPage
+  heading
+  description="Le mode, le thème, la taille de l'interface et les animations."
   title="Apparence"
-  description="Personnalisez l'aspect de l'application : couleurs, tailles et animations."
   nav
 >
   {@render tabTheme()}

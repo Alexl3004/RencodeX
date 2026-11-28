@@ -6,8 +6,10 @@
 
   interface Props {
     title: string;
-    /** Conservé pour compatibilité des appelants ; non affiché. */
+    /** Phrase sous le titre de page ; affichée seulement avec `heading`. */
     description?: string;
+    /** Maquettes L5 (Paramètres) : titre de page (20/600) et `description` en tête du contenu. */
+    heading?: boolean;
     /** Page « desktop » : toute la largeur et toute la hauteur, sans défilement de page ; le contenu est une suite de
      *  <SettingColumn> côte à côte (`cols` colonnes). Sous 760 px de large, les colonnes s'empilent et la page défile. */
     fit?: boolean;
@@ -28,7 +30,7 @@
     children?: Snippet;
   }
 
-  let { title, fit = false, cols = 2, nav = false, showAll = false, toolbar, class: cls = "", children }: Props = $props();
+  let { title, description, heading = false, fit = false, cols = 2, nav = false, showAll = false, toolbar, class: cls = "", children }: Props = $props();
 
   // La page ne change jamais de mode après montage : `nav` et `title` sont lus une fois.
   const navState = (() => (nav ? new SettingNav(title, () => showAll, nav === true || nav === "anchors") : null))();
@@ -106,8 +108,9 @@
 {:else if navState}
   <!-- Page des Paramètres : toutes les sections à la suite (une seule zone qui défile) et, à droite, le sommaire
        « Sur cette page » qui y mène et suit le défilement. -->
-  <section class={["sp-a", cls]} aria-label={title}>
+  <section class={["sp-a", heading && "sp-a--heading", cls]} aria-label={title}>
     <div class="sp-a-body" bind:this={bodyEl} onscroll={onBodyScroll}>
+      {#if heading}{@render pageHead()}{/if}
       {#if toolbar}<div class="sp-n-toolbar">{@render toolbar()}</div>{/if}
       {@render children?.()}
     </div>
@@ -130,9 +133,17 @@
 {:else}
   <!-- Page de réglages : une suite de <SettingGroup>. `title` = nom accessible de la région (la barre de titre de la fenêtre porte déjà « Groupe › Section »). -->
   <section class={["sp", fit && "sp--fit", cls]} aria-label={title} style:--sp-cols={fit ? cols : undefined}>
+    {#if heading}{@render pageHead()}{/if}
     {@render children?.()}
   </section>
 {/if}
+
+{#snippet pageHead()}
+  <header class="sp-head">
+    <h1>{title}</h1>
+    {#if description}<p>{description}</p>{/if}
+  </header>
+{/snippet}
 
 <style>
   .sp { width: 100%; box-sizing: border-box; padding: var(--win-pad-page, 28px 32px 40px); display: flex; flex-direction: column; gap: var(--win-gap, 24px); }
@@ -150,12 +161,22 @@
   .sp-n-toolbar { flex: none; display: flex; align-items: center; gap: var(--sp-4); }
 
   /* ── Page des Paramètres : sections à la suite + sommaire à droite ─────────────────────────────────────────── */
+  .sp-head { min-width: 0; max-width: 780px; margin-bottom: calc(var(--sp-1) - var(--sp-2)); }
+  .sp-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .sp-head p { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .sp--fit > .sp-head { grid-column: 1 / -1; margin-bottom: 0; }
   .sp-a { width: 100%; height: 100%; min-height: 0; display: flex; }
   .sp-a-body {
     flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box; scroll-padding-top: var(--sp-6);
-    padding: var(--win-pad-page, 28px 32px 40px); display: flex; flex-direction: column; gap: var(--sp-7);
+    padding: var(--win-pad-page, 28px 32px 40px);
+    /* Maquettes L4 / L5 : les colonnes de la page côte à côte (une seule : 780 px au plus, comme une page Paramètres). */
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-content: start; gap: var(--sp-7) var(--sp-6);
   }
-  .sp-a-body :global(.sc) { display: contents; }
+  .sp-a-body > :global(.sc) { overflow: visible; gap: var(--sp-7); }
+  .sp-a-body > :global(.sc:only-of-type) { max-width: 780px; }
+  .sp-a-body > :global(:not(.sc)) { grid-column: 1 / -1; }
+  /* Maquettes L5 : sous le titre de page, une seule colonne de 780 px au plus (les colonnes se suivent). */
+  .sp-a--heading .sp-a-body { grid-template-columns: minmax(0, 780px); }
   /* Une liste « fill » (historique, sauvegardes) ne peut plus prendre « le reste » d'une page qui défile : hauteur bornée. */
   .sp-a-body :global(.sg--fill) { flex: none; }
   .sp-a-body :global(.sg--fill > .sg-body) { flex: none; max-height: 420px; }

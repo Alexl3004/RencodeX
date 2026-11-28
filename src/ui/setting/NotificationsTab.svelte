@@ -12,9 +12,9 @@
 </script>
 
 <!-- Page à navigation : une section à la fois (Windows · alertes codec). -->
-<SettingPage title="Notifications" nav>
+<SettingPage title="Notifications" nav heading description="Ce que RenCodeX vous signale pendant et après un lot.">
   <SettingColumn>
-    <SettingGroup title="Notifications Windows">
+    <SettingGroup title="Notifications Windows" description="Affichées dans le centre de notifications, même quand la fenêtre est réduite.">
       <SettingRow
         title="À la fin d'un lot"
         description="Résumé : fichiers, réduction, espace économisé, durée. Inclut l'annulation de la file. Un lot d'un seul fichier n'envoie que la notification du fichier."

@@ -10,7 +10,12 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ChevronRight, RotateCcw, Search } from "@lucide/svelte";
+  import { Captions, ChevronRight, Globe, RotateCcw, Save, ScanSearch, Search, SquareTerminal } from "@lucide/svelte";
+  /** Maquette L5-01 : une icône par carte d'état. */
+  const STATUS_ICON: Partial<Record<string, typeof Search>> = {
+    "settings-ffmpeg": SquareTerminal, "settings-detection": ScanSearch, "settings-opensubtitles": Captions,
+    "settings-discord": Globe, "settings-backups": Save,
+  };
   import { Button } from "#components/base";
   import WindowBody from "./WindowBody.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -226,26 +231,35 @@
 
 <WindowBody fit>
   <div class="home">
+    <header class="home-head">
+      <h1>Vue d'ensemble</h1>
+      <p>L'état des outils et des services, et un accès direct à chaque réglage.</p>
+    </header>
     <Button variant="ghost" class="home-search" onclick={openSearch} aria-label="Rechercher dans tous les réglages">
       <Search class="ico" aria-hidden="true" />
       <span class="hs-ph">Rechercher dans tous les réglages</span>
       {#if paletteKey}<kbd class="hs-kbd">{paletteKey}</kbd>{/if}
     </Button>
 
+    <!-- Maquette L5-01 : « État » en grille de cartes (icône, nom, pastille d'état, détail, action ou accès). -->
     <section class="block" aria-labelledby="home-status">
-      <h2 class="cap" id="home-status">État des outils et services</h2>
-      <div class="status">
+      <h2 class="cap" id="home-status">État</h2>
+      <div class="cards">
         {#each statusRows as r (r.id)}
-          <div class="st-row">
-            <Button variant="ghost" class="st-open" onclick={() => open(r.id)} title="Ouvrir {r.name}">
-              <span class="st-name">{r.name}</span>
+          {@const Icon = STATUS_ICON[r.id]}
+          <div class="card">
+            <div class="card-head">
+              {#if Icon}<Icon class="ico card-ico" aria-hidden="true" />{/if}
+              <span class="card-name">{r.name}</span>
               <span class="st-state st-state--{r.tone}"><span class="dot" aria-hidden="true"></span>{r.state}</span>
-              <span class="st-detail">{r.detail}</span>
-            </Button>
-            <div class="st-action">
+            </div>
+            <!-- Détail en police normale ; seule la ligne FFmpeg (version, chemin) se lit comme du code. -->
+            <span class={["st-detail", r.id === "settings-ffmpeg" && "font-mono"]} title={r.detail}>{r.detail || " "}</span>
+            <div class="card-acts">
               {#if r.action}
-                <Button variant="secondary" size="sm" disabled={r.action.disabled} onclick={() => void r.action?.run()}>{r.action.label}</Button>
+                <Button variant="secondary" size="md" disabled={r.action.disabled} onclick={() => void r.action?.run()}>{r.action.label}</Button>
               {/if}
+              <Button variant="ghost" size="md" onclick={() => open(r.id)} title="Ouvrir {r.name}">{r.name}</Button>
             </div>
           </div>
         {/each}
@@ -297,11 +311,29 @@
   /* Page posée sur layer-0, largeur bornée et centrée ; séparation par filets et typographie, sans cartes. */
   .home {
     height: 100%; min-height: 0; box-sizing: border-box; overflow: auto;
-    width: 100%; max-width: var(--settings-home-w); margin: 0 auto;
+    width: 100%; max-width: var(--settings-home-w); margin: 0;
     padding: var(--sp-7) var(--sp-7) var(--sp-6);
     display: flex; flex-direction: column; gap: var(--sp-7);
   }
+  .home-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
+  .home-head p { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .home-head + :global(.btn.home-search) { margin-top: calc(var(--sp-3) - var(--sp-7)); }
   .cap { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  #home-status { margin-bottom: var(--sp-4); font-size: var(--fs-body-lg); color: var(--color-text); }
+
+  /* ── État : cartes (couche 1, filet, rayon), deux par ligne ── */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: var(--sp-4); }
+  .card {
+    min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3);
+    padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .card-head { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .card-head :global(.card-ico) { flex: none; color: var(--color-subtext); }
+  .card-name { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .card .st-state { flex: none; padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-full); background: var(--color-layer-2); font-size: var(--fs-xs); font-weight: 600; }
+  .card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-left: calc(-1 * var(--sp-4)); }
+  .card-acts :global(.btn:only-child), .card-acts :global(.btn.btn-ghost) { font-weight: 400; }
+  .card-acts :global(.btn.btn-secondary) { margin-left: var(--sp-4); }
   .cap-n { font-weight: 400; color: var(--color-subtext2); margin-left: var(--sp-2); }
 
   /* Recherche : un champ qui ouvre la palette (même grammaire que le champ de la barre de titre). */
@@ -347,7 +379,7 @@
   .st-state--busy .dot { background: var(--color-subtext2); }
   .st-detail {
     min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-subtext);
+    font-size: var(--fs-xs); color: var(--color-subtext);
   }
   .st-action { display: flex; justify-content: flex-end; padding-right: var(--sp-4); }
 

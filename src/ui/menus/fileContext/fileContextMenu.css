@@ -1,9 +1,12 @@
 /* FileContextMenu — styles propres au menu contextuel d'un fichier (classes préfixées ctx-).
    Le cadre (position, fond, bordure, défilement, entrée) et les entrées viennent de <Menu> / <MenuItem>.
-   Largeur unique : 232px = le plus étroit où les lignes les plus denses tiennent encore. Ajuster ici uniquement. */
-.ctx-menu { --ctx-w: 232px; width: var(--ctx-w); }
+   Largeur unique : 296px, pour que la ligne la plus dense (icône + « Extraire les sous-titres (ASS)… » + pastille Ctrl+E)
+   tienne sur une ligne (à 232px elle passait sur deux). Ajuster ici uniquement. */
+.ctx-menu { --ctx-w: 296px; width: var(--ctx-w); }
 /* Sélection multiple et en-tête de groupe : libellés avec compteur (« Encoder la sélection (12) ») et valeur du préréglage. */
-.ctx-menu.ctx-menu--wide, .ctx-menu.grp-ctx { --ctx-w: 272px; }
+.ctx-menu.ctx-menu--wide, .ctx-menu.grp-ctx { --ctx-w: 320px; }
+/* <Menu> plafonne ses menus à 280px (.menu--auto) : plafond relevé pour ce menu, sinon la largeur ci-dessus est rognée. */
+.menu.menu--auto.ctx-menu { max-width: var(--ctx-w); }
 
 /* En-tête : nom du fichier (une ligne), puis une sous-ligne de détection ; le détail complet est dans l'infobulle. */
 .ctx-filename {

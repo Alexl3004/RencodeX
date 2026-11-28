@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { FileOutput, LayoutList, ListVideo, Radar, Settings2, ShieldCheck } from "@lucide/svelte";
+  import { FileOutput, LayoutList, ListMusic, Radar, Settings2, ShieldCheck } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { slideIndicator } from "#lib/actions/slideIndicator";
   import { withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -38,7 +38,7 @@
   const ITEMS: { id: RailId; label: string; icon: typeof Radar; shortcut?: "file-expand" }[] = [
     { id: "resume", label: "Résumé", icon: LayoutList },
     { id: "detection", label: "Détection", icon: Radar },
-    { id: "pistes", label: "Pistes", icon: ListVideo, shortcut: "file-expand" },
+    { id: "pistes", label: "Pistes", icon: ListMusic, shortcut: "file-expand" },
     { id: "sortie", label: "Sortie", icon: FileOutput },
     { id: "verification", label: "Vérification", icon: ShieldCheck },
     { id: "avance", label: "Avancé", icon: Settings2 },
@@ -60,7 +60,9 @@
 </script>
 
 <nav class="irail" aria-label="Sections de l'inspecteur" data-tip-side="left" bind:this={navEl} use:slideIndicator={{ selector: ".irail-btn--on", className: "irail-ind", inset: 10 }}>
-  {#each ITEMS.filter((x) => inert || x.id === "resume" || !hidden(x.id)) as it (it.id)}
+  <!-- Sans cible (maquette L1-01) : les 4 sections permanentes, inactives ; Détection et Vérification n'apparaissent
+       que lorsqu'elles servent. -->
+  {#each ITEMS.filter((x) => x.id === "resume" || (inert ? x.id !== "detection" && x.id !== "verification" : !hidden(x.id))) as it (it.id)}
     {@const Icon = it.icon}
     {@const reason = inert ? "Aucun fichier sélectionné" : it.id === "resume" ? null : disabledReason(it.id)}
     {@const on = !inert && active === it.id}

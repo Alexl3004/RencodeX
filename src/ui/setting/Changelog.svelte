@@ -55,7 +55,9 @@
   }
 </script>
 
+<!-- Maquette L5-15 : titre de page, puis ‹ version › sous le titre (plus de barre à filet). -->
 <section class="cl" aria-label="Journal des modifications">
+  <h1 class="cl-title">Journal des modifications</h1>
   {#if changelog.listLoading}
     <p class="state"><RefreshCw class="ico-sm spin" aria-hidden="true" /> Chargement…</p>
   {:else if changelog.listError}
@@ -70,13 +72,13 @@
   {:else}
     <!-- Barre : ‹ version plus récente, liste de toutes les versions, › version plus ancienne, rang. -->
     <div class="cl-bar">
-      <Button variant="ghost" size="sm" class="cl-step" aria-label="Version plus récente" title="Version plus récente"
+      <Button variant="ghost" size="md" class="cl-step" aria-label="Version plus récente" title="Version plus récente"
         disabled={selectedIndex <= 0} onclick={() => pick(selectedIndex - 1)}>
         <ChevronLeft class="ico" aria-hidden="true" />
       </Button>
-      <Select size="sm" class="cl-select" options={versionOptions} value={selected?.version ?? ""}
+      <Select size="md" class="cl-select" options={versionOptions} value={selected?.version ?? ""}
         onchange={(v) => pick(releases.findIndex((r) => r.version === v))} aria-label="Version affichée" />
-      <Button variant="ghost" size="sm" class="cl-step" aria-label="Version plus ancienne" title="Version plus ancienne"
+      <Button variant="ghost" size="md" class="cl-step" aria-label="Version plus ancienne" title="Version plus ancienne"
         disabled={selectedIndex < 0 || selectedIndex >= releases.length - 1} onclick={() => pick(selectedIndex + 1)}>
         <ChevronRight class="ico" aria-hidden="true" />
       </Button>
@@ -105,25 +107,25 @@
   .state--error { flex-direction: column; align-items: flex-start; gap: var(--sp-4); }
   .state--error p { display: flex; align-items: flex-start; gap: var(--sp-3); margin: 0; color: var(--color-danger); }
 
+  .cl-title { flex: none; margin: 0; padding: var(--sp-7) var(--sp-7) var(--sp-5); font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
   .cl-bar {
     flex: none; display: flex; align-items: center; gap: var(--sp-2);
-    min-height: var(--head-h); padding: var(--sp-2) var(--sp-6);
-    border-bottom: 1px solid var(--color-border);
+    padding: 0 var(--sp-7) var(--sp-2) calc(var(--sp-7) - var(--sp-3));
   }
-  .cl-bar :global(.btn.cl-step) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .cl-bar :global(.btn.cl-step) { width: var(--ctl-h-md); padding: 0; color: var(--color-subtext); }
   .cl-bar :global(.btn.cl-step:hover:not(:disabled)) { color: var(--color-text); }
   .cl-bar :global(.cl-select) { width: 14rem; }
   .cl-count { margin-left: var(--sp-4); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext2); }
 
   /* Notes : titre de la version, méta atténuée, puis le texte sur une mesure lisible. */
-  .pane--notes { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-6) var(--sp-7) var(--sp-7); }
+  .pane--notes { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-5) var(--sp-7) var(--sp-7); }
   .notes-head { display: flex; align-items: baseline; gap: var(--sp-4); padding-bottom: var(--sp-5); margin-bottom: var(--sp-5); border-bottom: 1px solid var(--color-border); }
   .notes-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .notes-meta { font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .notes-body { max-width: 100ch; user-select: text; font-size: var(--fs-sm); line-height: 1.6; color: var(--color-text); }
   .notes-body :global(p) { margin: var(--sp-3) 0; }
-  .notes-body :global(h1), .notes-body :global(h2), .notes-body :global(h3) { margin: var(--sp-6) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
+  .notes-body :global(h1), .notes-body :global(h2), .notes-body :global(h3) { margin: var(--sp-6) 0 var(--sp-2); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .notes-body :global(:first-child) { margin-top: 0; }
   .notes-body :global(ul) { margin: var(--sp-2) 0; padding-left: var(--sp-6); list-style: disc; }
   .notes-body :global(li + li) { margin-top: var(--sp-1); }

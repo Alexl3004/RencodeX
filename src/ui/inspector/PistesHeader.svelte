@@ -12,7 +12,7 @@
   `syncDisabledTitle` = raison de l'état désactivé.
 -->
 <script lang="ts">
-  import { Check, ChevronsDownUp, ChevronsUpDown, CopyCheck, ListFilter, Timer } from "@lucide/svelte";
+  import { Check, ChevronsDownUp, ChevronsUpDown, Clock, CopyCheck, SlidersHorizontal } from "@lucide/svelte";
   import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented, Select } from "#components/base";
   import { langName } from "#lib/stores/naming";
   import type { PisteCardMode } from "#lib/inspector/pisteCardModel";
@@ -125,10 +125,11 @@
     <p class="phead"><span class={["phead-a", warningCount > 0 && "phead-a--warn"]}>{summary}</span></p>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-2">
-    <Segmented options={MODES} value={mode} onchange={onModeChange} label="Affichage des pistes" />
+  <!-- Mode d'affichage sur toute la largeur, actions dessous alignées à gauche (même lecture que le reste du panneau). -->
+  <div class="flex flex-col gap-2">
+    <div class="pmodes"><Segmented options={MODES} value={mode} onchange={onModeChange} label="Affichage des pistes" fill /></div>
 
-    <div class="ml-auto flex min-w-0 items-center gap-1">
+    <div class="flex min-w-0 items-center gap-1">
       {#if !mono && fileFilterOptions.length > 1}
         <Select
           size="sm"
@@ -159,7 +160,7 @@
           aria-expanded={syncMenu !== null}
           onclick={openSync}
         >
-          <Timer class="ico" aria-hidden="true" />{#if !compact}Synchroniser{/if}
+          <Clock class="ico" aria-hidden="true" />{#if !compact}Synchroniser{/if}
         </Button>
       {/if}
       <Button
@@ -172,7 +173,7 @@
         aria-expanded={menu !== null}
         onclick={openFilter}
       >
-        <ListFilter class="ico" aria-hidden="true" />{#if !compact}Filtrer{/if}
+        <SlidersHorizontal class="ico" aria-hidden="true" />{#if !compact}Filtrer{/if}
         {#if activeCriteria > 0}<Badge tone="on" pill>{activeCriteria}</Badge>{/if}
       </Button>
       <Button
@@ -190,7 +191,11 @@
 </header>
 
 <style>
-  .header { padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  /* Maquette L2-04 : « 5 pistes · 3 langues », mode sur 264 px, puis Synchroniser / Filtrer ; pas de filet (les bandes de
+     série suivent directement). */
+  .header { padding: var(--sp-6) var(--sp-6) var(--sp-5); }
+  .pmodes { max-width: 264px; }
+  .header :global(.btn) { font-weight: 400; }
   .phead { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; margin: 0; }
   .phead-a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .phead-a--warn { color: var(--color-warning); }

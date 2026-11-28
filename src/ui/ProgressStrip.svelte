@@ -28,9 +28,7 @@
   import DockAlerts from "#components/DockAlerts.svelte";
   import { motionMs, motionReduced } from "#lib/motion";
   import LogsButton from "#components/LogsButton.svelte";
-  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
-  import { autoAssignEntries, buildPresetMenuItems, presetButtonLabel, type AssignMode } from "#lib/stores/app/presetsMenuModel";
-  import { presetIconByKey as iconOf } from "#lib/stores/encoding/presetIcons";
+  import { Button } from "#components/base";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { retryCounts, retryTitle } from "#lib/encoding/retryLabel";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -40,7 +38,6 @@
   import { formatTime, formatSize, gainPct } from "#lib/utils";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
-  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { useBatchEstimate } from "#lib/stores/encoding/useBatchEstimate.svelte";
@@ -56,8 +53,6 @@
     presetLabel,
     selectActiveFiles,
     summarize,
-    videoSummary,
-    audioSummary,
   } from "#lib/stores/encoding/progressView";
   import {
     Pause,
@@ -72,12 +67,12 @@
     PauseCircle,
     TriangleAlert,
     XCircle,
-    Zap,
     ClipboardList,
-    FolderOutput,
     ChevronUp,
   } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { fileDragOver } from "#lib/stores/app/fileDragOver.svelte";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
 
@@ -93,23 +88,11 @@
     const roots = rules.filter((r) => r.enabled).map((r) => (r.root || lib.root || "").trim());
     return [...new Set(roots.filter(Boolean))];
   });
-  const lastSeg = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
-  const outName = $derived(
-    lib.enabled
-      ? `Rangement auto${libRoots.length === 1 ? ` · ${lastSeg(libRoots[0])}` : libRoots.length > 1 ? ` · ${libRoots.length} dossiers` : ""}`
-      : outDir ? lastSeg(outDir) : "à côté des sources",
-  );
   const destLine = $derived(
     lib.enabled
       ? `Rangement automatique dans : ${libRoots.length ? libRoots.join(", ") : "aucun dossier réglé"}`
       : `Sortie : ${outDir || "à côté de chaque source"}`,
   );
-  const outTitle = $derived(
-    lib.enabled
-      ? `${destLine} (dossier selon le type : série, film…)\nEncodé d'abord dans : ${outDir || "le dossier de chaque source"} (y reste si le rangement est impossible)\nModifier dans Encodage › Rangement`
-      : `${destLine}\nModifier dans Encodage › Sortie`,
-  );
-  const outWindow = $derived(lib.enabled ? "settings-library" : "settings-paths");
 
   /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
   function signedGain(before: number, after: number): string {
@@ -136,7 +119,10 @@
     startRecapUi.current ? "review"
     : encoder.encoding ? "encoding"
     : encoder.extractingSubs ? "extracting"
-    : encoder.summary ? "summary"
+    // Bilan du lot précédent : seulement tant qu'aucun nouveau fichier n'est prêt. Dès qu'il y en a, la barre montre le
+    // lot à venir (le bilan reste ouvert par le bouton « Synthèse »). Affichage seul.
+    // File vidée : plus de bilan dans la barre (« Aucun fichier dans la file », maquette L1-01) ; il reste au bouton Synthèse.
+    : encoder.summary && encoder.files.length > 0 && !encoder.files.some((f) => f.status === "ready") ? "summary"
     : "idle",
   );
 
@@ -174,6 +160,19 @@
   // Estimation durée / taille de sortie (repos uniquement : elle s'efface pendant un encodage).
   const estimate = useBatchEstimate(() => activeFiles);
   let est = $derived(estimate.view);
+  // Gain estimé du lot (arrondi) : « −55 % » ; null sans estimation de taille.
+  // « fichiers » seulement si tous les éléments glissés sont des vidéos (un dossier n'est pas un fichier).
+  let dragNoun = $derived.by(() => {
+    const ps = fileDragOver.paths;
+    const all = ps.every((p) => VIDEO_EXTENSIONS.includes(p.split(".").pop()?.toLowerCase() ?? ""));
+    return (all ? "fichier" : "élément") + (ps.length > 1 ? "s" : "");
+  });
+  /** Fichiers encore en analyse (maquette L1-07 : « 3 en analyse · … »). */
+  let analysingCount = $derived(encoder.files.filter((f) => f.status === "analysing" || f.status === "pending").length);
+  let estGainPct = $derived.by(() => {
+    const r = estimate.raw;
+    return r && r.expected_bytes !== null && r.source_bytes > 0 ? Math.round((1 - r.expected_bytes / r.source_bytes) * 100) : null;
+  });
 
   // ── Filet de progression (2 px, bord supérieur) : le LOT, pas le fichier ──
   let linePct = $derived.by(() => {
@@ -196,7 +195,7 @@
 
   // ── Bloc chiffré (droite) : UN chiffre clé selon l'état ─────────────────
   let figure = $derived.by<{ label: string; value: string; title: string } | null>(() => {
-    if (mode === "encoding") return p ? { label: "Restant", value: remaining, title: "Temps restant pour toute la file" } : null;
+    if (mode === "encoding") return p ? { label: "Restant", value: paused ? "En pause" : remaining, title: "Temps restant pour toute la file" } : null;
     if (mode === "summary" && s) return { label: "Durée", value: formatTime(s.total_secs), title: "Durée totale du lot" };
     if (mode === "idle" && est?.timeLabel) return { label: "Durée estimée", value: est.timeLabel, title: est.timeTitle ?? "" };
     return null;
@@ -204,7 +203,6 @@
 
   // ── Segment « préréglage » (repos) ──────────────────────────────────────
   // Fichiers dont le préréglage a été choisi à la main (ceux des règles n'en font pas partie).
-  let ownPresetCount = $derived(activeFiles.filter((f) => f.status === "ready" && f.preset_id && !f.preset_auto).length);
   let readyCount = $derived(activeFiles.filter((f) => f.status === "ready").length);
   // Au repos, « Prêt » ne doit pas s'afficher quand « Lancer » est indisponible : on dit pourquoi.
   let blockReason = $derived(
@@ -216,56 +214,6 @@
       allDone: encoder.files.length > 0 && encoder.files.every((f) => f.status === "done"),
     }),
   );
-  let activePresetIcon = $derived(
-    presetIconByKey(encoder.allEncodePresets().find((x) => x.id === encoder.activePresetId)?.icon),
-  );
-  let PresetIcon = $derived(activePresetIcon?.component ?? Zap);
-  const presetMenuItems = $derived(
-    buildPresetMenuItems(encoder.allEncodePresets(), encoder.activePresetId, shortcutLabel("cycle-preset")),
-  );
-  // Mode « un seul préréglage » : le préréglage global ; mode règles : « Règles · sinon X » (X = préréglage de « Sinon »).
-  let fallbackPresetLabel = $derived(
-    encoder.autoFallbackPresetId ? (encoder.allEncodePresets().find((p) => p.id === encoder.autoFallbackPresetId)?.label ?? null) : null,
-  );
-  let presetBase = $derived(presetButtonLabel(encoder.assignMode, presetMenuItems, fallbackPresetLabel));
-  // Libellé complet (infobulle, lecteur d'écran) ; le bouton affiche la version courte, qui tient dans la barre.
-  let presetVal = $derived(
-    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} fichier${ownPresetCount > 1 ? "s" : ""} avec préréglage choisi à la main` : ""),
-  );
-  let presetShort = $derived(
-    presetBase + (ownPresetCount > 0 ? ` · ${ownPresetCount} à la main` : ""),
-  );
-  // Détail complet dans l'infobulle (vidéo / audio / conteneur dépendent du preset de CHAQUE fichier en mode auto).
-  let settingsLines = $derived([
-    `Préréglage : ${presetVal}`,
-    ...(encoder.assignMode !== "none"
-      ? []
-      : [
-          `Vidéo : ${videoSummary(encoder.videoMode, encoder.crf, encoder.preset)}`,
-          `Audio : ${audioSummary(encoder.audioCodecRules, encoder.audioBitrate)}`,
-          `Conteneur : ${(encoder.container ?? "mkv").toUpperCase()}`,
-        ]),
-    `Sous-titres : ${String(encoder.subExtractFormat)}`,
-  ]);
-
-  // ── Sélecteur de préréglage (bouton à côté de Logs) : choisir le préréglage global, pas ouvrir l'espace ──
-  // Mêmes modèles et mêmes effets que le menu Encodage › Presets ▸ (presetsMenuModel) : les deux modes en tête, puis
-  // le préréglage global (le choisir ne change pas le mode).
-  let presetMenu = $state<{ x: number; y: number } | null>(null);
-  const assignEntries = $derived(autoAssignEntries(encoder.assignMode));
-  function openPresetMenu(e: MouseEvent) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    presetMenu = presetMenu ? null : { x: r.left, y: r.top - 4 };
-  }
-  function pickPreset(id: string) {
-    presetMenu = null;
-    encoder.applyPreset(id);
-  }
-  function pickAssignMode(mode: AssignMode) {
-    presetMenu = null;
-    if (mode !== encoder.assignMode) encoder.setAssignMode(mode);
-  }
-
   // ── Erreurs : UNE seule pastille, quel que soit l'état ──────────────────
   // En fin de lot : les échecs du résumé ; sinon : les fichiers en erreur de la liste active.
   function failName(r: { name: string; path: string }): string {
@@ -345,13 +293,13 @@
         <Play class="ico" /><span>{l?.label ?? "Lancer"}</span>
       </Button>
     {:else if encoder.encoding}
-      <Button variant="secondary" size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}
+      <Button variant={encoder.paused ? "primary" : "secondary"} size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}
         title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
         onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
         {#if encoder.paused}<Play class="ico" /><span>Reprendre</span>{:else}<Pause class="ico" /><span>Pause</span>{/if}
       </Button>
-      <Button variant="ghost" size="lg" class="sb-ico" aria-label="Annuler" title="Annuler l'encodage" onclick={() => encoder.cancelEncoding()}>
-        <X class="ico" />
+      <Button variant="ghost" size="lg" title="Annuler l'encodage" onclick={() => encoder.cancelEncoding()}>
+        <X class="ico" /><span>Annuler</span>
       </Button>
       {#if hasNextFile}
         <Button variant="ghost" size="lg" class="sb-ico" aria-label="Suivant" disabled={encoder.paused}
@@ -374,7 +322,7 @@
       </Button>
     {:else if retryMode}
       <Button variant="primary" size="lg" title={withShortcut(retryTitle(retryC), "start-encoding")} onclick={() => encoder.retryFailed()}>
-        <RotateCcw class="ico" /><span>Réessayer {failedCount} fichier{failedCount > 1 ? "s" : ""}</span>
+        <RotateCcw class="ico" /><span>Réessayer {failedCount} échec{failedCount > 1 ? "s" : ""}</span>
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
@@ -396,11 +344,6 @@
       <span class="sep" aria-hidden="true"></span>
       <span class="filename">Vérifiez les réglages et les fichiers, puis lancez{shortcutLabel("start-encoding") ? ` (${shortcutLabel("start-encoding")})` : ""} ou annulez (Échap).</span>
     {:else if mode === "encoding"}
-      {#if paused}
-        <PauseCircle class="ico text-warning" aria-hidden="true" />
-      {:else}
-        <span class="dot" aria-hidden="true"></span>
-      {/if}
       {#if p}
         {@const name = currentFile ? outputName(currentFile) : p.file_name}
         {@const gainTip = batchGain ? ` — gain estimé sur le lot : ${batchGain.gainPct.toFixed(1)} %` : ""}
@@ -412,9 +355,10 @@
           title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\n${renderView.shown ? "Fermer" : "Ouvrir"} le panneau Lot (fichier en cours, frise, tableau du lot)`}
           onclick={() => renderView.show(!renderView.shown)}
         >
-          <span class="state" class:state--warn={paused}>
-            {#if paused}Pause · {/if}<Num value={p.file_index + 1} />/<Num value={p.file_total} />
-            {#if p.file_total > 1} · <Num value={Math.floor(linePct)} suffix=" %" />{/if}
+          <!-- Maquette L1-05 / L1-06 : « 2 sur 5 · 33 % », « En pause · 2 sur 5 · 33 % ». -->
+          <span class="state">
+            {#if paused}En pause{" · "}{/if}<Num value={p.file_index + 1} />{" sur "}<Num value={p.file_total} />
+            {#if p.file_total > 1}{" · "}<Num value={Math.floor(linePct)} suffix=" %" />{/if}
           </span>
           <ChevronUp class="ico-sm sb-lot-chev {renderView.shown ? 'sb-lot-chev--open' : ''}" aria-hidden="true" />
         </Button>
@@ -435,7 +379,7 @@
           <span class="item" title="Heure de fin prévue du lot">fin vers <b>{clock(batchRun.timeline.endMs)}</b></span>
         {/if}
         <span class="item" title="Vitesse moyenne">
-          <b>{#if speedKnown}<Num value={p.speed} decimals={1} suffix="x" />{:else}—{/if}</b>
+          {#if speedKnown}<Num value={p.speed} decimals={1} suffix="×" />{:else}—{/if}
         </span>
       {:else}
         <span class="state">Démarrage…</span>
@@ -460,11 +404,7 @@
       {/if}
 
     {:else if mode === "summary" && s && view}
-      {#if view.wasCancelled}
-        <XCircle class="ico text-warning" aria-hidden="true" />
-      {:else}
-        <CircleCheck class="ico text-success" aria-hidden="true" />
-      {/if}
+      <!-- Maquette L1-08 : « 4 sur 5 réussis · 1 erreur », puis « 4,9 Go → 2,1 Go · −56 % · terminé à 03:12 ». -->
       <span
         class="state"
         title={[
@@ -472,41 +412,33 @@
           view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
         ].filter(Boolean).join(" · ")}
-      ><Num value={view.okCount} />/<Num value={view.total} /> <span class="opt-wide lbl">{view.wasCancelled ? "annulé" : "réussis"}</span></span>
-      <span class="sep" aria-hidden="true"></span>
-      <span class="item" title="Réduction de taille (source → sortie)">
-        <b class="gain">{signedGain(s.total_original_mb, s.total_encoded_mb)}</b>
-        <span class="opt-wide lbl">· {formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}</span>
+      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if failedCount > 0}{" · "}{failedCount} erreur{failedCount > 1 ? "s" : ""}{/if}</span>
+      <span class="item item-sub" title="Réduction de taille (source → sortie)">
+        {formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{#if batchRun.endedAt}<span class="opt-wide">{" · terminé à "}{clock(batchRun.endedAt)}</span>{/if}
       </span>
-      {#if batchRun.endedAt}
-        <span class="item opt-wide" title="Heure de fin du lot">à <b>{clock(batchRun.endedAt)}</b></span>
-      {/if}
 
     {:else}
-      <span class="dot dot--idle" class:dot--ready={readyCount > 0} aria-hidden="true"></span>
-      <span class="state">{agg.count === 0 ? "Aucun fichier" : (blockReason ?? "Prêt")}</span>
-      <span class="sep" aria-hidden="true"></span>
       {#if agg.count === 0}
-        <span class="hint">Ajoutez des fichiers pour commencer</span>
+        <!-- Glisser en cours au-dessus de la file vide (maquette L1-02) : « 5 fichiers à ajouter ». -->
+        {#if fileDragOver.over && fileDragOver.paths.length > 0}
+          <span class="state">{fileDragOver.paths.length} {dragNoun} à ajouter</span>
+        {:else}
+          <span class="hint">Aucun fichier dans la file</span>
+        {/if}
       {:else}
-        <span class="item">
-          {#if selectionActive}<span class="tag">Sélection</span>{/if}
-          <b><Num value={agg.count} /></b> fichier{agg.count > 1 ? "s" : ""} ·
-          <b>{formatSize(agg.totalMb)}</b>
+        <!-- Maquette L1-03 : « 5 fichiers prêts » puis « 4,9 Go → ≈ 2,2 Go estimés · −55 % ». -->
+        <!-- Sélection (maquette L1-09) : « 3 sélectionnés » ; les chiffres qui suivent portent sur la sélection. -->
+        <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}`)}</span>
+        <span class="item item-sub">
+          {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}{formatSize(agg.totalMb)}
           {#if est?.sizeUnchanged}
-            <span title={est.sizeTitle} class="item-est item-est--same"><span class="lbl" aria-hidden="true">→</span> taille inchangée</span>
+            <span title={est.sizeTitle}>→ taille inchangée</span>
           {:else if est?.sizeLabel}
-            <span title={est.sizeTitle} class="item-est"><span class="lbl" aria-hidden="true">→</span> <b>{est.sizeLabel}</b></span>
+            <span title={est.sizeTitle}>→ {est.sizeLabel} estimés{#if estGainPct !== null}{" · "}{estGainPct >= 0 ? "−" : "+"}{Math.abs(estGainPct)} %{/if}</span>
           {/if}
         </span>
-        <Button variant="ghost" size="sm" class="sb-btn sb-btn--out" title={outTitle} onclick={() => void windows.open({ id: outWindow })}>
-          <FolderOutput class="ico-sm" aria-hidden="true" /><span class="out-name">{outName}</span>
-        </Button>
         {#if est && !est.timeLabel}
           <span class="item dim opt-xwide" title={est.timeTitle}>durée connue après 3 encodages</span>
-        {/if}
-        {#if agg.subCount > 0}
-          <span class="item opt-xwide"><b><Num value={agg.subCount} /></b> {agg.subCount > 1 ? "sous-titres" : "sous-titre"}</span>
         {/if}
       {/if}
     {/if}
@@ -518,7 +450,7 @@
     <!-- Encodage : frise du lot (blocs au temps d'encodage, trait « maintenant ») à la place des segments. -->
     <BatchTimeline variant="strip" onpick={(path) => inspector.showFileInfos(path)}
       oncontext={(e, path) => window.dispatchEvent(new CustomEvent("queue:file-menu", { detail: { x: e.clientX, y: e.clientY, path } }))} />
-  {:else if activeFiles.length > 0 && segmentsInformative}
+  {:else if activeFiles.length > 0}
     <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
   {/if}
 
@@ -535,20 +467,21 @@
   <!-- ══ DROITE : actions, alertes, erreurs, logs (segments pleine hauteur) ══ -->
   <div class="sb-right">
     {#if mode === "idle"}
-      <Button
-        variant="ghost"
-        size="sm"
-        class="sb-btn"
-        aria-haspopup="menu"
-        aria-expanded={!!presetMenu}
-        disabled={encoder.encoding}
-        onclick={openPresetMenu}
-        title={`Préréglage — cliquer pour en choisir un autre\n${settingsLines.join("\n")}`}
-        aria-label="Préréglage : {settingsLines.join(', ')}. Choisir un autre préréglage"
-      >
-        <PresetIcon class="ico-sm" aria-hidden="true" />
-        <span class="preset-val">{presetShort}</span>
-      </Button>
+      {#if s}
+        <!-- Nouveaux fichiers prêts après un lot : le bilan du lot précédent reste à un clic. -->
+        <Button
+          variant="ghost"
+          size="sm"
+          class="sb-btn"
+          onclick={() => (batchRun.ended ? renderView.show(!renderView.shown) : batchSummaryUi.open())}
+          aria-expanded={batchRun.ended ? renderView.shown : undefined}
+          title="Bilan du lot précédent (résultats, vérification, qualité, rapport)"
+          aria-label="Ouvrir la synthèse du lot précédent"
+        >
+          <ListChecks class="ico-sm" aria-hidden="true" />
+          <span class="opt-wide">Synthèse</span>
+        </Button>
+      {/if}
     {:else if mode === "extracting"}
       <Button
         variant="ghost"
@@ -560,6 +493,19 @@
       >
         <PanelRightOpen class="ico-sm" aria-hidden="true" />
         <span class="opt-wide">Détails</span>
+      </Button>
+    {:else if mode === "encoding"}
+      <Button
+        variant="ghost"
+        size="sm"
+        class="sb-btn"
+        onclick={() => renderView.show(!renderView.shown)}
+        aria-expanded={renderView.shown}
+        title="Panneau Lot : fichier en cours, frise et tableau du lot"
+        aria-label="Ouvrir la synthèse du lot en cours"
+      >
+        <ListChecks class="ico-sm" aria-hidden="true" />
+        <span class="opt-wide">Synthèse</span>
       </Button>
     {:else if mode === "summary" && s}
       <Button
@@ -631,24 +577,6 @@
   </div>
 </div>
 
-{#if presetMenu}
-  <!-- Menu ouvert vers le HAUT (barre en bas de la fenêtre) : `Menu` borne lui-même la position dans l'écran. -->
-  <Menu x={presetMenu.x} y={presetMenu.y} anchor="cursor" label="Choisir un préréglage" onclose={() => (presetMenu = null)}>
-    {#each assignEntries as a (a.mode)}
-      <MenuItem checked={a.checked} onclick={() => pickAssignMode(a.mode)}>{a.label}</MenuItem>
-    {/each}
-    <MenuSeparator />
-    {#each presetMenuItems as it (it.id)}
-      {@const Ico = iconOf(it.iconKey)?.component}
-      <MenuItem checked={it.active} disabled={it.readOnly} hint={it.hint ?? undefined} onclick={() => { if (!it.readOnly) pickPreset(it.id); }}>
-        {#if Ico}<Ico class="ico-sm" aria-hidden="true" />{/if}{it.label}
-      </MenuItem>
-    {/each}
-    <MenuSeparator />
-    <MenuItem onclick={() => { presetMenu = null; onOpenEncoding?.(); }}>Gérer les préréglages…</MenuItem>
-  </Menu>
-{/if}
-
 <style>
   /* Barre de rendu : remplit la hauteur (fixe, --statusbar-h) du bandeau .progress-dock. */
   .sb {
@@ -707,16 +635,12 @@
 
   .state { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .state--warn { color: var(--color-warning); }
-  .lbl { font-weight: 400; color: var(--color-subtext); }
   .hint { color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; }
   .item { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .item.dim { color: var(--color-subtext2); }  /* sans opacité : le contraste reste ≥ 4,5:1 */
-  .item-est { display: inline-flex; align-items: center; gap: 4px; }
-  .item-est--same { color: var(--color-subtext); }
+  .item-sub { color: var(--color-subtext); }
   /* Hiérarchie : seul l'état (.state) est en 600 ; les valeurs sont en texte clair, les libellés atténués (.lbl). */
   .item b { font-weight: 400; color: var(--color-text); }
-  .gain { color: var(--color-success) !important; }
-  .tag { color: var(--color-subtext); margin-right: 2px; }
   .filename { color: var(--color-text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
   :global(.sb .ico) { width: 14px; height: 14px; flex-shrink: 0; }
@@ -725,8 +649,6 @@
   :global(.sb .accent) { color: var(--color-accent); }
 
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); flex-shrink: 0; }
-  .dot--idle { background: var(--color-subtext2); opacity: 0.6; }
-  .dot--ready { background: var(--color-success); opacity: 1; }
 
   /* Segments cliquables : plats, pleine hauteur, fond au survol (comme une barre d'état d'éditeur). */
   .sb :global(.sb-btn) {
@@ -738,8 +660,6 @@
   .sb :global(.sb-btn[aria-expanded="true"]) { background: linear-gradient(var(--hover-veil), var(--hover-veil)); color: var(--color-text); }
   .sb :global(.sb-btn--danger) { color: var(--color-danger); }
   .sb :global(.sb-btn--name) { height: 100%; padding: 0 6px; min-width: 0; flex: 0 1 auto; color: var(--color-text); }
-  /* Préréglage : en entier (les noms sont courts) ; seuls les noms personnalisés très longs sont coupés, à 220 px. */
-  .preset-val { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); flex: none; }
 
   /* Erreurs : popover vers le HAUT (barre en bas), ancré à DROITE. */
   .err-wrap { position: relative; display: flex; align-items: stretch; }
@@ -758,19 +678,15 @@
   .err-reason { max-width: 100%; color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
-  /* Destination : nom du dossier seul (chemin complet en infobulle). Jamais tronquée : elle disparaît entière quand la
-     barre manque de place (requêtes de conteneur plus bas). */
-  .sb :global(.sb-btn--out) { padding: 0 6px; flex: none; }
-  .out-name { white-space: nowrap; }
   .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
   .sb :global(.sb-lot-chev) { color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease-out; }
   .sb :global(.sb-lot-chev--open) { transform: rotate(180deg); }
 
   /* Réduction progressive : on retire d'abord le moins important. */
   @container (max-width: 960px) { .opt-xwide { display: none; } }
-  @container (max-width: 760px) { .opt-wide, .sb :global(.sb-btn--out) { display: none; } }
+  @container (max-width: 760px) { .opt-wide { display: none; } }
   @container (max-width: 560px) {
-    .filename, .spacer, .preset-val, .sb-figure { display: none; }
+    .filename, .spacer, .sb-figure { display: none; }
     .sb :global(.sb-btn--name) { display: none; }
   }
 </style>

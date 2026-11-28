@@ -29,7 +29,7 @@
 </script>
 
 <!-- Page à navigation : une section à la fois (activation, identifiants, langues, quota, attribution). -->
-<SettingPage title="OpenSubtitles" nav>
+<SettingPage title="OpenSubtitles" nav heading description="Recherche et téléchargement de sous-titres depuis l'inspecteur.">
   <SettingColumn>
   <SettingGroup title="Activation">
     <SettingRow

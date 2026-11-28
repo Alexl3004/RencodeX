@@ -67,7 +67,7 @@
   });
 </script>
 
-<SettingPage title="FFmpeg" nav>
+<SettingPage title="FFmpeg" nav heading description="Le binaire utilisé pour analyser et encoder, et le test de l'encodeur NVIDIA.">
 
   <SettingColumn>
   <SettingGroup title="Binaire FFmpeg">

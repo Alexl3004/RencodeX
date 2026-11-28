@@ -6,11 +6,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { ChevronRight } from "@lucide/svelte";
-  let { title, open = $bindable(false), children }: { title: string; open?: boolean; children?: Snippet } = $props();
+  let { title, aside, open = $bindable(false), children }: { title: string; aside?: string; open?: boolean; children?: Snippet } = $props();
 </script>
 
 <details class="df" bind:open>
-  <summary><ChevronRight class="df-chev" aria-hidden="true" />{title}</summary>
+  <summary><ChevronRight class="df-chev" aria-hidden="true" /><span class="df-title">{title}</span>{#if aside}<span class="df-aside">{aside}</span>{/if}</summary>
   <div class="df-b">{@render children?.()}</div>
 </details>
 
@@ -18,13 +18,16 @@
   .df { border-bottom: 1px solid var(--color-border); }
   summary {
     display: flex; align-items: center; gap: var(--sp-3); list-style: none;
-    min-height: var(--head-h); padding: 0 var(--sp-5);
+    min-height: var(--ctl-h-lg); padding: 0 var(--sp-6);
     font-size: var(--fs-xs); color: var(--color-subtext);
   }
   summary::-webkit-details-marker { display: none; }
   summary:hover { color: var(--color-text); background-color: var(--hover-veil); }
   summary:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
-  summary :global(.df-chev) { width: 14px; height: 14px; flex: none; transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
+  /* Maquette L2-02 : titre semi-gras, résumé discret à droite. */
+  .df-title { font-weight: 600; }
+  .df-aside { margin-left: auto; font-weight: 400; color: var(--color-subtext2); }
+  summary :global(.df-chev) { width: 16px; height: 16px; flex: none; transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
   .df[open] > summary :global(.df-chev) { transform: rotate(90deg); }
   .df[open] > summary { color: var(--color-text); }
   .df-b { display: flex; flex-direction: column; padding-bottom: var(--sp-3); }

@@ -4,7 +4,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { AppFile, CleanedName } from "#lib/stores/types";
-  import { RefreshCw, CircleCheck, Pencil } from "@lucide/svelte";
+  import { CircleCheck, Pencil } from "@lucide/svelte";
 
   type Props = {
     file: AppFile;
@@ -70,88 +70,68 @@
   }}
 />
 
+<!-- Maquette L2-23 : ancrée sous la ligne ; nom actuel, nom suggéré (« Utiliser »), nouveau nom avec l'extension, rappel du gabarit. -->
 <Modal
   title="Renommer"
-  subtitle={initFilename}
   icon={Pencil}
   {position}
+  size="md"
   gap={8}
   flip
-  resizable={{ minWidth: 320, minHeight: 150 }}
+  resizable={{ minWidth: 360, minHeight: 150 }}
   {onclose}
 >
-  <!-- Nom actuel -->
-  <div class="current-name-block">
-    <span class="field-label">Nom actuel</span>
-    <div class="current-name">{file.output_name}{file.output_ext}</div>
-  </div>
-
-  <!-- Nouveau nom -->
-  <div class="section">
-    <div class="input-header">
-      <span class="field-label">Nouveau nom</span>
-      {#if suggestedName && editValue !== suggestedName}
-        <Button variant="ghost" size="sm" class="reset-btn" onclick={() => (editValue = suggestedName)}>
-          <RefreshCw class="ico" aria-hidden="true" />
-          Réinitialiser
+  <div class="rn">
+    <div class="rn-row">
+      <span class="rn-label">Nom actuel</span>
+      <span class="rn-val">{file.output_name}{file.output_ext}</span>
+    </div>
+    <div class="rn-row">
+      <span class="rn-label">Nom suggéré</span>
+      {#if loading}
+        <span class="rn-val rn-val--dim"><Loader size={12} /> Analyse en cours…</span>
+      {:else if suggestedName}
+        <span class="rn-val rn-val--one" title={suggestedName}>{suggestedName}</span>
+        <Button variant="ghost" size="sm" class="rn-use" disabled={editValue === suggestedName}
+          title={editValue === suggestedName ? "Nom suggéré appliqué" : "Appliquer le nom suggéré"}
+          onclick={() => (editValue = suggestedName)}>
+          {#if editValue === suggestedName}<CircleCheck class="ico-sm text-success" aria-hidden="true" />{/if}Utiliser
         </Button>
+      {:else}
+        <span class="rn-val rn-val--dim">Aucune suggestion disponible</span>
       {/if}
     </div>
-    <Field mono class="w-full"
-      bind:value={editValue}
-      placeholder="Nom du fichier de sortie…"
-      bind:el={nameEl}
-    />
-  </div>
-
-  <!-- Nom suggéré -->
-  <div class="section">
-    <span class="field-label">Nom suggéré</span>
-    {#if loading}
-      <div class="loading-row">
-        <Loader size={14} />
-        <span>Analyse en cours…</span>
-      </div>
-    {:else if suggestedName}
-      <Button
-        variant="secondary"
-        class="suggestion-btn"
-        aria-pressed={editValue === suggestedName}
-        title={editValue === suggestedName ? "Nom suggéré appliqué" : "Appliquer le nom suggéré"}
-        onclick={() => (editValue = suggestedName)}
-      >
-        {#if editValue === suggestedName}
-          <CircleCheck class="ico-sm text-success" aria-hidden="true" />
-        {/if}
-        <span class="truncate">{suggestedName}</span>
-      </Button>
-    {:else}
-      <span class="empty-label">Aucune suggestion disponible</span>
-    {/if}
+    <div class="rn-new">
+      <span class="rn-label">Nouveau nom</span>
+      <span class="rn-field">
+        <Field class="w-full" bind:value={editValue} placeholder="Nom du fichier de sortie…" bind:el={nameEl} aria-label="Nouveau nom" />
+        <span class="rn-ext" aria-hidden="true">{file.output_ext}</span>
+      </span>
+      <span class="rn-note">Le gabarit de nommage ne s'applique plus à ce fichier tant que ce nom est forcé.</span>
+    </div>
   </div>
 
   {#snippet footer()}
     <div class="ml-auto flex items-center gap-2">
-      <Button variant="secondary" onclick={onclose}>Annuler</Button>
-      <Button variant="primary" onclick={confirm} disabled={!editValue.trim()}>
-        <CircleCheck class="ico" /> Renommer
-      </Button>
+      <Button size="md" variant="ghost" onclick={onclose}>Annuler</Button>
+      <Button size="md" variant="primary" onclick={confirm} disabled={!editValue.trim()}>Renommer</Button>
     </div>
   {/snippet}
 </Modal>
 
 <style>
-  .current-name-block { display: flex; flex-direction: column; gap: var(--sp-1); }
-  /* Nom actuel : valeur technique (mono), texte simple sans cadre. */
-  .current-name { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); word-break: break-all; }
-  /* Libellé de champ : police système, atténué (pas de mono gras). */
-  .field-label { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .section { display: flex; flex-direction: column; gap: var(--sp-1); }
-  .input-header { display: flex; align-items: center; justify-content: space-between; }
-  .input-header :global(.btn.reset-btn) { min-height: 0; padding: 0 var(--sp-2); font-weight: 400; color: var(--color-subtext); }
-  .input-header :global(.btn.reset-btn:hover) { color: var(--color-text); }
-  .loading-row { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  /* Nom suggéré : un bouton qui l'applique ; une fois appliqué, coche verte et voile neutre (pas de fond teinté). */
-  .section :global(.btn.suggestion-btn) { width: 100%; justify-content: flex-start; overflow: hidden; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); font-weight: 400; }
-  .empty-label { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rn { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .rn-row { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; font-size: var(--fs-xs); line-height: 1.45; }
+  .rn-label { flex: 0 0 6rem; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rn-val { flex: 1 1 auto; min-width: 0; color: var(--color-text); overflow-wrap: anywhere; user-select: text; }
+  .rn-val--one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rn-val--dim { display: inline-flex; align-items: center; gap: var(--sp-3); color: var(--color-subtext); }
+  .rn-row :global(.btn.rn-use) { flex: none; margin-left: auto; font-size: var(--fs-xs); font-weight: 600; }
+  .rn-new { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-3); }
+  .rn-new .rn-label { flex: none; }
+  /* Champ : l'extension s'affiche à droite, dans le champ (non modifiable). */
+  .rn-field { position: relative; display: flex; }
+  .rn-field :global(.ctl-input) { padding-right: 3.5rem; }
+  .rn-ext { position: absolute; right: var(--sp-4); top: 50%; translate: 0 -50%; font-size: var(--fs-xs); color: var(--color-subtext); pointer-events: none; }
+  .rn-note { font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

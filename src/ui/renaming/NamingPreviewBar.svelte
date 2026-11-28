@@ -21,23 +21,32 @@
   const source = $derived(previewSourceLabel());
 </script>
 
-<div class="npb" role="status" aria-live="polite" aria-label="Aperçu du nom généré">
-  {#if !fileOnly}
-    <Segmented options={[...PREVIEW_MODES]} value={shared.mode} onchange={(m) => (shared.mode = m)} label="Type d'exemple" compact />
-  {/if}
-  <span class="npb-name font-mono" title={name}>{name || "Nom vide"}<span class="npb-ext">{ext}</span></span>
-  <span class="npb-src" title={source}>{source}</span>
+<!-- Maquettes L4-09 à L4-13 : carte « Aperçu » (libellé, nom en 14/600), source et choix d'exemple à droite. -->
+<div class="npb-wrap">
+  <div class="npb" role="status" aria-live="polite" aria-label="Aperçu du nom généré">
+    <div class="npb-main">
+      <span class="npb-k">Aperçu</span>
+      <span class="npb-name" title={name}>{name || "Nom vide"}<span class="npb-ext">{ext}</span></span>
+    </div>
+    <span class="npb-src" title={source}>{source}</span>
+    {#if !fileOnly}
+      <Segmented options={[...PREVIEW_MODES]} value={shared.mode} onchange={(m) => (shared.mode = m)} label="Type d'exemple" />
+    {/if}
+  </div>
 </div>
 
 <style>
+  .npb-wrap { flex: none; padding: var(--sp-6) var(--sp-7) var(--sp-2); }
   .npb {
-    flex: none; display: flex; align-items: center; gap: var(--sp-5); min-width: 0;
-    height: var(--bar-h); padding: 0 var(--sp-7); box-sizing: border-box;
-    background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
+    display: flex; align-items: center; gap: var(--sp-5); min-width: 0; box-sizing: border-box;
+    min-height: 64px; padding: var(--sp-4) var(--sp-5);
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
+  .npb-main { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .npb-k { font-size: var(--fs-xs); color: var(--color-subtext); }
   .npb-name {
-    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-sm); font-weight: 600; color: var(--color-text);
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text);
   }
   .npb-ext { font-weight: 400; color: var(--color-subtext2); }
   .npb-src {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FolderInput, FolderOpen, Check, X, Star } from "@lucide/svelte";
+  import { Folder, Trash2 } from "@lucide/svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
   import { Button, EmptyState, Field, SettingGroup } from "#components/base";
   import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -42,26 +42,20 @@
   }
 </script>
 
-<!-- Une seule section : le champ d'ajout en barre d'outils, puis la liste (on voit tout de suite le chemin ajouté). -->
-
-  <!-- Liste des chemins : lignes séparées par des filets (pas de cadres) ; le défaut est marqué par l'étoile et « Défaut ». -->
-  <SettingGroup title={presets.length > 0 ? `Chemins enregistrés (${presets.length})` : "Chemins enregistrés"}>
+<!-- Maquette L4-05 : « Dossiers de sortie » ; champ + Parcourir + Ajouter ; une carte par chemin (dossier, « Défaut » ou
+     « Définir par défaut », corbeille). -->
+  <SettingGroup title="Dossiers de sortie" description="Chemins prédéfinis proposés dans l'inspecteur. Le dossier par défaut sert au démarrage.">
     {#snippet toolbar()}
     <div class="add-row">
       <Field
         bind:value={newPreset}
         onkeydown={handleKeydown}
-        placeholder="D:\Encodage\Sorties"
-        mono
+        placeholder="Nouveau chemin prédéfini…"
         class="add-input"
         aria-label="Nouveau chemin prédéfini"
       />
-      <Button variant="secondary" onclick={browsePreset} aria-label="Parcourir" title="Choisir un dossier">
-        <FolderInput class="ico" aria-hidden="true" />
-      </Button>
-      <Button variant="primary" onclick={addPreset} disabled={!newPreset.trim()} aria-label="Ajouter le chemin" title="Ajouter">
-        <Check class="ico" aria-hidden="true" />
-      </Button>
+      <Button variant="secondary" onclick={browsePreset} title="Choisir un dossier">Parcourir</Button>
+      <Button variant="primary" onclick={addPreset} disabled={!newPreset.trim()} title="Ajouter ce chemin">Ajouter</Button>
     </div>
     {/snippet}
     {#if presets.length > 0}
@@ -69,27 +63,16 @@
         {#each [...new Set(presets)] as preset (preset)}
           {@const isDefault = preset === defaultPath}
           <li class="preset-row">
-            <Button
-              variant="ghost"
-              size="sm"
-              class="preset-star"
-              onclick={() => onSetDefault(isDefault ? null : preset)}
-              aria-pressed={isDefault}
-              aria-label={isDefault
-                ? "Retirer comme dossier par défaut"
-                : "Définir comme dossier de sortie par défaut"}
-              title={isDefault
-                ? "Dossier par défaut — cliquer pour retirer"
-                : "Définir comme dossier de sortie par défaut"}
-            >
-              <Star class="ico {isDefault ? 'star-on' : ''}" aria-hidden="true" />
-            </Button>
+            <Folder class="ico preset-ico" aria-hidden="true" />
             <span class="preset-path" title={preset}>{preset}</span>
             {#if isDefault}
-              <span class="default-badge" title="Utilisé au démarrage. Si le dossier a disparu, repli sur Téléchargements (vous êtes prévenu).">Défaut</span>
+              <Button variant="ghost" size="sm" class="default-pill" onclick={() => onSetDefault(null)} aria-pressed="true"
+                title="Dossier par défaut, utilisé au démarrage (repli sur Téléchargements s'il a disparu). Cliquer pour le retirer.">Défaut</Button>
+            {:else}
+              <Button variant="ghost" size="sm" class="set-default" onclick={() => onSetDefault(preset)} title="Définir comme dossier de sortie par défaut">Définir par défaut</Button>
             {/if}
             <Button variant="ghost" size="sm" class="preset-remove" onclick={() => onRemove(preset)} aria-label="Supprimer ce chemin" title="Supprimer ce chemin">
-              <X class="ico" aria-hidden="true" />
+              <Trash2 class="ico" aria-hidden="true" />
             </Button>
           </li>
         {/each}
@@ -101,15 +84,17 @@
 
 <style>
   .add-row { flex: 1 1 auto; display: flex; gap: var(--sp-3); }
-  .add-row :global(.add-input) { flex: 1 1 auto; min-width: 0; }
+  .add-row :global(.add-input) { flex: 1 1 auto; min-width: 0; margin-right: var(--sp-3); }
 
-  .preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .preset-row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--sr-min-h, 40px); }
-  .preset-row + .preset-row { border-top: 1px solid var(--row-line); }
-  .preset-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text); }
-  .preset-row :global(.star-on) { color: var(--color-accent); fill: currentColor; }
+  .preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+  .preset-row {
+    display: flex; align-items: center; gap: var(--sp-4); min-height: 44px; padding: 0 var(--sp-3) 0 var(--sp-5);
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .preset-row :global(.preset-ico) { flex: none; color: var(--color-subtext); }
+  .preset-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-size: var(--fs-body-lg); color: var(--color-text); }
+  .preset-row :global(.btn.default-pill) { min-height: 0; height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--radius-full); background: var(--color-accent-fill); color: var(--color-on-accent); font-size: var(--fs-xs); font-weight: 600; }
+  .preset-row :global(.btn.set-default) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
+  .preset-row :global(.btn.preset-remove) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   .preset-row :global(.btn.preset-remove:hover) { color: var(--color-danger); }
-
-  /* « Défaut » : texte simple, comme les autres badges (pas de pastille teintée). */
-  .default-badge { flex-shrink: 0; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

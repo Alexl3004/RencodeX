@@ -166,7 +166,7 @@
 {/snippet}
 
 <!-- Page à navigation : une section à la fois (activation, clé, cache, mesure, attribution, historique). -->
-<SettingPage title="Détection" nav>
+<SettingPage title="Détection" nav heading description="Reconnaît films, séries et animes avec la base TMDB pour choisir le bon gabarit de nom.">
   <SettingColumn>{@render tabSettings()}</SettingColumn>
   <SettingColumn>{@render tabCache()}</SettingColumn>
   <SettingColumn>{@render tabHistory()}</SettingColumn>

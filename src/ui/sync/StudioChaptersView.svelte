@@ -22,7 +22,7 @@
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import {
     ArrowLeftToLine, BookmarkPlus, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crosshair, ListVideo, Merge,
-    Pencil, Play, Plus, Redo2, RotateCcw, Scissors, Trash2, Undo2,
+    Pencil, Play, Plus, Redo2, RotateCcw, Scissors, Trash2, Undo2, Ellipsis,
   } from "@lucide/svelte";
   import { Button, Field, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
@@ -290,8 +290,8 @@
 
 <SyncShell title="Chapitres" {file} icon={ListVideo} class="studio-chapters-view" {onclose}>
   {#snippet actions()}
-    <Button size="sm" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    <Button size="sm" variant="primary" disabled={!dirty || !editable} onclick={apply} title="Écrire les chapitres sur le fichier (appliqués à l'encodage)">Appliquer</Button>
+    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+    <Button size="md" variant="primary" disabled={!dirty || !editable} onclick={apply} title="Écrire les chapitres sur le fichier (appliqués à l'encodage)">Appliquer</Button>
   {/snippet}
 
   <StudioPlayer
@@ -319,6 +319,25 @@
       </div>
       {#if !editable}<div class="ch-note"><Note tone="warn">Fichier déjà traité ou en cours : les chapitres sont en lecture seule.</Note></div>{/if}
       {#if chaptersRemoved}<div class="ch-note"><Note tone="warn">Le préréglage de ce fichier supprime les chapitres à l'encodage : ces modifications n'auront pas d'effet.</Note></div>{/if}
+
+      {#if draft.length === 0}
+        <p class="ch-empty">Placez la tête de lecture puis « Marquer ici » (M) pour poser un chapitre, ou clic droit sur la frise.</p>
+      {:else}
+        <div class="ch-head" aria-hidden="true"><span></span><span>Début</span><span>Titre</span></div>
+        <ol class="ch-list" aria-label="Chapitres">
+          {#each draft as c, i (i)}
+            <li class="ch-row" class:ch-row--on={i === current} class:ch-row--sel={i === sel} oncontextmenu={(e) => openRowCtx(e, i)}>
+              <Button variant="ghost" class="ch-go" aria-current={i === sel ? "true" : undefined} title="Sélectionner et aller au chapitre (clic droit : actions)" onclick={() => go(i)}>
+                <span class="ch-n">{i + 1}</span>
+                <span class="ch-time-l">{tc(c.start_secs)}</span>
+                <span class="ch-t">{chapterLabel(c.title, i)}</span>
+                <span class="ch-len">{describeLength((c.end_secs - c.start_secs) * 1000)}</span>
+              </Button>
+              <Button size="sm" variant="ghost" class="ch-more" aria-label="Actions du chapitre {i + 1}" title="Actions du chapitre" onclick={(e) => openRowCtx(e, i)}><Ellipsis class="ico" aria-hidden="true" /></Button>
+            </li>
+          {/each}
+        </ol>
+      {/if}
 
       {#if focus !== null && draft[focus]}
         {@const c = draft[focus]}
@@ -351,23 +370,6 @@
             <Button size="sm" variant="ghost" disabled={!editable} title="Supprimer (Suppr) : le précédent absorbe sa durée" onclick={() => remove(focus)}><Trash2 class="ico-sm" aria-hidden="true" />Supprimer</Button>
           </div>
         </section>
-      {/if}
-
-      {#if draft.length === 0}
-        <p class="ch-empty">Placez la tête de lecture puis « Marquer ici » (M) pour poser un chapitre, ou clic droit sur la frise.</p>
-      {:else}
-        <ol class="ch-list" aria-label="Chapitres">
-          {#each draft as c, i (i)}
-            <li class="ch-row" class:ch-row--on={i === current} class:ch-row--sel={i === sel} oncontextmenu={(e) => openRowCtx(e, i)}>
-              <Button variant="ghost" class="ch-go" aria-current={i === sel ? "true" : undefined} title="Sélectionner et aller au chapitre (clic droit : actions)" onclick={() => go(i)}>
-                <span class="ch-n">{i + 1}</span>
-                <span class="ch-t">{chapterLabel(c.title, i)}</span>
-                <span class="ch-time-l">{tc(c.start_secs).slice(0, 8)}</span>
-                <span class="ch-len">{describeLength((c.end_secs - c.start_secs) * 1000)}</span>
-              </Button>
-            </li>
-          {/each}
-        </ol>
       {/if}
 
       <section class="ch-forms" aria-label="Ajouter et décaler">
@@ -455,7 +457,10 @@
   :global(.studio-chapters-view) :global(.ch-ico) { padding: var(--sp-2); min-width: 0; }
 
   .ch-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-  .ch-sum { display: flex; align-items: baseline; justify-content: space-between; padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .ch-sum { display: flex; align-items: baseline; justify-content: space-between; padding: var(--sp-6) var(--sp-5) var(--sp-3); }
+  .ch-sum > .ch-k:first-child { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  /* Maquette L3-10 : en-tête de colonnes, lignes n° · début · titre · « … ». */
+  .ch-head { display: grid; grid-template-columns: 2rem 7.5rem 1fr; gap: var(--sp-3); padding: var(--sp-2) var(--sp-5) var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
   .ch-k { font-size: var(--fs-xs); color: var(--color-subtext); }
   .ch-mod { font-size: var(--fs-xs); color: var(--color-warning); }
   .ch-note { padding: var(--sp-3) var(--sp-5) 0; }
@@ -469,14 +474,15 @@
   .ch-nudge { flex: none; display: flex; }
   .ch-acts { display: flex; align-items: center; gap: var(--sp-2); }
 
-  .ch-list { list-style: none; margin: 0; padding: 0; }
-  .ch-row { border-bottom: 1px solid var(--color-border); border-left: 2px solid transparent; }
-  .ch-row--on { border-left-color: var(--color-accent); }
-  .ch-row--sel { background: var(--pressed-veil); }
-  .ch-row :global(.ch-go) { width: 100%; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: 0; }
-  .ch-n { flex: none; min-width: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .ch-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-sm); color: var(--color-text); }
-  .ch-time-l { flex: none; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .ch-list { list-style: none; margin: 0; padding: 0 var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .ch-row { display: flex; align-items: center; border-radius: var(--r-ctl); }
+  .ch-row--on { box-shadow: var(--sh-row-bar); }
+  .ch-row--sel { background: var(--color-layer-2); }
+  .ch-row :global(.ch-go) { flex: 1 1 auto; min-width: 0; height: 42px; justify-content: flex-start; gap: var(--sp-3); padding: 0 var(--sp-3); border-radius: var(--r-ctl); font-weight: 400; }
+  .ch-row :global(.btn.ch-more) { flex: none; width: var(--ctl-h-sm); padding: 0; margin-right: var(--sp-2); color: var(--color-subtext); }
+  .ch-n { flex: none; width: 2rem; padding-left: var(--sp-2); text-align: left; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .ch-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-body-lg); color: var(--color-text); }
+  .ch-time-l { flex: none; width: 7.5rem; text-align: left; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .ch-len { flex: none; min-width: 4rem; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .ch-forms { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: auto; padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); }

@@ -11,7 +11,7 @@
   import { Button, Modal } from "#components/base";
   import { libraryReviewUi } from "#lib/stores/encoding/libraryReviewUi.svelte";
   import { recapCounts, type ReviewRow, type ReviewRowState } from "#lib/stores/encoding/libraryReview";
-  import { ArrowRight, CircleCheck, CircleMinus, CircleX, Folder, FolderTree, FolderX } from "@lucide/svelte";
+  import { ArrowRight, CircleCheck, CircleMinus, CircleX, Folder } from "@lucide/svelte";
   import type { Component } from "svelte";
 
   const review = $derived(libraryReviewUi.current);
@@ -115,7 +115,7 @@
 <Modal
   {title}
   {subtitle}
-  icon={FolderTree}
+  icon={Folder}
   tone={phase === "recap" && counts.failed > 0 ? "danger" : "default"}
   width={winW}
   height={winH}
@@ -144,7 +144,7 @@
     {#each groups as g (g.key)}
       <section class="group" aria-label={g.full || g.label}>
         <div class="group-head" title={g.full || undefined}>
-          {#if g.none}<FolderX class="ico-sm" aria-hidden="true" />{:else}<Folder class="ico-sm" aria-hidden="true" />{/if}
+          {#if g.none}<CircleX class="ico" aria-hidden="true" />{:else}<Folder class="ico" aria-hidden="true" />{/if}
           <span class="group-label" class:group-label--path={!g.none}>{g.label}</span>
           <span class="group-n">{g.rows.length}</span>
         </div>
@@ -177,15 +177,15 @@
   <div class="actions">
     {#if phase === "recap"}
       <span class="spacer"></span>
-      <Button size="sm" variant="primary" onclick={cancel}>Fermer</Button>
+      <Button size="md" variant="primary" onclick={cancel}>Fermer</Button>
     {:else if phase === "before"}
-      <Button size="sm" onclick={cancel}>Annuler le lot</Button>
-      <Button size="sm" variant="primary" onclick={confirm}>
+      <Button size="md" variant="ghost" onclick={cancel}>Annuler le lot</Button>
+      <Button size="md" variant="primary" onclick={confirm}>
         Lancer l'encodage{nChecked > 0 ? ` · ${nChecked} ${plural(nChecked, "rangé")}` : " · aucun rangé"}
       </Button>
     {:else}
-      <Button size="sm" onclick={cancel} title="Les fichiers restent dans le dossier de sortie">Laisser dans la sortie</Button>
-      <Button size="sm" variant="primary" onclick={confirm} disabled={nChecked === 0}>
+      <Button size="md" variant="ghost" onclick={cancel} title="Les fichiers restent dans le dossier de sortie">Laisser dans la sortie</Button>
+      <Button size="md" variant="primary" onclick={confirm} disabled={nChecked === 0}>
         {nChecked > 0 ? `Ranger ${nChecked} ${plural(nChecked, "fichier")}` : "Ranger"}
       </Button>
     {/if}
@@ -196,27 +196,27 @@
 <style>
   .lr { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .lr > * { flex-shrink: 0; }
-  /* En tête : compteur et racine commune, filet dessous. */
-  .top { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: 0 var(--sp-5); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); }
+  /* Maquette L3-16 : compteur (case « tout »), racine à droite ; groupes = dossier en titre, fichiers en retrait, sans filets. */
+  .top { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-lg); padding: var(--sp-3) var(--sp-6) var(--sp-2); font-size: var(--fs-sm); }
   .count { flex: none; color: var(--color-subtext); }
   .count strong { font-weight: 600; color: var(--color-text); }
-  .root { flex: 1; min-width: 0; text-align: right; font-family: var(--font-mono), monospace; color: var(--color-subtext2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
-  /* Groupes : en-tête = dossier de destination (couche des sous-titres) ; lignes d'une hauteur, filets fins. */
-  .group-head { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-md); padding: 0 var(--sp-5); background: var(--sub-head-bg); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .group-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-text); }
-  .group-label--path { font-family: var(--font-mono), monospace; font-weight: 400; }
+  .root { flex: 1; min-width: 0; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+  .group { padding: var(--sp-2) 0; }
+  .group-head { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: 0 var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .group-head :global(svg) { flex: none; color: var(--color-subtext); }
+  .group-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .group-n { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
   .rows { list-style: none; margin: 0; padding: 0; }
-  .row { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--ctl-h-md); padding: var(--sp-1) var(--sp-5); border-bottom: 1px solid var(--row-line); font-size: var(--fs-xs); }
+  .row { display: flex; align-items: center; gap: var(--sp-5); min-height: var(--ctl-h-md); padding: var(--sp-1) var(--sp-6) var(--sp-1) calc(var(--sp-6) + var(--sp-5)); font-size: var(--fs-sm); }
   .row input { flex-shrink: 0; }
   .row :global(.ic) { flex-shrink: 0; color: var(--color-subtext); }
   .row :global(.ic--moved) { color: var(--color-success); }
   .row :global(.ic--failed) { color: var(--color-danger); }
-  .name { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono), monospace; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row--off .name { color: var(--color-subtext2); }
-  .note { flex: 0 1 auto; min-width: 0; max-width: 50%; text-align: right; color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name { flex: 1 1 auto; min-width: 0; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row--off .name { color: var(--color-subtext); }
+  .note { flex: 0 1 auto; min-width: 0; max-width: 50%; text-align: right; font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note--failed { color: var(--color-danger); }
   .note--blocked, .note--kept { color: var(--color-warning); }
-  .actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); flex-shrink: 0; }
+  .actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); flex-shrink: 0; }
   .spacer { flex: 1; }
 </style>

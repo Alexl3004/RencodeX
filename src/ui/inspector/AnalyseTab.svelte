@@ -45,7 +45,6 @@
   <EmptyState title="Analyse en cours…" busy delay={200} />
 {:else}
   <ConfigSection title="Découpage du nom" flush>
-    <p class="an-stem select-text" title={file.filename}>{name.stem}<span class="an-ext">{file.filename.slice(name.stem.length)}</span></p>
     <ol class="an-blocks" aria-label="Morceaux du nom">
       {#each name.segments as s, i (i)}
         {#if s.kind === "field"}
@@ -55,8 +54,9 @@
         {/if}
       {/each}
     </ol>
-    <!-- Champs trouvés : une ligne chacun ; champs absents du nom : regroupés sur une seule ligne secondaire. -->
-    {#each name.rows.filter((r) => r.value) as r (r.field)}
+    <!-- Maquette L2-13 : les blocs suffisent pour les champs lus dans le nom ; seules les valeurs normalisées (absentes
+         telles quelles du nom) gardent une ligne. Champs absents : regroupés sur une seule ligne secondaire. -->
+    {#each name.rows.filter((r) => r.value && !r.located) as r (r.field)}
       <ConfigRow label={r.label}>
         <span class="an-cell select-text">
           <span class="an-v">{r.value}</span>
@@ -68,7 +68,6 @@
     {#if missing.length > 0}
       <ConfigRow label="Non trouvés" value={missing.join(" · ")} muted title="Champs absents du nom du fichier" />
     {/if}
-    <ConfigRow label="Ignorés" value={name.ignored.length > 0 ? name.ignored.join(" · ") : "Aucun"} muted />
     <!-- Deux noms à ne pas confondre : le premier est reconstruit depuis le seul nom source (tags d'origine, jamais utilisé
          pour la sortie), le second est le nom final (Nommage + pistes copiées + préréglage). Le second clôt la section, en texte plein. -->
     {#if file.cleaned?.suggested}
@@ -80,7 +79,7 @@
   </ConfigSection>
 
   <ConfigSection title="Recherche TMDB" flush>
-    <ConfigRow label="Titre cherché" value={req?.sent ?? "—"} muted={!req?.sent} />
+    <ConfigRow label="Titre cherché" value={req?.sent ? req.sent.replace(/^« | »$/g, "") : "—"} muted={!req?.sent} />
     {#if origin}<ConfigRow label="Origine" value={origin.origin} muted />{/if}
     {#if req}
       <ConfigRow label="Requête" value={req.statusLabel} muted={req.state !== "answered" && req.state !== "pending"} />
@@ -127,30 +126,25 @@
 {/if}
 
 <style>
-  .an-stem {
-    margin: 0; padding: var(--sp-3) var(--sp-5) 0; font-family: var(--font-mono); font-size: var(--fs-xs);
-    color: var(--color-text); overflow-wrap: anywhere;
+  /* Blocs (maquette L2-13) : la valeur dans une pastille pleine, son rôle dessous en texte discret. */
+  .an-blocks { list-style: none; margin: 0; padding: var(--sp-2) var(--sp-6) var(--sp-5); display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-2); }
+  .an-blk { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); min-width: 0; max-width: 100%; }
+  .an-val {
+    display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); max-width: 100%; padding: 0 var(--sp-4);
+    border-radius: var(--r-ctl); background: var(--color-layer-2);
+    font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere;
   }
-  .an-ext { color: var(--color-subtext2); }
-  /* Blocs : même grammaire que « Structure du nom » (valeur, puis son rôle en dessous). */
-  .an-blocks { list-style: none; margin: 0; padding: var(--sp-3) var(--sp-5) var(--sp-4); display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .an-blk {
-    display: inline-flex; flex-direction: column; gap: 1px; min-width: 0; max-width: 100%;
-    padding: var(--sp-1) var(--sp-3); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
-    background: var(--color-layer-2);
-  }
-  .an-val { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text); overflow-wrap: anywhere; }
-  .an-role { font-size: var(--fs-2xs); color: var(--color-subtext2); }
-  .an-blk--off { background: transparent; border-style: dashed; }
-  .an-blk--off .an-val { color: var(--color-subtext2); }
+  .an-role { padding-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Mot non retenu : pastille en pointillés, texte estompé. */
+  .an-blk--off .an-val { background: transparent; outline: 1px dashed var(--color-border2); outline-offset: -1px; font-weight: 400; color: var(--color-subtext2); }
   .an-cell { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3); min-width: 0; }
-  .an-v { font-size: var(--fs-sm); color: var(--color-text); overflow-wrap: anywhere; }
+  .an-v { font-size: var(--fs-xs); color: var(--color-text); overflow-wrap: anywhere; }
   .an-note { font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .an-list { margin: 0; padding: var(--sp-3) var(--sp-5); list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .an-list { margin: 0; padding: var(--sp-2) var(--sp-6); list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); }
   .an-list li { overflow-wrap: anywhere; }
   .an-head, .an-track {
     display: grid; grid-template-columns: 24px minmax(0, 1.2fr) minmax(0, 1fr) 48px minmax(0, 1.6fr);
-    align-items: baseline; gap: var(--sp-4); padding: 0 var(--sp-5);
+    align-items: baseline; gap: var(--sp-4); padding: 0 var(--sp-6);
   }
   .an-head { padding-top: var(--sp-4); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--color-border); font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .an-tracks { list-style: none; margin: 0; padding: 0; }

@@ -108,7 +108,7 @@
 
 
 <!-- Page à navigation : une catégorie à la fois ; le filtre cherche dans toutes les catégories (toutes visibles). -->
-<SettingPage title="Raccourcis" nav showAll={filter.trim() !== ""}>
+<SettingPage title="Raccourcis" nav showAll={filter.trim() !== ""} heading description="Cliquez sur un raccourci pour le modifier. Échap annule la saisie.">
   {#snippet toolbar()}
   <div class="search-block">
     <SearchField class="search-wrap" hotkey bind:value={filter} placeholder="Filtrer par action, groupe ou touche…" label="Filtrer les raccourcis" />

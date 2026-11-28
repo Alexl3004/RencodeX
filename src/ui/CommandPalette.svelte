@@ -13,10 +13,8 @@
   ouvre la fenêtre de la section et positionne l'ancre (windows.open) ; remplace la fenêtre ouverte (garde consultée).
   Requête vide : actions seules, comme avant.
 
-  Direction Studio : la palette est une liste DÉROULANTE ancrée au champ de recherche de la barre de titre
-  (`[data-palette-anchor]`). Sa ligne de saisie se pose exactement sur ce champ (une seule barre de recherche visible),
-  les résultats s'ouvrent dessous, sans voile assombrissant (un clic à côté ferme toujours). Sans ancre (barre masquée) :
-  centrée en haut, comme avant.
+  Maquette L1-13 : panneau de 600 px centré sous la barre de titre, sur un voile ; champ de 56 px, raccourcis écrits en
+  texte (« Ctrl+Entrée »), pied « ↑↓ naviguer · Entrée exécuter · Échap fermer ». Un clic sur le voile ferme.
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
@@ -160,25 +158,12 @@
     else if (e.key === "Enter")     { e.preventDefault(); e.stopPropagation(); void run(results[active]); }
   }
 
-  /** Position du champ de la barre de titre : la palette s'y superpose et s'ouvre dessous. */
-  let anchor = $state<{ top: number; left: number; width: number; height: number } | null>(null);
-  function measureAnchor() {
-    const el = document.querySelector<HTMLElement>("[data-palette-anchor]");
-    if (!el) { anchor = null; return; }
-    const r = el.getBoundingClientRect();
-    // Ouverte, la recherche s'élargit (640 px) et grandit (36 px), centrée sur le champ de la barre de titre.
-    const width = Math.min(Math.max(r.width, 640), window.innerWidth - 24);
-    const left = Math.max(12, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 12));
-    const height = Math.max(r.height, 36);
-    anchor = { top: Math.max(2, r.top - (height - r.height) / 2), left, width, height };
-  }
-
   onMount(() => {
-    measureAnchor();
     inputEl?.focus();
-    window.addEventListener("resize", measureAnchor);
-    return () => window.removeEventListener("resize", measureAnchor);
   });
+  /** Raccourci écrit en texte (maquette) : « Ctrl+Entrée », « Ctrl+Maj+P ». */
+  const keyText = (keys: readonly string[]) =>
+    keys.map((k) => (k === "↵" || k === "⏎" ? "Entrée" : k === "⇧" || k === "Shift" ? "Maj" : k)).join("+");
   /** Groupe affiché en en-tête de section (changement de groupe entre deux résultats consécutifs). */
   const groupOf = (it: (typeof results)[number]): string => {
     if (it.kind === "toggle") return "Réglages";
@@ -188,24 +173,19 @@
 </script>
 
 <!-- Fond : un clic sur le vide (pas dans le panneau) ferme. Décoratif pour les lecteurs d'écran : le dialogue est le panneau. -->
-<div class="backdrop" class:backdrop--anchored={!!anchor} data-surface="modal-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onclose(); }}>
+<div class="backdrop" data-surface="modal-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onclose(); }}>
   <div
     class="panel"
     role="dialog"
     aria-modal="true"
     aria-label="Palette de commandes"
     tabindex="-1"
-    class:panel--anchored={!!anchor}
     data-surface="palette"
-    style:top={anchor ? `${anchor.top}px` : undefined}
-    style:left={anchor ? `${anchor.left}px` : undefined}
-    style:width={anchor ? `${anchor.width}px` : undefined}
-    style:--anchor-h={anchor ? `${anchor.height}px` : undefined}
     onkeydown={onKey}
     onclick={onListClick}
   >
     <div class="search">
-      <Search size={15} aria-hidden="true" />
+      <Search size={18} aria-hidden="true" />
       <input
         bind:this={inputEl}
         bind:value={query}
@@ -219,6 +199,9 @@
         autocomplete="off"
         spellcheck="false"
       />
+      {#if query.trim()}
+        <span class="count" aria-live="polite">{results.length} résultat{results.length > 1 ? "s" : ""}</span>
+      {/if}
     </div>
 
     <ul class="list" id="cp-list" role="listbox" bind:this={listEl}>
@@ -243,9 +226,7 @@
             {#if whyOff(it)}
               <span class="why">{whyOff(it)}</span>
             {:else}
-              <span class="keys">
-                {#each it.action.keys as k, ki}{#if ki > 0}<span class="plus">+</span>{/if}<kbd>{k}</kbd>{/each}
-              </span>
+              <span class="keys">{keyText(it.action.keys)}</span>
             {/if}
           {:else if it.kind === "toggle"}
             <span class="lbl lbl--nav">
@@ -269,7 +250,7 @@
       {/each}
     </ul>
 
-    <footer class="foot"><kbd>↑</kbd><kbd>↓</kbd> naviguer · <kbd>↵</kbd> exécuter / ouvrir · <kbd>Échap</kbd> fermer</footer>
+    <footer class="foot">↑↓ naviguer · Entrée exécuter · Échap fermer</footer>
   </div>
 </div>
 
@@ -277,11 +258,11 @@
   .backdrop {
     position: fixed; inset: 0; z-index: 9100;
     display: flex; justify-content: center; align-items: flex-start;
-    padding-top: 14vh;
+    padding-top: calc(var(--sp-7) * 3);  /* 72 px : juste sous la barre de titre */
     background: var(--scrim);
   }
   .panel {
-    width: min(560px, 92vw);
+    width: min(600px, 92vw);
     max-height: 62vh;
     display: flex; flex-direction: column;
     background: var(--color-layer-3);
@@ -293,24 +274,21 @@
   .search {
     display: flex; align-items: center; gap: var(--sp-4);
     padding: 0 var(--sp-5);
-    height: 44px;
+    height: 56px; flex: none;
     border-bottom: 1px solid var(--color-border);
     color: var(--color-subtext);
   }
-  /* Ancrée au champ de la barre de titre : pas de voile, le panneau se pose sur le champ et s'ouvre dessous. */
-  .backdrop--anchored { display: block; padding-top: 0; background: transparent; }
-  .panel--anchored { position: fixed; max-height: min(62vh, 560px); box-shadow: var(--sh-menu-elev); }
-  .panel--anchored .search { height: var(--anchor-h, 28px); padding: 0 var(--sp-3) 0 var(--sp-4); }
-  .panel--anchored .q { font-size: var(--fs-sm); }
   .q {
     flex: 1; min-width: 0; height: 100%;
     border: none !important; background: transparent !important; box-shadow: none !important;
-    font-family: inherit !important; font-size: var(--fs-md); color: var(--color-text);
+    font-family: inherit !important; font-size: var(--fs-body-lg); color: var(--color-text);
   }
+  /* Nombre de résultats, à droite du champ (seulement quand une recherche est tapée). */
+  .count { flex: none; font-size: var(--fs-2xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .list { margin: 0; padding: var(--sp-2); list-style: none; overflow-y: auto; flex: 1; }
   .row {
     display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-4);
-    height: 32px; padding: 0 var(--sp-4);
+    height: 36px; padding: 0 var(--sp-4);
     border-radius: var(--r-ctl); cursor: default;
     font-size: var(--fs-sm); color: var(--color-text);
   }
@@ -327,14 +305,7 @@
   .crumb { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .val { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
   .val--on { color: var(--color-text); font-weight: 600; }
-  .keys { display: inline-flex; align-items: center; gap: 2px; }
-  .plus { color: var(--color-subtext2); font-size: var(--fs-2xs); }
-  kbd {
-    font-family: var(--font-mono), monospace; font-size: var(--fs-2xs);
-    padding: 1px 5px; border-radius: var(--r-ctl);
-    background: var(--color-surface); border: 1px solid var(--color-border);
-    color: var(--color-subtext);
-  }
+  .keys { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
   .none { padding: var(--sp-6); text-align: center; color: var(--color-subtext); font-size: var(--fs-sm); }
   .none .try { display: block; margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
   .foot {

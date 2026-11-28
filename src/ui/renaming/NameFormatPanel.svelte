@@ -124,7 +124,7 @@
         >
           <span class="nf-name">
             <span class="nf-label">{r.def.label}</span>
-            <span class="nf-sample">{sample(r.def.id, r.inName)}</span>
+            <span class={["nf-sample", sample(r.def.id, r.inName).startsWith("{") && "font-mono"]}>{sample(r.def.id, r.inName)}</span>
           </span>
           <span class="nf-ops">
             {#each r.options as o (o.id)}{@render option(o)}{/each}
@@ -174,7 +174,7 @@
   .nf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); border-top: 1px solid var(--color-border); }
   .nf-blocks { padding: var(--sp-6) var(--sp-6) 0 0; min-width: 0; }
   .nf-global { padding: var(--sp-6) 0 0 var(--sp-6); border-left: 1px solid var(--color-border); min-width: 0; }
-  .nf-title { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .nf-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .nf-desc { margin: var(--sp-2) 0 var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .nf-table { display: flex; flex-direction: column; }
@@ -189,9 +189,9 @@
   .nf-group { padding: var(--sp-5) var(--sp-5) var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .nf-name { display: flex; flex-direction: column; min-width: 0; }
-  .nf-label { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
-  .nf-sample, .nf-hint { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nf-sample { font-family: var(--font-mono), monospace; }
+  .nf-label { font-size: var(--fs-body-lg); font-weight: 400; color: var(--color-text); }
+  .nf-sample, .nf-hint { font-size: var(--fs-xs); color: var(--color-subtext2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Exemple en police normale (comme l'aperçu du nom) ; seul un jeton {…} se lit comme du code. */
 
   .nf-ops { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); min-width: 0; }
   .nf-op { display: inline-flex; align-items: center; gap: var(--sp-4); }

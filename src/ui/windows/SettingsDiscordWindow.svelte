@@ -100,7 +100,7 @@
     <BotStatusCard conn={botConn} token={cfg.form.discord_bot_token} cmdChannel={cfg.form.discord_cmd_channel_id} />
     {#if botConn.encoding}<BotControlPanel conn={botConn} />{/if}
   {/snippet}
-  <SettingPage title="Bot Discord" nav>
+  <SettingPage title="Bot Discord" nav heading description="Suivre et piloter les lots depuis un salon Discord.">
       <BotTab
         discordEnabled={cfg.form.discord_enabled}
         discordBotToken={cfg.form.discord_bot_token}

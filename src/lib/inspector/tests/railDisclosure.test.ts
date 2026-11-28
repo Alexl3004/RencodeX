@@ -29,8 +29,8 @@ describe("railSectionHidden", () => {
     for (const s of ["pistes", "sortie", "avance"] as const) expect(railSectionHidden(s, [], [exact], null)).toBe(false);
   });
 
-  it("ne montre Détection qu'en cas de doute", () => {
-    expect(railSectionHidden("detection", ANALYSED, [exact], null)).toBe(true);
+  it("montre Détection dès l'analyse, même sans doute (maquette L2-01)", () => {
+    expect(railSectionHidden("detection", ANALYSED, [exact], null)).toBe(false);
     expect(railSectionHidden("detection", ANALYSED, [close], null)).toBe(false);
     expect(railSectionHidden("detection", ANALYSED, [guessed], null)).toBe(false);
     // Multi-sélection : un seul fichier douteux suffit.

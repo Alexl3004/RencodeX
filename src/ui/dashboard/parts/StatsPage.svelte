@@ -25,18 +25,22 @@
 
 <style>
   /* `container-type` : les tableaux s'adaptent à la largeur de la page (requêtes @container). */
-  .spg { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); container-type: inline-size; }
+  /* Maquettes L5-11 à L5-13 : chiffres et blocs en cartes séparées par un écart de 12 px. */
+  .spg {
+    flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-5);
+    padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; background: var(--color-layer-0); container-type: inline-size;
+  }
 
-  .spg :global(.spg-kpis), .spg :global(.spg-row) { flex: none; gap: 1px; background: var(--color-border); border-bottom: 1px solid var(--color-border); }
+  .spg :global(.spg-kpis), .spg :global(.spg-row) { flex: none; gap: var(--sp-5); }
   .spg :global(.spg-kpis) { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
   .spg :global(.spg-row) { display: grid; min-width: 0; grid-template-columns: var(--cols, minmax(0, 1fr)); }
   /* Rangée qui prend la hauteur restante ; sous son minimum, la page défile (petite fenêtre). */
-  .spg :global(.spg-grow) { flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 8); grid-template-rows: minmax(0, 1fr); border-bottom: 0; }
+  .spg :global(.spg-grow) { flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 8); grid-template-rows: minmax(0, 1fr); }
 
   /* Chiffres secondaires : une ligne compacte sous le bandeau principal. */
   .spg :global(.spg-minor) {
     flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3) var(--sp-7);
-    padding: var(--sp-3) var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border);
+    padding: var(--sp-3) var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
     font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
   }
   .spg :global(.mi) { display: inline-flex; align-items: baseline; gap: var(--sp-3); min-width: 0; white-space: nowrap; }

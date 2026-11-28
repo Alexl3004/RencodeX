@@ -93,7 +93,6 @@
       <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
     </Button>
     <span class="sv-sep" aria-hidden="true"></span>
-    {#if !tab && Icon}<Icon class="ico sv-icon" aria-hidden="true" />{/if}
     <h1 class="sv-title">{tab ? "Studio" : title}</h1>
     <span class="sv-file" title={file.filename}>{file.filename}</span>
     {#if !tab && trackLabel}
@@ -146,8 +145,8 @@
   .sv-head :global(.btn.sv-back:hover) { color: var(--color-text); }
   .sv-sep { flex: none; width: 1px; height: var(--sp-6); background: var(--color-border); }
   .sv-head :global(.sv-icon) { flex: none; color: var(--color-subtext); }
-  .sv-title { flex: none; margin: 0; font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text); }
-  .sv-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .sv-title { flex: none; margin: 0 var(--sp-2) 0 var(--sp-3); font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .sv-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
   .sv-track-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
   .sv-gap { flex: 1 1 0; }
   .sv-actions { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
@@ -162,14 +161,17 @@
   /* Studio : onglets collés en haut, puis le panneau de l'onglet (pistes, puis le contenu de la vue). */
   .sv-side :global(.tabs) { flex: none; }
   .sv-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .sv-tracks { flex: none; display: flex; flex-direction: column; border-bottom: 1px solid var(--color-border); }
+  /* Pistes : liste dans un groupe (couche 2), piste ouverte marquée d'un trait d'accent (maquette L3-06). */
+  .sv-tracks { flex: none; display: flex; flex-direction: column; margin: var(--sp-4) var(--sp-4) 0; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
   .sv-tracks :global(.btn.sv-trk) {
     display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); width: 100%;
     height: var(--ctl-h-md); min-height: 0; padding: 0 var(--sp-5); border: 0; border-radius: 0;
     border-bottom: 1px solid var(--row-line); font-weight: 400; text-align: left;
   }
   .sv-tracks :global(.btn.sv-trk:last-child) { border-bottom: 0; }
-  .sv-tracks :global(.btn.sv-trk--on) { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
+  .sv-tracks :global(.btn.sv-trk) { border-radius: var(--r-ctl); border-bottom: 0; }
+  .sv-tracks :global(.btn.sv-trk--on) { background: var(--color-layer-2); box-shadow: var(--sh-row-bar); }
+  .sv-tracks :global(.btn.sv-trk--on .sv-trk-l) { font-weight: 600; }
   .sv-trk-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
   .sv-trk-d { flex: none; font-size: var(--fs-xs); color: var(--color-warning); font-variant-numeric: tabular-nums; }
   .sv-preview { flex: none; margin: 0; padding: var(--sp-3) var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); border-bottom: 1px solid var(--color-border); }

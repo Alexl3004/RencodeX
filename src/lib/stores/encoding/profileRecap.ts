@@ -44,6 +44,23 @@ export function profileRecap(s: EncodeSettings): RecapItem[] {
   return out;
 }
 
+/** Ligne « Encodage » du Résumé (maquette L2-01) : « H.265 NVENC · CQ 22 · P6 (lent) » puis
+ *  « 10 bits · AQ spatiale 8 · 2 passes » ; copie : « Copie vidéo (remux) » seule. */
+export function encodeSummary(s: EncodeSettings): { line: string; sub: string } {
+  if (s.videoMode === "copy") return { line: "Copie vidéo (remux)", sub: "" };
+  const h264 = s.videoCodec === "h264";
+  const speed = SPEED_LABELS[s.preset];
+  const aq = [s.spatialAq && "spatiale", s.temporalAq && "temporelle"].filter(Boolean).join(" + ");
+  return {
+    line: `${h264 ? "H.264" : "H.265"} NVENC · CQ ${s.crf} · ${s.preset.toUpperCase()}${speed ? ` (${speed.toLowerCase()})` : ""}`,
+    sub: [
+      h264 ? "8 bits" : "10 bits",
+      aq ? `AQ ${aq} ${s.aqStrength}` : "",
+      s.multipass === "disabled" ? "1 passe" : `2 passes${s.multipass === "qres" ? " (¼ résolution)" : ""}`,
+    ].filter(Boolean).join(" · "),
+  };
+}
+
 /** Version d'une seule ligne : « CQ 23 · P5 · AQ spatiale · ¼ résolution · DV · AAC 192k · MKV ». */
 export function profileRecapLine(s: EncodeSettings): string {
   const parts: string[] = [];

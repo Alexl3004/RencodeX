@@ -30,7 +30,8 @@
 <ConfigSection title="Ce qui va changer" flush>
   <ConfigRow label="Vidéo">
     {#if target}
-      <span class="pc-from">{codecShortLabel(file)}</span><span class="pc-arrow" aria-hidden="true">→</span>{target}
+      <!-- Maquette L2-01 : « H.264 → H.265 Main 10 » (NVENC HEVC sort toujours en Main 10, 10 bits). -->
+      <span class="pc-from">{codecShortLabel(file)}</span><span class="pc-arrow" aria-hidden="true">→</span>{target}{target === "H.265" ? " Main 10" : ""}
     {:else}
       {codecShortLabel(file)} conservée<span class="pc-dim">, sans réencodage</span>
     {/if}
@@ -39,7 +40,7 @@
     {#if estimate?.kind === "copy"}
       {formatSize(estimate.sourceMb)}<span class="pc-sep" aria-hidden="true">·</span><span class="pc-dim">quasi inchangée (copie des flux)</span>
     {:else if estimate}
-      <span class="pc-from">{formatSize(estimate.sourceMb)}</span><span class="pc-arrow" aria-hidden="true">→</span>{estimateSizeLabel(estimate)}
+      <span class="pc-from">{formatSize(estimate.sourceMb)}</span><span class="pc-arrow" aria-hidden="true">→</span>{estimate.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb, 0)}` : estimateSizeLabel(estimate)}
       {#if estimate.kind === "encode"}<span class="pc-gain" class:pc-gain--up={estimate.gainPct > 0}>{formatGain(estimate.gainPct)}</span>{/if}
     {:else}
       <span class="pc-from">{file.size_mb > 0 ? formatSize(file.size_mb) : "—"}</span>
@@ -52,10 +53,11 @@
 </ConfigSection>
 
 <style>
-  .pc-from { color: var(--color-subtext); }
-  .pc-arrow { margin: 0 var(--sp-2); color: var(--color-subtext2); }
+  /* Maquette L2-01 : source et sortie dans la même couleur, flèche discrète, gain en vert à 8 px. */
+  .pc-from { color: var(--color-text); }
+  .pc-arrow { margin: 0 var(--sp-2); color: var(--color-text); }
   .pc-dim { color: var(--color-subtext); }
   .pc-sep { margin: 0 var(--sp-2); color: var(--color-subtext2); }
-  .pc-gain { margin-left: var(--sp-3); font-weight: 600; color: var(--color-success); font-variant-numeric: tabular-nums; }
+  .pc-gain { margin-left: var(--sp-4); font-weight: 600; color: var(--color-success); font-variant-numeric: tabular-nums; }
   .pc-gain--up { color: var(--color-warning); }
 </style>

@@ -10,7 +10,7 @@
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { queueLayout, type GridSize, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
+  import { queueLayout, GRID_COLS_MIN, GRID_COLS_MAX, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
 
   type Opt<T> = readonly { id: T; label: string }[];
   type Props = {
@@ -23,7 +23,6 @@
     groupBy: G;
     ongroup: (id: G) => void;
     gridStyleOptions: Opt<GridStyle>;
-    gridSizeOptions: Opt<GridSize>;
     grouped: boolean;
     allCollapsed: boolean;
     noneCollapsed: boolean;
@@ -33,10 +32,11 @@
     onclearTable: () => void;
   };
   let {
-    menu, onclose, sortOptions, sortChoice, onsort, groupOptions, groupBy, ongroup, gridStyleOptions, gridSizeOptions,
+    menu, onclose, sortOptions, sortChoice, onsort, groupOptions, groupBy, ongroup, gridStyleOptions,
     grouped, allCollapsed, noneCollapsed, oncollapseAll, onexpandAll, doneCount, onclearTable,
   }: Props = $props();
 
+  const COLS = Array.from({ length: GRID_COLS_MAX - GRID_COLS_MIN + 1 }, (_, i) => GRID_COLS_MIN + i);
   let sub = $state<string | null>(null);
   $effect(() => { void menu; sub = null; });
 
@@ -73,7 +73,7 @@
     </MenuItem>
     {#if grid}
       <MenuItem reserve="check" sub="grid" expanded={sub === "grid"}
-        value={`${gridStyleOptions.find((o) => o.id === queueLayout.gridStyle)?.label ?? ""} · ${gridSizeOptions.find((o) => o.id === queueLayout.gridSize)?.label ?? ""}`}
+        value={`${gridStyleOptions.find((o) => o.id === queueLayout.gridStyle)?.label ?? ""} · ${queueLayout.gridCols > 0 ? `${queueLayout.gridCols} par ligne` : "auto"} · ${queueLayout.gridScale} %`}
         onclick={() => (sub = "grid")}>
         <LayoutGrid class="ico-sm shrink-0" /> Disposition
       </MenuItem>
@@ -117,8 +117,10 @@
           <MenuItem checked={queueLayout.gridStyle === o.id} onclick={() => act(() => queueLayout.setGridStyle(o.id))}>{o.label}</MenuItem>
         {/each}
         <MenuSeparator />
-        {#each gridSizeOptions as o (o.id)}
-          <MenuItem checked={queueLayout.gridSize === o.id} onclick={() => act(() => queueLayout.setGridSize(o.id))}>Taille {o.label.toLowerCase()}</MenuItem>
+        <!-- Éléments par ligne ; la taille (curseur) se règle dans le menu de la grille ou dans Paramètres › Apparence. -->
+        <MenuItem checked={queueLayout.gridCols === 0} onclick={() => act(() => queueLayout.setGridCols(0))}>Automatique</MenuItem>
+        {#each COLS as n (n)}
+          <MenuItem checked={queueLayout.gridCols === n} onclick={() => act(() => queueLayout.setGridCols(n))}>{n} par ligne</MenuItem>
         {/each}
       {:else if sub === "sort"}
         {#each sortOptions as o (o.id)}

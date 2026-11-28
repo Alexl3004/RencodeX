@@ -42,6 +42,7 @@
     ghostTracks, hiddenTrackCount, moreTracksLabel, visibleTrackLines, warningsText, formatFileInfo, infosToPlainText,
     type FileInfoView, type InfoContext, type TrackGroup,
   } from "#lib/inspector/infosModel";
+  import { sourceLines, trackSections } from "#lib/inspector/infosCards";
 
   // `ghost` : aucune cible → même structure (barre + 8 lignes), valeurs « — », rien d'actif ni d'éditable.
   let { ghost = false }: { ghost?: boolean } = $props();
@@ -93,6 +94,10 @@
   let reportFile = $derived<AppFile | null>(singleFile && resultSummaryKind(singleFile) ? singleFile : null);
   // Pistes du fichier source (mono) : regroupées par buildTracks (pur, testé).
   let tracks = $derived(singleFile ? buildTracks(singleFile) : null);
+  // Maquette L2-12 : source en trois lignes, puis une carte par piste (titre, mention, lignes de détail).
+  let srcLines = $derived(singleFile ? sourceLines(singleFile).map((l) => ({ key: l.label, ...l })) : []);
+  let sections = $derived(singleFile ? trackSections(singleFile) : []);
+  const MAX_CARDS = 4;
   // « + N autres pistes » : état déplié par fichier ET par groupe (changer de fichier ne déplie rien).
   let expanded = $state<Record<string, boolean>>({});
   let agg = $derived(views.length > 1 ? aggregateInfos(views) : null);
@@ -148,7 +153,7 @@
 
 {#snippet copyAction(disabled: boolean)}
   <Button size="sm" variant="ghost" {disabled} onclick={copyAll} title="Copier toutes les informations (texte brut)">
-    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
+    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}Copier{/if}
   </Button>
 {/snippet}
 {#snippet copyOn()}{@render copyAction(false)}{/snippet}
@@ -185,21 +190,35 @@
       {#if reportFile}
         <ResultReport file={reportFile} />
       {/if}
-      <!-- 1. Source : chemin et vidéo détaillée ; Copier à droite du titre -->
-      {@render source(detailRows(single), copyOn, false)}
-      <!-- 2. Pistes : Vidéo + Audio à gauche, Sous-titres à droite (1 colonne sous 480 px) -->
-      <ConfigSection title={reportFile ? "Pistes de la source" : "Pistes"} flush>
-        <div class="itracks" role="group" aria-label="Pistes du fichier source">
-          <div class="itracks-col">
-            {#each tracks.main as g (g.kind)}{@render trackGroup(g, single.path, false)}{/each}
-          </div>
-          <div class="itracks-col">
-            {#each tracks.side as g (g.kind)}{@render trackGroup(g, single.path, false)}{/each}
-          </div>
-        </div>
-        <!-- État -->
-        {#if single.warning}<div class="iwarn">{@render warningLine(single)}</div>{/if}
-      </ConfigSection>
+      <!-- 1. Source : chemin, conteneur, durée ; Copier à droite du titre -->
+      {@render source(srcLines, copyOn, false)}
+      <!-- 2. Une section par type de piste, une carte par piste ; au-delà de 4, « + N autres pistes » déplie -->
+      <div class="tsecs">
+      {#each sections as sec (sec.kind)}
+        {@const key = `${single.path}|${sec.kind}`}
+        {@const open = !!expanded[key]}
+        <ConfigSection title={sec.label} aside={String(sec.cards.length)} flush>
+          {#each open ? sec.cards : sec.cards.slice(0, MAX_CARDS) as c (c.key)}
+            <div class="tcard">
+              <div class="tcard-h">
+                <span class="tcard-t" title={c.title}>{c.title}</span>
+                {#if c.aside}<span class="tcard-a">{c.aside}</span>{/if}
+              </div>
+              {#each c.rows as r (r.label)}<ConfigRow label={r.label} value={r.value} />{/each}
+            </div>
+          {/each}
+          {#if sec.cards.length > MAX_CARDS}
+            <div class="tmore">
+              <Button size="sm" variant="ghost" aria-expanded={open} onclick={() => (expanded[key] = !open)}
+                title={open ? "Replier la liste" : "Afficher toutes les pistes de ce groupe"}>
+                {open ? "Réduire" : moreTracksLabel(sec.cards.length - MAX_CARDS)}
+              </Button>
+            </div>
+          {/if}
+          {#if sec.kind === "video" && single.warning}<div class="iwarn">{@render warningLine(single)}</div>{/if}
+        </ConfigSection>
+      {/each}
+      </div>
 
     {:else if agg}
       <ConfigSection title="Sélection" aside={`${views.length} fichiers`} actions={copyOn} flush>
@@ -300,5 +319,17 @@
   }
   .tl-d { min-width: 0; max-width: 100%; margin-left: auto; text-align: right; overflow-wrap: anywhere; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tl-ghost .tl-l { color: var(--color-subtext2); }
-  .iwarn { padding: var(--sp-4) var(--sp-5) 0; }
+  .iwarn { padding: var(--sp-4) var(--sp-6) 0; }
+  /* Carte de piste (maquette L2-12) : titre 14/600, mention à droite, puis les lignes libellé / valeur. */
+  .tcard { display: flex; flex-direction: column; min-width: 0; }
+  .tcard + .tcard { margin-top: var(--sp-5); }
+  .tcard-h { display: flex; align-items: baseline; gap: var(--sp-4); padding: 0 var(--sp-6) var(--sp-2); min-width: 0; }
+  .tcard-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); user-select: text; }
+  .tcard-a { flex-shrink: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .tmore { padding: var(--sp-3) var(--sp-5) 0; }
+  /* Sections de pistes : un seul filet sous le groupe ; le compteur se cale à droite (maquette). */
+  .tsecs :global(.csec:not(:last-child)) { border-bottom: 0; }
+  .tsecs :global(.caside) { margin-left: auto; }
+  /* « Copier » : lien discret, comme dans la maquette. */
+  :global(.chead .cact .btn) { font-weight: 400; color: var(--color-subtext); }
 </style>
