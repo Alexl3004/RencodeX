@@ -120,6 +120,22 @@ function createExtractionStore() {
     await openFor(paths);
   }
 
+  /**
+   * Une seule piste (clic droit › Extraire… dans l'onglet Pistes) : panneau ouvert sur ce fichier, seule cette piste
+   * cochée ; l'utilisateur vérifie format et destination puis lance. `subRank` = rang parmi les sous-titres (0:s:N).
+   */
+  async function openForTrack(path: string, subRank: number) {
+    if (isActivePhase(phase)) { open = true; return; }
+    await openFor([path]);
+    const f = plan.find((x) => x.path === path);
+    if (!f) return;
+    const m = new Map<string, boolean>();
+    for (const t of f.tracks) {
+      if (t.extractable && t.collision !== "exists_skip") m.set(trackId(path, t.key), t.track_index === subRank);
+    }
+    overrides = m;
+  }
+
   function close() { open = false; }
   /** Ré-affiche le panneau sans toucher au lot (ex. après l'avoir fermé en cours d'extraction). */
   function show() { open = true; }
@@ -451,6 +467,7 @@ function createExtractionStore() {
     get langs()       { return langGroups(plan, isSelected); },
     isSelected,
     openFor,
+    openForTrack,
     openForSelection,
     show,
     close,

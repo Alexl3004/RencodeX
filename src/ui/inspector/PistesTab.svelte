@@ -20,7 +20,9 @@
     affichée, avec un bouton « Tout afficher ».
 -->
 <script lang="ts">
-  import { ArrowDown, ArrowUp, Flag, Languages, Pencil, Star, Timer, X } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, FileDown, Flag, Languages, Pencil, Star, Timer, X } from "@lucide/svelte";
+  import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
+  import { subtitleRankOf } from "#lib/subtitles/trackDelayModel";
   import { Badge, Button, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
@@ -299,6 +301,13 @@
     trackSub = null;
     fn();
   }
+  /** Clic droit › Extraire… : arguments lus AVANT de fermer le menu (ses `@const` ne valent plus rien ensuite). */
+  function extractTrack(f: AppFile | null, streamIndex: number) {
+    const rank = f ? subtitleRankOf(f.streams, streamIndex) : null;
+    trackMenu = null;
+    trackSub = null;
+    if (f && rank !== null) void extraction.openForTrack(f.path, rank);
+  }
   /** Piste à jour (le menu reste ouvert pendant que les vues se recalculent). */
   const menuTrack = $derived(trackMenu ? (views?.after.find((t) => t.index === trackMenu!.track.index) ?? trackMenu.track) : null);
   const menuCanStep = $derived(!!menuTrack && reorderable && menuTrack.kind !== "video");
@@ -527,6 +536,13 @@
       {#if t.kind !== "video"}
         <MenuItem reserve="check" disabled={!edit} onclick={() => act(() => (t.kind === "audio" ? syncAudio(f, t.index) : syncSub(f, t.index)))}>
           <Timer class="ico-sm shrink-0" /> Synchroniser…
+        </MenuItem>
+      {/if}
+      {#if t.kind === "subtitle"}
+        <!-- Extraire cette piste : panneau d'extraction ouvert sur ce fichier, seule cette piste cochée (rien ne part sans confirmation). -->
+        <MenuItem reserve="check" disabled={!f || subtitleRankOf(f.streams, t.index) === null} title="Ouvrir le panneau d'extraction avec cette seule piste cochée"
+          onclick={() => extractTrack(f, t.index)}>
+          <FileDown class="ico-sm shrink-0" /> Extraire…
         </MenuItem>
       {/if}
       {#if t.kind !== "video"}
