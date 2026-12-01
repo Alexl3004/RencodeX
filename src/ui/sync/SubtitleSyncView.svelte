@@ -30,7 +30,7 @@
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
   import { dropSession, getSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
-  import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
+  import { useStage } from "#lib/sync/studioStage.svelte";
   import SyncShell from "./SyncShell.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
   import CueMenuItems from "./CueMenuItems.svelte";
@@ -67,7 +67,8 @@
   );
   const sync = session.sync;
   const form = session.form;
-  const video = createVideoStore();
+  const stage = useStage();
+  const video = stage.video;
   const sourceLabel = untrack(() => (result ? `OpenSubtitles · ${result.release || result.file_name || "sous-titre"}` : `Fichier local · ${(srtPath ?? "").split(/[\\/]/).pop() ?? ""}`));
 
   const alreadyAdded = $derived(!!sync.srtPath && file.external_subs?.some((s) => s.path === sync.srtPath));
@@ -85,24 +86,19 @@
   // Piste audio entendue pendant le calage (écoute seulement : la piste n'est pas modifiée), mémorisée par fichier.
   const audioOptions = untrack(() => audioOptionsFromStreams(file.streams, langName));
   let listenRank = $state(untrack(() => listenTrackFor(file.path, audioOptions.length)));
+  /** La scène change la piste écoutée (`audioRank`) et garde la position. */
   async function pickAudio(rank: number) {
     listenRank = rank;
     rememberListenTrack(file.path, rank);
-    if (rank === video.audioIndex) return;
-    const at = sync.currentTimeMs;
-    await video.changeAudioTrack(rank);
-    if (video.src) void video.seekReal(at);
   }
 
   onMount(() => {
     // Session rouverte : le sous-titre est déjà chargé et calé, on ne le relit pas (un chargement interrompu reprend).
     if (sync.status !== "ready") void sync.open({ videoPath: file.path, fileId: result?.file_id ?? 0, knownPath: srtPath });
-    void video.open(file.path, webViewCanPlay, { audioIndex: listenRank });
   });
   onDestroy(() => {
     session.resumeMs = sync.currentTimeMs > 0 ? sync.currentTimeMs : null;
     sync.close(); // débranche la lecture ; l'état (calage, position…) est conservé
-    void video.close();
   });
 
   let offsetMessage = $state<string | null>(null);
@@ -239,9 +235,35 @@
 
   const ready = $derived(sync.status === "ready");
   const firstCueMs = $derived(sync.originalTrack.cues[0]?.startMs ?? 0);
+
+  // ── Studio : lecteur et frise partagés (StudioFrame) ; l'outil déclare ce qu'il montre ──
+  stage.use(() => ({
+    title: "Caler le sous-titre",
+    cls: "sub-sync-view",
+    trackLabel: sourceLabel,
+    help: SHORTCUT_IDS,
+    actions,
+    side,
+    host: sync,
+    audioRank: audioOptions.length > 0 ? listenRank : null,
+    player: {
+      resumeMs: session.resumeMs,
+      startAtMs: firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null,
+      overlay: ready ? sync.currentTrack : null,
+      display: sync.display,
+      badge: ready ? (sync.edited ? "Modifié · " : "") + (sync.scale !== 1 ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(sync.offsetMs)}`) : "",
+      before: ready ? sync.originalTrack.cues : null,
+      after: ready ? sync.currentTrack.cues : null,
+      selected: sync.selectedCueIndex,
+      onpick: (i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); },
+      onretime: ready ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined,
+      contextItems: ready ? cueCtx : undefined,
+      controls: ready ? delayBar : undefined,
+    },
+  }));
 </script>
 
-<SyncShell title="Caler le sous-titre" {file} trackLabel={sourceLabel} icon={Captions} class="sub-sync-view" help={SHORTCUT_IDS} onclose={onclose}>
+
   {#snippet actions()}
     <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
     <Flyout label="Ajouter au fichier" bind:open={addOpen} variant="primary" placement="bottom-end" width={380} disabled={!ready} title={addBlockedReason ?? "Vérifier la langue, le titre et la destination, puis ajouter (Ctrl+Entrée ajoute directement)"}>
@@ -255,26 +277,6 @@
       </div>
     </Flyout>
   {/snippet}
-
-  <StudioPlayer
-    host={sync}
-    {video}
-    path={file.path}
-    resumeMs={session.resumeMs}
-    startAtMs={firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null}
-    durationMs={Math.round(file.duration_secs * 1000)}
-    fps={file.fps}
-    overlay={ready ? sync.currentTrack : null}
-    display={sync.display}
-    badge={ready ? (sync.edited ? "Modifié · " : "") + (sync.scale !== 1 ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(sync.offsetMs)}`) : ""}
-    before={ready ? sync.originalTrack.cues : null}
-    after={ready ? sync.currentTrack.cues : null}
-    selected={sync.selectedCueIndex}
-    onpick={(i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); }}
-    onretime={ready ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined}
-    contextItems={ready ? cueCtx : undefined}
-    controls={ready ? delayBar : undefined}
-  />
 
   {#snippet side()}
     {#if sync.status === "loading" || sync.status === "idle"}
@@ -295,7 +297,6 @@
       </section>
     {/if}
   {/snippet}
-</SyncShell>
 
 {#snippet cueCtx(t: TimelineTarget, act: (fn: () => void) => void)}
   {#if t.kind === "cue"}

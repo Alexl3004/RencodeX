@@ -24,4 +24,5 @@ pub mod explorer_menu;
 
 pub mod asset_scope;
 pub mod proxy;
+pub mod waveform;
 pub mod preview_stream;

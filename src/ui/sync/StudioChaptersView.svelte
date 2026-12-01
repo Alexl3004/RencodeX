@@ -30,7 +30,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
-  import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
+  import { useStage } from "#lib/sync/studioStage.svelte";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
   import type { TimelineTarget } from "#lib/sync/timelineModel";
   import {
@@ -40,8 +40,6 @@
   import { chapterIndexAt, nextChapterIndex, previousChapterIndex } from "#lib/inspector/chapterEditorModel";
   import { describeLength } from "#lib/sync/cutModel";
   import type { AppFile } from "#lib/stores/types";
-  import SyncShell from "./SyncShell.svelte";
-  import StudioPlayer from "./StudioPlayer.svelte";
 
   let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
 
@@ -102,7 +100,8 @@
   }
 
   // ── Lecteur ──
-  const video = createVideoStore();
+  const stage = useStage();
+  const video = stage.video;
   let currentTimeMs = $state(0);
   let seekFn: ((ms: number) => void) | null = null;
   const host = {
@@ -114,10 +113,8 @@
   const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-chapters-view video");
   const nowSecs = () => Math.round(currentTimeMs) / 1000;
 
-  onMount(() => { void video.open(file.path, webViewCanPlay, { audioIndex: 0 }); });
   onDestroy(() => {
     session.resumeMs = currentTimeMs > 0 ? currentTimeMs : null;
-    void video.close();
   });
 
   /** « Lire le chapitre » : de son début à sa fin, puis pause. */
@@ -286,30 +283,32 @@
     window.addEventListener("keydown", onKeydown, true);
     return () => window.removeEventListener("keydown", onKeydown, true);
   });
+  // ── Studio : lecteur et frise partagés (StudioFrame) ; l'outil déclare ce qu'il montre ──
+  stage.use(() => ({
+    title: "Chapitres",
+    cls: "studio-chapters-view",
+    actions,
+    side,
+    host: host,
+    player: {
+      resumeMs: session.resumeMs,
+      startAtMs: 0,
+      badge: current >= 0 ? chapterLabel(draft[current].title, current) : "",
+      chapters: bands,
+      selectedChapter: sel,
+      onchapterpick: (i) => (sel = i),
+      onchapteredit: editable ? (i, ms) => setStart(i, ms / 1000) : undefined,
+      contextItems: timelineCtx,
+      controls: chapBar,
+    },
+  }));
 </script>
 
-<SyncShell title="Chapitres" {file} icon={ListVideo} class="studio-chapters-view" {onclose}>
+
   {#snippet actions()}
     <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
     <Button size="md" variant="primary" disabled={!dirty || !editable} onclick={apply} title="Écrire les chapitres sur le fichier (appliqués à l'encodage)">Appliquer</Button>
   {/snippet}
-
-  <StudioPlayer
-    {host}
-    {video}
-    path={file.path}
-    resumeMs={session.resumeMs}
-    startAtMs={0}
-    {durationMs}
-    fps={file.fps}
-    badge={current >= 0 ? chapterLabel(draft[current].title, current) : ""}
-    chapters={bands}
-    selectedChapter={sel}
-    onchapterpick={(i) => (sel = i)}
-    onchapteredit={editable ? (i, ms) => setStart(i, ms / 1000) : undefined}
-    contextItems={timelineCtx}
-    controls={chapBar}
-  />
 
   {#snippet side()}
     <div class="ch-panel">
@@ -387,7 +386,6 @@
       </section>
     </div>
   {/snippet}
-</SyncShell>
 
 <!-- Actions d'un chapitre : menu de la frise (`at` = instant cliqué) et menu d'une ligne (`at` = position). -->
 {#snippet chapItems(i: number, at: number, here: string, act: (fn: () => void) => void)}

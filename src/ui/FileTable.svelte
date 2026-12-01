@@ -41,6 +41,7 @@
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { queueLayout, ROW_TITLE_OPTIONS, type GridStyle } from "#lib/stores/app/queueLayout.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { displayOrder } from "#lib/stores/app/displayOrder.svelte";
   import { GRID_GAP_OPTIONS, LIST_THUMB_OPTIONS, TILE_IMAGE_OPTIONS, type GridGap, type ListThumb, type TileImage } from "#lib/stores/app/queueDisplayModel";
   import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import EmptyState from "#components/fileTable/EmptyState.svelte";
@@ -408,6 +409,8 @@
   // Fichiers visibles dans l'ordre affiché : base de la plage Shift et de la navigation clavier (groupes repliés ignorés).
   let visualFiles = $derived(toVisualFiles(items));
   let hiddenPaths = $derived(collapsedFilePaths(groups, collapsedKeys, grouped));
+  // Ordre affiché, groupes repliés compris : « Fichier précédent / suivant » du Studio (#lib/sync/seriesNav).
+  $effect(() => { displayOrder.paths = toVisualFiles(flattenGroups(groups, new Set(), grouped)).map((f) => f.path); });
 
   // ── Sélection : la barre de la file bascule en barre de sélection tant que le mode est actif ──
   // (entrée par la case d'une ligne / tuile, Ctrl+clic, Maj+clic ou Ctrl+A ; sortie par ✕ ou Échap).

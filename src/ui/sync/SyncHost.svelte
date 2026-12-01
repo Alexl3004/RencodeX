@@ -1,5 +1,6 @@
 <!--
-  SyncHost — affiche le Studio (calage audio, calage des sous-titres, chapitres, coupes, ajout) ou le lecteur agrandi demandé (`syncView`)
+  SyncHost — affiche le Studio (StudioFrame : un lecteur et une frise partagés ; l'outil — calage audio, calage des
+  sous-titres, chapitres, coupes, ajout — change avec la demande) ou le lecteur agrandi demandé (`syncView`)
   dans la zone centrale, à la place des vues et de la liste (restées montées et masquées : sélection et défilement
   conservés). Pendant le Studio, l'inspecteur est masqué (voir +page) ; il reste visible avec le lecteur agrandi.
   Fichier retiré de la file pendant le calage → retour à la file. Un autre calage demandé remplace le premier
@@ -19,6 +20,7 @@
   import StudioCutView from "./StudioCutView.svelte";
   import StudioChaptersView from "./StudioChaptersView.svelte";
   import PlayerView from "#components/player/PlayerView.svelte";
+  import StudioFrame from "./StudioFrame.svelte";
 
   const req = $derived(syncView.current);
   const file = $derived(req ? (encoder.files.find((f) => f.path === req.path) ?? null) : null);
@@ -43,25 +45,32 @@
 
 {#if req && file}
   <div class="sync-host">
-  {#key syncRequestKey(req)}
-    {#if req.kind === "audio"}
-      <AudioSyncView {file} streamIndex={req.streamIndex} onclose={close} />
-    {:else if req.kind === "subtitle"}
-      <SubtitleDelayView {file} streamIndex={req.streamIndex} onclose={close} />
-    {:else if req.kind === "external"}
-      <SubtitleDelayView {file} externalPath={req.externalPath} onclose={close} />
-    {:else if req.kind === "player"}
-      <PlayerView {file} sample={essai} onclose={close} />
-    {:else if req.kind === "add"}
-      <StudioAddView {file} onclose={close} />
-    {:else if req.kind === "cut"}
-      <StudioCutView {file} onclose={close} />
-    {:else if req.kind === "chapters"}
-      <StudioChaptersView {file} onclose={close} />
-    {:else}
-      <SubtitleSyncView {file} result={req.result} srtPath={req.srtPath} onclose={close} />
-    {/if}
-  {/key}
+  {#if req.kind === "player"}
+    {#key syncRequestKey(req)}<PlayerView {file} sample={essai} onclose={close} />{/key}
+  {:else}
+    <!-- Studio : un cadre par fichier (lecteur et frise gardés d'un outil à l'autre), l'outil change avec la demande. -->
+    {#key file.path}
+      <StudioFrame {file} onclose={close}>
+        {#key syncRequestKey(req)}
+          {#if req.kind === "audio"}
+            <AudioSyncView {file} streamIndex={req.streamIndex} onclose={close} />
+          {:else if req.kind === "subtitle"}
+            <SubtitleDelayView {file} streamIndex={req.streamIndex} onclose={close} />
+          {:else if req.kind === "external"}
+            <SubtitleDelayView {file} externalPath={req.externalPath} onclose={close} />
+          {:else if req.kind === "add"}
+            <StudioAddView {file} onclose={close} />
+          {:else if req.kind === "cut"}
+            <StudioCutView {file} onclose={close} />
+          {:else if req.kind === "chapters"}
+            <StudioChaptersView {file} onclose={close} />
+          {:else if req.kind === "download"}
+            <SubtitleSyncView {file} result={req.result} srtPath={req.srtPath} onclose={close} />
+          {/if}
+        {/key}
+      </StudioFrame>
+    {/key}
+  {/if}
   </div>
 {/if}
 

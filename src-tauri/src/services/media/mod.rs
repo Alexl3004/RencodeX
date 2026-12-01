@@ -12,6 +12,7 @@
 
 pub mod playback_probe;
 pub mod proxy;
+pub mod waveform;
 pub mod preview_stream;
 mod analyze;
 mod collisions;

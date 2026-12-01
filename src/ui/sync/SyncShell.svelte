@@ -4,8 +4,9 @@
     Barre de tête (hauteur des barres) : « ← File d'attente », « Studio », fichier, actions à droite (Annuler, Appliquer…).
     « ? » : aide-mémoire des raccourcis de la vue (`help`), dans un volet.
     Corps : scène (visionneuse, barre de calage, frise) à gauche, colonne de travail à droite :
-      · onglets du Studio (Audio · Sous-titres · Chapitres · Couper · Ajouter, #lib/sync/studioModel) : changer d'onglet ouvre le dernier
-        calage de cet onglet, sinon sa première piste ; le brouillon de chaque piste est gardé (sessions) ;
+      · Studio en un seul écran (StudioFrame) : en tête, le nom de l'outil affiché et « Ajouter » ; on change d'outil en
+        cliquant le nom d'une rangée de la frise (Audio · Sous-titres · Chapitres · Coupes), qui ouvre le dernier calage
+        de cet outil, sinon sa première piste ; le brouillon de chaque piste est gardé (sessions) ;
       · pistes de l'onglet (Audio, Sous-titres) : passer d'une piste à l'autre sans ressortir ; Ajouter : le libellé
         du sous-titre en aperçu (`trackLabel`) ;
       · puis `side` (liste des répliques, outils audio, recherche).
@@ -15,8 +16,8 @@
 -->
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
-  import { ArrowLeft, Keyboard } from "@lucide/svelte";
-  import { Button, Flyout, Tabs } from "#components/base";
+  import { ArrowLeft, ChevronLeft, ChevronRight, Keyboard, Plus } from "@lucide/svelte";
+  import { Button, Flyout } from "#components/base";
   import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import SyncShortcuts from "./SyncShortcuts.svelte";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
@@ -25,8 +26,9 @@
   import { langName } from "#lib/stores/naming";
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { shortDelay, syncEntries } from "#lib/inspector/syncEntries";
-  import { STUDIO_TABS, requestForTab, studioTabOf, tabEntries, tabNeedsTracks, type StudioTab } from "#lib/sync/studioModel";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
+  import { requestForTab, studioTabOf, tabEntries, type StudioTab } from "#lib/sync/studioModel";
+  import { displayOrder } from "#lib/stores/app/displayOrder.svelte";
+  import { seriesNav, type SeriesNeighbour } from "#lib/sync/seriesNav";
 
   let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, children, side, help = [], actions }: {
     title: string;
@@ -54,15 +56,11 @@
   const req = $derived(syncView.current && syncView.current.path === file.path ? syncView.current : null);
   const tab = $derived(req ? studioTabOf(req) : null);
   const entries = $derived(tab ? syncEntries(file, encoder.trackEdits[file.path], langName) : []);
-  const tabs = $derived(STUDIO_TABS.map((t) => ({
-    ...t,
-    disabled: tabNeedsTracks(t.id) && tabEntries(entries, t.id).length === 0,
-  })));
   const tracks = $derived(tab ? tabEntries(entries, tab) : []);
-  const tabsPrefix = "studio-tabs";
+  /** Outil affiché, nommé en tête de colonne (on change d'outil par le nom des rangées de la frise, ou « Ajouter »). */
+  const TOOL_LABEL: Record<StudioTab, string> = { audio: "Audio", subtitle: "Sous-titres", chapters: "Chapitres", cut: "Couper", add: "Ajouter des pistes" };
 
-  function pickTab(id: string) {
-    const t = id as StudioTab;
+  function pickTab(t: StudioTab) {
     if (t === tab) return;
     const r = requestForTab(file.path, t, entries, syncView.lastFor(file.path, t));
     if (r) syncView.open(r);
@@ -70,6 +68,17 @@
   function pickTrack(key: string) {
     const e = entries.find((x) => x.key === key);
     if (e && key !== trackKey) syncView.open(e.request);
+  }
+
+  // ── Série : fichier précédent / suivant de la file (ordre affiché), même onglet et piste équivalente ──
+  const nav = $derived(req && tab ? seriesNav(encoder.files, displayOrder.paths, req) : null);
+  const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  const navTitle = (n: SeriesNeighbour | null, dir: string) =>
+    !n ? `Aucun fichier ${dir} prêt dans la file`
+      : n.request ? `Fichier ${dir} : ${baseName(n.file.path)}`
+      : `Fichier ${dir} sans piste équivalente (même type, même langue) : ${baseName(n.file.path)}`;
+  function goTo(n: SeriesNeighbour | null) {
+    if (n?.request) syncView.open(n.request);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -95,6 +104,17 @@
     <span class="sv-sep" aria-hidden="true"></span>
     <h1 class="sv-title">{tab ? "Studio" : title}</h1>
     <span class="sv-file" title={file.filename}>{file.filename}</span>
+    {#if nav && nav.total > 1}
+      <div class="sv-nav" role="group" aria-label="Fichiers de la file">
+        <Button variant="ghost" size="sm" class="sv-nav-btn" aria-label="Fichier précédent" title={navTitle(nav.prev, "précédent")} disabled={!nav.prev?.request} onclick={() => goTo(nav.prev)}>
+          <ChevronLeft class="ico" aria-hidden="true" />
+        </Button>
+        <span class="sv-nav-pos">{nav.index} / {nav.total}</span>
+        <Button variant="ghost" size="sm" class="sv-nav-btn" aria-label="Fichier suivant" title={navTitle(nav.next, "suivant")} disabled={!nav.next?.request} onclick={() => goTo(nav.next)}>
+          <ChevronRight class="ico" aria-hidden="true" />
+        </Button>
+      </div>
+    {/if}
     {#if !tab && trackLabel}
       <span class="sv-track-label" title={trackLabel}>{trackLabel}</span>
     {/if}
@@ -111,8 +131,13 @@
     <div class="sv-stage">{@render children()}</div>
     {#if tab}
       <aside class="sv-side" aria-label="Outils du Studio">
-        <Tabs tabs={tabs} activeId={tab} onChange={pickTab} label="Outils du Studio" idPrefix={tabsPrefix} band />
-        <div class="sv-panel" role="tabpanel" id={panelDomId(tabsPrefix, tab)} aria-labelledby={tabDomId(tabsPrefix, tab)}>
+        <div class="sv-tool">
+          <h2 class="sv-tool-t">{TOOL_LABEL[tab]}</h2>
+          {#if tab !== "add"}
+            <Button size="sm" variant="ghost" title="Ajouter une piste audio ou un sous-titre (OpenSubtitles, fichier local)" onclick={() => pickTab("add")}><Plus class="ico" aria-hidden="true" />Ajouter</Button>
+          {/if}
+        </div>
+        <div class="sv-panel">
           {#if tracks.length > 0}
             <div class="sv-tracks" role="group" aria-label={tab === "audio" ? "Pistes audio" : "Sous-titres"}>
               {#each tracks as e (e.key)}
@@ -148,6 +173,9 @@
   .sv-title { flex: none; margin: 0 var(--sp-2) 0 var(--sp-3); font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .sv-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
   .sv-track-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+  .sv-nav { flex: none; display: flex; align-items: center; gap: var(--sp-1); }
+  .sv-nav :global(.btn.sv-nav-btn) { width: var(--ctl-h-sm); padding: 0; justify-content: center; }
+  .sv-nav-pos { min-width: 3.5em; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .sv-gap { flex: 1 1 0; }
   .sv-actions { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
 
@@ -158,8 +186,9 @@
     flex: none; width: 420px; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
     background: var(--color-layer-1); border-left: 1px solid var(--color-border);
   }
-  /* Studio : onglets collés en haut, puis le panneau de l'onglet (pistes, puis le contenu de la vue). */
-  .sv-side :global(.tabs) { flex: none; }
+  /* Studio : nom de l'outil et « Ajouter » en haut, puis le panneau (pistes, puis le contenu de l'outil). */
+  .sv-tool { flex: none; display: flex; align-items: center; gap: var(--sp-4); height: var(--bar-h); padding: 0 var(--sp-4) 0 var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .sv-tool-t { flex: 1 1 auto; margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
   .sv-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   /* Pistes : liste dans un groupe (couche 2), piste ouverte marquée d'un trait d'accent (maquette L3-06). */
   .sv-tracks { flex: none; display: flex; flex-direction: column; margin: var(--sp-4) var(--sp-4) 0; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }

@@ -275,6 +275,8 @@ fn main() {
             commands::proxy::cancel_proxy_generation,
             commands::proxy::get_proxy_state,
             commands::proxy::clear_proxy_cache,
+            commands::waveform::audio_peaks,
+            commands::waveform::cancel_audio_peaks,
             commands::preview_stream::preview_stream_start,
             commands::preview_stream::preview_stream_pause,
             commands::preview_stream::preview_stream_stop,

@@ -40,7 +40,7 @@
     before = null, after = null, selected = null, onpick, markers = [], onretime,
     loop = $bindable(null), controls, cuts = null,
     contextItems, oncutedit, oncutcreate, oncutpick, selectedCut = null,
-    chapters = null, selectedChapter = null, onchapterpick, onchapteredit,
+    chapters = null, selectedChapter = null, onchapterpick, onchapteredit, wave = null, lanes = null, onlane,
   }: {
     host: PlayerHost;
     video: VideoStore;
@@ -82,6 +82,11 @@
     selectedChapter?: number | null;
     onchapterpick?: (index: number) => void;
     onchapteredit?: (index: number, startMs: number) => void;
+    /** Forme d'onde de la piste écoutée, sous les répliques de la frise. */
+    wave?: import("#lib/sync/waveform").WaveView | null;
+    /** Rangées de la frise (Studio) et clic sur leur nom. */
+    lanes?: readonly import("#lib/sync/studioStage.svelte").Lane[] | null;
+    onlane?: (id: import("#lib/sync/studioStage.svelte").LaneId) => void;
   } = $props();
 
   // Vignette du fichier (celle de la file, déjà en cache le plus souvent) affichée par la vidéo tant que sa première
@@ -371,7 +376,7 @@
 
   <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} {cuts}
     oncontext={(at, target) => (ctx = { ...at, target })} {oncutedit} {oncutcreate} {oncutpick} {selectedCut}
-    {chapters} {selectedChapter} {onchapterpick} {onchapteredit} />
+    {chapters} {selectedChapter} {onchapterpick} {onchapteredit} {wave} {lanes} {onlane} />
 </div>
 
 {#if ctx}
