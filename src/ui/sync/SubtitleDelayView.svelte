@@ -37,6 +37,9 @@
   import { buildSaveOptions } from "#lib/subtitles/syncModel";
   import { fileNameOf, type SaveOutputPath } from "#lib/subtitles/saveModel";
   import { defaultSubTitle } from "#lib/stores/files/externalSub";
+  import { audioOptionsFromStreams } from "#lib/inspector/playerTracks";
+  import { langName } from "#lib/stores/naming";
+  import { listenTrackFor, rememberListenTrack } from "#lib/sync/listenTrack";
   import type { AppFile } from "#lib/stores/types";
   import SyncShell from "./SyncShell.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
@@ -85,8 +88,20 @@
   const needsFile = $derived(scaled || edited);
   const dirty = $derived(session.delayMs !== savedMs || needsFile);
 
+  // Piste audio entendue pendant le calage (écoute seulement : la piste n'est pas modifiée), mémorisée par fichier.
+  const audioOptions = untrack(() => audioOptionsFromStreams(file.streams, langName));
+  let listenRank = $state(untrack(() => listenTrackFor(file.path, audioOptions.length)));
+  async function pickAudio(rank: number) {
+    listenRank = rank;
+    rememberListenTrack(file.path, rank);
+    if (rank === video.audioIndex) return;
+    const at = sync.currentTimeMs;
+    await video.changeAudioTrack(rank);
+    if (video.src) void video.seekReal(at);
+  }
+
   onMount(() => {
-    void video.open(file.path, webViewCanPlay);
+    void video.open(file.path, webViewCanPlay, { audioIndex: listenRank });
     if (!target) { extracting = false; return; }
     void (async () => {
       try {
@@ -347,7 +362,7 @@
 {/snippet}
 
 {#snippet delayBar()}
-  <DelayBar kind="subtitle" delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay} />
+  <DelayBar kind="subtitle" delayMs={session.delayMs} initialMs={savedMs} onchange={setDelay} {audioOptions} audio={listenRank} onaudio={(r) => void pickAudio(r)} />
 {/snippet}
 
 <style>

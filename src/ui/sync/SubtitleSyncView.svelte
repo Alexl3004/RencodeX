@@ -40,6 +40,9 @@
   import SubtitleFileForm from "./SubtitleFileForm.svelte";
   import CueList from "./CueList.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { audioOptionsFromStreams } from "#lib/inspector/playerTracks";
+  import { langName } from "#lib/stores/naming";
+  import { listenTrackFor, rememberListenTrack } from "#lib/sync/listenTrack";
 
   interface Props {
     file: AppFile;
@@ -79,10 +82,22 @@
   let adding = $state(false);
   let addOpen = $state(false);
 
+  // Piste audio entendue pendant le calage (écoute seulement : la piste n'est pas modifiée), mémorisée par fichier.
+  const audioOptions = untrack(() => audioOptionsFromStreams(file.streams, langName));
+  let listenRank = $state(untrack(() => listenTrackFor(file.path, audioOptions.length)));
+  async function pickAudio(rank: number) {
+    listenRank = rank;
+    rememberListenTrack(file.path, rank);
+    if (rank === video.audioIndex) return;
+    const at = sync.currentTimeMs;
+    await video.changeAudioTrack(rank);
+    if (video.src) void video.seekReal(at);
+  }
+
   onMount(() => {
     // Session rouverte : le sous-titre est déjà chargé et calé, on ne le relit pas (un chargement interrompu reprend).
     if (sync.status !== "ready") void sync.open({ videoPath: file.path, fileId: result?.file_id ?? 0, knownPath: srtPath });
-    void video.open(file.path, webViewCanPlay);
+    void video.open(file.path, webViewCanPlay, { audioIndex: listenRank });
   });
   onDestroy(() => {
     session.resumeMs = sync.currentTimeMs > 0 ? sync.currentTimeMs : null;
@@ -293,7 +308,7 @@
 {/snippet}
 
 {#snippet delayBar()}
-  <DelayBar kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} message={offsetMessage}>
+  <DelayBar kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} message={offsetMessage} {audioOptions} audio={listenRank} onaudio={(r) => void pickAudio(r)}>
   </DelayBar>
 {/snippet}
 

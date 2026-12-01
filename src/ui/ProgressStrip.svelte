@@ -27,7 +27,6 @@
     import Num from "#components/Num.svelte";
   import DockAlerts from "#components/DockAlerts.svelte";
   import { motionMs, motionReduced } from "#lib/motion";
-  import LogsButton from "#components/LogsButton.svelte";
   import { Button } from "#components/base";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { retryCounts, retryTitle } from "#lib/encoding/retryLabel";
@@ -329,7 +328,7 @@
         title={canEncode ? `${withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding")}\n${destLine}` : (blockReason ?? "Aucun fichier prêt à encoder")}
         onclick={() => encoder.startEncoding()}>
         <Play class="ico" fill="currentColor" stroke="none" />
-        <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
+        <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} instant /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
       </Button>
     {/if}
   </div>
@@ -572,8 +571,6 @@
         {/if}
       </div>
     {/if}
-
-    <LogsButton compact />
   </div>
 </div>
 

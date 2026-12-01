@@ -522,7 +522,7 @@
     tableView.setCollapsed([]);
   }
 
-  /** « Vider le tableau » (menu « … ») : retire tous les fichiers de la liste, après confirmation (Ctrl+Z pour annuler). */
+  /** « Vider la liste » (menu « … ») : retire tous les fichiers de la liste, après confirmation (Ctrl+Z pour annuler). */
   async function clearTable() {
     barMenu = null;
     const paths = encoder.files.map((f) => f.path);
@@ -766,8 +766,14 @@
         : focusedPath
         ? [focusedPath]
         : [];
-    if (toDelete.length > 0) deleteFiles(toDelete);
-    inspector.setFocusedPath(null);
+    if (toDelete.length === 0) return;
+    // L'inspecteur montre toujours un fichier : le focus passe au voisin restant (suivant, sinon précédent).
+    const gone = new Set(toDelete);
+    const order = visualFiles.map((f) => f.path);
+    const first = order.findIndex((p) => gone.has(p));
+    const next = order.slice(first + 1).find((p) => !gone.has(p)) ?? order.slice(0, Math.max(first, 0)).reverse().find((p) => !gone.has(p)) ?? null;
+    deleteFiles(toDelete);
+    inspector.setFocusedPath(next);
   }
 
   // F2 (configurable) → renommage inline du fichier focalisé
@@ -776,9 +782,9 @@
     if (focusedFile) startInlineRename(focusedFile);
   }
 
+  // Le fichier focalisé reste affiché dans l'inspecteur : seules les cases sont décochées.
   function handleDeselectAll() {
     encoder.clearEncodeSelection();
-    inspector.setFocusedPath(null);
   }
 
   function handleKeyboardNav(e: KeyboardEvent) {
@@ -1010,6 +1016,35 @@
     });
     if (target !== null) scrollEl.scrollTo({ top: target, behavior: scrollBehavior() });
   }
+
+  // L'inspecteur montre toujours un fichier tant que la file en contient : sans fichier focalisé (ou s'il a disparu
+  // de la file), le premier fichier visible le devient. Pas d'état « aucun fichier sélectionné » avec une file pleine.
+  $effect(() => {
+    const files = encoder.files;
+    if (files.length === 0) return;
+    const path = focusedPath;
+    if (path && files.some((f) => f.path === path)) return;
+    inspector.setFocusedPath(visualFiles[0]?.path ?? files[0].path);
+  });
+
+  // Premier ajout (file vide → N fichiers) : le bouton cliqué (état vide) a disparu et le focus est parti ailleurs
+  // (barre de titre…). On le pose sur le fichier affiché dans l'inspecteur pour que ↑ / ↓ répondent tout de suite.
+  // Sans défilement ni animation ; jamais si un champ, un menu ou une fenêtre a le focus.
+  let hadFiles = false;
+  $effect(() => {
+    const has = encoder.files.length > 0;
+    const path = focusedPath;
+    if (!has) { hadFiles = false; return; }
+    if (hadFiles || !path) return;
+    hadFiles = true;
+    void tick().then(() => {
+      const a = document.activeElement as HTMLElement | null;
+      if (a && a !== document.body && a.closest("input, textarea, [contenteditable], [role='dialog'], [role='menu']")) return;
+      const el = scrollEl?.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(path)}"]`);
+      const target = el?.matches("button, [tabindex]") ? el : el?.querySelector<HTMLElement>("button, [tabindex]");
+      target?.focus({ preventScroll: true });
+    });
+  });
 
   // ── Raccourcis de la file (Alt+↑/↓, F8, Ctrl+J, Ctrl+←/→) : décisions dans queueNav.ts ──
   /** Met le fichier en focus et le fait défiler en vue (sans toucher à la sélection). */
@@ -1686,7 +1721,7 @@
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer{failedCount > 0 ? ` (${retryNoun(retryCounts(encoder.files))})` : " les échecs"}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>
-      <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => void clearTable()}>Vider le tableau</MenuItem>
+      <MenuItem disabled={encoder.files.length === 0 || encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => void clearTable()}>Vider la liste</MenuItem>
       <MenuSeparator />
       <!-- Affichage : titre dans les lignes (liste et grille). Le nom écrit sur le disque n'en dépend pas. -->
       <MenuItem sub="row-title" expanded={barSub === "row-title"} value={ROW_TITLE_OPTIONS.find((o) => o.id === queueLayout.rowTitle)?.label}
@@ -1710,13 +1745,13 @@
   {#if !grid && encoder.files.length > 0}<ColumnHeader {sort} onsort={sortByColumn} gutter={scrollGutter} />{/if}
 
   <!-- Liste -->
-  <!-- Un clic dans la liste ne doit pas retirer le focus / le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait. -->
+  <!-- Un clic dans la liste ne doit pas retirer le détail (c'est la ligne qui s'en charge) : seul le vide autour le fait.
+       Le fichier focalisé, lui, reste : l'inspecteur montre toujours un fichier tant que la file en contient. -->
   <!-- Conteneur de défilement sans sémantique propre (role="presentation") : le clic sur le vide, qui retire le détail,
        est un simple raccourci souris. -->
   <div bind:this={scrollEl} data-file-scroll role="presentation" class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
       if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
-      inspector.setFocusedPath(null);
     }}>
     {#if encoder.files.length === 0}
       {#if encoder.analysis.active}

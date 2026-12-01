@@ -2,16 +2,17 @@
   DelayBar — barre de calage sous la vidéo (toujours visible) : décalage de la piste sur une ligne, pas fins de part et
   d'autre d'une saisie libre (ms ou « 1,5 s »), retour à 0 / à la valeur du fichier ; en dessous, les méthodes de calage
   de la vue (`children` : caler sur la réplique, deux points, cadence… ou repères audio).
+  Au-dessus, si la vue fournit plusieurs pistes (`audioOptions`) : « Piste audio » entendue pendant le calage.
   Présentation seulement : la vue possède la valeur (règles de #lib/audio/audioSyncModel).
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Button, Field, Note } from "#components/base";
+  import { Button, Field, Note, Select } from "#components/base";
   import { RotateCcw, Undo2 } from "@lucide/svelte";
   import { MAX_AUDIO_DELAY_MS, NUDGE_STEPS_MS, clampDelayMs, describeDelay, explainDelay, parseDelayInput } from "#lib/audio/audioSyncModel";
   import { explainSubtitleDelay } from "#lib/subtitles/trackDelayModel";
 
-  let { delayMs, initialMs, onchange, kind = "audio", disabled = false, message: outer = null, children }: {
+  let { delayMs, initialMs, onchange, kind = "audio", disabled = false, message: outer = null, children, audioOptions = [], audio = 0, onaudio }: {
     delayMs: number;
     /** Valeur enregistrée dans le fichier (point de retour). */
     initialMs: number;
@@ -21,8 +22,14 @@
     /** Message de la vue (ex. décalage refusé par le store). */
     message?: string | null;
     children?: Snippet;
+    /** Pistes audio du fichier (rang → libellé) ; la ligne n'apparaît qu'à partir de deux. */
+    audioOptions?: readonly { value: number; label: string; title?: string }[];
+    /** Rang de la piste entendue. */
+    audio?: number;
+    onaudio?: (rank: number) => void;
   } = $props();
 
+  const uid = $props.id();
   const sub = $derived(kind === "subtitle");
   const noun = $derived(sub ? "les sous-titres" : "l'audio");
   let text = $state<string | null>(null);
@@ -45,6 +52,12 @@
 </script>
 
 <div class="db">
+  {#if audioOptions.length > 1 && onaudio}
+    <div class="db-row">
+      <span class="db-lbl" id="{uid}-audio">Piste audio</span>
+      <Select size="sm" class="db-audio" aria-labelledby="{uid}-audio" title="Piste entendue pendant le calage (n'est pas modifiée)" options={audioOptions} value={audio} onchange={onaudio} />
+    </div>
+  {/if}
   <div class="db-row" role="group" aria-label="Décalage">
     <span class="db-lbl">Décalage</span>
     <div class="db-steps">
@@ -92,6 +105,8 @@
   .db-value { font-size: var(--fs-sm); font-weight: 600; color: var(--color-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .db-value--zero { color: var(--color-subtext); }
   .db-gap { flex: 1 1 0; }
+  /* Même largeur que la rangée de pas + saisie : la liste ne s'étire pas sur toute la barre. */
+  .db-row :global(.db-audio) { width: min(22rem, 100%); }
   .db-methods { padding-left: calc(5.5rem + var(--sp-3)); }
   .db-methods:empty { display: none; }
 </style>
