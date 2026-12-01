@@ -148,7 +148,7 @@
 <SettingGroup
   boxed
   title="Ajouter un {config.singular}"
-  description="{config.rule} Insensible à la casse. Pour les fichiers déjà en liste : « Appliquer aux fichiers chargés », en haut de la page."
+  description="{config.rule} Insensible à la casse. Les noms des fichiers déjà en liste sont recalculés aussitôt."
   padded
 >
   <div class="add">

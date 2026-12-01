@@ -3,7 +3,7 @@
   import { Button, Note, SettingGroup, SettingPage, SettingSection, SettingStats } from "#components/base";
   import type { StatItem } from "#components/base/SettingStats.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
   } from "./ExclusionList.svelte";
@@ -126,26 +126,45 @@
   }
 
   // ── Fichiers déjà chargés ─────────────────────────────────────────────────
-  // Les exclusions s'appliquent à l'analyse d'un fichier : pour ceux déjà en liste, on relance le nettoyage du nom.
-  // Un nom modifié à la main est conservé (voir `recomputeNames`).
+  // Les exclusions s'appliquent à l'analyse d'un fichier : pour ceux déjà en liste, le nettoyage du nom est relancé
+  // AUTOMATIQUEMENT à chaque changement d'une liste (ajout, retrait, activation), pour voir tout de suite l'effet
+  // (aperçu en haut de page, noms de la file). Un nom modifié à la main est conservé (voir `recomputeNames`).
   let applying = $state(false);
   let applyResult = $state("");
+  let rerun = false;
   async function applyToLoaded() {
+    if (applying) { rerun = true; return; } // un changement arrive pendant un recalcul : on refait un tour après
     applying = true;
-    applyResult = "";
     try {
-      const { total, changed } = await encoder.recomputeNames(encoder.files.map((f) => f.path));
-      applyResult = total === 0
-        ? "Aucun fichier à mettre à jour."
-        : changed === 0
-          ? `${total} fichier${total > 1 ? "s" : ""} vérifié${total > 1 ? "s" : ""} : aucun nom ne change.`
-          : `${changed} nom${changed > 1 ? "s" : ""} mis à jour sur ${total} fichier${total > 1 ? "s" : ""}.`;
+      do {
+        rerun = false;
+        const { total, changed } = await encoder.recomputeNames(encoder.files.map((f) => f.path));
+        applyResult = total === 0
+          ? ""
+          : changed === 0
+            ? `Aucun nom ne change (${total} fichier${total > 1 ? "s" : ""}).`
+            : `${changed} nom${changed > 1 ? "s" : ""} mis à jour sur ${total} fichier${total > 1 ? "s" : ""}.`;
+      } while (rerun);
     } catch (e) {
-      applyResult = `Échec : ${e}`;
+      applyResult = `Recalcul impossible : ${e}`;
     } finally {
       applying = false;
     }
   }
+
+  // Signature des quatre listes : son changement (après le chargement) relance le recalcul, avec un court anti-rebond.
+  let lastSig: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  $effect(() => {
+    if (loading || loadError) return;
+    const sig = JSON.stringify([gCustom, tCustom, tDisabled, pCustom, pDisabled, sData.custom, sData.disabled, sData.aliases]);
+    if (lastSig === null) { lastSig = sig; return; } // premier passage = état chargé, rien à recalculer
+    if (sig === lastSig) return;
+    lastSig = sig;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { timer = null; if (encoder.files.length > 0) void applyToLoaded(); }, 250);
+  });
+  onDestroy(() => { if (timer) clearTimeout(timer); });
 
   onMount(load);
 
@@ -190,9 +209,8 @@
     {#snippet intro()}<SettingStats items={stats} label="Mots exclus" />{/snippet}
     {#snippet toolbar()}
       <div class="ex-apply">
-        <span class="ex-apply-txt">S'appliquent aux fichiers ajoutés ensuite. Les noms modifiés à la main sont conservés.</span>
-        {#if applyResult}<span class="ex-apply-res" role="status">{applyResult}</span>{/if}
-        <Button size="sm" variant="secondary" disabled={applying || encoder.files.length === 0} onclick={applyToLoaded}>Appliquer aux fichiers chargés</Button>
+        <span class="ex-apply-txt">Chaque changement recalcule aussitôt les noms des fichiers chargés. Les noms modifiés à la main sont conservés.</span>
+        <span class="ex-apply-res" role="status">{applying ? "Recalcul des noms…" : applyResult}</span>
       </div>
     {/snippet}
     <SettingSection title="Groupes" fill><ExclusionList config={CONFIGS.groups} builtin={gBuiltin} bind:custom={gCustom} /></SettingSection>
