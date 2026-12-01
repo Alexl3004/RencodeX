@@ -8,7 +8,7 @@
 <script lang="ts">
   import { Button } from "#components/base";
   import { tick } from "svelte";
-  import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward } from "@lucide/svelte";
+  import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward, Check, Minus } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import ExtractionOptions from "./ExtractionOptions.svelte";
   import ExtractionPlanTree from "./ExtractionPlanTree.svelte";
@@ -25,6 +25,9 @@
   const running = $derived(phase === "running" || paused);
   const c = $derived(extraction.counts);
   const prog = $derived(extraction.progress);
+  /** Langues présentes dans le plan : une puce par langue coche / décoche toutes ses pistes d'un coup. */
+  const langs = $derived(extraction.langs);
+  const showLangs = $derived(langs.length > 0 && langs.reduce((n, g) => n + g.total, 0) > 1);
 
   // Focus : sur le titre à l'ouverture, rendu au déclencheur à la fermeture.
   $effect(() => {
@@ -119,6 +122,23 @@
               </span>
             {/if}
           </div>
+          {#if showLangs && phase === "ready"}
+            <div class="langs" role="group" aria-label="Cocher par langue">
+              <span class="langs-lbl">Par langue</span>
+              {#each langs as g (g.lang)}
+                {@const all = g.sel === g.total}
+                <Button variant="ghost" size="sm" class="lang-chip" aria-pressed={all}
+                  title={all ? `Décocher les ${g.total} pistes « ${g.lang} »` : `Cocher les ${g.total} pistes « ${g.lang} »`}
+                  onclick={() => extraction.setLangAll(g.lang, !all)}>
+                  <span class="box" class:box--on={all} class:box--mixed={g.sel > 0 && !all} aria-hidden="true">
+                    {#if all}<Check class="box-ico" />{:else if g.sel > 0}<Minus class="box-ico" />{/if}
+                  </span>
+                  <span class="lang-t">{g.lang}</span>
+                  <span class="lang-n">{g.sel}/{g.total}</span>
+                </Button>
+              {/each}
+            </div>
+          {/if}
         {/if}
 
         <ExtractionPlanTree plan={extraction.plan} locked={running || phase === "done"} />
@@ -183,6 +203,15 @@
   .bulk { display: inline-flex; gap: var(--sp-1); }
   .bulk :global(.btn) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
   .bulk :global(.btn:hover) { color: var(--color-text); }
+  /* Puces de langue : une ligne qui passe à la ligne, alignée sur la marge du compteur ; même case que l'arbre. */
+  .langs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); padding: 0 var(--sp-3) var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .langs-lbl { margin-right: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .langs :global(.btn.lang-chip) { gap: var(--sp-3); padding: 0 var(--sp-3); font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
+  .lang-t { color: var(--color-text); }
+  .lang-n { font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .box { width: var(--sp-6); height: var(--sp-6); flex-shrink: 0; border-radius: var(--radius-xs); display: grid; place-items: center; border: 1px solid var(--color-control-stroke); color: var(--color-on-accent); }
+  .box--on, .box--mixed { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
+  .box :global(.box-ico) { width: var(--sp-5); height: var(--sp-5); stroke-width: 3; }
   .bar { height: 2px; background: var(--color-track); overflow: hidden; }
   .bar--paused .bar-fill { background: var(--color-warning); }
   .paused-tag { flex: none; font-weight: 600; color: var(--color-warning); }

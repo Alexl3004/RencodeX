@@ -5,6 +5,7 @@
 
 import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
 import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPrefs } from "./codecAlertPrefsModel";
+import { DEFAULT_NOTICE_PREFS, sanitizeNoticePrefs, type NoticePrefs } from "./noticePrefsModel";
 import { DEFAULT_MOTION, motionAttrs, motionCssVars, resolveMotion, sanitizeMotion, type MotionPrefs, type ResolvedMotion } from "./motionModel";
 import {
   DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
@@ -271,6 +272,8 @@ function createAppearance() {
     get radius() { return s.radius; },
     /** Alertes « source déjà en HEVC / AV1 ». */
     get codecAlert(): CodecAlertPrefs { return s.codecAlert; },
+    /** Messages flottants de l'app (NoticeBar). */
+    get notice(): NoticePrefs { return s.notice; },
     /** Réglages d'animation tels que saisis (avant plafond du niveau). */
     get motion(): MotionPrefs { return s.motion; },
     /** Réglages d'animation réellement appliqués (niveau Réduit / Aucun pris en compte). */
@@ -300,6 +303,8 @@ function createAppearance() {
     setRadius(v: number)    { update({ radius: v }); },
     setCodecAlert(patch: Partial<CodecAlertPrefs>) { update({ codecAlert: sanitizeCodecAlertPrefs({ ...s.codecAlert, ...patch }) }); },
     resetCodecAlert()       { update({ codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS } }); },
+    setNotice(patch: Partial<NoticePrefs>) { update({ notice: sanitizeNoticePrefs({ ...s.notice, ...patch }) }); },
+    resetNotice()           { update({ notice: { ...DEFAULT_NOTICE_PREFS } }); },
     setMotion(patch: Partial<MotionPrefs>) { update({ motion: sanitizeMotion({ ...s.motion, ...patch }) }); },
     resetMotion()           { update({ motion: { ...DEFAULT_MOTION } }); },
     setSidebarWidth(v: number) { update({ sidebarWidth: v }); },
@@ -317,7 +322,7 @@ function createAppearance() {
     },
     /** Remise à zéro complète : réglages, couleurs d'état, thèmes créés/modifiés/masqués, alertes codec, animations. */
     resetAll() {
-      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_APPEARANCE.codecAlert }, motion: { ...DEFAULT_APPEARANCE.motion } });
+      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_APPEARANCE.codecAlert }, notice: { ...DEFAULT_APPEARANCE.notice }, motion: { ...DEFAULT_APPEARANCE.motion } });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
       void syncSystemAccent();
     },

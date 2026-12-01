@@ -7,6 +7,7 @@
 
 import { isValidHex, DARK_COMBOS } from "./theme.svelte";
 import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPrefs } from "./codecAlertPrefsModel";
+import { DEFAULT_NOTICE_PREFS, sanitizeNoticePrefs, type NoticePrefs } from "./noticePrefsModel";
 import { DEFAULT_MOTION, sanitizeMotion, type MotionPrefs } from "./motionModel";
 
 export type Density = "compact" | "normal" | "comfortable";
@@ -76,6 +77,8 @@ export interface AppearanceSettings {
   hiddenThemes:   string[];
   /** Alertes « source déjà en HEVC / AV1 » : codecs, portée, affichage. */
   codecAlert:     CodecAlertPrefs;
+  /** Messages flottants de l'app (NoticeBar) : catégories, durées, position, apparence. */
+  notice:         NoticePrefs;
   /** Animations de l'interface : niveau, vitesse globale, une option par famille. */
   motion:         MotionPrefs;
   /** Accent « couleur de Windows » (désactivé par défaut) : remplace l'accent du thème à l'affichage. */
@@ -116,6 +119,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   themeOverrides: {},
   hiddenThemes: [],
   codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS },
+  notice: { ...DEFAULT_NOTICE_PREFS },
   motion: { ...DEFAULT_MOTION },
   systemAccent: false,
 };
@@ -208,7 +212,7 @@ export function listThemes(s: Pick<AppearanceSettings, "customThemes" | "themeOv
 /** Réglages valides à partir de n'importe quoi (stockage ancien, corrompu, partiel). */
 export function sanitizeAppearance(raw: unknown): AppearanceSettings {
   const d = DEFAULT_APPEARANCE;
-  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS }, motion: { ...DEFAULT_MOTION } };
+  if (!raw || typeof raw !== "object") return { ...d, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS }, notice: { ...DEFAULT_NOTICE_PREFS }, motion: { ...DEFAULT_MOTION } };
   const r = raw as Record<string, unknown>;
 
   const scale = num(r.uiScale, d.uiScale);
@@ -236,6 +240,7 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     themeOverrides: sanitizeOverrides(r.themeOverrides),
     hiddenThemes: sanitizeHidden(r.hiddenThemes),
     codecAlert: sanitizeCodecAlertPrefs(r.codecAlert),
+    notice: sanitizeNoticePrefs(r.notice),
     // Anciennes configs : la vitesse / le mouvement étaient réglés dans l'ancienne clé `toast` (lue ici, plus jamais écrite).
     motion: sanitizeMotion(r.motion, r.toast),
     systemAccent: r.systemAccent === true,

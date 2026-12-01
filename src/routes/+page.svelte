@@ -45,6 +45,8 @@
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
+  import RenameOnlyModal from "#components/modals/RenameOnlyModal.svelte";
+  import DetectConfirmModal from "#components/modals/DetectConfirmModal.svelte";
   import EndActionCountdownModal from "#components/modals/EndActionCountdownModal.svelte";
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
@@ -220,6 +222,8 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <ClearConfirmModal />
+<RenameOnlyModal />
+<DetectConfirmModal />
 <EndActionCountdownModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />

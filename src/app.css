@@ -223,6 +223,10 @@
   --views-w: 216px;   /* colonne de vues de la file (Vues, Œuvres, Sortie), repliable */
   --lot-side-w: 320px;  /* … colonne de droite du panneau Lot (bilan en direct, « Et maintenant ») */
   --quicklook-w: 440px; /* aperçu rapide d'un fichier (QuickLook, double-clic) */
+  /* Message flottant (NoticeBar) : largeur choisie dans Paramètres › Notifications › Application. */
+  --notice-w-sm: 360px;
+  --notice-w-md: 480px;
+  --notice-w-lg: 640px;
   --quicklook-thumb-w: 112px; /* … image 16:9 de la vidéo, quand l'œuvre n'a pas d'affiche */
   --statusbar-h: 56px; /* barre de rendu du bas (.progress-dock, direction Studio : commandes + texte + barre segmentée) : les fenêtres d'outils ne la recouvrent jamais */
 }

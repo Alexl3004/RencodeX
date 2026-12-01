@@ -306,6 +306,7 @@ fn main() {
             commands::files::apply_source_action,
             commands::files::preview_library_path,
             commands::files::apply_library_sort,
+            commands::files::rename_files_in_place,
             commands::files::recover_from_crash,
             commands::files::cancel_subtitle_extraction,
             commands::files::reset_subtitle_extraction,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
   import { Button, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import type { ListLines } from "#lib/stores/appearance/appearanceModel";
@@ -1175,6 +1176,14 @@
     encoder.setStateSelection([]);
     if (paths[0]) inspector.setFocusedPath(paths[0]);
   }
+
+  // Renommage seul : fichiers prêts de la sélection, sinon tous les fichiers prêts.
+  const renameReady = $derived.by(() => {
+    const ready = encoder.files.filter((f) => f.status === "ready");
+    const sel = new Set([...encoder.selectedForEncoding, ...encoder.selectedForState]);
+    const picked = sel.size > 0 ? ready.filter((f) => sel.has(f.path)) : ready;
+    return picked.map((f) => f.path);
+  });
 </script>
 
 {#if infoFile && infoPosition}
@@ -1671,6 +1680,9 @@
     <Menu x={barMenu.x} y={barMenu.y} anchor="element" alignEnd label="Autres actions" bind:sub={barSub} flyLabel="Titre dans les lignes"
       onclose={() => { barMenu = null; barSub = null; }}>
       <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
+      <MenuItem disabled={encoder.encoding || renameReady.length === 0}
+        title="Donne aux sources (sélection, sinon tous les fichiers prêts) leur nom de sortie, sur place : aucune copie, aucun encodage"
+        onclick={() => { barMenu = null; renameOnly.open(renameReady); }}>Renommer sans encoder{renameReady.length > 0 ? ` (${renameReady.length})` : ""}…</MenuItem>
       <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer{failedCount > 0 ? ` (${retryNoun(retryCounts(encoder.files))})` : " les échecs"}</MenuItem>
       <MenuSeparator />
       <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>

@@ -304,6 +304,8 @@ export interface StartDecision {
   notify?: BatchNotifyChoice;
   /** Synthèse à la fin de CE lot ; absent = réglage enregistré. */
   summary?: boolean;
+  /** Dossier de sortie choisi dans la revue pour tout CE lot ; absent = celui de chaque fichier. */
+  outputDir?: string;
 }
 
 /** Réglages du lot modifiables dans la revue. Chaque champ absent laisse le job tel qu'il a été construit. */
@@ -332,6 +334,13 @@ export interface AppliedDecision {
   batchExcluded: number;
   /** L'ordre de la file a changé. */
   reordered: boolean;
+  /** Fichiers dont le dossier de sortie a été remplacé par celui choisi dans la revue. */
+  outputDirChanged: number;
+}
+
+/** Même sortie, autre dossier : `D:\Films` + `C:\x\Film.mkv` → `D:\Films\Film.mkv`. */
+export function withOutputDir(outputPath: string, dir: string): string {
+  return `${dir.replace(/[\\/]+$/, "")}\\${baseName(outputPath)}`;
 }
 
 /**
@@ -357,6 +366,17 @@ export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapR
       if (s.verify !== undefined) job.verify_enabled = s.verify;
       if (s.quality !== undefined) job.quality_metric = s.quality;
       if (s.sizeGuard !== undefined) job.size_guard_mode = s.sizeGuard;
+    }
+  }
+  // Dossier de sortie du lot : le nom de sortie ne change pas, seul son dossier.
+  let outputDirChanged = 0;
+  const dir = d.outputDir?.trim();
+  if (dir) {
+    for (const r of live) {
+      const job = byKey.get(r.key);
+      if (!job) continue;
+      const next = withOutputDir(job.output_path, dir);
+      if (next !== job.output_path) { job.output_path = next; outputDirChanged++; }
     }
   }
   let sourceOverridden = 0;
@@ -387,7 +407,7 @@ export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapR
   const reordered = ordered.some((j, i) => j.input_path !== keptBefore[i]);
   jobs.splice(0, jobs.length, ...ordered);
 
-  return { libraryExcluded, sourceOverridden, verifyForced, batchExcluded, reordered };
+  return { libraryExcluded, sourceOverridden, verifyForced, batchExcluded, reordered, outputDirChanged };
 }
 
 // ─── Totaux d'en-tête ────────────────────────────────────────────────────────

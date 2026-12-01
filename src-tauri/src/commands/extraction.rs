@@ -58,6 +58,9 @@ pub struct ExtractOptions {
     pub include_title: bool,
     /// Sous-titres image PGS : "skip" | "copy" (→ .sup)
     pub image_mode: String,
+    /// Regroupe les fichiers extraits dans une archive .zip (les fichiers isolés sont retirés ensuite).
+    #[serde(default)]
+    pub zip: bool,
 }
 
 #[derive(Deserialize, Debug)]
@@ -135,6 +138,10 @@ pub struct ExtractSummary {
     pub errors: u32,
     pub cancelled: bool,
     pub elapsed_ms: u64,
+    /// Archive créée quand `options.zip` est actif et qu'au moins un fichier a été extrait.
+    pub zip_path: Option<String>,
+    /// Échec de création de l'archive (les fichiers extraits restent alors en place).
+    pub zip_error: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -754,8 +761,40 @@ pub async fn run_extraction(
         results.extend(file_results);
     }
 
+    // 4) Archive .zip optionnelle : les fichiers extraits y sont rangés puis retirés du disque.
+    let (mut zip_path, mut zip_error) = (None, None);
+    if options.zip {
+        let ok_paths: Vec<PathBuf> = results
+            .iter()
+            .filter(|r| r.status == "ok")
+            .map(|r| PathBuf::from(&r.out_path))
+            .collect();
+        if !ok_paths.is_empty() {
+            let first_src = plan.first().map(|f| PathBuf::from(&f.path)).unwrap_or_default();
+            let dest = zip_destination(&resolve_dir(&first_src, &options), &plan, &mut used);
+            match write_zip(&dest, &ok_paths) {
+                Ok(()) => {
+                    for p in &ok_paths {
+                        let _ = std::fs::remove_file(p);
+                    }
+                    let z = dest.to_string_lossy().to_string();
+                    for r in results.iter_mut().filter(|r| r.status == "ok") {
+                        r.out_path = z.clone();
+                    }
+                    zip_path = Some(z);
+                }
+                Err(e) => {
+                    let _ = std::fs::remove_file(&dest);
+                    zip_error = Some(e);
+                }
+            }
+        }
+    }
+
     let count = |s: &str| results.iter().filter(|r| r.status == s).count() as u32;
     Ok(ExtractSummary {
+        zip_path,
+        zip_error,
         ok: count("ok"),
         skipped: count("skipped"),
         errors: count("error"),
@@ -763,6 +802,68 @@ pub async fn run_extraction(
         elapsed_ms: started.elapsed().as_millis() as u64,
         results,
     })
+}
+
+// ─── Archive .zip ────────────────────────────────────────────────────────────
+
+/// Nom de l'archive : « <source> - sous-titres.zip » pour un seul fichier source,
+/// « Sous-titres (N fichiers).zip » sinon ; numérotée si le nom est déjà pris.
+fn zip_destination(dir: &Path, plan: &[RunFile], used: &mut HashSet<String>) -> PathBuf {
+    let stem = if plan.len() == 1 {
+        let s = Path::new(&plan[0].path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        format!("{} - sous-titres", sanitize_component(&s))
+    } else {
+        format!("Sous-titres ({} fichiers)", plan.len())
+    };
+    let (path, _) = resolve_collision(&dir.join(format!("{stem}.zip")), "number", used);
+    path
+}
+
+/// Nom d'entrée unique dans l'archive : le nom du fichier, préfixé de son dossier parent en cas de doublon.
+fn zip_entry_names(paths: &[PathBuf]) -> Vec<String> {
+    let mut seen: HashSet<String> = HashSet::new();
+    paths
+        .iter()
+        .map(|p| {
+            let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let mut entry = name.clone();
+            if seen.contains(&entry.to_lowercase()) {
+                let parent = p
+                    .parent()
+                    .and_then(|d| d.file_name())
+                    .map(|d| d.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                entry = format!("{parent}/{name}");
+                let mut n = 2;
+                while seen.contains(&entry.to_lowercase()) {
+                    entry = format!("{parent}/{n} - {name}");
+                    n += 1;
+                }
+            }
+            seen.insert(entry.to_lowercase());
+            entry
+        })
+        .collect()
+}
+
+fn write_zip(dest: &Path, files: &[PathBuf]) -> Result<(), String> {
+    use std::io::Write;
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("Dossier de l'archive inaccessible : {e}"))?;
+    }
+    let f = std::fs::File::create(dest).map_err(|e| format!("Création de l'archive impossible : {e}"))?;
+    let mut zw = zip::ZipWriter::new(f);
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for (p, entry) in files.iter().zip(zip_entry_names(files)) {
+        let data = std::fs::read(p).map_err(|e| format!("Lecture de {entry} impossible : {e}"))?;
+        zw.start_file(entry.as_str(), opts).map_err(|e| format!("Archive : {e}"))?;
+        zw.write_all(&data).map_err(|e| format!("Archive : {e}"))?;
+    }
+    zw.finish().map_err(|e| format!("Finalisation de l'archive impossible : {e}"))?;
+    Ok(())
 }
 
 // ─── Contrôle de l'extraction en cours ───────────────────────────────────────
@@ -816,6 +917,31 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn noms_d_entree_zip_uniques() {
+        let paths = vec![
+            PathBuf::from("C:/a/Film.fre.srt"),
+            PathBuf::from("C:/b/Film.fre.srt"),
+            PathBuf::from("C:/a/Film.eng.srt"),
+        ];
+        assert_eq!(zip_entry_names(&paths), vec!["Film.fre.srt", "b/Film.fre.srt", "Film.eng.srt"]);
+    }
+
+    #[test]
+    fn archive_zip_ecrite_et_relue() {
+        let dir = std::env::temp_dir().join("rencodex_zip_test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.srt");
+        std::fs::write(&a, "1\n00:00:01,000 --> 00:00:02,000\nSalut\n").unwrap();
+        let dest = dir.join("out.zip");
+        write_zip(&dest, &[a]).unwrap();
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()).unwrap();
+        assert_eq!(z.len(), 1);
+        assert_eq!(z.by_index(0).unwrap().name(), "a.srt");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn dossier_existant_le_plus_proche() {

@@ -130,6 +130,10 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     log(`➖ ${n} ${plural(n, "fichier retiré", "fichiers retirés")} de ce lot (non encodé${n > 1 ? "s" : ""}, reste dans la liste)`, "info");
   }
   if (done.reordered) log("↕ Ordre de la file modifié au récapitulatif", "info");
+  if (done.outputDirChanged > 0 && decision.outputDir) {
+    const n = done.outputDirChanged;
+    log(`📁 Dossier de sortie de ce lot : ${decision.outputDir} (${n} ${plural(n, "fichier")})`, "info");
+  }
   if (done.libraryExcluded > 0) {
     const n = done.libraryExcluded;
     log(`🗂 ${n} ${plural(n, "fichier exclu", "fichiers exclus")} du tri pour ce lot (reste dans le dossier de sortie)`, "info");

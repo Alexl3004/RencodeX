@@ -68,6 +68,32 @@ export function countPlan(
   return { files: filesWith.size, selected, skippedImage, exists };
 }
 
+export interface LangGroup {
+  lang: string;
+  /** Pistes de cette langue cochées. */
+  sel: number;
+  /** Pistes extractibles de cette langue (hors « existe déjà, ignoré »). */
+  total: number;
+}
+
+/** Pistes extractibles regroupées par langue, la plus fréquente d'abord (puces « tout cocher par langue »). */
+export function langGroups(
+  plan: PlanFile[],
+  isSel: (path: string, t: PlanTrack) => boolean,
+): LangGroup[] {
+  const m = new Map<string, LangGroup>();
+  for (const f of plan) {
+    for (const t of f.tracks) {
+      if (!t.extractable || t.collision === "exists_skip") continue;
+      const g = m.get(t.language) ?? { lang: t.language, sel: 0, total: 0 };
+      g.total++;
+      if (isSel(f.path, t)) g.sel++;
+      m.set(t.language, g);
+    }
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total || a.lang.localeCompare(b.lang));
+}
+
 /** Libellé court d'une piste : « fre · SRT · forced · SDH ». */
 export function trackBadges(t: PlanTrack): string[] {
   const out = [t.language.toUpperCase(), t.codec];
@@ -112,6 +138,8 @@ export interface ExtractionOptions {
   includeTitle: boolean;
   includeUnd: boolean;
   imageMode: ImageMode;
+  /** Regrouper en .zip quand plusieurs pistes sont extraites. */
+  zip: boolean;
 }
 
 export const EXTRACTION_OPTION_DEFAULTS: ExtractionOptions = {
@@ -119,6 +147,7 @@ export const EXTRACTION_OPTION_DEFAULTS: ExtractionOptions = {
   includeTitle: false,
   includeUnd: false,
   imageMode: "skip",
+  zip: false,
 };
 
 /** Normalise des options lues du disque ou d'un fichier importé : valeur inconnue → défaut. */
@@ -130,5 +159,6 @@ export function sanitizeExtractionOpts(raw: unknown): ExtractionOptions {
     includeTitle: p.includeTitle === true,
     includeUnd: p.includeUnd === true,
     imageMode: p.imageMode === "copy" ? "copy" : "skip",
+    zip: p.zip === true,
   };
 }

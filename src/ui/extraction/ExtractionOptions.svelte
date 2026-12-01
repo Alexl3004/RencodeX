@@ -14,6 +14,8 @@
 
   const o = $derived(extraction.options);
   const local = $derived(extraction.local);
+  /** Extraction multiple : l'option .zip n'a de sens qu'à partir de deux pistes. */
+  const multi = $derived(extraction.counts.selected > 1);
 
   const POLICIES: { val: ExistsPolicy; label: string }[] = [
     { val: "skip", label: "Ignorer" },
@@ -26,7 +28,9 @@
     const dir = o.pathMode === "source" ? "à côté de chaque source"
       : o.pathMode === "downloads" ? "Téléchargements"
       : o.customPath || "dossier à choisir";
-    return [dir, o.format.toUpperCase(), o.naming === "cleaned" ? "Nettoyé" : "Source"].join(" · ");
+    const parts = [dir, o.format.toUpperCase(), o.naming === "cleaned" ? "Nettoyé" : "Source"];
+    if (local.zip && multi) parts.push(".zip");
+    return parts.join(" · ");
   });
 
   async function browse() {
@@ -76,6 +80,9 @@
   <label class="chk"><input type="checkbox" checked={local.includeTitle} onchange={(e) => extraction.setLocal("includeTitle", e.currentTarget.checked)} />Titre de la piste dans le nom</label>
   <label class="chk"><input type="checkbox" checked={local.includeUnd} onchange={(e) => extraction.setLocal("includeUnd", e.currentTarget.checked)} />Pistes de langue indéfinie (und)</label>
   <label class="chk"><input type="checkbox" checked={local.imageMode === "copy"} onchange={(e) => extraction.setLocal("imageMode", e.currentTarget.checked ? "copy" : "skip")} />Copier les PGS en .sup</label>
+  {#if multi}
+    <label class="chk"><input type="checkbox" checked={local.zip} onchange={(e) => extraction.setLocal("zip", e.currentTarget.checked)} />Regrouper les {extraction.counts.selected} fichiers dans un .zip</label>
+  {/if}
 </fieldset>
 {/if}
 
