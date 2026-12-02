@@ -47,13 +47,15 @@ jobs:
       # tauri::generate_context! exige que frontendDist (../build) existe
       # à la compilation, même pour `cargo test`. Un dossier vide suffit ;
       # le vrai build est produit plus tard par tauri-action.
-      # --release : même profil que le build final, pour réutiliser au
-      # maximum les dépendances déjà compilées (et le cache).
+      # Profil normal (dev), pas --release : avec lto = "fat" en release,
+      # chaque binaire de test (une douzaine) paierait sa propre optimisation
+      # globale sans rien vérifier de plus, et tauri-action refait de toute
+      # façon son propre link release. Dépendances dev gardées par rust-cache.
       - name: Tests backend (Rust)
         shell: bash
         run: |
           mkdir -p build
-          cargo test --release --manifest-path src-tauri/Cargo.toml
+          cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Lire la version
         id: version
