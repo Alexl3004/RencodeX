@@ -24,7 +24,7 @@
   --color-border: #2b2b2b;
   --color-border2: #333333;
   /* Contour de contrôle ≥ 3:1 (WCAG 1.4.11) : case, interrupteur éteint, bas des champs. Dérivé du texte et du champ pour suivre
-     chaque thème : 40 % en sombre (3,06:1 au plus juste, Cute Spring), 55 % en clair (bloc `data-mode="light"` plus bas).
+     chaque thème : 40 % en sombre, 55 % en clair (bloc `data-mode="light"` plus bas).
      Mêmes taux que CONTROL_STROKE_MIX (theme.svelte.ts), vérifiés sur le champ et les 4 couches par colorContrast.test.ts. */
   --color-control-stroke: color-mix(in srgb, var(--color-text) 40%, var(--color-field));
   --color-accent: #e5e5e5;
@@ -34,7 +34,7 @@
      en clair, theme.svelte.ts pose la couleur d'origine ici et une version assombrie (4,5:1) dans `--color-accent`. */
   --color-accent-fill: #e5e5e5;
   --color-on-accent: #1a1a1a;
-  --color-danger: #e87a6f;       /* ≥ 4,5:1 sur les couches et le champ sombres de tous les thèmes intégrés (4,55:1, Cute Spring) */
+  --color-danger: #e87a6f;       /* ≥ 4,5:1 sur les couches et le champ sombres de tous les thèmes intégrés (marge gardée pour les thèmes à venir) */
   --color-success: #6fb383;      /* 6,01:1 sur #272727 */
   --color-warning: #c4a25f;      /* 6,17:1 sur #272727 */
   --color-muted: #3a3a3a;
@@ -44,7 +44,7 @@
   --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */
   --color-text: #ebebeb;
   --color-subtext: #a6a6a6;
-  --color-subtext2: #9b9b9b;   /* ≥ 4,5:1 sur les 4 couches et le champ, tous thèmes intégrés (4,62:1 au plus juste, Cute Spring) */
+  --color-subtext2: #9b9b9b;   /* ≥ 4,5:1 sur les 4 couches et le champ, tous thèmes intégrés */
 
   /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
   --z-quicklook: 9940; /* aperçu rapide (QuickLook) : au-dessus du contenu, sous les fenêtres d'outils et les modales */
