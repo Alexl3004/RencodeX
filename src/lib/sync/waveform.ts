@@ -51,12 +51,38 @@ export function waveColumns(peaks: Uint8Array, startMs: number, endMs: number, c
   return out;
 }
 
-/** Chemin SVG (viewBox `0 0 cols 100`) : une barre centrée par colonne, hauteur minimale d'un trait. */
-export function wavePath(heights: readonly number[]): string {
-  let d = "";
+/**
+ * Barres calées sur le temps ABSOLU (et non sur le bord de la fenêtre) : pendant la lecture, la fenêtre glisse en
+ * continu ; si les colonnes suivaient son bord, chaque barre changerait de hauteur à chaque image (scintillement).
+ * Ici une barre couvre toujours la même tranche de temps et le dessin est seulement décalé de `shift` colonne (0..1).
+ */
+export function waveBins(peaks: Uint8Array, startMs: number, endMs: number, cols: number, offsetMs = 0, ref = 255): { heights: number[]; shift: number } {
+  const span = endMs - startMs;
+  if (cols <= 0 || span <= 0) return { heights: [], shift: 0 };
+  const binMs = span / cols;
+  const first = Math.floor(startMs / binMs);
+  const shift = startMs / binMs - first;
+  const heights = waveColumns(peaks, first * binMs, (first + cols + 1) * binMs, cols + 1, offsetMs, ref);
+  return { heights, shift };
+}
+
+/**
+ * Chemin SVG (viewBox `0 0 cols 100`) : enveloppe pleine et CONTINUE, symétrique autour du milieu, décalée de `shift`.
+ * Pas de barres séparées : les fins espaces entre barres, à des positions sous le pixel, scintillaient au défilement.
+ * Épaisseur minimale d'un trait pour que le silence reste visible.
+ */
+export function wavePath(heights: readonly number[], shift = 0): string {
+  if (heights.length === 0) return "";
+  const half = (h: number) => Math.max(1, h * 100) / 2;
+  const x = (c: number) => (c + 0.5 - shift).toFixed(3);
+  let top = "";
+  let bottom = "";
   for (let c = 0; c < heights.length; c++) {
-    const h = Math.max(2, heights[c] * 100);
-    d += `M${c} ${((100 - h) / 2).toFixed(1)}h0.8v${h.toFixed(1)}h-0.8z`;
+    const h = half(heights[c]);
+    top += `${c === 0 ? "M" : "L"}${x(c)} ${(50 - h).toFixed(1)}`;
   }
-  return d;
+  for (let c = heights.length - 1; c >= 0; c--) {
+    bottom += `L${x(c)} ${(50 + half(heights[c])).toFixed(1)}`;
+  }
+  return `${top}${bottom}Z`;
 }
