@@ -343,7 +343,7 @@
     {#if counts.total === 0}
       <EmptyState
         title="Aucun rapport de vérification"
-        description="Aucun des {files.length} fichiers sélectionnés n'a de rapport : fichiers non terminés, ou vérification désactivée."
+        description="Aucun des {files.length} fichiers sélectionnés n'a de rapport. Il apparaît à la fin de l'encodage, si la vérification est activée (Encodage › Vérification des encodages)."
       />
     {:else}
       <!-- 1. Statut du lot -->
@@ -399,7 +399,7 @@
   {#if file?.status === "encoding"}
     <EmptyState title="Encodage en cours" description="Le rapport sera disponible à la fin du fichier." />
   {:else}
-    <EmptyState title="Aucun rapport de vérification" description="Fichier non terminé, ou vérification désactivée." />
+    <EmptyState title="Aucun rapport de vérification" description="Le rapport apparaît à la fin de l'encodage, si la vérification est activée (Encodage › Vérification des encodages)." />
   {/if}
 {:else}
   <div class="vt" bind:this={rootEl} aria-label="Rapport de vérification — {file.filename}">
@@ -582,8 +582,10 @@
   .vrow :global(.vre-sel) { flex: 1 1 0; min-width: 0; }
   .vrow :global(.vre-btn) { flex: 0 0 auto; min-width: 8.25rem; }
   .vacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-6) var(--sp-5); }
-  .vfold { padding: 0 var(--sp-6) var(--sp-6); }
-  /* Actions discrètes (maquette) : texte courant, gris ; le survol garde le voile du bouton fantôme. */
+  .vfold { padding: 0 var(--sp-6) var(--sp-6); }
+
+  /* Actions discrètes (maquette) : texte courant, gris ; le survol garde le voile du bouton fantôme. */
+
   .vacts :global(.btn), .vcrit :global(.btn.vmore) { font-weight: 400; color: var(--color-subtext); }
   .vgap { height: var(--sp-3); }
   /* Notes sous le verdict : texte simple ; seule l'alerte se colore (pas de cadre ni de fond teinté). */

@@ -3,6 +3,7 @@
      Les retours d'action vont dans le journal ; le résultat du test de connexion reste affiché sous la clé. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { detectConfirm } from "#lib/stores/app/detectConfirm.svelte";
   import { Button, EmptyState, Field, Note, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
   import type { StatItem } from "#components/base/SettingStats.svelte";
   import TmdbAttribution from "./TmdbAttribution.svelte";
@@ -70,6 +71,12 @@
         disabled={!d.loaded || d.saving}
         onchange={(v) => d.setUseCacheWhenDisabled(v)}
       />
+    </SettingRow>
+    <SettingRow
+      title="Confirmer avant de détecter depuis l'inspecteur"
+      description="« Détecter » et « Actualiser les métadonnées » de l'onglet Détection demandent une validation avant d'interroger TMDB."
+    >
+      <Switch checked={detectConfirm.enabled} label="Confirmer avant de détecter depuis l'inspecteur" onchange={(v) => detectConfirm.setEnabled(v)} />
     </SettingRow>
     <Note>Données envoyées : seul le titre nettoyé du fichier (et son année, si elle est connue) part vers TMDB. Ni le chemin, ni le contenu, ni le nom d'utilisateur.</Note>
   </SettingGroup>

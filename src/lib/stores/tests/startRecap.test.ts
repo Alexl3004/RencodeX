@@ -127,7 +127,7 @@ describe("applyStartDecision", () => {
       const r = applyStartDecision(jobs, rows, { libraryKept: new Set(), sources });
       expect(jobs.map((j) => j.source_action)).toEqual(["trash", "keep", "move"]);
       expect(jobs.map((j) => j.verify_enabled)).toEqual([true, false, true]);
-      expect(r).toEqual({ libraryExcluded: 0, sourceOverridden: 2, verifyForced: 1, batchExcluded: 0, reordered: false });
+      expect(r).toEqual({ libraryExcluded: 0, sourceOverridden: 2, verifyForced: 1, batchExcluded: 0, reordered: false, outputDirChanged: 0 });
     }
     // choisir « conserver » ne touche pas à la vérification
     {
@@ -143,7 +143,7 @@ describe("applyStartDecision", () => {
       const r = applyStartDecision(jobs, rowsOf(jobs), { libraryKept: new Set(), sources: new Map() });
       expect(jobs[0].source_action).toBe("move");
       expect(jobs[0].verify_enabled).toBe(false);
-      expect(r).toEqual({ libraryExcluded: 0, sourceOverridden: 0, verifyForced: 0, batchExcluded: 0, reordered: false });
+      expect(r).toEqual({ libraryExcluded: 0, sourceOverridden: 0, verifyForced: 0, batchExcluded: 0, reordered: false, outputDirChanged: 0 });
     }
     // tri en bibliothèque : une case décochée exclut le fichier du tri pour ce lot
     {
@@ -362,5 +362,23 @@ describe("refreshTrackFields", () => {
     const c = job("c", { external_audios: [{ path: "x.ac3" }] });
     expect(refreshTrackFields([c], [job("c")])).toBe(1);
     expect("external_audios" in c).toBe(false);
+  });
+});
+
+describe("applyStartDecision — dossier de sortie du lot", () => {
+  it("remplace le dossier des fichiers inclus, garde le nom de sortie", () => {
+    const jobs = [job("a"), job("b")];
+    const rows = rowsOf(jobs);
+    const done = applyStartDecision(jobs, rows, {
+      libraryKept: new Set(), sources: new Map(), excluded: new Set([jobs[1].input_path]), outputDir: "E:\\Films\\",
+    });
+    expect(done.outputDirChanged).toBe(1);
+    expect(jobs.map((j) => j.output_path)).toEqual(["E:\\Films\\a.mkv"]);
+  });
+  it("sans dossier choisi, rien ne change", () => {
+    const jobs = [job("a")];
+    const done = applyStartDecision(jobs, rowsOf(jobs), { libraryKept: new Set(), sources: new Map() });
+    expect(done.outputDirChanged).toBe(0);
+    expect(jobs[0].output_path).toBe("D:\\out\\a.mkv");
   });
 });

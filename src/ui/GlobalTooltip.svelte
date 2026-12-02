@@ -9,7 +9,11 @@
   - Pendant le survol, `title` est mis de côté (`data-tip`) pour supprimer l'infobulle native,
     puis restauré à la sortie.
   - Position : sous l'élément, ou à côté si un ancêtre porte `data-tip-side="right|left"` (rails d'icônes).
-  - Masquée au clic, au scroll, à la frappe et à la sortie de l'élément.
+  - Focus clavier (`:focus-visible`, donc pas au clic) : même infobulle, pour que le nom des boutons « icône seule »
+    se voie aussi au clavier. Le `title` est alors laissé en place : il sert de nom accessible au lecteur d'écran au
+    moment où le focus arrive, et Chromium n'affiche pas d'infobulle native au focus. Pas d'infobulle sur un champ de
+    saisie (elle masquerait ce qu'on tape et les suggestions).
+  - Masquée au clic, au scroll, à la frappe et à la sortie de l'élément (perte du focus pour le clavier).
   - Masquée aussi si l'élément survolé disparaît du DOM (changement d'écran, ligne retirée) : aucun
     `mouseout` n'est émis dans ce cas, d'où une vérification périodique tant qu'elle est visible.
 -->
@@ -115,17 +119,24 @@
     if (el) show(el);
   }
 
-  function show(el: HTMLElement) {
-    if (el === current || el === dismissed) return;
+  /** Met le titre natif de côté pour éviter la double infobulle au survol (inutile pour un simple aria-label). */
+  function stashTitle(el: HTMLElement) {
+    const t = el.getAttribute("title");
+    if (t === null) return;
+    el.setAttribute("data-tip", t);
+    el.removeAttribute("title");
+  }
+
+  /** `byFocus` : ouverte par le focus clavier, le `title` reste en place (nom accessible, voir l'en-tête). */
+  function show(el: HTMLElement, byFocus = false) {
+    // Déjà affichée par le focus, puis survolée : on écarte maintenant le titre natif.
+    if (el === current) { if (!byFocus) stashTitle(el); return; }
+    if (el === dismissed) return;
     dismissed = null;
     hide();
     const t = tipText(el);
     if (!t.trim()) return;
-    // Met le titre natif de côté pour éviter la double infobulle (inutile pour un simple aria-label).
-    if (el.hasAttribute("title")) {
-      el.setAttribute("data-tip", t);
-      el.removeAttribute("title");
-    }
+    if (!byFocus) stashTitle(el);
     current = el;
     text = t;
     const warm = Date.now() - lastHiddenAt < WARM_WINDOW;
@@ -140,6 +151,31 @@
     hide();
   }
 
+  /** Champ de saisie : pas d'infobulle au focus. */
+  function isTextEntry(el: Element): boolean {
+    if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+    if (el instanceof HTMLInputElement) return !["checkbox", "radio", "range", "button", "submit", "reset", "color", "file"].includes(el.type);
+    return el instanceof HTMLElement && el.isContentEditable;
+  }
+
+  function onFocusIn(e: FocusEvent) {
+    const target = e.target;
+    if (!(target instanceof HTMLElement) || isTextEntry(target)) return;
+    // Focus à la souris (clic) : rien, le survol s'en charge déjà.
+    if (!target.matches(":focus-visible")) return;
+    const el = findTipEl(target);
+    if (el) show(el, true);
+  }
+
+  function onFocusOut(e: FocusEvent) {
+    if (!current) return;
+    const to = e.relatedTarget;
+    if (to instanceof Node && current.contains(to)) return;
+    // Encore sous la souris : le survol garde la main.
+    if (current.matches(":hover")) return;
+    hide();
+  }
+
   // L'élément survolé a été retiré du DOM sans que la souris bouge : plus rien ne masquerait l'infobulle.
   $effect(() => {
     if (!visible) return;
@@ -151,6 +187,8 @@
     document.addEventListener("mouseover", onOver, true);
     document.addEventListener("mousemove", onMove, true);
     document.addEventListener("mouseout", onOut, true);
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
     document.addEventListener("pointerdown", dismiss, true);
     document.addEventListener("click", dismiss, true);
     document.addEventListener("keydown", dismiss, true);
@@ -160,6 +198,8 @@
       document.removeEventListener("mouseover", onOver, true);
       document.removeEventListener("mousemove", onMove, true);
       document.removeEventListener("mouseout", onOut, true);
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("focusout", onFocusOut, true);
       document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("click", dismiss, true);
       document.removeEventListener("keydown", dismiss, true);

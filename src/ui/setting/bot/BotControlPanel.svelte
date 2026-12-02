@@ -100,7 +100,7 @@
   .progress-filename { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text); }
   .progress-pos { flex-shrink: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
   .progress-bar-wrap { height: 4px; overflow: hidden; border-radius: var(--radius-full); background: var(--color-track); }
-  .progress-bar { height: 100%; border-radius: var(--radius-full); background: var(--color-accent-fill); transition: width calc(0.5s * var(--motion-scale, 1)) ease; }
+  .progress-bar { height: 100%; border-radius: var(--radius-full); background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); transition: width calc(0.5s * var(--motion-scale, 1)) ease; }
   .progress-stats { display: flex; flex-wrap: wrap; gap: var(--sp-6); }
   .prog-stat { display: flex; align-items: baseline; gap: var(--sp-2); }
   .prog-stat-label { font-size: var(--fs-2xs); color: var(--color-subtext); }

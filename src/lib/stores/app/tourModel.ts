@@ -61,7 +61,7 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
   },
   {
     id: "logs",
-    target: "logs",
+    target: "rail-logs",
     title: "Logs : si quelque chose coince",
     text: "Le journal détaille ce qui se passe en coulisses. Un badge rouge apparaît ici quand une erreur ou un avertissement mérite votre attention.",
   },

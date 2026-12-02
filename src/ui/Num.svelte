@@ -18,6 +18,7 @@
     countUp = false,
     from = 0,
     grouping = false,
+    instant = false,
   }: {
     value: number;
     decimals?: number;
@@ -29,10 +30,12 @@
     from?: number;
     /** Séparateur de milliers (1 234). Désactivé par défaut : les valeurs courantes sont courtes. */
     grouping?: boolean;
+    /** Jamais animé : valeur qui change souvent sous l'effet du clavier (Ctrl+A, Suppr, Ctrl+Z), ex. bouton Lancer. */
+    instant?: boolean;
   } = $props();
 
   const m = $derived(appearance.resolvedMotion);
-  const animated = $derived(m.level !== "none" && m.progress);
+  const animated = $derived(!instant && m.level !== "none" && m.progress);
   const t = (ms: number) => ({ duration: Math.max(1, Math.round(ms * m.scale)), easing: "ease-out" });
   // « Toujours animer » (Paramètres › Apparence › Animations) : on ignore le réglage Windows. Réactif.
   const ignoreOs = $derived(appearance.motion.os === "always");

@@ -5,6 +5,7 @@
 
 import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
 import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPrefs } from "./codecAlertPrefsModel";
+import { DEFAULT_NOTICE_PREFS, sanitizeNoticePrefs, type NoticePrefs } from "./noticePrefsModel";
 import { DEFAULT_MOTION, motionAttrs, motionCssVars, resolveMotion, sanitizeMotion, type MotionPrefs, type ResolvedMotion } from "./motionModel";
 import {
   DEFAULT_APPEARANCE, DEFAULT_STATUS, cssVars, exportThemes, listThemes, parseThemesFile,
@@ -74,7 +75,6 @@ function createAppearance() {
       if (v === null) root.style.removeProperty(k);
       else root.style.setProperty(k, v);
     }
-    root.classList.toggle("hide-nav-desc", !s.showNavDesc);
     root.classList.toggle("list-one-line", s.listLines === "one");
     // Animations : `--motion-scale` (durées) + attributs data-* lus par app.css.
     const m = resolveMotion(s.motion);
@@ -271,12 +271,12 @@ function createAppearance() {
     get radius() { return s.radius; },
     /** Alertes « source déjà en HEVC / AV1 ». */
     get codecAlert(): CodecAlertPrefs { return s.codecAlert; },
+    /** Messages flottants de l'app (NoticeBar). */
+    get notice(): NoticePrefs { return s.notice; },
     /** Réglages d'animation tels que saisis (avant plafond du niveau). */
     get motion(): MotionPrefs { return s.motion; },
     /** Réglages d'animation réellement appliqués (niveau Réduit / Aucun pris en compte). */
     get resolvedMotion(): ResolvedMotion { return resolveMotion(s.motion); },
-    get sidebarWidth() { return s.sidebarWidth; },
-    get showNavDesc() { return s.showNavDesc; },
     /** Option « Utiliser la couleur d'accent de Windows ». */
     get systemAccent() { return s.systemAccent; },
     get systemAccentState() { return systemAccentState; },
@@ -300,10 +300,10 @@ function createAppearance() {
     setRadius(v: number)    { update({ radius: v }); },
     setCodecAlert(patch: Partial<CodecAlertPrefs>) { update({ codecAlert: sanitizeCodecAlertPrefs({ ...s.codecAlert, ...patch }) }); },
     resetCodecAlert()       { update({ codecAlert: { ...DEFAULT_CODEC_ALERT_PREFS } }); },
+    setNotice(patch: Partial<NoticePrefs>) { update({ notice: sanitizeNoticePrefs({ ...s.notice, ...patch }) }); },
+    resetNotice()           { update({ notice: { ...DEFAULT_NOTICE_PREFS } }); },
     setMotion(patch: Partial<MotionPrefs>) { update({ motion: sanitizeMotion({ ...s.motion, ...patch }) }); },
     resetMotion()           { update({ motion: { ...DEFAULT_MOTION } }); },
-    setSidebarWidth(v: number) { update({ sidebarWidth: v }); },
-    setShowNavDesc(v: boolean) { update({ showNavDesc: v }); },
     setSystemAccent(v: boolean) { update({ systemAccent: v }); void syncSystemAccent(); },
     setFontUi(v: string)    { update({ fontUi: sanitizeFontName(v) }); },
     setFontMono(v: string)  { update({ fontMono: sanitizeFontName(v) }); },
@@ -317,7 +317,7 @@ function createAppearance() {
     },
     /** Remise à zéro complète : réglages, couleurs d'état, thèmes créés/modifiés/masqués, alertes codec, animations. */
     resetAll() {
-      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_APPEARANCE.codecAlert }, motion: { ...DEFAULT_APPEARANCE.motion } });
+      update({ ...DEFAULT_APPEARANCE, status: {}, customThemes: [], themeOverrides: {}, hiddenThemes: [], codecAlert: { ...DEFAULT_APPEARANCE.codecAlert }, notice: { ...DEFAULT_APPEARANCE.notice }, motion: { ...DEFAULT_APPEARANCE.motion } });
       void applyZoom(DEFAULT_APPEARANCE.uiScale);
       void syncSystemAccent();
     },

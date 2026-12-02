@@ -30,7 +30,7 @@
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
-  import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
+  import { useStage } from "#lib/sync/studioStage.svelte";
   import { formatTimestamp, parseTimeInput } from "#lib/subtitles/syncModel";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
   import type { TimelineTarget } from "#lib/sync/timelineModel";
@@ -39,8 +39,6 @@
     removedMs, sameCuts, setCutAt, MIN_CUT_MS,
   } from "#lib/sync/cutModel";
   import type { AppFile, ChapterInfo } from "#lib/stores/types";
-  import SyncShell from "./SyncShell.svelte";
-  import StudioPlayer from "./StudioPlayer.svelte";
 
   let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
 
@@ -93,7 +91,8 @@
   }
 
   // ── Lecteur ──
-  const video = createVideoStore();
+  const stage = useStage();
+  const video = stage.video;
   let currentTimeMs = $state(0);
   let seekFn: ((ms: number) => void) | null = null;
   const host = {
@@ -102,13 +101,11 @@
     setPlaybackTime(ms: number) { currentTimeMs = ms; },
   };
   const seek = (ms: number) => seekFn?.(Math.min(durationMs, Math.max(0, ms)));
-  const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-cut-view video");
+  const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-frame video");
   const now = () => Math.round(currentTimeMs);
 
-  onMount(() => { void video.open(file.path, webViewCanPlay, { audioIndex: 0 }); });
   onDestroy(() => {
     session.resumeMs = currentTimeMs > 0 ? currentTimeMs : null;
-    void video.close();
   });
 
   // « Sauter les passages retirés » (et « Lire le raccord ») : seulement en lecture, et seulement en ENTRANT dans un
@@ -235,8 +232,10 @@
   }
   function onKeydown(e: KeyboardEvent) {
     if (e.altKey || isEditableTarget(e.target)) return;
-    const zone = viewKeyTarget(e.target, document.querySelector(".studio-cut-view"));
+    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
     if (!zone.owns) return;
+    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
+    if (!stage.ownsKey("cut", e.key)) return;
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     // Sur la frise (curseur) ou une liste, les flèches et Début / Fin leur appartiennent ; les autres touches restent ici.
@@ -269,32 +268,35 @@
     window.addEventListener("keydown", onKeydown, true);
     return () => window.removeEventListener("keydown", onKeydown, true);
   });
+  // ── Studio sans onglets : l'outil Coupes se déclare à la scène (rangée Coupes, colonne, barre, appliquer) ──
+  function discard() { sessions.delete(file.path); }
+  stage.register(() => ({
+    id: "cut",
+    label: "Coupes",
+    side,
+    controls: cutBar,
+    host,
+    dirty,
+    apply,
+    discard,
+    quick: [
+      { label: "Début de coupe", title: "Début du passage à retirer sur la position (I)", key: "i", run: () => setIn() },
+      { label: "Fin de coupe", title: "Fin du passage à retirer sur la position (O)", key: "o", run: () => setOut() },
+    ],
+    player: {
+      badge: current >= 0 ? "Passage retiré" : "",
+      markers,
+      cuts: bands,
+      selectedCut: sel,
+      oncutpick: (i) => (sel = i),
+      oncutedit: (i, s, e) => commit(setCutAt(draft, i, { start_ms: s, end_ms: e }, durationMs), s),
+      oncutcreate: (s, e) => commit(addCut(draft, s, e, durationMs), s),
+      contextItems: timelineCtx,
+    },
+  }));
 </script>
 
-<SyncShell title="Couper" {file} icon={Scissors} class="studio-cut-view" {onclose}>
-  {#snippet actions()}
-    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    <Button size="md" variant="primary" disabled={!dirty} onclick={apply} title="Écrire les passages sur le fichier ; ils sont retirés à l'encodage">Appliquer</Button>
-  {/snippet}
 
-  <StudioPlayer
-    {host}
-    {video}
-    path={file.path}
-    resumeMs={session.resumeMs}
-    startAtMs={0}
-    {durationMs}
-    fps={file.fps}
-    badge={current >= 0 ? "Passage retiré" : ""}
-    {markers}
-    cuts={bands}
-    selectedCut={sel}
-    oncutpick={(i) => (sel = i)}
-    oncutedit={(i, s, e) => commit(setCutAt(draft, i, { start_ms: s, end_ms: e }, durationMs), s)}
-    oncutcreate={(s, e) => commit(addCut(draft, s, e, durationMs), s)}
-    contextItems={timelineCtx}
-    controls={cutBar}
-  />
 
   {#snippet side()}
     <div class="cut-panel">
@@ -375,7 +377,6 @@
       </div>
     </div>
   {/snippet}
-</SyncShell>
 
 <!-- Actions d'un passage : menu de la frise (`at` = instant cliqué) et menu d'une ligne (`at` = position). -->
 {#snippet cutItems(i: number, at: number, here: string, act: (fn: () => void) => void)}
@@ -452,7 +453,7 @@
   .cut-pending { font-size: var(--fs-xs); color: var(--color-warning); font-variant-numeric: tabular-nums; }
   .cut-gap { flex: 1 1 auto; }
   .cut-skip { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  :global(.studio-cut-view) :global(.cut-ico) { padding: var(--sp-2); min-width: 0; }
+  :global(.studio-frame) :global(.cut-ico) { padding: var(--sp-2); min-width: 0; }
 
   .cut-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
   .cut-sum { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-6) var(--sp-5) var(--sp-1); }

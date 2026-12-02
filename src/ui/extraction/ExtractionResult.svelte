@@ -8,7 +8,8 @@
   import { appLog, appLogFail } from "#lib/stores/app/appLog";
 
   const s = $derived(extraction.summary);
-  const okPaths = $derived((s?.results ?? []).filter((r) => r.status === "ok").map((r) => r.out_path));
+  // Archive : un seul chemin (toutes les pistes « ok » pointent dessus).
+  const okPaths = $derived(s?.zip_path ? [s.zip_path] : (s?.results ?? []).filter((r) => r.status === "ok").map((r) => r.out_path));
 
   // Confirmation en place : « Copié » + ✓ pendant 1,2 s (même grammaire que les autres boutons « Copier »).
   let copied = $state(false);
@@ -35,13 +36,15 @@
       <strong>{summaryText(s)}</strong>
       <span class="time">{formatElapsed(s.elapsed_ms)}</span>
     </div>
+    {#if s.zip_path}<p class="sub" title={s.zip_path}>Archive : {s.zip_path.split(/[\\/]/).pop()}</p>{/if}
+    {#if s.zip_error}<p class="sub sub--warn">Archive non créée, fichiers laissés en place : {s.zip_error}</p>{/if}
     <div class="actions">
       {#if okPaths.length > 0}
         <Button size="sm" onclick={() => extraction.reveal(okPaths[0])}>
           <FolderOpen class="ico" /> Ouvrir le dossier
         </Button>
         <Button size="sm" onclick={copyPaths}>
-          {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier les chemins{/if}
+          {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> {s.zip_path ? "Copier le chemin" : "Copier les chemins"}{/if}
         </Button>
       {/if}
       {#if s.errors > 0}
@@ -61,5 +64,7 @@
   .head :global(svg) { flex: none; color: var(--color-success); }
   .result--warn .head :global(svg) { color: var(--color-warning); }
   .time { margin-left: auto; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .sub { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .sub--warn { color: var(--color-warning); white-space: normal; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
 </style>

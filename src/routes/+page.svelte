@@ -45,6 +45,8 @@
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
+  import RenameOnlyModal from "#components/modals/RenameOnlyModal.svelte";
+  import DetectConfirmModal from "#components/modals/DetectConfirmModal.svelte";
   import EndActionCountdownModal from "#components/modals/EndActionCountdownModal.svelte";
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
@@ -179,7 +181,8 @@
           </div>
           <!-- Studio (calage, ajout) : il prend toute la zone, l'inspecteur est masqué (resté monté) ; pas avec le lecteur agrandi. -->
           <!-- Inspecteur replié (bouton, Ctrl+I, fenêtre étroite) : masqué mais monté ; la file prend toute la largeur. -->
-          <div class="sync-slot" class:center--hidden={ficheShown || !inspectorPanel.shown || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
+          <!-- File vide : inspecteur masqué, ses réglages sont dans l'état vide de la liste (EmptyState). -->
+          <div class="sync-slot" class:center--hidden={ficheShown || !inspectorPanel.shown || encoder.files.length === 0 || (!!syncView.current && syncView.current.kind !== "player" && !startRecapUi.current)}>
           <Splitter
             bind:value={() => inspector.width, (v) => inspector.setWidth(v)}
             min={inspectorBounds.min}
@@ -220,6 +223,8 @@
 <PresetImportModal />
 <LibraryReviewModal />
 <ClearConfirmModal />
+<RenameOnlyModal />
+<DetectConfirmModal />
 <EndActionCountdownModal />
 {#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
   <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
@@ -236,11 +241,14 @@
   }
 
   /* ── Corps principal ────────────────────────────────────────────────────── */
+  /* Fond Mica (--chrome-bg) posé ici plutôt que sur le rail : il couvre aussi le coin arrondi de .view-area,
+     qui sinon restait non peint (transparent) entre le rail et la barre de titre. */
   .body-row {
     display: flex;
     flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
+    background: var(--chrome-bg);
   }
 
   /* ── Zone de contenu ────────────────────────────────────────────────────── */

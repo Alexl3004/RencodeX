@@ -79,6 +79,7 @@ tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
 tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile = "3"
@@ -105,6 +106,16 @@ debug = "line-tables-only"   # backtraces de panic OK, PDB beaucoup plus léger 
 
 [profile.test]
 debug = "line-tables-only"
+
+# Build distribué (tauri build) : binaire plus petit et un peu plus rapide, au prix d'une compilation release plus
+# longue. L'encodage n'en dépend pas (FFmpeg / NVENC tournent dans un processus séparé).
+#  · lto "fat" + 1 unité de compilation : optimisation de tout le programme, dépendances comprises ;
+#  · strip "debuginfo" : retire les infos de débogage mais garde les symboles (backtraces de panic lisibles) ;
+#  · pas de panic = "abort" : un panic dans une tâche de fond (bot Discord…) doit rester isolé, pas fermer l'app.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
 
 # Dépendances (tauri, sqlx, tokio…) : optimisées une seule fois, jamais recompilées
 # tant que Cargo.lock ne change pas. Rend aussi les tests DB plus rapides.

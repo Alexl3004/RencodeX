@@ -11,6 +11,8 @@ export interface ExtractOptions {
   exists_policy: ExistsPolicy;
   include_title: boolean;
   image_mode: ImageMode;
+  /** Regrouper les fichiers extraits dans une archive .zip. */
+  zip: boolean;
 }
 
 export interface ProbeInput {
@@ -62,6 +64,10 @@ export interface ExtractSummary {
   errors: number;
   cancelled: boolean;
   elapsed_ms: number;
+  /** Archive créée (option « Regrouper en .zip »). */
+  zip_path: string | null;
+  /** Échec de l'archive : les fichiers extraits restent en place. */
+  zip_error: string | null;
 }
 
 export interface ExtractEvent {

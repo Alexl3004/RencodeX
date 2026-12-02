@@ -172,7 +172,7 @@
   /* Téléchargement : barre fine ; l'indéterminé glisse (indicateur d'activité, comme un spinner). */
   /* Piste en voile (la fenêtre est déjà sur la couche de --color-track) : même fond que l'interrupteur éteint. */
   .bar { height: 4px; border-radius: var(--radius-full); background: var(--pressed-veil); overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; }
+  .bar-fill { height: 100%; border-radius: inherit; background: var(--color-accent-fill); transition: width calc(0.12s * var(--motion-scale, 1)) linear; box-shadow: var(--sh-fill-edge); }
   .bar-fill--indet { width: 35%; animation: ffs-slide 1.1s ease-in-out infinite; }
   /* translateX (composité) : % relatifs à la barre (35 % de la piste) → 100 / 35 ≈ 286 % pour sortir à droite. */
   @keyframes ffs-slide { from { transform: translateX(-100%); } to { transform: translateX(286%); } }

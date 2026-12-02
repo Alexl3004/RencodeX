@@ -669,6 +669,81 @@ pub async fn apply_library_sort(moves: Vec<LibraryMove>) -> Result<Vec<LibraryMo
     .map_err(|e| e.to_string())
 }
 
+// ─── Renommage seul (sans copie ni encodage) ─────────────────────────────────
+
+#[derive(serde::Deserialize)]
+pub struct RenameItem {
+    pub from: String,
+    pub to: String,
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct RenameResult {
+    pub from: String,
+    pub to: String,
+    pub ok: bool,
+    pub error: Option<String>,
+}
+
+/// Renomme un fichier sur place (même volume : `rename`, aucune copie). Refuse d'écraser un fichier existant ;
+/// un changement de casse seule (`a.mkv` → `A.mkv`) est permis, Windows voyant le même fichier.
+fn rename_one(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    if !from.is_file() {
+        return Err("Fichier source introuvable".into());
+    }
+    let same_file = from.to_string_lossy().to_lowercase() == to.to_string_lossy().to_lowercase();
+    if to.exists() && !same_file {
+        return Err("Un fichier porte déjà ce nom".into());
+    }
+    if let Some(parent) = to.parent() {
+        if !parent.is_dir() {
+            return Err("Dossier de destination introuvable".into());
+        }
+    }
+    std::fs::rename(from, to).map_err(|e| format!("Renommage impossible : {e}"))
+}
+
+/// Renomme une liste de fichiers, dans l'ordre ; chaque fichier a son propre résultat (un échec n'arrête pas les autres).
+#[tauri::command]
+pub async fn rename_files_in_place(items: Vec<RenameItem>) -> Result<Vec<RenameResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        items
+            .into_iter()
+            .map(|it| {
+                let r = rename_one(std::path::Path::new(&it.from), std::path::Path::new(&it.to));
+                RenameResult { ok: r.is_ok(), error: r.err(), from: it.from, to: it.to }
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::rename_one;
+
+    #[test]
+    fn renomme_sans_ecraser() {
+        let dir = std::env::temp_dir().join(format!("rencodex_rename_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.mkv");
+        let b = dir.join("b.mkv");
+        std::fs::write(&a, b"x").unwrap();
+        std::fs::write(&b, b"y").unwrap();
+        assert!(rename_one(&a, &b).is_err(), "ne doit pas écraser b");
+        let c = dir.join("c.mkv");
+        assert!(rename_one(&a, &c).is_ok());
+        assert!(c.is_file() && !a.exists());
+        // Casse seule : permis.
+        let upper = dir.join("C.mkv");
+        assert!(rename_one(&c, &upper).is_ok());
+        assert!(rename_one(&dir.join("absent.mkv"), &dir.join("z.mkv")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 #[cfg(test)]
 mod dirs_exist_tests {
     use super::{create_dir, dirs_exist};

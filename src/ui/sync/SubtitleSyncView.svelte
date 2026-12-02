@@ -30,7 +30,7 @@
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
   import { dropSession, getSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
-  import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
+  import { useStage } from "#lib/sync/studioStage.svelte";
   import SyncShell from "./SyncShell.svelte";
   import StudioPlayer from "./StudioPlayer.svelte";
   import CueMenuItems from "./CueMenuItems.svelte";
@@ -40,6 +40,9 @@
   import SubtitleFileForm from "./SubtitleFileForm.svelte";
   import CueList from "./CueList.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { audioOptionsFromStreams } from "#lib/inspector/playerTracks";
+  import { langName } from "#lib/stores/naming";
+  import { rememberListenTrack } from "#lib/sync/listenTrack";
 
   interface Props {
     file: AppFile;
@@ -64,7 +67,8 @@
   );
   const sync = session.sync;
   const form = session.form;
-  const video = createVideoStore();
+  const stage = useStage();
+  const video = stage.video;
   const sourceLabel = untrack(() => (result ? `OpenSubtitles · ${result.release || result.file_name || "sous-titre"}` : `Fichier local · ${(srtPath ?? "").split(/[\\/]/).pop() ?? ""}`));
 
   const alreadyAdded = $derived(!!sync.srtPath && file.external_subs?.some((s) => s.path === sync.srtPath));
@@ -79,15 +83,22 @@
   let adding = $state(false);
   let addOpen = $state(false);
 
+  // Piste audio entendue pendant le calage (écoute seulement : la piste n'est pas modifiée), mémorisée par fichier.
+  const audioOptions = untrack(() => audioOptionsFromStreams(file.streams, langName));
+  // Piste écoutée : celle de la scène (commune au calage audio), changée ici par le choix de la barre de décalage.
+  const listenRank = $derived(stage.listenRank);
+  async function pickAudio(rank: number) {
+    stage.listenRank = rank;
+    rememberListenTrack(file.path, rank);
+  }
+
   onMount(() => {
     // Session rouverte : le sous-titre est déjà chargé et calé, on ne le relit pas (un chargement interrompu reprend).
     if (sync.status !== "ready") void sync.open({ videoPath: file.path, fileId: result?.file_id ?? 0, knownPath: srtPath });
-    void video.open(file.path, webViewCanPlay);
   });
   onDestroy(() => {
     session.resumeMs = sync.currentTimeMs > 0 ? sync.currentTimeMs : null;
     sync.close(); // débranche la lecture ; l'état (calage, position…) est conservé
-    void video.close();
   });
 
   let offsetMessage = $state<string | null>(null);
@@ -167,7 +178,7 @@
 
   // ── Raccourcis du calage (actifs tant qu'il est affiché) ──────────────────────────────────────────
   function toggleVideo() {
-    const el = document.querySelector<HTMLVideoElement>(".sub-sync-view video");
+    const el = document.querySelector<HTMLVideoElement>(".studio-frame video");
     if (!el) return;
     if (el.paused) void el.play().catch(() => {});
     else el.pause();
@@ -199,8 +210,10 @@
     if (shortcutsStore.capturing) return;
     // Les raccourcis (Espace, Ctrl+Entrée…) ne valent que dans le calage, jamais pour le reste de l'app.
     // Calage ouvert : le clavier est pour lui même si le focus est resté sur la liste ou l'inspecteur (hors saisie).
-    const zone = viewKeyTarget(e.target, document.querySelector(".sub-sync-view"));
+    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
     if (!zone.owns) return;
+    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
+    if (!stage.ownsKey("subtitle", e.key)) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
     const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
     if (!hit) return;
@@ -214,7 +227,7 @@
     if (!run) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // ni Pause/Reprise de l'encodage, ni Lancer l'encodage
-    if (!zone.inside) document.querySelector<HTMLElement>(".sub-sync-view")?.focus({ preventScroll: true });
+    if (!zone.inside) document.querySelector<HTMLElement>(".studio-frame")?.focus({ preventScroll: true });
     run();
   }
   onMount(() => {
@@ -224,11 +237,37 @@
 
   const ready = $derived(sync.status === "ready");
   const firstCueMs = $derived(sync.originalTrack.cues[0]?.startMs ?? 0);
+
+  // ── Studio sans onglets : l'aperçu calé (sous-titre téléchargé ou local) tient la rangée Sous-titres ──
+  // Il ne s'écrit pas par « Appliquer » : on l'ajoute au fichier (« Ajouter au fichier », barre de tête).
+  stage.register(() => ({
+    id: "subtitle",
+    label: "Sous-titre à ajouter",
+    side,
+    controls: ready ? delayBar : undefined,
+    extra: addAction,
+    host: sync,
+    help: SHORTCUT_IDS,
+    dirty: false,
+    discard: () => dropSession(key),
+    player: {
+      resumeMs: session.resumeMs,
+      startAtMs: firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null,
+      overlay: ready ? sync.currentTrack : null,
+      display: sync.display,
+      badge: ready ? (sync.edited ? "Modifié · " : "") + (sync.scale !== 1 ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(sync.offsetMs)}`) : "",
+      before: ready ? sync.originalTrack.cues : null,
+      after: ready ? sync.currentTrack.cues : null,
+      selected: sync.selectedCueIndex,
+      onpick: (i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); },
+      onretime: ready ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined,
+      contextItems: ready ? cueCtx : undefined,
+    },
+  }));
 </script>
 
-<SyncShell title="Caler le sous-titre" {file} trackLabel={sourceLabel} icon={Captions} class="sub-sync-view" help={SHORTCUT_IDS} onclose={onclose}>
-  {#snippet actions()}
-    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+
+  {#snippet addAction()}
     <Flyout label="Ajouter au fichier" bind:open={addOpen} variant="primary" placement="bottom-end" width={380} disabled={!ready} title={addBlockedReason ?? "Vérifier la langue, le titre et la destination, puis ajouter (Ctrl+Entrée ajoute directement)"}>
       {#snippet trigger()}Ajouter au fichier<ChevronDown class="ico" aria-hidden="true" />{/snippet}
       <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />
@@ -240,26 +279,6 @@
       </div>
     </Flyout>
   {/snippet}
-
-  <StudioPlayer
-    host={sync}
-    {video}
-    path={file.path}
-    resumeMs={session.resumeMs}
-    startAtMs={firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null}
-    durationMs={Math.round(file.duration_secs * 1000)}
-    fps={file.fps}
-    overlay={ready ? sync.currentTrack : null}
-    display={sync.display}
-    badge={ready ? (sync.edited ? "Modifié · " : "") + (sync.scale !== 1 ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(sync.offsetMs)}`) : ""}
-    before={ready ? sync.originalTrack.cues : null}
-    after={ready ? sync.currentTrack.cues : null}
-    selected={sync.selectedCueIndex}
-    onpick={(i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); }}
-    onretime={ready ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined}
-    contextItems={ready ? cueCtx : undefined}
-    controls={ready ? delayBar : undefined}
-  />
 
   {#snippet side()}
     {#if sync.status === "loading" || sync.status === "idle"}
@@ -280,7 +299,6 @@
       </section>
     {/if}
   {/snippet}
-</SyncShell>
 
 {#snippet cueCtx(t: TimelineTarget, act: (fn: () => void) => void)}
   {#if t.kind === "cue"}
@@ -293,7 +311,7 @@
 {/snippet}
 
 {#snippet delayBar()}
-  <DelayBar kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} message={offsetMessage}>
+  <DelayBar kind="subtitle" delayMs={sync.offsetMs} initialMs={0} onchange={setOffset} message={offsetMessage} {audioOptions} audio={listenRank} onaudio={(r) => void pickAudio(r)}>
   </DelayBar>
 {/snippet}
 

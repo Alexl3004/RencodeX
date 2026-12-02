@@ -5,7 +5,7 @@
     lot, visible depuis tous les espaces), Encodage, Nommage, Statistiques.
     Bas : Logs (console flottante, ouverte par-dessus l'espace affiché ; un second clic la ferme), Aide (point si une mise à jour est disponible), Paramètres.
   L'icône dont la section est affichée porte un liseré d'accent et `aria-current="page"`. Fond Mica (--chrome-bg),
-  comme la barre de titre.
+  comme la barre de titre, peint par le conteneur (.body-row).
 -->
 <script lang="ts">
   import { withShortcut, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -21,6 +21,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { computeTotalPercent, computeExtractPercent } from "#lib/stores/encoding/progressView";
   import { taskbarState, windowTitle, APP_TITLE } from "#lib/taskbarModel";
+  import { logsButtonView } from "#lib/stores/app/logsModel";
 
   type RailItem = {
     id: string;
@@ -49,6 +50,8 @@
   const readyCount = $derived(encoder.files.filter((f) => f.status === "ready").length);
 
   const updateAvailable = $derived(about.status === "available");
+  // Badge d'erreurs + avertissements (repris de l'ancien bouton Logs de la barre d'état).
+  const logsView = $derived(logsButtonView(encoder.logs));
 
   // Anneau de progression sur File d'attente : même état que le bouton de la barre des tâches (encodage, sinon extraction).
   const run = $derived.by(() => {
@@ -107,7 +110,7 @@
   <Button
     variant="ghost"
     class="rail-btn {active ? 'rail-btn--on' : ''} {it.id === 'logs' ? 'rail-btn--logs' : ''}"
-    aria-label={it.id === "queue" && run ? `${it.label}, ${run.label}` : it.label}
+    aria-label={it.id === "queue" && run ? `${it.label}, ${run.label}` : it.id === "logs" ? logsView.ariaLabel : it.label}
     aria-current={active ? "page" : undefined}
     data-tour="rail-{it.id}"
     title={it.id === "help" && updateAvailable ? `${tipLabel(it)} — mise à jour disponible` : it.id === "queue" && run ? `${tipLabel(it)}
@@ -122,6 +125,7 @@ ${run.label}` : tipLabel(it)}
       </svg>
     {:else if it.id === "queue" && readyCount > 0}<span class="rail-count" aria-hidden="true">{readyCount > 99 ? "99+" : readyCount}</span>{/if}
     {#if it.id === "help" && updateAvailable}<span class="rail-dot" title="Mise à jour disponible"></span>{/if}
+    {#if it.id === "logs" && logsView.showBadge}<span class="rail-count rail-count--alert" aria-hidden="true">{logsView.count > 99 ? "99+" : logsView.count}</span>{/if}
   </Button>
 {/snippet}
 
@@ -143,7 +147,8 @@ ${run.label}` : tipLabel(it)}
     align-items: center;
     gap: var(--sp-2);
     padding: var(--sp-4) 0;
-    background: var(--chrome-bg);
+    /* Fond Mica : peint par le conteneur (.body-row, +page), qui couvre aussi le coin arrondi du contenu. */
+    background: transparent;
     user-select: none;
   }
   .rail-spacer { flex: 1; }
@@ -214,4 +219,6 @@ ${run.label}` : tipLabel(it)}
     color: var(--color-text);
     font-variant-numeric: tabular-nums;
   }
+  /* Logs : erreurs ou avertissements à voir (même pastille que le compteur, en couleur de danger). */
+  .rail-count--alert { background: var(--color-danger); color: var(--color-on-danger); }
 </style>

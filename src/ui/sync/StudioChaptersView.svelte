@@ -30,7 +30,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
-  import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
+  import { useStage } from "#lib/sync/studioStage.svelte";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
   import type { TimelineTarget } from "#lib/sync/timelineModel";
   import {
@@ -40,8 +40,6 @@
   import { chapterIndexAt, nextChapterIndex, previousChapterIndex } from "#lib/inspector/chapterEditorModel";
   import { describeLength } from "#lib/sync/cutModel";
   import type { AppFile } from "#lib/stores/types";
-  import SyncShell from "./SyncShell.svelte";
-  import StudioPlayer from "./StudioPlayer.svelte";
 
   let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
 
@@ -102,7 +100,8 @@
   }
 
   // ── Lecteur ──
-  const video = createVideoStore();
+  const stage = useStage();
+  const video = stage.video;
   let currentTimeMs = $state(0);
   let seekFn: ((ms: number) => void) | null = null;
   const host = {
@@ -111,13 +110,11 @@
     setPlaybackTime(ms: number) { currentTimeMs = ms; },
   };
   const seek = (ms: number) => seekFn?.(Math.min(durationMs, Math.max(0, ms)));
-  const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-chapters-view video");
+  const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-frame video");
   const nowSecs = () => Math.round(currentTimeMs) / 1000;
 
-  onMount(() => { void video.open(file.path, webViewCanPlay, { audioIndex: 0 }); });
   onDestroy(() => {
     session.resumeMs = currentTimeMs > 0 ? currentTimeMs : null;
-    void video.close();
   });
 
   /** « Lire le chapitre » : de son début à sa fin, puis pause. */
@@ -180,7 +177,7 @@
   /** Ouvre la saisie du titre du chapitre sélectionné (Maj + M, « Renommer »). */
   async function renameFocus() {
     await tick();
-    const el = document.querySelector<HTMLInputElement>(".studio-chapters-view .ch-title-input");
+    const el = document.querySelector<HTMLInputElement>(".studio-frame .ch-title-input");
     el?.focus();
     el?.select();
   }
@@ -252,8 +249,10 @@
   }
   function onKeydown(e: KeyboardEvent) {
     if (e.altKey || isEditableTarget(e.target)) return;
-    const zone = viewKeyTarget(e.target, document.querySelector(".studio-chapters-view"));
+    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
     if (!zone.owns) return;
+    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
+    if (!stage.ownsKey("chapters", e.key)) return;
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     // Sur la frise (curseur) ou une liste, les flèches et Début / Fin leur appartiennent ; les autres touches restent ici.
@@ -286,30 +285,32 @@
     window.addEventListener("keydown", onKeydown, true);
     return () => window.removeEventListener("keydown", onKeydown, true);
   });
+  // ── Studio sans onglets : l'outil Chapitres se déclare à la scène (rangée Chapitres, colonne, barre, appliquer) ──
+  function discard() { sessions.delete(file.path); }
+  stage.register(() => ({
+    id: "chapters",
+    label: "Chapitres",
+    side,
+    controls: chapBar,
+    host,
+    dirty: dirty && editable,
+    apply,
+    discard,
+    quick: [
+      { label: "Nouveau chapitre", title: "Poser un chapitre sur la position", run: () => markAt(nowSecs()), disabled: !editable },
+    ],
+    player: {
+      badge: current >= 0 ? chapterLabel(draft[current].title, current) : "",
+      chapters: bands,
+      selectedChapter: sel,
+      onchapterpick: (i) => (sel = i),
+      onchapteredit: editable ? (i, ms) => setStart(i, ms / 1000) : undefined,
+      contextItems: timelineCtx,
+    },
+  }));
 </script>
 
-<SyncShell title="Chapitres" {file} icon={ListVideo} class="studio-chapters-view" {onclose}>
-  {#snippet actions()}
-    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    <Button size="md" variant="primary" disabled={!dirty || !editable} onclick={apply} title="Écrire les chapitres sur le fichier (appliqués à l'encodage)">Appliquer</Button>
-  {/snippet}
 
-  <StudioPlayer
-    {host}
-    {video}
-    path={file.path}
-    resumeMs={session.resumeMs}
-    startAtMs={0}
-    {durationMs}
-    fps={file.fps}
-    badge={current >= 0 ? chapterLabel(draft[current].title, current) : ""}
-    chapters={bands}
-    selectedChapter={sel}
-    onchapterpick={(i) => (sel = i)}
-    onchapteredit={editable ? (i, ms) => setStart(i, ms / 1000) : undefined}
-    contextItems={timelineCtx}
-    controls={chapBar}
-  />
 
   {#snippet side()}
     <div class="ch-panel">
@@ -387,7 +388,6 @@
       </section>
     </div>
   {/snippet}
-</SyncShell>
 
 <!-- Actions d'un chapitre : menu de la frise (`at` = instant cliqué) et menu d'une ligne (`at` = position). -->
 {#snippet chapItems(i: number, at: number, here: string, act: (fn: () => void) => void)}
@@ -454,7 +454,7 @@
   .ch-bar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-3) var(--sp-6); border-top: 1px solid var(--color-border); background: var(--color-layer-1); }
   .ch-sep { width: 1px; align-self: stretch; margin: var(--sp-1) var(--sp-2); background: var(--color-border); }
   .ch-gap { flex: 1 1 auto; }
-  :global(.studio-chapters-view) :global(.ch-ico) { padding: var(--sp-2); min-width: 0; }
+  :global(.studio-frame) :global(.ch-ico) { padding: var(--sp-2); min-width: 0; }
 
   .ch-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
   .ch-sum { display: flex; align-items: baseline; justify-content: space-between; padding: var(--sp-6) var(--sp-5) var(--sp-3); }

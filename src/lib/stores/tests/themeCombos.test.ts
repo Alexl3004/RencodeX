@@ -7,7 +7,7 @@ describe("thèmes intégrés (audit design D5)", () => {
     // thèmes tweakcn, Minimal Neutral en premier (cible de la réinitialisation)
     {
       expect(DARK_COMBOS.map((c) => c.id)).toEqual([
-        "minimal-neutral", "portfolio", "vermillion", "light-green", "designbyte", "polaris", "vtron", "chalk", "whim", "cute-spring",
+        "minimal-neutral", "polaris", "chalk", "dutheme3", "rosewood", "nature", "amber-minimal", "modern-minimal", "mocha-mousse",
       ]);
       expect(BUILTIN_THEMES.every((t) => t.dark)).toBe(true);
     }
@@ -23,7 +23,13 @@ describe("thèmes intégrés (audit design D5)", () => {
       // Japan Blues, LastChat et damon (remplacés par des thèmes de teintes plus distinctes)
       expect(isRetiredCombo("#20201e", "#b8e6fe")).toBe(true);
       expect(isRetiredCombo("#0a0a0a", "#5f8c8d")).toBe(true);
+      expect(isRetiredCombo("#0a0a0a", "#69898a")).toBe(true);
+      expect(isRetiredCombo("#090a0b", "#FA2D3A")).toBe(true); // Shopify Red
       expect(isRetiredCombo("#0a0a0d", "#c8d9f3")).toBe(true);
+      // tri de décembre 2026 : seuls Minimal Neutral, Polaris et Chalk restent
+      expect(isRetiredCombo("#141412", "#D4BC8B")).toBe(true);
+      expect(isRetiredCombo("#2d1b22", "#ff8da1")).toBe(true);
+      expect(isRetiredCombo("#0a0a0a", "#497aff")).toBe(true);
     }
     // ne touche ni aux thèmes conservés ni aux couleurs choisies à la main
     {
@@ -34,11 +40,11 @@ describe("thèmes intégrés (audit design D5)", () => {
     // les surcharges et masquages d'un thème retiré sont ignorés à la lecture
     {
       const s = sanitizeAppearance({
-        themeOverrides: { crimson: { accent: "#ff0000" }, midnight: { accent: "#ff0000" }, portfolio: { accent: "#112233" } },
-        hiddenThemes: ["violet", "forest", "vermillion"],
+        themeOverrides: { crimson: { accent: "#ff0000" }, midnight: { accent: "#ff0000" }, chalk: { accent: "#112233" } },
+        hiddenThemes: ["violet", "vermillion", "polaris"],
       });
-      expect(Object.keys(s.themeOverrides)).toEqual(["portfolio"]);
-      expect(s.hiddenThemes).toEqual(["vermillion"]);
+      expect(Object.keys(s.themeOverrides)).toEqual(["chalk"]);
+      expect(s.hiddenThemes).toEqual(["polaris"]);
     }
   });
 });

@@ -33,7 +33,7 @@
   .sb-seg:first-child { border-radius: 5px 0 0 5px; }
   .sb-seg:last-of-type { border-radius: 0 5px 5px 0; }
   .sb-seg--muted { background: var(--color-muted); }
-  .sb-seg--accent { background: var(--color-accent-fill); }
+  .sb-seg--accent { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .sb-seg--accent2 { background: var(--color-accent2); }
   .sb-seg--warn { background: var(--color-warning); opacity: 0.7; }
   .sb-seg--danger { background: var(--color-danger); opacity: 0.7; }

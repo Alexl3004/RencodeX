@@ -26,6 +26,7 @@ import {
   fileName,
   isActivePhase,
   isTrackSelected,
+  langGroups,
   summaryText,
 } from "./extractionModel";
 import type { ExtractionOptions } from "./extractionModel";
@@ -87,6 +88,8 @@ function createExtractionStore() {
       exists_policy: local.existsPolicy,
       include_title: local.includeTitle,
       image_mode: local.imageMode,
+      // Archive seulement pour une extraction multiple (une seule piste : le fichier tel quel).
+      zip: local.zip && counts().selected > 1,
     };
   }
 
@@ -115,6 +118,22 @@ function createExtractionStore() {
       return;
     }
     await openFor(paths);
+  }
+
+  /**
+   * Une seule piste (clic droit › Extraire… dans l'onglet Pistes) : panneau ouvert sur ce fichier, seule cette piste
+   * cochée ; l'utilisateur vérifie format et destination puis lance. `subRank` = rang parmi les sous-titres (0:s:N).
+   */
+  async function openForTrack(path: string, subRank: number) {
+    if (isActivePhase(phase)) { open = true; return; }
+    await openFor([path]);
+    const f = plan.find((x) => x.path === path);
+    if (!f) return;
+    const m = new Map<string, boolean>();
+    for (const t of f.tracks) {
+      if (t.extractable && t.collision !== "exists_skip") m.set(trackId(path, t.key), t.track_index === subRank);
+    }
+    overrides = m;
   }
 
   function close() { open = false; }
@@ -158,8 +177,8 @@ function createExtractionStore() {
   function setLocal<K extends keyof LocalOpts>(k: K, v: LocalOpts[K]) {
     local = { ...local, [k]: v };
     saveLocal(local);
-    // `und` n'influence que la sélection par défaut, pas les chemins.
-    if (k !== "includeUnd") scheduleProbe();
+    // `und` n'influence que la sélection par défaut, pas les chemins ; le zip n'agit qu'à la fin du lot.
+    if (k !== "includeUnd" && k !== "zip") scheduleProbe();
   }
   /** Options persistées (copie) — utilisées par l'export de configuration. */
   function exportOptions(): ExtractionOptions { return { ...local }; }
@@ -201,6 +220,18 @@ function createExtractionStore() {
     for (const f of plan) {
       for (const t of f.tracks) {
         if (t.extractable && t.collision !== "exists_skip") m.set(trackId(f.path, t.key), on);
+      }
+    }
+    overrides = m;
+  }
+
+  /** Coche / décoche toutes les pistes extractibles d'une langue, sur tous les fichiers du plan. */
+  function setLangAll(lang: string, on: boolean) {
+    if (isActivePhase(phase)) return;
+    const m = new Map(overrides);
+    for (const f of plan) {
+      for (const t of f.tracks) {
+        if (t.language === lang && t.extractable && t.collision !== "exists_skip") m.set(trackId(f.path, t.key), on);
       }
     }
     overrides = m;
@@ -309,6 +340,8 @@ function createExtractionStore() {
       const text = summaryText(res);
       const level = res.cancelled || res.errors > 0 ? "warn" : "success";
       encodingStore.log(`Extraction terminée : ${text}`, level);
+      if (res.zip_path) encodingStore.log(`Archive créée : ${res.zip_path}`, "info");
+      if (res.zip_error) encodingStore.log(`Archive .zip non créée (fichiers laissés en place) : ${res.zip_error}`, "warn");
       for (const r of res.results.filter((x) => x.status === "error")) {
         encodingStore.log(`Erreur — ${fileName(r.path)} (piste ${r.key}) : ${r.error ?? "inconnue"}`, "error");
       }
@@ -431,8 +464,10 @@ function createExtractionStore() {
       };
     },
     get counts()      { return counts(); },
+    get langs()       { return langGroups(plan, isSelected); },
     isSelected,
     openFor,
+    openForTrack,
     openForSelection,
     show,
     close,
@@ -445,6 +480,7 @@ function createExtractionStore() {
     toggleTrack,
     setFileAll,
     setAll,
+    setLangAll,
     start: () => start(),
     retryFailed,
     exportOptions,

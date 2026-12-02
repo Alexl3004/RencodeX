@@ -47,6 +47,10 @@
       {#if file.status === "ready"}<span class="pc-sep" aria-hidden="true">·</span><span class="pc-dim">sortie estimée après un premier encodage comparable</span>{/if}
     {/if}
   </ConfigRow>
+  {#if estimate?.kind === "copy" && file.status === "ready"}
+    <!-- Copie des flux : dire pourquoi la taille ne bouge pas et comment la réduire (sinon « Lancer » semble ne rien faire). -->
+    <p class="pc-note">Copie sans réencodage : aucune réduction. Choisissez un préréglage d'encodage pour gagner de la place.</p>
+  {/if}
   {#if eta !== undefined && encoder.encoding && !encoder.paused}
     <ConfigRow label="Départ prévu" value="vers {clock(eta)}" />
   {/if}
@@ -60,4 +64,6 @@
   .pc-sep { margin: 0 var(--sp-2); color: var(--color-subtext2); }
   .pc-gain { margin-left: var(--sp-4); font-weight: 600; color: var(--color-success); font-variant-numeric: tabular-nums; }
   .pc-gain--up { color: var(--color-warning); }
+  /* Même retrait que les lignes (ConfigRow : sp-6) : la section est « flush ». */
+  .pc-note { margin: var(--sp-2) 0 0; padding: 0 var(--sp-6); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 </style>

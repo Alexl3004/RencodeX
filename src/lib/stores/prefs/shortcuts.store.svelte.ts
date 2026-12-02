@@ -102,7 +102,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
   { id: "extract-subs",    group: "Fichiers",   description: "Extraire les sous-titres (ouvre le panneau d'extraction)", binding: { ctrl: true, key: "e" } },
   { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (fenêtre ouverte, sinon liste de fichiers)", binding: { ctrl: true, key: "f" } },
-  { id: "delete-selected", group: "Fichiers",   description: "Supprimer le(s) fichier(s) sélectionné(s)", binding: { key: "Delete" } },
+  { id: "delete-selected", group: "Fichiers",   description: "Retirer le(s) fichier(s) sélectionné(s) de la liste", binding: { key: "Delete" } },
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },
   { id: "undo",           group: "Fichiers",   description: "Annuler (suppression, pistes, chapitres, session vidée)", binding: { ctrl: true, key: "z" } },
   { id: "redo",           group: "Fichiers",   description: "Rétablir (Ctrl+Y fonctionne aussi)",         binding: { ctrl: true, shift: true, key: "z" } },

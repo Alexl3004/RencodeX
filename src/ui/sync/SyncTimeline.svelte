@@ -17,13 +17,16 @@
   import { ZOOMS, blocksIn, msAt, pctOf, pxToMs, targetAt, ticksFor, windowFor, type TimelineTarget, type TimeWindow, type ZoomId } from "#lib/sync/timelineModel";
   import { menuPoint } from "#components/menus/menuPoint";
   import { formatTimestamp } from "#lib/subtitles/syncModel";
+  import { waveBins, wavePath, waveRef, type WaveView } from "#lib/sync/waveform";
+  import type { Lane, LaneId } from "#lib/sync/studioStage.svelte";
+  import { Button } from "#components/base";
 
   type Cue = { startMs: number; endMs: number };
   let {
     durationMs, posMs, onseek, before = null, after = null, selected = null, onpick,
     markers = [], loop = null, ranges = null, onretime, cuts = null,
     oncontext, oncutedit, oncutcreate, oncutpick, selectedCut = null,
-    chapters = null, selectedChapter = null, onchapterpick, onchapteredit,
+    chapters = null, selectedChapter = null, onchapterpick, onchapteredit, wave = null, lanes = null, onlane,
   }: {
     durationMs: number;
     posMs: number;
@@ -57,6 +60,12 @@
     onchapterpick?: (index: number) => void;
     /** Début du chapitre `index` tiré à la souris (une seule modification au relâcher). */
     onchapteredit?: (index: number, startMs: number) => void;
+    /** Forme d'onde de la piste audio écoutée (rangée sous les répliques) ; `null` = pas de rangée. */
+    wave?: WaveView | null;
+    /** Rangées empilées (ordre, nom, rangée active) ; absent = déduites des données fournies. */
+    lanes?: readonly Lane[] | null;
+    /** Clic sur le nom d'une rangée (Studio : ouvre l'outil de cette rangée). */
+    onlane?: (id: LaneId) => void;
   } = $props();
 
   /** Plus courte réplique qu'on peut obtenir en tirant un bord. */
@@ -96,6 +105,33 @@
   const beforeBlocks = $derived(before ? blocksIn(before, win) : []);
   const afterBlocks = $derived(afterView ? blocksIn(afterView, win) : []);
   const head = $derived(pctOf(posMs, win));
+  /** Colonnes de l'onde : fixes (la largeur réelle étire le dessin), recalculées quand la fenêtre bouge. */
+  const WAVE_COLS = 480;
+  // ── Rangées empilées sous la règle : Audio, Sous-titres, Chapitres, Coupes (nom à gauche, dans la gouttière) ──
+  const RULER_H = 22;
+  const ROW_GAP = 4;
+  const autoLanes = $derived<Lane[]>([
+    ...(wave ? [{ id: "audio" as const, label: "Audio", active: false }] : []),
+    ...(before || after ? [{ id: "subtitle" as const, label: "Sous-titres", active: !!onretime }] : []),
+    ...(chapters ? [{ id: "chapters" as const, label: "Chapitres", active: !!onchapteredit }] : []),
+    ...(cuts ? [{ id: "cut" as const, label: "Coupes", active: !!oncutedit }] : []),
+  ]);
+  const laneHeight = (id: LaneId) => (id === "audio" ? 28 : id === "subtitle" ? (before && after ? 36 : 18) : id === "chapters" ? 24 : 18);
+  const rows = $derived.by(() => {
+    let y = RULER_H;
+    return (lanes ?? autoLanes).map((l) => {
+      const r = { ...l, top: y, h: laneHeight(l.id) };
+      y += r.h + ROW_GAP;
+      return r;
+    });
+  });
+  const laneH = $derived(rows.length ? rows[rows.length - 1].top + rows[rows.length - 1].h + ROW_GAP : 56);
+  const waveLevel = $derived(wave?.peaks ? waveRef(wave.peaks) : 255);
+  const waveD = $derived.by(() => {
+    if (!wave?.peaks) return "";
+    const { heights, shift } = waveBins(wave.peaks, win.startMs, win.endMs, WAVE_COLS, wave.offsetMs, waveLevel);
+    return wavePath(heights, shift);
+  });
   const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
 
   let laneEl = $state<HTMLElement | null>(null);
@@ -233,9 +269,14 @@
       return;
     }
     const ms = msAt(e.clientX - r.left, r.width, win);
-    const near = targetAt(ms, { cuts, chapters, markers }, tol);
+    // Rangée sous le pointeur : seuls ses éléments comptent (les chapitres couvrent toute la durée, ils ne doivent pas
+    // masquer une réplique ou un passage d'une autre rangée).
+    const lane = (e.target as HTMLElement).closest<HTMLElement>("[data-lane]")?.dataset.lane as LaneId | undefined;
+    const sets = lane === "chapters" ? { chapters } : lane === "cut" ? { cuts } : lane ? { markers } : { cuts, chapters, markers };
+    const near = targetAt(ms, sets, tol);
     const cueEl = (e.target as HTMLElement).closest<HTMLElement>("[data-cue]");
-    const target: TimelineTarget = near.kind === "marker" || !cueEl ? near : { kind: "cue", index: Number(cueEl.dataset.cue), ms };
+    const hit: TimelineTarget = near.kind === "marker" || !cueEl ? near : { kind: "cue", index: Number(cueEl.dataset.cue), ms };
+    const target: TimelineTarget = hit.kind === "empty" && lane ? { ...hit, lane } : hit;
     oncontext(menuPoint(e), target);
   }
 
@@ -290,9 +331,22 @@
     <span class="over-head" style:left="{pctOf(posMs, full)}%"></span>
   </div>
 
+  <div class="tl-body">
+  {#if rows.length > 0}
+    <div class="gutter" style:height="{laneH}px" aria-hidden={onlane ? undefined : "true"}>
+      {#each rows as r (r.id)}
+        {#if onlane}
+          <Button variant="ghost" size="sm" class={r.active ? "lane-lbl lane-lbl--on" : "lane-lbl"} style="top: {r.top + 1}px; height: {r.h}px;"
+            aria-pressed={r.active} disabled={r.disabled} title="Ouvrir {r.label}" onclick={() => onlane?.(r.id)}>{r.label}</Button>
+        {:else}
+          <span class="lane-name" class:lane-name--on={r.active} style:top="{r.top + 1}px" style:height="{r.h}px">{r.label}</span>
+        {/if}
+      {/each}
+    </div>
+  {/if}
   <div
     class="lane"
-    class:lane--rows={!!before && !!after}
+    style:height="{laneH}px"
     bind:this={laneEl}
     role="slider"
     tabindex="0"
@@ -311,56 +365,76 @@
     <div class="ruler" aria-hidden="true">
       {#each ticks as t (t.ms)}<span class="tick" style:left="{t.pct}%"><span class="tick-label">{t.label}</span></span>{/each}
     </div>
-    {#if cutsView}
-      {#each cutsView as c, i (i)}
-        {#if c.endMs > win.startMs && c.startMs < win.endMs}
-          <span class="cut" class:cut--sel={i === selectedCut} data-cut={i} style:left="{pctOf(c.startMs, win)}%" style:width="{pctOf(c.endMs, win) - pctOf(c.startMs, win)}%" aria-hidden="true">
-            {#if oncutedit}
-              {#if c.startMs >= win.startMs}<span class="edge edge--start edge--cut" data-cut-edge="start" data-cut={i} title="Tirer pour régler le début du passage"></span>{/if}
-              {#if c.endMs <= win.endMs}<span class="edge edge--end edge--cut" data-cut-edge="end" data-cut={i} title="Tirer pour régler la fin du passage"></span>{/if}
+    {#each rows as r (r.id)}
+      <div class="row" class:row--on={r.active} data-lane={r.id} style:top="{r.top}px" style:height="{r.h}px">
+        {#if r.id === "audio"}
+          {#if wave?.peaks}
+            <svg class="wave" viewBox="0 0 {WAVE_COLS} 100" preserveAspectRatio="none" aria-hidden="true"><path d={waveD} /></svg>
+          {/if}
+          {#if wave?.loading}
+            <span class="wave-progress" title="La forme d'onde se remplit pendant la lecture du fichier (toutes les pistes audio en une fois)">
+              Forme d'onde{wave.progress != null ? ` · ${Math.round(wave.progress * 100)} %` : "…"}
+            </span>
+          {:else if !wave?.peaks && wave?.error}
+            <span class="lane-empty" title={wave.error}>Forme d'onde indisponible</span>
+          {:else if !wave?.peaks && r.empty}
+            <span class="lane-empty">{r.empty}</span>
+          {/if}
+        {:else if r.id === "subtitle"}
+          {#if before}
+            <div class="sub sub--before" aria-hidden="true">
+              {#each beforeBlocks as bl (bl.index)}<span class="cue cue--before" style:left="{bl.left}%" style:width="{bl.width}%"></span>{/each}
+            </div>
+          {/if}
+          {#if afterView}
+            <div class="sub" class:sub--after={!!before}>
+              {#each afterBlocks as bl (bl.index)}
+                <span class="cue cue--after" class:cue--sel={bl.index === selected} data-cue={bl.index} style:left="{bl.left}%" style:width="{bl.width}%" aria-hidden="true">
+                  {#if onretime && bl.index === selected}
+                    <span class="edge edge--start" data-edge="start" title="Tirer pour régler le début"></span>
+                    <span class="edge edge--end" data-edge="end" title="Tirer pour régler la fin"></span>
+                  {/if}
+                </span>
+              {/each}
+            </div>
+          {:else if r.empty}
+            <span class="lane-empty">{r.empty}</span>
+          {/if}
+        {:else if r.id === "chapters"}
+          {#each chapterBlocks as c (c.i)}
+            <span class="chap" class:chap--alt={c.i % 2 === 1} class:chap--sel={c.i === selectedChapter} data-chap={c.i}
+              style:left="{pctOf(c.startMs, win)}%" style:width="{pctOf(c.endMs, win) - pctOf(c.startMs, win)}%" aria-hidden="true">
+              <span class="chap-t">{c.title}</span>
+              {#if onchapteredit && c.startMs >= win.startMs}
+                <span class="edge edge--start edge--chap" data-chap-edge={c.i} title="Tirer pour déplacer le début du chapitre"></span>
+              {/if}
+            </span>
+          {/each}
+          {#if chapterBlocks.length === 0 && r.empty}<span class="lane-empty">{r.empty}</span>{/if}
+        {:else if r.id === "cut"}
+          {#each cutsView ?? [] as c, i (i)}
+            {#if c.endMs > win.startMs && c.startMs < win.endMs}
+              <span class="cut" class:cut--sel={i === selectedCut} data-cut={i} style:left="{pctOf(c.startMs, win)}%" style:width="{pctOf(c.endMs, win) - pctOf(c.startMs, win)}%" aria-hidden="true">
+                {#if oncutedit}
+                  {#if c.startMs >= win.startMs}<span class="edge edge--start edge--cut" data-cut-edge="start" data-cut={i} title="Tirer pour régler le début du passage"></span>{/if}
+                  {#if c.endMs <= win.endMs}<span class="edge edge--end edge--cut" data-cut-edge="end" data-cut={i} title="Tirer pour régler la fin du passage"></span>{/if}
+                {/if}
+              </span>
             {/if}
-          </span>
+          {/each}
+          {#if (cutsView?.length ?? 0) === 0 && r.empty}<span class="lane-empty">{r.empty}</span>{/if}
         {/if}
-      {/each}
-    {/if}
-    {#if chaptersView}
-      <div class="row row--chap">
-        {#each chapterBlocks as c (c.i)}
-          <span class="chap" class:chap--alt={c.i % 2 === 1} class:chap--sel={c.i === selectedChapter} data-chap={c.i}
-            style:left="{pctOf(c.startMs, win)}%" style:width="{pctOf(c.endMs, win) - pctOf(c.startMs, win)}%" aria-hidden="true">
-            <span class="chap-t">{c.title}</span>
-            {#if onchapteredit && c.startMs >= win.startMs}
-              <span class="edge edge--start edge--chap" data-chap-edge={c.i} title="Tirer pour déplacer le début du chapitre"></span>
-            {/if}
-          </span>
-        {/each}
       </div>
-    {/if}
+    {/each}
     {#if newCut}
       <span class="cut cut--new" style:left="{pctOf(Math.min(newCut.a, newCut.b), win)}%" style:width="{pctOf(Math.max(newCut.a, newCut.b), win) - pctOf(Math.min(newCut.a, newCut.b), win)}%" aria-hidden="true"></span>
     {/if}
     {#if loop}<span class="loop" style:left="{pctOf(loop.startMs, win)}%" style:width="{pctOf(loop.endMs, win) - pctOf(loop.startMs, win)}%" aria-hidden="true"></span>{/if}
-    {#if before}
-      <div class="row row--before" aria-hidden="true">
-        {#each beforeBlocks as b (b.index)}<span class="cue cue--before" style:left="{b.left}%" style:width="{b.width}%"></span>{/each}
-      </div>
-    {/if}
-    {#if after}
-      <div class="row row--after">
-        {#each afterBlocks as b (b.index)}
-          <span class="cue cue--after" class:cue--sel={b.index === selected} data-cue={b.index} style:left="{b.left}%" style:width="{b.width}%" aria-hidden="true">
-            {#if onretime && b.index === selected}
-              <span class="edge edge--start" data-edge="start" title="Tirer pour régler le début"></span>
-              <span class="edge edge--end" data-edge="end" title="Tirer pour régler la fin"></span>
-            {/if}
-          </span>
-        {/each}
-      </div>
-    {/if}
     {#each markers as m (m.label)}
       <span class="mark" style:left="{pctOf(m.ms, win)}%" aria-hidden="true"><span class="mark-label">{m.label}</span></span>
     {/each}
     <span class="head" style:left="{head}%" aria-hidden="true"></span>
+  </div>
   </div>
 </section>
 
@@ -385,15 +459,38 @@
        tête de lecture utilisent les tokens de texte et de bordure, qui suivent le mode. */
     background: var(--color-layer-0); border: 1px solid var(--color-border); touch-action: none;
   }
-  .lane--rows { height: 72px; }
+  .wave { display: block; width: 100%; height: 100%; }
+  .wave path { fill: var(--color-accent-fill); opacity: 0.5; }
+  /* Calcul en cours : pastille à droite de la rangée, par-dessus les pics déjà arrivés. */
+  .wave-progress {
+    position: absolute; right: var(--sp-3); top: 50%; transform: translateY(-50%); padding: 0 var(--sp-3);
+    border-radius: var(--r-ctl); background: var(--color-layer-1); font-size: var(--fs-2xs); color: var(--color-subtext);
+    font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+  }
   .lane:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .ruler { position: absolute; inset: 0 0 auto 0; height: 18px; border-bottom: 1px solid var(--color-border); }
   .tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--color-border2); }
   .tick-label { position: absolute; top: 2px; left: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .row { position: absolute; left: 0; right: 0; height: 16px; }
-  .row--after { top: 28px; }
-  .lane--rows .row--before { top: 26px; }
-  .lane--rows .row--after { top: 46px; }
+  /* Rangées : position et hauteur calculées (voir `rows`) ; la rangée active est légèrement éclairée. */
+  .row { position: absolute; left: 0; right: 0; }
+  .row--on { background: var(--hover-veil); }
+  .sub { position: absolute; left: 0; right: 0; top: 1px; height: 16px; }
+  .sub--after { top: 19px; }
+  .lane-empty { position: absolute; left: var(--sp-3); top: 50%; transform: translateY(-50%); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; pointer-events: none; }
+  .tl-body { display: flex; gap: var(--sp-3); min-width: 0; }
+  .tl-body .lane { flex: 1 1 0; min-width: 0; }
+  /* Gouttière : nom de chaque rangée, aligné sur elle ; cliquer ouvre l'outil de la rangée. */
+  .gutter { position: relative; flex: none; width: 104px; }
+  .gutter :global(.btn.lane-lbl) {
+    position: absolute; left: 0; right: 0; min-height: 0; padding: 0 var(--sp-3); justify-content: flex-start;
+    font-size: var(--fs-2xs); font-weight: 400; color: var(--color-subtext); border-radius: var(--r-ctl);
+  }
+  .gutter :global(.btn.lane-lbl:disabled) { opacity: 1; color: var(--color-subtext2); }
+  .gutter :global(.btn.lane-lbl--on) { color: var(--color-text); font-weight: 600; box-shadow: var(--sh-row-bar); }
+  /* Nom simple (Studio sans onglets : la rangée se modifie directement, son nom n'est pas un bouton). */
+  .lane-name { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext); border-radius: var(--r-ctl); }
+  .lane-name--on { color: var(--color-text); font-weight: 600; box-shadow: var(--sh-row-bar); }
+  .tl:has(.gutter) .over { margin-left: calc(104px + var(--sp-3)); }
   .cue { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 2px; }
   .cue--before { background: var(--color-border2); }
   .cue--after { background: var(--color-accent-fill); opacity: 0.85; }
@@ -406,11 +503,10 @@
   /* Passages retirés : hachures sur la couleur « danger » (tokens : correct en sombre comme en clair). */
   .over-cut { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--color-danger); opacity: 0.7; }
   .cut {
-    position: absolute; top: 18px; bottom: 0; border-inline: 1px solid var(--color-danger);
+    position: absolute; top: 0; bottom: 0; border-inline: 1px solid var(--color-danger);
     background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-danger) 34%, transparent) 0 4px, color-mix(in srgb, var(--color-danger) 10%, transparent) 4px 8px);
   }
   .over-chap { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--color-subtext); }
-  .row--chap { top: 24px; height: 26px; }
   .chap {
     position: absolute; top: 0; bottom: 0; display: flex; align-items: center; min-width: 2px; padding: 0 var(--sp-2);
     border-left: 1px solid var(--color-border2); background: var(--color-layer-2); overflow: visible;
@@ -420,7 +516,7 @@
   .chap-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2xs); color: var(--color-text); pointer-events: none; }
   .edge--chap::after { background: var(--color-accent); }
   .cut--sel { outline: 1px solid var(--color-text); outline-offset: -1px; }
-  .cut--new { border: 1px dashed var(--color-text); background: var(--pressed-veil); }
+  .cut--new { top: 18px; border: 1px dashed var(--color-text); background: var(--pressed-veil); }
   .edge--cut::after { background: var(--color-danger); }
   .loop { position: absolute; top: 18px; bottom: 0; background: var(--pressed-veil); border-inline: 1px solid var(--color-warning); }
   .mark { position: absolute; top: 18px; bottom: 0; width: 0; border-left: 2px solid var(--color-warning); }

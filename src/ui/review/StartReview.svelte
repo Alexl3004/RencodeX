@@ -57,6 +57,8 @@
   let summary = $state<boolean | undefined>(undefined);
   /** Action de fin de file choisie dans la revue ; `undefined` : celle déjà programmée (ex. depuis Discord). */
   let endChoice = $state<EndActionId | undefined>(undefined);
+  /** Dossier de sortie choisi pour tout ce lot ; `undefined` : celui de chaque fichier. */
+  let outDir = $state<string | undefined>(undefined);
   let seeded: unknown = null;
   $effect.pre(() => {
     if (recap && seeded !== recap) {
@@ -69,6 +71,7 @@
       notify = {};
       summary = undefined;
       endChoice = undefined;
+      outDir = undefined;
     }
   });
 
@@ -97,6 +100,8 @@
   const libKept = $derived(libEditable.filter((r) => libChecked.has(r.key)).length);
   const libOn = $derived(rows.filter((r) => r.library && r.library.state === "ready" && (!r.libraryEditable || libChecked.has(r.key))).length);
   const hasLibrary = $derived(listed.some((r) => r.library));
+  /** Fichiers listés qui seront rangés en bibliothèque après l'encodage (pour eux, le dossier de sortie est une étape). */
+  const libLater = $derived(listed.filter((r) => r.library && r.library.state === "ready" && (!r.libraryEditable || libChecked.has(r.key))).length);
 
   const estimates = $derived(new Map(encoder.files.map((f) => [f.path, fileEstimates.forFile(f)] as const)));
   function sizeCell(r: (typeof listed)[number]): string {
@@ -130,7 +135,7 @@
     if (r.library && hasLibrary && r.library.state !== "blocked" && (!r.libraryEditable || !r.library.selectable || r.library.checked)) {
       return r.library.to;
     }
-    return r.outputDir;
+    return outDir ?? r.outputDir;
   }
 
   // ── Dossier de destination : celui où la sortie arrivera (bibliothèque si rangée, sinon dossier de sortie) ──
@@ -138,7 +143,7 @@
     if (r.library && hasLibrary && r.library.state !== "blocked" && (!r.libraryEditable || !r.library.selectable || libChecked.has(r.key))) {
       return r.library.to;
     }
-    return r.outputDir;
+    return outDir ?? r.outputDir;
   }
   /** Existence de chaque dossier affiché (chemin → oui / non) ; absent = pas encore connu (aucun indicateur). */
   let dirExists = $state<Map<string, boolean>>(new Map());
@@ -242,6 +247,19 @@
     void revealPath(dest);
   }
 
+  // ── Dossier de sortie du lot : celui de tous les fichiers s'il est commun, sinon « Mixte » ──
+  const baseOutDir = $derived(listed.length === 1 ? listed[0].outputDir : commonValue(listed, (r) => r.outputDir));
+  const outDirShown = $derived(outDir ?? baseOutDir);
+  async function pickOutDir() {
+    try {
+      const dialog = await import("@tauri-apps/plugin-dialog");
+      const picked = await dialog.open({ directory: true, defaultPath: outDirShown ?? undefined, title: "Dossier de sortie de ce lot" });
+      if (typeof picked === "string" && picked) outDir = picked === baseOutDir ? undefined : picked;
+    } catch (e) {
+      notice.show(`Sélecteur de dossier indisponible : ${String(e)}`);
+    }
+  }
+
   // ── Ce lot seulement ──────────────────────────────────────────────────────
   const nativeOn = $derived(notify.native ?? encoder.nativeNotifyBatch);
   const discordOn = $derived(notify.discord ?? true);
@@ -259,7 +277,7 @@
     }
     recap?.settle({
       libraryKept: new Set(libChecked), sources: new Map(choices), order: [...order], excluded: new Set(excluded),
-      settings: { ...settings }, notify: { ...notify }, summary,
+      settings: { ...settings }, notify: { ...notify }, summary, outputDir: outDir,
     });
   }
   function cancel() { recap?.settle(null); }
@@ -362,6 +380,27 @@
       </div>
       <div class="rv-group" role="group" aria-labelledby="rv-g2">
         <span class="rv-group-title" id="rv-g2">Ce lot seulement</span>
+        <div class="rv-set rv-set--dir">
+          <span>Dossier de sortie</span>
+          <span class="rv-outdir">
+            {#if outDirShown}
+              <FolderLink class="rv-path" path={outDirShown} title={outDir ? `${outDirShown} — choisi pour ce lot` : outDirShown}>{tailPath(outDirShown)}</FolderLink>
+            {:else}
+              <span class="rv-mixed" title="Les fichiers du lot n'ont pas tous le même dossier de sortie">Mixte</span>
+            {/if}
+            {#if outDir}
+              <Button size="sm" variant="ghost" onclick={() => (outDir = undefined)} title="Revenir au dossier de chaque fichier">Rétablir</Button>
+            {/if}
+            <Button size="sm" onclick={pickOutDir} title="Choisir un autre dossier de sortie pour tous les fichiers de ce lot (les fichiers rangés en bibliothèque gardent leur destination)">Changer…</Button>
+          </span>
+        </div>
+        {#if libLater > 0}
+          <!-- Rangement actif : la destination finale vient de la bibliothèque, ce dossier n'est qu'une étape. -->
+          <p class="rv-hint">
+            {libLater === listed.length ? (libLater > 1 ? "Les fichiers seront" : "Le fichier sera") : `${libLater} fichier${libLater > 1 ? "s" : ""} sur ${listed.length} ${libLater > 1 ? "seront" : "sera"}`}
+            ensuite rangé{libLater > 1 ? "s" : ""} en bibliothèque : ce dossier n'est qu'une étape.
+          </p>
+        {/if}
         <div class="rv-set" title={`Appliqué seulement si la vérification du fichier est OK — « Déplacer » : vers « ${moveDirLabel(recap.moveDir)} »`}>
           <span>Sources si OK</span>
           <Select size="md" class={`rv-select rv-src rv-src--${bulkValue || "mixed"}`} options={SOURCE_SELECT} value={bulkValue as SourceAction}
@@ -583,6 +622,11 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); font-size: var(--fs-body-lg); color: var(--color-text); }
   .rv-set > span:first-child { flex: none; white-space: nowrap; }
   /* Listes : largeur fixe, alignées à droite comme les interrupteurs (le libellé garde sa ligne). */
+  .rv-outdir { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-3); min-width: 0; }
+  .rv-outdir :global(.rv-path) { min-width: 0; font-size: var(--fs-xs); }
+  .rv-mixed { font-size: var(--fs-xs); color: var(--color-subtext); }
+  /* Note rattachée à « Dossier de sortie » : on reprend une partie de l'écart du groupe pour la coller à sa ligne. */
+  .rv-hint { margin: calc(var(--sp-3) * -1) 0 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--color-subtext); }
   .rv-set :global(.select.rv-select) { flex: 0 0 200px; width: 200px; }
   .rv-n { margin-left: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
 

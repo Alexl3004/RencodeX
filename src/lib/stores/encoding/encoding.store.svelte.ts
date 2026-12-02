@@ -12,6 +12,7 @@ import { formatMb } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { preflightDiskSpace } from "./diskSpace";
+import { preflightNvenc } from "./nvencPreflight";
 import { sessionVideoCodec } from "./sessionCodec";
 import { sourceActionFeedback } from "./sourceAction";
 import { librarySortFeedback } from "./librarySort";
@@ -390,6 +391,13 @@ function createEncodingStore() {
       pathToJobId = new Map(jobs.map((j) => [j.input_path, j.job_id] as const));
       copyJobIds  = new Set(jobs.filter((j) => j.video_mode === "copy").map((j) => j.job_id));
     } else if (!(await reviewBeforeBatch(jobs, log))) {
+      encoding = false;
+      return false;
+    }
+
+    // NVENC : test de 1 s par codec au premier lot de la session (sans GPU compatible, chaque fichier échouerait). Après le
+    // récapitulatif (le lot est arrêté) et avant tout changement de statut : renoncer laisse la liste intacte.
+    if (!(await preflightNvenc(jobs, log))) {
       encoding = false;
       return false;
     }

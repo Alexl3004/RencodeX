@@ -27,6 +27,7 @@
 </script>
 
 <script lang="ts">
+  import { detectConfirm } from "#lib/stores/app/detectConfirm.svelte";
   import { Check, Hash, RefreshCw, Search, Settings, TriangleAlert, Undo2 } from "@lucide/svelte";
   import { Button, EmptyState, Field, Segmented, Select } from "#components/base";
   import WorkPoster from "#components/WorkPoster.svelte";
@@ -49,6 +50,14 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
   import { tick } from "svelte";
+
+  // Confirmation avant d'interroger TMDB depuis l'inspecteur (« Ne plus demander » : Paramètres › Détection).
+  async function confirmDetect(paths: string[]) {
+    if (await detectConfirm.ask("detect", paths.length)) void detectNow(paths);
+  }
+  async function confirmRefresh(paths: string[]) {
+    if (await detectConfirm.ask("refresh", paths.length)) void refreshMetadata(paths);
+  }
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import type { AppFile, RemoteMediaType } from "#lib/stores/types";
 
@@ -370,14 +379,14 @@
           {#if det.disabled}
             <Button size="sm" variant="ghost" disabled={!singleEditable || singleRefreshing || !detectionSettings.hasKey}
               title={!detectionSettings.hasKey ? "Il faut une clé API TMDB (Paramètres › Détection)" : singleEditable ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
-              onclick={() => void detectNow([sf.path])}>
+              onclick={() => void confirmDetect([sf.path])}>
               <RefreshCw class="ico-sm" aria-hidden="true" />{singleRefreshing ? "Détection…" : detectLabel(1)}
             </Button>
             <Button size="sm" variant="ghost" onclick={() => void windows.open({ id: "settings-detection" })}><Settings class="ico-sm" aria-hidden="true" />Ouvrir les paramètres</Button>
           {:else}
             <Button size="sm" variant="ghost" disabled={!singleEditable || singleRefreshing}
               title={singleEditable ? "Relancer la recherche sur TMDB (ignore le cache)" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
-              onclick={() => void refreshMetadata([sf.path])}>
+              onclick={() => void confirmRefresh([sf.path])}>
               <RefreshCw class="ico-sm" aria-hidden="true" />{singleRefreshing ? "Actualisation…" : refreshLabel(1)}
             </Button>
           {/if}
@@ -420,7 +429,7 @@
             variant="secondary"
             disabled={multiRefreshable.length === 0 || multiRefreshing}
             title={multiRefreshable.length === 0 ? "Aucun fichier actualisable (en file, en cours d'encodage ou terminé)" : "Relancer la recherche sur TMDB (ignore le cache)"}
-            onclick={() => void refreshMetadata(multiRefreshable.map((f) => f.path))}
+            onclick={() => void confirmRefresh(multiRefreshable.map((f) => f.path))}
           >
             <RefreshCw class="ico" /> {multiRefreshing ? "Actualisation…" : refreshLabel(multiRefreshable.length)}
           </Button>
@@ -434,7 +443,7 @@
               : multiRefreshable.length === 0
                 ? "Aucun fichier détectable (en file, en cours d'encodage ou terminé)"
                 : "Interroger TMDB pour la sélection seulement, même si la détection automatique est désactivée"}
-            onclick={() => void detectNow(multiRefreshable.map((f) => f.path))}
+            onclick={() => void confirmDetect(multiRefreshable.map((f) => f.path))}
           >
             <RefreshCw class="ico" /> {multiRefreshing ? "Détection…" : detectLabel(multiRefreshable.length)}
           </Button>

@@ -2,7 +2,10 @@
   SubtitlesTab — onglet « Sous-titres » de l'inspecteur : recherche et téléchargement OpenSubtitles.
   Mono : état (désactivé / repos / recherche / résultats / vide / erreur / quota épuisé) décidé par `subtitlesView`
   (modèle pur, testé) ; filtres (langue, malentendants, traductions automatiques) ; une carte par résultat, triée par
-  pertinence (`searchModel`). « Télécharger » consomme 1 unité de quota. « Prévisualiser / Caler » ouvre le calage EN PLACE dans la zone centrale (`syncView`, voir SyncHost) ; quitté, il se reprend via « Reprendre le calage ».
+  pertinence (`searchModel`). Par résultat : « Appliquer » récupère le sous-titre (cache de l'app) puis ouvre le calage EN
+  PLACE dans la zone centrale (`syncView`, voir SyncHost) ; quitté, il se reprend via « Reprendre le calage ».
+  « Télécharger » enregistre le fichier où l'utilisateur le choisit (« Enregistrer sous »). La première des deux actions
+  consomme 1 unité de quota, l'autre réutilise le cache.
   Multi : « Rechercher (N) » lance une recherche par fichier, en séquence ; les résultats se lisent fichier par fichier.
   Aucune cible : fantôme (prop `ghost`), inerte.
   Gabarit commun des onglets : titre + résumé (intégrés · externes · quota) → sous-titres externes du fichier → actions (rechercher,
@@ -10,8 +13,10 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Captions, FileText, Search } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, Note, Segmented, Switch } from "#components/base";
+  import { Captions, Download, FileText, Search } from "@lucide/svelte";
+  import { Button, EmptyState, Note, Segmented, Switch } from "#components/base";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { appLog } from "#lib/stores/app/appLog";
   import Loader from "#components/Loader.svelte";
   import type { VerdictItem } from "./VerdictStrip.svelte";
   import DetailsFold from "./DetailsFold.svelte";
@@ -112,6 +117,48 @@
   const openSync = (filePath: string, result: SubtitleSearchResult | null, srtPath: string) =>
     syncView.open({ kind: "download", path: filePath, result, srtPath });
 
+  /** Chemin du sous-titre en cache, en le récupérant d'abord si besoin (1 unité de quota la première fois). */
+  async function cachedPath(r: SubtitleSearchResult): Promise<string | null> {
+    const cur = search.downloads[r.file_id];
+    if (cur?.state === "done") return cur.path;
+    if (!(await search.download(r.file_id))) return null;
+    const dl = search.downloads[r.file_id];
+    return dl?.state === "done" ? dl.path : null;
+  }
+
+  /** « Appliquer » : récupère le sous-titre puis ouvre l'aperçu / calage, où il s'ajoute au fichier. */
+  async function apply(r: SubtitleSearchResult) {
+    if (!single) return;
+    const target = single.path;
+    const path = await cachedPath(r);
+    if (path) openSync(target, r, path);
+  }
+
+  /** « Télécharger » : enregistre le sous-titre où l'utilisateur le choisit (texte UTF-8, comme livré par OpenSubtitles). */
+  let saving = $state<Record<number, boolean>>({});
+  async function saveAs(r: SubtitleSearchResult) {
+    if (saving[r.file_id]) return;
+    saving = { ...saving, [r.file_id]: true };
+    try {
+      const src = await cachedPath(r);
+      if (!src) return;
+      const ext = /\.(srt|ass|ssa|vtt|sub)$/i.exec(src)?.[1]?.toLowerCase() ?? "srt";
+      const dl = search.downloads[r.file_id];
+      const known = (dl?.state === "done" ? dl.fileName : "") || r.file_name || "";
+      const base = (known || `${r.release || "sous-titre"}.${r.language.toLowerCase()}`).replace(/\.(srt|ass|ssa|vtt|sub)$/i, "").replace(/[\\/:*?"<>|]/g, "_");
+      const [{ save }, { readFile, writeTextFile }] = await Promise.all([import("@tauri-apps/plugin-dialog"), import("@tauri-apps/plugin-fs")]);
+      const dest = await save({ defaultPath: `${base}.${ext}`, filters: [{ name: "Sous-titres", extensions: [ext] }] });
+      if (!dest) return;
+      await writeTextFile(dest, new TextDecoder("utf-8").decode(await readFile(src)));
+      notice.show(`Sous-titre enregistré : ${dest.split(/[\\/]/).pop()}`);
+    } catch (e) {
+      appLog(`Enregistrement du sous-titre impossible : ${e}`, "warn");
+      notice.show("Enregistrement impossible : voir les Logs");
+    } finally {
+      saving = { ...saving, [r.file_id]: false };
+    }
+  }
+
   /** « Ajouter un sous-titre » : choisit un .srt / .ass local puis ouvre le même aperçu vidéo / calage que pour un résultat téléchargé. */
   async function addLocal() {
     if (!single) return;
@@ -144,7 +191,7 @@
 
   {#if ghost || files.length === 0}
     <div class="nact">{@render addButton()}</div>
-    <EmptyState title={ghost ? (view.title || "Aucun sous-titre recherché.") : "Sélectionnez un fichier pour rechercher ses sous-titres."} />
+    <EmptyState title={ghost ? (view.title || "Aucun sous-titre recherché") : "Sélectionnez un fichier pour rechercher ses sous-titres."} />
   {:else}
     <!-- 2. Actions -->
     <div class="nact">
@@ -211,6 +258,10 @@
         <ul class="results" aria-label="Résultats OpenSubtitles">
           {#each shown as r (r.file_id)}
             {@const dl = search.downloads[r.file_id]}
+            {@const cached = dl?.state === "done"}
+            {@const resumable = cached && !!single && hasSession(sessionKey(single.path, r.file_id))}
+            {@const blocked = !cached && view.downloadsDisabled}
+            {@const quotaHint = cached ? "déjà récupéré, sans quota" : "1 unité de quota"}
             <!-- Maquette L2-07 : langue en gras, nom de la version, puis « Empreinte exacte · 12 840 téléchargements ». -->
             <li class="card">
               <span class="clang" title={languageLabel(r.language)}>{r.language.toLowerCase()}</span>
@@ -224,16 +275,21 @@
                 <p class="meta">{flagsOf(r).filter((f) => f.key !== "moviehash_match").map((f) => f.label).join(" · ")}</p>
               {/if}
               {#if r.file_name && r.file_name !== r.release}<p class="release">{r.file_name}</p>{/if}
+                <!-- « Appliquer » (aperçu + calage, puis ajout au fichier) et « Télécharger » (fichier enregistré où l'on veut).
+                     Quota épuisé : seul un sous-titre déjà en cache reste utilisable. -->
                 <span class="act">
                   {#if dl?.state === "loading"}
-                    <span class="status"><Loader size={12} stroke={2} color="var(--color-accent)" speed={0.8} /> Téléchargement…</span>
-                  {:else if dl?.state === "done"}
-                    {@const resumable = !!single && hasSession(sessionKey(single.path, r.file_id))}
-                    <Badge tone="success">Téléchargé</Badge>
-                    <Button size="sm" variant="secondary" disabled={!single} title={resumable ? "Rouvrir le calage là où vous l'aviez laissé" : "Prévisualiser et caler ce sous-titre"} onclick={() => { if (single) openSync(single.path, r, dl.path); }}>{resumable ? "Reprendre le calage" : "Prévisualiser · caler"}</Button>
+                    <span class="status"><Loader size={12} stroke={2} color="var(--color-accent)" speed={0.8} /> Récupération…</span>
                   {:else}
-                    <Button size="sm" variant="secondary" disabled={view.downloadsDisabled} onclick={() => void search.download(r.file_id)}>
-                      {dl?.state === "error" && !view.downloadsDisabled ? "Réessayer" : "Télécharger"}
+                    <Button size="sm" variant="secondary" disabled={!single || !editable || blocked}
+                      title={!editable ? "Fichier déjà traité ou en cours : ajout impossible" : resumable ? "Rouvrir le calage là où vous l'aviez laissé" : `Prévisualiser, caler puis ajouter au fichier (${quotaHint})`}
+                      onclick={() => void apply(r)}>
+                      {resumable ? "Reprendre le calage" : dl?.state === "error" && !blocked ? "Réessayer" : "Appliquer"}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={blocked} busy={!!saving[r.file_id]}
+                      title={`Enregistrer le fichier de sous-titre sur le disque (${quotaHint})`}
+                      onclick={() => void saveAs(r)}>
+                      <Download class="ico" aria-hidden="true" />Télécharger
                     </Button>
                   {/if}
                 </span>

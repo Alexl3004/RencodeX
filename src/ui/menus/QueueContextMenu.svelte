@@ -107,7 +107,7 @@
         <Eraser class="ico-sm shrink-0" /> Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""} <ShortcutKbd id="queue-clear-done" />
       </MenuItem>
       <MenuItem reserve="check" danger disabled={encoder.encoding} title="Retirer tous les fichiers de la liste (Ctrl+Z pour annuler)" onclick={() => act(onclearTable)}>
-        <Trash2 class="ico-sm shrink-0" /> Vider le tableau
+        <Trash2 class="ico-sm shrink-0" /> Vider la liste
       </MenuItem>
     {/if}
 

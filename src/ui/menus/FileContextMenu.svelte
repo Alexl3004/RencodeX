@@ -20,6 +20,7 @@
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
   import { invoke } from "@tauri-apps/api/core";
   import {
     fileStateActions, batchOf, outsideSelectionEncode, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
@@ -29,7 +30,7 @@
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
     FileDown, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
-    Eye, Maximize2, Info, SquareTerminal,
+    Eye, Maximize2, Info, SquareTerminal, PencilLine,
   } from "@lucide/svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
@@ -100,6 +101,14 @@
   const presetReason = $derived(
     encoder.encoding ? "Indisponible pendant un encodage" : presetEditable === 0 ? "Non modifiable : en file, en cours ou terminé" : undefined,
   );
+  /** Renommage seul : fichiers analysés, hors file (pas en attente, en cours ni terminés). */
+  const renameTargets = $derived(scope.filter((f) => f.status === "ready"));
+  function openRenameOnly() {
+    const paths = renameTargets.map((f) => f.path);
+    onclose();
+    renameOnly.open(paths);
+  }
+
   async function copyPaths() {
     const text = scope.map((f) => f.path).join("\n");
     onclose();
@@ -462,6 +471,13 @@
         <ShortcutKbd id="file-rename" />
       </MenuItem>
     {/if}
+    <MenuItem disabled={encoder.encoding || renameTargets.length === 0}
+      note={encoder.encoding ? "Indisponible pendant un encodage" : renameTargets.length === 0 ? "Fichier pas prêt" : undefined}
+      title="Donne à la source son nom de sortie, sur place : aucune copie, aucun encodage (aperçu avant de renommer)"
+      onclick={openRenameOnly}>
+      <PencilLine class="ico-sm shrink-0" />
+      {renameTargets.length > 1 ? `Renommer sans encoder (${renameTargets.length})…` : "Renommer sans encoder…"}
+    </MenuItem>
 
     {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
       <MenuItem onclick={extractSubs}>

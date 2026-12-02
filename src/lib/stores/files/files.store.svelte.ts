@@ -764,6 +764,29 @@ function createFilesStore() {
     trackEdits      = dropRec(trackEdits);
   }
 
+  /**
+   * Le fichier a été renommé sur le disque (mode « renommage seul ») : même entrée, nouveau chemin. Les réglages
+   * propres au fichier (pistes, langues, sélections) suivent le nouveau chemin.
+   */
+  function renamePaths(pairs: ReadonlyMap<string, string>) {
+    if (pairs.size === 0) return;
+    const to = (p: string) => pairs.get(p) ?? p;
+    files = files.map((f) => (pairs.has(f.path) ? { ...f, path: to(f.path), filename: baseName(to(f.path)) } : f));
+    const reSet = (s: Set<string>) => ([...s].some((p) => pairs.has(p)) ? new Set([...s].map(to)) : s);
+    const reMap = <V>(m: Map<string, V>) => ([...m.keys()].some((p) => pairs.has(p)) ? new Map([...m].map(([k, v]) => [to(k), v] as const)) : m);
+    const reRec = <V>(r: Record<string, V>) =>
+      (Object.keys(r).some((p) => pairs.has(p)) ? Object.fromEntries(Object.entries(r).map(([k, v]) => [to(k), v])) as Record<string, V> : r);
+    selectedForExtraction = reSet(selectedForExtraction);
+    selectedForEncoding   = reSet(selectedForEncoding);
+    selectedForState      = reSet(selectedForState);
+    fileSelAudio    = reMap(fileSelAudio);
+    fileSelSubs     = reMap(fileSelSubs);
+    audioOverrides  = reRec(audioOverrides);
+    subOverrides    = reRec(subOverrides);
+    regionOverrides = reRec(regionOverrides);
+    trackEdits      = reRec(trackEdits);
+  }
+
   function removeFile(path: string) {
     _userEmptied = true;
     const f = files.find((f) => f.path === path);
@@ -1576,6 +1599,7 @@ function createFilesStore() {
     cancelAnalysis,
     removeFile,
     removeFiles,
+    renamePaths,
     clearAll,
     clearSession,
     takeSnapshot,

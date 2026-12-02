@@ -1,31 +1,47 @@
 <!--
   FicheView — fiche détaillée d'un fichier, affichée EN PLACE (à la place de la file et de l'inspecteur, restés montés).
-  Ouverture : double-clic sur un fichier de la file, ou bouton « Fiche » de l'inspecteur (sur la section affichée).
-  Fermeture : « ← File d'attente » ou Échap (hors champ, menu, modale).
+  Ouverture : double-clic sur un fichier de la file, ou bouton « Fiche » de l'inspecteur.
+  Fermeture : « ← File d'attente » ou Échap (hors champ, menu, modale ; un panneau Avancé ouvert se ferme d'abord).
 
-    Barre : ← File d'attente · nom du fichier · ‹ précédent / suivant › (ordre affiché dans la file, tri et groupes compris).
-    En-tête : affiche, titre (double-clic pour copier), année · type · S/E · TMDB, puis les faits du fichier.
-    Onglets : Résumé (lecteur + fiche résumée), puis les onglets de l'inspecteur, réutilisés tels quels.
-  L'onglet actif est celui de l'inspecteur (`inspector.activeTab`) : en revenant à la file, l'inspecteur montre la même
-  section. Le contenu se déclare comme un inspecteur LARGE (container « inspector ») : les onglets y affichent leurs
-  colonnes supplémentaires. Aucune logique propre : tout vient des composants et des stores de l'inspecteur.
+  UN SEUL ÉCRAN, SANS ONGLETS NI DÉFILEMENT (maquette validée « fiche 2 × 2 ») :
+    · En-tête : ← File d'attente · affiche · titre (double-clic pour copier), « TMDB · année · type… » ; à droite
+      Ouvrir le Studio, Dossier, l'action d'encodage du fichier (Encoder / Réessayer / Ouvrir la destination), ‹ n / N ›.
+    · Bandeau « À vérifier » (absent si rien) : alertes du fichier (mêmes règles que l'onglet Nom de sortie) ; un clic
+      sur une alerte de piste sélectionne la piste dans la case Pistes.
+    · Grille fixe 2 × 2 : en haut la vidéo (lecteur de l'inspecteur, 16:9, bandes noires si besoin) et la Sortie
+      (Avant → Après, puis le Résumé de l'inspecteur en mode « fiche » : type, préréglage, nom, blocs du nom, titre
+      retenu, destination ; puis les barres de taille) ; en bas les Pistes (onglet Pistes, qui seul défile s'il le faut)
+      et le Studio (décalages, chapitres, coupes : un clic ouvre l'outil) suivi d'Avancé (une ligne résumée par
+      rubrique ; un clic ouvre un panneau flottant avec l'onglet de l'inspecteur).
+  Aucune logique propre : composants et stores de l'inspecteur, de la file et du Studio.
 -->
 <script lang="ts">
-  import { ArrowLeft, ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { Button, EmptyState, Tabs } from "#components/base";
+  import { ArrowLeft, ChevronLeft, ChevronRight, ChevronRight as Go, Clapperboard, FolderOpen, Play, RotateCcw, Search, TriangleAlert, X } from "@lucide/svelte";
+  import { Button, EmptyState } from "#components/base";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { inspectorPreview } from "#lib/stores/app/inspectorPreview.svelte";
-  import { INSPECTOR_TAB_LABELS, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
+  import { syncView, type SyncRequest } from "#lib/stores/app/syncView.svelte";
+  import { INSPECTOR_TAB_LABELS, ADVANCED_TABS, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { infoBlock, longClock } from "#lib/inspector/inspectorSummary";
-  import { SECTION_LABELS, INSPECTOR_SECTIONS, sectionOf, sectionTabs, type InspectorSectionId } from "#lib/inspector/inspectorSections";
+  import { fileAlerts } from "#lib/inspector/fileAlerts";
+  import { sortAlerts } from "#lib/inspector/apercuModel";
+  import { outputTrackViews } from "#lib/inspector/outputTrackViews";
+  import { syncEntries, shortDelay } from "#lib/inspector/syncEntries";
+  import { tabEntries } from "#lib/sync/studioModel";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
+  import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
+  import { codecShortLabel } from "#lib/fileTable/rowSignals";
   import { formatGain } from "#lib/fileTable/outputEstimate";
+  import { fileStateActions } from "#lib/fileTable/contextActions";
+  import { isRunnable, runStateAction } from "#lib/fileTable/stateRunner";
+  import { effectiveChapters } from "#lib/stores/encoding/chapterEdits";
+  import { describeLength, normalizeCuts, removedMs } from "#lib/sync/cutModel";
+  import { langName } from "#lib/stores/naming";
+  import { revealPath } from "#lib/revealPath";
   import { formatSize } from "#lib/utils";
   import { isEditableTarget } from "#lib/ui/focusZones";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import { copyOnDblClick } from "#lib/actions/copyOnDblClick";
   import WorkPoster from "#components/WorkPoster.svelte";
   import InspectorPlayer from "#components/player/InspectorPlayer.svelte";
@@ -34,16 +50,12 @@
   import PistesTab from "#components/inspector/PistesTab.svelte";
   import SubtitlesTab from "#components/inspector/SubtitlesTab.svelte";
   import DetectionTab from "#components/inspector/DetectionTab.svelte";
-  import ApercuTab from "#components/inspector/ApercuTab.svelte";
   import VerificationTab from "#components/inspector/VerificationTab.svelte";
   import InfosTab from "#components/inspector/InfosTab.svelte";
   import AnalyseTab from "#components/inspector/AnalyseTab.svelte";
   import ChapitreTab from "#components/inspector/ChapitreTab.svelte";
   import CommandeTab from "#components/inspector/CommandeTab.svelte";
   import ConfigurationTab from "#components/inspector/ConfigurationTab.svelte";
-
-  type FicheTab = "resume" | InspectorTab;
-  const ID_PREFIX = "fiche";
 
   const file = $derived(ficheView.current ? (encoder.files.find((f) => f.path === ficheView.current) ?? null) : null);
   // Fichier retiré de la liste pendant que la fiche est ouverte : retour à la file.
@@ -55,41 +67,9 @@
   });
 
   const visible = $derived(file ? visibleInspectorTabs([file], 1) : []);
-  // Maquette L3-01 : mêmes sections que le rail de l'inspecteur (Résumé, Détection, Pistes, Sortie, Vérification, Avancé) ;
-  // une section à plusieurs onglets (Pistes + Sous-titres, Avancé) les affiche sous une seconde rangée d'onglets.
-  const sections = $derived(INSPECTOR_SECTIONS.filter((sec) => sectionTabs(sec, visible).length > 0));
-  const tabs = $derived([
-    { id: "resume", label: "Résumé" },
-    ...sections.map((sec) => ({ id: sec, label: SECTION_LABELS[sec] })),
-  ]);
+  const analysed = $derived(!!file && file.status !== "pending" && file.status !== "analysing");
 
-  // Onglet affiché : Résumé à l'ouverture par double-clic ; l'onglet de l'inspecteur si on vient de son bouton « Fiche »
-  // (ficheView.openedOn) ; ensuite, toute demande d'onglet (raccourci, lien, palette) le suit.
-  let tab = $state<FicheTab>("resume");
-  let seenNonce = inspector.navNonce;
-  $effect(() => {
-    const n = inspector.navNonce;
-    if (n === seenNonce) return;
-    seenNonce = n;
-    tab = inspector.activeTab;
-  });
-  $effect(() => {
-    const t = ficheView.openedOn;
-    if (t) { tab = t; ficheView.openedOn = null; }
-  });
-  const shown = $derived<FicheTab>(tab === "resume" || visible.includes(tab) ? tab : "resume");
-  const shownSection = $derived<"resume" | InspectorSectionId>(shown === "resume" ? "resume" : sectionOf(shown));
-  /** Onglets de la section affichée (rangée secondaire quand il y en a plusieurs). */
-  const subTabs = $derived(shownSection === "resume" ? [] : sectionTabs(shownSection, visible));
-  function select(id: string) {
-    if (id === "resume") { tab = "resume"; return; }
-    const sec = id as InspectorSectionId;
-    // Ouvre le premier onglet de la section (Avancé : le dernier utilisé s'il est dans la section).
-    const list = sectionTabs(sec, visible);
-    const keep = shown !== "resume" && list.includes(shown) ? shown : list[0];
-    if (keep) inspector.setActiveTab(keep);
-  }
-
+  // ── En-tête ──
   const info = $derived(
     file
       ? infoBlock({
@@ -103,33 +83,134 @@
         })
       : null,
   );
-  // Chiffres clés (maquette L3-01) : Durée · Taille · Vidéo · Pistes · Gain estimé.
-  const estimate = $derived(file ? fileEstimates.forFile(file) : null);
-  const facts = $derived.by(() => {
-    if (!file || file.status === "pending" || file.status === "analysing") return [];
-    const v = file.streams.find((x) => x.codec_type === "video");
-    const na = file.streams.filter((x) => x.codec_type === "audio").length;
-    const ns = file.streams.filter((x) => x.codec_type === "subtitle").length + (file.external_subs?.length ?? 0);
-    const codec = v ? (v.codec_name === "h264" ? "H.264" : v.codec_name === "hevc" ? "H.265" : (v.codec_name ?? "").toUpperCase()) : "";
-    const out: { label: string; value: string; good?: boolean }[] = [
-      { label: "Durée", value: file.duration_secs > 0 ? longClock(file.duration_secs) : "—" },
-      { label: "Taille", value: file.size_mb > 0 ? formatSize(file.size_mb) : "—" },
-      { label: "Vidéo", value: [codec, v?.height ? `${v.height}p` : ""].filter(Boolean).join(" · ") || "—" },
-      { label: "Pistes", value: [`${na} audio`, `${ns} sous-titre${ns > 1 ? "s" : ""}`].join(" · ") },
-    ];
-    if (estimate?.kind === "encode") out.push({ label: "Gain estimé", value: `≈ ${formatGain(estimate.gainPct)}`, good: estimate.gainPct < 0 });
-    return out;
-  });
+  /** « 2026 · Film · VO EN · fiche exacte » : ligne sous le titre (et résumé de la Détection). */
+  const headSub = $derived([info?.sub, info?.tmdb].filter(Boolean).join(" · "));
   const prev = $derived(ficheView.current ? ficheView.neighbour(-1) : null);
   const next = $derived(ficheView.current ? ficheView.neighbour(1) : null);
   const nameOf = (p: string | null) => (p ? (encoder.files.find((f) => f.path === p)?.filename ?? "") : "");
+  const position = $derived.by(() => {
+    const order = ficheView.order;
+    const i = file ? order.indexOf(file.path) : -1;
+    return i >= 0 ? `${i + 1} / ${order.length}` : "";
+  });
+  /** Action d'encodage du fichier (celle de la file) : Encoder, Réessayer ou Ouvrir la destination. */
+  const runAction = $derived.by(() => {
+    if (!file) return null;
+    const list = fileStateActions(file, { encoding: encoder.encoding, paused: encoder.paused, canMoveFirst: false, batch: [] });
+    return list.find((a) => isRunnable(a.id)) ?? null;
+  });
+  function run() {
+    const a = runAction;
+    if (file && a && !a.disabled && isRunnable(a.id)) runStateAction(a.id, a.paths ?? [file.path]);
+  }
+
+  // ── Studio : décalages, chapitres, coupes (un clic ouvre l'outil) ──
+  const entries = $derived(file ? syncEntries(file, encoder.trackEdits[file.path], langName) : []);
+  const audioEntries = $derived(tabEntries(entries, "audio"));
+  const subEntries = $derived(tabEntries(entries, "subtitle"));
+  function delays(list: typeof entries): string {
+    const moved = list.filter((e) => e.delayMs !== 0);
+    if (moved.length === 0) return "";
+    return moved.map((e) => `${e.label.split(" · ")[0]} ${shortDelay(e.delayMs)}`).join(" · ");
+  }
+  const chapterCount = $derived(file ? effectiveChapters(file).length : 0);
+  const cuts = $derived(file ? normalizeCuts(file.cuts, Math.round(file.duration_secs * 1000)) : []);
+  const studioRows = $derived.by(() => {
+    if (!file) return [];
+    const p = file.path;
+    const ad = delays(audioEntries), sd = delays(subEntries);
+    return [
+      { label: "Audio", value: audioEntries.length === 0 ? "Aucune piste audio" : ad || "Aucun décalage", muted: !ad, req: audioEntries[0]?.request ?? null },
+      { label: "Sous-titres", value: subEntries.length === 0 ? "Aucun sous-titre" : sd || "Aucun décalage", muted: !sd, req: subEntries[0]?.request ?? null },
+      { label: "Chapitres", value: chapterCount === 0 ? "Aucun chapitre" : `${chapterCount} chapitre${chapterCount > 1 ? "s" : ""}`, muted: chapterCount === 0, req: { kind: "chapters", path: p } as SyncRequest },
+      {
+        label: "Coupes",
+        value: cuts.length === 0 ? "Aucun passage retiré" : `${cuts.length} passage${cuts.length > 1 ? "s" : ""} retiré${cuts.length > 1 ? "s" : ""} · −${describeLength(removedMs(cuts))}`,
+        muted: cuts.length === 0, req: { kind: "cut", path: p } as SyncRequest,
+      },
+    ];
+  });
+  /** « Ouvrir le Studio » : sur le sous-titre affiché, sinon l'audio, sinon les coupes. */
+  const studioReq = $derived<SyncRequest | null>(file ? (subEntries[0]?.request ?? audioEntries[0]?.request ?? { kind: "cut", path: file.path }) : null);
+  const canStudio = $derived(analysed && !!file && file.streams.length > 0);
+
+  // ── Sortie : Avant → Après ──
+  const estimate = $derived(file ? fileEstimates.forFile(file) : null);
+  const before = $derived.by(() => {
+    if (!file || !analysed) return null;
+    const settings = encoder.settingsFor(file.preset_id);
+    const target = presetCodecBadge(settings);
+    const kept = (() => { try { return outputTrackViews(file); } catch { return null; } })();
+    const na = file.streams.filter((s) => s.codec_type === "audio").length;
+    const ns = file.streams.filter((s) => s.codec_type === "subtitle").length + (file.external_subs?.length ?? 0);
+    const ka = kept ? kept.filter((t) => t.kind === "audio" && t.included).length : null;
+    const ks = kept ? kept.filter((t) => t.kind === "subtitle" && t.included).length : null;
+    return {
+      duration: file.duration_secs > 0 ? longClock(file.duration_secs) : "—",
+      video: { from: codecShortLabel(file) || "—", to: target ?? "copie" },
+      size: { from: file.size_mb > 0 ? formatSize(file.size_mb) : "—", to: estimate?.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb)}` : estimate?.kind === "copy" ? formatSize(estimate.sourceMb) : "—", gain: estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null, good: estimate?.kind === "encode" && estimate.gainPct < 0 },
+      tracks: ka === null ? `${na} audio · ${ns} sous-titre${ns > 1 ? "s" : ""}` : `${ka} / ${na} audio · ${ks} / ${ns} sous-titre${ns > 1 ? "s" : ""}`,
+    };
+  });
+  const sizeRatio = $derived(estimate?.kind === "encode" && estimate.sourceMb > 0 ? Math.min(1, estimate.expectedMb / estimate.sourceMb) : null);
+
+  // ── À vérifier ──
+  const alerts = $derived(file ? sortAlerts(fileAlerts(file)) : []);
+  function showAlert(i: number | null | undefined) {
+    if (i !== undefined) inspector.showTracks(i ?? null);
+  }
+
+  // ── Avancé : panneau flottant ──
+  type AdvId = "detection" | "verification" | "soustitres" | (typeof ADVANCED_TABS)[number];
+  const HINT: Partial<Record<AdvId, string>> = {
+    verification: "contrôle de la sortie après encodage",
+    infos: "conteneur, flux et métadonnées",
+    analyse: "débit, images clés, niveaux audio",
+    commande: "commande ffmpeg générée pour ce fichier",
+    configuration: "réglages d'encodage appliqués à ce fichier",
+  };
+  const advRows = $derived.by(() => {
+    const ids: AdvId[] = [];
+    if (visible.includes("detection")) ids.push("detection");
+    if (visible.includes("verification")) ids.push("verification");
+    for (const t of ADVANCED_TABS) if (visible.includes(t)) ids.push(t);
+    return ids.map((id) => ({
+      id,
+      label: INSPECTOR_TAB_LABELS[id],
+      hint: id === "detection" ? (headSub || "type et titre détectés")
+        : id === "chapitre" ? (chapterCount === 0 ? "aucun chapitre" : `${chapterCount} chapitre${chapterCount > 1 ? "s" : ""}`)
+        : (HINT[id] ?? ""),
+    }));
+  });
+  let panel = $state<AdvId | null>(null);
+  // Focus clavier du panneau : il entre sur le titre à l'ouverture et revient au bouton d'origine à la fermeture.
+  let panelTitleEl = $state<HTMLElement | null>(null);
+  let opener: HTMLElement | null = null;
+  function togglePanel(id: AdvId) {
+    if (panel === id) { closePanel(); return; }
+    // Dernier bouton utilisé hors du panneau (changer de section met à jour le point de retour).
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && !a.closest("#fv-panel")) opener = a;
+    panel = id;
+  }
+  function closePanel() {
+    panel = null;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
+  }
+  // Ouverture ou changement de section : le focus va au titre (le lecteur d'écran annonce le panneau).
+  $effect(() => { if (panel && panelTitleEl) panelTitleEl.focus({ preventScroll: true }); });
+  // Changement de fichier : le panneau se referme (le bouton d'origine appartenait à l'ancienne fiche : pas de retour).
+  $effect(() => { void ficheView.current; panel = null; opener = null; });
+  const panelTitle = $derived(panel === "soustitres" ? "Chercher un sous-titre" : panel ? INSPECTOR_TAB_LABELS[panel] : "");
   const empty = (t: InspectorTab) => inspectorEmpty(t, 1, file);
 
-  // Échap : retour à la file (sauf dans un champ, un menu ou une modale, qui gardent leur Échap).
+  // Échap : ferme le panneau, sinon retour à la file (sauf dans un champ, un menu ou une modale).
   function onKeydown(e: KeyboardEvent) {
     if (e.key !== "Escape" || !ficheView.current || e.defaultPrevented) return;
     if (isEditableTarget(e.target as HTMLElement | null) || document.querySelector('[role="menu"], [aria-modal="true"]')) return;
     e.preventDefault();
+    if (panel) { closePanel(); return; }
     ficheView.close();
   }
 </script>
@@ -138,129 +219,253 @@
 
 {#if file}
   <section class="fiche" aria-label="Fiche de {file.filename}">
-    <div class="fiche-bar">
-      <Button variant="ghost" size="sm" class="fiche-back" title="Revenir à la file d'attente (Échap)" onclick={() => ficheView.close()}>
+    <header class="fv-head">
+      <Button variant="ghost" size="sm" class="fv-back" title="Revenir à la file d'attente (Échap)" onclick={() => ficheView.close()}>
         <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
       </Button>
-      <span class="fiche-sep" aria-hidden="true"></span>
-      <span class="fiche-name" title={file.path}>{file.output_name ? file.output_name + file.output_ext : file.filename}</span>
-      <span class="fiche-gap"></span>
-      <Button variant="ghost" size="sm" class="fiche-nav" disabled={!prev} title={prev ? `Précédent : ${nameOf(prev)}` : "Premier fichier de la file"}
-        aria-label="Fichier précédent" onclick={() => prev && ficheView.open(prev)}>
-        <ChevronLeft class="ico" aria-hidden="true" />
-      </Button>
-      <Button variant="ghost" size="sm" class="fiche-nav" disabled={!next} title={next ? `Suivant : ${nameOf(next)}` : "Dernier fichier de la file"}
-        aria-label="Fichier suivant" onclick={() => next && ficheView.open(next)}>
-        <ChevronRight class="ico" aria-hidden="true" />
-      </Button>
-    </div>
-
-    <header class="fiche-head">
-      <WorkPoster title={info?.title ?? file.filename} files={[file]} size="lg" />
-      <div class="fiche-id">
-        <h1 class="fiche-title" title="{info?.title ?? ''} · double-clic pour copier"
+      <span class="fv-vsep" aria-hidden="true"></span>
+      <WorkPoster title={info?.title ?? file.filename} files={[file]} size="md" />
+      <div class="fv-id">
+        <h1 class="fv-title" title="{file.path} · double-clic pour copier le titre"
           use:copyOnDblClick={{ text: () => info?.title ?? "", done: "Titre copié" }}>{info?.title ?? file.filename}</h1>
-        {#if info?.sub}<p class="fiche-sub">{info.sub}</p>{/if}
-        {#if info?.tmdb}<p class="fiche-sub fiche-sub--tmdb"><span class="fiche-tag">TMDB</span>{info.tmdb}</p>{/if}
-        {#if facts.length > 0}
-          <dl class="fiche-facts">
-            {#each facts as f (f.label)}<div class="fiche-fact"><dt>{f.label}</dt><dd class:fiche-good={f.good} title={f.value}>{f.value}</dd></div>{/each}
-          </dl>
-        {/if}
+        <p class="fv-sub">{#if info?.tmdb}<span class="fv-tag">TMDB</span>{/if}{headSub || file.filename}</p>
+      </div>
+      <span class="fv-gap"></span>
+      <Button size="md" disabled={!canStudio} title="Caler l'audio et les sous-titres, poser des chapitres, retirer des passages" onclick={() => studioReq && syncView.open(studioReq)}>
+        <Clapperboard class="ico" aria-hidden="true" />Ouvrir le Studio
+      </Button>
+      <Button size="md" title="Afficher le fichier source dans l'Explorateur" onclick={() => void revealPath(file.path)}>
+        <FolderOpen class="ico" aria-hidden="true" />Dossier
+      </Button>
+      {#if runAction}
+        <Button size="md" variant={runAction.id === "open-output" ? "secondary" : "primary"} disabled={!!runAction.disabled} title={typeof runAction.disabled === "string" ? runAction.disabled : runAction.hint} onclick={run}>
+          {#if runAction.id === "retry"}<RotateCcw class="ico" aria-hidden="true" />{:else if runAction.id === "encode"}<Play class="ico" aria-hidden="true" />{:else}<FolderOpen class="ico" aria-hidden="true" />{/if}{runAction.label}
+        </Button>
+      {/if}
+      <span class="fv-vsep" aria-hidden="true"></span>
+      <div class="fv-nav">
+        <Button variant="ghost" size="sm" class="fv-navbtn" disabled={!prev} title={prev ? `Précédent : ${nameOf(prev)}` : "Premier fichier de la file"}
+          aria-label="Fichier précédent" onclick={() => prev && ficheView.open(prev)}><ChevronLeft class="ico" aria-hidden="true" /></Button>
+        <span class="fv-pos">{position}</span>
+        <Button variant="ghost" size="sm" class="fv-navbtn" disabled={!next} title={next ? `Suivant : ${nameOf(next)}` : "Dernier fichier de la file"}
+          aria-label="Fichier suivant" onclick={() => next && ficheView.open(next)}><ChevronRight class="ico" aria-hidden="true" /></Button>
       </div>
     </header>
-    {#if file.status === "encoding"}<EncodingProgress {file} />{/if}
 
-    <Tabs {tabs} activeId={shownSection} onChange={select} label="Sections de la fiche" idPrefix={ID_PREFIX} band />
-    {#if subTabs.length > 1}
-      <div class="fiche-sub-tabs">
-        <Tabs tabs={subTabs.map((t) => ({ id: t, label: INSPECTOR_TAB_LABELS[t] }))} activeId={shown} onChange={(id) => inspector.setActiveTab(id as InspectorTab)}
-          label="Rubriques de {shownSection === 'resume' ? '' : SECTION_LABELS[shownSection]}" idPrefix="{ID_PREFIX}-sub" />
+    {#if alerts.length > 0}
+      <div class="fv-check" role="status">
+        <span class="fv-check-lbl"><TriangleAlert class="ico" aria-hidden="true" />{alerts.length} point{alerts.length > 1 ? "s" : ""} à vérifier</span>
+        {#each alerts as a (a.id)}
+          {#if a.trackIndex !== undefined}
+            <Button variant="ghost" size="sm" class="fv-issue fv-issue--{a.tone}" title="Sélectionner la piste dans Pistes" onclick={() => showAlert(a.trackIndex)}>{a.text}</Button>
+          {:else}
+            <span class="fv-issue fv-issue--{a.tone}">{a.text}</span>
+          {/if}
+        {/each}
       </div>
     {/if}
+    {#if file.status === "encoding"}<EncodingProgress {file} />{/if}
 
-    <div class="fiche-body">
-      {#key shown}
-        <div class="fiche-panel" role="tabpanel" id={panelDomId(ID_PREFIX, shownSection)} aria-labelledby={tabDomId(ID_PREFIX, shownSection)}>
-          {#if shown === "resume"}
-            <div class="fiche-resume">
-              {#if inspectorPreview.shown}<div class="fiche-player"><InspectorPlayer {file} /></div>{/if}
-              <div class="fiche-summary"><InspectorSummary files={[file]} detectionVisible={visible.includes("detection")} showInfo={false} /></div>
+    <div class="fv-grid">
+      <!-- Haut gauche : vidéo -->
+      <div class="fv-cell fv-video">
+        {#if analysed}
+          <InspectorPlayer {file} />
+        {:else}
+          <EmptyState title="Analyse en cours…" busy delay={200} />
+        {/if}
+      </div>
+
+      <!-- Haut droite : sortie -->
+      <div class="fv-cell fv-out">
+        <div class="fv-cell-h"><h2>Sortie</h2><span class="fv-meta">ce que l'encodage va produire</span></div>
+        <div class="fv-out-body">
+          {#if before}
+            <dl class="fv-ba">
+              <dt>Durée</dt><dd>{before.duration}</dd>
+              <dt>Vidéo</dt><dd title="{before.video.from} → {before.video.to}">{before.video.from}<span class="fv-to">→</span>{before.video.to}</dd>
+              <dt>Taille</dt><dd>{before.size.from}<span class="fv-to">→</span>{before.size.to}{#if before.size.gain}<span class="fv-gain" class:fv-good={before.size.good}>{before.size.gain}</span>{/if}</dd>
+              <dt>Pistes</dt><dd title={before.tracks}>{before.tracks}</dd>
+            </dl>
+          {/if}
+          <div class="fv-sum"><InspectorSummary files={[file]} detectionVisible={visible.includes("detection")} fiche /></div>
+          {#if sizeRatio !== null && before}
+            <div class="fv-size" aria-label="Taille estimée">
+              <span>Source</span><span class="fv-bar"><i style:width="100%"></i></span><span class="fv-v">{before.size.from}</span>
+              <span>Sortie</span><span class="fv-bar"><i style:width="{Math.round(sizeRatio * 100)}%"></i></span><span class="fv-v">{before.size.to}</span>
             </div>
-          {:else}
-            {@const e = empty(shown)}
-            {#if e === "loading"}
-              <EmptyState title="Analyse en cours…" busy delay={200} />
-            {:else if e === "error"}
-              <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
-            {:else if e === "no-tracks"}
-              <EmptyState title="Aucune piste détectée" />
-            {:else if shown === "pistes"}<PistesTab />
-            {:else if shown === "soustitres"}<SubtitlesTab />
-            {:else if shown === "detection"}<DetectionTab />
-            {:else if shown === "apercu"}<ApercuTab />
-            {:else if shown === "verification"}<VerificationTab />
-            {:else if shown === "infos"}<InfosTab />
-            {:else if shown === "analyse"}<AnalyseTab />
-            {:else if shown === "chapitre"}<ChapitreTab />
-            {:else if shown === "commande"}<CommandeTab />
-            {:else if shown === "configuration"}<ConfigurationTab />
-            {/if}
           {/if}
         </div>
-      {/key}
+      </div>
+
+      <!-- Bas gauche : pistes -->
+      <div class="fv-cell fv-tracks">
+        <div class="fv-cell-h"><h2>Pistes</h2><span class="fv-gap"></span>
+          <Button variant="ghost" size="sm" disabled={!visible.includes("soustitres")} title="Chercher et ajouter un sous-titre (OpenSubtitles, fichier local)" aria-expanded={panel === "soustitres"} aria-controls="fv-panel" onclick={() => togglePanel("soustitres")}>
+            <Search class="ico" aria-hidden="true" />Chercher un sous-titre
+          </Button>
+        </div>
+        <div class="fv-tracks-body">
+          {#if empty("pistes") === "loading"}
+            <EmptyState title="Analyse en cours…" busy delay={200} />
+          {:else if empty("pistes") === "error"}
+            <EmptyState title="Erreur lors de l'analyse"
+              description={file.error_msg ? `Ce fichier n'a pas pu être lu : ${file.error_msg}` : "Ce fichier n'a pas pu être lu. Vérifiez qu'il s'ouvre dans un lecteur vidéo ; le détail est dans les Logs."} />
+          {:else if empty("pistes") === "no-tracks"}
+            <EmptyState title="Aucune piste détectée" description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet." />
+          {:else}
+            <PistesTab />
+          {/if}
+        </div>
+      </div>
+
+      <!-- Bas droite : Studio puis Avancé -->
+      <div class="fv-cell fv-side">
+        <div class="fv-cell-h"><h2>Studio</h2><span class="fv-meta">calage, chapitres, coupes</span><span class="fv-gap"></span>
+          <Button size="sm" disabled={!canStudio} onclick={() => studioReq && syncView.open(studioReq)}>Ouvrir le Studio</Button>
+        </div>
+        <div class="fv-side-body">
+          <ul class="fv-rows">
+            {#each studioRows as r (r.label)}
+              <li><Button variant="ghost" class="fv-row" disabled={!canStudio || !r.req} title="Ouvrir dans le Studio" onclick={() => r.req && syncView.open(r.req)}>
+                <span class="fv-row-l">{r.label}</span><span class="fv-row-v" class:fv-muted={r.muted}>{r.value}</span><Go class="ico fv-row-go" aria-hidden="true" />
+              </Button></li>
+            {/each}
+          </ul>
+          <div class="fv-sub-h">Avancé</div>
+          <ul class="fv-rows">
+            {#each advRows as r (r.id)}
+              <li><Button variant="ghost" class={panel === r.id ? "fv-row fv-row--on" : "fv-row"} aria-expanded={panel === r.id} aria-controls="fv-panel"
+                onclick={() => togglePanel(r.id)}>
+                <span class="fv-row-l">{r.label}</span><span class="fv-row-v fv-muted">{r.hint}</span><Go class="ico fv-row-go" aria-hidden="true" />
+              </Button></li>
+            {/each}
+          </ul>
+        </div>
+      </div>
     </div>
+
+    {#if panel}
+      <div class="fv-panel" id="fv-panel" role="dialog" aria-labelledby="fv-panel-title">
+        <div class="fv-panel-h">
+          <h2 id="fv-panel-title" tabindex="-1" bind:this={panelTitleEl}>{panelTitle}</h2><span class="fv-gap"></span>
+          <Button variant="ghost" size="sm" class="fv-navbtn" aria-label="Fermer" title="Fermer (Échap)" onclick={closePanel}><X class="ico" aria-hidden="true" /></Button>
+        </div>
+        <div class="fv-panel-b">
+          {#key panel}
+            {#if panel === "soustitres"}<SubtitlesTab />
+            {:else if panel === "detection"}<DetectionTab />
+            {:else if panel === "verification"}<VerificationTab />
+            {:else if panel === "infos"}<InfosTab />
+            {:else if panel === "analyse"}<AnalyseTab />
+            {:else if panel === "chapitre"}<ChapitreTab />
+            {:else if panel === "commande"}<CommandeTab />
+            {:else if panel === "configuration"}<ConfigurationTab />
+            {/if}
+          {/key}
+        </div>
+      </div>
+    {/if}
   </section>
 {/if}
 
 <style>
-  .fiche { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
-  .fiche-bar {
-    flex: none; display: flex; align-items: center; gap: var(--sp-4);
-    min-height: var(--bar-h); padding: 0 var(--sp-5) 0 var(--sp-3);
+  /* --fv-right : largeur de la colonne de droite (le panneau Avancé s'ouvre juste à sa gauche, la liste reste visible). */
+  .fiche { --fv-right: 50%; position: relative; flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); container: fiche / inline-size; }
+
+  /* En-tête : identité à gauche, actions à droite. */
+  .fv-head {
+    flex: none; display: flex; align-items: center; gap: var(--sp-5);
+    min-height: var(--fiche-head-h); padding: var(--sp-3) var(--sp-6) var(--sp-3) var(--sp-3);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
-  .fiche-bar :global(.btn.fiche-back) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
-  .fiche-bar :global(.btn.fiche-back:hover) { color: var(--color-text); }
-  .fiche-bar :global(.btn.fiche-nav) { padding: 0 var(--sp-2); color: var(--color-subtext); }
-  .fiche-bar :global(.btn.fiche-nav:hover:not(:disabled)) { color: var(--color-text); }
-  .fiche-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
-  .fiche-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text); }
-  .fiche-gap { flex: 1 1 0; }
+  .fv-head :global(.btn.fv-back) { gap: var(--sp-2); font-weight: 400; color: var(--color-subtext); }
+  .fv-head :global(.btn.fv-back:hover) { color: var(--color-text); }
+  .fv-vsep { flex: none; width: 1px; height: var(--sp-7); background: var(--color-border); }
+  .fv-id { min-width: 0; display: flex; flex-direction: column; }
+  .fv-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-subtitle); font-weight: 600; line-height: 1.25; color: var(--color-text); }
+  .fv-sub { margin: 0; display: flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .fv-tag { flex: none; display: inline-flex; align-items: center; height: var(--sp-6); margin-right: var(--sp-3); padding: 0 var(--sp-2); border-radius: var(--r-ctl); background: var(--color-layer-3); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext); }
+  .fv-gap { flex: 1 1 0; }
+  .fv-nav { flex: none; display: flex; align-items: center; gap: var(--sp-1); }
+  .fv-pos { min-width: 3.5rem; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fiche :global(.btn.fv-navbtn) { width: var(--ctl-h-sm); padding: 0; justify-content: center; color: var(--color-subtext); }
+  .fiche :global(.btn.fv-navbtn:hover:not(:disabled)) { color: var(--color-text); }
 
-  .fiche-head { flex: none; display: flex; align-items: flex-start; gap: var(--sp-7); padding: var(--sp-7) var(--sp-7) var(--sp-6); }
-  .fiche-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-  .fiche-title {
-    margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.25; color: var(--color-text);
+  /* À vérifier : une ligne, alertes séparées par un filet. */
+  .fv-check {
+    flex: none; display: flex; align-items: center; gap: var(--sp-5); min-height: var(--ctl-h-lg); padding: 0 var(--sp-6);
+    border-bottom: 1px solid var(--color-border); overflow: hidden; white-space: nowrap; font-size: var(--fs-xs);
   }
-  .fiche-sub { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  /* Pastille « TMDB » (maquette L3-01) : un cran de couche, petites capitales. */
-  .fiche-sub--tmdb { display: flex; align-items: center; margin-top: var(--sp-2); }
-  .fiche-tag { display: inline-flex; align-items: center; height: 20px; margin-right: var(--sp-4); padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.04em; color: var(--color-subtext); }
-  .fiche-good { color: var(--color-success) !important; }
-  .fiche-sub-tabs { flex: none; padding: 0 var(--sp-7); border-bottom: 1px solid var(--color-border); }
-  /* Chiffres clés en bandeau : libellé au-dessus, valeur dessous (une seule ligne), colonnes à la largeur de leur
-     contenu. Se lit d'un coup d'œil, sans valeurs coupées en plein milieu (« 23,976 / fps »). */
-  .fiche-facts {
-    margin: var(--sp-6) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 10.5rem)); gap: var(--sp-5) var(--sp-5);
-  }
-  .fiche-fact { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: 100%; }
-  .fiche-fact dt { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .fiche-fact dd {
-    margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums;
-  }
+  .fv-check-lbl { flex: none; display: inline-flex; align-items: center; gap: var(--sp-3); font-weight: 600; color: var(--color-warning); }
+  .fv-issue { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-text); }
+  .fiche :global(.btn.fv-issue) { flex: 0 1 auto; min-width: 0; font-weight: 400; color: var(--color-text); text-decoration: underline; text-decoration-color: var(--color-border2); text-underline-offset: 3px; }
+  .fv-issue--error, .fiche :global(.btn.fv-issue--error) { color: var(--color-danger); }
 
-  /* Corps : seul à défiler ; se déclare comme un inspecteur large (les onglets ajoutent leurs colonnes). */
-  .fiche-body { flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; }
-  .fiche-panel { max-width: 1400px; }
-  /* Résumé : lecteur à gauche, fiche résumée à droite quand la place le permet. */
-  .fiche-resume { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .fiche-player { padding: var(--sp-7) var(--sp-7) 0; }
-  @container inspector (min-width: 900px) {
-    .fiche-resume { grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr); align-items: start; }
-    .fiche-player { padding: var(--sp-7); }
-    .fiche-summary { border-left: 1px solid var(--color-border); }
+  /* Grille fixe 2 × 2 : chaque case remplie, rien ne défile (seule la liste des pistes, si elle est très longue). */
+  .fv-grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 56fr) minmax(0, 44fr); }
+  @container fiche (min-width: 1500px) { .fv-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } .fv-panel { --fv-right: calc(100% / 2.15); } }
+  .fv-cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .fv-video { border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: var(--color-viewer); }
+  .fv-out { border-bottom: 1px solid var(--color-border); }
+  .fv-tracks { border-right: 1px solid var(--color-border); }
+  .fv-cell-h {
+    flex: none; display: flex; align-items: center; gap: var(--sp-4); height: var(--fiche-cell-h);
+    padding: 0 var(--sp-4) 0 var(--sp-6); border-bottom: 1px solid var(--color-border); background: var(--color-layer-1);
   }
+  .fv-cell-h h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
+  .fv-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+
+  /* Vidéo : le lecteur de l'inspecteur remplit la case (image en 16:9, bandes noires si la case est plus large). */
+  .fv-video :global(.mp--mini) { flex: 1 1 0; min-height: 0; padding: 0; }
+  .fv-video :global(.mp--mini .mp-frame) { flex: 1 1 0; min-height: 0; aspect-ratio: auto; border-radius: 0; }
+
+  /* Sortie : Avant → Après, Résumé en mode fiche, barres de taille en bas de case. */
+  .fv-out-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .fv-ba {
+    flex: none; margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-3) var(--sp-5);
+    align-items: baseline; padding: var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs);
+  }
+  .fv-ba dt { color: var(--color-subtext); }
+  .fv-ba dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .fv-to { margin: 0 var(--sp-2); font-weight: 400; color: var(--color-subtext); }
+  .fv-gain { margin-left: var(--sp-3); }
+  .fv-good { color: var(--color-success); }
+  .fv-sum { flex: 1 1 auto; min-height: 0; overflow: hidden; container: inspector / inline-size; }
+  .fv-size {
+    flex: none; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 5rem; align-items: center; gap: var(--sp-4) var(--sp-5);
+    padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .fv-bar { position: relative; height: var(--sp-3); border-radius: var(--sp-3); background: var(--color-track); }
+  .fv-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
+  .fv-v { text-align: right; color: var(--color-text); font-variant-numeric: tabular-nums; }
+
+  /* Pistes : l'onglet Pistes, seul à défiler s'il le faut. */
+  .fv-tracks-body { flex: 1 1 0; min-height: 0; overflow: auto; container: inspector / inline-size; }
+
+  /* Studio + Avancé : lignes de même hauteur, même grille de libellés. */
+  .fv-side-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .fv-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .fiche :global(.btn.fv-row) {
+    display: grid; grid-template-columns: 7rem minmax(0, 1fr) var(--ctl-h-sm); align-items: center; gap: 0; width: 100%;
+    height: var(--fiche-row-h); min-height: 0; padding: 0 var(--sp-3) 0 var(--sp-6); border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0;
+    font-weight: 400; text-align: left;
+  }
+  .fiche :global(.btn.fv-row--on) { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
+  .fv-row-l { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .fv-row-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-text); }
+  .fv-muted { color: var(--color-subtext2); }
+  .fiche :global(.fv-row-go) { justify-self: center; color: var(--color-subtext); }
+  .fv-sub-h { flex: none; display: flex; align-items: center; height: var(--ctl-h-md); padding: 0 var(--sp-6); background: var(--color-layer-1); border-bottom: 1px solid var(--color-border); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-subtext); }
+
+  /* Panneau Avancé : surface flottante par-dessus la colonne de droite. */
+  .fv-panel {
+    position: absolute; z-index: 3; top: calc(var(--fiche-head-h) + var(--sp-4)); right: calc(var(--fv-right) + var(--sp-4)); bottom: var(--sp-4);
+    width: min(44rem, calc(100cqw - var(--fv-right) - var(--sp-7))); display: flex; flex-direction: column;
+    background: var(--color-layer-3); border: 1px solid var(--color-border2); border-radius: var(--r-card); box-shadow: var(--sh-popover);
+  }
+  .fv-panel-h { flex: none; display: flex; align-items: center; gap: var(--sp-4); height: var(--fiche-cell-h); padding: 0 var(--sp-3) 0 var(--sp-6); border-bottom: 1px solid var(--color-border2); }
+  /* Titre focalisable par programme seulement (tabindex -1, à l'ouverture) : pas d'anneau, comme le titre d'ExtractionDrawer. */
+  .fv-panel-h h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); outline: none; }
+  .fv-panel-b { flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; --inspector-bg: var(--color-layer-3); }
 </style>

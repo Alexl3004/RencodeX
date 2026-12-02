@@ -30,8 +30,8 @@ describe("mode clair", () => {
   });
 
   it("retrouve la version claire d'un thème intégré par son couple sombre, sans tenir compte de la casse", () => {
-    // accent lisible assombri, accent de surface d'origine (doré de Portfolio)
-    expect(lightPairFor("#141412", "#D4BC8B")).toEqual({ bg: "#f8f7f2", accent: "#746546", fill: "#c1a875" });
+    // version claire tweakcn de Polaris (accent déjà lisible : pas d'accent de surface distinct)
+    expect(lightPairFor("#020608", "#03A2BC")).toEqual({ bg: "#f5fafb", accent: "#02677f" });
   });
 
   it("dérive une version claire lisible pour un thème personnalisé", () => {

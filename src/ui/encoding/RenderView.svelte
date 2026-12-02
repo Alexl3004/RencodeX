@@ -177,7 +177,7 @@
   .c-bar { display: block; width: 200px; height: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
   .c-fill { display: block; height: 100%; border-radius: inherit; }
   .c-fill--done { background: var(--color-success); }
-  .c-fill--run { background: var(--color-accent-fill); }
+  .c-fill--run { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .c-fill--paused { background: var(--color-warning); }
   .c-fill--error { background: var(--color-danger); }
   .c-num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }

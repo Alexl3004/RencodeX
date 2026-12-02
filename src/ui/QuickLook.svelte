@@ -304,7 +304,7 @@
   .ql-state--run { color: var(--color-text); }
   .ql-state--muted { color: var(--color-subtext); }
   .ql-prog { display: block; height: var(--sp-1); margin-top: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
-  .ql-prog-fill { display: block; height: 100%; background: var(--color-accent-fill); }
+  .ql-prog-fill { display: block; height: 100%; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .ql-prog-fill--paused { background: var(--color-warning); }
   .ql-kv { display: grid; grid-template-columns: 6rem minmax(0, 1fr); column-gap: var(--sp-5); row-gap: var(--sp-2); margin: 0; padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border2); }
   .ql-kv div { display: contents; }

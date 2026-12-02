@@ -7,8 +7,8 @@
 //  • un NIVEAU global (Complet / Réduit / Aucun) qui plafonne tout le reste ;
 //  • une VITESSE globale (Rapide / Normale / Lente) → variable CSS `--motion-scale`,
 //    par laquelle app.css multiplie toutes les durées de transition / d'animation ;
-//  • un réglage par famille d'animation (onglets, barre latérale, modales, menus,
-//    survol, barres de progression, pulsations, surlignage de recherche, défilement).
+//  • un réglage par famille d'animation (modales, menus, survol, barres de progression,
+//    surlignage de recherche, listes, défilement).
 // `resolveMotion()` applique le plafond du niveau : l'interface (CSS + JS) ne lit
 // jamais les préférences brutes, uniquement la valeur résolue.
 
@@ -16,7 +16,6 @@ export type MotionLevel = "full" | "reduced" | "none";
 export type MotionSpeed = "fast" | "normal" | "slow";
 /** "system" = respecte « Réduire les animations » de Windows ; "always" = anime malgré ce réglage. */
 export type MotionOs = "system" | "always";
-export type TabAnim = "none" | "fade" | "slide";
 export type SurfaceAnim = "none" | "fade" | "zoom";
 export type HitStyle = "none" | "fade" | "flash" | "solid";
 export type HitDuration = "short" | "normal" | "long";
@@ -25,7 +24,7 @@ export type ListAnim = "none" | "fade" | "slide";
 export type ListDuration = "short" | "normal" | "long";
 
 export interface MotionPrefs {
-  /** Plafond global : « Réduit » retire les mouvements (glissement, zoom, pulsation, défilement animé), « Aucun » coupe tout. */
+  /** Plafond global : « Réduit » retire les mouvements (glissement, zoom, défilement animé), « Aucun » coupe tout. */
   level: MotionLevel;
   /** Vitesse globale : multiplie toutes les durées. */
   speed: MotionSpeed;
@@ -33,10 +32,6 @@ export interface MotionPrefs {
   os: MotionOs;
   /** Défilement animé (liste de fichiers, recherche dans les paramètres, éditeur de thème). */
   smoothScroll: boolean;
-  /** Animation à l'affichage d'un onglet principal. */
-  tab: TabAnim;
-  /** Barre latérale : largeur animée au repli / dépliage, ou bascule instantanée. */
-  sidebar: boolean;
   /** Animation d'ouverture des fenêtres (modales). */
   modal: SurfaceAnim;
   /** Animation d'ouverture des menus contextuels. */
@@ -45,8 +40,6 @@ export interface MotionPrefs {
   hover: boolean;
   /** Largeur des barres de progression animée (sinon : saut direct). */
   progress: boolean;
-  /** Indicateurs pulsants (point d'état de la barre du haut et du bandeau de progression). */
-  pulse: boolean;
   /** Style du surlignage après une recherche dans les paramètres. */
   hit: HitStyle;
   hitDuration: HitDuration;
@@ -63,13 +56,10 @@ export const DEFAULT_MOTION: MotionPrefs = {
   speed: "normal",
   os: "system",
   smoothScroll: true,
-  tab: "slide",
-  sidebar: true,
   modal: "fade",
   menu: "zoom",
   hover: true,
   progress: true,
-  pulse: true,
   hit: "fade",
   hitDuration: "normal",
   table: "fade",
@@ -79,7 +69,6 @@ export const DEFAULT_MOTION: MotionPrefs = {
 
 export const MOTION_LEVELS = ["full", "reduced", "none"] as const;
 export const MOTION_SPEEDS = ["fast", "normal", "slow"] as const;
-export const TAB_ANIMS = ["none", "fade", "slide"] as const;
 export const SURFACE_ANIMS = ["none", "fade", "zoom"] as const;
 export const HIT_STYLES = ["none", "fade", "flash", "solid"] as const;
 export const HIT_DURATIONS = ["short", "normal", "long"] as const;
@@ -117,13 +106,10 @@ export function sanitizeMotion(raw: unknown, legacy?: unknown): MotionPrefs {
     speed:        pick(r.speed, MOTION_SPEEDS, seeded.speed),
     os:           pick(r.os, ["system", "always"] as const, seeded.os),
     smoothScroll: bool(r.smoothScroll, d.smoothScroll),
-    tab:          pick(r.tab, TAB_ANIMS, d.tab),
-    sidebar:      bool(r.sidebar, d.sidebar),
     modal:        pick(r.modal, SURFACE_ANIMS, d.modal),
     menu:         pick(r.menu, SURFACE_ANIMS, d.menu),
     hover:        bool(r.hover, d.hover),
     progress:     bool(r.progress, d.progress),
-    pulse:        bool(r.pulse, d.pulse),
     hit:          pick(r.hit, HIT_STYLES, d.hit),
     hitDuration:  pick(r.hitDuration, HIT_DURATIONS, d.hitDuration),
     table:        pick(r.table, LIST_ANIMS, d.table),
@@ -138,13 +124,10 @@ export interface ResolvedMotion {
   /** Multiplicateur de durée (0 = tout instantané). */
   scale: number;
   smoothScroll: boolean;
-  tab: TabAnim;
-  sidebar: boolean;
   modal: SurfaceAnim;
   menu: SurfaceAnim;
   hover: boolean;
   progress: boolean;
-  pulse: boolean;
   hit: HitStyle;
   hitMs: number;
   table: ListAnim;
@@ -160,8 +143,8 @@ export function resolveMotion(p: MotionPrefs): ResolvedMotion {
 
   if (p.level === "none") {
     return {
-      level: "none", scale: 0, smoothScroll: false, tab: "none", sidebar: false,
-      modal: "none", menu: "none", hover: false, progress: false, pulse: false,
+      level: "none", scale: 0, smoothScroll: false,
+      modal: "none", menu: "none", hover: false, progress: false,
       hit: "none", hitMs, table: "none", list: "none", listMs,
     };
   }
@@ -170,11 +153,9 @@ export function resolveMotion(p: MotionPrefs): ResolvedMotion {
     // Plus de déplacement ni de zoom : fondus et retours d'état seulement.
     return {
       level: "reduced", scale: base, smoothScroll: false,
-      tab: p.tab === "slide" ? "fade" : p.tab,
-      sidebar: false,
       modal: p.modal === "zoom" ? "fade" : p.modal,
       menu: p.menu === "zoom" ? "fade" : p.menu,
-      hover: p.hover, progress: p.progress, pulse: false,
+      hover: p.hover, progress: p.progress,
       hit: p.hit === "flash" ? "fade" : p.hit, hitMs,
       table: p.table === "slide" ? "fade" : p.table,
       list: p.list === "slide" ? "fade" : p.list,
@@ -183,8 +164,8 @@ export function resolveMotion(p: MotionPrefs): ResolvedMotion {
   }
 
   return {
-    level: "full", scale: base, smoothScroll: p.smoothScroll, tab: p.tab, sidebar: p.sidebar,
-    modal: p.modal, menu: p.menu, hover: p.hover, progress: p.progress, pulse: p.pulse,
+    level: "full", scale: base, smoothScroll: p.smoothScroll,
+    modal: p.modal, menu: p.menu, hover: p.hover, progress: p.progress,
     hit: p.hit, hitMs, table: p.table, list: p.list, listMs,
   };
 }
@@ -201,13 +182,10 @@ export function motionCssVars(r: ResolvedMotion): Record<string, string> {
 export function motionAttrs(r: ResolvedMotion): Record<string, string> {
   return {
     "data-motion":        r.level,
-    "data-m-tab":         r.tab,
-    "data-m-sidebar":     r.sidebar ? "animated" : "instant",
     "data-m-modal":       r.modal,
     "data-m-menu":        r.menu,
     "data-m-hover":       r.hover ? "animated" : "instant",
     "data-m-progress":    r.progress ? "smooth" : "instant",
-    "data-m-pulse":       r.pulse ? "on" : "off",
     "data-m-hit":         r.hit,
     "data-smooth-scroll": r.smoothScroll ? "on" : "off",
     "data-hit-ms":        String(r.hitMs),

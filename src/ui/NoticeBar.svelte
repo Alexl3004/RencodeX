@@ -13,6 +13,13 @@
   import { Check, X } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+
+  // Réglages utilisateur (Paramètres › Notifications › Application) : catégories, durées, position, apparence.
+  notice.configure(() => appearance.notice);
+  const p = $derived(appearance.notice);
+  /** Un message qui reste affiché garde toujours sa croix : sinon rien ne le fermerait. */
+  const showClose = $derived(p.showClose || p.sticky);
 
   let n = $derived(notice.current);
 
@@ -34,7 +41,7 @@
   {#key n?.id}
     {#if n}
       <div
-        class="notice"
+        class="notice notice--{p.position} notice--{p.width}"
         use:releasePauses
         role="group"
         aria-label="Message"
@@ -44,21 +51,24 @@
         onfocusout={onFocusOut}
       >
         <!-- Maquette L1-15 : coche (action réussie et annulable seulement : le même bandeau dit aussi les échecs), message, « Annuler » en lien de texte, fermer. -->
-        {#if n.action}<Check class="ico-sm notice-ico" aria-hidden="true" />{/if}
+        {#if n.action && p.showIcon}<Check class="ico-sm notice-ico" aria-hidden="true" />{/if}
         <span class="notice-text">{n.text}</span>
         {#if n.action}
           <Button size="sm" variant="ghost" class="notice-action" onclick={() => notice.runAction()}>{n.action.label}</Button>
         {/if}
-        <Button variant="ghost" size="sm" aria-label="Fermer le message" title="Fermer" onclick={() => notice.dismiss()}>
-          <X class="ico-sm" aria-hidden="true" />
-        </Button>
+        {#if showClose}
+          <Button variant="ghost" size="sm" aria-label="Fermer le message" title="Fermer" onclick={() => notice.dismiss()}>
+            <X class="ico-sm" aria-hidden="true" />
+          </Button>
+        {/if}
       </div>
     {/if}
   {/key}
 </div>
 
 <style>
-  /* Hauteur nulle dans le flux : le message flotte au-dessus, sans rien pousser. */
+  /* Hauteur nulle dans le flux : le message flotte au-dessus, sans rien pousser. Région posée au bas de la page :
+     les positions « en haut » remontent de la hauteur de la zone de contenu (la région reste l'ancre). */
   .notice-region { position: relative; flex-shrink: 0; height: 0; }
   .notice {
     position: absolute;
@@ -69,10 +79,11 @@
     align-items: center;
     gap: var(--sp-3);
     box-sizing: border-box;
-    max-width: min(480px, calc(100vw - 2 * var(--sp-6)));
+    max-width: min(var(--notice-w), calc(100vw - 2 * var(--sp-6)));
     min-height: var(--ctl-h-lg);
     padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5);
-    min-width: min(440px, calc(100vw - 2 * var(--sp-6)));
+    min-width: min(calc(var(--notice-w) - var(--ctl-h-lg)), calc(100vw - 2 * var(--sp-6)));
+    --notice-w: var(--notice-w-md);
     background: var(--color-layer-3);
     border: 1px solid var(--color-border2);
     border-radius: var(--r-card);
@@ -81,6 +92,15 @@
     color: var(--color-text);
     animation: notice-in calc(0.12s * var(--motion-scale, 1)) var(--ease) both;
   }
+  /* Largeur choisie (Paramètres › Notifications › Application). */
+  .notice--compact { --notice-w: var(--notice-w-sm); }
+  .notice--wide { --notice-w: var(--notice-w-lg); }
+  /* Position : bas = au-dessus de la barre d'état ; haut = sous la barre de titre (position fixe dans la fenêtre). */
+  .notice--bottom-center { left: 50%; transform: translateX(-50%); }
+  .notice--bottom-right { left: auto; right: var(--sp-6); }
+  .notice--top-center, .notice--top-right { position: fixed; bottom: auto; top: calc(var(--titlebar-h) + var(--ctl-h-md) + var(--sp-4)); }
+  .notice--top-center { left: 50%; transform: translateX(-50%); }
+  .notice--top-right { left: auto; right: var(--sp-6); }
   .notice :global(.notice-ico) { flex: none; color: var(--color-text); }
   .notice :global(.btn.notice-action) { font-weight: 600; color: var(--color-text); }
   .notice-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

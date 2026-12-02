@@ -3,32 +3,27 @@
   voir +page) ; aussi celui du lecteur agrandi (sans colonne de travail).
     Barre de tête (hauteur des barres) : « ← File d'attente », « Studio », fichier, actions à droite (Annuler, Appliquer…).
     « ? » : aide-mémoire des raccourcis de la vue (`help`), dans un volet.
-    Corps : scène (visionneuse, barre de calage, frise) à gauche, colonne de travail à droite :
-      · onglets du Studio (Audio · Sous-titres · Chapitres · Couper · Ajouter, #lib/sync/studioModel) : changer d'onglet ouvre le dernier
-        calage de cet onglet, sinon sa première piste ; le brouillon de chaque piste est gardé (sessions) ;
-      · pistes de l'onglet (Audio, Sous-titres) : passer d'une piste à l'autre sans ressortir ; Ajouter : le libellé
-        du sous-titre en aperçu (`trackLabel`) ;
-      · puis `side` (liste des répliques, outils audio, recherche).
+    Corps : scène (visionneuse, barre sous la vidéo, frise) à gauche, colonne `side` à droite (Studio : celle de
+      l'élément sélectionné ou le résumé, fournie par StudioFrame ; lecteur agrandi : aucune).
     Sous 760 px de large, la colonne passe sous la scène.
   Retour à la file : bouton, ou Échap depuis le calage hors champ de saisie / menu / volet / modale (session conservée).
-  `class` est posé sur la racine : les vues s'en servent pour limiter leurs raccourcis au calage affiché.
+  `class` est posé sur la racine (Studio : « studio-frame ») : les outils s'en servent pour limiter leurs raccourcis.
 -->
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
-  import { ArrowLeft, Keyboard } from "@lucide/svelte";
-  import { Button, Flyout, Tabs } from "#components/base";
+  import { ArrowLeft, ChevronLeft, ChevronRight, Keyboard } from "@lucide/svelte";
+  import { Button, Flyout } from "#components/base";
   import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import SyncShortcuts from "./SyncShortcuts.svelte";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { langName } from "#lib/stores/naming";
   import { syncView } from "#lib/stores/app/syncView.svelte";
-  import { shortDelay, syncEntries } from "#lib/inspector/syncEntries";
-  import { STUDIO_TABS, requestForTab, studioTabOf, tabEntries, tabNeedsTracks, type StudioTab } from "#lib/sync/studioModel";
-  import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
+  import { studioTabOf } from "#lib/sync/studioModel";
+  import { displayOrder } from "#lib/stores/app/displayOrder.svelte";
+  import { seriesNav, type SeriesNeighbour } from "#lib/sync/seriesNav";
 
-  let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, children, side, help = [], actions }: {
+  let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, onback, children, side, help = [], actions }: {
     title: string;
     file: AppFile;
     /** Piste calée (clé de `syncEntries`) : surlignée dans la liste des pistes ; `null` = libellé fixe (`trackLabel`). */
@@ -38,6 +33,8 @@
     class?: string;
     /** Retour à la file (session conservée). */
     onclose: () => void;
+    /** Échap : d'abord ce retour (ex. désélection dans le Studio) ; `true` s'il a agi, sinon retour à la file. */
+    onback?: () => boolean;
     /** Scène : visionneuse, lecture, frise. */
     children: Snippet;
     /** Colonne de travail à droite (liste des répliques, outils audio) ; absente = scène seule (lecteur agrandi). */
@@ -50,26 +47,18 @@
 
   let rootEl = $state<HTMLElement | null>(null);
 
-  // ── Studio : onglets et pistes de l'onglet ──
+  // ── Studio (onglet = outil de la demande, pour la navigation de série) ──
   const req = $derived(syncView.current && syncView.current.path === file.path ? syncView.current : null);
   const tab = $derived(req ? studioTabOf(req) : null);
-  const entries = $derived(tab ? syncEntries(file, encoder.trackEdits[file.path], langName) : []);
-  const tabs = $derived(STUDIO_TABS.map((t) => ({
-    ...t,
-    disabled: tabNeedsTracks(t.id) && tabEntries(entries, t.id).length === 0,
-  })));
-  const tracks = $derived(tab ? tabEntries(entries, tab) : []);
-  const tabsPrefix = "studio-tabs";
-
-  function pickTab(id: string) {
-    const t = id as StudioTab;
-    if (t === tab) return;
-    const r = requestForTab(file.path, t, entries, syncView.lastFor(file.path, t));
-    if (r) syncView.open(r);
-  }
-  function pickTrack(key: string) {
-    const e = entries.find((x) => x.key === key);
-    if (e && key !== trackKey) syncView.open(e.request);
+  // ── Série : fichier précédent / suivant de la file (ordre affiché), même onglet et piste équivalente ──
+  const nav = $derived(req && tab ? seriesNav(encoder.files, displayOrder.paths, req) : null);
+  const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  const navTitle = (n: SeriesNeighbour | null, dir: string) =>
+    !n ? `Aucun fichier ${dir} prêt dans la file`
+      : n.request ? `Fichier ${dir} : ${baseName(n.file.path)}`
+      : `Fichier ${dir} sans piste équivalente (même type, même langue) : ${baseName(n.file.path)}`;
+  function goTo(n: SeriesNeighbour | null) {
+    if (n?.request) syncView.open(n.request);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -78,6 +67,7 @@
     // Focus dans la vue, ou resté sur la liste / l'inspecteur : Échap ramène à la file (sauf menu, fenêtre… ouverts).
     if (!viewKeyTarget(e.target, rootEl).owns) return;
     e.preventDefault();
+    if (onback?.()) return;
     onclose();
   }
 
@@ -95,6 +85,17 @@
     <span class="sv-sep" aria-hidden="true"></span>
     <h1 class="sv-title">{tab ? "Studio" : title}</h1>
     <span class="sv-file" title={file.filename}>{file.filename}</span>
+    {#if nav && nav.total > 1}
+      <div class="sv-nav" role="group" aria-label="Fichiers de la file">
+        <Button variant="ghost" size="sm" class="sv-nav-btn" aria-label="Fichier précédent" title={navTitle(nav.prev, "précédent")} disabled={!nav.prev?.request} onclick={() => goTo(nav.prev)}>
+          <ChevronLeft class="ico" aria-hidden="true" />
+        </Button>
+        <span class="sv-nav-pos">{nav.index} / {nav.total}</span>
+        <Button variant="ghost" size="sm" class="sv-nav-btn" aria-label="Fichier suivant" title={navTitle(nav.next, "suivant")} disabled={!nav.next?.request} onclick={() => goTo(nav.next)}>
+          <ChevronRight class="ico" aria-hidden="true" />
+        </Button>
+      </div>
+    {/if}
     {#if !tab && trackLabel}
       <span class="sv-track-label" title={trackLabel}>{trackLabel}</span>
     {/if}
@@ -109,27 +110,8 @@
   </header>
   <div class="sv-body">
     <div class="sv-stage">{@render children()}</div>
-    {#if tab}
-      <aside class="sv-side" aria-label="Outils du Studio">
-        <Tabs tabs={tabs} activeId={tab} onChange={pickTab} label="Outils du Studio" idPrefix={tabsPrefix} band />
-        <div class="sv-panel" role="tabpanel" id={panelDomId(tabsPrefix, tab)} aria-labelledby={tabDomId(tabsPrefix, tab)}>
-          {#if tracks.length > 0}
-            <div class="sv-tracks" role="group" aria-label={tab === "audio" ? "Pistes audio" : "Sous-titres"}>
-              {#each tracks as e (e.key)}
-                <Button variant="ghost" class={e.key === trackKey ? "sv-trk sv-trk--on" : "sv-trk"} aria-current={e.key === trackKey ? "true" : undefined} title={e.label} onclick={() => pickTrack(e.key)}>
-                  <span class="sv-trk-l">{e.label}</span>
-                  {#if e.delayMs !== 0}<span class="sv-trk-d">{shortDelay(e.delayMs)}</span>{/if}
-                </Button>
-              {/each}
-            </div>
-          {:else if trackLabel}
-            <p class="sv-preview" title={trackLabel}><span class="sv-preview-k">Aperçu</span> {trackLabel}</p>
-          {/if}
-          {#if side}{@render side()}{/if}
-        </div>
-      </aside>
-    {:else if side}
-      <aside class="sv-side" aria-label="Répliques et outils du calage">{@render side()}</aside>
+    {#if side}
+      <aside class="sv-side" aria-label={tab ? "Colonne du Studio" : "Répliques et outils du calage"}>{@render side()}</aside>
     {/if}
   </div>
 </section>
@@ -148,6 +130,9 @@
   .sv-title { flex: none; margin: 0 var(--sp-2) 0 var(--sp-3); font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .sv-file { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
   .sv-track-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
+  .sv-nav { flex: none; display: flex; align-items: center; gap: var(--sp-1); }
+  .sv-nav :global(.btn.sv-nav-btn) { width: var(--ctl-h-sm); padding: 0; justify-content: center; }
+  .sv-nav-pos { min-width: 3.5em; text-align: center; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .sv-gap { flex: 1 1 0; }
   .sv-actions { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
 
@@ -158,24 +143,6 @@
     flex: none; width: 420px; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
     background: var(--color-layer-1); border-left: 1px solid var(--color-border);
   }
-  /* Studio : onglets collés en haut, puis le panneau de l'onglet (pistes, puis le contenu de la vue). */
-  .sv-side :global(.tabs) { flex: none; }
-  .sv-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  /* Pistes : liste dans un groupe (couche 2), piste ouverte marquée d'un trait d'accent (maquette L3-06). */
-  .sv-tracks { flex: none; display: flex; flex-direction: column; margin: var(--sp-4) var(--sp-4) 0; padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
-  .sv-tracks :global(.btn.sv-trk) {
-    display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4); width: 100%;
-    height: var(--ctl-h-md); min-height: 0; padding: 0 var(--sp-5); border: 0; border-radius: 0;
-    border-bottom: 1px solid var(--row-line); font-weight: 400; text-align: left;
-  }
-  .sv-tracks :global(.btn.sv-trk:last-child) { border-bottom: 0; }
-  .sv-tracks :global(.btn.sv-trk) { border-radius: var(--r-ctl); border-bottom: 0; }
-  .sv-tracks :global(.btn.sv-trk--on) { background: var(--color-layer-2); box-shadow: var(--sh-row-bar); }
-  .sv-tracks :global(.btn.sv-trk--on .sv-trk-l) { font-weight: 600; }
-  .sv-trk-l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); }
-  .sv-trk-d { flex: none; font-size: var(--fs-xs); color: var(--color-warning); font-variant-numeric: tabular-nums; }
-  .sv-preview { flex: none; margin: 0; padding: var(--sp-3) var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-text); border-bottom: 1px solid var(--color-border); }
-  .sv-preview-k { color: var(--color-subtext); }
 
   /* Colonne étroite : la colonne passe sous la scène, l'ensemble défile. */
   @container sync (max-width: 760px) {

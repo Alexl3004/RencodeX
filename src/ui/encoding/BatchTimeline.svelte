@@ -172,7 +172,7 @@
   .bt-row--strip :global(.btn.bt-b--run) { background: var(--color-track); }
   .bt-row--strip :global(.btn.bt-b--next), .bt-row--strip :global(.btn.bt-b--skipped) { background: var(--color-track); }
   .bt-row--strip :global(.btn.bt-b--error) { background: var(--color-danger); }
-  .bt-row--strip .bt-fill { background: var(--color-accent-fill); }
+  .bt-row--strip .bt-fill { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .bt--paused .bt-row--strip .bt-fill { background: var(--color-warning); }
   .bt-row--strip .bt-now { top: -3px; bottom: -3px; }
   /* « Maintenant » : trait fin d'accent lisible, au-dessus des blocs. */

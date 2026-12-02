@@ -2,10 +2,12 @@
      sont dans Encodage › Déroulement du lot) :
        windows  — notifications Windows (centre de notifications), envoyées par le backend, qui relit ces réglages sur disque ;
        codec    — alertes HEVC / AV1.
-     Les retours d'action vont dans le journal ; pas de bulles dans l'app. Distinct de Discord › Notifications
+     app      — messages flottants de l'application (NoticeBar) : catégories, durées, position, apparence ;
+     Les erreurs vont dans le journal. Distinct de Discord › Notifications
      (messages envoyés sur Discord). Textes volontairement courts : une ligne d'explication par réglage. -->
 <script lang="ts">
   import CodecAlertSettings from "./CodecAlertSettings.svelte";
+  import NoticeSettings from "./NoticeSettings.svelte";
   import { SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
   import type { StatItem } from "#components/base/SettingStats.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -52,6 +54,7 @@
         />
       </SettingRow>
     </SettingGroup>
+    <NoticeSettings boxed />
     <CodecAlertSettings boxed />
   </SettingGrid>
 </SettingPage>

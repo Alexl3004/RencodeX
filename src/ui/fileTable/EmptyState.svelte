@@ -19,6 +19,7 @@
   import { revealPath } from "#lib/revealPath";
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import NextFilesSettings from "#components/inspector/NextFilesSettings.svelte";
 
   type Props = {
     /** "empty" : aucun fichier — "no-results" : aucun résultat après filtrage. */
@@ -89,7 +90,8 @@
 
 <!-- Remplit toute la hauteur du conteneur parent -->
 <div class="empty-state-full">
-  <div class="empty-state" role="status">
+  <!-- Région live seulement pour « aucun résultat » (court) : l'état vide complet serait relu en entier. -->
+  <div class="empty-state" role={variant === "no-results" ? "status" : undefined}>
     {#if variant === "empty"}
       <!-- Zone de dépôt : le dépôt fonctionne partout dans la liste, ce cadre ne fait que le montrer. -->
       <div class="drop-zone" class:drop-zone--over={dragOver} style:min-height={dragOver && restH ? `${restH}px` : undefined} bind:offsetHeight={() => restH, (h) => { if (!dragOver) restH = h; }}>
@@ -121,6 +123,12 @@
           {/each}
         </div>
       {/if}
+
+      <!-- File vide : l'inspecteur est masqué, ses réglages des prochains fichiers sont ici, dans l'ordre de lecture. -->
+      <section class="next" class:empty-actions--hidden={dragOver} aria-labelledby="next-title">
+        <p class="recent-title" id="next-title">Réglages des prochains fichiers</p>
+        <NextFilesSettings />
+      </section>
 
     {:else}
       <p class="empty-title empty-title--sm">Aucun fichier ne correspond</p>
@@ -173,7 +181,7 @@
     flex-direction: column;
     align-items: center;
     gap: var(--sp-2);
-    width: min(480px, 100%);
+    width: min(560px, 100%);
     text-align: center;
   }
   .empty-title {
@@ -239,5 +247,11 @@
   /* Chemin tronqué par le DÉBUT : la fin (le nom du dossier) reste lisible. */
   .recent-path { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
   .recent-count { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+
+  /* Réglages des prochains fichiers : séparés des récents par un filet, alignés sur leur retrait (sp-4). */
+  .next { width: 100%; margin-top: var(--sp-6); padding-top: var(--sp-6); border-top: 1px solid var(--color-border); text-align: left; }
+  .next .recent-title { margin-bottom: var(--sp-5); }
+  /* Titre aligné sur « Dossiers récents », lignes alignées sur les icônes des dossiers. */
+  .next :global(.nfs) { padding: 0 var(--sp-4); }
 
 </style>

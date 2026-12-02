@@ -73,7 +73,7 @@
     transition: background-color calc(0.2s * var(--motion-scale, 1)) ease;
   }
   .seg--done { background: var(--color-success); }
-  .seg--run { background: var(--color-accent-fill); }
+  .seg--run { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .seg--error { background: var(--color-danger); }
   .seg--stopped { background: var(--color-warning); }
   .segbar--paused .seg--run { background: var(--color-warning); }

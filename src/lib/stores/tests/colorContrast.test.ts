@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { contrastRatio, onAccentFor, ON_ACCENT_DARK, ON_ACCENT_LIGHT } from "../appearance/colorContrast";
-import { DARK_COMBOS, SUBTEXT2, shiftHex, migrateBuiltinAccent } from "../appearance/theme.svelte";
+import {
+  CONTROL_STROKE_MIX, DARK_COMBOS, FILL_EDGE_MIX, LIGHT_TEXT, SUBTEXT2, darkLayers, lightLayers, lightPairFor, shiftHex, migrateBuiltinAccent,
+} from "../appearance/theme.svelte";
+import { DEFAULT_STATUS } from "../appearance/appearanceModel";
 
 describe("contraste WCAG", () => {
   it("contraste WCAG", () => {
@@ -54,6 +57,45 @@ describe("migration des accents de Midnight et Forest", () => {
       expect(migrateBuiltinAccent("#0f1319", "#abcdef")).toBe("#abcdef");
       expect(migrateBuiltinAccent(null, "#5b87b5")).toBe("#5b87b5");
       expect(migrateBuiltinAccent("#0f1319", null)).toBeNull();
+    }
+  });
+});
+
+describe("contrôles et textes secondaires : champ compris, deux modes", () => {
+  // Mêmes dérivations que applyLayers() (theme.svelte.ts) et que `color-mix(in srgb, …)` d'app.css.
+  const mix = (a: string, b: string, p: number) => {
+    const rgb = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+    const [A, B] = [rgb(a), rgb(b)];
+    return "#" + A.map((v, i) => Math.round(v * p + B[i] * (1 - p)).toString(16).padStart(2, "0")).join("");
+  };
+  const minOn = (fg: string, bgs: string[]) => Math.min(...bgs.map((b) => contrastRatio(fg, b)));
+  const modes = DARK_COMBOS.flatMap((c) => {
+    const lp = lightPairFor(c.bg, c.accent);
+    return [
+      { id: `${c.id} sombre`, field: shiftHex(c.bg, 0.07), layers: [...darkLayers(c.bg)], text: "#ebebeb", light: false },
+      { id: `${c.id} clair`, field: shiftHex(lp.bg, 0.03), layers: [...lightLayers(lp.bg)], text: LIGHT_TEXT.text, light: true },
+    ];
+  });
+
+  it("le contour de contrôle (case, interrupteur éteint) passe 3:1 sur le champ et les 4 couches", () => {
+    for (const m of modes) {
+      const stroke = mix(m.text, m.field, m.light ? CONTROL_STROKE_MIX.light : CONTROL_STROKE_MIX.dark);
+      expect(minOn(stroke, [m.field, ...m.layers]), m.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("en clair, le liseré des barres d'accent passe 3:1 sur les couches et la piste (accent de surface pâle compris)", () => {
+    for (const c of DARK_COMBOS) {
+      const lp = lightPairFor(c.bg, c.accent);
+      const edge = mix(LIGHT_TEXT.text, lp.fill ?? lp.accent, FILL_EDGE_MIX);
+      expect(minOn(edge, [...lightLayers(lp.bg), shiftHex(lp.bg, -0.085)]), c.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("subtext2 et les couleurs d'état sombres passent 4,5:1 sur le champ et les couches", () => {
+    for (const m of modes.filter((x) => !x.light)) {
+      expect(minOn(SUBTEXT2, [m.field, ...m.layers]), `${m.id} subtext2`).toBeGreaterThanOrEqual(4.5);
+      for (const v of Object.values(DEFAULT_STATUS.dark)) expect(minOn(v, [m.field, ...m.layers]), `${m.id} ${v}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

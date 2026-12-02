@@ -91,7 +91,8 @@ export type TimelineTarget =
   | { kind: "cut"; index: number; ms: number }
   | { kind: "chapter"; index: number; ms: number }
   | { kind: "marker"; label: string; ms: number }
-  | { kind: "empty"; ms: number };
+  /** `lane` : rangée visée (clic droit sur la frise), absente au clavier ou sur la règle. */
+  | { kind: "empty"; ms: number; lane?: "audio" | "subtitle" | "chapters" | "cut" };
 
 /**
  * Cible à un instant : un repère à moins de `tolMs`, sinon la réplique, sinon le passage retiré qui le contient,

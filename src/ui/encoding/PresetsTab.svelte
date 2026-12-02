@@ -630,7 +630,7 @@
           <Note tone="warn">
             H.264 : sortie en 8 bits uniquement, sans HDR ni Dolby Vision. Aucun tone-mapping n'est appliqué :
             réservez ce codec aux sources SDR. Une carte NVIDIA compatible h264_nvenc est requise
-            (test dans Réglages › FFmpeg).
+            (test dans Paramètres › FFmpeg).
           </Note>
         {/if}
       {/if}
