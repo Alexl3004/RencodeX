@@ -42,7 +42,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { audioOptionsFromStreams } from "#lib/inspector/playerTracks";
   import { langName } from "#lib/stores/naming";
-  import { listenTrackFor, rememberListenTrack } from "#lib/sync/listenTrack";
+  import { rememberListenTrack } from "#lib/sync/listenTrack";
 
   interface Props {
     file: AppFile;
@@ -85,10 +85,10 @@
 
   // Piste audio entendue pendant le calage (écoute seulement : la piste n'est pas modifiée), mémorisée par fichier.
   const audioOptions = untrack(() => audioOptionsFromStreams(file.streams, langName));
-  let listenRank = $state(untrack(() => listenTrackFor(file.path, audioOptions.length)));
-  /** La scène change la piste écoutée (`audioRank`) et garde la position. */
+  // Piste écoutée : celle de la scène (commune au calage audio), changée ici par le choix de la barre de décalage.
+  const listenRank = $derived(stage.listenRank);
   async function pickAudio(rank: number) {
-    listenRank = rank;
+    stage.listenRank = rank;
     rememberListenTrack(file.path, rank);
   }
 
@@ -178,7 +178,7 @@
 
   // ── Raccourcis du calage (actifs tant qu'il est affiché) ──────────────────────────────────────────
   function toggleVideo() {
-    const el = document.querySelector<HTMLVideoElement>(".sub-sync-view video");
+    const el = document.querySelector<HTMLVideoElement>(".studio-frame video");
     if (!el) return;
     if (el.paused) void el.play().catch(() => {});
     else el.pause();
@@ -210,8 +210,10 @@
     if (shortcutsStore.capturing) return;
     // Les raccourcis (Espace, Ctrl+Entrée…) ne valent que dans le calage, jamais pour le reste de l'app.
     // Calage ouvert : le clavier est pour lui même si le focus est resté sur la liste ou l'inspecteur (hors saisie).
-    const zone = viewKeyTarget(e.target, document.querySelector(".sub-sync-view"));
+    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
     if (!zone.owns) return;
+    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
+    if (!stage.ownsKey("subtitle", e.key)) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
     const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
     if (!hit) return;
@@ -225,7 +227,7 @@
     if (!run) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // ni Pause/Reprise de l'encodage, ni Lancer l'encodage
-    if (!zone.inside) document.querySelector<HTMLElement>(".sub-sync-view")?.focus({ preventScroll: true });
+    if (!zone.inside) document.querySelector<HTMLElement>(".studio-frame")?.focus({ preventScroll: true });
     run();
   }
   onMount(() => {
@@ -236,16 +238,18 @@
   const ready = $derived(sync.status === "ready");
   const firstCueMs = $derived(sync.originalTrack.cues[0]?.startMs ?? 0);
 
-  // ── Studio : lecteur et frise partagés (StudioFrame) ; l'outil déclare ce qu'il montre ──
-  stage.use(() => ({
-    title: "Caler le sous-titre",
-    cls: "sub-sync-view",
-    trackLabel: sourceLabel,
-    help: SHORTCUT_IDS,
-    actions,
+  // ── Studio sans onglets : l'aperçu calé (sous-titre téléchargé ou local) tient la rangée Sous-titres ──
+  // Il ne s'écrit pas par « Appliquer » : on l'ajoute au fichier (« Ajouter au fichier », barre de tête).
+  stage.register(() => ({
+    id: "subtitle",
+    label: "Sous-titre à ajouter",
     side,
+    controls: ready ? delayBar : undefined,
+    extra: addAction,
     host: sync,
-    audioRank: audioOptions.length > 0 ? listenRank : null,
+    help: SHORTCUT_IDS,
+    dirty: false,
+    discard: () => dropSession(key),
     player: {
       resumeMs: session.resumeMs,
       startAtMs: firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null,
@@ -258,14 +262,12 @@
       onpick: (i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); },
       onretime: ready ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined,
       contextItems: ready ? cueCtx : undefined,
-      controls: ready ? delayBar : undefined,
     },
   }));
 </script>
 
 
-  {#snippet actions()}
-    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+  {#snippet addAction()}
     <Flyout label="Ajouter au fichier" bind:open={addOpen} variant="primary" placement="bottom-end" width={380} disabled={!ready} title={addBlockedReason ?? "Vérifier la langue, le titre et la destination, puis ajouter (Ctrl+Entrée ajoute directement)"}>
       {#snippet trigger()}Ajouter au fichier<ChevronDown class="ico" aria-hidden="true" />{/snippet}
       <SubtitleFileForm bind:lang={form.lang} bind:title={form.title} bind:forced={form.forced} bind:sdh={form.sdh} bind:outputPath={form.outputPath} customDir={form.customDir} {outputDir} onpickdir={pickDir} />

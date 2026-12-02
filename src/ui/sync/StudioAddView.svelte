@@ -15,7 +15,7 @@
 
   // Lecteur et frise : ceux du Studio (StudioFrame), rangées enregistrées en lecture.
   const stage = useStage();
-  stage.use(() => ({ title: "Ajouter", cls: "studio-add-view", side }));
+  stage.register(() => ({ id: "add", label: "Ajouter des pistes", side }));
 </script>
 
 {#snippet side()}

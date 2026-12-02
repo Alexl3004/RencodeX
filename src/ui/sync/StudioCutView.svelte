@@ -101,7 +101,7 @@
     setPlaybackTime(ms: number) { currentTimeMs = ms; },
   };
   const seek = (ms: number) => seekFn?.(Math.min(durationMs, Math.max(0, ms)));
-  const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-cut-view video");
+  const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-frame video");
   const now = () => Math.round(currentTimeMs);
 
   onDestroy(() => {
@@ -232,8 +232,10 @@
   }
   function onKeydown(e: KeyboardEvent) {
     if (e.altKey || isEditableTarget(e.target)) return;
-    const zone = viewKeyTarget(e.target, document.querySelector(".studio-cut-view"));
+    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
     if (!zone.owns) return;
+    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
+    if (!stage.ownsKey("cut", e.key)) return;
     const k = e.key.toLowerCase();
     const ctrl = e.ctrlKey || e.metaKey;
     // Sur la frise (curseur) ou une liste, les flèches et Début / Fin leur appartiennent ; les autres touches restent ici.
@@ -266,16 +268,22 @@
     window.addEventListener("keydown", onKeydown, true);
     return () => window.removeEventListener("keydown", onKeydown, true);
   });
-  // ── Studio : lecteur et frise partagés (StudioFrame) ; l'outil déclare ce qu'il montre ──
-  stage.use(() => ({
-    title: "Couper",
-    cls: "studio-cut-view",
-    actions,
+  // ── Studio sans onglets : l'outil Coupes se déclare à la scène (rangée Coupes, colonne, barre, appliquer) ──
+  function discard() { sessions.delete(file.path); }
+  stage.register(() => ({
+    id: "cut",
+    label: "Coupes",
     side,
-    host: host,
+    controls: cutBar,
+    host,
+    dirty,
+    apply,
+    discard,
+    quick: [
+      { label: "Début de coupe", title: "Début du passage à retirer sur la position (I)", key: "i", run: () => setIn() },
+      { label: "Fin de coupe", title: "Fin du passage à retirer sur la position (O)", key: "o", run: () => setOut() },
+    ],
     player: {
-      resumeMs: session.resumeMs,
-      startAtMs: 0,
       badge: current >= 0 ? "Passage retiré" : "",
       markers,
       cuts: bands,
@@ -284,16 +292,11 @@
       oncutedit: (i, s, e) => commit(setCutAt(draft, i, { start_ms: s, end_ms: e }, durationMs), s),
       oncutcreate: (s, e) => commit(addCut(draft, s, e, durationMs), s),
       contextItems: timelineCtx,
-      controls: cutBar,
     },
   }));
 </script>
 
 
-  {#snippet actions()}
-    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    <Button size="md" variant="primary" disabled={!dirty} onclick={apply} title="Écrire les passages sur le fichier ; ils sont retirés à l'encodage">Appliquer</Button>
-  {/snippet}
 
   {#snippet side()}
     <div class="cut-panel">
@@ -450,7 +453,7 @@
   .cut-pending { font-size: var(--fs-xs); color: var(--color-warning); font-variant-numeric: tabular-nums; }
   .cut-gap { flex: 1 1 auto; }
   .cut-skip { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  :global(.studio-cut-view) :global(.cut-ico) { padding: var(--sp-2); min-width: 0; }
+  :global(.studio-frame) :global(.cut-ico) { padding: var(--sp-2); min-width: 0; }
 
   .cut-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
   .cut-sum { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-6) var(--sp-5) var(--sp-1); }

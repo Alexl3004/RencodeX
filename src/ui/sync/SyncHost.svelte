@@ -13,12 +13,6 @@
   import { windows } from "#lib/stores/app/windows.svelte";
   import { spaceOf } from "#lib/stores/app/spacesModel";
   import { syncRequestKey, syncView } from "#lib/stores/app/syncView.svelte";
-  import AudioSyncView from "./AudioSyncView.svelte";
-  import SubtitleDelayView from "./SubtitleDelayView.svelte";
-  import SubtitleSyncView from "./SubtitleSyncView.svelte";
-  import StudioAddView from "./StudioAddView.svelte";
-  import StudioCutView from "./StudioCutView.svelte";
-  import StudioChaptersView from "./StudioChaptersView.svelte";
   import PlayerView from "#components/player/PlayerView.svelte";
   import StudioFrame from "./StudioFrame.svelte";
 
@@ -48,28 +42,8 @@
   {#if req.kind === "player"}
     {#key syncRequestKey(req)}<PlayerView {file} sample={essai} onclose={close} />{/key}
   {:else}
-    <!-- Studio : un cadre par fichier (lecteur et frise gardés d'un outil à l'autre), l'outil change avec la demande. -->
-    {#key file.path}
-      <StudioFrame {file} onclose={close}>
-        {#key syncRequestKey(req)}
-          {#if req.kind === "audio"}
-            <AudioSyncView {file} streamIndex={req.streamIndex} onclose={close} />
-          {:else if req.kind === "subtitle"}
-            <SubtitleDelayView {file} streamIndex={req.streamIndex} onclose={close} />
-          {:else if req.kind === "external"}
-            <SubtitleDelayView {file} externalPath={req.externalPath} onclose={close} />
-          {:else if req.kind === "add"}
-            <StudioAddView {file} onclose={close} />
-          {:else if req.kind === "cut"}
-            <StudioCutView {file} onclose={close} />
-          {:else if req.kind === "chapters"}
-            <StudioChaptersView {file} onclose={close} />
-          {:else if req.kind === "download"}
-            <SubtitleSyncView {file} result={req.result} srtPath={req.srtPath} onclose={close} />
-          {/if}
-        {/key}
-      </StudioFrame>
-    {/key}
+    <!-- Studio : un cadre par fichier ; il monte lui-même tous ses outils (pas d'onglets). -->
+    {#key file.path}<StudioFrame {file} onclose={close} />{/key}
   {/if}
   </div>
 {/if}

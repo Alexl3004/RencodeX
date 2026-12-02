@@ -33,7 +33,7 @@
   import type { AppFile } from "#lib/stores/types";
   import SyncShell from "./SyncShell.svelte";
   import SeriesDelayModal from "./SeriesDelayModal.svelte";
-  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import type { SyncRequest } from "#lib/stores/app/syncView.svelte";
   import { displayOrder } from "#lib/stores/app/displayOrder.svelte";
   import { seriesDelayPlan } from "#lib/sync/seriesNav";
   import { filesLabel } from "#lib/stores/files/sessionHistory";
@@ -148,7 +148,7 @@
   }
 
   // ── Série : le décalage recopié sur la piste audio équivalente des autres fichiers (SeriesDelayModal) ──
-  const seriesReq = $derived(syncView.current?.path === file.path ? syncView.current : null);
+  const seriesReq = $derived<SyncRequest>({ kind: "audio", path: file.path, streamIndex });
   const seriesCount = $derived(seriesReq ? seriesDelayPlan(encoder.files, displayOrder.paths, file, seriesReq).targets.length : 0);
   let seriesOpen = $state(false);
 
@@ -169,7 +169,7 @@
 
   // ── Raccourcis (mêmes touches que le calage des sous-titres) ─────────────────────────────────────
   function toggleVideo() {
-    const el = document.querySelector<HTMLVideoElement>(".audio-sync-view video");
+    const el = document.querySelector<HTMLVideoElement>(".studio-frame video");
     if (!el) return;
     if (el.paused) void el.play().catch(() => {});
     else el.pause();
@@ -188,7 +188,7 @@
     "sub-offset-plus-100": () => nudge(100),
     "sub-offset-minus-1s": () => nudge(-1000),
     "sub-offset-plus-1s": () => nudge(1000),
-    "sub-add": () => apply(),
+    "sub-add": () => stage.applyAll(),
   };
   const SHORTCUT_IDS: ShortcutId[] = ["sub-play-pause", "sub-back-5s", "sub-forward-5s", "sub-volume-up", "sub-volume-down", "sub-mute", "sub-seek-start", "sub-seek-end", "sub-offset-minus-100", "sub-offset-plus-100", "sub-offset-minus-1s", "sub-offset-plus-1s", "sub-add"];
 
@@ -198,8 +198,10 @@
     if (e.repeat && e.key === "Enter") return;
     if (shortcutsStore.capturing) return;
     // Calage ouvert : le clavier est pour lui même si le focus est resté sur la liste ou l'inspecteur (hors saisie).
-    const zone = viewKeyTarget(e.target, document.querySelector(".audio-sync-view"));
+    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
     if (!zone.owns) return;
+    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
+    if (!stage.ownsKey("audio", e.key)) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
     const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
     if (!hit) return;
@@ -212,7 +214,7 @@
     if (zone.inside && !pressed.ctrl && (e.target as HTMLElement | null)?.closest?.("button, [role='tab'], [role='switch']") && pressed.key === " ") return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (!zone.inside) document.querySelector<HTMLElement>(".audio-sync-view")?.focus({ preventScroll: true });
+    if (!zone.inside) document.querySelector<HTMLElement>(".studio-frame")?.focus({ preventScroll: true });
     run();
   }
   onMount(() => {
@@ -220,39 +222,38 @@
     return () => window.removeEventListener("keydown", onKeydown, true);
   });
 
-  // ── Studio : lecteur et frise partagés (StudioFrame) ; l'outil déclare ce qu'il montre ──
-  stage.use(() => ({
-    title: "Caler l'audio",
-    cls: "audio-sync-view",
-    trackKey: `audio:${streamIndex}`,
-    help: SHORTCUT_IDS,
-    actions,
+  // ── Studio sans onglets : l'outil Audio se déclare à la scène (rangée Audio, colonne, barre, appliquer) ──
+  function discard() { dropAudioSession(key); }
+  stage.register(() => ({
+    id: "audio",
+    label: "Audio",
     side,
-    host: host,
-    audioRank: rank,
+    controls: delayBar,
+    extra: seriesCount > 0 ? seriesBtn : undefined,
+    host,
+    help: SHORTCUT_IDS,
+    dirty: !!stream && dirty,
+    apply: () => apply(),
+    discard,
     waveOffsetMs: listen === "original" ? 0 : session.delayMs,
     note: !stream || rank === null ? "Cette piste n'est plus une piste audio du fichier." : null,
     player: {
       resumeMs: session.resumeMs,
       startAtMs: 0,
       overlay: refTrack,
-      audioDelayMs: listen === "original" ? 0 : session.delayMs,
-      badge: listen === "original" ? "Original" : `Décalée · ${describeDelay(session.delayMs)}`,
+      // Écoute décalée seulement s'il y a un décalage : sinon lecture normale (pas d'audio compagnon).
+      audioDelayMs: session.delayMs === 0 ? null : listen === "original" ? 0 : session.delayMs,
+      badge: session.delayMs === 0 ? "" : listen === "original" ? "Audio original" : `Audio décalé · ${describeDelay(session.delayMs)}`,
       after: refTrack?.cues ?? null,
       markers: markerList,
-      controls: delayBar,
       contextItems: markerCtx,
     },
   }));
 </script>
 
 
-  {#snippet actions()}
-    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
-    {#if seriesCount > 0}
-      <Button size="md" variant="ghost" disabled={!stream} onclick={() => (seriesOpen = true)} title="Appliquer ce décalage à la piste audio équivalente d'autres fichiers de la file (une saison, par exemple)"><Layers class="ico" aria-hidden="true" />À la série…</Button>
-    {/if}
-    <Button size="md" variant="primary" disabled={!stream || !dirty} onclick={() => apply()} title="Écrire le décalage dans les corrections du fichier (Ctrl+Entrée)">Appliquer</Button>
+  {#snippet seriesBtn()}
+    <Button size="md" variant="ghost" disabled={!stream} onclick={() => (seriesOpen = true)} title="Appliquer ce décalage audio à la piste équivalente d'autres fichiers de la file (une saison, par exemple)"><Layers class="ico" aria-hidden="true" />Audio à la série…</Button>
   {/snippet}
 
   {#snippet side()}

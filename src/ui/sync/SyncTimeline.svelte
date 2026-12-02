@@ -17,7 +17,7 @@
   import { ZOOMS, blocksIn, msAt, pctOf, pxToMs, targetAt, ticksFor, windowFor, type TimelineTarget, type TimeWindow, type ZoomId } from "#lib/sync/timelineModel";
   import { menuPoint } from "#components/menus/menuPoint";
   import { formatTimestamp } from "#lib/subtitles/syncModel";
-  import { waveColumns, wavePath, waveRef, type WaveView } from "#lib/sync/waveform";
+  import { waveBins, wavePath, waveRef, type WaveView } from "#lib/sync/waveform";
   import type { Lane, LaneId } from "#lib/sync/studioStage.svelte";
   import { Button } from "#components/base";
 
@@ -127,7 +127,11 @@
   });
   const laneH = $derived(rows.length ? rows[rows.length - 1].top + rows[rows.length - 1].h + ROW_GAP : 56);
   const waveLevel = $derived(wave?.peaks ? waveRef(wave.peaks) : 255);
-  const waveD = $derived(wave?.peaks ? wavePath(waveColumns(wave.peaks, win.startMs, win.endMs, WAVE_COLS, wave.offsetMs, waveLevel)) : "");
+  const waveD = $derived.by(() => {
+    if (!wave?.peaks) return "";
+    const { heights, shift } = waveBins(wave.peaks, win.startMs, win.endMs, WAVE_COLS, wave.offsetMs, waveLevel);
+    return wavePath(heights, shift);
+  });
   const ts = (ms: number) => formatTimestamp(ms).replace(",", ".");
 
   let laneEl = $state<HTMLElement | null>(null);
@@ -265,9 +269,14 @@
       return;
     }
     const ms = msAt(e.clientX - r.left, r.width, win);
-    const near = targetAt(ms, { cuts, chapters, markers }, tol);
+    // Rangée sous le pointeur : seuls ses éléments comptent (les chapitres couvrent toute la durée, ils ne doivent pas
+    // masquer une réplique ou un passage d'une autre rangée).
+    const lane = (e.target as HTMLElement).closest<HTMLElement>("[data-lane]")?.dataset.lane as LaneId | undefined;
+    const sets = lane === "chapters" ? { chapters } : lane === "cut" ? { cuts } : lane ? { markers } : { cuts, chapters, markers };
+    const near = targetAt(ms, sets, tol);
     const cueEl = (e.target as HTMLElement).closest<HTMLElement>("[data-cue]");
-    const target: TimelineTarget = near.kind === "marker" || !cueEl ? near : { kind: "cue", index: Number(cueEl.dataset.cue), ms };
+    const hit: TimelineTarget = near.kind === "marker" || !cueEl ? near : { kind: "cue", index: Number(cueEl.dataset.cue), ms };
+    const target: TimelineTarget = hit.kind === "empty" && lane ? { ...hit, lane } : hit;
     oncontext(menuPoint(e), target);
   }
 
@@ -324,10 +333,14 @@
 
   <div class="tl-body">
   {#if rows.length > 0}
-    <div class="gutter" style:height="{laneH}px" role="group" aria-label="Rangées de la frise">
+    <div class="gutter" style:height="{laneH}px" aria-hidden={onlane ? undefined : "true"}>
       {#each rows as r (r.id)}
-        <Button variant="ghost" size="sm" class={r.active ? "lane-lbl lane-lbl--on" : "lane-lbl"} style="top: {r.top + 1}px; height: {r.h}px;"
-          aria-pressed={r.active} disabled={r.disabled || !onlane} title={r.active ? `${r.label} : rangée modifiable` : `Ouvrir ${r.label}`} onclick={() => onlane?.(r.id)}>{r.label}</Button>
+        {#if onlane}
+          <Button variant="ghost" size="sm" class={r.active ? "lane-lbl lane-lbl--on" : "lane-lbl"} style="top: {r.top + 1}px; height: {r.h}px;"
+            aria-pressed={r.active} disabled={r.disabled} title="Ouvrir {r.label}" onclick={() => onlane?.(r.id)}>{r.label}</Button>
+        {:else}
+          <span class="lane-name" class:lane-name--on={r.active} style:top="{r.top + 1}px" style:height="{r.h}px">{r.label}</span>
+        {/if}
       {/each}
     </div>
   {/if}
@@ -353,7 +366,7 @@
       {#each ticks as t (t.ms)}<span class="tick" style:left="{t.pct}%"><span class="tick-label">{t.label}</span></span>{/each}
     </div>
     {#each rows as r (r.id)}
-      <div class="row" class:row--on={r.active} style:top="{r.top}px" style:height="{r.h}px">
+      <div class="row" class:row--on={r.active} data-lane={r.id} style:top="{r.top}px" style:height="{r.h}px">
         {#if r.id === "audio"}
           {#if wave?.peaks}
             <svg class="wave" viewBox="0 0 {WAVE_COLS} 100" preserveAspectRatio="none" aria-hidden="true"><path d={waveD} /></svg>
@@ -474,6 +487,9 @@
   }
   .gutter :global(.btn.lane-lbl:disabled) { opacity: 1; color: var(--color-subtext2); }
   .gutter :global(.btn.lane-lbl--on) { color: var(--color-text); font-weight: 600; box-shadow: var(--sh-row-bar); }
+  /* Nom simple (Studio sans onglets : la rangée se modifie directement, son nom n'est pas un bouton). */
+  .lane-name { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext); border-radius: var(--r-ctl); }
+  .lane-name--on { color: var(--color-text); font-weight: 600; box-shadow: var(--sh-row-bar); }
   .tl:has(.gutter) .over { margin-left: calc(104px + var(--sp-3)); }
   .cue { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 2px; }
   .cue--before { background: var(--color-border2); }

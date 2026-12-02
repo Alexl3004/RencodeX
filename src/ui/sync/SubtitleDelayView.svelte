@@ -39,11 +39,11 @@
   import { defaultSubTitle } from "#lib/stores/files/externalSub";
   import { audioOptionsFromStreams } from "#lib/inspector/playerTracks";
   import { langName } from "#lib/stores/naming";
-  import { listenTrackFor, rememberListenTrack } from "#lib/sync/listenTrack";
+  import { rememberListenTrack } from "#lib/sync/listenTrack";
   import type { AppFile } from "#lib/stores/types";
   import SyncShell from "./SyncShell.svelte";
   import SeriesDelayModal from "./SeriesDelayModal.svelte";
-  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import type { SyncRequest } from "#lib/stores/app/syncView.svelte";
   import { displayOrder } from "#lib/stores/app/displayOrder.svelte";
   import { seriesDelayPlan } from "#lib/sync/seriesNav";
   import { filesLabel } from "#lib/stores/files/sessionHistory";
@@ -96,10 +96,10 @@
 
   // Piste audio entendue pendant le calage (écoute seulement : la piste n'est pas modifiée), mémorisée par fichier.
   const audioOptions = untrack(() => audioOptionsFromStreams(file.streams, langName));
-  let listenRank = $state(untrack(() => listenTrackFor(file.path, audioOptions.length)));
-  /** La scène change la piste écoutée (`audioRank`) et garde la position. */
+  // Piste écoutée : celle de la scène (commune au calage audio), changée ici par le choix de la barre de décalage.
+  const listenRank = $derived(stage.listenRank);
   async function pickAudio(rank: number) {
-    listenRank = rank;
+    stage.listenRank = rank;
     rememberListenTrack(file.path, rank);
   }
 
@@ -161,7 +161,7 @@
   }
 
   // ── Série : le décalage global recopié sur le sous-titre équivalent des autres fichiers (SeriesDelayModal) ──
-  const seriesReq = $derived(syncView.current?.path === file.path ? syncView.current : null);
+  const seriesReq = $derived<SyncRequest>(isExternal ? { kind: "external", path: file.path, externalPath: externalPath ?? "" } : { kind: "subtitle", path: file.path, streamIndex: streamIndex ?? -1 });
   const seriesCount = $derived(seriesReq ? seriesDelayPlan(encoder.files, displayOrder.paths, file, seriesReq).targets.length : 0);
   let seriesOpen = $state(false);
 
@@ -241,7 +241,7 @@
 
   // ── Raccourcis (mêmes touches que le calage des sous-titres) ─────────────────────────────────────
   function toggleVideo() {
-    const el = document.querySelector<HTMLVideoElement>(".sub-delay-view video");
+    const el = document.querySelector<HTMLVideoElement>(".studio-frame video");
     if (!el) return;
     if (el.paused) void el.play().catch(() => {});
     else el.pause();
@@ -260,7 +260,7 @@
     "sub-offset-plus-100": () => nudge(100),
     "sub-offset-minus-1s": () => nudge(-1000),
     "sub-offset-plus-1s": () => nudge(1000),
-    "sub-add": () => (needsFile ? void convert() : apply()),
+    "sub-add": () => (needsFile ? void convert() : stage.applyAll()),
     "sub-undo": () => sync.undo(),
     "sub-redo": () => sync.redo(),
   };
@@ -272,8 +272,10 @@
     if (e.repeat && e.key === "Enter") return;
     if (shortcutsStore.capturing) return;
     // Calage ouvert : le clavier est pour lui même si le focus est resté sur la liste ou l'inspecteur (hors saisie).
-    const zone = viewKeyTarget(e.target, document.querySelector(".sub-delay-view"));
+    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
     if (!zone.owns) return;
+    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
+    if (!stage.ownsKey("subtitle", e.key)) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
     const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
     if (!hit) return;
@@ -287,7 +289,7 @@
     if (zone.inside && !pressed.ctrl && (e.target as HTMLElement | null)?.closest?.("button, [role='tab'], [role='switch']") && pressed.key === " ") return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (!zone.inside) document.querySelector<HTMLElement>(".sub-delay-view")?.focus({ preventScroll: true });
+    if (!zone.inside) document.querySelector<HTMLElement>(".studio-frame")?.focus({ preventScroll: true });
     run();
   }
   onMount(() => {
@@ -297,16 +299,20 @@
 
   const firstCueMs = $derived(sync.originalTrack.cues[0]?.startMs ?? 0);
 
-  // ── Studio : lecteur et frise partagés (StudioFrame) ; l'outil déclare ce qu'il montre ──
-  stage.use(() => ({
-    title: "Caler le sous-titre",
-    cls: "sub-delay-view",
-    trackKey: trackKey,
-    help: SHORTCUT_IDS,
-    actions,
+  // ── Studio sans onglets : l'outil Sous-titres se déclare à la scène (rangée Sous-titres, colonne, barre, appliquer) ──
+  function discard() { finished = true; dropAudioSession(key); }
+  stage.register(() => ({
+    id: "subtitle",
+    label: "Sous-titres",
     side,
+    controls: delayBar,
+    extra: needsFile || seriesCount > 0 ? extraActions : undefined,
     host: sync,
-    audioRank: audioOptions.length > 0 ? listenRank : null,
+    help: SHORTCUT_IDS,
+    // Répliques ou échelle modifiées : « Appliquer » ne peut pas l'écrire (voir « Créer un sous-titre externe »).
+    dirty: !!target && dirty && !needsFile,
+    apply: () => apply(),
+    discard,
     note: !target ? (isExternal ? "Ce sous-titre externe n'est plus associé au fichier." : "Cette piste n'est plus un sous-titre du fichier.") : null,
     player: {
       resumeMs: session.resumeMs,
@@ -320,14 +326,12 @@
       onpick: (i) => { sync.selectCue(i); sync.setTimeMs(sync.currentTrack.cues[i].startMs); },
       onretime: textReady ? (i, s, e) => void sync.setCueTimes(i, s, e) : undefined,
       contextItems: textReady ? cueCtx : undefined,
-      controls: delayBar,
     },
   }));
 </script>
 
 
-  {#snippet actions()}
-    <Button size="md" variant="ghost" onclick={() => void cancel()}>Annuler</Button>
+  {#snippet extraActions()}
     {#if needsFile}
       <Flyout label="Créer un sous-titre externe" bind:open={createOpen} variant="primary" placement="bottom-end" width={380} title="Vérifier la langue, le titre et la destination du sous-titre corrigé (Ctrl+Entrée le crée directement)">
         {#snippet trigger()}Créer un sous-titre externe<ChevronDown class="ico" aria-hidden="true" />{/snippet}
@@ -339,9 +343,8 @@
       </Flyout>
     {:else}
       {#if seriesCount > 0}
-        <Button size="sm" variant="ghost" disabled={!target} onclick={() => (seriesOpen = true)} title="Appliquer ce décalage au sous-titre équivalent d'autres fichiers de la file (une saison, par exemple)"><Layers class="ico" aria-hidden="true" />À la série…</Button>
+        <Button size="md" variant="ghost" disabled={!target} onclick={() => (seriesOpen = true)} title="Appliquer ce décalage au sous-titre équivalent d'autres fichiers de la file (une saison, par exemple)"><Layers class="ico" aria-hidden="true" />Sous-titre à la série…</Button>
       {/if}
-      <Button size="sm" variant="primary" disabled={!target || !dirty} onclick={() => apply()} title="Écrire le décalage (Ctrl+Entrée)">Appliquer</Button>
     {/if}
   {/snippet}
 
