@@ -339,6 +339,7 @@
     height: 100%;
     border-radius: inherit;
     background: var(--color-accent-fill);
+    box-shadow: var(--sh-fill-edge);
     transition: width calc(0.15s * var(--motion-scale, 1)) linear;
   }
   .progress-bar--indeterminate {

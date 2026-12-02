@@ -44,10 +44,22 @@ const isThemeMode = (v: unknown): v is ThemeMode => v === "dark" || v === "light
 
 /**
  * Texte secondaire (indications de raccourci, méta, en-têtes). `#909090` tombait à 4,13:1 sur layer-3 (menus, modales) de
- * l'ancien Default ; `#989898` passe 4,5:1 sur les 4 couches des thèmes intégrés (4,52:1 au plus juste, Japan Blues), et
- * reste sous `subtext` (#a6a6a6).
+ * l'ancien Default ; `#989898` tombait à 4,45:1 sur le champ de Cute Spring ; `#9b9b9b` passe 4,5:1 sur les 4 couches et le
+ * champ des thèmes intégrés (4,62:1 au plus juste), et reste sous `subtext` (#a6a6a6).
  */
-export const SUBTEXT2 = "#989898";
+export const SUBTEXT2 = "#9b9b9b";
+
+/**
+ * Part du texte dans `--color-control-stroke` (mélangé au champ), par mode : doit rester identique aux `color-mix` d'app.css.
+ * 3:1 minimum sur le champ et les 4 couches (WCAG 1.4.11), vérifié par colorContrast.test.ts.
+ */
+export const CONTROL_STROKE_MIX = { dark: 0.4, light: 0.55 } as const;
+
+/**
+ * Part du texte dans le liseré des barres d'accent en mode clair (`--sh-fill-edge`, app.css), posé sur l'accent de surface :
+ * 3:1 minimum sur les couches claires et la piste, vérifié par colorContrast.test.ts. Aucun liseré en sombre.
+ */
+export const FILL_EDGE_MIX = 0.5;
 
 /** Textes du mode clair : ≥ 4,5:1 sur les 4 couches claires des thèmes intégrés (voir colorContrast.test.ts). */
 export const LIGHT_TEXT = { text: "#1b1b1b", subtext: "#4d4d4d", subtext2: "#5c5c5c" } as const;

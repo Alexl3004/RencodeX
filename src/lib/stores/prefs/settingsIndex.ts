@@ -72,8 +72,6 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Niveau d'animation",              section: AP_ANIM, keywords: "animations complet réduit aucun mouvement désactiver couper supprimer accessibilité processeur cpu léger" },
   { window: "settings-appearance", label: "Vitesse globale des animations",  section: AP_ANIM, anchor: "Vitesse globale", keywords: "animations rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
   { window: "settings-appearance", label: "Réglage de Windows (réduire les animations)", section: AP_ANIM, anchor: "Réglage de Windows", keywords: "animations suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
-  { window: "settings-appearance", label: "Animation de changement d'onglet", section: AP_ANIM, anchor: "Changement d'onglet", keywords: "animations page transition fondu glissement aucune navigation" },
-  { window: "settings-appearance", label: "Animation de la barre latérale",  section: AP_ANIM, keywords: "animations réduire déplier menu largeur instantanée sidebar navigation" },
   { window: "settings-appearance", label: "Défilement fluide",               section: AP_ANIM, keywords: "animations smooth scroll défilement animé liste fichiers recherche éditeur thème" },
   { window: "settings-appearance", label: "Animation des fenêtres (modales)", section: AP_ANIM, anchor: "Ouverture des fenêtres", keywords: "animations modale popup dialogue fondu zoom aucune ouverture" },
   { window: "settings-appearance", label: "Animation des menus contextuels",  section: AP_ANIM, anchor: "Ouverture des menus contextuels", keywords: "animations clic droit menu fondu zoom aucune sous-menu" },
@@ -81,7 +79,6 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Mise en évidence après une recherche", section: AP_ANIM, keywords: "animations surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
   { window: "settings-appearance", label: "Animation des listes et du tableau", section: AP_ANIM, anchor: "Tableau de fichiers", keywords: "animations listes tableau fichiers fondu glissement durée ajout retrait" },
   { window: "settings-appearance", label: "Barres de progression",            section: AP_ANIM, keywords: "animations largeur fluide instantanée encodage cpu mises à jour pourcentage" },
-  { window: "settings-appearance", label: "Indicateurs pulsants",             section: AP_ANIM, keywords: "animations pulse point état battement clignotement encodage actif progression activité" },
 
   { window: "settings-notifications", sub: "app", label: "Messages dans l'application : activer ou couper", section: N_APP, anchor: "Messages dans l'application", keywords: "toast notification interne bulle message flottant confirmation annuler couper désactiver" },
   { window: "settings-notifications", sub: "app", label: "Messages dans l'application : durée", section: N_APP, anchor: "Messages dans l'application", keywords: "toast durée secondes délai disparition rester affiché fermeture pause survol" },

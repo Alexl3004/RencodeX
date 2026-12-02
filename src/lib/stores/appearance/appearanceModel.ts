@@ -64,8 +64,6 @@ export interface AppearanceSettings {
   /** Rayon de base des coins en px (0–16) = `--radius-sm`. */
   radius:         number;
   /** Largeur de la barre latérale dépliée, en px (160–320). */
-  sidebarWidth:   number;
-  showNavDesc:    boolean;
   /** "" = police par défaut de l'application. */
   fontUi:         string;
   fontMono:       string;
@@ -91,7 +89,6 @@ export const FONT_SIZES_BASE = { "--fs-2xs": 11, "--fs-xs": 12, "--fs-sm": 13, "
 
 export const UI_SCALES: readonly number[] = [90, 100, 110, 125, 150];
 export const RADIUS_RANGE    = { min: 0,   max: 16,  default: 6 } as const;
-export const SIDEBAR_RANGE   = { min: 160, max: 320, default: 200 } as const;
 
 export const DEFAULT_FONT_UI =
   '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial';
@@ -100,7 +97,7 @@ export const DEFAULT_FONT_MONO =
 
 /** Couleurs d'état par défaut (voir app.css), selon le mode. */
 export const DEFAULT_STATUS = {
-  dark:  { success: "#6fb383", danger: "#e57368", warning: "#c4a25f" },  // ≥ 4,5:1 sur #272727
+  dark:  { success: "#6fb383", danger: "#e87a6f", warning: "#c4a25f" },  // ≥ 4,5:1 sur les couches et le champ sombres des thèmes intégrés
   light: { success: "#296b41", danger: "#a93832", warning: "#79591e" },  // ≥ 4,5:1 sur les couches claires (app.css, mode clair)
 } as const;
 
@@ -110,8 +107,6 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   listLines: "one",  // direction Studio : tableau dense de 32 px par défaut ; « two » = mode Confort
   fontScale: "normal",
   radius: RADIUS_RANGE.default,
-  sidebarWidth: SIDEBAR_RANGE.default,
-  showNavDesc: true,
   fontUi: "",
   fontMono: "",
   status: {},
@@ -231,8 +226,6 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     listLines: r.listLines === "one" || r.listLines === "two" ? r.listLines : d.listLines,
     fontScale: r.fontScale === "small" || r.fontScale === "large" || r.fontScale === "xlarge" ? r.fontScale : "normal",
     radius: clamp(Math.round(num(r.radius, d.radius)), RADIUS_RANGE.min, RADIUS_RANGE.max),
-    sidebarWidth: clamp(Math.round(num(r.sidebarWidth, d.sidebarWidth)), SIDEBAR_RANGE.min, SIDEBAR_RANGE.max),
-    showNavDesc: r.showNavDesc !== false,
     fontUi: sanitizeFontName(r.fontUi),
     fontMono: sanitizeFontName(r.fontMono),
     status: sanitizeStatus(r.status),
@@ -262,7 +255,6 @@ export function cssVars(s: AppearanceSettings): Record<string, string | null> {
     "--radius-sm": px(r),
     "--radius-md": px(r * 1.33),
     "--radius-lg": px(r * 1.67),
-    "--sidebar-w": px(s.sidebarWidth),
     "--nav-item-h": px(48 * f),
     "--row-h": px(44 * f),
     "--row-h-done": px(LIST_ROW_BASE[s.listLines] * f),

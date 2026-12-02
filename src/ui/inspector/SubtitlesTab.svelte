@@ -191,7 +191,7 @@
 
   {#if ghost || files.length === 0}
     <div class="nact">{@render addButton()}</div>
-    <EmptyState title={ghost ? (view.title || "Aucun sous-titre recherché.") : "Sélectionnez un fichier pour rechercher ses sous-titres."} />
+    <EmptyState title={ghost ? (view.title || "Aucun sous-titre recherché") : "Sélectionnez un fichier pour rechercher ses sous-titres."} />
   {:else}
     <!-- 2. Actions -->
     <div class="nact">

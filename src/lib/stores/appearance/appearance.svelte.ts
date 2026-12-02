@@ -75,7 +75,6 @@ function createAppearance() {
       if (v === null) root.style.removeProperty(k);
       else root.style.setProperty(k, v);
     }
-    root.classList.toggle("hide-nav-desc", !s.showNavDesc);
     root.classList.toggle("list-one-line", s.listLines === "one");
     // Animations : `--motion-scale` (durées) + attributs data-* lus par app.css.
     const m = resolveMotion(s.motion);
@@ -278,8 +277,6 @@ function createAppearance() {
     get motion(): MotionPrefs { return s.motion; },
     /** Réglages d'animation réellement appliqués (niveau Réduit / Aucun pris en compte). */
     get resolvedMotion(): ResolvedMotion { return resolveMotion(s.motion); },
-    get sidebarWidth() { return s.sidebarWidth; },
-    get showNavDesc() { return s.showNavDesc; },
     /** Option « Utiliser la couleur d'accent de Windows ». */
     get systemAccent() { return s.systemAccent; },
     get systemAccentState() { return systemAccentState; },
@@ -307,8 +304,6 @@ function createAppearance() {
     resetNotice()           { update({ notice: { ...DEFAULT_NOTICE_PREFS } }); },
     setMotion(patch: Partial<MotionPrefs>) { update({ motion: sanitizeMotion({ ...s.motion, ...patch }) }); },
     resetMotion()           { update({ motion: { ...DEFAULT_MOTION } }); },
-    setSidebarWidth(v: number) { update({ sidebarWidth: v }); },
-    setShowNavDesc(v: boolean) { update({ showNavDesc: v }); },
     setSystemAccent(v: boolean) { update({ systemAccent: v }); void syncSystemAccent(); },
     setFontUi(v: string)    { update({ fontUi: sanitizeFontName(v) }); },
     setFontMono(v: string)  { update({ fontMono: sanitizeFontName(v) }); },

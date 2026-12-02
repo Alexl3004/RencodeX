@@ -512,7 +512,7 @@
   .abar { position: relative; height: 8px; border-radius: 2px; background: var(--color-track); overflow: hidden; }
   .abar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; }
   .abar-fill--src { background: var(--color-subtext2); }
-  .abar-fill--out { background: var(--color-accent-fill); }
+  .abar-fill--out { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .abar-fill--worst { background: var(--color-accent-fill); opacity: 0.35; }
   .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
   .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }

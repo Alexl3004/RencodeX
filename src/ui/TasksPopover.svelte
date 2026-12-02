@@ -83,7 +83,7 @@
   :global(.tasks-popover .task-fill) { background: var(--color-accent-fill); }  /* remplissage : .progress-fill (app.css) */
   :global(.tasks-popover .task-fill--paused) { opacity: 0.45; }
   :global(.tasks-popover .task-bar--indeterminate)::after {
-    content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: 999px; background: var(--color-accent-fill);
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: 999px; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge);
     animation: tasks-slide 1.2s ease-in-out infinite;
   }
   @keyframes tasks-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }

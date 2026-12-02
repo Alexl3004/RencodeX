@@ -1,7 +1,7 @@
 <!-- AppearanceMotionGroup.svelte — Paramètres › Apparence › Animations.
      Un niveau global (Complet / Réduit / Aucun) qui plafonne tout, une vitesse globale
      (variable CSS --motion-scale) et le réglage Windows restent toujours visibles ; le détail par
-     famille (pages et menu latéral · fenêtres et menus · retours visuels · listes · progression)
+     famille (défilement · fenêtres et menus · retours visuels · listes · progression)
      est replié par défaut pour raccourcir la page. Le texte replié reste dans le DOM : la recherche
      le retrouve et `revealElement` (searchHighlight.ts) déplie le <details> avant de scroller.
      Même mécanique que les autres réglages d'apparence : appearance.setMotion() assainit, applique sur
@@ -12,7 +12,7 @@
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { hitDurationMs, hitStyle } from "#lib/motion";
   import {
-    type MotionLevel, type MotionSpeed, type TabAnim, type SurfaceAnim, type HitStyle, type HitDuration, type ListAnim, type ListDuration,
+    type MotionLevel, type MotionSpeed, type SurfaceAnim, type HitStyle, type HitDuration, type ListAnim, type ListDuration,
   } from "#lib/stores/appearance/motionModel";
   import { Button, SettingGroup, SettingRow, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
@@ -34,7 +34,7 @@
   // ── Libellés ───────────────────────────────────────────────────────────────
   const LEVELS: { id: MotionLevel; label: string; desc: string }[] = [
     { id: "full",    label: "Complet", desc: "Toutes les animations, selon les réglages ci-dessous." },
-    { id: "reduced", label: "Réduit",  desc: "Fondus et retours d'état seulement : plus de glissement, de zoom, de pulsation ni de défilement animé." },
+    { id: "reduced", label: "Réduit",  desc: "Fondus et retours d'état seulement : plus de glissement, de zoom ni de défilement animé." },
     { id: "none",    label: "Aucun",   desc: "Tout est instantané. Allège aussi le processeur pendant un encodage." },
   ];
   const SPEEDS: { id: MotionSpeed; label: string; hint: string }[] = [
@@ -46,9 +46,6 @@
     { id: "system", label: "Suivre Windows" },
     { id: "always", label: "Toujours animer" },
   ] as const;
-  const TABS: { id: TabAnim; label: string }[] = [
-    { id: "none", label: "Aucune" }, { id: "fade", label: "Fondu" }, { id: "slide", label: "Glissement" },
-  ];
   const SURFACES: { id: SurfaceAnim; label: string }[] = [
     { id: "none", label: "Aucune" }, { id: "fade", label: "Fondu" }, { id: "zoom", label: "Zoom" },
   ];
@@ -148,21 +145,11 @@
     <summary class="mo-summary">
       <ChevronRight class="ico-sm mo-chevron" aria-hidden="true" />
       <span class="mo-summary-title">Réglages par famille</span>
-      <span class="mo-summary-hint">Pages et menu latéral · fenêtres et menus · retours visuels · listes · progression</span>
+      <span class="mo-summary-hint">Défilement · fenêtres et menus · retours visuels · listes · progression</span>
     </summary>
 
     <div class="mo-body">
-      <h4 class="mo-sub section-title">Pages et menu latéral</h4>
-      <MotionOption label="Changement d'onglet" options={TABS} value={m.tab}
-        onpick={(v) => appearance.setMotion({ tab: v })}
-        limited={m.tab !== r.tab} limitedNote={levelNote}
-        hint="Affichage d'une page (Accueil, Encodage, Nommage, Statistiques, Logs, Paramètres)." />
-
-      <MotionOption label="Animation de la barre latérale" options={onOff("Animée", "Instantanée")} value={m.sidebar}
-        onpick={(v) => appearance.setMotion({ sidebar: v })}
-        limited={m.sidebar !== r.sidebar} limitedNote={levelNote}
-        hint="Transition de largeur quand on réduit ou déplie le menu latéral, ou bascule immédiate." />
-
+      <h4 class="mo-sub section-title">Défilement</h4>
       <MotionOption label="Défilement fluide" options={onOff("Activé", "Désactivé")} value={m.smoothScroll}
         onpick={(v) => appearance.setMotion({ smoothScroll: v })}
         limited={m.smoothScroll !== r.smoothScroll} limitedNote={levelNote}
@@ -256,15 +243,6 @@
           </div>
         {/snippet}
       </MotionOption>
-
-      <MotionOption label="Indicateurs pulsants" options={onOff("Activés", "Désactivés")} value={m.pulse}
-        onpick={(v) => appearance.setMotion({ pulse: v })}
-        limited={m.pulse !== r.pulse} limitedNote={levelNote}
-        hint="Point d'état de la barre du haut et du bandeau de progression pendant un encodage.">
-        {#snippet extra()}
-          <div class="demo-row"><span class="dot dot-pulse" aria-hidden="true"></span></div>
-        {/snippet}
-      </MotionOption>
     </div>
   </details>
 
@@ -308,8 +286,5 @@ list-style: none; user-select: none;
   .list-demo + .demo-row { margin-top: 12px; }
   .hit-sample { padding: 4px 10px; font-size: var(--fs-xs); color: var(--color-text); background: var(--color-field); border: 1px solid var(--color-border); border-radius: var(--r-ctl); }
   .demo-bar { flex: 1 1 0; max-width: 260px; height: 6px; overflow: hidden; background: var(--color-field); border: 1px solid var(--color-border); border-radius: 999px; }
-  .demo-bar-fill { display: block; height: 100%; background: var(--color-accent-fill); border-radius: 999px; transition: width calc(0.3s * var(--motion-scale, 1)) ease; }
-  .dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--color-accent); }
-  .dot-pulse { animation: pulse 1.8s ease-in-out infinite; }
-  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+  .demo-bar-fill { display: block; height: 100%; background: var(--color-accent-fill); border-radius: 999px; transition: width calc(0.3s * var(--motion-scale, 1)) ease; box-shadow: var(--sh-fill-edge); }
 </style>

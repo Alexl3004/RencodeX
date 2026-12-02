@@ -27,6 +27,11 @@ vi.mock("../encoding/startRecapFlow", () => ({
   confirmBatchStart: (...args: unknown[]) => confirmMock(...args),
 }));
 
+// Test NVENC avant le lot : réussi d'office (sa logique est testée dans encoding/tests/nvencPreflight.test.ts).
+vi.mock("../encoding/nvencPreflight", () => ({
+  preflightNvenc: async () => true,
+}));
+
 const { encodingStore, isRetryable } = await import("../encoding/encoding.store.svelte");
 const { prefs } = await import("../prefs/prefs.store.svelte");
 const { filesStore } = await import("../files/files.store.svelte");

@@ -24,8 +24,8 @@
   --color-border: #2b2b2b;
   --color-border2: #333333;
   /* Contour de contrôle ≥ 3:1 (WCAG 1.4.11) : case, interrupteur éteint, bas des champs. Dérivé du texte et du champ pour suivre
-     chaque thème (3,07:1 au plus juste sur le champ, Japan Blues ; 3,25 à 3,39:1 pour les cinq autres thèmes intégrés ; l'ancien
-     #757575 donnait 2,82:1 sur l'ancien Default). */
+     chaque thème : 40 % en sombre (3,06:1 au plus juste, Cute Spring), 55 % en clair (bloc `data-mode="light"` plus bas).
+     Mêmes taux que CONTROL_STROKE_MIX (theme.svelte.ts), vérifiés sur le champ et les 4 couches par colorContrast.test.ts. */
   --color-control-stroke: color-mix(in srgb, var(--color-text) 40%, var(--color-field));
   --color-accent: #e5e5e5;
   --color-accent2: #cacaca;
@@ -34,7 +34,7 @@
      en clair, theme.svelte.ts pose la couleur d'origine ici et une version assombrie (4,5:1) dans `--color-accent`. */
   --color-accent-fill: #e5e5e5;
   --color-on-accent: #1a1a1a;
-  --color-danger: #e57368;       /* 4,97:1 sur #272727 */
+  --color-danger: #e87a6f;       /* ≥ 4,5:1 sur les couches et le champ sombres de tous les thèmes intégrés (4,55:1, Cute Spring) */
   --color-success: #6fb383;      /* 6,01:1 sur #272727 */
   --color-warning: #c4a25f;      /* 6,17:1 sur #272727 */
   --color-muted: #3a3a3a;
@@ -44,7 +44,7 @@
   --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */
   --color-text: #ebebeb;
   --color-subtext: #a6a6a6;
-  --color-subtext2: #989898;   /* ≥ 4,5:1 sur les 4 couches, layer-3 compris (4,58:1 sur Default) */
+  --color-subtext2: #9b9b9b;   /* ≥ 4,5:1 sur les 4 couches et le champ, tous thèmes intégrés (4,62:1 au plus juste, Cute Spring) */
 
   /* Couches (z-index) : fenêtres d'outils non modales < menus contextuels < modales. Utilisation : z-(--z-modal). */
   --z-quicklook: 9940; /* aperçu rapide (QuickLook) : au-dessus du contenu, sous les fenêtres d'outils et les modales */
@@ -109,6 +109,9 @@
   --sh-modal: 0 0 0 1px color-mix(in srgb, var(--shadow-color) 40%, transparent), 0 4px 8px color-mix(in srgb, var(--shadow-color) 30%, transparent), 0 24px 64px color-mix(in srgb, var(--shadow-color) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--highlight) 7%, transparent);
   --sh-focus: inset 0 -2px 0 var(--color-accent);  /* focus des champs de saisie : liseré bas 2 px */
   --sh-focus-ring: inset 0 0 0 2px var(--color-accent); /* focus des contrôles non textuels (boutons, onglets, bascules) : anneau interne 2 px */
+  /* Liseré des barres remplies d'accent (progression, graphiques). Rien en sombre : l'accent y passe déjà 3:1. En clair, la surface
+     garde la couleur du thème (vert anis, rose pâle…) et tombe sous 3:1 : le liseré (texte à 50 %) la détache (bloc mode clair). */
+  --sh-fill-edge: none;
   --sh-dock: 0 -6px 20px color-mix(in srgb, var(--shadow-color) 35%, transparent);  /* panneau posé sur la barre d'état (Logs) : ombre vers le haut, jamais sur la barre */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
   --sh-cell-hover: 0 0 0 1px var(--color-subtext);  /* case du calendrier d'activité sous le curseur */
@@ -482,7 +485,7 @@ a[href] { cursor: pointer; }
 /* ── Progress bars ────────────────────────────────────────────────── */
 progress { appearance: none; border: 0; border-radius: var(--radius-full); overflow: hidden; background: var(--color-track); }
 progress::-webkit-progress-bar   { background: var(--color-track); border-radius: var(--radius-full); }
-progress::-webkit-progress-value { background: var(--color-accent-fill); border-radius: var(--radius-full); }
+progress::-webkit-progress-value { background: var(--color-accent-fill); border-radius: var(--radius-full); box-shadow: var(--sh-fill-edge); }
 
 /* ── Input / range base ───────────────────────────────────────────── */
 input[type="text"],
@@ -539,7 +542,7 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   position: relative;
   box-sizing: border-box;
   width: 36px; height: 20px;
-  /* Éteint : voile neutre sans contour ; allumé : remplissage d'accent. */
+  /* Éteint : voile neutre + contour de contrôle (::before, ≥ 3:1) ; allumé : remplissage d'accent, sans contour. */
   background: var(--pressed-veil);
   border-radius: var(--radius-full);
   border: 0;
@@ -547,6 +550,16 @@ input[type="password"]:focus { box-shadow: var(--shadow-focus); }
   transition: background calc(0.15s * var(--motion-scale, 1));
 }
 .toggle.on { background: var(--color-accent-fill); }
+/* Contour au repos en pseudo-élément : ni bordure (la pastille garderait ses décalages) ni box-shadow (réservé à l'anneau de focus). */
+.toggle::before {
+  content: "";
+  position: absolute; inset: 0;
+  border: 1px solid var(--color-control-stroke);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color calc(0.15s * var(--motion-scale, 1));
+}
+.toggle.on::before { border-color: transparent; }
 .toggle::after {
   content: "";
   position: absolute;
@@ -570,8 +583,8 @@ input[type="checkbox"] {
   box-sizing: border-box;
   width: 16px; height: 16px;
   margin: 0;
-  /* Voile neutre, sans contour au repos (même grammaire que les autres contrôles) ; coins doux. */
-  border: 1px solid transparent;
+  /* Voile neutre + contour de contrôle au repos (≥ 3:1 : la case doit se voir avant d'être cochée) ; coins doux. */
+  border: 1px solid var(--color-control-stroke);
   border-radius: calc(var(--radius-sm) + 1px);
   background: var(--pressed-veil);
   transition: background-color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
@@ -843,6 +856,7 @@ html[data-m-progress="instant"] :is(.bar-fill, .prog-bar-fill, .progress-bar, .p
 .progress-fill {
   display: block;
   height: 100%;
+  box-shadow: var(--sh-fill-edge);
   transform-origin: left center;
   transition: transform var(--dur-progress) linear;
 }
@@ -969,6 +983,10 @@ html .ldr.ldr, html .ldr.ldr > i {
    (Apparence) reste posée en style inline et prime. */
 :root[data-mode="light"] {
   color-scheme: light;
+  /* Contour de contrôle : 40 % ne donnait que 2,1 à 2,5:1 sur fond clair ; 55 % passe 3:1 sur le champ et les couches. */
+  --color-control-stroke: color-mix(in srgb, var(--color-text) 55%, var(--color-field));
+  /* Liseré des barres d'accent : 50 % de texte posé sur la surface ≥ 3:1 sur les couches et la piste (FILL_EDGE_MIX, colorContrast.test.ts). */
+  --sh-fill-edge: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 50%, transparent);
   --color-success: #296b41;
   --color-danger: #a93832;
   --color-warning: #79591e;

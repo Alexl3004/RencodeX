@@ -58,3 +58,25 @@ describe("summarizeFfmpegError", () => {
   });
 });
 
+
+describe("explainError : erreurs NVENC", () => {
+  it("reconnaît les causes NVENC précises avant la règle GPU générale", () => {
+    expect(explainError("[hevc_nvenc @ 0x1] Cannot load nvcuda.dll").message).toMatch(/Aucun GPU NVIDIA/);
+    expect(explainError("[hevc_nvenc @ 0x1] No NVENC capable devices found").message).toMatch(/Aucun GPU NVIDIA/);
+    expect(explainError("Driver does not support the required nvenc API version. Required: 12.1").message).toMatch(/pilote NVIDIA est trop ancien/);
+    expect(explainError("[hevc_nvenc @ 0x1] Profile main10 not supported").message).toMatch(/HEVC 10 bits/);
+  });
+
+  it("une session refusée faute de mémoire vidéo n'est pas « mémoire insuffisante »", () => {
+    const x = explainError("[hevc_nvenc @ 0x1] OpenEncodeSessionEx failed: out of memory (10)");
+    expect(x.message).toMatch(/refuse d'ouvrir une session/);
+    expect(explainError("Cannot allocate memory").message).toBe("Mémoire insuffisante.");
+  });
+
+  it("la règle GPU générale ne propose plus un encodage CPU que l'app n'a pas", () => {
+    const x = explainError("[hevc_nvenc @ 0x1] InitializeEncoder failed: invalid param (8)");
+    expect(x.message).toMatch(/NVENC/);
+    expect(x.hint).not.toMatch(/CPU|logiciel/);
+    expect(x.hint).toMatch(/Paramètres › FFmpeg/);
+  });
+});

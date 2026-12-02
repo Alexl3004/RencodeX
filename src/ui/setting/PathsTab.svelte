@@ -81,7 +81,7 @@
         {/each}
       </ul>
     {:else}
-      <EmptyState title="Aucun chemin prédéfini" />
+      <EmptyState title="Aucun chemin prédéfini" description="Saisissez un dossier ci-dessus ou choisissez-le avec « Parcourir », puis « Ajouter » : il sera proposé dans l'inspecteur." />
     {/if}
   </SettingGroup>
 

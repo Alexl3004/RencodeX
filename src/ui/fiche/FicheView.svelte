@@ -183,8 +183,25 @@
     }));
   });
   let panel = $state<AdvId | null>(null);
-  // Changement de fichier : le panneau se referme.
-  $effect(() => { void ficheView.current; panel = null; });
+  // Focus clavier du panneau : il entre sur le titre à l'ouverture et revient au bouton d'origine à la fermeture.
+  let panelTitleEl = $state<HTMLElement | null>(null);
+  let opener: HTMLElement | null = null;
+  function togglePanel(id: AdvId) {
+    if (panel === id) { closePanel(); return; }
+    // Dernier bouton utilisé hors du panneau (changer de section met à jour le point de retour).
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && !a.closest("#fv-panel")) opener = a;
+    panel = id;
+  }
+  function closePanel() {
+    panel = null;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    opener = null;
+  }
+  // Ouverture ou changement de section : le focus va au titre (le lecteur d'écran annonce le panneau).
+  $effect(() => { if (panel && panelTitleEl) panelTitleEl.focus({ preventScroll: true }); });
+  // Changement de fichier : le panneau se referme (le bouton d'origine appartenait à l'ancienne fiche : pas de retour).
+  $effect(() => { void ficheView.current; panel = null; opener = null; });
   const panelTitle = $derived(panel === "soustitres" ? "Chercher un sous-titre" : panel ? INSPECTOR_TAB_LABELS[panel] : "");
   const empty = (t: InspectorTab) => inspectorEmpty(t, 1, file);
 
@@ -193,7 +210,7 @@
     if (e.key !== "Escape" || !ficheView.current || e.defaultPrevented) return;
     if (isEditableTarget(e.target as HTMLElement | null) || document.querySelector('[role="menu"], [aria-modal="true"]')) return;
     e.preventDefault();
-    if (panel) { panel = null; return; }
+    if (panel) { closePanel(); return; }
     ficheView.close();
   }
 </script>
@@ -284,7 +301,7 @@
       <!-- Bas gauche : pistes -->
       <div class="fv-cell fv-tracks">
         <div class="fv-cell-h"><h2>Pistes</h2><span class="fv-gap"></span>
-          <Button variant="ghost" size="sm" disabled={!visible.includes("soustitres")} title="Chercher et ajouter un sous-titre (OpenSubtitles, fichier local)" onclick={() => (panel = panel === "soustitres" ? null : "soustitres")}>
+          <Button variant="ghost" size="sm" disabled={!visible.includes("soustitres")} title="Chercher et ajouter un sous-titre (OpenSubtitles, fichier local)" aria-expanded={panel === "soustitres"} aria-controls="fv-panel" onclick={() => togglePanel("soustitres")}>
             <Search class="ico" aria-hidden="true" />Chercher un sous-titre
           </Button>
         </div>
@@ -292,9 +309,10 @@
           {#if empty("pistes") === "loading"}
             <EmptyState title="Analyse en cours…" busy delay={200} />
           {:else if empty("pistes") === "error"}
-            <EmptyState title="Erreur lors de l'analyse" description="Ce fichier n'a pas pu être lu." />
+            <EmptyState title="Erreur lors de l'analyse"
+              description={file.error_msg ? `Ce fichier n'a pas pu être lu : ${file.error_msg}` : "Ce fichier n'a pas pu être lu. Vérifiez qu'il s'ouvre dans un lecteur vidéo ; le détail est dans les Logs."} />
           {:else if empty("pistes") === "no-tracks"}
-            <EmptyState title="Aucune piste détectée" />
+            <EmptyState title="Aucune piste détectée" description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet." />
           {:else}
             <PistesTab />
           {/if}
@@ -307,31 +325,31 @@
           <Button size="sm" disabled={!canStudio} onclick={() => studioReq && syncView.open(studioReq)}>Ouvrir le Studio</Button>
         </div>
         <div class="fv-side-body">
-          <div class="fv-rows" role="list">
+          <ul class="fv-rows">
             {#each studioRows as r (r.label)}
-              <Button variant="ghost" class="fv-row" role="listitem" disabled={!canStudio || !r.req} title="Ouvrir dans le Studio" onclick={() => r.req && syncView.open(r.req)}>
+              <li><Button variant="ghost" class="fv-row" disabled={!canStudio || !r.req} title="Ouvrir dans le Studio" onclick={() => r.req && syncView.open(r.req)}>
                 <span class="fv-row-l">{r.label}</span><span class="fv-row-v" class:fv-muted={r.muted}>{r.value}</span><Go class="ico fv-row-go" aria-hidden="true" />
-              </Button>
+              </Button></li>
             {/each}
-          </div>
+          </ul>
           <div class="fv-sub-h">Avancé</div>
-          <div class="fv-rows" role="list">
+          <ul class="fv-rows">
             {#each advRows as r (r.id)}
-              <Button variant="ghost" class={panel === r.id ? "fv-row fv-row--on" : "fv-row"} role="listitem" aria-expanded={panel === r.id}
-                onclick={() => (panel = panel === r.id ? null : r.id)}>
+              <li><Button variant="ghost" class={panel === r.id ? "fv-row fv-row--on" : "fv-row"} aria-expanded={panel === r.id} aria-controls="fv-panel"
+                onclick={() => togglePanel(r.id)}>
                 <span class="fv-row-l">{r.label}</span><span class="fv-row-v fv-muted">{r.hint}</span><Go class="ico fv-row-go" aria-hidden="true" />
-              </Button>
+              </Button></li>
             {/each}
-          </div>
+          </ul>
         </div>
       </div>
     </div>
 
     {#if panel}
-      <div class="fv-panel" role="dialog" aria-label={panelTitle}>
+      <div class="fv-panel" id="fv-panel" role="dialog" aria-labelledby="fv-panel-title">
         <div class="fv-panel-h">
-          <h2>{panelTitle}</h2><span class="fv-gap"></span>
-          <Button variant="ghost" size="sm" class="fv-navbtn" aria-label="Fermer" title="Fermer (Échap)" onclick={() => (panel = null)}><X class="ico" aria-hidden="true" /></Button>
+          <h2 id="fv-panel-title" tabindex="-1" bind:this={panelTitleEl}>{panelTitle}</h2><span class="fv-gap"></span>
+          <Button variant="ghost" size="sm" class="fv-navbtn" aria-label="Fermer" title="Fermer (Échap)" onclick={closePanel}><X class="ico" aria-hidden="true" /></Button>
         </div>
         <div class="fv-panel-b">
           {#key panel}
@@ -419,7 +437,7 @@
     padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);
   }
   .fv-bar { position: relative; height: var(--sp-3); border-radius: var(--sp-3); background: var(--color-track); }
-  .fv-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-accent-fill); }
+  .fv-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .fv-v { text-align: right; color: var(--color-text); font-variant-numeric: tabular-nums; }
 
   /* Pistes : l'onglet Pistes, seul à défiler s'il le faut. */
@@ -427,7 +445,7 @@
 
   /* Studio + Avancé : lignes de même hauteur, même grille de libellés. */
   .fv-side-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-  .fv-rows { display: flex; flex-direction: column; }
+  .fv-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
   .fiche :global(.btn.fv-row) {
     display: grid; grid-template-columns: 7rem minmax(0, 1fr) var(--ctl-h-sm); align-items: center; gap: 0; width: 100%;
     height: var(--fiche-row-h); min-height: 0; padding: 0 var(--sp-3) 0 var(--sp-6); border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0;
@@ -447,6 +465,7 @@
     background: var(--color-layer-3); border: 1px solid var(--color-border2); border-radius: var(--r-card); box-shadow: var(--sh-popover);
   }
   .fv-panel-h { flex: none; display: flex; align-items: center; gap: var(--sp-4); height: var(--fiche-cell-h); padding: 0 var(--sp-3) 0 var(--sp-6); border-bottom: 1px solid var(--color-border2); }
-  .fv-panel-h h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); }
+  /* Titre focalisable par programme seulement (tabindex -1, à l'ouverture) : pas d'anneau, comme le titre d'ExtractionDrawer. */
+  .fv-panel-h h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); outline: none; }
   .fv-panel-b { flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; --inspector-bg: var(--color-layer-3); }
 </style>

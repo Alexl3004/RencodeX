@@ -81,7 +81,7 @@ export interface DiskCheckReport {
 
 type LogLevel = "info" | "warn" | "error" | "success";
 export type LogFn = (msg: string, level?: LogLevel) => void;
-type AskFn    = (message: string, title: string) => Promise<boolean>;
+export type AskFn = (message: string, title: string) => Promise<boolean>;
 
 // ─── Formatage ────────────────────────────────────────────────────────────────
 
@@ -309,7 +309,8 @@ export function summarizeDiskReport(report: DiskCheckReport): DiskSummary {
 
 // ─── Confirmation ─────────────────────────────────────────────────────────────
 
-async function defaultAsk(message: string, title: string): Promise<boolean> {
+/** Dialogue « Lancer quand même / Annuler » (aussi utilisé par le test NVENC avant un lot). */
+export async function defaultAsk(message: string, title: string): Promise<boolean> {
   const dialog = await import("@tauri-apps/plugin-dialog");
   return dialog.ask(message, {
     title,
