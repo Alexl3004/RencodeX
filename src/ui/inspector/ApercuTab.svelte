@@ -27,22 +27,19 @@
   import DetailsFold from "./DetailsFold.svelte";
   import ColsGrid from "./ColsGrid.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import { TITLE_SOURCE_CHOICES } from "#lib/stores/tmdbNaming";
   import { countTmdbTitles, namingSourceView } from "#lib/inspector/namingTmdbView";
   import { langName } from "#lib/stores/naming";
-  import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
   import {
     estimateBatch, fetchDiskReport, formatApproxDuration,
     type BatchEstimate, type DiskCheckReport, type EstimateJobInput,
   } from "#lib/stores/encoding/diskSpace";
   import { fetchCollisions } from "#lib/stores/encoding/preflightCheck";
   import { buildPreflight, type OutputCollisionReport } from "#lib/stores/encoding/preflight";
-  import { buildTrackContext, derivePistesViews, type TrackEnv } from "#lib/inspector/pistesContext";
-  import { copyWarningMessage } from "#lib/inspector/infosModel";
+  import { fileAlerts } from "#lib/inspector/fileAlerts";
   import type { AppFile, EncodeJob } from "#lib/stores/types";
   import { formatSize } from "#lib/utils";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
@@ -144,46 +141,7 @@
   const batch = $derived(summarizeBatch(files));
   const batchSize = $derived(multi && batch.readyCount > 0 ? describeSize(batch.readyMb, estimate) : null);
 
-  // ── Alertes ─────────────────────────────────────────────────────────────
-  function envOf(f: AppFile): TrackEnv {
-    return {
-      edits: encoder.trackEdits[f.path],
-      audioLangOv: encoder.audioOverrides[f.path],
-      subLangOv: encoder.subOverrides[f.path],
-      audioSel: encoder.audioSelFor(f),
-      subSel: encoder.subSelFor(f),
-      settings: encoder.settingsFor(f.preset_id),
-      subtitleCodecRules: encoder.subtitleCodecRules,
-      langLabel: langName,
-    };
-  }
-
-  /** Alertes propres à UN fichier : pistes, copie recommandée, erreur, ignoré. */
-  function fileAlerts(f: AppFile): ApercuAlert[] {
-    const out: ApercuAlert[] = [];
-    if (f.status === "error") out.push({ id: "error", tone: "error", text: "Le dernier encodage a échoué" });
-    if (f.status === "skipped" && f.skip_reason) out.push({ id: "skipped", tone: "info", text: f.skip_reason });
-    if (f.status !== "ready") return out;
-
-    const settings = encoder.settingsFor(f.preset_id);
-    const alert = appearance.codecAlert.infoBanner ? computeCopyAlert(f, appearance.codecAlert, settings.videoCodec) : NO_COPY_HINT;
-    if (alert.codec && alert.suggest && settings.videoMode !== "copy") {
-      out.push({
-        id: "copy", tone: "warn", text: copyWarningMessage(alert.codec as string, settings.videoCodec),
-        trackIndex: f.streams.find((s) => s.codec_type === "video")?.index ?? null,
-      });
-    }
-    try {
-      const { model } = derivePistesViews(buildTrackContext(f, envOf(f)));
-      for (const w of [...model.warnings.audio, ...model.warnings.subtitle]) {
-        out.push({ id: `trk-${w.code}-${w.indexes.join(".")}`, tone: "warn", text: w.message, trackIndex: w.indexes[0] ?? null });
-      }
-    } catch {
-      // modèle de pistes indisponible (fichier incomplet) : pas d'alerte de pistes
-    }
-    return out;
-  }
-
+  // ── Alertes (par fichier : #lib/inspector/fileAlerts) ─────────────────────
   /** Alertes du lot sans rapport avec un fichier précis : disque, sources illisibles, HDR → H.264. */
   const batchAlerts = $derived.by<ApercuAlert[]>(() => {
     if (jobs.length === 0) return [];

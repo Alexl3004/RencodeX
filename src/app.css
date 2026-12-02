@@ -154,6 +154,9 @@
      Une seule recette pour tout ce qui « tient » une liste : bandeau de tête, filets, survol, sélection.
      Utilisée par la liste de fichiers (FileListRow) et Tabs / PisteTable / ConfigSection (inspecteur). */
   --bar-h: calc(var(--ctl-h-md) + 8px);                   /* barre du haut : filtres (tableau) = fichier actif (inspecteur), filet compris (40 px). = champ (--ctl-h-md) + 2 × 4 px de marge, filet 1 px compris : doit suivre la hauteur des contrôles, sinon les deux barres se désalignent */
+  --fiche-head-h: calc(var(--ctl-h-lg) + 16px);          /* fiche détaillée : en-tête (affiche, titre, actions), 56 px */
+  --fiche-cell-h: var(--bar-h);                           /* fiche détaillée : barre de titre de chaque case de la grille */
+  --fiche-row-h: calc(var(--ctl-h-sm) + 6px);             /* fiche détaillée : lignes des listes Studio et Avancé, 30 px */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
   --col-size: 112px;                                     /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête). Taille : « source barrée → sortie » sur une ligne */
   --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */

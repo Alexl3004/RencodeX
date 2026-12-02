@@ -53,16 +53,34 @@
   import PlanChanges from "./PlanChanges.svelte";
   import ResultReport from "./ResultReport.svelte";
   import ConfigRow from "./ConfigRow.svelte";
+  import { Segmented } from "#components/base";
+  import { nameTokens } from "#lib/inspector/nameTokens";
+  import { TITLE_SOURCE_CHOICES } from "#lib/stores/tmdbNaming";
+  import { namingSourceView } from "#lib/inspector/namingTmdbView";
+  import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
 
-  let { files, detectionVisible, showInfo = true }: {
+  let { files, detectionVisible, showInfo = true, fiche = false }: {
     /** Fichiers ciblés (1 = résumé du fichier, plusieurs = valeurs agrégées). */
     files: AppFile[];
     detectionVisible: boolean;
     /** Bloc d'infos (affiche, titre, faits) : masqué dans la fiche détaillée, qui l'a déjà dans son en-tête. */
     showInfo?: boolean;
+    /** Case « Sortie » de la fiche détaillée : ni bloc d'infos, ni « Ce qui va changer », ni pistes conservées (la fiche
+     *  les montre ailleurs) ; sous le nom de sortie, ses blocs (origine de chaque bloc) et la source du titre. */
+    fiche?: boolean;
   } = $props();
 
   const single = $derived(files.length === 1 ? files[0] : null);
+  // Fiche : blocs du nom et source du titre (mêmes calculs que l'onglet Nom de sortie).
+  const sourceOptions = TITLE_SOURCE_CHOICES.map((c) => ({
+    id: c.value,
+    label: c.value === "file" ? "Fichier" : c.value === "tmdb_exact" ? "TMDB exacte" : "TMDB proche",
+  }));
+  const tokens = $derived.by(() => {
+    if (!fiche || !single?.output_name) return [];
+    const src = namingSourceView(single, encoder.titleSource, detectionSettings.active);
+    return nameTokens(single.output_name, { seasonEpisode: single.cleaned?.season_episode, titleFromTmdb: src?.state === "used", separator: encoder.tagSeparator });
+  });
   // Cycle de vie du fichier unique : Plan (prêt / en file) → Live (bloc « Encodage en cours », posé par InspectorPanel)
   // → Rapport (terminé, en échec). Le Résumé ouvre sur l'étape en cours ; le reste des sections ne change pas.
   const stage = $derived.by((): "plan" | "report" | null => {
@@ -107,7 +125,7 @@
   const globalLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   const presetOf = (f: AppFile): string => filePresetCell(encoder.filePresetState(f), globalLabel, null).text;
   /** Origine déjà lisible dans le bloc d'infos (ligne « TMDB · … · fiche exacte ») : pas de ligne Origine en double. */
-  const originInInfo = (f: AppFile) => showInfo && !!info?.tmdb && detectionMarker(f)?.icon === "confirmed";
+  const originInInfo = (f: AppFile) => (showInfo || fiche) && !!info?.tmdb && detectionMarker(f)?.icon === "confirmed";
 
   // ── Destination : tri en bibliothèque (aperçu Rust, même appel que l'onglet Configuration) ──
   let libPreview = $state<LibraryPreview | null>(null);
@@ -304,7 +322,7 @@
   }
 </script>
 
-{#if info && showInfo}
+{#if info && showInfo && !fiche}
   <div class="info">
     <!-- Identité de l'œuvre (maquette L2-01) : titre sur deux lignes, puis année · épisode · TMDB · VO. -->
     <div class="info-text">
@@ -323,12 +341,12 @@
 {/if}
 
 <div class="sum" aria-label="Résumé">
-  {#if single && stage === "plan"}
+  {#if single && stage === "plan" && !fiche}
     <PlanChanges file={single} />
   {:else if single && stage === "report"}
     <section class="sum-report" aria-label="Résultat"><ResultReport file={single} compact /></section>
   {/if}
-  {#each sections as s (s.id)}
+  {#each fiche ? sections.filter((x) => !x.tracks) : sections as s (s.id)}
     <ConfigSection title={s.title} aside={s.aside} flush>
       {#if s.tracks && s.tracks.length > 0}
         <div class="trk" role="list" aria-label="Pistes conservées">
@@ -390,6 +408,18 @@
               {#if outExt}<span class="out-ext">{outExt}</span>{/if}
             </span>
           </ConfigRow>
+          {#if fiche && tokens.length > 0}
+            <ConfigRow label="">
+              <span class="tokens" aria-label="Blocs du nom de sortie">
+                {#each tokens as t, i (i)}<span class="token" title="{t.text} · {t.origin}">{t.label}<span class="token-src">{t.origin}</span></span>{/each}
+              </span>
+            </ConfigRow>
+          {/if}
+          {#if fiche}
+            <ConfigRow label="Titre retenu">
+              <Segmented options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie" fill onchange={(v) => encoder.setTitleSource(v)} />
+            </ConfigRow>
+          {/if}
         {:else if r.dir && single && dest}
           <ConfigRow label={r.label}>
             <span class="dest">
@@ -487,6 +517,10 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
   /* Pistes conservées (maquette) : type dans la colonne de libellé, langue en gras, technique, drapeaux à droite ;
      rangées de 24 px sans filet. */
   .trk { display: flex; flex-direction: column; }
+  /* Fiche : blocs du nom sous le champ (texte du bloc, puis son origine en atténué). */
+  .tokens { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .token { display: inline-flex; align-items: center; gap: var(--sp-2); height: calc(var(--ctl-h-sm) - var(--sp-2)); padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); }
+  .token-src { font-weight: 400; color: var(--color-subtext2); }
   .trk-row {
     display: flex; align-items: baseline; min-width: 0;
     padding: var(--sp-2) var(--sp-6) 0;
