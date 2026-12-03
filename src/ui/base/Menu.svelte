@@ -421,6 +421,10 @@
   }
 </script>
 
+<!-- Hôte resté en place : tout ce qui suit part sur <body> (portal). Sans lui, la borne de début du bloc est déplacée et,
+     au démontage, Svelte retire de proche en proche les nœuds de <body> qui la suivent (ex. une modale ouverte depuis le
+     menu) — voir Modal.svelte. -->
+<div class="menu-host">
 <!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. -->
 <div
   class="menu-backdrop"
@@ -491,8 +495,11 @@
     {@render fly2()}
   </div>
 {/if}
+</div>
 
 <style>
+  .menu-host { display: contents; }
+
   .menu-backdrop {
     position: fixed;
     inset: 0;

@@ -2,6 +2,7 @@
   import { Button, Field, Modal } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import { invoke } from "@tauri-apps/api/core";
+  import { onMount } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { AppFile, CleanedName } from "#lib/stores/types";
   import { CircleCheck, Pencil } from "@lucide/svelte";
@@ -56,10 +57,15 @@
     onclose();
   }
 
+  // Nom entièrement sélectionné à l'ouverture (taper le remplace). Au frame suivant : le champ a alors reçu sa valeur
+  // (bind:value) et Modal a déjà posé son focus initial — une sélection faite avant serait perdue.
   let nameEl = $state<HTMLInputElement | null>(null);
-  $effect(() => {
-    nameEl?.focus();
-    nameEl?.select();
+  onMount(() => {
+    const id = requestAnimationFrame(() => {
+      nameEl?.focus();
+      nameEl?.select();
+    });
+    return () => cancelAnimationFrame(id);
   });
 
 </script>
@@ -70,13 +76,13 @@
   }}
 />
 
-<!-- Maquette L2-23 : ancrée sous la ligne ; nom actuel, nom suggéré (« Utiliser »), nouveau nom avec l'extension, rappel du gabarit. -->
+<!-- Maquette L2-23 : ancrée sur le fichier (coin haut-gauche de sa ligne ou de sa carte) ; nom actuel, nom suggéré (« Utiliser »), nouveau nom avec l'extension, rappel du gabarit. -->
 <Modal
   title="Renommer"
   icon={Pencil}
   {position}
   size="md"
-  gap={8}
+  gap={0}
   flip
   resizable={{ minWidth: 360, minHeight: 150 }}
   {onclose}

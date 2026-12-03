@@ -589,9 +589,9 @@
     scrollToFocused(path);
   }
 
-  /** Ligne `path` si elle est montée (hors fenêtre : null). */
+  /** Ligne (liste) ou tuile (grille) `path` si elle est montée (hors fenêtre : null). `scrollEl` contient les deux vues. */
   function rowElement(path: string): HTMLElement | null {
-    return listEl?.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(path)}"]`) ?? null;
+    return scrollEl?.querySelector<HTMLElement>(`[data-file-path="${CSS.escape(path)}"]`) ?? null;
   }
 
   // ── Curseur clavier & ancre Shift+Clic ────────────────────────────────────
@@ -915,12 +915,17 @@
 
   function openRenameFocused() {
     const t = focusedRow();
-    if (!t) return;
-    renamePath = t.file.path;
-    renamePosition = {
-      x: t.rect ? t.rect.left + 8 : window.innerWidth / 2,
-      y: t.rect ? t.rect.bottom + 4 : window.innerHeight / 2,
-    };
+    if (t) openRename(t.file);
+  }
+
+  /** « Renommer » s'ouvre SUR le fichier (coin haut-gauche de sa ligne ou de sa carte), pas en dessous. Ligne hors
+   *  fenêtre (défilée, groupe replié) : au point du clic s'il y en a un, sinon au centre. */
+  function openRename(file: AppFile, fallback?: Pos) {
+    const r = rowElement(file.path)?.getBoundingClientRect();
+    renamePath = file.path;
+    renamePosition = r
+      ? { x: r.left, y: r.top }
+      : (fallback ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 });
   }
 
   // « Pistes du fichier » (ex-déplier la ligne) : ouvre l'onglet Pistes de l'inspecteur sur la ligne focalisée.
@@ -1269,7 +1274,7 @@
   menu={ctxMenu}
   onclose={() => (ctxMenu = null)}
   oninfo={(file, x, y) => { infoPath = file.path; infoPosition = { x, y }; }}
-  onrename={(file, x, y) => { renamePath = file.path; renamePosition = { x, y }; }}
+  onrename={(file, x, y) => openRename(file, { x, y })}
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
   onverify={(file) => inspector.showVerification(file.path)}
