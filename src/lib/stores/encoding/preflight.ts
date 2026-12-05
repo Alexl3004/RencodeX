@@ -35,7 +35,8 @@ export interface PreflightJob {
 export type PreflightSeverity = "info" | "warn" | "error";
 export type PreflightLevel = "ok" | PreflightSeverity;
 
-export type PreflightItemId = "disk" | "unreadable" | "blocked" | "overwrite" | "renamed" | "hdr_h264";
+/** `nvenc` : test de la carte graphique, ajouté par la revue pendant qu'elle est ouverte (voir nvencPreflight.ts). */
+export type PreflightItemId = "disk" | "unreadable" | "blocked" | "overwrite" | "renamed" | "hdr_h264" | "nvenc";
 
 export interface PreflightItem {
   id: PreflightItemId;

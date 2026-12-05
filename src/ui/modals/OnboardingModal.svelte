@@ -21,7 +21,7 @@
   const combos = DARK_COMBOS;
   const rows = $derived(id === "done" ? o.summary() : []);
   const TIPS: { keys: string; text: string }[] = [
-    { keys: "Glisser-déposer", text: "Déposez des fichiers ou des dossiers entiers sur l'onglet Accueil." },
+    { keys: "Glisser-déposer", text: "Déposez des fichiers ou des dossiers entiers dans la file d'attente." },
     { keys: "Ctrl+O",          text: "Ajouter des fichiers ; Ctrl+Maj+E / N / S ouvrent Encodage, Nommage, Statistiques." },
     { keys: "Clic droit",      text: "Sur un fichier : préréglage propre, renommage (F2), infos, aperçu FFmpeg." },
     { keys: "Ctrl+P",          text: "Passer au préréglage suivant. Tous les raccourcis se modifient dans Paramètres." },

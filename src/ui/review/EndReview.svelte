@@ -1,0 +1,334 @@
+<!--
+  EndReview — revue de fin de lot, affichée À LA PLACE de la file (colonne centrale), comme la revue avant encodage dont
+  elle reprend la grammaire (bandeau à chiffres, deux groupes en carte, points d'attention, tableau du lot) ; l'inspecteur
+  reste à droite. Remplace l'ancienne fenêtre « Synthèse du lot » ET le mode « Lot terminé » du panneau Lot : une seule
+  surface pour le bilan.
+    · bandeau : « Lot terminé » (ou interrompu / annulé), chiffres du lot, « Retour à la file » (Échap), « Ouvrir le dossier » ;
+    · Bilan (taille, économisé, vérification, vitesse, qualité) et Et maintenant (réessayer, retirer, exporter le rapport) ;
+    · À traiter : un point par échec ou avertissement, avec son action (Réessayer / Voir le rapport) ;
+    · le lot, fichier par fichier (problèmes d'abord) ; un clic sur un nom montre le fichier dans l'inspecteur,
+      ↑ ↓ Début Fin parcourent le tableau, Entrée ou double-clic reviennent à la file sur le fichier.
+  Ouverte par le store d'encodage en fin de lot (réglage « Synthèse de fin ») ou par « Synthèse » dans la barre du bas
+  (`batchSummaryUi`). Ne calcule rien de métier : mêmes modèles que l'ancienne synthèse (buildBatchSummary, export…).
+-->
+<script lang="ts">
+  import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import type { Component } from "svelte";
+  import { Button } from "#components/base";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
+  import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { buildBatchSummary, type BatchRowKind } from "#lib/stores/encoding/batchSummary";
+  import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
+  import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
+  import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
+  import { outputName } from "#lib/stores/encoding/progressView";
+  import { durText, outputFolder } from "#lib/encoding/renderModel";
+  import { clock } from "#lib/encoding/batchTimeline";
+  import { revealPath } from "#lib/revealPath";
+  import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { formatSize, formatTime, frNum } from "#lib/utils";
+  import type { FileResult } from "#lib/stores/types";
+
+  const KIND_ICON: Record<BatchRowKind, Component<any>> = {
+    ok: CircleCheck, warning: TriangleAlert, error: CircleAlert, skipped: SkipForward, cancelled: CircleMinus,
+  };
+  const KIND_LABEL: Record<BatchRowKind, string> = {
+    ok: "Terminé", warning: "À vérifier", error: "Échec", skipped: "Ignoré", cancelled: "Annulé",
+  };
+  const plural = (n: number, one: string, many = one + "s") => `${n} ${n > 1 ? many : one}`;
+
+  const summary = $derived(encoder.summary);
+  /** Nom de sortie courant (celui de la file) plutôt que le nom brut du backend. */
+  function nameOf(r: FileResult): string {
+    const f = encoder.files.find((x) => x.path === r.path || x.filename === r.name);
+    return f ? outputName(f) : r.name;
+  }
+  /** Nom court (« E05 ») pour les points d'attention ; à défaut, le nom de sortie. */
+  function shortName(path: string, fallback: string): string {
+    const f = encoder.files.find((x) => x.path === path);
+    return f?.cleaned?.season_episode || fallback;
+  }
+  const view = $derived(summary ? buildBatchSummary(summary, nameOf) : null);
+  const byPath = $derived(new Map((summary?.files ?? []).map((r) => [r.path, r] as const)));
+
+  const title = $derived.by(() => {
+    if (!view) return "Lot terminé";
+    if (view.total > 0 && view.cancelledCount === view.total) return "Lot annulé";
+    return view.cancelledCount > 0 ? "Lot interrompu" : "Lot terminé";
+  });
+  const folder = $derived(summary ? outputFolder(summary.files.filter((r) => r.status === "ok").map((r) => r.output_path ?? "")) : null);
+  const verified = $derived(summary ? summary.files.filter((r) => r.verify) : []);
+  const verifiedOk = $derived(verified.filter((r) => r.verify?.status === "ok").length);
+  /** Vitesse moyenne : durée vidéo des fichiers encodés ÷ leur temps d'encodage. */
+  const avgSpeed = $derived.by(() => {
+    const done = (summary?.files ?? []).filter((r) => r.status === "ok" && r.encode_secs > 0 && r.duration_secs > 0);
+    const enc = done.reduce((s, r) => s + r.encode_secs, 0);
+    return enc > 0 ? done.reduce((s, r) => s + r.duration_secs, 0) / enc : null;
+  });
+  const quality = $derived(summary ? summarizeQuality(summary.files) : null);
+  const qDigits = $derived(quality?.metric === "ssim" ? 3 : 1);
+  const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "warning") : []);
+
+  const retryable = $derived(encoder.files.filter(isRetryable).length);
+  const retryC = $derived(retryCounts(encoder.files));
+  const doneCount = $derived(encoder.files.filter((f) => f.status === "done").length);
+  const canRetry = (path: string) => {
+    const f = encoder.files.find((x) => x.path === path);
+    return !!f && isRetryable(f);
+  };
+
+  const exportable = $derived(summary ? hasAnyReport(summary) : false);
+  let exporting = $state<VerifyExportFormat | null>(null);
+  async function exportReport(format: VerifyExportFormat) {
+    if (!summary || exporting) return;
+    exporting = format;
+    try { await saveVerifyExport(format, summary, nameOf); }
+    finally { exporting = null; }
+  }
+
+  const close = () => batchSummaryUi.close();
+  function retryAll() {
+    if (encoder.encoding || retryable === 0) return;
+    close(); // le lot suivant remplace ce bilan
+    void encoder.retryFailed();
+  }
+  function retryOne(path: string) {
+    if (encoder.encoding) return;
+    close();
+    void encoder.retryFailed([path]);
+  }
+  /** Retire les fichiers terminés de la file (même comportement que le clic droit sur le filtre « Terminés »). */
+  function clearDone() {
+    const paths = encoder.files.filter((f) => f.status === "done").map((f) => f.path);
+    if (paths.length === 0) return;
+    encoder.removeFiles(paths);
+    encoder.log(`${paths.length} ${paths.length > 1 ? "fichiers terminés retirés" : "fichier terminé retiré"} de la liste`, "info");
+  }
+  function openReport(path: string) {
+    inspector.showVerification(path);
+  }
+  function focus(path: string) {
+    inspector.setFocusedPath(path);
+  }
+  /** Entrée : retour à la file, sur ce fichier. */
+  function showInQueue(path: string) {
+    inspector.setFocusedPath(path);
+    close();
+  }
+
+  // Clavier dans le tableau (comme le panneau Lot) : un seul arrêt Tab (ligne courante), ↑ ↓ Début Fin déplacent la
+  // ligne et l'inspecteur suit, Entrée revient à la file sur le fichier.
+  let tableEl = $state<HTMLDivElement | null>(null);
+  const tabRow = $derived(
+    view?.rows.find((r) => r.path === inspector.focusedPath)?.path ?? view?.rows[0]?.path ?? null,
+  );
+  function onRowKey(e: KeyboardEvent, path: string) {
+    if (!view || e.ctrlKey || e.metaKey || e.altKey) return;
+    const rows = view.rows;
+    const i = rows.findIndex((r) => r.path === path);
+    let next = -1;
+    if (e.key === "ArrowDown") next = Math.min(rows.length - 1, i + 1);
+    else if (e.key === "ArrowUp") next = Math.max(0, i - 1);
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = rows.length - 1;
+    else if (e.key === "Enter") { e.preventDefault(); showInQueue(path); return; }
+    if (next < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const target = rows[next].path;
+    focus(target);
+    const el = tableEl?.querySelector<HTMLElement>(`[data-er-path="${CSS.escape(target)}"]`);
+    el?.focus();
+    el?.scrollIntoView({ block: "nearest" });
+  }
+
+  // Échap : retour à la file (sauf saisie en cours, menu ou fenêtre ouverts, capture d'un raccourci).
+  function overlayOpen(): boolean {
+    return document.querySelector('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"]') !== null;
+  }
+  function textFocused(): boolean {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el) return false;
+    if (el instanceof HTMLTextAreaElement || el.isContentEditable) return true;
+    return el instanceof HTMLInputElement && !["checkbox", "radio", "button", "range"].includes(el.type);
+  }
+  function onKey(e: KeyboardEvent) {
+    if (shortcutsStore.capturing || e.repeat || overlayOpen() || textFocused()) return;
+    if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  }
+  $effect(() => {
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+</script>
+
+{#if summary && view}
+<section class="rv" aria-label="Revue de fin de lot">
+  <header class="rv-head">
+    <h2 class="rv-title">{title}</h2>
+    <dl class="rv-stats">
+      <div><dt>Fichiers</dt><dd>{view.okCount + view.warningCount} sur {view.total} réussis</dd></div>
+      <div><dt>{view.savedMb < 0 ? "Espace perdu" : "Économisé"}</dt>
+        <dd class:rv-ok={view.savedMb > 0} class:rv-warn={view.savedMb < 0}>{formatSize(Math.abs(view.savedMb))}{view.gainPct === null ? "" : ` · ${view.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(view.gainPct), 0)} %`}</dd></div>
+      <div><dt>Durée</dt><dd>{view.totalSecs > 0 ? durText(view.totalSecs) : "—"}</dd></div>
+      {#if batchRun.endedAt !== null}<div><dt>Terminé à</dt><dd>{clock(batchRun.endedAt)}</dd></div>{/if}
+    </dl>
+    <span class="rv-gap"></span>
+    <Button size="md" onclick={close} title="Revenir à la file (Échap)">Retour à la file</Button>
+    <Button size="md" variant="primary" disabled={!folder} onclick={() => folder && void revealPath(folder.dir)}
+      title={folder ? `${folder.dir}${folder.multiple ? " (plusieurs dossiers)" : ""}` : "Aucun fichier produit"}>
+      <FolderOpen class="ico" aria-hidden="true" />Ouvrir le dossier
+    </Button>
+  </header>
+
+  <div class="rv-scroll">
+    <div class="rv-settings">
+      <div class="rv-group" role="group" aria-labelledby="er-g1">
+        <span class="rv-group-title" id="er-g1">Bilan</span>
+        <div class="rv-set"><span>Taille</span><span class="rv-val">{formatSize(summary.total_original_mb)} → {formatSize(summary.total_encoded_mb)}</span></div>
+        <div class="rv-set"><span>{view.savedMb < 0 ? "Espace perdu" : "Économisé"}</span>
+          <span class="rv-val rv-strong" class:rv-ok={view.savedMb > 0} class:rv-warn={view.savedMb < 0}>{formatSize(Math.abs(view.savedMb))}{view.gainPct === null ? "" : ` · ${view.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(view.gainPct), 0)} %`}</span></div>
+        {#if verified.length > 0}
+          <div class="rv-set"><span>Vérification</span><span class="rv-val" class:rv-warn={verifiedOk < verified.length}>{verifiedOk} sur {verified.length} conforme{verifiedOk > 1 ? "s" : ""}</span></div>
+        {/if}
+        <div class="rv-set"><span>Vitesse moyenne</span><span class="rv-val">{avgSpeed === null ? "—" : `${frNum(avgSpeed, 1)}×`}</span></div>
+        {#if quality}
+          <div class="rv-set" title={`${plural(quality.count, "fichier noté", "fichiers notés")} · min ${frNum(quality.min, qDigits)} · max ${frNum(quality.max, qDigits)}`}>
+            <span>Qualité</span><span class="rv-val">{quality.metric.toUpperCase()} moyen {frNum(quality.mean, qDigits)}</span></div>
+        {/if}
+      </div>
+      <div class="rv-group" role="group" aria-labelledby="er-g2">
+        <span class="rv-group-title" id="er-g2">Et maintenant</span>
+        <div class="rv-set"><span>Fichiers en échec</span>
+          <Button size="md" disabled={retryable === 0 || encoder.encoding} onclick={retryAll} title={retryable > 0 ? retryTitle(retryC) : "Aucun fichier à relancer"}>
+            <RotateCcw class="ico" aria-hidden="true" />{retryable > 0 ? `Réessayer (${retryNoun(retryC)})` : "Réessayer"}
+          </Button></div>
+        <div class="rv-set"><span>Fichiers terminés</span>
+          <Button size="md" disabled={doneCount === 0} onclick={clearDone} title="Retire de la file les fichiers terminés">
+            <Trash2 class="ico" aria-hidden="true" />Retirer de la file
+          </Button></div>
+        {#if exportable}
+          <div class="rv-set"><span>Rapport de vérification</span>
+            <span class="rv-export" role="group" aria-label="Exporter le rapport de vérification du lot">
+              {#each VERIFY_EXPORT_FORMATS as f}
+                <Button size="md" onclick={() => exportReport(f)} disabled={exporting !== null} title={`Exporter en ${VERIFY_EXPORT_MIME_LABEL[f]}`}>
+                  {exporting === f ? "…" : VERIFY_EXPORT_MIME_LABEL[f]}
+                </Button>
+              {/each}
+            </span></div>
+        {/if}
+      </div>
+    </div>
+
+    {#if toTreat.length > 0}
+      <ul class="rv-alerts" aria-label="À traiter">
+        {#each toTreat as r (r.path)}
+          <li class="rv-alert" class:rv-alert--error={r.kind === "error"} class:rv-alert--warn={r.kind === "warning"} title={`${r.name}\n${r.detail}`}>
+            {#if r.kind === "error"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else}<TriangleAlert class="ico-sm" aria-hidden="true" />{/if}
+            <b>{shortName(r.path, r.name)} · {r.kind === "error" ? "échec" : "à vérifier"}</b><span class="rv-alert-detail">{r.detail}</span>
+            {#if r.kind === "error" && canRetry(r.path)}
+              <Button size="sm" variant="ghost" class="rv-show" disabled={encoder.encoding} onclick={() => retryOne(r.path)} title="Relancer ce fichier"><RotateCcw class="ico-sm" aria-hidden="true" />Réessayer</Button>
+            {:else if r.hasReport}
+              <Button size="sm" variant="ghost" class="rv-show" onclick={() => openReport(r.path)} title="Ouvrir le rapport de vérification dans l'inspecteur"><FileSearch class="ico-sm" aria-hidden="true" />Voir le rapport</Button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <span class="rv-common-title">Le lot, fichier par fichier</span>
+    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} style:--rv-cols="minmax(0, 3fr) 140px 90px 150px 70px">
+      <div class="rv-row rv-row--head" role="row">
+        <span role="columnheader">Fichier</span><span role="columnheader">État</span>
+        <span role="columnheader" class="c-r">Durée</span><span role="columnheader" class="c-r">Taille</span><span role="columnheader" class="c-r">Gain</span>
+      </div>
+      {#each view.rows as r (r.path)}
+        {@const res = byPath.get(r.path)}
+        {@const Icon = KIND_ICON[r.kind]}
+        <div class="rv-row" class:rv-row--focus={inspector.focusedPath === r.path} role="row">
+          <span role="cell" class="c-name">
+            <Button variant="bare" class="er-name" data-er-path={r.path} tabindex={tabRow === r.path ? 0 : -1}
+              onclick={() => focus(r.path)} ondblclick={() => showInQueue(r.path)} onkeydown={(e) => onRowKey(e, r.path)}
+              title={`${r.name}
+Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`}>{r.name}</Button>
+          </span>
+          <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
+          <span role="cell" class="c-r">{res && res.encode_secs > 0 ? formatTime(res.encode_secs) : "—"}</span>
+          <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res ? formatSize(res.original_mb) : "—"}</span>
+          <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? `−${frNum((1 - res.encoded_mb / res.original_mb) * 100, 0)} %` : "—"}</span>
+        </div>
+      {/each}
+    </div>
+  </div>
+</section>
+{/if}
+
+<style>
+  /* Même grammaire que la revue avant encodage (StartReview) : bandeau, groupes en carte, points d'attention, tableau. */
+  .rv { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
+  .rv-head {
+    flex: none; display: flex; align-items: center; gap: var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
+    background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
+  }
+  .rv-title { margin: 0 var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .rv-stats { display: flex; gap: var(--sp-7); margin: 0; min-width: 0; overflow: hidden; }
+  .rv-stats div { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
+  .rv-stats dt { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .rv-stats dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
+  .rv-gap { flex: 1 1 auto; }
+  .rv-ok { color: var(--color-success) !important; }
+  .rv-warn { color: var(--color-warning) !important; }
+
+  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+  .rv-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-6); padding: var(--sp-6) var(--sp-7) 0; }
+  .rv-group {
+    display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6);
+    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  .rv-group-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); padding-bottom: var(--sp-2); }
+  .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); font-size: var(--fs-body-lg); color: var(--color-text); }
+  .rv-set > span:first-child { flex: none; white-space: nowrap; }
+  .rv-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text); }
+  .rv-strong { font-weight: 600; }
+  .rv-export { display: flex; gap: var(--sp-2); }
+
+  .rv-alerts { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7) 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .rv-alert {
+    display: flex; align-items: center; gap: var(--sp-4); min-height: 36px; padding: 0 var(--sp-3) 0 var(--sp-5);
+    border-radius: var(--r-ctl); background: var(--tint-neutral); font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .rv-alert--error { background: var(--tint-danger); }
+  .rv-alert--warn { background: var(--tint-warning); }
+  .rv-alert b { flex: none; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .rv-alert-detail { flex: 1 1 auto; min-width: 0; margin-left: var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rv-alert > :global(svg) { flex: none; width: 18px; height: 18px; color: var(--color-subtext); }
+  .rv-alert--error > :global(svg) { color: var(--color-danger); }
+  .rv-alert--warn > :global(svg) { color: var(--color-warning); }
+  .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
+
+  .rv-common-title { padding: var(--sp-6) var(--sp-7) var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .rv-table { display: flex; flex-direction: column; min-width: 640px; margin: 0 var(--sp-7) var(--sp-6); }
+  .rv-row {
+    display: grid; grid-template-columns: var(--rv-cols); align-items: center; gap: var(--sp-5); min-height: 40px;
+    padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .rv-row:hover:not(.rv-row--head) { background: var(--row-hover); }
+  .rv-row.rv-row--focus, .rv-row.rv-row--focus:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
+  .rv-row--head { position: sticky; top: 0; z-index: 1; min-height: var(--head-h); padding-block: 0; background: var(--color-layer-0); font-weight: 400; }
+  .c-r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .c-name { min-width: 0; }
+  .c-name :global(.er-name) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-sm); color: var(--color-text); }
+  .c-name :global(.er-name:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
+  .c-state { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
+  .c-state--ok :global(svg) { color: var(--color-success); }
+  .c-state--warning { color: var(--color-warning); }
+  .c-state--error { color: var(--color-danger); }
+</style>

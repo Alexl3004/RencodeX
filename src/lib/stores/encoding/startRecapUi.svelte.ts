@@ -2,7 +2,7 @@
 // le store d'encodage l'ouvre, la modale le rend, sans se connaître). `ask` attend la décision de l'utilisateur.
 
 import type { BatchEstimateView } from "./diskSpace";
-import type { PreflightReport } from "./preflight";
+import { worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
 import type { BatchOption, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
 
 export interface StartRecapInput {
@@ -48,6 +48,17 @@ export const startRecapUi = {
     return new Promise((resolve) => {
       current = { ...input, settle: (d) => { current = null; resolve(d); } };
     });
+  },
+
+  /**
+   * Pose (ou remplace) un point d'attention pendant que la revue est ouverte, sans la réinitialiser : l'objet `current`
+   * reste le même (la revue ne se ré-amorce que sur un nouvel objet). `null` retire le point. Sans revue ouverte : rien.
+   */
+  setPreflightItem(id: PreflightItemId, item: PreflightItem | null) {
+    if (!current) return;
+    const items = (current.preflight?.items ?? []).filter((i) => i.id !== id);
+    if (item) items.push(item);
+    current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
   },
 
   /** Ferme sans décision (équivaut à annuler le lot). */

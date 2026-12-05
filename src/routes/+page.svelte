@@ -38,9 +38,9 @@
   import OnboardingModal from "#components/modals/OnboardingModal.svelte";
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
-  import BatchSummaryModal from "#components/modals/BatchSummaryModal.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartReview from "#components/review/StartReview.svelte";
+  import EndReview from "#components/review/EndReview.svelte";
   import LotPanel from "#components/encoding/LotPanel.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
@@ -68,6 +68,8 @@
   let ficheShown = $derived(!!ficheView.current && !syncView.current && !startRecapUi.current);
   // Panneau Lot (ex-vue Rendu) : pendant un encodage ou tant que le bilan est disponible ; jamais par-dessus la revue,
   // le Studio ou la fiche. Il se pose au-dessus de la barre du bas, la file reste visible au-dessus.
+  // Revue de fin de lot : à la place de la file, comme la revue avant encodage (qui passe devant).
+  let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current);
   let lotShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
@@ -170,9 +172,10 @@
           {#if syncView.current}<div class="sync-slot" class:center--hidden={!!startRecapUi.current}><SyncHost /></div>{/if}
           <!-- Revue avant encodage : remplace la colonne centrale (vues + liste, restées montées), comme le calage. -->
           {#if startRecapUi.current}<StartReview />{/if}
+          {#if endShown}<EndReview />{/if}
           <!-- Fiche détaillée : remplace la file ET l'inspecteur (restés montés). Un calage ou le lecteur agrandi passent devant. -->
           {#if ficheShown}<div class="sync-slot"><FicheView /></div>{/if}
-          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || ficheShown}>
+          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || endShown || ficheShown}>
             <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
             {#if queueViews.shown}<QueueViews />{/if}
             <section class="filetable-slot">
@@ -226,9 +229,6 @@
 <RenameOnlyModal />
 <DetectConfirmModal />
 <EndActionCountdownModal />
-{#if batchSummaryUi.opened && encoder.summary && !encoder.encoding}
-  <BatchSummaryModal onclose={() => batchSummaryUi.close()} />
-{/if}
 <TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
 
 <style>

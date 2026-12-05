@@ -472,8 +472,8 @@
           variant="ghost"
           size="sm"
           class="sb-btn"
-          onclick={() => (batchRun.ended ? renderView.show(!renderView.shown) : batchSummaryUi.open())}
-          aria-expanded={batchRun.ended ? renderView.shown : undefined}
+          onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+          aria-expanded={batchSummaryUi.opened}
           title="Bilan du lot précédent (résultats, vérification, qualité, rapport)"
           aria-label="Ouvrir la synthèse du lot précédent"
         >
@@ -511,10 +511,10 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => (batchRun.ended ? renderView.show(!renderView.shown) : batchSummaryUi.open())}
-        aria-expanded={batchRun.ended ? renderView.shown : undefined}
-        title={batchRun.ended ? "Afficher le bilan du lot dans le panneau Lot (résultats, vérification, qualité, rapport)" : "Ouvrir la synthèse du lot (vérification, qualité, rapport)"}
-        aria-label="Ouvrir la synthèse du lot"
+        onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+        aria-expanded={batchSummaryUi.opened}
+        title="Revue de fin de lot (résultats, vérification, qualité, rapport)"
+        aria-label="Ouvrir la revue de fin de lot"
       >
         <ListChecks class="ico-sm" aria-hidden="true" />
         <span class="opt-wide">Synthèse</span>

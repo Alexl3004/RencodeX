@@ -314,6 +314,10 @@ describe("retryFailed", () => {
   
       run.finish();
       await p;
+      // Lot de plusieurs fichiers terminé : la revue de fin de lot s'ouvre.
+      const { batchSummaryUi } = await import("../encoding/batchSummaryUi.svelte");
+      expect(batchSummaryUi.opened).toBe(true);
+      batchSummaryUi.close();
       // La sélection temporaire utilisée pour restreindre le lot est nettoyée.
       expect(filesStore.encodeSelectionMode).toBe(false);
       expect(filesStore.selectedForEncoding.size).toBe(0);
@@ -349,10 +353,11 @@ describe("retryFailed", () => {
       await encodingStore.retryFailed("D:\\out", ["done", "analyse"]);
       expect(invokeMock).not.toHaveBeenCalled();
     }
-    // lot non démarré (espace disque refusé) : l'état d'avant est rétabli
+    // lot non démarré (revue annulée) : l'état d'avant est rétabli. Avec la revue, l'espace disque n'ouvre plus de
+    // fenêtre à part (c'est l'un de ses points d'attention) : le préflight disque n'est pas appelé.
     {
       resetBeforeTest();
-      preflightMock.mockResolvedValue(false);
+      confirmMock.mockResolvedValue(null as never);
       filesStore.files = [
         makeFile({ path: "a", status: "error", error_msg: "Invalid argument" }),
         makeFile({ path: "b", status: "ready" }),
@@ -366,6 +371,7 @@ describe("retryFailed", () => {
       expect(byPath.a.status).toBe("error");
       expect(byPath.a.error_msg).toBe("Invalid argument");
       expect(byPath.b.status).toBe("ready");
+      expect(preflightMock).not.toHaveBeenCalled();
       expect(filesStore.encodeSelectionMode).toBe(true);
       expect([...filesStore.selectedForEncoding]).toEqual(["b"]);
       expect(invokeMock).not.toHaveBeenCalledWith("start_encoding", expect.anything());

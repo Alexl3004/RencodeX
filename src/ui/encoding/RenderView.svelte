@@ -1,10 +1,9 @@
 <!--
   RenderView — tableau du lot, à gauche du panneau Lot (LotPanel), posé par-dessus le bas de la file (restée montée).
-  Maquettes L1-16 (« Lot en cours ») et L1-17 (« Lot terminé ») : un seul tableau
+  Maquette L1-16 (« Lot en cours ») : un seul tableau
     Fichier (œuvre · épisode) · État · Avancement (barre par ligne) · Durée · Sortie · Gain.
     · en cours : durée réelle (terminés), écoulée (en cours, d'après la vitesse), estimée (en attente) ; sortie et gain
       estimés d'après le taux de compression des terminés (« ≈ »), jamais inventés ;
-    · lot terminé : les lignes à voir (erreur, avertissement, ignoré) gardent un liseré de couleur.
   Gardés : clic = sélection, double-clic / Entrée = le fichier dans la file, clic droit / Maj+F10 = menu du fichier,
   ↑ ↓ Début Fin. L'en-tête est celui de LotPanel ; le bilan, l'aperçu et les actions sont à droite (RenderSummary).
   La frise du lot reste dans la barre du bas. Lecture seule : Pause / Annuler / Suivant restent dans la barre du bas.
@@ -16,7 +15,6 @@
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { doneRatio, durText, estimateOutputMb, rowState } from "#lib/encoding/renderModel";
-  import { buildBatchSummary, type BatchRowKind } from "#lib/stores/encoding/batchSummary";
   import type { TimelineBlock } from "#lib/encoding/batchTimeline";
   import { formatSize, frNum } from "#lib/utils";
   import type { AppFile } from "#lib/stores/types";
@@ -29,12 +27,6 @@
   const ratio = $derived(doneRatio(batchFiles));
   /** Gain estimé (« ≈ −55 % ») d'après le taux des terminés. */
   const estGain = $derived(ratio !== null ? `≈ ${ratio <= 1 ? "−" : "+"}${frNum(Math.abs(1 - ratio) * 100, 0)} %` : "—");
-
-  // ── Lot terminé : liseré des lignes à voir (mêmes calculs que la fenêtre « Synthèse du lot ») ──
-  const isBilan = $derived(renderView.isBilan);
-  const sv = $derived(isBilan && encoder.summary ? buildBatchSummary(encoder.summary) : null);
-  const kindByPath = $derived(new Map((sv?.rows ?? []).map((r) => [r.path, r] as const)));
-  const ALERT: Partial<Record<BatchRowKind, string>> = { error: "err", warning: "warn", skipped: "warn" };
 
   /** « Exiled Heavy Knight · S01E22 » : œuvre (TMDB ou nom nettoyé) et épisode ; sinon le nom de sortie. */
   function rowName(f: AppFile): string {
@@ -89,7 +81,7 @@
   const tabRow = $derived(selected ?? runBlock?.path ?? t?.blocks[0]?.path ?? null);
 </script>
 
-<section class="rd" aria-label={isBilan ? "Fichiers du lot terminé" : "Fichiers du lot en cours"}>
+<section class="rd" aria-label="Fichiers du lot en cours">
   <div class="rd-scroll">
     {#if t}
       <div class="rd-table" role="grid" aria-label="Fichiers du lot" bind:this={listEl}>
@@ -101,15 +93,13 @@
           {@const f = byPath.get(b.path)}
           {#if f}
             {@const st = rowState(b, f, encoder.paused)}
-            {@const kr = kindByPath.get(b.path)}
-            {@const alert = kr ? ALERT[kr.kind] : undefined}
             {@const name = rowName(f)}
             {@const pct = b.state === "done" || b.state === "error" ? 100 : b.state === "run" ? b.progress * 100 : 0}
-            <Button variant="ghost" class="rd-row rd-row--{b.state} {alert ? `rd-row--${alert}` : ''} {selected === b.path ? 'rd-row--sel' : ''}" role="row"
+            <Button variant="ghost" class="rd-row rd-row--{b.state} {selected === b.path ? 'rd-row--sel' : ''}" role="row"
               data-rd-path={b.path} tabindex={tabRow === b.path ? 0 : -1} aria-selected={selected === b.path}
               onclick={() => (selected = b.path)} ondblclick={() => revealInQueue(b.path)}
               oncontextmenu={(e) => openMenu(e, b.path)} onkeydown={(e) => onRowKey(e, b.path)} onfocus={() => (selected = b.path)}
-              title={`${f.output_name}${f.output_ext}${kr?.detail ? `\n${kr.detail}` : ""}\nDouble-clic ou Entrée : afficher dans la file`}>
+              title={`${f.output_name}${f.output_ext}\nDouble-clic ou Entrée : afficher dans la file`}>
               <span class="c-name">{name}</span>
               <!-- État (maquette) : « Terminé » en vert, « Encodage » en gras, « En attente » atténué ; les résultats de
                    vérification à voir et les échecs gardent leur libellé. -->
@@ -161,8 +151,6 @@
   /* Ligne en cours : liseré gauche (comme la file) et fond de survol. */
   .rd :global(.btn.rd-row--run) { box-shadow: var(--sh-row-bar); background-color: var(--row-hover); }
   /* Lignes à voir (bilan) : liseré gauche de la couleur du résultat ; le retrait compense sa largeur. */
-  .rd :global(.btn.rd-row--warn), .rd :global(.btn.rd-row--err) { border-left: 3px solid var(--color-warning); padding-left: calc(var(--sp-6) - 3px); }
-  .rd :global(.btn.rd-row--err) { border-left-color: var(--color-danger); }
   .rd :global(.btn.rd-row--sel), .rd :global(.btn.rd-row--sel:hover) { background-color: var(--row-selected); }
   .rd :global(.btn.rd-row:focus-visible) { box-shadow: var(--sh-focus-ring); }
 

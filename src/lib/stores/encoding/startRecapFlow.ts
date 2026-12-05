@@ -6,11 +6,12 @@
 //                       aussi réordonnés / retirés EN PLACE si l'utilisateur a changé la file : l'appelant relit `jobs`.
 
 import { invoke } from "@tauri-apps/api/core";
-import type { EncodeJob, LibraryPreview, OutputExistsPolicy } from "../types";
+import type { EncodeJob, LibraryPreview, OutputExistsPolicy, VideoCodec } from "../types";
 import type { LogFn } from "./diskSpace";
 import { describeBatchEstimate, estimateBatch, type BatchEstimateView } from "./diskSpace";
 import { baseName, beforeRows, type ReviewRow } from "./libraryReview";
 import { collectPreflight } from "./preflightCheck";
+import { testNvencDuringReview } from "./nvencPreflight";
 import type { PreflightReport } from "./preflight";
 import {
   applyStartDecision, buildStartRows, describeBatchOptions, plural, refreshTrackFields, summarizeTracks, type BatchNotifyChoice,
@@ -83,6 +84,11 @@ async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number
 export interface StartExtras {
   notify?: BatchNotifyChoice;
   summary?: boolean;
+  /**
+   * Codecs NVENC dont l'échec du test était affiché dans la revue AVANT le clic sur « Lancer » : l'utilisateur a lancé
+   * en connaissance de cause, le test d'après la revue ne redemande pas pour eux.
+   */
+  nvencAcknowledged?: VideoCodec[];
 }
 
 /** Récapitulatif avant le lot. Renvoie `null` si l'utilisateur annule (aucun job n'est alors modifié). */
@@ -99,7 +105,7 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
   const editable = new Set(jobs.filter((j) => j.library_sort.config.review === "before").map((j) => j.input_path));
   const rows = buildStartRows(jobs, library, ctx.sizes, editable, ctx.presets);
 
-  const decision = await startRecapUi.ask({
+  const asked = startRecapUi.ask({
     rows,
     options: describeBatchOptions(jobs, ctx.policy),
     preflight,
@@ -107,6 +113,17 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     moveDir: jobs[0].source_move_dir,
     liveTracks: ctx.liveJobs ? () => liveTracksOf(ctx.liveJobs!) : undefined,
   });
+  // Test de la carte graphique lancé dès l'ouverture : son résultat arrive dans les points d'attention de la revue.
+  let decided = false;
+  const acknowledged = new Set<VideoCodec>();
+  const gpu = testNvencDuringReview(jobs, log, (item, failed) => {
+    if (!decided) for (const c of failed) acknowledged.add(c);
+    startRecapUi.setPreflightItem("nvenc", item);
+  }).catch(() => [] as VideoCodec[]);
+  const decision = await asked;
+  decided = true;
+  // « Lancer » cliqué avant la fin du test : on l'attend (environ 1 s), pour ne pas lancer un second test en parallèle.
+  await gpu;
   if (decision === null) {
     log("Lot annulé au récapitulatif de lancement", "info");
     return null;
@@ -146,5 +163,5 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     const n = done.verifyForced;
     log(`✔ Vérification activée pour ${n} ${plural(n, "fichier")} afin de pouvoir traiter la source`, "info");
   }
-  return { notify: decision.notify, summary: decision.summary };
+  return { notify: decision.notify, summary: decision.summary, nvencAcknowledged: [...acknowledged] };
 }

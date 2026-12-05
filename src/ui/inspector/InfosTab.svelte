@@ -11,7 +11,7 @@
   (→ onglet Pistes, mode multi conservé), puis une ligne par fichier (nom, taille, codec, type, statut).
   Clic sur une ligne → `inspector.focusSingle` (la cible devient ce fichier, l'onglet Infos reste actif).
   Mono + fichier terminé / en erreur : le rapport de fin (ResultReport) passe EN TÊTE, la fiche du fichier
-  source suit. Le lot reste dans BatchSummaryModal ; ici, vue fichier uniquement.
+  source suit. Le lot reste dans la revue de fin de lot (EndReview) ; ici, vue fichier uniquement.
   Mono + fichier en cours d'encodage : la progression est affichée par InspectorPanel, au-dessus des sections.
   La détection du type de contenu (TMDB) a son propre onglet : voir DetectionTab.
   Aucune cible : fantôme (prop `ghost`), même structure que le mono (source, pistes), valeurs « — ».

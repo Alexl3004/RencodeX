@@ -25,7 +25,8 @@ import { clearLastBatch, loadLastBatch } from "./lastBatch";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import { inspector } from "../app/inspector.store.svelte";
-import type { AppFile, OutputExistsPolicy } from "../types";
+import type { AppFile, OutputExistsPolicy, VideoCodec } from "../types";
+import { encoderTest } from "../app/encoderTest.svelte";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
 import { canEncodeOnly } from "#lib/fileTable/contextActions";
 import { buildEncodeJob, newJobId } from "./jobBuilder";
@@ -350,10 +351,14 @@ function createEncodingStore() {
       return job;
     });
 
+    const startRecapShown = prefs.startRecapAuto;
+
     // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
     // Avant tout changement de statut : si l'utilisateur renonce, la liste
     // de fichiers reste exactement dans l'état où elle était.
-    if (!(await preflightDiskSpace(jobs, log))) {
+    // Avec la revue, pas de fenêtre à part : le constat d'espace disque est l'un de ses points d'attention
+    // (`collectPreflight`), et cliquer sur « Lancer » vaut « Lancer quand même ».
+    if (!startRecapShown && !(await preflightDiskSpace(jobs, log))) {
       encoding = false;
       return false;
     }
@@ -362,7 +367,6 @@ function createEncodingStore() {
     // démarre pas. Avant tout changement de statut (même principe que le préflight disque). Ses choix ne valent que
     // pour ce lot : ils sont appliqués aux jobs, jamais aux réglages enregistrés.
     // Réglage désactivé : on retrouve le comportement d'origine (seul le tableau de tri « avant le lot » peut s'ouvrir).
-    const startRecapShown = prefs.startRecapAuto;
     // Notifications et synthèse choisies à la revue pour CE lot (absentes = réglages enregistrés).
     let extras: StartExtras = {};
     if (startRecapShown) {
@@ -397,7 +401,11 @@ function createEncodingStore() {
 
     // NVENC : test de 1 s par codec au premier lot de la session (sans GPU compatible, chaque fichier échouerait). Après le
     // récapitulatif (le lot est arrêté) et avant tout changement de statut : renoncer laisse la liste intacte.
-    if (!(await preflightNvenc(jobs, log))) {
+    // Avec la revue, le test a déjà tourné pendant qu'elle était ouverte : ne restent que les codecs non testés (préréglage
+    // changé dans la revue) ou dont l'échec est arrivé après le clic sur « Lancer ».
+    const acknowledged = new Set(extras.nvencAcknowledged ?? []);
+    const nvencOk = (c: VideoCodec) => encoderTest.results[c]?.ok === true || acknowledged.has(c);
+    if (!(await preflightNvenc(jobs, log, undefined, undefined, nvencOk))) {
       encoding = false;
       return false;
     }
@@ -450,8 +458,8 @@ function createEncodingStore() {
         log(`Rangement en bibliothèque : erreur inattendue (${e})`, "error");
       }
 
-      // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
-      // sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
+      // Un lot de plusieurs fichiers ouvre son bilan seul (réglable : Paramètres › Notifications) : la revue de fin de
+      // lot, à la place de la file. Sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
       if (!manuallyCancelled && jobs.length > 1 && (extras.summary ?? prefs.batchSummaryAuto)) batchSummaryUi.open();
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));

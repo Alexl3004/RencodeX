@@ -1,12 +1,10 @@
 <!--
   LotPanel — panneau « Lot » posé au-dessus de la barre du bas, par-dessus la file (restée montée et visible au-dessus).
   Il remplace l'ancienne vue « Rendu » de la colonne centrale : la file et l'inspecteur ne sont plus masqués pendant un
-  encodage. Ouvert par l'état du lot de la barre du bas (« 2/13 · 8 % »), par « Synthèse » une fois le lot terminé, ou
-  au lancement si « Ouvrir au lancement » est actif (préférence de renderView).
-    · en cours (maquette L1-16) : « Lot en cours » et « 2 sur 5 · 33 % · démarré à 01:42 · fin estimée à 02:30 »,
-      tableau du lot (RenderView) + aperçu, bilan en direct et action de fin (RenderSummary) ;
-    · lot terminé (maquette L1-17) : « Lot terminé » et « 5 sur 5 réussis · 47 min 08 s · terminé à 02:29 »,
-      même tableau + bilan, « Et maintenant », export (RenderSummary).
+  encodage. Ouvert par l'état du lot de la barre du bas (« 2/13 · 8 % ») ou au lancement si
+  « Ouvrir au lancement » est actif (préférence de renderView). Pendant l'encodage seulement (maquette L1-16) :
+  « Lot en cours » et « 2 sur 5 · 33 % · démarré à 01:42 · fin estimée à 02:30 », tableau du lot (RenderView) + aperçu,
+  bilan en direct et action de fin (RenderSummary). Le lot terminé a sa propre surface : la revue de fin (EndReview).
   Fermer : chevron de l'en-tête, Échap, ou de nouveau l'état du lot dans la barre du bas. État d'affichage seul.
   Hauteur : poignée du bord haut (glisser, ↑ / ↓ au clavier, double-clic = hauteur par défaut), mémorisée (renderView).
   Réduit sous LOT_MIN_H, le panneau se ferme au relâchement (il pâlit pendant le glissement pour l'annoncer) ; il rouvre
@@ -22,33 +20,14 @@
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
-  import { durText } from "#lib/encoding/renderModel";
-  import { buildBatchSummary } from "#lib/stores/encoding/batchSummary";
   import { computeTotalPercent } from "#lib/stores/encoding/progressView";
 
-  const isBilan = $derived(renderView.isBilan);
   const count = $derived(batchRun.timeline?.blocks.length ?? 0);
-  const sv = $derived(isBilan && encoder.summary ? buildBatchSummary(encoder.summary) : null);
   const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
-  /** Titre : « Lot en cours », « Lot terminé » ; « Lot interrompu » / « Lot annulé » si le lot a été arrêté. */
-  const title = $derived.by(() => {
-    if (!isBilan) return "Lot en cours";
-    if (sv && sv.total > 0 && sv.cancelledCount === sv.total) return "Lot annulé";
-    return sv && sv.cancelledCount > 0 ? "Lot interrompu" : "Lot terminé";
-  });
-  /** Ligne d'état de l'en-tête (maquettes L1-16 / L1-17). */
+  const title = "Lot en cours";
+  /** Ligne d'état de l'en-tête (maquette L1-16). */
   const meta = $derived.by(() => {
-    if (isBilan) {
-      if (!sv) return plural(count, "fichier");
-      const parts = [`${sv.okCount + sv.warningCount} sur ${sv.total} réussis`];
-      if (sv.warningCount > 0) parts.push(`${sv.warningCount} à vérifier`);
-      if (sv.errorCount > 0) parts.push(plural(sv.errorCount, "erreur"));
-      if (sv.skippedCount > 0) parts.push(plural(sv.skippedCount, "ignoré"));
-      if (sv.totalSecs > 0) parts.push(durText(sv.totalSecs));
-      if (batchRun.endedAt !== null) parts.push(`terminé à ${clock(batchRun.endedAt)}`);
-      return parts.join(" · ");
-    }
     const p = encoder.progress;
     if (!p) return plural(count, "fichier");
     const parts = [`${encoder.paused ? "En pause · " : ""}${p.file_index + 1} sur ${p.file_total}`];

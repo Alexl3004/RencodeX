@@ -42,6 +42,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { fileTechLine } from "#lib/fileTable/techLine";
+  import { splitMiddle } from "#lib/fileTable/middleTrim";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { presetLabel } from "#lib/stores/encoding/progressView";
@@ -295,6 +296,8 @@
   const outLocked = $derived(!single || !single.output_name || isNameLocked(single));
   const outExt = $derived(single?.output_ext ?? "");
   let outDraft = $state("");
+  // Au repos : coupé au milieu comme les cartes, le titre cède la place en premier et l'épisode reste lisible.
+  const outParts = $derived(splitMiddle(outDraft, single?.cleaned?.season_episode));
   let outEditing = $state(false);
   // Hors édition, le champ suit le nom du store (réglages, détection, renommage depuis le tableau…).
   $effect(() => { const n = single?.output_name ?? ""; if (!outEditing) outDraft = n; });
@@ -392,7 +395,7 @@
             <!-- Maquette L2-01 : champ d'une ligne ; au repos, la FIN du nom reste visible (« …S01E22 VOSTFR 1080P »),
                  l'extension fixe est à droite dans le champ. En saisie, le nom entier défile normalement. -->
             <span class="out-field" class:out-field--locked={outLocked} class:out-field--editing={outEditing} bind:this={outBox}>
-              {#if !outEditing}<span class="out-view" aria-hidden="true"><bdi>{outDraft}</bdi></span>{/if}
+              {#if !outEditing}<span class="out-view" aria-hidden="true"><span class="out-head">{outParts.head}</span>{#if outParts.tail}<span class="out-tail">{outParts.tail}</span>{/if}</span>{/if}
               <Field
                 class="out-input"
                 aria-label="Nom du fichier de sortie"
@@ -483,19 +486,22 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
   /* Valeurs modifiables : le contrôle occupe la colonne de valeur ; la ligne se centre sur lui (pas sur la ligne de base). */
   .sum :global(.irow:has(.sum-select, .out-field)) { align-items: center; padding-block: var(--sp-2); }
   .sum :global(.sum-select) { width: 100%; min-width: 0; }
-  /* Nom de sortie : champ d'une ligne (Field), extension fixe à droite dans le champ. Au repos, un calque affiche la FIN
-     du nom (début en « … ») par-dessus le texte du champ, rendu transparent ; le clic va au champ, qui reprend la main. */
+  /* Nom de sortie : champ d'une ligne (Field), extension fixe à droite dans le champ. Au repos, un calque affiche le nom
+     coupé au milieu (titre tronqué en premier, épisode et suite lisibles) par-dessus le texte du champ, rendu
+     transparent ; le clic va au champ, qui reprend la main. */
   .out-field { position: relative; min-width: 0; display: flex; align-items: center; }
   .out-field :global(.out-input) { flex: 1 1 auto; min-width: 0; padding-right: calc(var(--sp-5) + 4ch); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
   .out-field:not(.out-field--editing) :global(.out-input) { color: transparent; }
   .out-view {
     position: absolute; left: 0; right: calc(var(--sp-5) + 4ch); top: 0; bottom: 0; z-index: 1; pointer-events: none;
-    line-height: var(--ctl-h-md); padding-left: var(--sp-4);
-    direction: rtl; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    display: flex; line-height: var(--ctl-h-md); padding-left: var(--sp-4);
+    overflow: hidden; white-space: pre;
     font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums;
   }
-  /* Base rtl : le dépassement (et son « … ») passe à gauche ; <bdi> garde l'ordre des caractères du nom. */
-  .out-view bdi { direction: ltr; unicode-bidi: isolate; }
+  /* Le titre (tête) rétrécit bien avant la suite (queue) : celle-ci n'est coupée que si elle ne tient pas seule. */
+  .out-head, .out-tail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .out-head { flex: 0 1000 auto; min-width: 3ch; }
+  .out-tail { flex: 0 1 auto; }
   .out-field--locked .out-view, .out-field--locked :global(.out-input) { color: var(--color-subtext); }
   .out-ext { position: absolute; right: var(--sp-4); z-index: 1; pointer-events: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
 
