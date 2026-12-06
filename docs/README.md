@@ -2,7 +2,7 @@
 
 > Documentation relue contre le code de la **1.5.1** (25 octobre 2026). Les points marqués ⚠️ sont des hypothèses ou des éléments non vérifiables dans le code.
 
-Retour au [README](../README.md) · [Historique des évolutions](../CHANGELOG.md)
+Retour au [README](../README.md) · [Historique des évolutions](../CHANGELOG.md) · [Notes de version détaillées](releases/)
 
 ## Utilisateur
 

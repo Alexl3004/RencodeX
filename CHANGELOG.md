@@ -1,0 +1,43 @@
+# Historique des versions
+
+Les changements notables de RenCodeX, du plus récent au plus ancien. Le détail de chaque version majeure ou mineure est dans [docs/releases/](docs/releases/) ; les binaires et notes de chaque version sont sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).
+
+## [2.2.1](https://github.com/Alexl3004/RencodeX/releases/tag/v2.2.1) — 2026-12-02 · Studio et fiche sur un seul écran, thèmes renouvelés
+
+La 2.2.1 rassemble le Studio sur un seul écran : un lecteur, une frise, et tous les outils de calage, de chapitres et de coupes au même endroit. La fiche détaillée tient elle aussi sur un écran, sans onglets. On peut maintenant renommer des fichiers sans les encoder, et regrouper les sous-titres extraits dans une archive. Les thèmes sont renouvelés, avec une teinte distincte chacun, et l'interface se lit et se pilote mieux au clavier.
+
+Détail : [docs/releases/2.2.1.md](docs/releases/2.2.1.md).
+
+## [2.2.0](https://github.com/Alexl3004/RencodeX/releases/tag/v2.2.0) — 2026-11-28 · Comparaison source / sortie, paramètres repensés et file sur mesure
+
+La 2.2 permet de comparer la sortie à la source, image par image, avec une mesure de qualité sur la scène. Tous les écrans de réglages sont repensés : chiffres clés en tête, une carte par sujet. La file d'attente se règle maintenant à votre goût, en liste comme en grille. Le bot Discord passe aux commandes slash, et RenCodeX s'ouvre depuis l'Explorateur.
+
+Détail : [docs/releases/2.2.md](docs/releases/2.2.md).
+
+## [2.1.2](https://github.com/Alexl3004/RencodeX/releases/tag/v2.1.2) — 2026-11-22 · Essai d'encodage, espace Encodage et animations
+
+La 2.1.2 permet de tester un encodage avant de lancer le lot et d'estimer la taille de chaque fichier dès la file. Les préréglages deviennent un espace « Encodage » complet. L'inspecteur se fait plus léger, et l'app gagne des animations sobres qui montrent ce qui change.
+
+Détail : [notes de la release](https://github.com/Alexl3004/RencodeX/releases/tag/v2.1.2).
+
+## [2.1.1](https://github.com/Alexl3004/RencodeX/releases/tag/v2.1.1) — 2026-11-20 · Raccourcis, règles de pistes et anti-spoil
+
+La 2.1.1 complète la 2.1. La file d'attente se pilote davantage au clavier. Les préréglages choisissent les langues gardées et les pistes par défaut selon le type de contenu. Les aperçus d'image peuvent être floutés pour ne rien dévoiler. Plusieurs fenêtres adoptent la présentation de la 2.1.
+
+Détail : [docs/releases/2.1.1.md](docs/releases/2.1.1.md).
+
+## [2.1.0](https://github.com/Alexl3004/RencodeX/releases/tag/v2.1.0) — 2026-11-18 · Rendu et Studio unifié
+
+La 2.1 prolonge la 2.0. Le Studio réunit maintenant le calage, les chapitres, les coupes et les pistes ajoutées. Une vue Rendu suit le lot pendant l'encodage jusqu'à son bilan. L'inspecteur passe à un rail d'icônes, et des menus contextuels apparaissent partout dans l'app.
+
+Détail : [docs/releases/2.1.md](docs/releases/2.1.md).
+
+## [2.0.0](https://github.com/Alexl3004/RencodeX/releases/tag/v2.0.0) — 2026-11-15 · Studio
+
+La 2.0 refait toute l'interface. Les fenêtres empilées laissent place à des espaces de travail affichés en place, à côté de la file. L'app gagne un mode clair, une revue avant encodage intégrée à la file et un studio de synchronisation des sous-titres.
+
+Détail : [docs/releases/2.0.md](docs/releases/2.0.md).
+
+## Versions antérieures
+
+Les versions 1.0.2 (16 septembre 2026) à 1.6.0 (11 novembre 2026) sont décrites sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).

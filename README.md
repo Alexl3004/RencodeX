@@ -1,110 +1,102 @@
-# RenCodeX — Tauri 2 · Svelte 5 · Rust
+<div align="center">
 
-Encodeur vidéo desktop **H265/HEVC NVENC** pour **Windows 10/11 x64** (Windows uniquement), avec nettoyage et renommage intelligents des fichiers, règles audio/sous-titres par codec, estimations de taille et de durée, notifications Discord, bot de contrôle à distance et mises à jour intégrées.
+<img src="src-tauri/icons/128x128.png" width="96" height="96" alt="">
 
-> **Version documentée : 1.5.1** (relue contre le code source le 25 octobre 2026). La source de vérité de la version est `src-tauri/tauri.conf.json` (synchronisée avec `package.json` par le workflow de bump) ; `src-tauri/Cargo.toml` reste volontairement à `1.0.3`. Les points marqués ⚠️ sont des hypothèses ou des éléments non vérifiables dans le code.
+# RenCodeX
 
-## Aperçu
+**Encodeur vidéo H.265 / HEVC pour cartes NVIDIA, avec renommage intelligent des fichiers.**
+Windows 10 et 11.
 
-- **Encodage H.265 / HEVC NVENC** (CQ, presets p1–p7, 10 bits, AQ, multipass) ou mode **copie** (remux), sortie MKV ou MP4.
-- **HDR** préservé (HDR10 / HDR10+ / HLG) et option **Dolby Vision**.
-- **Règles audio et sous-titres** par codec source, piste par défaut pilotée par règles.
-- **Presets** intégrés et personnalisés, préréglage par fichier, import / export.
-- **Nommage intelligent** des fichiers de sortie (tags ou template libre) avec tags de langue éditables.
-- **Estimations** de taille et de durée, vérification de l'espace disque, ETA.
-- **File d'attente** : pause / reprise, skip, annulation, réordonnancement, récupération après crash.
-- **Discord** : notifications riches et bot de contrôle à distance.
-- **Vérification post-encodage** (22 critères), **score VMAF / SSIM**, garde-fou « sortie plus grosse que la source » et **rangement automatique de la source** (déplacer / corbeille) — [détails](docs/utilisateur/verification.md).
-- **Inspecteur** à 6 onglets (Infos, Détection, Nommage, Vérification, Pistes, Avancé — Chapitre, Commande et Configuration sont regroupés sous « Avancé ») et **extraction de sous-titres par lot**.
-- **Sauvegardes automatiques** de la configuration et installation / mise à jour de FFmpeg depuis l'application.
-- **Mises à jour** intégrées et signées.
+[![Dernière version](https://img.shields.io/github/v/release/Alexl3004/RencodeX?label=version)](https://github.com/Alexl3004/RencodeX/releases/latest)
+![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![NVIDIA NVENC](https://img.shields.io/badge/GPU-NVIDIA%20NVENC-76B900)
+
+[**Télécharger la dernière version**](https://github.com/Alexl3004/RencodeX/releases/latest) · [Nouveautés](CHANGELOG.md) · [Documentation](docs/README.md)
+
+</div>
+
+<!-- Capture d'écran : ajouter docs/images/apercu.png puis décommenter la ligne suivante.
+![RenCodeX : la file d'attente en mode sombre](docs/images/apercu.png)
+-->
+
+> [!NOTE]
+> **Projet personnel.** RenCodeX est développé sur mon temps libre, d'abord pour mon propre usage. Il est partagé tel quel, sans garantie ni support assuré : les retours sont les bienvenus, mais les évolutions suivent mes besoins et mes disponibilités.
+>
+> **Développé avec l'aide de l'intelligence artificielle.** Une grande partie du code et de la documentation a été écrite avec un assistant IA, puis relue, testée et validée par moi.
+
+## Pourquoi RenCodeX
+
+Vous avez des dizaines d'épisodes ou de films à réencoder ? Déposez-les dans la file : RenCodeX les analyse, propose un nom propre pour chacun, estime la taille et la durée, puis les encode sur la carte graphique, sans ligne de commande.
+
+- **Encodage rapide sur GPU** : H.265 / HEVC NVENC en 10 bits, ou simple copie (remux) en MKV ou MP4. Le HDR (HDR10, HDR10+, HLG) est conservé, Dolby Vision en option.
+- **Noms de fichiers propres** : titre, saison, épisode, résolution et langues sont détectés et assemblés selon vos règles, par tags ou par modèle libre.
+- **Pistes audio et sous-titres** : règles par codec et par langue, piste par défaut choisie automatiquement, sous-titres externes et recherche OpenSubtitles.
+- **Avant le lot** : revue des fichiers, taille finale estimée, essai d'encodage de quelques secondes, contrôle de l'espace disque et des dossiers de sortie.
+- **Pendant le lot** : vue « Lot en cours » avec image de la source, gain en direct et heure de fin ; pause, reprise et annulation sans abîmer un fichier existant.
+- **Après le lot** : vérification automatique des sorties, score de qualité VMAF / SSIM, comparaison source / sortie image par image et synthèse du lot.
+- **Studio** : calage de l'audio et des sous-titres, chapitres et coupes sur une même frise.
+- **Confort** : modes sombre, clair et « Système », dix thèmes, raccourcis clavier, notifications Discord et mises à jour intégrées.
 
 La liste complète est dans [docs/fonctionnalites.md](docs/fonctionnalites.md).
 
-## Prérequis
-
-| Outil            | Version                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| Windows          | 10 / 11 (x64)                                                                                          |
-| GPU              | NVIDIA **Kepler+** (GTX 600 et plus) avec NVENC HEVC                                                   |
-| FFmpeg + ffprobe | 6.x avec `hevc_nvenc` (ffprobe doit être dans le même dossier que ffmpeg)                              |
-| Rust             | toolchain **stable** (aucun `rust-version` déclaré ; la CI utilise `dtolnay/rust-toolchain@stable`) ⚠️ |
-| Node.js          | **22** (version utilisée par la CI) ⚠️ minimum exact non déclaré                                       |
-| Outils C++       | Visual Studio Build Tools 2022, charge « Desktop development with C++ »                                |
-| WebView2         | Inclus avec Windows 11                                                                                 |
-
-```powershell
-winget install Microsoft.VisualStudio.2022.BuildTools
-```
-
-Seuls les paquets `msi` et `nsis` sont produits (`bundle.targets`). Le projet n'est pas conçu pour une autre plateforme : DPAPI, `NtSuspendProcess`/`NtResumeProcess`, `SetThreadExecutionState`, DWM et les chemins `\` sont propres à Windows.
-
 ## Installation
 
-### Utilisateur
+1. Téléchargez l'installateur (`.msi` ou `-setup.exe`) depuis la [page des versions](https://github.com/Alexl3004/RencodeX/releases/latest).
+2. Lancez-le, puis ouvrez RenCodeX. Au premier lancement, un assistant en trois étapes configure FFmpeg (il peut le télécharger pour vous), le dossier de sortie et le préréglage par défaut.
 
-Installer le `.msi` ou l'installateur NSIS produit par la release (voir [Mises à jour & releases](docs/dev/releases.md#mises-à-jour--releases)). ⚠️ Le dépôt est déclaré **privé** dans `update-proxy/wrangler.toml` : l'accès aux releases dépend de vos droits sur le dépôt.
+Les mises à jour suivantes s'installent depuis l'application (Aide › À propos). Elles sont signées et jamais installées pendant un encodage.
 
-### Développeur
+### Configuration requise
+
+| | |
+| --- | --- |
+| Système | Windows 10 ou 11, 64 bits |
+| Carte graphique | NVIDIA GTX 600 (Kepler) ou plus récente, avec encodage HEVC NVENC et un pilote à jour |
+| FFmpeg | Installé par l'assistant, ou votre propre FFmpeg 6+ compilé avec `hevc_nvenc` (avec `ffprobe` dans le même dossier) |
+| WebView2 | Déjà présent sur Windows 11 ; installé automatiquement sinon |
+
+## Confidentialité
+
+RenCodeX fonctionne hors ligne. Les services en ligne sont facultatifs et désactivés par défaut :
+
+- **TMDB** (détection du type de contenu) : seuls le titre normalisé et l'année sont envoyés, jamais un chemin ni un nom de fichier complet.
+- **OpenSubtitles** et **Discord** : uniquement si vous les configurez avec vos propres clés.
+
+Les clés sont chiffrées avec Windows (DPAPI) et ne sont jamais exportées. Détails : [docs/utilisateur/detection.md](docs/utilisateur/detection.md).
+
+## Documentation
+
+- [Prise en main de l'interface](docs/utilisateur/interface.md)
+- [Encodage, audio et sous-titres](docs/utilisateur/encodage.md) · [Préréglages](docs/utilisateur/presets.md) · [Nommage](docs/utilisateur/nommage.md)
+- [Vérification des sorties](docs/utilisateur/verification.md) · [Bibliothèque](docs/utilisateur/bibliotheque.md)
+- [FFmpeg](docs/utilisateur/ffmpeg.md) · [Discord](docs/utilisateur/discord.md) · [Sauvegardes et configuration](docs/utilisateur/configuration.md)
+- [Limitations connues](docs/limitations.md)
+
+Toutes les pages sont listées dans [docs/README.md](docs/README.md).
+
+## Développement
+
+Construit avec [Tauri 2](https://tauri.app) (Rust) et [SvelteKit](https://svelte.dev) (Svelte 5, Tailwind 4).
+
+Prérequis : Node.js 22, Rust stable et les Visual Studio Build Tools 2022 (charge « Développement Desktop en C++ »).
 
 ```powershell
 git clone https://github.com/Alexl3004/RencodeX.git
 cd RencodeX
-npm install
+npm ci
+npm run tauri dev
 ```
 
-### Sous-titres (OpenSubtitles)
+| Commande | Rôle |
+| --- | --- |
+| `npm run tauri dev` | Lancer l'application en développement |
+| `npm run test:all` | Garde de style, svelte-check, Vitest et cargo test |
+| `npm run tauri build` | Produire les installateurs `.msi` et NSIS |
 
-- Recherche et téléchargement via l'API OpenSubtitles (clé API personnelle)
-- Modale de calage avec aperçu image ou lecture vidéo (direct ou proxy ffmpeg)
-- Calage global, sur réplique, deux points, presets fps
-- Enregistrement SRT (à côté de la vidéo, dossier de sortie, dossier choisi)
-- Ajout au fichier comme piste externe
-- Documentation : [`docs/utilisateur/opensubtitles.md`](docs/utilisateur/opensubtitles.md)
+Pour aller plus loin : [développement et tests](docs/dev/developpement.md), [architecture](docs/dev/architecture.md), [publication d'une version](docs/dev/releases.md).
 
-## Détection distante (optionnelle, opt-in)
-
-Le type d'un fichier (film, série, animé, film / série d'animation) est d'abord déduit du nom, des pistes et de la durée. Une base distante, **TMDB**, peut le confirmer ou le corriger.
-
-- **Identification par nom + TMDB** : seuls le titre normalisé et l'année sont envoyés. Aucun chemin, nom de fichier complet ni donnée technique.
-- **Activation** dans Paramètres › Détection : clé API TMDB personnelle (gratuite), chiffrée avec Windows (DPAPI), jamais exportée.
-- **Cache local** : 90 jours si trouvé, 7 jours sinon ; purge manuelle possible.
-- **Priorité** : correction manuelle > base (correspondance exacte) > base proche (±4) + heuristique.
-- **Désactivée par défaut** : sans clé, sans réseau ou en cas d'échec, tout repose sur l'heuristique.
-- **Résultat mesuré** : 41/41 = 100 % sur un jeu de test réel (25 octobre 2026).
-- Documentation : [docs/utilisateur/detection.md](docs/utilisateur/detection.md).
+## Mentions
 
 Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
-## Documentation
-
-Toute la documentation détaillée est dans [`docs/`](docs/README.md).
-
-| Pour… | Aller à |
-| ----- | ------- |
-| Configurer FFmpeg et les variables d'environnement | [docs/utilisateur/ffmpeg.md](docs/utilisateur/ffmpeg.md) |
-| Découvrir l'interface, les thèmes et les raccourcis | [docs/utilisateur/interface.md](docs/utilisateur/interface.md) |
-| Ranger automatiquement les fichiers encodés en bibliothèque | [docs/utilisateur/bibliotheque.md](docs/utilisateur/bibliotheque.md) |
-| Vérifier les sorties, mesurer la qualité, ranger les sources | [docs/utilisateur/verification.md](docs/utilisateur/verification.md) |
-| Chercher, caler et enregistrer un sous-titre (OpenSubtitles) | [docs/utilisateur/opensubtitles.md](docs/utilisateur/opensubtitles.md) |
-| Extraire des sous-titres | [docs/utilisateur/extraction.md](docs/utilisateur/extraction.md) |
-| Comprendre le nommage des fichiers de sortie | [docs/utilisateur/nommage.md](docs/utilisateur/nommage.md) |
-| Régler l'encodage, l'audio, les sous-titres | [docs/utilisateur/encodage.md](docs/utilisateur/encodage.md) |
-| Utiliser les presets | [docs/utilisateur/presets.md](docs/utilisateur/presets.md) |
-| Configurer le bot et les notifications Discord | [docs/utilisateur/discord.md](docs/utilisateur/discord.md) |
-| Activer la détection TMDB (clé, cache, limites) | [docs/utilisateur/detection.md](docs/utilisateur/detection.md) |
-| Sauvegarder / exporter la configuration | [docs/utilisateur/configuration.md](docs/utilisateur/configuration.md) |
-| Contribuer (build, tests) | [docs/dev/developpement.md](docs/dev/developpement.md) |
-| Comprendre l'architecture | [docs/dev/architecture.md](docs/dev/architecture.md) |
-| Publier une version | [docs/dev/releases.md](docs/dev/releases.md) |
-| Connaître les limites actuelles | [docs/limitations.md](docs/limitations.md) |
-
-Historique des versions : [CHANGELOG.md](CHANGELOG.md).
-
-## Limitations
-
-La liste complète est dans [docs/limitations.md](docs/limitations.md). Pour la détection distante :
-
-- Films sans `origin_country` chez TMDB : l'origine japonaise est déduite de `original_language` seul.
-- Une seule base (TMDB) ; AniList n'est pas intégrée (mesure à 100 % sans elle).
-- Le logo TMDB et la relecture des conditions d'utilisation (durée de cache) restent à faire avant toute diffusion.
+RenCodeX s'appuie sur [FFmpeg](https://ffmpeg.org), qui n'est pas fourni dans ce dépôt.
