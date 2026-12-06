@@ -72,11 +72,11 @@
   const avgIn = (x: Summary) => (x.files ? x.originalMb / x.files : 0);
   const avgOut = (x: Summary) => (x.files ? x.encodedMb / x.files : 0);
 
-  interface KpiItem { label: string; value: string; note?: string; delta?: string; tone?: "up" | "down" | "flat"; deltaTitle?: string; spark: number[] }
+  interface KpiItem { label: string; value: string; num?: { value: number; decimals?: number; suffix?: string }; note?: string; delta?: string; tone?: "up" | "down" | "flat"; deltaTitle?: string; spark: number[] }
   const kpis = $derived<KpiItem[]>([
-    { label: "Fichiers encodés", value: String(s.files), note: s.copies ? `${s.copies} copie${s.copies > 1 ? "s" : ""}` : undefined, ...delta(s.files, pc(prev, (x) => x.files), "up"), spark: week((x) => x.files) },
+    { label: "Fichiers encodés", value: String(s.files), num: { value: s.files }, note: s.copies ? `${s.copies} copie${s.copies > 1 ? "s" : ""}` : undefined, ...delta(s.files, pc(prev, (x) => x.files), "up"), spark: week((x) => x.files) },
     { label: "Espace économisé", value: formatSize(s.savedMb, 0), note: `sur ${formatSize(s.originalMb, 0)}`, ...delta(s.savedMb, pc(prev, (x) => x.savedMb), "up"), spark: week((x) => x.savedMb) },
-    { label: "Gain moyen", value: fmtPct(s.avgGain), note: s.medianGain !== null ? `méd. ${fmtPct(s.medianGain)}` : undefined, ...delta(s.avgGain, pc(prev, (x) => x.avgGain), "up", "pt"), spark: week((x) => x.avgGain) },
+    { label: "Gain moyen", value: fmtPct(s.avgGain), num: s.avgGain !== null ? { value: s.avgGain, decimals: 1, suffix: " %" } : undefined, note: s.medianGain !== null ? `méd. ${fmtPct(s.medianGain)}` : undefined, ...delta(s.avgGain, pc(prev, (x) => x.avgGain), "up", "pt"), spark: week((x) => x.avgGain) },
     { label: "Durée totale", value: s.totalSecs ? formatTime(s.totalSecs) : "—", ...delta(s.totalSecs, pc(prev, (x) => x.totalSecs), "none"), spark: week((x) => x.totalSecs) },
     { label: "Temps moyen / fichier", value: s.avgSecs !== null ? formatTime(s.avgSecs) : "—", ...delta(s.avgSecs, pc(prev, (x) => x.avgSecs), "down"), spark: week((x) => x.avgSecs) },
     { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `×${frNum(s.avgSpeed, 1)}` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },

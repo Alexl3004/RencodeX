@@ -355,6 +355,8 @@
           onclick={() => renderView.show(!renderView.shown)}
         >
           <!-- Maquette L1-05 / L1-06 : « 2 sur 5 · 33 % », « En pause · 2 sur 5 · 33 % ». -->
+          <!-- Témoin d'activité : respire pendant l'encodage, fixe et neutre en pause (le texte, lui, ne bouge pas). -->
+          <span class="sb-live" class:sb-live--paused={paused} aria-hidden="true"></span>
           <span class="state">
             {#if paused}En pause{" · "}{/if}<Num value={p.file_index + 1} />{" sur "}<Num value={p.file_total} />
             {#if p.file_total > 1}{" · "}<Num value={Math.floor(linePct)} suffix=" %" />{/if}
@@ -676,6 +678,12 @@
 
   /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
   .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
+  /* Témoin d'activité : opacité 1 ↔ 0,55 sur 2 s (seule l'opacité bouge : composité, quasi gratuit). En pause : fixe,
+     couleur neutre. Mouvement réduit ou « Aucun » : fixe. */
+  .sb-live { flex: none; width: var(--sp-3); height: var(--sp-3); border-radius: 50%; background: var(--color-accent-fill); animation: sb-breathe calc(2s * var(--motion-scale, 1)) ease-in-out infinite; }
+  .sb-live--paused { background: var(--color-subtext2); animation: none; }
+  :global(html:is([data-motion="reduced"], [data-motion="none"])) .sb-live { animation: none; }
+  @keyframes sb-breathe { 50% { opacity: 0.55; } }
   .sb :global(.sb-lot-chev) { color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease-out; }
   .sb :global(.sb-lot-chev--open) { transform: rotate(180deg); }
 

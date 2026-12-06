@@ -44,3 +44,16 @@ export function motionMs(base: number): number {
 export function motionReduced(): boolean {
   return typeof document !== "undefined" && document.documentElement.getAttribute("data-motion") === "reduced";
 }
+
+// Dernière saisie de l'utilisateur : clavier ou pointeur. Sert aux animations de navigation (pages de SpaceView) :
+// un changement de page déclenché au clavier (Ctrl+2, Tab + Entrée…) reste instantané, seul le clic anime.
+let lastInputKeyboard = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", () => { lastInputKeyboard = true; }, { capture: true, passive: true });
+  window.addEventListener("pointerdown", () => { lastInputKeyboard = false; }, { capture: true, passive: true });
+}
+
+/** `true` si la dernière saisie venait du clavier (aucune saisie encore : `false`). */
+export function lastInputWasKeyboard(): boolean {
+  return lastInputKeyboard;
+}

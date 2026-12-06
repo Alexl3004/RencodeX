@@ -8,12 +8,16 @@
   Minuteur suspendu tant que le pointeur est dessus, que le focus clavier y est, ou que la fenêtre est inactive :
   on a toujours le temps de lire et d'annuler.
   Entrée : fondu + 4 px vers le haut (120 ms × --motion-scale) ; mouvement réduit : fondu seul.
+  Sortie (fermé, annulé, expiré) : le même chemin à l'envers, plus court (100 ms). Transition `|global` : le {#key}
+  change aussi quand le message passe à vide. Un message REMPLACÉ par un autre part en 0 ms (pas de superposition).
 -->
 <script lang="ts">
   import { Check, X } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { cubicIn } from "svelte/easing";
+  import { motionMs, motionReduced } from "#lib/motion";
 
   // Réglages utilisateur (Paramètres › Notifications › Application) : catégories, durées, position, apparence.
   notice.configure(() => appearance.notice);
@@ -27,6 +31,17 @@
   // focusout ne partent alors pas. On lève donc ces deux pauses au démontage, sinon le message suivant resterait figé.
   function releasePauses(_node: HTMLElement) {
     return { destroy() { notice.resume("hover"); notice.resume("focus"); } };
+  }
+
+  /** Sortie : inverse de `notice-in` (fondu + 4 px vers le bas) ; mouvement réduit : fondu seul ; « Aucun » : 0 ms.
+   *  Lue au début de la sortie : si un autre message est déjà là, c'est un remplacement → instantané. */
+  function noticeOut(_node: HTMLElement) {
+    const move = !motionReduced();
+    return {
+      duration: notice.current ? 0 : motionMs(100),
+      easing: cubicIn,
+      css: (t: number) => `opacity: ${t};${move ? ` translate: 0 ${(1 - t) * 4}px;` : ""}`,
+    };
   }
 
   function onFocusOut(e: FocusEvent) {
@@ -43,6 +58,7 @@
       <div
         class="notice notice--{p.position} notice--{p.width}"
         use:releasePauses
+        out:noticeOut|global
         role="group"
         aria-label="Message"
         onpointerenter={() => notice.pause("hover")}

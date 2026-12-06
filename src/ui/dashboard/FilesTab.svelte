@@ -192,7 +192,7 @@
 {:else}
   <StatsPage label="Historique par fichier">
     <div class="spg-kpis">
-      <KpiCard hero label="Fichiers" value={String(summary.count)} note={copyCount > 0 ? `dont ${plural(copyCount, "copie")}` : undefined} />
+      <KpiCard hero label="Fichiers" value={String(summary.count)} num={{ value: summary.count }} note={copyCount > 0 ? `dont ${plural(copyCount, "copie")}` : undefined} />
       <KpiCard hero label="Économisé" value={formatSize(savedTotal)} note="source − sortie" />
       <KpiCard hero label="Variation moyenne" value={avgVariation !== null ? formatVariation(avgVariation) : "—"} note="hors copies" />
       <KpiCard hero label="Vitesse moyenne" value={formatSpeed(summary.avgSpeedX)} note="temps réel · hors copies" />

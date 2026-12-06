@@ -137,7 +137,7 @@
 {:else}
   <StatsPage label="Historique des encodages">
     <div class="spg-kpis">
-      <KpiCard hero label="Sessions" value={String(encodeSessions.length)} note={plural(totals.files, "fichier")} spark={chrono.slice(-30).map((s) => s.ratio_pct)} />
+      <KpiCard hero label="Sessions" value={String(encodeSessions.length)} num={{ value: encodeSessions.length }} note={plural(totals.files, "fichier")} spark={chrono.slice(-30).map((s) => s.ratio_pct)} />
       <KpiCard
         hero
         label="Dernière session"

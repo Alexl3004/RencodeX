@@ -14,6 +14,7 @@
   import { Button, Flyout, Menu, MenuItem, MenuSeparator, Select, SettingGroup, SettingRow, Switch } from "#components/base";
   import { ArrowDown, ArrowUp, Ellipsis, GripVertical, ListFilter, Plus, Power, Trash2, TriangleAlert } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { listAnimate } from "#lib/actions/listAnimate";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { PROFILE_LABELS, detectProfileKey } from "#lib/stores/encoding/contentProfiles";
@@ -215,7 +216,7 @@
   </SettingRow>
 </SettingGroup>
 
-<div class="rt" role="table" aria-label="Sous-titres par défaut, par ordre de priorité">
+<div class="rt" role="table" use:listAnimate={{ add: false }} aria-label="Sous-titres par défaut, par ordre de priorité">
   <div class="rt-row rt-head" role="row">
     <span role="columnheader" aria-label="Priorité"></span>
     <span role="columnheader">Si le fichier est</span>

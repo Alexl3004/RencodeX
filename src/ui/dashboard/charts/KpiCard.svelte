@@ -2,6 +2,7 @@
      `hero` : chiffre principal (valeur en grand, écart ou contexte sous la valeur, mini-courbe plus large à droite). -->
 <script lang="ts">
   import Sparkline from "./Sparkline.svelte";
+  import Num from "#components/Num.svelte";
 
   interface Props {
     label: string;
@@ -16,17 +17,24 @@
     spark?: readonly number[];
     /** Chiffre principal du bandeau. */
     hero?: boolean;
+    /** Valeur numérique brute : ses chiffres défilent de 0 à la valeur à l'affichage, une seule fois (`value` reste
+     *  le texte lu par les lecteurs d'écran). Absent : `value` affichée telle quelle (tailles, durées). */
+    num?: { value: number; decimals?: number; suffix?: string };
   }
 
-  let { label, value, delta, tone = "flat", deltaTitle, note, spark, hero = false }: Props = $props();
+  let { label, value, delta, tone = "flat", deltaTitle, note, spark, hero = false, num }: Props = $props();
   let hasSpark = $derived(!!spark && spark.some((v) => v > 0));
 </script>
+
+{#snippet shown()}
+  {#if num}<span class="sr-only">{value}</span><span aria-hidden="true"><Num value={num.value} decimals={num.decimals ?? 0} suffix={num.suffix} locales="fr-FR" grouping countUp once /></span>{:else}{value}{/if}
+{/snippet}
 
 {#if hero}
   <div class="kpi kpi--hero">
     <div class="kpi-main">
       <div class="kpi-label">{label}</div>
-      <div class="kpi-value">{value}</div>
+      <div class="kpi-value">{@render shown()}</div>
       <div class="kpi-meta">
         {#if delta}<span class={["kpi-delta", `kpi-delta--${tone}`]} title={deltaTitle}>{delta}</span>{/if}
         {#if note}<span class="kpi-note">{note}</span>{/if}
@@ -38,7 +46,7 @@
   <div class="kpi">
     <div class="kpi-main">
       <div class="kpi-label">{label}</div>
-      <div class="kpi-value">{value}</div>
+      <div class="kpi-value">{@render shown()}</div>
     </div>
     <div class="kpi-side">
       {#if delta}<div class={["kpi-delta", `kpi-delta--${tone}`]} title={deltaTitle}>{delta}</div>

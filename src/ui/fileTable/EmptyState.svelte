@@ -218,8 +218,11 @@
     padding: calc(var(--sp-7) + var(--sp-5)) var(--sp-6);
     border: 1px dashed var(--color-border2);
     border-radius: var(--r-card);
+    /* Retour au survol de fichiers : couleurs seulement (l'épaisseur du filet change d'un coup, sinon il passerait
+       par 1,5 px et le contenu, compensé au pixel près, tremblerait). */
+    transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
   }
-  .drop-zone :global(.drop-ico) { width: 28px; height: 28px; margin-bottom: var(--sp-3); color: var(--color-subtext); }
+  .drop-zone :global(.drop-ico) { width: 28px; height: 28px; margin-bottom: var(--sp-3); color: var(--color-subtext); transition: color var(--dur-fast) var(--ease); }
   .drop-zone .empty-actions { margin-top: var(--sp-5); }
   .drop-keys { margin: var(--sp-6) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   /* Survol de fichiers (maquette L1-02) : fond plus clair (couche des groupes), filet pointillé épais couleur du texte ;
