@@ -74,7 +74,8 @@
   {@const id = cur.id}
   {@const key = WINDOWS_CONTENT[id]}
   {@const Content = key === "tour" ? null : COMPONENTS[key]}
-  <div class="space" data-space={space.id}>
+  <!-- Repère principal quand un espace est ouvert (la file, autre <main>, est alors masquée). -->
+  <main class="space" data-space={space.id} aria-label={space.label}>
     <nav class="sp-nav" aria-label="Sections — {space.label}">
       <div class="sp-nav-head"><h2 class="sp-nav-title">{space.label}</h2></div>
       <div class="sp-nav-list">
@@ -118,7 +119,7 @@
         </div>
       </div>
     </section>
-  </div>
+  </main>
 {/if}
 
 <style>

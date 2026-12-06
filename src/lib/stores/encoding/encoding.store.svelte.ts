@@ -83,6 +83,14 @@ function createEncodingStore() {
   // Ordre des chemins du batch en cours (pour résoudre file_index → path)
   let encodingFilePaths = $state<string[]>([]);
   let manuallyCancelled = false;
+  /** Avertissements `encode-warning` du lot en cours : texte → nombre de fichiers concernés. */
+  const batchWarnings = new Map<string, number>();
+  const fileNameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  /** Fin de lot : une ligne par avertissement répété, au lieu d'une par fichier. */
+  function flushBatchWarnings() {
+    for (const [msg, n] of batchWarnings) if (n > 1) log(`⚠ ${msg} (${n} fichiers du lot)`, "warn");
+    batchWarnings.clear();
+  }
 
   // Map job_id → path — source de vérité pour la corrélation des events
   let jobIdToPath = new Map<string, string>();
@@ -183,7 +191,12 @@ function createEncodingStore() {
     const u5 = await listen<{ job_id: string; file: string; message: string }>(
       "encode-warning",
       (e) => {
-        log(`⚠ ${e.payload.message}`, "warn");
+        // Même avertissement pour plusieurs fichiers du lot (ex. langues audio absentes sur 200 épisodes) :
+        // seul le premier est journalisé, avec son fichier ; le nombre total suit en fin de lot.
+        const msg = e.payload.message;
+        const n = (batchWarnings.get(msg) ?? 0) + 1;
+        batchWarnings.set(msg, n);
+        if (n === 1) log(`⚠ ${fileNameOf(e.payload.file)} : ${msg}`, "warn");
       },
     );
 
@@ -323,6 +336,7 @@ function createEncodingStore() {
     encoding = true;
     currentCommand = null;
     summary  = null;
+    batchWarnings.clear();
     batchSummaryUi.close();   // une synthèse ouverte appartient au lot précédent
     manuallyCancelled = false;
 
@@ -437,6 +451,7 @@ function createEncodingStore() {
         // Notifications Windows / Discord de ce lot seulement (revue) ; absent = réglages enregistrés.
         notify: extras.notify ?? null,
       });
+      flushBatchWarnings();
       // Chemin de sortie réel de chaque fichier (posé par `encode-file-done`) : le bilan en a besoin pour son dossier.
       summary = withOutputPaths(summary, new Map(
         filesStore.files.flatMap((f) => (f.result?.output_path ? [[f.path, f.result.output_path] as [string, string]] : [])),

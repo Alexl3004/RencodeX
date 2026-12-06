@@ -10,7 +10,7 @@
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
 
-  /* Maquette L4-06 : « À la fin du lot » — même store et même setter que le bandeau du rendu (RenderSummary). */
+  /* Maquette L4-06 : « À la fin du lot » — même store et même setter que « Et maintenant » du lot en cours (RunReview). */
   const endOptions = $derived(endActionOptions(endAction.hibernateAvailable).map((o) => ({ value: o.id, label: o.label })));
   // Direction B : chiffres clés en tête de page.
   const onOff = (v: boolean, on = "Activée", off = "Désactivée") => (v ? on : off);
@@ -18,6 +18,7 @@
     const end = endOptions.find((o) => o.value === endAction.action)?.label ?? "Rien";
     return [
       { label: "Revue avant le lot", value: onOff(encoder.startRecapAuto), detail: encoder.startRecapAuto ? "Avant chaque lancement" : "Le lot démarre directement", tone: encoder.startRecapAuto ? "ok" : "off" },
+      { label: "Lot en cours", value: onOff(encoder.batchRunAuto, "Automatique", "Sur demande"), detail: encoder.batchRunAuto ? "À la place de la file" : "Depuis la barre du bas", tone: encoder.batchRunAuto ? "ok" : "off" },
       { label: "Synthèse de fin", value: onOff(encoder.batchSummaryAuto, "Automatique", "Sur demande"), detail: "Lots de plusieurs fichiers", tone: encoder.batchSummaryAuto ? "ok" : "off" },
       { label: "Rapport de fichier", value: onOff(inspector.autoOpenInfos, "Automatique", "Sur demande"), detail: "Onglet Infos de l'inspecteur", tone: inspector.autoOpenInfos ? "ok" : "off" },
       { label: "À la fin du lot", value: end, detail: endAction.action === "none" ? "Le PC reste allumé" : "Compte à rebours de 60 s", tone: endAction.action === "none" ? "off" : "warn" },
@@ -40,6 +41,16 @@
           checked={encoder.startRecapAuto}
           label="Afficher le récapitulatif au lancement d'un lot"
           onchange={(v) => encoder.setStartRecapAuto(v)}
+        />
+      </SettingRow>
+      <SettingRow
+        title="Lot en cours au lancement"
+        description="La file laisse place au lot en cours : fichier en cours, bilan en direct et tableau du lot. Désactivé : la file reste affichée, le lot s'ouvre depuis la barre du bas."
+      >
+        <Switch
+          checked={encoder.batchRunAuto}
+          label="Afficher le lot en cours au lancement d'un lot"
+          onchange={(v) => encoder.setBatchRunAuto(v)}
         />
       </SettingRow>
       <SettingRow

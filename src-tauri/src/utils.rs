@@ -377,9 +377,40 @@ pub fn batch_summary_body(
     parts.join(" \u{b7} ")
 }
 
+/// Dossier temporaire créé par le module de mise à jour : « RenCodeX-2.2.1-updater-harkk9 ».
+fn is_updater_temp_dir(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.starts_with("rencodex-") && n.contains("-updater-")
+}
+
+/// Supprime les dossiers de mise à jour laissés dans `%TEMP%` (l'installeur y reste après la mise à jour).
+/// Ceux de moins d'une heure sont gardés : une mise à jour peut être en cours de téléchargement.
+pub fn cleanup_updater_temp_dirs() {
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    let recent = std::time::Duration::from_secs(3600);
+    for e in entries.flatten() {
+        let Ok(meta) = e.metadata() else { continue };
+        if !meta.is_dir() || !is_updater_temp_dir(&e.file_name().to_string_lossy()) {
+            continue;
+        }
+        let age = meta.modified().ok().and_then(|m| m.elapsed().ok());
+        if age.is_some_and(|a| a > recent) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
 #[cfg(test)]
 mod notif_text_tests {
     use super::*;
+
+    #[test]
+    fn updater_temp_dir_names() {
+        assert!(is_updater_temp_dir("RenCodeX-2.2.1-updater-harkk9"));
+        assert!(is_updater_temp_dir("RenCodeX-1.2.0-updater-US1jnX"));
+        assert!(!is_updater_temp_dir("0b25cc2b_RencodeX-default-subtitle.zip.c3a"));
+        assert!(!is_updater_temp_dir("DockerDesktopUpdates"));
+    }
 
     #[test]
     fn size_uses_french_units() {

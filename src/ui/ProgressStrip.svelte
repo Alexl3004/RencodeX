@@ -19,6 +19,7 @@
 -->
 <script lang="ts">
   import BatchSegments from "#components/BatchSegments.svelte";
+  import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
   import BatchTimeline from "#components/encoding/BatchTimeline.svelte";
   import { segmentKind } from "#lib/stores/encoding/batchSegments";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -297,7 +298,7 @@
         onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
         {#if encoder.paused}<Play class="ico" /><span>Reprendre</span>{:else}<Pause class="ico" /><span>Pause</span>{/if}
       </Button>
-      <Button variant="ghost" size="lg" title="Annuler l'encodage" onclick={() => encoder.cancelEncoding()}>
+      <Button variant="ghost" size="lg" title="Annuler l'encodage" onclick={() => void confirmCancelEncoding()}>
         <X class="ico" /><span>Annuler</span>
       </Button>
       {#if hasNextFile}
@@ -351,7 +352,7 @@
           size="sm"
           class="sb-btn sb-btn--state"
           aria-expanded={renderView.shown}
-          title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\n${renderView.shown ? "Fermer" : "Ouvrir"} le panneau Lot (fichier en cours, frise, tableau du lot)`}
+          title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\n${renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"} (fichier en cours, bilan en direct, tableau du lot)`}
           onclick={() => renderView.show(!renderView.shown)}
         >
           <!-- Maquette L1-05 / L1-06 : « 2 sur 5 · 33 % », « En pause · 2 sur 5 · 33 % ». -->
@@ -503,8 +504,8 @@
         class="sb-btn"
         onclick={() => renderView.show(!renderView.shown)}
         aria-expanded={renderView.shown}
-        title="Panneau Lot : fichier en cours, frise et tableau du lot"
-        aria-label="Ouvrir la synthèse du lot en cours"
+        title={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours : fichier en cours, bilan en direct et tableau du lot"}
+        aria-label={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"}
       >
         <ListChecks class="ico-sm" aria-hidden="true" />
         <span class="opt-wide">Synthèse</span>

@@ -115,6 +115,7 @@ export function createResetMethods(
     s.subExtractCustomPath = "";
     s.showExtractButton    = true;
     s.batchSummaryAuto     = true;
+    s.batchRunAuto         = true;
     s.startRecapAuto       = true;
     s.nativeNotifyFile     = true;
     s.nativeNotifyBatch    = true;

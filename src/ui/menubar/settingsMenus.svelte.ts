@@ -38,6 +38,7 @@ export class SettingsMenus {
   notificationsMenu = $derived(
     buildNotificationsMenu({
       startRecapAuto: encoder.startRecapAuto,
+      batchRunAuto: encoder.batchRunAuto,
       batchSummaryAuto: encoder.batchSummaryAuto,
       autoOpenInfos: inspector.autoOpenInfos,
       nativeBatch: encoder.nativeNotifyBatch,
@@ -50,6 +51,7 @@ export class SettingsMenus {
 
   toggleNotification = (id: NotificationToggleId, next: boolean) => {
     if (id === "startRecap") encoder.setStartRecapAuto(next);
+    else if (id === "batchRun") encoder.setBatchRunAuto(next);
     else if (id === "batchSummary") encoder.setBatchSummaryAuto(next);
     else if (id === "autoOpenInfos") inspector.setAutoOpenInfos(next);
     else if (id === "nativeBatch") encoder.setNativeNotifyBatch(next);

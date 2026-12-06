@@ -582,7 +582,31 @@ fn cleanup_parts(jobs: &[&Job<'_>]) {
     }
 }
 
+/// SRT issu d'un ASS : FFmpeg recopie les styles en balises `<font face=… size=…>` (« size="48" » dans un
+/// lecteur SRT donne un texte géant). Si le fichier en contient (signature d'une conversion ASS), toutes les
+/// balises `<font>` sont retirées ; un SRT d'origine (couleurs seulement) n'est pas touché. `None` : rien à changer.
+fn strip_ass_font_tags(text: &str) -> Option<String> {
+    static SIGNATURE: once_cell::sync::Lazy<regex::Regex> =
+        once_cell::sync::Lazy::new(|| regex::Regex::new(r#"(?i)<font[^>]*\b(?:size|face)\s*="#).unwrap());
+    static TAG: once_cell::sync::Lazy<regex::Regex> =
+        once_cell::sync::Lazy::new(|| regex::Regex::new(r"(?i)</?font\b[^>]*>").unwrap());
+    SIGNATURE.is_match(text).then(|| TAG.replace_all(text, "").into_owned())
+}
+
+fn clean_srt_part(j: &Job<'_>) {
+    let is_srt = j.final_path.extension().is_some_and(|e| e.eq_ignore_ascii_case("srt"));
+    if !is_srt || j.track.action == "sup" {
+        return;
+    }
+    if let Ok(text) = std::fs::read_to_string(&j.part_path) {
+        if let Some(clean) = strip_ass_font_tags(&text) {
+            let _ = std::fs::write(&j.part_path, clean);
+        }
+    }
+}
+
 fn finalize(path: &str, j: &Job<'_>) -> TrackResult {
+    clean_srt_part(j);
     // `rename` remplace la destination sous Windows (cas « overwrite »).
     match std::fs::rename(&j.part_path, &j.final_path) {
         Ok(()) => TrackResult {
@@ -917,6 +941,15 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn srt_issu_d_ass_sans_balises_font() {
+        let ass = "1\n00:00:01,000 --> 00:00:02,000\n<font face=\"Arial\" size=\"48\">Bonjour</font>\n";
+        assert_eq!(strip_ass_font_tags(ass).as_deref(), Some("1\n00:00:01,000 --> 00:00:02,000\nBonjour\n"));
+        // SRT d'origine (couleur seulement) : inchangé.
+        assert_eq!(strip_ass_font_tags("<font color=\"#ffff00\">Jaune</font>"), None);
+        assert_eq!(strip_ass_font_tags("<i>texte</i>"), None);
+    }
 
     #[test]
     fn noms_d_entree_zip_uniques() {

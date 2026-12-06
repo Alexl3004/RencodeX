@@ -100,6 +100,7 @@ export type LoadedPrefs = {
   sub_extract_custom_path?: string;
   show_extract_button?: boolean;
   batch_summary_auto?: boolean;
+  batch_run_auto?: boolean;
   start_recap_auto?: boolean;
   native_notify_file?: boolean;
   native_notify_batch?: boolean;
@@ -209,6 +210,7 @@ export function snapshotPrefs(s: PrefsState) {
     sub_extract_custom_path: s.subExtractCustomPath,
     show_extract_button:     s.showExtractButton,
     batch_summary_auto:      s.batchSummaryAuto,
+    batch_run_auto:          s.batchRunAuto,
     start_recap_auto:        s.startRecapAuto,
     native_notify_file:      s.nativeNotifyFile,
     native_notify_batch:     s.nativeNotifyBatch,
@@ -236,6 +238,11 @@ export function snapshotPrefs(s: PrefsState) {
  * Applique les préférences lues sur disque à l'état (valeurs absentes ou invalides :
  * l'état courant est conservé). Ne gère PAS les préréglages audio custom (voir `load()`).
  */
+/** « Ouvrir au lancement » du panneau Lot, gardé dans le WebView avant d'être un réglage d'encodage (vrai par défaut). */
+function legacyRunAuto(): boolean {
+  try { return typeof localStorage === "undefined" || localStorage.getItem("rencodex.renderView.autoOpen") !== "0"; } catch { return true; }
+}
+
 export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   if (typeof p.crf === "number") s.crf = p.crf;
   if (p.preset) s.preset = p.preset;
@@ -402,6 +409,9 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.showExtractButton = p.show_extract_button;
   if (typeof p.batch_summary_auto === "boolean")
     s.batchSummaryAuto = p.batch_summary_auto;
+  // Ancienne préférence locale du panneau Lot (« Ouvrir au lancement », WebView seulement) : reprise une fois.
+  if (typeof p.batch_run_auto === "boolean") s.batchRunAuto = p.batch_run_auto;
+  else s.batchRunAuto = legacyRunAuto();
   if (typeof p.start_recap_auto === "boolean")
     s.startRecapAuto = p.start_recap_auto;
   if (typeof p.native_notify_file === "boolean")

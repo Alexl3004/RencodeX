@@ -41,7 +41,7 @@
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartReview from "#components/review/StartReview.svelte";
   import EndReview from "#components/review/EndReview.svelte";
-  import LotPanel from "#components/encoding/LotPanel.svelte";
+  import RunReview from "#components/review/RunReview.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
@@ -66,11 +66,20 @@
   let inspectorBounds = $derived(inspectorWidthBounds(inspector.viewportWidth));
   // Fiche détaillée affichée (un calage, le lecteur agrandi ou la revue avant encodage passent devant).
   let ficheShown = $derived(!!ficheView.current && !syncView.current && !startRecapUi.current);
-  // Panneau Lot (ex-vue Rendu) : pendant un encodage ou tant que le bilan est disponible ; jamais par-dessus la revue,
-  // le Studio ou la fiche. Il se pose au-dessus de la barre du bas, la file reste visible au-dessus.
+  // Lot en cours : à la place de la file pendant un encodage, comme la revue avant encodage (qui passe devant) ;
+  // jamais par-dessus le Studio ou la fiche.
   // Revue de fin de lot : à la place de la file, comme la revue avant encodage (qui passe devant).
   let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current);
-  let lotShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
+  let runShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
+  /** Nom du repère principal pour les lecteurs d'écran : ce qui occupe vraiment la zone (et non « Accueil » en toutes circonstances). */
+  let mainLabel = $derived(
+    startRecapUi.current ? "Revue avant encodage"
+      : runShown ? (encoder.paused ? "Lot en pause" : "Lot en cours")
+      : endShown ? "Synthèse du lot"
+      : syncView.current ? "Studio"
+      : ficheShown ? "Fiche du fichier"
+      : "File d'attente",
+  );
 
   // ── Focus clavier : F6 cycle les zones de l'Accueil ; Échap (hors éditeur / menu / drawer) ramène à la table ──
   const ZONE_SELECTOR: Record<ZoneId, string> = {
@@ -163,7 +172,7 @@
       <!-- Espace de travail (Studio) : une section ouverte s'affiche ici, à la place de l'Accueil. -->
       <!-- Revue avant encodage : elle remplace la file, donc l'Accueil repasse devant un espace ouvert le temps de la revue. -->
       {#if !startRecapUi.current}<SpaceView />{/if}
-      <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label="Accueil">
+      <main class="main-content" class:main-content--hidden={!!spaceOf(windows.current?.id) && !startRecapUi.current} aria-label={mainLabel}>
         <!-- Table (batch) | séparateur | inspecteur (fichier actif). Inspecteur repliable (inspectorPanel). -->
         <div class="workspace">
           <!-- Calage d'une piste (audio, sous-titre) : remplace la colonne centrale (vues + liste, restées montées) ;
@@ -172,10 +181,12 @@
           {#if syncView.current}<div class="sync-slot" class:center--hidden={!!startRecapUi.current}><SyncHost /></div>{/if}
           <!-- Revue avant encodage : remplace la colonne centrale (vues + liste, restées montées), comme le calage. -->
           {#if startRecapUi.current}<StartReview />{/if}
+          <!-- Lot en cours : remplace la colonne centrale pendant l'encodage (file restée montée). -->
+          {#if runShown}<RunReview />{/if}
           {#if endShown}<EndReview />{/if}
           <!-- Fiche détaillée : remplace la file ET l'inspecteur (restés montés). Un calage ou le lecteur agrandi passent devant. -->
           {#if ficheShown}<div class="sync-slot"><FicheView /></div>{/if}
-          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || endShown || ficheShown}>
+          <div class="center" class:center--hidden={!!syncView.current || !!startRecapUi.current || runShown || endShown || ficheShown}>
             <!-- Colonne de vues (statuts, œuvres, sortie) : repliable, masquée sur une fenêtre étroite. -->
             {#if queueViews.shown}<QueueViews />{/if}
             <section class="filetable-slot">
@@ -198,7 +209,6 @@
           </div>
         </div>
       </main>
-      {#if lotShown}<LotPanel />{/if}
       <!-- Aperçu rapide (double-clic sur un fichier) : popover posé sur le fichier. -->
       <QuickLook />
       </div>

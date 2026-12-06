@@ -148,7 +148,9 @@
 
   // Échap : retour à la file (sauf saisie en cours, menu ou fenêtre ouverts, capture d'un raccourci).
   function overlayOpen(): boolean {
-    return document.querySelector('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"]') !== null;
+    // Seulement les surfaces visibles : la liste de la file (role="listbox") reste montée, masquée, sous la synthèse.
+    const found = document.querySelectorAll<HTMLElement>('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"]');
+    return Array.from(found).some((el) => el.checkVisibility());
   }
   function textFocused(): boolean {
     const el = document.activeElement as HTMLElement | null;

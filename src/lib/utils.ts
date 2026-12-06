@@ -53,9 +53,10 @@ export function formatVariation(ratioPct: number | null | undefined): string {
   return ratioPct > 0 ? `−${frPct(ratioPct)}` : `+${frPct(-ratioPct)}`;
 }
 
-/** Taille (entrée en Mo) : « 709,6 Mo », « 2,03 Go ». Unités françaises, virgule décimale, espace insécable. */
+/** Taille (entrée en Mo) : « 709,6 Mo », « 2,03 Go ». Unités françaises, virgule décimale, espace insécable.
+ *  Bascule en Go dès 1000 Mo (« 0,98 Go ») : jamais plus de trois chiffres avant la virgule, colonnes alignées. */
 export function formatSize(mb: number, mbDigits = 1): string {
-  if (mb >= 1024) return `${frNum(mb / 1024, 2)}${NBSP}Go`;
+  if (mb >= 1000) return `${frNum(mb / 1024, 2)}${NBSP}Go`;
   return `${frNum(mb, mbDigits)}${NBSP}Mo`;
 }
 

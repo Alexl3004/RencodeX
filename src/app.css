@@ -227,7 +227,6 @@
   --settings-home-state-w: 140px;   /* … colonne « état » (pastille + libellé) */
   --settings-home-action-w: 200px;  /* … colonne de l'action rapide */
   --views-w: 216px;   /* colonne de vues de la file (Vues, Œuvres, Sortie), repliable */
-  --lot-side-w: 320px;  /* … colonne de droite du panneau Lot (bilan en direct, « Et maintenant ») */
   --quicklook-w: 440px; /* aperçu rapide d'un fichier (QuickLook, double-clic) */
   /* Message flottant (NoticeBar) : largeur choisie dans Paramètres › Notifications › Application. */
   --notice-w-sm: 360px;

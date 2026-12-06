@@ -450,7 +450,7 @@
           <MenuItem hint={hintOf(row.entry.windowId)} current={row.entry.windowId === currentWindow} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
-      <!-- Encodage : bascules de la revue avant le lot et de la synthèse de fin (mêmes réglages que Déroulement du lot) ; le menu reste ouvert. -->
+      <!-- Encodage : bascules de la revue avant le lot, du lot en cours et de la synthèse de fin (mêmes réglages que Déroulement du lot) ; le menu reste ouvert. -->
       {#if openMenu.id === "encoding"}
         <!-- Maquette L1-11 : « Déroulement du lot », puis Lancer / Mettre en pause ; la bascule de la revue reste ici. -->
         <MenuItem hint={hintOf("encoding-batch")} current={currentWindow === "encoding-batch"} onclick={() => pick("encoding-batch")}>
@@ -460,6 +460,11 @@
           title="Afficher la revue du lot (réglages, fichiers, destinations) avant chaque lancement ; décoché : le lot démarre directement"
           onclick={() => encoder.setStartRecapAuto(!encoder.startRecapAuto)}>
           <span class="preset-label">Revue avant l'encodage</span>
+        </MenuItem>
+        <MenuItem checked={encoder.batchRunAuto} checkbox
+          title="Afficher le lot en cours à la place de la file au lancement ; décoché : la file reste affichée, le lot s'ouvre depuis la barre du bas"
+          onclick={() => encoder.setBatchRunAuto(!encoder.batchRunAuto)}>
+          <span class="preset-label">Lot en cours au lancement</span>
         </MenuItem>
         <MenuItem checked={encoder.batchSummaryAuto} checkbox
           title="Ouvrir la synthèse à la fin des lots de plusieurs fichiers, hors annulation ; décoché : bouton « Synthèse » du bandeau du bas"

@@ -5,6 +5,7 @@
 // or capability missing) and reported once in the console.
 
 import { invoke } from "@tauri-apps/api/core";
+import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow, ProgressBarStatus, UserAttentionType } from "@tauri-apps/api/window";
 import { encoder } from "#lib/stores/encoder.svelte";
@@ -44,7 +45,7 @@ export function startTaskbarSync(): () => void {
     pause: () => encoder.pauseEncoding(),
     resume: () => encoder.resumeEncoding(),
     skip: () => encoder.skipEncoding(),
-    cancel: () => encoder.cancelEncoding(),
+    cancel: () => confirmCancelEncoding(),
   };
   let stopped = false;
   let unlistenThumb: UnlistenFn | null = null;

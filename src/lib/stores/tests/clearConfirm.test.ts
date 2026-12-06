@@ -14,6 +14,15 @@ describe("clearConfirmCopy", () => {
       expect(clearConfirmCopy("session", 2).confirm).toBe("Vider la session");
       expect(clearConfirmCopy("session", 2).body).toContain("journal");
     }
+    // annulation d'encodage : bouton de retrait sans ambiguïté, terminés conservés
+    {
+      const c = clearConfirmCopy("encoding", 3);
+      expect(c.confirm).toBe("Annuler l'encodage");
+      expect(c.keep).toBe("Continuer");
+      expect(c.body).toContain("les 3 fichiers restants");
+      expect(clearConfirmCopy("encoding", 1).body).toContain("il passe");
+      expect(clearConfirmCopy("list", 1).keep).toBe("Annuler");
+    }
   });
 });
 

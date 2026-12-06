@@ -102,6 +102,9 @@ function createOnboarding() {
       }
       prefs.setDefaultAudioLangs(sanitizeLangs(audioLangs));
       prefs.setDefaultSubLangs(sanitizeLangs(subLangs));
+      // Dossier gardé tel quel (Téléchargements) : enregistré comme « Défaut », pour qu'il apparaisse dans
+      // Encodage › Sortie comme le dossier choisi, et non comme un simple repli.
+      if (!encoder.defaultOutputDir && encoder.outputDir) void encoder.setDefaultOutputDir(encoder.outputDir);
     } else if (initialTheme) {
       theme.applyCombo(initialTheme); // annule l'aperçu d'apparence
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
+  import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -187,7 +188,7 @@
       case "pause":        void encoder.pauseEncoding(); break;
       case "resume":       void encoder.resumeEncoding(); break;
       case "skip-current": void encoder.skipEncoding(); break;
-      case "cancel-all":   void encoder.cancelEncoding(); break;
+      case "cancel-all":   void confirmCancelEncoding(); break;
       case "report":
       case "reencode":     onverify(file); break;
       case "reencode-same": void encoder.reencodeFile(file.path, {}); break;

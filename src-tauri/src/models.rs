@@ -1341,6 +1341,9 @@ pub struct EncodingPrefs {
     /// Ouvre seule la synthèse de fin de lot (lots de plusieurs fichiers).
     #[serde(default = "default_batch_summary_auto")]
     pub batch_summary_auto: bool,
+    /// Affiche la vue « Lot en cours » à la place de la file au lancement d'un lot.
+    #[serde(default = "default_batch_run_auto")]
+    pub batch_run_auto: bool,
     /// Affiche le récapitulatif avant encodage à chaque lancement de lot.
     #[serde(default = "default_start_recap_auto")]
     pub start_recap_auto: bool,
@@ -1477,6 +1480,7 @@ fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
 fn default_show_extract_button() -> bool { true }
 fn default_batch_summary_auto() -> bool { true }
+fn default_batch_run_auto() -> bool { true }
 fn default_start_recap_auto() -> bool { true }
 fn default_native_notify_file() -> bool { true }
 fn default_native_notify_batch() -> bool { true }
@@ -1543,6 +1547,7 @@ impl Default for EncodingPrefs {
             sub_extract_custom_path: String::new(),
             show_extract_button: default_show_extract_button(),
             batch_summary_auto: default_batch_summary_auto(),
+            batch_run_auto: default_batch_run_auto(),
             start_recap_auto: default_start_recap_auto(),
             native_notify_file: default_native_notify_file(),
             native_notify_batch: default_native_notify_batch(),
@@ -1572,7 +1577,10 @@ impl Default for EncodingPrefs {
             lang_tag_mapping: LangTagMapping::default(),
             audio_presets: None,
             naming_templates: HashMap::new(),
-            use_template: false,
+            // Installation neuve : gabarits d'usine (« Complet »). À false, l'interface convertissait l'ordre des
+            // tags d'usine en gabarits « Personnalisé » dès le premier lancement. Une ancienne config sans le
+            // champ garde `false` (attribut serde au niveau du champ) et reste convertie une fois.
+            use_template: true,
             auto_preset_enabled: default_auto_preset_enabled(),
             auto_preset_rules: None,
             content_profiles_enabled: default_auto_preset_enabled(),

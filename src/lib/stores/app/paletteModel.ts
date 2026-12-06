@@ -269,7 +269,7 @@ export function mergePaletteItems<A>(
 // ─── Réglages basculables ────────────────────────────────────────────────────
 
 /** Réglages Oui/Non proposés dans la palette : les mêmes que les bascules du menu Paramètres (pas de nouveau réglage). */
-export type ToggleId = "lightMode" | "verifyEnabled" | "startRecap" | "batchSummary" | "autoOpenInfos" | "nativeBatch" | "nativeFile";
+export type ToggleId = "lightMode" | "verifyEnabled" | "startRecap" | "batchRun" | "batchSummary" | "autoOpenInfos" | "nativeBatch" | "nativeFile";
 
 export interface ToggleDef {
   id: ToggleId;
@@ -284,6 +284,7 @@ export const PALETTE_TOGGLES: readonly ToggleDef[] = [
   { id: "lightMode", label: "Mode clair", keywords: "apparence thème sombre clair dark light nuit jour mode d'affichage", breadcrumb: "Paramètres › Apparence" },
   { id: "verifyEnabled", label: "Vérifier chaque fichier après l'encodage", keywords: "vérification contrôle ffprobe intégrité verify", breadcrumb: "Encodage › Vérification" },
   { id: "startRecap", label: "Revue avant l'encodage", keywords: "récapitulatif confirmation lancer démarrer résumé recap", breadcrumb: "Encodage › Déroulement du lot" },
+  { id: "batchRun", label: "Lot en cours au lancement", keywords: "progression avancement rendu encodage en cours tableau du lot afficher lancement", breadcrumb: "Encodage › Déroulement du lot" },
   { id: "batchSummary", label: "Synthèse à la fin d'un lot", keywords: "fin de lot résumé bilan terminé summary", breadcrumb: "Encodage › Déroulement du lot" },
   { id: "autoOpenInfos", label: "Rapport à la fin d'un fichier", keywords: "inspecteur ouverture automatique fichier terminé infos onglet", breadcrumb: "Encodage › Déroulement du lot" },
   { id: "nativeBatch", label: "Notification Windows à la fin d'un lot", keywords: "notification native centre de notifications toast fin de lot windows", breadcrumb: "Paramètres › Notifications" },

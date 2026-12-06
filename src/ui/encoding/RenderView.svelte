@@ -1,12 +1,11 @@
 <!--
-  RenderView — tableau du lot, à gauche du panneau Lot (LotPanel), posé par-dessus le bas de la file (restée montée).
+  RenderView — tableau du lot de la vue « Lot en cours » (RunReview), sous ses cartes ; il défile avec la vue.
   Maquette L1-16 (« Lot en cours ») : un seul tableau
     Fichier (œuvre · épisode) · État · Avancement (barre par ligne) · Durée · Sortie · Gain.
     · en cours : durée réelle (terminés), écoulée (en cours, d'après la vitesse), estimée (en attente) ; sortie et gain
       estimés d'après le taux de compression des terminés (« ≈ »), jamais inventés ;
   Gardés : clic = sélection, double-clic / Entrée = le fichier dans la file, clic droit / Maj+F10 = menu du fichier,
-  ↑ ↓ Début Fin. L'en-tête est celui de LotPanel ; le bilan, l'aperçu et les actions sont à droite (RenderSummary).
-  La frise du lot reste dans la barre du bas. Lecture seule : Pause / Annuler / Suivant restent dans la barre du bas.
+  ↑ ↓ Début Fin. Le bandeau, l'aperçu, le bilan et les actions sont ceux de RunReview. Lecture seule.
 -->
 <script lang="ts">
   import { Button } from "#components/base";
@@ -130,8 +129,10 @@
 </section>
 
 <style>
-  .rd { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
-  .rd-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+  /* Dans le flux de RunReview (qui défile) : pas de défilement propre ; l'en-tête du tableau reste collé en haut de la vue.
+     Retrait des rangées (--sp-6) + marge (--sp-4) = la marge des cartes (--sp-7) : texte aligné sur elles. */
+  .rd { flex: none; min-width: 0; display: flex; flex-direction: column; padding: 0 var(--sp-4); background: var(--color-layer-0); }
+  .rd-scroll { display: flex; flex-direction: column; }
   .rd-wait { margin: 0; padding: var(--sp-6) var(--sp-6); font-size: var(--fs-sm); color: var(--color-subtext); }
 
   /* Tableau du lot (maquettes L1-16 / L1-17) : en-tête en texte atténué, rangées de 36 px séparées par un filet

@@ -15,6 +15,7 @@ export interface SettingsSnapshot {
   verifyEnabled: boolean;
   sourceAction: string;
   startRecapAuto: boolean;
+  batchRunAuto: boolean;
   batchSummaryAuto: boolean;
   autoOpenInfos: boolean;
   nativeNotifyBatch: boolean;
@@ -32,6 +33,7 @@ export const SETTING_DEFAULTS: Readonly<SettingsSnapshot> = {
   verifyEnabled: false,
   sourceAction: "keep",
   startRecapAuto: true,
+  batchRunAuto: true,
   batchSummaryAuto: true,
   autoOpenInfos: true,
   nativeNotifyBatch: true,
@@ -74,6 +76,7 @@ const TRACKED: readonly Tracked[] = [
   { id: "verifyEnabled", label: "Vérification après l'encodage", windowId: "encoding-verify", fmt: onOff },
   { id: "sourceAction", label: "Source après une vérification réussie", windowId: "encoding-verify", fmt: (v) => SOURCE[String(v)] ?? String(v) },
   { id: "startRecapAuto", label: "Revue avant le lot", windowId: "encoding-batch", anchor: "Revue avant le lot", fmt: onOff },
+  { id: "batchRunAuto", label: "Lot en cours au lancement", windowId: "encoding-batch", anchor: "Lot en cours au lancement", fmt: onOff },
   { id: "batchSummaryAuto", label: "Synthèse à la fin d'un lot", windowId: "encoding-batch", anchor: "Synthèse à la fin d'un lot", fmt: onOff },
   { id: "autoOpenInfos", label: "Rapport à la fin d'un fichier", windowId: "encoding-batch", anchor: "Rapport à la fin d'un fichier", fmt: onOff },
   { id: "nativeNotifyBatch", label: "Notification Windows à la fin d'un lot", windowId: "settings-notifications", anchor: "À la fin d'un lot", fmt: onOff },

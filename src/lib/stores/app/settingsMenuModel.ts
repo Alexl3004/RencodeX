@@ -94,7 +94,7 @@ export function buildBackupsMenu(
 // ─── Notifications ▸ ─────────────────────────────────────────────────────────
 
 export type NotificationToggleId =
-  | "startRecap" | "batchSummary" | "autoOpenInfos"
+  | "startRecap" | "batchRun" | "batchSummary" | "autoOpenInfos"
   | "nativeBatch" | "nativeFile"
   | "hevc" | "av1";
 
@@ -103,6 +103,7 @@ export type NotificationGroupId = "notif-app" | "notif-windows" | "notif-codec" 
 
 export interface NotificationsInput {
   startRecapAuto: boolean;
+  batchRunAuto: boolean;
   batchSummaryAuto: boolean;
   autoOpenInfos: boolean;
   /** Notifications Windows (centre de notifications) : fin de lot / chaque fichier. */
@@ -146,6 +147,7 @@ export function buildNotificationsMenu(i: NotificationsInput): NotificationsMenu
     groups: [
       group("notif-app", "Application", [
         { id: "startRecap", label: "Revue avant l'encodage", checked: i.startRecapAuto },
+        { id: "batchRun", label: "Lot en cours au lancement", checked: i.batchRunAuto },
         { id: "batchSummary", label: "Synthèse à la fin d'un lot", checked: i.batchSummaryAuto },
         { id: "autoOpenInfos", label: "Rapport à la fin d'un fichier", checked: i.autoOpenInfos },
       ]),
