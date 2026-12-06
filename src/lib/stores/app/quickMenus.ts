@@ -6,7 +6,7 @@
 //   Encodage   : Presets ▸ et Attribution automatique ▸ (rendus par MenuBar), Règles audio ▸, Vérification ▸,
 //                Dossier de sortie ▸, Rangement ▸.
 //   Nommage    : Nom de sortie ▸, Mise en forme ▸, Team ▸, Langues ▸, Banc d'essai ▸.
-//   Paramètres : Apparence ▸, Notifications ▸, Détection ▸, OpenSubtitles ▸, FFmpeg ▸, Bot Discord ▸,
+//   Paramètres : Apparence ▸, Animations ▸, Notifications ▸, Détection ▸, OpenSubtitles ▸, FFmpeg ▸, Bot Discord ▸,
 //                Sauvegardes ▸.
 //   Aide       : À propos ▸ (recherche de mise à jour), puis Visite guidée, Raccourcis clavier, Journal des modifications.
 // Les entrées qui ne faisaient qu'ouvrir une section restent hors de la barre (rail, espaces, palette), sauf celles
@@ -21,7 +21,7 @@ export const QUICK_SUBMENUS: Readonly<Partial<Record<MenuId, readonly InlineSubm
   file: [],
   encoding: ["encoding-audio", "encoding-verify", "output", "library"],
   renaming: ["naming-template", "naming-format", "naming-team", "naming-langtags", "naming-preview"],
-  settings: ["display", "notifications", "detection", "opensubtitles", "ffmpeg", "discord", "backups"],
+  settings: ["display", "motion", "notifications", "detection", "opensubtitles", "ffmpeg", "discord", "backups"],
   help: ["about"],
 };
 

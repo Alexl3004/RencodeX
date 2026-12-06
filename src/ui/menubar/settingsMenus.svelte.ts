@@ -57,8 +57,8 @@ export class SettingsMenus {
     else appearance.setCodecAlert({ [id]: next });
   };
 
-  // Paramètres › Apparence ▸ : thème, accent Windows, tailles, densité, lignes, arrondi et animations — mêmes setters que
-  // la fenêtre Apparence, actifs même pendant un encodage. Un choix ne ferme pas le menu (on compare en direct).
+  // Paramètres › Apparence ▸ (thème, accent Windows, tailles, densité, lignes, arrondi) et Paramètres › Animations ▸
+  // (niveau, vitesse) — mêmes setters que les pages Apparence et Animations, actifs même pendant un encodage. Un choix ne ferme pas le menu (on compare en direct).
   displayMenu = $derived(
     buildDisplayMenu({
       themes: appearance.allThemes,

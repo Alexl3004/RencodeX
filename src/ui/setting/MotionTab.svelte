@@ -1,20 +1,21 @@
-<!-- AppearanceMotionGroup.svelte — Paramètres › Apparence › Animations.
-     Un niveau global (Complet / Réduit / Aucun) qui plafonne tout, une vitesse globale
-     (variable CSS --motion-scale) et le réglage Windows restent toujours visibles ; le détail par
-     famille (défilement · fenêtres et menus · retours visuels · listes · progression)
-     est replié par défaut pour raccourcir la page. Le texte replié reste dans le DOM : la recherche
-     le retrouve et `revealElement` (searchHighlight.ts) déplie le <details> avant de scroller.
-     Même mécanique que les autres réglages d'apparence : appearance.setMotion() assainit, applique sur
-     <html> et persiste (export/import de config « Thème & apparence » inclus). -->
+<!-- MotionTab.svelte — Paramètres › Animations (ex-carte « Animations » de Paramètres › Apparence).
+     Page à part, rangée par familles, tout déplié (plus de repli « Réglages par famille ») :
+       Chiffres clés → Général (niveau · vitesse · Windows) → Défilement | Fenêtres et menus
+       → Retours visuels | Progression et activité → Listes (démo, pleine largeur) → Réinitialisation.
+     Le niveau global (Complet / Réduit / Aucun) plafonne tout ; une ligne « limitée » le signale.
+     Même mécanique qu'avant : appearance.setMotion() assainit, applique sur <html> et persiste (export/import de
+     config « Thème & apparence » et réinitialisation de l'apparence inclus).
+     Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
-  import { RotateCcw, Play, Plus, Minus, Shuffle, ChevronRight } from "@lucide/svelte";
+  import { RotateCcw, Play, Plus, Minus, Shuffle } from "@lucide/svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { hitDurationMs, hitStyle } from "#lib/motion";
   import {
     type MotionLevel, type MotionSpeed, type SurfaceAnim, type HitStyle, type HitDuration, type ListAnim, type ListDuration,
   } from "#lib/stores/appearance/motionModel";
-  import { Button, SettingGroup, SettingRow, Select } from "#components/base";
+  import { Button, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Select } from "#components/base";
+  import type { StatItem } from "#components/base/SettingStats.svelte";
   import { fromSegments } from "#lib/ui/selectModel";
   import MotionOption from "./MotionOption.svelte";
 
@@ -30,6 +31,8 @@
     mq.addEventListener("change", h);
     return () => mq.removeEventListener("change", h);
   });
+  /** Windows coupe actuellement tout (réglage suivi). */
+  const osBlocks = $derived(osReduced && m.os === "system");
 
   // ── Libellés ───────────────────────────────────────────────────────────────
   const LEVELS: { id: MotionLevel; label: string; desc: string }[] = [
@@ -67,7 +70,24 @@
   const levelNote = $derived(
     m.level === "none" ? "Coupé par le niveau « Aucun »." : "Limité par le niveau « Réduit » (remplacé par un fondu ou désactivé).",
   );
+  const levelDesc = $derived(LEVELS.find((l) => l.id === m.level)?.desc);
 
+  // ── Chiffres clés ──────────────────────────────────────────────────────────
+  const stats = $derived.by((): StatItem[] => {
+    const lvl = LEVELS.find((l) => l.id === m.level)?.label ?? m.level;
+    const spd = SPEEDS.find((s) => s.id === m.speed);
+    // Familles réellement animées (après plafond du niveau) : 8 au total.
+    const fams = [r.smoothScroll, r.modal !== "none", r.menu !== "none", r.hover, r.hit !== "none", r.table !== "none", r.list !== "none", r.progress];
+    const on = osBlocks ? 0 : fams.filter(Boolean).length;
+    return [
+      { label: "Niveau", value: lvl, detail: m.level === "full" ? "Toutes les transitions" : m.level === "reduced" ? "Fondus seulement" : "Tout est instantané", tone: m.level === "none" ? "off" : "ok" },
+      { label: "Vitesse", value: spd?.label ?? m.speed, detail: `Durées ${spd?.hint ?? ""}`, tone: m.level === "none" ? "off" : "ok" },
+      { label: "Réglage de Windows", value: m.os === "system" ? "Suivi" : "Ignoré", detail: osBlocks ? "Coupe actuellement les animations" : m.os === "system" ? "Animations autorisées par Windows" : "Toujours animer", tone: osBlocks ? "warn" : "ok" },
+      { label: "Familles animées", value: `${on} / ${fams.length}`, detail: on === fams.length ? "Toutes actives" : on === 0 ? "Aucune" : "Certaines coupées ou limitées", tone: on === 0 ? "off" : "ok" },
+    ];
+  });
+
+  // ── Aperçus ────────────────────────────────────────────────────────────────
   let hitEl = $state<HTMLElement | null>(null);
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
   function previewHit() {
@@ -82,7 +102,7 @@
   }
   $effect(() => () => clearTimeout(hitTimer));
 
-  // ── Aperçu des listes : mêmes animations que le tableau et les listes de réglages ──
+  // Listes : mêmes animations que le tableau et les listes de réglages.
   let listDemo = $state([1, 2, 3, 4]);
   let listN = 4;
   const listAdd = () => { listDemo = [...listDemo.slice(0, 1), ++listN, ...listDemo.slice(1)]; };
@@ -91,101 +111,75 @@
 
   let demoPct = $state(35);
   function previewProgress() {
-    const next = demoPct >= 85 ? 10 : demoPct + 30;
-    demoPct = next;
+    demoPct = demoPct >= 85 ? 10 : demoPct + 30;
   }
-
-  const levelDesc = $derived(LEVELS.find((l) => l.id === m.level)?.desc);
-
-  function resetAll() {
-    appearance.resetMotion();
-  }
-
-  /** Détail par famille : replié par défaut (voir l'en-tête). */
-  let familiesOpen = $state(false);
 </script>
 
-<SettingGroup
-  boxed
+<SettingPage
+  heading
   title="Animations"
   description="Transitions, survols, défilement et indicateurs. Réduisez-les si l'interface vous paraît lente ou si l'encodage sollicite trop le processeur."
+  nav
 >
-  <SettingRow title="Niveau d'animation" description={levelDesc}>
-    <Select
-      size="sm"
-      class="w-48"
-      aria-label="Niveau d'animation"
-      options={fromSegments(LEVELS)}
-      value={m.level}
-      onchange={(v) => appearance.setMotion({ level: v })}
-    />
-  </SettingRow>
+  <SettingStats items={stats} label="Animations" />
 
-  <MotionOption label="Vitesse globale" options={SPEEDS} value={m.speed}
-    onpick={(v) => appearance.setMotion({ speed: v })}
-    limited={m.level === "none"} limitedNote="Sans effet au niveau « Aucun »."
-    hint="Multiplie la durée de toutes les transitions (Rapide ×0,8 · Lente ×1,6)." />
+  <SettingGrid>
+    <!-- Général : le niveau plafonne toutes les familles ci-dessous. -->
+    <SettingGroup boxed wide title="Général" description="Le niveau s'applique à toute l'application ; les familles ci-dessous l'affinent.">
+      <SettingRow title="Niveau d'animation" description={levelDesc}>
+        <Select size="sm" class="w-48" aria-label="Niveau d'animation" options={fromSegments(LEVELS)} value={m.level}
+          onchange={(v) => appearance.setMotion({ level: v })} />
+      </SettingRow>
 
-  <MotionOption label="Réglage de Windows" options={OS_CHOICES} value={m.os}
-    onpick={(v) => appearance.setMotion({ os: v })}
-    hint={osReduced && m.os === "system" ? undefined : "« Suivre Windows » coupe les animations si Windows est réglé sur « Réduire les animations »."}>
-    {#snippet extra()}
-      {#if osReduced && m.os === "system"}
-        <p class="warn" role="status">
-          Windows désactive actuellement les animations (Paramètres › Accessibilité › Effets visuels › Effets d'animation) :
-          toutes les animations ci-dessous sont donc coupées. Choisissez « Toujours animer » pour les activer malgré ce réglage.
-        </p>
-      {/if}
-    {/snippet}
-  </MotionOption>
+      <MotionOption label="Vitesse globale" options={SPEEDS} value={m.speed}
+        onpick={(v) => appearance.setMotion({ speed: v })}
+        limited={m.level === "none"} limitedNote="Sans effet au niveau « Aucun »."
+        hint="Multiplie la durée de toutes les transitions (Rapide ×0,8 · Lente ×1,6)." />
 
-  <!-- Détail par famille : replié par défaut (page plus courte). Les titres de famille ne reprennent
-       volontairement pas ceux des groupes de la page (« Navigation »…) : la recherche retrouve les lignes par leur texte. -->
-  <details class="mo-more" bind:open={familiesOpen}>
-    <summary class="mo-summary">
-      <ChevronRight class="ico-sm mo-chevron" aria-hidden="true" />
-      <span class="mo-summary-title">Réglages par famille</span>
-      <span class="mo-summary-hint">Défilement · fenêtres et menus · retours visuels · listes · progression</span>
-    </summary>
+      <MotionOption label="Réglage de Windows" options={OS_CHOICES} value={m.os}
+        onpick={(v) => appearance.setMotion({ os: v })}
+        hint={osBlocks ? undefined : "« Suivre Windows » coupe les animations si Windows est réglé sur « Réduire les animations »."}>
+        {#snippet extra()}
+          {#if osBlocks}
+            <p class="warn" role="status">
+              Windows désactive actuellement les animations (Paramètres › Accessibilité › Effets visuels › Effets d'animation) :
+              toutes les animations de cette page sont donc coupées. Choisissez « Toujours animer » pour les activer malgré ce réglage.
+            </p>
+          {/if}
+        {/snippet}
+      </MotionOption>
+    </SettingGroup>
 
-    <div class="mo-body">
-      <h4 class="mo-sub section-title">Défilement</h4>
+    <SettingGroup boxed title="Défilement">
       <MotionOption label="Défilement fluide" options={onOff("Activé", "Désactivé")} value={m.smoothScroll}
         onpick={(v) => appearance.setMotion({ smoothScroll: v })}
         limited={m.smoothScroll !== r.smoothScroll} limitedNote={levelNote}
         hint="Liste de fichiers (ligne sélectionnée), recherche dans les paramètres, éditeur de thème." />
+    </SettingGroup>
 
-      <h4 class="mo-sub section-title">Fenêtres et menus</h4>
+    <SettingGroup boxed title="Fenêtres et menus">
       <MotionOption label="Ouverture des fenêtres" options={SURFACES} value={m.modal}
         onpick={(v) => appearance.setMotion({ modal: v })}
         limited={m.modal !== r.modal} limitedNote={levelNote}
         hint="Informations, commande FFmpeg, erreurs, renommage, choix de pistes, raccourcis." />
-
       <MotionOption label="Ouverture des menus contextuels" options={SURFACES} value={m.menu}
         onpick={(v) => appearance.setMotion({ menu: v })}
         limited={m.menu !== r.menu} limitedNote={levelNote}
         hint="Clic droit sur un fichier, sous-menus compris." />
+    </SettingGroup>
 
-      <h4 class="mo-sub section-title">Retours visuels</h4>
+    <SettingGroup boxed title="Retours visuels">
       <MotionOption label="Effets de survol" options={onOff("Animés", "Instantanés")} value={m.hover}
         onpick={(v) => appearance.setMotion({ hover: v })}
         limited={m.hover !== r.hover} limitedNote={levelNote}
         hint="Transition de couleur des boutons, lignes et liens, ou changement immédiat." />
-
       <MotionOption label="Mise en évidence après une recherche" options={HIT_STYLES} value={m.hit}
         onpick={(v) => { appearance.setMotion({ hit: v }); previewHit(); }}
         limited={m.hit !== r.hit} limitedNote={levelNote}
         hint="Contour affiché autour du réglage trouvé quand on ouvre un résultat de la recherche des paramètres." />
-
       <SettingRow title="Durée de la mise en évidence">
-        <Select
-          size="sm"
-          class="w-48"
-          aria-label="Durée de la mise en évidence"
-          options={fromSegments(HIT_DURATIONS)}
-          value={m.hitDuration}
-          onchange={(v) => { appearance.setMotion({ hitDuration: v }); previewHit(); }}
-        />
+        <Select size="sm" class="w-48" aria-label="Durée de la mise en évidence" options={fromSegments(HIT_DURATIONS)} value={m.hitDuration}
+          onchange={(v) => { appearance.setMotion({ hitDuration: v }); previewHit(); }} />
         {#snippet below()}
           <div class="demo-row">
             <span class="hit-sample" bind:this={hitEl}>Chemin vers ffmpeg.exe</span>
@@ -193,18 +187,32 @@
           </div>
         {/snippet}
       </SettingRow>
+    </SettingGroup>
 
-      <h4 class="mo-sub section-title">Listes</h4>
+    <SettingGroup boxed title="Progression et activité">
+      <MotionOption label="Barres de progression" options={onOff("Fluides", "Instantanées")} value={m.progress}
+        onpick={(v) => appearance.setMotion({ progress: v })}
+        limited={m.progress !== r.progress} limitedNote={levelNote}
+        hint="Largeur animée à chaque mise à jour, ou saut direct. « Instantanées » épargne le processeur si l'encodage envoie des mises à jour très fréquentes.">
+        {#snippet extra()}
+          <div class="demo-row">
+            <span class="demo-bar" aria-hidden="true"><span class="bar-fill demo-bar-fill" style="width: {demoPct}%"></span></span>
+            <Button size="sm" class="gap-1.5" onclick={previewProgress}><Play class="ico" /> Tester</Button>
+          </div>
+        {/snippet}
+      </MotionOption>
+    </SettingGroup>
+
+    <!-- Listes : pleine largeur, la démo (liste + tableau côte à côte) a besoin de place. -->
+    <SettingGroup boxed wide title="Listes">
       <MotionOption label="Tableau de fichiers" options={LIST_STYLES} value={m.table}
         onpick={(v) => appearance.setMotion({ table: v })}
         limited={m.table !== r.table} limitedNote={levelNote}
         hint="Retrait d'une ligne, tri, filtre et réordonnancement. Fondu : la ligne s'efface sur place. Glissement : les autres lignes se déplacent aussi (à éviter avec de très longues listes)." />
-
       <MotionOption label="Listes des paramètres" options={LIST_STYLES} value={m.list}
         onpick={(v) => appearance.setMotion({ list: v })}
         limited={m.list !== r.list} limitedNote={levelNote}
-        hint="Ajout et retrait d'éléments (exclusions, sources personnalisées…). Glissement : léger zoom et déplacement des voisins." />
-
+        hint="Ajout, retrait et réordonnancement d'éléments (exclusions, sources, règles de préréglage…). Glissement : léger zoom et déplacement des voisins." />
       <MotionOption label="Durée des animations de listes" options={LIST_DURATIONS} value={m.listDuration}
         onpick={(v) => appearance.setMotion({ listDuration: v })}
         hint="Multipliée par la vitesse globale.">
@@ -230,45 +238,17 @@
           </div>
         {/snippet}
       </MotionOption>
+    </SettingGroup>
 
-      <h4 class="mo-sub section-title">Progression et activité</h4>
-      <MotionOption label="Barres de progression" options={onOff("Fluides", "Instantanées")} value={m.progress}
-        onpick={(v) => appearance.setMotion({ progress: v })}
-        limited={m.progress !== r.progress} limitedNote={levelNote}
-        hint="Largeur animée à chaque mise à jour, ou saut direct. « Instantanées » épargne le processeur si l'encodage envoie des mises à jour très fréquentes.">
-        {#snippet extra()}
-          <div class="demo-row">
-            <span class="demo-bar" aria-hidden="true"><span class="bar-fill demo-bar-fill" style="width: {demoPct}%"></span></span>
-            <Button size="sm" class="gap-1.5" onclick={previewProgress}><Play class="ico" /> Tester</Button>
-          </div>
-        {/snippet}
-      </MotionOption>
-    </div>
-  </details>
-
-  <SettingRow title="Réinitialiser les animations" description="Rétablit le niveau, la vitesse et chaque réglage par famille.">
-    <Button size="sm" class="gap-1.5" onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
-  </SettingRow>
-</SettingGroup>
+    <SettingGroup boxed wide title="Réinitialisation" tone="danger">
+      <SettingRow title="Réinitialiser les animations" description="Rétablit le niveau, la vitesse et chaque réglage par famille.">
+        <Button size="sm" class="gap-1.5" onclick={() => appearance.resetMotion()}><RotateCcw class="ico" /> Réinitialiser</Button>
+      </SettingRow>
+    </SettingGroup>
+  </SettingGrid>
+</SettingPage>
 
 <style>
-  /* Détail par famille (<details>). Les lignes viennent de MotionOption → SettingRow (autres composants) : :global. */
-  .mo-more { border-top: 1px solid var(--color-border); }
-  .mo-summary {
-    display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6); min-height: 48px;
-list-style: none; user-select: none;
-  }
-  .mo-summary::-webkit-details-marker { display: none; }
-  .mo-summary:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
-  .mo-summary-title { font-size: var(--fs-md); color: var(--color-text); }
-  .mo-summary-hint { flex: 1 1 0; min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mo-summary :global(.mo-chevron) { flex-shrink: 0; color: var(--color-subtext); transition: transform calc(0.15s * var(--motion-scale, 1)); }
-  .mo-more[open] .mo-summary :global(.mo-chevron) { transform: rotate(90deg); }
-  .mo-sub { padding: var(--sp-3) var(--sp-6); background: var(--sub-head-bg); border-top: 1px solid var(--color-border); }
-  .mo-more + :global(.setting-row) { border-top: 1px solid var(--color-border); }
-  .mo-body :global(.setting-row) { border-top: 1px solid var(--color-border); }
-  .mo-body .mo-sub + :global(.setting-row) { border-top: 0; }
-
   .sub-label { display: block; margin: 0 0 6px; font-size: var(--fs-xs); color: var(--color-subtext); }
 
   .warn { margin: 0; padding: 8px 12px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text); background: color-mix(in srgb, var(--color-warning) 9%, var(--color-layer-2)); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); border-radius: var(--r-ctl); }

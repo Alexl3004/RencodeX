@@ -219,6 +219,8 @@ export interface DisplayMenuModel {
   motionSpeeds: RadioRow<MotionSpeed>[];
   /** Niveau « Aucun » : la vitesse n'a plus d'effet (radios grisés). */
   motionSpeedDisabled: boolean;
+  /** Entrée « ouvrir la page » du sous-menu Paramètres › Animations ▸. */
+  motionManageLabel: string;
   manageLabel: string;
   /** Valeur courante à droite de « Affichage ▸ » : nom du thème actif, ou « Personnalisé ». */
   value: string;
@@ -297,6 +299,7 @@ export function buildDisplayMenu(i: DisplayInput): DisplayMenuModel {
     motionSpeedHeading: "Vitesse",
     motionSpeeds: buildRadios(MOTION_SPEED_CHOICES, i.motionSpeed ?? "normal"),
     motionSpeedDisabled: (i.motionLevel ?? "full") === "none",
+    motionManageLabel: "Animations…",
     manageLabel: "Apparence…",
     value: active?.label ?? CUSTOM_THEME_LABEL,
   };

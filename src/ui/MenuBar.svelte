@@ -134,6 +134,7 @@
     name === "backups" ? S.backupsMenu.value
       : name === "about" ? aboutMenu.value
       : name === "display" ? S.displayMenu.value
+      : name === "motion" ? checkedLabel(S.displayMenu.motionLevels)
       : name === "ffmpeg" ? S.ffmpegMenu.value
       : name === "naming-langtags" ? N.langTagsMenu.value
       : name === "discord" ? S.discordMenu.value
@@ -166,7 +167,6 @@
       "display-font": S.displayMenu.fontScaleHeading,
       "display-lines": S.displayMenu.listLinesHeading,
       "display-radius": S.displayMenu.radiusHeading,
-      "display-motion": S.displayMenu.motionHeading,
       "audio-preset": E.audioMenu.presetHeading,
       "audio-bitrate": E.audioMenu.bitrateHeading,
       "verify-quality": E.verifyMenu.qualityHeading,
@@ -573,10 +573,23 @@
           {@render subEntry("display-lines", S.displayMenu.listLinesHeading, checkedLabel(S.displayMenu.listLines))}
           {@render subEntry("display-radius", S.displayMenu.radiusHeading, S.displayMenu.radiusValue)}
           <MenuSeparator />
-          {@render subEntry("display-motion", S.displayMenu.motionHeading, checkedLabel(S.displayMenu.motionLevels))}
-          <MenuSeparator />
           <MenuItem reserve="check" hint={hintOf("settings-appearance")} onclick={() => pick("settings-appearance")}>
             <span class="preset-label">{S.displayMenu.manageLabel}</span>
+          </MenuItem>
+        {:else if sub === "motion"}
+          <!-- Paramètres › Animations ▸ : niveau puis vitesse, choisis sur place (le menu reste ouvert), puis la page. -->
+          <MenuItem readonly reserve="check"><span class="preset-label">{S.displayMenu.motionHeading}</span></MenuItem>
+          {#each S.displayMenu.motionLevels as r (r.id)}
+            <MenuItem checked={r.checked} onclick={() => appearance.setMotion({ level: r.id as MotionLevel })}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem readonly reserve="check"><span class="preset-label">{S.displayMenu.motionSpeedHeading}</span></MenuItem>
+          {#each S.displayMenu.motionSpeeds as r (r.id)}
+            <MenuItem checked={r.checked} disabled={S.displayMenu.motionSpeedDisabled} onclick={() => appearance.setMotion({ speed: r.id as MotionSpeed })}><span class="preset-label">{r.label}</span></MenuItem>
+          {/each}
+          <MenuSeparator />
+          <MenuItem reserve="check" hint={hintOf("settings-motion")} onclick={() => pick("settings-motion")}>
+            <span class="preset-label">{S.displayMenu.motionManageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-langtags"}
           {#each N.langTagsMenu.toggles as t (t.id)}
@@ -819,15 +832,6 @@
           {:else if sub2 === "display-radius"}
             {#each S.displayMenu.radii as r (r.id)}
               <MenuItem checked={r.checked} onclick={() => appearance.setRadius(Number(r.id))}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "display-motion"}
-            {#each S.displayMenu.motionLevels as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => appearance.setMotion({ level: r.id as MotionLevel })}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-            <MenuSeparator />
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.displayMenu.motionSpeedHeading}</span></MenuItem>
-            {#each S.displayMenu.motionSpeeds as r (r.id)}
-              <MenuItem checked={r.checked} disabled={S.displayMenu.motionSpeedDisabled} onclick={() => appearance.setMotion({ speed: r.id as MotionSpeed })}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}
           {/if}
         {:else if sub === "naming-format"}

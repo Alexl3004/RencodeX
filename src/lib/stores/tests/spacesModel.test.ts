@@ -34,7 +34,7 @@ describe("espaces de travail", () => {
       // toutes les sections ont une famille, sauf l'accueil « Vue d'ensemble »
       expect(settings.sections.filter((x) => !x.group).map((x) => x.windowId)).toEqual(["settings-home"]);
       expect(settings.sections.map((x) => x.windowId)).toEqual([
-        "settings-home", "settings-appearance", "settings-shortcuts", "settings-notifications", "settings-ffmpeg",
+        "settings-home", "settings-appearance", "settings-motion", "settings-shortcuts", "settings-notifications", "settings-ffmpeg",
         "settings-detection", "settings-opensubtitles", "settings-discord", "settings-backups",
       ]);
       expect(settings.sections.find((x) => x.windowId === "settings-discord")?.group).toBe("Services en ligne");

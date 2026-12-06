@@ -26,7 +26,7 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify", "encoding-batch",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-home", "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
+  "settings-home", "settings-appearance", "settings-motion", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-changelog",
   "logs",
@@ -195,6 +195,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "stats-files":          { title: "Statistiques › Historique par fichier", ...TOOL },
   "settings-home":          { title: "Paramètres",                 ...TOOL },
   "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
+  "settings-motion":        { title: "Paramètres › Animations",    ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
   "settings-paths":         { title: "Encodage › Sortie",                ...TOOL },
@@ -222,7 +223,7 @@ export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow" | "EncodingBatchWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
-  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
+  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsMotionWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
@@ -233,7 +234,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingTemplateWindow", /* alias, jamais monté (WINDOW_ALIASES) */ "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
-  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
+  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-motion": "SettingsMotionWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
@@ -281,13 +282,13 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
 export type InlineSubmenuId =
-  | "backups" | "about" | "notifications" | "display" | "discord" | "detection" | "opensubtitles"
+  | "backups" | "about" | "notifications" | "display" | "motion" | "discord" | "detection" | "opensubtitles"
   | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
   | "encoding-audio" | "encoding-verify" | "library" | "output" | "ffmpeg" | "naming-langtags";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
-  "backups", "about", "notifications", "display", "discord", "detection", "opensubtitles",
+  "backups", "about", "notifications", "display", "motion", "discord", "detection", "opensubtitles",
   "naming-template", "naming-format", "naming-team", "naming-preview",
   "encoding-audio", "encoding-verify", "library", "output", "ffmpeg", "naming-langtags",
 ];
@@ -301,6 +302,7 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   about: "À propos",
   notifications: "Notifications",
   display: "Apparence",
+  motion: "Animations",
   discord: "Bot Discord",
   detection: "Détection",
   opensubtitles: "OpenSubtitles",
@@ -388,6 +390,7 @@ export const MENUS: readonly MenuDef[] = [
     entries: [
       item("Vue d'ensemble", "settings-home"),
       afterSeparator(item("Apparence", "settings-appearance", "display")),
+      item("Animations", "settings-motion", "motion"),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg", "ffmpeg"),
       item("Détection", "settings-detection", "detection"),

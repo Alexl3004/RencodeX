@@ -18,7 +18,6 @@ export const WINDOW_TABS = {
   "settings-appearance": [
     { id: "theme", label: "Thème" },
     { id: "interface", label: "Interface" },
-    { id: "motion", label: "Animations" },
     { id: "reset", label: "Réinitialisation" },
   ],
   // Raccourcis : une seule liste de 44 raccourcis en 6 groupes → 5 onglets.
