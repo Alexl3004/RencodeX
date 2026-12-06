@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // batchSummary.ts — synthèse de fin de lot (logique pure, sans Svelte ni Tauri).
-// Alimente BatchSummaryModal ; testée seule (voir tests/batchSummary.test.ts).
+// Alimente la revue de fin de lot (EndReview) ; testée seule (voir tests/batchSummary.test.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { EncodeSummary, FileResult } from "../types";
 import { VERIFY_CHECK_LABEL } from "./verify";

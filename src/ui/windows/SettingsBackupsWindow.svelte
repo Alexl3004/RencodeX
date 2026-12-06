@@ -8,7 +8,7 @@
 </script>
 
 <WindowBody fit>
-  <SettingPage title="Sauvegardes" nav heading description="Sauvegarde, export et restauration de toute la configuration : presets, gabarits, règles et réglages.">
+  <SettingPage title="Sauvegardes" nav heading description="Sauvegarde, export et restauration de toute la configuration : préréglages, gabarits, règles et réglages.">
     <BackupsPanel onRestore={restoreBackupJson} />
   </SettingPage>
 </WindowBody>

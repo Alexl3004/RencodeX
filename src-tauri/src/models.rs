@@ -537,8 +537,8 @@ pub struct EncodeJob {
     /// `metadata_mode == "title_only"` ; vide = la source n'a pas de titre.
     #[serde(default)]
     pub source_title: String,
-    /// Pièces jointes (polices ASS, jaquette…) : "remove" (défaut = comportement historique :
-    /// aucune pièce jointe mappée) | "keep" (`-map 0:t?`, ignoré en MP4 qui ne les supporte pas).
+    /// Pièces jointes (polices ASS, jaquette…) : "keep" (défaut, `-map 0:t?`, ignoré en MP4 qui ne les
+    /// supporte pas) | "remove" (aucune pièce jointe mappée, ancien défaut).
     #[serde(default = "default_attachments_mode")]
     pub attachments_mode: String,
     /// Corrections manuelles par piste, clé = index du flux SOURCE (chaîne). Elles passent
@@ -1281,7 +1281,7 @@ pub struct EncodingPrefs {
     /// Tags globaux : "keep" (défaut) | "clear" | "title_only" (voir `EncodeJob::metadata_mode`).
     #[serde(default = "default_metadata_mode")]
     pub metadata_mode: String,
-    /// Pièces jointes : "remove" (défaut) | "keep" (voir `EncodeJob::attachments_mode`).
+    /// Pièces jointes : "keep" (défaut) | "remove" (voir `EncodeJob::attachments_mode`).
     #[serde(default = "default_attachments_mode")]
     pub attachments_mode: String,
     /// Vérification post-encodage : `false` (défaut) = désactivée (voir `EncodeJob::verify_enabled`).
@@ -1341,6 +1341,9 @@ pub struct EncodingPrefs {
     /// Ouvre seule la synthèse de fin de lot (lots de plusieurs fichiers).
     #[serde(default = "default_batch_summary_auto")]
     pub batch_summary_auto: bool,
+    /// Affiche la vue « Lot en cours » à la place de la file au lancement d'un lot.
+    #[serde(default = "default_batch_run_auto")]
+    pub batch_run_auto: bool,
     /// Affiche le récapitulatif avant encodage à chaque lancement de lot.
     #[serde(default = "default_start_recap_auto")]
     pub start_recap_auto: bool,
@@ -1463,7 +1466,8 @@ fn default_encoder_tag() -> String { "ffmpeg".to_string() }
 fn default_track_title_mode() -> String { "keep".to_string() }
 fn default_chapters_mode() -> String { "keep".to_string() }
 fn default_metadata_mode() -> String { "keep".to_string() }
-fn default_attachments_mode() -> String { "remove".to_string() }
+// « keep » : sans leurs polices jointes, les sous-titres ASS conservés perdent leurs styles (voir `DEFAULT_ATTACHMENTS_MODE`).
+fn default_attachments_mode() -> String { "keep".to_string() }
 fn default_verify_tol_secs() -> f64 { 2.0 }
 fn default_verify_tol_pct() -> f64 { 1.0 }
 fn default_size_guard_mode() -> String { "off".to_string() }
@@ -1476,6 +1480,7 @@ fn default_sub_extract_naming() -> String { "source".to_string() }
 fn default_sub_extract_path_mode() -> String { "source".to_string() }
 fn default_show_extract_button() -> bool { true }
 fn default_batch_summary_auto() -> bool { true }
+fn default_batch_run_auto() -> bool { true }
 fn default_start_recap_auto() -> bool { true }
 fn default_native_notify_file() -> bool { true }
 fn default_native_notify_batch() -> bool { true }
@@ -1542,6 +1547,7 @@ impl Default for EncodingPrefs {
             sub_extract_custom_path: String::new(),
             show_extract_button: default_show_extract_button(),
             batch_summary_auto: default_batch_summary_auto(),
+            batch_run_auto: default_batch_run_auto(),
             start_recap_auto: default_start_recap_auto(),
             native_notify_file: default_native_notify_file(),
             native_notify_batch: default_native_notify_batch(),
@@ -1571,7 +1577,10 @@ impl Default for EncodingPrefs {
             lang_tag_mapping: LangTagMapping::default(),
             audio_presets: None,
             naming_templates: HashMap::new(),
-            use_template: false,
+            // Installation neuve : gabarits d'usine (« Complet »). À false, l'interface convertissait l'ordre des
+            // tags d'usine en gabarits « Personnalisé » dès le premier lancement. Une ancienne config sans le
+            // champ garde `false` (attribut serde au niveau du champ) et reste convertie une fois.
+            use_template: true,
             auto_preset_enabled: default_auto_preset_enabled(),
             auto_preset_rules: None,
             content_profiles_enabled: default_auto_preset_enabled(),

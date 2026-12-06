@@ -72,9 +72,23 @@ pub fn write_marker_at(marker: &Path, output_path: &str) {
     let _ = std::fs::write(marker, body);
 }
 
-/// Lit puis supprime le marqueur `marker`. Si un fichier de sortie partiel
+/// Suffixe du fichier temporaire écrit par FFmpeg pendant l'encodage.
+pub const PART_SUFFIX: &str = ".part";
+
+/// Fichier temporaire d'un encodage : FFmpeg écrit `film.mkv.part`, renommé en `film.mkv` seulement
+/// au succès. Une annulation, un échec ou un crash ne touchent donc jamais une sortie existante
+/// (politique « Écraser ») ni une sortie complète. Le format est donné à FFmpeg par `-f`.
+pub fn part_path(output_path: &str) -> String {
+    format!("{output_path}{PART_SUFFIX}")
+}
+
+/// Lit puis supprime le marqueur `marker`. Si le fichier temporaire (`.part`)
 /// est resté sur le disque, il est supprimé. Renvoie `None` quand il n'y a
 /// rien à signaler (pas de marqueur, marqueur illisible, ou aucun fichier laissé).
+///
+/// Un marqueur qui ne vise pas un `.part` (écrit par une ancienne version, qui encodait directement
+/// vers la sortie finale) est consommé sans rien supprimer : ce fichier peut être complet, FFmpeg
+/// ayant pu finir seul après le crash.
 pub fn recover_from_marker(marker: &Path) -> Option<CrashRecovery> {
     let raw = std::fs::read_to_string(marker).ok()?;
     // Le marqueur est consommé quoi qu'il arrive : jamais de double traitement.
@@ -84,7 +98,7 @@ pub fn recover_from_marker(marker: &Path) -> Option<CrashRecovery> {
         .get("output_path")?
         .as_str()?
         .to_string();
-    if !Path::new(&out).is_file() {
+    if !out.ends_with(PART_SUFFIX) || !Path::new(&out).is_file() {
         return None;
     }
     let deleted = delete_partial_output(&out);
@@ -363,9 +377,40 @@ pub fn batch_summary_body(
     parts.join(" \u{b7} ")
 }
 
+/// Dossier temporaire créé par le module de mise à jour : « RenCodeX-2.2.1-updater-harkk9 ».
+fn is_updater_temp_dir(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.starts_with("rencodex-") && n.contains("-updater-")
+}
+
+/// Supprime les dossiers de mise à jour laissés dans `%TEMP%` (l'installeur y reste après la mise à jour).
+/// Ceux de moins d'une heure sont gardés : une mise à jour peut être en cours de téléchargement.
+pub fn cleanup_updater_temp_dirs() {
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    let recent = std::time::Duration::from_secs(3600);
+    for e in entries.flatten() {
+        let Ok(meta) = e.metadata() else { continue };
+        if !meta.is_dir() || !is_updater_temp_dir(&e.file_name().to_string_lossy()) {
+            continue;
+        }
+        let age = meta.modified().ok().and_then(|m| m.elapsed().ok());
+        if age.is_some_and(|a| a > recent) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
 #[cfg(test)]
 mod notif_text_tests {
     use super::*;
+
+    #[test]
+    fn updater_temp_dir_names() {
+        assert!(is_updater_temp_dir("RenCodeX-2.2.1-updater-harkk9"));
+        assert!(is_updater_temp_dir("RenCodeX-1.2.0-updater-US1jnX"));
+        assert!(!is_updater_temp_dir("0b25cc2b_RencodeX-default-subtitle.zip.c3a"));
+        assert!(!is_updater_temp_dir("DockerDesktopUpdates"));
+    }
 
     #[test]
     fn size_uses_french_units() {

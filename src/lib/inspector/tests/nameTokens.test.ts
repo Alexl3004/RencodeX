@@ -6,7 +6,7 @@ describe("nameTokens", () => {
     const t = nameTokens("The Exiled Heavy Knight S01E22 VOSTFR 1080P CR WEB-DL H265 10bit AAC", { seasonEpisode: "S01E22", titleFromTmdb: true });
     expect(t.map((x) => [x.label, x.origin])).toEqual([
       ["Titre", "TMDB"], ["S01E22", "nom"], ["VOSTFR", "pistes"], ["1080P", "vidéo"], ["CR", "nom"], ["WEB-DL", "nom"],
-      ["H265", "preset"], ["10bit", "preset"], ["AAC", "pistes"],
+      ["H265", "préréglage"], ["10bit", "préréglage"], ["AAC", "pistes"],
     ]);
     expect(t[0].text).toBe("The Exiled Heavy Knight");
   });

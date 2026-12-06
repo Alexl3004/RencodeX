@@ -88,7 +88,7 @@ describe("buildBackupsMenu", () => {
 
 describe("buildNotificationsMenu", () => {
   const base = {
-    startRecapAuto: true, batchSummaryAuto: true, autoOpenInfos: false,
+    startRecapAuto: true, batchRunAuto: false, batchSummaryAuto: true, autoOpenInfos: false,
     nativeBatch: true, nativeFile: false, hevc: true, av1: false, row: "badge" as const,
   };
 
@@ -98,7 +98,7 @@ describe("buildNotificationsMenu", () => {
       const m = buildNotificationsMenu(base);
       expect(m.groups.map((g) => g.id)).toEqual(["notif-app", "notif-windows", "notif-codec"]);
       expect(m.groups.flatMap((g) => g.toggles.map((t) => [t.id, t.checked]))).toEqual([
-        ["startRecap", true], ["batchSummary", true], ["autoOpenInfos", false],
+        ["startRecap", true], ["batchRun", false], ["batchSummary", true], ["autoOpenInfos", false],
         ["nativeBatch", true], ["nativeFile", false],
         ["hevc", true], ["av1", false],
       ]);
@@ -106,7 +106,7 @@ describe("buildNotificationsMenu", () => {
     }
     // valeur d'un groupe : nombre de réglages actifs
     {
-      expect(buildNotificationsMenu(base).groups.map((g) => g.value)).toEqual(["2/3", "1/2", "1/2"]);
+      expect(buildNotificationsMenu(base).groups.map((g) => g.value)).toEqual(["2/4", "1/2", "1/2"]);
     }
     // alerte dans le tableau : radios exclusifs, choix courant en valeur
     {

@@ -28,7 +28,7 @@ const AP = "Apparence";
 const AP_THEME = `${AP} › Thème`;
 const AP_SIZE  = `${AP} › Taille & densité`;
 const AP_STATE = `${AP} › Couleurs d'état`;
-const AP_ANIM  = `${AP} › Animations`;
+const ANIM = "Animations";
 const AP_QUEUE = `${AP} › Affichage de la file`;
 const N = "Notifications";
 const BATCH = "Déroulement du lot";
@@ -67,18 +67,18 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
   { window: "settings-appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },
 
-  // Animations : niveau, vitesse et réglage Windows toujours visibles ; le reste est dans « Réglages par famille » (replié,
-  // déplié automatiquement par revealElement avant le scroll).
-  { window: "settings-appearance", label: "Niveau d'animation",              section: AP_ANIM, keywords: "animations complet réduit aucun mouvement désactiver couper supprimer accessibilité processeur cpu léger" },
-  { window: "settings-appearance", label: "Vitesse globale des animations",  section: AP_ANIM, anchor: "Vitesse globale", keywords: "animations rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
-  { window: "settings-appearance", label: "Réglage de Windows (réduire les animations)", section: AP_ANIM, anchor: "Réglage de Windows", keywords: "animations suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
-  { window: "settings-appearance", label: "Défilement fluide",               section: AP_ANIM, keywords: "animations smooth scroll défilement animé liste fichiers recherche éditeur thème" },
-  { window: "settings-appearance", label: "Animation des fenêtres (modales)", section: AP_ANIM, anchor: "Ouverture des fenêtres", keywords: "animations modale popup dialogue fondu zoom aucune ouverture" },
-  { window: "settings-appearance", label: "Animation des menus contextuels",  section: AP_ANIM, anchor: "Ouverture des menus contextuels", keywords: "animations clic droit menu fondu zoom aucune sous-menu" },
-  { window: "settings-appearance", label: "Effets de survol",                 section: AP_ANIM, keywords: "animations hover boutons lignes liens transitions immédiat instantané retours visuels" },
-  { window: "settings-appearance", label: "Mise en évidence après une recherche", section: AP_ANIM, keywords: "animations surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
-  { window: "settings-appearance", label: "Animation des listes et du tableau", section: AP_ANIM, anchor: "Tableau de fichiers", keywords: "animations listes tableau fichiers fondu glissement durée ajout retrait" },
-  { window: "settings-appearance", label: "Barres de progression",            section: AP_ANIM, keywords: "animations largeur fluide instantanée encodage cpu mises à jour pourcentage" },
+  // ── Animations (page à part depuis la sortie d'Apparence ; tout est déplié) ─────────────────────
+  // Mot-clé « apparence » conservé : la recherche d'avant le déplacement marche toujours.
+  { window: "settings-motion",     label: "Niveau d'animation",              section: ANIM, keywords: "animations apparence complet réduit aucun mouvement désactiver couper supprimer accessibilité processeur cpu léger" },
+  { window: "settings-motion",     label: "Vitesse globale des animations",  section: ANIM, anchor: "Vitesse globale", keywords: "animations apparence rapide normale lente durée transitions accélérer ralentir multiplicateur motion scale" },
+  { window: "settings-motion",     label: "Réglage de Windows (réduire les animations)", section: ANIM, anchor: "Réglage de Windows", keywords: "animations apparence suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
+  { window: "settings-motion",     label: "Défilement fluide",               section: ANIM, keywords: "animations apparence smooth scroll défilement animé liste fichiers recherche éditeur thème" },
+  { window: "settings-motion",     label: "Animation des fenêtres (modales)", section: ANIM, anchor: "Ouverture des fenêtres", keywords: "animations apparence modale popup dialogue fondu zoom aucune ouverture" },
+  { window: "settings-motion",     label: "Animation des menus contextuels",  section: ANIM, anchor: "Ouverture des menus contextuels", keywords: "animations apparence clic droit menu fondu zoom aucune sous-menu" },
+  { window: "settings-motion",     label: "Effets de survol",                 section: ANIM, keywords: "animations apparence hover boutons lignes liens transitions immédiat instantané retours visuels" },
+  { window: "settings-motion",     label: "Mise en évidence après une recherche", section: ANIM, keywords: "animations apparence surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
+  { window: "settings-motion",     label: "Animation des listes et du tableau", section: ANIM, anchor: "Tableau de fichiers", keywords: "animations apparence listes tableau fichiers fondu glissement durée ajout retrait" },
+  { window: "settings-motion",     label: "Barres de progression",            section: ANIM, keywords: "animations apparence largeur fluide instantanée encodage cpu mises à jour pourcentage" },
 
   { window: "settings-notifications", sub: "app", label: "Messages dans l'application : activer ou couper", section: N_APP, anchor: "Messages dans l'application", keywords: "toast notification interne bulle message flottant confirmation annuler couper désactiver" },
   { window: "settings-notifications", sub: "app", label: "Messages dans l'application : durée", section: N_APP, anchor: "Messages dans l'application", keywords: "toast durée secondes délai disparition rester affiché fermeture pause survol" },
@@ -86,6 +86,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-notifications", sub: "windows", label: "Notification Windows : fin de lot", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau résumé lot terminé gain économisé annulation désactiver couper" },
   { window: "settings-notifications", sub: "windows", label: "Notification Windows : chaque fichier", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau fichier terminé échec ignoré annulé désactiver couper" },
   { window: "encoding-batch", label: "Revue avant le lot", section: BATCH, anchor: "Revue avant le lot", keywords: "récapitulatif avant encodage lancement estimation contrôles tri sources démarrage lot fenêtre automatique" },
+  { window: "encoding-batch", label: "Lot en cours au lancement", section: BATCH, anchor: "Lot en cours au lancement", keywords: "progression avancement rendu encodage en cours tableau du lot bilan en direct aperçu afficher automatique" },
   { window: "encoding-batch", label: "Synthèse de fin de lot : ouverture automatique", section: BATCH, anchor: "Synthèse à la fin d'un lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
   { window: "encoding-batch", label: "Rapport de fin de fichier : ouvrir l'onglet Infos automatiquement", section: BATCH, anchor: "Rapport à la fin d'un fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N_COD, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },

@@ -198,7 +198,7 @@
 <SettingGroup
   boxed
   title="Export et import"
-  description="Un export est un fichier JSON transportable d'un ordinateur à l'autre : presets, réglages de nommage, langues, raccourcis, thème, espace de travail, sources, Discord… Le token Discord n'est jamais inclus. Ces mêmes actions sont dans le menu Paramètres › Sauvegardes ▸. L'import conserve vos chemins locaux, ignore les presets déjà présents à l'identique, garde les deux en cas de même nom et crée d'abord une sauvegarde de l'état actuel."
+  description="Un export est un fichier JSON transportable d'un ordinateur à l'autre : préréglages, réglages de nommage, langues, raccourcis, thème, espace de travail, sources, Discord… Le token Discord n'est jamais inclus. Ces mêmes actions sont dans le menu Paramètres › Sauvegardes ▸. L'import conserve vos chemins locaux, ignore les préréglages déjà présents à l'identique, garde les deux en cas de même nom et crée d'abord une sauvegarde de l'état actuel."
 >
   <SettingRow title="Exporter la configuration" description="Sans les chemins locaux (FFmpeg, dossiers de sortie), propres à cet ordinateur.">
     <Button variant="secondary" onclick={() => exportConfig()} disabled={transfer.busy || busy}>

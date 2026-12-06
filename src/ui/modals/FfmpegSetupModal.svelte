@@ -87,7 +87,7 @@
                 <div class="cand-info">
                   <span class="path" title={c.path}>{c.path}</span>
                   <span class="ver">
-                    {c.version ? `v${c.version}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}
+                    {c.version ? `v${c.version.replace(/^n(?=\d)/, "")}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}
                   </span>
                 </div>
                 <Button variant="primary" onclick={() => s.apply(c.path)}>

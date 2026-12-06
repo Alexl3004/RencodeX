@@ -42,6 +42,10 @@ jobs:
           esac
           echo "Version ($TYPE) : $CURRENT → $NEW"
 
+          # La note de version doit être sur main AVANT le bump : sinon on s'arrête ici,
+          # sans rien avoir modifié (docs/releases/X.Y.Z.md, ou X.Y.md pour X.Y.0).
+          node scripts/changelog.mjs path "$NEW"
+
           # tauri.conf.json → source de vérité pour la version affichée
           jq --arg v "$NEW" '.version = $v' "$CONF" > tmp.json && mv tmp.json "$CONF"
 
@@ -57,7 +61,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote set-url origin https://x-access-token:${{ secrets.RELEASE_PAT }}@github.com/${{ github.repository }}.git
-          git add src-tauri/tauri.conf.json package.json
+          node scripts/changelog.mjs add "${{ steps.bump.outputs.new_version }}"
+          git add src-tauri/tauri.conf.json package.json CHANGELOG.md
           git commit -m "chore: bump version to ${{ steps.bump.outputs.new_version }}"
           git tag "v${{ steps.bump.outputs.new_version }}"
           git push origin main

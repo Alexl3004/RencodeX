@@ -16,6 +16,8 @@ pub mod waveform;
 pub mod preview_stream;
 mod analyze;
 mod collisions;
+#[cfg(target_os = "windows")]
+mod job_object;
 mod batch_notify;
 pub use batch_notify::BatchNotify;
 mod ffmpeg_args;
@@ -342,6 +344,44 @@ pub async fn start_encoding(
             continue;
         }
 
+        // Dossier de sortie : créé s'il manque ; invalide, introuvable ou protégé → erreur en français
+        // pour ce fichier, sans lancer FFmpeg (qui échouait sur « No such file or directory »).
+        let out_for_dir = job.output_path.clone();
+        let dir_ready = tokio::task::spawn_blocking(move || crate::services::output_dir::prepare_output_dir(&out_for_dir))
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()));
+        if let Err(msg) = dir_ready {
+            eprintln!("[WARN][output-dir] {msg}");
+            results.push(FileResult {
+                job_id: job.job_id.clone(),
+                path: job.input_path.clone(),
+                name: filename_of(&job.input_path),
+                status: "error".to_string(),
+                original_mb: 0.0, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0,
+                error_msg: Some(msg.clone()),
+                verify: None,
+                size_guard: None,
+                source_action: None,
+                library_sort: None,
+                quality_metric: None,
+                quality_score: None,
+            });
+            let _ = app.emit("encode-file-done", serde_json::json!({
+                "job_id":      job.job_id,
+                "index":       idx,
+                "path":        job.input_path,
+                "output_path": job.output_path,
+                "name":        filename_of(&job.input_path),
+                "status":      "error",
+                "original_mb": 0.0,
+                "encoded_mb":  0.0,
+                "encode_secs": 0.0,
+                "error_msg":   msg,
+            }));
+            idx += 1;
+            continue;
+        }
+
         // Reset du flag skip pour ce fichier — skip_ffmpeg_process() le remettra
         // à true si l'utilisateur demande à passer ce fichier spécifiquement.
         SKIP.store(false, Ordering::Relaxed);
@@ -350,10 +390,16 @@ pub async fn start_encoding(
         let original_mb = std::fs::metadata(&job.input_path)
             .map(|m| m.len() as f64 / 1_048_576.0).unwrap_or(0.0);
 
-        { lock_meta().current_out = Some(job.output_path.clone()); }
+        // FFmpeg écrit dans un fichier temporaire (`film.mkv.part`), renommé en sortie finale au succès
+        // seulement : une annulation, un échec ou un crash ne détruisent jamais une sortie existante
+        // (politique « Écraser ») ni un fichier complet. Un reste d'un lot précédent est écrasé.
+        let part_out = crate::utils::part_path(&job.output_path);
+        let _ = std::fs::remove_file(&part_out);
+        // L'annulation supprime `current_out` : c'est le temporaire, jamais la sortie finale.
+        { lock_meta().current_out = Some(part_out.clone()); }
         // Marqueur anti-crash : si l'app plante pendant cet encodage, le fichier
-        // partiel sera supprimé au prochain démarrage (voir recover_from_crash).
-        crate::utils::write_encode_marker(&job.output_path);
+        // temporaire sera supprimé au prochain démarrage (voir recover_from_crash).
+        crate::utils::write_encode_marker(&part_out);
 
         // Chapitres édités : fichier FFMETADATA relu par FFmpeg, retiré à la fin de l'itération.
         let _chapters_file = match ChaptersFile::create(job) {
@@ -404,8 +450,9 @@ pub async fn start_encoding(
         }
         let job = cut_job.as_ref().unwrap_or(job);
 
-        // Build FFmpeg args (logique partagée avec l'aperçu de commande)
-        let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(job);
+        // Build FFmpeg args (logique partagée avec l'aperçu de commande), sortie vers le temporaire.
+        let ff_job = EncodeJob { output_path: part_out.clone(), ..job.clone() };
+        let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(&ff_job);
         if let Some(message) = audio_fallback_warning {
             let _ = app.emit("encode-warning", serde_json::json!({
                 "job_id":  job.job_id,
@@ -442,6 +489,7 @@ pub async fn start_encoding(
                     quality_metric: None,
                     quality_score: None,
                 });
+                crate::utils::clear_encode_marker();
                 continue;
             }
         };
@@ -457,6 +505,14 @@ pub async fn start_encoding(
         if let Some(pid) = child.id() {
             CHILD_PID.store(pid, Ordering::Release);
         }
+        // Si l'app se ferme brutalement (crash, fin de tâche), Windows tue FFmpeg avec elle : sans cela
+        // il continuait seul, GPU occupé, et la récupération au redémarrage visait son fichier.
+        #[cfg(target_os = "windows")]
+        if let Some(h) = child.raw_handle() {
+            if !job_object::attach(h) {
+                eprintln!("[WARN][job-object] FFmpeg non rattaché : il survivrait à un crash de l'app");
+            }
+        }
         // Check de rattrapage : SKIP a peut-être été positionné dans la très
         // courte fenêtre entre le reset de CHILD_PID en tête d'itération et le
         // store ci-dessus. Dans ce cas, skip_ffmpeg_process() a lu NO_PID et n'a
@@ -464,7 +520,10 @@ pub async fn start_encoding(
         // encore disponible) et on passe au fichier suivant.
         if SKIP.load(Ordering::Acquire) {
             let _ = child.kill().await;
+            let _ = child.wait().await; // handle relâché avant de supprimer le temporaire
             CHILD_PID.store(u32::MAX, Ordering::Release);
+            let _ = std::fs::remove_file(&part_out);
+            crate::utils::clear_encode_marker();
             results.push(FileResult {
                 job_id: job.job_id.clone(),
                 path: job.input_path.clone(),
@@ -705,17 +764,31 @@ pub async fn start_encoding(
         let cancelled = CANCEL.load(Ordering::Relaxed);
         let skipped   = SKIP.load(Ordering::Relaxed);
         let ok = status.map(|s| s.success()).unwrap_or(false) && !cancelled && !skipped;
+        // Succès : le temporaire devient la sortie finale (remplace une sortie existante seulement ici,
+        // politique « Écraser »). Échec du renommage (sortie ouverte dans un lecteur…) : erreur, et le
+        // fichier encodé est gardé sous son nom temporaire plutôt que supprimé.
+        let mut finalize_error: Option<String> = None;
+        let ok = ok && match std::fs::rename(&part_out, &job.output_path) {
+            Ok(()) => true,
+            Err(e) => {
+                finalize_error = Some(format!(
+                    "Encodage terminé, mais impossible de remplacer « {} » ({e}). Le fichier encodé est conservé sous « {} ».",
+                    filename_of(&job.output_path), filename_of(&part_out),
+                ));
+                false
+            }
+        };
         // Mémorise la vitesse mesurée pour amorcer le fichier suivant.
         if ok {
             if let Some(r) = rate_est.measured_rate() { prior_rate = Some(r); }
         }
         // Fichier terminé avec succès : on retire le marqueur tout de suite, pour
         // qu'un crash juste après ne fasse jamais supprimer un fichier complet.
-        if ok { crate::utils::clear_encode_marker(); }
+        if ok || finalize_error.is_some() { crate::utils::clear_encode_marker(); }
         // Même raison : la sortie est complète, elle ne doit plus être visée par le nettoyage
         // d'une annulation. Sans cela, annuler pendant les contrôles (VMAF/SSIM peut durer aussi
         // longtemps que l'encodage) supprimait la sortie terminée via `cancel_encoding_and_cleanup`.
-        if ok { crate::state::release_current_output(); }
+        if ok || finalize_error.is_some() { crate::state::release_current_output(); }
 
         // BUG-02 : un fichier "skipped" (via !skip Discord ou le bouton UI)
         // laissait son fichier de sortie partiel sur le disque — seule
@@ -724,17 +797,18 @@ pub async fn start_encoding(
         // Le cas "cancelled" reste géré séparément par le nettoyage différé
         // de `cancel_encoding_and_cleanup` (délai de 500 ms pour laisser
         // l'OS relâcher le handle après le kill), donc on ne le duplique pas ici.
-        if should_delete_partial(ok, cancelled, skipped) {
-            let deleted = delete_partial_output(&job.output_path);
-            let out_name = filename_of(&job.output_path);
+        // Seul le temporaire est supprimé : la sortie finale (existante ou non) n'est jamais touchée ici.
+        if should_delete_partial(ok, cancelled, skipped) && finalize_error.is_none() {
+            let deleted = delete_partial_output(&part_out);
+            let out_name = filename_of(&part_out);
             if deleted {
                 let _ = app.emit("partial-file-deleted", serde_json::json!({
-                    "path": job.output_path,
+                    "path": part_out,
                     "name": out_name,
                 }));
-            } else if skipped {
+            } else if skipped && std::path::Path::new(&part_out).exists() {
                 let _ = app.emit("partial-file-delete-failed", serde_json::json!({
-                    "path": job.output_path,
+                    "path": part_out,
                     "name": out_name,
                 }));
             }
@@ -800,6 +874,28 @@ pub async fn start_encoding(
             .await
             .ok()
         } else { None };
+        // Vérification désactivée : contrôle de troncature quand même (sortie bien plus courte que la
+        // durée annoncée par la source, ex. téléchargement incomplet). Rapport « échec » réduit à la
+        // durée : badge « Sortie tronquée » dans la liste, avertissement, et la sortie n'est pas rangée.
+        if ok && !job.verify_enabled {
+            let job_for_check = job.clone();
+            let probe = ffprobe_path();
+            let truncated = tokio::task::spawn_blocking(move || {
+                crate::services::verify::check_truncation(&job_for_check, std::path::Path::new(&probe))
+            })
+            .await
+            .ok()
+            .flatten();
+            if let Some(r) = &truncated {
+                let detail = r.checks.first().map(|c| c.message.clone()).unwrap_or_default();
+                let _ = app.emit("encode-warning", serde_json::json!({
+                    "job_id":  job.job_id,
+                    "file":    job.input_path,
+                    "message": format!("{file_name} : sortie tronquée — {detail}. La source est peut-être incomplète."),
+                }));
+            }
+            verify_report = truncated;
+        }
         // Volume audio de la sortie (désactivé par défaut) : piste muette, écrêtage. Il faut
         // décoder l'audio, donc FFmpeg, bloquant → hors du runtime async. Ne fait JAMAIS échouer
         // l'encodage ; le résultat est un critère du rapport (avertissement au pire).
@@ -905,6 +1001,14 @@ pub async fn start_encoding(
         if let Some(r) = verify_report.as_mut() {
             crate::services::verify::apply_overrides(r, &job.verify_check_overrides);
         }
+        // Rapport de troncature neutralisé par un réglage (« durée : ignorer ») : sans vérification
+        // demandée, pas de badge « vérifié » à afficher.
+        if !job.verify_enabled && verify_report.as_ref().is_some_and(|r| r.status == crate::models::VerifyStatus::Ok) {
+            verify_report = None;
+        }
+        // Un rapport existe aussi sans vérification demandée (troncature) : il retient alors l'action
+        // sur la source et le rangement en bibliothèque comme une vérification en échec.
+        let verify_applies = job.verify_enabled || verify_report.is_some();
 
         if let Some(r) = &verify_report {
             if r.status != crate::models::VerifyStatus::Ok {
@@ -926,7 +1030,7 @@ pub async fn start_encoding(
                 .unwrap_or(false);
             let plan = sa::plan(
                 &job.source_action,
-                job.verify_enabled,
+                verify_applies,
                 verify_report.as_ref().map(|r| r.status),
                 same_path(&job.input_path, &job.output_path),
                 output_has_data,
@@ -973,7 +1077,7 @@ pub async fn start_encoding(
                 .unwrap_or(false);
             let plan = ls::plan(
                 &job.library_sort,
-                job.verify_enabled,
+                verify_applies,
                 verify_report.as_ref().map(|r| r.status),
                 output_has_data,
             );
@@ -1141,7 +1245,7 @@ pub async fn start_encoding(
                     else if ok      { "ok".to_string() }
                     else            { "error".to_string() },
             original_mb, encoded_mb, duration_secs: file_duration, encode_secs: elapsed,
-            error_msg: if ok || cancelled || skipped { None } else { ffmpeg_stderr.clone() },
+            error_msg: if ok || cancelled || skipped { None } else { finalize_error.clone().or_else(|| ffmpeg_stderr.clone()) },
             verify: verify_report.clone(),
             size_guard: size_hit.clone(),
             source_action: source_action_result.clone(),
@@ -1171,7 +1275,7 @@ pub async fn start_encoding(
             "quality_score":  quality_score,
             "error_msg":   if ok || cancelled || skipped { serde_json::Value::Null }
                            else { serde_json::Value::String(
-                               ffmpeg_stderr.clone().unwrap_or_default()
+                               finalize_error.clone().or_else(|| ffmpeg_stderr.clone()).unwrap_or_default()
                            )},
         }));
 
@@ -1183,10 +1287,12 @@ pub async fn start_encoding(
 
     // Résumé global
     let success_count = results.iter().filter(|r| r.status == "ok").count();
-    // Un fichier dont la sortie a été supprimée (garde-fou taille) ne doit pas gonfler le gain.
-    let counted = |r: &&FileResult| !r.size_guard.as_ref().map_or(false, |h| h.discarded);
-    let total_original: f64 = results.iter().filter(counted).map(|r| r.original_mb).sum();
-    let total_encoded: f64 = results.iter().filter(counted).map(|r| r.encoded_mb).sum();
+    // Seuls les fichiers réussis comptent : une erreur, une annulation ou un saut n'a pas de sortie, et une sortie
+    // supprimée par le garde-fou taille ne doit pas gonfler le gain.
+    let counted = |r: &&FileResult| r.status == "ok" && !r.size_guard.as_ref().map_or(false, |h| h.discarded);
+    // `fold` depuis 0.0 et non `sum()` : la somme vide d'un f64 vaut -0.0 (affiché « -0,0 Mo »).
+    let total_original: f64 = results.iter().filter(counted).fold(0.0, |a, r| a + r.original_mb);
+    let total_encoded: f64 = results.iter().filter(counted).fold(0.0, |a, r| a + r.encoded_mb);
     let elapsed_secs = start_all.elapsed().as_secs();
 
     // Fin de lot. Un lot d'un seul fichier a déjà sa notification « fichier » : pas de doublon.

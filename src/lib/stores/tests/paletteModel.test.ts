@@ -102,7 +102,7 @@ describe("disabledReason (actions indisponibles)", () => {
   it("disabledReason (actions indisponibles)", () => {
     // pendant un encodage : extraction, préréglages, sortie et création sont indisponibles avec leur raison
     {
-      for (const id of ["extract-subs", "cycle-preset", "cycle-output", "create-preset"]) {
+      for (const id of ["extract-subs", "cycle-preset", "create-preset"]) {
         expect(disabledReason(id, { ...idle, encoding: true })).toBe("Indisponible pendant l'encodage");
         expect(disabledReason(id, idle)).toBeNull();
       }
@@ -127,7 +127,7 @@ describe("disabledReason (actions indisponibles)", () => {
 });
 
 describe("réglages basculables", () => {
-  const values: ToggleValues = { lightMode: false, verifyEnabled: true, startRecap: false, batchSummary: true, autoOpenInfos: false, nativeBatch: true, nativeFile: true };
+  const values: ToggleValues = { lightMode: false, verifyEnabled: true, startRecap: false, batchRun: true, batchSummary: true, autoOpenInfos: false, nativeBatch: true, nativeFile: true };
 
   it("réglages basculables", () => {
     // requête vide : aucun réglage (la liste vide reste celle des actions)
@@ -140,7 +140,7 @@ describe("réglages basculables", () => {
       expect(searchToggles("verification", values).map((t) => [t.id, t.on])).toEqual([["verifyEnabled", true]]);
       expect(searchToggles("recapitulatif", values)[0]).toMatchObject({ id: "startRecap", on: false });
       expect(searchToggles("bilan", values)[0].id).toBe("batchSummary");
-      expect(searchToggles("deroulement", values, 6).map((t) => t.id).sort()).toEqual(["autoOpenInfos", "batchSummary", "startRecap"]);
+      expect(searchToggles("deroulement", values, 6).map((t) => t.id).sort()).toEqual(["autoOpenInfos", "batchRun", "batchSummary", "startRecap"]);
       expect(searchToggles("clair", values)[0]).toMatchObject({ id: "lightMode", on: false });
       expect(searchToggles("windows", values).map((t) => [t.id, t.on]).sort()).toEqual([["nativeBatch", true], ["nativeFile", true]]);
       expect(searchToggles("infos", values)[0]).toMatchObject({ id: "autoOpenInfos", on: false });

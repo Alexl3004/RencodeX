@@ -1,7 +1,7 @@
 <!--
   SettingsHomeWindow.svelte — Paramètres › Vue d'ensemble (direction C) : page d'accueil des Paramètres.
-    Haut : champ « Rechercher dans tous les réglages » (ouvre la palette, qui indexe chaque réglage), puis
-           « État des outils et services » — une ligne par service (état, détail, action rapide existante).
+    Haut : « État des outils et services » — une ligne par service (état, détail, action rapide existante). La recherche
+           dans les réglages passe par le champ de la barre de titre (palette, Ctrl+K) : pas de second champ ici.
     Puis : « Modifiés par rapport aux valeurs par défaut » (modifiedSettings) — valeur, défaut, emplacement (ouvre la
            section sur la ligne, surlignée) et « Rétablir » (mêmes setters que la section).
     Bas  : les 4 familles (spacesModel) en deux colonnes ; chaque section résume ses valeurs actuelles, un clic l'ouvre.
@@ -10,9 +10,9 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Captions, ChevronRight, Cpu, Globe, RotateCcw, Save, ScanSearch, Search, SquareTerminal } from "@lucide/svelte";
+  import { Captions, ChevronRight, Cpu, Globe, RotateCcw, Save, ScanSearch, SquareTerminal } from "@lucide/svelte";
   /** Maquette L5-01 : une icône par carte d'état. */
-  const STATUS_ICON: Partial<Record<string, typeof Search>> = {
+  const STATUS_ICON: Partial<Record<string, typeof Cpu>> = {
     "settings-ffmpeg": SquareTerminal, "settings-detection": ScanSearch, "settings-opensubtitles": Captions,
     "settings-discord": Globe, "settings-backups": Save,
   };
@@ -72,10 +72,6 @@
   const open = (id: WindowId) => void windows.open({ id });
 
   // ── Recherche : la palette indexe chaque réglage (settingsIndex) ─────────
-  const paletteKey = $derived(shortcutLabel("command-palette"));
-  function openSearch() {
-    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "command-palette" }));
-  }
 
   // ── Réglages modifiés ────────────────────────────────────────────────────
   const modified = $derived(
@@ -87,6 +83,7 @@
       verifyEnabled: encoder.verifyEnabled,
       sourceAction: encoder.sourceAction,
       startRecapAuto: encoder.startRecapAuto,
+      batchRunAuto: encoder.batchRunAuto,
       batchSummaryAuto: encoder.batchSummaryAuto,
       autoOpenInfos: inspector.autoOpenInfos,
       nativeNotifyBatch: encoder.nativeNotifyBatch,
@@ -103,6 +100,7 @@
     verifyEnabled: () => encoder.setVerifyEnabled(D.verifyEnabled),
     sourceAction: () => encoder.setSourceAction(D.sourceAction as Parameters<typeof encoder.setSourceAction>[0]),
     startRecapAuto: () => encoder.setStartRecapAuto(D.startRecapAuto),
+    batchRunAuto: () => encoder.setBatchRunAuto(D.batchRunAuto),
     batchSummaryAuto: () => encoder.setBatchSummaryAuto(D.batchSummaryAuto),
     autoOpenInfos: () => inspector.setAutoOpenInfos(D.autoOpenInfos),
     nativeNotifyBatch: () => encoder.setNativeNotifyBatch(D.nativeNotifyBatch),
@@ -260,11 +258,6 @@
       <h1>Vue d'ensemble</h1>
       <p>L'état des outils et des services, et un accès direct à chaque réglage.</p>
     </header>
-    <Button variant="ghost" class="home-search" onclick={openSearch} aria-label="Rechercher dans tous les réglages">
-      <Search class="ico" aria-hidden="true" />
-      <span class="hs-ph">Rechercher dans tous les réglages</span>
-      {#if paletteKey}<kbd class="hs-kbd">{paletteKey}</kbd>{/if}
-    </Button>
 
     <!-- Maquette L5-01 : « État » en grille de cartes (icône, nom, pastille d'état, détail, action ou accès). -->
     <section class="block" aria-labelledby="home-status">
@@ -343,7 +336,6 @@
   }
   .home-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
   .home-head p { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .home-head + :global(.btn.home-search) { margin-top: calc(var(--sp-3) - var(--sp-7)); }
   .cap { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
   #home-status { margin-bottom: var(--sp-4); font-size: var(--fs-body-lg); color: var(--color-text); }
 
@@ -366,19 +358,6 @@
   .card-acts :global(.btn:only-child), .card-acts :global(.btn.btn-ghost) { font-weight: 400; }
   .card-acts :global(.btn.btn-secondary) { margin-left: var(--sp-4); }
   .cap-n { font-weight: 400; color: var(--color-subtext2); margin-left: var(--sp-2); }
-
-  /* Recherche : un champ qui ouvre la palette (même grammaire que le champ de la barre de titre). */
-  .home :global(.btn.home-search) {
-    flex: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-4);
-    width: 100%; height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-4);
-    border: 1px solid var(--color-control-stroke); border-radius: var(--r-ctl); background: var(--color-field);
-    color: var(--color-subtext); font-weight: 400;
-  }
-  .hs-ph { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hs-kbd {
-    flex: none; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-subtext2);
-    padding: 0 var(--sp-2); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
-  }
 
   /* Réglages modifiés : mêmes colonnes que l'état des services (nom · valeur · emplacement · action). */
   .status :global(.btn.st-open.mod-open) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.9fr); }

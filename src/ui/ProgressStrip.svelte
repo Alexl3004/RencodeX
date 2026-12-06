@@ -19,6 +19,7 @@
 -->
 <script lang="ts">
   import BatchSegments from "#components/BatchSegments.svelte";
+  import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
   import BatchTimeline from "#components/encoding/BatchTimeline.svelte";
   import { segmentKind } from "#lib/stores/encoding/batchSegments";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -297,7 +298,7 @@
         onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
         {#if encoder.paused}<Play class="ico" /><span>Reprendre</span>{:else}<Pause class="ico" /><span>Pause</span>{/if}
       </Button>
-      <Button variant="ghost" size="lg" title="Annuler l'encodage" onclick={() => encoder.cancelEncoding()}>
+      <Button variant="ghost" size="lg" title="Annuler l'encodage" onclick={() => void confirmCancelEncoding()}>
         <X class="ico" /><span>Annuler</span>
       </Button>
       {#if hasNextFile}
@@ -351,10 +352,12 @@
           size="sm"
           class="sb-btn sb-btn--state"
           aria-expanded={renderView.shown}
-          title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\n${renderView.shown ? "Fermer" : "Ouvrir"} le panneau Lot (fichier en cours, frise, tableau du lot)`}
+          title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\n${renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"} (fichier en cours, bilan en direct, tableau du lot)`}
           onclick={() => renderView.show(!renderView.shown)}
         >
           <!-- Maquette L1-05 / L1-06 : « 2 sur 5 · 33 % », « En pause · 2 sur 5 · 33 % ». -->
+          <!-- Témoin d'activité : respire pendant l'encodage, fixe et neutre en pause (le texte, lui, ne bouge pas). -->
+          <span class="sb-live" class:sb-live--paused={paused} aria-hidden="true"></span>
           <span class="state">
             {#if paused}En pause{" · "}{/if}<Num value={p.file_index + 1} />{" sur "}<Num value={p.file_total} />
             {#if p.file_total > 1}{" · "}<Num value={Math.floor(linePct)} suffix=" %" />{/if}
@@ -412,8 +415,9 @@
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
         ].filter(Boolean).join(" · ")}
       ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if failedCount > 0}{" · "}{failedCount} erreur{failedCount > 1 ? "s" : ""}{/if}</span>
-      <span class="item item-sub" title="Réduction de taille (source → sortie)">
-        {formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{#if batchRun.endedAt}<span class="opt-wide">{" · terminé à "}{clock(batchRun.endedAt)}</span>{/if}
+      <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
+      <span class="item item-sub" title={s.total_original_mb > 0 ? "Réduction de taille (source → sortie)" : undefined}>
+        {#if s.total_original_mb > 0}{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{/if}{#if batchRun.endedAt}<span class="opt-wide">{s.total_original_mb > 0 ? " · terminé à " : "Terminé à "}{clock(batchRun.endedAt)}</span>{/if}
       </span>
 
     {:else}
@@ -427,7 +431,7 @@
       {:else}
         <!-- Maquette L1-03 : « 5 fichiers prêts » puis « 4,9 Go → ≈ 2,2 Go estimés · −55 % ». -->
         <!-- Sélection (maquette L1-09) : « 3 sélectionnés » ; les chiffres qui suivent portent sur la sélection. -->
-        <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}`)}</span>
+        <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : agg.readyCount === agg.count ? `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} · ${agg.readyCount} prêt${agg.readyCount > 1 ? "s" : ""}`)}</span>
         <span class="item item-sub">
           {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}{formatSize(agg.totalMb)}
           {#if est?.sizeUnchanged}
@@ -472,8 +476,8 @@
           variant="ghost"
           size="sm"
           class="sb-btn"
-          onclick={() => (batchRun.ended ? renderView.show(!renderView.shown) : batchSummaryUi.open())}
-          aria-expanded={batchRun.ended ? renderView.shown : undefined}
+          onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+          aria-expanded={batchSummaryUi.opened}
           title="Bilan du lot précédent (résultats, vérification, qualité, rapport)"
           aria-label="Ouvrir la synthèse du lot précédent"
         >
@@ -500,8 +504,8 @@
         class="sb-btn"
         onclick={() => renderView.show(!renderView.shown)}
         aria-expanded={renderView.shown}
-        title="Panneau Lot : fichier en cours, frise et tableau du lot"
-        aria-label="Ouvrir la synthèse du lot en cours"
+        title={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours : fichier en cours, bilan en direct et tableau du lot"}
+        aria-label={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"}
       >
         <ListChecks class="ico-sm" aria-hidden="true" />
         <span class="opt-wide">Synthèse</span>
@@ -511,10 +515,10 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => (batchRun.ended ? renderView.show(!renderView.shown) : batchSummaryUi.open())}
-        aria-expanded={batchRun.ended ? renderView.shown : undefined}
-        title={batchRun.ended ? "Afficher le bilan du lot dans le panneau Lot (résultats, vérification, qualité, rapport)" : "Ouvrir la synthèse du lot (vérification, qualité, rapport)"}
-        aria-label="Ouvrir la synthèse du lot"
+        onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+        aria-expanded={batchSummaryUi.opened}
+        title="Revue de fin de lot (résultats, vérification, qualité, rapport)"
+        aria-label="Ouvrir la revue de fin de lot"
       >
         <ListChecks class="ico-sm" aria-hidden="true" />
         <span class="opt-wide">Synthèse</span>
@@ -676,6 +680,12 @@
 
   /* Détail du lot : popover vers le HAUT, ancré à GAUCHE (sous l'avancement qui l'ouvre). */
   .sb :global(.sb-btn--state) { padding: 0 6px; margin-left: -6px; }
+  /* Témoin d'activité : opacité 1 ↔ 0,55 sur 2 s (seule l'opacité bouge : composité, quasi gratuit). En pause : fixe,
+     couleur neutre. Mouvement réduit ou « Aucun » : fixe. */
+  .sb-live { flex: none; width: var(--sp-3); height: var(--sp-3); border-radius: 50%; background: var(--color-accent-fill); animation: sb-breathe calc(2s * var(--motion-scale, 1)) ease-in-out infinite; }
+  .sb-live--paused { background: var(--color-subtext2); animation: none; }
+  :global(html:is([data-motion="reduced"], [data-motion="none"])) .sb-live { animation: none; }
+  @keyframes sb-breathe { 50% { opacity: 0.55; } }
   .sb :global(.sb-lot-chev) { color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease-out; }
   .sb :global(.sb-lot-chev--open) { transform: rotate(180deg); }
 

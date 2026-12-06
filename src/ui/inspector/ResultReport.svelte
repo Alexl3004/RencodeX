@@ -1,6 +1,6 @@
 <!--
   ResultReport — rapport de fin d'un fichier, affiché dans l'onglet Infos de l'inspecteur (vue FICHIER).
-  Le lot, lui, reste dans BatchSummaryModal. Ce composant ne calcule rien : il rend le modèle
+  Le lot, lui, reste dans la revue de fin de lot (EndReview). Ce composant ne calcule rien : il rend le modèle
   `buildResultReport` (composé des helpers existants : resultSummary, verify, qualityMetric…).
 
   États : terminé (OK / avertissements / échecs / sans vérification) · échec d'encodage · erreur d'analyse.

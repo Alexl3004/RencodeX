@@ -210,6 +210,7 @@ export function createSetters(
   function setSubExtractCustomPath(v: string)          { s.subExtractCustomPath = v; schedule(); }
   function setShowExtractButton(v: boolean)            { s.showExtractButton = v;    schedule(); }
   function setBatchSummaryAuto(v: boolean)             { s.batchSummaryAuto = v;     schedule(); }
+  function setBatchRunAuto(v: boolean)                 { s.batchRunAuto = v;         schedule(); }
   function setStartRecapAuto(v: boolean)               { s.startRecapAuto = v;       schedule(); }
   function setNativeNotifyFile(v: boolean)             { s.nativeNotifyFile = v;     schedule(); }
   function setNativeNotifyBatch(v: boolean)            { s.nativeNotifyBatch = v;    schedule(); }
@@ -330,7 +331,7 @@ export function createSetters(
     setQualityMetric, setQualityThresholdMode, setQualityThreshold,
     setAudioCheckEnabled, setSubtitleStyle, setSizeGuardMode, setSourceAction, setSourceMoveDir, setLibrarySort, patchLibrarySort, setLibraryRule, setLibraryProfiles, setOnOutputExists,
     setSubExtractFormat, setSubExtractNaming, setSubExtractPathMode, setSubExtractCustomPath,
-    setShowExtractButton, setBatchSummaryAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
+    setShowExtractButton, setBatchSummaryAuto, setBatchRunAuto, setStartRecapAuto, setNativeNotifyFile, setNativeNotifyBatch,
     setAutoPresetEnabled, setAutoPresetRules, setAutoFallbackPreset, resetAutoPresetRules,
     setAutoTracksEnabled, setAutoTrackRules, resetAutoTrackRules, setDefaultSubRules,
     setSeasonEpisodeFormat, setEpisodeFormat, setTagOrder, setDisabledTags, setResolutionCase,

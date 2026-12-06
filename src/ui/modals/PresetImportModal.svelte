@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Confirmation d'un import de preset seul : le preset du fichier, le conflit de nom éventuel, le résultat de chaque
+  // Confirmation d'un import de preset seul : le préréglage du fichier, le conflit de nom éventuel, le résultat de chaque
   // choix et, pour « Remplacer », les réglages qui changent. Rien n'est écrit avant le clic sur le bouton principal.
   // Pilotée par `presetImportConfirm` (presetTransfer.svelte.ts) : une seule instance, montée dans la page.
   import { Button, Modal } from "#components/base";

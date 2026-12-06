@@ -20,6 +20,11 @@ export function frNum(n: number, digits: number): string {
   }).format(n);
 }
 
+/** « 1 fichier », « 0 erreur », « 9 extraits » : nombre suivi du mot accordé (pluriel à partir de 2, règle française). */
+export function plural(n: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${n} ${n >= 2 ? pluralForm : singular}`;
+}
+
 const FR_DATE = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
 const FR_TIME = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
@@ -48,9 +53,10 @@ export function formatVariation(ratioPct: number | null | undefined): string {
   return ratioPct > 0 ? `−${frPct(ratioPct)}` : `+${frPct(-ratioPct)}`;
 }
 
-/** Taille (entrée en Mo) : « 709,6 Mo », « 2,03 Go ». Unités françaises, virgule décimale, espace insécable. */
+/** Taille (entrée en Mo) : « 709,6 Mo », « 2,03 Go ». Unités françaises, virgule décimale, espace insécable.
+ *  Bascule en Go dès 1000 Mo (« 0,98 Go ») : jamais plus de trois chiffres avant la virgule, colonnes alignées. */
 export function formatSize(mb: number, mbDigits = 1): string {
-  if (mb >= 1024) return `${frNum(mb / 1024, 2)}${NBSP}Go`;
+  if (mb >= 1000) return `${frNum(mb / 1024, 2)}${NBSP}Go`;
   return `${frNum(mb, mbDigits)}${NBSP}Mo`;
 }
 

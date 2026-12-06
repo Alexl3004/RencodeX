@@ -12,6 +12,9 @@
   (SettingPage `nav`), avec un sommaire « Sur cette page » à droite.
   Retour à la file : bouton, ou Échap hors champ de saisie / menu / modale (garde de fermeture consultée).
   Ancres (`windows.pendingAnchor`) : appliquées au contenu une fois monté, comme dans l'ancienne fenêtre d'outil.
+  Changement de page (section, espace) : la nouvelle page arrive en fondu seul (100 ms × --motion-scale), l'ancienne
+  part tout de suite (rien à attendre, page cliquable dès la première image). Au clavier (raccourcis, Tab + Entrée) :
+  instantané ; « Aucun » : instantané.
 -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -24,6 +27,7 @@
   import { goToAnchor } from "#lib/searchHighlight";
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { COMPONENTS } from "#components/windows/windowComponents";
+  import { lastInputWasKeyboard } from "#lib/motion";
 
   const cur = $derived(windows.current);
   const space = $derived(spaceOf(cur?.id));
@@ -70,7 +74,8 @@
   {@const id = cur.id}
   {@const key = WINDOWS_CONTENT[id]}
   {@const Content = key === "tour" ? null : COMPONENTS[key]}
-  <div class="space" data-space={space.id}>
+  <!-- Repère principal quand un espace est ouvert (la file, autre <main>, est alors masquée). -->
+  <main class="space" data-space={space.id} aria-label={space.label}>
     <nav class="sp-nav" aria-label="Sections — {space.label}">
       <div class="sp-nav-head"><h2 class="sp-nav-title">{space.label}</h2></div>
       <div class="sp-nav-list">
@@ -104,14 +109,17 @@
       <div class="sp-scroll">
         <div class="sp-host" role="region" aria-label={sectionLabel(id) ?? space.label} data-app-window={id} data-surface="window" bind:this={hostEl}>
           {#key id}
-            {#key windows.seq}
-              {#if Content}<Content />{/if}
-            {/key}
+            <!-- Lu au montage de la page (pas réactif) : clic → fondu, clavier → instantané. -->
+            <div class="sp-page" class:sp-page--in={!lastInputWasKeyboard()}>
+              {#key windows.seq}
+                {#if Content}<Content />{/if}
+              {/key}
+            </div>
           {/key}
         </div>
       </div>
     </section>
-  </div>
+  </main>
 {/if}
 
 <style>
@@ -163,4 +171,9 @@
   .sp-scroll { flex: 1 1 0; min-height: 0; display: flex; overflow: hidden; }
   .sp-host { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
   .sp-host > :global(*) { flex: 1 1 0; min-height: 0; min-width: 0; }
+  /* Enveloppe de page : transparente pour la mise en page (même règle flex que l'hôte pour le contenu). */
+  .sp-page { display: flex; flex-direction: column; }
+  .sp-page > :global(*) { flex: 1 1 0; min-height: 0; min-width: 0; }
+  .sp-page--in { animation: motion-fade calc(100ms * var(--motion-scale, 1)) ease-out backwards; }
+  :global(html[data-motion="none"]) .sp-page--in { animation: none; }
 </style>

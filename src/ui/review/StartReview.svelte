@@ -192,7 +192,7 @@
   function setVerify(v: boolean) { encoder.setVerifyEnabled(v); settings = { ...settings, verify: v }; }
   function setQuality(v: QualityMetric) { encoder.setQualityMetric(v); settings = { ...settings, quality: v }; }
   function setGuard(v: SizeGuardMode) { encoder.setSizeGuardMode(v); settings = { ...settings, sizeGuard: v }; }
-  function setExists(v: OutputExistsPolicy) { encoder.setOnOutputExists(v); }
+  function setExists(v: OutputExistsPolicy) { encoder.setOnOutputExists(v); startRecapUi.setOutputExistsPolicy(v); }
 
   const QUALITY: SelectOption<QualityMetric>[] = [
     { value: "none", label: "Aucun" }, { value: "vmaf", label: "VMAF" }, { value: "ssim", label: "SSIM" },
@@ -201,7 +201,7 @@
     { value: "off", label: "Désactivé" }, { value: "warn", label: "Avertir" }, { value: "discard", label: "Supprimer la sortie" },
   ];
   const EXISTS: SelectOption<OutputExistsPolicy>[] = [
-    { value: "number", label: "Numéroter" }, { value: "skip", label: "Ignorer le fichier" }, { value: "overwrite", label: "Écraser" },
+    { value: "number", label: "Numéroter" }, { value: "skip", label: "Ignorer" }, { value: "overwrite", label: "Écraser" },
   ];
   const SOURCE_OPTIONS: readonly { id: SourceAction; label: string }[] = [
     { id: "keep", label: "Conserver" }, { id: "move", label: "Déplacer" }, { id: "trash", label: "Corbeille" },
@@ -311,7 +311,9 @@
   // Phase de capture : passe avant les raccourcis globaux. On s'efface devant ce qui possède déjà la touche : liste
   // ouverte (Select), menu, vraie modale, palette, capture d'un raccourci, champ texte (Échap y vide la saisie).
   function overlayOpen(): boolean {
-    return document.querySelector('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"]') !== null;
+    // Seulement les surfaces visibles : la liste de la file (role="listbox") reste montée, masquée, sous la revue.
+    const found = document.querySelectorAll<HTMLElement>('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"]');
+    return Array.from(found).some((el) => el.checkVisibility());
   }
   function textFocused(): boolean {
     const el = document.activeElement as HTMLElement | null;

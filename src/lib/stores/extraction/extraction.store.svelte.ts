@@ -16,6 +16,7 @@ import { prefs } from "../prefs/prefs.store.svelte";
 import { filesStore } from "../files/files.store.svelte";
 import { encodingStore } from "../encoding/encoding.store.svelte";
 import { appLogFail } from "../app/appLog";
+import { plural } from "#lib/utils";
 import { trackId, type ExtractEvent, type ExtractOptions, type ExtractPhase, type ExtractSummary, type PlanFile, type PlanTrack, type TrackRunStatus } from "./extraction.types";
 import {
   baseNameFor,
@@ -111,7 +112,11 @@ function createExtractionStore() {
     // Extraction déjà en cours (ou en pause) : on ré-affiche simplement le panneau.
     if (isActivePhase(phase)) { open = true; return; }
     const ready = filesStore.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0);
-    const sel = filesStore.selectedForExtraction;
+    // Portée : les fichiers cochés pour l'extraction, sinon la sélection de la file (comme le menu contextuel), sinon
+    // toute la file. Sans ce repli, Ctrl+E sur un fichier sélectionné présélectionnait tous les fichiers.
+    const ext = filesStore.selectedForExtraction;
+    const enc = filesStore.encodeSelectionMode ? filesStore.selectedForEncoding : new Set<string>();
+    const sel = ext.size > 0 ? ext : enc;
     const paths = (sel.size > 0 ? ready.filter((f) => sel.has(f.path)) : ready).map((f) => f.path);
     if (paths.length === 0) {
       encodingStore.log("Aucun fichier avec sous-titres intégrés à extraire", "warn");
@@ -313,7 +318,7 @@ function createExtractionStore() {
     );
 
     const total = runFiles.reduce((n, f) => n + f.tracks.length, 0);
-    encodingStore.log(`Extraction de ${total} piste(s) sur ${runFiles.length} fichier(s)…`, "info");
+    encodingStore.log(`Extraction de ${plural(total, "piste")} sur ${plural(runFiles.length, "fichier")}…`, "info");
 
     let unlisten: UnlistenFn | null = null;
     try {

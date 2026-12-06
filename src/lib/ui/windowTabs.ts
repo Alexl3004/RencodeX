@@ -18,10 +18,9 @@ export const WINDOW_TABS = {
   "settings-appearance": [
     { id: "theme", label: "Thème" },
     { id: "interface", label: "Interface" },
-    { id: "motion", label: "Animations" },
     { id: "reset", label: "Réinitialisation" },
   ],
-  // Raccourcis : une seule liste de 44 raccourcis en 6 groupes → 5 onglets.
+  // Raccourcis : une seule liste, découpée par groupe en onglets.
   // « Encodage » a son propre onglet : le fondre dans « Sélection clavier » (7 + 4 lignes) dépasse le plafond de 653 px.
   "settings-shortcuts": [
     { id: "nav", label: "Navigation et interface" },

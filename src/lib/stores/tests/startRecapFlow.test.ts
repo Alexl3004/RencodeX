@@ -71,7 +71,7 @@ describe("confirmBatchStart", () => {
       jobs[0].library_sort.file_mode = "off";
       const p = confirmBatchStart(jobs, ctx(jobs), log);
       await answer((ui) => ui.settle({ libraryKept: new Set(), sources: new Map(), notify: { native: false, discord: false }, summary: true }));
-      expect(await p).toEqual({ notify: { native: false, discord: false }, summary: true });
+      expect(await p).toEqual({ notify: { native: false, discord: false }, summary: true, nvencAcknowledged: [] });
     }
     // pistes modifiées pendant la revue : la colonne les lit en direct, le lot part avec elles
     {

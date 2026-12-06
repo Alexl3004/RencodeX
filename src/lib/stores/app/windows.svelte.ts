@@ -24,6 +24,7 @@
 
 import { requestNewPreset, requestPresetsEditor } from "./presetsEditor.svelte";
 import { tour } from "./tour.svelte";
+import { onboarding } from "./onboarding.svelte";
 import {
   INITIAL_WINDOWS_STATE, anyOpen, closeWindow, createGuardRegistry, discardsCurrent, isOpen,
   WINDOW_ALIASES, isOverlayWindow, isWindowId, openWindow, resolveAnchor, resolveSub,
@@ -65,24 +66,26 @@ function createWindows() {
    * Ouvre `req.id` (en remplaçant la fenêtre ouverte, s'il y en a une). Retourne `true` si la demande a été appliquée,
    * `false` si elle a été refusée : id inconnu, ou garde de la fenêtre remplacée / remontée qui refuse. Sans garde à consulter, tout est
    * appliqué de façon SYNCHRONE (aucun `await` avant) : l'état est à jour dès le retour de l'appel.
-   * `help-tour` : ferme la fenêtre ouverte (garde consultée) puis démarre la visite depuis l'Accueil.
+   * `help-tour` / `help-setup` : ferme la fenêtre ouverte (garde consultée) puis démarre la visite depuis l'Accueil,
+   * ou rouvre l'assistant de configuration.
    */
   async function open(req: WindowRequest): Promise<boolean> {
     if (!isWindowId(req.id)) return false;
     if (req.id === LOGS) { logsOpen = true; return true; }
-    // Fenêtre-alias (« Créer / modifier un preset ») : on ouvre sa cible ; l'éditeur y est demandé une fois ouverte.
+    // Fenêtre-alias (« Créer / modifier un préréglage ») : on ouvre sa cible ; l'éditeur y est demandé une fois ouverte.
     const target = WINDOW_ALIASES[req.id];
     if (target && target !== "encoding-presets") return open({ ...req, id: target });
     if (target) {
       const opened = await open({ ...req, id: target, editor: false });
-      // Recherche (ancre de l'éditeur) : modification du preset courant ; menu, palette : création.
+      // Recherche (ancre de l'éditeur) : modification du préréglage courant ; menu, palette : création.
       if (opened) (req.editor ? requestPresetsEditor : requestNewPreset)();
       return opened;
     }
     // Statistiques › Encodage : affichée dans l'espace Statistiques comme les autres sections (direction Studio).
     if (isOverlayWindow(req.id)) {
       if (!(await requestClose())) return false;
-      tour.start();
+      if (req.id === "help-setup") await onboarding.reopen();
+      else tour.start();
       return true;
     }
     const cur = state.current;

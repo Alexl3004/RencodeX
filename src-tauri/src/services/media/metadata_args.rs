@@ -388,7 +388,7 @@ pub const METADATA_CLEAR: &str = "clear";
 /// `EncodeJob::metadata_mode` : aucun tag global, sauf le titre de la source.
 pub const METADATA_TITLE_ONLY: &str = "title_only";
 
-/// `EncodeJob::attachments_mode` : aucune pièce jointe mappée (défaut = comportement historique).
+/// `EncodeJob::attachments_mode` : aucune pièce jointe mappée (ancien défaut).
 #[allow(dead_code)] // valeur par défaut : documentaire, le `_` des `match` la couvre
 pub const ATTACHMENTS_REMOVE: &str = "remove";
 /// `EncodeJob::attachments_mode` : pièces jointes de la source reprises (`-map 0:t?`).

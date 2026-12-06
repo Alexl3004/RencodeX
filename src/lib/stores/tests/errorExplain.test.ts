@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { explainError, errorText, summarizeFfmpegError } from "../encoding/errorExplain";
+import { explainError, errorText, summarizeFfmpegError, summarizeFailure } from "../encoding/errorExplain";
 
 describe("errorText", () => {
   it("gère string, Error, objet et valeurs vides", () => {
@@ -78,5 +78,15 @@ describe("explainError : erreurs NVENC", () => {
     expect(x.message).toMatch(/NVENC/);
     expect(x.hint).not.toMatch(/CPU|logiciel/);
     expect(x.hint).toMatch(/Paramètres › FFmpeg/);
+  });
+});
+
+describe("summarizeFailure : dossier de sortie refusé avant FFmpeg", () => {
+  it("message de l'app, sans préfixe « FFmpeg » ni troncature", () => {
+    const msg = "Dossier de sortie « Q:/dossier<>inexistant|? » : nom de dossier impossible sous Windows (caractères < > : \" | ? * interdits, nom réservé ou point final)";
+    const s = summarizeFailure(msg);
+    expect(s.short).toBe("Dossier de sortie inutilisable");
+    expect(s.detail.startsWith(msg)).toBe(true);
+    expect(s.detail).not.toContain("FFmpeg");
   });
 });

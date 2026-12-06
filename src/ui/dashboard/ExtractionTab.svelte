@@ -141,8 +141,8 @@
 {:else}
   <StatsPage label="Statistiques d'extraction">
     <div class="spg-kpis">
-      <KpiCard hero label="Pistes extraites" value={fmtInt(totalTracksExtracted)} note={plural(extractSessions.length, "session")} spark={chrono.map((s) => s.tracks)} />
-      <KpiCard hero label="Fichiers traités" value={fmtInt(totalExtractedFiles)} note={showSuccess ? `sur ${fmtInt(totalExtractLaunched)} lancés` : undefined} />
+      <KpiCard hero label="Pistes extraites" value={fmtInt(totalTracksExtracted)} num={{ value: totalTracksExtracted }} note={plural(extractSessions.length, "session")} spark={chrono.map((s) => s.tracks)} />
+      <KpiCard hero label="Fichiers traités" value={fmtInt(totalExtractedFiles)} num={{ value: totalExtractedFiles }} note={showSuccess ? `sur ${fmtInt(totalExtractLaunched)} lancés` : undefined} />
       <KpiCard
         hero
         label="Taux de succès"

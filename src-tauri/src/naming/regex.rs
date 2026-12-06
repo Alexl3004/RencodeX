@@ -843,6 +843,12 @@ pub static EP_TRAIL_DASH: Lazy<InnerRegex> = Lazy::new(||
     InnerRegex::new(r"(?i)\s[-–]\s*(\d{1,3})\s*$").unwrap()
 );
 
+/// Numéro d'épisode encadré de tirets, suivi du titre de l'épisode
+/// (format fansub : "Show - 01 - Welcome, Commoner"). Version optionnelle "01v2".
+pub static EP_MID_DASH: Lazy<InnerRegex> = Lazy::new(||
+    InnerRegex::new(r"(?i)\s[-–]\s+(\d{1,3})(?:v\d)?\s+[-–]\s+\S").unwrap()
+);
+
 // ── H.264 / H.265 — espaces parasites ────────────────────────────────────
 
 pub static H264_SPACE: Lazy<InnerRegex> = Lazy::new(||

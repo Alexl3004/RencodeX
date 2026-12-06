@@ -22,7 +22,7 @@ describe("sizeSummary", () => {
     // reports before/after and the saved percentage
     {
       const s = sizeSummary({ size_mb: 1000, result: result() });
-      expect(s).toMatchObject({ before: "1000,0 Mo", after: "650,0 Mo", delta: "−35,0 %", gain: "35.0%", heavier: false });
+      expect(s).toMatchObject({ before: "0,98 Go", after: "650,0 Mo", delta: "−35,0 %", gain: "35.0%", heavier: false });
     }
     // flags an output heavier than the source
     {

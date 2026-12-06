@@ -231,7 +231,7 @@ export const LIBRARY_TOKENS: readonly { token: string; desc: string; example: st
 ];
 
 export const NO_SEASON_OPTIONS: readonly { id: NoSeasonPolicy; label: string; desc: string }[] = [
-  { id: "omit",    label: "Omettre le dossier",  desc: "Épisode absolu (EP1180) : le dossier de saison est simplement absent." },
+  { id: "omit",    label: "Omettre le dossier",  desc: "Épisode sans saison (« One Piece 1180 ») : pas de dossier de saison." },
   { id: "season1", label: "Saison 1",            desc: "Sans saison détectée, le fichier est rangé en saison 1." },
   { id: "skip",    label: "Ne pas trier",        desc: "Sans saison détectée, le fichier reste dans le dossier de sortie." },
 ];

@@ -25,7 +25,8 @@ import { clearLastBatch, loadLastBatch } from "./lastBatch";
 import { explainError, formatExplained } from "./errorExplain";
 import { batchSummaryUi } from "./batchSummaryUi.svelte";
 import { inspector } from "../app/inspector.store.svelte";
-import type { AppFile, OutputExistsPolicy } from "../types";
+import type { AppFile, OutputExistsPolicy, VideoCodec } from "../types";
+import { encoderTest } from "../app/encoderTest.svelte";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
 import { canEncodeOnly } from "#lib/fileTable/contextActions";
 import { buildEncodeJob, newJobId } from "./jobBuilder";
@@ -82,6 +83,14 @@ function createEncodingStore() {
   // Ordre des chemins du batch en cours (pour résoudre file_index → path)
   let encodingFilePaths = $state<string[]>([]);
   let manuallyCancelled = false;
+  /** Avertissements `encode-warning` du lot en cours : texte → nombre de fichiers concernés. */
+  const batchWarnings = new Map<string, number>();
+  const fileNameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  /** Fin de lot : une ligne par avertissement répété, au lieu d'une par fichier. */
+  function flushBatchWarnings() {
+    for (const [msg, n] of batchWarnings) if (n > 1) log(`⚠ ${msg} (${n} fichiers du lot)`, "warn");
+    batchWarnings.clear();
+  }
 
   // Map job_id → path — source de vérité pour la corrélation des events
   let jobIdToPath = new Map<string, string>();
@@ -182,7 +191,12 @@ function createEncodingStore() {
     const u5 = await listen<{ job_id: string; file: string; message: string }>(
       "encode-warning",
       (e) => {
-        log(`⚠ ${e.payload.message}`, "warn");
+        // Même avertissement pour plusieurs fichiers du lot (ex. langues audio absentes sur 200 épisodes) :
+        // seul le premier est journalisé, avec son fichier ; le nombre total suit en fin de lot.
+        const msg = e.payload.message;
+        const n = (batchWarnings.get(msg) ?? 0) + 1;
+        batchWarnings.set(msg, n);
+        if (n === 1) log(`⚠ ${fileNameOf(e.payload.file)} : ${msg}`, "warn");
       },
     );
 
@@ -322,6 +336,7 @@ function createEncodingStore() {
     encoding = true;
     currentCommand = null;
     summary  = null;
+    batchWarnings.clear();
     batchSummaryUi.close();   // une synthèse ouverte appartient au lot précédent
     manuallyCancelled = false;
 
@@ -350,10 +365,14 @@ function createEncodingStore() {
       return job;
     });
 
+    const startRecapShown = prefs.startRecapAuto;
+
     // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
     // Avant tout changement de statut : si l'utilisateur renonce, la liste
     // de fichiers reste exactement dans l'état où elle était.
-    if (!(await preflightDiskSpace(jobs, log))) {
+    // Avec la revue, pas de fenêtre à part : le constat d'espace disque est l'un de ses points d'attention
+    // (`collectPreflight`), et cliquer sur « Lancer » vaut « Lancer quand même ».
+    if (!startRecapShown && !(await preflightDiskSpace(jobs, log))) {
       encoding = false;
       return false;
     }
@@ -362,7 +381,6 @@ function createEncodingStore() {
     // démarre pas. Avant tout changement de statut (même principe que le préflight disque). Ses choix ne valent que
     // pour ce lot : ils sont appliqués aux jobs, jamais aux réglages enregistrés.
     // Réglage désactivé : on retrouve le comportement d'origine (seul le tableau de tri « avant le lot » peut s'ouvrir).
-    const startRecapShown = prefs.startRecapAuto;
     // Notifications et synthèse choisies à la revue pour CE lot (absentes = réglages enregistrés).
     let extras: StartExtras = {};
     if (startRecapShown) {
@@ -397,7 +415,11 @@ function createEncodingStore() {
 
     // NVENC : test de 1 s par codec au premier lot de la session (sans GPU compatible, chaque fichier échouerait). Après le
     // récapitulatif (le lot est arrêté) et avant tout changement de statut : renoncer laisse la liste intacte.
-    if (!(await preflightNvenc(jobs, log))) {
+    // Avec la revue, le test a déjà tourné pendant qu'elle était ouverte : ne restent que les codecs non testés (préréglage
+    // changé dans la revue) ou dont l'échec est arrivé après le clic sur « Lancer ».
+    const acknowledged = new Set(extras.nvencAcknowledged ?? []);
+    const nvencOk = (c: VideoCodec) => encoderTest.results[c]?.ok === true || acknowledged.has(c);
+    if (!(await preflightNvenc(jobs, log, undefined, undefined, nvencOk))) {
       encoding = false;
       return false;
     }
@@ -429,6 +451,7 @@ function createEncodingStore() {
         // Notifications Windows / Discord de ce lot seulement (revue) ; absent = réglages enregistrés.
         notify: extras.notify ?? null,
       });
+      flushBatchWarnings();
       // Chemin de sortie réel de chaque fichier (posé par `encode-file-done`) : le bilan en a besoin pour son dossier.
       summary = withOutputPaths(summary, new Map(
         filesStore.files.flatMap((f) => (f.result?.output_path ? [[f.path, f.result.output_path] as [string, string]] : [])),
@@ -450,8 +473,8 @@ function createEncodingStore() {
         log(`Rangement en bibliothèque : erreur inattendue (${e})`, "error");
       }
 
-      // Un lot de plusieurs fichiers ouvre la synthèse seul (réglable : Paramètres › Notifications) ;
-      // sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
+      // Un lot de plusieurs fichiers ouvre son bilan seul (réglable : Paramètres › Notifications) : la revue de fin de
+      // lot, à la place de la file. Sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
       if (!manuallyCancelled && jobs.length > 1 && (extras.summary ?? prefs.batchSummaryAuto)) batchSummaryUi.open();
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));

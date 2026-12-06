@@ -12,7 +12,8 @@
     DEFAULT_NOTICE_PREFS, NOTICE_POSITIONS, NOTICE_WIDTHS,
   } from "#lib/stores/appearance/noticePrefsModel";
 
-  let { boxed = false }: { boxed?: boolean } = $props();
+  /** `wide` : carte sur toute la largeur de la grille (page Notifications). */
+  let { boxed = false, wide = false }: { boxed?: boolean; wide?: boolean } = $props();
   const prefs = $derived(appearance.notice);
   const changed = $derived(JSON.stringify(prefs) !== JSON.stringify(DEFAULT_NOTICE_PREFS));
 
@@ -30,6 +31,7 @@
 
 <SettingGroup
   {boxed}
+  {wide}
   title="Messages dans l'application"
   description="Messages flottants de confirmation (« Chemin copié », « 3 fichiers retirés · Annuler »). Les alertes et erreurs restent dans le journal."
 >

@@ -140,6 +140,7 @@ export interface PrefsState {
   subExtractCustomPath: string;
   showExtractButton: boolean;
   batchSummaryAuto: boolean;
+  batchRunAuto: boolean;
   startRecapAuto: boolean;
   /** Notification Windows à chaque fichier (terminé, en échec, ignoré, annulé). */
   nativeNotifyFile: boolean;
@@ -260,6 +261,8 @@ export function createPrefsState(): PrefsState {
     showExtractButton: true,
     // Synthèse de fin de lot : s'ouvre seule (lots de plusieurs fichiers) ou à la demande.
     batchSummaryAuto: true,
+    // Vue « Lot en cours » : remplace la file au lancement d'un lot (sinon : ouverte depuis la barre du bas).
+    batchRunAuto: true,
     // Récapitulatif avant encodage : s'ouvre à chaque lancement de lot (sinon : ancien tableau de tri « avant le lot »).
     startRecapAuto: true,
     // Notifications Windows natives (envoyées par le backend, qui relit ces deux valeurs sur disque).

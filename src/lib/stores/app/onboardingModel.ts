@@ -165,7 +165,7 @@ export function summarize(
     {
       key: "ffmpeg",
       label: "FFmpeg",
-      value: s.ffmpegReady ? `Prêt${s.ffmpegVersion ? ` (v${s.ffmpegVersion})` : ""}` : "Non configuré",
+      value: s.ffmpegReady ? `Prêt${s.ffmpegVersion ? ` (v${s.ffmpegVersion.replace(/^n(?=\d)/, "")})` : ""}` : "Non configuré",
       status: s.ffmpegReady ? "ok" : "warn",
     },
     {
@@ -233,7 +233,7 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
   {
     title: "Paramètres",
     items: [
-      { key: "appearance", label: "Apparence",     where: "Paramètres › Apparence",     desc: "Thèmes perso, zoom, densité, taille du texte, polices, animations." },
+      { key: "appearance", label: "Apparence",     where: "Paramètres › Apparence et Animations", desc: "Thèmes perso, zoom, densité, taille du texte, polices ; animations à part." },
       { key: "notifications", label: "Notifications", where: "Paramètres › Notifications", desc: "Synthèse de fin de lot et alertes sur les sources déjà en HEVC / AV1." },
       { key: "paths",      label: "Chemins",       where: "Encodage › Sortie",                  desc: "Dossiers de sortie récents et par défaut." },
       { key: "shortcuts",  label: "Raccourcis",    where: "Paramètres › Raccourcis",    desc: "Tous les raccourcis clavier sont modifiables." },

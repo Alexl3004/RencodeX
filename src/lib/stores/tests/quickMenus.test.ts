@@ -29,6 +29,7 @@ describe("barre de menus réduite", () => {
     const entries = rows.slice(1);
     expect(entries.map((r) => [r.kind, r.entry.windowId, r.entry.label])).toEqual([
       ["entry", "help-tour", "Visite guidée"],
+      ["entry", "help-setup", "Assistant de configuration"],
       ["entry", "settings-shortcuts", "Raccourcis clavier"],
       ["entry", "help-changelog", "Journal des modifications"],
     ]);

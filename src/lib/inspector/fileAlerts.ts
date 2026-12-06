@@ -10,6 +10,8 @@ import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
 import { buildTrackContext, derivePistesViews, type TrackEnv } from "#lib/inspector/pistesContext";
 import { copyWarningMessage } from "#lib/inspector/infosModel";
 import type { ApercuAlert } from "#lib/inspector/apercuModel";
+import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
+import { failureRaw } from "#lib/stores/encoding/resultSummary";
 
 /** Contexte de pistes d'un fichier (mêmes réglages que l'onglet Pistes). */
 export function trackEnvOf(f: AppFile): TrackEnv {
@@ -25,10 +27,16 @@ export function trackEnvOf(f: AppFile): TrackEnv {
   };
 }
 
+/** Alerte d'échec avec sa cause courte (même résumé que la colonne Statut et le rapport), pas seulement « a échoué ». */
+export function failureAlertText(f: Pick<AppFile, "error_msg" | "result">): string {
+  const raw = failureRaw(f);
+  return raw ? `Échec : ${summarizeFailure(raw).short}` : "Le dernier encodage a échoué (aucun message capturé)";
+}
+
 /** Alertes propres à UN fichier : pistes, copie recommandée, erreur, ignoré. */
 export function fileAlerts(f: AppFile): ApercuAlert[] {
   const out: ApercuAlert[] = [];
-  if (f.status === "error") out.push({ id: "error", tone: "error", text: "Le dernier encodage a échoué" });
+  if (f.status === "error") out.push({ id: "error", tone: "error", text: failureAlertText(f) });
   if (f.status === "skipped" && f.skip_reason) out.push({ id: "skipped", tone: "info", text: f.skip_reason });
   if (f.status !== "ready") return out;
 

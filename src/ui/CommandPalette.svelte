@@ -89,6 +89,7 @@
     lightMode: theme.lightActive,
     verifyEnabled: encoder.verifyEnabled,
     startRecap: encoder.startRecapAuto,
+    batchRun: encoder.batchRunAuto,
     batchSummary: encoder.batchSummaryAuto,
     autoOpenInfos: inspector.autoOpenInfos,
     nativeBatch: encoder.nativeNotifyBatch,
@@ -101,6 +102,7 @@
     if (t.id === "lightMode") theme.setMode(next ? "light" : "dark");
     else if (t.id === "verifyEnabled") encoder.setVerifyEnabled(next);
     else if (t.id === "startRecap") encoder.setStartRecapAuto(next);
+    else if (t.id === "batchRun") encoder.setBatchRunAuto(next);
     else if (t.id === "batchSummary") encoder.setBatchSummaryAuto(next);
     else if (t.id === "autoOpenInfos") inspector.setAutoOpenInfos(next);
     else if (t.id === "nativeBatch") encoder.setNativeNotifyBatch(next);

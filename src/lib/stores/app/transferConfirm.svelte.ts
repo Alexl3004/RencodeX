@@ -3,14 +3,14 @@
 // dans la modale) si l'utilisateur continue, `null` s'il annule. La modale lit `model` (recalculé à chaque case cochée).
 
 import type { SectionId, SectionPreview } from "../prefs/configTransfer";
-import { buildTransferConfirm, type TransferMode, type TransferSelection } from "../prefs/transferConfirmModel";
+import { buildTransferConfirm, type TransferContext, type TransferMode, type TransferSelection } from "../prefs/transferConfirmModel";
 
 export type FinalSelection = Record<SectionId, boolean>;
 
 interface Pending {
   mode: TransferMode;
   previews: readonly SectionPreview[];
-  ctx: { sourceLine?: string; plainToken?: boolean };
+  ctx: TransferContext;
   resolve: (sel: FinalSelection | null) => void;
 }
 

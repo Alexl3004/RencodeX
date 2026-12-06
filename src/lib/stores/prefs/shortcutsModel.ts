@@ -33,12 +33,13 @@ export function bindingEquals(a: Binding, b: Binding): boolean {
  * son menu — il n'y a plus de « dernière section vue » à rouvrir. `open-help` (F1) ouvre « À propos ».
  */
 export const WINDOW_SHORTCUT_TARGETS = {
-  "open-encoding": { id: "encoding-presets" },
+  // Espaces de la barre de gauche (Ctrl+2/3/4) : un seul jeu ; Ctrl+Maj+E/N/S ouvraient exactement la même chose.
+  "goto-presets":  { id: "encoding-presets" },
   "open-auto-assign": { id: "encoding-auto-assign" },
   "open-audio-rules": { id: "encoding-audio" },
   "open-verify":   { id: "encoding-verify" },
-  "open-renaming": { id: "renaming-template" },
-  "open-stats":    { id: "stats-encoding" },
+  "goto-renaming": { id: "renaming-template" },
+  "goto-stats":    { id: "stats-encoding" },
   "open-help":     { id: "help-about" },
   "goto-settings": { id: "settings-home" },
   "goto-logs":     { id: "logs" },
@@ -71,7 +72,7 @@ export const FILE_SHORTCUT_IDS: ReadonlySet<string> = new Set([
   // Fichiers
   "delete-selected", "select-all", "deselect-all", "rename-file",
   // Inspecteur (onglets du fichier focalisé)
-  "file-info", "file-thumbnail", "file-ffmpeg", "file-expand", "file-chapter-add", "file-config", "open-studio",
+  "file-info", "file-thumbnail", "file-expand", "open-studio",
   // Sélection clavier (liste de fichiers)
   "file-rename", "file-menu", "file-chapter-import", "file-chapter-export",
   "file-encode", "file-retry", "file-open-output",

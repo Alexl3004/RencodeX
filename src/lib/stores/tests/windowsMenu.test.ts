@@ -34,13 +34,13 @@ describe("menuRows", () => {
     // Aide : « À propos ▸ » garde sa place en tête, suivie des entrées simples
     {
       expect(rowsOf("help").map((r) => [r.kind, r.entry.windowId])).toEqual([
-        ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-changelog"],
+        ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-setup"], ["entry", "help-changelog"],
       ]);
     }
     // Paramètres : « Vue d'ensemble » en tête (entrée simple), puis Apparence, Notifications, FFmpeg, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée
     {
       const rows = rowsOf("settings");
-      expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "notifications", "ffmpeg", "detection", "opensubtitles", "discord", "backups"]);
+      expect(rows.filter((r) => r.kind === "submenu").map((r) => (r as { sub: string }).sub)).toEqual(["display", "motion", "notifications", "ffmpeg", "detection", "opensubtitles", "discord", "backups"]);
       expect(rows[0]).toMatchObject({ kind: "entry", entry: { windowId: "settings-home" } });
       expect(rows[1]).toMatchObject({ kind: "submenu", sub: "display" });
       expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
@@ -63,16 +63,13 @@ describe("menuRows", () => {
         ["stats-encoding", false], ["stats-extraction", false], ["stats-history", true], ["stats-files", false],
       ]);
     }
-    // Nommage : Structure, Mise en forme, Team, Langues et Banc d'essai sont des sous-menus ; Team et Mise en forme partagent la même fenêtre
+    // Nommage : un seul sous-menu « Nom de sortie » (mise en forme et team en second niveau), puis Langues et Banc d'essai
     {
       const rows = rowsOf("renaming");
       expect(rows.map((r) => [r.kind, r.kind === "submenu" ? r.sub : r.entry.windowId])).toEqual([
-        ["submenu", "naming-template"], ["submenu", "naming-format"], ["submenu", "naming-team"],
-        ["submenu", "naming-langtags"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
+        ["submenu", "naming-template"], ["submenu", "naming-langtags"], ["entry", "renaming-exclusions"], ["submenu", "naming-preview"],
       ]);
-      const teamRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-team")!;
-      const formatRow = rows.find((r) => r.kind === "submenu" && r.sub === "naming-format")!;
-      expect(teamRow.entry.windowId).toBe(formatRow.entry.windowId);
+      expect(rows.filter((r) => r.entry.windowId === "renaming-template")).toHaveLength(1);
     }
     // Encodage : Règles audio, Vérification, Dossier de sortie et Rangement sont des sous-menus, Déroulement du lot une entrée ;
     // les entrées des presets n'apparaissent pas comme lignes génériques

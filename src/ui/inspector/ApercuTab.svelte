@@ -134,7 +134,7 @@
   );
   const EXISTS_OPTIONS: { value: OutputExistsPolicy; label: string }[] = [
     { value: "number", label: "Ajouter un suffixe (1)" },
-    { value: "skip", label: "Ignorer le fichier" },
+    { value: "skip", label: "Ignorer" },
     { value: "overwrite", label: "Écraser" },
   ];
   const renameFile = () => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "file-rename" }));

@@ -23,6 +23,7 @@
   import DeleteConfirm from "./parts/DeleteConfirm.svelte";
   import HistoryRowMenu from "#components/menus/HistoryRowMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
+  import { VirtualRows } from "#lib/actions/virtualRows.svelte";
 
   let {
     hasData,
@@ -40,7 +41,7 @@
 
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
   const shortDay = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-  const codecLabel = (c?: string) => (c === "mixed" ? "mixte" : c === "h264" ? "H.264" : "H.265");
+  const codecLabel = (c?: string) => (c === "mixed" ? "H.265 + H.264" : c === "h264" ? "H.264" : "H.265");
   const hasVmaf = (s: EncodeSession) => s.quality_metric === "vmaf" && s.quality_score !== undefined;
 
   let chrono = $derived([...encodeSessions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));
@@ -75,6 +76,16 @@
       return sortDir === "asc" ? av - bv : bv - av;
     }),
   );
+
+  // ── Virtualisation : seules les lignes proches de la zone visible sont montées ──
+  const vr = new VirtualRows(() => sortedSessions.length);
+  let shown = $derived(sortedSessions.slice(vr.win.start, vr.win.end));
+  let colCount = $derived(anyVmaf ? 8 : 7);
+  // Nouveau tri ou nouveau filtre : retour en haut du tableau.
+  $effect(() => {
+    void [sortCol, sortDir, hideNoGain];
+    vr.toTop();
+  });
 
   // ── Sélection et suppression ────────────────────────────────────────────
   const keyOf = (s: EncodeSession) => `${s.date}|${s.files}`;
@@ -126,7 +137,7 @@
 {:else}
   <StatsPage label="Historique des encodages">
     <div class="spg-kpis">
-      <KpiCard hero label="Sessions" value={String(encodeSessions.length)} note={plural(totals.files, "fichier")} spark={chrono.slice(-30).map((s) => s.ratio_pct)} />
+      <KpiCard hero label="Sessions" value={String(encodeSessions.length)} num={{ value: encodeSessions.length }} note={plural(totals.files, "fichier")} spark={chrono.slice(-30).map((s) => s.ratio_pct)} />
       <KpiCard
         hero
         label="Dernière session"
@@ -170,8 +181,8 @@
             onclear={() => { picked = new Set(); anchor = null; }} ondelete={() => { deleteError = null; confirmOpen = true; }} />
         {/snippet}
         {#if encodeSessions.length}
-          <div class="dt-wrap spg-scroll">
-            <table class="dt">
+          <div class="dt-wrap spg-scroll" {@attach vr.attach}>
+            <table class="dt" aria-rowcount={sortedSessions.length + 1}>
               <thead>
                 <tr>
                   <th class="dt-sel"><SelCheck state={selectionState(sel, order)} label="Sélectionner toutes les sessions affichées" ontoggle={() => (picked = toggleAll(sel, order))} /></th>
@@ -185,8 +196,9 @@
                 </tr>
               </thead>
               <tbody>
-                {#each sortedSessions as s, i (s.date + i)}
-                  <tr class:dt-hl={s === lastSession} class:spg-idle={s.saved_mb <= 0} class:dt-picked={sel.has(keyOf(s))} oncontextmenu={(e) => openRowMenu(e, s)}>
+                {#if vr.win.padTop > 0}<tr class="dt-pad" aria-hidden="true"><td colspan={colCount} style:height="{vr.win.padTop}px"></td></tr>{/if}
+                {#each shown as s, j (s.date + (vr.win.start + j))}
+                  <tr aria-rowindex={vr.win.start + j + 2} class:dt-hl={s === lastSession} class:spg-idle={s.saved_mb <= 0} class:dt-picked={sel.has(keyOf(s))} oncontextmenu={(e) => openRowMenu(e, s)}>
                     <td class="dt-sel"><SelCheck state={sel.has(keyOf(s)) ? "all" : "none"} label="Sélectionner la session du {formatDateTimeFr(s.date)}" ontoggle={(sh) => onRow(s, sh)} /></td>
                     <td class="dt-text">{formatDateTimeFr(s.date)}</td>
                     <td class="dt-r">{s.files}</td>
@@ -197,6 +209,7 @@
                     <td class="dt-r">{codecLabel(s.video_codec)}</td>
                   </tr>
                 {/each}
+                {#if vr.win.padBottom > 0}<tr class="dt-pad" aria-hidden="true"><td colspan={colCount} style:height="{vr.win.padBottom}px"></td></tr>{/if}
               </tbody>
             </table>
           </div>

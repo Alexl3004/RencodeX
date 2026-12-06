@@ -294,6 +294,7 @@ fn main() {
             commands::disk::check_disk_space,
             commands::disk::estimate_batch,
             commands::disk::check_output_collisions,
+            commands::disk::check_output_dirs,
             // files
             commands::files::get_default_output_dir,
             commands::files::dirs_exist,
@@ -377,6 +378,9 @@ fn main() {
 
             // Extraits « Tester 30 s » restés d'une session interrompue.
             commands::sample_encode::cleanup();
+
+            // Dossiers « RenCodeX-x.y.z-updater-… » laissés dans %TEMP% par les mises à jour passées (installeur compris).
+            std::thread::spawn(utils::cleanup_updater_temp_dirs);
 
             // Entrées « Ouvrir avec / Ajouter à RenCodeX » : réécrites si l'option est active (chemin de l'exe à jour).
             commands::explorer_menu::refresh_on_startup();
@@ -487,12 +491,19 @@ fn main() {
                 });
             }
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .unwrap_or_else(|e| {
             startup_error::fatal(&format!(
                 "Impossible de démarrer l'interface : {e}\n\n\
                  Vérifiez que Microsoft Edge WebView2 Runtime est installé \
                  (https://developer.microsoft.com/microsoft-edge/webview2/)."
             ))
+        })
+        .run(|_app, event| {
+            // Fermeture normale : la base est fermée proprement (point de contrôle WAL), sans quoi
+            // data.db-wal et data.db-shm restaient à côté de data.db jusqu'au lancement suivant.
+            if let tauri::RunEvent::Exit = event {
+                tauri::async_runtime::block_on(crate::db::close());
+            }
         });
 }

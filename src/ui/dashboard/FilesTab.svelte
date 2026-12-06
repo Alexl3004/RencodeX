@@ -42,6 +42,7 @@
   import DeleteConfirm from "./parts/DeleteConfirm.svelte";
   import HistoryRowMenu from "#components/menus/HistoryRowMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
+  import { VirtualRows } from "#lib/actions/virtualRows.svelte";
 
   let { loaded, rows }: { loaded: boolean; rows: EncodedFileRow[] } = $props();
 
@@ -105,6 +106,15 @@
   let sortedFiles = $derived.by(() => {
     const k = fileKey[fSort];
     return [...filtered].sort((a, b) => (fDir === "asc" ? k(a) - k(b) : k(b) - k(a)));
+  });
+
+  // ── Virtualisation : seules les lignes proches de la zone visible sont montées ──
+  const vr = new VirtualRows(() => sortedFiles.length);
+  let shown = $derived(sortedFiles.slice(vr.win.start, vr.win.end));
+  // Nouveau tri ou nouveau filtre : retour en haut du tableau (la ligne regardée n'a plus la même place).
+  $effect(() => {
+    void [fSort, fDir, mode, query];
+    vr.toTop();
   });
 
   // ── Sélection et suppression ────────────────────────────────────────────
@@ -182,7 +192,7 @@
 {:else}
   <StatsPage label="Historique par fichier">
     <div class="spg-kpis">
-      <KpiCard hero label="Fichiers" value={String(summary.count)} note={copyCount > 0 ? `dont ${plural(copyCount, "copie")}` : undefined} />
+      <KpiCard hero label="Fichiers" value={String(summary.count)} num={{ value: summary.count }} note={copyCount > 0 ? `dont ${plural(copyCount, "copie")}` : undefined} />
       <KpiCard hero label="Économisé" value={formatSize(savedTotal)} note="source − sortie" />
       <KpiCard hero label="Variation moyenne" value={avgVariation !== null ? formatVariation(avgVariation) : "—"} note="hors copies" />
       <KpiCard hero label="Vitesse moyenne" value={formatSpeed(summary.avgSpeedX)} note="temps réel · hors copies" />
@@ -259,8 +269,8 @@
           </Flyout>
         </div>
 
-        <div class="dt-wrap spg-scroll">
-          <table class="dt dt--files" class:dt--subline={sublineFields.always}>
+        <div class="dt-wrap spg-scroll" {@attach vr.attach}>
+          <table class="dt dt--files" class:dt--subline={sublineFields.always} aria-rowcount={sortedFiles.length + 1}>
             <thead>
               <tr>
                 <th><span class="nm"><SelCheck state={selectionState(sel, order)} label="Sélectionner tous les fichiers affichés" ontoggle={() => (picked = toggleAll(sel, order))} />Fichier</span></th>
@@ -274,15 +284,17 @@
               </tr>
             </thead>
             <tbody>
-              {#each sortedFiles as r, i (r.encoded_at + r.name + i)}
+              {#if vr.win.padTop > 0}<tr class="dt-pad" aria-hidden="true"><td colspan="8" style:height="{vr.win.padTop}px"></td></tr>{/if}
+              {#each shown as r, j (r.encoded_at + r.name + (vr.win.start + j))}
                 {@const sub = subLine(r)}
-                <tr class:spg-idle={r.video_mode === "copy"} class:dt-picked={sel.has(keyOf(r))} oncontextmenu={(e) => openRowMenu(e, r)}>
+                <tr aria-rowindex={vr.win.start + j + 2} class:spg-idle={r.video_mode === "copy"} class:dt-picked={sel.has(keyOf(r))} oncontextmenu={(e) => openRowMenu(e, r)}>
                   <td class="td-name">
                     <span class="nm">
                       <SelCheck state={sel.has(keyOf(r)) ? "all" : "none"} label="Sélectionner {r.name}" ontoggle={(sh) => onRow(r, sh)} />
                       <span class="nm-txt" title={r.name}>
                         <span class="name-main">{r.name}</span>
-                        {#if sub}<span class="name-sub">{sub}</span>{/if}
+                        <!-- Toujours présente (espace insécable si vide) : toutes les lignes gardent la même hauteur, condition de la virtualisation. -->
+                        <span class="name-sub">{sub || " "}</span>
                       </span>
                     </span>
                   </td>
@@ -297,6 +309,7 @@
               {:else}
                 <tr><td colspan="8" class="td-empty">Aucun fichier ne correspond au filtre.</td></tr>
               {/each}
+              {#if vr.win.padBottom > 0}<tr class="dt-pad" aria-hidden="true"><td colspan="8" style:height="{vr.win.padBottom}px"></td></tr>{/if}
             </tbody>
           </table>
         </div>
@@ -351,6 +364,8 @@
   .dt--files th:first-child,
   .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-layer-0); }
   .dt--files thead th:first-child { z-index: 2; background: var(--color-layer-2); }
+  /* L'en-tête collé passe au-dessus de la colonne collée (même z-index sinon : la colonne, plus loin dans le DOM, le recouvrait). */
+  .dt--files thead { z-index: 3; }
   .dt--files tbody tr:hover td:first-child { background: var(--color-layer-1); }
   .td-empty { padding: var(--sp-6) 0; text-align: center; color: var(--color-subtext2); }
 

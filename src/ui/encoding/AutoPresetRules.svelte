@@ -9,6 +9,7 @@
 -->
 <script module lang="ts">
   import type { SourceInfo } from "#lib/stores/encoding/autoPreset";
+  import { listAnimate } from "#lib/actions/listAnimate";
   import type { AssignOutcome } from "#lib/stores/encoding/autoPreview";
 
   /** `editable` : le préréglage du fichier peut encore changer (ni en file, ni en cours, ni terminé). */
@@ -256,7 +257,7 @@
       <span class="rl-hint">Glisser ou Alt+↑/↓ pour changer la priorité.</span>
     </div>
 
-    <ol class="rl" aria-label="Règles, par ordre de priorité">
+    <ol class="rl" use:listAnimate={{ add: false }} aria-label="Règles, par ordre de priorité">
       {#each rules as rule, i (rule.id)}
         {@const warn = !presetExists(rule.presetId) || shadowedBy(rules, i, presets) >= 0}
         <li

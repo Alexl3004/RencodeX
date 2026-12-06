@@ -34,3 +34,6 @@ npm-debug.log*
 .vs/
 
 .playwright-mcp
+
+# Notes de travail internes (non publiées)
+plans/

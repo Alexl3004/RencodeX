@@ -108,7 +108,7 @@ export const DARK_COMBOS: ThemeCombo[] = [
   { id: "minimal-neutral", label: "Minimal Neutral", bg: "#171717", accent: "#e5e5e5", dark: true, light: { bg: "#ffffff", accent: "#171717" } },
   { id: "polaris",         label: "Polaris",         bg: "#020608", accent: "#03a2bc", dark: true, light: { bg: "#f5fafb", accent: "#02677f" } },
   { id: "chalk",           label: "Chalk",           bg: "#141d2b", accent: "#d7dfe5", dark: true, light: { bg: "#f3f7fc", accent: "#101723" } },
-  { id: "dutheme3",        label: "dutheme3",        bg: "#171f2e", accent: "#f4714c", dark: true, light: { bg: "#e8ebed", accent: "#a54429", fill: "#e05d38" } },
+  { id: "dutheme3",        label: "Coral Dusk",      bg: "#171f2e", accent: "#f4714c", dark: true, light: { bg: "#e8ebed", accent: "#a54429", fill: "#e05d38" } },
   { id: "rosewood",        label: "Rosewood",        bg: "#0a0a0a", accent: "#bf8adb", dark: true, light: { bg: "#f6f0f3", accent: "#8a4c6b" } },
   { id: "nature",          label: "Nature",          bg: "#142217", accent: "#4caf50", dark: true, light: { bg: "#f8f5f0", accent: "#2b762f", fill: "#2e7d32" } },
   { id: "amber-minimal",   label: "Amber Minimal",   bg: "#171717", accent: "#f59e0b", dark: true, light: { bg: "#ffffff", accent: "#956108", fill: "#f59e0b" } },

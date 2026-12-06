@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchStateActions, outsideSelectionEncode, type BatchFile } from "#lib/fileTable/contextActions";
+import { batchStateActions, fileStateActions, outsideSelectionEncode, type BatchFile } from "#lib/fileTable/contextActions";
 
 const f = (path: string, status: BatchFile["status"] = "ready"): BatchFile => ({ path, status } as BatchFile);
 const files = [f("a"), f("b"), f("c"), f("d", "done")];
@@ -25,5 +25,15 @@ describe("batchStateActions", () => {
   it("names the batch encode « Encoder la sélection (N) »", () => {
     const [enc] = batchStateActions([files[0], files[1]], { encoding: false, paused: false, canMoveFirst: false });
     expect(enc.label).toBe("Encoder la sélection (2)");
+  });
+});
+
+describe("fileStateActions : Réencoder un fichier terminé", () => {
+  const done = (result: object) => ({ status: "done", result } as unknown as Parameters<typeof fileStateActions>[0]);
+  it("proposé sur un fichier terminé, désactivé pendant un encodage ou si la source est partie", () => {
+    const ok = fileStateActions(done({ path: "D:/out/a.mkv" }), { encoding: false, paused: false, canMoveFirst: false });
+    expect(ok.find((a) => a.id === "reencode-same")).toMatchObject({ label: "Réencoder ce fichier", disabled: undefined });
+    const busy = fileStateActions(done({ path: "D:/out/a.mkv" }), { encoding: true, paused: false, canMoveFirst: false });
+    expect(busy.find((a) => a.id === "reencode-same")?.disabled).toBeTruthy();
   });
 });

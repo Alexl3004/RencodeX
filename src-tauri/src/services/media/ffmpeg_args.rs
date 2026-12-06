@@ -276,7 +276,7 @@ pub fn build_ffmpeg_args(job: &EncodeJob) -> (Vec<String>, Option<String>) {
     if !subs_mapped { cmd_args.push("-sn".into()); }
 
     // Pièces jointes de la source (polices ASS, jaquette) : mappées en DERNIER pour ne pas
-    // décaler l'ordre des autres flux. Défaut « remove » → aucun argument ajouté.
+    // décaler l'ordre des autres flux. « remove » → aucun argument ajouté.
     cmd_args.extend(attachments_map_args(&job.attachments_mode, &job.container));
 
     // Codecs et réglages par flux.

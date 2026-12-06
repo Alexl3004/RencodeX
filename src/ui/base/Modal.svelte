@@ -237,6 +237,10 @@
 
 <svelte:window onkeydown={onWindowKeydown} />
 
+<!-- Hôte resté en place : fond et fenêtre partent sur <body> (portal). Sans lui, ce sont eux les bornes du bloc, et au
+     démontage Svelte retire les nœuds de proche en proche jusqu'à la borne de fin… déplacée : il efface alors le contenu
+     voisin (en production, la liste de fichiers entière disparaissait à la fermeture de « Renommer »). -->
+<div class="modal-host">
 <!-- Fond transparent : un clic (ou clic droit) en dehors ferme, comme un menu Windows. Absent en mode non modal. -->
 {#if !modeless}
   <div
@@ -306,8 +310,11 @@
     <div class="modal-footer">{@render footer()}</div>
   {/if}
 </div>
+</div>
 
 <style>
+  .modal-host { display: contents; }
+
   .modal-backdrop {
     position: fixed;
     inset: 0;

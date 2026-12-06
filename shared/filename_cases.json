@@ -359,6 +359,19 @@
         "provider": "",
         "source": "BluRay"
       }
+    },
+    {
+      "name": "Fansub — épisode entre tirets suivi du titre de l'épisode",
+      "raw": "[KH] Shomin Sample - 01 - Welcome, Commoner.mkv",
+      "kind": "series",
+      "expected": {
+        "title": "Shomin Sample",
+        "year": "",
+        "season_episode": "E01",
+        "resolution": "",
+        "provider": "",
+        "source": ""
+      }
     }
   ]
 }

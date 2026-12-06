@@ -221,7 +221,7 @@ function uniform<T>(jobs: readonly EncodeJob[], pick: (j: EncodeJob) => T, label
 }
 
 const EXISTS_LABEL: Record<OutputExistsPolicy, string> = {
-  skip: "Ignorer le fichier",
+  skip: "Ignorer",
   overwrite: "Écraser la sortie",
   number: "Numéroter la sortie",
 };

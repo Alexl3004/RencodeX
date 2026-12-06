@@ -334,7 +334,7 @@ class SettingsConfig {
       await invoke("save_config", { config: this.buildConfigPayload(presets, nextDefault) });
       window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
     } catch (e) {
-      encoder.log(`Erreur sauvegarde presets : ${e}`, "error");
+      encoder.log(`Erreur sauvegarde préréglages : ${e}`, "error");
     }
   };
 
@@ -346,7 +346,7 @@ class SettingsConfig {
   removePreset = async (path: string): Promise<void> => {
     // Si on supprime le chemin actuellement défini comme dossier par défaut,
     // on efface aussi ce défaut — sinon la config pointerait vers un chemin
-    // qui n'est même plus dans la liste des presets.
+    // qui n'est même plus dans la liste des préréglages.
     const nextDefault = this.form.default_output_dir === path ? "" : undefined;
     await this.persistPresets(this.form.output_dir_presets.filter((p) => p !== path), nextDefault);
   };

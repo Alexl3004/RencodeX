@@ -1,5 +1,6 @@
 <script lang="ts">
   import { FFMPEG_HELP } from "#lib/ui/settingsHelp";
+  import { frNum } from "#lib/utils";
   import Loader from "#components/Loader.svelte";
   import { FolderInput, AlertTriangle, CircleCheck, Download, RefreshCw, Cpu } from "@lucide/svelte";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
@@ -164,7 +165,7 @@
               {#if res?.ok}
                 <span class="ffmpeg-status--ok">
                   <CircleCheck class="ico-sm shrink-0" aria-hidden="true" />
-                  {enc.name} fonctionne (1 s encodée en {(res.durationMs / 1000).toFixed(1)} s)
+                  {enc.name} fonctionne (1 s encodée en {frNum(res.durationMs / 1000, 1)} s)
                 </span>
               {:else if res}
                 <span class="ffmpeg-status--error">

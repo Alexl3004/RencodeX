@@ -69,7 +69,7 @@ export function sanitizeAudioPresets(parsed: unknown): AudioPreset[] {
 }
 
 /**
- * Ancien stockage des presets audio custom (localStorage). Lu uniquement pour la
+ * Ancien stockage des préréglages audio custom (localStorage). Lu uniquement pour la
  * migration unique vers `encoding_prefs.json` (voir `load()`).
  */
 export function readLegacyAudioPresets(): AudioPreset[] {

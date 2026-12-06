@@ -80,13 +80,16 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
     };
   }
   if (i.verify?.status === "failed") {
-    return { kind: "verifyFailed", tone: "danger", label: "Vérif. échouée", message: verifyTooltip(i.verify) };
+    // Rapport réduit au seul critère de durée : contrôle de troncature fait même sans vérification
+    // demandée (sortie bien plus courte que la source annoncée, voir `verify::truncation_report`).
+    const truncated = i.verify.checks.length === 1 && i.verify.checks[0].id === "duration";
+    return { kind: "verifyFailed", tone: "danger", label: truncated ? "Sortie tronquée" : "Vérif. échouée", message: verifyTooltip(i.verify) };
   }
   if (i.presetMissing) {
     return {
       kind: "presetMissing",
       tone: "warn",
-      label: "Preset absent",
+      label: "Préréglage perdu",
       message: i.presetMissingMessage ?? "Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.",
     };
   }

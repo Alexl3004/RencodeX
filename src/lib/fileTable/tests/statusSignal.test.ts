@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickStatusSignal } from "../rowSignals";
+import type { VerifyCheck } from "#lib/stores/types";
 
 const base = { status: "done" as const };
 
@@ -17,7 +18,7 @@ describe("pickStatusSignal : mot court affiché à côté de l'icône", () => {
     }
     // préréglage introuvable
     {
-      expect(pickStatusSignal({ ...base, presetMissing: true })).toMatchObject({ kind: "presetMissing", label: "Preset absent" });
+      expect(pickStatusSignal({ ...base, presetMissing: true })).toMatchObject({ kind: "presetMissing", label: "Préréglage perdu" });
     }
     // copie conseillée
     {
@@ -45,5 +46,15 @@ describe("pickStatusSignal : mot court affiché à côté de l'icône", () => {
         expect(s!.label.length).toBeLessThanOrEqual(16);
       }
     }
+  });
+});
+
+describe("pickStatusSignal : sortie tronquée", () => {
+  const chk = (id: VerifyCheck["id"], status: VerifyCheck["status"]): VerifyCheck => ({ id, status, expected: "", actual: "", message: "m" });
+  it("rapport réduit à la durée → « Sortie tronquée » ; rapport complet → « Vérif. échouée »", () => {
+    const truncated = { status: "failed" as const, checks: [chk("duration", "failed")] };
+    expect(pickStatusSignal({ ...base, verify: truncated })).toMatchObject({ kind: "verifyFailed", tone: "danger", label: "Sortie tronquée" });
+    const full = { status: "failed" as const, checks: [chk("probe", "ok"), chk("duration", "failed")] };
+    expect(pickStatusSignal({ ...base, verify: full })?.label).toBe("Vérif. échouée");
   });
 });

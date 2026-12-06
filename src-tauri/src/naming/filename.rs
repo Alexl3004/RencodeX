@@ -260,6 +260,22 @@ fn extract_explicit_episode(base: &mut String) -> String {
     String::new()
 }
 
+/// 5b'. Numéro entre deux tirets suivi du titre de l'épisode
+/// ("Show - 01 - Welcome, Commoner") : coupe `base` avant le numéro, ce qui
+/// retire aussi le titre de l'épisode.
+fn extract_mid_dash_episode(base: &mut String) -> String {
+    let Some(cap) = regex::EP_MID_DASH.captures(base.as_str()) else {
+        return String::new();
+    };
+    let num: u32 = cap[1].parse().unwrap_or(0);
+    if num == 0 {
+        return String::new();
+    }
+    let start = cap.get(0).unwrap().start();
+    base.truncate(start);
+    format!("E{:02}", num)
+}
+
 /// 5c. Numéro d'épisode trailing isolé (ex: "Show - 12").
 /// Jamais pour un film : seul " - N" explicite reste accepté.
 fn extract_trailing_episode(base: &mut String, is_release_year: bool) -> String {
@@ -311,6 +327,9 @@ fn extract_ova_special(base: &mut String) -> String {
 /// ou une chaîne vide, et retire ce marqueur de `base`.
 fn extract_season_episode(base: &mut String, is_release_year: bool) -> String {
     let mut season_episode = extract_explicit_episode(base);
+    if season_episode.is_empty() {
+        season_episode = extract_mid_dash_episode(base);
+    }
     *base = regex::TRAIL_DASH.replace(base.as_str(), "").to_string();
     if season_episode.is_empty() {
         season_episode = extract_trailing_episode(base, is_release_year);

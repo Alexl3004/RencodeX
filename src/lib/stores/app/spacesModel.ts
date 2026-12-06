@@ -31,7 +31,7 @@ type SectionGroup = { label: string; ids: readonly WindowId[] };
 
 /** Familles des Paramètres (navigation en intertitres). Une section absente d'ici reste à la fin, sans famille. */
 const SETTINGS_GROUPS: readonly SectionGroup[] = [
-  { label: "Interface", ids: ["settings-appearance", "settings-shortcuts", "settings-notifications"] },
+  { label: "Interface", ids: ["settings-appearance", "settings-motion", "settings-shortcuts", "settings-notifications"] },
   { label: "Outils", ids: ["settings-ffmpeg"] },
   { label: "Services en ligne", ids: ["settings-detection", "settings-opensubtitles", "settings-discord"] },
   { label: "Données", ids: ["settings-backups"] },
@@ -75,7 +75,7 @@ function buildSpaces(): SpaceDef[] {
       const menu = MENUS.find((m) => m.id === menuId);
       for (const e of menu?.entries ?? []) {
         // Une fenêtre n'apparaît qu'une fois (ex. « Team » ouvre la même fenêtre que « Format, qualité et team »),
-        // et ni la visite guidée (recouvrement) ni une fenêtre-alias (« Créer un preset », dans la bibliothèque) ne sont une section.
+        // et ni la visite guidée (recouvrement) ni une fenêtre-alias (« Créer un préréglage », dans la bibliothèque) ne sont une section.
         if (seen.has(e.windowId) || isOverlayWindow(e.windowId) || WINDOW_ALIASES[e.windowId]) continue;
         seen.add(e.windowId);
         sections.push({ windowId: e.windowId, label: e.label.replace(/…$/, "") });
@@ -98,7 +98,7 @@ export function sectionGroup(id: WindowId): string | null {
   return spaceOf(id)?.sections.find((x) => x.windowId === id)?.group ?? null;
 }
 
-/** Libellé de la section dans son espace (« Bibliothèque des presets »), ou `null`. */
+/** Libellé de la section dans son espace (« Bibliothèque des préréglages »), ou `null`. */
 export function sectionLabel(id: WindowId): string | null {
   return spaceOf(id)?.sections.find((x) => x.windowId === id)?.label ?? null;
 }

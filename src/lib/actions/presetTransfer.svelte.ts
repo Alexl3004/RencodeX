@@ -1,9 +1,9 @@
 // presetTransfer.svelte.ts — export / import d'UN SEUL preset d'encodage, via les dialogues natifs.
 //
-// Export : « Exporter… » du menu contextuel de la liste des presets → fichier JSON (format : prefs/presetTransfer.ts).
-// Import : « Importer un preset… » (liste des presets, menu Encodage › Presets ▸) → fichier choisi, validé, puis, AVANT
+// Export : « Exporter… » du menu contextuel de la liste des préréglages → fichier JSON (format : prefs/presetTransfer.ts).
+// Import : « Importer un préréglage… » (liste des préréglages, menu Encodage › Presets ▸) → fichier choisi, validé, puis, AVANT
 // d'écrire quoi que ce soit, la modale PresetImportModal montre le conflit de nom éventuel et ce que donne chaque choix.
-// Le preset importé est ajouté aux presets personnels ; il n'est ni appliqué ni activé. Le retour (succès, erreur) passe
+// Le préréglage importé est ajouté aux préréglages personnels ; il n'est ni appliqué ni activé. Le retour (succès, erreur) passe
 // par le journal de l'application (`encoder.log`), comme l'export / import de configuration, dont l'exclusion est partagée
 // (`exclusive`) : pas d'import de preset pendant qu'une configuration s'importe, et inversement.
 
@@ -14,7 +14,7 @@ import { exclusive } from "#lib/actions/configTransfer.svelte";
 import { presetImportConfirm } from "#lib/stores/app/presetImportConfirm.svelte";
 import { buildPresetFile, presetFileName, readPresetFile } from "#lib/stores/prefs/presetTransfer";
 
-const FILTERS = [{ name: "Preset RencodeX", extensions: ["json"] }];
+const FILTERS = [{ name: "Préréglage RencodeX", extensions: ["json"] }];
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -25,22 +25,22 @@ function formatDate(iso: string | null): string {
   }
 }
 
-/** Exporte le preset `id` (intégré modifié ou personnel). `false` si l'export a échoué, `true` s'il a abouti ou été annulé. */
+/** Exporte le préréglage `id` (intégré modifié ou personnel). `false` si l'export a échoué, `true` s'il a abouti ou été annulé. */
 export function exportPreset(id: string): Promise<boolean> {
   return exclusive(async () => {
     try {
       const p = encoder.allEncodePresets().find((x) => x.id === id);
       if (!p) {
-        encoder.log("Export du preset impossible : preset introuvable.", "error");
+        encoder.log("Export du préréglage impossible : préréglage introuvable.", "error");
         return false;
       }
       const filePath = await save({ defaultPath: presetFileName(p.label), filters: FILTERS });
       if (!filePath) return true; // annulé
       await writeTextFile(filePath, JSON.stringify(buildPresetFile(p), null, 2));
-      encoder.log(`Preset « ${p.label} » exporté → ${filePath}`, "success");
+      encoder.log(`Préréglage « ${p.label} » exporté → ${filePath}`, "success");
       return true;
     } catch (e) {
-      encoder.log(`Erreur export preset : ${e}`, "error");
+      encoder.log(`Erreur export préréglage : ${e}`, "error");
       return false;
     }
   }, true);
@@ -60,12 +60,12 @@ export function importPresetFromFile(): Promise<boolean> {
       try {
         raw = JSON.parse(await readTextFile(filePath));
       } catch {
-        encoder.log("Import du preset impossible : fichier invalide — JSON illisible.", "error");
+        encoder.log("Import du préréglage impossible : fichier invalide — JSON illisible.", "error");
         return false;
       }
       const check = readPresetFile(raw);
       if (!check.ok) {
-        encoder.log(`Import du preset impossible : ${check.error}`, "error");
+        encoder.log(`Import du préréglage impossible : ${check.error}`, "error");
         return false;
       }
 
@@ -79,15 +79,15 @@ export function importPresetFromFile(): Promise<boolean> {
       const plan = encoder.importEncodePreset(check.preset, strategy);
       const label = plan.preset.label;
       if (plan.action === "overwrite") {
-        encoder.log(`Preset « ${plan.replaces!.label} » remplacé par celui du fichier${plan.renamedFrom ? ` (renommé « ${label} »)` : ""}.`, "success");
+        encoder.log(`Préréglage « ${plan.replaces!.label} » remplacé par celui du fichier${plan.renamedFrom ? ` (renommé « ${label} »)` : ""}.`, "success");
       } else if (plan.renamedFrom) {
-        encoder.log(`Preset importé sous le nom « ${label} » (« ${plan.renamedFrom} » existait déjà).`, "success");
+        encoder.log(`Préréglage importé sous le nom « ${label} » (« ${plan.renamedFrom} » existait déjà).`, "success");
       } else {
-        encoder.log(`Preset « ${label} » importé.`, "success");
+        encoder.log(`Préréglage « ${label} » importé.`, "success");
       }
       return true;
     } catch (e) {
-      encoder.log(`Erreur import preset : ${e}`, "error");
+      encoder.log(`Erreur import préréglage : ${e}`, "error");
       return false;
     }
   }, true);

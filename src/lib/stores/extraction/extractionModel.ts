@@ -2,6 +2,7 @@
 
 import type { PlanFile, PlanTrack, ExtractSummary, ExtractPhase, ExistsPolicy, ImageMode } from "./extraction.types";
 import { trackId } from "./extraction.types";
+import { frNum } from "#lib/utils";
 
 /** Nom de base voulu pour les fichiers extraits. */
 export function baseNameFor(
@@ -113,7 +114,7 @@ export function summaryText(s: ExtractSummary): string {
 }
 
 export function formatElapsed(ms: number): string {
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+  return ms < 1000 ? `${ms} ms` : `${frNum(ms / 1000, 1)} s`;
 }
 
 export function fileName(p: string): string {

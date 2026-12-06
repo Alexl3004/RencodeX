@@ -247,6 +247,34 @@ pub struct CollisionReport {
 
 /// Collisions de noms de sortie, pour prévenir AVANT le lancement. Lecture seule : les mêmes
 /// règles que `start_encoding` (qui reste seul juge au lancement, selon la politique choisie).
+/// État des dossiers de sortie du lot (revue avant encodage). Un dossier par entrée, sans doublon.
+#[tauri::command]
+pub async fn check_output_dirs(dirs: Vec<String>) -> Result<Vec<OutputDirReport>, String> {
+    // Essai d'écriture réel sur chaque dossier : I/O bloquante (lecteur réseau…).
+    tokio::task::spawn_blocking(move || {
+        let mut seen = std::collections::HashSet::new();
+        dirs.into_iter()
+            .filter(|d| seen.insert(d.to_lowercase()))
+            .map(|dir| {
+                let status = crate::services::output_dir::check_dir(&dir);
+                OutputDirReport { message: status.message().to_string(), blocks: status.blocks(), status, dir }
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// État d'un dossier de sortie pour la revue avant encodage (`check_output_dirs`).
+#[derive(serde::Serialize)]
+pub struct OutputDirReport {
+    pub dir: String,
+    pub status: crate::services::output_dir::DirStatus,
+    pub message: String,
+    /// `true` = la sortie ne pourra pas être écrite (dossier invalide, introuvable ou protégé).
+    pub blocks: bool,
+}
+
 #[tauri::command]
 pub async fn check_output_collisions(jobs: Vec<CollisionCheckJob>) -> Result<Vec<CollisionReport>, String> {
     // `exists` = I/O bloquante (lecteur réseau…).

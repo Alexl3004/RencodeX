@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildPreflight, collisionOutcome, worstLevel, needsAttention, attentionCount, MAX_LINES,
+  buildPreflight, collisionItems, collisionOutcome, worstLevel, needsAttention, attentionCount, MAX_LINES,
   type PreflightJob, type OutputCollisionReport,
 } from "#lib/stores/encoding/preflight";
 import type { DiskCheckReport } from "#lib/stores/encoding/diskSpace";
@@ -35,6 +35,17 @@ describe("collisionOutcome (miroir de effective_collision)", () => {
       expect(collisionOutcome("overwrite", col("a", true, false), false)).toEqual({ outcome: "blocked", reason: "duplicate" });
       expect(collisionOutcome("overwrite", col("a", false, true), true)).toEqual({ outcome: "blocked", reason: "source" });
     }
+  });
+});
+
+describe("collisionItems (revue : changement de politique)", () => {
+  it("recalcule l'avis pour la nouvelle politique", () => {
+    const jobs = [job("a", "D:/in/A.mkv", "D:/out/A.mkv")];
+    const cols = [col("a", false, true)];
+    expect(collisionItems(cols, jobs, "number").map((i) => i.id)).toEqual(["renamed"]);
+    expect(collisionItems(cols, jobs, "overwrite")).toMatchObject([{ id: "overwrite", severity: "warn", lines: ["A.mkv"] }]);
+    expect(collisionItems(cols, jobs, "skip").map((i) => i.id)).toEqual(["blocked"]);
+    expect(collisionItems(null, jobs, "overwrite")).toEqual([]);
   });
 });
 
@@ -108,5 +119,34 @@ describe("niveaux", () => {
       jobs: [job("a", "D:\\i\\A.mkv", "D:\\o\\A.mkv")], policy: "number",
     });
     expect(attentionCount(r)).toBe(1); // disque ; la numérotation n'est qu'une info
+  });
+});
+
+describe("outputDirItems (dossiers de sortie)", () => {
+  const dirReport = (dir: string, status: string, blocks: boolean) => ({ dir, status, message: `msg ${status}`, blocks });
+  it("dossier inutilisable → erreur avec les fichiers concernés ; absent → information", () => {
+    const jobs = [
+      job("a", "D:/in/A.mkv", "Q:/bad|dir/A.mkv"),
+      job("b", "D:/in/B.mkv", "Q:/bad|dir/B.mkv"),
+      job("c", "D:/in/C.mkv", "E:/neuf/C.mkv"),
+      job("d", "D:/in/D.mkv", "E:/ok/D.mkv"),
+    ];
+    const r = buildPreflight({
+      disk: null, collisions: [], jobs, policy: "skip",
+      outputDirs: [dirReport("Q:/bad|dir", "invalid_name", true), dirReport("E:/neuf", "missing", false), dirReport("E:/ok", "ok", false)],
+    });
+    expect(r.level).toBe("error");
+    expect(r.items[0]).toMatchObject({
+      id: "output_dir", severity: "error",
+      title: "2 fichiers ne pourront pas être écrits : dossier de sortie inutilisable",
+      lines: ["Q:/bad|dir — msg invalid_name"], paths: ["D:/in/A.mkv", "D:/in/B.mkv"],
+    });
+    expect(r.items[1]).toMatchObject({ id: "output_dir_create", severity: "info", lines: ["E:/neuf"], paths: ["D:/in/C.mkv"] });
+    expect(r.items).toHaveLength(2);
+  });
+  it("non vérifié ou tout va bien → aucun constat", () => {
+    const jobs = [job("a", "D:/in/A.mkv", "E:/ok/A.mkv")];
+    expect(buildPreflight({ disk: null, collisions: [], jobs, policy: "skip", outputDirs: null }).items).toEqual([]);
+    expect(buildPreflight({ disk: null, collisions: [], jobs, policy: "skip", outputDirs: [dirReport("E:/ok", "ok", false)] }).items).toEqual([]);
   });
 });

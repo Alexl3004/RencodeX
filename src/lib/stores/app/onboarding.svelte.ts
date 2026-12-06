@@ -11,7 +11,7 @@
 //
 // Il s'ouvre une seule fois, sur une installation vierge. Un utilisateur existant (préréglage
 // ou dossier de sortie déjà choisis) ne le voit jamais ; il reste rouvrable depuis
-// Paramètres › FFmpeg. « Terminer » enchaîne sur la visite guidée (`tour.svelte.ts`). La logique pure (étapes, langues, récapitulatif) est dans
+// Paramètres › FFmpeg. « Terminer » propose la visite guidée (`tour.svelte.ts`) par un message. La logique pure (étapes, langues, récapitulatif) est dans
 // `onboardingModel.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -22,6 +22,7 @@ import { theme, DARK_COMBOS, type ThemeCombo } from "#lib/stores/appearance/them
 import { langName } from "#lib/stores/naming";
 import { ffmpegSetup } from "./ffmpegSetup.svelte";
 import { tour } from "./tour.svelte";
+import { notice } from "./notice.svelte";
 import {
   ONBOARDING_STEP_COUNT, clampStep, isLastStep, progressPercent, stepId,
   toggleLang, moveLang, sanitizeLangs, summarize, LANG_PRESETS,
@@ -87,7 +88,7 @@ function createOnboarding() {
     return true;
   }
 
-  /** Réouverture manuelle (Paramètres). */
+  /** Réouverture manuelle (Aide › Assistant de configuration, Paramètres › À propos). */
   async function reopen(): Promise<void> {
     await ffmpegSetup.refresh();
     begin();
@@ -101,13 +102,22 @@ function createOnboarding() {
       }
       prefs.setDefaultAudioLangs(sanitizeLangs(audioLangs));
       prefs.setDefaultSubLangs(sanitizeLangs(subLangs));
+      // Dossier gardé tel quel (Téléchargements) : enregistré comme « Défaut », pour qu'il apparaisse dans
+      // Encodage › Sortie comme le dossier choisi, et non comme un simple repli.
+      if (!encoder.defaultOutputDir && encoder.outputDir) void encoder.setDefaultOutputDir(encoder.outputDir);
     } else if (initialTheme) {
       theme.applyCombo(initialTheme); // annule l'aperçu d'apparence
     }
     write(DONE_KEY, "1");
     visible = false;
-    // Visite guidée de l'Accueil, une seule fois, seulement si l'assistant a été terminé.
-    if (applyChoices) setTimeout(() => { tour.maybeStart(); }, 300);
+    // Visite guidée de l'Accueil : PROPOSÉE (pas imposée) une fois, si l'assistant a été terminé et qu'elle n'a jamais
+    // été vue. Sans réponse, elle reste dans Aide › Visite guidée.
+    if (applyChoices && !tour.seen) {
+      notice.show("Réglages enregistrés. Une visite rapide ?", {
+        action: { label: "Lancer la visite", run: () => tour.start() },
+        ms: 12000,
+      });
+    }
   }
 
   /** « Passer » : ferme sans rien appliquer et ne se rouvre plus tout seul. */

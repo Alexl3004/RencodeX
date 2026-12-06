@@ -24,7 +24,7 @@
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
-  import { notice } from "#lib/stores/app/notice.svelte";
+  import { notice, showUndo } from "#lib/stores/app/notice.svelte";
   import { open }    from "@tauri-apps/plugin-dialog";
   import { invoke }  from "@tauri-apps/api/core";
   import { shortcutsStore, bindingEquals, eventKey, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -202,22 +202,14 @@
       // Préréglage global suivant (« Réglages modifiés » ou id inconnu → le premier) ; le mode d'attribution ne change pas.
       const idx = presets.findIndex((p) => p.id === encoder.activePresetId);
       const next = presets[(idx + 1) % presets.length];
+      const prev = idx >= 0 ? presets[idx] : null;
       encoder.applyPreset(next.id);
       encoder.log(`Préréglage global : ${next.label}`, "info");
+      // Le raccourci change tous les fichiers sans autre retour visible : on le dit, annulable si l'ancien état est un
+      // préréglage (des « Réglages modifiés » ne se reconstituent pas).
+      if (prev) showUndo(`Préréglage global : ${next.label}`, () => encoder.applyPreset(prev.id));
+      else notice.show(`Préréglage global : ${next.label}`);
     },
-    "cycle-output":   () => {
-      // Parcourt les dossiers de sortie prédéfinis (verrouillé pendant l'encodage, comme le bouton).
-      if (encoder.encoding) return false;
-      const dirs = encoder.outputDirPresets;
-      if (dirs.length === 0) return false;
-      const idx = dirs.indexOf(encoder.outputDir); // -1 (dossier personnalisé) → 1er prédéfini
-      const next = dirs[(idx + 1) % dirs.length];
-      encoder.outputDir = next;
-      encoder.log(`Dossier de sortie : ${next}`, "info");
-    },
-    "open-encoding":  () => openWindowFor("open-encoding"),
-    "open-renaming":  () => openWindowFor("open-renaming"),
-    "open-stats":     () => openWindowFor("open-stats"),
     "open-help":      () => openWindowFor("open-help"),
     "goto-settings":  () => openWindowFor("goto-settings"),
     "goto-logs":      () => openWindowFor("goto-logs"),
@@ -230,9 +222,9 @@
       if (windows.current) void windows.requestClose(windows.current.id);
       if (windows.logsOpen) void windows.requestClose("logs");
     },
-    "goto-presets":  () => openWindowFor("open-encoding"),
-    "goto-renaming": () => openWindowFor("open-renaming"),
-    "goto-stats":    () => openWindowFor("open-stats"),
+    "goto-presets":  () => openWindowFor("goto-presets"),
+    "goto-renaming": () => openWindowFor("goto-renaming"),
+    "goto-stats":    () => openWindowFor("goto-stats"),
     // File d'attente
     "toggle-views": () => { queueViews.toggle(); },
     "toggle-inspector": () => { if (!inspectorPanel.roomy) return false; inspectorPanel.toggle(); },
@@ -279,12 +271,9 @@
     },
     "file-info":      () => fileAction("file-info"),
     "file-thumbnail": () => fileAction("file-thumbnail"),
-    "file-ffmpeg":    () => fileAction("file-ffmpeg"),
     "file-rename":    () => fileAction("file-rename"),
     "file-menu":      () => fileAction("file-menu"),
     "file-expand":    () => fileAction("file-expand"),
-    "file-chapter-add":    () => inspectorTabAction("chapitre"),
-    "file-config":         () => inspectorTabAction("configuration"),
     // Studio du premier fichier ciblé (même chemin que le menu du fichier et l'en-tête de l'inspecteur).
     "open-studio": () => {
       const path = inspector.targets[0];

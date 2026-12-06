@@ -26,9 +26,9 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify", "encoding-batch",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-home", "settings-appearance", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
+  "settings-home", "settings-appearance", "settings-motion", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
-  "help-about", "help-tour", "help-changelog",
+  "help-about", "help-tour", "help-setup", "help-changelog",
   "logs",
 ] as const;
 
@@ -178,8 +178,8 @@ const HELP: Omit<WindowMeta, "title"> = { width: 640, height: 520, minWidth: 480
 
 // Titre = « Groupe › Section » (même fil d'Ariane que la palette). Dimensions inchangées par ce lot (à ajuster au 3/3).
 export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
-  "encoding-presets":     { title: "Encodage › Bibliothèque des presets", ...TOOL },
-  "encoding-preset-editor": { title: "Encodage › Créer / modifier un preset", ...TOOL },
+  "encoding-presets":     { title: "Encodage › Bibliothèque des préréglages", ...TOOL },
+  "encoding-preset-editor": { title: "Encodage › Créer / modifier un préréglage", ...TOOL },
   "encoding-auto-assign": { title: "Encodage › Attribution automatique", ...TOOL },
   "encoding-audio":       { title: "Encodage › Règles audio",           ...TOOL },
   "encoding-verify":      { title: "Encodage › Vérification des encodages",    ...TOOL },
@@ -195,6 +195,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "stats-files":          { title: "Statistiques › Historique par fichier", ...TOOL },
   "settings-home":          { title: "Paramètres",                 ...TOOL },
   "settings-appearance":    { title: "Paramètres › Apparence",     ...TOOL },
+  "settings-motion":        { title: "Paramètres › Animations",    ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
   "settings-paths":         { title: "Encodage › Sortie",                ...TOOL },
@@ -206,6 +207,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-backups":       { title: "Paramètres › Sauvegardes",   ...TOOL },
   "help-about":     { title: "Aide › À propos",                    ...HELP },
   "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
+  "help-setup":     { title: "Aide › Assistant de configuration",  ...HELP },
   "help-changelog": { title: "Aide › Journal des modifications",   ...HELP },
   logs:             { title: "Logs", width: 760, height: 440, minWidth: 480, minHeight: 280 },
 };
@@ -216,13 +218,14 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
  * Composant affiché par une fenêtre, désigné par une CLÉ (ce fichier ne peut pas importer de `.svelte` : voir en-tête).
  * Une clé = un wrapper `src/ui/windows/<Clé>.svelte`, jamais partagée entre deux ids. Exceptions assumées :
  *   - `LogConsole` : la console de logs, inchangée (`src/ui/Log/LogConsole.svelte`) ;
- *   - `tour`       : pas de fenêtre ; la visite guidée est un recouvrement (TourOverlay), lancé par le store.
+ *   - `tour`       : pas de fenêtre mais un recouvrement lancé par le store : la visite guidée (`help-tour`, TourOverlay)
+ *                    ou l'assistant de configuration (`help-setup`, OnboardingModal).
  */
 export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow" | "EncodingBatchWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
-  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
+  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsMotionWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
@@ -233,20 +236,20 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingTemplateWindow", /* alias, jamais monté (WINDOW_ALIASES) */ "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
-  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
+  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-motion": "SettingsMotionWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
-  "help-tour": "tour",
+  "help-tour": "tour", "help-setup": "tour",
   logs: "LogConsole",
 };
 
-/** `true` pour les ids qui ne sont pas des fenêtres mais des recouvrements (visite guidée). */
+/** `true` pour les ids qui ne sont pas des fenêtres mais des recouvrements (visite guidée, assistant). */
 export const isOverlayWindow = (id: WindowId): boolean => WINDOWS_CONTENT[id] === "tour";
 
 /**
  * Fenêtres-alias : leur ouverture affiche une autre fenêtre (windows.svelte.ts) et elles ne sont pas une section de leur
- * espace (spacesModel.ts). « Créer / modifier un preset » vit désormais dans la fiche de la Bibliothèque des presets :
+ * espace (spacesModel.ts). « Créer / modifier un préréglage » vit désormais dans la fiche de la Bibliothèque des préréglages :
  * l'entrée reste (menus, palette, recherche) mais ouvre la bibliothèque, l'éditeur en création ou en modification.
  */
 /**
@@ -269,7 +272,7 @@ export type MenuId = "file" | "encoding" | "renaming" | "stats" | "settings" | "
 
 /**
  * Sous-menus d'un menu de la barre. « presets » : sous-menu déroulant d'Encodage. « presets-actions » : fenêtres
- * ouvertes par un élément dédié du menu (« Créer un preset… », « Attribution automatique… ») : référencées ici pour
+ * ouvertes par un élément dédié du menu (« Créer un préréglage… », « Attribution automatique… ») : référencées ici pour
  * la palette et les tests, mais jamais listées comme entrées génériques.
  * « backups » (Paramètres › Sauvegardes ▸ : sauvegarde, export, import), « about » (Aide › À propos ▸), « notifications » et « display » (Paramètres ›
  * Notifications ▸ / Affichage ▸), « opensubtitles » (Paramètres › OpenSubtitles ▸), « naming-template » / « naming-format » / « naming-team » / « naming-preview » (Nommage › Modèle ▸ / Format ▸ /
@@ -281,14 +284,14 @@ export type SubmenuId = "presets" | "presets-actions" | InlineSubmenuId;
 
 /** Sous-menus « en ligne » : portés par une entrée qui devient leur déclencheur (voir `INLINE_SUBMENUS`). */
 export type InlineSubmenuId =
-  | "backups" | "about" | "notifications" | "display" | "discord" | "detection" | "opensubtitles"
-  | "naming-template" | "naming-format" | "naming-team" | "naming-preview"
+  | "backups" | "about" | "notifications" | "display" | "motion" | "discord" | "detection" | "opensubtitles"
+  | "naming-template" | "naming-preview"
   | "encoding-audio" | "encoding-verify" | "library" | "output" | "ffmpeg" | "naming-langtags";
 
 /** Sous-menus dont le déclencheur remplace, à sa position, l'entrée qui les porte (contenu : `helpMenuModel`, `settingsMenuModel`). */
 export const INLINE_SUBMENUS: readonly InlineSubmenuId[] = [
-  "backups", "about", "notifications", "display", "discord", "detection", "opensubtitles",
-  "naming-template", "naming-format", "naming-team", "naming-preview",
+  "backups", "about", "notifications", "display", "motion", "discord", "detection", "opensubtitles",
+  "naming-template", "naming-preview",
   "encoding-audio", "encoding-verify", "library", "output", "ffmpeg", "naming-langtags",
 ];
 
@@ -301,12 +304,11 @@ export const INLINE_SUBMENU_LABELS: Readonly<Record<InlineSubmenuId, string>> = 
   about: "À propos",
   notifications: "Notifications",
   display: "Apparence",
+  motion: "Animations",
   discord: "Bot Discord",
   detection: "Détection",
   opensubtitles: "OpenSubtitles",
   "naming-template": "Nom de sortie",
-  "naming-format": "Mise en forme",
-  "naming-team": "Team",
   "naming-preview": "Banc d'essai",
   "encoding-audio": "Règles audio",
   "encoding-verify": "Vérification",
@@ -349,8 +351,8 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "encoding", label: "Encodage", dataTour: "menu-encoding",
     entries: [
-      item("Bibliothèque des presets…", "encoding-presets", "presets"),
-      item("Créer un preset…", "encoding-preset-editor", "presets-actions"),
+      item("Bibliothèque des préréglages…", "encoding-presets", "presets"),
+      item("Créer un préréglage…", "encoding-preset-editor", "presets-actions"),
       item("Attribution automatique…", "encoding-auto-assign", "presets-actions"),
       item("Règles audio", "encoding-audio", "encoding-audio"),
       item("Vérification des encodages", "encoding-verify", "encoding-verify"),
@@ -364,11 +366,9 @@ export const MENUS: readonly MenuDef[] = [
   {
     id: "renaming", label: "Nommage", dataTour: "menu-renaming",
     entries: [
-      // Une seule page « Nom de sortie » : structure du nom et mise en forme (ex-« Mise en forme ») ; les sous-menus
-      // rapides « Mise en forme ▸ » et « Team ▸ » de la barre de menus ouvrent la même page.
+      // Une seule page « Nom de sortie » (structure, mise en forme, team) et un seul sous-menu rapide : modèles, puis
+      // mise en forme et team en second niveau (trois entrées ouvraient la même page).
       item("Nom de sortie", "renaming-template", "naming-template"),
-      item("Mise en forme", "renaming-template", "naming-format"),
-      item("Team", "renaming-template", "naming-team"),
       item("Langues", "renaming-langtags", "naming-langtags"),
       item("Mots exclus", "renaming-exclusions"),
       item("Banc d'essai", "renaming-preview", "naming-preview"),
@@ -388,6 +388,7 @@ export const MENUS: readonly MenuDef[] = [
     entries: [
       item("Vue d'ensemble", "settings-home"),
       afterSeparator(item("Apparence", "settings-appearance", "display")),
+      item("Animations", "settings-motion", "motion"),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg", "ffmpeg"),
       item("Détection", "settings-detection", "detection"),
@@ -402,6 +403,7 @@ export const MENUS: readonly MenuDef[] = [
     entries: [
       item("À propos", "help-about", "about"),
       item("Visite guidée", "help-tour"),
+      item("Assistant de configuration", "help-setup"),
       item("Journal des modifications", "help-changelog"),
     ],
   },

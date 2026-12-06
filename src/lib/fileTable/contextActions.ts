@@ -5,7 +5,7 @@
 // portent sur toute la sélection, avec le nombre de fichiers dans le libellé.
 import type { AppFile } from "#lib/stores/types";
 import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
-import { reencodeAdvice } from "#lib/stores/encoding/reencode";
+import { reencodeAdvice, reencodeBlockedReason } from "#lib/stores/encoding/reencode";
 
 export type StateActionId =
   | "encode"        // ready / annulé / passé à la main : lancer CE fichier seul
@@ -16,6 +16,7 @@ export type StateActionId =
   | "copy-output-path"
   | "report"        // terminé avec rapport de vérification
   | "reencode"      // terminé mais en défaut : rapport (bloc « Ré-encoder »)
+  | "reencode-same" // terminé : relancer avec les réglages actuels (sortie remplacée au succès seulement)
   | "error-view" | "error-copy";
 
 export interface StateAction {
@@ -98,6 +99,12 @@ function singleStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
       const out: StateAction[] = [];
       const path = f.result?.path;
       if (path) out.push({ id: "open-output", label: "Ouvrir le dossier de destination" });
+      // Relancer un fichier terminé avec les réglages actuels : avant, seul Maj+R… ne le faisait pas (réservé aux échecs).
+      out.push({
+        id: "reencode-same", label: "Réencoder ce fichier",
+        hint: "Relance l'encodage avec les réglages actuels ; la sortie actuelle n'est remplacée qu'en cas de succès",
+        disabled: reencodeBlockedReason(f.result, ctx.encoding) ?? undefined,
+      });
       if (f.result?.verify) {
         out.push({ id: "report", label: "Voir le rapport de vérification" });
         if (reencodeAdvice(f, f.result)) {

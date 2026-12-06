@@ -8,6 +8,9 @@ import { planRename, type RenameRow } from "../files/renameOnly";
 import { appLog, appLogFail } from "./appLog";
 import { notice } from "./notice.svelte";
 
+/** Durée du message « N fichiers renommés · Annuler ». */
+const RENAME_UNDO_MS = 15000;
+
 interface RenameResult {
   from: string;
   to: string;
@@ -74,6 +77,8 @@ export const renameOnly = {
                 .catch((e) => appLogFail(e, "Annulation du renommage impossible"));
             },
           },
+          // Opération sur le disque : on laisse plus de temps que les 8 s habituelles pour revenir en arrière.
+          ms: RENAME_UNDO_MS,
         },
       );
     } catch (e) {
