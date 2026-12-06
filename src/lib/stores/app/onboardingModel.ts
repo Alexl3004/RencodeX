@@ -165,7 +165,7 @@ export function summarize(
     {
       key: "ffmpeg",
       label: "FFmpeg",
-      value: s.ffmpegReady ? `Prêt${s.ffmpegVersion ? ` (v${s.ffmpegVersion})` : ""}` : "Non configuré",
+      value: s.ffmpegReady ? `Prêt${s.ffmpegVersion ? ` (v${s.ffmpegVersion.replace(/^n(?=\d)/, "")})` : ""}` : "Non configuré",
       status: s.ffmpegReady ? "ok" : "warn",
     },
     {

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// tour.svelte.ts — visite guidée de l'application (9 bulles), proposée une seule fois après
-// l'assistant de premier lancement (« Terminer »). Rejouable depuis Paramètres › FFmpeg.
+// tour.svelte.ts — visite guidée de l'application (9 bulles), proposée (message « Lancer la visite »)
+// une seule fois après l'assistant de premier lancement (« Terminer »). Rejouable depuis Aide › Visite guidée.
 //
 // Un utilisateur existant, ou qui a passé l'assistant, ne la voit pas d'office.
 // Le rendu est dans `ui/TourOverlay.svelte` ; la logique pure dans `tourModel.ts`.
@@ -21,13 +21,6 @@ function createTour() {
 
   function start() { index = 0; visible = true; }
 
-  /** Lance la visite si elle n'a jamais été vue. Retourne `true` si elle démarre. */
-  function maybeStart(): boolean {
-    if (read(TOUR_DONE_KEY)) return false;
-    start();
-    return true;
-  }
-
   function close() {
     write(TOUR_DONE_KEY, "1");
     visible = false;
@@ -41,12 +34,14 @@ function createTour() {
 
   return {
     get visible() { return visible; },
+    /** Visite déjà vue (terminée ou passée) : on ne la repropose plus. */
+    get seen()    { return !!read(TOUR_DONE_KEY); },
     get index()   { return index; },
     get step()    { return TOUR_STEPS[clampTourIndex(index)]; },
     get count()   { return TOUR_STEP_COUNT; },
     get isFirst() { return index === 0; },
     get isLast()  { return index >= TOUR_STEP_COUNT - 1; },
-    start, maybeStart, next, back, cancel,
+    start, next, back, cancel,
     /** « Passer la visite » ou fin de parcours : ne se rouvre plus tout seul. */
     close,
   };

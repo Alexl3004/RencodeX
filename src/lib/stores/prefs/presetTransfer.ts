@@ -3,15 +3,15 @@
 //
 // Format du fichier (schema_version 1) :
 //   { format: "rencodex-preset", schema_version, kind: "encode", exported_at, preset: EncodePreset }
-// `kind` laisse la place aux presets audio sans changer le schéma. L'identité locale du preset (`modifiedAt`) n'est pas
-// exportée. Un preset intégré (modifié) s'exporte comme les autres et s'importe toujours comme un preset PERSONNEL.
+// `kind` laisse la place aux préréglages audio sans changer le schéma. L'identité locale du préréglage (`modifiedAt`) n'est pas
+// exportée. Un préréglage intégré (modifié) s'exporte comme les autres et s'importe toujours comme un préréglage PERSONNEL.
 //
-// Conflits : un preset du fichier entre en conflit avec un preset existant (intégrés compris, car deux presets de même
+// Conflits : un préréglage du fichier entre en conflit avec un préréglage existant (intégrés compris, car deux préréglages de même
 // nom dans le menu seraient indiscernables) s'il porte le même identifiant ou le même nom (casse et espaces ignorés).
 // Deux stratégies, calquées sur l'import de configuration :
-//   - « rename »    : on garde les deux, le preset importé prend un nom libre « Nom (2) » (et un id libre) ;
-//   - « overwrite » : le preset importé remplace l'existant EN GARDANT SON ID (preset actif / par défaut / fichiers qui
-//                     l'utilisent restent valides). Impossible sur un preset intégré : repli sur « rename ».
+//   - « rename »    : on garde les deux, le préréglage importé prend un nom libre « Nom (2) » (et un id libre) ;
+//   - « overwrite » : le préréglage importé remplace l'existant EN GARDANT SON ID (preset actif / par défaut / fichiers qui
+//                     l'utilisent restent valides). Impossible sur un préréglage intégré : repli sur « rename ».
 // `planPresetImport` est la source unique de vérité : l'aperçu de la modale et l'import réel appellent la même fonction,
 // ce qui est montré avant est exactement ce qui est écrit après.
 
@@ -34,7 +34,7 @@ export interface PresetFile {
   preset: Omit<EncodePreset, "modifiedAt">;
 }
 
-/** Contenu du fichier d'export d'un preset (sans `modifiedAt`, propre à cet ordinateur). */
+/** Contenu du fichier d'export d'un préréglage (sans `modifiedAt`, propre à cet ordinateur). */
 export function buildPresetFile(preset: EncodePreset, now: Date = new Date()): PresetFile {
   const { modifiedAt: _local, ...rest } = preset;
   return {
@@ -70,16 +70,16 @@ const BUILTIN_IDS: ReadonlySet<string> = new Set(BUILTIN_PRESETS.map((b) => b.id
  * hors plage ramenées, champs inconnus ignorés). Un id vide, réservé ou intégré est remplacé par un id libre fourni par `makeId`.
  */
 export function readPresetFile(raw: unknown, makeId: () => string = () => `enc_custom_${uid()}`): PresetFileCheck {
-  if (!isObj(raw)) return { ok: false, error: "Fichier invalide — ce n'est pas un preset RencodeX." };
+  if (!isObj(raw)) return { ok: false, error: "Fichier invalide — ce n'est pas un préréglage RencodeX." };
 
   if (raw.format !== PRESET_FILE_FORMAT) {
-    // Un export complet de configuration ressemble à un fichier valide mais n'est pas un preset seul : on l'explique.
+    // Un export complet de configuration ressemble à un fichier valide mais n'est pas un préréglage seul : on l'explique.
     const looksLikeConfig = isObj(raw.app_config) && isObj(raw.encoding_prefs);
     return {
       ok: false,
       error: looksLikeConfig
-        ? "Ce fichier est une configuration complète, pas un preset seul — utilisez Paramètres › Sauvegardes › Importer une configuration."
-        : "Fichier invalide — ce n'est pas un preset RencodeX.",
+        ? "Ce fichier est une configuration complète, pas un préréglage seul — utilisez Paramètres › Sauvegardes › Importer une configuration."
+        : "Fichier invalide — ce n'est pas un préréglage RencodeX.",
     };
   }
 
@@ -94,15 +94,15 @@ export function readPresetFile(raw: unknown, makeId: () => string = () => `enc_c
     };
   }
   if (raw.kind !== "encode") {
-    return { ok: false, error: `Ce fichier contient un preset d'un autre type (« ${String(raw.kind)} ») : seuls les presets d'encodage sont importables ici.` };
+    return { ok: false, error: `Ce fichier contient un préréglage d'un autre type (« ${String(raw.kind)} ») : seuls les préréglages d'encodage sont importables ici.` };
   }
-  if (!isObj(raw.preset)) return { ok: false, error: "Preset illisible : réglages absents du fichier." };
+  if (!isObj(raw.preset)) return { ok: false, error: "Préréglage illisible : réglages absents du fichier." };
 
   const p: Record<string, unknown> = { ...raw.preset };
   if (typeof p.id !== "string" || !p.id.trim() || p.id === "custom" || BUILTIN_IDS.has(p.id)) p.id = makeId();
 
   const [preset] = sanitizeEncodePresets([p]);
-  if (!preset) return { ok: false, error: "Preset illisible : nom ou réglages manquants ou invalides." };
+  if (!preset) return { ok: false, error: "Préréglage illisible : nom ou réglages manquants ou invalides." };
 
   return { ok: true, preset, exportedAt: typeof raw.exported_at === "string" ? raw.exported_at : null, version: v };
 }
@@ -116,7 +116,7 @@ export interface ExistingPreset {
   builtin: boolean;
 }
 
-/** Les presets de l'application (`encoder.allEncodePresets()`) sous la forme attendue par `planPresetImport`. */
+/** Les préréglages de l'application (`encoder.allEncodePresets()`) sous la forme attendue par `planPresetImport`. */
 export const toExisting = (presets: readonly Pick<EncodePreset, "id" | "label">[]): ExistingPreset[] =>
   presets.map((p) => ({ id: p.id, label: p.label, builtin: BUILTIN_IDS.has(p.id) }));
 
@@ -126,7 +126,7 @@ export type PresetConflict =
 
 const norm = (s: string) => s.trim().toLocaleLowerCase();
 
-/** Conflit d'un preset du fichier avec les presets existants : le même id d'abord (même preset), sinon le même nom. */
+/** Conflit d'un préréglage du fichier avec les préréglages existants : le même id d'abord (même preset), sinon le même nom. */
 export function findConflict(existing: readonly ExistingPreset[], incoming: Pick<EncodePreset, "id" | "label">): PresetConflict {
   const byId = existing.find((p) => p.id === incoming.id);
   if (byId) return { kind: "id", with: byId };
@@ -155,7 +155,7 @@ export function uniqueLabel(label: string, taken: Iterable<string>, max = PRESET
 export type PresetImportStrategy = "rename" | "overwrite";
 
 export interface PresetImportPlan {
-  /** « add » : nouveau preset personnel ; « overwrite » : remplace `replaces`. */
+  /** « add » : nouveau préréglage personnel ; « overwrite » : remplace `replaces`. */
   action: "add" | "overwrite";
   /** Preset tel qu'il sera enregistré (id, nom et date finaux). */
   preset: EncodePreset;
@@ -171,7 +171,7 @@ export interface PresetImportPlan {
 
 /**
  * Décide ce que donne l'import de `incoming` dans `existing` selon `strategy`. Pure : `makeId` fournit un id libre
- * si l'id du fichier est déjà pris, `now` date le preset enregistré.
+ * si l'id du fichier est déjà pris, `now` date le préréglage enregistré.
  */
 export function planPresetImport(
   existing: readonly ExistingPreset[],

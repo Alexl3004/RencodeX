@@ -294,6 +294,7 @@ fn main() {
             commands::disk::check_disk_space,
             commands::disk::estimate_batch,
             commands::disk::check_output_collisions,
+            commands::disk::check_output_dirs,
             // files
             commands::files::get_default_output_dir,
             commands::files::dirs_exist,

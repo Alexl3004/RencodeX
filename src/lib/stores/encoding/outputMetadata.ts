@@ -31,8 +31,11 @@ export const DEFAULT_ENCODER_TAG: EncoderTagMode = "ffmpeg";
 export const DEFAULT_TRACK_TITLE_MODE: TrackTitleMode = "keep";
 export const DEFAULT_CHAPTERS_MODE: ChaptersMode = "keep";
 export const DEFAULT_METADATA_MODE: MetadataMode = "keep";
-/** « remove » = comportement historique : `build_ffmpeg_args` ne mappait aucune pièce jointe. */
-export const DEFAULT_ATTACHMENTS_MODE: AttachmentsMode = "remove";
+/**
+ * « keep » : sans leurs polices jointes, les sous-titres ASS conservés s'affichent dans une police de repli (styles
+ * perdus). L'ancien défaut « remove » reste choisi chez qui l'avait déjà enregistré. Ignoré en MP4.
+ */
+export const DEFAULT_ATTACHMENTS_MODE: AttachmentsMode = "keep";
 
 /** Texte écrit dans le tag `encoder` des pistes encodées (mode « rencodex »). */
 export const ENCODER_BRAND = "RenCodeX";
@@ -194,17 +197,17 @@ export const METADATA_OPTIONS: readonly MetadataOption<MetadataMode>[] = [
 
 export const ATTACHMENTS_OPTIONS: readonly MetadataOption<AttachmentsMode>[] = [
   {
-    id: "remove",
-    label: "Supprimer",
-    badge: "Par défaut",
-    desc: "Les pièces jointes de la source (polices des sous-titres ASS, jaquette) ne sont pas reprises.",
-  },
-  {
     id: "keep",
     label: "Conserver",
+    badge: "Par défaut",
     desc:
       "Polices des sous-titres ASS et jaquette sont reprises dans le fichier de sortie. " +
       "Sans effet en MP4, qui ne gère pas les pièces jointes.",
+  },
+  {
+    id: "remove",
+    label: "Supprimer",
+    desc: "Les pièces jointes de la source (polices des sous-titres ASS, jaquette) ne sont pas reprises.",
   },
 ];
 

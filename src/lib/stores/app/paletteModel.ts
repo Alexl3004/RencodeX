@@ -45,7 +45,7 @@ export interface NavEntry {
 
 const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "encoding-presets": "presets liste préréglages préréglage modifications comparaison comparer encoding",
-  "encoding-preset-editor": "créer nouveau preset préréglage éditeur modifier profil conteneur pistes sous-titres langues audio par défaut mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-preset-editor": "créer nouveau préréglage préréglage éditeur modifier profil conteneur pistes sous-titres langues audio par défaut mkv mp4 codec vidéo crf réglages encodage",
   "encoding-auto-assign": "attribution automatique presets profils type de contenu règles source film série animé résolution codec",
   "encoding-audio": "audio codec aac ac3 eac3 opus débit bitrate",
   "encoding-verify": "vérification contrôle ffprobe intégrité taille source garde-fou",
@@ -73,6 +73,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "settings-backups": "sauvegarde backup restaurer fréquence automatique dossier historique export import configuration json transfert synchroniser machines",
   "help-about": "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update",
   "help-tour": "visite guidée tour découverte bienvenue premier lancement",
+  "help-setup": "assistant configuration premier lancement bienvenue ffmpeg langues",
   "help-changelog": "changelog nouveautés release notes de version historique des versions",
   // Dock bas : la fenêtre « Logs » porte aussi les anciens noms (journal, console).
   logs: "log journal journaux console événements",
@@ -322,7 +323,7 @@ export interface PaletteContext {
   extractingSubs: boolean;
 }
 
-const WHILE_ENCODING: ReadonlySet<string> = new Set(["extract-subs", "cycle-preset", "cycle-output", "create-preset", "open-studio"]);
+const WHILE_ENCODING: ReadonlySet<string> = new Set(["extract-subs", "cycle-preset", "create-preset", "open-studio"]);
 
 /**
  * Raison pour laquelle une action de la palette est indisponible, ou `null` si elle l'est. Reprend les gardes de

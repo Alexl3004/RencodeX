@@ -27,16 +27,16 @@ export const MULTIPASS_LABELS: Record<string, string> = {
 
 const NONE = "—";
 
-/** Résumé court du traitement audio (copie / réencodage / mixte). */
+/** Résumé court du traitement audio (copié / réencodé / les deux selon la piste). */
 export function audioSummary(rules: AudioCodecRules | undefined, bitrate: number | undefined): string {
   const entries = Object.values(rules ?? {});
-  if (entries.length === 0 || entries.every((r) => r.action === "copy")) return "Audio copy";
+  if (entries.length === 0 || entries.every((r) => r.action === "copy")) return "Audio copié";
   if (entries.every((r) => r.action === "reencode")) {
     const targets = new Set(entries.map((r) => r.targetCodec));
     const codec = targets.size === 1 ? [...targets][0].toUpperCase() : "réencodé";
     return bitrate ? `Audio ${codec} ${bitrate}k` : `Audio ${codec}`;
   }
-  return "Audio mixte";
+  return "Audio copié et réencodé";
 }
 
 /**

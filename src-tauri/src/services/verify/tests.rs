@@ -987,3 +987,36 @@ fn parse_probe_handles_missing_optional_fields() {
     assert!(p.video_stream.is_none());
     assert_eq!(p.audio_streams[0], TrackProbe::default());
 }
+
+// ── Contrôle de troncature (toujours actif, même vérification désactivée) ──
+
+#[test]
+fn truncation_flags_output_much_shorter_than_announced_source() {
+    // Source annoncée 7200,5 s, sortie de 4 s : rapport « échec » réduit au critère de durée.
+    let p = ProbeData { duration_secs: Some(4.0), ..good() };
+    let r = truncation_report(&job(), Ok(p)).expect("troncature attendue");
+    assert_eq!(r.status, VerifyStatus::Failed);
+    assert_eq!(r.checks.len(), 1);
+    assert_eq!(r.checks[0].id, "duration");
+    assert!(r.checks[0].message.contains("plus court"), "{}", r.checks[0].message);
+}
+
+#[test]
+fn truncation_flags_output_without_duration() {
+    let p = ProbeData { duration_secs: None, ..good() };
+    assert!(truncation_report(&job(), Ok(p)).is_some());
+}
+
+#[test]
+fn truncation_ignores_conforming_longer_unknown_or_unreadable() {
+    // Durée conforme (dans la tolérance de la fixture : 5 s / 0,5 %).
+    assert!(truncation_report(&job(), Ok(ProbeData { duration_secs: Some(7198.0), ..good() })).is_none());
+    // Plus longue : jamais signalée par ce contrôle.
+    assert!(truncation_report(&job(), Ok(ProbeData { duration_secs: Some(7400.0), ..good() })).is_none());
+    // Sortie illisible par ffprobe : on n'affirme rien.
+    assert!(truncation_report(&job(), Err("ffprobe absent".into())).is_none());
+    // Source sans durée connue : comparaison impossible, rien à signaler.
+    let mut j = job();
+    j.duration_secs = 0.0;
+    assert!(truncation_report(&j, Ok(ProbeData { duration_secs: Some(4.0), ..good() })).is_none());
+}

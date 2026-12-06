@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { Button } from "#components/base";
+  import { plural } from "#lib/utils";
   import { tick } from "svelte";
   import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward, Check, Minus } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -55,7 +56,7 @@
     running && prog
       ? `${paused ? "Extraction en pause" : "Extraction"} : fichier ${prog.fileIndex + 1} sur ${prog.fileTotal}`
       : phase === "done" && extraction.summary
-        ? `Extraction terminée : ${extraction.summary.ok} extrait(s), ${extraction.summary.errors} erreur(s)`
+        ? `Extraction terminée : ${plural(extraction.summary.ok, "extrait")}, ${plural(extraction.summary.errors, "erreur")}`
         : "",
   );
 </script>

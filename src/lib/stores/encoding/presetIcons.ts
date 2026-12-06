@@ -43,3 +43,8 @@ export function presetIconByKey(key: string | null | undefined): PresetIconDef |
   if (!key) return null;
   return PRESET_ICONS.find((i) => i.key === key) ?? null;
 }
+
+/** Icône d'une tuile de préréglage : la sienne, sinon une icône neutre selon le mode (pas de pastille vide). */
+export function presetTileIcon(key: string | null | undefined, videoMode?: string): PresetIconDef {
+  return presetIconByKey(key) ?? presetIconByKey(videoMode === "copy" ? "copy" : "film")!;
+}

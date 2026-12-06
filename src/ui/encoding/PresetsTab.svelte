@@ -1,8 +1,8 @@
 <!--
-  PresetsTab — fiche d'un preset dans Préréglages › Bibliothèque (PresetsLibrary) : onglets « Récap » (tout le preset sur une
+  PresetsTab — fiche d'un préréglage dans Préréglages › Bibliothèque (PresetsLibrary) : onglets « Récap » (tout le préréglage sur une
   page, PresetRecap) puis les sections d'édition. Trois modes, sur le même écran :
-    - lecture : le preset choisi dans la bibliothèque (`shown`), en-tête fourni par la bibliothèque (`viewHead`) ;
-    - modification : ouvrir un onglet d'édition (ou « Modifier ») charge le preset dans les réglages en cours, comme avant ;
+    - lecture : le préréglage choisi dans la bibliothèque (`shown`), en-tête fourni par la bibliothèque (`viewHead`) ;
+    - modification : ouvrir un onglet d'édition (ou « Modifier ») charge le préréglage dans les réglages en cours, comme avant ;
     - création : assistant par étapes (sections numérotées, cochées une fois vues).
   Enregistrer, Annuler ou Créer ramènent à la lecture. Logique de preset inchangée (mêmes méthodes de l'encodeur).
 -->
@@ -45,7 +45,7 @@
     viewHead?: Snippet;
     /** Fenêtre hôte : sa fermeture consulte la garde des modifications non enregistrées. */
     guardId?: WindowId;
-    /** Le preset édité (id) ou la création (null) commence : la bibliothèque le sélectionne. */
+    /** Le préréglage édité (id) ou la création (null) commence : la bibliothèque le sélectionne. */
     onfocus?: (id: string | null) => void;
   } = $props();
 
@@ -111,7 +111,7 @@
   });
 
   // ── État local de l'éditeur ──────────────────────────────────────────────
-  // Fermé = lecture du preset choisi ; ouvert = modification (`editTargetId`) ou création (assistant).
+  // Fermé = lecture du préréglage choisi ; ouvert = modification (`editTargetId`) ou création (assistant).
   let editorOpen = $state(false);
   let editTargetId = $state<string | null>(null); // préréglage en cours de modification
   let nameInput = $state("");
@@ -186,7 +186,7 @@
     }
     section = id;
   }
-  /** Onglet choisi : en lecture, un onglet d'édition commence la modification du preset affiché. */
+  /** Onglet choisi : en lecture, un onglet d'édition commence la modification du préréglage affiché. */
   function pickTab(id: TabId) {
     if (editorOpen || id === "recap") openSection(id);
     else if (shown) void startEdit(shown, id);
@@ -287,7 +287,7 @@
     return () => windows.unregisterGuard(id, mayLeave);
   });
 
-  /** Brouillon : les réglages en cours vus comme un preset (onglet « Récap » pendant la modification ou la création). */
+  /** Brouillon : les réglages en cours vus comme un préréglage (onglet « Récap » pendant la modification ou la création). */
   let draft = $derived.by((): EncodePreset => {
     const c = encoder.settingsFor(null);
     return {
@@ -355,7 +355,7 @@
     presetsEditorRequest.editId = null;
     // Création demandée (menu Presets) : nouvel éditeur vide, indépendamment de activePresetId.
     if (create) startNew();
-    // Modification demandée (« Modifier » de la liste) : l'éditeur classique sur ce preset.
+    // Modification demandée (« Modifier » de la liste) : l'éditeur classique sur ce préréglage.
     else if (editId) {
       const target = allPresetsFlat.find((p) => p.id === editId);
       if (target) startEdit(target); else startNew();
@@ -372,9 +372,9 @@
 
   /**
    * Préréglage global d'avant la modification ou la création (`undefined` = rien à rétablir). L'éditeur travaille sur
-   * les réglages globaux ; en sortant, le préréglage global d'avant est rétabli, pour que modifier un preset dans la
+   * les réglages globaux ; en sortant, le préréglage global d'avant est rétabli, pour que modifier un préréglage dans la
    * bibliothèque ne change ni le préréglage global ni le « Sinon » des règles qui le suit. Limite : des réglages globaux
-   * modifiés à la main (aucun preset actif) ne peuvent pas être rétablis ; ils gardent les valeurs de l'éditeur.
+   * modifiés à la main (aucun préréglage actif) ne peuvent pas être rétablis ; ils gardent les valeurs de l'éditeur.
    */
   let globalBefore: string | null | undefined = undefined;
   function rememberGlobal() {
@@ -452,7 +452,7 @@
     toView();
     return true;
   }
-  /** « Modifier » : modification du preset `p`, onglet Général. */
+  /** « Modifier » : modification du préréglage `p`, onglet Général. */
   export function edit(p: EncodePreset): void { void startEdit(p); }
   /** « + Nouveau » : assistant de création. */
   export function create(): void { void startNew(); }

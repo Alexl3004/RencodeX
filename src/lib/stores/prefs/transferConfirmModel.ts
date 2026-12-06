@@ -43,6 +43,8 @@ export interface TransferContext {
   sourceLine?: string;
   /** Import : le fichier contient un token Discord en clair. */
   plainToken?: boolean;
+  /** Import d'une sauvegarde de la liste (« Restaurer ») : la modale porte ce nom, pas « Importer ». */
+  restore?: boolean;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
@@ -84,19 +86,19 @@ export function buildTransferConfirm(
   } else {
     if (ctx.sourceLine) notes.push(ctx.sourceLine);
     notes.push("Préréglages déjà présents à l'identique : ignorés. Même nom mais contenu différent : les deux sont conservés (« Nom (2) »). Vos chemins locaux ne sont pas modifiés.");
-    notes.push("Une sauvegarde de votre configuration actuelle est créée avant l'import, puis l'application redémarre.");
+    notes.push(`Une sauvegarde de votre configuration actuelle est créée avant ${ctx.restore ? "la restauration" : "l'import"}, puis l'application redémarre.`);
     if (ctx.plainToken) warnings.push("Ce fichier contient un token Discord en clair : il sera ignoré (celui de cet ordinateur est conservé).");
   }
 
   return {
     mode,
-    title: mode === "export" ? "Exporter la configuration" : "Importer la configuration",
+    title: mode === "export" ? "Exporter la configuration" : ctx.restore ? "Restaurer la sauvegarde" : "Importer la configuration",
     headline: headline(mode, n),
     rows,
     includedCount: n,
     notes,
     warnings,
-    confirmLabel: mode === "export" ? "Choisir le fichier…" : "Importer",
+    confirmLabel: mode === "export" ? "Choisir le fichier…" : ctx.restore ? "Restaurer" : "Importer",
     cancelLabel: "Annuler",
     togglable: true,
   };

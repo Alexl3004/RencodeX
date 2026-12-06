@@ -88,7 +88,8 @@
     const f = single;
     if (!f) return null;
     if (f.status === "ready" || f.status === "queued") return f.streams.length > 0 ? "plan" : null;
-    if (f.status === "done" || (f.status === "error" && f.error_msg !== undefined)) return "report";
+    // Échec : toujours le rapport (cause courte, ou « Erreur d'analyse » quand rien n'a été capturé).
+    if (f.status === "done" || f.status === "error") return "report";
     return null;
   });
   /** Valeur commune à tous les fichiers, sinon « Mixte ». */

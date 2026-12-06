@@ -207,9 +207,9 @@ export function readUiData(parsed: Record<string, any>): UiData {
 export type ConflictStrategy = "rename" | "overwrite" | "replace";
 
 export const STRATEGIES: readonly { id: ConflictStrategy; label: string; desc: string }[] = [
-  { id: "rename",    label: "Conserver les deux", desc: "Un preset importé du même nom est renommé « Nom (2) »." },
-  { id: "overwrite", label: "Écraser",            desc: "Le preset importé remplace celui du même nom." },
-  { id: "replace",   label: "Tout remplacer",     desc: "Les presets actuels sont supprimés, seuls ceux du fichier restent." },
+  { id: "rename",    label: "Conserver les deux", desc: "Un préréglage importé du même nom est renommé « Nom (2) »." },
+  { id: "overwrite", label: "Écraser",            desc: "Le préréglage importé remplace celui du même nom." },
+  { id: "replace",   label: "Tout remplacer",     desc: "Les préréglages actuels sont supprimés, seuls ceux du fichier restent." },
 ];
 
 interface Named { id: string; label: string }
@@ -228,7 +228,7 @@ export function uniqueName(label: string, taken: Iterable<string>): string {
   return `${base} (${Date.now()})`;
 }
 
-/** Nombre de presets du fichier qui entrent en conflit (même id ou même nom) avec les presets actuels. */
+/** Nombre de presets du fichier qui entrent en conflit (même id ou même nom) avec les préréglages actuels. */
 export function countConflicts(existing: Named[], incoming: Named[]): number {
   const ids = new Set(existing.map((p) => p.id));
   const names = new Set(existing.map((p) => norm(p.label)));
@@ -244,10 +244,10 @@ export interface MergeResult<T> {
   unchanged: number;
 }
 
-/** Champs qui ne décrivent pas le contenu d'un preset : ignorés pour savoir si deux presets sont identiques. */
+/** Champs qui ne décrivent pas le contenu d'un préréglage : ignorés pour savoir si deux préréglages sont identiques. */
 const IDENTITY_FIELDS: ReadonlySet<string> = new Set(["id", "modifiedAt"]);
 
-/** JSON canonique (clés triées, `undefined` omis) du contenu d'un preset, nom normalisé. */
+/** JSON canonique (clés triées, `undefined` omis) du contenu d'un préréglage, nom normalisé. */
 function contentKey(p: Named): string {
   const canon = (v: unknown, top = false): unknown => {
     if (Array.isArray(v)) return v.map((x) => canon(x));
@@ -263,12 +263,12 @@ function contentKey(p: Named): string {
 }
 
 /**
- * Fusionne des presets importés dans les presets existants.
- * - `replace`   : seuls les presets importés restent ;
- * - `overwrite` : un preset importé de même nom (ou même id) remplace l'existant
- *                 en gardant son id (le preset actif / par défaut reste valide) ;
+ * Fusionne des préréglages importés dans les préréglages existants.
+ * - `replace`   : seuls les préréglages importés restent ;
+ * - `overwrite` : un préréglage importé de même nom (ou même id) remplace l'existant
+ *                 en gardant son id (le préréglage actif / par défaut reste valide) ;
  * - `rename`    : un doublon est ajouté sous un nom libre, avec un id libre.
- * Hors `replace`, un preset importé identique (même nom, même contenu ; id et date de modification ignorés) à un
+ * Hors `replace`, un préréglage importé identique (même nom, même contenu ; id et date de modification ignorés) à un
  * preset existant est ignoré : restaurer une sauvegarde sur le même ordinateur ne crée pas de « Nom (2) ».
  * `makeId` fournit un nouvel identifiant quand l'id importé est déjà pris.
  */
@@ -374,14 +374,14 @@ export function buildSectionPreviews(
       case "audio_presets": {
         if (!ui.audioPresets) return { available: false, summary: "absent du fichier" };
         const list = named(ui.audioPresets);
-        return { available: true, summary: list.length ? withConflicts(list.length, current.audioPresets, list) : "aucun preset personnalisé" };
+        return { available: true, summary: list.length ? withConflicts(list.length, current.audioPresets, list) : "aucun préréglage personnalisé" };
       }
       case "encode_presets": {
         if (!ui.encodePresets && !ui.builtinOverrides && !ui.builtinHidden)
           return { available: false, summary: "absent du fichier" };
         const list = named(ui.encodePresets);
         const parts: string[] = [];
-        parts.push(list.length ? withConflicts(list.length, current.encodePresets, list) : "aucun preset personnalisé");
+        parts.push(list.length ? withConflicts(list.length, current.encodePresets, list) : "aucun préréglage personnalisé");
         const mod = Object.keys(ui.builtinOverrides ?? {}).length;
         const hid = arr(ui.builtinHidden).length;
         if (mod) parts.push(`${plural(mod, "intégré modifié", "intégrés modifiés")}`);

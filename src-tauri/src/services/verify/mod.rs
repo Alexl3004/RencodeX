@@ -264,6 +264,27 @@ pub fn evaluate(job: &EncodeJob, probe: Result<ProbeData, String>) -> VerifyRepo
     VerifyReport { status, checks }
 }
 
+/// Contrôle minimal fait après CHAQUE encodage réussi, même vérification désactivée : la sortie
+/// est-elle nettement plus courte que la durée annoncée par la source ? Cas typique : source
+/// tronquée (téléchargement interrompu) dont le conteneur annonce 23 min pour 4 s lisibles ;
+/// FFmpeg s'arrête sans erreur et le fichier finissait « Terminé ».
+///
+/// Renvoie un rapport « échec » réduit au critère de durée, ou `None` s'il n'y a rien à signaler :
+/// durée conforme, plus longue (décalages), source sans durée connue, ou sortie illisible par
+/// ffprobe (on n'affirme rien sans mesure). Même tolérance que la vérification complète.
+pub fn truncation_report(job: &EncodeJob, probe: Result<ProbeData, String>) -> Option<VerifyReport> {
+    let p = probe.ok()?;
+    let extra_secs = output_plan(job).audio.iter().map(|t| t.delay_ms).max().unwrap_or(0).max(0) as f64 / 1000.0;
+    let c = duration_check_with_offset(job, p.duration_secs, extra_secs);
+    let shorter = p.duration_secs.map_or(true, |out| out < job.duration_secs + extra_secs);
+    (c.status == VerifyStatus::Failed && shorter).then(|| VerifyReport { status: VerifyStatus::Failed, checks: vec![c] })
+}
+
+/// `truncation_report` sur `job.output_path`. Bloquant : appeler via `spawn_blocking`.
+pub fn check_truncation(job: &EncodeJob, ffprobe: &Path) -> Option<VerifyReport> {
+    truncation_report(job, probe_file(ffprobe, Path::new(&job.output_path)))
+}
+
 /// Vérifie `job.output_path` avec l'exécutable ffprobe donné (`utils::ffprobe_path()`).
 /// Bloquant : appeler via `spawn_blocking`.
 pub fn verify_output(job: &EncodeJob, ffprobe: &Path) -> VerifyReport {

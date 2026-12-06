@@ -41,7 +41,7 @@
 
   const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
   const shortDay = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-  const codecLabel = (c?: string) => (c === "mixed" ? "mixte" : c === "h264" ? "H.264" : "H.265");
+  const codecLabel = (c?: string) => (c === "mixed" ? "H.265 + H.264" : c === "h264" ? "H.264" : "H.265");
   const hasVmaf = (s: EncodeSession) => s.quality_metric === "vmaf" && s.quality_score !== undefined;
 
   let chrono = $derived([...encodeSessions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));

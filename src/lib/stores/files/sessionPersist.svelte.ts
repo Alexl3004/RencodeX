@@ -3,6 +3,7 @@
 // format et le tri des fichiers sont dans sessionModel.
 
 import { invoke } from "@tauri-apps/api/core";
+import { plural } from "#lib/utils";
 import type { AppFile } from "../types";
 import {
   SESSION_KEY,
@@ -136,13 +137,13 @@ export function createSessionPersist(ctx: SessionCtx) {
     if (usable.length > 0) {
       ctx.log(
         fromBackup
-          ? `File de la session précédente récupérée : ${usable.length} fichier(s) (elle avait été enregistrée vide sans que vous la vidiez)`
-          : `Session restaurée : ${usable.length} fichier(s)`,
+          ? `File de la session précédente récupérée : ${plural(usable.length, "fichier")} (elle avait été enregistrée vide sans que vous la vidiez)`
+          : `Session restaurée : ${plural(usable.length, "fichier")}`,
         fromBackup ? "warn" : "info",
       );
     }
     if (missing > 0)
-      ctx.log(`${missing} fichier(s) introuvable(s) sur le disque — retiré(s) de la liste`, "warn");
+      ctx.log(`${plural(missing, "fichier introuvable", "fichiers introuvables")} sur le disque — ${missing >= 2 ? "retirés" : "retiré"} de la liste`, "warn");
 
     if (interrupted.length > 0) void ctx.addFiles(interrupted.map((f) => f.path));
     if (usable.length > 0) ctx.startKindLookup();

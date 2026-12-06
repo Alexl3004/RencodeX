@@ -20,6 +20,11 @@ export function frNum(n: number, digits: number): string {
   }).format(n);
 }
 
+/** « 1 fichier », « 0 erreur », « 9 extraits » : nombre suivi du mot accordé (pluriel à partir de 2, règle française). */
+export function plural(n: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${n} ${n >= 2 ? pluralForm : singular}`;
+}
+
 const FR_DATE = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
 const FR_TIME = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 

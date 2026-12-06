@@ -385,7 +385,7 @@
     <MenuItem disabled={encoder.encoding} hint={shortcutLabel("extract-subs") ?? undefined} onclick={() => runShortcut("extract-subs")}>Extraire les sous-titres…</MenuItem>
     <MenuItem disabled={encoder.encoding || renameReady.length === 0}
       title="Donne aux sources (sélection, sinon tous les fichiers prêts) leur nom de sortie, sur place : aucune copie, aucun encodage"
-      onclick={() => { barMenu = null; renameOnly.open(renameReady); }}>Renommer sans encoder{renameReady.length > 0 ? ` (${renameReady.length})` : ""}…</MenuItem>
+      onclick={() => { barMenu = null; renameOnly.open(renameReady); }}>Renommer les sources sans encoder{renameReady.length > 0 ? ` (${renameReady.length})` : ""}…</MenuItem>
     <MenuItem disabled={encoder.encoding || failedCount === 0} onclick={() => { barMenu = null; void encoder.retryFailed(); }}>Réessayer{failedCount > 0 ? ` (${retryNoun(retryCounts(encoder.files))})` : " les échecs"}</MenuItem>
     <MenuSeparator />
     <MenuItem disabled={doneCount === 0} onclick={() => { barMenu = null; encoder.clearDone(); }}>Retirer les terminés{doneCount > 0 ? ` (${doneCount})` : ""}</MenuItem>

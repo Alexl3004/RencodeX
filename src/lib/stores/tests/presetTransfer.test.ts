@@ -43,7 +43,7 @@ describe("fichier de preset", () => {
     {
       expect(readPresetFile(null)).toMatchObject({ ok: false });
       expect(readPresetFile([])).toMatchObject({ ok: false });
-      expect(readPresetFile({ foo: 1 })).toMatchObject({ ok: false, error: expect.stringMatching(/pas un preset RencodeX/) });
+      expect(readPresetFile({ foo: 1 })).toMatchObject({ ok: false, error: expect.stringMatching(/pas un préréglage RencodeX/) });
       const cfg = readPresetFile({ schema_version: 2, app_config: {}, encoding_prefs: {} });
       expect(cfg).toMatchObject({ ok: false, error: expect.stringMatching(/configuration complète/) });
       const future = readPresetFile({ ...buildPresetFile(preset()), schema_version: PRESET_FILE_VERSION + 1 });
@@ -51,7 +51,7 @@ describe("fichier de preset", () => {
       expect(readPresetFile({ ...buildPresetFile(preset()), schema_version: 0 })).toMatchObject({ ok: false });
       expect(readPresetFile({ ...buildPresetFile(preset()), kind: "audio" })).toMatchObject({ ok: false, error: expect.stringMatching(/autre type/) });
     }
-    // refuse un preset sans nom ou sans réglages exploitables
+    // refuse un préréglage sans nom ou sans réglages exploitables
     {
       const f = buildPresetFile(preset());
       expect(readPresetFile({ ...f, preset: { ...f.preset, label: "  " } })).toMatchObject({ ok: false });
@@ -108,7 +108,7 @@ describe("findConflict", () => {
   it("findConflict", () => {
     // aucun conflit
     { expect(findConflict(list, preset())).toEqual({ kind: "none" }); }
-    // même nom, casse ignorée, y compris celui d'un preset intégré
+    // même nom, casse ignorée, y compris celui d'un préréglage intégré
     {
       expect(findConflict(list, preset({ label: " film " }))).toEqual({ kind: "name", with: list[1] });
       expect(findConflict(list, preset({ label: "équilibré" }))).toEqual({ kind: "name", with: list[0] });
@@ -159,13 +159,13 @@ describe("planPresetImport", () => {
       expect(p.preset.label).toBe("Film (2)");
       expect(p.renamedFrom).toBe("Film");
     }
-    // overwrite sur un preset intégré : impossible, repli sur « conserver les deux »
+    // overwrite sur un préréglage intégré : impossible, repli sur « conserver les deux »
     {
       const p = planPresetImport(list, preset({ id: "enc_custom_1", label: "Équilibré" }), "overwrite", makeId);
       expect(p).toMatchObject({ action: "add", replaces: null, fellBack: true });
       expect(p.preset.label).toBe("Équilibré (2)");
     }
-    // toExisting : repère les presets intégrés par leur id
+    // toExisting : repère les préréglages intégrés par leur id
     {
       expect(toExisting([{ id: "balanced", label: "Équilibré" }, { id: "enc_custom_1", label: "X" }]).map((e) => e.builtin)).toEqual([true, false]);
     }

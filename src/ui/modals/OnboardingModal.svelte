@@ -22,7 +22,7 @@
   const rows = $derived(id === "done" ? o.summary() : []);
   const TIPS: { keys: string; text: string }[] = [
     { keys: "Glisser-déposer", text: "Déposez des fichiers ou des dossiers entiers dans la file d'attente." },
-    { keys: "Ctrl+O",          text: "Ajouter des fichiers ; Ctrl+Maj+E / N / S ouvrent Encodage, Nommage, Statistiques." },
+    { keys: "Ctrl+O",          text: "Ajouter des fichiers ; Ctrl+2 / 3 / 4 ouvrent Encodage, Nommage, Statistiques." },
     { keys: "Clic droit",      text: "Sur un fichier : préréglage propre, renommage (F2), infos, aperçu FFmpeg." },
     { keys: "Ctrl+P",          text: "Passer au préréglage suivant. Tous les raccourcis se modifient dans Paramètres." },
   ];
@@ -128,7 +128,7 @@
                 <div class="cand">
                   <div class="cand-info">
                     <span class="path" title={c.path}>{c.path}</span>
-                    <span class="ver">{c.version ? `v${c.version}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}</span>
+                    <span class="ver">{c.version ? `v${c.version.replace(/^n(?=\d)/, "")}` : "version inconnue"}{c.source === "rencodex" ? " · installé par RenCodeX" : ""}</span>
                   </div>
                   <Button variant="primary" onclick={() => ff.apply(c.path)}><Check class="ico" /> Utiliser</Button>
                 </div>
@@ -282,12 +282,14 @@
             </ul>
           {/each}
         </details>
-        <p class="note">Cet assistant se rouvre depuis Paramètres › FFmpeg.</p>
+        <p class="note">Cet assistant se rouvre depuis Aide › Assistant de configuration.</p>
       {/if}
     </div>
 
     {#snippet footer()}
-      <Button variant="ghost" disabled={running} onclick={() => o.skip()} title="Fermer sans rien changer. Vous pourrez rouvrir l'assistant depuis Paramètres › FFmpeg.">Passer l'assistant</Button>
+      {#if !o.isLast}
+        <Button variant="ghost" disabled={running} onclick={() => o.skip()} title="Fermer sans rien changer. Vous pourrez le rouvrir depuis Aide › Assistant de configuration.">Passer l'assistant</Button>
+      {/if}
       <div class="spacer"></div>
       {#if o.step > 0}
         <Button variant="secondary" disabled={running} onclick={() => o.back()}>Retour</Button>

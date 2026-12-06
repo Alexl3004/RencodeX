@@ -1,9 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // presetsMenuModel.ts — contenu du sous-menu « Encodage › Presets » et du choix du mode d'attribution. Logique pure,
-// testable (aucune dépendance Svelte / Tauri / DOM) : MenuBar fournit les presets, l'état du store et le libellé du raccourci.
+// testable (aucune dépendance Svelte / Tauri / DOM) : MenuBar fournit les préréglages, l'état du store et le libellé du raccourci.
 //
 // Deux réglages INDÉPENDANTS :
-//  · le préréglage global (`activePresetId`) : la liste des presets le choisit, quel que soit le mode ; il sert à
+//  · le préréglage global (`activePresetId`) : la liste des préréglages le choisit, quel que soit le mode ; il sert à
 //    tous les fichiers en mode « un seul préréglage », et au « Sinon » des règles quand celui-ci le suit ;
 //  · le mode d'attribution (« Un seul préréglage » / « Selon des règles ») : seuls ses deux choix le changent.
 // Ordre = celui de `encoder.allEncodePresets()` (intégrés effectifs, puis personnalisés). La coche suit
@@ -22,7 +22,7 @@ export interface PresetMenuSource {
 export interface PresetMenuItem {
   id: string;
   label: string;
-  /** Clé d'icône du preset, ou `null` (le composant n'affiche alors rien). */
+  /** Clé d'icône du préréglage, ou `null` (le composant n'affiche alors rien). */
   iconKey: string | null;
   /** Préréglage global actuel : porte la coche ✓. */
   active: boolean;
@@ -32,7 +32,7 @@ export interface PresetMenuItem {
   readOnly?: boolean;
 }
 
-/** Libellé de la ligne d'état affichée en tête quand le préréglage global a été modifié à la main (aucun preset actif). */
+/** Libellé de la ligne d'état affichée en tête quand le préréglage global a été modifié à la main (aucun préréglage actif). */
 export const CUSTOM_PRESET_LABEL = "Réglages modifiés";
 export const CUSTOM_PRESET_ID = "__custom__";
 
@@ -45,7 +45,7 @@ export function buildPresetMenuItems(
     const active = activePresetId !== null && p.id === activePresetId;
     return { id: p.id, label: p.label, iconKey: p.icon ?? null, active, hint: active ? cycleShortcut : null };
   });
-  // Préréglage global modifié à la main (`activePresetId` nul, ou id disparu) : aucun preset n'est coché, ce qui
+  // Préréglage global modifié à la main (`activePresetId` nul, ou id disparu) : aucun préréglage n'est coché, ce qui
   // ressemblait à un menu cassé. On ajoute en tête une ligne d'état « Réglages modifiés », cochée et en lecture seule.
   const custom = !items.some((i) => i.active);
   return custom

@@ -19,6 +19,16 @@ export interface OutputCollisionReport {
   already_exists: boolean;
 }
 
+/** Miroir de `OutputDirReport` (commande Rust `check_output_dirs`). */
+export interface OutputDirReport {
+  dir: string;
+  /** ok | missing | invalid_name | no_drive | not_a_directory | not_writable */
+  status: string;
+  message: string;
+  /** La sortie ne pourra pas être écrite dans ce dossier. */
+  blocks: boolean;
+}
+
 /** Ce que le contrôle a besoin de savoir d'un job. */
 export interface PreflightJob {
   job_id: string;
@@ -36,7 +46,7 @@ export type PreflightSeverity = "info" | "warn" | "error";
 export type PreflightLevel = "ok" | PreflightSeverity;
 
 /** `nvenc` : test de la carte graphique, ajouté par la revue pendant qu'elle est ouverte (voir nvencPreflight.ts). */
-export type PreflightItemId = "disk" | "unreadable" | "blocked" | "overwrite" | "renamed" | "hdr_h264" | "nvenc";
+export type PreflightItemId = "disk" | "unreadable" | "output_dir" | "output_dir_create" | "blocked" | "overwrite" | "renamed" | "hdr_h264" | "nvenc";
 
 export interface PreflightItem {
   id: PreflightItemId;
@@ -125,6 +135,8 @@ export interface PreflightInput {
   collisions: readonly OutputCollisionReport[] | null;
   jobs: readonly PreflightJob[];
   policy: OutputExistsPolicy;
+  /** État des dossiers de sortie ; absent ou `null` = non vérifié (on n'affirme rien). */
+  outputDirs?: readonly OutputDirReport[] | null;
 }
 
 export function buildPreflight(input: PreflightInput): PreflightReport {
@@ -153,20 +165,90 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
     }
   }
 
+  // ── Dossiers de sortie ────────────────────────────────────────────────────
+  items.push(...outputDirItems(input.outputDirs ?? null, input.jobs));
+
   // ── Collisions de noms de sortie ─────────────────────────────────────────
-  if (input.collisions && input.collisions.length > 0) {
-    const byId = new Map(input.jobs.map((j) => [j.job_id, j] as const));
+  items.push(...collisionItems(input.collisions, input.jobs, input.policy));
+
+  // ── HDR / Dolby Vision encodé en H.264 : sortie 8 bits sans HDR, aucun tone-mapping ──
+  const hdrToH264 = input.jobs.filter(isHdrToH264);
+  if (hdrToH264.length > 0) {
+    const n = hdrToH264.length;
+    items.push({
+      id: "hdr_h264",
+      severity: "warn",
+      title: `${n} ${plural(n, "source HDR / Dolby Vision sera encodée", "sources HDR / Dolby Vision seront encodées")} en H.264 (8 bits, sans HDR)`,
+      ...capped(hdrToH264.map((j) => `${fileNameOf(j.input_path)} — sortie 8 bits sans HDR ni Dolby Vision, sans tone-mapping : couleurs potentiellement ternes`)),
+      paths: hdrToH264.map((j) => j.input_path),
+    });
+  }
+
+  return { level: worstLevel(items.map((i) => i.severity)), items };
+}
+
+/** Dossier d'un chemin de sortie (même découpe que `Path::parent` côté Rust pour un chemin Windows). */
+export const outputDirOf = (p: string): string => p.replace(/[\\/][^\\/]*$/, "");
+
+/**
+ * Dossiers de sortie : inutilisable (nom invalide, lecteur absent, fichier, écriture refusée) → erreur, ces fichiers
+ * échoueront ; absent mais créable → information (il sera créé au lancement).
+ */
+export function outputDirItems(reports: readonly OutputDirReport[] | null, jobs: readonly PreflightJob[]): PreflightItem[] {
+  if (!reports || reports.length === 0) return [];
+  const jobsIn = (r: OutputDirReport) => jobs.filter((j) => outputDirOf(j.output_path).toLowerCase() === r.dir.toLowerCase());
+  const bad = reports.filter((r) => r.blocks);
+  const missing = reports.filter((r) => !r.blocks && r.status === "missing");
+  const items: PreflightItem[] = [];
+  if (bad.length > 0) {
+    const files = bad.flatMap(jobsIn);
+    const n = files.length;
+    items.push({
+      id: "output_dir",
+      severity: "error",
+      title: `${n} ${plural(n, "fichier ne pourra pas être écrit", "fichiers ne pourront pas être écrits")} : dossier de sortie inutilisable`,
+      ...capped(bad.map((r) => `${r.dir} — ${r.message}`)),
+      paths: files.map((j) => j.input_path),
+    });
+  }
+  if (missing.length > 0) {
+    items.push({
+      id: "output_dir_create",
+      severity: "info",
+      title: `${missing.length} ${plural(missing.length, "dossier de sortie sera créé", "dossiers de sortie seront créés")}`,
+      ...capped(missing.map((r) => r.dir)),
+      paths: missing.flatMap(jobsIn).map((j) => j.input_path),
+    });
+  }
+  return items;
+}
+
+/** Constats issus des collisions de noms de sortie. */
+export const COLLISION_ITEM_IDS: readonly PreflightItemId[] = ["blocked", "overwrite", "renamed"];
+
+/**
+ * Constats des collisions de sortie pour une politique donnée (« Numéroter », « Ignorer », « Écraser »). Séparé de
+ * `buildPreflight` pour que la revue les recalcule quand l'utilisateur change de politique sans tout revérifier.
+ */
+export function collisionItems(
+  collisions: readonly OutputCollisionReport[] | null,
+  jobs: readonly PreflightJob[],
+  policy: OutputExistsPolicy,
+): PreflightItem[] {
+  const items: PreflightItem[] = [];
+  if (collisions && collisions.length > 0) {
+    const byId = new Map(jobs.map((j) => [j.job_id, j] as const));
     const blocked: string[] = [];
     const overwritten: string[] = [];
     const renamed: string[] = [];
     const blockedPaths: string[] = [];
     const overwrittenPaths: string[] = [];
     const renamedPaths: string[] = [];
-    for (const c of input.collisions) {
+    for (const c of collisions) {
       const job = byId.get(c.job_id);
       if (!job) continue;
       const isSource = normalize(job.input_path) === normalize(job.output_path);
-      const r = collisionOutcome(input.policy, c, isSource);
+      const r = collisionOutcome(policy, c, isSource);
       if (!r) continue;
       const name = fileNameOf(job.output_path);
       if (r.outcome === "blocked") { blocked.push(`${name} — ${REASON_TEXT[r.reason]}`); blockedPaths.push(job.input_path); }
@@ -201,21 +283,7 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
       });
     }
   }
-
-  // ── HDR / Dolby Vision encodé en H.264 : sortie 8 bits sans HDR, aucun tone-mapping ──
-  const hdrToH264 = input.jobs.filter(isHdrToH264);
-  if (hdrToH264.length > 0) {
-    const n = hdrToH264.length;
-    items.push({
-      id: "hdr_h264",
-      severity: "warn",
-      title: `${n} ${plural(n, "source HDR / Dolby Vision sera encodée", "sources HDR / Dolby Vision seront encodées")} en H.264 (8 bits, sans HDR)`,
-      ...capped(hdrToH264.map((j) => `${fileNameOf(j.input_path)} — sortie 8 bits sans HDR ni Dolby Vision, sans tone-mapping : couleurs potentiellement ternes`)),
-      paths: hdrToH264.map((j) => j.input_path),
-    });
-  }
-
-  return { level: worstLevel(items.map((i) => i.severity)), items };
+  return items;
 }
 
 /** Nombre de constats qui demandent l'attention (warn / error) : pour le compteur de la pastille. */

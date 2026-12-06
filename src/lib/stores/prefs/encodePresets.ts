@@ -315,7 +315,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
 
   // ─── Import / export de configuration ─────────────────────────────────────
 
-  /** Tout ce qui définit les presets d'encodage (pour l'export de config). */
+  /** Tout ce qui définit les préréglages d'encodage (pour l'export de config). */
   function exportEncodeConfig() {
     return {
       encode_presets:    s.customPresets.map((p) => ({ ...p })),
@@ -326,14 +326,14 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
   }
 
   /**
-   * Importe les presets d'encodage selon la stratégie de conflit.
+   * Importe les préréglages d'encodage selon la stratégie de conflit.
    * - presets perso : fusionnés (renommer / écraser) ou remplacés ;
    * - intégrés modifiés/masqués : remplacés en mode « Tout remplacer », sinon
    *   appliqués par-dessus l'existant (modifs importées prioritaires, masqués cumulés).
    */
   function importEncodeConfig(data: EncodeConfigImport, strategy: ConflictStrategy): MergeResult<EncodePreset> {
     const incoming = sanitizeEncodePresets(data.presets);
-    // Presets actuels normalisés comme ceux du fichier : un preset identique est reconnu (et ignoré) quelle que soit sa forme en mémoire.
+    // Presets actuels normalisés comme ceux du fichier : un préréglage identique est reconnu (et ignoré) quelle que soit sa forme en mémoire.
     const merged = mergePresets(sanitizeEncodePresets(s.customPresets), incoming, strategy, () => `enc_custom_${uid()}`);
     s.customPresets = sanitizeEncodePresets(merged.result);
     saveCustomEncodePresets(s.customPresets);
@@ -372,8 +372,8 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
   /**
    * Importe UN preset (fichier de preset seul, déjà validé par `readPresetFile`) selon `strategy`. Le plan vient de
    * `planPresetImport`, la fonction qui nourrit aussi l'aperçu de la modale : l'import fait exactement ce qui a été annoncé.
-   * Le preset importé n'est jamais appliqué ni activé. S'il remplace le preset actif (même id), les réglages globaux ne
-   * suivent pas : le marqueur passe à « personnalisé » plutôt que de désigner un preset qui ne correspond plus.
+   * Le préréglage importé n'est jamais appliqué ni activé. S'il remplace le préréglage actif (même id), les réglages globaux ne
+   * suivent pas : le marqueur passe à « personnalisé » plutôt que de désigner un préréglage qui ne correspond plus.
    */
   function importEncodePreset(incoming: EncodePreset, strategy: PresetImportStrategy): PresetImportPlan {
     const plan = planPresetImport(toExisting(allEncodePresets()), incoming, strategy, () => `enc_custom_${uid()}`);

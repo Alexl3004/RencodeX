@@ -10,6 +10,7 @@ import type {
   ProgressEvent,
   SubExtractProgress,
 } from "../types";
+import { BUILTIN_PRESETS } from "../prefs/builtinPresets";
 
 // ── Sélection ────────────────────────────────────────────────────────────────
 
@@ -152,25 +153,16 @@ export function aggregateFiles(files: AppFile[]): Aggregates {
 
 // ── Résumé des réglages ──────────────────────────────────────────────────────
 
-const BUILTIN_PRESET_LABELS: Record<string, string> = {
-  fast: "Rapide",
-  balanced: "Équilibré",
-  quality: "Qualité",
-  archive: "Archive",
-};
+// Libellés lus dans la liste des préréglages intégrés : une copie à part se désynchronisait
+// (« Haute qualité » affiché « Qualité », « Copie / Remux » affiché « Personnalisé »).
+const BUILTIN_PRESET_LABELS: ReadonlyMap<string, string> = new Map(BUILTIN_PRESETS.map((p) => [p.id, p.label]));
 
 export function presetLabel(
   id: string | null | undefined,
   customPresets: ReadonlyArray<{ id: string; label: string }>,
 ): string | null {
   if (!id) return null;
-  return BUILTIN_PRESET_LABELS[id] ?? customPresets.find((p) => p.id === id)?.label ?? null;
-}
-
-export function videoSummary(videoMode: string, crf: number, preset: string | null | undefined): string {
-  return videoMode === "copy"
-    ? "Copie"
-    : `H.265 · CQ ${crf} · ${(preset ?? "p5").toUpperCase()}`;
+  return BUILTIN_PRESET_LABELS.get(id) ?? customPresets.find((p) => p.id === id)?.label ?? null;
 }
 
 export function audioSummary(

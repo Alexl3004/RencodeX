@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { notice } from "#lib/stores/app/notice.svelte";
 import { handleDroppedPaths } from "./fileDrop";
+import { plural } from "#lib/utils";
 
 /** Windows lance une instance par fichier sélectionné : on attend la fin de la rafale pour ajouter en un lot. */
 const SETTLE_MS = 250;
@@ -22,7 +23,7 @@ export function startLaunchPathsListener(): () => void {
     const paths = await invoke<string[]>("take_launch_paths").catch(() => []);
     if (paths.length === 0) return;
     if (encoder.encoding) {
-      encoder.log(`Clic droit de l'Explorateur : ${paths.length} élément(s) ignoré(s) pendant l'encodage`, "warn");
+      encoder.log(`Clic droit de l'Explorateur : ${plural(paths.length, "élément ignoré", "éléments ignorés")} pendant l'encodage`, "warn");
       notice.show("Encodage en cours : fichiers non ajoutés");
       return;
     }

@@ -21,7 +21,7 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     id: "add-files",
     target: "menu-file",
     title: "Ajoutez vos vidéos",
-    text: "Fichier › Ouvrir des fichiers ou Ouvrir un dossier. Vous pouvez aussi glisser-déposer des fichiers, ou un dossier entier, directement dans la fenêtre.",
+    text: "Fichier › Ajouter des fichiers ou Ajouter un dossier. Vous pouvez aussi glisser-déposer des fichiers, ou un dossier entier, directement dans la fenêtre.",
   },
   {
     id: "output-dir",
@@ -45,7 +45,7 @@ export const TOUR_STEPS: readonly TourStepDef[] = [
     id: "menu-encoding",
     target: "rail-presets",
     title: "Encodage : tous les réglages d'un lot",
-    text: "Presets (vidéo, son, sous-titres, langues conservées), attribution automatique, règles audio, sortie, rangement, vérification et déroulement du lot : tout ce qui règle un encodage est ici.",
+    text: "Préréglages (vidéo, son, sous-titres, langues conservées), attribution automatique, règles audio, sortie, rangement, vérification et déroulement du lot : tout ce qui règle un encodage est ici.",
   },
   {
     id: "menu-renaming",

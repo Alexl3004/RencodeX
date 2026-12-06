@@ -1,7 +1,7 @@
 <!--
-  PresetRecap — onglet « Récap » de la fiche d'un preset (Préréglages › Bibliothèque) : TOUT le preset sur une page, rangé
+  PresetRecap — onglet « Récap » de la fiche d'un préréglage (Préréglages › Bibliothèque) : TOUT le préréglage sur une page, rangé
   par thème (Vidéo, Qualité, Audio, Pistes et langues, Conteneur, Nommage), pour ne pas chercher onglet par onglet.
-  « Modifier › » ouvre l'onglet d'édition du thème. « Comparer avec… » passe en tableau à deux colonnes nommées (ce preset,
+  « Modifier › » ouvre l'onglet d'édition du thème. « Comparer avec… » passe en tableau à deux colonnes nommées (ce préréglage,
   l'autre) : les lignes qui diffèrent sont teintées (valeur de droite en accent), les identiques disent « identique », et
   les thèmes entièrement identiques se replient en une ligne (« Afficher » les déplie).
   Lecture seule : les valeurs viennent de `comparePresets` / `libraryLine` (aucune nouvelle logique de preset).
@@ -27,7 +27,7 @@
     presets: EncodePreset[];
     /** « Modifier › » d'un thème. */
     onsection: (id: RecapSection) => void;
-    /** Inverser : affiche le preset comparé (absent en édition). */
+    /** Inverser : affiche le préréglage comparé (absent en édition). */
     onswap?: (id: string) => void;
   } = $props();
 

@@ -7,13 +7,14 @@
 //   - sections : cochées par défaut (`defaultSelection`) — tout sauf les « Chemins locaux », propres à chaque ordinateur ;
 //     la modale ConfigTransferModal les liste (avec leur résumé) AVANT l'export comme avant l'import, et chaque section
 //     peut y être activée ou désactivée ; seules les sections cochées sont écrites / appliquées ;
-//   - presets du même nom : « Conserver les deux » (`rename`) — rien n'est écrasé ni supprimé ; un preset identique à
-//     un preset actuel (restauration d'une sauvegarde) est ignoré au lieu d'être dupliqué ;
+//   - presets du même nom : « Conserver les deux » (`rename`) — rien n'est écrasé ni supprimé ; un préréglage identique à
+//     un préréglage actuel (restauration d'une sauvegarde) est ignoré au lieu d'être dupliqué ;
 //   - une sauvegarde « pre-import » de l'état actuel est toujours créée avant l'import (filet de sécurité) ;
 //   - le token Discord n'est jamais exporté ni importé.
 // Le retour (succès, erreur) passe par le journal de l'application (`encoder.log`), comme « Sauvegarder maintenant ».
 
 import { invoke } from "@tauri-apps/api/core";
+import { plural } from "#lib/utils";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { encoder } from "#lib/stores/encoder.svelte";
@@ -34,7 +35,7 @@ import {
 
 const SHORTCUT_IDS = new Set<string>(SHORTCUT_DEFAULTS.map((d) => d.id));
 
-/** Presets importés du même nom qu'un preset actuel : on garde les deux (« Nom (2) »). */
+/** Presets importés du même nom qu'un préréglage actuel : on garde les deux (« Nom (2) »). */
 const IMPORT_STRATEGY: ConflictStrategy = "rename";
 
 /** État partagé : `busy` tant qu'un export / import / restauration est en cours (le menu et la fenêtre l'affichent inactif). */
@@ -51,15 +52,14 @@ export async function exclusive<T>(fn: () => Promise<T>, whenBusy: T): Promise<T
   }
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 
-/** « 2 ajouté(s), 1 renommé(s), 3 déjà présent(s) » : seuls les nombres non nuls (« rien de nouveau » sinon). */
+/** « 2 ajoutés, 1 renommé, 3 déjà présents » : seuls les nombres non nuls (« rien de nouveau » sinon). */
 function mergeNote(r: { added: number; overwritten: number; renamed: number; unchanged: number }): string {
   const parts = [
-    r.added && `${r.added} ajouté(s)`,
-    r.overwritten && `${r.overwritten} écrasé(s)`,
-    r.renamed && `${r.renamed} renommé(s)`,
-    r.unchanged && `${r.unchanged} déjà présent(s)`,
+    r.added && plural(r.added, "ajouté"),
+    r.overwritten && plural(r.overwritten, "écrasé"),
+    r.renamed && plural(r.renamed, "renommé"),
+    r.unchanged && plural(r.unchanged, "déjà présent", "déjà présents"),
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : "rien de nouveau";
 }
@@ -116,7 +116,7 @@ export function exportConfig(opts: { withPaths?: boolean } = {}): Promise<boolea
  * Analyse un export JSON (fichier choisi ou sauvegarde), demande confirmation, puis l'applique.
  * `false` seulement si le contenu n'est pas exploitable (message au journal) ; annuler la confirmation n'est pas une erreur.
  */
-async function applyImport(json: string): Promise<boolean> {
+async function applyImport(json: string, restore = false): Promise<boolean> {
   let raw: unknown;
   try {
     raw = JSON.parse(json);
@@ -142,8 +142,9 @@ async function applyImport(json: string): Promise<boolean> {
   }
 
   const chosen = await transferConfirm.confirm("import", previews, selection, {
-    sourceLine: `Exportée le ${formatDate(check.parsed.exported_at ?? "—")} · schéma v${check.version}`,
+    sourceLine: `${restore ? "Sauvegarde du" : "Exportée le"} ${formatDate(check.parsed.exported_at ?? "—")} · schéma v${check.version}`,
     plainToken: hasPlainToken(check.parsed),
+    restore,
   });
   if (!chosen) return true;
   const applied = previews.filter((p) => p.available && chosen[p.id]);
@@ -164,14 +165,14 @@ async function applyImport(json: string): Promise<boolean> {
 
     // 1) Sections backend (config, naming, langues, listes de nommage…)
     if (backendIds.length > 0) await invoke("import_config", { json, sections: backendIds });
-    // Recharger les prefs backend dans le store AVANT de fusionner les presets, sinon le prochain flush écraserait
+    // Recharger les prefs backend dans le store AVANT de fusionner les préréglages, sinon le prochain flush écraserait
     // l'import avec l'ancien état en mémoire.
     await prefs.load();
 
     // 2) Presets audio (backend via le store, avec stratégie de conflit)
     if (ids.includes("audio_presets") && ui.audioPresets) {
       const r = await prefs.importCustomAudioPresets(ui.audioPresets, IMPORT_STRATEGY);
-      notes.push(`presets audio : ${mergeNote(r)}`);
+      notes.push(`préréglages audio : ${mergeNote(r)}`);
     }
 
     // 3) Presets d'encodage (localStorage)
@@ -180,10 +181,10 @@ async function applyImport(json: string): Promise<boolean> {
         { presets: ui.encodePresets, hidden: ui.builtinHidden, overrides: ui.builtinOverrides, defaultPresetId: ui.defaultPresetId },
         IMPORT_STRATEGY,
       );
-      notes.push(`presets d'encodage : ${mergeNote(r)}`);
+      notes.push(`préréglages d'encodage : ${mergeNote(r)}`);
     }
 
-    // Le marqueur « préréglage actif » suit les réglages d'encodage qu'il décrit. Appliqué après les presets : l'id doit exister.
+    // Le marqueur « préréglage actif » suit les réglages d'encodage qu'il décrit. Appliqué après les préréglages : l'id doit exister.
     if (ids.includes("naming_encoding") && ui.activePresetId !== undefined) prefs.restoreActivePreset(ui.activePresetId);
 
     // 4) Raccourcis, thème & apparence
@@ -244,5 +245,5 @@ export function importConfigFromFile(): Promise<boolean> {
 
 /** « Restaurer » une sauvegarde de la liste : même import, confirmation comprise. `false` = sauvegarde inexploitable. */
 export function restoreBackupJson(json: string): Promise<boolean> {
-  return exclusive(() => applyImport(json), true);
+  return exclusive(() => applyImport(json, true), true);
 }

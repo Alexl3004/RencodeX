@@ -1,8 +1,8 @@
 <!--
-  PresetsLibrary — espace Préréglages › Bibliothèque des presets (direction A « Bibliothèque »).
+  PresetsLibrary — espace Préréglages › Bibliothèque des préréglages (direction A « Bibliothèque »).
     Gauche : bibliothèque (filtre ; « Mes préréglages » puis « Intégrés », intacts compris) — icône, nom, résumé, étoile
-             du preset par défaut, coche du preset actif. Un clic AFFICHE la fiche ; double-clic ou « Utiliser » ACTIVE.
-    Droite : la fiche EST l'éditeur (PresetsTab) — onglet « Récap » (tout le preset sur une page, comparaison), puis les
+             du préréglage par défaut, coche du préréglage actif. Un clic AFFICHE la fiche ; double-clic ou « Utiliser » ACTIVE.
+    Droite : la fiche EST l'éditeur (PresetsTab) — onglet « Récap » (tout le préréglage sur une page, comparaison), puis les
              onglets d'édition. « + » crée (assistant dans la fiche), « Modifier » ou un onglet modifie.
   Changer de preset pendant une modification ou une création passe par la garde de l'éditeur (Enregistrer / Ignorer /
   Rester). Actions : mêmes méthodes et confirmations que l'ancienne liste — aucune nouvelle logique de preset.
@@ -16,7 +16,7 @@
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { exportPreset, importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import type { EncodePreset } from "#lib/stores/types";
-  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
+  import { presetTileIcon } from "#lib/stores/encoding/presetIcons";
   import { buildLibrary, type LibraryRow } from "#lib/stores/encoding/presetsListModel";
   import { NO_OUTCOME, outcomeLine, outcomeTitle, presetOutcome } from "#lib/stores/encoding/presetOutcome";
   import { stats } from "#lib/stores/app/stats.svelte";
@@ -27,7 +27,7 @@
   let filter = $state("");
   let viewId = $state<string | null>(null);
   let more = $state<{ x: number; y: number } | null>(null);
-  /** Clic droit (ou Maj+F10 / touche Menu) sur une ligne de la bibliothèque : le preset est d'abord affiché. */
+  /** Clic droit (ou Maj+F10 / touche Menu) sur une ligne de la bibliothèque : le préréglage est d'abord affiché. */
   let ctx = $state<{ x: number; y: number; row: LibraryRow } | null>(null);
   /** La fiche (lecture / modification / création) : la bibliothèque lui demande de quitter avant de changer de preset. */
   let sheet = $state<ReturnType<typeof PresetsTab> | null>(null);
@@ -58,7 +58,7 @@
       : (presets[0]?.id ?? null),
   );
   const shown = $derived(presets.find((p) => p.id === shownId) ?? null);
-  // Ligne du preset affiché, calculée à part : il peut être masqué de la liste par le filtre.
+  // Ligne du préréglage affiché, calculée à part : il peut être masqué de la liste par le filtre.
   const shownLib = $derived(shown ? buildLibrary({ presets: [shown], activeId: encoder.activePresetId, defaultId: encoder.defaultPresetId }) : null);
   const shownRow = $derived(shownLib ? (shownLib.custom[0] ?? shownLib.builtin[0] ?? null) : null);
 
@@ -87,12 +87,12 @@
   async function resetBuiltins() {
     more = null;
     const ok = await ask(
-      "Les presets intégrés modifiés ou masqués reviennent à leur version d'origine. Vos presets personnels ne changent pas.",
-      { title: "Réinitialiser les presets intégrés ?", kind: "warning", okLabel: "Réinitialiser", cancelLabel: "Annuler" },
+      "Les préréglages intégrés modifiés ou masqués reviennent à leur version d'origine. Vos préréglages personnels ne changent pas.",
+      { title: "Réinitialiser les préréglages intégrés ?", kind: "warning", okLabel: "Réinitialiser", cancelLabel: "Annuler" },
     );
     if (ok) encoder.restoreBuiltinPresets();
   }
-  /** Affiche le preset (même garde qu'un clic), puis ouvre le menu ; si l'utilisateur choisit « Rester », pas de menu. */
+  /** Affiche le préréglage (même garde qu'un clic), puis ouvre le menu ; si l'utilisateur choisit « Rester », pas de menu. */
   async function openCtx(e: MouseEvent, r: LibraryRow) {
     e.preventDefault();
     const at = menuPoint(e);
@@ -137,21 +137,21 @@
 </script>
 
 {#snippet libRow(r: LibraryRow)}
-  {@const Ico = presetIconByKey(r.preset.icon)?.component}
+  {@const Ico = presetTileIcon(r.preset.icon, r.preset.videoMode).component}
   {@const outcome = presetOutcome(r.preset, stats.encodedFiles)}
   <Button
     variant="ghost"
     class="lib-row {r.preset.id === shownId ? 'lib-row--on' : ''}"
     data-preset-id={r.preset.id}
     aria-current={r.preset.id === shownId ? "true" : undefined}
-    title={r.active ? `${r.preset.label} — preset actif` : `${r.preset.label} — double-clic pour l'utiliser`}
+    title={r.active ? `${r.preset.label} — préréglage actif` : `${r.preset.label} — double-clic pour l'utiliser`}
     onclick={() => void show(r.preset.id)}
     ondblclick={() => use(r.preset)}
     oncontextmenu={(e) => void openCtx(e, r)}
   >
     <!-- Maquette L4-01 : icône en pastille, nom, résumé technique ; pastilles « Actif » / « Par défaut », « Modifié » à droite.
          Le résultat mesuré sur vos fichiers (absent de la maquette) reste en dernière ligne. -->
-    <span class="lib-ico" aria-hidden="true">{#if Ico}<Ico class="ico" />{/if}</span>
+    <span class="lib-ico" aria-hidden="true"><Ico class="ico" /></span>
     <span class="lib-text">
       <span class="lib-name">{r.preset.label}</span>
       <span class="lib-tech">{r.line}</span>
@@ -166,20 +166,20 @@
 <!-- Direction B : titre, chiffres clés, puis la bibliothèque et la fiche en deux cartes sur toute la hauteur. -->
 <div class="lib-page">
 <header class="lib-head">
-  <h1>Bibliothèque des presets</h1>
+  <h1>Bibliothèque des préréglages</h1>
   <p>Les préréglages d'encodage : celui utilisé pour encoder, celui donné aux nouveaux fichiers, et le détail de chacun.</p>
 </header>
-<SettingStats items={pageStats} label="Bibliothèque des presets" />
+<SettingStats items={pageStats} label="Bibliothèque des préréglages" />
 <div class="lib" data-anchor-root>
   <!-- ── Bibliothèque ── -->
   <div class="lib-side">
     <div class="lib-tools">
       <SearchField size="md" class="lib-search" bind:value={filter} placeholder="Filtrer les préréglages" label="Filtrer les préréglages" />
-      <Button variant="primary" size="md" class="lib-tool lib-tool--add" title="Créer un preset" aria-label="Créer un preset" onclick={() => sheet?.create()}><Plus class="ico" /></Button>
-      <Button variant="ghost" size="md" class="lib-tool" title="Importer un preset" aria-label="Importer un preset" onclick={() => void importPresetFromFile()}><Upload class="ico" /></Button>
+      <Button variant="primary" size="md" class="lib-tool lib-tool--add" title="Créer un préréglage" aria-label="Créer un préréglage" onclick={() => sheet?.create()}><Plus class="ico" /></Button>
+      <Button variant="ghost" size="md" class="lib-tool" title="Importer un préréglage" aria-label="Importer un préréglage" onclick={() => void importPresetFromFile()}><Upload class="ico" /></Button>
       <Button variant="ghost" size="md" class="lib-tool" title="Autres actions" aria-label="Autres actions de la bibliothèque" aria-haspopup="menu" aria-expanded={!!libMore} onclick={openLibMore}><Ellipsis class="ico" /></Button>
     </div>
-    <!-- Liste : ↑ / ↓ parcourent les presets (le clavier passe par les boutons de ligne). -->
+    <!-- Liste : ↑ / ↓ parcourent les préréglages (le clavier passe par les boutons de ligne). -->
     <div class="lib-list" role="group" aria-label="Bibliothèque de préréglages" bind:this={listEl}>
       {#if lib.builtin.length > 0}
         <p class="lib-group">Intégrés</p>
@@ -192,7 +192,7 @@
       {#if allRows.length === 0}<p class="lib-empty" role="status">Aucun préréglage ne correspond</p>{/if}
     </div>
     <div class="lib-foot">
-      <Button variant="ghost" size="sm" class="lib-reset" onclick={() => void resetBuiltins()}>Réinitialiser les presets intégrés…</Button>
+      <Button variant="ghost" size="sm" class="lib-reset" onclick={() => void resetBuiltins()}>Réinitialiser les préréglages intégrés…</Button>
     </div>
   </div>
 
@@ -202,10 +202,10 @@
       <PresetsTab bind:this={sheet} {shown} onfocus={(id) => { if (id) viewId = id; }}>
         {#snippet viewHead()}
           {#if shown && shownRow}
-            {@const Ico = presetIconByKey(shown.icon)?.component}
+            {@const Ico = presetTileIcon(shown.icon, shown.videoMode).component}
             <!-- Maquette L4-01 : pastille d'icône, nom, ligne « Intégré · Actif · Par défaut — description » ; actions à droite. -->
             <div class="sheet-head">
-              <span class="sheet-ico" aria-hidden="true">{#if Ico}<Ico class="ico" />{/if}</span>
+              <span class="sheet-ico" aria-hidden="true"><Ico class="ico" /></span>
               <div class="sheet-id">
                 <h2 class="sheet-title">{shown.label}</h2>
                 <p class="sheet-sub">
@@ -236,7 +236,7 @@
     <MenuItem onclick={() => toggleDefault(shownRow)}>{shownRow.isDefault ? "Ne plus utiliser par défaut" : "Définir par défaut"}</MenuItem>
     <MenuSeparator />
     <MenuItem onclick={() => remove(shownRow)}>{shownRow.origin === "builtin" ? "Masquer" : "Supprimer"}</MenuItem>
-    <MenuItem onclick={() => void resetBuiltins()}>Réinitialiser les presets intégrés…</MenuItem>
+    <MenuItem onclick={() => void resetBuiltins()}>Réinitialiser les préréglages intégrés…</MenuItem>
   </Menu>
 {/if}
 
@@ -245,7 +245,7 @@
     <MenuItem onclick={() => { libMore = null; sheet?.create(); }}><Plus class="ico-sm shrink-0" /> Créer un préréglage</MenuItem>
     <MenuItem onclick={() => { libMore = null; void importPresetFromFile(); }}><Upload class="ico-sm shrink-0" /> Importer…</MenuItem>
     <MenuSeparator />
-    <MenuItem onclick={() => { libMore = null; void resetBuiltins(); }}>Réinitialiser les presets intégrés…</MenuItem>
+    <MenuItem onclick={() => { libMore = null; void resetBuiltins(); }}>Réinitialiser les préréglages intégrés…</MenuItem>
   </Menu>
 {/if}
 

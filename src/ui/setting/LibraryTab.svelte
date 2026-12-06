@@ -365,7 +365,7 @@
 
         <SettingGroup boxed title="Cas particuliers">
           {#if asksAboutSeason(cfg)}
-            <SettingRow title="Si la saison est introuvable" help={LIBRARY_HELP.noSeason} description="Par exemple un épisode absolu (EP1180) sans numéro de saison.">
+            <SettingRow title="Si la saison est introuvable" help={LIBRARY_HELP.noSeason} description="Épisode numéroté sans saison, par exemple « One Piece 1180 ».">
               <Select size="sm" class="w-48" options={fromSegments(NO_SEASON_OPTIONS)} value={cfg.no_season} aria-label="Saison introuvable" onchange={(id) => encoder.patchLibrarySort({ no_season: id as NoSeasonPolicy })} />
             </SettingRow>
           {/if}

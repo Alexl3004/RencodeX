@@ -120,7 +120,7 @@
     { label: "Copies", n: split2.copy, tone: "muted" as const, none: "aucune copie" },
   ]);
   const sessionDate = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-  const codecLabel = (c?: string) => (c === "mixed" ? "mixte" : c === "h264" ? "H.264" : "H.265");
+  const codecLabel = (c?: string) => (c === "mixed" ? "H.265 + H.264" : c === "h264" ? "H.264" : "H.265");
 
   // ── Qualité ──
   const points = $derived(scatterPoints(cur));

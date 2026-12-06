@@ -20,7 +20,7 @@
     const def = cfg.form.default_output_dir;
     const ex = encoder.onOutputExists;
     return [
-      { label: "Dossiers enregistrés", value: String(n), detail: "Proposés dans l'inspecteur", tone: n ? "ok" : "off" },
+      { label: "Dossiers prédéfinis", value: String(n), detail: "Inspecteur, revue, menu Encodage", tone: n ? "ok" : "off" },
       { label: "Dossier par défaut", value: def ? folderName(def) : "Aucun", detail: def || "Repli sur Téléchargements", tone: def ? "ok" : "off", mono: !!def },
       { label: "Si la sortie existe", value: EXISTS[ex] ?? ex, detail: "Tous les encodages", tone: ex === "overwrite" ? "warn" : "ok" },
     ];

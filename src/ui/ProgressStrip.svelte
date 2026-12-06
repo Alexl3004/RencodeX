@@ -414,8 +414,9 @@
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
         ].filter(Boolean).join(" · ")}
       ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if failedCount > 0}{" · "}{failedCount} erreur{failedCount > 1 ? "s" : ""}{/if}</span>
-      <span class="item item-sub" title="Réduction de taille (source → sortie)">
-        {formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{#if batchRun.endedAt}<span class="opt-wide">{" · terminé à "}{clock(batchRun.endedAt)}</span>{/if}
+      <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
+      <span class="item item-sub" title={s.total_original_mb > 0 ? "Réduction de taille (source → sortie)" : undefined}>
+        {#if s.total_original_mb > 0}{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{/if}{#if batchRun.endedAt}<span class="opt-wide">{s.total_original_mb > 0 ? " · terminé à " : "Terminé à "}{clock(batchRun.endedAt)}</span>{/if}
       </span>
 
     {:else}
@@ -429,7 +430,7 @@
       {:else}
         <!-- Maquette L1-03 : « 5 fichiers prêts » puis « 4,9 Go → ≈ 2,2 Go estimés · −55 % ». -->
         <!-- Sélection (maquette L1-09) : « 3 sélectionnés » ; les chiffres qui suivent portent sur la sélection. -->
-        <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}`)}</span>
+        <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : agg.readyCount === agg.count ? `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} · ${agg.readyCount} prêt${agg.readyCount > 1 ? "s" : ""}`)}</span>
         <span class="item item-sub">
           {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}{formatSize(agg.totalMb)}
           {#if est?.sizeUnchanged}

@@ -85,7 +85,7 @@
 
     <SettingRow
       title="Tout réinitialiser"
-      description="Remet toute l'application à zéro (réglages, presets, raccourcis, apparence, Discord y compris le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés."
+      description="Remet toute l'application à zéro (réglages, préréglages, raccourcis, apparence, Discord y compris le token, listes de nommage, chemins) puis la redémarre. L'historique et les statistiques sont conservés."
     >
       <Button
         variant={confirmReset ? "danger" : "default"}

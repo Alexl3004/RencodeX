@@ -2,7 +2,8 @@
 // le store d'encodage l'ouvre, la modale le rend, sans se connaître). `ask` attend la décision de l'utilisateur.
 
 import type { BatchEstimateView } from "./diskSpace";
-import { worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
+import { COLLISION_ITEM_IDS, worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
+import type { OutputExistsPolicy } from "../types";
 import type { BatchOption, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
 
 export interface StartRecapInput {
@@ -10,6 +11,11 @@ export interface StartRecapInput {
   options: BatchOption[];
   /** `null` = contrôles indisponibles (on n'affirme rien). */
   preflight: PreflightReport | null;
+  /**
+   * Constats de collision recalculés pour une politique « Si la sortie existe » (sans nouvelle vérification du disque).
+   * Absent = collisions non vérifiées : la revue garde les constats d'ouverture.
+   */
+  collisionsFor?: (policy: OutputExistsPolicy) => PreflightItem[];
   /** `null` = estimation indisponible. */
   estimate: BatchEstimateView | null;
   /** Nom du dossier de déplacement des sources (« _originals » par défaut), pour l'infobulle du choix « Déplacer ». */
@@ -58,6 +64,22 @@ export const startRecapUi = {
     if (!current) return;
     const items = (current.preflight?.items ?? []).filter((i) => i.id !== id);
     if (item) items.push(item);
+    current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
+  },
+
+  /**
+   * Remplace les constats de collision par ceux de la nouvelle politique, à la place des anciens dans la liste, pour que
+   * l'avis suive le choix (« sera numérotée » ne doit pas rester affiché quand on passe à « Écraser »).
+   */
+  setOutputExistsPolicy(policy: OutputExistsPolicy) {
+    if (!current?.collisionsFor) return;
+    const fresh = current.collisionsFor(policy);
+    const old = current.preflight?.items ?? [];
+    const at = old.findIndex((i) => COLLISION_ITEM_IDS.includes(i.id));
+    const kept = old.filter((i) => !COLLISION_ITEM_IDS.includes(i.id));
+    // Sans ancien constat de collision, on les place après le disque (même ordre que `buildPreflight`).
+    const pos = at >= 0 ? at : kept.filter((i) => i.id === "disk" || i.id === "unreadable").length;
+    const items = [...kept.slice(0, pos), ...fresh, ...kept.slice(pos)];
     current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
   },
 

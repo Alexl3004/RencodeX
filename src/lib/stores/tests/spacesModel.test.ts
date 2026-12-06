@@ -42,7 +42,7 @@ describe("espaces de travail", () => {
     }
     // donne le libellé de section sans points de suspension
     {
-      expect(sectionLabel("encoding-presets")).toBe("Bibliothèque des presets");
+      expect(sectionLabel("encoding-presets")).toBe("Bibliothèque des préréglages");
       expect(spaceOf("logs")).toBeNull();
       expect(spaceOf(null)).toBeNull();
     }

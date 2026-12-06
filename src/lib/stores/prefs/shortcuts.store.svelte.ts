@@ -20,14 +20,10 @@ export type ShortcutId =
   | "start-encoding"
   | "pause-resume"
   | "cycle-preset"
-  | "cycle-output"
   | "create-preset"
   | "open-auto-assign"
   | "open-audio-rules"
   | "open-verify"
-  | "open-encoding"
-  | "open-renaming"
-  | "open-stats"
   | "open-help"
   | "goto-settings"
   | "goto-logs"
@@ -55,15 +51,12 @@ export type ShortcutId =
   | "redo"
   | "file-info"
   | "file-thumbnail"
-  | "file-ffmpeg"
   | "file-rename"
   | "file-menu"
   | "file-encode"
   | "file-retry"
   | "file-open-output"
   | "file-expand"
-  | "file-chapter-add"
-  | "file-config"
   | "open-studio"
   | "file-chapter-import"
   | "file-chapter-export"
@@ -99,10 +92,10 @@ const STORAGE_KEY = "rencodex.shortcuts.v1";
 // Ordre = ordre d'affichage dans l'onglet (groupes identiques à la palette de commandes).
 export const DEFAULTS: ShortcutDef[] = [
   { id: "add-files",       group: "Fichiers",   description: "Ajouter des fichiers",                       binding: { ctrl: true, key: "o" } },
-  { id: "scan-folder",     group: "Fichiers",   description: "Scanner un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
+  { id: "scan-folder",     group: "Fichiers",   description: "Ajouter un dossier",                         binding: { ctrl: true, shift: true, key: "o" } },
   { id: "extract-subs",    group: "Fichiers",   description: "Extraire les sous-titres (ouvre le panneau d'extraction)", binding: { ctrl: true, key: "e" } },
   { id: "focus-search",    group: "Fichiers",   description: "Rechercher / filtrer (fenêtre ouverte, sinon liste de fichiers)", binding: { ctrl: true, key: "f" } },
-  { id: "delete-selected", group: "Fichiers",   description: "Retirer le(s) fichier(s) sélectionné(s) de la liste", binding: { key: "Delete" } },
+  { id: "delete-selected", group: "Fichiers",   description: "Retirer la sélection de la liste", binding: { key: "Delete" } },
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },
   { id: "undo",           group: "Fichiers",   description: "Annuler (suppression, pistes, chapitres, session vidée)", binding: { ctrl: true, key: "z" } },
   { id: "redo",           group: "Fichiers",   description: "Rétablir (Ctrl+Y fonctionne aussi)",         binding: { ctrl: true, shift: true, key: "z" } },
@@ -112,21 +105,20 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "start-encoding",  group: "Encodage",   description: "Lancer l'encodage",                          binding: { ctrl: true, key: "Enter" } },
   { id: "pause-resume",    group: "Encodage",   description: "Pause / Reprendre",                          binding: { key: " " } },
   { id: "cycle-preset",    group: "Encodage",   description: "Changer de préréglage (suivant)",             binding: { ctrl: true, key: "p" } },
-  { id: "cycle-output",    group: "Encodage",   description: "Changer de dossier de sortie (suivant)",      binding: { ctrl: true, shift: true, key: "p" } },
-  // Entrées du menu Encodage (affichées en indice dans le menu). Ctrl+N = « Nouveau preset » ; les autres ouvrent leur fenêtre.
-  { id: "create-preset",    group: "Encodage",   description: "Créer un preset (ouvre l'assistant)",         binding: { ctrl: true, key: "n" } },
+  // « Dossier de sortie suivant » (Ctrl+Maj+P) retiré : il changeait la sortie de tout le lot sans retour visible ;
+  // les dossiers prédéfinis restent dans Encodage › Dossier de sortie.
+  // Entrées du menu Encodage (affichées en indice dans le menu). Ctrl+N = « Nouveau préréglage » ; les autres ouvrent leur fenêtre.
+  { id: "create-preset",    group: "Encodage",   description: "Créer un préréglage (ouvre l'assistant)",         binding: { ctrl: true, key: "n" } },
   { id: "open-auto-assign", group: "Encodage",   description: "Ouvrir l'attribution automatique",            binding: { ctrl: true, shift: true, key: "t" } },
   { id: "open-audio-rules", group: "Encodage",   description: "Ouvrir les règles audio",                     binding: { ctrl: true, shift: true, key: "u" } },
   { id: "open-verify",      group: "Encodage",   description: "Ouvrir la vérification des encodages",        binding: { ctrl: true, shift: true, key: "v" } },
   // Navigation : une seule fenêtre d'outil à la fois (voir windowsModel.ts). Ctrl+1…6 et Ctrl+B n'existent plus.
-  { id: "open-encoding",   group: "Navigation", description: "Ouvrir Encodage",                            binding: { ctrl: true, shift: true, key: "e" } },
-  { id: "open-renaming",   group: "Navigation", description: "Ouvrir Nommage",                             binding: { ctrl: true, shift: true, key: "n" } },
-  { id: "open-stats",      group: "Navigation", description: "Ouvrir Statistiques",                        binding: { ctrl: true, shift: true, key: "s" } },
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
   { id: "open-help",       group: "Navigation", description: "Ouvrir l'Aide",                              binding: { key: "F1" } },
   { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
   // Vues de la barre de gauche, dans son ordre (Ctrl+chiffre, comme les onglets d'un navigateur).
   { id: "goto-queue",      group: "Navigation", description: "Aller à la File d'attente (ferme la vue ouverte)", binding: { ctrl: true, key: "1" } },
+  // Un seul jeu pour les espaces : Ctrl+Maj+E / N / S (« Ouvrir Encodage… ») faisaient exactement la même chose.
   { id: "goto-presets",    group: "Navigation", description: "Aller à l'espace Encodage",                 binding: { ctrl: true, key: "2" } },
   { id: "goto-renaming",   group: "Navigation", description: "Aller au Nommage",                           binding: { ctrl: true, key: "3" } },
   { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "4" } },
@@ -143,15 +135,13 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "queue-expand-all",    group: "File d'attente", description: "Déplier tous les groupes",                        binding: { ctrl: true, key: "ArrowRight" } },
   { id: "queue-clear-done",    group: "File d'attente", description: "Retirer les fichiers terminés (annulable)",       binding: { ctrl: true, shift: true, key: "Backspace" } },
   // Actions sur le fichier focalisé de la liste (anciennes touches fixes I / A / R / M).
-  { id: "file-info",      group: "Inspecteur", description: "Ouvrir l'onglet Infos",          binding: { key: "i" } },
-  { id: "file-thumbnail", group: "Inspecteur", description: "Ouvrir l'onglet Aperçu",          binding: { key: "a" } },
-  { id: "file-ffmpeg",    group: "Inspecteur", description: "Ouvrir l'onglet Commande",          binding: { key: "f" } },
+  // Avancé (Infos, Analyse, Chapitre, Commande, Configuration) : une seule touche ; f / c / s ouvraient chacune un de
+  // ses sous-onglets (retirées, les réglages enregistrés pour elles sont ignorés).
+  { id: "file-info",      group: "Inspecteur", description: "Ouvrir Avancé (Infos, Chapitre, Commande…)",   binding: { key: "i" } },
+  { id: "file-thumbnail", group: "Inspecteur", description: "Ouvrir Sortie (nom de sortie)",          binding: { key: "a" } },
   { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
-  { id: "file-expand",    group: "Inspecteur", description: "Ouvrir l'onglet Pistes",             binding: { key: "p" } },
-  // Onglets de l'inspecteur (E2). L'id « file-chapter-add » est conservé (réglages utilisateur déjà enregistrés).
-  { id: "file-chapter-add",    group: "Inspecteur", description: "Ouvrir l'onglet Chapitre",        binding: { key: "c" } },
-  { id: "file-config",         group: "Inspecteur", description: "Ouvrir l'onglet Configuration",   binding: { key: "s" } },
+  { id: "file-expand",    group: "Inspecteur", description: "Ouvrir Pistes",             binding: { key: "p" } },
   { id: "open-studio",         group: "Inspecteur", description: "Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)", binding: { key: "t" } },
   // Chapitres du fichier focalisé : import / export (inchangés en E2).
   { id: "file-chapter-import", group: "Sélection clavier (liste de fichiers)", description: "Importer les chapitres depuis un fichier texte", binding: { shift: true, key: "i" } },
@@ -201,7 +191,8 @@ const KEY_LABELS: Record<string, string> = {
   " ": "Espace",
   Enter: "↵",
   Escape: "Échap",
-  Delete: "Del",
+  Delete: "Suppr",
+  Backspace: "Retour arrière",
   ArrowUp: "↑",
   ArrowDown: "↓",
   ArrowLeft: "←",

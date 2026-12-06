@@ -60,7 +60,7 @@
       <FilePlus2 class="ico-sm shrink-0" /> Ajouter des fichiers… <ShortcutKbd id="add-files" />
     </MenuItem>
     <MenuItem reserve="check" disabled={encoder.encoding} onclick={() => run("scan-folder")}>
-      <FolderSearch class="ico-sm shrink-0" /> Scanner un dossier… <ShortcutKbd id="scan-folder" />
+      <FolderSearch class="ico-sm shrink-0" /> Ajouter un dossier… <ShortcutKbd id="scan-folder" />
     </MenuItem>
 
     <MenuSeparator />

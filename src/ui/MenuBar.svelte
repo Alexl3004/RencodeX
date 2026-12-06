@@ -15,17 +15,18 @@
     - un menu ouvert : le survol d'un autre titre bascule dessus, ← / → aussi ;
     - ↓ sur un titre ouvre son menu ; ← / → déplacent le focus entre titres (menus fermés) ;
     - Échap / clic en dehors referme et rend le focus au titre.
-  Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les presets
-  (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un preset… », « Importer un preset… » (fichier de
-  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Bibliothèque des presets… » (où chaque preset s'exporte et se modifie). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
+  Encodage › « Presets ▸ » : sous-menu latéral du <Menu> (flip à gauche si la place manque, largeur auto) listant les préréglages
+  (coche sur l'actif, icône, binding de Ctrl+P sur l'entrée active), puis « Créer un préréglage… », « Importer un préréglage… » (fichier de
+  preset seul, avec aperçu des conflits de nom avant d'écrire) et « Bibliothèque des préréglages… » (où chaque préréglage s'exporte et se modifie). « Attribution automatique ▸ » est un sous-menu de PREMIER niveau,
   juste après « Presets ▸ » : 2 radios (Un seul préréglage / Selon des règles) calqués sur `encoder.assignMode`, + « Configurer les règles… ».
   Sous-menus « en ligne » (Paramètres › « Sauvegardes ▸ » / « Notifications ▸ » / « Affichage ▸ » / « Détection ▸ » / « Bot Discord ▸ », Aide › « À propos ▸ ») : l'entrée qui les porte devient leur déclencheur, à sa place ;
   chacun porte de vraies actions rapides (sauvegarder maintenant, exporter / importer la configuration, activer un type de notification Discord,
   tester la connexion du bot, rechercher une mise à jour) et se termine par l'ouverture de la fenêtre complète.
   Encodage › « Règles audio ▸ » / « Vérification ▸ » : mêmes sous-menus en ligne, faits de bascules (cases, radios) sur les réglages de leur
   fenêtre (contenu : encodingMenuModel.ts) ; les choix ne ferment pas le menu, la dernière ligne ouvre la fenêtre complète.
-  Nommage › « Modèle ▸ » / « Format ▸ » / « Team ▸ » / « Aperçu ▸ » : mêmes sous-menus en ligne (contenu : namingMenuModel.ts) ; les choix
-  (case à cocher, radios) ne ferment pas le menu, « Copier » et « Régénérer » le ferment ; « Team ▸ » mémorise les dernières teams (recentTeams).
+  Nommage › « Nom de sortie ▸ » (modèles, puis mise en forme et team en second niveau) / « Langues ▸ » / « Banc d'essai ▸ » : mêmes sous-menus
+  en ligne (contenu : namingMenuModel.ts) ; les choix (case à cocher, radios) ne ferment pas le menu, « Copier » et « Régénérer » le ferment ;
+  « Team ▸ » mémorise les dernières teams (recentTeams).
   Fichier › « Dossier de sortie ▸ » : sous-menu en ligne (dossiers prédéfinis, Parcourir…, dossier par défaut, politique « Si le fichier existe », enregistrer / retirer le dossier actuel) ; sa dernière ligne ouvre « Dossiers et chemins ».
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
   menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
@@ -141,7 +142,6 @@
       : name === "detection" ? S.detectionMenu.value
       : name === "opensubtitles" ? S.openSubtitlesMenu.value
       : name === "naming-template" ? N.templateMenu.value
-      : name === "naming-team" ? N.teamMenu.value
       : name === "encoding-audio" ? E.audioMenu.value
       : name === "encoding-verify" ? E.verifyMenu.value
       : name === "library" ? (E.showProfiles ? `${E.libraryMenu.value} · ${E.activeProfileName}` : E.libraryMenu.value)
@@ -187,6 +187,7 @@
       "discord-notif": S.discordMenu.notifHeading,
       ...Object.fromEntries(S.notificationsMenu.groups.map((g) => [g.id, g.label])),
       ...Object.fromEntries(N.formatMenu.groups.map((g) => [`format-${g.id}`, g.heading])),
+      "naming-team": "Team",
     };
     return labels[name];
   };
@@ -278,7 +279,7 @@
 
   /**
    * « Attribution automatique » : choisit le mode (exclusif) et ferme le menu. `setAssignMode` réapplique lui-même
-   * les presets automatiques (`filesStore.reapplyAutoPresets`) : pas d'appel en double ici. Mode déjà actif : rien à rejouer.
+   * les préréglages automatiques (`filesStore.reapplyAutoPresets`) : pas d'appel en double ici. Mode déjà actif : rien à rejouer.
    */
   function pickAssignMode(mode: AssignMode) {
     openMenu = null;
@@ -293,7 +294,7 @@
     void openPresetsSection(windows, anchor);
   }
 
-  /** « Importer un preset… » : dialogue natif sans fenêtre ; le menu se ferme (le dialogue prend le focus), l'aperçu des conflits et le retour suivent. */
+  /** « Importer un préréglage… » : dialogue natif sans fenêtre ; le menu se ferme (le dialogue prend le focus), l'aperçu des conflits et le retour suivent. */
   function importPreset() {
     if (transfer.busy) return;
     openMenu = null;
@@ -301,7 +302,7 @@
     void importPresetFromFile();
   }
 
-  /** « Créer un preset… » : ferme l'éventuel autre outil (garde consultée), ouvre la fenêtre de l'éditeur en création. */
+  /** « Créer un préréglage… » : ferme l'éventuel autre outil (garde consultée), ouvre la fenêtre de l'éditeur en création. */
   function createPreset() {
     openMenu = null; // sans rendre le focus : la fenêtre qui s'ouvre le prend
     sub = null;
@@ -405,19 +406,22 @@
   {#key openMenu.id}
     <Menu x={openMenu.x} y={openMenu.y} anchor="element" label={def.label} onclose={() => void hide(true)} bind:sub bind:sub2 flyRole="menu" flyLabel={flyLabelOf(sub)} fly2Label={fly2LabelOf(sub2)}>
       {#if openMenu.id === "file"}
-        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ouvrir des fichiers…</MenuItem>
-        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ouvrir un dossier…</MenuItem>
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("add-files") ?? undefined} onclick={() => { void hide(false); runShortcut("add-files"); }}>Ajouter des fichiers…</MenuItem>
+        <MenuItem disabled={encoder.encoding} hint={shortcutLabel("scan-folder") ?? undefined} onclick={() => { void hide(false); runShortcut("scan-folder"); }}>Ajouter un dossier…</MenuItem>
         {#if recentFolders.list.length > 0}
           <MenuItem sub="recent-folders" expanded={sub === "recent-folders"} value={String(recentFolders.list.length)} onclick={() => (sub = "recent-folders")}>{RECENT_FOLDERS_LABEL}</MenuItem>
         {/if}
+        <!-- « Vider la session » : action sur la file, donc ici (et non dans Aide) ; confirmée dans le menu. -->
+        <MenuSeparator />
+        <ClearSessionMenuItem onclose={() => { openMenu = null; sub = null; }} />
       {/if}
       {#if presetsSubEntries.length > 0}
         <MenuItem sub="presets" expanded={sub === "presets"} value={presetsValue} current={currentWindow === "encoding-presets"} onclick={() => (sub = "presets")}>
           <SlidersHorizontal class="ico-sm shrink-0" aria-hidden="true" />{PRESETS_SUBMENU_LABEL}
         </MenuItem>
-        <!-- Maquette L1-11 : « Créer un preset… » directement dans le menu. -->
+        <!-- Maquette L1-11 : « Créer un préréglage… » directement dans le menu. -->
         <MenuItem hint={shortcutLabel("create-preset") ?? undefined} onclick={() => { void hide(false); runShortcut("create-preset"); }}>
-          <Plus class="ico-sm shrink-0" aria-hidden="true" />Créer un preset…
+          <Plus class="ico-sm shrink-0" aria-hidden="true" />Créer un préréglage…
         </MenuItem>
       {/if}
       <!-- Après « Presets ▸ », avant « Règles audio » : sous-menu de bascule rapide + « Configurer… » (ouvre ses réglages). -->
@@ -446,7 +450,7 @@
           <MenuItem hint={hintOf(row.entry.windowId)} current={row.entry.windowId === currentWindow} onclick={() => pick(row.entry.windowId)}>{row.entry.label}</MenuItem>
         {/if}
       {/each}
-      <!-- Encodage : bascule de la revue avant le lot (même réglage que Paramètres › Notifications) ; le menu reste ouvert. -->
+      <!-- Encodage : bascules de la revue avant le lot et de la synthèse de fin (mêmes réglages que Déroulement du lot) ; le menu reste ouvert. -->
       {#if openMenu.id === "encoding"}
         <!-- Maquette L1-11 : « Déroulement du lot », puis Lancer / Mettre en pause ; la bascule de la revue reste ici. -->
         <MenuItem hint={hintOf("encoding-batch")} current={currentWindow === "encoding-batch"} onclick={() => pick("encoding-batch")}>
@@ -457,6 +461,11 @@
           onclick={() => encoder.setStartRecapAuto(!encoder.startRecapAuto)}>
           <span class="preset-label">Revue avant l'encodage</span>
         </MenuItem>
+        <MenuItem checked={encoder.batchSummaryAuto} checkbox
+          title="Ouvrir la synthèse à la fin des lots de plusieurs fichiers, hors annulation ; décoché : bouton « Synthèse » du bandeau du bas"
+          onclick={() => encoder.setBatchSummaryAuto(!encoder.batchSummaryAuto)}>
+          <span class="preset-label">Synthèse à la fin du lot</span>
+        </MenuItem>
         <MenuSeparator />
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("start-encoding") ?? undefined} onclick={() => { void hide(false); runShortcut("start-encoding"); }}>
           <Play class="ico-sm shrink-0" aria-hidden="true" />Lancer l'encodage
@@ -464,11 +473,6 @@
         <MenuItem disabled={!encoder.encoding} hint={shortcutLabel("pause-resume") ?? undefined} onclick={() => { void hide(false); runShortcut("pause-resume"); }}>
           <Pause class="ico-sm shrink-0" aria-hidden="true" />{encoder.paused ? "Reprendre" : "Mettre en pause"}
         </MenuItem>
-      {/if}
-      <!-- Aide : « Vider la session », confirmé dans le menu (premier clic : « Confirmer », second : exécute). -->
-      {#if openMenu.id === "help"}
-        <MenuSeparator />
-        <ClearSessionMenuItem onclose={() => { openMenu = null; sub = null; }} />
       {/if}
 
       {#snippet fly()}
@@ -621,37 +625,17 @@
           {#each N.templateMenu.presets as r (r.id)}
             <MenuItem checked={r.checked} onclick={() => { if (!r.checked) N.pickTemplatePreset(r.id); }}><span class="preset-label">{r.label}</span></MenuItem>
           {/each}
+          <!-- Mise en forme et team : en second niveau du même sous-menu (une seule entrée vers la page « Nom de sortie »). -->
           <MenuSeparator />
-          <MenuItem readonly reserve="check"><span class="preset-label">{N.templateMenu.heading}</span></MenuItem>
-          {#each N.templateMenu.lines as l (l.kind)}
-            <MenuItem readonly reserve="check"><span class="preset-label">{l.label}</span></MenuItem>
-          {/each}
-          <MenuItem reserve="check" onclick={() => void N.copyTemplates()}><span class="preset-label">{N.templateMenu.copyLabel}</span></MenuItem>
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
-            <span class="preset-label">{N.templateMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "naming-format"}
+          <MenuItem readonly reserve="check"><span class="preset-label">Mise en forme</span></MenuItem>
           {#each N.formatMenu.groups as g (g.id)}
             {@render subEntry(`format-${g.id}`, g.heading, checkedLabel(g.radios))}
           {/each}
+          {@render subEntry("naming-team", "Team", N.teamMenu.value)}
           <MenuSeparator />
+          <MenuItem reserve="check" onclick={() => void N.copyTemplates()}><span class="preset-label">{N.templateMenu.copyLabel}</span></MenuItem>
           <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
-            <span class="preset-label">{N.formatMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "naming-team"}
-          <MenuItem readonly reserve="check"><span class="preset-label">{N.teamMenu.currentLine}</span></MenuItem>
-          <MenuSeparator />
-          <MenuItem checked={N.teamMenu.none.checked} onclick={() => N.pickTeam(N.teamMenu.none.id)}><span class="preset-label">{N.teamMenu.none.label}</span></MenuItem>
-          {#if N.teamMenu.recentHeading}
-            <MenuItem readonly reserve="check"><span class="preset-label">{N.teamMenu.recentHeading}</span></MenuItem>
-            {#each N.teamMenu.teams as t (t.id)}
-              <MenuItem checked={t.checked} onclick={() => N.pickTeam(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
-            {/each}
-          {/if}
-          <MenuSeparator />
-          <MenuItem reserve="check" onclick={() => pick("renaming-template", "Team")}>
-            <span class="preset-label">{N.teamMenu.manageLabel}</span>
+            <span class="preset-label">{N.templateMenu.manageLabel}</span>
           </MenuItem>
         {:else if sub === "naming-preview"}
           <MenuItem aria-disabled={N.previewMenu.copy.disabled} reserve="check" onclick={() => void N.copyGeneratedNames()}>
@@ -771,11 +755,11 @@
           <MenuSeparator />
           <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
             <Plus class="ico-sm shrink-0" />
-            <span class="preset-label">Créer un preset…</span>
+            <span class="preset-label">Créer un préréglage…</span>
           </MenuItem>
           <MenuItem reserve="check" aria-disabled={transfer.busy} onclick={importPreset}>
             <Download class="ico-sm shrink-0" />
-            <span class="preset-label">Importer un preset…</span>
+            <span class="preset-label">Importer un préréglage…</span>
           </MenuItem>
           <MenuSeparator />
           {#each presetsSubEntries as entry (entry.windowId)}
@@ -834,7 +818,7 @@
               <MenuItem checked={r.checked} onclick={() => appearance.setRadius(Number(r.id))}><span class="preset-label">{r.label}</span></MenuItem>
             {/each}
           {/if}
-        {:else if sub === "naming-format"}
+        {:else if sub === "naming-template"}
           {#each N.formatMenu.groups as g (g.id)}
             {#if sub2 === `format-${g.id}`}
               {#each g.radios as r (r.id)}
@@ -842,6 +826,19 @@
               {/each}
             {/if}
           {/each}
+          {#if sub2 === "naming-team"}
+            <MenuItem checked={N.teamMenu.none.checked} onclick={() => N.pickTeam(N.teamMenu.none.id)}><span class="preset-label">{N.teamMenu.none.label}</span></MenuItem>
+            {#if N.teamMenu.recentHeading}
+              <MenuItem readonly reserve="check"><span class="preset-label">{N.teamMenu.recentHeading}</span></MenuItem>
+              {#each N.teamMenu.teams as t (t.id)}
+                <MenuItem checked={t.checked} onclick={() => N.pickTeam(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
+              {/each}
+            {/if}
+            <MenuSeparator />
+            <MenuItem reserve="check" onclick={() => pick("renaming-template", "Team")}>
+              <span class="preset-label">{N.teamMenu.manageLabel}</span>
+            </MenuItem>
+          {/if}
         {:else if sub === "encoding-audio"}
           {#if sub2 === "audio-preset"}
             {#each E.audioMenu.presets as r (r.id)}

@@ -102,7 +102,7 @@ describe("disabledReason (actions indisponibles)", () => {
   it("disabledReason (actions indisponibles)", () => {
     // pendant un encodage : extraction, préréglages, sortie et création sont indisponibles avec leur raison
     {
-      for (const id of ["extract-subs", "cycle-preset", "cycle-output", "create-preset"]) {
+      for (const id of ["extract-subs", "cycle-preset", "create-preset"]) {
         expect(disabledReason(id, { ...idle, encoding: true })).toBe("Indisponible pendant l'encodage");
         expect(disabledReason(id, idle)).toBeNull();
       }

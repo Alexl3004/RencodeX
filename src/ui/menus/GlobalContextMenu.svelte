@@ -177,7 +177,7 @@
       <FilePlus2 class="ico-sm shrink-0" /> Ajouter des fichiers… <ShortcutKbd id="add-files" />
     </MenuItem>
     <MenuItem disabled={encoder.encoding} onclick={() => run("scan-folder")}>
-      <FolderSearch class="ico-sm shrink-0" /> Scanner un dossier… <ShortcutKbd id="scan-folder" />
+      <FolderSearch class="ico-sm shrink-0" /> Ajouter un dossier… <ShortcutKbd id="scan-folder" />
     </MenuItem>
 
     <MenuSeparator />
@@ -241,7 +241,7 @@
         {/each}
         <MenuSeparator />
         <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
-          <Plus class="ico-sm shrink-0" /> Créer un preset…
+          <Plus class="ico-sm shrink-0" /> Créer un préréglage…
         </MenuItem>
         {#each presetsListEntries as entry (entry.windowId)}
           <MenuItem reserve="both" onclick={() => openWindow(entry.windowId)}>{entry.label}</MenuItem>

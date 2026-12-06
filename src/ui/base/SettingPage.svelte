@@ -124,7 +124,8 @@
       {#if toolbar}<div class="sp-n-toolbar">{@render toolbar()}</div>{/if}
       {@render children?.()}
     </div>
-    {#if navState.entries.length > 1}
+    <!-- Sommaire à partir de trois sections : pour deux, il répète ce qu'on voit déjà à l'écran. -->
+    {#if navState.entries.length > 2}
       <nav class="sp-a-toc" aria-label="Sur cette page — {title}">
         <span class="sp-a-toc-cap">Sur cette page</span>
         {#each navState.entries as e (e.uid)}

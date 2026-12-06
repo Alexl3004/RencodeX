@@ -3,7 +3,7 @@
 // Lecture seule et indicatif : le nom est découpé après coup (le gabarit n'est pas rejoué) ; un bloc qu'on ne sait pas
 // classer est attribué au nom du fichier source. Pur → testable seul.
 
-export type TokenOrigin = "TMDB" | "nom" | "pistes" | "vidéo" | "preset" | "suffixe";
+export type TokenOrigin = "TMDB" | "nom" | "pistes" | "vidéo" | "préréglage" | "suffixe";
 
 export interface NameToken {
   /** Texte affiché dans la pastille (« Titre » pour le titre de l'œuvre). */
@@ -41,7 +41,7 @@ export function nameTokens(name: string, opts: { seasonEpisode?: string; titleFr
       SE_RE.test(p) ? "nom"
       : YEAR_RE.test(p) ? (opts.titleFromTmdb ? "TMDB" : "nom")
       : RES_RE.test(p) ? "vidéo"
-      : CODEC_RE.test(p) || BITS_RE.test(p) ? "preset"
+      : CODEC_RE.test(p) || BITS_RE.test(p) ? "préréglage"
       : AUDIO_RE.test(p) || LANG_RE.test(p) ? "pistes"
       : SUFFIX_RE.test(p) ? "suffixe"
       : "nom";

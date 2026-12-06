@@ -1,12 +1,12 @@
 // presetsListModel.ts
 // Logique pure de la liste compacte « Préréglages » (lot 3) : quels presets figurent dans l'onglet
-// « Modifications », comment les trier, ce qui les distingue du preset par défaut, et la sélection
+// « Modifications », comment les trier, ce qui les distingue du préréglage par défaut, et la sélection
 // par défaut de l'onglet « Comparaison ». Aucune dépendance Svelte / Tauri → testable seul.
 //
 // Définition retenue de « modifié » :
 //   · tout preset PERSONNEL (créé ou dupliqué par l'utilisateur) ;
 //   · tout preset INTÉGRÉ dont la version effective diffère de la version d'usine.
-// Un preset intégré intact n'est jamais listé (il reste disponible dans la Comparaison et dans le menu Presets).
+// Un préréglage intégré intact n'est jamais listé (il reste disponible dans la Comparaison et dans le menu Presets).
 
 import type { EncodePreset } from "../types";
 import { BUILTIN_PRESETS } from "../prefs/builtinPresets";
@@ -22,7 +22,7 @@ export interface ModRow {
   active: boolean;
   /** Preset par défaut des nouvelles sessions. */
   isDefault: boolean;
-  /** Libellés des réglages qui diffèrent du preset par défaut (vide si c'est lui, ou s'il n'y en a pas). */
+  /** Libellés des réglages qui diffèrent du préréglage par défaut (vide si c'est lui, ou s'il n'y en a pas). */
   diffs: string[];
   /** Date affichée / triée (ms epoch), `null` si inconnue. */
   date: number | null;
@@ -91,7 +91,7 @@ export interface CompareSelection { a: string | null; b: string | null }
 
 /**
  * Sélection effective de l'onglet « Comparaison ».
- * A = choix de l'utilisateur s'il existe encore, sinon le preset actif, sinon le premier ;
+ * A = choix de l'utilisateur s'il existe encore, sinon le préréglage actif, sinon le premier ;
  * B = choix de l'utilisateur s'il existe encore et diffère de A, sinon le premier AUTRE preset.
  */
 export function resolveCompare(
@@ -113,8 +113,8 @@ export function formatPresetDate(ms: number | null): string {
 }
 
 // ── Bibliothèque de l'espace Préréglages (direction Studio) ─────────────────
-// Tous les presets (intégrés intacts compris), en deux groupes, filtrables ; un clic AFFICHE la fiche, « Utiliser »
-// active le preset (voir PresetsLibrary.svelte).
+// Tous les préréglages (intégrés intacts compris), en deux groupes, filtrables ; un clic AFFICHE la fiche, « Utiliser »
+// active le préréglage (voir PresetsLibrary.svelte).
 
 export interface LibraryRow {
   preset: EncodePreset;
@@ -127,7 +127,7 @@ export interface LibraryRow {
   line: string;
 }
 
-/** Résumé court d'un preset pour la bibliothèque (mêmes libellés que la comparaison). */
+/** Résumé court d'un préréglage pour la bibliothèque (mêmes libellés que la comparaison). */
 export function libraryLine(p: EncodePreset): string {
   const audio = audioSummary(p.audioCodecRules, p.audioBitrate).replace(/^Audio /, "");
   if (p.videoMode === "copy") return ["Copie (remux)", audio].filter(Boolean).join(" · ");

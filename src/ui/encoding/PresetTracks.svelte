@@ -1,5 +1,6 @@
 <script lang="ts">
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { plural } from "#lib/utils";
   import { Note, SettingGroup, SettingRow, Switch } from "#components/base";
 
   import PresetLangTable    from "./PresetLangTable.svelte";
@@ -15,9 +16,9 @@
     `Audio : ${encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres : ${encoder.defaultSubLangs.join(", ") || "—"} · Sous-titres par défaut : ${
       encoder.defaultSubLang === "" ? "inchangé" : encoder.defaultSubLang === "__none__" ? "aucun" : encoder.defaultSubLang
     } · Audio par défaut : ${
-      encoder.defaultAudioRules.enabled ? `${encoder.defaultAudioRules.rules.filter((r) => r.enabled).length} règle(s)` : "inchangé"
+      encoder.defaultAudioRules.enabled ? plural(encoder.defaultAudioRules.rules.filter((r) => r.enabled).length, "règle") : "inchangé"
     } · Selon le type : ${
-      encoder.autoTracksEnabled ? `${encoder.autoTrackRules.filter((r) => r.enabled).length} règle(s)` : "coupé"
+      encoder.autoTracksEnabled ? plural(encoder.autoTrackRules.filter((r) => r.enabled).length, "règle") : "coupé"
     }`,
   );
 </script>

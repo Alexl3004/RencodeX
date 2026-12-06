@@ -30,7 +30,7 @@
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
     FileDown, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
-    Eye, Maximize2, Info, SquareTerminal, PencilLine,
+    Eye, Maximize2, SquareTerminal, PencilLine,
   } from "@lucide/svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
@@ -52,7 +52,6 @@
     /** Appelé pour fermer le menu */
     onclose: () => void;
     /** Appelé pour ouvrir la FileModal */
-    oninfo: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileRenameModal */
     onrename: (file: AppFile, x: number, y: number) => void;
     /** Appelé pour ouvrir la FileFfmpegModal (aperçu de la commande FFmpeg) */
@@ -80,7 +79,7 @@
   };
 
   let {
-    menu, onclose, oninfo, onrename, onffmpeg, onerror, onverify, onsimilar,
+    menu, onclose, onrename, onffmpeg, onerror, onverify, onsimilar,
     onmovefirst, onmovelast, canMoveFirst, canMoveLast, presets, currentPreset, globalLabel, onpreset, ondelete,
   }: Props = $props();
 
@@ -158,6 +157,7 @@
     "copy-output-path": Copy,
     report: ShieldCheck,
     reencode: RotateCcw,
+    "reencode-same": RotateCcw,
     "error-view": CircleX,
     "error-copy": Copy,
   };
@@ -190,6 +190,7 @@
       case "cancel-all":   void encoder.cancelEncoding(); break;
       case "report":
       case "reencode":     onverify(file); break;
+      case "reencode-same": void encoder.reencodeFile(file.path, {}); break;
       case "error-view":   onerror(file, x, y + 8); break;
       case "error-copy":   void copyError(file); break;
       case "copy-output-path": if (file.result?.path) void copyOutputPath(file.result.path); break;
@@ -476,7 +477,7 @@
       title="Donne à la source son nom de sortie, sur place : aucune copie, aucun encodage (aperçu avant de renommer)"
       onclick={openRenameOnly}>
       <PencilLine class="ico-sm shrink-0" />
-      {renameTargets.length > 1 ? `Renommer sans encoder (${renameTargets.length})…` : "Renommer sans encoder…"}
+      {renameTargets.length > 1 ? `Renommer les sources sans encoder (${renameTargets.length})…` : "Renommer la source sans encoder…"}
     </MenuItem>
 
     {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
@@ -558,13 +559,9 @@
     </MenuItem>
     <MenuItem onclick={() => void copyPaths()}>
       <Copy class="ico-sm shrink-0" />
-      {multi ? `Copier les chemins (${scope.length})` : "Copier le chemin"}
+      {multi ? `Copier les chemins des sources (${scope.length})` : "Copier le chemin de la source"}
     </MenuItem>
     {#if !multi}
-      <MenuItem onclick={() => { oninfo(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
-        <Info class="ico-sm shrink-0" />
-        Infos du fichier…
-      </MenuItem>
       <MenuItem disabled={menu.file.status === "pending" || menu.file.status === "analysing"}
         onclick={() => { onffmpeg(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
         <SquareTerminal class="ico-sm shrink-0" />

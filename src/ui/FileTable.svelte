@@ -14,7 +14,6 @@
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { type AppFile } from "#lib/stores/types";
   import FileRenameModal from "#components/modals/FileRenameModal.svelte";
-  import FileInfoModal from "#components/modals/FileInfoModal.svelte";
   import FileFfmpegModal from "#components/modals/FileFfmpegModal.svelte";
   import FileErrorModal from "#components/modals/FileErrorModal.svelte";
     import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
@@ -789,11 +788,6 @@
     void inspector.focusTab("apercu");
   }
 
-  function openFfmpegFocused() {
-    if (!focusedRow()) return;
-    void inspector.focusTab("commande");
-  }
-
   function openRenameFocused() {
     const t = focusedRow();
     if (t) openRename(t.file);
@@ -977,11 +971,9 @@
       "shortcut:rename-file": handleRenameFocused,
       "shortcut:file-info": openInfoFocused,
       "shortcut:file-thumbnail": openThumbnailFocused,
-      "shortcut:file-ffmpeg": openFfmpegFocused,
       "shortcut:file-rename": openRenameFocused,
       "shortcut:file-menu": openMenuFocused,
       "shortcut:file-expand": openTracksFocused,
-      "shortcut:file-chapter-add": () => chapterActionFocused("add"),
       "shortcut:file-chapter-import": () => chapterActionFocused("import"),
       "shortcut:file-chapter-export": () => chapterActionFocused("export"),
       "shortcut:file-state": onStateShortcut,
@@ -1034,9 +1026,6 @@
   type Pos = { x: number; y: number };
   const byPath = (p: string | null) => (p ? (encoder.files.find((f) => f.path === p) ?? null) : null);
 
-  let infoPath = $state<string | null>(null);
-  let infoPosition = $state<Pos | null>(null);
-  let infoFile = $derived(byPath(infoPath));
 
 
   let renamePath = $state<string | null>(null);
@@ -1110,14 +1099,6 @@
   });
 </script>
 
-{#if infoFile && infoPosition}
-  <FileInfoModal
-    file={infoFile}
-    position={infoPosition}
-    onclose={() => { infoPath = null; infoPosition = null; }}
-  />
-{/if}
-
 {#if ffmpegFile && ffmpegPosition}
   <FileFfmpegModal
     file={ffmpegFile}
@@ -1154,7 +1135,6 @@
 <FileContextMenu
   menu={ctxMenu}
   onclose={() => (ctxMenu = null)}
-  oninfo={(file, x, y) => { infoPath = file.path; infoPosition = { x, y }; }}
   onrename={(file, x, y) => openRename(file, { x, y })}
   onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
   onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}

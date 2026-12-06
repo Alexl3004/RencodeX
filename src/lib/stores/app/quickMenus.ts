@@ -2,7 +2,7 @@
 // quickMenus.ts — barre de menus RÉDUITE (direction « Studio », lot 5b), logique pure.
 //
 // La navigation passe par le rail et les espaces de travail ; la barre de titre ne garde que des RÉGLAGES RAPIDES :
-//   Fichier    : Ouvrir des fichiers…, Ouvrir un dossier…, Dossiers récents ▸ (actions rendues par MenuBar).
+//   Fichier    : Ajouter des fichiers…, Ajouter un dossier…, Dossiers récents ▸, Vider la session (actions rendues par MenuBar).
 //   Encodage   : Presets ▸ et Attribution automatique ▸ (rendus par MenuBar), Règles audio ▸, Vérification ▸,
 //                Dossier de sortie ▸, Rangement ▸.
 //   Nommage    : Nom de sortie ▸, Mise en forme ▸, Team ▸, Langues ▸, Banc d'essai ▸.
@@ -20,7 +20,7 @@ import { MENUS, type InlineSubmenuId, type MenuDef, type MenuEntry, type MenuId,
 export const QUICK_SUBMENUS: Readonly<Partial<Record<MenuId, readonly InlineSubmenuId[]>>> = {
   file: [],
   encoding: ["encoding-audio", "encoding-verify", "output", "library"],
-  renaming: ["naming-template", "naming-format", "naming-team", "naming-langtags", "naming-preview"],
+  renaming: ["naming-template", "naming-langtags", "naming-preview"],
   settings: ["display", "motion", "notifications", "detection", "opensubtitles", "ffmpeg", "discord", "backups"],
   help: ["about"],
 };
@@ -29,6 +29,7 @@ export const QUICK_SUBMENUS: Readonly<Partial<Record<MenuId, readonly InlineSubm
 export const QUICK_ENTRIES: Readonly<Partial<Record<MenuId, readonly { windowId: WindowId; label?: string }[]>>> = {
   help: [
     { windowId: "help-tour" },
+    { windowId: "help-setup" },
     { windowId: "settings-shortcuts", label: "Raccourcis clavier" },
     { windowId: "help-changelog" },
   ],

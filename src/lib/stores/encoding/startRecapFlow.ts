@@ -10,9 +10,9 @@ import type { EncodeJob, LibraryPreview, OutputExistsPolicy, VideoCodec } from "
 import type { LogFn } from "./diskSpace";
 import { describeBatchEstimate, estimateBatch, type BatchEstimateView } from "./diskSpace";
 import { baseName, beforeRows, type ReviewRow } from "./libraryReview";
-import { collectPreflight } from "./preflightCheck";
+import { collectPreflightWithCollisions } from "./preflightCheck";
 import { testNvencDuringReview } from "./nvencPreflight";
-import type { PreflightReport } from "./preflight";
+import type { PreflightItem, PreflightReport } from "./preflight";
 import {
   applyStartDecision, buildStartRows, describeBatchOptions, plural, refreshTrackFields, summarizeTracks, type BatchNotifyChoice,
   type PresetInfo, type TrackSummary,
@@ -62,8 +62,11 @@ async function libraryRows(jobs: EncodeJob[], log: LogFn): Promise<Map<string, R
   }
 }
 
-async function safePreflight(jobs: EncodeJob[], policy: OutputExistsPolicy): Promise<PreflightReport | null> {
-  try { return await collectPreflight(jobs, policy); } catch { return null; }
+async function safePreflight(
+  jobs: EncodeJob[],
+  policy: OutputExistsPolicy,
+): Promise<{ report: PreflightReport; collisionsFor: (p: OutputExistsPolicy) => PreflightItem[] } | null> {
+  try { return await collectPreflightWithCollisions(jobs, policy); } catch { return null; }
 }
 
 async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number>): Promise<BatchEstimateView | null> {
@@ -108,7 +111,8 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
   const asked = startRecapUi.ask({
     rows,
     options: describeBatchOptions(jobs, ctx.policy),
-    preflight,
+    preflight: preflight?.report ?? null,
+    collisionsFor: preflight?.collisionsFor,
     estimate,
     moveDir: jobs[0].source_move_dir,
     liveTracks: ctx.liveJobs ? () => liveTracksOf(ctx.liveJobs!) : undefined,

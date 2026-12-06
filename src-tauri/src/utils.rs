@@ -72,9 +72,23 @@ pub fn write_marker_at(marker: &Path, output_path: &str) {
     let _ = std::fs::write(marker, body);
 }
 
-/// Lit puis supprime le marqueur `marker`. Si un fichier de sortie partiel
+/// Suffixe du fichier temporaire écrit par FFmpeg pendant l'encodage.
+pub const PART_SUFFIX: &str = ".part";
+
+/// Fichier temporaire d'un encodage : FFmpeg écrit `film.mkv.part`, renommé en `film.mkv` seulement
+/// au succès. Une annulation, un échec ou un crash ne touchent donc jamais une sortie existante
+/// (politique « Écraser ») ni une sortie complète. Le format est donné à FFmpeg par `-f`.
+pub fn part_path(output_path: &str) -> String {
+    format!("{output_path}{PART_SUFFIX}")
+}
+
+/// Lit puis supprime le marqueur `marker`. Si le fichier temporaire (`.part`)
 /// est resté sur le disque, il est supprimé. Renvoie `None` quand il n'y a
 /// rien à signaler (pas de marqueur, marqueur illisible, ou aucun fichier laissé).
+///
+/// Un marqueur qui ne vise pas un `.part` (écrit par une ancienne version, qui encodait directement
+/// vers la sortie finale) est consommé sans rien supprimer : ce fichier peut être complet, FFmpeg
+/// ayant pu finir seul après le crash.
 pub fn recover_from_marker(marker: &Path) -> Option<CrashRecovery> {
     let raw = std::fs::read_to_string(marker).ok()?;
     // Le marqueur est consommé quoi qu'il arrive : jamais de double traitement.
@@ -84,7 +98,7 @@ pub fn recover_from_marker(marker: &Path) -> Option<CrashRecovery> {
         .get("output_path")?
         .as_str()?
         .to_string();
-    if !Path::new(&out).is_file() {
+    if !out.ends_with(PART_SUFFIX) || !Path::new(&out).is_file() {
         return None;
     }
     let deleted = delete_partial_output(&out);

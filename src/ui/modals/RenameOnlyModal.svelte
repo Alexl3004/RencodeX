@@ -18,7 +18,7 @@
 </script>
 
 {#if rows}
-  <Modal title="Renommer sans encoder" icon={PencilLine} size="lg" dim busy={renameOnly.busy} onclose={() => renameOnly.close()}>
+  <Modal title="Renommer les sources sans encoder" icon={PencilLine} size="lg" dim busy={renameOnly.busy} onclose={() => renameOnly.close()}>
     <p class="msg">
       Chaque source prend son nom de sortie, dans son dossier. Aucune copie, aucun encodage : le fichier d'origine change de
       nom. Un fichier existant n'est jamais écrasé.

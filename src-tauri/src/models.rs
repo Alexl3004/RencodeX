@@ -537,8 +537,8 @@ pub struct EncodeJob {
     /// `metadata_mode == "title_only"` ; vide = la source n'a pas de titre.
     #[serde(default)]
     pub source_title: String,
-    /// Pièces jointes (polices ASS, jaquette…) : "remove" (défaut = comportement historique :
-    /// aucune pièce jointe mappée) | "keep" (`-map 0:t?`, ignoré en MP4 qui ne les supporte pas).
+    /// Pièces jointes (polices ASS, jaquette…) : "keep" (défaut, `-map 0:t?`, ignoré en MP4 qui ne les
+    /// supporte pas) | "remove" (aucune pièce jointe mappée, ancien défaut).
     #[serde(default = "default_attachments_mode")]
     pub attachments_mode: String,
     /// Corrections manuelles par piste, clé = index du flux SOURCE (chaîne). Elles passent
@@ -1281,7 +1281,7 @@ pub struct EncodingPrefs {
     /// Tags globaux : "keep" (défaut) | "clear" | "title_only" (voir `EncodeJob::metadata_mode`).
     #[serde(default = "default_metadata_mode")]
     pub metadata_mode: String,
-    /// Pièces jointes : "remove" (défaut) | "keep" (voir `EncodeJob::attachments_mode`).
+    /// Pièces jointes : "keep" (défaut) | "remove" (voir `EncodeJob::attachments_mode`).
     #[serde(default = "default_attachments_mode")]
     pub attachments_mode: String,
     /// Vérification post-encodage : `false` (défaut) = désactivée (voir `EncodeJob::verify_enabled`).
@@ -1463,7 +1463,8 @@ fn default_encoder_tag() -> String { "ffmpeg".to_string() }
 fn default_track_title_mode() -> String { "keep".to_string() }
 fn default_chapters_mode() -> String { "keep".to_string() }
 fn default_metadata_mode() -> String { "keep".to_string() }
-fn default_attachments_mode() -> String { "remove".to_string() }
+// « keep » : sans leurs polices jointes, les sous-titres ASS conservés perdent leurs styles (voir `DEFAULT_ATTACHMENTS_MODE`).
+fn default_attachments_mode() -> String { "keep".to_string() }
 fn default_verify_tol_secs() -> f64 { 2.0 }
 fn default_verify_tol_pct() -> f64 { 1.0 }
 fn default_size_guard_mode() -> String { "off".to_string() }
