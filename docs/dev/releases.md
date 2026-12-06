@@ -30,4 +30,15 @@ Variables : `REPO` dans `wrangler.toml`, secret `GH_TOKEN` (`wrangler secret put
 
 Secrets : `RELEASE_PAT` (bump), `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (signature des artefacts). `GITHUB_TOKEN` est fourni par GitHub.
 
-**Procédure :** lancer _Bump version & tag_ → la release démarre automatiquement → rédiger le corps de la release (les notes vides ou « See the assets… » sont ignorées par `/notes`).
+**Procédure :**
+
+1. **Choisir le numéro** : `patch` (2.2.1 → 2.2.2) ou `minor` (2.2.1 → 2.3.0).
+2. **Écrire la note de version** sur `dev` : `docs/releases/X.Y.Z.md` (ou `docs/releases/X.Y.md` pour X.Y.0). Elle commence par `# RenCodeX X.Y.Z — Titre`, suivi d'un paragraphe d'introduction, puis des sections.
+3. **Pull request `dev` → `main`**, puis fusion.
+4. **Lancer _Bump version & tag_** sur `main`. Le workflow :
+   - s'arrête sans rien modifier si la note de la nouvelle version manque sur `main` ;
+   - ajoute l'entrée en tête de `CHANGELOG.md` (`node scripts/changelog.mjs add X.Y.Z`) et la commite avec le bump.
+5. **La release démarre automatiquement** ; son corps est le texte de la note (lu par `/notes` et par Aide › À propos). Sans note, le corps reste vide (les notes vides ou « See the assets… » sont ignorées par `/notes`).
+6. **Ramener `main` dans `dev`** (`git pull origin main` sur `dev`) pour récupérer le commit de bump et le CHANGELOG.
+
+`node scripts/changelog.mjs path X.Y.Z` affiche le chemin de la note (ou l'erreur), pour vérifier avant la PR.
