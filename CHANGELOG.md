@@ -2,6 +2,12 @@
 
 Les changements notables de RenCodeX, du plus récent au plus ancien. Le détail de chaque version majeure ou mineure est dans [docs/releases/](docs/releases/) ; les binaires et notes de chaque version sont sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).
 
+## [2.2.2](https://github.com/Alexl3004/RencodeX/releases/tag/v2.2.2) — 2026-12-06 · Lot en cours, synthèse de fin et encodage plus sûr
+
+La 2.2.2 suit le lot du début à la fin sur le même modèle : la revue avant encodage, puis la vue « Lot en cours », puis la synthèse de fin. L'encodage devient plus sûr : un encodage annulé ou raté ne touche plus jamais un fichier existant. Les menus et les réglages sont simplifiés, et de nouvelles animations, sobres et réglables, montrent ce qui change.
+
+Détail : [docs/releases/2.2.2.md](docs/releases/2.2.2.md).
+
 ## [2.2.1](https://github.com/Alexl3004/RencodeX/releases/tag/v2.2.1) — 2026-12-02 · Studio et fiche sur un seul écran, thèmes renouvelés
 
 La 2.2.1 rassemble le Studio sur un seul écran : un lecteur, une frise, et tous les outils de calage, de chapitres et de coupes au même endroit. La fiche détaillée tient elle aussi sur un écran, sans onglets. On peut maintenant renommer des fichiers sans les encoder, et regrouper les sous-titres extraits dans une archive. Les thèmes sont renouvelés, avec une teinte distincte chacun, et l'interface se lit et se pilote mieux au clavier.
