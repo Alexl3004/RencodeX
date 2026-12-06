@@ -28,10 +28,12 @@
 
 </script>
 
-<!-- Page à navigation : une section à la fois (Windows · alertes codec). -->
+<!-- Page à navigation : messages dans l'application (pleine largeur), puis notifications Windows | alertes codec. -->
 <SettingPage title="Notifications" nav heading description="Ce que RenCodeX vous signale pendant et après un lot.">
   <SettingStats items={stats} label="État des notifications" />
   <SettingGrid>
+    <!-- Messages dans l'application : pleine largeur ; puis Windows | alertes de codec, côte à côte. -->
+    <NoticeSettings boxed wide />
     <SettingGroup boxed title="Notifications Windows" description="Affichées dans le centre de notifications, même quand la fenêtre est réduite.">
       <SettingRow
         title="À la fin d'un lot"
@@ -54,7 +56,6 @@
         />
       </SettingRow>
     </SettingGroup>
-    <NoticeSettings boxed />
     <CodecAlertSettings boxed />
   </SettingGrid>
 </SettingPage>
