@@ -146,7 +146,7 @@
               {#if showFrame && spoilerGuard.renderHidden && coverUrl}
                 <img use:fadeIn class="rr-cover" src={coverUrl} alt="Affiche de l'œuvre" draggable="false" onerror={() => (coverFailed = coverUrl)} />
               {:else if showFrame && frame}
-                <img class:rr-veiled={spoilerGuard.blur} src={frame} alt="Image de la source à {mmss(frameSec)}{spoilerGuard.blur ? ' (floutée)' : ''}" draggable="false" />
+                <img class:rr-veiled={spoilerGuard.renderBlur} src={frame} alt="Image de la source à {mmss(frameSec)}{spoilerGuard.renderBlur ? ' (floutée)' : ''}" draggable="false" />
                 <span class="rr-chip">{mmss(frameSec)} / {mmss(cur.duration_secs)}</span>
               {/if}
             </div>
@@ -155,8 +155,8 @@
               <div class="rv-set"><span>Avancement</span><span class="rv-val rv-strong">{p ? `${Math.floor(p.percent)} %` : "—"}{p && p.speed > 0.05 ? ` · ${frNum(p.speed, 1)}×` : ""}</span></div>
               <div class="rv-set"><span>Aperçu</span>
                 <span class="rr-tools">
-                  <Button size="sm" variant="ghost" class="rr-tool" aria-pressed={spoilerGuard.blur} disabled={spoilerGuard.renderHidden}
-                    title={spoilerGuard.blur ? "Ne plus flouter l'aperçu" : "Flouter l'aperçu (anti-spoil)"} aria-label="Flouter l'aperçu" onclick={() => spoilerGuard.toggleBlur()}>
+                  <Button size="sm" variant="ghost" class="rr-tool" aria-pressed={spoilerGuard.renderBlur} disabled={spoilerGuard.renderHidden}
+                    title={spoilerGuard.renderBlur ? "Ne plus flouter l'aperçu" : "Flouter l'aperçu (anti-spoil)"} aria-label="Flouter l'aperçu" onclick={() => spoilerGuard.toggleRenderBlur()}>
                     <EyeOff class="ico" aria-hidden="true" />
                   </Button>
                   <Button size="sm" variant="ghost" class="rr-tool" aria-pressed={spoilerGuard.renderHidden}

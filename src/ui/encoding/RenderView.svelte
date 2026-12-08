@@ -1,22 +1,32 @@
 <!--
   RenderView — tableau du lot de la vue « Lot en cours » (RunReview), sous ses cartes ; il défile avec la vue.
   Maquette L1-16 (« Lot en cours ») : un seul tableau
-    Fichier (œuvre · épisode) · État · Avancement (barre par ligne) · Durée · Sortie · Gain.
+    Fichier (œuvre · épisode) · État · Avancement (barre par ligne) · Durée · Source · Sortie · Gain · Contrôles ·
+    Destination. Les colonnes facultatives n'apparaissent que si au moins une ligne a une valeur : Sortie et Gain au
+    premier fichier terminé (avant, rien à estimer), Contrôles au premier résultat de vérification ou de score.
     · en cours : durée réelle (terminés), écoulée (en cours, d'après la vitesse), estimée (en attente) ; sortie et gain
       estimés d'après le taux de compression des terminés (« ≈ »), jamais inventés ;
+    · contrôles : vérification et score qualité des terminés ;
+    · destination : dossier réel (terminé), sinon prévu, en atténué (bibliothèque d'après le tri, sinon sortie) ;
+      Ctrl+clic l'ouvre dans l'Explorateur (fichier sélectionné s'il est terminé) ;
   Gardés : clic = sélection, double-clic / Entrée = le fichier dans la file, clic droit / Maj+F10 = menu du fichier,
   ↑ ↓ Début Fin. Le bandeau, l'aperçu, le bilan et les actions sont ceux de RunReview. Lecture seule.
 -->
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
   import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
-  import { doneRatio, durText, estimateOutputMb, rowState } from "#lib/encoding/renderModel";
+  import { doneRatio, durText, estimateOutputMb, dirOf, rowControls, rowDestination, rowState } from "#lib/encoding/renderModel";
+  import { libraryJobFor } from "#lib/stores/encoding/librarySort";
+  import { effectiveOutputDir } from "#lib/stores/files/outputDir";
+  import { tailPath } from "#lib/review/reviewView";
+  import { isOpenClick, OPEN_FOLDER_HINT, revealPath } from "#lib/revealPath";
   import type { TimelineBlock } from "#lib/encoding/batchTimeline";
   import { formatSize, frNum } from "#lib/utils";
-  import type { AppFile } from "#lib/stores/types";
+  import type { AppFile, LibraryPreview } from "#lib/stores/types";
 
   const t = $derived(batchRun.timeline);
   const p = $derived(encoder.progress);
@@ -48,6 +58,75 @@
       return est !== null ? `≈ ${formatSize(est, 0)}` : "—";
     }
     return "—";
+  }
+
+  /** Source : taille d'origine (mesurée par l'encodage si terminé, sinon celle de la file). */
+  function rowSrc(f: AppFile): string {
+    const mb = f.result?.original_mb || f.size_mb;
+    return mb > 0 ? formatSize(mb, 0) : "—";
+  }
+
+  // ── Destination prévue des fichiers pas encore terminés : même aperçu Rust que l'inspecteur ──
+  // Calculée une fois par fichier du lot (le tri ne change pas pendant l'encodage) ; absente = dossier de sortie.
+  // La liste des fichiers change à chaque progression : les demandes en vol sont suivies à part (non réactif) pour ne
+  // jamais redemander ni annuler un aperçu déjà parti.
+  let planned = $state<Map<string, string>>(new Map());
+  const asked = new Set<string>();
+  $effect(() => {
+    if (!encoder.librarySort.enabled) return;
+    const todo = batchFiles.filter((f) => f.status !== "done" && !asked.has(f.path));
+    if (!todo.length) return;
+    const config = $state.snapshot(encoder.librarySort);
+    for (const f of todo) {
+      asked.add(f.path);
+      void invoke<LibraryPreview>("preview_library_path", { job: libraryJobFor($state.snapshot(f), config), fileName: f.output_name || f.filename })
+        .then((r) => (r.status === "ok" ? (r.dir ?? (r.path ? dirOf(r.path) : "")) : ""))
+        .catch(() => "")
+        .then((dir) => { planned = new Map(planned).set(f.path, dir); });
+    }
+  });
+
+  // ── Lignes et colonnes ──
+  const lines = $derived.by(() => {
+    if (!t) return [];
+    return t.blocks.flatMap((b) => {
+      const f = byPath.get(b.path);
+      if (!f) return [];
+      const muted = b.state === "next" || b.state === "skipped";
+      const gain = b.state === "done" ? (b.gain ?? "—") : b.state === "run" || b.state === "next" ? estGain : "—";
+      return [{
+        b, f, muted, gain,
+        st: rowState(b, f, encoder.paused),
+        dur: rowDur(b, f),
+        src: rowSrc(f),
+        out: rowOut(b, f),
+        ctl: rowControls(b, f),
+        dest: rowDestination(b, f, planned.get(b.path) || null, effectiveOutputDir(f, encoder.outputDir)),
+        pct: b.state === "done" || b.state === "error" ? 100 : b.state === "run" ? b.progress * 100 : 0,
+      }];
+    });
+  });
+  /** Colonnes facultatives affichées : au moins une ligne a une valeur. */
+  const show = $derived({
+    dur: lines.some((l) => l.dur !== "—"),
+    out: lines.some((l) => l.out !== "—"),
+    gain: lines.some((l) => l.gain !== "—"),
+    ctl: lines.some((l) => l.ctl !== null),
+  });
+  /** Gabarit de la grille d'après les colonnes affichées (Destination prend le reste). */
+  const gridCols = $derived([
+    "minmax(180px, 260px)", "120px", "160px",
+    show.dur ? "96px" : "", "80px", show.out ? "80px" : "", show.gain ? "64px" : "", show.ctl ? "128px" : "",
+    "minmax(120px, 1fr)",
+  ].filter(Boolean).join(" "));
+
+  /** Ctrl+clic sur la destination : l'Explorateur, sur le fichier s'il est terminé, sinon sur le dossier (ou le plus proche existant). */
+  function onRowClick(e: MouseEvent, l: (typeof lines)[number]) {
+    if (isOpenClick(e) && l.dest && (e.target as Element | null)?.closest(".c-dest")) {
+      void revealPath(l.dest.exact && l.f.result?.output_path ? l.f.result.output_path : l.dest.dir);
+      return;
+    }
+    selected = l.b.path;
   }
 
   // ── Tableau : sélection, clavier, menus ──
@@ -84,42 +163,47 @@
   <div class="rd-scroll">
     {#if t}
       <div class="rd-table" role="grid" aria-label="Fichiers du lot" bind:this={listEl}>
-        <div class="rd-row rd-row--head" role="row">
+        <div class="rd-row rd-row--head" role="row" style:grid-template-columns={gridCols}>
           <span role="columnheader">Fichier</span><span role="columnheader">État</span><span role="columnheader">Avancement</span>
-          <span role="columnheader">Durée</span><span role="columnheader">Sortie</span><span role="columnheader">Gain</span>
+          {#if show.dur}<span role="columnheader">Durée</span>{/if}
+          <span role="columnheader">Source</span>
+          {#if show.out}<span role="columnheader">Sortie</span>{/if}
+          {#if show.gain}<span role="columnheader">Gain</span>{/if}
+          {#if show.ctl}<span role="columnheader">Contrôles</span>{/if}
+          <span role="columnheader">Destination</span>
         </div>
-        {#each t.blocks as b (b.path)}
-          {@const f = byPath.get(b.path)}
-          {#if f}
-            {@const st = rowState(b, f, encoder.paused)}
-            {@const name = rowName(f)}
-            {@const pct = b.state === "done" || b.state === "error" ? 100 : b.state === "run" ? b.progress * 100 : 0}
-            <Button variant="ghost" class="rd-row rd-row--{b.state} {selected === b.path ? 'rd-row--sel' : ''}" role="row"
-              data-rd-path={b.path} tabindex={tabRow === b.path ? 0 : -1} aria-selected={selected === b.path}
-              onclick={() => (selected = b.path)} ondblclick={() => revealInQueue(b.path)}
-              oncontextmenu={(e) => openMenu(e, b.path)} onkeydown={(e) => onRowKey(e, b.path)} onfocus={() => (selected = b.path)}
-              title={`${f.output_name}${f.output_ext}\nDouble-clic ou Entrée : afficher dans la file`}>
-              <span class="c-name">{name}</span>
-              <!-- État (maquette) : « Terminé » en vert, « Encodage » en gras, « En attente » atténué ; les résultats de
-                   vérification à voir et les échecs gardent leur libellé. -->
-              <span class="c-st c-st--{st.tone}">
-                {#if b.state === "run"}{encoder.paused ? "En pause" : "Encodage"}
-                {:else if b.state === "next"}En attente
-                {:else if st.tone === "ok"}Terminé
-                {:else}{st.text}{/if}
-              </span>
-              <span class="c-bar" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct)}>
-                <span class="c-fill c-fill--{b.state}" class:c-fill--paused={b.state === "run" && encoder.paused} style:width="{pct}%"></span>
-              </span>
-              <span class="c-num" class:c-dim={b.state === "next" || b.state === "skipped"}>{rowDur(b, f)}</span>
-              <span class="c-num" class:c-dim={b.state === "next" || b.state === "skipped"}>{rowOut(b, f)}</span>
-              {#if b.state === "done"}
-                <span class="c-num c-gain">{b.gain ?? "—"}</span>
-              {:else}
-                <span class="c-num c-dim">{b.state === "run" || b.state === "next" ? estGain : "—"}</span>
-              {/if}
-            </Button>
-          {/if}
+        {#each lines as l (l.b.path)}
+          {@const b = l.b}
+          <Button variant="ghost" class="rd-row rd-row--{b.state} {selected === b.path ? 'rd-row--sel' : ''}" role="row"
+            style="grid-template-columns: {gridCols}"
+            data-rd-path={b.path} tabindex={tabRow === b.path ? 0 : -1} aria-selected={selected === b.path}
+            onclick={(e: MouseEvent) => onRowClick(e, l)} ondblclick={() => revealInQueue(b.path)}
+            oncontextmenu={(e) => openMenu(e, b.path)} onkeydown={(e) => onRowKey(e, b.path)} onfocus={() => (selected = b.path)}
+            title={`${l.f.output_name}${l.f.output_ext}\nDouble-clic ou Entrée : afficher dans la file`}>
+            <span class="c-name">{rowName(l.f)}</span>
+            <!-- État (maquette) : « Terminé » en vert, « Encodage » en gras, « En attente » atténué ; les résultats de
+                 vérification à voir et les échecs gardent leur libellé. -->
+            <span class="c-st c-st--{l.st.tone}">
+              {#if b.state === "run"}{encoder.paused ? "En pause" : "Encodage"}
+              {:else if b.state === "next"}En attente
+              {:else if l.st.tone === "ok"}Terminé
+              {:else}{l.st.text}{/if}
+            </span>
+            <span class="c-bar" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(l.pct)}>
+              <span class="c-fill c-fill--{b.state}" class:c-fill--paused={b.state === "run" && encoder.paused} style:width="{l.pct}%"></span>
+            </span>
+            {#if show.dur}<span class="c-num" class:c-dim={l.muted}>{l.dur}</span>{/if}
+            <span class="c-num" class:c-dim={l.muted}>{l.src}</span>
+            {#if show.out}<span class="c-num" class:c-dim={l.muted}>{l.out}</span>{/if}
+            {#if show.gain}<span class="c-num" class:c-gain={b.state === "done" && l.gain !== "—"} class:c-dim={b.state !== "done"}>{l.gain}</span>{/if}
+            {#if show.ctl}
+              {#if l.ctl}<span class="c-st c-st--{l.ctl.tone}">{l.ctl.text}</span>{:else}<span class="c-num c-dim">—</span>{/if}
+            {/if}
+            <span class="c-dest" class:c-dim={!l.dest?.exact}
+              title={l.dest ? `${l.dest.exact ? "" : "Prévu : "}${l.dest.dir}\n${OPEN_FOLDER_HINT}` : undefined}>
+              {l.dest ? tailPath(l.dest.dir) : "—"}
+            </span>
+          </Button>
         {/each}
       </div>
     {:else}
@@ -137,9 +221,9 @@
 
   /* Tableau du lot (maquettes L1-16 / L1-17) : en-tête en texte atténué, rangées de 36 px séparées par un filet
      en retrait, barre d'avancement par ligne. Survol, sélection et focus : grammaire du tableau de la file. */
-  .rd-table { display: flex; flex-direction: column; min-width: 840px; padding-bottom: var(--sp-5); }
+  .rd-table { display: flex; flex-direction: column; min-width: 1040px; padding-bottom: var(--sp-5); }
   .rd :global(.rd-row) {
-    display: grid; grid-template-columns: minmax(200px, 284px) 120px 220px 100px 120px minmax(64px, 1fr); align-items: center;
+    display: grid; grid-template-columns: minmax(180px, 260px) 120px 160px 96px 80px 80px 64px 128px minmax(120px, 1fr); align-items: center;
     width: 100%; height: 36px; min-height: 0; padding: 0 var(--sp-6); border: 0; border-radius: 0;
     background-image: linear-gradient(var(--row-line), var(--row-line));
     background-size: calc(100% - 2 * var(--sp-6)) 1px; background-position: var(--sp-6) 100%; background-repeat: no-repeat;
@@ -163,7 +247,7 @@
   .c-st--err { color: var(--color-danger); }
   .c-st--muted { color: var(--color-subtext); }
   /* Barre d'avancement : piste neutre ; terminé en vert, en cours en accent (en pause : avertissement), échec en rouge. */
-  .c-bar { display: block; width: 200px; height: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
+  .c-bar { display: block; width: 140px; height: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
   .c-fill { display: block; height: 100%; border-radius: inherit; }
   .c-fill--done { background: var(--color-success); }
   .c-fill--run { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
@@ -172,4 +256,6 @@
   .c-num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
   .c-dim { color: var(--color-subtext); }
   .c-gain { font-weight: 600; color: var(--color-success); }
+  /* Destination : fin du chemin (le dossier qui compte), chemin complet en infobulle. */
+  .c-dest { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

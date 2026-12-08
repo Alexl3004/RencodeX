@@ -127,9 +127,11 @@
     <MenuItem checked={inspectorPreview.shown} checkbox onclick={() => act(() => inspectorPreview.toggle())}>
       <Image class="ico-sm" aria-hidden="true" />Afficher l'aperçu
     </MenuItem>
-    <MenuItem checked={spoilerGuard.blur} checkbox disabled={!inspectorPreview.shown}
-      note={inspectorPreview.shown ? "Levé pendant la lecture" : "Aperçu masqué"} onclick={() => act(() => spoilerGuard.toggleBlur())}>
-      <EyeOff class="ico-sm" aria-hidden="true" />Flouter l'aperçu (anti-spoil)
+    <!-- Vaut aussi pour les vignettes de la file : reste actif quand l'aperçu de l'inspecteur est masqué.
+         « Lot en cours » a son propre réglage (spoilerGuard.renderBlur). -->
+    <MenuItem checked={spoilerGuard.blur} checkbox
+      note="File et inspecteur · levé pendant la lecture" onclick={() => act(() => spoilerGuard.toggleBlur())}>
+      <EyeOff class="ico-sm" aria-hidden="true" />Flouter les aperçus (anti-spoil)
     </MenuItem>
     <MenuSeparator />
     <MenuItem reserve="check" disabled={file?.status !== "ready" || encoder.encoding || sampleEncode.running}

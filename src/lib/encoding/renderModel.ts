@@ -97,6 +97,53 @@ export function rowTime(b: TimelineBlock, f: RFile): string {
   return "—";
 }
 
+// ── Colonnes Contrôles et Destination du tableau « Lot en cours » ──
+
+/**
+ * Contrôles d'un fichier terminé : statut de la vérification et score de qualité (« OK · VMAF 95,2 »). `null` = rien
+ * à montrer (pas terminé, ou aucun contrôle demandé). Le ton suit la vérification ; un score seul reste neutre.
+ */
+export function rowControls(
+  b: Pick<TimelineBlock, "state">,
+  f: { result?: { verify?: { status: string } | null; quality_metric?: string; quality_score?: number } | null },
+): { text: string; tone: "ok" | "warn" | "err" | "muted" } | null {
+  if (b.state !== "done" || !f.result) return null;
+  const v = f.result.verify?.status;
+  const verify = v === "ok" ? "OK" : v === "warning" ? "Avertissement" : v === "failed" ? "Échec" : null;
+  const score = f.result.quality_score;
+  const metric = f.result.quality_metric;
+  const scoreText = typeof score === "number" && metric
+    ? `${metric.toUpperCase()} ${score.toLocaleString("fr-FR", { maximumFractionDigits: metric === "ssim" ? 3 : 1 })}`
+    : null;
+  const text = [verify, scoreText].filter(Boolean).join(" · ");
+  if (!text) return null;
+  return { text, tone: v === "ok" ? "ok" : v === "warning" ? "warn" : v === "failed" ? "err" : "muted" };
+}
+
+/** Dossier d'un chemin de fichier (sans le nom). */
+export function dirOf(path: string): string {
+  const i = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+  return i > 0 ? path.slice(0, i) : path;
+}
+
+/**
+ * Destination d'une ligne : terminé = dossier où la sortie est réellement (rangée en bibliothèque ou non) ; sinon le
+ * dossier prévu (bibliothèque si le tri la range, `planned`, sinon dossier de sortie). `exact` = chemin constaté.
+ */
+export function rowDestination(
+  b: Pick<TimelineBlock, "state">,
+  f: { result?: { output_path?: string } | null },
+  planned: string | null,
+  outputDir: string,
+): { dir: string; exact: boolean } | null {
+  if (b.state === "done" && f.result?.output_path) return { dir: dirOf(f.result.output_path), exact: true };
+  if (b.state === "run" || b.state === "next") {
+    const dir = planned ?? outputDir;
+    return dir ? { dir, exact: false } : null;
+  }
+  return null;
+}
+
 // ── Bilan du lot terminé ──
 
 export interface VerdictCounts {
