@@ -367,16 +367,6 @@ function createEncodingStore() {
 
     const startRecapShown = prefs.startRecapAuto;
 
-    // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
-    // Avant tout changement de statut : si l'utilisateur renonce, la liste
-    // de fichiers reste exactement dans l'état où elle était.
-    // Avec la revue, pas de fenêtre à part : le constat d'espace disque est l'un de ses points d'attention
-    // (`collectPreflight`), et cliquer sur « Lancer » vaut « Lancer quand même ».
-    if (!startRecapShown && !(await preflightDiskSpace(jobs, log))) {
-      encoding = false;
-      return false;
-    }
-
     // Récapitulatif de lancement (tri en bibliothèque, contrôles, estimation, sort des sources) : annuler = le lot ne
     // démarre pas. Avant tout changement de statut (même principe que le préflight disque). Ses choix ne valent que
     // pour ce lot : ils sont appliqués aux jobs, jamais aux réglages enregistrés.
@@ -409,6 +399,18 @@ function createEncodingStore() {
       pathToJobId = new Map(jobs.map((j) => [j.input_path, j.job_id] as const));
       copyJobIds  = new Set(jobs.filter((j) => j.video_mode === "copy").map((j) => j.job_id));
     } else if (!(await reviewBeforeBatch(jobs, log))) {
+      encoding = false;
+      return false;
+    }
+
+    // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
+    // Avant tout changement de statut : si l'utilisateur renonce, la liste de fichiers reste exactement dans l'état
+    // où elle était. APRÈS le tableau de tri « avant le lot » : un fichier décoché est écrit dans le dossier de sortie
+    // et non dans la bibliothèque, le contrôle doit compter le bon volume.
+    // Avec la revue, pas de fenêtre à part : le constat d'espace disque est l'un de ses points d'attention
+    // (`collectPreflight`), recalculé en direct quand la revue change les volumes écrits, et cliquer sur « Lancer »
+    // vaut « Lancer quand même ».
+    if (!startRecapShown && !(await preflightDiskSpace(jobs, log))) {
       encoding = false;
       return false;
     }

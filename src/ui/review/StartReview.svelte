@@ -75,6 +75,27 @@
     }
   });
 
+  // ── Espace disque en direct : une case de tri, un fichier retiré ou le dossier de sortie changent le volume écrit ──
+  // Contrôle refait ~300 ms après le dernier changement (pas une commande par clic) ; une réponse dépassée par un
+  // choix plus récent est ignorée. Le constat affiché reste en place pendant le calcul. À l'ouverture, rien : les
+  // constats viennent d'être calculés pour ces mêmes choix.
+  let diskSeeded: unknown = null;
+  $effect(() => {
+    const r = recap;
+    const kept = new Set(libChecked);
+    const out = new Set(excluded);
+    const dir = outDir;
+    if (!r?.diskFor) return;
+    if (diskSeeded !== r) { diskSeeded = r; return; }
+    let stale = false;
+    const timer = setTimeout(() => {
+      void r.diskFor!({ libraryKept: kept, excluded: out, outputDir: dir })
+        .then((items) => { if (!stale && items && startRecapUi.current === r) startRecapUi.setDiskItems(items); })
+        .catch(() => { /* contrôle impossible : le constat affiché reste */ });
+    }, 300);
+    return () => { stale = true; clearTimeout(timer); };
+  });
+
   // Discord configuré ? (sinon pas d'interrupteur) — lu une fois, sans bloquer l'affichage.
   let discordReady = $state(false);
   onMount(() => {
