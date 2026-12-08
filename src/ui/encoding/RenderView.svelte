@@ -20,7 +20,6 @@
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
   import { doneRatio, durText, estimateOutputMb, dirOf, rowControls, rowDestination, rowState } from "#lib/encoding/renderModel";
-  import { libraryJobFor } from "#lib/stores/encoding/librarySort";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import { tailPath } from "#lib/review/reviewView";
   import { isOpenClick, OPEN_FOLDER_HINT, revealPath } from "#lib/revealPath";
@@ -66,25 +65,31 @@
     return mb > 0 ? formatSize(mb, 0) : "—";
   }
 
-  // ── Destination prévue des fichiers pas encore terminés : même aperçu Rust que l'inspecteur ──
-  // Calculée une fois par fichier du lot (le tri ne change pas pendant l'encodage) ; absente = dossier de sortie.
-  // La liste des fichiers change à chaque progression : les demandes en vol sont suivies à part (non réactif) pour ne
-  // jamais redemander ni annuler un aperçu déjà parti.
+  // ── Destination prévue des fichiers pas encore terminés : même aperçu Rust que l'inspecteur, mais à partir des jobs
+  // du lot tel qu'il est parti (rangement décoché au récapitulatif, dossier de sortie changé : compris). Absente = le
+  // dossier de sortie du job. Une demande par job (clé `job_id` : un nouveau lot redemande), jamais annulée ni répétée :
+  // la liste des fichiers change à chaque progression.
+  const jobByPath = $derived(new Map(encoder.batchJobs.map((j) => [j.input_path, j] as const)));
   let planned = $state<Map<string, string>>(new Map());
   const asked = new Set<string>();
   $effect(() => {
-    if (!encoder.librarySort.enabled) return;
-    const todo = batchFiles.filter((f) => f.status !== "done" && !asked.has(f.path));
-    if (!todo.length) return;
-    const config = $state.snapshot(encoder.librarySort);
-    for (const f of todo) {
-      asked.add(f.path);
-      void invoke<LibraryPreview>("preview_library_path", { job: libraryJobFor($state.snapshot(f), config), fileName: f.output_name || f.filename })
+    const todo = encoder.batchJobs.filter((j) => !asked.has(j.job_id));
+    for (const j of todo) {
+      asked.add(j.job_id);
+      const fileName = j.output_path.split(/[\\/]/).pop() ?? "";
+      void invoke<LibraryPreview>("preview_library_path", { job: j.library_sort, fileName })
         .then((r) => (r.status === "ok" ? (r.dir ?? (r.path ? dirOf(r.path) : "")) : ""))
         .catch(() => "")
-        .then((dir) => { planned = new Map(planned).set(f.path, dir); });
+        .then((dir) => { planned = new Map(planned).set(j.job_id, dir); });
     }
   });
+
+  /** Destination d'une ligne : celle du job du lot (aperçu du tri, sinon son dossier de sortie). */
+  function destFor(b: TimelineBlock, f: AppFile) {
+    const j = jobByPath.get(b.path);
+    const out = j ? dirOf(j.output_path) : effectiveOutputDir(f, encoder.outputDir);
+    return rowDestination(b, f, (j && planned.get(j.job_id)) || null, out);
+  }
 
   // ── Lignes et colonnes ──
   const lines = $derived.by(() => {
@@ -101,7 +106,7 @@
         src: rowSrc(f),
         out: rowOut(b, f),
         ctl: rowControls(b, f),
-        dest: rowDestination(b, f, planned.get(b.path) || null, effectiveOutputDir(f, encoder.outputDir)),
+        dest: destFor(b, f),
         pct: b.state === "done" || b.state === "error" ? 100 : b.state === "run" ? b.progress * 100 : 0,
       }];
     });

@@ -82,6 +82,11 @@ function createEncodingStore() {
 
   // Ordre des chemins du batch en cours (pour résoudre file_index → path)
   let encodingFilePaths = $state<string[]>([]);
+  /**
+   * Jobs du lot tel qu'il est parti (choix du récapitulatif compris : rangement décoché, dossier de sortie…). Lecture
+   * seule, pour l'affichage pendant le lot (destination prévue, espace disque restant) ; vidé au lot suivant.
+   */
+  let batchJobs = $state.raw<readonly EncodeJob[]>([]);
   let manuallyCancelled = false;
   /** Avertissements `encode-warning` du lot en cours : texte → nombre de fichiers concernés. */
   const batchWarnings = new Map<string, number>();
@@ -443,6 +448,7 @@ function createEncodingStore() {
     });
 
     encodingFilePaths = targetFiles.map((f) => f.path);
+    batchJobs = jobs.map((j) => ({ ...j }));
 
     try {
       summary = await invoke<EncodeSummary>("start_encoding", {
@@ -883,6 +889,7 @@ function createEncodingStore() {
     get paused()             { return paused; },
     get progress()           { return progress; },
     get summary()            { return summary; },
+    get batchJobs()          { return batchJobs; },
     get currentCommand()     { return currentCommand; },
     get logs()               { return logs; },
     get extractingSubs()     { return extractingSubs; },

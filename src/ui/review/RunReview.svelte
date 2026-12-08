@@ -5,20 +5,24 @@
     · bandeau : « Lot en cours » (ou « Lot en pause »), chiffres du lot, « Retour à la file » (Échap) ;
       Pause, Passer et Annuler restent dans la barre du bas (pas de doublon) ;
     · deux cartes égales : En ce moment (vignette de la source rafraîchie ~10 s, fichier, avancement, bascules anti-spoil)
-      et Bilan en direct (économisé, vitesse, fin estimée, échecs, action à la fin de la file) ;
+      et Bilan en direct (économisé, vitesse, fin estimée, espace libre des disques écrits, échecs, action à la fin) ;
+    · alerte sous les cartes si l'espace restant devient juste ou insuffisant pour finir le lot (rien ne bloque) ;
     · le lot, fichier par fichier (RenderView).
   S'ouvre au lancement si « Lot en cours au lancement » est actif (`encoder.batchRunAuto`), ou par l'état du lot dans la
   barre du bas (`renderView`). Ne calcule rien de métier : mêmes modèles que l'ancien panneau (renderModel, batchRun).
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { EyeOff, ImageOff } from "@lucide/svelte";
+  import { CircleAlert, EyeOff, ImageOff, TriangleAlert } from "@lucide/svelte";
   import { Button, Select } from "#components/base";
   import RenderView from "#components/encoding/RenderView.svelte";
   import { fadeIn } from "#lib/actions/fadeIn";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
+  import { fetchDiskReport } from "#lib/stores/encoding/diskSpace";
+  import { liveDiskView, type LiveDiskView } from "#lib/encoding/liveDisk";
   import { posters } from "#lib/stores/app/posters.svelte";
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { workTmdbRef } from "#lib/fileTable/posterModel";
@@ -54,6 +58,33 @@
   });
   const endMs = $derived(batchRun.timeline?.timed ? batchRun.timeline.endMs : null);
   const totalPct = $derived(p ? Math.floor(Math.min(100, computeTotalPercent(p))) : 0);
+
+  // ── Espace libre des disques écrits : fichiers pas encore terminés, au lancement, toutes les 30 s et à chaque fin de
+  // fichier (jamais deux contrôles à la fois). Mêmes règles que le contrôle avant le lot (écriture directe comprise). ──
+  const FINISHED = new Set(["done", "error", "skipped", "cancelled"]);
+  const remaining = $derived.by(() => {
+    const st = new Map(files.map((f) => [f.path, f.status] as const));
+    return encoder.batchJobs.filter((j) => st.has(j.input_path) && !FINISHED.has(st.get(j.input_path)!));
+  });
+  const finishedCount = $derived(files.filter((f) => FINISHED.has(f.status)).length);
+  let disk = $state<LiveDiskView | null>(null);
+  let diskBusy = false;
+  async function refreshDisk() {
+    if (diskBusy) return;
+    const jobs = remaining;
+    if (jobs.length === 0) { disk = null; return; }
+    diskBusy = true;
+    try { disk = liveDiskView(await fetchDiskReport([...jobs])); }
+    finally { diskBusy = false; }
+  }
+  $effect(() => {
+    void finishedCount; // seul déclencheur : la liste des fichiers change à chaque progression
+    untrack(() => void refreshDisk());
+  });
+  $effect(() => {
+    const id = setInterval(() => void refreshDisk(), 30_000);
+    return () => clearInterval(id);
+  });
 
   // Action de fin de file (pendant le lot seulement) : appliquée tout de suite, suit aussi `/fin` sur Discord.
   const endOptions = $derived(endActionOptions(endAction.hibernateAvailable).map((o) => ({ value: o.id, label: o.label })));
@@ -177,11 +208,23 @@
           <span class="rv-val rv-strong" class:rv-ok={b.savedMb > 0} class:rv-warn={b.savedMb < 0}>{b.savedPct === null ? "—" : `${formatSize(Math.abs(b.savedMb))}${savedTotal !== null && savedTotal > 0 && b.savedMb >= 0 ? ` sur ≈ ${formatSize(savedTotal)}` : ""}`}</span></div>
         <div class="rv-set"><span>Vitesse moyenne</span><span class="rv-val">{avgSpeed === null ? "—" : `${frNum(avgSpeed, 1)}×`}</span></div>
         <div class="rv-set"><span>Fin estimée</span><span class="rv-val">{endMs ? clock(endMs) : "—"}</span></div>
+        <div class="rv-set" title={disk?.title}><span>Espace libre</span>
+          <span class="rv-val" class:rv-warn={disk?.tone === "warn"} class:rv-err={disk?.tone === "err"}>{disk?.text ?? "—"}</span></div>
         {#if b.failed > 0}<div class="rv-set"><span>Échecs</span><span class="rv-val rv-strong rv-err">{b.failed}</span></div>{/if}
         <div class="rv-set"><span>À la fin de la file</span>
           <Select class="rr-end" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin de la file" /></div>
       </div>
     </div>
+
+    {#if disk?.alert}
+      <!-- Même forme que les points d'attention de la revue avant encodage. -->
+      <ul class="rv-alerts" aria-label="Points d'attention du lot">
+        <li class="rv-alert rv-alert--{disk.tone === 'err' ? 'error' : 'warn'}" title={disk.title}>
+          {#if disk.tone === "err"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else}<TriangleAlert class="ico-sm" aria-hidden="true" />{/if}
+          <b>{disk.alert.title}</b><span class="rv-alert-detail">{disk.alert.detail}</span>
+        </li>
+      </ul>
+    {/if}
 
     <span class="rv-common-title">Le lot, fichier par fichier</span>
     <RenderView />
@@ -205,6 +248,19 @@
   .rv-ok { color: var(--color-success) !important; }
   .rv-warn { color: var(--color-warning) !important; }
   .rv-err { color: var(--color-danger) !important; }
+  /* Alerte d'espace disque : mêmes règles que les points d'attention de la revue avant encodage (StartReview). */
+  .rv-alerts { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7) 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+  .rv-alert {
+    display: flex; align-items: center; gap: var(--sp-4); min-height: 36px; padding: 0 var(--sp-3) 0 var(--sp-5);
+    border-radius: var(--r-ctl); background: var(--tint-neutral); font-size: var(--fs-xs); color: var(--color-subtext);
+  }
+  .rv-alert--error { background: var(--tint-danger); }
+  .rv-alert--warn { background: var(--tint-warning); }
+  .rv-alert b { flex: none; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .rv-alert-detail { flex: 1 1 auto; min-width: 0; margin-left: var(--sp-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rv-alert > :global(svg) { flex: none; width: 18px; height: 18px; color: var(--color-subtext); }
+  .rv-alert--error > :global(svg) { color: var(--color-danger); }
+  .rv-alert--warn > :global(svg) { color: var(--color-warning); }
 
   .rv { --rr-thumb-w: 176px; } /* vignette de la maquette A (≈ 176 × 99) */
   .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
