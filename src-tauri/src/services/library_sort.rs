@@ -1061,6 +1061,79 @@ pub fn run(output: &Path, dest_dir: &Path, if_exists: &str, name: &str) -> Libra
     }
 }
 
+// ── Écriture directe dans la bibliothèque ──────────────────────────────────
+
+/// Fichier écrit DIRECTEMENT à sa place dans la bibliothèque : FFmpeg y crée son `.part`, renommé sur
+/// place au succès. Évite la copie complète de fin d'encodage quand la bibliothèque est sur un autre
+/// volume que le dossier de sortie.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Staging {
+    /// Dossier de destination dans la bibliothèque.
+    pub dir: PathBuf,
+    /// Chemin final du fichier (`dir` + nom de la sortie).
+    pub target: PathBuf,
+    /// Dossiers créés pour l'occasion, du plus profond au moins profond : retirés s'ils restent vides.
+    created: Vec<PathBuf>,
+}
+
+impl Staging {
+    /// Retire les dossiers créés par `stage` qui sont restés vides (échec, annulation, retour au dossier
+    /// de sortie). Un dossier qui existait avant n'est jamais touché ; un dossier non vide arrête tout.
+    pub fn prune_empty_dirs(&self) {
+        for d in &self.created {
+            if std::fs::remove_dir(d).is_err() {
+                break;
+            }
+        }
+    }
+}
+
+/// Chemin où l'encodage écrira directement dans la bibliothèque, sans rien créer (lecture seule : fusion
+/// de variantes, existence du nom). Mêmes conditions que `stage`, qui s'appuie dessus : le contrôle
+/// d'espace disque avant le lot vise ainsi le volume réellement écrit. `None` = dossier de sortie.
+pub fn staging_target(job: &LibrarySortJob, output: &Path, source: &Path) -> Option<PathBuf> {
+    if defers(job) {
+        return None;
+    }
+    let dir = destination_dir_resolved(job).ok().flatten()?;
+    let target = dir.join(output.file_name()?);
+    if same_location(output, &target) || same_location(source, &target) || target.exists() {
+        return None;
+    }
+    Some(target)
+}
+
+/// Faut-il écrire directement dans la bibliothèque ? Si oui, crée le dossier de destination et renvoie
+/// où écrire. `None` = écriture classique dans le dossier de sortie (puis rangement éventuel en fin
+/// d'encodage) : tri désactivé ou impossible, validation « après » (le fichier doit attendre dans le
+/// dossier de sortie), nom déjà pris à destination (la politique `if_exists` s'appliquera en fin
+/// d'encodage), destination identique à la sortie ou à la source, dossier impossible à créer.
+pub fn stage(job: &LibrarySortJob, output: &Path, source: &Path) -> Option<Staging> {
+    let target = staging_target(job, output, source)?;
+    let dir = target.parent()?.to_path_buf();
+    let created: Vec<PathBuf> = dir.ancestors().take_while(|a| !a.exists()).map(Path::to_path_buf).collect();
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(Staging { dir, target, created })
+}
+
+/// Résultat du rangement d'un fichier écrit directement à sa place.
+pub fn staged_result(name: &str, staging: &Staging) -> LibrarySortResult {
+    LibrarySortResult {
+        outcome: "moved".into(),
+        dir: Some(staging.dir.to_string_lossy().into_owned()),
+        target: Some(staging.target.to_string_lossy().into_owned()),
+        message: format!("{name} : rangé dans {}.", staging.dir.display()),
+    }
+}
+
+/// Le fichier écrit dans la bibliothèque ne doit finalement pas y rester (vérification en échec,
+/// annulation pendant les contrôles…) : retour dans le dossier de sortie prévu, sous le nom prévu
+/// (numéroté si ce nom a été pris entre-temps). Renvoie le chemin final.
+pub fn unstage(staged: &Path, output: &Path) -> Result<PathBuf, String> {
+    let dir = output.parent().ok_or_else(|| "dossier de sortie invalide".to_string())?;
+    crate::services::source_action::move_into(staged, dir)
+}
+
 /// Même fichier ? Comparaison insensible à la casse (Windows), sans exiger que `b` existe.
 fn same_location(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| -> Vec<String> {

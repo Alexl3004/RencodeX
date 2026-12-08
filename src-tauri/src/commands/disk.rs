@@ -182,7 +182,7 @@ fn file_name_of(path: &str) -> String {
 }
 
 /// Estime l'espace nécessaire au lot et le compare à l'espace libre des
-/// volumes de sortie. Ne bloque jamais : c'est l'UI qui décide quoi faire
+/// volumes écrits (bibliothèque en cas d'écriture directe, sinon sortie). Ne bloque jamais : c'est l'UI qui décide quoi faire
 /// du verdict.
 #[tauri::command]
 pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport, String> {
@@ -206,8 +206,9 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
         let mut sizes: Vec<JobSize> = Vec::with_capacity(jobs.len());
         for j in &jobs {
             match std::fs::metadata(&j.input_path) {
+                // Volume réellement écrit : la bibliothèque si l'encodage y écrit directement.
                 Ok(m) => sizes.push(JobSize {
-                    output_path: j.output_path.clone(),
+                    output_path: j.write_path(),
                     source_bytes: m.len(),
                     video_copy: j.video_mode == "copy",
                 }),

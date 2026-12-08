@@ -330,6 +330,8 @@ export function diskJobsPayload(jobs: EncodeJob[]) {
     preset:      j.preset,
     video_codec: j.video_codec,
     duration_secs: j.duration_secs,
+    // Rangement prévu : l'encodage écrit directement dans la bibliothèque, c'est ce volume que Rust contrôle.
+    library_sort: j.library_sort,
   }));
 }
 

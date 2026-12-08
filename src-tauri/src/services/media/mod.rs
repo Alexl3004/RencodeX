@@ -382,6 +382,26 @@ pub async fn start_encoding(
             continue;
         }
 
+        // Rangement en bibliothèque prévu : FFmpeg écrit DIRECTEMENT dans le dossier final (pas de copie
+        // complète en fin d'encodage si la bibliothèque est sur un autre volume). Toute la suite (contrôles,
+        // action sur la source) lit donc ce chemin ; `nominal_output` reste le chemin prévu dans le dossier
+        // de sortie, où le fichier revient s'il ne doit finalement pas être rangé.
+        let nominal_output = job.output_path.clone();
+        let staging = {
+            let (lj, out, src) = (job.library_sort.clone(), job.output_path.clone(), job.input_path.clone());
+            tokio::task::spawn_blocking(move || {
+                crate::services::library_sort::stage(&lj, std::path::Path::new(&out), std::path::Path::new(&src))
+            })
+            .await
+            .ok()
+            .flatten()
+        };
+        let staged_job = staging.as_ref().map(|st| EncodeJob {
+            output_path: st.target.to_string_lossy().into_owned(),
+            ..job.clone()
+        });
+        let job = staged_job.as_ref().unwrap_or(job);
+
         // Reset du flag skip pour ce fichier — skip_ffmpeg_process() le remettra
         // à true si l'utilisateur demande à passer ce fichier spécifiquement.
         SKIP.store(false, Ordering::Relaxed);
@@ -421,6 +441,7 @@ pub async fn start_encoding(
                     quality_score: None,
                 });
                 crate::utils::clear_encode_marker();
+                if let Some(st) = &staging { st.prune_empty_dirs(); }
                 idx += 1;
                 continue;
             }
@@ -490,6 +511,7 @@ pub async fn start_encoding(
                     quality_score: None,
                 });
                 crate::utils::clear_encode_marker();
+                if let Some(st) = &staging { st.prune_empty_dirs(); }
                 continue;
             }
         };
@@ -524,6 +546,7 @@ pub async fn start_encoding(
             CHILD_PID.store(u32::MAX, Ordering::Release);
             let _ = std::fs::remove_file(&part_out);
             crate::utils::clear_encode_marker();
+            if let Some(st) = &staging { st.prune_empty_dirs(); }
             results.push(FileResult {
                 job_id: job.job_id.clone(),
                 path: job.input_path.clone(),
@@ -773,7 +796,9 @@ pub async fn start_encoding(
             Err(e) => {
                 finalize_error = Some(format!(
                     "Encodage terminé, mais impossible de remplacer « {} » ({e}). Le fichier encodé est conservé sous « {} ».",
-                    filename_of(&job.output_path), filename_of(&part_out),
+                    filename_of(&job.output_path),
+                    // Écrit dans la bibliothèque : chemin complet, l'utilisateur le chercherait dans le dossier de sortie.
+                    if staging.is_some() { part_out.clone() } else { filename_of(&part_out) },
                 ));
                 false
             }
@@ -1069,7 +1094,9 @@ pub async fn start_encoding(
         // Tri du fichier ENCODÉ dans la bibliothèque (voir `services::library_sort`). Après la
         // vérification ET l'action sur la source (qui lit encore `job.output_path`). Désactivé par
         // défaut. Un échec n'affecte jamais l'encodage : la sortie reste où elle a été écrite.
-        let mut final_output_path = job.output_path.clone();
+        // Sortie écrite directement dans la bibliothèque : si le tri est confirmé vers ce même dossier,
+        // le fichier est déjà à sa place ; sinon il revient dans le dossier de sortie (plus bas).
+        let mut final_output_path = if ok { job.output_path.clone() } else { nominal_output.clone() };
         let library_sort_result = if ok {
             use crate::services::library_sort as ls;
             let output_has_data = std::fs::metadata(&job.output_path)
@@ -1087,6 +1114,9 @@ pub async fn start_encoding(
                 ls::Plan::Kept(reason) => Some(ls::kept_result(&file_name, &reason)),
                 // Validation « avant de déplacer » : on laisse la sortie en place, le front demandera.
                 ls::Plan::Run(dest) if ls::defers(&job.library_sort) => Some(ls::pending_result(&file_name, &dest)),
+                ls::Plan::Run(dest) if staging.as_ref().is_some_and(|st| st.dir == dest) => {
+                    staging.as_ref().map(|st| ls::staged_result(&file_name, st))
+                }
                 ls::Plan::Run(dest) => {
                     let (out, name) = (job.output_path.clone(), file_name.clone());
                     let if_exists = job.library_sort.config.if_exists.clone();
@@ -1110,8 +1140,37 @@ pub async fn start_encoding(
                 }
             }
         } else { None };
+        // Écrit dans la bibliothèque mais finalement non rangé (vérification, annulation, échec…) :
+        // retour dans le dossier de sortie prévu, et les dossiers créés pour rien sont retirés.
+        if let Some(st) = &staging {
+            let placed = library_sort_result.as_ref().is_some_and(|r| r.outcome == "moved");
+            if !placed {
+                if ok && st.target.is_file() {
+                    let (from, to) = (st.target.clone(), nominal_output.clone());
+                    let back = tokio::task::spawn_blocking(move || {
+                        crate::services::library_sort::unstage(&from, std::path::Path::new(&to))
+                    })
+                    .await
+                    .unwrap_or_else(|_| Err("tâche interrompue".to_string()));
+                    match back {
+                        Ok(p) => final_output_path = p.to_string_lossy().into_owned(),
+                        Err(e) => {
+                            let _ = app.emit("encode-warning", serde_json::json!({
+                                "job_id":  job.job_id,
+                                "file":    job.input_path,
+                                "message": format!(
+                                    "{file_name} : non rangé, mais impossible de le ramener dans le dossier de sortie ({e}). Il reste dans {}.",
+                                    st.dir.display()
+                                ),
+                            }));
+                        }
+                    }
+                }
+                st.prune_empty_dirs();
+            }
+        }
         if let Some(r) = &library_sort_result {
-            eprintln!("[library-sort] {} : {} ({})", job.output_path, r.outcome, r.message);
+            eprintln!("[library-sort] {} : {} ({})", final_output_path, r.outcome, r.message);
         }
 
         // Historique par fichier + réglages : base de l'estimation de taille à

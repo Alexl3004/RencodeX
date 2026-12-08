@@ -72,6 +72,25 @@ pub struct DiskCheckJob {
     /// Durée de la vidéo source (s) : sert à estimer le temps d'encodage.
     #[serde(default)]
     pub duration_secs: f64,
+    /// Rangement en bibliothèque du job : s'il est prévu, l'encodage écrit directement dans la
+    /// bibliothèque (`library_sort::staging_target`), c'est donc ce volume qu'il faut contrôler.
+    /// Absent (ancien front) → tri désactivé, volume du dossier de sortie.
+    #[serde(default)]
+    pub library_sort: crate::services::library_sort::LibrarySortJob,
+}
+
+impl DiskCheckJob {
+    /// Chemin réellement écrit par l'encodage : la bibliothèque en cas d'écriture directe, sinon la
+    /// sortie prévue. Lit le disque (fusion de dossiers, existence du nom) ; ne crée rien.
+    pub fn write_path(&self) -> String {
+        crate::services::library_sort::staging_target(
+            &self.library_sort,
+            Path::new(&self.output_path),
+            Path::new(&self.input_path),
+        )
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| self.output_path.clone())
+    }
 }
 
 /// Un job pour l'aperçu du lot dans l'interface (avant lancement) : uniquement

@@ -157,6 +157,15 @@ describe("estimateBatch", () => {
       ] as never);
       expect(payload[0].video_codec).toBe("h264");
     }
+    // … et le rangement en bibliothèque : Rust contrôle le volume réellement écrit
+    {
+      resetBeforeTest();
+      const library_sort = { file_mode: "custom", custom_dir: "E:\\Films" };
+      const payload = diskJobsPayload([
+        { input_path: "a.mkv", output_path: "b.mkv", video_mode: "encode", video_codec: "hevc", crf: 22, preset: "p5", duration_secs: 60, library_sort },
+      ] as never);
+      expect(payload[0].library_sort).toEqual(library_sort);
+    }
     // n'appelle pas le backend pour un lot vide
     {
       resetBeforeTest();
