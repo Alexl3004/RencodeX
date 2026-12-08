@@ -1080,10 +1080,20 @@ impl Staging {
     /// Retire les dossiers créés par `stage` qui sont restés vides (échec, annulation, retour au dossier
     /// de sortie). Un dossier qui existait avant n'est jamais touché ; un dossier non vide arrête tout.
     pub fn prune_empty_dirs(&self) {
-        for d in &self.created {
-            if std::fs::remove_dir(d).is_err() {
-                break;
-            }
+        prune_empty_dirs(&self.created);
+    }
+
+    /// Dossiers créés par `stage` (du plus profond au moins profond), pour un nettoyage fait ailleurs (annulation).
+    pub fn created_dirs(&self) -> &[PathBuf] {
+        &self.created
+    }
+}
+
+/// Retire `dirs` (du plus profond au moins profond) tant qu'ils sont vides ; le premier non vide arrête tout.
+pub fn prune_empty_dirs(dirs: &[PathBuf]) {
+    for d in dirs {
+        if std::fs::remove_dir(d).is_err() {
+            break;
         }
     }
 }
@@ -1098,6 +1108,21 @@ pub fn staging_target(job: &LibrarySortJob, output: &Path, source: &Path) -> Opt
     let dir = destination_dir_resolved(job).ok().flatten()?;
     let target = dir.join(output.file_name()?);
     if same_location(output, &target) || same_location(source, &target) || target.exists() {
+        return None;
+    }
+    Some(target)
+}
+
+/// Validation « après » : le fichier est encodé dans le dossier de sortie, puis rangé ici après la validation de fin de
+/// lot. Renvoie ce chemin final (lecture seule, ne crée rien), pour compter aussi ce volume dans l'espace disque. `None`
+/// = pas de validation « après », tri désactivé ou impossible, ou destination identique à la sortie.
+pub fn deferred_target(job: &LibrarySortJob, output: &Path) -> Option<PathBuf> {
+    if !defers(job) {
+        return None;
+    }
+    let dir = destination_dir_resolved(job).ok().flatten()?;
+    let target = dir.join(output.file_name()?);
+    if same_location(output, &target) {
         return None;
     }
     Some(target)

@@ -209,6 +209,9 @@ pub struct EncoderMeta {
     pub current_file: String,
     /// Chemin de sortie du fichier en cours (pour suppression si annulation).
     pub current_out: Option<String>,
+    /// Dossiers créés dans la bibliothèque pour l'écriture directe du fichier en cours (du plus profond au moins
+    /// profond) : retirés s'ils restent vides après la suppression différée d'une annulation.
+    pub current_prune_dirs: Vec<String>,
     /// Noms des fichiers dans la file (ordre d'encodage).
     pub queue_names: Vec<String>,
     /// Horodatage du début de la session d'encodage (pour le chronomètre global).
@@ -220,6 +223,7 @@ impl Default for EncoderMeta {
         Self {
             current_file: String::new(),
             current_out: None,
+            current_prune_dirs: Vec::new(),
             queue_names: Vec::new(),
             start_time: None,
         }
@@ -500,7 +504,14 @@ pub fn kill_ffmpeg_process() -> Option<String> {
 /// peuvent durer longtemps, et une annulation pendant cette phase ne doit jamais supprimer le
 /// résultat. Idempotent ; ne touche pas aux autres métadonnées (nom du fichier, file d'attente).
 pub fn release_current_output() {
-    lock_meta().current_out = None;
+    let mut m = lock_meta();
+    m.current_out = None;
+    m.current_prune_dirs.clear();
+}
+
+/// Dossiers à retirer s'ils restent vides après l'annulation du fichier en cours (voir `current_prune_dirs`).
+pub fn current_prune_dirs() -> Vec<String> {
+    lock_meta().current_prune_dirs.clone()
 }
 
 /// Demande l'annulation de l'extraction de sous-titres en cours.

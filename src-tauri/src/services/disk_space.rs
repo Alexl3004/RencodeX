@@ -91,6 +91,15 @@ impl DiskCheckJob {
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|| self.output_path.clone())
     }
+
+    /// Second chemin écrit plus tard, en validation « après » : la bibliothèque, où le fichier est copié après la
+    /// validation de fin de lot (il occupe d'abord le dossier de sortie). `None` si le rangement n'est pas différé ou
+    /// s'il reste sur le même volume que la sortie (simple renommage, rien de plus à écrire).
+    pub fn later_write_path(&self) -> Option<String> {
+        let target = crate::services::library_sort::deferred_target(&self.library_sort, Path::new(&self.output_path))?;
+        let target = target.to_string_lossy().into_owned();
+        (volume_key(&target) != volume_key(&self.output_path)).then_some(target)
+    }
 }
 
 /// Un job pour l'aperçu du lot dans l'interface (avant lancement) : uniquement

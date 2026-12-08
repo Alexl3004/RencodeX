@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use rencodex::models::VerifyStatus;
 use rencodex::services::library_sort::{
     apply, defers, destination_dir, destination_dir_resolved, hold_if_interrupted, pending_result, parse_season, pick_variant, plan,
-    render_template, run, sanitize_segment, stage, staged_result, title_key, unstage, LibraryRule, LibrarySortConfig, LibrarySortJob, Plan,
+    render_template, run, sanitize_segment, stage, staged_result, title_key, unstage, deferred_target, prune_empty_dirs, LibraryRule, LibrarySortConfig, LibrarySortJob, Plan,
     clamp_type_name, custom_types_from_value, is_custom_type_id, is_legacy_library_sort, migrate_library_sort,
     new_custom_type_id, normalize_type_name, preview_path, sanitize_attachment_rule, sanitize_custom_types,
     type_name_key, validate_type_name, LibraryAttachmentRule, LibraryCustomType, TypeNameError, ATTACHMENT_RULES_MAX,
@@ -1205,4 +1205,59 @@ fn disk_check_targets_the_volume_actually_written() {
     let mut deferred = j.clone();
     deferred.config.review = "after".into();
     assert_eq!(mk(Some(&deferred)).write_path(), out.to_string_lossy(), "validation après : sortie");
+}
+
+#[test]
+fn deferred_target_only_for_review_after() {
+    let tmp = tempfile::tempdir().unwrap();
+    let lib = tmp.path().join("Biblio");
+    let out = tmp.path().join("out").join("Tenet.mkv");
+    let mut j = job_in(&lib, "Tenet");
+    assert_eq!(deferred_target(&j, &out), None, "validation avant : écriture directe, rien d'écrit plus tard");
+    j.config.review = "after".into();
+    let expected = destination_dir_resolved(&j).unwrap().unwrap().join("Tenet.mkv");
+    assert_eq!(deferred_target(&j, &out), Some(expected));
+    assert!(!lib.exists(), "lecture seule : aucun dossier créé");
+}
+
+#[test]
+fn disk_check_counts_the_library_later_in_review_after_only_on_another_volume() {
+    use rencodex::services::disk_space::DiskCheckJob;
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("out").join("Tenet.mkv");
+    let mut j = job_in(&tmp.path().join("Biblio"), "Tenet");
+    j.config.review = "after".into();
+    let mk = |ls: &LibrarySortJob| -> DiskCheckJob {
+        serde_json::from_value(json!({
+            "input_path": tmp.path().join("src.mkv").to_string_lossy(),
+            "output_path": out.to_string_lossy(),
+            "library_sort": serde_json::to_value(ls).unwrap(),
+        }))
+        .unwrap()
+    };
+    // Même volume que la sortie : le rangement final est un simple renommage, rien de plus à écrire.
+    let same = mk(&j);
+    assert_eq!(same.write_path(), out.to_string_lossy(), "validation après : encodé dans la sortie");
+    assert_eq!(same.later_write_path(), None);
+    // Bibliothèque sur un autre volume (dossier imposé) : comptée en plus.
+    let other = if cfg!(windows) { r"Z:\Films" } else { "/autre-volume/films" };
+    let mut c = j.clone();
+    c.file_mode = "custom".into();
+    c.custom_dir = other.into();
+    let later = mk(&c).later_write_path();
+    if cfg!(windows) {
+        assert_eq!(later.as_deref(), Some(r"Z:\Films\Tenet.mkv"));
+    }
+}
+
+#[test]
+fn prune_empty_dirs_stops_at_the_first_non_empty_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let a = tmp.path().join("A");
+    let b = a.join("B");
+    fs::create_dir_all(&b).unwrap();
+    write(&a.join("garde.txt"), b"x");
+    prune_empty_dirs(&[b.clone(), a.clone()]);
+    assert!(!b.exists(), "vide : retiré");
+    assert!(a.is_dir(), "non vide : gardé");
 }

@@ -134,6 +134,8 @@ pub async fn cancel_encoding_and_cleanup(app: AppHandle) {
     // il appelle resume_process(pid) avant TerminateProcess/SIGKILL pour que le
     // process relâche son handle sur le fichier de sortie avant d'être tué.
     let out_opt = crate::state::kill_ffmpeg_process();
+    // Lus maintenant : la boucle d'encodage passe au fichier suivant (ou s'arrête) avant la suppression différée.
+    let prune_dirs = crate::state::current_prune_dirs();
 
     if let Some(out_path) = out_opt {
         let app2 = app.clone();
@@ -156,6 +158,10 @@ pub async fn cancel_encoding_and_cleanup(app: AppHandle) {
                 }));
                 eprintln!("[cancel_encoding] Echec suppression fichier partiel : {out_path}");
             }
+            // Écriture directe dans la bibliothèque : le dossier de titre créé pour ce fichier ne doit pas rester vide.
+            // Après la suppression du temporaire seulement (avant, il n'est pas vide et rien ne serait retiré).
+            let dirs: Vec<std::path::PathBuf> = prune_dirs.iter().map(std::path::PathBuf::from).collect();
+            crate::services::library_sort::prune_empty_dirs(&dirs);
         });
     }
 

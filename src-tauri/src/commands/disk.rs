@@ -206,12 +206,15 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
         let mut sizes: Vec<JobSize> = Vec::with_capacity(jobs.len());
         for j in &jobs {
             match std::fs::metadata(&j.input_path) {
-                // Volume réellement écrit : la bibliothèque si l'encodage y écrit directement.
-                Ok(m) => sizes.push(JobSize {
-                    output_path: j.write_path(),
-                    source_bytes: m.len(),
-                    video_copy: j.video_mode == "copy",
-                }),
+                // Volume réellement écrit : la bibliothèque si l'encodage y écrit directement. En validation « après »,
+                // la bibliothèque d'un autre volume est écrite AUSSI, à la validation de fin de lot : comptée en plus.
+                Ok(m) => {
+                    let video_copy = j.video_mode == "copy";
+                    sizes.push(JobSize { output_path: j.write_path(), source_bytes: m.len(), video_copy });
+                    if let Some(later) = j.later_write_path() {
+                        sizes.push(JobSize { output_path: later, source_bytes: m.len(), video_copy });
+                    }
+                }
                 Err(_) => {
                     unreadable += 1;
                     unreadable_names.push(file_name_of(&j.input_path));
