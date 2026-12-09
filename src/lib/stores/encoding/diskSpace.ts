@@ -321,7 +321,7 @@ export async function defaultAsk(message: string, title: string): Promise<boolea
 }
 
 /** Ce que `check_disk_space` attend pour chaque job. */
-export function diskJobsPayload(jobs: EncodeJob[]) {
+export function diskJobsPayload(jobs: EncodeJob[], written?: ReadonlyMap<string, number>) {
   return jobs.map((j) => ({
     input_path:  j.input_path,
     output_path: j.output_path,
@@ -332,14 +332,16 @@ export function diskJobsPayload(jobs: EncodeJob[]) {
     duration_secs: j.duration_secs,
     // Rangement prévu : l'encodage écrit directement dans la bibliothèque, c'est ce volume que Rust contrôle.
     library_sort: j.library_sort,
+    // Part déjà écrite (0 à 1), pendant le lot seulement : Rust ne compte que le reste sur le disque d'écriture.
+    written_fraction: written?.get(j.input_path) ?? 0,
   }));
 }
 
-/** Rapport d'espace disque sans interaction (aperçu « contrôles »). `null` si la vérification échoue. */
-export async function fetchDiskReport(jobs: EncodeJob[]): Promise<DiskCheckReport | null> {
+/** Rapport d'espace disque sans interaction (aperçu « contrôles », espace libre en direct). `null` si la vérification échoue. */
+export async function fetchDiskReport(jobs: EncodeJob[], written?: ReadonlyMap<string, number>): Promise<DiskCheckReport | null> {
   if (jobs.length === 0) return null;
   try {
-    const r = await invoke<DiskCheckReport>("check_disk_space", { jobs: diskJobsPayload(jobs) });
+    const r = await invoke<DiskCheckReport>("check_disk_space", { jobs: diskJobsPayload(jobs, written) });
     return r && Array.isArray(r.volumes) ? r : null;
   } catch (e) {
     console.warn("[check_disk_space]", e);

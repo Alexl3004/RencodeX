@@ -1,8 +1,41 @@
 // liveDisk.ts — espace libre des disques écrits, pendant le lot (vue « Lot en cours », carte Bilan en direct).
-// Pur : met en forme le rapport de `check_disk_space` calculé sur les fichiers pas encore terminés. Le fichier en cours y
-// est compté en entier alors qu'une partie est déjà écrite : la lecture est un peu pessimiste, jamais optimiste.
+// Pur : choisit les fichiers à contrôler (`liveDiskJobs`) et met en forme le rapport de `check_disk_space`.
 
 import { formatBytes, type DiskCheckReport } from "#lib/stores/encoding/diskSpace";
+import type { AppFile, EncodeJob } from "#lib/stores/types";
+
+type FileStatus = AppFile["status"];
+
+/**
+ * Fichiers du lot à passer au contrôle, avec la part déjà écrite de chacun :
+ * - en file : 0 (tout reste à écrire) ;
+ * - en cours : sa progression (l'espace libre en tient déjà compte) ;
+ * - terminé, tant que le lot tourne : 1. Rien de plus sur le disque d'écriture, mais en validation « après » le
+ *   déplacement vers une bibliothèque d'un autre disque reste à faire (Rust le compte, et seulement dans ce cas) ;
+ * - en échec, ignoré ou annulé : exclu (aucune sortie).
+ */
+export function liveDiskJobs(
+  jobs: readonly EncodeJob[],
+  statusOf: ReadonlyMap<string, FileStatus>,
+  runningPercent: number | null,
+  batchRunning: boolean,
+): { jobs: EncodeJob[]; written: Map<string, number> } {
+  const out: EncodeJob[] = [];
+  const written = new Map<string, number>();
+  for (const j of jobs) {
+    const st = statusOf.get(j.input_path);
+    if (st === undefined || st === "error" || st === "skipped" || st === "cancelled") continue;
+    if (st === "done") {
+      if (!batchRunning) continue;
+      written.set(j.input_path, 1);
+    } else if (st === "encoding") {
+      const pct = runningPercent !== null && Number.isFinite(runningPercent) ? runningPercent : 0;
+      written.set(j.input_path, Math.min(1, Math.max(0, pct / 100)));
+    }
+    out.push(j);
+  }
+  return { jobs: out, written };
+}
 
 export type LiveDiskTone = "ok" | "warn" | "err";
 

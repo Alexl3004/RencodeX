@@ -8,7 +8,7 @@ use crate::entities::{encode_sessions, encoded_files, stats};
 use crate::services::media::find_path_collisions;
 use crate::services::disk_space::{
     build_report, default_ratio, estimate_ratio, estimate_ratio_same_settings, estimate_time,
-    free_space_for_output, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
+    free_space_for_output, remaining_source_bytes, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
     EstimateJob, FileSample, JobSize, RatioEstimate, SessionSample, TimeEstimate, TimeSample,
     history_codec, HISTORY_FILES, HISTORY_SESSIONS, MIN_SAME_SETTINGS_FILES,
 };
@@ -207,10 +207,15 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
         for j in &jobs {
             match std::fs::metadata(&j.input_path) {
                 // Volume réellement écrit : la bibliothèque si l'encodage y écrit directement. En validation « après »,
-                // la bibliothèque d'un autre volume est écrite AUSSI, à la validation de fin de lot : comptée en plus.
+                // la bibliothèque d'un autre volume est écrite AUSSI, à la validation de fin de lot : comptée en plus,
+                // et en entier (le déplacement copie tout le fichier, même déjà encodé).
+                // Pendant le lot, seule la part pas encore écrite compte : un fichier terminé n'ajoute plus rien ici.
                 Ok(m) => {
                     let video_copy = j.video_mode == "copy";
-                    sizes.push(JobSize { output_path: j.write_path(), source_bytes: m.len(), video_copy });
+                    let left = remaining_source_bytes(m.len(), j.written_fraction);
+                    if left > 0 || m.len() == 0 {
+                        sizes.push(JobSize { output_path: j.write_path(), source_bytes: left, video_copy });
+                    }
                     if let Some(later) = j.later_write_path() {
                         sizes.push(JobSize { output_path: later, source_bytes: m.len(), video_copy });
                     }

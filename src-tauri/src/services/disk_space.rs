@@ -77,6 +77,16 @@ pub struct DiskCheckJob {
     /// Absent (ancien front) → tri désactivé, volume du dossier de sortie.
     #[serde(default)]
     pub library_sort: crate::services::library_sort::LibrarySortJob,
+    /// Part déjà écrite de ce fichier (0 à 1), pour le contrôle PENDANT le lot : le fichier en cours en a déjà écrit
+    /// une partie (déjà déduite de l'espace libre), un fichier terminé tout. Absent → 0 (contrôle avant le lot).
+    #[serde(default)]
+    pub written_fraction: f64,
+}
+
+/// Octets de source encore à encoder pour une part déjà écrite (`fraction`, bornée à 0..1 ; NaN = rien d'écrit).
+pub fn remaining_source_bytes(source_bytes: u64, fraction: f64) -> u64 {
+    let done = if fraction.is_finite() { fraction.clamp(0.0, 1.0) } else { 0.0 };
+    (source_bytes as f64 * (1.0 - done)).round() as u64
 }
 
 impl DiskCheckJob {

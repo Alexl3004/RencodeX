@@ -22,7 +22,7 @@
   import { notice } from "#lib/stores/app/notice.svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import { fetchDiskReport } from "#lib/stores/encoding/diskSpace";
-  import { liveDiskView, type LiveDiskView } from "#lib/encoding/liveDisk";
+  import { liveDiskJobs, liveDiskView, type LiveDiskView } from "#lib/encoding/liveDisk";
   import { posters } from "#lib/stores/app/posters.svelte";
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { workTmdbRef } from "#lib/fileTable/posterModel";
@@ -59,22 +59,20 @@
   const endMs = $derived(batchRun.timeline?.timed ? batchRun.timeline.endMs : null);
   const totalPct = $derived(p ? Math.floor(Math.min(100, computeTotalPercent(p))) : 0);
 
-  // ── Espace libre des disques écrits : fichiers pas encore terminés, au lancement, toutes les 30 s et à chaque fin de
-  // fichier (jamais deux contrôles à la fois). Mêmes règles que le contrôle avant le lot (écriture directe comprise). ──
+  // ── Espace libre des disques écrits : au lancement, toutes les 30 s et à chaque fin de fichier (jamais deux contrôles à
+  // la fois). Mêmes règles que le contrôle avant le lot (écriture directe comprise), sans la part déjà écrite du fichier
+  // en cours, plus les déplacements « après » encore à faire (`liveDiskJobs`). ──
   const FINISHED = new Set(["done", "error", "skipped", "cancelled"]);
-  const remaining = $derived.by(() => {
-    const st = new Map(files.map((f) => [f.path, f.status] as const));
-    return encoder.batchJobs.filter((j) => st.has(j.input_path) && !FINISHED.has(st.get(j.input_path)!));
-  });
   const finishedCount = $derived(files.filter((f) => FINISHED.has(f.status)).length);
   let disk = $state<LiveDiskView | null>(null);
   let diskBusy = false;
   async function refreshDisk() {
     if (diskBusy) return;
-    const jobs = remaining;
+    const statusOf = new Map(files.map((f) => [f.path, f.status] as const));
+    const { jobs, written } = liveDiskJobs(encoder.batchJobs, statusOf, p?.percent ?? null, encoder.encoding);
     if (jobs.length === 0) { disk = null; return; }
     diskBusy = true;
-    try { disk = liveDiskView(await fetchDiskReport([...jobs])); }
+    try { disk = liveDiskView(await fetchDiskReport(jobs, written)); }
     finally { diskBusy = false; }
   }
   $effect(() => {

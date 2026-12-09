@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { liveDiskView } from "../liveDisk";
+import { liveDiskJobs, liveDiskView } from "../liveDisk";
+import type { AppFile, EncodeJob } from "#lib/stores/types";
 import type { DiskCheckReport, DiskLevel, VolumeReport } from "#lib/stores/encoding/diskSpace";
 
 const GB = 1024 ** 3;
@@ -27,5 +28,31 @@ describe("liveDiskView", () => {
     const v = liveDiskView(report([vol("C:", 1 * GB, "insufficient"), vol("D:", 3 * GB, "tight")]))!;
     expect(v.tone).toBe("err");
     expect(v.alert?.title).toContain("manquer sur C:");
+  });
+});
+
+describe("liveDiskJobs", () => {
+  const job = (n: string) => ({ input_path: n }) as EncodeJob;
+  const jobs = ["q", "e", "d", "x", "s", "c", "hors-lot"].map(job);
+  const st = new Map<string, AppFile["status"]>([
+    ["q", "queued"], ["e", "encoding"], ["d", "done"], ["x", "error"], ["s", "skipped"], ["c", "cancelled"],
+  ]);
+
+  it("lot en cours : en file à 0, en cours selon sa progression, terminés à 1, sans sortie exclus", () => {
+    const r = liveDiskJobs(jobs, st, 40, true);
+    expect(r.jobs.map((j) => j.input_path)).toEqual(["q", "e", "d"]);
+    expect(r.written.get("q")).toBeUndefined();
+    expect(r.written.get("e")).toBeCloseTo(0.4);
+    expect(r.written.get("d")).toBe(1);
+  });
+
+  it("lot fini : les terminés ne comptent plus", () => {
+    expect(liveDiskJobs(jobs, st, null, false).jobs.map((j) => j.input_path)).toEqual(["q", "e"]);
+  });
+
+  it("progression absente ou hors bornes : bornée à 0..1", () => {
+    expect(liveDiskJobs(jobs, st, null, true).written.get("e")).toBe(0);
+    expect(liveDiskJobs(jobs, st, 150, true).written.get("e")).toBe(1);
+    expect(liveDiskJobs(jobs, st, Number.NaN, true).written.get("e")).toBe(0);
   });
 });

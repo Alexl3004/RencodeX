@@ -331,3 +331,29 @@ mod free_space {
         assert!(free_space_for_output(out.to_str().unwrap()).is_some());
     }
 }
+#[cfg(test)]
+mod live_remaining {
+    use rencodex::services::disk_space::{remaining_source_bytes, DiskCheckJob};
+
+    #[test]
+    fn only_the_unwritten_part_counts() {
+        assert_eq!(remaining_source_bytes(1000, 0.0), 1000);
+        assert_eq!(remaining_source_bytes(1000, 0.25), 750);
+        assert_eq!(remaining_source_bytes(1000, 1.0), 0);
+    }
+
+    #[test]
+    fn out_of_range_or_invalid_fraction_is_clamped() {
+        assert_eq!(remaining_source_bytes(1000, -0.5), 1000);
+        assert_eq!(remaining_source_bytes(1000, 1.7), 0);
+        assert_eq!(remaining_source_bytes(1000, f64::NAN), 1000);
+    }
+
+    #[test]
+    fn written_fraction_defaults_to_zero_for_the_pre_batch_check() {
+        let j: DiskCheckJob = serde_json::from_value(serde_json::json!({
+            "input_path": r"D:\in\a.mkv", "output_path": r"D:\out\a.mkv"
+        })).unwrap();
+        assert_eq!(j.written_fraction, 0.0);
+    }
+}
