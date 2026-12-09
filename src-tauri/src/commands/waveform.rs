@@ -45,9 +45,9 @@ pub struct PeaksChunk {
 
 /// Calcul en cours pour `path` (créé s'il n'existe pas ; un calcul d'un autre fichier est annulé).
 fn job_for(path: &str, audio_count: u32, wanted: u32) -> (Arc<Mutex<JobState>>, Arc<Notify>) {
-    let mut slot = JOB.lock().unwrap();
+    let mut slot = JOB.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(j) = slot.as_ref() {
-        let st = j.state.lock().unwrap();
+        let st = j.state.lock().unwrap_or_else(|e| e.into_inner());
         let usable = j.path == path && st.ranks.contains(&wanted) && !matches!(st.done, Some(Err(_)));
         drop(st);
         if usable {
@@ -67,7 +67,7 @@ fn job_for(path: &str, audio_count: u32, wanted: u32) -> (Arc<Mutex<JobState>>, 
     tauri::async_runtime::spawn(async move {
         let publish = |acc: &waveform::MultiPeaks| {
             // Seuls les nouveaux pics sont ajoutés (pas de recopie de tout le tableau à chaque lecture).
-            let mut s = st.lock().unwrap();
+            let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
             let n = s.ranks.len();
             s.peaks.resize(n, Vec::new());
             for c in 0..n {
@@ -81,12 +81,12 @@ fn job_for(path: &str, audio_count: u32, wanted: u32) -> (Arc<Mutex<JobState>>, 
         // Une piste illisible fait échouer la passe commune : on retente la seule piste demandée.
         if res.is_err() && ranks.len() > 1 && !token.is_cancelled() {
             {
-                let mut s = st.lock().unwrap();
+                let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
                 s.ranks = vec![wanted];
                 s.peaks.clear();
             }
             let publish1 = |acc: &waveform::MultiPeaks| {
-                let mut s = st.lock().unwrap();
+                let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
                 s.peaks.resize(1, Vec::new());
                 let have = s.peaks[0].len();
                 s.peaks[0].extend_from_slice(&acc.channel(0)[have..]);
@@ -95,7 +95,7 @@ fn job_for(path: &str, audio_count: u32, wanted: u32) -> (Arc<Mutex<JobState>>, 
             };
             res = waveform::run_pass(&ffmpeg, &src, &[wanted], token.clone(), publish1).await;
         }
-        let mut s = st.lock().unwrap();
+        let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
         match res {
             Ok(p) => { s.peaks = p; s.done = Some(Ok(())); }
             Err(e) => s.done = Some(Err(e.to_string())),
@@ -121,7 +121,7 @@ pub async fn audio_peaks(path: String, audio_rank: u32, audio_count: Option<u32>
         tokio::pin!(wake);
         wake.as_mut().enable();
         {
-            let s = state.lock().unwrap();
+            let s = state.lock().unwrap_or_else(|e| e.into_inner());
             let chan = s.ranks.iter().position(|&r| r == audio_rank);
             if let Some(c) = chan {
                 if let Some(p) = s.peaks.get(c) {
@@ -151,7 +151,7 @@ pub async fn audio_peaks(path: String, audio_rank: u32, audio_count: Option<u32>
 /// Arrête le calcul en cours (Studio fermé).
 #[tauri::command]
 pub fn cancel_audio_peaks() {
-    if let Some(j) = JOB.lock().unwrap().take() {
+    if let Some(j) = JOB.lock().unwrap_or_else(|e| e.into_inner()).take() {
         j.token.cancel();
     }
 }

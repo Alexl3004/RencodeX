@@ -29,7 +29,7 @@ fn plain(p: PathBuf) -> PathBuf {
 
 /// Déclare le fichier source de la lecture en cours (appelé par `probe_playback`).
 pub fn register_source(path: &Path) {
-    *SOURCE.lock().unwrap() = std::fs::canonicalize(path).ok().map(plain);
+    *SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = std::fs::canonicalize(path).ok().map(plain);
 }
 
 /// Cœur testable : le chemin est-il autorisé ? Renvoie le chemin canonique.
@@ -64,10 +64,10 @@ pub fn asset_url(path: &Path) -> String {
 
 #[tauri::command]
 pub fn allow_asset_once(app: AppHandle, path: String) -> Result<String, String> {
-    let source = SOURCE.lock().unwrap().clone();
+    let source = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let canon = check_allowed(&path, source.as_deref(), &crate::services::media::proxy::proxy_cache_root())?;
     app.asset_protocol_scope().allow_file(&canon).map_err(|e| format!("Autorisation refusée : {e}"))?;
-    ALLOWED.lock().unwrap().get_or_insert_with(HashSet::new).insert(canon.clone());
+    ALLOWED.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashSet::new).insert(canon.clone());
     Ok(asset_url(&canon))
 }
 
@@ -75,10 +75,10 @@ pub fn allow_asset_once(app: AppHandle, path: String) -> Result<String, String> 
 #[tauri::command]
 pub fn release_asset(path: String) -> Result<(), String> {
     let canon = std::fs::canonicalize(&path).map(plain).unwrap_or_else(|_| PathBuf::from(&path));
-    if let Some(set) = ALLOWED.lock().unwrap().as_mut() {
+    if let Some(set) = ALLOWED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         set.remove(&canon);
     }
-    let mut src = SOURCE.lock().unwrap();
+    let mut src = SOURCE.lock().unwrap_or_else(|e| e.into_inner());
     if src.as_deref() == Some(canon.as_path()) {
         *src = None;
     }

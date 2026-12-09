@@ -28,7 +28,7 @@ static STATE: Mutex<ProxyState> = Mutex::new(IDLE);
 static TOKEN: Mutex<Option<CancellationToken>> = Mutex::new(None);
 
 fn set_state(s: ProxyState) {
-    *STATE.lock().unwrap() = s;
+    *STATE.lock().unwrap_or_else(|e| e.into_inner()) = s;
 }
 
 /// Lit les métadonnées de lecture et déclare ce fichier comme SEULE source autorisée du protocole asset.
@@ -65,7 +65,7 @@ pub async fn start_proxy_generation(
     let ffmpeg = resolve_config(load_config()).ffmpeg_path;
 
     let token = CancellationToken::new();
-    *TOKEN.lock().unwrap() = Some(token.clone());
+    *TOKEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(token.clone());
     set_state(ProxyState { status: "generating", extracts: vec![], error: None });
 
     tauri::async_runtime::spawn(async move {
@@ -83,7 +83,7 @@ pub async fn start_proxy_generation(
             }
             // Annulation : n'écrase l'état que si aucune nouvelle génération n'a pris le relais.
             Err(proxy::ProxyError::Cancelled) => {
-                if TOKEN.lock().unwrap().is_none() { set_state(IDLE); }
+                if TOKEN.lock().unwrap_or_else(|e| e.into_inner()).is_none() { set_state(IDLE); }
             }
             Err(e) => {
                 let message = e.to_string();
@@ -97,14 +97,14 @@ pub async fn start_proxy_generation(
 
 #[tauri::command]
 pub fn cancel_proxy_generation() {
-    if let Some(t) = TOKEN.lock().unwrap().take() {
+    if let Some(t) = TOKEN.lock().unwrap_or_else(|e| e.into_inner()).take() {
         t.cancel();
     }
 }
 
 #[tauri::command]
 pub fn get_proxy_state() -> ProxyState {
-    STATE.lock().unwrap().clone()
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// Vide tout le cache proxy (bouton « Forcer » / reset global).
