@@ -26,5 +26,5 @@ export interface LogsButtonView {
 export function logsButtonView(logs: readonly LogLike[], seen = 0): LogsButtonView {
   const total = alertCount(logs);
   const count = total >= seen ? total - seen : total;
-  return { showBadge: count > 0, count, ariaLabel: count > 0 ? `Logs, ${plural(count, "nouvelle alerte", "nouvelles alertes")}` : "Logs" };
+  return { showBadge: count > 0, count, ariaLabel: count > 0 ? `Activité, ${plural(count, "nouvelle alerte", "nouvelles alertes")}` : "Activité" };
 }

@@ -60,6 +60,18 @@ export interface LogEntry {
   level: LogLevel;
   /** Détail volumineux affiché à la demande (stderr FFmpeg complet…). */
   detail?: string;
+  /** Heure exacte (ms) : regroupement et infobulles du fil d'activité. */
+  at?: number;
+  /** Moment auquel l'entrée appartient (démarrage, un lot, entre deux lots). */
+  section?: LogSection;
+}
+
+/** Moment du journal : le fil d'activité range les entrées sous ces repères. */
+export interface LogSection {
+  id: number;
+  kind: "start" | "batch" | "idle";
+  /** Début du moment (ms). */
+  at: number;
 }
 
 // ─── Store encodage ───────────────────────────────────────────────────────────
@@ -119,13 +131,21 @@ function createEncodingStore() {
 
   // ─── Log ─────────────────────────────────────────────────────────────────
 
+  // Moment en cours : le démarrage, puis chaque lot (ouvert au lancement) et l'intervalle qui le suit.
+  let sectionSeq = 0;
+  let section: LogSection = { id: ++sectionSeq, kind: "start", at: Date.now() };
+  function openSection(kind: LogSection["kind"]) {
+    section = { id: ++sectionSeq, kind, at: Date.now() };
+  }
+
   function log(
     msg: string,
     level: LogLevel = "info",
     detail?: string,
   ) {
-    const ts = new Date().toLocaleTimeString("fr-FR");
-    const entry: LogEntry = { id: ++logSeq, msg: `[${ts}] ${msg}`, level };
+    const now = new Date();
+    const ts = now.toLocaleTimeString("fr-FR");
+    const entry: LogEntry = { id: ++logSeq, msg: `[${ts}] ${msg}`, level, at: now.getTime(), section };
     if (detail) entry.detail = detail;
     logs = [...logs, entry];
     if (logs.length > 500) logs = logs.slice(-400);
@@ -445,6 +465,7 @@ function createEncodingStore() {
       filesStore.encodeSelectionMode && filesStore.selectedForEncoding.size > 0
         ? ` (sélection : ${filesStore.selectedForEncoding.size}/${readyFiles.length})`
         : "";
+    openSection("batch");
     log(
       `── Démarrage de l'encodage — ${jobs.length} fichier${jobs.length > 1 ? "s" : ""}${selLabel} (${totalSize}) ──`,
       "info",
@@ -497,6 +518,7 @@ function createEncodingStore() {
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));
     } finally {
+      openSection("idle");   // ce qui suit n'appartient plus au lot
       encoding              = false;
       paused                = false;
       progress              = null;

@@ -112,7 +112,7 @@
   /* Liseré des barres remplies d'accent (progression, graphiques). Rien en sombre : l'accent y passe déjà 3:1. En clair, la surface
      garde la couleur du thème (vert anis, rose pâle…) et tombe sous 3:1 : le liseré (texte à 50 %) la détache (bloc mode clair). */
   --sh-fill-edge: none;
-  --sh-dock: 0 -6px 20px color-mix(in srgb, var(--shadow-color) 35%, transparent);  /* panneau posé sur la barre d'état (Logs) : ombre vers le haut, jamais sur la barre */
+  --sh-dock-side: 6px 0 20px color-mix(in srgb, var(--shadow-color) 35%, transparent);  /* panneau ancré au rail (Activité) : ombre vers la droite, jamais sur le rail */
   --sh-mark: 0 0 0 1px var(--color-accent);        /* repère « modifié » (diff), pas un focus */
   --sh-cell-hover: 0 0 0 1px var(--color-subtext);  /* case du calendrier d'activité sous le curseur */
   --sh-cell-sel: 0 0 0 2px var(--color-text);       /* case du calendrier d'activité choisie */
@@ -382,6 +382,8 @@ a[href] { cursor: pointer; }
   --tint-warning: color-mix(in srgb, var(--color-warning) 16%, transparent);
   --tint-danger:  color-mix(in srgb, var(--color-danger)  16%, transparent);
   --tint-neutral: color-mix(in srgb, var(--color-text)     7%, transparent);
+  /* Fond d'une ligne d'alerte dans une liste dense (fil d'activité) : plus léger qu'une pastille. */
+  --row-warning:  color-mix(in srgb, var(--color-warning)  8%, transparent);
 }
 .status-chip {
   /* Direction Studio : un état se lit comme du texte (glyphe + mot, couleur sémantique), jamais comme une pastille teintée.

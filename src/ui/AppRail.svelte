@@ -42,7 +42,7 @@
     { id: "stats", label: "Statistiques", icon: ChartColumnDecreasing, window: "stats-encoding", space: "stats", shortcut: "goto-stats" },
   ];
   const BOTTOM: RailItem[] = [
-    { id: "logs", label: "Logs", icon: Terminal, window: "logs", shortcut: "goto-logs" },
+    { id: "logs", label: "Activité", icon: Terminal, window: "logs", shortcut: "goto-logs" },
     { id: "help", label: "Aide", icon: CircleHelp, window: "help-about", space: "help", shortcut: "open-help" },
     { id: "settings", label: "Paramètres", icon: Settings, window: "settings-home", space: "settings", shortcut: "goto-settings" },
   ];
