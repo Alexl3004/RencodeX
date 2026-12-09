@@ -242,9 +242,17 @@ describe("summarizeTracks", () => {
       expect(summarizeTracks(withTracks({ streams: [] })).dropped).toEqual([]);
       expect(describeTracks(summarizeTracks(withTracks({ streams: [] })))).toBe("aucune piste audio ni sous-titres");
     }
-    // lacksAudio : source avec audio mais aucune gardée
+    // repli du backend : aucune langue ne correspond, aucune case touchée → toutes les pistes audio sont gardées
     {
-      expect(lacksAudio(summarizeTracks(withTracks({ audio_langs: ["zzz"] })))).toBe(true);
+      const t = summarizeTracks(withTracks({ audio_langs: ["zzz"] }));
+      expect(t).toMatchObject({ audioKept: 3, audioTotal: 3 });
+      expect(t.dropped.some((d) => d.startsWith("audio"))).toBe(false);
+      expect(lacksAudio(t)).toBe(false);
+    }
+    // lacksAudio : source avec audio mais tout décoché à la main (pas de repli)
+    {
+      const allOff = { "1": { included: false }, "2": { included: false }, "3": { included: false } };
+      expect(lacksAudio(summarizeTracks(withTracks({ audio_langs: ["eng"], track_edits: allOff })))).toBe(true);
       expect(lacksAudio(summarizeTracks(withTracks({ audio_langs: ["eng"] })))).toBe(false);
       expect(lacksAudio(summarizeTracks(withTracks({ streams: [st(0, "video", "und")] })))).toBe(false);
     }

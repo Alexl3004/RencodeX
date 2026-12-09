@@ -14,7 +14,7 @@
 import type { EncodeJob, OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 import { baseName, dirName, excludeUnchecked, type ReviewRow } from "./libraryReview";
-import { includedIndexes } from "./trackEdits";
+import { includedIndexes, outputAudioIndexes } from "./trackEdits";
 
 // ─── Lignes ──────────────────────────────────────────────────────────────────
 
@@ -58,11 +58,12 @@ export interface TrackSummary {
 
 type TrackJob = Pick<EncodeJob, "streams" | "audio_langs" | "sub_langs" | "audio_overrides" | "sub_overrides" | "track_edits" | "audio_order" | "sub_order" | "external_subs">;
 
-/** Ce qui est gardé de la source : même règle que l'inspecteur (`includedIndexes`) — langues cochées, puis cases manuelles. */
+/** Ce qui est gardé de la source : langues cochées, puis cases manuelles (`includedIndexes`), puis repli audio du backend. */
 export function summarizeTracks(job: TrackJob): TrackSummary {
   const streams = job.streams ?? [];
   const edits = { edits: job.track_edits ?? {}, audio_order: job.audio_order ?? [], sub_order: job.sub_order ?? [] };
-  const audio = includedIndexes(streams, "audio", new Set(job.audio_langs ?? []), job.audio_overrides, edits);
+  // Repli du backend : aucune langue ne correspond → toutes les pistes audio sont gardées.
+  const audio = outputAudioIndexes(streams, includedIndexes(streams, "audio", new Set(job.audio_langs ?? []), job.audio_overrides, edits), edits);
   const subs = includedIndexes(streams, "subtitle", new Set(job.sub_langs ?? []), job.sub_overrides, edits);
   const out: TrackSummary = { audioKept: 0, audioTotal: 0, subKept: 0, subTotal: 0, subExternal: job.external_subs?.length ?? 0, dropped: [] };
   for (const st of streams) {

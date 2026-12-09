@@ -235,6 +235,21 @@ export function includedIndexes(
 }
 
 /**
+ * Pistes audio réellement écrites dans la sortie. Même règle que le backend (`ffmpeg_args`, repli audio) : aucune piste
+ * retenue ET aucune case audio modifiée à la main → FFmpeg garde TOUTES les pistes audio. Décocher volontairement toutes
+ * les pistes donne en revanche une sortie sans audio.
+ */
+export function outputAudioIndexes(
+  streams: readonly StreamInfo[],
+  included: ReadonlySet<number>,
+  edits?: FileTrackEdits | null,
+): Set<number> {
+  const audio = streams.filter((s) => s.codec_type === "audio");
+  const manual = audio.some((s) => edits?.edits[String(s.index)]?.included !== undefined);
+  return included.size === 0 && !manual ? new Set(audio.map((s) => s.index)) : new Set(included);
+}
+
+/**
  * Coche / décoche une piste. Revenir à ce que la règle de langue donnerait retire la
  * correction (la règle automatique reprend la main) ; sinon le choix est figé.
  */
