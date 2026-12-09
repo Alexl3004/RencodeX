@@ -40,7 +40,8 @@
         {conn.botName}
       </div>
     {/if}
-    {#if conn.lastEvent}
+    <!-- Dernier évènement, sauf la connexion elle-même quand le bot est connecté : la durée de connexion (à droite) le dit déjà. -->
+    {#if conn.lastEvent && !(status === "connected" && conn.connectedSince && conn.lastEvent.kind === "success")}
       <div class="status-event" title={new Date(conn.lastEvent.at).toLocaleString("fr-FR")}>
         {conn.lastEvent.msg} {formatAgo(conn.lastEvent.at, conn.now)}
       </div>

@@ -38,7 +38,7 @@
     vmafOf, weeklySeries, type Summary,
   } from "#lib/stores/app/dashboardModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
-  import { formatDateTimeFr, formatSize, formatTime, formatVariation, frNum } from "#lib/utils";
+  import { formatDateTimeFr, formatSize, formatTime, formatVariation, frNum, plural } from "#lib/utils";
   import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
 
   // Ouverture de la page : les graphiques rejouent leur tracé d'entrée (une fois chacun, voir chartIntro).
@@ -84,7 +84,7 @@
     { label: "Durée totale", value: s.totalSecs ? formatTime(s.totalSecs) : "—", ...delta(s.totalSecs, pc(prev, (x) => x.totalSecs), "none"), spark: week((x) => x.totalSecs) },
     { label: "Temps moyen / fichier", value: s.avgSecs !== null ? formatTime(s.avgSecs) : "—", ...delta(s.avgSecs, pc(prev, (x) => x.avgSecs), "down"), spark: week((x) => x.avgSecs) },
     { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `×${frNum(s.avgSpeed, 1)}` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },
-    { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "non mesuré", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${s.vmafCount} notés` : undefined, ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
+    { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "non mesuré", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${plural(s.vmafCount, "noté")}` : undefined, ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
     { label: "Taille moyenne", value: s.files ? formatSize(avgIn(s), 0) : "—", note: s.files ? `→ ${formatSize(avgOut(s), 0)}` : undefined, ...delta(avgIn(s) || null, pc(prev, (x) => avgIn(x) || null), "none"), spark: week((x) => avgIn(x)) },
   ]);
 
@@ -245,7 +245,7 @@
               </div>
             </div>
             <div class="block">
-              <div class="block-head"><b>Qualité VMAF</b>{#if vmafs.length}<span>{belowThreshold} sous {VMAF_THRESHOLD} sur {vmafs.length}</span>{/if}</div>
+              <div class="block-head"><b>Qualité VMAF</b>{#if vmafs.length}<span>{belowThreshold === 0 ? "aucun" : belowThreshold} sous {VMAF_THRESHOLD} · {plural(vmafs.length, "noté")}</span>{/if}</div>
               {#if vmafs.length}
                 <StackedBar
                   label="Bande de qualité VMAF"

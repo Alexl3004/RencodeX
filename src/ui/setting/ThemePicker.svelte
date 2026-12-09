@@ -392,7 +392,8 @@
   .pick-ctl { display: flex; align-items: center; gap: 8px; }
   .swatch {
     position: relative; width: 28px; height: 28px; flex-shrink: 0; overflow: hidden;
-    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    /* Contour de contrôle (≥ 3:1) : une pastille proche du fond (fond sombre sur couche sombre) reste visible. */
+    border: 1px solid var(--color-control-stroke); border-radius: var(--radius-sm);
     transition: border-color calc(0.12s * var(--motion-scale, 1)), transform calc(0.12s * var(--motion-scale, 1));
   }
   .swatch:hover { border-color: var(--color-border2); transform: scale(1.05); }

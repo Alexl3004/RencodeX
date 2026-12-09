@@ -1,6 +1,8 @@
 // logsModel.ts — bouton « Logs » de la barre de titre : compteur du badge et libellé d'accessibilité.
 // Pur (aucune dépendance Svelte) → testable seul. Le badge compte les erreurs ET les avertissements.
 
+import { plural } from "#lib/utils";
+
 export interface LogLike { level: string }
 
 /** Nombre d'entrées de niveau `error` ou `warn`. */
@@ -19,5 +21,5 @@ export interface LogsButtonView {
 
 export function logsButtonView(logs: readonly LogLike[]): LogsButtonView {
   const count = alertCount(logs);
-  return { showBadge: count > 0, count, ariaLabel: count > 0 ? `Logs, ${count} alertes` : "Logs" };
+  return { showBadge: count > 0, count, ariaLabel: count > 0 ? `Logs, ${plural(count, "alerte")}` : "Logs" };
 }

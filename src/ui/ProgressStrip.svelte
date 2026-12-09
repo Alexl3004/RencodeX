@@ -290,7 +290,7 @@
       {@const l = startRecapUi.launcher}
       <Button variant="primary" size="lg" disabled={!l || l.disabled} title={withShortcut("Lancer l'encodage", "start-encoding")}
         onclick={() => l?.run()}>
-        <Play class="ico" /><span>{l?.label ?? "Lancer"}</span>
+        <Play class="ico" fill="currentColor" stroke="none" /><span>{l?.label ?? "Lancer"}</span>
       </Button>
     {:else if encoder.encoding}
       <Button variant={encoder.paused ? "primary" : "secondary"} size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}

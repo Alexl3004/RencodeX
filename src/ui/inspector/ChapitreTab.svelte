@@ -16,8 +16,8 @@
 -->
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
-  import { Plus, RotateCcw, Trash2, Merge, ChevronsUpDown, ChevronsDownUp, Film, Pencil, Clock, ListPlus, Scissors, Video } from "@lucide/svelte";
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
+  import { Plus, RotateCcw, Trash2, Merge, Film, Pencil, Clock, ListPlus, Scissors, Video } from "@lucide/svelte";
+  import { Button, Field, FoldAllButton, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { openStudio } from "#lib/sync/openStudio";
@@ -217,12 +217,7 @@
 {#if multi}
   <div class="flex flex-col" bind:clientWidth={multiWidth}>
     {#snippet foldActions()}
-      <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={() => setAllGroups(true)}>
-        <ChevronsUpDown class="ico" aria-hidden="true" />{#if !compact}Tout déplier{/if}
-      </Button>
-      <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={() => setAllGroups(false)}>
-        <ChevronsDownUp class="ico" aria-hidden="true" />{#if !compact}Tout replier{/if}
-      </Button>
+      <FoldAllButton anyOpen={inspector.targets.some(groupOpen)} oncollapse={() => setAllGroups(false)} onexpand={() => setAllGroups(true)} showLabel={!compact} />
     {/snippet}
     <ConfigSection title="Chapitres" aside={chaptersSummary(multiAgg)} actions={foldActions} flush>
     {#each entries as e (e.file.path)}

@@ -582,9 +582,10 @@ input[type="checkbox"] {
   box-sizing: border-box;
   width: 16px; height: 16px;
   margin: 0;
-  /* Voile neutre + contour de contrôle au repos (≥ 3:1 : la case doit se voir avant d'être cochée) ; coins doux. */
+  /* Voile neutre + contour de contrôle au repos (≥ 3:1 : la case doit se voir avant d'être cochée) ; coins doux, plafonnés
+     à 4 px (Windows 11) : avec un grand « Arrondi », la case finirait ronde et se lirait comme un bouton radio. */
   border: 1px solid var(--color-control-stroke);
-  border-radius: calc(var(--radius-sm) + 1px);
+  border-radius: min(calc(var(--radius-sm) + 1px), 4px);
   background: var(--pressed-veil);
   transition: background-color calc(0.12s * var(--motion-scale, 1)), border-color calc(0.12s * var(--motion-scale, 1));
 }

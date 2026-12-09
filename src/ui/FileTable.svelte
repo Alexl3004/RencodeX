@@ -931,7 +931,7 @@
   <!-- Barre de la file (filtres, tri, recherche, sélection) : QueueBar. -->
   <QueueBar
     {filters} {facets} {presetOptionLabel} filteredCount={filteredFiles.length}
-    {grouped} {allCollapsed} {noneCollapsed} oncollapseall={collapseAll} onexpandall={expandAll}
+    {grouped} {allCollapsed} oncollapseall={collapseAll} onexpandall={expandAll}
     {selMode} selCount={selPaths.size} {selSizeMb} {selHidden}
     onselectall={selectAllReady} onclearselection={clearSelection} onexitselection={exitSelection}
     onclear={clearTable} {renameReady}

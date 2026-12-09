@@ -114,7 +114,7 @@
     <section class="bt-in" aria-labelledby="bt-title">
       <header class="bt-head">
         <h3 id="bt-title" class="bt-h">Tester un nom de fichier brut</h3>
-        <p class="bt-d">Collez un nom de fichier : le résultat utilise la liste de groupes de release actuelle du backend.</p>
+        <p class="bt-d">Collez un nom de fichier : il est analysé avec vos mots exclus actuels (groupes de release).</p>
       </header>
       <div class="bt-body">
       <Field

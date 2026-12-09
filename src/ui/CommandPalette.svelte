@@ -164,8 +164,8 @@
     inputEl?.focus();
   });
   /** Raccourci écrit en texte (maquette) : « Ctrl+Entrée », « Ctrl+Maj+P ». */
-  const keyText = (keys: readonly string[]) =>
-    keys.map((k) => (k === "↵" || k === "⏎" ? "Entrée" : k === "⇧" || k === "Shift" ? "Maj" : k)).join("+");
+  const keyParts = (keys: readonly string[]) =>
+    keys.map((k) => (k === "↵" || k === "⏎" ? "Entrée" : k === "⇧" || k === "Shift" ? "Maj" : k));
   /** Groupe affiché en en-tête de section (changement de groupe entre deux résultats consécutifs). */
   const groupOf = (it: (typeof results)[number]): string => {
     if (it.kind === "toggle") return "Réglages";
@@ -228,7 +228,8 @@
             {#if whyOff(it)}
               <span class="why">{whyOff(it)}</span>
             {:else}
-              <span class="keys">{keyText(it.action.keys)}</span>
+              <!-- Une touche par pastille (.kbd, app.css), comme les raccourcis affichés ailleurs dans l'app. -->
+              <span class="keys kbd-group">{#each keyParts(it.action.keys) as k, i (i)}{#if i > 0}<span class="kbd-plus">+</span>{/if}<kbd class="kbd">{k}</kbd>{/each}</span>
             {/if}
           {:else if it.kind === "toggle"}
             <span class="lbl lbl--nav">
@@ -307,7 +308,7 @@
   .crumb { font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .val { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
   .val--on { color: var(--color-text); font-weight: 600; }
-  .keys { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
+  .keys { flex: none; white-space: nowrap; }
   .none { padding: var(--sp-6); text-align: center; color: var(--color-subtext); font-size: var(--fs-sm); }
   .none .try { display: block; margin-top: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext2); }
   .foot {

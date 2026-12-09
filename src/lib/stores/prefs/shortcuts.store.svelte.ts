@@ -99,7 +99,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "clear-session",    group: "Fichiers",   description: "Vider la session (fichiers, résumé, logs)",   binding: { ctrl: true, shift: true, key: "Delete" } },
   { id: "undo",           group: "Fichiers",   description: "Annuler (suppression, pistes, chapitres, session vidée)", binding: { ctrl: true, key: "z" } },
   { id: "redo",           group: "Fichiers",   description: "Rétablir (Ctrl+Y fonctionne aussi)",         binding: { ctrl: true, shift: true, key: "z" } },
-  { id: "rename-file",     group: "Fichiers",   description: "Renommer le fichier focalisé (inline)",      binding: { key: "F2" } },
+  { id: "rename-file",     group: "Fichiers",   description: "Renommer la sortie sur place (dans la liste)", binding: { key: "F2" } },
   { id: "select-all",      group: "Fichiers",   description: "Tout sélectionner (liste de fichiers)",        binding: { ctrl: true, key: "a" } },
   { id: "deselect-all",    group: "Fichiers",   description: "Tout désélectionner",                        binding: { ctrl: true, shift: true, key: "a" } },
   { id: "start-encoding",  group: "Encodage",   description: "Lancer l'encodage",                          binding: { ctrl: true, key: "Enter" } },
@@ -139,7 +139,7 @@ export const DEFAULTS: ShortcutDef[] = [
   // ses sous-onglets (retirées, les réglages enregistrés pour elles sont ignorés).
   { id: "file-info",      group: "Inspecteur", description: "Ouvrir Avancé (Infos, Chapitre, Commande…)",   binding: { key: "i" } },
   { id: "file-thumbnail", group: "Inspecteur", description: "Ouvrir Sortie (nom de sortie)",          binding: { key: "a" } },
-  { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer le fichier (fenêtre)",         binding: { key: "r" } },
+  { id: "file-rename",    group: "Sélection clavier (liste de fichiers)", description: "Renommer la sortie (fenêtre)",          binding: { key: "r" } },
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
   { id: "file-expand",    group: "Inspecteur", description: "Ouvrir Pistes",             binding: { key: "p" } },
   { id: "open-studio",         group: "Inspecteur", description: "Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)", binding: { key: "t" } },

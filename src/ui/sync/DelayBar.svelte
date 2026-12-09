@@ -34,7 +34,7 @@
   const noun = $derived(sub ? "les sous-titres" : "l'audio");
   let text = $state<string | null>(null);
   let message = $state<string | null>(null);
-  const stepLabel = (ms: number) => (ms >= 1000 ? `${ms / 1000} s` : `${ms}`);
+  const stepLabel = (ms: number) => (ms >= 1000 ? `${ms / 1000} s` : `${ms} ms`);
 
   function set(ms: number) {
     const clamped = clampDelayMs(ms);

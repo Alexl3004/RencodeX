@@ -120,6 +120,9 @@
   .grp-wrap--compact :global(.btn.grp-head) { flex: 1 1 0; gap: var(--sp-3); padding: 0 var(--sp-2); font-size: var(--fs-xs); }
   .grp-wrap--compact .grp-meta { font-size: var(--fs-2xs); }
   /* Bloc étroit : le titre de l'œuvre passe sur deux lignes au lieu d'être coupé. */
+  /* Blocs côte à côte : contenu calé en haut, pour que titres, affiches et chevrons tombent sur la même ligne, que le titre
+     tienne sur une ou deux lignes. */
+  .grp-wrap.grp-wrap--compact { align-items: flex-start; }
   .grp-wrap--compact .grp-label { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.3; }
   .grp-wrap--compact :global(.btn.grp-head) { height: auto; min-height: var(--ctl-h-lg); text-align: left; }
   .grp-wrap--compact :global(.btn.grp-preset-ico) { flex: none; min-height: 0; color: var(--color-subtext); }

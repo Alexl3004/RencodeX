@@ -104,7 +104,7 @@
         <Button variant="secondary" disabled={d.testing || (d.keyDraft.trim() === "" && !d.hasKey)} onclick={() => d.testConnection()}>
           {d.testing ? "Test en cours…" : "Tester"}
         </Button>
-        <Button variant="secondary" disabled={!d.hasKey || d.saving} onclick={() => d.removeKey()}>Supprimer</Button>
+        <Button variant="danger" disabled={!d.hasKey || d.saving} onclick={() => d.removeKey()}>Supprimer</Button>
       </div>
       {#snippet below()}
         {#if d.testResult}
