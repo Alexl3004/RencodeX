@@ -62,6 +62,8 @@ describe("batchOutcome", () => {
       expect(fileDoneLog({ ...base, encoded_mb: 50 }, false).msg).toContain("gain 50.0%");
       expect(fileDoneLog({ ...base, status: "skipped" }, false)).toMatchObject({ level: "warn" });
       expect(fileDoneLog({ ...base, status: "error", error_msg: "boom" }, false).level).toBe("error");
+      // Annulation (ex. depuis Discord) : une ligne « annulé », pas un échec.
+      expect(fileDoneLog({ ...base, status: "cancelled" }, false)).toMatchObject({ level: "warn", msg: expect.stringContaining("annulé") });
     }
     // summarizeBatch : niveau du journal selon le résultat
     {
@@ -95,6 +97,8 @@ describe("fileEvents", () => {
       expect(ko[0].error_msg).toBe("");
       expect(isRetryable(ko[0])).toBe(true);
       expect(isRetryable(file({ status: "error" }))).toBe(false);
+      const cancelled = applyFileDone(l, "1", { job_id: "j", status: "cancelled", name: "n", original_mb: 1, encoded_mb: 0, duration_secs: 1 }, false);
+      expect(cancelled[0]).toMatchObject({ status: "cancelled", error_msg: undefined });
     }
     // collision / renommage
     {

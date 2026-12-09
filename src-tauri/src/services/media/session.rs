@@ -74,13 +74,14 @@ pub(super) fn summarize(results: Vec<FileResult>, start_all: Instant) -> EncodeS
     }
 }
 
-/// Événement `encode-file-done` d'un fichier encodé jusqu'au bout. Statut volontairement à trois valeurs
-/// (« ok », « skipped », « error ») : une annulation y est rapportée comme « error », sans message.
+/// Événement `encode-file-done` d'un fichier passé par FFmpeg : statut « ok », « skipped », « cancelled » ou « error »
+/// (message d'erreur seulement pour « error »).
 pub(super) fn emit_file_done(app: &AppHandle, idx: usize, result: &FileResult, output_path: &str) {
     let status = match result.status {
         FileStatus::Ok => "ok",
         FileStatus::Skipped => "skipped",
-        FileStatus::Error | FileStatus::Cancelled => "error",
+        FileStatus::Cancelled => "cancelled",
+        FileStatus::Error => "error",
     };
     let error_msg = match result.status {
         FileStatus::Error => serde_json::Value::String(result.error_msg.clone().unwrap_or_default()),
