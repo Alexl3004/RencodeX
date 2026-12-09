@@ -59,6 +59,31 @@ export function createBotConfigForm(
     untrack(() => { if (current.length > 0) void resolveNames(current); });
   });
 
+  // ── Noms des salons (affichage seulement) ─────────────────────────────────
+  /** Nom du salon par ID ; `null` = Discord a répondu sans ce salon (introuvable ou invisible pour le bot). */
+  let channelNames = $state<Record<string, string | null>>({});
+  const SNOWFLAKE = /^\d{17,20}$/;
+
+  async function resolveChannels(wanted: string[]) {
+    const missing = [...new Set(wanted)].filter((id) => SNOWFLAKE.test(id) && !(id in channelNames));
+    if (missing.length === 0) return;
+    try {
+      const found = await invoke<Record<string, string>>("get_discord_channel_names", { ids: missing });
+      const next = { ...channelNames };
+      for (const id of missing) next[id] = found[id] ?? null;
+      channelNames = next;
+    } catch {
+      /* token absent ou API injoignable : on n'affiche rien plutôt qu'un faux « introuvable » */
+    }
+  }
+
+  // Attend une courte pause de frappe avant d'interroger Discord.
+  $effect(() => {
+    const wanted = [cmd.trim(), logCh.trim()];
+    const t = setTimeout(() => untrack(() => void resolveChannels(wanted)), 400);
+    return () => clearTimeout(t);
+  });
+
   function addId() {
     const id = parseUserId(newId);
     if (!id) {
@@ -200,6 +225,8 @@ export function createBotConfigForm(
     get accessError() { return accessError; },
     clearAccessError() { accessError = null; },
     get userNames() { return userNames; },
+    /** Nom du salon (`undefined` = pas encore connu, `null` = introuvable). */
+    channelName: (id: string): string | null | undefined => channelNames[id.trim()],
     get editingId() { return editingId; },
     get editValue() { return editValue; },    set editValue(v: string) { editValue = v; },
     startEdit,
