@@ -48,11 +48,12 @@ import { defaultTrackRules, readTrackRules, trackRulesElement } from "../encodin
 import { defaultDefaultSubRules, defaultSubRulesElement, readDefaultSubRules } from "../encoding/autoDefaultSub";
 import { sanitizeContentProfiles } from "../encoding/contentProfiles";
 import type { PrefsState } from "./prefsState.svelte";
+import { appLogFail } from "#lib/stores/app/appLog";
 
 /** Transmet le mapping au backend (tag suggéré, détection de région, nettoyage des titres). */
 export function pushLangTagMapping(mapping: LangTagMapping): void {
   invoke("set_lang_tag_mapping", { mapping })
-    .catch((e) => console.error(`Erreur set_lang_tag_mapping : ${e}`));
+    .catch((e) => appLogFail(e, "Correspondance des langues non transmise au moteur"));
 }
 
 /** Forme brute des préférences telles que renvoyées par `load_encoding_prefs`. */

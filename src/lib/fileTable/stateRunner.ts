@@ -1,7 +1,7 @@
 // Exécution des actions d'état qui portent sur un ou plusieurs fichiers : « Encoder / Relancer »,
 // « Réessayer », « Ouvrir la destination ». Partagée par le menu clic droit et les raccourcis clavier,
 // pour que les deux fassent exactement la même chose.
-import { invoke } from "@tauri-apps/api/core";
+import { revealPath } from "#lib/revealPath";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { appLog } from "#lib/stores/app/appLog";
 import { REVEAL_MAX_FOLDERS, revealTargets, type StateActionId } from "./contextActions";
@@ -20,7 +20,7 @@ function openOutputs(paths: string[]) {
     .filter((o): o is string => !!o);
   const { targets, skipped } = revealTargets(outputs);
   for (const out of targets) {
-    invoke("reveal_in_explorer", { path: out }).catch((e) => console.error("reveal_in_explorer", e));
+    void revealPath(out);
   }
   if (skipped > 0) {
     appLog(

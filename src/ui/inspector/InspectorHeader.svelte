@@ -15,7 +15,7 @@
   import { Clapperboard, Copy, Ellipsis, EyeOff, FlaskConical, Folder, Image, Maximize2, PanelRightClose } from "@lucide/svelte";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { appLog } from "#lib/stores/app/appLog";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -73,7 +73,7 @@
 
   function openFolder() {
     if (!path) return;
-    invoke("reveal_in_explorer", { path }).catch((e) => console.error("reveal_in_explorer", e));
+    void revealPath(path);
   }
 </script>
 

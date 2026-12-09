@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSummary } from "../types";
 import type { EncodedFileRow } from "../files/encodedFiles";
+import { appLogFail } from "./appLog";
+import { notice } from "./notice.svelte";
 
 // ── Record d'un fichier ────────────────────────────────────────────────────
 interface FileRecord {
@@ -94,7 +96,7 @@ function createStats() {
     try {
       encodedFiles = await invoke<EncodedFileRow[]>("load_encoded_files", { limit: 2000 });
     } catch (e) {
-      console.error("Impossible de charger l'historique par fichier :", e);
+      appLogFail(e, "Historique des encodages illisible");
     }
   }
 
@@ -121,7 +123,7 @@ function createStats() {
     try {
       await invoke("save_stats", { stats: raw });
     } catch (e) {
-      console.error("Impossible de sauvegarder les statistiques :", e);
+      appLogFail(e, "Statistiques non enregistrées");
     }
   }
 
@@ -152,7 +154,7 @@ function createStats() {
       await loadEncodedFiles();
 
     } catch (e) {
-      console.error("Impossible de charger les statistiques :", e);
+      appLogFail(e, "Statistiques illisibles");
     } finally {
       loaded = true;
     }
@@ -301,7 +303,8 @@ function createStats() {
     try {
       await invoke("reset_stats");
     } catch (err) {
-      console.error("Impossible de réinitialiser les statistiques :", err);
+      appLogFail(err, "Réinitialisation des statistiques impossible");
+      notice.show("Statistiques non réinitialisées sur le disque : voir le journal");
     }
   }
 

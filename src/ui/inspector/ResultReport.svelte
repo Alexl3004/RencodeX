@@ -10,7 +10,7 @@
   « Taille et débit » et « Qualité » seulement ; « Rapport complet » (à droite du titre de la première section) ouvre l'onglet Infos (rapport entier).
 -->
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import { Check, ChevronRight, Copy, FolderOpen, RotateCcw, ShieldCheck } from "@lucide/svelte";
   import { Badge, Button } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
@@ -68,8 +68,7 @@
   async function reveal() {
     const p = actions.openDestination.path;
     if (!p) return;
-    try { await invoke("reveal_in_explorer", { path: p }); }
-    catch (e) { console.error("reveal_in_explorer", e); }
+    await revealPath(p); // message au journal et bulle si l'ouverture échoue
   }
 
   const BADGE_TONE: Record<string, "success" | "warn" | "danger" | "muted"> = {

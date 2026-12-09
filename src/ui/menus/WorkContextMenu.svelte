@@ -7,7 +7,7 @@
   « Type » de l'inspecteur (InspectorSummary), avec les mêmes garde-fous (`canSetContentKind`).
 -->
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import { Eye, ListChecks, Clapperboard, SlidersHorizontal, Copy, FolderSearch, Trash2 } from "@lucide/svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -99,7 +99,7 @@
   function reveal() {
     const p = files[0]?.path;
     onclose();
-    if (p) invoke("reveal_in_explorer", { path: p }).catch((e) => console.error("reveal_in_explorer", e));
+    if (p) void revealPath(p);
   }
 </script>
 

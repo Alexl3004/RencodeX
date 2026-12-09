@@ -22,7 +22,7 @@
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import {
     fileStateActions, batchOf, outsideSelectionEncode, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "#lib/fileTable/contextActions";
@@ -378,7 +378,7 @@
 
   function revealSource(path: string) {
     onclose();
-    invoke("reveal_in_explorer", { path }).catch((e) => console.error("reveal_in_explorer", e));
+    void revealPath(path);
   }
 </script>
 
