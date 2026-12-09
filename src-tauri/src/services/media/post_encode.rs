@@ -156,7 +156,8 @@ pub(super) async fn run_checks(
     // mise à la corbeille) et le seuil (ci-dessous) doit pouvoir bloquer cette action.
     let quality_metric = crate::services::quality::QualityMetric::parse(job.quality_metric.as_deref());
     let mut quality_score: Option<f32> = None;
-    if ok && quality_metric.is_enabled() && job.video_mode == "encode" && !same_path(&job.input_path, &job.output_path) {
+    let score_measurable = ok && job.video_mode == "encode" && !same_path(&job.input_path, &job.output_path);
+    if score_measurable && quality_metric.is_enabled() {
         app.send("encode-quality-start", serde_json::json!({
             "job_id": job.job_id,
             "metric": quality_metric.as_str(),
@@ -183,9 +184,10 @@ pub(super) async fn run_checks(
     // Seuil de qualité + volume audio : deviennent des critères du rapport de vérification, dont le statut global décide
     // ensuite de l'action sur la source (`Ok` exigé). Sans rapport (vérification désactivée) il n'y a pas de badge où
     // les afficher : un résultat qui n'est pas OK est alors signalé par un avertissement.
-    // Fichier en échec, annulé ou ignoré : pas de sortie, donc pas de score à juger (sinon « Score … indisponible,
-    // source conservée » s'affichait à tort pour ces fichiers).
-    let quality_check = if ok {
+    // Seuil jugé seulement là où un score est mesurable (mêmes conditions que le calcul ci-dessus) : pas pour un fichier
+    // en échec, annulé ou ignoré (aucune sortie), ni en copie vidéo (rien de réencodé), ni quand la sortie remplace la
+    // source (plus rien à comparer). Sinon « Score … indisponible, source conservée » s'affichait à tort.
+    let quality_check = if score_measurable {
         crate::services::quality::threshold_check(
             quality_metric,
             quality_score,
@@ -404,11 +406,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn successful_file_without_score_still_warns() {
-        // Copie vidéo : pas de score calculé, le seuil reste signalé (sans vérification, par un avertissement).
+    async fn video_copy_gets_no_quality_warning() {
+        // Copie vidéo : rien de réencodé, donc pas de score à juger.
         let (c, warnings) = checks(&job("copy"), true).await;
-        assert_eq!(warnings.len(), 1, "{warnings:?}");
-        assert!(warnings[0].contains("indisponible"), "{warnings:?}");
+        assert!(warnings.is_empty(), "aucun avertissement attendu, obtenu : {warnings:?}");
+        assert!(c.quality_score.is_none());
+    }
+
+    #[tokio::test]
+    async fn reencoded_file_whose_score_failed_still_warns() {
+        // Réencodage réussi mais score impossible (FFmpeg introuvable ici) : le seuil reste signalé.
+        let (c, warnings) = checks(&job("encode"), true).await;
+        assert!(warnings.iter().any(|w| w.contains("indisponible")), "{warnings:?}");
         assert!(c.quality_score.is_none());
     }
 }
