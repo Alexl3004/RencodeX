@@ -19,10 +19,9 @@
   Loupe (bouton loupe) : dessine sous le pointeur la version affichée. Molette : zoom ×2 à ×8 ; Maj + molette : taille ;
   clic droit sur le bouton : les mêmes réglages en menu. Réglages communs à tous les lecteurs, retenus d'un lancement à
   l'autre (`localStorage`, `rencodex.playerLens`).
+  Loupe : playerLens.svelte.ts ; mesure de la scène : playerScene.svelte.ts.
 -->
 <script lang="ts" module>
-  import { parseLensPrefs } from "#lib/inspector/previewModel";
-
   /** Images fixes de la mini (avant lecture) : « chemin|seconde » → data URI, `null` = échec. Borné. */
   const POSTERS_MAX = 120;
   const posters = new Map<string, string | null>();
@@ -35,28 +34,6 @@
   const STILLS_MAX = 6;
   const stills = new Map<string, string | null>();
   const stillsPending = new Map<string, Promise<string | null>>();
-  /** Mesures de scène déjà faites : « sortie|début|durée » → résultat. Mémoire seulement (jamais enregistrées). */
-  const SCENES_MAX = 40;
-  const sceneCache = new Map<string, { key: string; status: "done"; metric?: string; score?: number }>();
-  function putScene(key: string, v: { key: string; status: "done"; metric?: string; score?: number }) {
-    sceneCache.delete(key);
-    sceneCache.set(key, v);
-    if (sceneCache.size > SCENES_MAX) sceneCache.delete(sceneCache.keys().next().value as string);
-  }
-
-  /** Réglages de la loupe : communs à tous les lecteurs (mini comme agrandi) et retenus d'un lancement à l'autre.
-      Simple confort d'affichage : `localStorage` ; indisponible (stockage bloqué) → défaut, sans erreur. */
-  const LENS_ZOOMS = [2, 3, 4, 6, 8] as const;
-  const LENS_SIZES = { mini: [72, 96, 128], full: [120, 180, 260] } as const;
-  const LENS_SIZE_NAMES = ["Petite", "Moyenne", "Grande"] as const;
-  const LENS_KEY = "rencodex.playerLens";
-  function readLensPrefs(): string | null {
-    try { return localStorage.getItem(LENS_KEY); } catch { return null; }
-  }
-  const lensPrefs = $state(parseLensPrefs(readLensPrefs(), LENS_ZOOMS.length, LENS_SIZE_NAMES.length));
-  function saveLensPrefs() {
-    try { localStorage.setItem(LENS_KEY, JSON.stringify({ zoom: lensPrefs.zoom, size: lensPrefs.size })); } catch { /* stockage indisponible */ }
-  }
 </script>
 
 <script lang="ts">
@@ -82,7 +59,7 @@
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
   import { cueLines } from "#lib/subtitles/syncModel";
   import { loadPlayerSubtitle } from "#lib/subtitles/playerSubtitle";
-  import { lensSource, startSecond, toPreciseTimestamp, toTimestamp } from "#lib/inspector/previewModel";
+  import { startSecond, toPreciseTimestamp, toTimestamp } from "#lib/inspector/previewModel";
   import { describeActualSize } from "#lib/inspector/apercuModel";
   import { formatQualityShort, qualityVerdict } from "#lib/stores/encoding/qualityMetric";
   import {
@@ -95,6 +72,8 @@
   import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
   import VolumeControl from "./VolumeControl.svelte";
+  import { LENS_SIZE_NAMES, LENS_ZOOMS, PlayerLens, lensPrefs } from "./playerLens.svelte";
+  import { PlayerScene } from "./playerScene.svelte";
 
   let { file, variant, essai = false, onexpand, onreduce }: {
     file: AppFile;
@@ -255,7 +234,7 @@
   function publish(sec: number) {
     currentMs = video.reportFrame(sec);
     if (loop && playing && currentMs >= loop.endMs) void video.seekReal(loop.startMs);
-    if (lensAt) drawLens();
+    if (lens.at) lens.draw();
   }
   function scheduleFrame() {
     if (!el || !("requestVideoFrameCallback" in el)) return;
@@ -489,71 +468,20 @@
     holding = true;
     // La pause vient d'être demandée : on laisse l'élément publier sa position avant de choisir le temps des images
     // (et la fenêtre de la mesure de scène, lancée d'office : le chiffre arrive pendant qu'on regarde).
-    setTimeout(() => { void preparePair(); measureScene(); }, playing ? 120 : 0);
+    setTimeout(() => { void preparePair(); scene.measure(); }, playing ? 120 : 0);
   }
 
-  // ── Mesure de la scène (VMAF, sinon SSIM) : ~10 s autour de l'image comparée, sortie face à la source ──
-  // À la demande (maintien, ou menu de l'image), jamais enregistrée ; une seule à la fois côté Rust.
-  const SCENE_SECS = 10;
+  // ── Mesure de la scène (VMAF, sinon SSIM) : ~10 s autour de l'image comparée, sortie face à la source : playerScene ──
   /** Seconde de l'image comparée (même règle que `stillTs`). */
   const stillSec = $derived(opened || currentMs > 0 ? currentMs / 1000 : startSecond(file.duration_secs));
-  const sceneWindow = $derived.by(() => {
-    const dur = file.duration_secs > 0 ? file.duration_secs : 0;
-    const len = dur > 0 ? Math.min(SCENE_SECS, dur) : SCENE_SECS;
-    let start = Math.max(0, stillSec - len / 2);
-    if (dur > 0) start = Math.min(start, Math.max(0, dur - len));
-    return { start: Math.round(start * 10) / 10, len };
+  const scene = new PlayerScene({
+    get file() { return file; },
+    get outPath() { return outPath; },
+    get stillSec() { return stillSec; },
+    get playing() { return playing; },
   });
-  const sceneKey = $derived(outPath ? `${outPath}|${sceneWindow.start}|${sceneWindow.len}` : "");
-  type SceneState = { key: string; status: "running" | "done" | "error"; metric?: string; score?: number; message?: string };
-  let scene = $state<SceneState | null>(null);
-  const sceneNow = $derived(scene && scene.key === sceneKey && !playing ? scene : null);
-  const sourceSize = $derived.by(() => {
-    const v = file.streams.find((s) => s.codec_type === "video");
-    return v?.width && v?.height ? { w: v.width, h: v.height } : null;
-  });
+  onDestroy(() => scene.cancel());
 
-  function measureScene(force = false) {
-    const key = sceneKey;
-    const out = outPath;
-    if (!out || !key) return;
-    const cached = sceneCache.get(key);
-    if (cached && !force) { scene = cached; return; }
-    if (scene?.key === key && scene.status === "running") return;
-    scene = { key, status: "running" };
-    const w = sceneWindow;
-    invoke<{ metric: string; score: number }>("measure_scene_quality", {
-      output: out, source: file.path, startSecs: w.start, durationSecs: w.len,
-      refWidth: sourceSize?.w ?? null, refHeight: sourceSize?.h ?? null,
-    }).then(
-      (r) => {
-        const done = { key, status: "done" as const, metric: r.metric, score: r.score };
-        putScene(key, done);
-        if (scene?.key === key) scene = done;
-      },
-      (e) => {
-        const message = String(e);
-        if (scene?.key !== key) return;
-        // Arrêtée parce qu'une autre mesure a pris la place (ou fichier changé) : rien à signaler.
-        scene = message.includes("interrompue") ? null : { key, status: "error", message };
-      },
-    );
-  }
-  function cancelScene() {
-    if (scene?.status === "running") void invoke("cancel_scene_quality").catch(() => {});
-    scene = null;
-  }
-  onDestroy(cancelScene);
-
-  /** Ligne de la mesure de scène (sous le grand libellé). */
-  const sceneLabel = $derived.by<string | null>(() => {
-    const s = sceneNow;
-    if (!s) return null;
-    if (s.status === "running") return "Mesure de la scène…";
-    if (s.status === "error") return "Mesure de la scène impossible";
-    const verdict = qualityVerdict(s.metric, s.score);
-    return `${formatQualityShort(s.metric, s.score)} sur la scène${verdict ? ` · ${verdict}` : ""}`;
-  });
   function holdEnd() { holding = false; }
   /** Survol / focus du bouton : on prépare d'avance (à l'arrêt seulement, sinon la position bouge). */
   function warmAlt() { void preparePair(); }
@@ -561,7 +489,7 @@
   // Autre fichier inspecté (ou bascule source ↔ sortie) : on repart de zéro.
   $effect(() => {
     void altPath;
-    untrack(() => { holding = false; pair = null; preparing = false; prepSeq++; cancelScene(); });
+    untrack(() => { holding = false; pair = null; preparing = false; prepSeq++; scene.cancel(); });
   });
 
   /** Touche C maintenue (sans modificateur) quand le lecteur a le focus : même effet que le bouton. */
@@ -623,57 +551,7 @@
     return `Score de qualité du fichier entier, calculé à l'encodage (sortie comparée à la source)${verdict ? ` : ${verdict}` : ""}.`;
   });
 
-  // ── Loupe sous le pointeur (molette : zoom, Maj + molette : taille, clic droit sur le bouton : réglages) ──
-  const lensZoom = $derived(LENS_ZOOMS[lensPrefs.zoom]);
-  const lensPx = $derived(LENS_SIZES[variant][lensPrefs.size]);
-  let lensOn = $state(false);
-  /** Indicateur « ×4 · Moyenne » sous la loupe, affiché un instant après un réglage. */
-  let lensTag = $state(false);
-  let lensTagTimer: ReturnType<typeof setTimeout> | undefined;
-  function flashLensTag() {
-    lensTag = true;
-    clearTimeout(lensTagTimer);
-    lensTagTimer = setTimeout(() => (lensTag = false), 900);
-  }
-  function setLensZoom(i: number) {
-    lensPrefs.zoom = Math.max(0, Math.min(LENS_ZOOMS.length - 1, i));
-    saveLensPrefs();
-    flashLensTag();
-  }
-  function setLensSize(i: number) {
-    lensPrefs.size = Math.max(0, Math.min(LENS_SIZE_NAMES.length - 1, i));
-    saveLensPrefs();
-    flashLensTag();
-  }
-  // Molette sur l'image, loupe active : un cran = un palier (les pavés tactiles envoient de petits deltas : on cumule).
-  // Écouteur non passif (preventDefault : la colonne ne défile pas pendant qu'on règle la loupe).
-  let wheelAcc = 0;
-  function onLensWheel(e: WheelEvent) {
-    if (!lensOn || !lensAt || (e.target as Element | null)?.closest?.(".mp-ctrl")) return;
-    e.preventDefault();
-    // Maj + molette : Chromium envoie un défilement horizontal (deltaX) au lieu de deltaY.
-    wheelAcc += e.deltaY || e.deltaX;
-    if (Math.abs(wheelAcc) < 50) return;
-    const step = wheelAcc < 0 ? 1 : -1;
-    wheelAcc = 0;
-    if (e.shiftKey) setLensSize(lensPrefs.size + step);
-    else setLensZoom(lensPrefs.zoom + step);
-  }
-  $effect(() => {
-    const node = frameEl;
-    if (!node) return;
-    node.addEventListener("wheel", onLensWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onLensWheel);
-  });
-  let lensMenu = $state<{ x: number; y: number } | null>(null);
-  function openLensMenu(e: MouseEvent) {
-    e.preventDefault();
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    lensMenu = { x: r.right, y: variant === "full" ? r.top - 4 : r.bottom + 4 };
-  }
-  let lensAt = $state<{ x: number; y: number } | null>(null);
-  let lensVisible = $state(false);
-  let lensCanvas = $state<HTMLCanvasElement | null>(null);
+  // ── Loupe sous le pointeur (molette : zoom, Maj + molette : taille, clic droit sur le bouton : réglages) : playerLens ──
   let frameEl = $state<HTMLElement | null>(null);
   let posterEl = $state<HTMLImageElement | null>(null);
   let stillEl = $state<HTMLImageElement | null>(null);
@@ -689,39 +567,17 @@
     return posterEl && posterEl.naturalWidth > 0 ? { node: posterEl, w: posterEl.naturalWidth, h: posterEl.naturalHeight } : null;
   }
 
-  function drawLens() {
-    const c = lensCanvas;
-    const f = frameEl;
-    const at = lensAt;
-    const m = lensMedia();
-    const r = f && at && m ? lensSource({ w: f.clientWidth, h: f.clientHeight }, { w: m.w, h: m.h }, at, lensPx, lensZoom) : null;
-    lensVisible = !!r;
-    if (!c || !r || !m) return;
-    const dpr = window.devicePixelRatio || 1;
-    const side = Math.round(lensPx * dpr);
-    if (c.width !== side) { c.width = side; c.height = side; }
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    ctx.imageSmoothingQuality = "high";
-    ctx.clearRect(0, 0, side, side);
-    try { ctx.drawImage(m.node, r.sx, r.sy, r.sw, r.sh, 0, 0, side, side); } catch { lensVisible = false; }
-  }
-  // Redessin quand le contenu affiché change (maintien, autre version prête, image fixe chargée).
-  $effect(() => {
-    void [lensAt, shownStill, poster, lensCanvas, currentMs, lensZoom, lensPx];
-    if (lensOn) untrack(drawLens);
+  const lens = new PlayerLens({
+    get variant() { return variant; },
+    get frame() { return frameEl; },
+    media: lensMedia,
   });
 
-  function onFramePointer(e: PointerEvent) {
-    if (!lensOn || !frameEl) return;
-    if ((e.target as Element | null)?.closest?.(".mp-ctrl")) { lensAt = null; lensVisible = false; return; }
-    const r = frameEl.getBoundingClientRect();
-    lensAt = { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-  function toggleLens() {
-    lensOn = !lensOn;
-    if (!lensOn) { lensAt = null; lensVisible = false; }
-  }
+  // Redessin quand le contenu affiché change (maintien, autre version prête, image fixe chargée).
+  $effect(() => {
+    void [lens.at, shownStill, poster, lens.canvas, currentMs, lens.zoom, lens.px];
+    if (lens.on) untrack(() => lens.draw());
+  });
 
   // Mini : pistes en menus depuis la barre (pas de ligne de listes sous le lecteur).
   let trackMenu = $state<{ kind: "audio" | "sub"; x: number; y: number } | null>(null);
@@ -761,7 +617,7 @@
 <div class="mp mp--{variant}" bind:this={rootEl} tabindex="-1">
   <div
     class="mp-frame" data-paused={!playing || undefined} data-alt={(compareOn && holding) || undefined} role="presentation" bind:this={frameEl}
-    oncontextmenu={openCtx} onpointermove={onFramePointer} onpointerleave={() => { lensAt = null; lensVisible = false; }}
+    oncontextmenu={openCtx} onpointermove={(e) => lens.onPointer(e)} onpointerleave={() => lens.hide()}
   >
     {#if !opened}
       {#if poster}
@@ -803,11 +659,11 @@
       <img
         bind:this={stillEl} class="mp-poster mp-still" class:mp-poster--veiled={veiled}
         src={shownStill} alt="Image {shownSource === 'output' ? 'de la sortie' : 'de la source'} à {playerTimecode(currentMs)}" draggable="false"
-        onload={() => { if (lensAt) drawLens(); }}
+        onload={() => { if (lens.at) lens.draw(); }}
       />
     {/if}
     <!-- Maintien : grand libellé de la version regardée (dès l'appui, anneau tant que les images se préparent). -->
-    {#if (holding && altPath) || sceneLabel}
+    {#if (holding && altPath) || scene.label}
       <div class="mp-tl">
         {#if holding && altPath}
           <span class="mp-badge" class:mp-badge--wait={!compareOn} role="status">
@@ -815,13 +671,13 @@
             {altSource === "output" ? "Sortie" : "Source"}
           </span>
         {/if}
-        {#if sceneLabel}
+        {#if scene.label}
           <span
             class="mp-scene" role="status"
-            title={sceneNow?.status === "error" ? sceneNow.message : `Mesure sur ${sceneWindow.len} s autour de ${playerTimecode(sceneWindow.start * 1000)}, sortie comparée à la source. Indicatif : le score du fichier entier se calcule à l'encodage.`}
+            title={scene.now?.status === "error" ? scene.now.message : `Mesure sur ${scene.window.len} s autour de ${playerTimecode(scene.window.start * 1000)}, sortie comparée à la source. Indicatif : le score du fichier entier se calcule à l'encodage.`}
           >
-            {#if sceneNow?.status === "running"}<Loader size={12} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
-            {sceneLabel}
+            {#if scene.now?.status === "running"}<Loader size={12} stroke={2} color="var(--player-fg)" speed={0.8} />{/if}
+            {scene.label}
           </span>
         {/if}
       </div>
@@ -830,15 +686,15 @@
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
     {/if}
     {#if chip}<span class="mp-chip" class:mp-chip--alt={compareOn && holding} class:mp-chip--tip={!!chipTitle} title={chipTitle} aria-live="polite">{chip}</span>{/if}
-    {#if lensOn}
+    {#if lens.on}
       <canvas
-        bind:this={lensCanvas} class="mp-lens" class:mp-lens--on={lensVisible} aria-hidden="true"
-        style:width="{lensPx}px" style:height="{lensPx}px"
-        style:left="{(lensAt?.x ?? 0) - lensPx / 2}px" style:top="{(lensAt?.y ?? 0) - lensPx / 2}px"
+        bind:this={lens.canvas} class="mp-lens" class:mp-lens--on={lens.visible} aria-hidden="true"
+        style:width="{lens.px}px" style:height="{lens.px}px"
+        style:left="{(lens.at?.x ?? 0) - lens.px / 2}px" style:top="{(lens.at?.y ?? 0) - lens.px / 2}px"
       ></canvas>
-      {#if lensTag && lensVisible}
-        <span class="mp-lens-tag" style:left="{lensAt?.x ?? 0}px" style:top="{(lensAt?.y ?? 0) + lensPx / 2 + 6}px">
-          ×{lensZoom} · {LENS_SIZE_NAMES[lensPrefs.size]}
+      {#if lens.tag && lens.visible}
+        <span class="mp-lens-tag" style:left="{lens.at?.x ?? 0}px" style:top="{(lens.at?.y ?? 0) + lens.px / 2 + 6}px">
+          ×{lens.zoom} · {LENS_SIZE_NAMES[lensPrefs.size]}
         </span>
       {/if}
     {/if}
@@ -865,7 +721,7 @@
     <MenuSeparator />
     <MenuItem onclick={() => act(copyTime)}>Copier le temps ({playerTimecode(currentMs)})</MenuItem>
     {#if outPath}
-      <MenuItem onclick={() => act(() => { if (playing) el?.pause(); measureScene(true); })}>Mesurer la qualité de cette scène</MenuItem>
+      <MenuItem onclick={() => act(() => { if (playing) el?.pause(); scene.measure(true); })}>Mesurer la qualité de cette scène</MenuItem>
     {/if}
     <MenuItem onclick={() => act(toStudio)}>Ouvrir dans le Studio</MenuItem>
     {#if variant === "mini"}
@@ -890,14 +746,14 @@
   </Menu>
 {/if}
 
-{#if lensMenu}
-  <Menu x={lensMenu.x} y={lensMenu.y} anchor="element" alignEnd above={variant === "full"} label="Loupe" onclose={() => (lensMenu = null)}>
+{#if lens.menu}
+  <Menu x={lens.menu.x} y={lens.menu.y} anchor="element" alignEnd above={variant === "full"} label="Loupe" onclose={() => (lens.menu = null)}>
     {#each LENS_ZOOMS as z, i (z)}
-      <MenuItem checked={lensPrefs.zoom === i} onclick={() => { lensMenu = null; lensOn = true; setLensZoom(i); }}>Zoom ×{z}</MenuItem>
+      <MenuItem checked={lensPrefs.zoom === i} onclick={() => lens.pickZoom(i)}>Zoom ×{z}</MenuItem>
     {/each}
     <MenuSeparator />
     {#each LENS_SIZE_NAMES as name, i (name)}
-      <MenuItem checked={lensPrefs.size === i} onclick={() => { lensMenu = null; lensOn = true; setLensSize(i); }}>{name} loupe</MenuItem>
+      <MenuItem checked={lensPrefs.size === i} onclick={() => lens.pickSize(i)}>{name} loupe</MenuItem>
     {/each}
   </Menu>
 {/if}
@@ -956,9 +812,9 @@
       {/if}
       {#if altPath}
         <Button
-          size="sm" variant="ghost" aria-pressed={lensOn} aria-label="Loupe" aria-haspopup="menu"
-          title="Loupe ×{lensZoom} — molette : zoom · Maj + molette : taille · clic droit : réglages"
-          onclick={toggleLens} oncontextmenu={openLensMenu}
+          size="sm" variant="ghost" aria-pressed={lens.on} aria-label="Loupe" aria-haspopup="menu"
+          title="Loupe ×{lens.zoom} — molette : zoom · Maj + molette : taille · clic droit : réglages"
+          onclick={() => lens.toggle()} oncontextmenu={(e) => lens.openMenu(e)}
         >{#if variant === "full"}<Search class="ico" aria-hidden="true" />{:else}<ZoomIn class="ico" aria-hidden="true" />{/if}</Button>
         <Button
           size="sm" variant="ghost" aria-pressed={holding}

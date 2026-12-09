@@ -11,26 +11,22 @@
   import { syncView } from "#lib/stores/app/syncView.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { type AppFile } from "#lib/stores/types";
-  import FileRenameModal from "#components/modals/FileRenameModal.svelte";
-  import FileFfmpegModal from "#components/modals/FileFfmpegModal.svelte";
-  import FileErrorModal from "#components/modals/FileErrorModal.svelte";
-    import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
+
   import FileContextMenu from "#components/menus/FileContextMenu.svelte";
   import GroupContextMenu from "#components/menus/GroupContextMenu.svelte";
   import WorkContextMenu from "#components/menus/WorkContextMenu.svelte";
   import { workKeyOf, type WorkView } from "#lib/fileTable/queueViewsModel";
   import QueueContextMenu from "#components/menus/QueueContextMenu.svelte";
   import { menuPoint } from "#components/menus/menuPoint";
-  import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
   import FileListRow from "#components/fileTable/FileListRow.svelte";
   import FileTile from "#components/fileTable/FileTile.svelte";
+  import FileModals from "#components/fileTable/FileModals.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
-  import { gridBlocks, gridStep, isGridKey, packGridBlocks } from "#lib/fileTable/gridModel";
+  import { gridBlocks, packGridBlocks } from "#lib/fileTable/gridModel";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import { displayOrder } from "#lib/stores/app/displayOrder.svelte";
@@ -43,7 +39,7 @@
   import { QueueFilters, STATUS_FILTER_LABELS, codecLabel, resolutionLabel } from "#lib/fileTable/queueFilters.svelte";
   import { GRID_STYLE_OPTIONS, GROUP_OPTIONS, SORT_OPTIONS, applySortChoice, sortChoiceOf } from "#lib/fileTable/queueBarOptions";
   import { onMount, onDestroy, tick, untrack } from "svelte";
-  import { Upload, ArrowUp, ArrowDown } from "@lucide/svelte";
+  import { Upload } from "@lucide/svelte";
   import { computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles, computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, type GroupBy, type SortKey } from "#lib/fileTable/sortFilter";
   import { flattenGroups, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes, itemIndexOfFile, type ListItem, type GroupItem } from "#lib/fileTable/listItems";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
@@ -51,18 +47,15 @@
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
-  import { planRowClick, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked, FILE_LIST_ATTR } from "#lib/fileTable/selection";
-  import { batchOf, fileStateActions, stateActionOfShortcut } from "#lib/fileTable/contextActions";
-  import { runStateAction, isRunnable } from "#lib/fileTable/stateRunner";
-  import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { planRowClick, FILE_LIST_ATTR } from "#lib/fileTable/selection";
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
   import { startLaunchPathsListener } from "#lib/fileTable/launchPaths";
   import { scrollBehavior, motionMs } from "#lib/motion";
   import { slide } from "svelte/transition";
-  import { encodingPath, neighborPath, nextReviewPath } from "#lib/fileTable/queueNav";
   import { computeItemWindow, buildOffsets, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
+  import { createTableShortcuts } from "#lib/fileTable/tableShortcuts";
 
   // ── Filtre / tri ──────────────────────────────────────────────────────────
   // Les filtres sont relus depuis `tableView.filters` à chaque montage : le tableau est démonté
@@ -627,228 +620,13 @@
     ctxMenu = { x: e.clientX, y: e.clientY, file };
   }
 
-  // ── Raccourcis clavier (select-all / deselect-all / flèches / suppr) ───────
-  // Ctrl+A : tous les fichiers prêts de la liste filtrée, y compris ceux des groupes repliés (le compteur de la barre
-  // précise combien sont cachés). Le curseur va sur le premier fichier VISIBLE.
-  function handleSelectAll() {
-    // Activer le mode sélection si nécessaire
-    if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-    encoder.setEncodeSelection(
-      filteredFiles.filter((f) => f.status === "ready").map((f) => f.path)
-    );
-    // Focaliser le premier fichier
-    if (visualFiles.length > 0) inspector.setFocusedPath(visualFiles[0].path);
-  }
-
-  // Suppr (configurable) et Retour arrière (alias fixe) → ShortcutManager
-  function handleDeleteSelected() {
-    if (encoder.encoding) return;
-    const toDelete =
-      encoder.selectedForEncoding.size > 0
-        ? [...encoder.selectedForEncoding]
-        : focusedPath
-        ? [focusedPath]
-        : [];
-    if (toDelete.length === 0) return;
-    // L'inspecteur montre toujours un fichier : le focus passe au voisin restant (suivant, sinon précédent).
-    const gone = new Set(toDelete);
-    const order = visualFiles.map((f) => f.path);
-    const first = order.findIndex((p) => gone.has(p));
-    const next = order.slice(first + 1).find((p) => !gone.has(p)) ?? order.slice(0, Math.max(first, 0)).reverse().find((p) => !gone.has(p)) ?? null;
-    deleteFiles(toDelete);
-    inspector.setFocusedPath(next);
-  }
-
-  // F2 (configurable) → renommage inline du fichier focalisé
-  function handleRenameFocused() {
-    if (!focusedPath) return;
-    if (focusedFile) startInlineRename(focusedFile);
-  }
-
-  // Le fichier focalisé reste affiché dans l'inspecteur : seules les cases sont décochées.
-  function handleDeselectAll() {
-    encoder.clearEncodeSelection();
-  }
-
-  function handleKeyboardNav(e: KeyboardEvent) {
-    // Calage ou lecteur agrandi affiché à la place de la liste (masquée) : le clavier est pour la vue, pas pour la liste.
-    if (syncView.current || ficheView.current) return;
-    // Le clavier appartient à une fenêtre, un menu, un champ ou un bouton quand c'est eux qui ont le focus
-    // (ex. Espace sur un bouton de la barre d'outils clique ce bouton, il ne coche pas la ligne).
-    const overlayOpen = document.querySelector('[aria-modal="true"], [role="menu"]') !== null;
-    if (tableKeyBlocked(e.target as HTMLElement | null, e.key, overlayOpen)) return;
-    // Échap : quitte le mode sélection (ce qui vide aussi la sélection). Sans effet hors mode sélection,
-    // ou si un panneau (ex. extraction) est ouvert : c'est lui qui prend l'Échap.
-    if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-      if (extraction.open) return;
-      if (encoder.encodeSelectionMode || encoder.extractSelectionMode) {
-        e.preventDefault();
-        encoder.setEncodeSelectionMode(false);
-        encoder.setExtractSelectionMode(false);
-      }
-      return;
-    }
-
-    // Ordre VISUEL : les fichiers des groupes repliés sont ignorés.
-    const files = visualFiles;
-    if (files.length === 0) return;
-
-    // Début / Fin / Page préc. / Page suiv. : déplacent le curseur sans modifier la sélection ;
-    // avec Maj, la sélection s'étend de l'ancre jusqu'à la ligne visée (comme Maj+Clic).
-    if ((e.key === "Home" || e.key === "End" || e.key === "PageUp" || e.key === "PageDown") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      // Hauteur d'une ligne et zone visible : mesurées (état de la virtualisation), pas relues dans le DOM.
-      const target = jumpFocusIndex(focusedIndex, files.length, e.key, Math.floor(viewH / rowH) - 1);
-      const targetPath = files[target].path;
-      if (e.shiftKey) {
-        const plan = planRangeSelect(
-          files, lastSelectedPath, focusedPath, targetPath,
-          encoder.selectedForEncoding, encoder.selectedForState,
-        );
-        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-        encoder.setEncodeSelection(plan.encodeSelection);
-        if (plan.stateSelection) encoder.setStateSelection(plan.stateSelection);
-        lastSelectedPath = plan.anchorPath;
-      }
-      inspector.setFocusedPath(targetPath);
-      scrollToFocused(targetPath);
-      return;
-    }
-
-    // Grille : ← / → fichier précédent / suivant, ↑ / ↓ une rangée ; Maj étend la sélection comme en liste.
-    if (grid && isGridKey(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      const nextFile = files[gridStep(focusedIndex, files.length, e.key, gridCols())];
-      inspector.setFocusedPath(nextFile.path);
-      if (e.shiftKey && nextFile.status === "ready") {
-        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-        encoder.toggleEncodeSelection(nextFile.path);
-      }
-      scrollTileIntoView(nextFile.path);
-      return;
-    }
-
-    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey) {
-      e.preventDefault();
-      const nextIndex = nextFocusIndex(focusedIndex, files.length, e.key === "ArrowDown" ? 1 : -1);
-      const nextFile = files[nextIndex];
-      inspector.setFocusedPath(nextFile.path);
-
-      // Shift+Flèche → étendre la sélection
-      if (e.shiftKey && nextFile.status === "ready") {
-        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-        encoder.toggleEncodeSelection(nextFile.path);
-      }
-
-      scrollToFocused(nextFile.path);
-    }
-
-    // Espace → sélectionner/désélectionner le fichier focalisé
-    if (e.key === " " && focusedPath) {
-      // Uniquement hors encodage (ShortcutManager gère pause/resume sinon)
-      if (!encoder.encoding) {
-        e.preventDefault();
-        const file = files[focusedIndex];
-        if (file && file.status === "ready") {
-          if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-          encoder.toggleEncodeSelection(file.path);
-        }
-      }
-    }
-    // Suppr / Retour / F2 et Infos / Aperçu / FFmpeg / Renommer / Menu contextuel :
-    // raccourcis configurables, gérés via ShortcutManager (voir les handlers ci-dessous).
-  }
-
-  // ── Actions sur le fichier focalisé (raccourcis configurables) ─────────────
-  // Déclenchées par ShortcutManager via les events « shortcut:file-* ». Touches par
-  // défaut : I, A, F, R, M — modifiables dans Paramètres › Raccourcis.
-  function focusedRow() {
-    const file = focusedFile;
-    if (!file) return null;
-    const row = rowElement(file.path);
-    return { file, rect: row?.getBoundingClientRect() };
-  }
-
-  function popupPos(rect: DOMRect | undefined, dx: number, dy: number) {
-    return {
-      x: rect ? rect.right + dx : window.innerWidth / 2,
-      y: rect ? rect.bottom + dy : window.innerHeight / 2,
-    };
-  }
-
-  // i / a / f (E2) : plus de fenêtre — activent l'onglet Infos / Aperçu / Commande de l'inspecteur et y mettent
-  // le focus. Les onglets affichent eux-mêmes leurs états vides (fichier en analyse, en erreur…).
-  function openInfoFocused() {
-    if (!focusedRow()) return;
-    void inspector.focusTab("infos");
-  }
-
-  function openThumbnailFocused() {
-    if (!focusedRow()) return;
-    void inspector.focusTab("apercu");
-  }
-
-  function openRenameFocused() {
-    const t = focusedRow();
-    if (t) openRename(t.file);
-  }
-
   /** « Renommer » s'ouvre SUR le fichier (coin haut-gauche de sa ligne ou de sa carte), pas en dessous. Ligne hors
    *  fenêtre (défilée, groupe replié) : au point du clic s'il y en a un, sinon au centre. */
   function openRename(file: AppFile, fallback?: Pos) {
     const r = rowElement(file.path)?.getBoundingClientRect();
-    renamePath = file.path;
-    renamePosition = r
+    modals?.show("rename", file.path, r
       ? { x: r.left, y: r.top }
-      : (fallback ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 });
-  }
-
-  // « Pistes du fichier » (ex-déplier la ligne) : ouvre l'onglet Pistes de l'inspecteur sur la ligne focalisée.
-  function openTracksFocused() {
-    const t = focusedRow();
-    if (!t || t.file.streams.length === 0) return;
-    inspector.setFocusedPath(t.file.path);
-    inspector.setActiveTab("pistes");
-  }
-
-  // Raccourcis chapitres : ouvre l'onglet Pistes sur la ligne focalisée, puis demande l'action à son panneau
-  // (monté dans l'inspecteur ; la demande expire après CHAPTER_REQUEST_TTL_MS).
-  // Sans panneau éditable (fichier terminé / en erreur → résumé du résultat, ou sans piste), rien ne se passe.
-  function chapterActionFocused(action: ChapterAction) {
-    const t = focusedRow();
-    if (!t || t.file.streams.length === 0 || resultSummaryKind(t.file)) return;
-    inspector.setFocusedPath(t.file.path);
-    inspector.setActiveTab("pistes");
-    chapterActions.request(t.file.path, action);
-  }
-
-  function openMenuFocused() {
-    const t = focusedRow();
-    if (!t) return;
-    ctxMenu = {
-      x: t.rect ? t.rect.left + 32 : window.innerWidth / 2,
-      y: t.rect ? t.rect.bottom + 2 : window.innerHeight / 2,
-      file: t.file,
-    };
-  }
-
-  // Actions d'ÉTAT au clavier (Entrée / Maj+R / O par défaut) : les mêmes que l'en-tête du menu clic droit,
-  // sur le fichier focalisé ou sur toute la sélection s'il en fait partie. Le gestionnaire global
-  // (ShortcutManager) fournit `detail.handled` : on y répond `true` seulement si une action a vraiment
-  // été lancée, sinon la touche (Entrée, surtout) garde son comportement normal.
-  function onStateShortcut(e: Event) {
-    const detail = (e as CustomEvent<{ id: ShortcutId; handled: boolean }>).detail;
-    const actionId = detail && stateActionOfShortcut(detail.id);
-    if (!actionId || !isRunnable(actionId)) return;
-    const t = focusedRow();
-    if (!t) return;
-    const batch = batchOf(t.file, encoder.files, encoder.selectedForEncoding, encoder.selectedForState);
-    const action = fileStateActions(t.file, {
-      encoding: encoder.encoding, paused: encoder.paused, canMoveFirst: false, batch,
-    }).find((a) => a.id === actionId);
-    if (!action || action.disabled) return;
-    detail.handled = true;
-    runStateAction(actionId, action.paths ?? [t.file.path]);
+      : (fallback ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }));
   }
 
   // Position calculée depuis les hauteurs (lignes et en-têtes) : valable avec ou sans fenêtrage, y compris pour une ligne
@@ -929,70 +707,25 @@
     });
   });
 
-  // ── Raccourcis de la file (Alt+↑/↓, F8, Ctrl+J, Ctrl+←/→) : décisions dans queueNav.ts ──
-  /** Met le fichier en focus et le fait défiler en vue (sans toucher à la sélection). */
-  function focusFile(path: string) {
-    inspector.setFocusedPath(path);
-    scrollToFocused(path);
-  }
-  /** Alt+↑ / Alt+↓ : déplace le fichier focalisé d'un cran, avec les mêmes règles que le glisser-déposer. */
-  function moveFocused(dir: -1 | 1) {
-    if (!focusedPath || editingPath) return;
-    if (grouped) { notice.show("Déplacement impossible pendant un groupement : Grouper › Aucun"); return; }
-    if (!canReorder()) { notice.show("Déplacement impossible : retirez le tri pendant l'encodage"); return; }
-    const target = neighborPath(visualFiles, focusedPath, dir);
-    if (!target) return;
-    moveRow(focusedPath, target);
-    scrollToFocused(focusedPath);
-  }
-  /** F8 / Maj+F8 : fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement). */
-  function gotoReview(dir: -1 | 1) {
-    const path = nextReviewPath(visualFiles, focusedPath, dir);
-    if (path) focusFile(path);
-    else notice.show("Aucun fichier à revoir dans la liste affichée");
-  }
-  /** Ctrl+J : fichier en cours d'encodage. */
-  function gotoEncoding() {
-    const path = encodingPath(visualFiles) ?? encodingPath(encoder.files);
-    if (!path) { notice.show("Aucun fichier en cours d'encodage"); return; }
-    if (!visualFiles.some((f) => f.path === path)) { notice.show("Le fichier en cours est masqué (filtre ou groupe replié)"); return; }
-    focusFile(path);
-  }
-
-  // ── Events custom dispatchés par ShortcutManager + navigation clavier ──────
-  onMount(() => {
-    const handlers: Record<string, EventListener> = {
-      "queue:reveal-series": (e) => void revealSeries(String((e as CustomEvent).detail ?? "")),
-      "queue:reveal-movie": (e) => void revealMovie(String((e as CustomEvent).detail ?? "")),
-      "queue:work-menu": (e) => openWorkCtx((e as CustomEvent<{ x: number; y: number; work: WorkView }>).detail),
-      "shortcut:select-all": handleSelectAll,
-      "shortcut:deselect-all": handleDeselectAll,
-      "shortcut:delete-selected": handleDeleteSelected,
-      "shortcut:rename-file": handleRenameFocused,
-      "shortcut:file-info": openInfoFocused,
-      "shortcut:file-thumbnail": openThumbnailFocused,
-      "shortcut:file-rename": openRenameFocused,
-      "shortcut:file-menu": openMenuFocused,
-      "shortcut:file-expand": openTracksFocused,
-      "shortcut:file-chapter-import": () => chapterActionFocused("import"),
-      "shortcut:file-chapter-export": () => chapterActionFocused("export"),
-      "shortcut:file-state": onStateShortcut,
-      "shortcut:queue-move-up": () => moveFocused(-1),
-      "shortcut:queue-move-down": () => moveFocused(1),
-      "shortcut:queue-next-issue": () => gotoReview(1),
-      "shortcut:queue-prev-issue": () => gotoReview(-1),
-      "shortcut:queue-goto-encoding": gotoEncoding,
-      "shortcut:queue-collapse-all": () => { if (grouped) collapseAll(); },
-      "shortcut:queue-expand-all": () => { if (grouped) expandAll(); },
-    };
-    const onKeyNav = (e: KeyboardEvent) => handleKeyboardNav(e);
-    for (const [name, h] of Object.entries(handlers)) window.addEventListener(name, h);
-    window.addEventListener("keydown", onKeyNav);
-    return () => {
-      for (const [name, h] of Object.entries(handlers)) window.removeEventListener(name, h);
-      window.removeEventListener("keydown", onKeyNav);
-    };
+  // ── Raccourcis clavier et évènements de ShortcutManager : #lib/fileTable/tableShortcuts.ts ──
+  const shortcuts = createTableShortcuts({
+    get filteredFiles() { return filteredFiles; },
+    get visualFiles() { return visualFiles; },
+    get focusedPath() { return focusedPath; },
+    get focusedFile() { return focusedFile; },
+    get focusedIndex() { return focusedIndex; },
+    get viewH() { return viewH; },
+    get rowH() { return rowH; },
+    get grid() { return grid; },
+    get grouped() { return grouped; },
+    get editingPath() { return editingPath; },
+    get lastSelectedPath() { return lastSelectedPath; },
+    set lastSelectedPath(v) { lastSelectedPath = v; },
+    gridCols, scrollToFocused, scrollTileIntoView, rowElement, startInlineRename, deleteFiles, openRename,
+    openFileMenu: (m) => { ctxMenu = m; },
+    canReorder, moveRow, revealSeries, revealMovie, openWorkCtx, collapseAll, expandAll,
   });
+  onMount(() => shortcuts.listen());
 
   // ── Dépôt de fichiers depuis l'OS ─────────────────────────────────────────
   // Listener Tauri unique : voir #lib/fileTable/fileDrop.ts. Ici on ne gère que
@@ -1022,32 +755,9 @@
   // Fichiers et dossiers reçus par le clic droit de l'Explorateur : même chemin qu'un dépôt.
   onMount(startLaunchPathsListener);
 
-  // ── Modals (état dérivé de encoder.files pour rester à jour) ───────────────
+  // ── Fenêtres sur un fichier (Renommer, FFmpeg, Erreur, Similaires) : état dans FileModals ──
   type Pos = { x: number; y: number };
-  const byPath = (p: string | null) => (p ? (encoder.files.find((f) => f.path === p) ?? null) : null);
-
-
-
-  let renamePath = $state<string | null>(null);
-  let renamePosition = $state<Pos | null>(null);
-  let renameFile = $derived(byPath(renamePath));
-  function handleRename(n: string) {
-    if (renamePath) encoder.renameFile(renamePath, n);
-    renamePath = null;
-  }
-
-  let ffmpegPath = $state<string | null>(null);
-  let ffmpegPosition = $state<Pos | null>(null);
-  let ffmpegFile = $derived(byPath(ffmpegPath));
-
-  let errorPath = $state<string | null>(null);
-  let errorPosition = $state<Pos | null>(null);
-  let errorFile = $derived(byPath(errorPath));
-
-  // Aperçu « appliquer aux fichiers de même structure » (ouvert depuis le menu clic droit)
-  let similarPath = $state<string | null>(null);
-  let similarPosition = $state<Pos | null>(null);
-  let similarFile = $derived(byPath(similarPath));
+  let modals = $state<ReturnType<typeof FileModals>>();
 
   // Menu clic droit — l'état interne est délégué à FileContextMenu
   let ctxMenu = $state<{ x: number; y: number; file: AppFile } | null>(null);
@@ -1099,47 +809,16 @@
   });
 </script>
 
-{#if ffmpegFile && ffmpegPosition}
-  <FileFfmpegModal
-    file={ffmpegFile}
-    position={ffmpegPosition}
-    onclose={() => { ffmpegPath = null; ffmpegPosition = null; }}
-  />
-{/if}
-
-{#if errorFile && errorPosition}
-  <FileErrorModal
-    file={errorFile}
-    position={errorPosition}
-    onclose={() => { errorPath = null; errorPosition = null; }}
-  />
-{/if}
-
-{#if similarFile && similarPosition}
-  <SimilarApplyModal
-    file={similarFile}
-    position={similarPosition}
-    onclose={() => { similarPath = null; similarPosition = null; }}
-  />
-{/if}
-
-{#if renameFile && renamePosition}
-  <FileRenameModal
-    file={renameFile}
-    position={renamePosition}
-    onclose={() => { renamePath = null; renamePosition = null; }}
-    onrename={handleRename}
-  />
-{/if}
+<FileModals bind:this={modals} />
 
 <FileContextMenu
   menu={ctxMenu}
   onclose={() => (ctxMenu = null)}
   onrename={(file, x, y) => openRename(file, { x, y })}
-  onffmpeg={(file, x, y) => { ffmpegPath = file.path; ffmpegPosition = { x, y }; }}
-  onerror={(file, x, y) => { errorPath = file.path; errorPosition = { x, y }; }}
+  onffmpeg={(file, x, y) => modals?.show("ffmpeg", file.path, { x, y })}
+  onerror={(file, x, y) => modals?.show("error", file.path, { x, y })}
   onverify={(file) => inspector.showVerification(file.path)}
-  onsimilar={(file, x, y) => { similarPath = file.path; similarPosition = { x, y }; }}
+  onsimilar={(file, x, y) => modals?.show("similar", file.path, { x, y })}
   onmovefirst={(file) => moveFile(file, "first")}
   onmovelast={(file) => moveFile(file, "last")}
   canMoveFirst={(file) => canMoveFile(file, "first")}
@@ -1365,7 +1044,7 @@
               onrowdblclick={handleRowDblClick}
               onrowcontextmenu={openCtx}
               onarmdrag={drag.arm}
-              onshowerror={(e, f) => { errorPath = f.path; errorPosition = { x: e.clientX, y: e.clientY + 8 }; }}
+              onshowerror={(e, f) => modals?.show("error", f.path, { x: e.clientX, y: e.clientY + 8 })}
               onstartrename={startInlineRename}
               oncommitrename={commitInlineRename}
               oncancelrename={cancelInlineRename}
