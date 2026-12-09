@@ -572,6 +572,7 @@ function createEncoder() {
     get progress()           { return encodingStore.progress; },
     get summary()            { return encodingStore.summary; },
     get batchJobs()          { return encodingStore.batchJobs; },
+    get cancelCleanup()      { return encodingStore.cancelCleanup; },
     get currentCommand()     { return encodingStore.currentCommand; },
     get logs()               { return encodingStore.logs; },
     get extractingSubs()     { return extraction.running; },

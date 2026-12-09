@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { cleanupFromEvent, type CancelCleanup, type CleanupEvent } from "#lib/encoding/cancelCleanup";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { stats } from "../app/stats.svelte";
 import type {
@@ -87,6 +88,12 @@ function createEncodingStore() {
    * seule, pour l'affichage pendant le lot (destination prévue, espace disque restant) ; vidé au lot suivant.
    */
   let batchJobs = $state.raw<readonly EncodeJob[]>([]);
+  /** Nettoyage du fichier annulé pendant son encodage, par source (affiché dans la synthèse). Remis à zéro à chaque lot. */
+  let cancelCleanup = $state.raw<ReadonlyMap<string, CancelCleanup>>(new Map());
+  function recordCleanup(p: CleanupEvent, deleted: boolean) {
+    const c = cleanupFromEvent(p, deleted);
+    if (c) cancelCleanup = new Map(cancelCleanup).set(c.source, c.cleanup);
+  }
   let manuallyCancelled = false;
   /** Avertissements `encode-warning` du lot en cours : texte → nombre de fichiers concernés. */
   const batchWarnings = new Map<string, number>();
@@ -205,17 +212,19 @@ function createEncodingStore() {
       },
     );
 
-    const u6 = await listen<{ path: string; name: string }>(
+    const u6 = await listen<CleanupEvent>(
       "partial-file-deleted",
       (e) => {
         log(`🗑 Fichier partiel supprimé : ${e.payload.name}`, "info");
+        recordCleanup(e.payload, true);
       },
     );
 
-    const u7 = await listen<{ path: string; name: string }>(
+    const u7 = await listen<CleanupEvent>(
       "partial-file-delete-failed",
       (e) => {
         log(`⚠ Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
+        recordCleanup(e.payload, false);
       },
     );
 
@@ -449,6 +458,7 @@ function createEncodingStore() {
 
     encodingFilePaths = targetFiles.map((f) => f.path);
     batchJobs = jobs.map((j) => ({ ...j }));
+    cancelCleanup = new Map();
 
     try {
       summary = await invoke<EncodeSummary>("start_encoding", {
@@ -890,6 +900,7 @@ function createEncodingStore() {
     get progress()           { return progress; },
     get summary()            { return summary; },
     get batchJobs()          { return batchJobs; },
+    get cancelCleanup()      { return cancelCleanup; },
     get currentCommand()     { return currentCommand; },
     get logs()               { return logs; },
     get extractingSubs()     { return extractingSubs; },

@@ -1090,12 +1090,16 @@ impl Staging {
 }
 
 /// Retire `dirs` (du plus profond au moins profond) tant qu'ils sont vides ; le premier non vide arrête tout.
-pub fn prune_empty_dirs(dirs: &[PathBuf]) {
+/// Renvoie le nombre de dossiers retirés.
+pub fn prune_empty_dirs(dirs: &[PathBuf]) -> usize {
+    let mut removed = 0;
     for d in dirs {
         if std::fs::remove_dir(d).is_err() {
             break;
         }
+        removed += 1;
     }
+    removed
 }
 
 /// Chemin où l'encodage écrira directement dans la bibliothèque, sans rien créer (lecture seule : fusion

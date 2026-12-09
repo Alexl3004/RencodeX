@@ -1254,7 +1254,7 @@ fn prune_empty_dirs_stops_at_the_first_non_empty_folder() {
     let b = a.join("B");
     fs::create_dir_all(&b).unwrap();
     write(&a.join("garde.txt"), b"x");
-    prune_empty_dirs(&[b.clone(), a.clone()]);
+    assert_eq!(prune_empty_dirs(&[b.clone(), a.clone()]), 1, "un seul dossier retiré");
     assert!(!b.exists(), "vide : retiré");
     assert!(a.is_dir(), "non vide : gardé");
 }

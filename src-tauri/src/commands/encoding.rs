@@ -133,45 +133,58 @@ pub async fn cancel_encoding_and_cleanup(app: AppHandle) {
     // kill_ffmpeg_process() intègre le resume atomique si FFmpeg est en pause :
     // il appelle resume_process(pid) avant TerminateProcess/SIGKILL pour que le
     // process relâche son handle sur le fichier de sortie avant d'être tué.
+    // Lue avant le kill : la boucle d'encodage libère l'état du fichier dès que FFmpeg s'arrête.
+    let source = crate::state::current_source();
     let out_opt = crate::state::kill_ffmpeg_process();
     // Lus maintenant : la boucle d'encodage passe au fichier suivant (ou s'arrête) avant la suppression différée.
     let prune_dirs = crate::state::current_prune_dirs();
+    let notify = crate::commands::settings::native_notify_prefs().1;
 
-    if let Some(out_path) = out_opt {
-        let app2 = app.clone();
-        tokio::spawn(async move {
-            // Laisse le temps à l'OS de libérer le handle après le kill
-            tokio::time::sleep(Duration::from_millis(500)).await;
-            let deleted = delete_partial_output(&out_path);
-            let out_name = filename_of(&out_path);
-            if deleted {
-                let _ = app2.emit("partial-file-deleted", serde_json::json!({
-                    "path": out_path,
-                    "name": out_name,
-                }));
-            } else {
-                // La suppression a échoué (handle encore tenu, droits insuffisants…)
-                // On émet un événement distinct plutôt que de rater silencieusement.
-                let _ = app2.emit("partial-file-delete-failed", serde_json::json!({
-                    "path": out_path,
-                    "name": out_name,
-                }));
-                eprintln!("[cancel_encoding] Echec suppression fichier partiel : {out_path}");
-            }
-            // Écriture directe dans la bibliothèque : le dossier de titre créé pour ce fichier ne doit pas rester vide.
-            // Après la suppression du temporaire seulement (avant, il n'est pas vide et rien ne serait retiré).
-            let dirs: Vec<std::path::PathBuf> = prune_dirs.iter().map(std::path::PathBuf::from).collect();
-            crate::services::library_sort::prune_empty_dirs(&dirs);
+    let Some(out_path) = out_opt else {
+        // Annulé entre deux fichiers : aucun partiel à supprimer.
+        if notify {
+            notify_cancelled(&app, "La file d'attente a été interrompue.");
+        }
+        return;
+    };
+    tokio::spawn(async move {
+        // Laisse le temps à l'OS de libérer le handle après le kill
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let deleted = delete_partial_output(&out_path);
+        // Écriture directe dans la bibliothèque : le dossier de titre créé pour ce fichier ne doit pas rester vide.
+        // Après la suppression du temporaire seulement (avant, il n'est pas vide et rien ne serait retiré).
+        let dirs: Vec<std::path::PathBuf> = prune_dirs.iter().map(std::path::PathBuf::from).collect();
+        let dirs_removed = crate::services::library_sort::prune_empty_dirs(&dirs);
+        // `reason` distingue ce nettoyage de la sortie supprimée par le garde-fou taille (même événement) ;
+        // `source` : fichier annulé, pour l'afficher sur sa ligne de la synthèse.
+        let payload = serde_json::json!({
+            "path": out_path,
+            "name": filename_of(&out_path),
+            "reason": "cancel",
+            "source": source,
+            "dirs_removed": dirs_removed,
         });
-    }
+        if deleted {
+            let _ = app.emit("partial-file-deleted", payload);
+        } else {
+            // La suppression a échoué (handle encore tenu, droits insuffisants…)
+            // On émet un événement distinct plutôt que de rater silencieusement.
+            let _ = app.emit("partial-file-delete-failed", payload);
+            eprintln!("[cancel_encoding] Echec suppression fichier partiel : {out_path}");
+        }
+        // Notification après le nettoyage : elle dit ce qui s'est réellement passé.
+        if notify {
+            notify_cancelled(&app, if deleted {
+                "La file d'attente a été interrompue · fichier partiel supprimé"
+            } else {
+                "La file d'attente a été interrompue · fichier partiel NON supprimé (voir la synthèse)"
+            });
+        }
+    });
+}
 
-    if crate::commands::settings::native_notify_prefs().1 {
-        let _ = app.notification()
-            .builder()
-            .title("⏹ Encodage annulé")
-            .body("La file d'attente a été interrompue · fichiers partiels supprimés")
-            .show();
-    }
+fn notify_cancelled(app: &AppHandle, body: &str) {
+    let _ = app.notification().builder().title("⏹ Encodage annulé").body(body).show();
 }
 
 #[tauri::command]

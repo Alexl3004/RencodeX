@@ -33,6 +33,7 @@
   import { isOpenClick, OPEN_FOLDER_HINT, revealPath } from "#lib/revealPath";
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { formatSize, formatTime, frNum } from "#lib/utils";
+  import { cleanupNote } from "#lib/encoding/cancelCleanup";
   import type { FileResult } from "#lib/stores/types";
 
   const KIND_ICON: Record<BatchRowKind, Component<any>> = {
@@ -74,6 +75,11 @@
   const quality = $derived(summary ? summarizeQuality(summary.files) : null);
   const qDigits = $derived(quality?.metric === "ssim" ? 3 : 1);
   const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "warning") : []);
+  /** Fichier annulé dont le partiel n'a pas pu être supprimé : signalé avec son chemin, à retirer à la main. */
+  const leftovers = $derived(view ? view.rows.flatMap((r) => {
+    const c = r.kind === "cancelled" ? encoder.cancelCleanup.get(r.path) : undefined;
+    return c && !c.deleted ? [{ path: r.path, name: r.name, partPath: c.partPath }] : [];
+  }) : []);
 
   const retryable = $derived(encoder.files.filter(isRetryable).length);
   const retryC = $derived(retryCounts(encoder.files));
@@ -237,7 +243,7 @@
       </div>
     </div>
 
-    {#if toTreat.length > 0}
+    {#if toTreat.length > 0 || leftovers.length > 0}
       <ul class="rv-alerts" aria-label="À traiter">
         {#each toTreat as r (r.path)}
           <li class="rv-alert" class:rv-alert--error={r.kind === "error"} class:rv-alert--warn={r.kind === "warning"} title={`${r.name}\n${r.detail}`}>
@@ -248,6 +254,14 @@
             {:else if r.hasReport}
               <Button size="sm" variant="ghost" class="rv-show" onclick={() => openReport(r.path)} title="Ouvrir le rapport de vérification dans l'inspecteur"><FileSearch class="ico-sm" aria-hidden="true" />Voir le rapport</Button>
             {/if}
+          </li>
+        {/each}
+        {#each leftovers as l (l.path)}
+          <li class="rv-alert rv-alert--warn" title={`${l.name}
+${l.partPath}`}>
+            <TriangleAlert class="ico-sm" aria-hidden="true" />
+            <b>{shortName(l.path, l.name)} · partiel non supprimé</b><span class="rv-alert-detail">{l.partPath}</span>
+            <Button size="sm" variant="ghost" class="rv-show" onclick={() => void revealPath(l.partPath)} title="Afficher le fichier partiel dans l'Explorateur"><FolderOpen class="ico-sm" aria-hidden="true" />Afficher</Button>
           </li>
         {/each}
       </ul>
@@ -280,6 +294,9 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
               <Button variant="bare" class="er-dest" tabindex={-1} onclick={(e: MouseEvent) => onDestClick(e, r.path, out)}
                 title={`${dirOf(out)}
 ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
+            {:else if r.kind === "cancelled" && encoder.cancelCleanup.has(r.path)}
+              {@const c = encoder.cancelCleanup.get(r.path)!}
+              <span class="er-note" class:er-note--warn={!c.deleted} title={c.partPath}>{cleanupNote(c)}</span>
             {:else}—{/if}
           </span>
         </div>
@@ -347,6 +364,9 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .c-name :global(.er-name:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
   /* Destination : fin du chemin, chemin complet en infobulle (même lecture que « Lot en cours »). */
   .c-dest { min-width: 0; }
+  /* Fichier annulé : ce que le nettoyage a fait (texte secondaire, avertissement si le partiel est resté). */
+  .er-note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .er-note--warn { color: var(--color-warning); }
   .c-dest :global(.er-dest) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-xs); color: var(--color-subtext); }
   .c-state { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
   .c-state--ok :global(svg) { color: var(--color-success); }

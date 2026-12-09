@@ -213,6 +213,8 @@ pub struct EncoderMeta {
     /// Dossiers créés dans la bibliothèque pour l'écriture directe du fichier en cours (du plus profond au moins
     /// profond) : retirés s'ils restent vides après la suppression différée d'une annulation.
     pub current_prune_dirs: Vec<String>,
+    /// Source du fichier en cours d'écriture : l'annulation dit à quel fichier se rapporte le nettoyage.
+    pub current_source: Option<String>,
     /// Noms des fichiers dans la file (ordre d'encodage).
     pub queue_names: Vec<String>,
     /// Horodatage du début de la session d'encodage (pour le chronomètre global).
@@ -497,11 +499,17 @@ pub fn release_current_output() {
     let mut m = lock_meta();
     m.current_out = None;
     m.current_prune_dirs.clear();
+    m.current_source = None;
 }
 
 /// Dossiers à retirer s'ils restent vides après l'annulation du fichier en cours (voir `current_prune_dirs`).
 pub fn current_prune_dirs() -> Vec<String> {
     lock_meta().current_prune_dirs.clone()
+}
+
+/// Source du fichier en cours d'écriture (voir `current_source`).
+pub fn current_source() -> Option<String> {
+    lock_meta().current_source.clone()
 }
 
 /// Demande l'annulation de l'extraction de sous-titres en cours.

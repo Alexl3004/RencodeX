@@ -339,6 +339,7 @@ pub async fn start_encoding(
         {
             let mut m = lock_meta();
             m.current_out = Some(part_out.clone());
+            m.current_source = Some(job.input_path.clone());
             // Écriture directe : dossiers créés pour ce fichier, retirés après la suppression différée d'une annulation.
             m.current_prune_dirs = staging
                 .as_ref()
@@ -610,7 +611,7 @@ pub async fn start_encoding(
         session::emit_file_done(&app, idx, &result, &final_output_path);
         results.push(result);
 
-        { lock_meta().current_out = None; }
+        crate::state::release_current_output();
         // Échec / annulation / skip : le nettoyage du partiel est déjà fait
         crate::utils::clear_encode_marker();
         idx += 1;
