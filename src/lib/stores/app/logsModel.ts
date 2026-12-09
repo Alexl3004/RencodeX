@@ -19,7 +19,12 @@ export interface LogsButtonView {
   ariaLabel: string;
 }
 
-export function logsButtonView(logs: readonly LogLike[]): LogsButtonView {
-  const count = alertCount(logs);
-  return { showBadge: count > 0, count, ariaLabel: count > 0 ? `Logs, ${plural(count, "alerte")}` : "Logs" };
+/**
+ * `seen` = alertes déjà vues (compteur au moment où les logs ont été ouverts pour la dernière fois) : le badge ne compte
+ * que les nouvelles. Si les logs ont été vidés depuis (moins d'alertes que `seen`), tout ce qui reste est nouveau.
+ */
+export function logsButtonView(logs: readonly LogLike[], seen = 0): LogsButtonView {
+  const total = alertCount(logs);
+  const count = total >= seen ? total - seen : total;
+  return { showBadge: count > 0, count, ariaLabel: count > 0 ? `Logs, ${plural(count, "nouvelle alerte", "nouvelles alertes")}` : "Logs" };
 }

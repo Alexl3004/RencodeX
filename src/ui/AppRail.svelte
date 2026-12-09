@@ -21,7 +21,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { computeTotalPercent, computeExtractPercent } from "#lib/stores/encoding/progressView";
   import { taskbarState, windowTitle, APP_TITLE } from "#lib/taskbarModel";
-  import { logsButtonView } from "#lib/stores/app/logsModel";
+  import { alertCount, logsButtonView } from "#lib/stores/app/logsModel";
 
   type RailItem = {
     id: string;
@@ -51,7 +51,10 @@
 
   const updateAvailable = $derived(about.status === "available");
   // Badge d'erreurs + avertissements (repris de l'ancien bouton Logs de la barre d'état).
-  const logsView = $derived(logsButtonView(encoder.logs));
+  // Alertes déjà vues : remis à jour tant que la fenêtre des logs est ouverte (les lire = les marquer comme lues).
+  let seenAlerts = $state(0);
+  $effect(() => { if (windows.logsOpen) seenAlerts = alertCount(encoder.logs); });
+  const logsView = $derived(logsButtonView(encoder.logs, seenAlerts));
 
   // Anneau de progression sur File d'attente : même état que le bouton de la barre des tâches (encodage, sinon extraction).
   const run = $derived.by(() => {

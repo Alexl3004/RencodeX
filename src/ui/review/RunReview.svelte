@@ -205,12 +205,12 @@
           <span>{b.savedMb < 0 ? "Espace perdu" : "Économisé"}</span>
           <span class="rv-val rv-strong" class:rv-ok={b.savedMb > 0} class:rv-warn={b.savedMb < 0}>{b.savedPct === null ? "—" : `${formatSize(Math.abs(b.savedMb))}${savedTotal !== null && savedTotal > 0 && b.savedMb >= 0 ? ` sur ≈ ${formatSize(savedTotal)}` : ""}`}</span></div>
         <div class="rv-set"><span>Vitesse moyenne</span><span class="rv-val">{avgSpeed === null ? "—" : `${frNum(avgSpeed, 1)}×`}</span></div>
-        <div class="rv-set"><span>Fin estimée</span><span class="rv-val">{endMs ? clock(endMs) : "—"}</span></div>
         <div class="rv-set" title={disk?.title}><span>Espace libre</span>
           <span class="rv-val" class:rv-warn={disk?.tone === "warn"} class:rv-err={disk?.tone === "err"}>{disk?.text ?? "—"}</span></div>
         {#if b.failed > 0}<div class="rv-set"><span>Échecs</span><span class="rv-val rv-strong rv-err">{b.failed}</span></div>{/if}
-        <div class="rv-set"><span>À la fin de la file</span>
-          <Select class="rr-end" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin de la file" /></div>
+        <!-- Même libellé que la revue avant encodage ; « Fin estimée » est déjà dans l'en-tête. -->
+        <div class="rv-set"><span>À la fin du lot</span>
+          <Select class="rr-end" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin du lot" /></div>
       </div>
     </div>
 

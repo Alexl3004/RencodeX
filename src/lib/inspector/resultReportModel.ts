@@ -266,7 +266,7 @@ function buildDoneReport(file: AppFile, ctx: ReportContext, state: ReportState):
       hint: sizeGuardTooltip(r.size_guard),
     }));
   }
-  if (rate.after) sizeRows.push(row("bitrate", "Débit moyen", `${rate.before} → ${rate.after}`, { mono: true }));
+  if (rate.after) sizeRows.push(row("bitrate", "Débit moyen", `${rate.before} → ${rate.after}`));
   sections.push({ id: "size", title: "Taille et débit", rows: sizeRows });
 
   // Encodage
@@ -277,8 +277,8 @@ function buildDoneReport(file: AppFile, ctx: ReportContext, state: ReportState):
       row("mode", "Mode", copy ? "Copie vidéo (sans réencodage)" : "Réencodage"),
       row("codec", "Codec vidéo", copy ? `${ctx.sourceCodec} (conservé)` : (ctx.outputCodec ?? "—")),
       row("preset", "Préréglage", ctx.presetText),
-      row("time", "Durée d'encodage", enc.speed ? `${enc.encodeTime} (${enc.speed})` : enc.encodeTime, { mono: true }),
-      row("media", "Durée du média", enc.mediaDuration, { mono: true }),
+      row("time", "Durée d'encodage", enc.speed ? `${enc.encodeTime} (${enc.speed})` : enc.encodeTime),
+      row("media", "Durée du média", enc.mediaDuration),
     ],
   });
 
@@ -289,7 +289,7 @@ function buildDoneReport(file: AppFile, ctx: ReportContext, state: ReportState):
       id: "quality",
       title: "Qualité",
       rows: [row("score", r?.quality_metric === "vmaf" ? "Score VMAF" : "Score SSIM", exact.replace(/^[A-Z]+:\s*/, ""), {
-        mono: true, hint: "Sortie comparée à la source",
+        hint: "Sortie comparée à la source",
       })],
     });
   } else if (ctx.qualityEnabled) {
@@ -312,8 +312,8 @@ function buildDoneReport(file: AppFile, ctx: ReportContext, state: ReportState):
 
   // Sortie
   const dest = destinationOf(file, ctx.outputDir);
-  const outRows = [row("out-name", "Fichier", `${file.output_name}${file.output_ext ? (file.output_ext.startsWith(".") ? "" : ".") + file.output_ext : ""}`, { mono: true })];
-  if (dest) outRows.push(row("out-dest", dest.kind === "file" ? "Emplacement" : "Dossier", dest.path, { mono: true }));
+  const outRows = [row("out-name", "Fichier", `${file.output_name}${file.output_ext ? (file.output_ext.startsWith(".") ? "" : ".") + file.output_ext : ""}`)];
+  if (dest) outRows.push(row("out-dest", dest.kind === "file" ? "Emplacement" : "Dossier", dest.path));
   sections.push({ id: "output", title: "Sortie", rows: outRows });
 
   const tone = state === "done-failed" ? "danger" : state === "done-warning" ? "warn" : state === "done-ok" ? "success" : "muted";
@@ -340,9 +340,9 @@ function buildErrorReport(file: AppFile, ctx: ReportContext, state: ReportState)
   const r = file.result;
   const ctxRows: ReportRow[] = [
     row("size", "Taille source", sizeSummary({ size_mb: file.size_mb, result: undefined }).before),
-    ...(file.duration_secs > 0 ? [row("media", "Durée du média", encodeStats({ duration_secs: file.duration_secs, result: undefined }).mediaDuration, { mono: true })] : []),
+    ...(file.duration_secs > 0 ? [row("media", "Durée du média", encodeStats({ duration_secs: file.duration_secs, result: undefined }).mediaDuration)] : []),
     row("preset", "Préréglage", ctx.presetText),
-    ...(r && r.encode_secs > 0 ? [row("time", "Échec après", encodeStats({ duration_secs: 0, result: r }).encodeTime, { mono: true })] : []),
+    ...(r && r.encode_secs > 0 ? [row("time", "Échec après", encodeStats({ duration_secs: 0, result: r }).encodeTime)] : []),
   ];
   return {
     state,

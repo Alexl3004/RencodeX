@@ -170,7 +170,7 @@
       <div class="rd-table" role="grid" aria-label="Fichiers du lot" bind:this={listEl}>
         <div class="rd-row rd-row--head" role="row" style:grid-template-columns={gridCols}>
           <span role="columnheader">Fichier</span><span role="columnheader">État</span><span role="columnheader">Avancement</span>
-          {#if show.dur}<span role="columnheader">Durée</span>{/if}
+          {#if show.dur}<span role="columnheader" title="Durée réelle (fichiers terminés), écoulée (en cours) ou estimée « ≈ » (en attente)">Durée</span>{/if}
           <span role="columnheader">Source</span>
           {#if show.out}<span role="columnheader">Sortie</span>{/if}
           {#if show.gain}<span role="columnheader">Gain</span>{/if}
@@ -197,7 +197,7 @@
             <span class="c-bar" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(l.pct)}>
               <span class="c-fill c-fill--{b.state}" class:c-fill--paused={b.state === "run" && encoder.paused} style:width="{l.pct}%"></span>
             </span>
-            {#if show.dur}<span class="c-num" class:c-dim={l.muted}>{l.dur}</span>{/if}
+            {#if show.dur}<span class="c-num" class:c-dim={l.muted} title={l.b.state === "next" ? "Durée estimée" : l.b.state === "run" ? "Durée écoulée" : undefined}>{l.dur}</span>{/if}
             <span class="c-num" class:c-dim={l.muted}>{l.src}</span>
             {#if show.out}<span class="c-num" class:c-dim={l.muted}>{l.out}</span>{/if}
             {#if show.gain}<span class="c-num" class:c-gain={b.state === "done" && l.gain !== "—"} class:c-dim={b.state !== "done"}>{l.gain}</span>{/if}

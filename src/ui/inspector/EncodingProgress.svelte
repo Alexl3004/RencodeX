@@ -38,7 +38,7 @@
     <dd class:muted={live?.remainingFile == null}>{live?.remainingFile != null ? formatTime(live.remainingFile) : "—"}</dd>
     {#if live?.position}
       <dt>Lot</dt>
-      <dd>{live.position}{#if live.remainingTotal != null} · {formatTime(live.remainingTotal)} restant{/if}</dd>
+      <dd>{live.remainingTotal != null ? `${live.position} · ${formatTime(live.remainingTotal)} restant` : live.position}</dd>
     {/if}
   </dl>
 </section>

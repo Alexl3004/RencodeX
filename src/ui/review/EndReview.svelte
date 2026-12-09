@@ -32,7 +32,7 @@
   import { clock } from "#lib/encoding/batchTimeline";
   import { isOpenClick, OPEN_FOLDER_HINT, revealPath } from "#lib/revealPath";
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { formatSize, formatTime, frNum } from "#lib/utils";
+  import { formatSize, frNum } from "#lib/utils";
   import { cleanupNote } from "#lib/encoding/cancelCleanup";
   import type { FileResult } from "#lib/stores/types";
 
@@ -222,10 +222,13 @@
       </div>
       <div class="rv-group" role="group" aria-labelledby="er-g2">
         <span class="rv-group-title" id="er-g2">Et maintenant</span>
-        <div class="rv-set"><span>Fichiers en échec</span>
-          <Button size="md" disabled={retryable === 0 || encoder.encoding} onclick={retryAll} title={retryable > 0 ? retryTitle(retryC) : "Aucun fichier à relancer"}>
-            <RotateCcw class="ico" aria-hidden="true" />{retryable > 0 ? `Réessayer (${retryNoun(retryC)})` : "Réessayer"}
-          </Button></div>
+        <!-- Rien à relancer : pas de ligne (un bouton toujours grisé n'apporte rien). -->
+        {#if retryable > 0}
+          <div class="rv-set"><span>Fichiers en échec</span>
+            <Button size="md" disabled={encoder.encoding} onclick={retryAll} title={retryTitle(retryC)}>
+              <RotateCcw class="ico" aria-hidden="true" />{`Réessayer (${retryNoun(retryC)})`}
+            </Button></div>
+        {/if}
         <div class="rv-set"><span>Fichiers terminés</span>
           <Button size="md" disabled={doneCount === 0} onclick={clearDone} title="Retire de la file les fichiers terminés">
             <Trash2 class="ico" aria-hidden="true" />Retirer de la file
@@ -285,7 +288,7 @@ ${l.partPath}`}>
 Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`}>{r.name}</Button>
           </span>
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
-          <span role="cell" class="c-r">{res && res.encode_secs > 0 ? formatTime(res.encode_secs) : "—"}</span>
+          <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res ? formatSize(res.original_mb) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? `−${frNum((1 - res.encoded_mb / res.original_mb) * 100, 0)} %` : "—"}</span>
           <span role="cell" class="c-dest">

@@ -86,7 +86,7 @@ describe("encodeStats", () => {
       const s = encodeStats({ duration_secs: 0, result: result({ duration_secs: 3600, encode_secs: 1800 }) });
       expect(s.encodeTime).toBe("30m 00s");
       expect(s.mediaDuration).toBe("1h 00m 00s");
-      expect(s.speed).toBe("2.0× temps réel");
+      expect(s.speed).toBe("2,0× temps réel");
     }
     // drops decimals for fast encodes and tolerates missing data
     {
@@ -102,14 +102,14 @@ describe("bitrates", () => {
   it("bitrates", () => {
     // averages size over duration in Mb/s
     {
-      expect(avgBitrate(450, 3600)).toBe("1.0 Mb/s");
+      expect(avgBitrate(450, 3600)).toBe("1,0 Mb/s");
       expect(avgBitrate(0, 3600)).toBe("—");
       expect(avgBitrate(450, 0)).toBe("—");
     }
     // gives before/after and an empty after without output size
     {
       const b = bitrateSummary({ size_mb: 900, duration_secs: 3600, result: result({ original_mb: 900, encoded_mb: 450, duration_secs: 3600 }) });
-      expect(b).toEqual({ before: "2.0 Mb/s", after: "1.0 Mb/s" });
+      expect(b).toEqual({ before: "2,0 Mb/s", after: "1,0 Mb/s" });
       expect(bitrateSummary({ size_mb: 900, duration_secs: 3600 }).after).toBe("");
     }
   });
