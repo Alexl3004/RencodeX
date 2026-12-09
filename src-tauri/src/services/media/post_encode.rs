@@ -171,15 +171,21 @@ pub(super) async fn run_checks(
     // Seuil de qualité + volume audio : deviennent des critères du rapport de vérification, dont le statut global décide
     // ensuite de l'action sur la source (`Ok` exigé). Sans rapport (vérification désactivée) il n'y a pas de badge où
     // les afficher : un résultat qui n'est pas OK est alors signalé par un avertissement.
-    let quality_check = crate::services::quality::threshold_check(
-        quality_metric,
-        quality_score,
-        job.quality_threshold,
-        crate::services::quality::ThresholdMode::parse(&job.quality_threshold_mode),
-        job.crf,
-        original_mb,
-        encoded_mb,
-    );
+    // Fichier en échec, annulé ou ignoré : pas de sortie, donc pas de score à juger (sinon « Score … indisponible,
+    // source conservée » s'affichait à tort pour ces fichiers).
+    let quality_check = if ok {
+        crate::services::quality::threshold_check(
+            quality_metric,
+            quality_score,
+            job.quality_threshold,
+            crate::services::quality::ThresholdMode::parse(&job.quality_threshold_mode),
+            job.crf,
+            original_mb,
+            encoded_mb,
+        )
+    } else {
+        None
+    };
     let extra_checks: Vec<VerifyCheck> = audio_check.into_iter().chain(quality_check).collect();
     if !extra_checks.is_empty() {
         match verify_report.as_mut() {
