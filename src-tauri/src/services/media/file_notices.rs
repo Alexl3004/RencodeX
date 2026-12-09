@@ -25,7 +25,7 @@ pub(super) fn discord_batch_start(cfg: &AppConfig, jobs: &[EncodeJob], discord_o
     let token = cfg.discord_bot_token.clone();
     let channel = cfg.discord_log_channel_id.clone();
     
-    let fields_start = crate::commands::discord::fields_for(&cfg, "start");
+    let fields_start = crate::commands::discord::fields_for(cfg, "start");
     let note_start = cfg.discord_custom_notes.get("start").cloned().unwrap_or_default();
     // Construire le label audio depuis la règle __default__ du premier job.
     // notify.rs ne connaît pas les prefs — c'est ici qu'on résout la valeur réelle.
@@ -78,7 +78,7 @@ pub(super) fn discord_file_done(
         let preset_val = job.preset.clone();
         // Vidéo copiée : le codec du job est ignoré, on le signale comme pour la notif de démarrage.
         let codec_val = if job.video_mode == "copy" { "copy".to_string() } else { job.video_codec.clone() };
-        let fields_file_done = crate::commands::discord::fields_for(&cfg, "file_done");
+        let fields_file_done = crate::commands::discord::fields_for(cfg, "file_done");
         let note_file_done = cfg.discord_custom_notes.get("file_done").cloned().unwrap_or_default();
         tokio::spawn(async move {
             discord_notify_file_done(
@@ -96,9 +96,9 @@ pub(super) fn discord_file_done(
             ).await;
         });
     } else if !ok && !cancelled && !skipped && cfg.discord_notify_error {
-        let fields_error = crate::commands::discord::fields_for(&cfg, "error");
+        let fields_error = crate::commands::discord::fields_for(cfg, "error");
         let note_error = cfg.discord_custom_notes.get("error").cloned().unwrap_or_default();
-        let mention_error = crate::services::discord_embed::mention_for(&cfg, "error");
+        let mention_error = crate::services::discord_embed::mention_for(cfg, "error");
         // Extraire les dernières lignes utiles du stderr FFmpeg (max 800 chars
         // pour rester dans les limites d'un embed Discord).
         let err_msg = ffmpeg_stderr

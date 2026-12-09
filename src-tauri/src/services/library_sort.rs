@@ -817,7 +817,7 @@ fn find_existing_variant(parent: &Path, seg: &Segment, year: &str) -> Option<Str
         .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
         .filter_map(|e| e.file_name().into_string().ok())
         .collect();
-    if entries.iter().any(|n| *n == seg.name) {
+    if entries.contains(&seg.name) {
         return Some(seg.name.clone());
     }
     let want = title_key(&seg.name, seg.keep_year);

@@ -93,7 +93,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 use crate::services::eta::RateEstimator;
 
-use crate::models::{EncodeJob, FileResult, EncodeSummary};
+use crate::models::{EncodeJob, FileResult, FileStatus, EncodeSummary};
 use std::sync::atomic::Ordering;
 use crate::state::{CANCEL, SKIP, CHILD_PID, FILE_INDEX, lock_meta};
 use crate::utils::{filename_of, delete_partial_output, ffmpeg_path, resolve_config};
@@ -116,12 +116,12 @@ impl Drop for StagingCleanup {
 
 /// Résultat d'un fichier qui n'a pas été encodé jusqu'au bout (annulé, ignoré, erreur avant ou au lancement de
 /// FFmpeg) : aucune sortie, aucun contrôle, aucun rangement.
-fn early_result(job: &EncodeJob, status: &str, original_mb: f64, error_msg: Option<String>) -> FileResult {
+fn early_result(job: &EncodeJob, status: FileStatus, original_mb: f64, error_msg: Option<String>) -> FileResult {
     FileResult {
         job_id: job.job_id.clone(),
         path: job.input_path.clone(),
         name: filename_of(&job.input_path),
-        status: status.to_string(),
+        status,
         original_mb, encoded_mb: 0.0, duration_secs: 0.0, encode_secs: 0.0,
         error_msg,
         verify: None,
@@ -200,7 +200,7 @@ pub async fn start_encoding(
         // Relit la config à chaque fichier (réglages Discord modifiables à chaud).
         cfg = resolve_config(load_config());
         if CANCEL.load(Ordering::Relaxed) {
-            results.push(early_result(&job, "cancelled", 0.0, None));
+            results.push(early_result(&job, FileStatus::Cancelled, 0.0, None));
             idx += 1;
             continue;
         }
@@ -215,7 +215,7 @@ pub async fn start_encoding(
                 std::path::Path::new(p).exists() || claimed.contains(&p.to_lowercase())
             };
             let chosen = if taken(&wanted) {
-                numbered_output_path(&wanted, &taken)
+                numbered_output_path(&wanted, taken)
             } else {
                 Some(wanted.clone())
             };
@@ -245,8 +245,8 @@ pub async fn start_encoding(
         // voir `effective_collision`.)
         let output_is_source = same_path(&job.input_path, &job.output_path);
         let collision = effective_collision(policy, collisions.get(&job.job_id), output_is_source);
-        let is_duplicate_in_batch = collision.as_ref().map_or(false, |c| c.duplicate);
-        let output_already_exists = collision.as_ref().map_or(false, |c| c.already_exists);
+        let is_duplicate_in_batch = collision.as_ref().is_some_and(|c| c.duplicate);
+        let output_already_exists = collision.as_ref().is_some_and(|c| c.already_exists);
         if collision.is_some() {
             let reason = if is_duplicate_in_batch {
                 "Plusieurs fichiers de la file produisent le même nom de sortie."
@@ -267,7 +267,7 @@ pub async fn start_encoding(
             // Sortie déjà présente = fichier ignoré (rien n'a échoué, rien n'est écrasé).
             // Un doublon dans le lot reste une erreur : c'est un problème de configuration.
             let only_exists = output_already_exists && !is_duplicate_in_batch;
-            results.push(early_result(job, if only_exists { "skipped" } else { "error" }, 0.0, if only_exists { None } else { Some(reason.to_string()) }));
+            results.push(early_result(job, if only_exists { FileStatus::Skipped } else { FileStatus::Error }, 0.0, if only_exists { None } else { Some(reason.to_string()) }));
             idx += 1;
             continue;
         }
@@ -280,7 +280,7 @@ pub async fn start_encoding(
             .unwrap_or_else(|e| Err(e.to_string()));
         if let Err(msg) = dir_ready {
             eprintln!("[WARN][output-dir] {msg}");
-            results.push(early_result(job, "error", 0.0, Some(msg.clone())));
+            results.push(early_result(job, FileStatus::Error, 0.0, Some(msg.clone())));
             let _ = app.emit("encode-file-done", serde_json::json!({
                 "job_id":      job.job_id,
                 "index":       idx,
@@ -353,7 +353,7 @@ pub async fn start_encoding(
         let _chapters_file = match ChaptersFile::create(job) {
             Ok(f) => f,
             Err(e) => {
-                results.push(early_result(job, "error", original_mb, Some(e)));
+                results.push(early_result(job, FileStatus::Error, original_mb, Some(e)));
                 crate::utils::clear_encode_marker();
                 idx += 1;
                 continue;
@@ -408,7 +408,7 @@ pub async fn start_encoding(
         let mut child = match ffmpeg_cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                results.push(early_result(job, "error", original_mb, Some(e.to_string())));
+                results.push(early_result(job, FileStatus::Error, original_mb, Some(e.to_string())));
                 crate::utils::clear_encode_marker();
                 continue;
             }
@@ -444,7 +444,7 @@ pub async fn start_encoding(
             CHILD_PID.store(u32::MAX, Ordering::Release);
             let _ = std::fs::remove_file(&part_out);
             crate::utils::clear_encode_marker();
-            results.push(early_result(job, "skipped", original_mb, None));
+            results.push(early_result(job, FileStatus::Skipped, original_mb, None));
             continue;
         }
 
@@ -456,7 +456,7 @@ pub async fn start_encoding(
                 // mais on évite de paniquer : on tue le process et on remonte l'erreur.
                 let _ = child.kill().await;
                 CHILD_PID.store(u32::MAX, Ordering::Release);
-                results.push(early_result(job, "error", original_mb, Some("Impossible de lire la sortie de ffmpeg (stdout indisponible)".to_string())));
+                results.push(early_result(job, FileStatus::Error, original_mb, Some("Impossible de lire la sortie de ffmpeg (stdout indisponible)".to_string())));
                 continue;
             }
         };
@@ -551,7 +551,7 @@ pub async fn start_encoding(
 
         // Étapes après FFmpeg (voir `post_encode`) : garde-fou taille, contrôles, action sur la source, rangement.
         let size_hit = if ok { post_encode::apply_size_guard(&app, job, &file_name, original_mb, encoded_mb) } else { None };
-        let guard_discarded = size_hit.as_ref().map_or(false, |h| h.discarded);
+        let guard_discarded = size_hit.as_ref().is_some_and(|h| h.discarded);
         // Une sortie supprimée n'est ni un succès ni une erreur : le fichier est « ignoré »,
         // sans historique, sans notification d'échec, et ne compte pas dans les totaux.
         let ok = ok && !guard_discarded;
@@ -594,10 +594,10 @@ pub async fn start_encoding(
             job_id: job.job_id.clone(),
             path: job.input_path.clone(),
             name: file_name.clone(),
-            status: if cancelled     { "cancelled".to_string() }
-                    else if skipped { "skipped".to_string() }
-                    else if ok      { "ok".to_string() }
-                    else            { "error".to_string() },
+            status: if cancelled     { FileStatus::Cancelled }
+                    else if skipped { FileStatus::Skipped }
+                    else if ok      { FileStatus::Ok }
+                    else            { FileStatus::Error },
             original_mb, encoded_mb, duration_secs: file_duration, encode_secs: elapsed,
             error_msg: if ok || cancelled || skipped { None } else { finalize_error.or(ffmpeg_stderr) },
             verify: verify_report,
@@ -617,7 +617,7 @@ pub async fn start_encoding(
     }
 
     // Résumé global
-    let success_count = results.iter().filter(|r| r.status == "ok").count();
+    let success_count = results.iter().filter(|r| r.status == FileStatus::Ok).count();
     let summary = session::summarize(results, start_all);
     let (total_original, total_encoded) = (summary.total_original_mb, summary.total_encoded_mb);
     let elapsed_secs = start_all.elapsed().as_secs();
@@ -629,7 +629,7 @@ pub async fn start_encoding(
         let _ = app.notification()
             .builder()
             .title("📦 RenCodeX — Lot terminé")
-            .body(&crate::utils::batch_summary_body(
+            .body(crate::utils::batch_summary_body(
                 success_count, total, total_original, total_encoded, elapsed_secs,
             ))
             .show();
@@ -649,7 +649,7 @@ pub async fn start_encoding(
     }));
 
     // Action de fin de file (veille, arrêt…) : jamais après une annulation par l'utilisateur.
-    let cancelled_by_user = summary.files.iter().any(|f| f.status == "cancelled");
+    let cancelled_by_user = summary.files.iter().any(|f| f.status == FileStatus::Cancelled);
     crate::services::end_action::on_batch_end(&app, cancelled_by_user);
 
     // Config fraîche : permet d'activer le résumé final après le démarrage.

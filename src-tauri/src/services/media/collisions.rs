@@ -88,7 +88,7 @@ pub fn same_path(a: &str, b: &str) -> bool {
 /// `None` si aucun numéro n'est libre (jamais en pratique) : l'appelant ne doit
 /// alors surtout pas retomber sur le chemin d'origine pour l'écraser.
 pub fn numbered_output_path(path: &str, taken: impl Fn(&str) -> bool) -> Option<String> {
-    let cut = path.rfind(|c: char| c == '\\' || c == '/').map(|i| i + 1).unwrap_or(0);
+    let cut = path.rfind(['\\', '/']).map(|i| i + 1).unwrap_or(0);
     let (dir, file) = path.split_at(cut);
     let (stem, ext) = match file.rfind('.') {
         Some(i) if i > 0 => file.split_at(i),

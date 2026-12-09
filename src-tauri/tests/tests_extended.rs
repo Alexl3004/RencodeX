@@ -327,7 +327,7 @@ mod tests_media_logic {
     //   - déduplique les langues par ordre d'apparition
     //   - trie selon l'ordre de priorité interne
 
-    fn sort_langs(langs: &mut Vec<String>) {
+    fn sort_langs(langs: &mut [String]) {
         let order = ["fre", "eng", "jpn", "kor", "ger", "spa", "ita", "por", "rus", "chi", "und"];
         langs.sort_by_key(|l| order.iter().position(|o| *o == l.as_str()).unwrap_or(999));
     }

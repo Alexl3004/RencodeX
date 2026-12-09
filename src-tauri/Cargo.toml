@@ -176,3 +176,13 @@ path = "tests/tests_state.rs"
 [[test]]
 name = "tests_naming_codecs"
 path = "tests/tests_naming_codecs.rs"
+
+# Règles Clippy désactivées volontairement (`npm run check:rust` échoue sur tout autre avertissement).
+[lints.clippy]
+# Commandes Tauri : leurs paramètres sont le contrat avec l'interface, les regrouper ne simplifierait rien.
+too_many_arguments = "allow"
+# Mise en forme des listes dans les commentaires de doc : alignement choisi pour la lecture dans l'éditeur.
+doc_overindented_list_items = "allow"
+doc_lazy_continuation = "allow"
+# Tests surtout : `let mut c = X::default(); c.champ = …;` se lit mieux qu'un grand initialiseur.
+field_reassign_with_default = "allow"

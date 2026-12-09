@@ -270,7 +270,7 @@ pub fn purge_dir(root: &Path, max_age: Duration) {
         }
         if let Ok(files) = std::fs::read_dir(&p) {
             for f in files.flatten() {
-                if f.path().extension().map_or(false, |x| x == "part") {
+                if f.path().extension().is_some_and(|x| x == "part") {
                     let _ = std::fs::remove_file(f.path());
                 }
             }
@@ -280,7 +280,7 @@ pub fn purge_dir(root: &Path, max_age: Duration) {
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| t.elapsed().ok());
-        if age.map_or(false, |a| a > max_age) {
+        if age.is_some_and(|a| a > max_age) {
             let _ = std::fs::remove_dir_all(&p);
         }
     }

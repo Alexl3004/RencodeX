@@ -92,7 +92,11 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
     let mut out_time_us: Option<f64> = None;
     let mut last_emit = Instant::now();
     let mut last_discord_progress = Instant::now();
-    let mut last_cfg_reload = Instant::now();
+    // Réglages modifiés pendant l'encodage (ex. intervalle Discord) : vérifiés toutes les 5 s, mais relus seulement
+    // si config.json a changé (date de modification). `None` au départ : une première relecture a lieu au premier
+    // contrôle, comme avant.
+    let mut last_cfg_check = Instant::now();
+    let mut cfg_mtime: Option<std::time::SystemTime> = None;
     let (file_duration, file_fps) = (ctx.file_duration, ctx.file_fps);
     let total_frames = (file_duration * file_fps).max(1.0);
 
@@ -169,9 +173,13 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
             remaining_total,
         });
 
-        if last_cfg_reload.elapsed() >= Duration::from_secs(5) {
-            *cfg = resolve_config(load_config());
-            last_cfg_reload = Instant::now();
+        if last_cfg_check.elapsed() >= Duration::from_secs(5) {
+            let mtime = config_mtime();
+            if mtime.is_none() || mtime != cfg_mtime {
+                *cfg = resolve_config(load_config());
+                cfg_mtime = mtime;
+            }
+            last_cfg_check = Instant::now();
         }
         let progress_interval = cfg.discord_progress_interval.max(10);
 
@@ -200,4 +208,9 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
             });
         }
     }
+}
+
+/// Date de modification de config.json (`None` si illisible : on relit alors à chaque contrôle, par prudence).
+fn config_mtime() -> Option<std::time::SystemTime> {
+    std::fs::metadata(crate::utils::config_path()).and_then(|m| m.modified()).ok()
 }

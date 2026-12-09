@@ -81,7 +81,7 @@ fn percent_decode(s: &str) -> String {
     while i < b.len() {
         match b[i] {
             b'+' => { out.push(b' '); i += 1; }
-            b'%' if i + 2 < b.len() + 0 && i + 2 <= b.len() - 1 + 0 => {
+            b'%' if i + 2 < b.len() && i + 2 <= (b.len() - 1) => {
                 let h = u8::from_str_radix(&s[i + 1..i + 3], 16).unwrap_or(b'?');
                 out.push(h);
                 i += 3;
@@ -589,7 +589,7 @@ async fn client_spaces_requests_and_caps_requests_in_flight() {
         r.unwrap().unwrap();
     }
     let peak = slow.peak.load(Ordering::SeqCst);
-    assert!(peak <= 4 && peak >= 2, "pic de requêtes simultanées : {peak}");
+    assert!((2..=4).contains(&peak), "pic de requêtes simultanées : {peak}");
 }
 
 // ── Moteur (cache + réseau) ─────────────────────────────────────────────────

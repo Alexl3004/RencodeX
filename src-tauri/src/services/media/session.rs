@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use tauri::{AppHandle, Emitter};
 
-use crate::models::{EncodeJob, EncodeSummary, FileResult};
+use crate::models::{EncodeJob, EncodeSummary, FileResult, FileStatus};
 use crate::state::{
     CANCEL, CHILD_PID, ENCODING, FILE_INDEX, FILE_TOTAL, PAUSE, PERCENT, REMAINING, SKIP, SPEED, lock_meta,
     store_f64,
@@ -57,7 +57,7 @@ pub(super) fn end() {
 /// Totaux du lot. Seuls les fichiers réussis comptent : une erreur, une annulation ou un saut n'a pas de
 /// sortie, et une sortie supprimée par le garde-fou taille ne doit pas gonfler le gain.
 pub(super) fn summarize(results: Vec<FileResult>, start_all: Instant) -> EncodeSummary {
-    let counted = |r: &&FileResult| r.status == "ok" && !r.size_guard.as_ref().map_or(false, |h| h.discarded);
+    let counted = |r: &&FileResult| r.status == FileStatus::Ok && !r.size_guard.as_ref().is_some_and(|h| h.discarded);
     // `fold` depuis 0.0 et non `sum()` : la somme vide d'un f64 vaut -0.0 (affiché « -0,0 Mo »).
     let total_original: f64 = results.iter().filter(counted).fold(0.0, |a, r| a + r.original_mb);
     let total_encoded: f64 = results.iter().filter(counted).fold(0.0, |a, r| a + r.encoded_mb);
@@ -77,14 +77,14 @@ pub(super) fn summarize(results: Vec<FileResult>, start_all: Instant) -> EncodeS
 /// Événement `encode-file-done` d'un fichier encodé jusqu'au bout. Statut volontairement à trois valeurs
 /// (« ok », « skipped », « error ») : une annulation y est rapportée comme « error », sans message.
 pub(super) fn emit_file_done(app: &AppHandle, idx: usize, result: &FileResult, output_path: &str) {
-    let status = match result.status.as_str() {
-        "ok" => "ok",
-        "skipped" => "skipped",
-        _ => "error",
+    let status = match result.status {
+        FileStatus::Ok => "ok",
+        FileStatus::Skipped => "skipped",
+        FileStatus::Error | FileStatus::Cancelled => "error",
     };
-    let error_msg = match result.status.as_str() {
-        "ok" | "cancelled" | "skipped" => serde_json::Value::Null,
-        _ => serde_json::Value::String(result.error_msg.clone().unwrap_or_default()),
+    let error_msg = match result.status {
+        FileStatus::Error => serde_json::Value::String(result.error_msg.clone().unwrap_or_default()),
+        FileStatus::Ok | FileStatus::Cancelled | FileStatus::Skipped => serde_json::Value::Null,
     };
     let _ = app.emit("encode-file-done", serde_json::json!({
         "job_id":      result.job_id,

@@ -250,7 +250,7 @@ mod tests {
     fn one_peak_per_slice_with_partial_tail() {
         let mut s = vec![0i16; SAMPLES_PER_PEAK as usize];
         s[3] = -32768;
-        s.extend(std::iter::repeat(16384).take(10));
+        s.extend(std::iter::repeat_n(16384, 10));
         let mut acc = MultiPeaks::new(1);
         acc.push_bytes(&pcm(&s));
         assert_eq!(acc.finish(), vec![vec![255, 127]]);

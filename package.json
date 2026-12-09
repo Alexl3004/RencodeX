@@ -18,7 +18,8 @@
     "check:style": "node scripts/check-style.mjs",
     "measure:score": "node --experimental-strip-types --no-warnings scripts/score-detection.mjs",
     "check:types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-    "test:all": "npm run check:style && npm run check:types && npm run test && npm run test:back",
+    "check:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "test:all": "npm run check:style && npm run check:types && npm run check:rust && npm run test && npm run test:back",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -16,9 +16,21 @@ use crate::utils::{delete_partial_output, ffprobe_path, filename_of};
 
 use super::same_path;
 
+/// Sortie des événements vers l'interface. L'app réelle passe son `AppHandle` ; les tests un enregistreur, pour
+/// vérifier les avertissements sans fenêtre Tauri.
+pub(super) trait Events: Sync {
+    fn send(&self, event: &str, payload: serde_json::Value);
+}
+
+impl Events for AppHandle {
+    fn send(&self, event: &str, payload: serde_json::Value) {
+        let _ = self.emit(event, payload);
+    }
+}
+
 /// Avertissement non bloquant du fichier, affiché par l'interface.
-pub(super) fn warn(app: &AppHandle, job: &EncodeJob, message: String) {
-    let _ = app.emit("encode-warning", serde_json::json!({
+pub(super) fn warn(app: &dyn Events, job: &EncodeJob, message: String) {
+    app.send("encode-warning", serde_json::json!({
         "job_id":  job.job_id,
         "file":    job.input_path,
         "message": message,
@@ -38,14 +50,14 @@ fn output_has_data(job: &EncodeJob) -> bool {
 /// Garde-fou « sortie ≥ source » (désactivé par défaut), pour un fichier réussi. Placé AVANT la vérification : une
 /// sortie supprimée n'a plus rien à vérifier. Seule la SORTIE peut être supprimée, jamais la source (et jamais si les
 /// deux chemins désignent le même fichier). `hit.discarded` = la sortie a bien été supprimée.
-pub(super) fn apply_size_guard(app: &AppHandle, job: &EncodeJob, file_name: &str, original_mb: f64, encoded_mb: f64) -> Option<SizeGuardHit> {
+pub(super) fn apply_size_guard(app: &dyn Events, job: &EncodeJob, file_name: &str, original_mb: f64, encoded_mb: f64) -> Option<SizeGuardHit> {
     let mut size_hit = crate::services::size_guard::evaluate(&job.size_guard_mode, &job.video_mode, original_mb, encoded_mb);
     if let Some(hit) = size_hit.as_mut() {
         let mut warn_msg: Option<String> = None;
         if hit.discarded {
             let can_delete = !same_path(&job.input_path, &job.output_path);
             if can_delete && delete_partial_output(&job.output_path) {
-                let _ = app.emit("partial-file-deleted", serde_json::json!({
+                app.send("partial-file-deleted", serde_json::json!({
                     "path": job.output_path,
                     "name": filename_of(&job.output_path),
                 }));
@@ -83,7 +95,7 @@ pub(super) struct Checks {
 /// comme avant l'extraction de cette étape) : vérification ffprobe ou, sans elle, contrôle de troncature ; volume
 /// audio ; score VMAF / SSIM et son seuil ; réglages par critère. Bloquant (ffprobe, FFmpeg) → hors runtime async.
 pub(super) async fn run_checks(
-    app: &AppHandle,
+    app: &dyn Events,
     job: &EncodeJob,
     ffmpeg: &std::path::Path,
     file_name: &str,
@@ -145,7 +157,7 @@ pub(super) async fn run_checks(
     let quality_metric = crate::services::quality::QualityMetric::parse(job.quality_metric.as_deref());
     let mut quality_score: Option<f32> = None;
     if ok && quality_metric.is_enabled() && job.video_mode == "encode" && !same_path(&job.input_path, &job.output_path) {
-        let _ = app.emit("encode-quality-start", serde_json::json!({
+        app.send("encode-quality-start", serde_json::json!({
             "job_id": job.job_id,
             "metric": quality_metric.as_str(),
         }));
@@ -160,7 +172,7 @@ pub(super) async fn run_checks(
                 }
             }
         }
-        let _ = app.emit("encode-quality-done", serde_json::json!({
+        app.send("encode-quality-done", serde_json::json!({
             "job_id": job.job_id,
             "metric": quality_metric.as_str(),
             "score":  quality_score,
@@ -270,7 +282,7 @@ pub(super) async fn run_source_action(job: &EncodeJob, file_name: &str, checks: 
 ///
 /// Renvoie le résultat du tri et le chemin final de la sortie.
 pub(super) async fn sort_into_library(
-    app: &AppHandle,
+    app: &dyn Events,
     job: &EncodeJob,
     file_name: &str,
     ok: bool,
@@ -332,4 +344,71 @@ pub(super) async fn sort_into_library(
         eprintln!("[library-sort] {} : {} ({})", final_output_path, r.outcome, r.message);
     }
     (result, final_output_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    /// Enregistre les événements au lieu de les envoyer à une fenêtre.
+    #[derive(Default)]
+    struct Recorder(Mutex<Vec<(String, serde_json::Value)>>);
+
+    impl Events for Recorder {
+        fn send(&self, event: &str, payload: serde_json::Value) {
+            self.0.lock().unwrap().push((event.to_string(), payload));
+        }
+    }
+
+    impl Recorder {
+        fn warnings(&self) -> Vec<String> {
+            self.0.lock().unwrap().iter()
+                .filter(|(e, _)| e == "encode-warning")
+                .map(|(_, p)| p["message"].as_str().unwrap_or_default().to_string())
+                .collect()
+        }
+    }
+
+    /// Fixture du contrat (seuil VMAF 94 en avertissement), sortie introuvable, sans vérification ni volume audio :
+    /// aucun outil externe n'a de fichier à lire.
+    fn job(video_mode: &str) -> EncodeJob {
+        let mut job: EncodeJob = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../shared/encode_job_contract.json"
+        )))
+        .expect("fixture EncodeJob");
+        job.output_path = std::env::temp_dir()
+            .join("rencodex-post-encode-test-absent.mkv")
+            .to_string_lossy()
+            .into_owned();
+        job.verify_enabled = false;
+        job.audio_check_enabled = false;
+        job.video_mode = video_mode.into();
+        job
+    }
+
+    async fn checks(job: &EncodeJob, ok: bool) -> (Checks, Vec<String>) {
+        let rec = Recorder::default();
+        let c = run_checks(&rec, job, std::path::Path::new("ffmpeg-absent"), "Film.mkv", ok, 1000.0, 400.0).await;
+        (c, rec.warnings())
+    }
+
+    #[tokio::test]
+    async fn failed_cancelled_or_skipped_file_gets_no_quality_warning() {
+        let (c, warnings) = checks(&job("encode"), false).await;
+        assert!(warnings.is_empty(), "aucun avertissement attendu, obtenu : {warnings:?}");
+        assert!(c.verify_report.is_none());
+        assert!(c.quality_score.is_none());
+        assert!(!c.verify_applies);
+    }
+
+    #[tokio::test]
+    async fn successful_file_without_score_still_warns() {
+        // Copie vidéo : pas de score calculé, le seuil reste signalé (sans vérification, par un avertissement).
+        let (c, warnings) = checks(&job("copy"), true).await;
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains("indisponible"), "{warnings:?}");
+        assert!(c.quality_score.is_none());
+    }
 }

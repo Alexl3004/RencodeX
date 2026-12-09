@@ -43,7 +43,7 @@ pub fn check_allowed(path: &str, source: Option<&Path>, cache_root: &Path) -> Re
     let root = std::fs::canonicalize(cache_root).map(plain).unwrap_or_else(|_| cache_root.to_path_buf());
     // `source` peut porter le préfixe `\\?\` (canonicalize) : on compare des chemins normalisés des deux côtés.
     let source = source.map(|s| plain(s.to_path_buf()));
-    if source.as_deref().map_or(false, |s| s == canon.as_path()) || canon.starts_with(&root) {
+    if (source.as_deref() == Some(canon.as_path())) || canon.starts_with(&root) {
         Ok(canon)
     } else {
         Err("Ce fichier n'est pas autorisé pour la lecture.".into())

@@ -129,7 +129,7 @@ fn send_win_z(window: &tauri::WebviewWindow) {
     // Comparaison par adresse : tauri et ce crate n'utilisent pas la même version de `windows` (types HWND distincts).
     let Ok(own) = window.hwnd() else { return };
     let fg = unsafe { GetForegroundWindow() };
-    if fg.0 as usize != own.0 as usize {
+    if !std::ptr::eq(fg.0, own.0) {
         return;
     }
 

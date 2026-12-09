@@ -133,7 +133,7 @@ fn pick_asset(checksums: &str) -> Option<(String, String)> {
                 c[1].parse::<u32>().unwrap_or(0),
                 c[2].parse::<u32>().unwrap_or(0),
             );
-            if best.as_ref().map_or(true, |(v, _, _)| ver > *v) {
+            if best.as_ref().is_none_or(|(v, _, _)| ver > *v) {
                 best = Some((ver, name.to_string(), hash.to_lowercase()));
             }
         }
@@ -188,7 +188,7 @@ fn parse_changelog(text: &str, from: Option<(u32, u32)>, to: (u32, u32)) -> Vec<
         if let Some(c) = head.captures(line) {
             flush(&mut current, &mut out);
             let ver = (c[1].parse::<u32>().unwrap_or(0), c[2].parse::<u32>().unwrap_or(0));
-            if ver <= to && from.map_or(true, |f| ver > f) {
+            if ver <= to && from.is_none_or(|f| ver > f) {
                 current = Some(ChangelogSection { version: format!("{}.{}", ver.0, ver.1), items: Vec::new() });
             }
         } else if let Some(sec) = current.as_mut() {

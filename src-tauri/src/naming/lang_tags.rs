@@ -90,7 +90,7 @@ impl LangEntry {
 // ── Moteur ─────────────────────────────────────────────────────────────────
 
 fn eq_ci(a: Option<&str>, b: &str) -> bool {
-    a.map_or(false, |a| a.eq_ignore_ascii_case(b))
+    a.is_some_and(|a| a.eq_ignore_ascii_case(b))
 }
 
 fn matches(when: &LangTagWhen, audio: &[LangEntry], subs: &[LangEntry]) -> bool {

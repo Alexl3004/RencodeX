@@ -1002,10 +1002,7 @@ fn custom_type_never_escapes_its_root() {
     for template in ["../../{title}", "{title}/../../x", "..", "../{kind}"] {
         let mut j = custom_job("Nom", "2020", "");
         j.config.custom_types[0].template = template.into();
-        match destination_dir(&j) {
-            Ok(Some(d)) => assert!(d.starts_with(docs_root()), "{template} → {d:?}"),
-            Ok(None) | Err(_) => {}
-        }
+        if let Ok(Some(d)) = destination_dir(&j) { assert!(d.starts_with(docs_root()), "{template} → {d:?}") }
     }
     let j = { let mut j = custom_job("..", "", ""); j.config.custom_types[0].template = "{title}".into(); j };
     assert!(matches!(destination_dir(&j), Ok(Some(d)) if d.starts_with(docs_root())));

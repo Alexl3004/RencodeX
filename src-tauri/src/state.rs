@@ -204,6 +204,7 @@ pub fn load_f64(atom: &AtomicU64) -> f64 {
 // Ces champs ne sont mis à jour qu'une fois par fichier encodé, jamais depuis
 // la boucle chaude stdout → aucune contention avec le chemin critique.
 
+#[derive(Default)]
 pub struct EncoderMeta {
     /// Nom du fichier en cours (pour l'affichage UI).
     pub current_file: String,
@@ -218,17 +219,6 @@ pub struct EncoderMeta {
     pub start_time: Option<Instant>,
 }
 
-impl Default for EncoderMeta {
-    fn default() -> Self {
-        Self {
-            current_file: String::new(),
-            current_out: None,
-            current_prune_dirs: Vec::new(),
-            queue_names: Vec::new(),
-            start_time: None,
-        }
-    }
-}
 
 pub static META: Lazy<Mutex<EncoderMeta>> =
     Lazy::new(|| Mutex::new(EncoderMeta::default()));

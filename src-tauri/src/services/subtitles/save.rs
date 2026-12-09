@@ -79,7 +79,7 @@ pub fn check_target(path: &str, allowed: &[PathBuf]) -> Result<PathBuf, String> 
     if p.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err("Chemin de destination invalide (« .. » interdit).".into());
     }
-    let is_sub = p.extension().map_or(false, |e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("ass"));
+    let is_sub = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("ass"));
     if !is_sub || p.file_name().is_none() {
         return Err("Seuls les fichiers .srt et .ass peuvent être enregistrés.".into());
     }

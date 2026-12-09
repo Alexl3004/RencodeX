@@ -239,8 +239,8 @@ pub fn source_alias_pattern(alias: &str) -> Option<InnerRegex> {
     if parts.is_empty() {
         return None;
     }
-    let left  = if parts.first().and_then(|p| p.chars().next()).map_or(false, is_word)     { r"\b" } else { "" };
-    let right = if parts.last().and_then(|p| p.chars().next_back()).map_or(false, is_word) { r"\b" } else { "" };
+    let left  = if parts.first().and_then(|p| p.chars().next()).is_some_and(is_word)     { r"\b" } else { "" };
+    let right = if parts.last().and_then(|p| p.chars().next_back()).is_some_and(is_word) { r"\b" } else { "" };
     let body = parts.iter().map(|p| regex::escape(p)).collect::<Vec<_>>().join(r"[\s._-]*");
     InnerRegex::new(&format!(r"(?i){left}{body}{right}")).ok()
 }
@@ -417,7 +417,7 @@ fn builtin_hit(s: &BuiltinSource, text: &str, extra: &BTreeMap<String, Vec<Extra
     s.re.is_match(text)
         || extra
             .get(&s.label.to_lowercase())
-            .map_or(false, |v| v.iter().any(|a| a.pattern.is_match(text)))
+            .is_some_and(|v| v.iter().any(|a| a.pattern.is_match(text)))
 }
 
 /// Détecte la meilleure source de `text` (score le plus haut ; à égalité, la
@@ -1040,7 +1040,7 @@ pub fn is_builtin_tech_tag(name: &str) -> bool {
 fn custom_tech_tag_pattern(name: &str) -> Option<InnerRegex> {
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let body = name
-        .split(|c: char| c == ' ' || c == '.' || c == '_')
+        .split([' ', '.', '_'])
         .filter(|part| !part.is_empty())
         .map(regex::escape)
         .collect::<Vec<_>>()
@@ -1048,8 +1048,8 @@ fn custom_tech_tag_pattern(name: &str) -> Option<InnerRegex> {
     if body.is_empty() {
         return None;
     }
-    let left  = if name.chars().next().map_or(false, is_word)      { r"\b" } else { "" };
-    let right = if name.chars().next_back().map_or(false, is_word) { r"\b" } else { "" };
+    let left  = if name.chars().next().is_some_and(is_word)      { r"\b" } else { "" };
+    let right = if name.chars().next_back().is_some_and(is_word) { r"\b" } else { "" };
     InnerRegex::new(&format!(r"(?i){left}{body}{right}")).ok()
 }
 
@@ -1264,7 +1264,7 @@ pub fn is_group_known(name: &str) -> bool {
 ///   ses `.` et `_` remplacés par des espaces au moment du nettoyage).
 fn custom_group_patterns(name: &str) -> Vec<InnerRegex> {
     let body = name
-        .split(|c: char| c == ' ' || c == '.' || c == '_')
+        .split([' ', '.', '_'])
         .filter(|part| !part.is_empty())
         .map(regex::escape)
         .collect::<Vec<_>>()

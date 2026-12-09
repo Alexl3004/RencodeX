@@ -174,7 +174,7 @@ pub async fn estimate_batch(jobs: Vec<EstimateJob>) -> Result<BatchEstimate, Str
 
 /// Nom de fichier sans dossier, quel que soit le séparateur (`\\` ou `/`).
 fn file_name_of(path: &str) -> String {
-    path.rsplit(|c: char| c == '\\' || c == '/')
+    path.rsplit(['\\', '/'])
         .next()
         .filter(|n| !n.is_empty())
         .unwrap_or(path)

@@ -38,7 +38,7 @@ frame=  240 fps= 80 q=-0.0 Lsize=N/A time=00:00:10.00 bitrate=N/A speed=3.4x
 #[test]
 fn parses_vmaf_score() {
     let s = parse_quality_score(QualityMetric::Vmaf, VMAF_LOG).expect("score VMAF");
-    assert!((s - 95.123456).abs() < 1e-4, "{s}");
+    assert!((s - 95.123_46).abs() < 1e-4, "{s}");
 }
 
 #[test]
