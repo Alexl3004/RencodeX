@@ -15,7 +15,7 @@
   Échap : referme d'abord le sous-état ouvert (confirmation, sélecteur de CQ) ; sinon le comportement normal de l'inspecteur.
 -->
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import { Check, Circle, CircleCheck, CircleX, Copy, FolderInput, FolderOpen, RotateCcw, Trash2, TriangleAlert, X } from "@lucide/svelte";
   import { Badge, Button, EmptyState, Field, Select } from "#components/base";
   import KvGroup from "./KvGroup.svelte";
@@ -148,8 +148,7 @@
   async function reveal() {
     // `result.path` est la SOURCE : on vise la sortie réelle (`output_path`), à défaut le dossier de sortie.
     if (!destination) return;
-    try { await invoke("reveal_in_explorer", { path: destination.path }); }
-    catch (e) { console.error("reveal_in_explorer", e); }
+    await revealPath(destination.path); // message au journal et bulle si l'ouverture échoue
   }
 
   // ── Action différée sur la source ───────────────────────────────────────────

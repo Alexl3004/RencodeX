@@ -9,6 +9,7 @@
 //     reçoivent l'état en paramètre.
 
 import { invoke } from "@tauri-apps/api/core";
+import { appLogFail } from "#lib/stores/app/appLog";
 import { createPrefsState } from "./prefsState.svelte";
 import { createEncodePresetMethods } from "./encodePresets";
 import { createAudioPresetMethods } from "./audioPresets";
@@ -96,7 +97,7 @@ function createPrefsStore() {
         if (await flush()) removeLegacyAudioPresets();
       }
     } catch (e) {
-      console.error(`Erreur chargement préférences : ${e}`);
+      appLogFail(e, "Préférences d'encodage illisibles, valeurs par défaut utilisées");
     }
   }
 

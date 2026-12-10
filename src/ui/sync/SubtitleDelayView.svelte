@@ -319,7 +319,8 @@
       startAtMs: firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null,
       overlay: textReady ? sync.currentTrack : null,
       display: sync.display,
-      badge: `${edited ? "Modifié · " : ""}${scaled ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(session.delayMs)}`}`,
+      // Rien à signaler (ni modifié, ni échelle, ni décalage) : pas de pastille, comme la vue audio (la barre dit déjà « Aucun décalage »).
+      badge: [edited && "Modifié", scaled ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : session.delayMs !== 0 && `Décalé · ${describeDelay(session.delayMs)}`].filter(Boolean).join(" · "),
       before: textReady ? sync.originalTrack.cues : null,
       after: textReady ? sync.currentTrack.cues : null,
       selected: sync.selectedCueIndex,

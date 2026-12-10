@@ -480,7 +480,10 @@ pub fn build_window_quality_args(
         QualityMetric::Vmaf => format!("libvmaf=n_threads={}", n_threads.max(1)),
         QualityMetric::Ssim => "ssim".to_string(),
     };
-    if !(duration_secs > 0.0) || !start_secs.is_finite() {
+    // `!(x > 0.0)` et non `x <= 0.0` : écarte aussi NaN.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    let no_duration = !(duration_secs > 0.0);
+    if no_duration || !start_secs.is_finite() {
         return None;
     }
     let scale = scale_to(ref_size);

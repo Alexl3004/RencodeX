@@ -139,31 +139,40 @@ export interface PreflightInput {
   outputDirs?: readonly OutputDirReport[] | null;
 }
 
+/** Points d'attention tirés du rapport d'espace disque : volume insuffisant / juste, sources illisibles. */
+export const DISK_ITEM_IDS: readonly PreflightItemId[] = ["disk", "unreadable"];
+
+/** Constats « disque » et « sources illisibles » d'un rapport (vide = rien à signaler ou rapport indisponible). */
+export function diskItems(disk: DiskCheckReport | null | undefined): PreflightItem[] {
+  if (!disk || !Array.isArray(disk.volumes)) return [];
+  const items: PreflightItem[] = [];
+  const s = summarizeDiskReport(disk);
+  if (s.level === "insufficient" || s.level === "tight" || s.level === "unknown") {
+    items.push({
+      id: "disk",
+      severity: s.level === "insufficient" ? "error" : "warn",
+      title: s.headline,
+      ...capped(s.details),
+    });
+  }
+  const n = disk.unreadable_inputs;
+  if (n > 0) {
+    const names = disk.unreadable_names ?? [];
+    items.push({
+      id: "unreadable",
+      severity: "warn",
+      title: `${n} fichier${n > 1 ? "s" : ""} source illisible${n > 1 ? "s" : ""}`,
+      ...capped(names),
+    });
+  }
+  return items;
+}
+
 export function buildPreflight(input: PreflightInput): PreflightReport {
   const items: PreflightItem[] = [];
 
   // ── Disque ────────────────────────────────────────────────────────────────
-  if (input.disk && Array.isArray(input.disk.volumes)) {
-    const s = summarizeDiskReport(input.disk);
-    if (s.level === "insufficient" || s.level === "tight" || s.level === "unknown") {
-      items.push({
-        id: "disk",
-        severity: s.level === "insufficient" ? "error" : "warn",
-        title: s.headline,
-        ...capped(s.details),
-      });
-    }
-    const n = input.disk.unreadable_inputs;
-    if (n > 0) {
-      const names = input.disk.unreadable_names ?? [];
-      items.push({
-        id: "unreadable",
-        severity: "warn",
-        title: `${n} fichier${n > 1 ? "s" : ""} source illisible${n > 1 ? "s" : ""}`,
-        ...capped(names),
-      });
-    }
-  }
+  items.push(...diskItems(input.disk));
 
   // ── Dossiers de sortie ────────────────────────────────────────────────────
   items.push(...outputDirItems(input.outputDirs ?? null, input.jobs));

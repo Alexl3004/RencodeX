@@ -229,6 +229,8 @@ mod win {
         let Some(window) = app.get_webview_window("main") else { return };
         // tauri et ce crate n'utilisent pas la même version de `windows` : on repasse par l'adresse.
         let Ok(raw) = window.hwnd() else { return };
+        // Cast gardé : même type aujourd'hui, mais il redevient nécessaire si les deux versions divergent.
+        #[allow(clippy::unnecessary_cast)]
         let hwnd = HWND(raw.0 as *mut c_void);
 
         let msg = *TASKBAR_CREATED.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) });

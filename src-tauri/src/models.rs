@@ -684,12 +684,23 @@ pub struct VerifyReport {
     pub checks: Vec<VerifyCheck>,
 }
 
+/// Issue d'un fichier du lot. Sérialisé en minuscules (`"ok"`, `"error"`, `"skipped"`, `"cancelled"`), comme le
+/// type `FileResult.status` de l'interface.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum FileStatus {
+    Ok,
+    Error,
+    Skipped,
+    Cancelled,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct FileResult {
     pub job_id: String,
     pub path: String,
     pub name: String,
-    pub status: String,
+    pub status: FileStatus,
     pub original_mb: f64,
     pub encoded_mb: f64,
     pub duration_secs: f64,
@@ -1676,4 +1687,23 @@ pub struct Stats {
     #[serde(default)] pub record_best_ratio:        Option<FileRecord>,
     #[serde(default)] pub encode_sessions:          Vec<EncodeSession>,
     #[serde(default)] pub extract_sessions:         Vec<ExtractSession>,
+}
+#[cfg(test)]
+mod file_status_tests {
+    use super::FileStatus;
+
+    /// Le JSON doit rester celui du type `FileResult.status` de l'interface.
+    #[test]
+    fn serializes_as_lowercase_strings() {
+        for (status, text) in [
+            (FileStatus::Ok, "\"ok\""),
+            (FileStatus::Error, "\"error\""),
+            (FileStatus::Skipped, "\"skipped\""),
+            (FileStatus::Cancelled, "\"cancelled\""),
+        ] {
+            assert_eq!(serde_json::to_string(&status).unwrap(), text);
+            assert_eq!(serde_json::from_str::<FileStatus>(text).unwrap(), status);
+        }
+        assert!(serde_json::from_str::<FileStatus>("\"OK\"").is_err());
+    }
 }

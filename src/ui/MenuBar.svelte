@@ -31,15 +31,15 @@
   Leur contenu vient de modèles purs (settingsMenuModel.ts, helpMenuModel.ts) ; une action en cours n'est pas `disabled` (le focus quitterait le
   menu et le clavier serait perdu) mais `aria-disabled`, et sa fonction ignore le clic.
   Le fond du <Menu> couvre la barre : le survol est donc détecté par position (pointermove), pas par les boutons.
+  Contenu des sous-menus : ui/menubar/EncodingFlyouts, SettingsFlyouts et NamingFlyouts (présentation) ; leur état : ui/menubar/*Menus.svelte.ts.
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { CircleCheck, Download, Folder, HardDrive, Layers, ListVideo, Pause, Play, Plus, SlidersHorizontal, Volume1 } from "@lucide/svelte";
+  import { CircleCheck, Folder, HardDrive, Layers, ListVideo, Pause, Play, Plus, SlidersHorizontal, Volume1 } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
   import { menuRequest } from "#lib/stores/app/menuRequest.svelte";
-  import { presetIconByKey } from "#lib/stores/encoding/presetIcons";
   import { shortcutLabel, withShortcut, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { spaceOf, type SpaceId } from "#lib/stores/app/spacesModel";
   import { shortcutForWindow } from "#lib/stores/prefs/shortcutsModel";
@@ -50,20 +50,13 @@
   import { about } from "#lib/stores/app/about.svelte";
   import { buildAboutMenu } from "#lib/stores/app/helpMenuModel";
   import { checkedLabel } from "#lib/stores/app/radioMenuModel";
-  import { appearance } from "#lib/stores/appearance/appearance.svelte";
-  import { THEME_MODES, theme, type ThemeMode } from "#lib/stores/appearance/theme.svelte";
-  import type { Density, FontScale, ListLines } from "#lib/stores/appearance/appearanceModel";
-  import type { MotionLevel, MotionSpeed } from "#lib/stores/appearance/motionModel";
-  import type { CodecAlertRow } from "#lib/stores/appearance/codecAlertPrefsModel";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { recentTeams } from "#lib/stores/app/recentTeams.svelte";
   import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import ClearSessionMenuItem from "./menus/ClearSessionMenuItem.svelte";
-  import { profileSwitchBlocked } from "#lib/actions/libraryProfiles.svelte";
-  import { exportConfig, transfer } from "#lib/actions/configTransfer.svelte";
+  import { transfer } from "#lib/actions/configTransfer.svelte";
   import { importPresetFromFile } from "#lib/actions/presetTransfer.svelte";
   import { detectionSettings as detection } from "#lib/stores/prefs/detectionSettings.svelte";
-  import { detectionHistory } from "#lib/stores/prefs/detectionHistory.svelte";
   import { openSubtitlesSettings as openSubtitles } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
   import { INLINE_SUBMENU_LABELS, PRESETS_SUBMENU_LABEL, submenuEntries, type InlineSubmenuId, type MenuId, type WindowId } from "#lib/stores/app/windowsModel";
@@ -71,6 +64,9 @@
   import { SettingsMenus } from "./menubar/settingsMenus.svelte";
   import { EncodingMenus } from "./menubar/encodingMenus.svelte";
   import { NamingMenus } from "./menubar/namingMenus.svelte";
+  import EncodingFlyouts from "./menubar/EncodingFlyouts.svelte";
+  import SettingsFlyouts from "./menubar/SettingsFlyouts.svelte";
+  import NamingFlyouts from "./menubar/NamingFlyouts.svelte";
 
   let openMenu = $state<{ id: MenuId; x: number; y: number } | null>(null);
   let barEl = $state<HTMLElement | null>(null);
@@ -121,6 +117,11 @@
   );
 
   // Sous-menus Paramètres, Encodage et Nommage : état et actions dans ui/menubar (un objet par menu).
+  // Familles de sous-menus (contenu dans ui/menubar/*Flyouts.svelte) ; tout autre sous-menu relève d'Encodage.
+  const SETTINGS_SUBS = new Set(["notifications", "display", "motion", "ffmpeg", "detection", "opensubtitles", "discord", "backups", "about"]);
+  const NAMING_SUBS = new Set(["naming-langtags", "naming-template", "naming-preview"]);
+  const onsub2 = (id: string) => (sub2 = id);
+
   const menuCtx = { close: (restore: boolean) => void hide(restore) };
   const S = new SettingsMenus(menuCtx);
   const E = new EncodingMenus(menuCtx);
@@ -193,10 +194,6 @@
   };
 
 
-  /** « Rechercher des mises à jour » : sans fenêtre, le menu reste ouvert pour voir le résultat ; `checkNow` ignore l'appel pendant une opération. */
-  function checkForUpdates() {
-    void about.checkNow();
-  }
 
   /** Indice de raccourci d'une entrée de menu qui ouvre `windowId` (ex. « Ctrl+Maj+E »), ou `undefined`. Suit les réglages utilisateur. */
   const hintOf = (windowId: WindowId): string | undefined => {
@@ -395,11 +392,18 @@
   {/each}
 </nav>
 
-<!-- Entrée du sous-menu qui ouvre un sous-sous-menu (2ᵉ niveau) : libellé + valeur courante + chevron. -->
-{#snippet subEntry(id: string, label: string, value?: string)}
-  <MenuItem sub={id} expanded={sub2 === id} {value} reserve="check" onclick={() => (sub2 = id)}>
-    <span class="preset-label">{label}</span>
-  </MenuItem>
+<!-- Contenu des sous-menus (niveau 1) et sous-sous-menus (niveau 2), par famille : Paramètres / Aide, Nommage, sinon
+     Encodage (dont Presets ▸, le sous-menu par défaut). -->
+{#snippet flyouts(level: 1 | 2)}
+  {#if sub !== null && SETTINGS_SUBS.has(sub)}
+    <SettingsFlyouts {level} {sub} {sub2} {onsub2} {pick} {hintOf} {S} {aboutMenu} />
+  {:else if sub !== null && NAMING_SUBS.has(sub)}
+    <NamingFlyouts {level} {sub} {sub2} {onsub2} {pick} {hintOf} {N} />
+  {:else}
+    <EncodingFlyouts {level} {sub} {sub2} {onsub2} {pick} {hintOf} {E}
+      {presetItems} {presetsSubEntries} {autoAssign}
+      {hide} {rescanFolder} {pickPreset} {pickAssignMode} {configureAutoAssign} {createPreset} {importPreset} />
+  {/if}
 {/snippet}
 
 {#if openMenu && def}
@@ -481,501 +485,10 @@
       {/if}
 
       {#snippet fly()}
-        {#if sub === "recent-folders"}
-          {#each recentFolders.list as f (f.path)}
-            <MenuItem disabled={encoder.encoding} title={f.path} value="{f.count} fichier{f.count > 1 ? 's' : ''}" onclick={() => rescanFolder(f.path)}>
-              <span class="preset-label">{E.shortPath(f.path)}</span>
-            </MenuItem>
-          {/each}
-          <MenuSeparator />
-          <MenuItem onclick={() => { for (const f of [...recentFolders.list]) recentFolders.forget(f.path); void hide(true); }}>
-            <span class="preset-label">Vider la liste</span>
-          </MenuItem>
-        {:else if sub === "output"}
-          {#each E.outputChoices as dir (dir)}
-            <MenuItem checked={dir === encoder.outputDir} disabled={encoder.encoding} title={dir} onclick={() => { void hide(false); E.setOutputDir(dir); }}>
-              <span class="preset-label">{E.shortPath(dir)}</span>
-            </MenuItem>
-          {/each}
-          <MenuItem reserve="check" disabled={encoder.encoding} onclick={() => { void hide(false); void E.pickOutputDir(); }}><span class="preset-label">Parcourir…</span></MenuItem>
-          <MenuSeparator />
-          {@render subEntry("output-default", "Dossier par défaut", E.defaultDir ? E.dirName(E.defaultDir) : "Téléchargements")}
-          {@render subEntry("output-exists", "Si le fichier existe", E.existsLabel)}
-          <MenuSeparator />
-          <MenuItem reserve="check" disabled={!encoder.outputDir} onclick={() => void (E.currentSaved ? cfg.removePreset(encoder.outputDir) : cfg.addPreset(encoder.outputDir))}>
-            <span class="preset-label">{E.currentSaved ? "Retirer le dossier actuel des chemins" : "Enregistrer le dossier actuel dans les chemins"}</span>
-          </MenuItem>
-          <MenuItem reserve="check" hint={hintOf("settings-paths")} onclick={() => pick("settings-paths")}><span class="preset-label">Gérer les chemins…</span></MenuItem>
-        {:else if sub === "auto-assign"}
-          {#each autoAssign.radios as r (r.mode)}
-            <MenuItem checked={r.checked} disabled={encoder.encoding} onclick={() => pickAssignMode(r.mode)}>
-              <span class="preset-label">{r.label}</span>
-            </MenuItem>
-          {/each}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={shortcutLabel("open-auto-assign") ?? undefined} onclick={() => configureAutoAssign(autoAssign.configure?.anchor)}>
-            <span class="preset-label">{autoAssign.configure?.label ?? "Configurer…"}</span>
-          </MenuItem>
-        {:else if sub === "encoding-audio"}
-          {@render subEntry("audio-preset", E.audioMenu.presetHeading, E.audioMenu.value)}
-          {@render subEntry("audio-bitrate", E.audioMenu.bitrateHeading, checkedLabel(E.audioMenu.bitrates))}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("encoding-audio")} onclick={() => pick("encoding-audio")}>
-            <span class="preset-label">{E.audioMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "encoding-verify"}
-          {#each E.verifyMenu.toggles as t (t.id)}
-            <MenuItem checked={t.checked} checkbox onclick={() => E.toggleVerify(t.id, !t.checked)}><span class="preset-label">{t.label}</span></MenuItem>
-          {/each}
-          <MenuSeparator />
-          {@render subEntry("verify-quality", E.verifyMenu.qualityHeading, checkedLabel(E.verifyMenu.qualityRadios))}
-          {@render subEntry("verify-size", E.verifyMenu.sizeHeading, checkedLabel(E.verifyMenu.sizeRadios))}
-          {@render subEntry("verify-source", E.verifyMenu.sourceHeading, checkedLabel(E.verifyMenu.sourceRadios))}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("encoding-verify")} onclick={() => pick("encoding-verify")}>
-            <span class="preset-label">{E.verifyMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "library"}
-          {#if E.showProfiles}
-            {@render subEntry("library-profile", "Profil", E.activeProfileName)}
-            <MenuSeparator />
-          {/if}
-          {#each E.libraryMenu.toggles as t (t.id)}
-            <MenuItem checked={t.checked} checkbox onclick={() => E.toggleLibrary(t.id, !t.checked)}>
-              <span class="preset-label">{t.label}</span>
-            </MenuItem>
-          {/each}
-          <MenuItem readonly reserve="check"><span class="preset-label">{E.libraryMenu.rootLine}</span></MenuItem>
-          <MenuItem reserve="check" onclick={() => void E.pickLibraryRoot()}><span class="preset-label">{E.libraryMenu.rootPickLabel}</span></MenuItem>
-          <MenuSeparator />
-          {@render subEntry("library-review", E.libraryMenu.reviewHeading, checkedLabel(E.libraryMenu.reviewRadios))}
-          {#if E.libraryMenu.fileRadios}
-            {@render subEntry("library-file", E.libraryMenu.fileHeading ?? "", checkedLabel(E.libraryMenu.fileRadios))}
-          {/if}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-library")} onclick={() => pick("settings-library")}>
-            <span class="preset-label">{E.libraryMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "notifications"}
-          {#each S.notificationsMenu.groups as g (g.id)}
-            <MenuItem sub={g.id} expanded={sub2 === g.id} value={g.value} reserve="check" onclick={() => (sub2 = g.id)}>
-              <span class="preset-label">{g.label}</span>
-            </MenuItem>
-          {/each}
-          <MenuItem sub={S.notificationsMenu.row.id} expanded={sub2 === S.notificationsMenu.row.id} value={S.notificationsMenu.row.value} reserve="check" onclick={() => (sub2 = S.notificationsMenu.row.id)}>
-            <span class="preset-label">{S.notificationsMenu.row.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-notifications")} onclick={() => pick("settings-notifications")}>
-            <span class="preset-label">{S.notificationsMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "display"}
-          {@render subEntry("display-mode", "Mode", THEME_MODES.find((m) => m.id === theme.mode)?.label)}
-          {@render subEntry("display-theme", S.displayMenu.themeHeading, S.displayMenu.value)}
-          <MenuItem checked={S.displayMenu.systemAccent.checked} checkbox onclick={() => appearance.setSystemAccent(!S.displayMenu.systemAccent.checked)}>
-            <span class="preset-label">{S.displayMenu.systemAccent.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          {@render subEntry("display-scale", S.displayMenu.uiScaleHeading, checkedLabel(S.displayMenu.uiScales))}
-          {@render subEntry("display-font", S.displayMenu.fontScaleHeading, checkedLabel(S.displayMenu.fontScales))}
-          {@render subEntry("display-density", S.displayMenu.densityHeading, checkedLabel(S.displayMenu.densities))}
-          {@render subEntry("display-lines", S.displayMenu.listLinesHeading, checkedLabel(S.displayMenu.listLines))}
-          {@render subEntry("display-radius", S.displayMenu.radiusHeading, S.displayMenu.radiusValue)}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-appearance")} onclick={() => pick("settings-appearance")}>
-            <span class="preset-label">{S.displayMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "motion"}
-          <!-- Paramètres › Animations ▸ : niveau puis vitesse, choisis sur place (le menu reste ouvert), puis la page. -->
-          <MenuItem readonly reserve="check"><span class="preset-label">{S.displayMenu.motionHeading}</span></MenuItem>
-          {#each S.displayMenu.motionLevels as r (r.id)}
-            <MenuItem checked={r.checked} onclick={() => appearance.setMotion({ level: r.id as MotionLevel })}><span class="preset-label">{r.label}</span></MenuItem>
-          {/each}
-          <MenuSeparator />
-          <MenuItem readonly reserve="check"><span class="preset-label">{S.displayMenu.motionSpeedHeading}</span></MenuItem>
-          {#each S.displayMenu.motionSpeeds as r (r.id)}
-            <MenuItem checked={r.checked} disabled={S.displayMenu.motionSpeedDisabled} onclick={() => appearance.setMotion({ speed: r.id as MotionSpeed })}><span class="preset-label">{r.label}</span></MenuItem>
-          {/each}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-motion")} onclick={() => pick("settings-motion")}>
-            <span class="preset-label">{S.displayMenu.motionManageLabel}</span>
-          </MenuItem>
-        {:else if sub === "naming-langtags"}
-          {#each N.langTagsMenu.toggles as t (t.id)}
-            <MenuItem checked={t.checked} checkbox title={t.label} onclick={() => N.toggleLangTagRule(t.id)}>
-              <span class="preset-label">{t.label}</span>
-            </MenuItem>
-          {/each}
-          {#if N.langTagsMenu.emptyLine}<MenuItem readonly reserve="check"><span class="preset-label">{N.langTagsMenu.emptyLine}</span></MenuItem>{/if}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("renaming-langtags")} onclick={() => pick("renaming-langtags")}>
-            <span class="preset-label">{N.langTagsMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "ffmpeg"}
-          <MenuItem readonly reserve="check"><span class="preset-label">{S.ffmpegMenu.statusLine}</span></MenuItem>
-          <MenuItem reserve="check" disabled={S.ffmpegMenu.refresh.disabled} onclick={() => void ffmpegSetup.refresh()}>
-            <span class="preset-label">{S.ffmpegMenu.refresh.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem reserve="check" disabled={S.ffmpegMenu.checkUpdate.disabled} onclick={() => void ffmpegSetup.checkUpdate()}>
-            <span class="preset-label">{S.ffmpegMenu.checkUpdate.label}</span>
-          </MenuItem>
-          {#if S.ffmpegMenu.updateLine}<MenuItem readonly reserve="check"><span class="preset-label">{S.ffmpegMenu.updateLine}</span></MenuItem>{/if}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-ffmpeg")} onclick={() => pick("settings-ffmpeg")}>
-            <span class="preset-label">{S.ffmpegMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "naming-template"}
-          <MenuItem readonly reserve="check"><span class="preset-label">{N.templateMenu.presetsHeading}</span></MenuItem>
-          {#each N.templateMenu.presets as r (r.id)}
-            <MenuItem checked={r.checked} onclick={() => { if (!r.checked) N.pickTemplatePreset(r.id); }}><span class="preset-label">{r.label}</span></MenuItem>
-          {/each}
-          <!-- Mise en forme et team : en second niveau du même sous-menu (une seule entrée vers la page « Nom de sortie »). -->
-          <MenuSeparator />
-          <MenuItem readonly reserve="check"><span class="preset-label">Mise en forme</span></MenuItem>
-          {#each N.formatMenu.groups as g (g.id)}
-            {@render subEntry(`format-${g.id}`, g.heading, checkedLabel(g.radios))}
-          {/each}
-          {@render subEntry("naming-team", "Team", N.teamMenu.value)}
-          <MenuSeparator />
-          <MenuItem reserve="check" onclick={() => void N.copyTemplates()}><span class="preset-label">{N.templateMenu.copyLabel}</span></MenuItem>
-          <MenuItem reserve="check" hint={hintOf("renaming-template")} onclick={() => pick("renaming-template")}>
-            <span class="preset-label">{N.templateMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "naming-preview"}
-          <MenuItem aria-disabled={N.previewMenu.copy.disabled} reserve="check" onclick={() => void N.copyGeneratedNames()}>
-            <span class="preset-label">{N.previewMenu.copy.label}</span>
-          </MenuItem>
-          {#if N.previewMenu.nameLine}<MenuItem readonly reserve="check"><span class="preset-label">{N.previewMenu.nameLine}</span></MenuItem>{/if}
-          <MenuItem aria-disabled={N.previewMenu.regenerate.disabled} reserve="check" onclick={N.regenerateNames}>
-            <span class="preset-label">{N.previewMenu.regenerate.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("renaming-preview")} onclick={() => pick("renaming-preview")}>
-            <span class="preset-label">{N.previewMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "detection"}
-          <MenuItem readonly reserve="check"><span class="preset-label">{S.detectionMenu.statusLine}</span></MenuItem>
-          <MenuItem checked={S.detectionMenu.toggle.checked} checkbox aria-disabled={S.detectionMenu.toggle.disabled}
-            onclick={() => { if (!S.detectionMenu.toggle.disabled) void detection.setEnabled(!S.detectionMenu.toggle.checked); }}>
-            <span class="preset-label">{S.detectionMenu.toggle.label}</span>
-          </MenuItem>
-          <MenuItem checked={S.detectionMenu.cacheToggle.checked} checkbox aria-disabled={S.detectionMenu.cacheToggle.disabled}
-            onclick={() => { if (!S.detectionMenu.cacheToggle.disabled) void detection.setUseCacheWhenDisabled(!S.detectionMenu.cacheToggle.checked); }}>
-            <span class="preset-label">{S.detectionMenu.cacheToggle.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          {@render subEntry("detection-key", "Clé API TMDB")}
-          {@render subEntry("detection-cache", "Cache")}
-          {@render subEntry("detection-history", "Historique")}
-          <MenuSeparator />
-          <MenuItem reserve="check" aria-disabled={S.detectionMenu.report.disabled} onclick={() => void S.copyDetectionReport()}>
-            <span class="preset-label">{S.detectionMenu.report.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-detection")} onclick={() => pick("settings-detection")}>
-            <span class="preset-label">{S.detectionMenu.openLabel}</span>
-          </MenuItem>
-        {:else if sub === "opensubtitles"}
-          <MenuItem readonly reserve="check"><span class="preset-label">{S.openSubtitlesMenu.statusLine}</span></MenuItem>
-          <MenuItem checked={S.openSubtitlesMenu.toggle.checked} checkbox aria-disabled={S.openSubtitlesMenu.toggle.disabled}
-            onclick={() => { if (!S.openSubtitlesMenu.toggle.disabled) void openSubtitles.setEnabledNow(!S.openSubtitlesMenu.toggle.checked); }}>
-            <span class="preset-label">{S.openSubtitlesMenu.toggle.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          {@render subEntry("os-credentials", S.openSubtitlesMenu.credentials.heading, S.openSubtitlesMenu.credentials.value)}
-          {@render subEntry("os-quota", S.openSubtitlesMenu.quota.heading, S.openSubtitlesMenu.quota.value)}
-          {@render subEntry("os-languages", S.openSubtitlesMenu.languages.heading, S.openSubtitlesMenu.languages.value)}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-opensubtitles")} onclick={() => pick("settings-opensubtitles")}>
-            <span class="preset-label">{S.openSubtitlesMenu.openLabel}</span>
-          </MenuItem>
-        {:else if sub === "discord"}
-          <MenuItem readonly reserve="check"><span class="preset-label">{S.discordMenu.infoLine}</span></MenuItem>
-          {#if S.discordMenu.eventLine}<MenuItem readonly reserve="check"><span class="preset-label">{S.discordMenu.eventLine}</span></MenuItem>{/if}
-          {@render subEntry("discord-control", "Contrôle du bot")}
-          {@render subEntry("discord-notif", S.discordMenu.notifHeading, `${S.discordMenu.notifications.filter((n) => n.checked).length}/${S.discordMenu.notifications.length}`)}
-          <MenuSeparator />
-          <MenuItem reserve="check" aria-disabled={S.discordMenu.test.disabled} onclick={() => void S.testDiscord()}>
-            <span class="preset-label">{S.discordMenu.test.label}</span>
-          </MenuItem>
-          {#if S.discordMenu.testResult}
-            <MenuItem readonly reserve="check" class={`menu-result menu-result--${S.discordMenu.testResult.tone}`}><span class="preset-label">{S.discordMenu.testResult.text}</span></MenuItem>
-          {/if}
-          {#if S.discordMenu.copyError}
-            <MenuItem reserve="check" onclick={() => void S.bot.copyError()}><span class="preset-label">{S.discordMenu.copyError.label}</span></MenuItem>
-          {/if}
-          <MenuSeparator />
-          <MenuItem reserve="check" hint={hintOf("settings-discord")} onclick={() => pick("settings-discord")}>
-            <span class="preset-label">{S.discordMenu.openLabel}</span>
-          </MenuItem>
-        {:else if sub === "backups"}
-          <MenuItem aria-disabled={S.backupsMenu.create.disabled} onclick={() => void S.backupNow()}>
-            <span class="preset-label">{S.backupsMenu.create.label}</span>
-          </MenuItem>
-          <MenuItem readonly><span class="preset-label">{S.backupsMenu.lastLine}</span></MenuItem>
-          <MenuSeparator />
-          <MenuItem aria-disabled={S.backupsMenu.exportConfig.disabled} onclick={() => S.runTransfer("export")}>
-            <span class="preset-label">{S.backupsMenu.exportConfig.label}</span>
-          </MenuItem>
-          <MenuItem aria-disabled={S.backupsMenu.exportWithPaths.disabled} onclick={() => S.runTransfer("export-paths")}>
-            <span class="preset-label">{S.backupsMenu.exportWithPaths.label}</span>
-          </MenuItem>
-          <MenuItem aria-disabled={S.backupsMenu.importConfig.disabled} onclick={() => S.runTransfer("import")}>
-            <span class="preset-label">{S.backupsMenu.importConfig.label}</span>
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem hint={hintOf("settings-backups")} onclick={() => pick("settings-backups")}>
-            <span class="preset-label">{S.backupsMenu.manageLabel}</span>
-          </MenuItem>
-        {:else if sub === "about"}
-          <MenuItem readonly><span class="preset-label">{aboutMenu.versionLine}</span></MenuItem>
-          <MenuItem aria-disabled={aboutMenu.check.disabled} onclick={checkForUpdates}>
-            <span class="preset-label">{aboutMenu.check.label}</span>
-          </MenuItem>
-          {#if aboutMenu.result}
-            <MenuItem readonly class={`menu-result menu-result--${aboutMenu.result.tone}`}><span class="preset-label">{aboutMenu.result.text}</span></MenuItem>
-          {/if}
-          {#if aboutMenu.update}
-            <MenuItem onclick={() => pick("help-about")}><span class="preset-label">{aboutMenu.update.label}</span></MenuItem>
-          {/if}
-          <MenuSeparator />
-          <MenuItem hint={hintOf("help-about")} onclick={() => pick("help-about")}>
-            <span class="preset-label">{aboutMenu.openLabel}</span>
-          </MenuItem>
-        {:else}
-          <!-- Colonnes : coche + icône. Pas de infobulle ni de raccourci qui n'est pas celui de l'entrée (M4). -->
-          {#each presetItems as p (p.id)}
-            {@const PIcon = presetIconByKey(p.iconKey)?.component}
-            {#if p.readOnly}
-              <MenuItem readonly checked={true} reserve="icon"><span class="preset-label">{p.label}</span></MenuItem>
-              <MenuSeparator />
-            {:else}
-              <MenuItem checked={p.active} reserve={PIcon ? undefined : "icon"} disabled={encoder.encoding} onclick={() => pickPreset(p.id)}>
-                {#if PIcon}<PIcon class="ico-sm shrink-0" />{/if}
-                <span class="preset-label">{p.label}</span>
-              </MenuItem>
-            {/if}
-          {/each}
-          <MenuSeparator />
-          <MenuItem reserve="check" disabled={encoder.encoding} hint={shortcutLabel("create-preset") ?? undefined} onclick={createPreset}>
-            <Plus class="ico-sm shrink-0" />
-            <span class="preset-label">Créer un préréglage…</span>
-          </MenuItem>
-          <MenuItem reserve="check" aria-disabled={transfer.busy} onclick={importPreset}>
-            <Download class="ico-sm shrink-0" />
-            <span class="preset-label">Importer un préréglage…</span>
-          </MenuItem>
-          <MenuSeparator />
-          {#each presetsSubEntries as entry (entry.windowId)}
-            <MenuItem reserve="both" hint={hintOf(entry.windowId)} onclick={() => pick(entry.windowId)}><span class="preset-label">{entry.label}</span></MenuItem>
-          {/each}
-        {/if}
+        {@render flyouts(1)}
       {/snippet}
-
-      <!-- 2ᵉ niveau : Notifications › Application / Windows / Alertes codec (cases) et Alerte dans le tableau (radios). -->
       {#snippet fly2()}
-        {#if sub === "notifications"}
-          {#each S.notificationsMenu.groups as g (g.id)}
-            {#if sub2 === g.id}
-              {#each g.toggles as t (t.id)}
-                <MenuItem checked={t.checked} checkbox onclick={() => S.toggleNotification(t.id, !t.checked)}>
-                  <span class="preset-label">{t.label}</span>
-                </MenuItem>
-              {/each}
-            {/if}
-          {/each}
-          {#if sub2 === S.notificationsMenu.row.id}
-            {#each S.notificationsMenu.row.radios as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => appearance.setCodecAlert({ row: r.id as CodecAlertRow })}>
-                <span class="preset-label">{r.label}</span>
-              </MenuItem>
-            {/each}
-          {/if}
-        {:else if sub === "display"}
-          {#if sub2 === "display-mode"}
-            {#each THEME_MODES as m (m.id)}
-              <MenuItem checked={theme.mode === m.id} onclick={() => theme.setMode(m.id as ThemeMode)}><span class="preset-label">{m.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "display-theme"}
-            {#each S.displayMenu.themes as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => S.pickTheme(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-            {#if S.displayMenu.moreLabel}<MenuItem readonly reserve="check"><span class="preset-label">{S.displayMenu.moreLabel}</span></MenuItem>{/if}
-          {:else if sub2 === "display-density"}
-            {#each S.displayMenu.densities as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => appearance.setDensity(r.id as Density)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "display-scale"}
-            {#each S.displayMenu.uiScales as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => appearance.setUiScale(Number(r.id))}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "display-font"}
-            {#each S.displayMenu.fontScales as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => appearance.setFontScale(r.id as FontScale)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "display-lines"}
-            {#each S.displayMenu.listLines as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => appearance.setListLines(r.id as ListLines)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "display-radius"}
-            {#each S.displayMenu.radii as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => appearance.setRadius(Number(r.id))}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {/if}
-        {:else if sub === "naming-template"}
-          {#each N.formatMenu.groups as g (g.id)}
-            {#if sub2 === `format-${g.id}`}
-              {#each g.radios as r (r.id)}
-                <MenuItem checked={r.checked} onclick={() => N.pickFormat(g.id, r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-              {/each}
-            {/if}
-          {/each}
-          {#if sub2 === "naming-team"}
-            <MenuItem checked={N.teamMenu.none.checked} onclick={() => N.pickTeam(N.teamMenu.none.id)}><span class="preset-label">{N.teamMenu.none.label}</span></MenuItem>
-            {#if N.teamMenu.recentHeading}
-              <MenuItem readonly reserve="check"><span class="preset-label">{N.teamMenu.recentHeading}</span></MenuItem>
-              {#each N.teamMenu.teams as t (t.id)}
-                <MenuItem checked={t.checked} onclick={() => N.pickTeam(t.id)}><span class="preset-label">{t.label}</span></MenuItem>
-              {/each}
-            {/if}
-            <MenuSeparator />
-            <MenuItem reserve="check" onclick={() => pick("renaming-template", "Team")}>
-              <span class="preset-label">{N.teamMenu.manageLabel}</span>
-            </MenuItem>
-          {/if}
-        {:else if sub === "encoding-audio"}
-          {#if sub2 === "audio-preset"}
-            {#each E.audioMenu.presets as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => E.pickAudioPreset(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-            {#if E.audioMenu.customLine}<MenuItem readonly checked={true}><span class="preset-label">{E.audioMenu.customLine}</span></MenuItem>{/if}
-          {:else if sub2 === "audio-bitrate"}
-            {#each E.audioMenu.bitrates as r (r.id)}
-              <MenuItem checked={r.checked} aria-disabled={E.audioMenu.bitrateDisabled} onclick={() => E.pickBitrate(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {/if}
-        {:else if sub === "output"}
-          {#if sub2 === "output-default"}
-            <MenuItem checked={!E.defaultDir} onclick={() => void cfg.setDefaultOutputPreset(null)}><span class="preset-label">Téléchargements</span></MenuItem>
-            {#each E.defaultChoices as dir (dir)}
-              <MenuItem checked={dir === E.defaultDir} title={dir} onclick={() => void cfg.setDefaultOutputPreset(dir)}><span class="preset-label">{E.shortPath(dir)}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "output-exists"}
-            {#each E.EXISTS_OPTIONS as o (o.id)}
-              <MenuItem checked={o.id === encoder.onOutputExists} onclick={() => encoder.setOnOutputExists(o.id)}><span class="preset-label">{o.label}</span></MenuItem>
-            {/each}
-          {/if}
-        {:else if sub === "encoding-verify"}
-          {#if sub2 === "verify-quality"}
-            {#each E.verifyMenu.qualityRadios as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => E.pickQuality(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-            {#if E.verifyMenu.qualityNote}<MenuItem readonly reserve="check"><span class="preset-label">{E.verifyMenu.qualityNote}</span></MenuItem>{/if}
-          {:else if sub2 === "verify-size"}
-            {#each E.verifyMenu.sizeRadios as r (r.id)}
-              <MenuItem checked={r.checked} onclick={() => E.pickSizeGuard(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "verify-source"}
-            {#each E.verifyMenu.sourceRadios as r (r.id)}
-              <MenuItem checked={r.checked} aria-disabled={E.verifyMenu.sourceDisabled} onclick={() => E.pickSourceAction(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-            {#if E.verifyMenu.sourceLine}<MenuItem readonly reserve="check"><span class="preset-label">{E.verifyMenu.sourceLine}</span></MenuItem>{/if}
-          {/if}
-        {:else if sub === "library"}
-          {#if sub2 === "library-profile"}
-            {#each E.libraryProfiles.items as p (p.id)}
-              <MenuItem checked={p.id === E.libraryProfiles.active} aria-disabled={!!profileSwitchBlocked()} onclick={() => E.pickLibraryProfile(p.id)}>
-                <span class="preset-label">{p.name}</span>
-              </MenuItem>
-            {/each}
-            {#if profileSwitchBlocked()}<MenuItem readonly reserve="check"><span class="preset-label">{profileSwitchBlocked()}</span></MenuItem>{/if}
-          {:else if sub2 === "library-review"}
-            {#each E.libraryMenu.reviewRadios as r (r.id)}
-              <MenuItem checked={r.checked} aria-disabled={E.libraryMenu.detailsDisabled} onclick={() => E.pickLibrary({ review: r.id })}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-          {:else if sub2 === "library-file" && E.libraryMenu.fileRadios}
-            {#each E.libraryMenu.fileRadios as r (r.id)}
-              <MenuItem checked={r.checked} aria-disabled={!!E.libraryMenu.fileLine?.startsWith("Plus modifiable")} onclick={() => E.pickLibraryFileMode(r.id)}><span class="preset-label">{r.label}</span></MenuItem>
-            {/each}
-            {#if E.libraryMenu.fileLine}<MenuItem readonly reserve="check"><span class="preset-label">{E.libraryMenu.fileLine}</span></MenuItem>{/if}
-          {/if}
-        {:else if sub === "detection"}
-          {#if sub2 === "detection-key"}
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.detectionMenu.keyLine}</span></MenuItem>
-            <MenuItem reserve="check" onclick={() => pick("settings-detection", S.detectionMenu.keyAnchor)}>
-              <span class="preset-label">{S.detectionMenu.keyEdit.label}</span>
-            </MenuItem>
-            <MenuItem reserve="check" aria-disabled={S.detectionMenu.test.disabled} onclick={() => { if (!S.detectionMenu.test.disabled) void detection.testConnection(); }}>
-              <span class="preset-label">{S.detectionMenu.test.label}</span>
-            </MenuItem>
-            {#if S.detectionMenu.testResult}
-              <MenuItem readonly reserve="check" class={`menu-result menu-result--${S.detectionMenu.testResult.tone}`}><span class="preset-label">{S.detectionMenu.testResult.text}</span></MenuItem>
-            {/if}
-            <MenuItem reserve="check" aria-disabled={S.detectionMenu.removeKey.disabled} onclick={() => { if (!S.detectionMenu.removeKey.disabled) void detection.removeKey(); }}>
-              <span class="preset-label">{S.detectionMenu.removeKey.label}</span>
-            </MenuItem>
-          {:else if sub2 === "detection-cache"}
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.detectionMenu.cacheLine}</span></MenuItem>
-            <MenuItem reserve="check" aria-disabled={S.detectionMenu.clearCache.disabled} onclick={() => { if (!S.detectionMenu.clearCache.disabled) void detection.clearCache(); }}>
-              <span class="preset-label">{S.detectionMenu.clearCache.label}</span>
-            </MenuItem>
-          {:else if sub2 === "detection-history"}
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.detectionMenu.historyLine}</span></MenuItem>
-            <MenuItem reserve="check" aria-disabled={S.detectionMenu.clearHistory.disabled} onclick={() => { if (!S.detectionMenu.clearHistory.disabled) detectionHistory.clear(); }}>
-              <span class="preset-label">{S.detectionMenu.clearHistory.label}</span>
-            </MenuItem>
-          {/if}
-        {:else if sub === "opensubtitles"}
-          {#if sub2 === "os-credentials"}
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.openSubtitlesMenu.credentials.keyLine}</span></MenuItem>
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.openSubtitlesMenu.credentials.userLine}</span></MenuItem>
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.openSubtitlesMenu.credentials.passLine}</span></MenuItem>
-            <MenuSeparator />
-            <MenuItem reserve="check" onclick={() => pick("settings-opensubtitles", S.openSubtitlesMenu.anchors.credentials)}>
-              <span class="preset-label">{S.openSubtitlesMenu.credentials.edit.label}</span>
-            </MenuItem>
-            <MenuItem reserve="check" aria-disabled={S.openSubtitlesMenu.credentials.test.disabled} onclick={() => { if (!S.openSubtitlesMenu.credentials.test.disabled) void openSubtitles.testConnection(); }}>
-              <span class="preset-label">{S.openSubtitlesMenu.credentials.test.label}</span>
-            </MenuItem>
-            {#if S.openSubtitlesMenu.credentials.testResult}
-              <MenuItem readonly reserve="check" class={`menu-result menu-result--${S.openSubtitlesMenu.credentials.testResult.tone}`}><span class="preset-label">{S.openSubtitlesMenu.credentials.testResult.text}</span></MenuItem>
-            {/if}
-          {:else if sub2 === "os-quota"}
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.openSubtitlesMenu.quota.line}</span></MenuItem>
-            {#if S.openSubtitlesMenu.quota.resetLine}<MenuItem readonly reserve="check"><span class="preset-label">{S.openSubtitlesMenu.quota.resetLine}</span></MenuItem>{/if}
-            {#if S.openSubtitlesMenu.quota.errorLine}<MenuItem readonly reserve="check" class="menu-result menu-result--danger"><span class="preset-label">{S.openSubtitlesMenu.quota.errorLine}</span></MenuItem>{/if}
-            <MenuItem reserve="check" aria-disabled={S.openSubtitlesMenu.quota.refresh.disabled} onclick={() => { if (!S.openSubtitlesMenu.quota.refresh.disabled) void openSubtitles.refreshQuota(); }}>
-              <span class="preset-label">{S.openSubtitlesMenu.quota.refresh.label}</span>
-            </MenuItem>
-          {:else if sub2 === "os-languages"}
-            {#each S.openSubtitlesMenu.languages.rows as l (l.id)}
-              <MenuItem checked={l.checked} checkbox aria-disabled={l.disabled} onclick={() => { if (!l.disabled) void openSubtitles.toggleLanguageNow(l.id); }}>
-                <span class="preset-label">{l.label}</span>
-              </MenuItem>
-            {/each}
-            <MenuSeparator />
-            <MenuItem readonly reserve="check"><span class="preset-label">{S.openSubtitlesMenu.languages.orderLine}</span></MenuItem>
-            <MenuItem reserve="check" onclick={() => pick("settings-opensubtitles", S.openSubtitlesMenu.anchors.languages)}>
-              <span class="preset-label">Changer l'ordre…</span>
-            </MenuItem>
-          {/if}
-        {:else if sub === "discord"}
-          {#if sub2 === "discord-control"}
-            <MenuItem aria-disabled={S.discordMenu.start.disabled} onclick={() => S.runBot("start")}><span class="preset-label">{S.discordMenu.start.label}</span></MenuItem>
-            <MenuItem aria-disabled={S.discordMenu.stop.disabled} onclick={() => S.runBot("stop")}><span class="preset-label">{S.discordMenu.stop.label}</span></MenuItem>
-            <MenuItem aria-disabled={S.discordMenu.restart.disabled} onclick={() => S.runBot("restart")}><span class="preset-label">{S.discordMenu.restart.label}</span></MenuItem>
-          {:else if sub2 === "discord-notif"}
-            {#each S.discordMenu.notifications as n (n.id)}
-              <MenuItem checked={n.checked} checkbox aria-disabled={n.disabled} onclick={() => void S.toggleDiscordNotif(n.id, !n.checked)}>
-                <span class="preset-label">{n.label}</span>
-              </MenuItem>
-            {/each}
-            {#if S.discordMenu.notifLockedLine}
-              <MenuItem readonly reserve="check"><span class="preset-label">{S.discordMenu.notifLockedLine}</span></MenuItem>
-            {/if}
-          {/if}
-        {/if}
+        {@render flyouts(2)}
       {/snippet}
     </Menu>
   {/key}

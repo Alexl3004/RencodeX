@@ -1,7 +1,7 @@
 // Résumé du résultat d'un fichier terminé (helpers purs, sans store ni Tauri).
 // Remplace le panneau de pistes en lecture seule pour un fichier « done » ou « error ».
 import type { AppFile, FileResult, SourceActionOutcome } from "../types";
-import { formatSize, formatTime, gainPct } from "../../utils";
+import { formatSize, formatTime, frNum, gainPct } from "../../utils";
 import { sizeDeltaText } from "./sizeGuard";
 import { explainError, summarizeFfmpegError } from "./errorExplain";
 
@@ -86,14 +86,14 @@ export function encodeStats(file: Pick<AppFile, "duration_secs" | "result">): En
   return {
     encodeTime: enc > 0 ? formatTime(enc) : "--:--",
     mediaDuration: media > 0 ? formatTime(media) : "--:--",
-    speed: ok ? `${(media / enc).toFixed(media / enc >= 10 ? 0 : 1)}× temps réel` : "",
+    speed: ok ? `${frNum(media / enc, media / enc >= 10 ? 0 : 1)}× temps réel` : "",
   };
 }
 
-/** Débit moyen global (conteneur compris) en Mb/s : « 8.4 Mb/s » ; « — » si non calculable. */
+/** Débit moyen global (conteneur compris) en Mb/s : « 8,4 Mb/s » ; « — » si non calculable. */
 export function avgBitrate(mb: number, durationSecs: number): string {
   if (!(mb > 0) || !(durationSecs > 0) || !Number.isFinite(mb) || !Number.isFinite(durationSecs)) return "—";
-  return `${((mb * 8) / durationSecs).toFixed(1)} Mb/s`;
+  return `${frNum((mb * 8) / durationSecs, 1)} Mb/s`;
 }
 
 export interface BitrateSummary { before: string; after: string }

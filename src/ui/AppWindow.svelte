@@ -64,16 +64,16 @@
   const usableHeight = () => window.innerHeight - cssPx("--statusbar-h", 40);
 
   /**
-   * Placement de Logs (maquette L5-17) : panneau ANCRÉ en bas, sur toute la largeur à droite du rail, posé sur la barre
-   * d'état. Seule la hauteur se règle (poignée du haut) ; elle est plafonnée à la place entre la barre de titre et la
-   * barre d'état. Calculé ici, sans mesure du DOM de la fenêtre.
+   * Placement d'Activité : panneau ANCRÉ À GAUCHE, contre le rail qui porte son bouton, de la barre de titre à la barre
+   * d'état. Seule la largeur se règle (poignée de droite, mémorisée) ; elle laisse toujours de la place au contenu.
+   * Calculé ici, sans mesure du DOM de la fenêtre.
    */
-  function logsPlacement(wantedHeight: number) {
-    const top = titlebar() + GAP;
+  function logsPlacement(wantedWidth: number, minWidth: number) {
+    const top = titlebar();
     const left = Math.round(document.querySelector<HTMLElement>("nav.rail")?.getBoundingClientRect().right ?? 0);
-    const bottom = usableHeight();
-    const height = Math.max(0, Math.min(wantedHeight, bottom - top));
-    return { pos: { x: left, y: Math.round(bottom - height) }, height, width: Math.max(0, window.innerWidth - left) };
+    const height = Math.max(0, usableHeight() - top);
+    const maxWidth = Math.max(minWidth, window.innerWidth - left - 320);
+    return { pos: { x: left, y: top }, height, width: Math.round(Math.min(Math.max(wantedWidth, minWidth), maxWidth)) };
   }
 
   const cur = $derived(windows.current);
@@ -129,7 +129,7 @@
   {@const Content = key === "tour" ? null : COMPONENTS[key]}
   {@const fixed = FIXED_SIZE.has(id)}
   {@const ov = overrideFor(id)}
-  {@const placement = fixed ? logsPlacement(ov?.height ?? meta.height) : null}
+  {@const placement = fixed ? logsPlacement(ov?.width ?? meta.width, meta.minWidth) : null}
   {@const width = placement ? placement.width : ov?.width ?? Math.min(meta.width, window.innerWidth - 24)}
   {@const fixedHeight = placement ? placement.height : ov?.height}
   {#key id}
@@ -143,7 +143,7 @@
       {width}
       height={fixedHeight}
       closeOnOutside={!fixed && key !== "tour"}
-      resizable={fixed ? { minWidth: meta.minWidth, minHeight: meta.minHeight, handles: ["n"] } : { minWidth: meta.minWidth, minHeight: meta.minHeight }}
+      resizable={fixed ? { minWidth: meta.minWidth, minHeight: meta.minHeight, handles: ["e"] } : { minWidth: meta.minWidth, minHeight: meta.minHeight }}
       movable={!fixed}
       position={placement?.pos}
       onresizestart={() => (resizing = true)}
@@ -196,8 +196,8 @@
     top: calc(var(--titlebar-h, 40px) + 8px);
     translate: -50% 0;
   }
-  /* Logs : posée sur la barre d'état → ombre portée vers le haut (celle des fenêtres, très diffuse vers le bas, déborderait sur la barre). */
-  :global(.modal.win-logs) { box-shadow: var(--sh-dock); border-radius: var(--r-card) var(--r-card) 0 0; border-bottom: 0; }
+  /* Activité : collée au rail, entre la barre de titre et la barre d'état → angles droits, ombre portée vers la droite seulement. */
+  :global(.modal.win-logs) { box-shadow: var(--sh-dock-side); border-radius: 0; border-top: 0; border-bottom: 0; border-left: 0; }
   /* Panneau ancré : la barre de titre ne déplace rien (le curseur « main » posé par `draggable` est neutralisé). */
   :global(.modal.win-logs .modal-titlebar) { cursor: default !important; }
   /* Hauteur auto : celle du contenu, plafonnée à l'écran. `!important` : `draggable` pose `max-height: none` en ligne ;

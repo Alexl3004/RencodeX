@@ -137,6 +137,6 @@ async fn generation_reelle_trois_extraits_puis_annulation() {
     t.cancel();
     let r = generate_proxy_extracts(&ff, src, 0, 400_000, d.path().join("c2"), false, t, |_| {}, |_| {}).await;
     assert!(r.is_err());
-    let restes = std::fs::read_dir(d.path().join("c2")).map(|r| r.flatten().filter(|e| e.path().extension().map_or(false, |x| x == "part")).count()).unwrap_or(0);
+    let restes = std::fs::read_dir(d.path().join("c2")).map(|r| r.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "part")).count()).unwrap_or(0);
     assert_eq!(restes, 0);
 }

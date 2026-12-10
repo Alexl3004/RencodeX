@@ -1,242 +1,195 @@
+<!--
+  LogConsole — fil d'activité (fenêtre « Activité ») : le journal de l'application, rangé par moment (démarrage, chaque
+  lot, entre deux lots), messages identiques consécutifs regroupés (« ×4 »). L'info simple reste discrète ; succès,
+  alertes et erreurs portent une icône. Remplace la console façon terminal de la maquette L5-17 (choix du 2026-12-10).
+  Le regroupement est dans #lib/stores/app/logFeed (pur, testé) : le journal garde toutes ses lignes.
+-->
 <script lang="ts">
   import { Button, EmptyState, Segmented, Switch, SearchField } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import Num from "#components/Num.svelte";
+  import { buildFeed, feedCopyText, isProblem, type FeedLine } from "#lib/stores/app/logFeed";
+  import { plural } from "#lib/utils";
   import { tick } from "svelte";
-  import { Copy, CircleCheck, Trash2, X, AlertTriangle, ChevronRight } from '@lucide/svelte';
+  import { Copy, CircleCheck, CircleX, Trash2, X, TriangleAlert, ChevronRight } from "@lucide/svelte";
 
   let { onClose }: { onClose?: () => void } = $props();
 
-  // ── État ────────────────────────────────────────────────────────────────────
   let container = $state<HTMLDivElement | null>(null);
   let autoScroll = $state(true);
   let copied = $state(false);
-  // Entrées dont le détail (stderr FFmpeg complet…) est déplié, par id.
   let expanded = $state<Set<number>>(new Set());
+  let filter = $state<"all" | "problems">("all");
+  let query = $state("");
 
-  function toggleDetail(id: number) {
+  const problems = $derived(encoder.logs.filter((e) => isProblem(e.level)).length);
+  const filterOptions = $derived([
+    { id: "all" as const, label: "Tout" },
+    { id: "problems" as const, label: "Problèmes", hint: problems > 0 ? String(problems) : undefined },
+  ]);
+  const opts = $derived({ problemsOnly: filter === "problems", query });
+  const feed = $derived(buildFeed(encoder.logs, opts));
+  const shown = $derived(feed.reduce((n, s) => n + s.lines.length, 0));
+  const isFiltered = $derived(filter !== "all" || query.trim() !== "");
+
+  function toggleDetail(key: number) {
     const next = new Set(expanded);
-    next.has(id) ? next.delete(id) : next.add(id);
+    if (next.has(key)) next.delete(key); else next.add(key);
     expanded = next;
   }
 
-  // ── Filtres par niveau (segments de la barre d'outils) ──────────────────────
-  type FilterId = "all" | "info" | "warn" | "error" | "success";
-
-  const SECTIONS: { id: FilterId; label: string }[] = [
-    { id: "all",     label: "Tout" },
-    { id: "info",    label: "Info" },
-    { id: "warn",    label: "Avertissements" },
-    { id: "error",   label: "Erreurs" },
-    { id: "success", label: "Succès" },
-  ];
-
-  let activeFilter = $state<FilterId>("all");
-  let query = $state("");
-
-  // ── Compteurs dérivés ───────────────────────────────────────────────────────
-  let countInfo    = $derived(encoder.logs.filter(e => e.level === "info").length);
-  let countWarn    = $derived(encoder.logs.filter(e => e.level === "warn").length);
-  let countError   = $derived(encoder.logs.filter(e => e.level === "error").length);
-  let countSuccess = $derived(encoder.logs.filter(e => e.level === "success").length);
-
-  function countFor(id: FilterId): number {
-    if (id === "all")     return encoder.logs.length;
-    if (id === "info")    return countInfo;
-    if (id === "warn")    return countWarn;
-    if (id === "error")   return countError;
-    if (id === "success") return countSuccess;
-    return 0;
-  }
-
-  // Options du filtre : le compteur s'affiche en valeur secondaire (« Erreurs 2 »).
-  let filterOptions = $derived(SECTIONS.map(s => ({ id: s.id, label: s.label, hint: String(countFor(s.id)) })));
-
-  // ── Logs filtrés ────────────────────────────────────────────────────────────
-  let q = $derived(query.trim().toLowerCase());
-  let filteredLogs = $derived(
-    encoder.logs.filter(e =>
-      (activeFilter === "all" || e.level === activeFilter) &&
-      (q === "" || e.msg.toLowerCase().includes(q) || (e.detail?.toLowerCase().includes(q) ?? false))
-    )
-  );
-  let isFiltered = $derived(activeFilter !== "all" || q !== "");
-
-  // Le store préfixe chaque message de son heure (« [13:22:04] … ») : affichée en colonne, le message à côté.
-  const TIME_RE = /^\[(\d{1,2}:\d{2}:\d{2})\]\s*/;
-  function splitTime(msg: string): { time: string; text: string } {
-    const m = TIME_RE.exec(msg);
-    return m ? { time: m[1], text: msg.slice(m[0].length) } : { time: "", text: msg };
-  }
-
-  // ── Auto-scroll ─────────────────────────────────────────────────────────────
+  // Suit les nouvelles entrées tant que l'utilisateur n'est pas remonté dans le fil.
   $effect(() => {
-    const _len = filteredLogs.length;
-    if (autoScroll && container) {
-      tick().then(() => {
-        container!.scrollTop = container!.scrollHeight;
-      });
-    }
+    void shown;
+    if (autoScroll && container) tick().then(() => { if (container) container.scrollTop = container.scrollHeight; });
   });
 
-  // ── Couleur par niveau ──────────────────────────────────────────────────────
-  const LEVEL_CLASS: Record<string, string> = {
-    info:    "log-info",
-    warn:    "log-warning",
-    error:   "log-error",
-    success: "log-success",
-  };
-  /** Maquette L5-17 : le niveau s'écrit en toutes lettres, dans sa couleur. */
-  const LEVEL_LABEL: Record<string, string> = { info: "INFO", warn: "AVERT.", error: "ERREUR", success: "SUCCÈS" };
+  /** Chemins Windows en police mono dans le texte (« Dossier de sortie : D:\Anime\Encoder »). */
+  const PATH_RE = /([A-Za-z]:\\[^→—()\n]*?)(?=\s+[→—(]|,\s|\s*$)/g;
+  function parts(text: string): { t: string; path: boolean }[] {
+    const out: { t: string; path: boolean }[] = [];
+    let last = 0;
+    for (const m of text.matchAll(PATH_RE)) {
+      if (m.index > last) out.push({ t: text.slice(last, m.index), path: false });
+      out.push({ t: m[0], path: true });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push({ t: text.slice(last), path: false });
+    return out;
+  }
 
-  // ── Actions ─────────────────────────────────────────────────────────────────
+  const timesTitle = (l: FeedLine) => (l.count > 1 ? `${plural(l.count, "fois", "fois")} : ${l.times.join(", ")}` : l.times[0] || undefined);
+
   async function copyAll() {
-    try {
-      await navigator.clipboard.writeText(
-        // Le détail est toujours copié (utile pour un rapport de bug), replié ou non.
-        filteredLogs
-          .map(l => l.detail ? `${l.msg}\n${l.detail.replace(/^/gm, "    ")}` : l.msg)
-          .join("\n"),
-      );
-    } catch { return; }
+    try { await navigator.clipboard.writeText(feedCopyText(encoder.logs, opts)); } catch { return; }
     copied = true;
     setTimeout(() => (copied = false), 2000);
   }
 </script>
 
-<div class="page-root">
-  <!-- Barre d'outils : filtre par niveau (avec compteurs), recherche, suivi, copie, effacement. -->
-  <div class="log-tools">
-    <Segmented label="Filtrer par niveau" options={filterOptions} value={activeFilter} onchange={(id) => (activeFilter = id)} />
-    {#if isFiltered && filteredLogs.length !== encoder.logs.length}
-      <span class="log-count"><Num value={filteredLogs.length} grouping /> sur <Num value={encoder.logs.length} grouping /></span>
-    {/if}
-    {#if encoder.logs.length >= 400}
-      <span class="warn-badge" title="Le journal garde les 500 dernières entrées">
-        <AlertTriangle class="ico-sm" aria-hidden="true" />Limite 500
-      </span>
-    {/if}
-    <span class="log-tools-spacer"></span>
-    <SearchField size="sm" class="log-search" bind:value={query} placeholder="Rechercher…" label="Rechercher dans le journal" />
-    <span class="log-follow" title="Faire défiler jusqu'à la dernière entrée">
+<div class="lf">
+  <div class="lf-tools">
+    <Segmented label="Afficher" options={filterOptions} value={filter} onchange={(id) => (filter = id)} />
+    <span class="lf-spacer"></span>
+    <span class="lf-follow" title="Faire défiler jusqu'à la dernière entrée">
       <span aria-hidden="true">Suivre</span>
       <Switch checked={autoScroll} onchange={(v) => (autoScroll = v)} label="Suivre les nouvelles entrées" />
     </span>
-    <span class="log-sep" aria-hidden="true"></span>
-    <Button
-      variant="ghost"
-      size="sm"
-      onclick={copyAll}
-      class="tool-btn {copied ? 'tool-btn--success' : ''}"
-      aria-label={copied ? 'Copié' : isFiltered ? 'Copier les logs affichés' : 'Copier tous les logs'}
-      title={copied ? 'Copié' : isFiltered ? 'Copier les logs affichés' : 'Copier tous les logs'}
-    >
+    <span class="lf-sep" aria-hidden="true"></span>
+    <Button variant="ghost" size="sm" onclick={copyAll} class="lf-tool {copied ? 'lf-tool--ok' : ''}"
+      aria-label={copied ? "Copié" : isFiltered ? "Copier les entrées affichées" : "Copier tout le journal"}
+      title={copied ? "Copié" : isFiltered ? "Copier les entrées affichées" : "Copier tout le journal"}>
       {#if copied}<CircleCheck class="ico" aria-hidden="true" />{:else}<Copy class="ico" aria-hidden="true" />{/if}
     </Button>
-    <Button variant="ghost" size="sm" onclick={() => encoder.clearLogs()} class="tool-btn tool-btn--danger" aria-label="Effacer les logs" title="Effacer les logs">
+    <Button variant="ghost" size="sm" onclick={() => encoder.clearLogs()} class="lf-tool lf-tool--danger" aria-label="Effacer le journal" title="Effacer le journal">
       <Trash2 class="ico" aria-hidden="true" />
     </Button>
     {#if onClose}
-      <Button variant="ghost" size="sm" onclick={onClose} class="tool-btn" aria-label="Fermer le journal" title="Fermer">
+      <Button variant="ghost" size="sm" onclick={onClose} class="lf-tool" aria-label="Fermer" title="Fermer">
         <X class="ico" aria-hidden="true" />
       </Button>
     {/if}
+    <!-- Panneau étroit (ancré au rail) : la recherche prend sa propre ligne, sur toute la largeur. -->
+    <SearchField size="sm" class="lf-search" bind:value={query} placeholder="Rechercher…" label="Rechercher dans l'activité" />
   </div>
 
-  <!-- Entrées : heure en colonne, point de niveau, message ; une erreur porte un liseré. -->
-  <div
-    bind:this={container}
-    class="log-body"
-    onscroll={() => {
-      if (!container) return;
-      const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 30;
-      if (!atBottom && autoScroll) autoScroll = false;
-    }}
-  >
-    {#if filteredLogs.length === 0}
+  <div bind:this={container} class="lf-body" onscroll={() => {
+    if (!container) return;
+    const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 30;
+    if (!atBottom && autoScroll) autoScroll = false;
+  }}>
+    {#if feed.length === 0}
       {#if encoder.logs.length === 0}
-        <EmptyState title="Aucune entrée" description="Les événements apparaîtront ici (ajouts de fichiers, encodages, erreurs)." />
+        <EmptyState title="Aucune activité" description="Les ajouts de fichiers, les lots et les erreurs apparaîtront ici." />
+      {:else if filter === "problems" && query.trim() === ""}
+        <EmptyState title="Aucun problème" description="Ni alerte ni erreur depuis le démarrage." />
       {:else}
-        <EmptyState
-          title={q ? "Aucun résultat" : "Aucune entrée pour ce filtre"}
-          description={q ? "Modifiez la recherche ou changez de filtre." : "Sélectionnez un autre filtre pour voir les entrées."}
-        />
+        <EmptyState title="Aucun résultat" description="Modifiez la recherche ou affichez tout." />
       {/if}
     {:else}
-      {#each filteredLogs as entry (entry.id)}
-        {@const open = expanded.has(entry.id)}
-        {@const parts = splitTime(entry.msg)}
-        <div class="log-row {LEVEL_CLASS[entry.level] ?? 'log-info'}">
-          <span class="log-time">{parts.time}</span>
-          <span class="log-lvl">{LEVEL_LABEL[entry.level] ?? "INFO"}</span>
-          <span class="log-msg">{parts.text}</span>
-          {#if entry.detail}
-            <Button
-              variant="ghost"
-              size="sm"
-              class="log-toggle"
-              aria-expanded={open}
-              title={open ? "Replier la sortie FFmpeg" : "Afficher la sortie FFmpeg complète"}
-              onclick={() => toggleDetail(entry.id)}
-            >
-              <ChevronRight class="ico-sm transition-transform {open ? 'rotate-90' : ''}" aria-hidden="true" />
-              stderr
-            </Button>
-            {#if open}
-              <pre class="log-detail">{entry.detail}</pre>
-            {/if}
-          {/if}
-        </div>
+      {#each feed as section (section.key)}
+        <section class="lf-sec" aria-label={section.label}>
+          <h3 class="lf-sec-head"><span class="lf-sec-label">{section.label}</span><span class="lf-sec-sum">{section.summary}</span></h3>
+          {#each section.lines as line (line.key)}
+            {@const open = expanded.has(line.key)}
+            <div class="lf-row lf-row--{line.level}">
+              <span class="lf-time" title={timesTitle(line)}>{line.time}</span>
+              <span class="lf-ico" aria-hidden="true">
+                {#if line.level === "success"}<CircleCheck class="ico-sm" />{:else if line.level === "warn"}<TriangleAlert class="ico-sm" />{:else if line.level === "error"}<CircleX class="ico-sm" />{/if}
+              </span>
+              <span class="lf-msg">
+                {#if line.level === "warn"}<span class="sr-only">Alerte : </span>{:else if line.level === "error"}<span class="sr-only">Erreur : </span>{/if}
+                {#each parts(line.text) as p, i (i)}{#if p.path}<span class="lf-path">{p.t}</span>{:else}{p.t}{/if}{/each}
+              </span>
+              {#if line.count > 1}<span class="lf-count" title={timesTitle(line)}>×{line.count}</span>{/if}
+              {#if line.detail}
+                <Button variant="ghost" size="sm" class="lf-more" aria-expanded={open}
+                  title={open ? "Replier le détail" : "Afficher le détail (sortie FFmpeg complète…)"} onclick={() => toggleDetail(line.key)}>
+                  Détail<ChevronRight class="ico-sm lf-chev {open ? 'lf-chev--open' : ''}" aria-hidden="true" />
+                </Button>
+                {#if open}<pre class="lf-detail">{line.detail}</pre>{/if}
+              {/if}
+            </div>
+          {/each}
+        </section>
       {/each}
     {/if}
   </div>
 </div>
 
 <style>
-  .page-root { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--color-layer-0); }
+  .lf { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--color-layer-0); }
 
-  /* ── Barre d'outils ──────────────────────────────────────────────────────── */
-  .log-tools {
-    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4);
-    min-height: var(--bar-h); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-5);
+  .lf-tools {
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-5);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
-  .log-tools-spacer { flex: 1; }
-  .log-count { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); white-space: nowrap; }
-  .log-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
-  .log-tools :global(.log-search) { width: 200px; }
-  .log-follow { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-subtext); white-space: nowrap; }
-  .log-tools :global(.btn.tool-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
-  .log-tools :global(.btn.tool-btn:hover:not(:disabled)) { color: var(--color-text); }
-  .log-tools :global(.btn.tool-btn--success) { color: var(--color-success); }
-  .log-tools :global(.btn.tool-btn--danger:hover:not(:disabled)) { color: var(--color-danger); }
-  /* Limite du journal : texte d'alerte, sans pastille. */
-  .warn-badge { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-warning); white-space: nowrap; }
+  .lf-spacer { flex: 1; }
+  .lf-sep { width: 1px; height: var(--sp-6); background: var(--color-border); }
+  .lf-tools :global(.lf-search) { flex: 1 1 100%; width: 100%; }
+  .lf-follow { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--color-subtext); white-space: nowrap; }
+  .lf-tools :global(.btn.lf-tool) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
+  .lf-tools :global(.btn.lf-tool:hover:not(:disabled)) { color: var(--color-text); }
+  .lf-tools :global(.btn.lf-tool--ok) { color: var(--color-success); }
+  .lf-tools :global(.btn.lf-tool--danger:hover:not(:disabled)) { color: var(--color-danger); }
 
-  /* ── Entrées : texte technique (mono) ; le niveau se lit au point et à la couleur ── */
-  .log-body { flex: 1; overflow-y: auto; padding: var(--sp-3) 0; display: flex; flex-direction: column; }
-  .log-row {
-    position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6);
-    padding: var(--sp-2) var(--sp-5); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.6;
+  .lf-body { flex: 1; overflow-y: auto; padding: 0 0 var(--sp-4); }
+
+  /* Repère de moment : collé en haut pendant le défilement, comme les en-têtes de groupe de la file. */
+  .lf-sec-head {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: var(--sp-4);
+    margin: 0; padding: var(--sp-5) var(--sp-5) var(--sp-2); background: var(--color-layer-0);
+    font-size: var(--fs-xs); font-weight: 400;
   }
-  .log-row:hover { background: var(--row-hover); }
-  .log-time { flex: none; min-width: 8ch; color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
-  .log-lvl { flex: none; width: 7ch; font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.02em; }
-  .log-msg { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-all; }
+  .lf-sec-label { font-weight: 600; color: var(--color-text); }
+  .lf-sec-sum { color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
 
-  /* Nouvelles lignes : affichées directement (pas de fondu) — un journal se lit, il arrive par rafales. */
+  .lf-row {
+    position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4);
+    padding: var(--sp-2) var(--sp-5); font-size: var(--fs-sm); line-height: 1.5;
+  }
+  .lf-row:hover { background: var(--row-hover); }
+  .lf-time { flex: none; width: 5ch; color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
+  .lf-ico { flex: none; display: inline-flex; width: var(--sp-6); align-self: center; justify-content: center; }
+  .lf-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--color-text); }
+  .lf-path { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .lf-count { flex: none; font-size: var(--fs-xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
 
-  /* Détail repliable (stderr FFmpeg complet d'un échec), aligné sur le message. */
-  .log-row :global(.btn.log-toggle) { flex-shrink: 0; gap: var(--sp-1); min-height: 0; padding: 0 var(--sp-2); font-family: inherit; font-size: var(--fs-xs); font-weight: 400; color: inherit; }
-  .log-detail { flex-basis: 100%; margin: var(--sp-2) 0 var(--sp-1) calc(8ch + var(--sp-7)); padding: var(--sp-4) var(--sp-5); max-height: 260px; overflow: auto; border-radius: var(--radius-sm); background: var(--color-layer-2); color: var(--color-subtext); font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; white-space: pre-wrap; word-break: break-all; user-select: text; }
+  /* Niveaux : l'info s'efface ; succès, alertes et erreurs se lisent à l'icône (et au fond / liseré pour les problèmes). */
+  .lf-row--info .lf-msg { color: var(--color-subtext); }
+  .lf-row--success .lf-ico { color: var(--color-success); }
+  .lf-row--warn { background: var(--row-warning); }
+  .lf-row--warn .lf-ico { color: var(--color-warning); }
+  .lf-row--error { background: var(--row-hover); }
+  .lf-row--error::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--color-danger); }
+  .lf-row--error .lf-ico { color: var(--color-danger); }
 
-  /* Niveaux : point + couleur du message ; une erreur porte en plus un liseré à gauche (même grammaire que la file). */
-  .log-info .log-msg { color: var(--color-subtext); }
-  .log-info .log-lvl { color: var(--color-subtext); }
-  .log-warning .log-msg, .log-error .log-msg, .log-success .log-msg { color: var(--color-text); }
-  .log-warning .log-lvl { color: var(--color-warning); }
-  .log-error .log-lvl { color: var(--color-danger); }
-  .log-error { background: var(--row-hover); }
-  .log-error::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--color-danger); }
-  .log-success .log-lvl { color: var(--color-success); }
+  .lf-row :global(.btn.lf-more) { flex: none; gap: var(--sp-1); min-height: 0; padding: 0 var(--sp-2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
+  .lf-row :global(.lf-chev) { transition: transform calc(120ms * var(--motion-scale, 1)) ease-out; }
+  .lf-row :global(.lf-chev--open) { transform: rotate(90deg); }
+  .lf-detail {
+    flex-basis: 100%; margin: var(--sp-2) 0 var(--sp-1) calc(5ch + var(--sp-6) + 2 * var(--sp-4)); padding: var(--sp-4) var(--sp-5);
+    max-height: 260px; overflow: auto; border-radius: var(--r-ctl); background: var(--color-layer-1); border: 1px solid var(--color-border);
+    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); white-space: pre-wrap; word-break: break-all;
+  }
 </style>

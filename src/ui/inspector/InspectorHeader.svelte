@@ -15,7 +15,7 @@
   import { Clapperboard, Copy, Ellipsis, EyeOff, FlaskConical, Folder, Image, Maximize2, PanelRightClose } from "@lucide/svelte";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
   import { appLog } from "#lib/stores/app/appLog";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -73,7 +73,7 @@
 
   function openFolder() {
     if (!path) return;
-    invoke("reveal_in_explorer", { path }).catch((e) => console.error("reveal_in_explorer", e));
+    void revealPath(path);
   }
 </script>
 
@@ -127,9 +127,11 @@
     <MenuItem checked={inspectorPreview.shown} checkbox onclick={() => act(() => inspectorPreview.toggle())}>
       <Image class="ico-sm" aria-hidden="true" />Afficher l'aperçu
     </MenuItem>
-    <MenuItem checked={spoilerGuard.blur} checkbox disabled={!inspectorPreview.shown}
-      note={inspectorPreview.shown ? "Levé pendant la lecture" : "Aperçu masqué"} onclick={() => act(() => spoilerGuard.toggleBlur())}>
-      <EyeOff class="ico-sm" aria-hidden="true" />Flouter l'aperçu (anti-spoil)
+    <!-- Vaut aussi pour les vignettes de la file : reste actif quand l'aperçu de l'inspecteur est masqué.
+         « Lot en cours » a son propre réglage (spoilerGuard.renderBlur). -->
+    <MenuItem checked={spoilerGuard.blur} checkbox
+      note="File et inspecteur · levé pendant la lecture" onclick={() => act(() => spoilerGuard.toggleBlur())}>
+      <EyeOff class="ico-sm" aria-hidden="true" />Flouter les aperçus (anti-spoil)
     </MenuItem>
     <MenuSeparator />
     <MenuItem reserve="check" disabled={file?.status !== "ready" || encoder.encoding || sampleEncode.running}

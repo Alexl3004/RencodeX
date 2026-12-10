@@ -276,7 +276,7 @@ pub fn truncation_report(job: &EncodeJob, probe: Result<ProbeData, String>) -> O
     let p = probe.ok()?;
     let extra_secs = output_plan(job).audio.iter().map(|t| t.delay_ms).max().unwrap_or(0).max(0) as f64 / 1000.0;
     let c = duration_check_with_offset(job, p.duration_secs, extra_secs);
-    let shorter = p.duration_secs.map_or(true, |out| out < job.duration_secs + extra_secs);
+    let shorter = p.duration_secs.is_none_or(|out| out < job.duration_secs + extra_secs);
     (c.status == VerifyStatus::Failed && shorter).then(|| VerifyReport { status: VerifyStatus::Failed, checks: vec![c] })
 }
 

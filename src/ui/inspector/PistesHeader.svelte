@@ -12,8 +12,8 @@
   `syncDisabledTitle` = raison de l'état désactivé.
 -->
 <script lang="ts">
-  import { Check, ChevronsDownUp, ChevronsUpDown, Clock, CopyCheck, SlidersHorizontal } from "@lucide/svelte";
-  import { Badge, Button, Menu, MenuItem, MenuSeparator, Segmented, Select } from "#components/base";
+  import { Check, Clock, CopyCheck, SlidersHorizontal } from "@lucide/svelte";
+  import { Badge, Button, FoldAllButton, Menu, MenuItem, MenuSeparator, Segmented, Select } from "#components/base";
   import { langName } from "#lib/stores/naming";
   import type { PisteCardMode } from "#lib/inspector/pisteCardModel";
   import { emptyFilter, type TrackFilter } from "#lib/inspector/tracksFilters";
@@ -31,6 +31,8 @@
     showSummary?: boolean;
     onExpandAll?: () => void;
     onCollapseAll?: () => void;
+    /** Au moins un groupe de fichiers est déplié (la bascule replie alors tout). */
+    anyOpen?: boolean;
     filter: TrackFilter;
     onFilterChange: (filter: TrackFilter) => void;
     /** Codes de langue présents dans le fichier (« und » compris) : choix du filtre Langue. */
@@ -52,7 +54,7 @@
   };
 
   let {
-    mode, onModeChange, trackCount, langCount, warningCount, showExpand = true, showSummary = true, onExpandAll = () => {}, onCollapseAll = () => {},
+    mode, onModeChange, trackCount, langCount, warningCount, showExpand = true, showSummary = true, onExpandAll = () => {}, onCollapseAll = () => {}, anyOpen = true,
     filter, onFilterChange, languages, mono, sameStructureAvailable, sameStructureTitle, onApplySameStructure,
     fileFilter = null, fileFilterOptions = [], onFileFilterChange = () => {}, disabled = false,
     syncItems = [], syncDisabledTitle = null, onSync,
@@ -142,12 +144,7 @@
         />
       {/if}
       {#if showExpand}
-        <Button size="sm" variant="ghost" title="Tout déplier" aria-label="Tout déplier" onclick={onExpandAll}>
-          <ChevronsUpDown class="ico" aria-hidden="true" />{#if !compact}Tout déplier{/if}
-        </Button>
-        <Button size="sm" variant="ghost" title="Tout replier" aria-label="Tout replier" onclick={onCollapseAll}>
-          <ChevronsDownUp class="ico" aria-hidden="true" />{#if !compact}Tout replier{/if}
-        </Button>
+        <FoldAllButton {anyOpen} oncollapse={onCollapseAll} onexpand={onExpandAll} showLabel={!compact} />
       {/if}
       {#if onSync}
         <Button

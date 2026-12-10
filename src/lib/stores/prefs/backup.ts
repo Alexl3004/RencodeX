@@ -9,6 +9,7 @@
 // Rotation (5 par groupe) côté backend : cf. commands/backups.rs.
 
 import { invoke } from "@tauri-apps/api/core";
+import { appLogFail } from "#lib/stores/app/appLog";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { prefs } from "./prefs.store.svelte";
 import { shortcutsStore } from "./shortcuts.store.svelte";
@@ -132,7 +133,7 @@ export async function runAutoBackup(): Promise<void> {
     await invoke("save_config_backup", { json, reason: "auto" });
     try { localStorage.setItem(HASH_KEY, hash); } catch { /* stockage indisponible */ }
   } catch (e) {
-    console.warn("[backup] sauvegarde automatique impossible :", e);
+    appLogFail(e, "Sauvegarde automatique des réglages impossible");
   }
 }
 

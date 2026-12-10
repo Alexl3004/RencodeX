@@ -209,7 +209,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
   "help-setup":     { title: "Aide › Assistant de configuration",  ...HELP },
   "help-changelog": { title: "Aide › Journal des modifications",   ...HELP },
-  logs:             { title: "Logs", width: 760, height: 440, minWidth: 480, minHeight: 280 },
+  logs:             { title: "Activité", width: 440, height: 440, minWidth: 340, minHeight: 280 },
 };
 
 // ─── Contenu : WindowId → composant ──────────────────────────────────────────

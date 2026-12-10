@@ -154,7 +154,7 @@
     <span class="lib-ico" aria-hidden="true"><Ico class="ico" /></span>
     <span class="lib-text">
       <span class="lib-name">{r.preset.label}</span>
-      <span class="lib-tech">{r.line}</span>
+      <span class="lib-tech" title={r.line}>{r.line}</span>
       <span class={["lib-line", !outcome && "lib-line--none"]} title={outcome ? outcomeTitle(outcome) : undefined}>{outcome ? outcomeLine(outcome) : NO_OUTCOME}</span>
     </span>
     {#if r.active}<span class="lib-pill lib-pill--on">Actif</span>{/if}
@@ -303,12 +303,15 @@
   }
   .lib-ico { flex: none; display: grid; place-items: center; width: var(--ctl-h-md); height: var(--ctl-h-md); border-radius: var(--r-ctl); background: var(--color-layer-2); color: var(--color-subtext); }
   .lib-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .lib-name, .lib-line, .lib-tech { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-name, .lib-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Résumé technique : jusqu'à deux lignes, pour rester lisible quand les pastilles « Actif » / « Par défaut » prennent
+     la place à droite (une seule ligne le coupait dès le deuxième élément). */
+  .lib-tech { overflow: hidden; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .lib-name { font-size: var(--fs-body-lg); color: var(--color-text); }
   .lib-tech { font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .lib-line { font-size: var(--fs-2xs); color: var(--color-subtext2); font-variant-numeric: tabular-nums; }
   .lib-line--none { color: var(--color-subtext2); }
-  .lib-pill { flex: none; padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-full); background: var(--color-layer-2); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .lib-pill { flex: none; padding: var(--sp-1) var(--sp-3); border-radius: var(--radius-full); background: var(--color-layer-2); font-size: var(--fs-xs); color: var(--color-subtext); }
   .lib-pill--on { background: var(--color-accent-fill); color: var(--color-on-accent); font-weight: 600; }
   .lib-mod { flex: none; font-size: var(--fs-xs); color: var(--color-warning); }
   .lib-foot { flex: none; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--color-border); }

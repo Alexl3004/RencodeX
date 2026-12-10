@@ -40,7 +40,7 @@ fn key(p: &Path) -> String {
 /// Mémorise un dossier choisi par l'utilisateur (dialogue natif). Le dossier doit exister.
 pub fn register_dir(dir: &Path) -> Result<(), String> {
     let c = canon(dir).filter(|c| c.is_dir()).ok_or("Dossier introuvable.")?;
-    let mut v = CUSTOM_DIRS.lock().unwrap();
+    let mut v = CUSTOM_DIRS.lock().unwrap_or_else(|e| e.into_inner());
     if !v.iter().any(|d| key(d) == key(&c)) {
         v.push(c);
     }
@@ -50,7 +50,7 @@ pub fn register_dir(dir: &Path) -> Result<(), String> {
 /// Vide le registre (tests).
 #[allow(dead_code)]
 pub fn clear_registered_dirs() {
-    CUSTOM_DIRS.lock().unwrap().clear();
+    CUSTOM_DIRS.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
 
 /// Dossiers autorisés : dossier de la vidéo, dossier de sortie configuré (s'il est renseigné), dossiers choisis.
@@ -66,7 +66,7 @@ pub fn allowed_dirs(video_path: &str, output_dir: &str) -> Vec<PathBuf> {
             out.push(c);
         }
     }
-    out.extend(CUSTOM_DIRS.lock().unwrap().iter().cloned());
+    out.extend(CUSTOM_DIRS.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned());
     out
 }
 
@@ -79,7 +79,7 @@ pub fn check_target(path: &str, allowed: &[PathBuf]) -> Result<PathBuf, String> 
     if p.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err("Chemin de destination invalide (« .. » interdit).".into());
     }
-    let is_sub = p.extension().map_or(false, |e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("ass"));
+    let is_sub = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("ass"));
     if !is_sub || p.file_name().is_none() {
         return Err("Seuls les fichiers .srt et .ass peuvent être enregistrés.".into());
     }

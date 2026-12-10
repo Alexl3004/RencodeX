@@ -80,7 +80,7 @@ impl RateEstimator {
         self.samples.push_back((wall, media));
 
         while self.samples.len() > 2
-            && self.samples.front().map_or(false, |&(w, _)| wall - w > RATE_WINDOW_SECS)
+            && self.samples.front().is_some_and(|&(w, _)| wall - w > RATE_WINDOW_SECS)
         {
             self.samples.pop_front();
         }

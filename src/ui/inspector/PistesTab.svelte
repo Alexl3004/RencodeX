@@ -342,6 +342,7 @@
       warningCount={multiWarnings}
       onExpandAll={() => setAllGroups(true)}
       onCollapseAll={() => setAllGroups(false)}
+      anyOpen={inspector.targets.some(groupOpen)}
       {filter}
       onFilterChange={(f) => (filter = f)}
       languages={multiLangs}

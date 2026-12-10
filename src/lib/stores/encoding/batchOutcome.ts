@@ -56,6 +56,10 @@ export function fileDoneLog(
       level: "warn",
     };
   }
+  // Annulé pendant son encodage (ex. depuis le bot Discord) : ce n'est pas un échec.
+  if (p.status === "cancelled") {
+    return { msg: `⏹ ${p.name} — annulé`, level: "warn" };
+  }
   // Une ligne de résumé ; le stderr complet reste consultable en le dépliant.
   const failure = formatFailureLog(p.name, p.error_msg);
   return { msg: failure.msg, level: "error", detail: failure.detail };

@@ -112,7 +112,7 @@ fn find_pick(tracks: &[OutAudio], pick: &DefaultAudioPick) -> Option<usize> {
     }
     let region = pick.region.as_deref().map(str::trim).filter(|r| !r.is_empty());
     let is_hit = |t: &OutAudio| {
-        same(&t.lang, &pick.lang) && region.map_or(true, |r| same(&t.region, r))
+        same(&t.lang, &pick.lang) && region.is_none_or(|r| same(&t.region, r))
     };
     tracks
         .iter()

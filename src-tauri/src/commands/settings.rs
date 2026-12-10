@@ -628,6 +628,29 @@ pub fn reset_config(sections: Vec<String>, app: tauri::AppHandle) -> Result<(), 
     Ok(())
 }
 
+// ── Utilitaire : conversion timestamp Unix → (année, mois, jour, h, min, sec) ─
+
+fn epoch_to_parts(secs: u64) -> (u32, u32, u32, u32, u32, u32) {
+    let sec   = (secs % 60) as u32;
+    let min   = ((secs / 60) % 60) as u32;
+    let hour  = ((secs / 3600) % 24) as u32;
+    let days  = secs / 86400;
+
+    // Algorithme de Gregorian calendar (source : POSIX)
+    let z = days + 719468;
+    let era = z / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y   = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp  = (5 * doy + 2) / 153;
+    let d   = doy - (153 * mp + 2) / 5 + 1;
+    let m   = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y   = if m <= 2 { y + 1 } else { y };
+
+    (y as u32, m as u32, d as u32, hour, min, sec)
+}
+
 #[cfg(test)]
 mod config_transfer_tests {
     use super::*;
@@ -729,27 +752,4 @@ mod config_transfer_tests {
         assert!(p.audio_presets.is_none());
         assert!(p.naming_templates.is_empty());
     }
-}
-
-// ── Utilitaire : conversion timestamp Unix → (année, mois, jour, h, min, sec) ─
-
-fn epoch_to_parts(secs: u64) -> (u32, u32, u32, u32, u32, u32) {
-    let sec   = (secs % 60) as u32;
-    let min   = ((secs / 60) % 60) as u32;
-    let hour  = ((secs / 3600) % 24) as u32;
-    let days  = secs / 86400;
-
-    // Algorithme de Gregorian calendar (source : POSIX)
-    let z = days + 719468;
-    let era = z / 146097;
-    let doe = z - era * 146097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y   = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp  = (5 * doy + 2) / 153;
-    let d   = doy - (153 * mp + 2) / 5 + 1;
-    let m   = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y   = if m <= 2 { y + 1 } else { y };
-
-    (y as u32, m as u32, d as u32, hour, min, sec)
 }

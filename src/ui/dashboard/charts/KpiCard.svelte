@@ -71,11 +71,16 @@
   .kpi-delta--down { color: var(--color-danger); }
 
   /* Chiffre principal : la valeur porte la hiérarchie, l'écart et le contexte passent dessous. */
-  .kpi--hero { align-items: flex-end; padding: var(--sp-5) var(--sp-5) var(--sp-4); }
+  /* Libellé et chiffre calés en haut (mêmes lignes d'une carte à l'autre, avec ou sans note) ; la courbe reste en bas. */
+  .kpi--hero { align-items: stretch; padding: var(--sp-5) var(--sp-5) var(--sp-4); }
+  .kpi--hero .kpi-main { display: flex; flex-direction: column; }
+  .kpi--hero .kpi-meta { margin-top: auto; }
   .kpi--hero .kpi-value {
     margin: 2px 0; font-family: var(--font-display); font-size: calc(var(--fs-display) * 1.3); line-height: 1.15; letter-spacing: -0.01em;
+    /* Hauteur fixe, contenu centré : le chiffre animé (<Num>, boîte plus haute) et un texte simple tombent sur la même ligne. */
+    display: flex; align-items: center; height: 1.3em;
   }
   .kpi-meta { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; min-height: calc(var(--fs-xs) * 1.5); font-size: var(--fs-xs); white-space: nowrap; }
   .kpi-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-subtext); }
-  .kpi--hero :global(svg) { flex: none; }
+  .kpi--hero :global(svg) { flex: none; align-self: flex-end; }
 </style>

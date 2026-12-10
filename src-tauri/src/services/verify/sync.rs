@@ -62,7 +62,7 @@ pub(super) fn av_sync_check_with_delays(p: &ProbeData, delays_ms: &[i64]) -> Opt
             measured = true;
             // Écart restant une fois le décalage voulu retiré.
             let off_ms = (av - vs) * 1000.0 - wanted_ms;
-            if max_offset_ms.map_or(true, |m| off_ms.abs() > m.abs()) {
+            if max_offset_ms.is_none_or(|m| off_ms.abs() > m.abs()) {
                 max_offset_ms = Some(off_ms);
             }
             let st = if off_ms.abs() > SYNC_OFFSET_FAIL_MS {
@@ -90,7 +90,7 @@ pub(super) fn av_sync_check_with_delays(p: &ProbeData, delays_ms: &[i64]) -> Opt
             if wanted_ms != 0.0 && (gap - wanted_ms / 1000.0).abs() < gap.abs() {
                 gap -= wanted_ms / 1000.0;
             }
-            if max_dur_gap.map_or(true, |m| gap.abs() > m.abs()) {
+            if max_dur_gap.is_none_or(|m| gap.abs() > m.abs()) {
                 max_dur_gap = Some(gap);
             }
             let st = if gap.abs() > dur_fail {

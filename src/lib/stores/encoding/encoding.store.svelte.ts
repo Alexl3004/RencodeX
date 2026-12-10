@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { cleanupFromEvent, type CancelCleanup, type CleanupEvent } from "#lib/encoding/cancelCleanup";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { stats } from "../app/stats.svelte";
 import type {
@@ -59,6 +60,18 @@ export interface LogEntry {
   level: LogLevel;
   /** Détail volumineux affiché à la demande (stderr FFmpeg complet…). */
   detail?: string;
+  /** Heure exacte (ms) : regroupement et infobulles du fil d'activité. */
+  at?: number;
+  /** Moment auquel l'entrée appartient (démarrage, un lot, entre deux lots). */
+  section?: LogSection;
+}
+
+/** Moment du journal : le fil d'activité range les entrées sous ces repères. */
+export interface LogSection {
+  id: number;
+  kind: "start" | "batch" | "idle";
+  /** Début du moment (ms). */
+  at: number;
 }
 
 // ─── Store encodage ───────────────────────────────────────────────────────────
@@ -82,6 +95,17 @@ function createEncodingStore() {
 
   // Ordre des chemins du batch en cours (pour résoudre file_index → path)
   let encodingFilePaths = $state<string[]>([]);
+  /**
+   * Jobs du lot tel qu'il est parti (choix du récapitulatif compris : rangement décoché, dossier de sortie…). Lecture
+   * seule, pour l'affichage pendant le lot (destination prévue, espace disque restant) ; vidé au lot suivant.
+   */
+  let batchJobs = $state.raw<readonly EncodeJob[]>([]);
+  /** Nettoyage du fichier annulé pendant son encodage, par source (affiché dans la synthèse). Remis à zéro à chaque lot. */
+  let cancelCleanup = $state.raw<ReadonlyMap<string, CancelCleanup>>(new Map());
+  function recordCleanup(p: CleanupEvent, deleted: boolean) {
+    const c = cleanupFromEvent(p, deleted);
+    if (c) cancelCleanup = new Map(cancelCleanup).set(c.source, c.cleanup);
+  }
   let manuallyCancelled = false;
   /** Avertissements `encode-warning` du lot en cours : texte → nombre de fichiers concernés. */
   const batchWarnings = new Map<string, number>();
@@ -107,13 +131,21 @@ function createEncodingStore() {
 
   // ─── Log ─────────────────────────────────────────────────────────────────
 
+  // Moment en cours : le démarrage, puis chaque lot (ouvert au lancement) et l'intervalle qui le suit.
+  let sectionSeq = 0;
+  let section: LogSection = { id: ++sectionSeq, kind: "start", at: Date.now() };
+  function openSection(kind: LogSection["kind"]) {
+    section = { id: ++sectionSeq, kind, at: Date.now() };
+  }
+
   function log(
     msg: string,
     level: LogLevel = "info",
     detail?: string,
   ) {
-    const ts = new Date().toLocaleTimeString("fr-FR");
-    const entry: LogEntry = { id: ++logSeq, msg: `[${ts}] ${msg}`, level };
+    const now = new Date();
+    const ts = now.toLocaleTimeString("fr-FR");
+    const entry: LogEntry = { id: ++logSeq, msg: `[${ts}] ${msg}`, level, at: now.getTime(), section };
     if (detail) entry.detail = detail;
     logs = [...logs, entry];
     if (logs.length > 500) logs = logs.slice(-400);
@@ -200,17 +232,19 @@ function createEncodingStore() {
       },
     );
 
-    const u6 = await listen<{ path: string; name: string }>(
+    const u6 = await listen<CleanupEvent>(
       "partial-file-deleted",
       (e) => {
         log(`🗑 Fichier partiel supprimé : ${e.payload.name}`, "info");
+        recordCleanup(e.payload, true);
       },
     );
 
-    const u7 = await listen<{ path: string; name: string }>(
+    const u7 = await listen<CleanupEvent>(
       "partial-file-delete-failed",
       (e) => {
         log(`⚠ Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
+        recordCleanup(e.payload, false);
       },
     );
 
@@ -367,16 +401,6 @@ function createEncodingStore() {
 
     const startRecapShown = prefs.startRecapAuto;
 
-    // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
-    // Avant tout changement de statut : si l'utilisateur renonce, la liste
-    // de fichiers reste exactement dans l'état où elle était.
-    // Avec la revue, pas de fenêtre à part : le constat d'espace disque est l'un de ses points d'attention
-    // (`collectPreflight`), et cliquer sur « Lancer » vaut « Lancer quand même ».
-    if (!startRecapShown && !(await preflightDiskSpace(jobs, log))) {
-      encoding = false;
-      return false;
-    }
-
     // Récapitulatif de lancement (tri en bibliothèque, contrôles, estimation, sort des sources) : annuler = le lot ne
     // démarre pas. Avant tout changement de statut (même principe que le préflight disque). Ses choix ne valent que
     // pour ce lot : ils sont appliqués aux jobs, jamais aux réglages enregistrés.
@@ -413,6 +437,18 @@ function createEncodingStore() {
       return false;
     }
 
+    // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
+    // Avant tout changement de statut : si l'utilisateur renonce, la liste de fichiers reste exactement dans l'état
+    // où elle était. APRÈS le tableau de tri « avant le lot » : un fichier décoché est écrit dans le dossier de sortie
+    // et non dans la bibliothèque, le contrôle doit compter le bon volume.
+    // Avec la revue, pas de fenêtre à part : le constat d'espace disque est l'un de ses points d'attention
+    // (`collectPreflight`), recalculé en direct quand la revue change les volumes écrits, et cliquer sur « Lancer »
+    // vaut « Lancer quand même ».
+    if (!startRecapShown && !(await preflightDiskSpace(jobs, log))) {
+      encoding = false;
+      return false;
+    }
+
     // NVENC : test de 1 s par codec au premier lot de la session (sans GPU compatible, chaque fichier échouerait). Après le
     // récapitulatif (le lot est arrêté) et avant tout changement de statut : renoncer laisse la liste intacte.
     // Avec la revue, le test a déjà tourné pendant qu'elle était ouverte : ne restent que les codecs non testés (préréglage
@@ -429,6 +465,7 @@ function createEncodingStore() {
       filesStore.encodeSelectionMode && filesStore.selectedForEncoding.size > 0
         ? ` (sélection : ${filesStore.selectedForEncoding.size}/${readyFiles.length})`
         : "";
+    openSection("batch");
     log(
       `── Démarrage de l'encodage — ${jobs.length} fichier${jobs.length > 1 ? "s" : ""}${selLabel} (${totalSize}) ──`,
       "info",
@@ -441,6 +478,8 @@ function createEncodingStore() {
     });
 
     encodingFilePaths = targetFiles.map((f) => f.path);
+    batchJobs = jobs.map((j) => ({ ...j }));
+    cancelCleanup = new Map();
 
     try {
       summary = await invoke<EncodeSummary>("start_encoding", {
@@ -479,6 +518,7 @@ function createEncodingStore() {
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));
     } finally {
+      openSection("idle");   // ce qui suit n'appartient plus au lot
       encoding              = false;
       paused                = false;
       progress              = null;
@@ -881,6 +921,8 @@ function createEncodingStore() {
     get paused()             { return paused; },
     get progress()           { return progress; },
     get summary()            { return summary; },
+    get batchJobs()          { return batchJobs; },
+    get cancelCleanup()      { return cancelCleanup; },
     get currentCommand()     { return currentCommand; },
     get logs()               { return logs; },
     get extractingSubs()     { return extractingSubs; },

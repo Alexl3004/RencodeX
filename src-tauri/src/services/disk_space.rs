@@ -72,6 +72,44 @@ pub struct DiskCheckJob {
     /// Durée de la vidéo source (s) : sert à estimer le temps d'encodage.
     #[serde(default)]
     pub duration_secs: f64,
+    /// Rangement en bibliothèque du job : s'il est prévu, l'encodage écrit directement dans la
+    /// bibliothèque (`library_sort::staging_target`), c'est donc ce volume qu'il faut contrôler.
+    /// Absent (ancien front) → tri désactivé, volume du dossier de sortie.
+    #[serde(default)]
+    pub library_sort: crate::services::library_sort::LibrarySortJob,
+    /// Part déjà écrite de ce fichier (0 à 1), pour le contrôle PENDANT le lot : le fichier en cours en a déjà écrit
+    /// une partie (déjà déduite de l'espace libre), un fichier terminé tout. Absent → 0 (contrôle avant le lot).
+    #[serde(default)]
+    pub written_fraction: f64,
+}
+
+/// Octets de source encore à encoder pour une part déjà écrite (`fraction`, bornée à 0..1 ; NaN = rien d'écrit).
+pub fn remaining_source_bytes(source_bytes: u64, fraction: f64) -> u64 {
+    let done = if fraction.is_finite() { fraction.clamp(0.0, 1.0) } else { 0.0 };
+    (source_bytes as f64 * (1.0 - done)).round() as u64
+}
+
+impl DiskCheckJob {
+    /// Chemin réellement écrit par l'encodage : la bibliothèque en cas d'écriture directe, sinon la
+    /// sortie prévue. Lit le disque (fusion de dossiers, existence du nom) ; ne crée rien.
+    pub fn write_path(&self) -> String {
+        crate::services::library_sort::staging_target(
+            &self.library_sort,
+            Path::new(&self.output_path),
+            Path::new(&self.input_path),
+        )
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| self.output_path.clone())
+    }
+
+    /// Second chemin écrit plus tard, en validation « après » : la bibliothèque, où le fichier est copié après la
+    /// validation de fin de lot (il occupe d'abord le dossier de sortie). `None` si le rangement n'est pas différé ou
+    /// s'il reste sur le même volume que la sortie (simple renommage, rien de plus à écrire).
+    pub fn later_write_path(&self) -> Option<String> {
+        let target = crate::services::library_sort::deferred_target(&self.library_sort, Path::new(&self.output_path))?;
+        let target = target.to_string_lossy().into_owned();
+        (volume_key(&target) != volume_key(&self.output_path)).then_some(target)
+    }
 }
 
 /// Un job pour l'aperçu du lot dans l'interface (avant lancement) : uniquement

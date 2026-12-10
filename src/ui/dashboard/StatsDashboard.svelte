@@ -10,8 +10,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { resetChartIntro } from "#lib/actions/chartIntro";
-  import { Button, Switch, Tabs } from "#components/base";
-  import { ChevronRight } from "@lucide/svelte";
+  import { Button, Menu, MenuItem, MenuSeparator, Switch, Tabs } from "#components/base";
+  import { ChevronRight, Trash2 } from "@lucide/svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import "#components/menus/fileContext/fileContextMenu.css";
+  import DeleteConfirm from "./parts/DeleteConfirm.svelte";
+  import { deleteCopy } from "#lib/stores/app/historyDelete";
   import { windows } from "#lib/stores/app/windows.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
   import KpiCard from "./charts/KpiCard.svelte";
@@ -24,7 +28,7 @@
   import QualityScatter from "./charts/QualityScatter.svelte";
   import GainHistogram from "./charts/GainHistogram.svelte";
   import BoxPlots from "./charts/BoxPlots.svelte";
-  import { stats } from "#lib/stores/app/stats.svelte";
+  import { stats, type EncodeSession } from "#lib/stores/app/stats.svelte";
   import { PERIODS, statsView as v } from "#lib/stores/app/statsView.svelte";
   import { STATS_TABS, statsModalUi, type StatsTab } from "#lib/stores/app/statsModalUi.svelte";
   import { filterByCodec } from "#lib/stores/files/encodedFiles";
@@ -34,7 +38,7 @@
     vmafOf, weeklySeries, type Summary,
   } from "#lib/stores/app/dashboardModel";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
-  import { formatSize, formatTime, formatVariation, frNum } from "#lib/utils";
+  import { formatDateTimeFr, formatSize, formatTime, formatVariation, frNum, plural } from "#lib/utils";
   import { noGainSessions } from "#lib/stores/app/noGainSessions.svelte";
 
   // Ouverture de la page : les graphiques rejouent leur tracé d'entrée (une fois chacun, voir chartIntro).
@@ -80,7 +84,7 @@
     { label: "Durée totale", value: s.totalSecs ? formatTime(s.totalSecs) : "—", ...delta(s.totalSecs, pc(prev, (x) => x.totalSecs), "none"), spark: week((x) => x.totalSecs) },
     { label: "Temps moyen / fichier", value: s.avgSecs !== null ? formatTime(s.avgSecs) : "—", ...delta(s.avgSecs, pc(prev, (x) => x.avgSecs), "down"), spark: week((x) => x.avgSecs) },
     { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `×${frNum(s.avgSpeed, 1)}` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },
-    { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "non mesuré", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${s.vmafCount} notés` : undefined, ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
+    { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "non mesuré", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${plural(s.vmafCount, "noté")}` : undefined, ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
     { label: "Taille moyenne", value: s.files ? formatSize(avgIn(s), 0) : "—", note: s.files ? `→ ${formatSize(avgOut(s), 0)}` : undefined, ...delta(avgIn(s) || null, pc(prev, (x) => avgIn(x) || null), "none"), spark: week((x) => avgIn(x)) },
   ]);
 
@@ -111,6 +115,33 @@
   const noGainCount = $derived(v.encodeSessions.filter((x) => x.saved_mb <= 0).length);
   const sessions = $derived(noGainSessions.hidden ? v.encodeSessions.filter((x) => x.saved_mb > 0) : v.encodeSessions);
   const sessionsMaxSaved = $derived(Math.max(1, ...sessions.map((x) => x.saved_mb)));
+
+  // Clic droit sur une session récente → « Supprimer cette session… » : même confirmation et même suppression que
+  // l'onglet Historique des encodages (sans passer par la fenêtre « Historique complet »).
+  let sesMenu = $state<{ x: number; y: number; s: EncodeSession } | null>(null);
+  let delTarget = $state<EncodeSession | null>(null);
+  let deleting = $state(false);
+  let deleteError = $state<string | null>(null);
+  const sesFiles = (n: number) => `${n} fichier${n > 1 ? "s" : ""}`;
+  const sesDay = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  function openSesMenu(e: MouseEvent, s: EncodeSession) {
+    e.preventDefault();
+    sesMenu = { ...menuPoint(e), s };
+  }
+  function askDelete(s: EncodeSession) {
+    sesMenu = null;
+    deleteError = null;
+    delTarget = s;
+  }
+  async function confirmDelete() {
+    if (!delTarget) return;
+    deleting = true;
+    deleteError = null;
+    const ok = await stats.deleteEncodeSessions([delTarget]);
+    deleting = false;
+    if (!ok) { deleteError = "La suppression a échoué : rien n'a été supprimé. Réessayez."; return; }
+    delTarget = null;
+  }
   /** Colonne VMAF seulement si au moins une session affichée est notée. */
   const sessionsVmaf = $derived(sessions.some((x) => x.quality_metric === "vmaf" && x.quality_score !== undefined));
   /** Segments de la répartition ; ceux à zéro passent en mention discrète (« aucun H.264 »). */
@@ -214,7 +245,7 @@
               </div>
             </div>
             <div class="block">
-              <div class="block-head"><b>Qualité VMAF</b>{#if vmafs.length}<span>{belowThreshold} sous {VMAF_THRESHOLD} sur {vmafs.length}</span>{/if}</div>
+              <div class="block-head"><b>Qualité VMAF</b>{#if vmafs.length}<span>{belowThreshold === 0 ? "aucun" : belowThreshold} sous {VMAF_THRESHOLD} · {plural(vmafs.length, "noté")}</span>{/if}</div>
               {#if vmafs.length}
                 <StackedBar
                   label="Bande de qualité VMAF"
@@ -251,7 +282,7 @@
                 <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="ses-bar">Économisé</th><th class="dt-r">Variation</th><th class="dt-r">Durée</th>{#if sessionsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Codec</th></tr></thead>
                 <tbody>
                   {#each sessions as x, i (x.date + i)}
-                    <tr class:ses-idle={x.saved_mb <= 0}>
+                    <tr class:ses-idle={x.saved_mb <= 0} oncontextmenu={(e) => openSesMenu(e, x)}>
                       <td class="dt-text">{sessionDate(x.date)}</td>
                       <td class="dt-r">{x.files}</td>
                       <td class="ses-bar"><BarCell pct={(Math.max(0, x.saved_mb) / sessionsMaxSaved) * 100} label={formatSize(x.saved_mb, 0)} /></td>
@@ -382,6 +413,29 @@
   </div>
 </div>
 
+
+{#if sesMenu}
+  {@const m = sesMenu}
+  <Menu x={m.x} y={m.y} onclose={() => (sesMenu = null)} label="Session du {formatDateTimeFr(m.s.date)}" class="ctx-menu">
+    <div class="ctx-filename"><span class="truncate">Session du {formatDateTimeFr(m.s.date)}</span></div>
+    <div class="ctx-detect-info">{sesFiles(m.s.files)} · {formatSize(m.s.saved_mb)} économisés</div>
+    <MenuSeparator />
+    <MenuItem danger title="Suppression définitive, après confirmation" onclick={() => askDelete(m.s)}>
+      <Trash2 class="ico-sm shrink-0" /> Supprimer cette session…
+    </MenuItem>
+  </Menu>
+{/if}
+{#if delTarget}
+  {@const t = delTarget}
+  <DeleteConfirm
+    copy={deleteCopy("encode", 1, { files: t.files, range: [sesDay(t.date), sesDay(t.date)] })}
+    items={[`${formatDateTimeFr(t.date)} · ${sesFiles(t.files)} · ${formatSize(t.saved_mb)}`]}
+    busy={deleting}
+    error={deleteError}
+    onconfirm={confirmDelete}
+    oncancel={() => { if (!deleting) delTarget = null; }}
+  />
+{/if}
 <style>
   /* Maquette L5-10 : chiffres et blocs en cartes (couche 1, filet, rayon) séparées par un écart de 12 px. */
   .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-layer-0); }

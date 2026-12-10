@@ -113,7 +113,7 @@ pub async fn run_stream(
     mut paused: watch::Receiver<bool>,
     on_chunk: impl Fn(Vec<u8>) -> bool,
 ) -> Result<(), StreamError> {
-    let known = *WORKING.lock().unwrap();
+    let known = *WORKING.lock().unwrap_or_else(|e| e.into_inner());
     let mut last_err = StreamError::Ffmpeg("aucun encodeur".into());
     for enc in candidates(known) {
         match run_with(ffmpeg, spec, enc, cancel, &mut paused, &on_chunk).await {
@@ -123,8 +123,8 @@ pub async fn run_stream(
                 if matches!(e, StreamError::Cancelled) {
                     return Err(e);
                 }
-                if *WORKING.lock().unwrap() == Some(enc) {
-                    *WORKING.lock().unwrap() = None;
+                if *WORKING.lock().unwrap_or_else(|e| e.into_inner()) == Some(enc) {
+                    *WORKING.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 }
                 last_err = e;
             }
@@ -193,7 +193,7 @@ async fn run_with(
                 Ok(n) => {
                     if !started {
                         started = true;
-                        *WORKING.lock().unwrap() = Some(enc);
+                        *WORKING.lock().unwrap_or_else(|e| e.into_inner()) = Some(enc);
                     }
                     if !on_chunk(buf[..n].to_vec()) {
                         // La WebView n'écoute plus (vue fermée) : on arrête.

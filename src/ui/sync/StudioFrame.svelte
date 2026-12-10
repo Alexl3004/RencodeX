@@ -263,7 +263,7 @@
     <div class="sf-quick" role="group" aria-label="Commandes rapides">
       {#each quick as q (q.label)}
         <Button size="sm" variant="ghost" disabled={q.disabled} title={q.title ?? q.label} onclick={q.run}>
-          {q.label}{#if q.key}<kbd class="sf-kbd">{q.key.toUpperCase()}</kbd>{/if}
+          {q.label}{#if q.key}<kbd class="kbd sf-kbd">{q.key.toUpperCase()}</kbd>{/if}
         </Button>
       {/each}
     </div>
@@ -342,5 +342,6 @@
   .sf-note { flex: none; padding: var(--sp-4) var(--sp-4) 0; }
   .sf-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .sf-quick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-5); border-top: 1px solid var(--color-border); }
-  .sf-kbd { margin-left: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-subtext); }
+  /* Touche en pastille (.kbd, app.css) : en texte nu, « I » se lisait comme un curseur collé au libellé. */
+  .sf-kbd { margin-left: var(--sp-2); }
 </style>

@@ -18,6 +18,10 @@
     envLog?: boolean;
   } = $props();
 
+  // Noms des salons résolus (undefined = inconnu, null = introuvable).
+  const cmdName = $derived(form.channelName(form.cmd));
+  const logName = $derived(form.channelName(form.logCh));
+
   let showToken = $state(false);
 
   /** Donne le focus au champ d'édition et sélectionne son contenu à l'ouverture. */
@@ -86,15 +90,23 @@
   </SettingRow>
 
   <SettingRow title="Salon de commandes" for="bot-cmd-channel" description="Salon où le bot écoute les commandes.">
-    <Field id="bot-cmd-channel" mono bind:value={form.cmd} placeholder="ID du salon" autocomplete="off" inputmode="numeric" />
+    <div class="ch-line">
+      {#if cmdName}<span class="ch-name" title="Nom du salon sur Discord">#{cmdName}</span>{/if}
+      <Field id="bot-cmd-channel" mono bind:value={form.cmd} placeholder="ID du salon" autocomplete="off" inputmode="numeric" />
+    </div>
     {#snippet below()}
+      {#if cmdName === null}<Note tone="warn">Salon introuvable, ou le bot n'y a pas accès.</Note>{/if}
       {#if envCmd}<Note>Champ vide : le salon vient de <code>RENCODEX_DISCORD_CMD_CHANNEL</code>.</Note>{/if}
     {/snippet}
   </SettingRow>
 
   <SettingRow title="Salon de logs" for="bot-log-channel" description="Salon où le bot publie le journal des encodages.">
-    <Field id="bot-log-channel" mono bind:value={form.logCh} placeholder="ID du salon" autocomplete="off" inputmode="numeric" />
+    <div class="ch-line">
+      {#if logName}<span class="ch-name" title="Nom du salon sur Discord">#{logName}</span>{/if}
+      <Field id="bot-log-channel" mono bind:value={form.logCh} placeholder="ID du salon" autocomplete="off" inputmode="numeric" />
+    </div>
     {#snippet below()}
+      {#if logName === null}<Note tone="warn">Salon introuvable, ou le bot n'y a pas accès.</Note>{/if}
       {#if envLog}<Note>Champ vide : le salon vient de <code>RENCODEX_DISCORD_LOG_CHANNEL</code>.</Note>{/if}
     {/snippet}
   </SettingRow>
@@ -213,5 +225,8 @@
   .token-line, .add-line { display: flex; gap: var(--sp-3); align-items: center; }
   .token-line :global(.ctl-input) { width: 280px; max-width: 100%; }
   .add-line { width: 100%; }
+  /* Nom du salon résolu à gauche de son ID : on reconnaît le salon sans ouvrir Discord. */
+  .ch-line { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .ch-name { font-size: var(--fs-sm); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 16rem; }
   .add-line :global(.ctl-input) { flex: 1; min-width: 0; }
 </style>

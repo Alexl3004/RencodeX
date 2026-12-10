@@ -27,7 +27,8 @@ Stack : Tauri 2 (Rust) + SvelteKit (adapter-static) + Svelte 5 (runes) + Tailwin
 - `npm run check:style` : garde de style (échoue si la dette visuelle augmente)
 - `npm run check:types` : svelte-check
 - `npm test` : Vitest
-- `npm run test:all` : tout (style, types, Vitest, cargo test)
+- `npm run check:rust` : Clippy (échoue sur tout avertissement Rust)
+- `npm run test:all` : tout (style, types, Clippy, Vitest, cargo test)
 
 ## Avant de déclarer une tâche terminée
 1. `npm run check:style` et `npm run check:types` passent.

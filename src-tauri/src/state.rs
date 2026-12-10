@@ -204,27 +204,23 @@ pub fn load_f64(atom: &AtomicU64) -> f64 {
 // Ces champs ne sont mis à jour qu'une fois par fichier encodé, jamais depuis
 // la boucle chaude stdout → aucune contention avec le chemin critique.
 
+#[derive(Default)]
 pub struct EncoderMeta {
     /// Nom du fichier en cours (pour l'affichage UI).
     pub current_file: String,
     /// Chemin de sortie du fichier en cours (pour suppression si annulation).
     pub current_out: Option<String>,
+    /// Dossiers créés dans la bibliothèque pour l'écriture directe du fichier en cours (du plus profond au moins
+    /// profond) : retirés s'ils restent vides après la suppression différée d'une annulation.
+    pub current_prune_dirs: Vec<String>,
+    /// Source du fichier en cours d'écriture : l'annulation dit à quel fichier se rapporte le nettoyage.
+    pub current_source: Option<String>,
     /// Noms des fichiers dans la file (ordre d'encodage).
     pub queue_names: Vec<String>,
     /// Horodatage du début de la session d'encodage (pour le chronomètre global).
     pub start_time: Option<Instant>,
 }
 
-impl Default for EncoderMeta {
-    fn default() -> Self {
-        Self {
-            current_file: String::new(),
-            current_out: None,
-            queue_names: Vec::new(),
-            start_time: None,
-        }
-    }
-}
 
 pub static META: Lazy<Mutex<EncoderMeta>> =
     Lazy::new(|| Mutex::new(EncoderMeta::default()));
@@ -500,7 +496,20 @@ pub fn kill_ffmpeg_process() -> Option<String> {
 /// peuvent durer longtemps, et une annulation pendant cette phase ne doit jamais supprimer le
 /// résultat. Idempotent ; ne touche pas aux autres métadonnées (nom du fichier, file d'attente).
 pub fn release_current_output() {
-    lock_meta().current_out = None;
+    let mut m = lock_meta();
+    m.current_out = None;
+    m.current_prune_dirs.clear();
+    m.current_source = None;
+}
+
+/// Dossiers à retirer s'ils restent vides après l'annulation du fichier en cours (voir `current_prune_dirs`).
+pub fn current_prune_dirs() -> Vec<String> {
+    lock_meta().current_prune_dirs.clone()
+}
+
+/// Source du fichier en cours d'écriture (voir `current_source`).
+pub fn current_source() -> Option<String> {
+    lock_meta().current_source.clone()
 }
 
 /// Demande l'annulation de l'extraction de sous-titres en cours.

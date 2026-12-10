@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilan, bilanVerdict, doneRatio, outputFolder, estimateOutputMb, rowState, rowTime, shortSecs } from "../renderModel";
+import { bilan, bilanVerdict, dirOf, doneRatio, outputFolder, estimateOutputMb, rowControls, rowDestination, rowState, rowTime, shortSecs } from "../renderModel";
 import type { TimelineBlock } from "../batchTimeline";
 
 const done = (p: string, o: number, e: number, verify?: string) =>
@@ -47,5 +47,24 @@ describe("renderModel", () => {
     expect(outputFolder(["D:\\A\\S1\\e1.mkv", "D:\\A\\S1\\e2.mkv"])).toEqual({ dir: "D:\\A\\S1", multiple: false });
     expect(outputFolder(["D:\\A\\S1\\e1.mkv", "D:\\A\\S2\\e2.mkv"])).toEqual({ dir: "D:\\A", multiple: true });
     expect(outputFolder([])).toBeNull();
+  });
+
+  it("contrôles : vérification et score des terminés seulement", () => {
+    const d = block({ state: "done" });
+    expect(rowControls(d, { result: { verify: { status: "ok" }, quality_metric: "vmaf", quality_score: 95.24 } }))
+      .toEqual({ text: "OK · VMAF 95,2", tone: "ok" });
+    expect(rowControls(d, { result: { verify: { status: "failed" } } })).toEqual({ text: "Échec", tone: "err" });
+    expect(rowControls(d, { result: { quality_metric: "ssim", quality_score: 0.9876 } })).toEqual({ text: "SSIM 0,988", tone: "muted" });
+    expect(rowControls(d, { result: {} })).toBeNull();
+    expect(rowControls(block({ state: "run" }), { result: { verify: { status: "ok" } } })).toBeNull();
+  });
+
+  it("destination : dossier réel une fois terminé, sinon prévu (bibliothèque ou sortie)", () => {
+    expect(dirOf("C:\\Bib\\Dark\\e1.mkv")).toBe("C:\\Bib\\Dark");
+    expect(rowDestination(block({ state: "done" }), { result: { output_path: "C:\\Bib\\Dark\\e1.mkv" } }, "X", "D:\\Out"))
+      .toEqual({ dir: "C:\\Bib\\Dark", exact: true });
+    expect(rowDestination(block({ state: "next" }), {}, "C:\\Bib\\Dark", "D:\\Out")).toEqual({ dir: "C:\\Bib\\Dark", exact: false });
+    expect(rowDestination(block({ state: "run" }), {}, null, "D:\\Out")).toEqual({ dir: "D:\\Out", exact: false });
+    expect(rowDestination(block({ state: "skipped" }), {}, null, "D:\\Out")).toBeNull();
   });
 });

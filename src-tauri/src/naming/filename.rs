@@ -58,7 +58,7 @@ fn try_strip_trail_group(base: &mut String) {
             || regex::EP_LONG.is_match(matched);
         let is_common_word =
             matched.len() <= 8
-                && matched.chars().next().map_or(false, |c| c.is_uppercase())
+                && matched.chars().next().is_some_and(|c| c.is_uppercase())
                 && matched.chars().skip(1).all(|c| c.is_lowercase());
         if !is_se && !is_common_word {
             *base = regex::TRAIL_GROUP.replace(base, "").to_string();

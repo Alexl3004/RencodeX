@@ -2,7 +2,7 @@
 // le store d'encodage l'ouvre, la modale le rend, sans se connaître). `ask` attend la décision de l'utilisateur.
 
 import type { BatchEstimateView } from "./diskSpace";
-import { COLLISION_ITEM_IDS, worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
+import { COLLISION_ITEM_IDS, DISK_ITEM_IDS, worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
 import type { OutputExistsPolicy } from "../types";
 import type { BatchOption, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
 
@@ -25,7 +25,16 @@ export interface StartRecapInput {
    * suit les modifications faites dans l'inspecteur pendant la revue. Absent = pistes de `rows` (photo d'ouverture).
    */
   liveTracks?: () => ReadonlyMap<string, TrackSummary>;
+  /**
+   * Constats d'espace disque (« disque », « sources illisibles ») recalculés pour les choix en cours de la revue :
+   * une case de tri décochée, un fichier retiré ou un autre dossier de sortie changent le volume écrit. `null` =
+   * contrôle impossible (la revue garde les constats affichés). Absent = constats d'ouverture, figés.
+   */
+  diskFor?: (choices: DiskChoices) => Promise<PreflightItem[] | null>;
 }
+
+/** Choix de la revue qui changent l'espace disque nécessaire (et sur quel volume). */
+export type DiskChoices = Pick<StartDecision, "libraryKept" | "excluded" | "outputDir">;
 
 export interface StartRecapState extends StartRecapInput {
   /** Appelé une fois, à la fermeture : la décision, ou `null` si l'utilisateur annule le lot. */
@@ -79,6 +88,20 @@ export const startRecapUi = {
     const kept = old.filter((i) => !COLLISION_ITEM_IDS.includes(i.id));
     // Sans ancien constat de collision, on les place après le disque (même ordre que `buildPreflight`).
     const pos = at >= 0 ? at : kept.filter((i) => i.id === "disk" || i.id === "unreadable").length;
+    const items = [...kept.slice(0, pos), ...fresh, ...kept.slice(pos)];
+    current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
+  },
+
+  /**
+   * Remplace les constats d'espace disque par ceux recalculés pour les choix en cours, à la place des anciens (en tête
+   * de liste, comme `buildPreflight`, s'il n'y en avait pas). Liste vide = tout va bien : les constats disparaissent.
+   */
+  setDiskItems(fresh: readonly PreflightItem[]) {
+    if (!current) return;
+    const old = current.preflight?.items ?? [];
+    const at = old.findIndex((i) => DISK_ITEM_IDS.includes(i.id));
+    const kept = old.filter((i) => !DISK_ITEM_IDS.includes(i.id));
+    const pos = at >= 0 ? at : 0;
     const items = [...kept.slice(0, pos), ...fresh, ...kept.slice(pos)];
     current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
   },

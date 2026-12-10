@@ -17,7 +17,7 @@
 use chrono::Utc;
 use serde_json::{json, Value};
 
-use crate::models::{EncodeSummary, FileResult};
+use crate::models::{EncodeSummary, FileResult, FileStatus};
 
 pub const BOT_NAME: &str = "RenCodeX";
 
@@ -452,24 +452,24 @@ fn detail_value(files: &[FileResult]) -> String {
     let mut out = String::new();
     let mut shown = 0usize;
     for f in files.iter().take(DETAIL_MAX_LINES) {
-        let icon = match f.status.as_str() {
-            "ok"        => "✅",
-            "error"     => "❌",
-            "cancelled" => "⏹️",
-            _           => "•",
+        let icon = match f.status {
+            FileStatus::Ok        => "✅",
+            FileStatus::Error     => "❌",
+            FileStatus::Cancelled => "⏹️",
+            FileStatus::Skipped   => "•",
         };
         let name = inline_code(&truncate_chars(&f.name, 42));
-        let tail = match f.status.as_str() {
-            "ok" => format!(
+        let tail = match f.status {
+            FileStatus::Ok => format!(
                 " — {} → {} ({})",
                 fmt_size(f.original_mb), fmt_size(f.encoded_mb), fmt_reduction(f.original_mb, f.encoded_mb),
             ),
-            "error" => f.error_msg.as_deref()
+            FileStatus::Error => f.error_msg.as_deref()
                 .and_then(|m| m.lines().rev().find(|l| !l.trim().is_empty()))
                 .map(|l| format!(" — {}", truncate_chars(&l.replace('`', "'"), 60)))
                 .unwrap_or_default(),
-            "cancelled" => " — annulé".to_string(),
-            _ => String::new(),
+            FileStatus::Cancelled => " — annulé".to_string(),
+            FileStatus::Skipped => String::new(),
         };
         let line = format!("{icon} {name}{tail}\n");
         if out.chars().count() + line.chars().count() > DETAIL_BUDGET {
@@ -490,9 +490,9 @@ pub fn build_summary(summary: &EncodeSummary, enabled: &[String], note: &str) ->
     let on = Enabled(enabled);
 
     let total     = summary.files.len();
-    let success   = summary.files.iter().filter(|f| f.status == "ok").count();
-    let cancelled = summary.files.iter().filter(|f| f.status == "cancelled").count();
-    let errors    = summary.files.iter().filter(|f| f.status == "error").count();
+    let success   = summary.files.iter().filter(|f| f.status == FileStatus::Ok).count();
+    let cancelled = summary.files.iter().filter(|f| f.status == FileStatus::Cancelled).count();
+    let errors    = summary.files.iter().filter(|f| f.status == FileStatus::Error).count();
 
     let gain = gain_pct(summary.total_original_mb, summary.total_encoded_mb);
     let saved_mb = summary.total_original_mb - summary.total_encoded_mb;

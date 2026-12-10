@@ -78,14 +78,17 @@ describe("confirmBatchStart", () => {
       resetBeforeTest();
       backend();
       const streams = [{ index: 0, codec_type: "video", language: "und", codec_name: "h264" }, { index: 1, codec_type: "audio", language: "und", codec_name: "aac" }];
-      const jobs = [job("a", "before", { streams, audio_langs: [] })];
+      // Piste décochée à la main au départ (sans ça, le repli du backend la garderait de toute façon).
+      const jobs = [job("a", "before", { streams, audio_langs: [], track_edits: { "1": { included: false } } })];
       jobs[0].library_sort.file_mode = "off";
       let langs: string[] = [];
-      const liveJobs = () => [job("a", "before", { streams, audio_langs: langs, source_action: "trash" })];
+      let edits: Record<string, unknown> = { "1": { included: false } };
+      const liveJobs = () => [job("a", "before", { streams, audio_langs: langs, track_edits: edits, source_action: "trash" })];
       const p = confirmBatchStart(jobs, { ...ctx(jobs), liveJobs }, log);
       await answer((ui) => {
         expect(ui.rows[0].tracks.audioKept).toBe(0);
         langs = ["und"];
+        edits = {};
         expect(ui.liveTracks?.().get(jobs[0].input_path)?.audioKept).toBe(1);
         ui.settle({ libraryKept: new Set(), sources: new Map() });
       });
@@ -125,6 +128,50 @@ describe("confirmBatchStart", () => {
       expect(log).toHaveBeenCalledWith(expect.stringContaining("1 fichier exclu"), "info");
       expect(log).toHaveBeenCalledWith(expect.stringContaining("Sort de la source modifié pour 1 fichier"), "info");
       expect(log).toHaveBeenCalledWith(expect.stringContaining("Vérification activée pour 1 fichier"), "info");
+    }
+    // espace disque en direct : les choix en cours sont appliqués à une copie, les jobs du lot ne bougent pas
+    {
+      resetBeforeTest();
+      const sent: any[][] = [];
+      const report = (insufficient: boolean) => ({
+        level: insufficient ? "insufficient" : "ok", ratio: null, margin_bytes: 0, unreadable_inputs: 0, unreadable_names: [], time: null,
+        volumes: [{ volume: "D:", dir: "D:\out", jobs: 1, source_bytes: 1e9, expected_bytes: 5e8, worst_bytes: 6e8,
+          free_bytes: insufficient ? 1e6 : 1e12, level: insufficient ? "insufficient" : "ok" }],
+      });
+      let insufficient = false;
+      backend({ check_disk_space: (a: any) => { sent.push(a.jobs); return report(insufficient); } });
+      const jobs = [job("a"), job("b")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await vi.waitFor(() => expect(startRecapUi.current).not.toBeNull());
+      const ui = startRecapUi.current!;
+      insufficient = true;
+      const items = await ui.diskFor!({ libraryKept: new Set([jobs[0].input_path]), excluded: new Set([jobs[1].input_path]) });
+      expect(sent.at(-1)!.map((j) => [j.input_path, j.library_sort.file_mode])).toEqual([[jobs[0].input_path, "auto"]]);
+      expect(items?.map((i) => [i.id, i.severity])).toEqual([["disk", "error"]]);
+      expect(jobs.map((j) => j.library_sort.file_mode)).toEqual(["auto", "auto"]);
+      // case décochée : le fichier part en `file_mode: "off"` dans la copie envoyée au contrôle
+      await ui.diskFor!({ libraryKept: new Set() });
+      expect(sent.at(-1)!.map((j) => j.library_sort.file_mode)).toEqual(["off", "off"]);
+      // le constat remplace l'ancien à sa place, et disparaît quand tout va bien
+      startRecapUi.setDiskItems(items!);
+      expect(startRecapUi.current!.preflight?.items[0]).toMatchObject({ id: "disk", severity: "error" });
+      expect(startRecapUi.current!.preflight?.level).toBe("error");
+      startRecapUi.setDiskItems([]);
+      expect(startRecapUi.current!.preflight?.items.some((i) => i.id === "disk")).toBe(false);
+      ui.settle({ libraryKept: new Set(), sources: new Map() });
+      expect(await p).not.toBeNull();
+      expect(sent).toHaveLength(3); // ouverture + deux recalculs, aucun contrôle après « Lancer »
+    }
+    // contrôle impossible pendant la revue : `null`, le constat affiché reste
+    {
+      resetBeforeTest();
+      backend();
+      const jobs = [job("a")];
+      const p = confirmBatchStart(jobs, ctx(jobs), log);
+      await vi.waitFor(() => expect(startRecapUi.current).not.toBeNull());
+      expect(await startRecapUi.current!.diskFor!({ libraryKept: new Set() })).toBeNull();
+      startRecapUi.current!.settle(null);
+      await p;
     }
     // tri en réglage « après » : destination affichée mais non décochable
     {

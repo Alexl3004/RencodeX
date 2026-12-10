@@ -5,7 +5,7 @@
   Présentation seulement : chaque action est une fonction de FileTable passée en prop (aucune nouvelle logique).
 -->
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import {
     ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListChecks, SlidersHorizontal, Copy, FolderSearch, Trash2,
   } from "@lucide/svelte";
@@ -75,7 +75,7 @@
   function reveal() {
     const p = files[0]?.path;
     onclose();
-    if (p) invoke("reveal_in_explorer", { path: p }).catch((e) => console.error("reveal_in_explorer", e));
+    if (p) void revealPath(p);
   }
 </script>
 

@@ -6,7 +6,8 @@
     · bandeau : « Lot terminé » (ou interrompu / annulé), chiffres du lot, « Retour à la file » (Échap), « Ouvrir le dossier » ;
     · Bilan (taille, économisé, vérification, vitesse, qualité) et Et maintenant (réessayer, retirer, exporter le rapport) ;
     · À traiter : un point par échec ou avertissement, avec son action (Réessayer / Voir le rapport) ;
-    · le lot, fichier par fichier (problèmes d'abord) ; un clic sur un nom montre le fichier dans l'inspecteur,
+    · le lot, fichier par fichier (problèmes d'abord), avec la destination réelle de chaque sortie (Ctrl+clic : l'Explorateur
+      sur le fichier, comme dans « Lot en cours ») ; un clic sur un nom montre le fichier dans l'inspecteur,
       ↑ ↓ Début Fin parcourent le tableau, Entrée ou double-clic reviennent à la file sur le fichier.
   Ouverte par le store d'encodage en fin de lot (réglage « Synthèse de fin ») ou par « Synthèse » dans la barre du bas
   (`batchSummaryUi`). Ne calcule rien de métier : mêmes modèles que l'ancienne synthèse (buildBatchSummary, export…).
@@ -26,11 +27,13 @@
   import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
   import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
   import { outputName } from "#lib/stores/encoding/progressView";
-  import { durText, outputFolder } from "#lib/encoding/renderModel";
+  import { dirOf, durText, outputFolder } from "#lib/encoding/renderModel";
+  import { tailPath } from "#lib/review/reviewView";
   import { clock } from "#lib/encoding/batchTimeline";
-  import { revealPath } from "#lib/revealPath";
+  import { isOpenClick, OPEN_FOLDER_HINT, revealPath } from "#lib/revealPath";
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { formatSize, formatTime, frNum } from "#lib/utils";
+  import { formatSize, frNum } from "#lib/utils";
+  import { cleanupNote } from "#lib/encoding/cancelCleanup";
   import type { FileResult } from "#lib/stores/types";
 
   const KIND_ICON: Record<BatchRowKind, Component<any>> = {
@@ -72,6 +75,11 @@
   const quality = $derived(summary ? summarizeQuality(summary.files) : null);
   const qDigits = $derived(quality?.metric === "ssim" ? 3 : 1);
   const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "warning") : []);
+  /** Fichier annulé dont le partiel n'a pas pu être supprimé : signalé avec son chemin, à retirer à la main. */
+  const leftovers = $derived(view ? view.rows.flatMap((r) => {
+    const c = r.kind === "cancelled" ? encoder.cancelCleanup.get(r.path) : undefined;
+    return c && !c.deleted ? [{ path: r.path, name: r.name, partPath: c.partPath }] : [];
+  }) : []);
 
   const retryable = $derived(encoder.files.filter(isRetryable).length);
   const retryC = $derived(retryCounts(encoder.files));
@@ -113,6 +121,11 @@
   }
   function focus(path: string) {
     inspector.setFocusedPath(path);
+  }
+  /** Destination : Ctrl+clic ouvre l'Explorateur sur le fichier encodé ; un clic simple montre le fichier dans l'inspecteur. */
+  function onDestClick(e: MouseEvent, path: string, output: string) {
+    if (isOpenClick(e)) { void revealPath(output); return; }
+    focus(path);
   }
   /** Entrée : retour à la file, sur ce fichier. */
   function showInQueue(path: string) {
@@ -209,10 +222,13 @@
       </div>
       <div class="rv-group" role="group" aria-labelledby="er-g2">
         <span class="rv-group-title" id="er-g2">Et maintenant</span>
-        <div class="rv-set"><span>Fichiers en échec</span>
-          <Button size="md" disabled={retryable === 0 || encoder.encoding} onclick={retryAll} title={retryable > 0 ? retryTitle(retryC) : "Aucun fichier à relancer"}>
-            <RotateCcw class="ico" aria-hidden="true" />{retryable > 0 ? `Réessayer (${retryNoun(retryC)})` : "Réessayer"}
-          </Button></div>
+        <!-- Rien à relancer : pas de ligne (un bouton toujours grisé n'apporte rien). -->
+        {#if retryable > 0}
+          <div class="rv-set"><span>Fichiers en échec</span>
+            <Button size="md" disabled={encoder.encoding} onclick={retryAll} title={retryTitle(retryC)}>
+              <RotateCcw class="ico" aria-hidden="true" />{`Réessayer (${retryNoun(retryC)})`}
+            </Button></div>
+        {/if}
         <div class="rv-set"><span>Fichiers terminés</span>
           <Button size="md" disabled={doneCount === 0} onclick={clearDone} title="Retire de la file les fichiers terminés">
             <Trash2 class="ico" aria-hidden="true" />Retirer de la file
@@ -230,7 +246,7 @@
       </div>
     </div>
 
-    {#if toTreat.length > 0}
+    {#if toTreat.length > 0 || leftovers.length > 0}
       <ul class="rv-alerts" aria-label="À traiter">
         {#each toTreat as r (r.path)}
           <li class="rv-alert" class:rv-alert--error={r.kind === "error"} class:rv-alert--warn={r.kind === "warning"} title={`${r.name}\n${r.detail}`}>
@@ -243,14 +259,23 @@
             {/if}
           </li>
         {/each}
+        {#each leftovers as l (l.path)}
+          <li class="rv-alert rv-alert--warn" title={`${l.name}
+${l.partPath}`}>
+            <TriangleAlert class="ico-sm" aria-hidden="true" />
+            <b>{shortName(l.path, l.name)} · partiel non supprimé</b><span class="rv-alert-detail">{l.partPath}</span>
+            <Button size="sm" variant="ghost" class="rv-show" onclick={() => void revealPath(l.partPath)} title="Afficher le fichier partiel dans l'Explorateur"><FolderOpen class="ico-sm" aria-hidden="true" />Afficher</Button>
+          </li>
+        {/each}
       </ul>
     {/if}
 
     <span class="rv-common-title">Le lot, fichier par fichier</span>
-    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} style:--rv-cols="minmax(0, 3fr) 140px 90px 150px 70px">
+    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} style:--rv-cols="minmax(0, 3fr) 140px 90px 150px 70px minmax(0, 2fr)">
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader">Fichier</span><span role="columnheader">État</span>
         <span role="columnheader" class="c-r">Durée</span><span role="columnheader" class="c-r">Taille</span><span role="columnheader" class="c-r">Gain</span>
+        <span role="columnheader">Destination</span>
       </div>
       {#each view.rows as r (r.path)}
         {@const res = byPath.get(r.path)}
@@ -263,9 +288,20 @@
 Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`}>{r.name}</Button>
           </span>
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
-          <span role="cell" class="c-r">{res && res.encode_secs > 0 ? formatTime(res.encode_secs) : "—"}</span>
+          <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res ? formatSize(res.original_mb) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? `−${frNum((1 - res.encoded_mb / res.original_mb) * 100, 0)} %` : "—"}</span>
+          <span role="cell" class="c-dest">
+            {#if res?.status === "ok" && res.output_path}
+              {@const out = res.output_path}
+              <Button variant="bare" class="er-dest" tabindex={-1} onclick={(e: MouseEvent) => onDestClick(e, r.path, out)}
+                title={`${dirOf(out)}
+${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
+            {:else if r.kind === "cancelled" && encoder.cancelCleanup.has(r.path)}
+              {@const c = encoder.cancelCleanup.get(r.path)!}
+              <span class="er-note" class:er-note--warn={!c.deleted} title={c.partPath}>{cleanupNote(c)}</span>
+            {:else}—{/if}
+          </span>
         </div>
       {/each}
     </div>
@@ -317,7 +353,7 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
   .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
 
   .rv-common-title { padding: var(--sp-6) var(--sp-7) var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .rv-table { display: flex; flex-direction: column; min-width: 640px; margin: 0 var(--sp-7) var(--sp-6); }
+  .rv-table { display: flex; flex-direction: column; min-width: 780px; margin: 0 var(--sp-7) var(--sp-6); }
   .rv-row {
     display: grid; grid-template-columns: var(--rv-cols); align-items: center; gap: var(--sp-5); min-height: 40px;
     padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);
@@ -329,6 +365,12 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
   .c-name { min-width: 0; }
   .c-name :global(.er-name) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-sm); color: var(--color-text); }
   .c-name :global(.er-name:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
+  /* Destination : fin du chemin, chemin complet en infobulle (même lecture que « Lot en cours »). */
+  .c-dest { min-width: 0; }
+  /* Fichier annulé : ce que le nettoyage a fait (texte secondaire, avertissement si le partiel est resté). */
+  .er-note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .er-note--warn { color: var(--color-warning); }
+  .c-dest :global(.er-dest) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-xs); color: var(--color-subtext); }
   .c-state { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
   .c-state--ok :global(svg) { color: var(--color-success); }
   .c-state--warning { color: var(--color-warning); }

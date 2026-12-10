@@ -1,6 +1,6 @@
 // startRecapFlow.ts — récapitulatif de début de lot (Tauri + store d'UI). La logique pure est dans startRecap.ts.
 //
-//   confirmBatchStart : au lancement, après le contrôle d'espace disque. Réunit tri en bibliothèque, contrôles avant
+//   confirmBatchStart : au lancement. Réunit tri en bibliothèque, contrôles avant
 //                       encodage, estimation et sort des sources. `false` = lot annulé ; sinon les choix sont déjà
 //                       appliqués aux jobs (pour CE lot seulement : aucun réglage enregistré n'est modifié). Les jobs sont
 //                       aussi réordonnés / retirés EN PLACE si l'utilisateur a changé la file : l'appelant relit `jobs`.
@@ -8,16 +8,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeJob, LibraryPreview, OutputExistsPolicy, VideoCodec } from "../types";
 import type { LogFn } from "./diskSpace";
-import { describeBatchEstimate, estimateBatch, type BatchEstimateView } from "./diskSpace";
+import { describeBatchEstimate, estimateBatch, fetchDiskReport, type BatchEstimateView } from "./diskSpace";
 import { baseName, beforeRows, type ReviewRow } from "./libraryReview";
 import { collectPreflightWithCollisions } from "./preflightCheck";
 import { testNvencDuringReview } from "./nvencPreflight";
-import type { PreflightItem, PreflightReport } from "./preflight";
+import { diskItems, type PreflightItem, type PreflightReport } from "./preflight";
 import {
   applyStartDecision, buildStartRows, describeBatchOptions, plural, refreshTrackFields, summarizeTracks, type BatchNotifyChoice,
-  type PresetInfo, type TrackSummary,
+  type PresetInfo, type StartRecapRow, type TrackSummary,
 } from "./startRecap";
-import { startRecapUi } from "./startRecapUi.svelte";
+import { startRecapUi, type DiskChoices } from "./startRecapUi.svelte";
 
 export interface StartRecapContext {
   /** Taille de chaque source en Mo (clé = chemin source). */
@@ -83,6 +83,23 @@ async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number
   } catch { return null; }
 }
 
+/**
+ * Constats d'espace disque pour les choix en cours de la revue : les choix sont appliqués à une COPIE des jobs (mêmes
+ * règles que la validation, `applyStartDecision`), puis le contrôle est refait. Les jobs du lot ne sont pas touchés.
+ * `null` = contrôle impossible.
+ */
+export async function diskItemsFor(
+  jobs: readonly EncodeJob[],
+  rows: readonly StartRecapRow[],
+  choices: DiskChoices,
+): Promise<PreflightItem[] | null> {
+  const copy: EncodeJob[] = JSON.parse(JSON.stringify(jobs));
+  applyStartDecision(copy, rows, { ...choices, sources: new Map() });
+  if (copy.length === 0) return [];
+  const report = await fetchDiskReport(copy);
+  return report ? diskItems(report) : null;
+}
+
 /** Choix de la revue qui ne vivent pas dans les jobs : notifications et synthèse de CE lot (absents = réglages). */
 export interface StartExtras {
   notify?: BatchNotifyChoice;
@@ -116,6 +133,7 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     estimate,
     moveDir: jobs[0].source_move_dir,
     liveTracks: ctx.liveJobs ? () => liveTracksOf(ctx.liveJobs!) : undefined,
+    diskFor: (choices) => diskItemsFor(jobs, rows, choices),
   });
   // Test de la carte graphique lancé dès l'ouverture : son résultat arrive dans les points d'attention de la revue.
   let decided = false;

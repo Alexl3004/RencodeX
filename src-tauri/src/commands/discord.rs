@@ -203,6 +203,32 @@ pub async fn get_discord_user_names(
     Ok(out)
 }
 
+/// Résout des IDs de salon Discord en noms (« général ») pour l'affichage des réglages du bot.
+/// Même contrat que `get_discord_user_names` : token sauvegardé, clés et valeurs en chaînes ; un salon
+/// introuvable ou que le bot ne voit pas est omis (l'interface le signale).
+#[tauri::command]
+pub async fn get_discord_channel_names(
+    ids: Vec<String>,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    use twilight_http::Client as HttpClient;
+    use twilight_model::id::{marker::ChannelMarker, Id};
+
+    let token = test_token(String::new())?;
+    let http = HttpClient::new(format!("Bot {token}"));
+    let mut out = std::collections::HashMap::new();
+
+    for raw in ids.into_iter().take(50) {
+        let Ok(n) = raw.trim().parse::<u64>() else { continue };
+        if n == 0 { continue; }
+        let Ok(resp) = http.channel(Id::<ChannelMarker>::new(n)).await else { continue };
+        let Ok(channel) = resp.model().await else { continue };
+        if let Some(name) = channel.name {
+            out.insert(raw, name);
+        }
+    }
+    Ok(out)
+}
+
 // ── Tests de diagnostic depuis l'onglet Bot ───────────────────────────────────
 
 /// Résultat d'un test : `message` est affiché tel quel dans le Journal.

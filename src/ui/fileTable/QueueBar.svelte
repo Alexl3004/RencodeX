@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
-  import { Button, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
+  import { Button, FoldAllButton, Segmented, Menu, MenuItem, MenuSeparator, SearchField } from "#components/base";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import type { ListLines } from "#lib/stores/appearance/appearanceModel";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
@@ -22,7 +22,7 @@
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { X, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, ChevronsDownUp, ChevronsUpDown, PanelLeftOpen, PanelRightOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { X, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, PanelRightOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
   import { FACET_ALL, PRESET_GLOBAL, type GroupBy, computeFacets } from "#lib/fileTable/sortFilter";
   import { groupCountLabel } from "#lib/fileTable/listItems";
   import { formatSize } from "#lib/utils";
@@ -39,7 +39,6 @@
     filteredCount: number;
     grouped: boolean;
     allCollapsed: boolean;
-    noneCollapsed: boolean;
     oncollapseall: () => void;
     onexpandall: () => void;
     selMode: boolean;
@@ -55,7 +54,7 @@
     renameReady: string[];
   };
   let {
-    filters, facets, presetOptionLabel, filteredCount, grouped, allCollapsed, noneCollapsed, oncollapseall, onexpandall,
+    filters, facets, presetOptionLabel, filteredCount, grouped, allCollapsed, oncollapseall, onexpandall,
     selMode, selCount, selSizeMb, selHidden, onselectall, onclearselection, onexitselection, onclear, renameReady,
   }: Props = $props();
 
@@ -328,8 +327,8 @@
     </Popover>
 
     {#if grouped}
-      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={allCollapsed} title={withShortcut("Tout replier", "queue-collapse-all")} aria-label="Replier tous les groupes" onclick={oncollapseall}><ChevronsDownUp class="ico" aria-hidden="true" /></Button>
-      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon" disabled={noneCollapsed} title={withShortcut("Tout déplier", "queue-expand-all")} aria-label="Déplier tous les groupes" onclick={onexpandall}><ChevronsUpDown class="ico" aria-hidden="true" /></Button>
+      <FoldAllButton class="bar-btn bar-btn--icon" anyOpen={!allCollapsed} oncollapse={oncollapseall} onexpand={onexpandall}
+        collapseTitle={withShortcut("Tout replier", "queue-collapse-all")} expandTitle={withShortcut("Tout déplier", "queue-expand-all")} />
     {/if}
 
     {#if filters.text || filters.status !== "all" || filters.facetActive}

@@ -25,6 +25,12 @@ export default defineConfig({
   server: {
     fs: {
       allow: ['.']
+    },
+    // src-tauri/ est surveillé par la CLI Tauri, pas par Vite. Sans cette exclusion, le watcher parcourt
+    // src-tauri/target (des dizaines de milliers de fichiers, réécrits par cargo pendant `tauri dev`) : le premier
+    // chargement dépassait alors le délai de 60 s du module runner SSR (« transport invoke timed out »).
+    watch: {
+      ignored: ['**/src-tauri/**']
     }
   },
   test: {

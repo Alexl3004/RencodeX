@@ -255,7 +255,8 @@
       startAtMs: firstCueMs > 0 ? Math.max(0, firstCueMs - 500) : null,
       overlay: ready ? sync.currentTrack : null,
       display: sync.display,
-      badge: ready ? (sync.edited ? "Modifié · " : "") + (sync.scale !== 1 ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : `Décalé · ${describeDelay(sync.offsetMs)}`) : "",
+      // Rien à signaler : pas de pastille, comme la vue audio.
+      badge: ready ? [sync.edited && "Modifié", sync.scale !== 1 ? `Échelle ${sync.scale.toFixed(4)} · ${describeDelay(sync.offsetMs)}` : sync.offsetMs !== 0 && `Décalé · ${describeDelay(sync.offsetMs)}`].filter(Boolean).join(" · ") : "",
       before: ready ? sync.originalTrack.cues : null,
       after: ready ? sync.currentTrack.cues : null,
       selected: sync.selectedCueIndex,

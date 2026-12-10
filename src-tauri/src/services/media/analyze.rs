@@ -85,7 +85,7 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
 
     // ffprobe en échec (fichier illisible/tronqué) sans aucun flux : message explicite
     // plutôt qu'une analyse vide. Un code retour ≠ 0 avec des flux reste toléré.
-    let has_streams = json["streams"].as_array().map_or(false, |a| !a.is_empty());
+    let has_streams = json["streams"].as_array().is_some_and(|a| !a.is_empty());
     if !output.status.success() && !has_streams {
         return Err(crate::services::probe::probe_error_message(&stderr_txt, "aucun flux détecté"));
     }

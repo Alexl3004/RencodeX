@@ -12,7 +12,7 @@
 
 use std::path::PathBuf;
 
-use crate::models::{CutRange, EncodeJob, TrackEdit};
+use crate::models::{CutRange, EncodeJob};
 
 /// Passages triés, fusionnés, bornés à 0 ; les passages vides ou inversés sont ignorés.
 pub fn normalized(cuts: &[CutRange]) -> Vec<(i64, i64)> {
@@ -123,7 +123,7 @@ pub fn cut_srt(text: &str, cuts: &[CutRange], shift_ms: i64) -> String {
         let Some(pos) = lines.iter().position(|l| l.contains("-->")) else { continue };
         let Some((a, b)) = lines[pos].split_once("-->") else { continue };
         // Les coordonnées éventuelles après l'heure de fin (`X1:…`) sont ignorées.
-        let b = b.trim().split_whitespace().next().unwrap_or("");
+        let b = b.split_whitespace().next().unwrap_or("");
         let (Some(a), Some(b)) = (srt_time(a), srt_time(b)) else { continue };
         let Some((ma, mb)) = cue(a + shift_ms, b + shift_ms, &n) else { continue };
         num += 1;
@@ -273,7 +273,7 @@ pub async fn prepare(job: &EncodeJob) -> (CutFiles, Option<EncodeJob>, Vec<Strin
         }
         if !is_text_codec(&codec) {
             // Sous-titre image : impossible à recaler, on le retire plutôt que de le laisser décalé.
-            out.track_edits.entry(key).or_insert_with(TrackEdit::default).included = Some(false);
+            out.track_edits.entry(key).or_default().included = Some(false);
             warnings.push(format!("Piste de sous-titres {index} ({codec}) retirée : un sous-titre image ne peut pas être coupé."));
             continue;
         }

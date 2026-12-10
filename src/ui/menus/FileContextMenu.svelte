@@ -22,7 +22,7 @@
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
-  import { invoke } from "@tauri-apps/api/core";
+  import { revealPath } from "#lib/revealPath";
   import {
     fileStateActions, batchOf, outsideSelectionEncode, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "#lib/fileTable/contextActions";
@@ -378,9 +378,37 @@
 
   function revealSource(path: string) {
     onclose();
-    invoke("reveal_in_explorer", { path }).catch((e) => console.error("reveal_in_explorer", e));
+    void revealPath(path);
   }
 </script>
+
+<!-- Entrées partagées entre les sous-menus et la sélection multiple (à plat). -->
+  {#snippet renameSourceItem()}
+    <MenuItem disabled={encoder.encoding || renameTargets.length === 0}
+      note={encoder.encoding ? "Indisponible pendant un encodage" : renameTargets.length === 0 ? "Fichier pas prêt" : undefined}
+      title="Donne à la source son nom de sortie, sur place : aucune copie, aucun encodage (aperçu avant de renommer)"
+      onclick={openRenameOnly}>
+      <PencilLine class="ico-sm shrink-0" />
+      {renameTargets.length > 1 ? `Renommer les sources sans encoder (${renameTargets.length})…` : "Renommer la source sans encoder…"}
+    </MenuItem>
+  {/snippet}
+  {#snippet extractItem()}
+    <MenuItem disabled={menu!.file.sub_langs.length === 0 || encoder.encoding}
+      note={menu!.file.sub_langs.length === 0 ? "Aucun sous-titre interne" : encoder.encoding ? "Indisponible pendant un encodage" : undefined}
+      onclick={extractSubs}>
+      {#if encoder.extractingSubs}
+        <Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} />
+      {:else}
+        <FileDown class="ico-sm shrink-0" />
+      {/if}
+      {encoder.extractingSubs
+        ? "Extraction en cours…"
+        : extractTargets.length > 1
+          ? `Extraire les sous-titres (${extractTargets.length})…`
+          : `Extraire les sous-titres (${encoder.subExtractFormat.toUpperCase()})…`}
+      <ShortcutKbd id="extract-subs" />
+    </MenuItem>
+  {/snippet}
 
 {#if menu}
   <Menu
@@ -389,7 +417,7 @@
     {onclose}
     class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
     bind:sub
-    flyLabel={sub === "preset" ? "Préréglage" : "Ouvrir le Studio"}
+    flyLabel={sub === "preset" ? "Préréglage" : sub === "rename" ? "Renommer" : sub === "subs" ? "Sous-titres" : "Ouvrir le Studio"}
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
          Sélection multiple : « N fichiers sélectionnés », puis le poids total. -->
@@ -466,47 +494,23 @@
       </MenuItem>
     {/if}
 
+    <!-- Un fichier : « Renommer ▸ » (sortie, source) et « Sous-titres ▸ » (extraire, rechercher) regroupent les actions
+         voisines, sur le modèle de « Ouvrir le Studio ▸ ». Sélection multiple : les seules actions possibles restent à plat. -->
     {#if !multi}
-      <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
+      <MenuItem sub="rename" expanded={sub === "rename"} onclick={() => (sub = "rename")}>
         <Pencil class="ico-sm shrink-0" />
-        Renommer la sortie…
-        <ShortcutKbd id="file-rename" />
+        Renommer
       </MenuItem>
-    {/if}
-    <MenuItem disabled={encoder.encoding || renameTargets.length === 0}
-      note={encoder.encoding ? "Indisponible pendant un encodage" : renameTargets.length === 0 ? "Fichier pas prêt" : undefined}
-      title="Donne à la source son nom de sortie, sur place : aucune copie, aucun encodage (aperçu avant de renommer)"
-      onclick={openRenameOnly}>
-      <PencilLine class="ico-sm shrink-0" />
-      {renameTargets.length > 1 ? `Renommer les sources sans encoder (${renameTargets.length})…` : "Renommer la source sans encoder…"}
-    </MenuItem>
-
-    {#if menu.file.sub_langs.length > 0 && !encoder.encoding}
-      <MenuItem onclick={extractSubs}>
-        {#if encoder.extractingSubs}
-          <Loader size={14} stroke={2} color="var(--color-accent)" speed={0.8} />
-        {:else}
-          <FileDown class="ico-sm shrink-0" />
-        {/if}
-        {encoder.extractingSubs
-          ? "Extraction en cours…"
-          : extractTargets.length > 1
-            ? `Extraire les sous-titres (${extractTargets.length})…`
-            : `Extraire les sous-titres (${encoder.subExtractFormat.toUpperCase()})…`}
-        <ShortcutKbd id="extract-subs" />
+      <MenuItem sub="subs" expanded={sub === "subs"} onclick={() => (sub = "subs")}>
+        <Captions class="ico-sm shrink-0" />
+        Sous-titres
       </MenuItem>
+    {:else}
+      {@render renameSourceItem()}
+      {#if menu.file.sub_langs.length > 0 && !encoder.encoding}{@render extractItem()}{/if}
     {/if}
 
     {#if !multi}
-    <MenuItem
-      disabled={!!subSearchReason || subSearchTargets.length === 0}
-      note={subSearchReason ?? undefined}
-      title={subSearchReason ?? "Chercher des sous-titres sur OpenSubtitles"}
-      onclick={searchSubs}
-    >
-      <Captions class="ico-sm shrink-0" />
-      {subSearchLabel}
-    </MenuItem>
 
     <MenuItem
       sub="studio"
@@ -581,7 +585,25 @@
     </MenuItem>
 
     {#snippet fly()}
-      {#if sub === "preset"}
+      {#if sub === "rename"}
+        <MenuItem onclick={() => { onrename(menu!.file, menu!.x, menu!.y + 8); onclose(); }}>
+          <Pencil class="ico-sm shrink-0" />
+          Renommer la sortie…
+          <ShortcutKbd id="file-rename" />
+        </MenuItem>
+        {@render renameSourceItem()}
+      {:else if sub === "subs"}
+        {@render extractItem()}
+        <MenuItem
+          disabled={!!subSearchReason || subSearchTargets.length === 0}
+          note={subSearchReason ?? undefined}
+          title={subSearchReason ?? "Chercher des sous-titres sur OpenSubtitles"}
+          onclick={searchSubs}
+        >
+          <Captions class="ico-sm shrink-0" />
+          {subSearchLabel}
+        </MenuItem>
+      {:else if sub === "preset"}
         <MenuItem checked={presetCurrent === ""} onclick={() => { const f = scope; onclose(); onpreset(f, null); }}>Par défaut ({globalLabel})</MenuItem>
         <MenuSeparator />
         {#each presets as p (p.id)}

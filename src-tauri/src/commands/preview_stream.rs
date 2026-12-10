@@ -25,7 +25,7 @@ static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 static STREAMS: Mutex<Option<HashMap<u32, Ctl>>> = Mutex::new(None);
 
 fn with_streams<R>(f: impl FnOnce(&mut HashMap<u32, Ctl>) -> R) -> R {
-    let mut g = STREAMS.lock().unwrap();
+    let mut g = STREAMS.lock().unwrap_or_else(|e| e.into_inner());
     f(g.get_or_insert_with(HashMap::new))
 }
 

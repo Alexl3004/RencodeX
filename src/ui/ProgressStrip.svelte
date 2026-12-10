@@ -35,7 +35,8 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
-  import { formatTime, formatSize, gainPct } from "#lib/utils";
+  import { formatTime, formatSize } from "#lib/utils";
+  import { durText } from "#lib/encoding/renderModel";
   import { donePaths } from "#lib/fileTable/doneFiles";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
@@ -94,11 +95,11 @@
       : `Sortie : ${outDir || "à côté de chaque source"}`,
   );
 
-  /** « −74.2% » si le lot a réduit la taille, « +5.0% » s'il l'a augmentée, « -- » si inconnu. */
+  /** « −56 % » si le lot a réduit la taille, « +5 % » s'il l'a augmentée (maquette L1-08, comme la synthèse), « -- » si inconnu. */
   function signedGain(before: number, after: number): string {
-    const g = gainPct(before, after);
-    if (g === "--") return g;
-    return g.startsWith("-") ? `+${g.slice(1)}` : `−${g}`;
+    if (before <= 0) return "--";
+    const g = Math.round((100 * (before - after)) / before);
+    return g >= 0 ? `−${g} %` : `+${-g} %`;
   }
 
   type Mode = "review" | "encoding" | "extracting" | "summary" | "idle";
@@ -196,7 +197,7 @@
   // ── Bloc chiffré (droite) : UN chiffre clé selon l'état ─────────────────
   let figure = $derived.by<{ label: string; value: string; title: string } | null>(() => {
     if (mode === "encoding") return p ? { label: "Restant", value: paused ? "En pause" : remaining, title: "Temps restant pour toute la file" } : null;
-    if (mode === "summary" && s) return { label: "Durée", value: formatTime(s.total_secs), title: "Durée totale du lot" };
+    if (mode === "summary" && s) return { label: "Durée", value: durText(s.total_secs), title: "Durée totale du lot" }; // même écriture que la synthèse
     if (mode === "idle" && est?.timeLabel) return { label: "Durée estimée", value: est.timeLabel, title: est.timeTitle ?? "" };
     return null;
   });
@@ -290,7 +291,7 @@
       {@const l = startRecapUi.launcher}
       <Button variant="primary" size="lg" disabled={!l || l.disabled} title={withShortcut("Lancer l'encodage", "start-encoding")}
         onclick={() => l?.run()}>
-        <Play class="ico" /><span>{l?.label ?? "Lancer"}</span>
+        <Play class="ico" fill="currentColor" stroke="none" /><span>{l?.label ?? "Lancer"}</span>
       </Button>
     {:else if encoder.encoding}
       <Button variant={encoder.paused ? "primary" : "secondary"} size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}

@@ -38,7 +38,7 @@
   .kr-lead--warn { color: var(--color-warning); }
   .kr-lead--danger { color: var(--color-danger); }
   .kr-c { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .kr-v { font-size: var(--fs-sm); overflow-wrap: anywhere; color: var(--color-text); user-select: text; }
+  .kr-v { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--color-text); user-select: text; }
   .kr-v--mono { font-family: var(--font-mono), monospace; font-size: var(--fs-xs); }
   .kr-v--warn { color: var(--color-warning); }
   .kr-v--danger { color: var(--color-danger); }
