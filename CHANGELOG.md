@@ -2,6 +2,12 @@
 
 Les changements notables de RenCodeX, du plus récent au plus ancien. Le détail de chaque version majeure ou mineure est dans [docs/releases/](docs/releases/) ; les binaires et notes de chaque version sont sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).
 
+## [2.2.3](https://github.com/Alexl3004/RencodeX/releases/tag/v2.2.3) — 2026-12-10 · Bibliothèque directe, fil d'activité et lot plus transparent
+
+La 2.2.3 écrit les fichiers encodés directement dans leur dossier de bibliothèque, suit l'espace disque en direct pendant tout le lot et dit précisément ce qu'une annulation a laissé derrière elle. La console de logs devient un fil d'activité lisible, et l'application résiste mieux aux erreurs internes.
+
+Détail : [docs/releases/2.2.3.md](docs/releases/2.2.3.md).
+
 ## [2.2.2](https://github.com/Alexl3004/RencodeX/releases/tag/v2.2.2) — 2026-12-06 · Lot en cours, synthèse de fin et encodage plus sûr
 
 La 2.2.2 suit le lot du début à la fin sur le même modèle : la revue avant encodage, puis la vue « Lot en cours », puis la synthèse de fin. L'encodage devient plus sûr : un encodage annulé ou raté ne touche plus jamais un fichier existant. Les menus et les réglages sont simplifiés, et de nouvelles animations, sobres et réglables, montrent ce qui change.
