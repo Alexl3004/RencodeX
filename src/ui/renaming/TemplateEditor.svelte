@@ -507,10 +507,11 @@
         {/each}
         <MenuSeparator />
       {/if}
-      <MenuItem disabled={i === 0} hint="←" onclick={() => { menu = null; void moveBy(i, -1); }}>Déplacer à gauche</MenuItem>
-      <MenuItem disabled={i === tokens.length - 1} hint="→" onclick={() => { menu = null; void moveBy(i, 1); }}>Déplacer à droite</MenuItem>
+      <!-- Agir AVANT de fermer : `i` et `at` se lisent dans `menu`, qui vaut null une fois le menu fermé. -->
+      <MenuItem disabled={i === 0} hint="←" onclick={() => { void moveBy(i, -1); menu = null; }}>Déplacer à gauche</MenuItem>
+      <MenuItem disabled={i === tokens.length - 1} hint="→" onclick={() => { void moveBy(i, 1); menu = null; }}>Déplacer à droite</MenuItem>
       <MenuSeparator />
-      <MenuItem danger hint="Suppr" onclick={() => { menu = null; removeToken(i); }}>Retirer du nom</MenuItem>
+      <MenuItem danger hint="Suppr" onclick={() => { removeToken(i); menu = null; }}>Retirer du nom</MenuItem>
     </Menu>
   {/if}
 
@@ -518,7 +519,7 @@
     {@const at = menu.i}
     <Menu x={menu.x} y={menu.y} anchor="element" label="Insérer un bloc" onclose={() => (menu = null)}>
       {#each inactiveVars as v (v.id)}
-        <MenuItem onclick={() => { menu = null; insertAt(at, [{ id: ++uid, text: `{${v.id}}` }]); }} title={v.label}>{shortLabel(v.label)}</MenuItem>
+        <MenuItem onclick={() => { insertAt(at, [{ id: ++uid, text: `{${v.id}}` }]); menu = null; }} title={v.label}>{shortLabel(v.label)}</MenuItem>
       {/each}
       {#if inactiveVars.length > 0}<MenuSeparator />{/if}
       <MenuItem onclick={() => void openAddBlock(at)}>Texte libre…</MenuItem>
