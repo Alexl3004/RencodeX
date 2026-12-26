@@ -22,14 +22,18 @@
 //! la racine), caractères / noms réservés Windows neutralisés, et un échec ne fait JAMAIS échouer
 //! l'encodage : la sortie reste où elle a été écrite et l'utilisateur est prévenu.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
+use once_cell::sync::Lazy;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::models::VerifyStatus;
+use crate::naming::clean_filename;
 
 /// Types de contenu INTÉGRÉS reconnus (clés de `LibrarySortConfig`), dans l'ordre d'affichage. Les types
 /// personnalisés (`LibrarySortConfig::custom_types`) s'y ajoutent, identifiés par leur id stable `ct_…`.
@@ -519,6 +523,8 @@ pub struct LibrarySortJob {
     /// `"off"` (jamais trié) | `"custom"` (dossier imposé, `custom_dir`).
     pub file_mode: String,
     pub custom_dir: String,
+    /// Nom de sortie modifié à la main (vide = jamais renommé) : voir `with_manual_name`.
+    pub renamed_to: String,
 }
 
 impl Default for LibrarySortJob {
@@ -531,6 +537,7 @@ impl Default for LibrarySortJob {
             season_episode: String::new(),
             file_mode: "auto".into(),
             custom_dir: String::new(),
+            renamed_to: String::new(),
         }
     }
 }
@@ -838,6 +845,86 @@ fn is_abs(raw: &str) -> bool {
     Path::new(raw).is_absolute()
 }
 
+/// Nom sans son extension vidéo ni ses balises entre accolades (`{tmdb-129}`).
+fn bare_name(name: &str) -> String {
+    let stem = match name.rsplit_once('.') {
+        Some((s, ext)) if ["mkv", "mp4", "avi", "mov", "flv", "m4v", "ts"].iter().any(|e| ext.eq_ignore_ascii_case(e)) => s,
+        _ => name,
+    };
+    let mut depth = 0usize;
+    stem.chars()
+        .filter(|&c| match c {
+            '{' => { depth += 1; false }
+            '}' => { depth = depth.saturating_sub(1); false }
+            _ => depth == 0,
+        })
+        .collect()
+}
+
+/// `title` tel qu'il est écrit dans `name` (casse de la saisie), sinon `title`.
+fn as_typed(name: &str, title: &str) -> String {
+    let low = |c: char| c.to_lowercase().next().unwrap_or(c);
+    let hay: Vec<char> = name.replace(['.', '_'], " ").chars().collect();
+    let needle: Vec<char> = title.chars().map(low).collect();
+    hay.windows(needle.len().max(1))
+        .find(|w| w.iter().map(|&c| low(c)).eq(needle.iter().copied()))
+        .map_or_else(|| title.to_string(), |w| w.iter().collect())
+}
+
+/// Première marque qui suit le titre dans un nom de sortie : « (2009) » ou « S02E05 ».
+static TITLE_END: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\((?:19|20)\d{2}\)|\bS\d{1,2}E\d{1,4}\b").expect("motif constant"));
+
+/// Texte saisi devant l'année ou l'épisode, s'il y en a un.
+fn literal_title(name: &str) -> Option<String> {
+    let spaced = name.replace(['.', '_'], " ");
+    TITLE_END.find(&spaced).map(|m| spaced[..m.start()].trim().trim_end_matches(['-', '(', '[']).trim().to_string())
+}
+
+/// Titre d'un nouveau dossier. Le texte saisi fait foi s'il ne diffère de l'analyse que par des nombres : elle avale
+/// « 2.0 » (canaux audio) quand un tag audio suit.
+fn typed_title(name: &str, literal: Option<&str>, parsed: &str) -> String {
+    if let Some(literal) = literal {
+        let extra = title_key(literal, true).strip_prefix(&title_key(parsed, true)).map(str::to_string);
+        if extra.is_some_and(|e| e.split_whitespace().all(|w| w.chars().all(|c| c.is_ascii_digit()))) {
+            return literal.to_string();
+        }
+    }
+    as_typed(name, parsed)
+}
+
+/// Après un renommage à la main, le dossier suit ce qui a CHANGÉ dans le nom : titre, année, saison. Le titre
+/// d'origine reste (accents compris) tant qu'il se lit pareil : corriger la langue ou la qualité ne déplace rien.
+fn with_manual_name(job: &LibrarySortJob) -> Cow<'_, LibrarySortJob> {
+    if job.renamed_to.trim().is_empty() {
+        return Cow::Borrowed(job);
+    }
+    // Même lecture des deux côtés : ce que l'analyse ignore dans un nom est ignoré dans l'ancien comme le nouveau.
+    let read = |s: &str| clean_filename(format!("{s}.mkv"), Vec::new(), Vec::new());
+    let name = bare_name(job.renamed_to.trim());
+    let new = read(&name);
+    let literal = literal_title(&name);
+    // Titre inchangé : le texte saisi, ou son analyse, redonne celui d'origine. Sans année ni épisode pour le
+    // délimiter, l'ancien titre passe par la même analyse, qui peut lui retirer des mots.
+    let old = title_key(&job.title, true);
+    let unchanged = literal.as_deref().is_some_and(|l| title_key(l, true) == old)
+        || title_key(&new.title, true) == old
+        || (literal.is_none()
+            && title_key(&new.title, true) == title_key(&read(&job.title.replace(['/', '\\', ':'], " ")).title, true));
+
+    let mut out = job.clone();
+    if !unchanged && !title_key(&new.title, true).is_empty() {
+        // Autre titre, autre œuvre : l'ancienne année ne la concerne plus.
+        out.title = typed_title(&name, literal.as_deref(), &new.title);
+        out.year = new.year;
+    } else if !new.year.is_empty() {
+        out.year = new.year;
+    }
+    if !new.season_episode.is_empty() {
+        out.season_episode = new.season_episode;
+    }
+    Cow::Owned(out)
+}
+
 /// Destination décomposée : une racine puis des segments (vide pour un dossier imposé).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Dest {
@@ -851,7 +938,7 @@ struct Dest {
 /// `Ok(None)` = rien à faire (désactivé / exclu). `Err(raison)` = tri voulu mais impossible.
 #[allow(dead_code)] // utilisé par la lib et les tests d'intégration, pas par le binaire
 pub fn destination_dir(job: &LibrarySortJob) -> Result<Option<PathBuf>, String> {
-    Ok(destination_parts(job)?.map(|d| {
+    Ok(destination_parts(&with_manual_name(job))?.map(|d| {
         let mut p = d.root;
         for s in d.segments {
             p.push(s.name);
@@ -863,6 +950,7 @@ pub fn destination_dir(job: &LibrarySortJob) -> Result<Option<PathBuf>, String> 
 /// Comme `destination_dir`, mais quand `config.merge_variants` est actif, chaque dossier de titre est remplacé
 /// par un dossier ÉQUIVALENT déjà présent (`dark` / `Dark (2017)` → `Dark`). Lit le disque (lecture seule).
 pub fn destination_dir_resolved(job: &LibrarySortJob) -> Result<Option<PathBuf>, String> {
+    let job = &*with_manual_name(job);
     let Some(d) = destination_parts(job)? else { return Ok(None) };
     let merge = job.file_mode != "custom" && job.config.merge_variants;
     let mut cur = d.root;

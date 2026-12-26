@@ -633,6 +633,8 @@ export interface LibrarySortJob {
   season_episode: string;
   file_mode: LibraryFileMode;
   custom_dir: string;
+  /** Nom de sortie modifié à la main : Rust en tire le dossier de ce qui a changé. Absent = jamais renommé. */
+  renamed_to?: string;
 }
 
 /**

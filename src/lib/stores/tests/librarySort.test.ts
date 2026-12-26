@@ -112,6 +112,12 @@ describe("libraryJobFor", () => {
       expect(j.title).toBe("");
       expect(j.season_episode).toBe("");
     }
+    // le nom saisi à la main n'est transmis que si le fichier a été renommé
+    {
+      expect(libraryJobFor(file({ output_name: "Autre (2020).mkv" }), cfg).renamed_to).toBeUndefined();
+      const j = libraryJobFor(file({ output_name: "Autre (2020).mkv", output_name_edited: true }), cfg);
+      expect(j.renamed_to).toBe("Autre (2020).mkv");
+    }
     // transmet la surcharge du fichier
     {
       const j = libraryJobFor(file({ library_mode: "custom", library_dir: '  "D:\\Perso"  ' }), cfg);

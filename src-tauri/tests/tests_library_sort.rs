@@ -1258,3 +1258,67 @@ fn prune_empty_dirs_stops_at_the_first_non_empty_folder() {
     assert!(!b.exists(), "vide : retiré");
     assert!(a.is_dir(), "non vide : gardé");
 }
+
+// ── Nom de sortie modifié à la main (le dossier suit ce qui a changé) ──────
+
+fn renamed(title: &str, year: &str, se: &str, profile: &str, name: &str) -> LibrarySortJob {
+    LibrarySortJob { renamed_to: name.into(), ..job(profile, title, year, se) }
+}
+
+#[test]
+fn renamed_movie_folder_takes_the_new_title_and_year() {
+    let j = renamed("Ancien Titre", "2009", "", "movie", "Nouveau titre (2011) MULTI 1080P H265 AC3 {tmdb-23154}.mkv");
+    assert_eq!(rel(&j), Path::new("Films").join("Nouveau titre (2011)"));
+}
+
+#[test]
+fn renamed_series_folder_takes_the_new_title_and_season() {
+    let j = renamed("Dark", "2017", "S02E05", "series", "Dark Matter S03E05 VOSTFR 1080P.mkv");
+    assert_eq!(rel(&j), Path::new("Séries").join("Dark Matter").join("Saison 03"));
+}
+
+#[test]
+fn editing_only_tags_keeps_the_accented_folder() {
+    // Le nom de sortie a perdu les accents et gagné des tags : le titre n'a pas changé, le dossier non plus.
+    let j = renamed("Enquête Criminelle", "2009", "", "movie", "Enquete Criminelle (2009) VOSTFR 720P {tmdb-23154}.mkv");
+    assert_eq!(rel(&j), Path::new("Films").join("Enquête Criminelle (2009)"));
+}
+
+#[test]
+fn a_new_name_without_extension_is_read_whole() {
+    let j = renamed("Ancien Titre", "2009", "", "movie", "S.W.A.T. (2003)");
+    assert_eq!(rel(&j), Path::new("Films").join("S W A T (2003)"));
+}
+
+#[test]
+fn renaming_gives_a_folder_to_a_file_without_a_readable_title() {
+    let j = renamed("", "", "", "movie", "Mon Film (2020).mkv");
+    assert_eq!(rel(&j), Path::new("Films").join("Mon Film (2020)"));
+}
+
+// L'analyse lit « 2.0 AC3 » comme des canaux audio et avale le numéro : le titre tapé avant l'année fait foi.
+#[test]
+fn a_number_before_the_year_survives_the_audio_tags() {
+    let same = renamed("Enquête Criminelle 2 0", "2009", "", "movie", "Enquete Criminelle 2.0 (2009) MULTI 1080P H265 AC3 {tmdb-23154}.mkv");
+    assert_eq!(rel(&same), Path::new("Films").join("Enquête Criminelle 2 0 (2009)"));
+    let other = renamed("Enquête Criminelle 1 0", "2009", "", "movie", "Enquete Criminelle 2.0 (2009) MULTI 1080P H265 AC3.mkv");
+    assert_eq!(rel(&other), Path::new("Films").join("Enquete Criminelle 2 0 (2009)"));
+}
+
+#[test]
+fn a_year_inside_the_new_title_stays_in_the_title() {
+    let j = renamed("Blade Runner", "1982", "", "movie", "Blade Runner 2049 (2017) MULTI 2160P.mkv");
+    assert_eq!(rel(&j), Path::new("Films").join("Blade Runner 2049 (2017)"));
+}
+
+#[test]
+fn editing_tags_ignores_a_number_the_source_reading_already_dropped() {
+    let j = renamed("Enquête Criminelle", "2009", "", "movie", "Enquete Criminelle 2.0 (2009) VOSTFR 1080P H265 AC3 {tmdb-23154}.mkv");
+    assert_eq!(rel(&j), Path::new("Films").join("Enquête Criminelle (2009)"));
+}
+
+#[test]
+fn a_title_word_read_as_a_tag_does_not_move_the_folder() {
+    let j = renamed("French Kiss", "1995", "", "movie", "French Kiss (1995) MULTI 1080P.mkv");
+    assert_eq!(rel(&j), Path::new("Films").join("French Kiss (1995)"));
+}
