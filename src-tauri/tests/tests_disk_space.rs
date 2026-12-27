@@ -172,7 +172,7 @@ mod report {
     const GIB: u64 = 1024 * 1024 * 1024;
 
     fn job(out: &str, gib: u64, copy: bool) -> JobSize {
-        JobSize { output_path: out.to_string(), source_bytes: gib * GIB, video_copy: copy }
+        JobSize { output_path: out.to_string(), source_bytes: gib * GIB, video_copy: copy, ratio: None }
     }
 
     fn ratio() -> Option<RatioEstimate> {
@@ -253,6 +253,92 @@ mod report {
         assert_eq!(rep.level, DiskLevel::Insufficient);
     }
 
+    #[test]
+    fn each_job_counts_with_its_own_ratio() {
+        let light = RatioEstimate { expected: 0.2, pessimistic: 0.3, ..ratio().unwrap() };
+        let jobs = [
+            JobSize { ratio: ratio(), ..job(r"C:\o\a.mkv", 10, false) },
+            JobSize { ratio: Some(light), ..job(r"D:\o\b.mkv", 10, false) },
+        ];
+        let rep = build_report(&jobs, None, |_| Some(100 * GIB), 0);
+        assert_eq!(rep.volumes[0].expected_bytes, 5 * GIB);
+        assert_eq!(rep.volumes[1].expected_bytes, 2 * GIB);
+        assert!((rep.ratio.unwrap().expected - 0.35).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_job_without_history_never_blocks_its_volume() {
+        let jobs = [
+            JobSize { ratio: ratio(), ..job(r"C:\o\a.mkv", 10, false) },
+            JobSize { ratio: Some(default_ratio("h264", 24)), ..job(r"C:\o\b.mkv", 10, false) },
+        ];
+        // 7 (pessimiste mesuré) + 10 (compté sans compression) = 17
+        let level = |free: u64| build_report(&jobs, None, |_| Some(free * GIB + SAFETY_MARGIN_BYTES), 0).level;
+        assert_eq!(level(17), DiskLevel::Ok);
+        assert_eq!(level(1), DiskLevel::Unknown);
+    }
+}
+
+#[cfg(test)]
+mod mixed_settings {
+    use rencodex::services::disk_space::{
+        combine_ratios, combine_times, default_ratio, size_totals, EstimateJob, RatioEstimate, TimeEstimate,
+    };
+
+    fn exact(expected: f64, files_used: u32) -> RatioEstimate {
+        RatioEstimate { expected, pessimistic: expected * 1.5, sessions_used: 0, files_used, exact_settings: true, from_defaults: false }
+    }
+
+    fn sessions(expected: f64) -> RatioEstimate {
+        RatioEstimate { expected, pessimistic: 1.0, sessions_used: 30, files_used: 211, exact_settings: false, from_defaults: false }
+    }
+
+    fn time(expected_secs: f64, exact_settings: bool) -> Option<TimeEstimate> {
+        Some(TimeEstimate { expected_secs, pessimistic_secs: expected_secs * 2.0, files_used: 100, exact_settings, jobs_counted: 1, jobs_skipped: 0 })
+    }
+
+    #[test]
+    fn same_settings_keep_the_estimate_untouched() {
+        let r = exact(0.4, 12);
+        assert_eq!(combine_ratios(&[(r.clone(), 10.0), (r.clone(), 90.0)]), Some(r));
+        assert_eq!(combine_ratios(&[]), None);
+    }
+
+    #[test]
+    fn batch_total_is_the_sum_of_each_file() {
+        // Le cas vu dans l'app : CQ 20 (0,68) et CQ 28 (0,39), de tailles différentes.
+        let (a, b) = (sessions(0.68), exact(0.39, 100));
+        let job = |size_mb: f64| EstimateJob { size_mb, video_mode: "encode".into(), ..Default::default() };
+        let r = combine_ratios(&[(a.clone(), 1000.0), (b.clone(), 3000.0)]).unwrap();
+        let total = size_totals(&[job(1000.0), job(3000.0)], Some(&r)).1.unwrap();
+        let sum = size_totals(&[job(1000.0)], Some(&a)).1.unwrap() + size_totals(&[job(3000.0)], Some(&b)).1.unwrap();
+        assert!(total.abs_diff(sum) <= 2, "{total} != {sum}");
+    }
+
+    #[test]
+    fn announced_basis_is_the_least_certain_one() {
+        let r = combine_ratios(&[(sessions(0.6), 1.0), (exact(0.4, 12), 1.0)]).unwrap();
+        assert_eq!((r.exact_settings, r.sessions_used, r.files_used), (false, 30, 211));
+        let r = combine_ratios(&[(exact(0.5, 8), 1.0), (exact(0.4, 12), 1.0)]).unwrap();
+        assert_eq!((r.exact_settings, r.files_used), (true, 20));
+        let r = combine_ratios(&[(default_ratio("h264", 24), 1.0), (exact(0.4, 12), 1.0)]).unwrap();
+        assert!(r.from_defaults && !r.exact_settings);
+    }
+
+    #[test]
+    fn unknown_sizes_weigh_the_same() {
+        let r = combine_ratios(&[(exact(0.2, 5), 0.0), (exact(0.6, 5), 0.0)]).unwrap();
+        assert!((r.expected - 0.4).abs() < 1e-9);
+    }
+
+    #[test]
+    fn times_add_up_and_an_unmeasured_group_uses_the_others_speed() {
+        let t = combine_times(&[(time(10.0, true), 100.0), (time(30.0, true), 100.0)], 2, 1).unwrap();
+        assert_eq!((t.expected_secs, t.exact_settings, t.jobs_counted, t.jobs_skipped), (40.0, true, 2, 1));
+        let t = combine_times(&[(time(10.0, true), 100.0), (None, 300.0)], 2, 0).unwrap();
+        assert!((t.expected_secs - 40.0).abs() < 1e-9 && !t.exact_settings);
+        assert_eq!(combine_times(&[(None, 100.0)], 1, 0), None);
+    }
 }
 
 #[cfg(test)]
