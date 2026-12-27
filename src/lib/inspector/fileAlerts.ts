@@ -10,11 +10,13 @@ import { trackEnvOf } from "#lib/inspector/fileTracks";
 import { buildTrackContext, derivePistesViews } from "#lib/inspector/pistesContext";
 import { copyWarningMessage } from "#lib/inspector/infosModel";
 import type { ApercuAlert } from "#lib/inspector/apercuModel";
+import { explainAnalysisError } from "#lib/stores/encoding/analysisError";
 import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
 import { failureRaw } from "#lib/stores/encoding/resultSummary";
 
 /** Alerte d'échec avec sa cause courte (même résumé que la colonne Statut et le rapport), pas seulement « a échoué ». */
-export function failureAlertText(f: Pick<AppFile, "error_msg" | "result">): string {
+export function failureAlertText(f: Pick<AppFile, "error_msg" | "result" | "analysis_error"> & Partial<Pick<AppFile, "status" | "path">>): string {
+  if (f.status === "error" && f.error_msg === undefined && !f.result) return explainAnalysisError(f.analysis_error, f.path).message;
   const raw = failureRaw(f);
   return raw ? `Échec : ${summarizeFailure(raw).short}` : "Le dernier encodage a échoué (aucun message capturé)";
 }

@@ -7,10 +7,10 @@ import { appLog } from "#lib/stores/app/appLog";
 import { REVEAL_MAX_FOLDERS, revealTargets, type StateActionId } from "./contextActions";
 
 /** Actions que ce module sait exécuter. */
-export type RunnableStateActionId = Extract<StateActionId, "encode" | "retry" | "open-output">;
+export type RunnableStateActionId = Extract<StateActionId, "encode" | "retry" | "retry-analysis" | "open-output">;
 
 export function isRunnable(id: StateActionId): id is RunnableStateActionId {
-  return id === "encode" || id === "retry" || id === "open-output";
+  return id === "encode" || id === "retry" || id === "retry-analysis" || id === "open-output";
 }
 
 /** Ouvre le(s) dossier(s) de destination : un seul par dossier, au plus `REVEAL_MAX_FOLDERS` d'un coup. */
@@ -46,6 +46,9 @@ export function runStateAction(id: RunnableStateActionId, paths: string[]): void
       if (encoder.encoding) return;
       encoder.clearStateSelection();
       void encoder.retryFailed(paths);
+      break;
+    case "retry-analysis":
+      void encoder.retryAnalysis(paths);
       break;
     case "open-output":
       openOutputs(paths);

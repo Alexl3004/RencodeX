@@ -39,6 +39,7 @@
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { cleanDir } from "#lib/stores/files/outputDir";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
+  import { isUnreadable, unreadableNotice } from "#lib/stores/encoding/analysisError";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   const recap = $derived(startRecapUi.current);
@@ -57,6 +58,8 @@
       return t ? { ...row, tracks: t } : row;
     });
   });
+  /** Fichiers de la file écartés d'office : on le dit, au lieu de les laisser manquer sans explication. */
+  const unreadable = $derived(encoder.files.filter(isUnreadable));
   const encodeSig = $derived(liveEncode ? [...liveEncode.values()].map((e) => e.key).join("|") : "");
 
   // ── État de la revue (une ouverture = un nouvel état) ─────────────────────
@@ -576,8 +579,11 @@
       </div>
     </div>
 
-    {#if lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
+    {#if unreadable.length > 0 || lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
       <ul class="rv-alerts" aria-label="Points d'attention du lot">
+        {#if unreadable.length > 0}
+          {@render alert("unreadable", "info", [], unreadableNotice(unreadable.length), unreadable.map((f) => f.filename).join(", "), unreadable.map((f) => f.path).join("\n"))}
+        {/if}
         {#if lackAudio > 0}
           {@render alert("audio", "error", alertKeys.audio, `${lackAudio} ${plural(lackAudio, "fichier")} sans piste audio en sortie`, "vérifiez les langues cochées ou le panneau Pistes.")}
         {/if}

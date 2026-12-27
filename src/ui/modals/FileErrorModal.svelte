@@ -9,6 +9,7 @@
   import type { AppFile } from "#lib/stores/types";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { explainAnalysisError, isUnreadable } from "#lib/stores/encoding/analysisError";
   import { explainError, summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
   import { Button, Modal } from "#components/base";
   import { CircleX, Copy, Check, RotateCcw, SquareTerminal } from "@lucide/svelte";
@@ -22,10 +23,11 @@
   let { file, position, onclose }: Props = $props();
 
   // Les retours chariot de la progression FFmpeg deviennent de vrais sauts de ligne.
-  let raw = $derived((file.error_msg ?? "").replace(/\r\n?/g, "\n").trim());
+  let unreadable = $derived(isUnreadable(file));
+  let raw = $derived((file.error_msg ?? file.analysis_error ?? "").replace(/\r\n?/g, "\n").trim());
   let summary = $derived(summarizeFfmpegError(raw));
-  let explained = $derived(summary ? explainError(summary) : null);
-  let canRetry = $derived(file.status === "error" && file.error_msg !== undefined && !encoder.encoding);
+  let explained = $derived(unreadable ? explainAnalysisError(raw, file.path) : summary ? explainError(summary) : null);
+  let canRetry = $derived(unreadable || (file.status === "error" && !encoder.encoding));
   let copied = $state(false);
 
   async function copyError() {
@@ -40,7 +42,8 @@
 
   function retry() {
     onclose();
-    encoder.retryFailed([file.path]);
+    if (unreadable) void encoder.retryAnalysis([file.path]);
+    else encoder.retryFailed([file.path]);
   }
 
   function openLog() {
@@ -50,7 +53,7 @@
 </script>
 
 <Modal
-  title="Échec de l'encodage"
+  title={unreadable ? "Fichier illisible" : "Échec de l'encodage"}
   subtitle={file.filename}
   icon={CircleX}
   tone="danger"
@@ -60,7 +63,7 @@
 >
   {#if summary}
     <pre class="mono-block err">{summary}</pre>
-  {:else}
+  {:else if !unreadable}
     <p class="state-msg">Aucun message FFmpeg n'a été capturé pour ce fichier.</p>
   {/if}
   {#if explained?.hint}
@@ -70,8 +73,8 @@
   {#snippet footer()}
     <div class="actions">
       <Button size="sm" variant="primary" onclick={retry} disabled={!canRetry}
-        title={encoder.encoding ? "Indisponible pendant un encodage" : "Relancer l'encodage de ce fichier"}>
-        <RotateCcw class="ico" /> Réessayer
+        title={unreadable ? "Relire ce fichier" : encoder.encoding ? "Indisponible pendant un encodage" : "Relancer l'encodage de ce fichier"}>
+        <RotateCcw class="ico" /> {unreadable ? "Réessayer l'analyse" : "Réessayer"}
       </Button>
       <Button size="sm" variant="ghost" onclick={copyError} disabled={!raw && !summary} title="Copier la sortie FFmpeg complète">
         {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier l'erreur{/if}

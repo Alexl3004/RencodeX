@@ -18,6 +18,7 @@
 <script lang="ts">
   import { ArrowLeft, ChevronLeft, ChevronRight, ChevronRight as Go, Clapperboard, FolderOpen, Play, RotateCcw, Search, TriangleAlert, X } from "@lucide/svelte";
   import { Button, EmptyState } from "#components/base";
+  import UnreadableFile from "#components/inspector/UnreadableFile.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -309,8 +310,7 @@
           {#if empty("pistes") === "loading"}
             <EmptyState title="Analyse en cours…" busy delay={200} />
           {:else if empty("pistes") === "error"}
-            <EmptyState title="Erreur lors de l'analyse"
-              description={file.error_msg ? `Ce fichier n'a pas pu être lu : ${file.error_msg}` : "Ce fichier n'a pas pu être lu. Vérifiez qu'il s'ouvre dans un lecteur vidéo ; le détail est dans les Logs."} />
+            <UnreadableFile {file} />
           {:else if empty("pistes") === "no-tracks"}
             <EmptyState title="Aucune piste détectée" description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet." />
           {:else}

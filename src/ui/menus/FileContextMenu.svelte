@@ -152,6 +152,7 @@
   const STATE_ICONS: Record<StateActionId, typeof Play> = {
     encode: Play,
     retry: RotateCcw,
+    "retry-analysis": RotateCcw,
     "move-first": ArrowUpToLine,
     pause: Pause,
     resume: Play,

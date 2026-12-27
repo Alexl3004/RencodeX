@@ -38,6 +38,7 @@
   import { formatTime, formatSize } from "#lib/utils";
   import { durText } from "#lib/encoding/renderModel";
   import { donePaths } from "#lib/fileTable/doneFiles";
+  import { explainAnalysisError, isUnreadable } from "#lib/stores/encoding/analysisError";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
@@ -226,7 +227,7 @@
       ? view.failed.map((r) => ({ name: failName(r), path: r.path, reason: shortErrorReason(r.error_msg) }))
       : activeFiles
           .filter((f) => f.status === "error")
-          .map((f) => ({ name: outputName(f), path: f.path, reason: shortErrorReason(f.error_msg) })),
+          .map((f) => ({ name: outputName(f), path: f.path, reason: isUnreadable(f) ? explainAnalysisError(f.analysis_error, f.path).message : shortErrorReason(f.error_msg) })),
   );
   let errorNoun = $derived(mode === "summary" ? "échec" : "erreur");
 

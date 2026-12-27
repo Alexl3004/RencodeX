@@ -5,6 +5,7 @@
 // portent sur toute la sélection, avec le nombre de fichiers dans le libellé.
 import type { AppFile } from "#lib/stores/types";
 import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+import { isUnreadable } from "#lib/stores/encoding/analysisError";
 import { reencodeAdvice, reencodeBlockedReason } from "#lib/stores/encoding/reencode";
 
 export type StateActionId =
@@ -17,6 +18,7 @@ export type StateActionId =
   | "report"        // terminé avec rapport de vérification
   | "reencode"      // terminé mais en défaut : rapport (bloc « Ré-encoder »)
   | "reencode-same" // terminé : relancer avec les réglages actuels (sortie remplacée au succès seulement)
+  | "retry-analysis" // fichier illisible : relire le fichier
   | "error-view" | "error-copy";
 
 export interface StateAction {
@@ -45,7 +47,7 @@ export interface StateActionCtx {
 }
 
 /** Actions qui savent porter sur plusieurs fichiers (les autres restent propres au fichier visé). */
-export const BATCHABLE_ACTIONS: readonly StateActionId[] = ["encode", "retry", "open-output"];
+export const BATCHABLE_ACTIONS: readonly StateActionId[] = ["encode", "retry", "retry-analysis", "open-output"];
 
 /** Raccourci configurable de chaque action d'état (affiché dans le menu, déclenché au clavier). */
 export const STATE_ACTION_SHORTCUT: Partial<Record<StateActionId, ShortcutId>> = {
@@ -116,8 +118,13 @@ function singleStateActions(f: StateFile, ctx: StateActionCtx): StateAction[] {
     }
 
     case "error":
-      // Pas de message FFmpeg = erreur d'analyse : rien à relancer ni à afficher.
-      if (f.error_msg === undefined) return [];
+      // Illisible à l'ajout : aucun encodage n'a été tenté, c'est la lecture du fichier qu'on refait.
+      if (isUnreadable(f)) {
+        return [
+          { id: "retry-analysis", label: "Réessayer l'analyse", hint: "Relit ce fichier, par exemple une fois son téléchargement terminé" },
+          { id: "error-view", label: "Voir pourquoi il est illisible…" },
+        ];
+      }
       return [
         { id: "retry", label: "Réessayer ce fichier", hint: "Relance l'encodage de ce fichier uniquement", disabled: busy },
         { id: "error-view", label: "Voir l'erreur FFmpeg complète" },
@@ -166,6 +173,15 @@ export function batchStateActions(batch: readonly BatchFile[], ctx: StateActionC
       id: "retry", label: `Réessayer (${retry.length})`, disabled: busy,
       hint: "Relance l'encodage de ces fichiers uniquement",
       paths: retry.map((f) => f.path),
+    });
+  }
+
+  const unread = having("retry-analysis");
+  if (unread.length > 0) {
+    out.push({
+      id: "retry-analysis", label: `Réessayer l'analyse (${unread.length})`,
+      hint: "Relit les fichiers illisibles de la sélection",
+      paths: unread.map((f) => f.path),
     });
   }
 

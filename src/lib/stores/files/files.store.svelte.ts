@@ -26,7 +26,9 @@ export interface SimilarOptions {
   /** Comment replacer les chapitres sur des durées différentes (défaut : proportionnel). */
   chapterMode?: ChapterCopyMode;
 }
+import { explainAnalysisError, isUnreadable } from "../encoding/analysisError";
 import { detectProfileKey } from "../encoding/contentProfiles";
+import { errorText } from "../encoding/errorExplain";
 import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOrigin, type TrackRuleSelection } from "../encoding/autoTracks";
 import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
@@ -330,7 +332,7 @@ function createFilesStore() {
 
   type AnalysisOutcome =
     | { ok: true; analysis: FileAnalysis; cleaned: CleanedName }
-    | { ok: false };
+    | { ok: false; error: string };
 
   /** Construit la ligne « prête » d'un fichier analysé (nom de sortie, préréglage auto, HDR…). */
   function _buildAnalysedFile(path: string, analysis: FileAnalysis, cleaned: CleanedName): AppFile {
@@ -395,7 +397,7 @@ function createFilesStore() {
   }
 
   /** Ligne affichée pour un fichier dont l'analyse a échoué. */
-  function _buildFailedFile(path: string): AppFile {
+  function _buildFailedFile(path: string, error: string): AppFile {
     return {
       path,
       filename: baseName(path),
@@ -406,6 +408,7 @@ function createFilesStore() {
       sub_langs: [],
       streams: [],
       status: "error",
+      analysis_error: error,
       output_name: baseName(path).replace(/\.[^.]+$/, ""),
       output_ext: ".mkv",
       sub_extract_status: "none",
@@ -429,6 +432,38 @@ function createFilesStore() {
     _abortAnalysis();
     _log(`Analyse annulée (${left} fichier${left > 1 ? "s" : ""} non analysé${left > 1 ? "s" : ""}) — aucun fichier du lot ajouté`, "warn");
     void _startKindLookup();   // les recherches en vol de l'époque précédente sont abandonnées : on relance celles des fichiers déjà listés
+  }
+
+  /** Lit un fichier (pistes, durée, nom proposé) et l'écrit au journal. Ne lève jamais : l'échec porte sa cause. */
+  async function _analyse(path: string): Promise<AnalysisOutcome> {
+    const name = baseName(path);
+    try {
+      const analysis = await invoke<FileAnalysis>("analyze_file", { path });
+      const cleaned = await invoke<CleanedName>("clean_filename", {
+        raw: analysis.filename,
+        audioLangs: analysis.audio_langs,
+        subLangs: analysis.sub_langs,
+      });
+      const dur   = formatDuration(analysis.duration_secs);
+      const size  = formatMb(analysis.size_mb);
+      const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
+      const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
+      _log(
+        `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
+        "info",
+      );
+      const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
+      if (!audioMatch)
+        _log(
+          `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
+          "warn",
+        );
+      return { ok: true, analysis, cleaned };
+    } catch (e) {
+      const error = errorText(e);
+      _log(`Fichier illisible : ${name} — ${explainAnalysisError(error, path).message} (${error})`, "error");
+      return { ok: false, error };
+    }
   }
 
   async function addFiles(paths: string[]) {
@@ -462,36 +497,8 @@ function createFilesStore() {
     await runWithConcurrency(valid, MAX_CONCURRENT_ANALYSIS, async (path) => {
       // Analyse annulée (ou liste vidée) : on ne lance plus de nouveau ffprobe pour ce lot.
       if (epoch !== analysisEpoch) return;
-      const name = baseName(path);
-      try {
-        const analysis = await invoke<FileAnalysis>("analyze_file", { path });
-        const cleaned = await invoke<CleanedName>("clean_filename", {
-          raw: analysis.filename,
-          audioLangs: analysis.audio_langs,
-          subLangs: analysis.sub_langs,
-        });
-        outcomes.set(path, { ok: true, analysis, cleaned });
-
-        const dur   = formatDuration(analysis.duration_secs);
-        const size  = formatMb(analysis.size_mb);
-        const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
-        const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
-        _log(
-          `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
-          "info",
-        );
-        const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
-        if (!audioMatch)
-          _log(
-            `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
-            "warn",
-          );
-      } catch (e) {
-        outcomes.set(path, { ok: false });
-        _log(`Erreur analyse : ${name} — ${e}`, "error");
-      } finally {
-        if (epoch === analysisEpoch) analysisDone++;
-      }
+      outcomes.set(path, await _analyse(path));
+      if (epoch === analysisEpoch) analysisDone++;
     });
 
     // La liste a été vidée pendant l'analyse : ce lot n'a plus de raison d'être ajouté.
@@ -504,7 +511,7 @@ function createFilesStore() {
       if (present.has(path)) continue;
       const out = outcomes.get(path);
       if (!out) continue;
-      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path));
+      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path, out.error));
     }
 
     valid.forEach((p) => analysisPaths.delete(p));
@@ -517,6 +524,31 @@ function createFilesStore() {
       analysisTotal = 0;
       analysisDone  = 0;
     }
+  }
+
+  /**
+   * Relit des fichiers illisibles (téléchargement terminé entre-temps, disque rebranché…). Chacun garde sa place dans
+   * la liste ; ceux qui restent illisibles reprennent leur état d'erreur, avec la nouvelle cause.
+   */
+  async function retryAnalysis(paths: readonly string[]) {
+    const wanted = new Set(paths);
+    const targets = files.filter((f) => wanted.has(f.path) && isUnreadable(f)).map((f) => f.path);
+    if (targets.length === 0) return;
+    const epoch = analysisEpoch;
+    const targeted = new Set(targets);
+    files = files.map((f) => (targeted.has(f.path) ? { ...f, status: "analysing" as const } : f));
+    const outcomes = new Map<string, AnalysisOutcome>();
+    await runWithConcurrency(targets, MAX_CONCURRENT_ANALYSIS, async (path) => {
+      outcomes.set(path, await _analyse(path));
+    });
+    // Fichier retiré de la liste pendant la lecture : rien à remettre. Liste remplacée : les nouvelles lignes font foi.
+    files = files.map((f) => {
+      const out = targeted.has(f.path) && f.status === "analysing" ? outcomes.get(f.path) : undefined;
+      if (!out) return f;
+      return out.ok ? _buildAnalysedFile(f.path, out.analysis, out.cleaned) : _buildFailedFile(f.path, out.error);
+    });
+    rebuildLangs();
+    if (epoch === analysisEpoch) void _startKindLookup();
   }
 
   // ─── Suppression ─────────────────────────────────────────────────────────
@@ -1293,6 +1325,7 @@ function createFilesStore() {
     flushSession,
     addFiles,
     cancelAnalysis,
+    retryAnalysis,
     removeFile,
     removeFiles,
     renamePaths,

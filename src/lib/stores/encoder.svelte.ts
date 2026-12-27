@@ -463,6 +463,8 @@ function createEncoder() {
     /** Analyse d'un lot en cours (`done` / `total`) : la liste n'est mise à jour qu'à la fin. */
     get analysis()   { return filesStore.analysis; },
     cancelAnalysis:            () => filesStore.cancelAnalysis(),
+    /** Relit des fichiers illisibles, sans les retirer de la liste. */
+    retryAnalysis:             (paths: string[]) => { clearHistory(); return filesStore.retryAnalysis(paths); },
     get audioLangs() { return filesStore.audioLangs; },
     get subLangs()   { return filesStore.subLangs; },
     get selAudio()   { return filesStore.selAudio; },

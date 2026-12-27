@@ -30,7 +30,7 @@
   import { containerLabel, resolutionCell } from "#lib/fileTable/rowModel";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
   import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
-  import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
+  import { fileFailure } from "#lib/stores/encoding/analysisError";
   import { filePresetCell, presetCodecBadge } from "#lib/stores/encoding/filePreset";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
@@ -120,7 +120,7 @@
     const f = file;
     if (!f) return null;
     if (percent !== null) return { tone: "run", text: `${encoder.paused ? "En pause" : "Encodage"} · ${Math.floor(percent)} %` };
-    if (f.status === "error") return { tone: "err", text: f.error_msg ? summarizeFailure(f.error_msg).short : "Erreur" };
+    if (f.status === "error") return { tone: "err", text: fileFailure(f)?.short ?? "Erreur" };
     if (f.status === "done" && f.result) {
       const v = f.result.verify;
       return { tone: v && v.status !== "ok" ? "warn" : "ok", text: v && v.status !== "ok" ? "Terminé · à vérifier" : "Terminé" };

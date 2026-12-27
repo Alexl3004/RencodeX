@@ -756,6 +756,8 @@ export interface AppFile {
    * Défini (même vide) = échec d'encodage rejouable ; absent pour une erreur d'analyse.
    */
   error_msg?: string;
+  /** Fichier illisible à l'ajout : message brut de l'analyse (ffprobe). Aucun encodage n'a été tenté, donc pas d'`error_msg`. */
+  analysis_error?: string;
   /** Raison d'un fichier ignoré sans erreur (ex. sortie déjà existante). */
   skip_reason?: string;
   /** Encodé en copie vidéo (remux) : un gain proche de 0 % est normal, pas un bug. */

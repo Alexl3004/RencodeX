@@ -55,7 +55,7 @@
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
-  import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
+  import { fileFailure } from "#lib/stores/encoding/analysisError";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { formatQualityScoreExact } from "#lib/stores/encoding/qualityMetric";
   import StatusPill from "./StatusPill.svelte";
@@ -158,11 +158,7 @@
   // la frise du lot ; l'heure de début prévue reste dans l'infobulle.
   let waitBlock = $derived(isPending || file.status === "queued" ? batchRun.timeline?.blocks.find((b) => b.path === file.path) : undefined);
   let waitMin = $derived(waitBlock && waitBlock.startMs !== null && waitBlock.endMs !== null ? Math.max(1, Math.round((waitBlock.endMs - waitBlock.startMs) / 60_000)) : null);
-  let failure = $derived(
-    file.status === "error" && file.error_msg !== undefined
-      ? summarizeFailure(file.error_msg)
-      : null,
-  );
+  let failure = $derived(fileFailure(file));
 
   // Statut : UN seul signal (priorité figée dans `pickStatusSignal`), jamais à la place de la progression en direct.
   let signal = $derived(

@@ -42,6 +42,7 @@
   import InspectorHeader from "./InspectorHeader.svelte";
   import InspectorIdle from "./InspectorIdle.svelte";
   import PistesTab from "./PistesTab.svelte";
+  import UnreadableFile from "./UnreadableFile.svelte";
   import InfosTab from "./InfosTab.svelte";
   import DetectionTab from "./DetectionTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
@@ -216,9 +217,8 @@
     {#if e === "loading"}
       <EmptyState title="Analyse en cours…" busy delay={200} />
     {:else if e === "error"}
-      <!-- États bloquants : centrés dans le panneau, avec la cause (erreur FFprobe si connue) plutôt qu'une ligne en haut. -->
-      <EmptyState variant="zone" title="Erreur lors de l'analyse"
-        description={monoFile?.error_msg ? `Ce fichier n'a pas pu être lu : ${monoFile.error_msg}` : "Ce fichier n'a pas pu être lu."} />
+      <!-- État bloquant : centré dans le panneau, avec la cause et quoi faire. -->
+      {#if monoFile}<UnreadableFile file={monoFile} />{:else}<EmptyState variant="zone" title="Fichiers illisibles" description="Sélectionnez-en un pour voir la cause." />{/if}
     {:else if e === "no-tracks"}
       <EmptyState variant="zone" title="Aucune piste détectée"
         description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le fichier est complet." />
@@ -272,7 +272,9 @@
       <div class="summary-scroll">
         <!-- Un seul lecteur à la fois : celui de la fiche détaillée quand elle est ouverte. -->
         {#if monoFile && inspectorPreview.shown && !ficheView.current && !summaryEmpty}<InspectorPlayer file={monoFile} />{/if}
-        {#if summaryEmpty === "loading" || summaryEmpty === "error" || summaryEmpty === "no-tracks"}
+        {#if summaryEmpty === "error" && monoFile}
+          <UnreadableFile file={monoFile} />
+        {:else if summaryEmpty === "loading" || summaryEmpty === "error" || summaryEmpty === "no-tracks"}
           <div class="sempty" role="status">
             {#if summaryEmpty === "loading"}
               <Loader size={24} />
@@ -280,8 +282,8 @@
               <p class="sempty-d">Lecture des pistes, du conteneur et recherche de l'œuvre sur TMDB.</p>
             {:else if summaryEmpty === "error"}
               <CircleX class="sempty-i sempty-i--danger" aria-hidden="true" />
-              <p class="sempty-t">Erreur lors de l'analyse</p>
-              <p class="sempty-d">{monoFile?.error_msg ? `Ce fichier n'a pas pu être lu : ${monoFile.error_msg}` : "Ce fichier n'a pas pu être lu."}</p>
+              <p class="sempty-t">Fichiers illisibles</p>
+              <p class="sempty-d">Sélectionnez-en un pour voir la cause.</p>
             {:else}
               <ListMusic class="sempty-i" aria-hidden="true" />
               <p class="sempty-t">Aucune piste détectée</p>

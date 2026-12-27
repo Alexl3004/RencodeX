@@ -29,7 +29,7 @@
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { pickStatusSignal, signalReplacesStatusText } from "#lib/fileTable/rowSignals";
   import { getCodecBadge, getCopyWarning } from "#lib/fileTable/statusView";
-  import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
+  import { fileFailure } from "#lib/stores/encoding/analysisError";
   import { filePresetCell } from "#lib/stores/encoding/filePreset";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { codecShortLabel, langChips, removedByLabel } from "#lib/fileTable/rowSignals";
@@ -107,7 +107,7 @@
   const signal = $derived(
     pickStatusSignal({
       status: file.status,
-      failure: file.status === "error" && file.error_msg !== undefined ? summarizeFailure(file.error_msg) : null,
+      failure: fileFailure(file),
       verify: file.result?.verify,
       presetMissing: presetCell.missing,
       presetMissingMessage: presetCell.title,
