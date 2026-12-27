@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilan, bilanVerdict, dirOf, doneRatio, outputFolder, estimateOutputMb, rowControls, rowDestination, rowState, rowTime, shortSecs } from "../renderModel";
+import { bilan, bilanVerdict, dirOf, doneRatio, outputFolder, estimateOutputMb, rowControls, rowDestination, rowState, rowTime, runColumns, shortSecs, type RunColumn } from "../renderModel";
 import type { TimelineBlock } from "../batchTimeline";
 
 const done = (p: string, o: number, e: number, verify?: string) =>
@@ -66,5 +66,36 @@ describe("renderModel", () => {
     expect(rowDestination(block({ state: "next" }), {}, "C:\\Bib\\Dark", "D:\\Out")).toEqual({ dir: "C:\\Bib\\Dark", exact: false });
     expect(rowDestination(block({ state: "run" }), {}, null, "D:\\Out")).toEqual({ dir: "D:\\Out", exact: false });
     expect(rowDestination(block({ state: "skipped" }), {}, null, "D:\\Out")).toBeNull();
+  });
+});
+
+describe("runColumns", () => {
+  const ALL: RunColumn[] = ["name", "state", "bar", "dur", "src", "out", "gain", "ctl", "dest"];
+  const shown = (w: number, has = ALL) => [...runColumns(w, new Set(has)).shown];
+  const minSum = (t: string) => [...t.matchAll(/minmax\((\d+)px/g)].reduce((s, m) => s + Number(m[1]), 0);
+
+  it("garde toutes les colonnes tant que leurs minimums tiennent", () => {
+    expect(shown(1400)).toEqual(ALL);
+    expect(shown(796)).toEqual(ALL);
+    expect(shown(0)).toEqual(ALL);
+  });
+
+  it("masque Destination, puis Source, puis Contrôles", () => {
+    expect(shown(795)).toEqual(ALL.filter((c) => c !== "dest"));
+    expect(shown(690)).toEqual(ALL.filter((c) => c !== "dest" && c !== "src"));
+    expect(shown(546)).toEqual(["name", "state", "bar", "dur", "out", "gain"]);
+  });
+
+  it("ne déborde jamais de la largeur minimale de la fenêtre", () => {
+    for (let w = 540; w <= 1600; w += 1) expect(minSum(runColumns(w, new Set(ALL)).template)).toBeLessThanOrEqual(w);
+  });
+
+  it("donne la place libre à Destination, sinon au nom", () => {
+    expect(runColumns(1400, new Set(ALL)).template).toMatch(/minmax\(100px, 1fr\)$/);
+    expect(runColumns(546, new Set(ALL)).template).toMatch(/^minmax\(160px, 1fr\)/);
+  });
+
+  it("ignore les colonnes sans valeur avant d'en masquer", () => {
+    expect(shown(600, ["name", "state", "bar", "src", "dest"])).toEqual(["name", "state", "bar", "src", "dest"]);
   });
 });

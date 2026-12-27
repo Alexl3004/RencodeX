@@ -144,6 +144,46 @@ export function rowDestination(
   return null;
 }
 
+// ── Largeur des colonnes du tableau « Lot en cours » ──
+
+export type RunColumn = "name" | "state" | "bar" | "dur" | "src" | "out" | "gain" | "ctl" | "dest";
+
+/** Colonnes dans l'ordre d'affichage : largeur minimale (contenu usuel lisible) et confortable, en px. */
+const RUN_COLUMNS: readonly { id: RunColumn; min: number; max: number }[] = [
+  { id: "name", min: 160, max: 260 },
+  { id: "state", min: 88, max: 120 },
+  { id: "bar", min: 72, max: 160 },
+  { id: "dur", min: 84, max: 96 },
+  { id: "src", min: 64, max: 80 },
+  { id: "out", min: 76, max: 80 },
+  { id: "gain", min: 60, max: 64 },
+  { id: "ctl", min: 92, max: 128 },
+  { id: "dest", min: 100, max: Infinity },
+];
+/** Colonnes masquées quand la place manque, la moins utile pendant l'encodage d'abord. */
+const RUN_DROP_ORDER: readonly RunColumn[] = ["dest", "src", "ctl"];
+
+/**
+ * Colonnes affichées et gabarit de grille pour `width` px disponibles : elles se resserrent jusqu'à leur minimum, puis
+ * les moins utiles se masquent. `hasValue` = colonnes qui ont quelque chose à montrer. Largeur inconnue (0) = toutes.
+ * La dernière place libre va à Destination, sinon au nom du fichier.
+ */
+export function runColumns(width: number, hasValue: ReadonlySet<RunColumn>): { shown: ReadonlySet<RunColumn>; template: string } {
+  let cols = RUN_COLUMNS.filter((c) => hasValue.has(c.id));
+  const need = () => cols.reduce((s, c) => s + c.min, 0);
+  if (width > 0) {
+    for (const id of RUN_DROP_ORDER) {
+      if (need() <= width) break;
+      cols = cols.filter((c) => c.id !== id);
+    }
+  }
+  const flexible: RunColumn = cols.some((c) => c.id === "dest") ? "dest" : "name";
+  return {
+    shown: new Set(cols.map((c) => c.id)),
+    template: cols.map((c) => `minmax(${c.min}px, ${c.id === flexible ? "1fr" : `${c.max}px`})`).join(" "),
+  };
+}
+
 // ── Bilan du lot terminé ──
 
 export interface VerdictCounts {

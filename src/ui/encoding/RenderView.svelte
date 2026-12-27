@@ -4,6 +4,7 @@
     Fichier (œuvre · épisode) · État · Avancement (barre par ligne) · Durée · Source · Sortie · Gain · Contrôles ·
     Destination. Les colonnes facultatives n'apparaissent que si au moins une ligne a une valeur : Sortie et Gain au
     premier fichier terminé (avant, rien à estimer), Contrôles au premier résultat de vérification ou de score.
+    Fenêtre étroite : les colonnes se resserrent, puis Destination, Source et Contrôles se masquent (`runColumns`).
     · en cours : durée réelle (terminés), écoulée (en cours, d'après la vitesse), estimée (en attente) ; sortie et gain
       estimés d'après le taux de compression des terminés (« ≈ »), jamais inventés ;
     · contrôles : vérification et score qualité des terminés ;
@@ -19,7 +20,7 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
-  import { doneRatio, durText, estimateOutputMb, dirOf, rowControls, rowDestination, rowState } from "#lib/encoding/renderModel";
+  import { doneRatio, durText, estimateOutputMb, dirOf, rowControls, rowDestination, rowState, runColumns, type RunColumn } from "#lib/encoding/renderModel";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import { tailPath } from "#lib/review/reviewView";
   import { isOpenClick, OPEN_FOLDER_HINT, revealPath } from "#lib/revealPath";
@@ -111,19 +112,20 @@
       }];
     });
   });
-  /** Colonnes facultatives affichées : au moins une ligne a une valeur. */
-  const show = $derived({
-    dur: lines.some((l) => l.dur !== "—"),
-    out: lines.some((l) => l.out !== "—"),
-    gain: lines.some((l) => l.gain !== "—"),
-    ctl: lines.some((l) => l.ctl !== null),
+  /** Largeur du tableau (px) et retrait gauche + droite des rangées (2 × --sp-6, voir le style). */
+  let tableW = $state(0);
+  const ROW_INSET = 32;
+  /** Colonnes qui ont quelque chose à montrer : les facultatives attendent qu'au moins une ligne ait une valeur. */
+  const hasValue = $derived.by(() => {
+    const s = new Set<RunColumn>(["name", "state", "bar", "src", "dest"]);
+    if (lines.some((l) => l.dur !== "—")) s.add("dur");
+    if (lines.some((l) => l.out !== "—")) s.add("out");
+    if (lines.some((l) => l.gain !== "—")) s.add("gain");
+    if (lines.some((l) => l.ctl !== null)) s.add("ctl");
+    return s;
   });
-  /** Gabarit de la grille d'après les colonnes affichées (Destination prend le reste). */
-  const gridCols = $derived([
-    "minmax(180px, 260px)", "120px", "160px",
-    show.dur ? "96px" : "", "80px", show.out ? "80px" : "", show.gain ? "64px" : "", show.ctl ? "128px" : "",
-    "minmax(120px, 1fr)",
-  ].filter(Boolean).join(" "));
+  const cols = $derived(runColumns(Math.max(0, tableW - ROW_INSET), hasValue));
+  const show = $derived(cols.shown);
 
   /** Ctrl+clic sur la destination : l'Explorateur, sur le fichier s'il est terminé, sinon sur le dossier (ou le plus proche existant). */
   function onRowClick(e: MouseEvent, l: (typeof lines)[number]) {
@@ -165,22 +167,22 @@
 </script>
 
 <section class="rd" aria-label="Fichiers du lot en cours">
-  <div class="rd-scroll">
+  <div class="rd-scroll" bind:clientWidth={tableW}>
     {#if t}
       <div class="rd-table" role="grid" aria-label="Fichiers du lot" bind:this={listEl}>
-        <div class="rd-row rd-row--head" role="row" style:grid-template-columns={gridCols}>
+        <div class="rd-row rd-row--head" role="row" style:grid-template-columns={cols.template}>
           <span role="columnheader">Fichier</span><span role="columnheader">État</span><span role="columnheader">Avancement</span>
-          {#if show.dur}<span role="columnheader" title="Durée réelle (fichiers terminés), écoulée (en cours) ou estimée « ≈ » (en attente)">Durée</span>{/if}
-          <span role="columnheader">Source</span>
-          {#if show.out}<span role="columnheader">Sortie</span>{/if}
-          {#if show.gain}<span role="columnheader">Gain</span>{/if}
-          {#if show.ctl}<span role="columnheader">Contrôles</span>{/if}
-          <span role="columnheader">Destination</span>
+          {#if show.has("dur")}<span role="columnheader" title="Durée réelle (fichiers terminés), écoulée (en cours) ou estimée « ≈ » (en attente)">Durée</span>{/if}
+          {#if show.has("src")}<span role="columnheader">Source</span>{/if}
+          {#if show.has("out")}<span role="columnheader">Sortie</span>{/if}
+          {#if show.has("gain")}<span role="columnheader">Gain</span>{/if}
+          {#if show.has("ctl")}<span role="columnheader">Contrôles</span>{/if}
+          {#if show.has("dest")}<span role="columnheader">Destination</span>{/if}
         </div>
         {#each lines as l (l.b.path)}
           {@const b = l.b}
           <Button variant="ghost" class="rd-row rd-row--{b.state} {selected === b.path ? 'rd-row--sel' : ''}" role="row"
-            style="grid-template-columns: {gridCols}"
+            style="grid-template-columns: {cols.template}"
             data-rd-path={b.path} tabindex={tabRow === b.path ? 0 : -1} aria-selected={selected === b.path}
             onclick={(e: MouseEvent) => onRowClick(e, l)} ondblclick={() => revealInQueue(b.path)}
             oncontextmenu={(e) => openMenu(e, b.path)} onkeydown={(e) => onRowKey(e, b.path)} onfocus={() => (selected = b.path)}
@@ -188,7 +190,7 @@
             <span class="c-name">{rowName(l.f)}</span>
             <!-- État (maquette) : « Terminé » en vert, « Encodage » en gras, « En attente » atténué ; les résultats de
                  vérification à voir et les échecs gardent leur libellé. -->
-            <span class="c-st c-st--{l.st.tone}">
+            <span class="c-st c-st--{l.st.tone}" title={l.st.text}>
               {#if b.state === "run"}{encoder.paused ? "En pause" : "Encodage"}
               {:else if b.state === "next"}En attente
               {:else if l.st.tone === "ok"}Terminé
@@ -197,17 +199,19 @@
             <span class="c-bar" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(l.pct)}>
               <span class="c-fill c-fill--{b.state}" class:c-fill--paused={b.state === "run" && encoder.paused} style:width="{l.pct}%"></span>
             </span>
-            {#if show.dur}<span class="c-num" class:c-dim={l.muted} title={l.b.state === "next" ? "Durée estimée" : l.b.state === "run" ? "Durée écoulée" : undefined}>{l.dur}</span>{/if}
-            <span class="c-num" class:c-dim={l.muted}>{l.src}</span>
-            {#if show.out}<span class="c-num" class:c-dim={l.muted}>{l.out}</span>{/if}
-            {#if show.gain}<span class="c-num" class:c-gain={b.state === "done" && l.gain !== "—"} class:c-dim={b.state !== "done"}>{l.gain}</span>{/if}
-            {#if show.ctl}
-              {#if l.ctl}<span class="c-st c-st--{l.ctl.tone}">{l.ctl.text}</span>{:else}<span class="c-num c-dim">—</span>{/if}
+            {#if show.has("dur")}<span class="c-num" class:c-dim={l.muted} title={l.b.state === "next" ? "Durée estimée" : l.b.state === "run" ? "Durée écoulée" : undefined}>{l.dur}</span>{/if}
+            {#if show.has("src")}<span class="c-num" class:c-dim={l.muted}>{l.src}</span>{/if}
+            {#if show.has("out")}<span class="c-num" class:c-dim={l.muted}>{l.out}</span>{/if}
+            {#if show.has("gain")}<span class="c-num" class:c-gain={b.state === "done" && l.gain !== "—"} class:c-dim={b.state !== "done"}>{l.gain}</span>{/if}
+            {#if show.has("ctl")}
+              {#if l.ctl}<span class="c-st c-st--{l.ctl.tone}" title={l.ctl.text}>{l.ctl.text}</span>{:else}<span class="c-num c-dim">—</span>{/if}
             {/if}
-            <span class="c-dest" class:c-dim={!l.dest?.exact}
-              title={l.dest ? `${l.dest.exact ? "" : "Prévu : "}${l.dest.dir}\n${OPEN_FOLDER_HINT}` : undefined}>
-              {l.dest ? tailPath(l.dest.dir) : "—"}
-            </span>
+            {#if show.has("dest")}
+              <span class="c-dest" class:c-dim={!l.dest?.exact}
+                title={l.dest ? `${l.dest.exact ? "" : "Prévu : "}${l.dest.dir}\n${OPEN_FOLDER_HINT}` : undefined}>
+                {l.dest ? tailPath(l.dest.dir) : "—"}
+              </span>
+            {/if}
           </Button>
         {/each}
       </div>
@@ -225,10 +229,14 @@
   .rd-wait { margin: 0; padding: var(--sp-6) var(--sp-6); font-size: var(--fs-sm); color: var(--color-subtext); }
 
   /* Tableau du lot (maquettes L1-16 / L1-17) : en-tête en texte atténué, rangées de 36 px séparées par un filet
-     en retrait, barre d'avancement par ligne. Survol, sélection et focus : grammaire du tableau de la file. */
-  .rd-table { display: flex; flex-direction: column; min-width: 1040px; padding-bottom: var(--sp-5); }
+     en retrait, barre d'avancement par ligne. Survol, sélection et focus : grammaire du tableau de la file.
+     Colonnes : gabarit en ligne (`runColumns`), adapté à la largeur ; dernier recours, la vue défile. */
+  .rd-table { display: flex; flex-direction: column; min-width: min-content; padding-bottom: var(--sp-5); }
+  /* Les rangées sont des <Button> : sans `justify-content` et `gap`, celles de .btn (contenu centré, 6 px) décaleraient
+     les colonnes par rapport à l'en-tête et feraient déborder la rangée à gauche, hors du défilement. */
   .rd :global(.rd-row) {
-    display: grid; grid-template-columns: minmax(180px, 260px) 120px 160px 96px 80px 80px 64px 128px minmax(120px, 1fr); align-items: center;
+    display: grid; align-items: center;
+    justify-content: start; gap: 0;
     width: 100%; height: 36px; min-height: 0; padding: 0 var(--sp-6); border: 0; border-radius: 0;
     background-image: linear-gradient(var(--row-line), var(--row-line));
     background-size: calc(100% - 2 * var(--sp-6)) 1px; background-position: var(--sp-6) 100%; background-repeat: no-repeat;
@@ -252,7 +260,7 @@
   .c-st--err { color: var(--color-danger); }
   .c-st--muted { color: var(--color-subtext); }
   /* Barre d'avancement : piste neutre ; terminé en vert, en cours en accent (en pause : avertissement), échec en rouge. */
-  .c-bar { display: block; width: 140px; height: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
+  .c-bar { display: block; max-width: 140px; margin-right: var(--sp-6); height: var(--sp-2); border-radius: var(--sp-1); background: var(--color-track); overflow: hidden; }
   .c-fill { display: block; height: 100%; border-radius: inherit; }
   .c-fill--done { background: var(--color-success); }
   .c-fill--run { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
