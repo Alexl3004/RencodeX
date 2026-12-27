@@ -8,7 +8,7 @@ use crate::entities::{encode_sessions, encoded_files, stats};
 use crate::services::media::find_path_collisions;
 use crate::services::disk_space::{
     build_report, combine_ratios, combine_times, default_ratio, estimate_ratio, estimate_ratio_same_settings, estimate_time,
-    free_space_for_output, remaining_source_bytes, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
+    fill_capacities, free_space_for_output, remaining_source_bytes, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
     EstimateJob, FileSample, JobSize, RatioEstimate, SessionSample, TimeEstimate, TimeSample,
     history_codec, HISTORY_FILES, HISTORY_SESSIONS,
 };
@@ -244,6 +244,7 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
             }
         }
         let mut report = build_report(&sizes, fallback, free_space_for_output, unreadable);
+        fill_capacities(&mut report);
         report.unreadable_names = unreadable_names;
         report
     })

@@ -481,7 +481,7 @@ pub async fn start_encoding(
         }
 
         let ctx = progress::ProgressCtx {
-            app: &app, idx, total, file_name: &file_name, file_duration,
+            app: &app, job_id: &job.job_id, idx, total, file_name: &file_name, file_duration,
             file_fps: job.fps.max(1.0), file_start, discord_on,
         };
         progress::follow(stdout, &ctx, &mut cfg, &mut rate_est).await;

@@ -416,6 +416,18 @@ mod free_space {
         let out = dir.path().join("pas").join("encore").join("cree").join("film.mkv");
         assert!(free_space_for_output(out.to_str().unwrap()).is_some());
     }
+
+    #[test]
+    fn capacity_is_filled_even_when_the_output_dir_is_missing() {
+        use rencodex::services::disk_space::{build_report, fill_capacities, JobSize};
+        let dir = tempdir().unwrap();
+        let out = dir.path().join("a-creer").join("film.mkv");
+        let jobs = [JobSize { output_path: out.to_str().unwrap().into(), source_bytes: 1, video_copy: false, ratio: None }];
+        let mut report = build_report(&jobs, None, free_space_for_output, 0);
+        fill_capacities(&mut report);
+        let v = &report.volumes[0];
+        assert!(v.total_bytes.unwrap() >= v.free_bytes.unwrap());
+    }
 }
 #[cfg(test)]
 mod live_remaining {

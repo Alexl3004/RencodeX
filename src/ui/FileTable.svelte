@@ -127,10 +127,8 @@
   // Chemin du fichier en cours d'encodage — calculé une fois ici (et non par ligne) ;
   // c'est une chaîne : seules les lignes concernées se réévaluent à chaque tick.
   let currentEncodingPath = $derived.by(() => {
-    const idx = encoder.progress?.file_index;
-    if (idx == null) return null;
-    const f = encoder.files[idx];
-    return f && f.status === "encoding" ? f.path : null;
+    const path = encoder.progress ? encoder.currentPath : null;
+    return path && encoder.files.some((f) => f.path === path && f.status === "encoding") ? path : null;
   });
 
   // Lot en cours (frise, heures prévues, vue Rendu puis bilan) : relevé quand ses fichiers sont mis en file, gardé à la fin.

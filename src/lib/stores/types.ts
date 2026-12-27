@@ -400,6 +400,8 @@ export interface EncodeJob {
 }
 
 export interface ProgressEvent {
+  /** Job en cours (seul repère sûr du fichier : `file_index` est un rang dans le lot). */
+  job_id?: string;
   file_index: number;
   file_total: number;
   file_name: string;
@@ -407,6 +409,8 @@ export interface ProgressEvent {
   speed: number;
   remaining_file: number;
   remaining_total: number;
+  /** Octets déjà écrits dans la sortie ; absent / null = pas encore annoncés. */
+  encoded_bytes?: number | null;
 }
 
 // ─── Vérification post-encodage ──────────────────────────────────────────────

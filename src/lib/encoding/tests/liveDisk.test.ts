@@ -17,10 +17,19 @@ describe("liveDiskView", () => {
 
   it("un disque par élément, sans alerte quand tout va bien", () => {
     const v = liveDiskView(report([vol("C:", 40 * GB, "ok"), vol("D:", 120 * GB, "ok")]))!;
-    expect(v.text).toMatch(/^C: .+ · D: .+$/);
+    expect(v.volumes.map((x) => x.name)).toEqual(["C:", "D:"]);
+    expect(v.volumes[0]).toMatchObject({ usedPct: null, tone: "ok" });
+    expect(v.volumes[0].text).toMatch(/libres$/);
     expect(v.title.split("\n")).toHaveLength(2);
     expect(v.title).toContain("C: (C:\\Out)");
     expect(v).toMatchObject({ tone: "ok", alert: null });
+  });
+
+  it("part occupée quand la capacité est connue, et couleur propre à chaque disque", () => {
+    const v = liveDiskView(report([{ ...vol("C:", 25 * GB, "ok"), total_bytes: 100 * GB }, { ...vol("D:", 1 * GB, "insufficient"), total_bytes: 100 * GB }]))!;
+    expect(v.volumes.map((x) => x.usedPct)).toEqual([75, 99]);
+    expect(v.volumes.map((x) => x.tone)).toEqual(["ok", "err"]);
+    expect(v.volumes[0].text).toMatch(/libres sur/);
   });
 
   it("disque juste : avertissement ; insufficient l'emporte et nomme le disque", () => {

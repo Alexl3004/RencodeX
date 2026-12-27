@@ -60,6 +60,8 @@ export interface VolumeReport {
   volume:         string;
   dir:            string;
   free_bytes:     number | null;
+  /** Capacité du volume (absent / null = illisible). */
+  total_bytes?:   number | null;
   jobs:           number;
   source_bytes:   number;
   expected_bytes: number;

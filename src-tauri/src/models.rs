@@ -638,6 +638,9 @@ impl EncodeJob {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ProgressEvent {
+    /// Job en cours : seul repère sûr du fichier. `file_index` n'est qu'un rang dans le lot, dont l'ordre peut
+    /// changer pendant l'encodage.
+    pub job_id: String,
     pub file_index: usize,
     pub file_total: usize,
     pub file_name: String,
@@ -645,6 +648,8 @@ pub struct ProgressEvent {
     pub speed: f64,
     pub remaining_file: f64,
     pub remaining_total: f64,
+    /// Octets déjà écrits dans la sortie ; `None` tant que FFmpeg ne les annonce pas.
+    pub encoded_bytes: Option<u64>,
 }
 
 /// Résultat d'un critère de vérification post-encodage. L'ordre des variantes sert à

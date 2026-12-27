@@ -95,6 +95,8 @@ function createEncodingStore() {
 
   // Ordre des chemins du batch en cours (pour résoudre file_index → path)
   let encodingFilePaths = $state<string[]>([]);
+  /** Fichier que le backend encode (dernier évènement de progression) ; `null` = aucun, ou pas encore annoncé. */
+  let currentPath = $state<string | null>(null);
   /**
    * Jobs du lot tel qu'il est parti (choix du récapitulatif compris : rangement décoché, dossier de sortie…). Lecture
    * seule, pour l'affichage pendant le lot (destination prévue, espace disque restant) ; vidé au lot suivant.
@@ -158,7 +160,10 @@ function createEncodingStore() {
   async function listenEvents() {
     const u1 = await listen<ProgressEvent>("encode-progress", (e) => {
       progress = e.payload;
-      filesStore.files = applyProgress(filesStore.files, encodingFilePaths[e.payload.file_index]);
+      // Par job : l'ordre de la file peut changer pendant le lot, le rang ne désigne plus alors le bon fichier.
+      const path = jobIdToPath.get(e.payload.job_id ?? "") ?? encodingFilePaths[e.payload.file_index];
+      currentPath = path ?? null;
+      filesStore.files = applyProgress(filesStore.files, path);
     });
 
     const u2 = await listen<FileDonePayload>("encode-file-done", (e) => {
@@ -479,6 +484,7 @@ function createEncodingStore() {
     });
 
     encodingFilePaths = targetFiles.map((f) => f.path);
+    currentPath = null;
     batchJobs = jobs.map((j) => ({ ...j }));
     cancelCleanup = new Map();
 
@@ -524,6 +530,7 @@ function createEncodingStore() {
       paused                = false;
       progress              = null;
       encodingFilePaths     = [];
+      currentPath           = null;
       jobIdToPath           = new Map();   // nettoyage de la map
       pathToJobId           = new Map();
       copyJobIds            = new Set();
@@ -921,6 +928,7 @@ function createEncodingStore() {
     get encoding()           { return encoding; },
     get paused()             { return paused; },
     get progress()           { return progress; },
+    get currentPath()        { return currentPath; },
     get summary()            { return summary; },
     get batchJobs()          { return batchJobs; },
     get cancelCleanup()      { return cancelCleanup; },

@@ -248,6 +248,8 @@ pub struct VolumeReport {
     /// Dossier de sortie du premier job de ce volume (affichage).
     pub dir: String,
     pub free_bytes: Option<u64>,
+    /// Capacité du volume (affichage seul, voir `fill_capacities`) ; `None` si illisible.
+    pub total_bytes: Option<u64>,
     pub jobs: usize,
     pub source_bytes: u64,
     pub expected_bytes: u64,
@@ -630,6 +632,15 @@ pub fn space_for_output(output_path: &str) -> Option<(u64, u64)> {
     Some((fs4::available_space(&dir).ok()?, fs4::total_space(&dir).ok()?))
 }
 
+/// Capacité de chaque volume du rapport. N'entre pas dans le verdict : sert à la barre d'occupation de « Lot en cours ».
+pub fn fill_capacities(report: &mut DiskCheckReport) {
+    for v in &mut report.volumes {
+        // `existing_ancestor` part du dossier parent : on lui donne un fichier de ce dossier.
+        let sample = Path::new(&v.dir).join("_");
+        v.total_bytes = sample.to_str().and_then(space_for_output).map(|(_, total)| total);
+    }
+}
+
 fn parent_display(output_path: &str) -> String {
     Path::new(output_path)
         .parent()
@@ -708,6 +719,7 @@ pub fn build_report(
                 level: level_for(free, expected, worst, has_history),
                 dir: parent_display(&sample),
                 free_bytes: free,
+                total_bytes: None,
                 volume,
                 jobs,
                 source_bytes: source,

@@ -1,4 +1,4 @@
-// liveDisk.ts — espace libre des disques écrits, pendant le lot (vue « Lot en cours », carte Bilan en direct).
+// liveDisk.ts — espace libre des disques écrits, pendant le lot (vue « Lot en cours », panneau latéral, Stockage).
 // Pur : choisit les fichiers à contrôler (`liveDiskJobs`) et met en forme le rapport de `check_disk_space`.
 
 import { formatBytes, type DiskCheckReport } from "#lib/stores/encoding/diskSpace";
@@ -39,9 +39,19 @@ export function liveDiskJobs(
 
 export type LiveDiskTone = "ok" | "warn" | "err";
 
-export interface LiveDiskView {
-  /** « D: 120 Go » ou « C: 40 Go · D: 120 Go ». */
+export interface LiveDiskVolume {
+  /** « D: ». */
+  name: string;
+  /** « 41 Go libres sur 931 Go » (sans le total s'il est illisible). */
   text: string;
+  /** Part occupée du disque, 0–100 ; `null` = capacité illisible (pas de barre). */
+  usedPct: number | null;
+  tone: LiveDiskTone;
+}
+
+export interface LiveDiskView {
+  /** Un élément par disque écrit. */
+  volumes: LiveDiskVolume[];
   /** Une ligne par disque : dossier, espace libre, espace encore nécessaire. */
   title: string;
   tone: LiveDiskTone;
@@ -53,7 +63,16 @@ export interface LiveDiskView {
 export function liveDiskView(report: DiskCheckReport | null): LiveDiskView | null {
   const vols = (report?.volumes ?? []).filter((v) => v.free_bytes !== null);
   if (!report || vols.length === 0) return null;
-  const text = vols.map((v) => `${v.volume} ${formatBytes(v.free_bytes!)}`).join(" · ");
+  const volumes = vols.map((v): LiveDiskVolume => {
+    const free = v.free_bytes!;
+    const total = v.total_bytes || null;
+    return {
+      name: v.volume,
+      text: `${formatBytes(free)} libres${total ? ` sur ${formatBytes(total)}` : ""}`,
+      usedPct: total ? Math.min(100, Math.max(0, (1 - free / total) * 100)) : null,
+      tone: v.level === "insufficient" ? "err" : v.level === "tight" ? "warn" : "ok",
+    };
+  });
   const title = vols
     .map((v) => `${v.volume} (${v.dir}) : ${formatBytes(v.free_bytes!)} libres, ≈ ${formatBytes(v.expected_bytes)} encore à écrire (jusqu'à ${formatBytes(v.worst_bytes)})`)
     .join("\n");
@@ -61,10 +80,10 @@ export function liveDiskView(report: DiskCheckReport | null): LiveDiskView | nul
   const tight = vols.filter((v) => v.level === "tight").map((v) => v.volume);
   const list = (xs: string[]) => xs.join(", ");
   if (short.length) {
-    return { text, title, tone: "err", alert: { title: `L'espace risque de manquer sur ${list(short)} avant la fin du lot.`, detail: "Libérez de la place ou mettez le lot en pause." } };
+    return { volumes, title, tone: "err", alert: { title: `L'espace risque de manquer sur ${list(short)} avant la fin du lot.`, detail: "Libérez de la place ou mettez le lot en pause." } };
   }
   if (tight.length) {
-    return { text, title, tone: "warn", alert: { title: `Espace juste sur ${list(tight)}.`, detail: "Le lot passe en moyenne, mais pas dans le pire des cas." } };
+    return { volumes, title, tone: "warn", alert: { title: `Espace juste sur ${list(tight)}.`, detail: "Le lot passe en moyenne, mais pas dans le pire des cas." } };
   }
-  return { text, title, tone: "ok", alert: null };
+  return { volumes, title, tone: "ok", alert: null };
 }
