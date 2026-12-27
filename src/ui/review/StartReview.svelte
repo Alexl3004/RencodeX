@@ -402,6 +402,7 @@
     const f = fileOf(key);
     if (!f || excluded.has(key)) return;
     nameDraft = f.output_name;
+    vrows.scrollTo(key, headH); // F2 sur le fichier de l'inspecteur : sa ligne n'est peut-être pas montée
     nameKey = key;
   }
   $effect(() => { nameEl?.focus(); nameEl?.select(); });
@@ -633,7 +634,7 @@
           {@render alert("subs-kept", "info", allSubsKept, `${allSubsKept.length} ${plural(allSubsKept.length, "fichier")} ${allSubsKept.length > 1 ? "gardent" : "garde"} tous ${allSubsKept.length > 1 ? "leurs" : "ses"} sous-titres`, "aucun n'est dans les langues choisies.")}
         {/if}
         {#if compact.length > 0}
-          {@render alert("compact", "info", compact, `${compact.length} ${plural(compact.length, "vidéo")} déjà ${plural(compact.length, "compacte")}`, "les réencoder ferait perdre un peu de qualité pour un gain faible.", undefined, compactActions)}
+          {@render alert("compact", "info", compact, `${compact.length} ${plural(compact.length, "vidéo")} déjà ${plural(compact.length, "compacte")}`, `${compact.length > 1 ? "les" : "la"} réencoder ferait perdre un peu de qualité pour un gain faible.`, "Vidéo déjà en H.265 ou AV1 à faible débit : la réencoder ferait perdre un peu de qualité pour un gain faible", compactActions)}
         {/if}
         {#if atRisk > 0}
           {@render alert("risk", "warn", alertKeys.risk, `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et source traitée`, "elles ne seront plus récupérables.")}

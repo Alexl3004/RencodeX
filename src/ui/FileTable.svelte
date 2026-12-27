@@ -707,11 +707,11 @@
     if (path && path !== focusedPath && el.matches(":focus-visible")) inspector.setFocusedPath(path);
   }
   // Le focus réel suit le fichier actif quand il est déjà dans la liste (ou nulle part : la ligne vient de disparaître).
-  // La ligne visée peut ne pas être montée tout de suite (saut avec Fin, défilement animé) : on attend quelques images.
+  // La ligne visée peut ne pas être montée tout de suite (saut avec Fin, défilement animé) : on l'attend 3 s au plus.
   $effect(() => {
     const path = focusedPath;
     if (!path) return;
-    let left = 40;
+    let until = performance.now() + 3000;
     let frame = 0;
     const follow = () => {
       const a = document.activeElement as HTMLElement | null;
@@ -721,10 +721,10 @@
       if (a?.dataset.filePath === path) return;
       const el = rowElement(path);
       if (el) el.focus({ preventScroll: true });
-      else if (--left > 0) frame = requestAnimationFrame(follow);
+      else if (performance.now() < until) frame = requestAnimationFrame(follow);
     };
     void tick().then(follow);
-    return () => { left = 0; cancelAnimationFrame(frame); };
+    return () => { until = 0; cancelAnimationFrame(frame); };
   });
 
   // Premier ajout (file vide → N fichiers) : le bouton cliqué (état vide) a disparu et le focus est parti ailleurs

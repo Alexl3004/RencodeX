@@ -274,6 +274,8 @@
   // Échecs et fichiers ignorés (sortie déjà existante) sont relançables, mais pas nommés pareil.
   let retryC = $derived(retryCounts(encoder.files));
   // Plus rien à encoder mais des échecs : « Réessayer » prend la place de « Lancer ».
+  /** Rien n'a échoué : les fichiers à relancer ont seulement été ignorés (sortie déjà présente). */
+  let onlySkipped = $derived(encoder.files.every((f) => !isRetryable(f) || f.status === "skipped"));
   let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
   // Ni prêt ni échec, mais des fichiers annulés : la barre propose de reprendre au lieu d'un « Lancer » grisé.
   let cancelledPaths = $derived(encoder.files.filter((f) => f.status === "cancelled").map((f) => f.path));
@@ -327,7 +329,7 @@
       </Button>
     {:else if retryMode}
       <Button variant="primary" size="lg" title={withShortcut(retryTitle(retryC), "start-encoding")} onclick={() => encoder.retryFailed()}>
-        <RotateCcw class="ico" /><span>Réessayer {failedCount} échec{failedCount > 1 ? "s" : ""}</span>
+        <RotateCcw class="ico" /><span>Réessayer {failedCount} {onlySkipped ? "ignoré" : "échec"}{failedCount > 1 ? "s" : ""}</span>
       </Button>
     {:else if resumeMode}
       <Button variant="primary" size="lg" title={withShortcut("Relancer les fichiers annulés", "start-encoding")} onclick={() => void encoder.encodeMany(cancelledPaths)}>
@@ -423,7 +425,7 @@
           view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
         ].filter(Boolean).join(" · ")}
-      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if failedCount > 0}{" · "}{failedCount} erreur{failedCount > 1 ? "s" : ""}{/if}</span>
+      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if failedCount > 0}{" · "}{failedCount} {onlySkipped ? "ignoré" : "erreur"}{failedCount > 1 ? "s" : ""}{/if}</span>
       <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
       <span class="item item-sub" title={s.total_original_mb > 0 ? "Réduction de taille (source → sortie)" : undefined}>
         {#if s.total_original_mb > 0}{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{/if}{#if batchRun.endedAt}<span class="opt-wide">{s.total_original_mb > 0 ? " · terminé à " : "Terminé à "}{clock(batchRun.endedAt)}</span>{/if}

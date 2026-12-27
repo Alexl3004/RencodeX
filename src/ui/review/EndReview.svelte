@@ -15,6 +15,7 @@
 -->
 <script lang="ts">
   import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { gainLabel, gainPercent } from "#lib/stores/encoding/sampleEncode";
   import type { Component } from "svelte";
   import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -318,7 +319,7 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
           <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res ? formatSize(res.original_mb) : "—"}</span>
-          <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? `−${frNum((1 - res.encoded_mb / res.original_mb) * 100, 0)} %` : "—"}</span>
+          <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
               {@const out = res.output_path}

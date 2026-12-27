@@ -36,6 +36,7 @@ export class MeasuredRows {
   #heights = $state.raw<ReadonlyMap<string, number>>(new Map());
   #pending = new Map<string, number>();
   #frame = 0;
+  #measureFrame = 0;
   #scrollTop = $state(0);
   #viewH = $state(0);
   /** Début des lignes dans le bloc qui défile (réglages et points d'attention sont au-dessus). */
@@ -68,7 +69,9 @@ export class MeasuredRows {
     this.#scroller = el;
     const onScroll = () => { this.#scrollTop = el.scrollTop; };
     el.addEventListener("scroll", onScroll, { passive: true });
-    const ro = new ResizeObserver(this.#measure);
+    // À l'image suivante : la mesure change les lignes montées, donc des tailles observées dans le même passage.
+    const later = () => { this.#measureFrame ||= requestAnimationFrame(() => { this.#measureFrame = 0; this.#measure(); }); };
+    const ro = new ResizeObserver(later);
     ro.observe(el);
     // Ce qui est au-dessus des lignes change de hauteur (point d'attention ajouté ou réglé) : la liste se décale.
     for (const child of el.children) ro.observe(child);
@@ -80,7 +83,8 @@ export class MeasuredRows {
       ro.disconnect();
       mo.disconnect();
       cancelAnimationFrame(this.#frame);
-      this.#frame = 0;
+      cancelAnimationFrame(this.#measureFrame);
+      this.#frame = this.#measureFrame = 0;
       this.#scroller = null;
     };
   };
