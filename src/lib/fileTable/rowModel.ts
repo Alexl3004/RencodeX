@@ -251,3 +251,11 @@ export function episodeTitleOf(filename: string, cleaned: CleanedName | undefine
   const title = out.replace(/[._]+/g, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:,+]+|[\s\-–—:,+]+$/g, "");
   return /[\p{L}]/u.test(title) ? title : "";
 }
+
+/** Durée en horloge (« 23:40 », « 1:05:12 ») pour le badge posé sur l'image ; vide si inconnue. */
+export function durationClock(secs: number): string {
+  const t = Math.round(secs);
+  if (!(t > 0)) return "";
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}

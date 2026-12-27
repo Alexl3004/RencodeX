@@ -36,7 +36,7 @@
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
   import { posters } from "#lib/stores/app/posters.svelte";
   import { workTmdbRef } from "#lib/fileTable/posterModel";
-  import { episodeTitleOf, langSummaryLabel, resolutionCell } from "#lib/fileTable/rowModel";
+  import { durationClock, episodeTitleOf, langSummaryLabel, resolutionCell } from "#lib/fileTable/rowModel";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { estimateTitle, formatGain } from "#lib/fileTable/outputEstimate";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -92,12 +92,7 @@
   // La durée est posée en badge sur l'image (« 23:40 ») : la méta ne la répète pas.
   const meta = $derived(tileMeta({ ...file, duration_secs: 0 }, leadsWithEpisode));
   /** Durée du fichier en horloge (« 23:40 », « 1:05:12 ») pour le badge de l'image. */
-  const durationClock = $derived.by(() => {
-    const t = Math.round(file.duration_secs);
-    if (!(t > 0)) return "";
-    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, "0");
-    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
-  });
+  const durationBadge = $derived(durationClock(file.duration_secs));
   /** Prêt avec estimation : ligne « Prêt … ≈ −55 % » (même lecture que la colonne État de la liste). */
   const readyGain = $derived(file.status === "ready" && !isPending && estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null);
   const epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
@@ -232,8 +227,8 @@
         {#if codecBadgeText}<span class="tile-badge tile-badge--codec"><span class="sr-only">Codec </span>{codecBadgeText}</span>{/if}
       </span>
     {/if}
-    {#if durationClock && percent === null}
-      <span class="tile-dur"><span class="sr-only">Durée </span>{durationClock}</span>
+    {#if durationBadge && percent === null}
+      <span class="tile-dur"><span class="sr-only">Durée </span>{durationBadge}</span>
     {/if}
     {#if percent !== null}
       <span class="tile-prog" role="progressbar" aria-label="Encodage" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(percent)}>

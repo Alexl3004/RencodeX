@@ -31,8 +31,8 @@ describe("sanitizeQueueDisplay", () => {
 });
 
 describe("displayTokens", () => {
-  it("défaut → aucun jeton", () => {
-    expect(displayTokens(DEFAULT_QUEUE_DISPLAY)).toEqual([]);
+  it("défaut → la miniature seulement", () => {
+    expect(displayTokens(DEFAULT_QUEUE_DISPLAY)).toEqual(["thumb-capture"]);
     expect(isDefaultQueueDisplay(DEFAULT_QUEUE_DISPLAY)).toBe(true);
   });
 
