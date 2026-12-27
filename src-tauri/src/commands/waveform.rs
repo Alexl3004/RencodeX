@@ -14,7 +14,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use crate::commands::settings::load_config;
-use crate::services::media::waveform;
+use crate::services::media::waveform::{self, Priority};
 use crate::utils::resolve_config;
 
 #[derive(Default)]
@@ -77,7 +77,7 @@ fn job_for(path: &str, audio_count: u32, wanted: u32) -> (Arc<Mutex<JobState>>, 
             drop(s);
             nt.notify_waiters();
         };
-        let mut res = waveform::run_pass(&ffmpeg, &src, &ranks, token.clone(), publish).await;
+        let mut res = waveform::run_pass(&ffmpeg, &src, &ranks, Priority::BelowNormal, token.clone(), publish).await;
         // Une piste illisible fait échouer la passe commune : on retente la seule piste demandée.
         if res.is_err() && ranks.len() > 1 && !token.is_cancelled() {
             {
@@ -93,7 +93,7 @@ fn job_for(path: &str, audio_count: u32, wanted: u32) -> (Arc<Mutex<JobState>>, 
                 drop(s);
                 nt.notify_waiters();
             };
-            res = waveform::run_pass(&ffmpeg, &src, &[wanted], token.clone(), publish1).await;
+            res = waveform::run_pass(&ffmpeg, &src, &[wanted], Priority::BelowNormal, token.clone(), publish1).await;
         }
         let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
         match res {
@@ -145,6 +145,55 @@ pub async fn audio_peaks(path: String, audio_rank: u32, audio_count: Option<u32>
         }
         // Réveil à chaque lecture de ffmpeg ; garde-fou si un réveil était manqué.
         let _ = tokio::time::timeout(std::time::Duration::from_millis(500), wake).await;
+    }
+}
+
+/// Pics d'une fenêtre [`start_ms`, `start_ms + duration_ms`[ de la piste : réponse en une fraction de seconde, pour la
+/// partie visible de la frise pendant que `audio_peaks` parcourt le fichier.
+#[tauri::command]
+pub async fn audio_peaks_window(path: String, audio_rank: u32, start_ms: u64, duration_ms: u64) -> Result<Response, String> {
+    let ffmpeg = resolve_config(load_config()).ffmpeg_path;
+    // Au plus 5 min : au-delà, c'est la passe complète qui convient.
+    waveform::window_peaks(&ffmpeg, &PathBuf::from(path), audio_rank, start_ms, duration_ms.min(300_000))
+        .await
+        .map(Response::new)
+        .map_err(|e| e.to_string())
+}
+
+/// Préparation à l'avance en cours (une à la fois).
+static PREPARE: Mutex<Option<CancellationToken>> = Mutex::new(None);
+
+/// Met en cache l'onde de toutes les pistes audio du fichier, à la priorité la plus basse : le Studio l'affichera
+/// aussitôt. `true` : rien ne manque plus ; `false` : interrompu (`cancel_prepare_audio_peaks`).
+#[tauri::command]
+pub async fn prepare_audio_peaks(path: String, audio_count: u32) -> Result<bool, String> {
+    let src = PathBuf::from(&path);
+    let mut missing = Vec::new();
+    for rank in 0..audio_count {
+        if waveform::cached_peaks(&src, rank).await.is_none() {
+            missing.push(rank);
+        }
+    }
+    if missing.is_empty() {
+        return Ok(true);
+    }
+    let token = CancellationToken::new();
+    if let Some(old) = PREPARE.lock().unwrap_or_else(|e| e.into_inner()).replace(token.clone()) {
+        old.cancel();
+    }
+    let ffmpeg = resolve_config(load_config()).ffmpeg_path;
+    match waveform::run_pass(&ffmpeg, &src, &missing, Priority::Idle, token, |_| {}).await {
+        Ok(_) => Ok(true),
+        Err(waveform::WaveformError::Cancelled) => Ok(false),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Interrompt la préparation à l'avance (encodage lancé, Studio ouvert).
+#[tauri::command]
+pub fn cancel_prepare_audio_peaks() {
+    if let Some(t) = PREPARE.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        t.cancel();
     }
 }
 

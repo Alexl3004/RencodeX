@@ -11,7 +11,8 @@
 //   attendre les autres (`proxyComplete` passe à vrai sur `proxy-done`). `canPlay` du navigateur : `webViewCanPlay`.
 // - Aperçu À LA DEMANDE (mode « stream », préféré au proxy quand Media Source le permet) : flux ffmpeg encodé sur la
 //   carte graphique depuis n'importe quelle position (`#lib/sync/streamEngine`), lecture en moins d'une seconde.
-//   `currentTimeMs` = temps du lecteur, comme en direct. Échec du flux → repli sur le proxy à extraits.
+//   `currentTimeMs` = temps du lecteur, comme en direct. La vidéo est recopiée sans réencodage quand la WebView sait la
+//   lire (`#lib/sync/streamCopy`) ; échec de la copie → flux réencodé ; échec du flux → repli sur le proxy à extraits.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -20,6 +21,7 @@ import {
   type CanPlay, type ExtractMap, type PlaybackMode, type PlaybackProbe, type ProxyExtract,
 } from "./playbackModel";
 import { createStreamEngine, streamSupported, type StreamEngine } from "#lib/sync/streamEngine";
+import { planCopy } from "#lib/sync/streamCopy";
 
 export type VideoStatus = "idle" | "probing" | "ready" | "error";
 export type ProxyStatus = "idle" | "generating" | "ready" | "error";
@@ -69,6 +71,9 @@ export function createVideoStore() {
   let engine: StreamEngine | null = null;
   let engineEl: HTMLMediaElement | null = null;
   let buffering = $state(false);
+
+  /** Copie directe écartée pour ce fichier (la WebView n'a pas su la lire). */
+  let copyFailed = false;
 
   let sourcePath = "";
   let epoch = 0;
@@ -139,6 +144,7 @@ export function createVideoStore() {
   async function open(path: string, canPlay: CanPlay, opts: { proxy?: boolean; audioIndex?: number } = {}): Promise<void> {
     const my = ++epoch;
     dropEngine();
+    if (path !== sourcePath) copyFailed = false;
     sourcePath = path;
     proxyAllowed = opts.proxy !== false;
     status = "probing";
@@ -183,6 +189,7 @@ export function createVideoStore() {
       hasAudio: (probe?.audio_tracks.length ?? 0) > 0,
       durationSec: probe?.duration ?? 0,
       startTimeSec: probe ? startTimeMs(probe) / 1000 : 0,
+      codec: probe?.video_codec ?? "",
     };
   }
 
@@ -193,6 +200,7 @@ export function createVideoStore() {
     proxyState = "idle";
     const e = createStreamEngine({
       ...streamOptions(false),
+      copy: probe && !copyFailed ? planCopy(probe, (m) => MediaSource.isTypeSupported(m)) : null,
       onBuffering: (b) => { if (my === epoch) buffering = b; },
       onError: (message) => { if (my === epoch && engine === e) void streamFailed(message); },
     });
@@ -211,6 +219,15 @@ export function createVideoStore() {
 
   /** Le flux n'a pas pu être produit ou lu : repli sur le proxy à extraits (ancien chemin, plus lent mais éprouvé). */
   async function streamFailed(message: string): Promise<void> {
+    if (engine?.copying) {
+      // La copie directe n'a pas pu être lue : même position, vidéo réencodée. Rien à signaler à l'utilisateur.
+      const at = seekTarget?.sec ?? currentTimeMs / 1000;
+      const sec = engineEl && engineEl.currentTime > 0 ? engineEl.currentTime : at;
+      copyFailed = true;
+      openStream(epoch);
+      await seekReal(sec * 1000);
+      return;
+    }
     dropEngine();
     src = null;
     notice = `L'aperçu rapide a échoué (${message}) : un aperçu par extraits est préparé à la place.`;
@@ -401,6 +418,8 @@ export function createVideoStore() {
     get audioIndex() { return audioIndex; },
     get currentTimeMs() { return currentTimeMs; },
     get buffering() { return buffering; },
+    /** Position (s) déjà chargée : le saut n'attendra pas. */
+    hasData: (sec: number) => engine?.hasData(sec) ?? false,
     get seekTarget() { return seekTarget; },
     open, startProxy, cancelProxy, switchToExtract, reportFrame, seekReal, onMediaError, changeAudioTrack, close,
     bindElement, createCompanion,

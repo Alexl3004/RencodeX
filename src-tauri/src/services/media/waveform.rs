@@ -49,6 +49,15 @@ pub fn build_args(src: &str, ranks: &[u32]) -> Vec<String> {
     args
 }
 
+/// Commande ffmpeg d'une FENÊTRE d'une seule piste : `-ss` / `-t` avant `-i`, seule cette partie du fichier est lue.
+pub fn build_window_args(src: &str, rank: u32, start_ms: u64, duration_ms: u64) -> Vec<String> {
+    let secs = |ms: u64| format!("{}.{:03}", ms / 1000, ms % 1000);
+    let mut args = build_args(src, &[rank]);
+    let at = args.iter().position(|a| a == "-i").unwrap_or(0);
+    args.splice(at..at, ["-ss".to_string(), secs(start_ms), "-t".to_string(), secs(duration_ms)]);
+    args
+}
+
 /// Réduit un flux PCM s16le à `n` canaux entrelacés en pics 0..=255 par canal (un par tranche de 10 ms).
 #[derive(Debug)]
 pub struct MultiPeaks {
@@ -156,12 +165,22 @@ impl std::fmt::Display for WaveformError {
     }
 }
 
+/// Priorité Windows du parcours complet : il ne doit gêner ni la lecture ni le reste du PC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Priority {
+    /// Studio ouvert : juste sous la normale, l'aperçu vidéo passe devant.
+    BelowNormal,
+    /// Préparation à l'avance : seulement quand le processeur n'a rien d'autre à faire.
+    Idle,
+}
+
 /// Une passe ffmpeg sur les pistes `ranks` : `on_progress` reçoit l'accumulateur après chaque lecture (pics partiels),
 /// le résultat est mis en cache piste par piste. Annulable par `token` (ffmpeg est tué).
 pub async fn run_pass(
     ffmpeg: &str,
     src: &Path,
     ranks: &[u32],
+    priority: Priority,
     token: CancellationToken,
     mut on_progress: impl FnMut(&MultiPeaks),
 ) -> Result<Vec<Vec<u8>>, WaveformError> {
@@ -174,8 +193,11 @@ pub async fn run_pass(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    // CREATE_NO_WINDOW, plus la classe de priorité.
     #[cfg(target_os = "windows")]
-    cmd.creation_flags(0x08000000);
+    cmd.creation_flags(0x08000000 | match priority { Priority::BelowNormal => 0x4000, Priority::Idle => 0x40 });
+    #[cfg(not(target_os = "windows"))]
+    let _ = priority;
     let mut child = cmd.spawn().map_err(|e| WaveformError::Spawn(e.to_string()))?;
 
     let mut stderr = child.stderr.take();
@@ -222,6 +244,25 @@ pub async fn run_pass(
     Ok(peaks)
 }
 
+/// Pics d'une fenêtre d'une piste, sans cache : la frise montre l'onde autour de la tête de lecture sans attendre que
+/// la passe complète (`run_pass`) y arrive.
+pub async fn window_peaks(ffmpeg: &str, src: &Path, rank: u32, start_ms: u64, duration_ms: u64) -> Result<Vec<u8>, WaveformError> {
+    if !src.is_file() {
+        return Err(WaveformError::NotFound);
+    }
+    let mut cmd = tokio::process::Command::new(ffmpeg);
+    cmd.args(build_window_args(&src.to_string_lossy(), rank, start_ms, duration_ms)).stdin(Stdio::null()).kill_on_drop(true);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let out = cmd.output().await.map_err(|e| WaveformError::Spawn(e.to_string()))?;
+    if !out.status.success() {
+        return Err(WaveformError::Ffmpeg(String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").to_string()));
+    }
+    let mut acc = MultiPeaks::new(1);
+    acc.push_bytes(&out.stdout);
+    Ok(acc.finish().swap_remove(0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,6 +277,14 @@ mod tests {
         let g = &a[a.iter().position(|x| x == "-filter_complex").unwrap() + 1];
         assert_eq!(g, "[0:a:2]aresample=8000,aformat=sample_fmts=s16:channel_layouts=mono[out]");
         assert_eq!(a.last().map(String::as_str), Some("-"));
+    }
+
+    #[test]
+    fn window_seeks_before_the_input() {
+        let a = build_window_args("x.mkv", 1, 61_500, 40_000);
+        let i = a.iter().position(|x| x == "-i").unwrap();
+        assert_eq!(a[i - 4..i], ["-ss", "61.500", "-t", "40.000"]);
+        assert!(a.iter().any(|x| x.starts_with("[0:a:1]") && x.ends_with("[out]")));
     }
 
     #[test]

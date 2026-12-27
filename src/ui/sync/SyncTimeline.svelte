@@ -126,7 +126,7 @@
     });
   });
   const laneH = $derived(rows.length ? rows[rows.length - 1].top + rows[rows.length - 1].h + ROW_GAP : 56);
-  const waveLevel = $derived(wave?.peaks ? waveRef(wave.peaks) : 255);
+  const waveLevel = $derived(wave?.peaks ? (wave.level ?? waveRef(wave.peaks)) : 255);
   const waveD = $derived.by(() => {
     if (!wave?.peaks) return "";
     const { heights, shift } = waveBins(wave.peaks, win.startMs, win.endMs, WAVE_COLS, wave.offsetMs, waveLevel);

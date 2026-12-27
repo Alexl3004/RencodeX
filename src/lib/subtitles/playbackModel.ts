@@ -21,6 +21,12 @@ export interface PlaybackProbe {
   has_audio: boolean;
   /** Cadence de la vidéo (images / s), absente si ffprobe n'en donne pas. */
   fps?: number | null;
+  /** Profil, niveau et format des pixels de la vidéo (ffprobe) : voir `#lib/sync/streamCopy`. */
+  video_profile?: string;
+  video_level?: number;
+  pix_fmt?: string;
+  /** Débit total du fichier (bits / s), 0 si inconnu. */
+  bit_rate?: number;
 }
 
 /** Miroir de `ProxyExtract` (Rust). `t_start_ms` : position dans le fichier d'origine, SANS `start_time`. */

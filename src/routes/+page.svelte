@@ -52,6 +52,7 @@
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
+  import { createWavePrefetch } from "#lib/sync/wavePrefetch";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
@@ -135,6 +136,18 @@
   void onboarding.maybeStart().then((shown) => { if (!shown) ffmpegSetup.check(); });
   setTimeout(() => void ffmpegAutoUpdate.checkAtStartup(), 20_000); // mise à jour FFmpeg ? (log discret ; installe si le réglage l'autorise)
 });
+
+  // Au calme (ni encodage, ni extraction, ni analyse, ni Studio) : prépare l'onde des fichiers prêts, pour que le Studio l'affiche aussitôt.
+  const wavePrefetch = createWavePrefetch();
+  $effect(() => {
+    const idle = !encoder.encoding && !syncView.current && !extraction.running && !encoder.extractingSubs && !encoder.analysis.active
+      && !encoder.files.some((f) => f.status === "analysing" || f.status === "pending");
+    const files = idle
+      ? encoder.files.filter((f) => f.status === "ready").map((f) => ({ path: f.path, audioCount: f.streams.filter((s) => s.codec_type === "audio").length }))
+      : [];
+    wavePrefetch.update({ files, focused: inspector.focusedPath, idle });
+  });
+  onMount(() => () => wavePrefetch.stop());
 
   onMount(() => { stats.init(); });
   onMount(() => startTaskbarSync()); // barre de progression + flash dans la barre des tâches Windows

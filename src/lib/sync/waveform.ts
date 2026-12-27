@@ -12,17 +12,61 @@ export interface WaveView {
   progress?: number | null;
   error: string | null;
   offsetMs: number;
+  /** Niveau de référence calculé sur les seules parties connues (pendant le calcul) ; absent = toute la piste. */
+  level?: number | null;
+}
+
+/** Tranches [start, end[ (en pics) déjà connues. */
+export interface PeakSpan { start: number; end: number }
+
+/** `spans` augmenté de `add`, trié et fusionné. */
+export function addSpan(spans: readonly PeakSpan[], add: PeakSpan): PeakSpan[] {
+  if (add.end <= add.start) return [...spans];
+  const out: PeakSpan[] = [];
+  for (const s of [...spans, add].sort((a, b) => a.start - b.start)) {
+    const last = out[out.length - 1];
+    if (last && s.start <= last.end) last.end = Math.max(last.end, s.end);
+    else out.push({ ...s });
+  }
+  return out;
+}
+
+/** Première fenêtre demandée autour de la tête de lecture (petite : réponse immédiate), puis la fenêtre élargie. */
+const NEAR_SECS = 20;
+const WIDE_SECS = 75;
+
+/**
+ * Fenêtre (en secondes entières) à calculer d'abord autour de `posSecs`, ou `null` si la zone visible est déjà connue.
+ * D'abord ±20 s (zoom 10 s et 30 s), puis ±75 s (zoom 2 min).
+ */
+export function windowToLoad(spans: readonly PeakSpan[], posSecs: number, durationSecs: number): { start: number; secs: number } | null {
+  if (durationSecs <= 0) return null;
+  const pos = Math.min(Math.max(0, posSecs), durationSecs);
+  for (const [need, half] of [[15, NEAR_SECS], [60, WIDE_SECS]]) {
+    // 1 s de marge en fin de fichier : l'audio s'arrête souvent un peu avant la durée annoncée.
+    const a = Math.max(0, pos - need) * PEAKS_PER_SEC;
+    const b = Math.max(0, Math.min(durationSecs - 1, pos + need)) * PEAKS_PER_SEC;
+    if (b <= a || spans.some((s) => s.start <= a && s.end >= b)) continue;
+    const start = Math.max(0, Math.floor(pos - half));
+    return { start, secs: Math.ceil(Math.min(durationSecs, pos + half)) - start };
+  }
+  return null;
 }
 
 /**
  * Niveau de référence de la piste : 98e centile des pics (les crêtes isolées n'écrasent pas le reste). Une piste
  * mixée bas (fond musical, parole) occupe ainsi toute la hauteur de la rangée.
  */
-export function waveRef(peaks: Uint8Array): number {
-  if (peaks.length === 0) return 255;
+export function waveRef(peaks: Uint8Array, spans: readonly PeakSpan[] = [{ start: 0, end: peaks.length }]): number {
   const hist = new Uint32Array(256);
-  for (const v of peaks) hist[v]++;
-  let left = Math.floor(peaks.length * 0.02);
+  let count = 0;
+  for (const s of spans) {
+    const end = Math.min(s.end, peaks.length);
+    for (let i = s.start; i < end; i++) hist[peaks[i]]++;
+    count += Math.max(0, end - s.start);
+  }
+  if (count === 0) return 255;
+  let left = Math.floor(count * 0.02);
   for (let v = 255; v > 0; v--) {
     left -= hist[v];
     if (left < 0) return v;

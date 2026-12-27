@@ -20,6 +20,17 @@ describe("rangeAt / toRanges", () => {
   });
 });
 
+describe("planTick, avance réduite (copie directe à haut débit)", () => {
+  it("met en pause à l'avance demandée, reprend à la moitié", () => {
+    const at = (ahead: number, paused: boolean) =>
+      planTick({ ...base, ranges: [{ start: 0, end: 100 + ahead }], cur: 100, streamStart: 0, streamLive: true, paused, aheadHigh: 20 }).pause;
+    expect(at(19, false)).toBe(false);
+    expect(at(21, false)).toBe(true);
+    expect(at(11, true)).toBe(true);
+    expect(at(9, true)).toBe(false);
+  });
+});
+
 describe("planTick", () => {
   it("planTick", () => {
     // premier saut hors tampon, sans flux : relance un peu avant la position

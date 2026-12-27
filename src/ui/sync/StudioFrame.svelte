@@ -119,7 +119,12 @@
   // ── Forme d'onde de la piste écoutée ──
   const waves = createWaveformLoader();
   $effect(() => { void waves.load(file.path, audioStreams.length > 0 ? video.audioIndex : null, audioStreams.length, file.duration_secs); });
-  const wave = $derived<WaveView>({ peaks: waves.peaks, loading: waves.loading, progress: waves.progress, error: waves.error, offsetMs: aud?.waveOffsetMs ?? 0 });
+  const wave = $derived<WaveView>({ peaks: waves.peaks, loading: waves.loading, progress: waves.progress, error: waves.error, level: waves.level, offsetMs: aud?.waveOffsetMs ?? 0 });
+  // La partie visible d'abord : l'onde suit la tête de lecture pendant que le reste du fichier est parcouru.
+  $effect(() => {
+    const at = stage.host.currentTimeMs - (aud?.waveOffsetMs ?? 0);
+    untrack(() => waves.focus(at));
+  });
 
   // ── Rangées : chaque outil apporte la sienne ; valeurs enregistrées tant qu'un outil n'est pas prêt ──
   const savedChapters = $derived(
