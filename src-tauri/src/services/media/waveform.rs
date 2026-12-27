@@ -130,7 +130,7 @@ impl MultiPeaks {
 }
 
 pub fn cache_root() -> PathBuf {
-    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("RenCodeX").join("waveform_cache")
+    crate::utils::config_dir().join("waveform_cache")
 }
 
 /// Fichier de cache d'une piste (même clé que le proxy de lecture, plus la version du format).

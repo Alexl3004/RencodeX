@@ -58,7 +58,7 @@ impl std::fmt::Display for ProxyError {
 }
 
 pub fn proxy_cache_root() -> PathBuf {
-    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("RenCodeX").join("proxy_cache")
+    crate::utils::config_dir().join("proxy_cache")
 }
 
 /// Clé de cache : chemin + taille + date de modification + piste audio (pas de hash du fichier entier : trop lent).

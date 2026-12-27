@@ -113,7 +113,7 @@ pub async fn count(db: &DatabaseConnection) -> Result<u64, String> {
 // ── Cache disque ────────────────────────────────────────────────────────────
 
 pub fn default_cache_dir() -> PathBuf {
-    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("RenCodeX").join("subtitle_cache")
+    crate::utils::config_dir().join("subtitle_cache")
 }
 
 pub fn cache_path(dir: &Path, file_id: u64) -> PathBuf {

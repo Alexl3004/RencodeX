@@ -38,17 +38,11 @@ pub async fn close() {
 // ── Chemins ───────────────────────────────────────────────────────────────────
 
 fn db_path() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("RenCodeX")
-        .join("data.db")
+    crate::utils::config_dir().join("data.db")
 }
 
 fn stats_json_path() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("RenCodeX")
-        .join("stats.json")
+    crate::utils::stats_path()
 }
 
 // ── Initialisation ────────────────────────────────────────────────────────────

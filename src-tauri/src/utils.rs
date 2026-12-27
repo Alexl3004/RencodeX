@@ -30,11 +30,16 @@ pub fn filename_of(path: &str) -> String {
 }
 
 /// Dossier de configuration de l'application (`%APPDATA%\RenCodeX`).
-/// `RENCODEX_CONFIG_DIR` le remplace (tests : dossier temporaire, jamais la vraie config de l'utilisateur).
+/// `RENCODEX_CONFIG_DIR` le remplace (tests, profil de développement : jamais les vraies données de l'utilisateur).
+/// Tout ce que l'app écrit chez l'utilisateur (config, base, caches, journal) doit partir d'ici.
 #[allow(dead_code)]
 pub fn config_dir() -> PathBuf {
-    match std::env::var("RENCODEX_CONFIG_DIR") {
-        Ok(dir) if !dir.trim().is_empty() => PathBuf::from(dir),
+    config_dir_from(std::env::var("RENCODEX_CONFIG_DIR").ok())
+}
+
+fn config_dir_from(custom: Option<String>) -> PathBuf {
+    match custom {
+        Some(dir) if !dir.trim().is_empty() => PathBuf::from(dir),
         _ => dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("RenCodeX"),
@@ -119,10 +124,7 @@ pub fn recover_from_crash() -> Option<CrashRecovery> {
 
 #[allow(dead_code)]
 pub fn stats_path() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("RenCodeX")
-        .join("stats.json")
+    config_dir().join("stats.json")
 }
 
 
@@ -437,5 +439,43 @@ mod notif_text_tests {
     #[test]
     fn batch_body_without_sizes() {
         assert_eq!(batch_summary_body(0, 3, 0.0, 0.0, 0), "0/3 fichiers \u{b7} 0\u{a0}min 00\u{a0}s");
+    }
+}
+
+#[cfg(test)]
+mod config_dir_tests {
+    use super::*;
+
+    #[test]
+    fn dossier_par_defaut_inchange() {
+        let expected = dirs::config_dir().unwrap().join("RenCodeX");
+        assert_eq!(config_dir_from(None), expected);
+        assert_eq!(config_dir_from(Some("  ".into())), expected);
+    }
+
+    #[test]
+    fn dossier_de_remplacement() {
+        assert_eq!(config_dir_from(Some("D:\\profil".into())), PathBuf::from("D:\\profil"));
+    }
+
+    /// Un chemin construit ailleurs échapperait au profil isolé et écrirait dans les vraies données.
+    #[test]
+    fn aucun_autre_module_ne_construit_le_dossier() {
+        fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    walk(&path, found);
+                } else if path.extension().is_some_and(|e| e == "rs")
+                    && !path.ends_with("utils.rs")
+                    && std::fs::read_to_string(&path).unwrap().contains("dirs::config_dir")
+                {
+                    found.push(path);
+                }
+            }
+        }
+        let mut found = Vec::new();
+        walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut found);
+        assert!(found.is_empty(), "utiliser utils::config_dir() : {found:?}");
     }
 }
