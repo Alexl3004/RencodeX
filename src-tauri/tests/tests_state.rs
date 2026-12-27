@@ -48,6 +48,7 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         sub_overrides: Default::default(),
         streams: vec![],
         duration_secs: duration,
+        source_compact: None,
         fps: 24.0,
         crf: 20,
         preset: "p5".to_string(),
