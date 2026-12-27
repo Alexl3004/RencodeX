@@ -26,6 +26,9 @@ export interface SimilarOptions {
   /** Comment replacer les chapitres sur des durées différentes (défaut : proportionnel). */
   chapterMode?: ChapterCopyMode;
 }
+import { isSupportedVideo, refusedNotice, refusedVideos } from "#lib/fileTable/videoFormats";
+import { notice } from "../app/notice.svelte";
+import { unmatchedAudioLogs } from "./unmatchedAudio";
 import { explainAnalysisError, isUnreadable } from "../encoding/analysisError";
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { errorText } from "../encoding/errorExplain";
@@ -452,12 +455,6 @@ function createFilesStore() {
         `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
         "info",
       );
-      const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
-      if (!audioMatch)
-        _log(
-          `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
-          "warn",
-        );
       return { ok: true, analysis, cleaned };
     } catch (e) {
       const error = errorText(e);
@@ -506,6 +503,9 @@ function createFilesStore() {
 
     // Ajout du lot en une seule écriture, dans l'ordre demandé (pas dans l'ordre d'arrivée).
     const present = new Set(files.map((f) => f.path));
+    const analysed = [...outcomes.values()].flatMap((o) => (o.ok ? [o.analysis] : []));
+    for (const l of unmatchedAudioLogs(analysed, getSelAudio())) _log(l.msg, l.level);
+
     const added: AppFile[] = [];
     for (const path of valid) {
       if (present.has(path)) continue;

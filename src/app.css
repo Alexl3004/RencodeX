@@ -39,6 +39,9 @@
   --color-warning: #c4a25f;      /* 6,17:1 sur #272727 */
   --color-muted: #3a3a3a;
   --color-on-danger: #ffffff;
+  /* Texte posé sur `--color-danger` (pastille d'alerte). Le rouge d'état est ≥ 4,5:1 sur la couche 0 dans les deux modes et sur
+     tous les thèmes : le même couple, inversé, reste donc lisible, y compris avec une couleur d'état personnalisée. */
+  --color-on-danger-fill: var(--color-layer-0);
   --color-close: #c42b1c;          /* bouton Fermer au survol (Windows 11) */
   --color-close-active: #b22a1b;
   --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */

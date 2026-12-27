@@ -68,7 +68,7 @@ function createEncoder() {
         const msg = rec.deleted
           ? `Encodage interrompu lors de la dernière session — fichier partiel supprimé : « ${rec.name} »`
           : `Encodage interrompu lors de la dernière session — impossible de supprimer le fichier partiel « ${rec.path} », supprimez-le manuellement`;
-        encodingStore.log(`⚠️ ${msg}`, "warn");
+        encodingStore.log(`${msg}`, "warn");
       }
     } catch (e) {
       encodingStore.log(`Vérification post-crash impossible : ${e}`, "warn");
@@ -86,12 +86,12 @@ function createEncoder() {
       const ffCheck = await invoke<FfmpegCheckResult>("check_ffmpeg", { path: "" });
       if (!ffCheck.exists) {
         encodingStore.log(
-          `⚠️ FFmpeg introuvable : « ${ffCheck.path} » — configurez le chemin dans Paramètres › FFmpeg`,
+          `FFmpeg introuvable : « ${ffCheck.path} » — configurez le chemin dans Paramètres › FFmpeg`,
           "warn",
         );
       } else if (!ffCheck.executable) {
         encodingStore.log(
-          `⚠️ FFmpeg présent mais non exécutable : « ${ffCheck.path} » — vérifiez les permissions`,
+          `FFmpeg présent mais non exécutable : « ${ffCheck.path} » — vérifiez les permissions`,
           "warn",
         );
       } else {
@@ -151,7 +151,7 @@ function createEncoder() {
 
       if (res.fell_back && res.configured_path) {
         const msg = `Dossier de sortie par défaut introuvable (« ${res.configured_path} ») — repli sur Téléchargements`;
-        encodingStore.log(`⚠️ ${msg}`, "warn");
+        encodingStore.log(`${msg}`, "warn");
       }
       return res.path;
     } catch {

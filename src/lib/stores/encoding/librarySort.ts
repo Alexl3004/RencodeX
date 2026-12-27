@@ -657,7 +657,7 @@ export interface LibrarySortFeedback {
 export function librarySortFeedback(r: LibrarySortResult): LibrarySortFeedback {
   if (r.outcome === "pending") return { level: "info", log: `🗂 ${r.message}` };
   const done = r.outcome === "moved";
-  return { level: done ? "success" : "warn", log: `${done ? "🗂" : "⚠"} ${r.message}` };
+  return { level: done ? "success" : "warn", log: done ? `🗂 ${r.message}` : r.message };
 }
 
 // ─── Exemples pour l'aperçu des réglages ─────────────────────────────────────

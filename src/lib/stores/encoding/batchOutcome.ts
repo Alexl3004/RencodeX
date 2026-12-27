@@ -13,6 +13,9 @@ export function gainPercent(originalMb: number, encodedMb: number): string | nul
   return originalMb > 0 ? (((originalMb - encodedMb) / originalMb) * 100).toFixed(1) : null;
 }
 
+/** « 58.9 » → « 58,9 % » : écriture française pour le journal. */
+const frPercent = (gain: string) => `${gain.replace(".", ",")} %`;
+
 /** Événement `encode-file-done` (champs utilisés). */
 export interface FileDonePayload {
   job_id: string;
@@ -41,8 +44,8 @@ export function fileDoneLog(
     // (pistes audio/sous-titres retirées…) plutôt qu'un « gain 0.0% » trompeur.
     const gainTxt = isCopy
       ? " — copie vidéo, pas de réencodage" +
-        (gain && Math.abs(Number(gain)) >= 0.05 ? `, gain ${gain}%` : "")
-      : gain ? ` — gain ${gain}%` : "";
+        (gain && Math.abs(Number(gain)) >= 0.05 ? `, gain ${frPercent(gain)}` : "")
+      : gain ? ` — gain ${frPercent(gain)}` : "";
     return {
       msg: `✓ ${p.name}` + gainTxt + ` (${formatMb(p.encoded_mb)}` + (dur ? `, ${dur}` : "") + `)`,
       level: "success",
@@ -95,7 +98,7 @@ export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchO
     (errors    > 0 ? `, ${errors} erreur${plural(errors)}`          : "") +
     (cancelled > 0 ? `, ${cancelled} annulé${plural(cancelled)}`    : "") +
     (skipped   > 0 ? `, ${skipped} ignoré${plural(skipped)}`        : "") +
-    (gain ? ` — gain global ${gain}%` : "") +
+    (gain ? ` — gain global ${frPercent(gain)}` : "") +
     (dur  ? ` — durée ${dur}` : "") +
     ` ──`;
   const logLevel: Level =

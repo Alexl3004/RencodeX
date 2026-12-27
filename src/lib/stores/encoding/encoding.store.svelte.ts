@@ -114,7 +114,7 @@ function createEncodingStore() {
   const fileNameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
   /** Fin de lot : une ligne par avertissement répété, au lieu d'une par fichier. */
   function flushBatchWarnings() {
-    for (const [msg, n] of batchWarnings) if (n > 1) log(`⚠ ${msg} (${n} fichiers du lot)`, "warn");
+    for (const [msg, n] of batchWarnings) if (n > 1) log(`${msg} (${n} fichiers du lot)`, "warn");
     batchWarnings.clear();
   }
 
@@ -233,7 +233,7 @@ function createEncodingStore() {
         const msg = e.payload.message;
         const n = (batchWarnings.get(msg) ?? 0) + 1;
         batchWarnings.set(msg, n);
-        if (n === 1) log(`⚠ ${fileNameOf(e.payload.file)} : ${msg}`, "warn");
+        if (n === 1) log(`${fileNameOf(e.payload.file)} : ${msg}`, "warn");
       },
     );
 
@@ -248,7 +248,7 @@ function createEncodingStore() {
     const u7 = await listen<CleanupEvent>(
       "partial-file-delete-failed",
       (e) => {
-        log(`⚠ Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
+        log(`Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
         recordCleanup(e.payload, false);
       },
     );

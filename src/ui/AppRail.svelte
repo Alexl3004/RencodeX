@@ -223,5 +223,5 @@ ${run.label}` : tipLabel(it)}
     font-variant-numeric: tabular-nums;
   }
   /* Logs : erreurs ou avertissements à voir (même pastille que le compteur, en couleur de danger). */
-  .rail-count--alert { background: var(--color-danger); color: var(--color-on-danger); }
+  .rail-count--alert { background: var(--color-danger); color: var(--color-on-danger-fill); }
 </style>

@@ -435,7 +435,7 @@
         <!-- Sélection (maquette L1-09) : « 3 sélectionnés » ; les chiffres qui suivent portent sur la sélection. -->
         <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : agg.readyCount === agg.count ? `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} · ${agg.readyCount} prêt${agg.readyCount > 1 ? "s" : ""}`)}</span>
         <span class="item item-sub">
-          {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}{formatSize(agg.totalMb)}
+          {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}<!-- Même périmètre que l'estimation qui suit : les fichiers prêts. Sans fichier prêt, le poids de la liste. -->{formatSize(agg.readyCount > 0 ? agg.readyMb : agg.totalMb)}
           {#if est?.sizeUnchanged}
             <span title={est.sizeTitle}>→ taille inchangée</span>
           {:else if est?.sizeLabel}
