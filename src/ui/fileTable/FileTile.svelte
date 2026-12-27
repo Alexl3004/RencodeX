@@ -46,6 +46,8 @@
     isCurrentEncoding: boolean;
     isPending: boolean;
     isFocused: boolean;
+    /** Seule tuile atteinte par Tab ; les flèches déplacent ensuite le focus. */
+    tabStop?: boolean;
     /** Disposition de la cellule : carte (image à gauche, défaut) ou vignette (image au-dessus). */
     variant?: "cards" | "tiles";
     /** File groupée par œuvre : le titre est dans l'en-tête du bloc, le nom part de l'épisode. */
@@ -56,7 +58,7 @@
     ondblclick: (e: MouseEvent, file: AppFile) => void;
     oncontextmenu: (e: MouseEvent, file: AppFile) => void;
   };
-  let { file, isCurrentEncoding, isPending, isFocused, variant = "cards", workGrouped = false, showEpisodeTitle = false, onclick, ondblclick, oncontextmenu }: Props = $props();
+  let { file, isCurrentEncoding, isPending, isFocused, tabStop = false, variant = "cards", workGrouped = false, showEpisodeTitle = false, onclick, ondblclick, oncontextmenu }: Props = $props();
 
   const selected = $derived(
     encoder.selectedForEncoding.has(file.path) || encoder.selectedForState.has(file.path) || encoder.selectedForExtraction.has(file.path),
@@ -200,6 +202,7 @@
   variant="ghost"
   class="tile {variant === 'tiles' ? 'tile--v' : ''} {selected ? 'tile--sel' : ''} {isFocused ? 'tile--focus' : ''} {isCurrentEncoding ? 'tile--run' : ''} {justDone ? 'tile--done' : ''} {rowFlash.has(file.path) ? 'tile--hit' : ''} {isCurrentEncoding && encoder.paused ? 'tile--paused' : ''} {edge ? `tile--edge-${edge}` : ''}"
   data-file-path={file.path}
+  tabindex={tabStop ? 0 : -1}
   aria-pressed={selected}
   title={name}
   onclick={(e) => onclick(e, file)}

@@ -56,7 +56,7 @@
   import { startLaunchPathsListener } from "#lib/fileTable/launchPaths";
   import { scrollBehavior, motionMs } from "#lib/motion";
   import { slide } from "svelte/transition";
-  import { computeItemWindow, buildOffsets, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
+  import { computeItemWindow, buildOffsets, itemIndexAt, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
   import { createTableShortcuts } from "#lib/fileTable/tableShortcuts";
 
   // ── Filtre / tri ──────────────────────────────────────────────────────────
@@ -688,6 +688,45 @@
     inspector.setFocusedPath(visualFiles[0]?.path ?? files[0].path);
   });
 
+  // ── Focus clavier : la liste est un seul arrêt de tabulation ──
+  // L'élément tabulable est le fichier actif ; s'il est masqué (groupe replié, filtre) ou hors des lignes montées, le
+  // premier fichier visible prend le relais.
+  const visualIndex = $derived(new Map(visualFiles.map((f, i) => [f.path, i] as const)));
+  const tabStopPath = $derived.by(() => {
+    if (focusedPath && visualIndex.has(focusedPath)) {
+      if (grid || !virtual || renderedItems.some((it) => it.type === "file" && it.file.path === focusedPath)) return focusedPath;
+    }
+    if (grid || !virtual) return visualFiles[0]?.path ?? null;
+    const first = items.slice(itemIndexAt(offsets, scrollTop)).find((it) => it.type === "file");
+    return first?.type === "file" ? first.file.path : null;
+  });
+  /** Arrivée au clavier sur un autre fichier que l'actif : il le devient (sinon les touches agiraient ailleurs). */
+  function onListFocus(e: FocusEvent) {
+    const el = e.target as HTMLElement;
+    const path = el.dataset.filePath;
+    if (path && path !== focusedPath && el.matches(":focus-visible")) inspector.setFocusedPath(path);
+  }
+  // Le focus réel suit le fichier actif quand il est déjà dans la liste (ou nulle part : la ligne vient de disparaître).
+  // La ligne visée peut ne pas être montée tout de suite (saut avec Fin, défilement animé) : on attend quelques images.
+  $effect(() => {
+    const path = focusedPath;
+    if (!path) return;
+    let left = 40;
+    let frame = 0;
+    const follow = () => {
+      const a = document.activeElement as HTMLElement | null;
+      const free = !a || a === document.body;
+      if (!free && !(a.dataset.filePath && scrollEl?.contains(a))) return;
+      if (free && document.querySelector('[aria-modal="true"], [role="menu"]')) return;
+      if (a?.dataset.filePath === path) return;
+      const el = rowElement(path);
+      if (el) el.focus({ preventScroll: true });
+      else if (--left > 0) frame = requestAnimationFrame(follow);
+    };
+    void tick().then(follow);
+    return () => { left = 0; cancelAnimationFrame(frame); };
+  });
+
   // Premier ajout (file vide → N fichiers) : le bouton cliqué (état vide) a disparu et le focus est parti ailleurs
   // (barre de titre…). On le pose sur le fichier affiché dans l'inspecteur pour que ↑ / ↓ répondent tout de suite.
   // Sans défilement ni animation ; jamais si un champ, un menu ou une fenêtre a le focus.
@@ -885,6 +924,7 @@
     isCurrentEncoding={file.path === currentEncodingPath}
     isPending={pendingPaths.has(file.path)}
     isFocused={focusedPath === file.path}
+    tabStop={tabStopPath === file.path}
     variant={queueLayout.gridStyle}
     workGrouped={dropWorkTitle}
     {showEpisodeTitle}
@@ -968,7 +1008,7 @@
        Le fichier focalisé, lui, reste : l'inspecteur montre toujours un fichier tant que la file en contient. -->
   <!-- Conteneur de défilement sans sémantique propre (role="presentation") : le clic sur le vide, qui retire le détail,
        est un simple raccourci souris. -->
-  <div bind:this={scrollEl} data-file-scroll role="presentation" class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
+  <div bind:this={scrollEl} data-file-scroll role="presentation" class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} onfocusin={onListFocus} oncontextmenu={openQueueCtx} onclick={(e) => {
       if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
     }}>
@@ -1036,6 +1076,9 @@
               isCurrentEncoding={file.path === currentEncodingPath}
               isPending={pendingPaths.has(file.path)}
               isFocused={focusedPath === file.path}
+              tabStop={tabStopPath === file.path}
+              pos={(visualIndex.get(file.path) ?? 0) + 1}
+              total={visualFiles.length}
               dropEdge={file.path === drag.dragOverPath ? dropEdge : null}
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}

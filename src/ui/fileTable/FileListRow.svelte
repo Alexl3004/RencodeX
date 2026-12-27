@@ -21,7 +21,7 @@
   - Double-clic sur le nom = renommage inline (InlineRename), isolé du double-clic de ligne (stopPropagation, ignore les <button>).
   - Glisser-déposer : armement au pointerdown (canDrag = reorderable ∧ hors mode sélection ∧ ready|queued) → onarmdrag
     (RowDragController.arm) ; dragstart natif neutralisé ; états survol de dépôt / ligne déplacée.
-  - data-file-path (scroll, drag, mesure de hauteur) sur l'élément role="option" ; tabindex="0" + isFocused (focus visible).
+  - data-file-path (scroll, drag, mesure de hauteur) sur l'élément role="option" ; tabindex mobile (`tabStop`) + isFocused (focus visible).
     Entrée : PAS de gestionnaire sur la ligne — Entrée = action d'état du fichier focalisé, portée par le raccourci
     configurable « file-encode » (ShortcutManager → FileTable.onStateShortcut) ; un « Entrée = clic » ici la doublerait.
   - Sélection (encodage ∨ état ∨ extraction), mode sélection, ligne non sélectionnable grisée : aria-selected + aria-disabled,
@@ -78,6 +78,11 @@
     /** Prêt mais déjà dans la file (après le fichier en cours). */
     isPending: boolean;
     isFocused: boolean;
+    /** Seul élément de la liste atteint par Tab ; les flèches déplacent ensuite le focus. */
+    tabStop?: boolean;
+    /** Rang et total, annoncés par les lecteurs d'écran (la liste ne monte que les lignes visibles). */
+    pos?: number;
+    total?: number;
     /** Ligne survolée pendant un réordonnancement : bord où la ligne déplacée viendra se poser (trait d'insertion). */
     dropEdge: "before" | "after" | null;
     isBeingDragged: boolean;
@@ -106,7 +111,7 @@
     oncancelrename: () => void;
   };
   let {
-    file, isCurrentEncoding, isPending, isFocused, dropEdge, isBeingDragged,
+    file, isCurrentEncoding, isPending, isFocused, tabStop = false, pos, total, dropEdge, isBeingDragged,
     reorderable, editing, workGrouped = false, showEpisodeTitle = false, kindInGroup = false, odd = false,
     onrowclick, onrowdblclick, onrowcontextmenu, onarmdrag, onshowerror,
     onstartrename, oncommitrename, oncancelrename,
@@ -349,7 +354,9 @@
     role="option"
     aria-selected={isSelected}
     aria-disabled={inSelMode && !isSelectable ? true : undefined}
-    tabindex="0"
+    aria-posinset={pos}
+    aria-setsize={total}
+    tabindex={tabStop ? 0 : -1}
     data-file-path={file.path}
     onpointerdown={(e) => { if (canDrag) onarmdrag(e, file.path); }}
     ondragstart={(e) => e.preventDefault()}
@@ -398,7 +405,7 @@
           {/if}
           {#if file.status === "done" && file.result?.verify}
             <span class="name-verify">
-              <VerifyBadge report={file.result.verify} compact onopen={() => inspector.showVerification(file.path)} />
+              <VerifyBadge report={file.result.verify} compact tabindex={tabStop ? 0 : -1} onopen={() => inspector.showVerification(file.path)} />
             </span>
           {/if}
         {/if}
@@ -481,7 +488,7 @@
           <StatusPill tone="accent" spinner="ring" spinnerSpeed={0.9}>Extraction…</StatusPill>
         {:else if shownSignal && shownSignal.kind === "error" && onshowerror}
           <!-- Erreur (maquette L1-08) : « ⊗ Erreur » cliquable, ouvre le détail de l'échec. -->
-          <Button variant="ghost" size="sm" class="status-err-btn status-chip status-chip--danger"
+          <Button variant="ghost" size="sm" tabindex={tabStop ? 0 : -1} class="status-err-btn status-chip status-chip--danger"
             title={`${signalTip}\nCliquer pour le détail`} aria-haspopup="dialog"
             onclick={(e) => { e.stopPropagation(); onshowerror(e, file); }}
             ondblclick={(e) => e.stopPropagation()}>

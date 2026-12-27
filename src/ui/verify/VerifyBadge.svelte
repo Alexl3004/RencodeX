@@ -14,8 +14,10 @@
     compact?: boolean;
     /** Fourni = le badge devient un bouton qui ouvre le rapport détaillé. */
     onopen?: () => void;
+    /** Dans la liste de fichiers : atteint par Tab seulement sur la ligne active. */
+    tabindex?: number;
   }
-  let { report = null, compact = false, onopen }: Props = $props();
+  let { report = null, compact = false, onopen, tabindex }: Props = $props();
   const TONE: Record<string, "success" | "warn" | "danger"> = { ok: "success", warning: "warn", failed: "danger" };
   const tone = $derived<"success" | "warn" | "danger" | "muted">(report ? (TONE[report.status] ?? "muted") : "muted");
 </script>
@@ -24,6 +26,7 @@
   {#if onopen}
     <Button
       variant="bare"
+      {tabindex}
       class="badge badge--{tone} vbadge--btn"
       title={`${verifyTooltip(report)}\n\nCliquer pour ouvrir le rapport détaillé`}
       aria-label={`Vérification : ${VERIFY_STATUS_LABEL[report.status]} — ouvrir le rapport`}
