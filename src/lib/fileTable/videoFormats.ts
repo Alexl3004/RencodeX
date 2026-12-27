@@ -1,12 +1,13 @@
 // videoFormats.ts — formats vidéo acceptés à l'ajout, et formats vidéo connus mais refusés (pour le dire au lieu de les
 // écarter en silence). Pur. Source unique : dépôt, sélecteurs de fichiers et de dossier, écran vide.
-// Même liste côté Rust pour le clic droit de l'Explorateur : `VIDEO_EXTENSIONS` (src-tauri/src/commands/explorer_menu.rs).
+// Même liste côté Rust pour le clic droit de l'Explorateur : `VIDEO_EXTENSIONS` (src-tauri/src/commands/explorer_menu.rs) ;
+// l'égalité est vérifiée par videoFormats.test.ts.
 
-export const VIDEO_EXTENSIONS: readonly string[] = ["mp4", "mkv", "avi", "mov", "flv"];
+export const VIDEO_EXTENSIONS: readonly string[] = ["mp4", "mkv", "avi", "mov", "flv", "m4v", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg"];
 
 /** Vidéos que l'app reconnaît sans savoir les traiter : signalées à l'utilisateur, jamais ajoutées. */
 const REFUSED_VIDEO_EXTENSIONS: readonly string[] = [
-  "m4v", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg", "3gp", "ogv", "vob", "rm", "rmvb", "asf", "divx", "f4v", "mxf",
+  "3gp", "ogv", "vob", "rm", "rmvb", "asf", "divx", "f4v", "mxf",
 ];
 
 /** Extensions demandées au parcours d'un dossier : les refusées aussi, pour pouvoir les compter. */

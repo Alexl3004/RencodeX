@@ -157,7 +157,7 @@ export function langCounts(perFile: readonly (readonly string[])[]): string {
   for (const langs of perFile) for (const l of new Set(langs)) n.set(l, (n.get(l) ?? 0) + 1);
   return [...n.entries()]
     .sort((a, b) => b[1] - a[1])   // tri stable : à égalité, ordre de la première apparition
-    .map(([l, c]) => (perFile.length > 1 ? `${l} ×${c}` : l))
+    .map(([l, c]) => { const name = isUnknown(l) ? "langue inconnue" : l; return perFile.length > 1 ? `${name} ×${c}` : name; })
     .join(", ");
 }
 

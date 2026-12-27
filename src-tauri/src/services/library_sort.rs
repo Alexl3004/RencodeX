@@ -848,7 +848,7 @@ fn is_abs(raw: &str) -> bool {
 /// Nom sans son extension vidéo ni ses balises entre accolades (`{tmdb-129}`).
 fn bare_name(name: &str) -> String {
     let stem = match name.rsplit_once('.') {
-        Some((s, ext)) if ["mkv", "mp4", "avi", "mov", "flv", "m4v", "ts"].iter().any(|e| ext.eq_ignore_ascii_case(e)) => s,
+        Some((s, ext)) if crate::commands::explorer_menu::VIDEO_EXTENSIONS.iter().any(|e| ext.eq_ignore_ascii_case(e)) => s,
         _ => name,
     };
     let mut depth = 0usize;

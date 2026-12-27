@@ -4,7 +4,7 @@
 
 | Fonctionnalité                                                                                                                                    | Statut                                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Ajout par dialogue, glisser-déposer (fichiers **et dossiers**), scan récursif (profondeur 32, `jwalk`) — extensions `mp4` `mkv` `avi` `mov` `flv` | ✅                                                       |
+| Ajout par dialogue, glisser-déposer (fichiers **et dossiers**), scan récursif (profondeur 32, `jwalk`) — extensions `mp4` `mkv` `avi` `mov` `flv` `m4v` `webm` `ts` `m2ts` `mts` `wmv` `mpg` `mpeg` | ✅                                                       |
 | Analyse ffprobe concurrente (de 2 à 8 analyses selon les cœurs logiques)                                                                          | ✅                                                       |
 | Onglet **Infos** de l'inspecteur : détails par piste (profil, pix_fmt, profondeur, débit, canaux, ratio…), Dolby Vision (profil/niveau/RPU), chapitres et tags globaux du conteneur | ✅ |
 | Éditeur de chapitres (onglet **Chapitre** de l'inspecteur) : renommer, supprimer, ajouter un chapitre à un timecode précis, décaler un début (double-clic sur le timecode), fusionner avec le suivant, importer / exporter en fichier texte (format OGM de MKVToolNix ; l'import lit aussi `0:00 Titre`), ou générer un chapitre toutes les N minutes quand il n'y en a pas ; relus par FFmpeg via un fichier FFMETADATA temporaire | ✅ |

@@ -9,5 +9,13 @@
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.avi\shell\RenCodeX"
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.mov\shell\RenCodeX"
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.flv\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.m4v\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.webm\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.ts\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.m2ts\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.mts\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.wmv\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.mpg\shell\RenCodeX"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.mpeg\shell\RenCodeX"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\RenCodeX"
 !macroend

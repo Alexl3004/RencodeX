@@ -49,16 +49,16 @@ describe("annulation : où sont les originaux", () => {
 
 describe("formats refusés", () => {
   it("compte les vidéos, pas les autres fichiers", () => {
-    const refused = refusedVideos(["a.mp4", "b.WEBM", "c.txt", "d.jpg", "sansextension"]);
-    expect(refused).toEqual(["b.WEBM"]);
-    expect(refusedNotice(refused)).toBe("1 vidéo ignorée : format .webm non pris en charge");
-    expect(refusedNotice(["a.vob", "b.webm", "c.webm"])).toBe("3 vidéos ignorées : formats .vob, .webm non pris en charge");
+    const refused = refusedVideos(["a.mp4", "b.VOB", "c.txt", "d.jpg", "sansextension"]);
+    expect(refused).toEqual(["b.VOB"]);
+    expect(refusedNotice(refused)).toBe("1 vidéo ignorée : format .vob non pris en charge");
+    expect(refusedNotice(["a.vob", "b.rmvb", "c.rmvb"])).toBe("3 vidéos ignorées : formats .rmvb, .vob non pris en charge");
     expect(refusedNotice([])).toBe("");
   });
 
   it("le dit à l'écran quand on les ajoute", async () => {
-    await filesStore.addFiles(["C:\\v\\x.webm", "C:\\v\\notes.txt"]);
-    expect(notice.current?.text).toBe("1 vidéo ignorée : format .webm non pris en charge");
+    await filesStore.addFiles(["C:\\v\\x.vob", "C:\\v\\notes.txt"]);
+    expect(notice.current?.text).toBe("1 vidéo ignorée : format .vob non pris en charge");
     expect(filesStore.files).toHaveLength(0);
   });
 });

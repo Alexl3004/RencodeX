@@ -9,7 +9,8 @@
 - Le tag `bitdepth` est fixe : `10bit` en mode encodage, vide en mode copie.
 - En repli audio (« toutes les pistes »), le flag « audio par défaut » n'est pas posé.
 - Les sous-titres image (PGS, VobSub) sont copiés et ne s'extraient pas en SRT/ASS ; ⚠️ leur copie vers MP4 n'a pas été vérifiée.
-- Pas de détection automatique de sous-titres externes ; extensions d'entrée limitées à `mp4`, `mkv`, `avi`, `mov`, `flv`.
+- Pas de détection automatique de sous-titres externes ; extensions d'entrée limitées à `mp4`, `mkv`, `avi`, `mov`, `flv`, `m4v`, `webm`, `ts`, `m2ts`, `mts`, `wmv`, `mpg`, `mpeg`.
+- Vidéo entrelacée (caméscope `.mts`, enregistrement TV `.ts`) : réencodée telle quelle, sans désentrelacement.
 - Sans liste blanche activée, le bot n'a aucun contrôle d'accès hormis le salon et le rate limit.
 - Le score **VMAF** exige une build FFmpeg avec `libvmaf` ; la vérification, le score de qualité, la garde de taille et l'action sur la source sont **désactivés par défaut**. Une seule extraction de sous-titres à la fois.
 - Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; le préréglage n'est pas un critère de tri ; l'extension affichée dans le tableau reste `.mkv` même si le préréglage d'un fichier force MP4 (le fichier produit a bien la bonne extension).
