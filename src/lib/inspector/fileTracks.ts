@@ -12,13 +12,17 @@ import { setIncludedEdits } from "./tracksEdits";
 import type { TrackView } from "./tracksModel";
 
 export function trackEnvOf(f: AppFile): TrackEnv {
+  const audio = encoder.trackSelFor(f, "audio");
+  const subs = encoder.trackSelFor(f, "subs");
   return {
     edits: encoder.trackEdits[f.path],
     audioLangOv: encoder.audioOverrides[f.path],
     subLangOv: encoder.subOverrides[f.path],
     regionOv: encoder.regionOverrides[f.path],
-    audioSel: encoder.audioSelFor(f),
-    subSel: encoder.subSelFor(f),
+    audioSel: audio.langs,
+    subSel: subs.langs,
+    audioUnmatched: audio.unmatched,
+    subUnmatched: subs.unmatched,
     settings: encoder.fileSettings(f),
     subtitleCodecRules: encoder.subtitleCodecRules,
     langLabel: langName,

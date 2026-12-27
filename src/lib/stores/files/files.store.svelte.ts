@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSettings } from "../encoding/filePreset";
 import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
-import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays } from "../encoding/trackEdits";
+import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays, resolveUnmatchedLangs } from "../encoding/trackEdits";
 import {
   cloneChapters,
   editedChapters,
@@ -99,11 +99,22 @@ function createFilesStore() {
     if (!t.enabled) return { ruleIndex: -1, audio: null, subs: null };
     return trackRuleSelection(f.streams ?? [], detectProfileKey(f), t.rules, true);
   }
-  function trackSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin } {
+  /** Langues demandées pour un fichier, qu'il en contienne ou non. */
+  function wantedSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin } {
     const rule = ruleSelFor(f);
     return kind === "audio"
       ? resolveTrackSelection(fileSelAudio.get(f.path), rule.audio, getSelAudio())
       : resolveTrackSelection(fileSelSubs.get(f.path), rule.subs, getSelSubs());
+  }
+  /**
+   * Langues réellement gardées. `unmatched` = langues demandées dont aucune n'est dans le fichier : toutes ses pistes de
+   * ce type sont alors gardées (voir `resolveUnmatchedLangs`) ; absent sinon.
+   */
+  function trackSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin; unmatched?: Set<string> } {
+    const wanted = wantedSelFor(f, kind);
+    if (kind !== "audio") return wanted;
+    const r = resolveUnmatchedLangs(f.streams ?? [], "audio", wanted.langs, audioOverrides[f.path], trackEdits[f.path]);
+    return r.unmatched ? { langs: r.langs, origin: wanted.origin, unmatched: wanted.langs } : wanted;
   }
   const audioSelFor = (f: AppFile): Set<string> => trackSelFor(f, "audio").langs;
   const subSelFor   = (f: AppFile): Set<string> => trackSelFor(f, "subs").langs;
@@ -352,7 +363,7 @@ function createFilesStore() {
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
       presetId:        autoPresetId ?? undefined,
-      selAudio:        trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(),
+      selAudio:        resolveUnmatchedLangs(analysis.streams, "audio", trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(), audioOverrides[path], trackEdits[path]).langs,
       selSubs:         trackRule?.subs  ? new Set(trackRule.subs)  : getSelSubs(),
       audioOverrides:  audioOverrides[path],
       subOverrides:    subOverrides[path],

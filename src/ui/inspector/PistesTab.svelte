@@ -120,6 +120,10 @@
     };
   });
 
+  /** Pourquoi toutes les pistes d'un type sont gardées : aucune ne correspond aux langues demandées. */
+  const unmatchedText = (langs: ReadonlySet<string>) =>
+    `Tout est gardé : ${langs.size > 0 ? `aucune piste en ${[...langs].map(langName).join(", ")}` : "aucune langue choisie"}`;
+
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
     if (!views) return [];
@@ -467,6 +471,9 @@
           <ConfigSection title="Résultat" flush>
             {#snippet actions()}{result.aside}{/snippet}
             <ConfigRow label="Retirée" value={result.removed || "Aucune"} muted={!result.removed} />
+            {#if ctx?.audioUnmatched}
+              <ConfigRow label="Audio" value={unmatchedText(ctx.audioUnmatched)} muted />
+            {/if}
             <ConfigRow label="Par défaut" value={result.defaults || "Aucune"} muted={!result.defaults} />
           </ConfigSection>
         {/if}

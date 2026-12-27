@@ -68,6 +68,9 @@ export interface TrackContext {
   /** Langues cochées (sélection propre au fichier, sinon globale). */
   audioSel: ReadonlySet<string>;
   subSel: ReadonlySet<string>;
+  /** Langues demandées dont aucune n'est dans le fichier : toutes les pistes de ce type sont gardées. Absent sinon. */
+  audioUnmatched?: ReadonlySet<string>;
+  subUnmatched?: ReadonlySet<string>;
   audioRules: Readonly<Record<string, AudioRuleView>>;
   subRules: Readonly<Record<string, SubRuleView>>;
   settings: TrackSettings;
@@ -352,6 +355,7 @@ export function deriveTracksForFile(ctx: TrackContext): TrackModel {
     subtitle,
     groups: [audio, subtitle],
     audioFallback:
+      ctx.audioUnmatched !== undefined ||
       audio.rows.length > 0 &&
       audio.auto.size === 0 &&
       !audio.rows.some((s) => ctx.edits.edits[String(s.index)]?.included !== undefined),

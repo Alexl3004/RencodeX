@@ -37,6 +37,9 @@ export interface TrackEnv {
   /** Sélection effective du fichier : choix manuel > règle de pistes > globale (`encoder.audioSelFor(file)`). */
   audioSel: ReadonlySet<string>;
   subSel: ReadonlySet<string>;
+  /** Langues demandées sans correspondance dans le fichier (`encoder.trackSelFor(...).unmatched`). */
+  audioUnmatched?: ReadonlySet<string>;
+  subUnmatched?: ReadonlySet<string>;
   /** `encoder.fileSettings(file)`. */
   settings: EncodeSettings;
   /** `encoder.subtitleCodecRules`. */
@@ -54,6 +57,8 @@ export function buildTrackContext(file: AppFile, env: TrackEnv): TrackContext {
     regionOv: env.regionOv,
     audioSel: env.audioSel,
     subSel: env.subSel,
+    audioUnmatched: env.audioUnmatched,
+    subUnmatched: env.subUnmatched,
     audioRules: resolveAudioRules(file.streams, env.settings.audioCodecRules),
     subRules: resolveSubtitleRules(file.streams, env.subtitleCodecRules),
     // Sous-titres « par défaut » résolus pour CE fichier (exception selon son type, sinon valeur commune).

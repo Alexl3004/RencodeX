@@ -254,6 +254,28 @@ export function includedIndexes(
 }
 
 /**
+ * Langues gardées d'un type de piste : `wanted`, sauf si AUCUNE piste du fichier n'y correspond ; toutes les langues du
+ * fichier sont alors gardées (`unmatched: true`). Décidé ici, une fois, pour l'interface, le nom de sortie et le job :
+ * le backend reçoit les langues déjà résolues. Une piste cochée à la main montre un choix : le repli ne s'applique pas.
+ */
+export function resolveUnmatchedLangs(
+  streams: readonly StreamInfo[],
+  kind: TrackKind,
+  wanted: ReadonlySet<string>,
+  langOverrides: Readonly<Record<string, string>> | undefined,
+  edits?: FileTrackEdits | null,
+): { langs: Set<string>; unmatched: boolean } {
+  const present = new Set<string>();
+  for (const s of streams) {
+    if (s.codec_type !== kind) continue;
+    const lang = langOverrides?.[String(s.index)] ?? s.language;
+    if (wanted.has(lang) || edits?.edits[String(s.index)]?.included === true) return { langs: new Set(wanted), unmatched: false };
+    present.add(lang);
+  }
+  return present.size > 0 ? { langs: present, unmatched: true } : { langs: new Set(wanted), unmatched: false };
+}
+
+/**
  * Pistes audio réellement écrites dans la sortie. Même règle que le backend (`ffmpeg_args`, repli audio) : aucune piste
  * retenue ET aucune case audio modifiée à la main → FFmpeg garde TOUTES les pistes audio. Décocher volontairement toutes
  * les pistes donne en revanche une sortie sans audio.

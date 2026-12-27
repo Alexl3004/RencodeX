@@ -5,27 +5,13 @@
 import type { AppFile } from "#lib/stores/types";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { appearance } from "#lib/stores/appearance/appearance.svelte";
-import { langName } from "#lib/stores/naming";
 import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
-import { buildTrackContext, derivePistesViews, type TrackEnv } from "#lib/inspector/pistesContext";
+import { trackEnvOf } from "#lib/inspector/fileTracks";
+import { buildTrackContext, derivePistesViews } from "#lib/inspector/pistesContext";
 import { copyWarningMessage } from "#lib/inspector/infosModel";
 import type { ApercuAlert } from "#lib/inspector/apercuModel";
 import { summarizeFailure } from "#lib/stores/encoding/errorExplain";
 import { failureRaw } from "#lib/stores/encoding/resultSummary";
-
-/** Contexte de pistes d'un fichier (mêmes réglages que l'onglet Pistes). */
-export function trackEnvOf(f: AppFile): TrackEnv {
-  return {
-    edits: encoder.trackEdits[f.path],
-    audioLangOv: encoder.audioOverrides[f.path],
-    subLangOv: encoder.subOverrides[f.path],
-    audioSel: encoder.audioSelFor(f),
-    subSel: encoder.subSelFor(f),
-    settings: encoder.fileSettings(f),
-    subtitleCodecRules: encoder.subtitleCodecRules,
-    langLabel: langName,
-  };
-}
 
 /** Alerte d'échec avec sa cause courte (même résumé que la colonne Statut et le rapport), pas seulement « a échoué ». */
 export function failureAlertText(f: Pick<AppFile, "error_msg" | "result">): string {
