@@ -117,6 +117,7 @@ export class MeasuredRows {
     const i = this.#keys().indexOf(key);
     const el = this.#scroller;
     if (i < 0 || !el) return;
+    this.#measure(); // un lot court à côté d'un panneau plus haut : la liste a pu se décaler sans que le bloc change de taille
     const top = scrollTargetForSpan(this.#listTop + this.#offsets[i], this.#offsets[i + 1] - this.#offsets[i],
       { scrollTop: el.scrollTop, clientHeight: el.clientHeight, stickyH });
     if (top === null) return;

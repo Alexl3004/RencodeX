@@ -122,6 +122,8 @@ export function formatApproxDuration(secs: number): string {
 export interface BatchEstimateView {
   /** « ≈ 3 h 20 » ou null si la durée n'est pas estimable */
   timeLabel: string | null;
+  /** Durée attendue en secondes (heure de fin de la revue) ; null si elle n'est pas estimable. */
+  timeSecs: number | null;
   timeTitle: string;
   /** « ≈ 12.40 GB » ou null si la taille n'est pas estimable */
   sizeLabel: string | null;
@@ -182,7 +184,7 @@ export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
   const sizeUnchanged =
     !lowGain && b.expected_bytes !== null && b.source_bytes > 0 && Math.abs(b.expected_bytes / b.source_bytes - 1) < 0.02;
 
-  return { timeLabel, timeTitle, sizeLabel, sizeTitle, lowGain, sizeUnchanged };
+  return { timeLabel, timeSecs: t?.expected_secs ?? null, timeTitle, sizeLabel, sizeTitle, lowGain, sizeUnchanged };
 }
 
 /**
