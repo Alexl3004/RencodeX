@@ -25,8 +25,8 @@ describe("describeJob", () => {
   it("describeJob", () => {
     // réencodage : codec · CQ · conteneur
     {
-      expect(describeJob(job("a"))).toBe("HEVC · CQ 19 · MKV");
-      expect(describeJob(job("a", { video_codec: "h264", container: "mp4" }))).toBe("H.264 · CQ 19 · MP4");
+      expect(describeJob(job("a"))).toBe("Qualité maximale · H.265, CQ 19 · MKV");
+      expect(describeJob(job("a", { video_codec: "h264", container: "mp4" }))).toBe("Très haute qualité · H.264, CQ 19 · MP4");
     }
     // copie vidéo : pas de CQ
     {

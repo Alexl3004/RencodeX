@@ -14,6 +14,7 @@
   import { clock } from "#lib/encoding/batchTimeline";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
+  import { crfEffect } from "#lib/stores/encoding/crfScale";
   import { codecShortLabel } from "#lib/fileTable/rowSignals";
   import { LOW_GAIN_LABEL, estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
   import { formatSize } from "#lib/utils";
@@ -49,6 +50,9 @@
       {#if file.status === "ready"}<span class="pc-sep" aria-hidden="true">·</span><span class="pc-dim">sortie estimée après un premier encodage comparable</span>{/if}
     {/if}
   </ConfigRow>
+  {#if target}
+    <ConfigRow label="Qualité">{crfEffect(settings.crf, settings.videoCodec)}<span class="pc-sep" aria-hidden="true">·</span><span class="pc-dim">CQ {settings.crf}</span></ConfigRow>
+  {/if}
   {#if estimate?.kind === "copy" && file.status === "ready"}
     <!-- Copie des flux : dire pourquoi la taille ne bouge pas et comment la réduire (sinon « Lancer » semble ne rien faire). -->
     <p class="pc-note">Copie sans réencodage : aucune réduction. Choisissez un préréglage d'encodage pour gagner de la place.</p>

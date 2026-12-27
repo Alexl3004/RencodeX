@@ -139,6 +139,10 @@ describe("sublineSplit", () => {
 });
 
 describe("langSummaryLabel", () => {
+  it("langue non déclarée : en toutes lettres", () => {
+    expect(langSummaryLabel(langChips(["und"], { capacity: 1 }))).toBe("inconnue");
+    expect(langChips(["und", "fre"]).title).toBe("langue inconnue · FRE");
+  });
   it("langSummaryLabel", () => {
     // « fre +7 » : première langue active + nombre d'autres
     {

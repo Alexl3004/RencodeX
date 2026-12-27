@@ -11,6 +11,7 @@
 // la source n'est touchée que si la vérification est activée ET que son rapport est OK. Choisir « déplacer » ou
 // « corbeille » pour un fichier dont la vérification est désactivée active donc la vérification pour ce fichier.
 
+import { crfEffect } from "./crfScale";
 import type { EncodeJob, OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 import { baseName, dirName, excludeUnchecked, type ReviewRow } from "./libraryReview";
@@ -74,7 +75,7 @@ export function summarizeTracks(job: TrackJob): TrackSummary {
     if (isAudio) { out.audioTotal++; if (kept) out.audioKept++; } else { out.subTotal++; if (kept) out.subKept++; }
     if (!kept) {
       const lang = (isAudio ? job.audio_overrides : job.sub_overrides)?.[st.index] ?? st.language;
-      out.dropped.push([isAudio ? "audio" : "sous-titres", lang || "und", st.codec_name].filter(Boolean).join(" · "));
+      out.dropped.push([isAudio ? "audio" : "sous-titres", !lang || lang === "und" ? "langue inconnue" : lang, st.codec_name].filter(Boolean).join(" · "));
     }
   }
   return out;
@@ -202,14 +203,14 @@ export function describePreset(
   };
 }
 
-const CODEC_LABEL: Record<string, string> = { hevc: "HEVC", h264: "H.264", av1: "AV1" };
+const CODEC_LABEL: Record<string, string> = { hevc: "H.265", h264: "H.264", av1: "AV1" };
 
-/** « HEVC · CQ 19 · MKV » ; en copie vidéo : « Vidéo copiée · MKV ». */
+/** « Très haute qualité · H.265, CQ 19 · MKV » : l'effet d'abord, les valeurs ensuite ; en copie vidéo : « Vidéo copiée · MKV ». */
 export function describeJob(j: Pick<EncodeJob, "video_mode" | "video_codec" | "crf" | "container">): string {
   const container = (j.container || "mkv").toUpperCase();
   if (j.video_mode === "copy") return `Vidéo copiée · ${container}`;
   const codec = CODEC_LABEL[(j.video_codec ?? "").toLowerCase()] ?? (j.video_codec || "").toUpperCase();
-  return [codec, `CQ ${j.crf}`, container].filter(Boolean).join(" · ");
+  return [crfEffect(j.crf, codec === "H.264" ? "h264" : "hevc"), [codec, `CQ ${j.crf}`].filter(Boolean).join(", "), container].join(" · ");
 }
 
 export function sanitizeJobSourceAction(v: unknown): SourceAction {
@@ -280,7 +281,7 @@ export function describeBatchOptions(jobs: readonly EncodeJob[], policy: OutputE
   return [
     { id: "verify", label: "Vérification", value: verify },
     { id: "quality", label: "Score qualité", value: quality },
-    { id: "sizeGuard", label: "Garde-fou taille", value: guard, tone: guard === "Supprimer la sortie" ? "warn" : undefined },
+    { id: "sizeGuard", label: "Si la sortie est plus lourde", value: guard, tone: guard === "Supprimer la sortie" ? "warn" : undefined },
     { id: "exists", label: "Si la sortie existe", value: EXISTS_LABEL[policy] ?? policy, tone: policy === "overwrite" ? "warn" : undefined },
   ];
 }

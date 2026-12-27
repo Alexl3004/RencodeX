@@ -265,7 +265,7 @@ export function langChips(
   } = {},
 ): LangChips {
   const excl = new Set(opts.excluded ?? []);
-  const up = (l: readonly string[]) => l.map((x) => x.toUpperCase()).join(" · ");
+  const up = (l: readonly string[]) => l.map((x) => (x.toLowerCase() === "und" ? "langue inconnue" : x.toUpperCase())).join(" · ");
   const noun = opts.noun ?? "audio";
   let title = langs.length === 0 ? `Aucune piste ${noun}` : up(langs);
   if (opts.note) title += ` — ${opts.note}`;

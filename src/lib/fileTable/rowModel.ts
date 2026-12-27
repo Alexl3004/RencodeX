@@ -148,7 +148,8 @@ export function sublineSplit(file: SublineInput, kind: ProfileKey, opts: Subline
 export function langSummaryLabel(b: Pick<LangChips, "chips" | "more" | "empty">): string {
   if (b.empty || b.chips.length === 0) return "—";
   const rest = b.chips.length - 1 + b.more;
-  return rest > 0 ? `${b.chips[0].code} +${rest}` : b.chips[0].code;
+  const first = b.chips[0].code === "und" ? "inconnue" : b.chips[0].code;
+  return rest > 0 ? `${first} +${rest}` : first;
 }
 
 // ── Découpage du nom (épisode en gras) ───────────────────────────────────────

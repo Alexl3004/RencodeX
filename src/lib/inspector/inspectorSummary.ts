@@ -107,6 +107,8 @@ export function trackFlags(v: FlagView): string {
   ].filter(Boolean).join(", ");
 }
 
+const isUnknown = (lang: string) => ["", "und"].includes(lang.trim().toLowerCase());
+
 /** Pistes conservées (audio puis sous-titres, ordre de sortie). La vidéo n'y figure pas : elle est dans les faits du fichier. */
 export function summaryTracks(views: readonly TrackView[]): SummaryTrack[] {
   const out: SummaryTrack[] = [];
@@ -114,7 +116,7 @@ export function summaryTracks(views: readonly TrackView[]): SummaryTrack[] {
   for (const kind of ["audio", "subtitle"] as const) {
     const kept = views.filter((v) => v.kind === kind && v.included);
     if (kept.length === 0) continue;
-    const langOf = (v: TrackView) => [v.lang.trim() || "und", v.region ? `(${v.region})` : ""].filter(Boolean).join(" ");
+    const langOf = (v: TrackView) => [isUnknown(v.lang) ? "langue inconnue" : v.lang.trim(), v.region ? `(${v.region})` : ""].filter(Boolean).join(" ");
     const flagsOf = kept.map(trackFlags);
     const techs = uniq(kept.map((v) => v.output.text));
     out.push({

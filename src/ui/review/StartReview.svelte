@@ -567,7 +567,7 @@
         <span class="rv-group-title" id="rv-g1" title="Ces réglages sont enregistrés : les changer ici les change aussi pour les prochains lots.">Réglages</span>
         <label class="rv-set"><span>Vérification</span><Switch checked={verifyNow} onchange={setVerify} label="Vérification des sorties" /></label>
         <div class="rv-set"><span>Score qualité</span><Select size="md" class="rv-select" options={QUALITY} value={settings.quality ?? encoder.qualityMetric} onchange={setQuality} aria-label="Score qualité" /></div>
-        <div class="rv-set"><span>Garde-fou taille</span><Select size="md" class="rv-select" options={GUARD} value={settings.sizeGuard ?? encoder.sizeGuardMode} onchange={setGuard} aria-label="Garde-fou taille" /></div>
+        <div class="rv-set"><span>Si la sortie est plus lourde</span><Select size="md" class="rv-select" options={GUARD} value={settings.sizeGuard ?? encoder.sizeGuardMode} onchange={setGuard} aria-label="Si la sortie est plus lourde que l'original" /></div>
         <div class="rv-set"><span>Si la sortie existe</span><Select size="md" class="rv-select" options={EXISTS} value={encoder.onOutputExists} onchange={setExists} aria-label="Si la sortie existe" /></div>
       </div>
       <div class="rv-group" role="group" aria-labelledby="rv-g2">
@@ -594,7 +594,7 @@
           </p>
         {/if}
         <div class="rv-set" title={`Appliqué seulement si la vérification du fichier est OK — « Déplacer » : vers « ${moveDirLabel(recap.moveDir)} »`}>
-          <span>Sources si OK</span>
+          <span>Fichiers d'origine après réussite</span>
           <Select size="md" class={`rv-select rv-src rv-src--${bulkValue || "mixed"}`} options={SOURCE_SELECT} value={bulkValue as SourceAction}
             placeholder="Mixte" onchange={setSourceAll} aria-label="Sort de toutes les sources" title="Appliquer le même sort à toutes les sources du lot" />
         </div>
@@ -654,7 +654,7 @@
         <span role="columnheader" class="c-tracks">Pistes</span>
         <span role="columnheader" class="c-preset">Préréglage</span>
         <span role="columnheader" class="c-size">Taille estimée</span>
-        <span role="columnheader" class="c-src">Source si OK</span>
+        <span role="columnheader" class="c-src" title="Ce que devient le fichier d'origine quand l'encodage a réussi">Fichier d'origine</span>
         <span role="columnheader" class="c-mv"><span class="sr-only">Ordre</span></span>
       </div>
       {#each listed as r, i (r.key)}

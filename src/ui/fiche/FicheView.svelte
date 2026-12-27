@@ -33,6 +33,7 @@
   import { tabEntries } from "#lib/sync/studioModel";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
+  import { crfEffect } from "#lib/stores/encoding/crfScale";
   import { codecShortLabel } from "#lib/fileTable/rowSignals";
   import { estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
   import { fileStateActions } from "#lib/fileTable/contextActions";
@@ -149,6 +150,7 @@
     return {
       duration: file.duration_secs > 0 ? longClock(file.duration_secs) : "—",
       video: { from: codecShortLabel(file) || "—", to: target ?? "copie" },
+      quality: target ? { effect: crfEffect(settings.crf, settings.videoCodec), cq: `CQ ${settings.crf}` } : null,
       size: { from: file.size_mb > 0 ? formatSize(file.size_mb) : "—", to: estimate?.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb)}` : estimate?.kind === "copy" ? formatSize(estimate.sourceMb) : estimate ? estimateSizeLabel(estimate) : "—", gain: estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null, good: estimate?.kind === "encode" && estimate.gainPct < 0 },
       tracks: ka === null ? `${na} audio · ${ns} sous-titre${ns > 1 ? "s" : ""}` : `${ka} / ${na} audio · ${ks} / ${ns} sous-titre${ns > 1 ? "s" : ""}`,
     };
@@ -285,6 +287,7 @@
             <dl class="fv-ba">
               <dt>Durée</dt><dd>{before.duration}</dd>
               <dt>Vidéo</dt><dd title="{before.video.from} → {before.video.to}">{before.video.from}<span class="fv-to">→</span>{before.video.to}</dd>
+              {#if before.quality}<dt>Qualité</dt><dd>{before.quality.effect} · {before.quality.cq}</dd>{/if}
               <dt>Taille</dt><dd>{before.size.from}<span class="fv-to">→</span>{before.size.to}{#if before.size.gain}<span class="fv-gain" class:fv-good={before.size.good}>{before.size.gain}</span>{/if}</dd>
               <dt>Pistes</dt><dd title={before.tracks}>{before.tracks}</dd>
             </dl>

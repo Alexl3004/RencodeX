@@ -143,7 +143,7 @@ export const LANG_NAMES: Record<string, string> = {
   por: "Portugais",
   rus: "Russe",
   chi: "Chinois",
-  und: "Indéfini",
+  und: "Langue inconnue",
 };
 
 /** Ordre par défaut — peut être remplacé par `prefs.langOrder`. */

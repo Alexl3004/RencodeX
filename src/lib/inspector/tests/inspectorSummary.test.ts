@@ -78,7 +78,8 @@ describe("summarySections", () => {
 describe("aides du résumé", () => {
   it("trackFlags, summaryTracks, excludedSummary, keptAside", () => {
     expect(trackFlags(view({ isSdh: true, delayMs: -40 }))).toBe("SDH, −40 ms");
-    expect(summaryTracks([view({ lang: "" })])[0].lang).toBe("und");
+    expect(summaryTracks([view({ lang: "" })])[0].lang).toBe("langue inconnue");
+    expect(summaryTracks([view({ lang: "und" })])[0].lang).toBe("langue inconnue");
     // une ligne par type : langues et codecs distincts, nombre de pistes, drapeaux réunis, détail en infobulle
     const subs = [
       view({ index: 4, kind: "subtitle", isForced: true, output: { text: "ASS", changed: false, title: "" } }),
