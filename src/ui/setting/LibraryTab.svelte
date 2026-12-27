@@ -236,8 +236,15 @@
   <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
   <SettingPage title="Rangement" nav heading description="Ranger chaque fichier encodé dans votre bibliothèque, selon son type, son titre et sa saison.">
     <SettingStats items={statsOf(active.name)} label="Rangement" />
-    <!-- Direction B : Profil | Activation, Racine | Cas particuliers, Types (pleine largeur), Contrôle | Réinitialiser. -->
+    <!-- Direction B : Activation | Profil, Racine, Types (pleine largeur), Cas particuliers | Contrôle, Réinitialiser (pleine largeur).
+         Les cartes côte à côte ont à peu près la même hauteur : pas de grand vide sous la plus courte. -->
     <SettingGrid>
+    <SettingGroup boxed title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
+      <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
+        <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
+      </SettingRow>
+    </SettingGroup>
+
     <SettingGroup boxed title="Profil" description="Toute la configuration de cette page. Changez de profil selon les disques branchés : la configuration de l'autre profil est gardée telle quelle.">
       <SettingRow title="Profil actif" description={switchBlocked ?? undefined}>
         <div class="path">
@@ -272,14 +279,8 @@
       {/if}
     </SettingGroup>
 
-    <SettingGroup boxed title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
-      <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
-        <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
-      </SettingRow>
-    </SettingGroup>
-
     <!-- Maquette L4-07 : « Racine commune » en groupe à part, champ large et « Parcourir ». -->
-    <SettingGroup boxed title="Racine commune" description="Utilisée par les types qui n'ont pas leur propre dossier.">
+    <SettingGroup boxed wide title="Racine commune" description="Utilisée par les types qui n'ont pas leur propre dossier.">
       <div class="path">
         <Field size="md" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
           aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
@@ -326,7 +327,9 @@
                 <td>{e.rule.enabled ? layoutLabel(e.ref) : NONE}</td>
                 <td class="c-path" title={f.path}>
                   {#if !e.rule.enabled}{NONE}
-                  {:else if !f.path}<Badge tone="warn">Aucun dossier</Badge>
+                  {:else if !f.path}
+                    <!-- Tri désactivé : le dossier ne manque à personne, pas d'alerte. -->
+                    {#if cfg.enabled}<Badge tone="warn">Aucun dossier</Badge>{:else}Aucun dossier{/if}
                   {:else}<span class="pathv">{f.path}</span>{#if f.own}<span class="own">propre</span>{/if}{/if}
                 </td>
                 <td class="c-num">{#if e.builtin}{NONE}{:else if rulesOf(e)}{rulesOf(e)}{:else}<span class="muted">manuel</span>{/if}</td>
@@ -387,7 +390,7 @@
             <Switch checked={cfg.only_if_verified} label="Trier seulement si la vérification est OK" onchange={(v) => encoder.patchLibrarySort({ only_if_verified: v })} />
           </SettingRow>
         </SettingGroup>
-        <SettingGroup boxed title="Réinitialiser">
+        <SettingGroup boxed wide title="Réinitialiser">
           <SettingRow title="Rétablir les réglages par défaut de la bibliothèque" description="Tri désactivé, racines vides, types personnalisés supprimés.">
             <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
           </SettingRow>
