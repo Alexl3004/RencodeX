@@ -517,7 +517,7 @@
               <span class="status-gain"><span class="sr-only">gain estimé </span>≈&nbsp;{formatGain(estimate.gainPct)}</span>
             {:else if file.status === "ready" && !isPending}
               <!-- État nominal : pastille neutre « Prêt » (soft), pas colorée : un état normal en masse ne doit pas crier. -->
-              <StatusPill tone={statusTone} soft>{statusLabel}{#if estimate?.kind === "copy"}<span>· copie</span>{/if}</StatusPill>
+              <StatusPill tone={statusTone} soft>{statusLabel}{#if estimate?.kind === "copy"}<span>· copie</span>{:else if estimate?.kind === "lowGain"}<span>· gain faible</span>{/if}</StatusPill>
             {:else}
               {#if isPending || file.status === "queued"}
                 <!-- En attente (maquette L1-05) : horloge + « En attente », durée prévue calée à droite. -->

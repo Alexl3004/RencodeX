@@ -72,6 +72,9 @@ pub struct DiskCheckJob {
     /// Durée de la vidéo source (s) : sert à estimer le temps d'encodage.
     #[serde(default)]
     pub duration_secs: f64,
+    /// Source déjà compacte (HEVC / AV1 à faible débit) : voir `low_gain_ratio`.
+    #[serde(default)]
+    pub source_compact: bool,
     /// Rangement en bibliothèque du job : s'il est prévu, l'encodage écrit directement dans la
     /// bibliothèque (`library_sort::staging_target`), c'est donc ce volume qu'il faut contrôler.
     /// Absent (ancien front) → tri désactivé, volume du dossier de sortie.
@@ -132,6 +135,9 @@ pub struct EstimateJob {
     /// Durée de la vidéo source (s).
     #[serde(default)]
     pub duration_secs: f64,
+    /// Source déjà compacte (HEVC / AV1 à faible débit) : voir `low_gain_ratio`.
+    #[serde(default)]
+    pub source_compact: bool,
 }
 
 /// Codec servant de clé à l'historique : "h264" reste "h264", tout le reste (vide, absent,
@@ -149,6 +155,8 @@ pub struct BatchEstimate {
     pub worst_bytes: Option<u64>,
     pub ratio: Option<RatioEstimate>,
     pub time: Option<TimeEstimate>,
+    /// Fichiers déjà compacts comptés sans aucun gain (voir `low_gain_ratio`).
+    pub low_gain_jobs: usize,
 }
 
 /// Un job dont la taille source est connue.
@@ -215,6 +223,9 @@ pub struct RatioEstimate {
     /// `true` : aucune mesure derrière, valeur INDICATIVE tirée du codec et du CRF (`default_ratio`).
     /// Sert à l'affichage seulement : elle n'entre jamais dans le verdict d'espace disque.
     pub from_defaults: bool,
+    /// `true` : source déjà compacte, sans mesure comparable. Aucun gain n'est annoncé ni compté ;
+    /// l'interface dit « gain faible probable » au lieu d'un pourcentage.
+    pub low_gain: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -314,6 +325,7 @@ fn summarize(
         files_used,
         exact_settings,
         from_defaults: false,
+        low_gain: false,
     })
 }
 
@@ -350,6 +362,23 @@ pub fn default_ratio(codec: &str, crf: u32) -> RatioEstimate {
         files_used: 0,
         exact_settings: false,
         from_defaults: true,
+        low_gain: false,
+    }
+}
+
+/// Source déjà compacte et aucun fichier comparable dans l'historique : l'historique des autres
+/// sources annoncerait un gain qui n'arrivera pas. On compte une sortie de la taille de la source,
+/// et un pire cas au-dessus (un H.264 fait à partir d'un HEVC grossit nettement) : le contrôle
+/// d'espace disque reste prudent.
+pub fn low_gain_ratio(codec: &str) -> RatioEstimate {
+    RatioEstimate {
+        expected: 1.0,
+        pessimistic: if history_codec(codec) == "h264" { MAX_RATIO } else { PESSIMISTIC_FACTOR },
+        sessions_used: 0,
+        files_used: 0,
+        exact_settings: false,
+        from_defaults: false,
+        low_gain: true,
     }
 }
 
@@ -418,6 +447,9 @@ pub fn combine_ratios(parts: &[(RatioEstimate, f64)]) -> Option<RatioEstimate> {
     let total: f64 = parts.iter().map(|p| weight(p.1)).sum();
     let mean = |of: fn(&RatioEstimate) -> f64| parts.iter().map(|(r, w)| of(r) * weight(*w)).sum::<f64>() / total;
 
+    // L'origine annoncée est celle des parts estimées ; les sources compactes sont signalées à part.
+    let low_gain = distinct.iter().all(|r| r.low_gain);
+    let distinct: Vec<&RatioEstimate> = distinct.into_iter().filter(|r| low_gain || !r.low_gain).collect();
     let from_defaults = distinct.iter().any(|r| r.from_defaults);
     let exact_settings = distinct.iter().all(|r| r.exact_settings);
     let basis = distinct.iter().filter(|r| r.from_defaults == from_defaults && r.exact_settings == exact_settings);
@@ -428,6 +460,7 @@ pub fn combine_ratios(parts: &[(RatioEstimate, f64)]) -> Option<RatioEstimate> {
         files_used: basis.map(|r| r.files_used).sum(),
         exact_settings,
         from_defaults,
+        low_gain,
     })
 }
 

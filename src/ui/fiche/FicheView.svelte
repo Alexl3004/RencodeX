@@ -34,7 +34,7 @@
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
   import { codecShortLabel } from "#lib/fileTable/rowSignals";
-  import { formatGain } from "#lib/fileTable/outputEstimate";
+  import { estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
   import { fileStateActions } from "#lib/fileTable/contextActions";
   import { isRunnable, runStateAction } from "#lib/fileTable/stateRunner";
   import { effectiveChapters } from "#lib/stores/encoding/chapterEdits";
@@ -149,7 +149,7 @@
     return {
       duration: file.duration_secs > 0 ? longClock(file.duration_secs) : "—",
       video: { from: codecShortLabel(file) || "—", to: target ?? "copie" },
-      size: { from: file.size_mb > 0 ? formatSize(file.size_mb) : "—", to: estimate?.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb)}` : estimate?.kind === "copy" ? formatSize(estimate.sourceMb) : "—", gain: estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null, good: estimate?.kind === "encode" && estimate.gainPct < 0 },
+      size: { from: file.size_mb > 0 ? formatSize(file.size_mb) : "—", to: estimate?.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb)}` : estimate?.kind === "copy" ? formatSize(estimate.sourceMb) : estimate ? estimateSizeLabel(estimate) : "—", gain: estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null, good: estimate?.kind === "encode" && estimate.gainPct < 0 },
       tracks: ka === null ? `${na} audio · ${ns} sous-titre${ns > 1 ? "s" : ""}` : `${ka} / ${na} audio · ${ks} / ${ns} sous-titre${ns > 1 ? "s" : ""}`,
     };
   });

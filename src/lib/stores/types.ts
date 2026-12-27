@@ -309,6 +309,8 @@ export interface EncodeJob {
    */
   stream_subtitle_rules: Record<string, { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec }>;
   duration_secs: number;
+  /** Source déjà compacte (HEVC / AV1 à faible débit) : son résultat ne sert d'estimation qu'à ses semblables. */
+  source_compact?: boolean;
   fps: number;
   crf: number;
   preset: string;

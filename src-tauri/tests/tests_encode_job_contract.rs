@@ -95,6 +95,7 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
 
     // Codec vidéo : la fixture porte la valeur par défaut explicite (le front l'envoie toujours).
     assert_eq!(j.video_codec, "hevc");
+    assert_eq!(j.source_compact, Some(true));
 
     assert_eq!(j.color_primaries, "bt2020");
     assert_eq!(j.color_transfer, "smpte2084");

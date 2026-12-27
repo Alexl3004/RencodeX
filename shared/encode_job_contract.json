@@ -63,6 +63,7 @@
     }
   ],
   "duration_secs": 7200.5,
+  "source_compact": true,
   "fps": 23.976,
   "crf": 19,
   "preset": "p6",

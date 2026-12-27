@@ -7,7 +7,7 @@ use crate::db::conn;
 use crate::entities::{encode_sessions, encoded_files, stats};
 use crate::services::media::find_path_collisions;
 use crate::services::disk_space::{
-    build_report, combine_ratios, combine_times, default_ratio, estimate_ratio, estimate_ratio_same_settings, estimate_time,
+    build_report, combine_ratios, combine_times, default_ratio, estimate_ratio, estimate_ratio_same_settings, low_gain_ratio, estimate_time,
     fill_capacities, free_space_for_output, remaining_source_bytes, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
     EstimateJob, FileSample, JobSize, RatioEstimate, SessionSample, TimeEstimate, TimeSample,
     history_codec, HISTORY_FILES, HISTORY_SESSIONS,
@@ -20,8 +20,10 @@ use crate::services::disk_space::{
 ///
 /// `settings = Some((crf, preset, mode))` : exactement ces réglages (dans ce codec).
 /// `None` : tous les encodages (mode « encode ») de ce codec, réglages mélangés.
+/// `compact = Some(true)` : sources déjà compactes seulement ; `Some(false)` : toutes les autres, y compris
+/// les fichiers encodés avant que cette information soit enregistrée.
 /// Alimentée par `db::record_encoded_file` à chaque fichier terminé.
-async fn load_encoded_rows(codec: &str, settings: Option<(u32, &str, &str)>) -> Vec<encoded_files::Model> {
+async fn load_encoded_rows(codec: &str, settings: Option<(u32, &str, &str)>, compact: Option<bool>) -> Vec<encoded_files::Model> {
     let mut q = encoded_files::Entity::find().filter(encoded_files::Column::VideoCodec.eq(codec));
     q = match settings {
         Some((crf, preset, mode)) => q
@@ -29,6 +31,11 @@ async fn load_encoded_rows(codec: &str, settings: Option<(u32, &str, &str)>) -> 
             .filter(encoded_files::Column::Preset.eq(preset))
             .filter(encoded_files::Column::VideoMode.eq(mode)),
         None => q.filter(encoded_files::Column::VideoMode.eq("encode")),
+    };
+    q = match compact {
+        Some(true) => q.filter(encoded_files::Column::SourceCompact.eq(1)),
+        Some(false) => q.filter(encoded_files::Column::SourceCompact.is_null().or(encoded_files::Column::SourceCompact.eq(0))),
+        None => q,
     };
     match q
         .order_by_desc(encoded_files::Column::Id)
@@ -106,8 +113,8 @@ struct BatchHistory {
     time: Option<TimeEstimate>,
 }
 
-/// Réglages qui déterminent l'estimation : codec, CRF, preset, mode vidéo.
-type SettingsKey<'a> = (&'static str, u32, &'a str, &'a str);
+/// Ce qui détermine l'estimation : codec, CRF, preset, mode vidéo, source déjà compacte.
+type SettingsKey<'a> = (&'static str, u32, &'a str, &'a str, bool);
 
 /// Ratio de taille pour ces réglages, `same_rows` étant les fichiers déjà encodés avec.
 ///
@@ -132,7 +139,7 @@ async fn measured_ratio(codec: &str, same_rows: &[encoded_files::Model]) -> Opti
 async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
     let mut groups: Vec<(SettingsKey, Vec<usize>)> = Vec::new();
     for (i, j) in jobs.iter().enumerate().filter(|(_, j)| j.video_mode != "copy") {
-        let key = (history_codec(&j.video_codec), j.crf, j.preset.as_str(), j.video_mode.as_str());
+        let key = (history_codec(&j.video_codec), j.crf, j.preset.as_str(), j.video_mode.as_str(), j.source_compact);
         match groups.iter_mut().find(|(k, _)| *k == key) {
             Some((_, members)) => members.push(i),
             None => groups.push((key, vec![i])),
@@ -142,12 +149,18 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
     let mut per_job = vec![None; jobs.len()];
     let mut times: Vec<(Option<TimeEstimate>, f64)> = Vec::new();
     let mut counted = 0usize;
-    for ((codec, crf, preset, mode), members) in &groups {
-        let same_rows = load_encoded_rows(codec, Some((*crf, *preset, *mode))).await;
+    for ((codec, crf, preset, mode, compact), members) in &groups {
+        let settings = Some((*crf, *preset, *mode));
+        let same_source = load_encoded_rows(codec, settings, Some(*compact)).await;
 
-        // Rien d'exploitable dans l'historique : valeur indicative d'après le codec et le CRF.
-        let ratio = measured_ratio(codec, &same_rows).await
-            .or_else(|| (!preset.is_empty()).then(|| default_ratio(codec, *crf)));
+        // Source déjà compacte : seuls des fichiers du même genre renseignent, sinon « gain faible ».
+        // Autres sources, rien d'exploitable dans l'historique : valeur indicative d'après le codec et le CRF.
+        let ratio = if *compact {
+            estimate_ratio_same_settings(&to_file_samples(&same_source)).or_else(|| Some(low_gain_ratio(codec)))
+        } else {
+            measured_ratio(codec, &same_source).await
+                .or_else(|| (!preset.is_empty()).then(|| default_ratio(codec, *crf)))
+        };
         for &i in members {
             per_job[i] = ratio.clone();
         }
@@ -163,9 +176,11 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
         counted += durations.len();
         let total: f64 = durations.iter().sum();
         // Repli du temps : tout l'historique du codec, seulement si trop peu de fichiers identiques.
+        // La vitesse ne dépend pas du poids de la source : toutes les sources comptent.
+        let same_rows = load_encoded_rows(codec, settings, None).await;
         let time = match estimate_time(&to_time_samples(&same_rows), total, true, durations.len(), 0) {
             Some(t) => Some(t),
-            None => estimate_time(&to_time_samples(&load_encoded_rows(codec, None).await), total, false, durations.len(), 0),
+            None => estimate_time(&to_time_samples(&load_encoded_rows(codec, None, None).await), total, false, durations.len(), 0),
         };
         times.push((time, total));
     }
@@ -179,6 +194,7 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
 #[tauri::command]
 pub async fn estimate_batch(jobs: Vec<EstimateJob>) -> Result<BatchEstimate, String> {
     let BatchHistory { per_job, fallback, time } = compute_estimates(&jobs).await;
+    let low_gain_jobs = per_job.iter().flatten().filter(|r| r.low_gain).count();
     let parts: Vec<(RatioEstimate, f64)> = per_job
         .into_iter()
         .zip(&jobs)
@@ -186,7 +202,7 @@ pub async fn estimate_batch(jobs: Vec<EstimateJob>) -> Result<BatchEstimate, Str
         .collect();
     let ratio = combine_ratios(&parts).or(fallback);
     let (source_bytes, expected_bytes, worst_bytes) = size_totals(&jobs, ratio.as_ref());
-    Ok(BatchEstimate { source_bytes, expected_bytes, worst_bytes, ratio, time })
+    Ok(BatchEstimate { source_bytes, expected_bytes, worst_bytes, ratio, time, low_gain_jobs })
 }
 
 /// Nom de fichier sans dossier, quel que soit le séparateur (`\\` ou `/`).
@@ -212,6 +228,7 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
             preset: j.preset.clone(),
             video_codec: j.video_codec.clone(),
             duration_secs: j.duration_secs,
+            source_compact: j.source_compact,
         })
         .collect();
     let BatchHistory { per_job, fallback, time } = compute_estimates(&est_jobs).await;

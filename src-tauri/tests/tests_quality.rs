@@ -117,7 +117,7 @@ async fn memory_db() -> DatabaseConnection {
 }
 
 async fn insert(db: &DatabaseConnection, name: &str, metric: Option<&str>, score: Option<f32>) {
-    db::insert_encoded_file(db, name, 1000.0, 400.0, 3600.0, 600.0, 20, "p6", "encode", "hevc", metric, score)
+    db::insert_encoded_file(db, name, 1000.0, 400.0, 3600.0, 600.0, 20, "p6", "encode", "hevc", metric, score, None)
         .await
         .expect("insertion");
 }

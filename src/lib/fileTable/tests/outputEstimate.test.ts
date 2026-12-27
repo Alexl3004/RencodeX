@@ -12,14 +12,16 @@ const ratio = (expected: number, extra: Partial<RatioEstimate> = {}): RatioEstim
   expected, pessimistic: expected, sessions_used: 1, files_used: 12, exact_settings: true, ...extra,
 });
 
+const of = (settings: EstimateSettings, compact = false) => ({ settings, compact });
+
 describe("estimateKey / distinctEstimateJobs", () => {
   it("regroupe par codec, CQ, preset et mode ; la copie ignore le reste", () => {
-    expect(estimateKey(hevc28)).toBe("encode|hevc|28|p5");
-    expect(estimateKey({ ...copy, crf: 18 })).toBe("copy");
-    expect(estimateKey({ ...hevc28, preset: null })).toBe("encode|hevc|28|p5");
+    expect(estimateKey(of(hevc28))).toBe("encode|hevc|28|p5");
+    expect(estimateKey(of({ ...copy, crf: 18 }, true))).toBe("copy");
+    expect(estimateKey(of({ ...hevc28, preset: null }))).toBe("encode|hevc|28|p5");
   });
   it("un job par jeu de réglages distinct, sans la copie", () => {
-    const jobs = distinctEstimateJobs([hevc28, hevc28, hevc24, copy]);
+    const jobs = distinctEstimateJobs([of(hevc28), of(hevc28), of(hevc24), of(copy)]);
     expect([...jobs.keys()]).toEqual(["encode|hevc|28|p5", "encode|hevc|24|p5"]);
     expect(jobs.get("encode|hevc|24|p5")).toMatchObject({ crf: 24, preset: "p5", video_mode: "encode", video_codec: "hevc" });
   });
@@ -30,6 +32,14 @@ describe("fileEstimate", () => {
     const e = fileEstimate(1000, hevc28, ratio(0.48));
     expect(e).toMatchObject({ kind: "encode", sourceMb: 1000, expectedMb: 480 });
     expect(e && e.kind === "encode" && Math.round(e.gainPct)).toBe(-52);
+  });
+  it("une source déjà compacte est estimée à part, sans chiffre inventé", () => {
+    const jobs = distinctEstimateJobs([of(hevc28), of(hevc28, true)]);
+    expect([...jobs.values()].map((j) => j.source_compact)).toEqual([false, true]);
+    const e = fileEstimate(1000, hevc28, ratio(1, { low_gain: true }))!;
+    expect(e).toEqual({ kind: "lowGain", sourceMb: 1000 });
+    expect(estimateSizeLabel(e)).toBe("gain faible probable");
+    expect(estimateTitle(e)).not.toMatch(/%/);
   });
   it("copie : pas de ratio nécessaire", () => {
     expect(fileEstimate(500, copy, undefined)).toEqual({ kind: "copy", sourceMb: 500 });

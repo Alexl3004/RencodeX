@@ -110,6 +110,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/m20240101_000005_metadata_cache.sql"),
     include_str!("migrations/m20240101_000006_subtitle_cache.sql"),
     include_str!("migrations/m20240101_000007_session_machine.sql"),
+    include_str!("migrations/m20240101_000008_source_compact.sql"),
 ];
 
 /// Applique `MIGRATIONS` sur `db` (publique : les tests l'appliquent sur une base en mémoire).
@@ -551,7 +552,7 @@ pub async fn record_encoded_file(
     video_codec: &str,
 ) -> Result<(), sea_orm::DbErr> {
     let Some(db) = DB.get() else { return Ok(()) };
-    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, video_codec, None, None).await
+    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, video_codec, None, None, None).await
 }
 
 /// Variante avec score de qualité (`metric` : `"vmaf"` | `"ssim"`, `score` : valeur obtenue).
@@ -569,9 +570,10 @@ pub async fn record_encoded_file_with_quality(
     video_codec: &str,
     metric: Option<&str>,
     score: Option<f32>,
+    source_compact: Option<bool>,
 ) -> Result<(), sea_orm::DbErr> {
     let Some(db) = DB.get() else { return Ok(()) };
-    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, video_codec, metric, score).await
+    insert_encoded_file(db, name, original_mb, encoded_mb, duration_s, encode_secs, crf, preset, video_mode, video_codec, metric, score, source_compact).await
 }
 
 /// Cœur de l'insertion, sur une connexion explicite (utilisable avec une base de test).
@@ -589,6 +591,7 @@ pub async fn insert_encoded_file(
     video_codec: &str,
     metric: Option<&str>,
     score: Option<f32>,
+    source_compact: Option<bool>,
 ) -> Result<(), sea_orm::DbErr> {
     // Métrique canonique ; le score n'est conservé que s'il l'accompagne et est fini.
     let metric = match crate::services::quality::QualityMetric::parse(metric) {
@@ -616,6 +619,7 @@ pub async fn insert_encoded_file(
         video_codec: Set(video_codec.to_string()),
         quality_metric: Set(metric),
         quality_score: Set(score),
+        source_compact: Set(source_compact.map(i32::from)),
         ..Default::default()
     }
     .insert(db)

@@ -18,14 +18,21 @@ export interface EstimateSettings {
   videoCodec: VideoCodec;
 }
 
-/** Clé de regroupement : les fichiers en copie partagent tous la même (CQ, preset et codec sans effet). */
-export function estimateKey(s: EstimateSettings): string {
-  if (s.videoMode === "copy") return "copy";
-  return `encode|${s.videoCodec}|${s.crf}|${s.preset ?? "p5"}`;
+/** Réglages et source d'un fichier : tout ce qui distingue deux estimations. */
+export interface EstimateTarget {
+  settings: EstimateSettings;
+  /** Source HEVC / AV1 à faible débit (`isCompactSource`). */
+  compact: boolean;
 }
 
-/** Job représentatif d'un groupe : le ratio ne dépend que des réglages, pas de la taille ni de la durée. */
-export function estimateJobFor(s: EstimateSettings): EstimateJobInput {
+/** Clé de regroupement : réglages et genre de source ; les fichiers en copie partagent tous la même (CQ, preset et codec sans effet). */
+export function estimateKey({ settings: s, compact }: EstimateTarget): string {
+  if (s.videoMode === "copy") return "copy";
+  return `encode|${s.videoCodec}|${s.crf}|${s.preset ?? "p5"}${compact ? "|compact" : ""}`;
+}
+
+/** Job représentatif d'un groupe : le ratio dépend des réglages et du genre de source, pas de la taille ni de la durée. */
+export function estimateJobFor({ settings: s, compact }: EstimateTarget): EstimateJobInput {
   return {
     size_mb: 0,
     video_mode: s.videoMode,
@@ -33,21 +40,24 @@ export function estimateJobFor(s: EstimateSettings): EstimateJobInput {
     preset: s.preset ?? "p5",
     video_codec: s.videoCodec,
     duration_secs: 0,
+    source_compact: compact,
   };
 }
 
 /** Un job par jeu de réglages distinct (hors copie, qui n'a pas besoin d'estimation). */
-export function distinctEstimateJobs(settings: readonly EstimateSettings[]): Map<string, EstimateJobInput> {
+export function distinctEstimateJobs(targets: readonly EstimateTarget[]): Map<string, EstimateJobInput> {
   const out = new Map<string, EstimateJobInput>();
-  for (const s of settings) {
-    const key = estimateKey(s);
-    if (key !== "copy" && !out.has(key)) out.set(key, estimateJobFor(s));
+  for (const t of targets) {
+    const key = estimateKey(t);
+    if (key !== "copy" && !out.has(key)) out.set(key, estimateJobFor(t));
   }
   return out;
 }
 
 export type FileEstimate =
   | { kind: "copy"; sourceMb: number }
+  /** Source déjà compacte, rien de comparable dans l'historique : pas de chiffre. */
+  | { kind: "lowGain"; sourceMb: number }
   | { kind: "encode"; sourceMb: number; expectedMb: number; gainPct: number; basis: string };
 
 /** Ce que l'historique a permis d'estimer, en une phrase (infobulles). */
@@ -68,6 +78,7 @@ export function fileEstimate(sourceMb: number, s: EstimateSettings, ratio: Ratio
   if (!(sourceMb > 0)) return null;
   if (s.videoMode === "copy") return { kind: "copy", sourceMb };
   if (!ratio || !(ratio.expected > 0)) return null;
+  if (ratio.low_gain) return { kind: "lowGain", sourceMb };
   const expectedMb = sourceMb * ratio.expected;
   return { kind: "encode", sourceMb, expectedMb, gainPct: (ratio.expected - 1) * 100, basis: estimateBasis(ratio) };
 }
@@ -78,8 +89,12 @@ export function formatGain(gainPct: number): string {
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)} %`;
 }
 
-/** Libellé court de la sortie estimée : « ≈ 812,4 Mo » ou « copie ». */
+/** Ce qui remplace un pourcentage quand la source est déjà compacte. */
+export const LOW_GAIN_LABEL = "gain faible probable";
+
+/** Libellé court de la sortie estimée : « ≈ 812,4 Mo », « copie » ou « gain faible probable ». */
 export function estimateSizeLabel(e: FileEstimate): string {
+  if (e.kind === "lowGain") return LOW_GAIN_LABEL;
   return e.kind === "copy" ? "copie" : `≈ ${formatSize(e.expectedMb)}`;
 }
 
@@ -87,6 +102,9 @@ export function estimateSizeLabel(e: FileEstimate): string {
 export function estimateTitle(e: FileEstimate): string {
   if (e.kind === "copy") {
     return `Source : ${formatSize(e.sourceMb)}\nVidéo copiée telle quelle (remux) : la sortie garde à peu près la taille de la source.`;
+  }
+  if (e.kind === "lowGain") {
+    return `Source : ${formatSize(e.sourceMb)}\nVidéo déjà compacte : la réencoder ne fera presque rien gagner. La copier sans réencoder garde sa qualité.`;
   }
   return `Source : ${formatSize(e.sourceMb)} → sortie estimée : ${formatSize(e.expectedMb)} (${formatGain(e.gainPct)})\nEstimation : ${e.basis}.`;
 }

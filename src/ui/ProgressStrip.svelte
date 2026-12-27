@@ -443,7 +443,9 @@
         <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : agg.readyCount === agg.count ? `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} · ${agg.readyCount} prêt${agg.readyCount > 1 ? "s" : ""}`)}</span>
         <span class="item item-sub">
           {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}<!-- Même périmètre que l'estimation qui suit : les fichiers prêts. Sans fichier prêt, le poids de la liste. -->{formatSize(agg.readyCount > 0 ? agg.readyMb : agg.totalMb)}
-          {#if est?.sizeUnchanged}
+          {#if est?.lowGain}
+            <span title={est.sizeTitle}>→ gain faible probable</span>
+          {:else if est?.sizeUnchanged}
             <span title={est.sizeTitle}>→ taille inchangée</span>
           {:else if est?.sizeLabel}
             <span title={est.sizeTitle}>→ {est.sizeLabel} estimés{#if estGainPct !== null}{" · "}{estGainPct >= 0 ? "−" : "+"}{Math.abs(estGainPct)} %{/if}</span>

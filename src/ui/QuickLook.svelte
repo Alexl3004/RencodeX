@@ -34,7 +34,7 @@
   import { filePresetCell, presetCodecBadge } from "#lib/stores/encoding/filePreset";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
-  import { estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
+  import { LOW_GAIN_LABEL, estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
   import { excludedSummary, infoBlock, summaryTracks } from "#lib/inspector/inspectorSummary";
   import { outputTrackViews } from "#lib/inspector/outputTrackViews";
   import { isEditableTarget } from "#lib/ui/focusZones";
@@ -142,6 +142,7 @@
       return { from: formatSize(f.result.original_mb), to: formatSize(f.result.encoded_mb), gain: g === "—" ? "" : g };
     }
     if (estimate?.kind === "copy") return { from: formatSize(estimate.sourceMb), to: "", gain: "", note: "quasi inchangée (copie)" };
+    if (estimate?.kind === "lowGain") return { from: formatSize(estimate.sourceMb), to: "", gain: "", note: LOW_GAIN_LABEL };
     if (estimate) return { from: formatSize(estimate.sourceMb), to: estimateSizeLabel(estimate), gain: formatGain(estimate.gainPct) };
     return f.size_mb > 0 ? { from: formatSize(f.size_mb), to: "", gain: "" } : null;
   });

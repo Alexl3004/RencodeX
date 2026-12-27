@@ -30,7 +30,7 @@ fn job(id: &str, input: &str, output: &str) -> EncodeJob {
         audio_overrides: HashMap::new(),
         sub_overrides: HashMap::new(),
         streams: vec![],
-        duration_secs: 60.0,
+        duration_secs: 60.0, source_compact: None,
         fps: 24.0,
         crf: 20,
         preset: "p5".to_string(),

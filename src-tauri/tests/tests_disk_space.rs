@@ -135,7 +135,7 @@ mod batch_preview {
     }
 
     fn ratio() -> RatioEstimate {
-        RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 5, exact_settings: true, from_defaults: false }
+        RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 0, files_used: 5, exact_settings: true, from_defaults: false, low_gain: false }
     }
 
     #[test]
@@ -176,7 +176,7 @@ mod report {
     }
 
     fn ratio() -> Option<RatioEstimate> {
-        Some(RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 5, files_used: 20, exact_settings: false, from_defaults: false })
+        Some(RatioEstimate { expected: 0.5, pessimistic: 0.7, sessions_used: 5, files_used: 20, exact_settings: false, from_defaults: false, low_gain: false })
     }
 
     #[test]
@@ -286,11 +286,11 @@ mod mixed_settings {
     };
 
     fn exact(expected: f64, files_used: u32) -> RatioEstimate {
-        RatioEstimate { expected, pessimistic: expected * 1.5, sessions_used: 0, files_used, exact_settings: true, from_defaults: false }
+        RatioEstimate { expected, pessimistic: expected * 1.5, sessions_used: 0, files_used, exact_settings: true, from_defaults: false, low_gain: false }
     }
 
     fn sessions(expected: f64) -> RatioEstimate {
-        RatioEstimate { expected, pessimistic: 1.0, sessions_used: 30, files_used: 211, exact_settings: false, from_defaults: false }
+        RatioEstimate { expected, pessimistic: 1.0, sessions_used: 30, files_used: 211, exact_settings: false, from_defaults: false, low_gain: false }
     }
 
     fn time(expected_secs: f64, exact_settings: bool) -> Option<TimeEstimate> {
@@ -453,5 +453,38 @@ mod live_remaining {
             "input_path": r"D:\in\a.mkv", "output_path": r"D:\out\a.mkv"
         })).unwrap();
         assert_eq!(j.written_fraction, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod compact_sources {
+    use rencodex::services::disk_space::{build_report, combine_ratios, default_ratio, low_gain_ratio, DiskLevel, JobSize};
+
+    const GB: u64 = 1024 * 1024 * 1024;
+
+    #[test]
+    fn no_gain_is_announced_nor_counted() {
+        for codec in ["hevc", "h264"] {
+            let r = low_gain_ratio(codec);
+            assert!(r.low_gain && !r.from_defaults && r.expected == 1.0 && r.pessimistic > 1.0);
+        }
+        assert!(low_gain_ratio("h264").pessimistic > low_gain_ratio("hevc").pessimistic);
+    }
+
+    #[test]
+    fn a_mixed_batch_keeps_the_basis_of_the_estimated_files() {
+        let r = combine_ratios(&[(default_ratio("hevc", 24), 100.0), (low_gain_ratio("hevc"), 100.0)]).unwrap();
+        assert!(!r.low_gain && r.from_defaults);
+        assert!((r.expected - 0.70).abs() < 1e-9, "{}", r.expected);
+        assert!(combine_ratios(&[(low_gain_ratio("hevc"), 1.0), (low_gain_ratio("h264"), 1.0)]).unwrap().low_gain);
+    }
+
+    #[test]
+    fn disk_check_expects_an_output_as_big_as_the_source() {
+        let job = JobSize { output_path: r"D:\out\a.mkv".into(), source_bytes: 10 * GB, video_copy: false, ratio: Some(low_gain_ratio("hevc")) };
+        let level = |free: u64| build_report(std::slice::from_ref(&job), None, |_| Some(free), 0).level;
+        assert_eq!(level(11 * GB), DiskLevel::Insufficient); // 2 Go de marge
+        assert_eq!(level(12 * GB), DiskLevel::Tight);
+        assert_eq!(level(14 * GB), DiskLevel::Ok);
     }
 }

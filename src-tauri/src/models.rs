@@ -447,6 +447,9 @@ pub struct EncodeJob {
     pub sub_overrides: HashMap<String, String>,
     pub streams: Vec<StreamInfo>,
     pub duration_secs: f64,
+    /// Source déjà compacte (HEVC / AV1 à faible débit), décidé par le frontend ; `None` = ancien front.
+    #[serde(default)]
+    pub source_compact: Option<bool>,
     pub fps: f64,
     pub crf:             u32,
     pub preset:          String,

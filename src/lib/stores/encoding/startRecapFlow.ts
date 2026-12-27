@@ -98,6 +98,7 @@ async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number
       preset: j.preset,
       video_codec: j.video_codec,
       duration_secs: j.duration_secs,
+      source_compact: j.source_compact === true,
     })));
     return est ? describeBatchEstimate(est) : null;
   } catch { return null; }

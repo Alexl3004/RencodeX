@@ -11,6 +11,7 @@ import {
   type BatchEstimate,
   type EstimateJobInput,
 } from "#lib/stores/encoding/diskSpace";
+import { isCompactSource } from "#lib/stores/files/copyHint";
 import type { AppFile } from "#lib/stores/types";
 
 export function useBatchEstimate(getFiles: () => AppFile[]) {
@@ -27,6 +28,7 @@ export function useBatchEstimate(getFiles: () => AppFile[]) {
           preset: s.preset ?? "p5",
           video_codec: s.videoCodec,
           duration_secs: f.duration_secs,
+          source_compact: isCompactSource(f),
         };
       }),
   );

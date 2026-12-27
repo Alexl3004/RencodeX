@@ -15,7 +15,7 @@
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
   import { codecShortLabel } from "#lib/fileTable/rowSignals";
-  import { estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
+  import { LOW_GAIN_LABEL, estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
   import { formatSize } from "#lib/utils";
   import type { AppFile } from "#lib/stores/types";
 
@@ -39,6 +39,8 @@
   <ConfigRow label="Taille" title={estimate?.kind === "encode" ? `Estimation : ${estimate.basis}` : undefined}>
     {#if estimate?.kind === "copy"}
       {formatSize(estimate.sourceMb)}<span class="pc-sep" aria-hidden="true">·</span><span class="pc-dim">quasi inchangée (copie des flux)</span>
+    {:else if estimate?.kind === "lowGain"}
+      {formatSize(estimate.sourceMb)}<span class="pc-sep" aria-hidden="true">·</span><span class="pc-dim">{LOW_GAIN_LABEL} (vidéo déjà compacte)</span>
     {:else if estimate}
       <span class="pc-from">{formatSize(estimate.sourceMb)}</span><span class="pc-arrow" aria-hidden="true">→</span>{estimate.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb, 0)}` : estimateSizeLabel(estimate)}
       {#if estimate.kind === "encode"}<span class="pc-gain" class:pc-gain--up={estimate.gainPct > 0}>{formatGain(estimate.gainPct)}</span>{/if}

@@ -2,6 +2,7 @@
 // effectifs et des sélections. Fonction pure : le store lui fournit des valeurs déjà
 // lues (réglages, sélections), elle ne touche ni aux stores ni à Tauri.
 
+import { isCompactSource } from "../files/copyHint";
 import type {
   AppFile,
   AudioCodec,
@@ -139,6 +140,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     stream_audio_rules:    resolveAudioRules(f.streams, eff.audioCodecRules),
     stream_subtitle_rules: resolveSubtitleRules(f.streams, i.subtitleCodecRules),
     duration_secs:      cut ? Math.max(0, f.duration_secs - removedMs(cuts) / 1000) : f.duration_secs,
+    source_compact:          isCompactSource(f),
     fps:                     f.fps ?? 25,
     crf:                     f.crf_override ?? eff.crf,   // CQ propre au fichier (ré-encodage depuis le rapport)
     preset:                  eff.preset,

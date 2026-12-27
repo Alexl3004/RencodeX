@@ -40,6 +40,7 @@
   import { fetchCollisions } from "#lib/stores/encoding/preflightCheck";
   import { buildPreflight, type OutputCollisionReport } from "#lib/stores/encoding/preflight";
   import { fileAlerts } from "#lib/inspector/fileAlerts";
+  import { isCompactSource } from "#lib/stores/files/copyHint";
   import type { AppFile, EncodeJob } from "#lib/stores/types";
   import { formatSize } from "#lib/utils";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
@@ -81,7 +82,7 @@
         const s = encoder.fileSettings(f);
         return {
           size_mb: f.size_mb, video_mode: s.videoMode, crf: s.crf, preset: s.preset ?? "p5",
-          video_codec: s.videoCodec, duration_secs: f.duration_secs,
+          video_codec: s.videoCodec, duration_secs: f.duration_secs, source_compact: isCompactSource(f),
         };
       });
     }

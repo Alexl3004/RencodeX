@@ -19,6 +19,8 @@
   import { commonValue, liveRow, tailPath, trackLines, typedName } from "#lib/review/reviewView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { appearance } from "#lib/stores/appearance/appearance.svelte";
+  import { computeCopyAlert } from "#lib/stores/files/copyHint";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { shortcutsStore, bindingEquals, eventKey } from "#lib/stores/prefs/shortcuts.store.svelte";
@@ -173,6 +175,14 @@
     const f = byPath.get(r.key);
     return f !== undefined && encoder.trackSelFor(f, "subs").unmatched !== undefined;
   }).map((r) => r.key));
+  /** Déjà compacts, mais réencodés quand même : même avis que « Copie conseillée » dans la liste (et mêmes réglages d'alerte). */
+  const compact = $derived(rows.filter((r) => {
+    const f = byPath.get(r.key);
+    if (!f) return false;
+    const s = encoder.fileSettings(f);
+    return s.videoMode !== "copy" && computeCopyAlert(f, appearance.codecAlert, s.videoCodec).suggest;
+  }).map((r) => r.key));
+  const copyCompact = () => encoder.setFileSettings([...compact], (f) => ({ ...encoder.fileSettings(f), videoMode: "copy" }));
   const atRisk = $derived(rows.filter((r) => tracksAtRisk(r, choices)).length);
   const presetGaps = $derived(rows.filter((r) => r.preset?.mismatch).length);
   const counts = $derived(sourceCounts(rows, choices));
@@ -187,6 +197,7 @@
   function sizeCell(r: (typeof listed)[number]): string {
     const src = r.sizeMb > 0 ? formatSize(r.sizeMb) : "—";
     const e = estimates.get(r.key);
+    if (e?.kind === "lowGain") return `${src} · gain faible`;
     return e?.kind === "encode" ? `${src} → ≈ ${formatSize(e.expectedMb)}` : src;
   }
   // Colonnes fixes : tout se modifie sur la ligne, rien n'en sort selon le lot.
@@ -527,6 +538,10 @@
   <Button size="sm" variant="ghost" class="rv-act" onclick={() => { showAlert("subs", lostSubs.slice(0, 1)); tracksOpen = lostSubs[0]; }}>Choisir…</Button>
 {/snippet}
 
+{#snippet compactActions()}
+  <Button size="sm" variant="secondary" class="rv-act" onclick={copyCompact} title="La vidéo garde sa qualité d'origine ; les pistes et le nom suivent toujours vos réglages">Copier sans réencoder</Button>
+{/snippet}
+
 {#snippet alertBody(severity: "error" | "warn" | "info", title: string, detail: string)}
   {#if severity === "error"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else if severity === "warn"}<TriangleAlert class="ico-sm" aria-hidden="true" />{:else}<Info class="ico-sm" aria-hidden="true" />{/if}
   <b>{title}</b>{#if detail}<span class="rv-alert-detail">{detail}</span>{/if}
@@ -598,7 +613,7 @@
       </div>
     </div>
 
-    {#if unreadable.length > 0 || lostSubs.length > 0 || allSubsKept.length > 0 || lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
+    {#if unreadable.length > 0 || lostSubs.length > 0 || compact.length > 0 || allSubsKept.length > 0 || lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
       <ul class="rv-alerts" aria-label="Points d'attention du lot">
         {#if unreadable.length > 0}
           {@render alert("unreadable", "info", [], unreadableNotice(unreadable.length), unreadable.map((f) => f.filename).join(", "), unreadable.map((f) => f.path).join("\n"))}
@@ -611,6 +626,9 @@
         {/if}
         {#if allSubsKept.length > 0}
           {@render alert("subs-kept", "info", allSubsKept, `${allSubsKept.length} ${plural(allSubsKept.length, "fichier")} ${allSubsKept.length > 1 ? "gardent" : "garde"} tous ${allSubsKept.length > 1 ? "leurs" : "ses"} sous-titres`, "aucun n'est dans les langues choisies.")}
+        {/if}
+        {#if compact.length > 0}
+          {@render alert("compact", "info", compact, `${compact.length} ${plural(compact.length, "vidéo")} déjà ${plural(compact.length, "compacte")}`, "les réencoder ferait perdre un peu de qualité pour un gain faible.", undefined, compactActions)}
         {/if}
         {#if atRisk > 0}
           {@render alert("risk", "warn", alertKeys.risk, `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et source traitée`, "elles ne seront plus récupérables.")}

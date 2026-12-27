@@ -57,6 +57,25 @@ function estimateVideoBitrate(f: CopyHintInput, videoIndex: number): number | nu
   return null;
 }
 
+/** Bits par pixel et par image de la vidéo ; `null` si une donnée manque. */
+function videoBpp(f: CopyHintInput, video: StreamInfo): number | null {
+  const px = (video.width ?? 0) * (video.height ?? 0);
+  const bitrate = estimateVideoBitrate(f, video.index);
+  return px > 0 && f.fps > 0 && bitrate ? bitrate / (px * f.fps) : null;
+}
+
+/**
+ * Source déjà compacte : codec efficace à faible débit. Réencodée, elle ne gagne presque rien ; son estimation ne doit
+ * donc pas venir des autres fichiers. Seuil fixe : l'historique enregistre cette réponse, elle ne doit pas bouger avec
+ * le réglage des alertes. Débit incalculable → considérée comme compacte (ne pas promettre un gain).
+ */
+export function isCompactSource(f: CopyHintInput): boolean {
+  const video = f.streams.find((s) => s.codec_type === "video");
+  if (!video || !EFFICIENT_CODECS.has((video.codec_name ?? "").toLowerCase())) return false;
+  const bpp = videoBpp(f, video);
+  return bpp === null || bpp <= GOOD_BPP_THRESHOLD;
+}
+
 /** `bppThreshold` : seuil de « faible débit » (réglable dans Paramètres › Notifications). */
 export function computeCopyHint(
   f: CopyHintInput,
