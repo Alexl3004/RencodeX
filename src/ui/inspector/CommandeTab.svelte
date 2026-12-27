@@ -49,7 +49,7 @@
       return;
     }
     liveRunning = false;
-    for (const f of files) void JSON.stringify(encoder.settingsFor(f.preset_id));
+    for (const f of files) void JSON.stringify(encoder.fileSettings(f));
 
     const mine = ++seq;
     loading = true;

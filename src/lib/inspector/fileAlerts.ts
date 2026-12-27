@@ -21,7 +21,7 @@ export function trackEnvOf(f: AppFile): TrackEnv {
     subLangOv: encoder.subOverrides[f.path],
     audioSel: encoder.audioSelFor(f),
     subSel: encoder.subSelFor(f),
-    settings: encoder.settingsFor(f.preset_id),
+    settings: encoder.fileSettings(f),
     subtitleCodecRules: encoder.subtitleCodecRules,
     langLabel: langName,
   };
@@ -40,7 +40,7 @@ export function fileAlerts(f: AppFile): ApercuAlert[] {
   if (f.status === "skipped" && f.skip_reason) out.push({ id: "skipped", tone: "info", text: f.skip_reason });
   if (f.status !== "ready") return out;
 
-  const settings = encoder.settingsFor(f.preset_id);
+  const settings = encoder.fileSettings(f);
   const alert = appearance.codecAlert.infoBanner ? computeCopyAlert(f, appearance.codecAlert, settings.videoCodec) : NO_COPY_HINT;
   if (alert.codec && alert.suggest && settings.videoMode !== "copy") {
     out.push({

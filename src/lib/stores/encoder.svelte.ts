@@ -7,6 +7,7 @@ import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, computeVideoCodecTag, templateHasVar, withTmdbIdVar } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
 import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, LibraryCustomTypeId, RemoteMediaType } from "./types";
+import type { EncodeSettings } from "./encoding/filePreset";
 import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
@@ -185,7 +186,7 @@ function createEncoder() {
    * l'éditeur « Nom de sortie ») ; il remplace le gabarit, quel que soit le type de média détecté.
    */
   function getDisplayName(file: AppFile, templateOverride?: string): string {
-    const fileSettings  = prefs.settingsFor(file.preset_id);   // préréglage propre au fichier, sinon global
+    const fileSettings  = prefs.fileSettings(file);   // réglages ou préréglage propres au fichier, sinon globaux
     const fileVideoMode = fileSettings.videoMode;
     const codecTag = computeVideoCodecTag(file.streams, fileVideoMode, prefs.codecFormat, fileSettings.videoCodec);
     return applySeFormat(file, prefs.seasonEpisodeFormat, prefs.team, {
@@ -526,6 +527,9 @@ function createEncoder() {
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
     /** « Rendre aux règles » : préréglages choisis à la main → attribution automatique. Retourne le nombre de fichiers. */
+    // Paramètres d'encodage propres au fichier (« Personnalisé ») ; `clear` = revenir au préréglage
+    setFileSettings:           (paths: string[], settingsOf: (f: AppFile) => EncodeSettings) => filesStore.setFileSettings(paths, settingsOf),
+    clearFileSettings:         (paths: string[]) => filesStore.clearFileSettings(paths),
     releaseFilePresets:        (paths: string[]) => filesStore.releaseFilePresets(paths),
     // Dossier de sortie par fichier (onglet Configuration)
     canSetFileOutputDir:       filesStore.canSetFileOutputDir,
@@ -546,7 +550,8 @@ function createEncoder() {
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
     isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
-    filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
+    fileSettings:              (f?: AppFile | null) => prefs.fileSettings(f),
+    filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets(), f.encode_settings),
     reorderFiles:              filesStore.reorderFiles,
     setFileOrder:              filesStore.setFileOrder,
     // Réordonnancement pendant l'encodage : distinct de `reorderFiles` (qui

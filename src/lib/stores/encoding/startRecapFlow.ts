@@ -14,10 +14,10 @@ import { collectPreflightWithCollisions } from "./preflightCheck";
 import { testNvencDuringReview } from "./nvencPreflight";
 import { diskItems, type PreflightItem, type PreflightReport } from "./preflight";
 import {
-  applyStartDecision, buildStartRows, describeBatchOptions, plural, refreshTrackFields, summarizeTracks, type BatchNotifyChoice,
+  applyStartDecision, buildStartRows, describeBatchOptions, describeJob, encodeKey, plural, refreshEncodeFields, refreshTrackFields, summarizeTracks, type BatchNotifyChoice,
   type PresetInfo, type StartRecapRow, type TrackSummary,
 } from "./startRecap";
-import { startRecapUi, type DiskChoices } from "./startRecapUi.svelte";
+import { startRecapUi, type DiskChoices, type LiveEncode } from "./startRecapUi.svelte";
 
 export interface StartRecapContext {
   /** Taille de chaque source en Mo (clé = chemin source). */
@@ -26,10 +26,12 @@ export interface StartRecapContext {
   policy: OutputExistsPolicy;
   /** Préréglage de chaque fichier (clé = chemin source) ; absent = colonne non renseignée. */
   presets?: ReadonlyMap<string, PresetInfo>;
+  /** Même chose d'après l'état actuel (paramètres modifiés pendant la revue). */
+  livePresets?: () => ReadonlyMap<string, PresetInfo>;
   /**
-   * Jobs des mêmes fichiers d'après l'état ACTUEL (pistes comprises). La revue reste ouverte pendant qu'on modifie
-   * les pistes dans l'inspecteur : la colonne « Pistes » s'en sert en direct, et les jobs du lot en reprennent les
-   * pistes à la validation. Absent = pistes figées à l'ouverture.
+   * Jobs des mêmes fichiers d'après l'état ACTUEL. La revue reste ouverte pendant qu'on modifie les pistes (inspecteur)
+   * ou les paramètres d'encodage : ses lignes s'en servent en direct, et les jobs du lot reprennent ces choix à la
+   * validation. Absent = lignes figées à l'ouverture.
    */
   liveJobs?: () => EncodeJob[];
 }
@@ -37,6 +39,23 @@ export interface StartRecapContext {
 /** Pistes de chaque fichier d'après l'état actuel ; vide si l'aperçu échoue (la revue garde alors sa photo). */
 function liveTracksOf(liveJobs: () => EncodeJob[]): ReadonlyMap<string, TrackSummary> {
   try { return new Map(liveJobs().map((j) => [j.input_path, summarizeTracks(j)] as const)); } catch { return new Map(); }
+}
+
+/** Paramètres d'encodage de chaque fichier d'après l'état actuel ; vide si l'aperçu échoue. */
+function liveEncodeOf(ctx: StartRecapContext): ReadonlyMap<string, LiveEncode> {
+  try {
+    const presets = ctx.livePresets?.();
+    return new Map(ctx.liveJobs!().map((j) => [j.input_path, {
+      key: encodeKey(j), detail: describeJob(j), outputName: baseName(j.output_path), preset: presets?.get(j.input_path) ?? null,
+    }] as const));
+  } catch { return new Map(); }
+}
+
+/** Copie des jobs du lot, à jour des paramètres modifiés pendant la revue (les jobs eux-mêmes ne sont pas touchés). */
+function currentJobs(jobs: readonly EncodeJob[], ctx: StartRecapContext): EncodeJob[] {
+  const copy: EncodeJob[] = JSON.parse(JSON.stringify(jobs));
+  try { if (ctx.liveJobs) refreshEncodeFields(copy, ctx.liveJobs()); } catch { /* aperçu impossible : jobs d'ouverture */ }
+  return copy;
 }
 
 /** Le tri est-il susceptible de toucher ce job ? (réglage global actif, ou dossier imposé pour ce fichier) */
@@ -133,7 +152,13 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     estimate,
     moveDir: jobs[0].source_move_dir,
     liveTracks: ctx.liveJobs ? () => liveTracksOf(ctx.liveJobs!) : undefined,
-    diskFor: (choices) => diskItemsFor(jobs, rows, choices),
+    liveEncode: ctx.liveJobs ? () => liveEncodeOf(ctx) : undefined,
+    recheck: async (policy) => {
+      const now = currentJobs(jobs, ctx);
+      const [p, e] = await Promise.all([safePreflight(now, policy), safeEstimate(now, ctx.sizes)]);
+      return { items: p?.report.items ?? null, collisionsFor: p?.collisionsFor, estimate: e };
+    },
+    diskFor: (choices) => diskItemsFor(currentJobs(jobs, ctx), rows, choices),
   });
   // Test de la carte graphique lancé dès l'ouverture : son résultat arrive dans les points d'attention de la revue.
   let decided = false;
@@ -151,12 +176,15 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     return null;
   }
 
-  // Pistes modifiées pendant la revue : le lot part avec ce qui est affiché, pas avec la photo prise à l'ouverture.
+  // Pistes et paramètres modifiés pendant la revue : le lot part avec ce qui est affiché, pas avec la photo prise à l'ouverture.
   if (ctx.liveJobs) {
     try {
-      const n = refreshTrackFields(jobs, ctx.liveJobs());
+      const fresh = ctx.liveJobs();
+      const encoded = refreshEncodeFields(jobs, fresh);
+      if (encoded > 0) log(`Paramètres d'encodage mis à jour pour ${encoded} ${plural(encoded, "fichier")} (modifiés pendant le récapitulatif)`, "info");
+      const n = refreshTrackFields(jobs, fresh);
       if (n > 0) log(`🎚 Pistes mises à jour pour ${n} ${plural(n, "fichier")} (modifiées pendant le récapitulatif)`, "info");
-    } catch { /* aperçu impossible : les pistes restent celles de l'ouverture */ }
+    } catch { /* aperçu impossible : pistes et paramètres restent ceux de l'ouverture */ }
   }
 
   const done = applyStartDecision(jobs, rows, decision);

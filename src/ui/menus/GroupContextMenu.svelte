@@ -11,6 +11,7 @@
   } from "@lucide/svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { presetMenuValue } from "#lib/stores/encoding/filePreset";
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { formatSize } from "#lib/utils";
@@ -105,7 +106,7 @@
       <ListChecks class="ico-sm shrink-0" /> Sélectionner le groupe{ready.length > 0 ? ` (${ready.length})` : ""}
     </MenuItem>
     <MenuItem sub="preset" expanded={sub === "preset"} disabled={!!presetReason} note={presetReason}
-      value={current === null ? "Mixte" : current === "" ? "Par défaut" : (presets.find((p) => p.id === current)?.label ?? undefined)}
+      value={presetMenuValue(current, presets)}
       onclick={() => (sub = "preset")}>
       <SlidersHorizontal class="ico-sm shrink-0" /> Préréglage
     </MenuItem>

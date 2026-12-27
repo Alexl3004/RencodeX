@@ -38,6 +38,7 @@
   import OnboardingModal from "#components/modals/OnboardingModal.svelte";
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
+  import FileSettingsModal from "#components/modals/FileSettingsModal.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartReview from "#components/review/StartReview.svelte";
   import EndReview from "#components/review/EndReview.svelte";
@@ -248,6 +249,7 @@
 <ConfigTransferModal />
 <PresetImportModal />
 <LibraryReviewModal />
+<FileSettingsModal />
 <ClearConfirmModal />
 <RenameOnlyModal />
 <DetectConfirmModal />

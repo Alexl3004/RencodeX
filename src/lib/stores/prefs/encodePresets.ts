@@ -2,10 +2,10 @@
 // application, du préréglage par défaut, de l'import/export de config et de
 // l'attribution automatique. Reçoit l'état en paramètre (voir prefsState.svelte.ts).
 
-import type { EncodePreset, StreamInfo } from "../types";
+import type { AppFile, EncodePreset, StreamInfo } from "../types";
 import { normalizeVideoCodec } from "../types";
 import { cloneDefaultAudioRules } from "../encoding/defaultAudio";
-import { overlayPreset, type EncodeSettings } from "../encoding/filePreset";
+import { overlayFileSettings, overlayPreset, type EncodeSettings } from "../encoding/filePreset";
 import { hasMetadataSettings } from "../encoding/outputMetadata";
 import type { ProfileKey } from "../encoding/contentProfiles";
 import { pickAutoPreset } from "../encoding/autoPreset";
@@ -413,6 +413,11 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     return overlayPreset(base, allEncodePresets().find((p) => p.id === presetId));
   }
 
+  /** Réglages effectifs d'un fichier : les siens s'il en a, sinon ceux de son préréglage (ou les globaux). */
+  function fileSettings(f?: Pick<AppFile, "preset_id" | "encode_settings"> | null): EncodeSettings {
+    return overlayFileSettings(settingsFor(f?.preset_id), f?.encode_settings);
+  }
+
   /** Applique un préréglage (intégré ou créé) aux réglages globaux et l'active. */
   function applyPreset(id: string) {
     const p = allEncodePresets().find((p) => p.id === id);
@@ -487,6 +492,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     importEncodeConfig,
     importEncodePreset,
     settingsFor,
+    fileSettings,
     trackRulesFor,
     applyPreset,
     autoPresetFor,

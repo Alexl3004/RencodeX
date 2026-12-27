@@ -299,8 +299,8 @@ function createEncodingStore() {
       file: f,
       jobId: id,
       outputDir,
-      // Réglages effectifs : globaux, surchargés par le préréglage propre au fichier.
-      eff: prefs.settingsFor(f.preset_id),
+      // Réglages effectifs : ceux du fichier s'il en a, sinon globaux surchargés par son préréglage.
+      eff: prefs.fileSettings(f),
       subtitleCodecRules: prefs.subtitleCodecRules,
       // Tri du fichier encodé en bibliothèque : réglage global (hors préréglages), désactivé par défaut.
       libraryConfig: $state.snapshot(prefs.librarySort),
@@ -411,14 +411,15 @@ function createEncodingStore() {
       const sizes = new Map(targetFiles.map((f) => [f.path, f.size_mb] as const));
       // Préréglage de chaque fichier + celui que l'attribution automatique donnerait aujourd'hui (écart signalé).
       const labelOf = (id: string) => prefs.allEncodePresets().find((p) => p.id === id)?.label;
-      const presets = new Map(targetFiles.map((f) => [
+      const batchPaths = targetFiles.map((f) => f.path);
+      const inBatch = new Set(batchPaths);
+      const presetsNow = () => new Map(filesStore.files.filter((f) => inBatch.has(f.path)).map((f) => [
         f.path,
         describePreset(f, f.streams?.length ? prefs.autoPresetFor(f.streams, detectProfileKey(f)) : null, labelOf),
       ] as const));
-      const batchPaths = targetFiles.map((f) => f.path);
       const decided = await confirmBatchStart(jobs, {
-        sizes, presets, policy: opts?.onExists ?? prefs.onOutputExists,
-        // Pistes modifiées dans l'inspecteur pendant la revue : relues ici (colonne en direct, puis jobs du lot).
+        sizes, presets: presetsNow(), livePresets: presetsNow, policy: opts?.onExists ?? prefs.onOutputExists,
+        // Pistes et paramètres d'encodage modifiés pendant la revue : relus ici (lignes en direct, puis jobs du lot).
         liveJobs: () => previewJobs(outputDir, batchPaths),
       }, log);
       if (!decided) {

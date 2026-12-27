@@ -177,7 +177,7 @@
   let advice = $derived(reencodeAdvice(file, result));
   let reencodeBlocked = $derived(reencodeBlockedReason(result, encoder.encoding));
   // CQ en vigueur : celui du ré-encodage précédent, sinon préréglage / réglages globaux.
-  let currentCrf = $derived(file ? (file.crf_override ?? encoder.settingsFor(file.preset_id).crf) : 0);
+  let currentCrf = $derived(file ? (file.crf_override ?? encoder.fileSettings(file).crf) : 0);
   let quickCrf = $derived(advice ? suggestCrf(currentCrf, advice.direction) : currentCrf);
   let quickPossible = $derived(!!advice && canMoveCrf(currentCrf, advice.direction));
   // Préréglages proposables : ceux qui réencodent la vidéo (un « copie vidéo » ne change rien au CQ).

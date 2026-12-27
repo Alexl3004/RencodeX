@@ -35,7 +35,7 @@ export interface TrackEnv {
   /** Sélection effective du fichier : choix manuel > règle de pistes > globale (`encoder.audioSelFor(file)`). */
   audioSel: ReadonlySet<string>;
   subSel: ReadonlySet<string>;
-  /** `encoder.settingsFor(file.preset_id)`. */
+  /** `encoder.fileSettings(file)`. */
   settings: EncodeSettings;
   /** `encoder.subtitleCodecRules`. */
   subtitleCodecRules: Parameters<typeof resolveSubtitleRules>[1];

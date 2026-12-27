@@ -42,7 +42,8 @@
   import { Upload } from "@lucide/svelte";
   import { computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles, computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, type GroupBy, type SortKey } from "#lib/fileTable/sortFilter";
   import { flattenGroups, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes, itemIndexOfFile, type ListItem, type GroupItem } from "#lib/fileTable/listItems";
-  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { CUSTOM_LABEL, CUSTOM_PRESET, filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -186,9 +187,9 @@
   // en cours ou terminés sont laissés de côté.
   let presetMenu = $state<{ x: number; y: number; files: AppFile[] } | null>(null);
   const editableOf = (files: readonly AppFile[]) => files.filter((f) => encoder.canSetFilePreset(f));
-  /** Préréglage commun des fichiers : son id, `""` = par défaut (global), `null` = mixte. */
+  /** Préréglage commun des fichiers : son id, `""` = par défaut (global), `CUSTOM_PRESET` = paramètres propres, `null` = mixte. */
   function commonPresetId(files: readonly AppFile[]): string | null {
-    const ids = new Set(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : ""; }));
+    const ids = new Set(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : st.kind === "custom" ? CUSTOM_PRESET : ""; }));
     return ids.size === 1 ? [...ids][0] : null;
   }
   function openPresetMenu(e: MouseEvent, files: AppFile[]) {
@@ -211,7 +212,7 @@
   }
 
   function presetOptionLabel(id: string): string {
-    return allPresets.find((p) => p.id === id)?.label ?? id;
+    return id === CUSTOM_PRESET ? CUSTOM_LABEL : (allPresets.find((p) => p.id === id)?.label ?? id);
   }
 
   // Une valeur de filtre qui n'existe plus dans la liste (fichiers retirés) repasse sur « Tous ».
@@ -946,6 +947,10 @@
       {#each allPresets as p (p.id)}
         <MenuItem checked={current === p.id} onclick={() => applyGroupPreset(files, p.id)}>{p.label}</MenuItem>
       {/each}
+      <MenuSeparator />
+      {@const reason = fileSettingsUi.blockedReason(files)}
+      <MenuItem checked={current === CUSTOM_PRESET} disabled={!!reason} note={reason}
+        onclick={() => { fileSettingsUi.open(files); presetMenu = null; /* dans cet ordre : `files` vient du menu */ }}>Paramètres d'encodage…</MenuItem>
     </Menu>
   {/if}
 

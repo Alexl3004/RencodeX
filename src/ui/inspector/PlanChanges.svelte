@@ -21,7 +21,7 @@
 
   let { file }: { file: AppFile } = $props();
 
-  const settings = $derived(encoder.settingsFor(file.preset_id));
+  const settings = $derived(encoder.fileSettings(file));
   const target = $derived(presetCodecBadge(settings));
   const estimate = $derived(fileEstimates.forFile(file));
   const eta = $derived(batchRun.eta.get(file.path));

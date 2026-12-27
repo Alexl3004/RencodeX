@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { EncodeSettings } from "../encoding/filePreset";
 import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays } from "../encoding/trackEdits";
 import {
@@ -33,6 +34,8 @@ import { analysisConcurrency, runWithConcurrency } from "./concurrency";
 import { applyTrackInclusion, computeFileOutputName, isNameLocked } from "./outputName";
 import {
   assignFilePreset,
+  assignFileSettings,
+  clearFileSettings,
   assignContentKind,
   assignAnimation,
   reapplyAuto,
@@ -156,6 +159,7 @@ function createFilesStore() {
       cleaned:         f.cleaned!,
       streams:         kept.streams,
       presetId:        f.preset_id,
+      settings:        f.encode_settings ? prefs.fileSettings(f) : undefined,
       hdrFormat:       f.hdr_format,
       selAudio:        kept.selAudio,
       selSubs:         kept.selSubs,
@@ -642,6 +646,22 @@ function createFilesStore() {
    */
   function setFilePreset(paths: string[], presetId: string | null): number {
     const r = assignFilePreset(files, paths, presetId);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
+  /** Donne aux fichiers `paths` leurs propres paramètres d'encodage (voir `assignFileSettings`). */
+  function setFileSettings(paths: string[], settingsOf: (f: AppFile) => EncodeSettings): number {
+    const r = assignFileSettings(files, paths, settingsOf);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
+  /** « Revenir au préréglage » : retire les paramètres propres de `paths`. */
+  function resetFileSettings(paths: string[]): number {
+    const r = clearFileSettings(files, paths, autoPresetFor);
     files = r.files;
     if (r.changed > 0) refreshOutputNames();
     return r.changed;
@@ -1280,6 +1300,8 @@ function createFilesStore() {
     setAnimation,
     reapplyAutoPresets,
     releaseFilePresets,
+    setFileSettings,
+    clearFileSettings: resetFileSettings,
     clearPresetRefs,
     presetRefs,
     restorePresetRefs,

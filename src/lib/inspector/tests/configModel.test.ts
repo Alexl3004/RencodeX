@@ -34,6 +34,7 @@ const RECAPS: Record<string, RecapItem[]> = {
 };
 const deps = (over: Partial<PreviewDeps> = {}): PreviewDeps => ({
   recapFor: (id) => RECAPS[id ?? ""],
+  recapOf: () => [{ label: "Vidéo", value: "HEVC NVENC · CQ 18" }],
   autoPresetFor: (_s, key) => (key === "series" ? "auto_series" : null),
   canSetType: (f) => f.status === "ready",
   canSetPreset: (f) => f.status === "ready",
@@ -173,6 +174,12 @@ describe("brouillon : Forcer préréglage", () => {
       const r = applyPendingToRecap(files, { presetOverride: "hevc2160" }, deps());
       expect(r[0]).toEqual({ label: "Vidéo", values: ["H.264 NVENC · CQ 20"], isDistinct: false });
       expect(r[1]).toEqual({ label: "Conteneur", values: ["MP4"], isDistinct: false });
+    }
+    // Paramètres propres au fichier : gardés quand le type change, effacés par un préréglage imposé
+    {
+      const own = [movie("own", { encode_settings: {} as AppFile["encode_settings"] })];
+      expect(applyPendingToRecap(own, { typeOverride: "series" }, deps())[0].values).toEqual(["HEVC NVENC · CQ 18"]);
+      expect(applyPendingToRecap(own, { presetOverride: "hevc2160" }, deps())[0].values).toEqual(["H.264 NVENC · CQ 20"]);
     }
     // null = Par défaut (réglages globaux)
     {

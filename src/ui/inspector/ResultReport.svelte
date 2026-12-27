@@ -29,7 +29,7 @@
   const COMPACT_SECTIONS = new Set(["size", "quality"]);
 
   let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
-  let settings = $derived(encoder.settingsFor(file.preset_id));
+  let settings = $derived(encoder.fileSettings(file));
   let ctx = $derived<ReportContext>({
     presetText:
       filePresetCell(encoder.filePresetState(file), globalPresetLabel, null).text +

@@ -25,6 +25,8 @@
   import { Badge, Button, FolderLink, Menu, MenuItem, Note, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { CUSTOM_LABEL, CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
+  import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { detectProfileKey, isProfileKey, profileLabel, resolveLibraryType, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -112,7 +114,8 @@
     ...presets.map((p) => ({ value: p.id, label: p.label })),
   ]);
   const presetState = $derived(file ? encoder.filePresetState(file) : ({ kind: "global" } as const));
-  const presetValue = $derived(presetState.kind === "preset" ? presetState.preset.id : DEFAULT_PRESET);
+  const presetValue = $derived(presetState.kind === "preset" ? presetState.preset.id : presetState.kind === "custom" ? CUSTOM_PRESET : DEFAULT_PRESET);
+  const settingsReason = $derived(fileSettingsUi.blockedReason(file ? [file] : []));
   const presetLocked = $derived(file === null || encoder.encoding || !encoder.canSetFilePreset(file));
   const presetTag = $derived(
     !file ? "Global" : presetOriginLabel(file, presetState.kind === "preset", encoder.autoPresetRules, presets, (f) => detectProfileKey(f as AppFile), encoder.autoFallbackPresetId),
@@ -232,7 +235,7 @@
 
   // ── Récapitulatif (préréglage effectif) ──
   const analysed = $derived(file !== null && file.status !== "pending" && file.status !== "analysing");
-  const recap = $derived(file ? profileRecap(encoder.settingsFor(file.preset_id)) : []);
+  const recap = $derived(file ? profileRecap(encoder.fileSettings(file)) : []);
 
   const lockReason = $derived.by(() => {
     if (!file) return "";
@@ -263,7 +266,7 @@
   const typeCurrent = $derived(formatDistinct(typeAgg.labels));
   const presetAgg = $derived(
     aggregatePresets(multiFiles, knownPresetIds, (id) =>
-      id ? (presets.find((p) => p.id === id)?.label ?? id) : "Global",
+      id === CUSTOM_PRESET ? CUSTOM_LABEL : id ? (presets.find((p) => p.id === id)?.label ?? id) : "Global",
     ),
   );
   const presetCurrent = $derived(formatDistinct(presetAgg.labels));
@@ -314,7 +317,7 @@
       setPending(rest);
       return;
     }
-    setPending({ ...pending, presetOverride: presetAgg.values.length === 1 ? presetAgg.values[0] : null });
+    setPending({ ...pending, presetOverride: presetAgg.values.length === 1 && presetAgg.values[0] !== CUSTOM_PRESET ? presetAgg.values[0] : null });
   }
   function onMultiPreset(v: string) {
     setPending({ ...pending, presetOverride: v === DEFAULT_PRESET ? null : v });
@@ -337,6 +340,7 @@
   // Lecture seule : aucune écriture dans les stores (autoPresetFor ne fait que calculer).
   const previewDeps: PreviewDeps = {
     recapFor: (id) => profileRecap(encoder.settingsFor(id)),
+    recapOf: (f) => profileRecap(encoder.fileSettings(f)),
     autoPresetFor: (streams, key) => prefs.autoPresetFor(streams, key),
     canSetType: (f) => encoder.canSetContentKind(f),
     canSetPreset: (f) => encoder.canSetFilePreset(f),
@@ -474,7 +478,7 @@
       const id = pending.presetOverride ?? null;
       return id ? (presets.find((p) => p.id === id)?.label ?? id) : `Global (${globalLabel})`;
     }
-    return presetState.kind === "preset" ? presetState.preset.label : `Global (${globalLabel})`;
+    return presetState.kind === "preset" ? presetState.preset.label : presetState.kind === "custom" ? CUSTOM_LABEL : `Global (${globalLabel})`;
   });
   const detailRows = $derived(multi ? profileRecap(encoder.settingsFor(pending.presetOverride ?? null)) : recap);
   // Verdict mono : type effectif, préréglage effectif, dossier de sortie.
@@ -695,13 +699,18 @@
           id="insp-cfg-preset"
           size="md"
           class="cfg-sel"
-          title={presetValue === DEFAULT_PRESET ? `Par défaut (${globalLabel})` : (presets.find((p) => p.id === presetValue)?.label ?? "")}
+          title={presetValue === CUSTOM_PRESET ? "Paramètres propres à ce fichier" : presetValue === DEFAULT_PRESET ? `Par défaut (${globalLabel})` : (presets.find((p) => p.id === presetValue)?.label ?? "")}
           value={presetValue}
+          placeholder={CUSTOM_LABEL}
           disabled={presetLocked}
           onchange={onPreset}
           options={presetOptions}
         />
         <span class="cfg-tag">{presetTag}</span>
+        <Button size="md" variant="ghost" class="cfg-link" disabled={!!settingsReason} title={settingsReason ?? "Régler l'encodage de ce fichier sans créer de préréglage"}
+          onclick={() => { if (file) fileSettingsUi.open([file]); }}>
+          Modifier…
+        </Button>
         <Button size="md" variant="ghost" class="cfg-link" aria-haspopup="menu" aria-expanded={!!detail} onclick={toggleDetail}>
           Voir le détail
         </Button>

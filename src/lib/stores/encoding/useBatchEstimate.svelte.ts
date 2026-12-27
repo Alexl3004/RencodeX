@@ -19,7 +19,7 @@ export function useBatchEstimate(getFiles: () => AppFile[]) {
       .filter((f) => f.status === "ready")
       .map((f) => {
         // Réglages effectifs de chaque fichier (préréglage propre ou global)
-        const s = encoder.settingsFor(f.preset_id);
+        const s = encoder.fileSettings(f);
         return {
           size_mb: f.size_mb,
           video_mode: s.videoMode,

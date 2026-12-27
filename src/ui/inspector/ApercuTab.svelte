@@ -78,7 +78,7 @@
       try { built = encoder.previewJobs(paths); } catch { built = []; } // un aperçu ne doit jamais casser l'écran
       // Réglages effectifs de chaque fichier (préréglage propre ou global) : lus ici = abonnement.
       inputs = readyFiles.map((f) => {
-        const s = encoder.settingsFor(f.preset_id);
+        const s = encoder.fileSettings(f);
         return {
           size_mb: f.size_mb, video_mode: s.videoMode, crf: s.crf, preset: s.preset ?? "p5",
           video_codec: s.videoCodec, duration_secs: f.duration_secs,

@@ -138,7 +138,7 @@
   const estimate = $derived(file ? fileEstimates.forFile(file) : null);
   const before = $derived.by(() => {
     if (!file || !analysed) return null;
-    const settings = encoder.settingsFor(file.preset_id);
+    const settings = encoder.fileSettings(file);
     const target = presetCodecBadge(settings);
     const kept = (() => { try { return outputTrackViews(file); } catch { return null; } })();
     const na = file.streams.filter((s) => s.codec_type === "audio").length;

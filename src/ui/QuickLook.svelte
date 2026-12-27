@@ -98,7 +98,7 @@
       ? [file.duration_secs > 0 ? durText(file.duration_secs) : "", file.size_mb > 0 ? formatSize(file.size_mb, 0) : "", containerLabel(file)].filter(Boolean).join(" · ")
       : "",
   );
-  const target = $derived(file ? presetCodecBadge(encoder.settingsFor(file.preset_id)) : null);
+  const target = $derived(file ? presetCodecBadge(encoder.fileSettings(file)) : null);
   /** Vidéo source : « H.264 · 1080p ». */
   const video = $derived.by(() => {
     if (!file || !analysed) return "";

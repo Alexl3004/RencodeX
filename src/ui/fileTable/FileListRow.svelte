@@ -122,8 +122,8 @@
         Object.keys(encoder.subOverrides[file.path] ?? {}).length,
     }),
   );
-  let copyWarn = $derived(getCopyWarning(file, encoder.settingsFor(file.preset_id).videoMode, appearance.codecAlert, encoder.settingsFor(file.preset_id).videoCodec));
-  let codecBadge = $derived(getCodecBadge(file, encoder.settingsFor(file.preset_id)));
+  let copyWarn = $derived(getCopyWarning(file, encoder.fileSettings(file).videoMode, appearance.codecAlert, encoder.fileSettings(file).videoCodec));
+  let codecBadge = $derived(getCodecBadge(file, encoder.fileSettings(file)));
   let presetCell = $derived(filePresetCell(encoder.filePresetState(file), "", null));
   let subStatus = $derived(getSubExtractStatus(file));
   /** Fichier prêt : sortie estimée (Taille « source → ≈ sortie », gain à la place de « Prêt » dans l'état). */

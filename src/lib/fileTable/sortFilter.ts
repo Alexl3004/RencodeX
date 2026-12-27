@@ -1,5 +1,6 @@
 // Tri / filtre / compteurs du tableau de fichiers — logique pure, sans UI ni store.
 import type { AppFile } from "#lib/stores/types";
+import { CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
 import { sourceVideoInfo, RESOLUTION_BUCKETS } from "#lib/stores/encoding/autoPreset";
 import { PROFILE_KEYS, PROFILE_LABELS, detectProfileKey, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
 /** Clés de tri connues du moteur (les 4 premières sont proposées par le menu « Trier », les autres restent supportées). */
@@ -135,7 +136,8 @@ export function computeFacets(files: AppFile[], knownPresetIds?: ReadonlySet<str
     const info = sourceVideoInfo(f.streams);
     if (info.codec) codecs.add(info.codec);
     if (info.resolution) resolutions.add(info.resolution);
-    if (f.preset_id && (!knownPresetIds || knownPresetIds.has(f.preset_id))) presetIds.add(f.preset_id);
+    if (f.encode_settings) presetIds.add(CUSTOM_PRESET);
+    else if (f.preset_id && (!knownPresetIds || knownPresetIds.has(f.preset_id))) presetIds.add(f.preset_id);
     else hasGlobal = true;
   }
   const resOrder = new Map<string, number>(RESOLUTION_BUCKETS.map((r, i) => [r, i]));
@@ -163,6 +165,7 @@ export function filterAndSortFiles(files: AppFile[], opts: FilterOptions): AppFi
   if (resolution && resolution !== FACET_ALL) result = result.filter((f) => fileResolution(f) === resolution);
   if (preset && preset !== FACET_ALL) {
     result = result.filter((f) => {
+      if (f.encode_settings || preset === CUSTOM_PRESET) return !!f.encode_settings && preset === CUSTOM_PRESET;
       const own = !!f.preset_id && (!knownPresetIds || knownPresetIds.has(f.preset_id));
       return preset === PRESET_GLOBAL ? !own : own && f.preset_id === preset;
     });

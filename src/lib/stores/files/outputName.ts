@@ -141,6 +141,8 @@ export interface FileNameInput {
   cleaned: CleanedName;
   streams: StreamInfo[];
   presetId?: string | null;
+  /** Paramètres propres au fichier : passent avant le préréglage (absent = aucun). */
+  settings?: EncodeSettings;
   /** Format HDR transmis au gabarit (absent = celui de `cleaned`). */
   hdrFormat?: string;
   /** Langues audio / sous-titres cochées (par fichier, sinon globales). */
@@ -174,7 +176,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
       .map((l) => effSubLangs.find((e) => e.lang === l) ?? extra.find((e) => e.lang === l)!);
     selSubs = new Set([...f.selSubs, ...extLangs]);
   }
-  const own      = p.settingsFor(f.presetId);   // = réglages globaux si pas de préréglage
+  const own      = f.settings ?? p.settingsFor(f.presetId);   // = réglages globaux si pas de préréglage
   const tag      = computeTag(effAudioLangs, effSubLangs, f.selAudio, selSubs, p.langTagMapping);
   const audioTag = computeAudioTag(f.streams, f.selAudio, own.audioCodecRules);
   const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat, own.videoCodec);

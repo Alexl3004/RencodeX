@@ -174,7 +174,7 @@
   // Résumé d'une ligne de chaque rubrique (lecture seule, valeurs déjà calculées ailleurs).
   const advInput = $derived.by(() => {
     const f = monoFile;
-    const s = encoder.settingsFor(f?.preset_id);
+    const s = encoder.fileSettings(f);
     return {
       file: f, targetCount: inspector.targets.length,
       profileLabel: f ? PROFILE_LABELS[detectProfileKey(f)] : undefined,

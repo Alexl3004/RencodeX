@@ -22,8 +22,8 @@
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { Folder, FolderPlus } from "@lucide/svelte";
-  import { Field, FolderLink, Select } from "#components/base";
+  import { Folder, FolderPlus, Settings2 } from "@lucide/svelte";
+  import { Button, Field, FolderLink, Select } from "#components/base";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { libraryJobFor } from "#lib/stores/encoding/librarySort";
@@ -40,6 +40,8 @@
   import { audioCodecLabel } from "#lib/fileTable/rowModel";
   import { copyOnDblClick } from "#lib/actions/copyOnDblClick";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { CUSTOM_LABEL, CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
+  import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { fileTechLine } from "#lib/fileTable/techLine";
   import { splitMiddle } from "#lib/fileTable/middleTrim";
@@ -196,7 +198,7 @@
             libraryDir,
             libraryNote,
             preset: presetOf(single),
-            encode: encodeSummary(encoder.settingsFor(single.preset_id)),
+            encode: encodeSummary(encoder.fileSettings(single)),
             verify: verifyOf(single),
             finished: single.status === "done" ? { outputPath: single.result?.output_path ?? null } : null,
           }
@@ -281,8 +283,9 @@
     }),
   ]);
   const presetEditable = $derived(files.filter((f) => encoder.canSetFilePreset(f)));
-  const presetIds = $derived(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : DEFAULT_PRESET; }));
+  const presetIds = $derived(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : st.kind === "custom" ? CUSTOM_PRESET : DEFAULT_PRESET; }));
   const presetValue = $derived(new Set(presetIds).size === 1 ? presetIds[0] : null);
+  const settingsReason = $derived(fileSettingsUi.blockedReason(files));
   const presetLocked = $derived(encoder.encoding || presetEditable.length === 0);
   function onPreset(v: string | null) {
     if (presetLocked || v === null) return;
@@ -380,16 +383,22 @@
           </ConfigRow>
         {:else if r.edit === "preset"}
           <ConfigRow label={r.label}>
+            <span class="sum-preset">
             <Select
               class="sum-select"
               aria-label="Préréglage"
               title={presetLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours ou terminé") : undefined}
               value={presetValue}
-              placeholder="Mixte"
+              placeholder={presetValue === CUSTOM_PRESET ? CUSTOM_LABEL : "Mixte"}
               disabled={presetLocked}
               onchange={onPreset}
               options={presetOptions}
             />
+            <Button variant="ghost" size="sm" class="sum-tune" aria-label="Paramètres d'encodage" disabled={!!settingsReason}
+              title={settingsReason ?? "Modifier les paramètres d'encodage sans créer de préréglage"} onclick={() => fileSettingsUi.open(files)}>
+              <Settings2 class="ico-sm" aria-hidden="true" />
+            </Button>
+            </span>
           </ConfigRow>
         {:else if r.edit === "output" && single?.output_name}
           <ConfigRow label={r.label}>
@@ -487,6 +496,9 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
   /* Valeurs modifiables : le contrôle occupe la colonne de valeur ; la ligne se centre sur lui (pas sur la ligne de base). */
   .sum :global(.irow:has(.sum-select, .out-field)) { align-items: center; padding-block: var(--sp-2); }
   .sum :global(.sum-select) { width: 100%; min-width: 0; }
+  .sum-preset { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .sum-preset :global(.sum-select) { flex: 1 1 0; }
+  .sum-preset :global(.sum-tune) { flex: none; }
   /* Nom de sortie : champ d'une ligne (Field), extension fixe à droite dans le champ. Au repos, un calque affiche le nom
      coupé au milieu (titre tronqué en premier, épisode et suite lisibles) par-dessus le texte du champ, rendu
      transparent ; le clic va au champ, qui reprend la main. */

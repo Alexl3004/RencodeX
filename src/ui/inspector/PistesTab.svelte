@@ -101,7 +101,7 @@
       regionOv: encoder.regionOverrides[f.path],
       audioSel: encoder.audioSelFor(f),
       subSel: encoder.subSelFor(f),
-      settings: encoder.settingsFor(f.preset_id),
+      settings: encoder.fileSettings(f),
       subtitleCodecRules: encoder.subtitleCodecRules,
       langLabel: langName,
     };

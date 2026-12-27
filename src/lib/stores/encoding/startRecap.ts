@@ -14,6 +14,7 @@
 import type { EncodeJob, OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 import { baseName, dirName, excludeUnchecked, type ReviewRow } from "./libraryReview";
+import { CUSTOM_LABEL } from "./filePreset";
 import { includedIndexes, outputAudioIndexes } from "./trackEdits";
 
 // ─── Lignes ──────────────────────────────────────────────────────────────────
@@ -109,6 +110,36 @@ export function refreshTrackFields(jobs: EncodeJob[], fresh: readonly EncodeJob[
   return changed;
 }
 
+/** Champs du job qui viennent des paramètres d'encodage du fichier (préréglage, ou paramètres propres). */
+const ENCODE_FIELDS = [
+  "crf", "preset", "video_mode", "video_codec", "stream_audio_rules", "audio_bitrate", "spatial_aq", "temporal_aq",
+  "aq_strength", "multipass", "container", "preserve_dv", "default_sub_lang", "default_audio", "title_mode", "encoder_tag",
+  "track_title_mode", "chapters_mode", "custom_chapters", "metadata_mode", "attachments_mode",
+] as const satisfies readonly (keyof EncodeJob)[];
+
+/** Empreinte des paramètres d'encodage d'un job, nom de sortie compris : change = contrôles et estimation à refaire. */
+export function encodeKey(j: EncodeJob): string {
+  return JSON.stringify([j.output_path, ...ENCODE_FIELDS.map((k) => j[k])]);
+}
+
+/**
+ * Paramètres d'encodage modifiés PENDANT la revue : même principe que `refreshTrackFields`. Le nom de sortie suit (codec,
+ * extension) ; à appeler AVANT `applyStartDecision`, qui pose ensuite le dossier choisi. Renvoie le nombre de jobs changés.
+ */
+export function refreshEncodeFields(jobs: EncodeJob[], fresh: readonly EncodeJob[]): number {
+  const byPath = new Map(fresh.map((j) => [j.input_path, j] as const));
+  let changed = 0;
+  for (const job of jobs) {
+    const f = byPath.get(job.input_path);
+    if (!f || ENCODE_FIELDS.every((k) => JSON.stringify(job[k]) === JSON.stringify(f[k]))) continue;
+    changed++;
+    Object.assign(job, Object.fromEntries(ENCODE_FIELDS.map((k) => [k, f[k]])));
+    job.output_path = f.output_path;
+    job.cleaned_title = f.cleaned_title;
+  }
+  return changed;
+}
+
 /** « audio 2/3 · sous-titres 1/4 (+1 externe) » ; type absent de la source → omis. */
 export function describeTracks(t: TrackSummary): string {
   const bits: string[] = [];
@@ -149,12 +180,14 @@ export interface PresetInfo {
  * désactivée ou sans règle applicable) ; l'écart est signalé, jamais corrigé ici.
  */
 export function describePreset(
-  file: { preset_id?: string | null; preset_auto?: boolean },
+  file: { preset_id?: string | null; preset_auto?: boolean; encode_settings?: unknown },
   expectedId: string | null,
   labelOf: (id: string) => string | undefined,
 ): PresetInfo {
   const id = file.preset_id ?? null;
   const expected = expectedId ?? null;
+  // Paramètres propres au fichier : un choix délibéré, jamais un écart avec les règles.
+  if (file.encode_settings) return { label: CUSTOM_LABEL, origin: "manual", expectedLabel: null, mismatch: false };
   return {
     label: id ? (labelOf(id) ?? "préréglage supprimé") : "Réglages globaux",
     origin: id ? (file.preset_auto ? "auto" : "manual") : "global",

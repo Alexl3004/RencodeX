@@ -101,7 +101,7 @@
   const epTitle = $derived(showEpisodeTitle ? episodeTitleOf(file.filename, file.cleaned) : "");
 
   // Signal d'alerte : même calcul et même priorité que la ligne de liste (FileListRow).
-  const settings = $derived(encoder.settingsFor(file.preset_id));
+  const settings = $derived(encoder.fileSettings(file));
   const copyWarn = $derived(getCopyWarning(file, settings.videoMode, appearance.codecAlert, settings.videoCodec));
   const presetCell = $derived(filePresetCell(encoder.filePresetState(file), "", null));
   const signal = $derived(

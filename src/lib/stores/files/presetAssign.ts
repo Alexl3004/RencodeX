@@ -4,6 +4,7 @@
 // ne dépendre d'aucun store.
 
 import type { AppFile, MediaKind, StreamInfo } from "../types";
+import type { EncodeSettings } from "../encoding/filePreset";
 import { detectProfileKey, type ProfileKey } from "../encoding/contentProfiles";
 
 export type AutoPresetFor = (streams: StreamInfo[], kind: ProfileKey | null) => string | null;
@@ -18,18 +19,23 @@ export function canSetContentKind(f: AppFile): boolean {
   return canSetFilePreset(f) && f.status !== "pending" && f.status !== "analysing";
 }
 
-/** Retire le préréglage (et son marqueur « auto ») d'un fichier. */
+/** Des paramètres propres au fichier demandent des pistes connues (la fenêtre ne montre que ce qui les concerne). */
+export function canSetFileSettings(f: AppFile): boolean {
+  return canSetContentKind(f) && f.streams.length > 0;
+}
+
+/** Retire le préréglage (et son marqueur « auto ») d'un fichier, ainsi que ses paramètres propres. */
 function withoutPreset(f: AppFile): AppFile {
-  const { preset_id: _p, preset_auto: _a, ...rest } = f;
+  const { preset_id: _p, preset_auto: _a, encode_settings: _s, ...rest } = f;
   return rest as AppFile;
 }
 
-/** Rejoue les règles automatiques sur un fichier dont le préréglage n'est pas manuel. */
+/** Rejoue les règles automatiques sur un fichier dont le préréglage n'est pas manuel, et qui n'a pas ses propres paramètres. */
 function replayAuto(
   f: AppFile,
   autoPresetFor: AutoPresetFor,
 ): { file: AppFile; presetChanged: boolean } {
-  if (f.preset_id && !f.preset_auto) return { file: f, presetChanged: false };
+  if (f.encode_settings || (f.preset_id && !f.preset_auto)) return { file: f, presetChanged: false };
   const newId = autoPresetFor(f.streams, detectProfileKey(f));
   if ((newId ?? null) === (f.preset_id ?? null)) return { file: f, presetChanged: false };
   const rest = withoutPreset(f);
@@ -50,11 +56,51 @@ export function assignFilePreset(
   let changed = 0;
   const out = files.map((f) => {
     if (!wanted.has(f.path) || !canSetFilePreset(f)) return f;
-    if ((f.preset_id ?? null) === next) return f;
+    if ((f.preset_id ?? null) === next && !f.encode_settings) return f;
     changed++;
     // Choix manuel : le fichier sort du pilotage automatique (plus recalculé si son type change).
     const rest = withoutPreset(f);
     return next ? { ...rest, preset_id: next } : rest;
+  });
+  return { files: out, changed };
+}
+
+/**
+ * Donne à chaque fichier éligible de `paths` ses propres paramètres (`settingsOf`). Le préréglage d'origine est gardé
+ * (règles de pistes, retour en arrière) ; le CQ d'un ré-encodage (`crf_override`) est remplacé par celui des paramètres.
+ */
+export function assignFileSettings(
+  files: AppFile[],
+  paths: string[],
+  settingsOf: (f: AppFile) => EncodeSettings,
+): { files: AppFile[]; changed: number } {
+  const wanted = new Set(paths);
+  let changed = 0;
+  const out = files.map((f) => {
+    if (!wanted.has(f.path) || !canSetFileSettings(f)) return f;
+    changed++;
+    const { crf_override: _c, ...rest } = f;
+    return { ...rest, encode_settings: settingsOf(f) };
+  });
+  return { files: out, changed };
+}
+
+/**
+ * « Revenir au préréglage » : retire les paramètres propres. Un préréglage attribué par les règles est recalculé (le type
+ * du fichier a pu être corrigé entre-temps).
+ */
+export function clearFileSettings(
+  files: AppFile[],
+  paths: string[],
+  autoPresetFor: AutoPresetFor,
+): { files: AppFile[]; changed: number } {
+  const wanted = new Set(paths);
+  let changed = 0;
+  const out = files.map((f) => {
+    if (!wanted.has(f.path) || !canSetFilePreset(f) || !f.encode_settings) return f;
+    changed++;
+    const { encode_settings: _s, ...rest } = f;
+    return rest.preset_auto ? replayAuto(rest, autoPresetFor).file : rest;
   });
   return { files: out, changed };
 }

@@ -62,7 +62,7 @@
   const dirty = $derived(!sameChapters(draft, saved));
   /** Même condition que le store (`setFileChapters` refuse hors « prêt »). */
   const editable = $derived(file.status === "ready");
-  const chaptersRemoved = $derived(encoder.settingsFor(file.preset_id).chaptersMode === "remove");
+  const chaptersRemoved = $derived(encoder.fileSettings(file).chaptersMode === "remove");
 
   let sel = $state<number | null>(null);
 

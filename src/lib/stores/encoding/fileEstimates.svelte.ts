@@ -18,7 +18,7 @@ function createFileEstimates() {
     return $effect.root(() => {
       const jobs = $derived(
         distinctEstimateJobs(
-          encoder.files.filter((f) => f.status === "ready").map((f) => encoder.settingsFor(f.preset_id)),
+          encoder.files.filter((f) => f.status === "ready").map((f) => encoder.fileSettings(f)),
         ),
       );
       let seq = 0;
@@ -41,7 +41,7 @@ function createFileEstimates() {
   /** Estimation de sortie d'un fichier PRÊT (`null` sinon, ou tant que son groupe n'est pas estimé). */
   function forFile(file: AppFile): FileEstimate | null {
     if (file.status !== "ready") return null;
-    const s = encoder.settingsFor(file.preset_id);
+    const s = encoder.fileSettings(file);
     return fileEstimate(file.size_mb, s, ratios[estimateKey(s)]);
   }
 

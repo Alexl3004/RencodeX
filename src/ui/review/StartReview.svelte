@@ -32,19 +32,23 @@
   import { formatSize } from "#lib/utils";
   import type { OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "#lib/stores/types";
   import { CircleAlert, TriangleAlert, Info, ArrowUp, ArrowDown, FolderCheck, FolderPlus } from "@lucide/svelte";
+  import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   const recap = $derived(startRecapUi.current);
   // Pistes en direct : modifiées dans l'inspecteur pendant la revue, la colonne et les alertes suivent.
   const liveTracks = $derived(recap?.liveTracks?.() ?? null);
+  // Paramètres d'encodage en direct (fenêtre ouverte d'ici ou de l'inspecteur) : nom, détail et préréglage de la ligne.
+  const liveEncode = $derived(recap?.liveEncode?.() ?? null);
   const allRows = $derived.by(() => {
     const base = recap?.rows ?? [];
-    if (!liveTracks?.size) return base;
     return base.map((r) => {
-      const t = liveTracks.get(r.key);
-      return t ? { ...r, tracks: t } : r;
+      const t = liveTracks?.get(r.key);
+      const e = liveEncode?.get(r.key);
+      return { ...r, ...(t ? { tracks: t } : {}), ...(e ? { detail: e.detail, outputName: e.outputName, preset: e.preset ?? r.preset } : {}) };
     });
   });
+  const encodeSig = $derived(liveEncode ? [...liveEncode.values()].map((e) => e.key).join("|") : "");
 
   // ── État de la revue (une ouverture = un nouvel état) ─────────────────────
   let libChecked = $state<Set<string>>(new Set());
@@ -85,6 +89,7 @@
     const kept = new Set(libChecked);
     const out = new Set(excluded);
     const dir = outDir;
+    void encodeSig; // autres paramètres d'encodage = autre taille de sortie
     if (!r?.diskFor) return;
     if (diskSeeded !== r) { diskSeeded = r; return; }
     let stale = false;
@@ -92,6 +97,28 @@
       void r.diskFor!({ libraryKept: kept, excluded: out, outputDir: dir })
         .then((items) => { if (!stale && items && startRecapUi.current === r) startRecapUi.setDiskItems(items); })
         .catch(() => { /* contrôle impossible : le constat affiché reste */ });
+    }, 300);
+    return () => { stale = true; clearTimeout(timer); };
+  });
+
+  // ── Paramètres d'encodage modifiés pendant la revue : contrôles (noms, dossiers) et estimation refaits de la même façon ──
+  let checkSeeded: { recap: unknown; sig: string } | null = null;
+  $effect(() => {
+    const r = recap;
+    const sig = encodeSig;
+    if (!r?.recheck) return;
+    if (checkSeeded?.recap !== r) { checkSeeded = { recap: r, sig }; return; }
+    if (checkSeeded.sig === sig) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      void r.recheck!(encoder.onOutputExists)
+        .then((res) => {
+          if (stale || startRecapUi.current !== r) return;
+          checkSeeded = { recap: r, sig };
+          startRecapUi.setRecheck(res);
+          startRecapUi.setOutputExistsPolicy(encoder.onOutputExists); // politique changée pendant le contrôle
+        })
+        .catch(() => { /* contrôle impossible : les constats affichés restent */ });
     }, 300);
     return () => { stale = true; clearTimeout(timer); };
   });
@@ -326,6 +353,9 @@
     try { fn(key); } finally { ctx = null; }
   }
   const ctxRow = $derived(ctx ? (listed.find((r) => r.key === ctx?.key) ?? null) : null);
+  const filesOf = (key: string) => encoder.files.filter((f) => f.path === key);
+  const settingsReason = $derived(ctx ? fileSettingsUi.blockedReason(filesOf(ctx.key)) : undefined);
+  function openSettings(key: string) { fileSettingsUi.open(filesOf(key)); }
   const ctxIndex = $derived(ctx ? listed.findIndex((r) => r.key === ctx?.key) : -1);
 
   // ── Clavier : Échap annule le lot, le raccourci « Lancer l'encodage » (Ctrl+Entrée par défaut) le lance ──
@@ -595,6 +625,7 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
     <div class="ctx-detect-info">{row.detail}{row.sizeMb > 0 ? ` · ${formatSize(row.sizeMb)}` : ""}</div>
     <MenuSeparator />
     <MenuItem reserve="check" onclick={() => act((k) => inspector.setFocusedPath(k))}>Montrer dans l'inspecteur</MenuItem>
+    <MenuItem reserve="check" disabled={!!settingsReason} note={settingsReason} onclick={() => act(openSettings)}>Paramètres d'encodage…</MenuItem>
     <MenuItem reserve="check" onclick={() => act(toggleIncluded)}>{isOut ? "Réinclure dans ce lot" : "Retirer de ce lot"}</MenuItem>
     <MenuItem reserve="check" disabled={ctxIndex <= 0} onclick={() => act((k) => move(k, -1))}>Monter</MenuItem>
     <MenuItem reserve="check" disabled={ctxIndex < 0 || ctxIndex >= listed.length - 1} onclick={() => act((k) => move(k, 1))}>Descendre</MenuItem>

@@ -50,7 +50,7 @@
   const edited = $derived(file ? hasChapterEdits(file) : false);
   /** Même condition que le store (`setFileChapters` refuse hors « prêt »). */
   const editable = $derived(file?.status === "ready");
-  const chaptersKept = $derived(file ? encoder.settingsFor(file.preset_id).chaptersMode !== "remove" : true);
+  const chaptersKept = $derived(file ? encoder.fileSettings(file).chaptersMode !== "remove" : true);
 
   /** Fichier dont l'éditeur vidéo est ouvert (fenêtre non modale : elle reste sur ce fichier si l'on change de sélection). */
   let confirmReload = $state(false);

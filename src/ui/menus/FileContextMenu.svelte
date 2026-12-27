@@ -4,6 +4,8 @@
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
+  import { presetMenuValue } from "#lib/stores/encoding/filePreset";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import type { AppFile, MediaKind } from "#lib/stores/types";
@@ -30,7 +32,7 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal,
+    FileDown, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal, Settings2,
     Eye, Maximize2, SquareTerminal, PencilLine,
   } from "@lucide/svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
@@ -98,6 +100,7 @@
   const scopeSizeMb = $derived(scope.reduce((n, f) => n + (f.size_mb || 0), 0));
   const presetEditable = $derived(scope.filter((f) => encoder.canSetFilePreset(f)).length);
   const presetCurrent = $derived(menu ? currentPreset(scope) : null);
+  const settingsReason = $derived(menu ? fileSettingsUi.blockedReason(scope) : undefined);
   const presetReason = $derived(
     encoder.encoding ? "Indisponible pendant un encodage" : presetEditable === 0 ? "Non modifiable : en file, en cours ou terminé" : undefined,
   );
@@ -478,10 +481,14 @@
 
 
     <MenuItem sub="preset" expanded={sub === "preset"} disabled={!!presetReason} note={presetReason}
-      value={presetCurrent === null ? "Mixte" : presetCurrent === "" ? "Par défaut" : (presets.find((p) => p.id === presetCurrent)?.label ?? undefined)}
+      value={presetMenuValue(presetCurrent, presets)}
       onclick={() => (sub = "preset")}>
       <SlidersHorizontal class="ico-sm shrink-0" />
       {multi && presetEditable < scope.length ? `Préréglage (${presetEditable})` : "Préréglage"}
+    </MenuItem>
+    <MenuItem disabled={!!settingsReason} note={settingsReason} title="Régler l'encodage de ce fichier sans créer de préréglage"
+      onclick={() => { const f = scope; onclose(); fileSettingsUi.open(f); }}>
+      <Settings2 class="ico-sm shrink-0" /> Paramètres d'encodage…
     </MenuItem>
 
     {#if releasable.length > 0 && !encoder.encoding}

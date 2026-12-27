@@ -1,4 +1,5 @@
 import type { DefaultAudioRules } from "./encoding/defaultAudio";
+import type { EncodeSettings } from "./encoding/filePreset";
 import type { TrackRulesState } from "./encoding/autoTracks";
 import type { DefaultSubRulesState } from "./encoding/autoDefaultSub";
 
@@ -799,6 +800,12 @@ export interface AppFile {
    * CQ du préréglage / des réglages globaux, uniquement pour ce fichier. Absent = aucun.
    */
   crf_override?: number;
+  /**
+   * Paramètres d'encodage propres à ce fichier (fenêtre « Paramètres d'encodage ») : copie COMPLÈTE, qui remplace celle du
+   * préréglage partout (« Personnalisé »). `preset_id` reste l'origine : règles de pistes, « Revenir au préréglage ».
+   * Choisir un préréglage les efface. Absent = préréglage ou réglages globaux. Persisté avec la session.
+   */
+  encode_settings?: EncodeSettings | null;
   /**
    * Type de contenu forcé par l'utilisateur (clic droit › Type de contenu) quand la détection
    * automatique se trompe. Absent / null = détection automatique. Persisté avec la session.
