@@ -47,7 +47,8 @@
   import { formatSize } from "#lib/utils";
   import { lockedNote } from "#lib/inspector/liveModel";
   import { applicableFlags, flagDef, flagValue, isExcluded, langCode, langOptions, KIND_LABEL, type PisteCardMode, type TrackFlag } from "#lib/inspector/pisteCardModel";
-  import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages, type TrackEnv } from "#lib/inspector/pistesContext";
+  import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages } from "#lib/inspector/pistesContext";
+  import { fileTracksOf, setTrackFlag, setTrackIncluded, trackEnvOf } from "#lib/inspector/fileTracks";
   import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
   import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
   import { moveTrackEdits, planSetLang, setIncludedEdits, setTitleEdits, stepTrackEdits } from "#lib/inspector/tracksEdits";
@@ -93,20 +94,7 @@
   });
 
   // ── Contexte → vues (même construction que l'ancien TrackPanel) ──
-  function envOf(f: AppFile): TrackEnv {
-    return {
-      edits: encoder.trackEdits[f.path],
-      audioLangOv: encoder.audioOverrides[f.path],
-      subLangOv: encoder.subOverrides[f.path],
-      regionOv: encoder.regionOverrides[f.path],
-      audioSel: encoder.audioSelFor(f),
-      subSel: encoder.subSelFor(f),
-      settings: encoder.fileSettings(f),
-      subtitleCodecRules: encoder.subtitleCodecRules,
-      langLabel: langName,
-    };
-  }
-  const ctx = $derived(file ? buildTrackContext(file, envOf(file)) : null);
+  const ctx = $derived(file ? buildTrackContext(file, trackEnvOf(file)) : null);
   const views = $derived(ctx ? derivePistesViews(ctx) : null);
   const agg = $derived(views ? aggregateTracks(views.after) : null);
   // Colonnes élargies (Canaux, Débit, Détails) : valeurs de la source, hors modèle (pisteColumns.ts).
@@ -195,9 +183,7 @@
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.flatMap((p) => {
       const f = byPath.get(p);
-      if (!f) return [];
-      const c = buildTrackContext(f, envOf(f));
-      return [{ file: f, ctx: c, views: derivePistesViews(c) }];
+      return f ? [fileTracksOf(f)] : [];
     });
   });
   const multiAgg = $derived(aggregateTracks(entries.flatMap((e) => e.views.after)));
@@ -313,23 +299,6 @@
   const menuCanStep = $derived(!!menuTrack && reorderable && menuTrack.kind !== "video");
   const menuSiblings = $derived(menuTrack ? visible.filter((t) => t.kind === menuTrack.kind) : []);
   const menuPos = $derived(menuTrack ? menuSiblings.findIndex((t) => t.index === menuTrack.index) : -1);
-
-  // ── Multi : mêmes écritures, mais sur le fichier du groupe (et non sur `file` = 1re cible) ──
-  type MultiEntry = (typeof entries)[number];
-
-  function changeIncludedIn(e: MultiEntry, t: TrackView, on: boolean) {
-    if (e.file.status !== "ready" || t.kind === "video") return;
-    const s = e.file.streams.find((x) => x.index === t.index);
-    if (!s) return;
-    encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(setIncludedEdits(e.ctx, s, on), e.file.streams));
-  }
-
-  function changeFlagIn(e: MultiEntry, t: TrackView, flag: TrackFlag, value: boolean) {
-    if (e.file.status !== "ready") return;
-    const s = e.file.streams.find((x) => x.index === t.index);
-    const next = s ? planFlagEdit(e.ctx, e.views.model, s, flag, value) : null;
-    if (next) encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(next, e.file.streams));
-  }
 </script>
 
 {#if multi}
@@ -370,8 +339,8 @@
         warningsOf={(t) => trackWarningMessages(g.views.model, t)}
         externalSubs={externalSubRows(g.file.external_subs, langName)}
         editable={g.file.status === "ready"}
-        onIncludedChange={(t, on) => changeIncludedIn(g, t, on)}
-        onFlagChange={(t, flag, v) => changeFlagIn(g, t, flag, v)}
+        onIncludedChange={(t, on) => setTrackIncluded(g, t, on)}
+        onFlagChange={(t, flag, v) => setTrackFlag(g, t, flag, v)}
       />
     {:else}
       <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>

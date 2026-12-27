@@ -25,6 +25,8 @@ const {
   setVideoTitle,
   videoLanguage,
   clearIncluded,
+  hasSelectionEdits,
+  stripSelection,
   effectiveAudio,
   formatBitrate,
   formatSampleRate,
@@ -551,5 +553,21 @@ describe("drapeaux d'attribut (SDH, audiodescription, commentaire, langue origin
       expect(lines).toContainEqual({ label: "Sourds et malentendants (source)", value: "oui" });
       expect(lines.some((l: { label: string }) => l.label.startsWith("Commentaire"))).toBe(false);
     }
+  });
+});
+
+describe("stripSelection", () => {
+  const edits = {
+    edits: { "1": { included: false, title: "VF" }, "2": { included: true, default: true }, "3": { forced: true, sub_delay_ms: 120 } },
+    audio_order: [2, 1], sub_order: [],
+  };
+  it("annule les choix gardée / défaut / forcée, garde titres, décalages et ordre", () => {
+    expect(stripSelection(edits)).toEqual({ edits: { "1": { title: "VF" }, "3": { sub_delay_ms: 120 } }, audio_order: [2, 1], sub_order: [] });
+    expect(edits.edits["1"].included).toBe(false);
+  });
+  it("hasSelectionEdits : seulement les choix de sélection", () => {
+    expect(hasSelectionEdits(edits)).toBe(true);
+    expect(hasSelectionEdits(stripSelection(edits))).toBe(false);
+    expect(hasSelectionEdits(undefined)).toBe(false);
   });
 });

@@ -77,6 +77,25 @@ const hasField = (e: TrackEdit): boolean =>
   e.normalize !== undefined ||
   e.language !== undefined;
 
+/**
+ * Copie sans les choix de sélection faits à la main (gardée / retirée, par défaut, forcée) : la règle automatique
+ * reprend la main. Titres, langues, ordre et décalages sont conservés.
+ */
+export function stripSelection(t: FileTrackEdits | undefined | null): FileTrackEdits {
+  const copy = cloneTrackEdits(t);
+  const edits: Record<string, TrackEdit> = {};
+  for (const [k, v] of Object.entries(copy.edits)) {
+    const kept = pruneEdit({ ...v, included: undefined, default: undefined, forced: undefined });
+    if (kept) edits[k] = kept;
+  }
+  return { ...copy, edits };
+}
+
+/** Au moins une piste gardée, retirée, mise par défaut ou forcée à la main ? */
+export function hasSelectionEdits(t: FileTrackEdits | undefined | null): boolean {
+  return Object.values(t?.edits ?? {}).some((e) => e.included !== undefined || e.default !== undefined || e.forced !== undefined);
+}
+
 /** Un fichier sans aucune correction ? (les clés ne portant que des champs vides comptent pour rien) */
 export function isEmptyTrackEdits(t: FileTrackEdits | undefined | null): boolean {
   if (!t) return true;

@@ -13,7 +13,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, Field, FolderLink, Menu, MenuItem, MenuSeparator, Select, Switch, type SelectOption } from "#components/base";
+  import { Button, Field, Flyout, FolderLink, Menu, MenuItem, MenuSeparator, Select, Switch, type SelectOption } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { commonValue, liveRow, tailPath, trackLines, typedName } from "#lib/review/reviewView";
@@ -32,7 +32,9 @@
   import { moveDirLabel } from "#lib/stores/encoding/sourceAction";
   import { formatSize } from "#lib/utils";
   import type { OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "#lib/stores/types";
-  import { CircleAlert, TriangleAlert, Info, ArrowUp, ArrowDown, FolderCheck, FolderPlus, FolderPen, Pencil, Settings2, Undo2 } from "@lucide/svelte";
+  import { ChevronDown, CircleAlert, TriangleAlert, Info, ArrowUp, ArrowDown, FolderCheck, FolderPlus, FolderPen, Pencil, Settings2, Undo2 } from "@lucide/svelte";
+  import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
+  import ReviewTracks from "./ReviewTracks.svelte";
   import { CUSTOM_LABEL, CUSTOM_PRESET, presetSelectOptions } from "#lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { cleanDir } from "#lib/stores/files/outputDir";
@@ -171,17 +173,13 @@
     const e = estimates.get(r.key);
     return e?.kind === "encode" ? `${src} → ≈ ${formatSize(e.expectedMb)}` : src;
   }
-  const tracksKey = (r: (typeof listed)[number]) => { const t = trackLines(r.tracks); return `${t.kept}|${t.dropped ?? ""}`; };
-  // Destination et préréglage se modifient sur chaque ligne : leurs colonnes sont toujours là. Les pistes, en lecture
-  // seule ici, sortent du tableau quand elles sont les mêmes partout (montrées une fois au-dessus), sauf si un fichier
-  // n'a plus d'audio. Calculé sur tout le lot : retirer un fichier ne change pas les colonnes des autres.
-  const commonTracks = $derived(listed.some((r) => lacksAudio(r.tracks)) ? null : commonValue(listed, tracksKey));
+  // Colonnes fixes : tout se modifie sur la ligne, rien n'en sort selon le lot.
   const gridCols = $derived(
     [
       "48px", "minmax(180px, 2fr)", "minmax(170px, 1.4fr)",
-      commonTracks === null ? "minmax(100px, 0.8fr)" : null,
+      "200px",
       "minmax(170px, 1fr)", "minmax(140px, 0.7fr)", "130px", "56px",
-    ].filter(Boolean).join(" "),
+    ].join(" "),
   );
 
   // ── Dossier de destination : celui où la sortie arrivera (bibliothèque si rangée, sinon dossier de sortie) ──
@@ -355,6 +353,15 @@
     encoder.log(`Préréglage de « ${r.sourceName} » : ${presetOptions.find((o) => o.value === id)?.label ?? id}`, "success");
   }
 
+  // Pistes : volet ouvert depuis la ligne ou le clic droit ; le reste (ordre, langues, calage) est dans l'inspecteur.
+  let tracksOpen = $state<string | null>(null);
+  function showTracks(key: string) {
+    tracksOpen = null;
+    inspectorPanel.reveal();
+    inspector.focusSingle(key);
+    inspector.setActiveTab("pistes");
+  }
+
   // Nom de sortie : double-clic, crayon ou F2 ; Entrée ou clic ailleurs = valider, Échap = annuler. Extension fixe.
   let nameDraft = $state("");
   let nameEl = $state<HTMLInputElement | null>(null);
@@ -450,7 +457,7 @@
   // ouverte (Select), menu, vraie modale, palette, capture d'un raccourci, champ texte (Échap y vide la saisie).
   function overlayOpen(): boolean {
     // Seulement les surfaces visibles : la liste de la file (role="listbox") reste montée, masquée, sous la revue.
-    const found = document.querySelectorAll<HTMLElement>('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"]');
+    const found = document.querySelectorAll<HTMLElement>('[role="menu"], [role="listbox"], [aria-modal="true"], [data-surface="palette"], [data-surface="flyout"]');
     return Array.from(found).some((el) => el.checkVisibility());
   }
   function textFocused(): boolean {
@@ -590,21 +597,12 @@
       </ul>
     {/if}
 
-    {#if commonTracks !== null && rows.length > 0}
-      {@const t0 = trackLines(rows[0].tracks)}
-      <dl class="rv-common" aria-label="Commun à tout le lot">
-        <span class="rv-common-title">Commun aux {rows.length} fichiers</span>
-          <div class="rv-common-item" title={rows[0].tracks.dropped.length ? `Retirées : ${rows[0].tracks.dropped.join(", ")}` : undefined}>
-            <dt>Pistes</dt><dd>{t0.kept}{#if t0.dropped}<span class="drop" class:meta--warn={atRisk > 0}> · {t0.dropped}</span>{/if}</dd></div>
-      </dl>
-    {/if}
-
     <div class="rv-table" role="table" aria-label="Fichiers du lot" style:--rv-cols={gridCols} oncontextmenu={onTableCtx}>
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader" class="c-q"><span class="sr-only">Inclure et ordre</span></span>
         <span role="columnheader" class="c-name">Fichier</span>
         <span role="columnheader" class="c-dest">Destination</span>
-        {#if commonTracks === null}<span role="columnheader" class="c-tracks">Pistes</span>{/if}
+        <span role="columnheader" class="c-tracks">Pistes</span>
         <span role="columnheader" class="c-preset">Préréglage</span>
         <span role="columnheader" class="c-size">Taille estimée</span>
         <span role="columnheader" class="c-src">Source si OK</span>
@@ -615,6 +613,7 @@
         {@const out = excluded.has(r.key)}
         {@const tl = trackLines(r.tracks)}
         {@const preset = presetValue(r.key)}
+        {@const file = fileOf(r.key)}
         <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row">
           <span class="c-q" role="cell">
             <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
@@ -663,13 +662,15 @@
             {/if}
             <Button size="sm" variant="ghost" class="mv" disabled={out} onclick={() => void pickDest(r)} aria-label={`Changer la destination de ${r.outputName}`} title="Choisir la destination de ce fichier"><FolderPen class="ico-sm" aria-hidden="true" /></Button>
           </span>
-          {#if commonTracks === null}
-          <span class="c-tracks meta" role="cell" class:meta--err={lacksAudio(r.tracks)}
-            title={r.tracks.dropped.length ? `Retirées : ${r.tracks.dropped.join(", ")}` : "Toutes les pistes sont conservées"}>
-            <span class="line">{tl.kept}</span>
-            {#if tl.dropped}<span class="line drop" class:meta--warn={tracksAtRisk(r, choices)}>{tl.dropped}</span>{/if}
+          <span class="c-tracks" role="cell">
+            <Flyout label={`Pistes de ${r.outputName}`} title={r.tracks.dropped.length ? `Retirées : ${r.tracks.dropped.join(", ")}\nCliquez pour choisir les pistes` : "Choisir les pistes audio et sous-titres"}
+              variant="secondary" size="md" width={480} triggerClass={`rv-tracks${lacksAudio(r.tracks) ? " rv-tracks--err" : ""}`} disabled={out || !file}
+              bind:open={() => tracksOpen === r.key, (v) => { if (v) tracksOpen = r.key; else if (tracksOpen === r.key) tracksOpen = null; }}>
+              {#snippet trigger()}<span class="line">{tl.kept}</span><ChevronDown class="ico-sm" aria-hidden="true" />{/snippet}
+              {#if file}<ReviewTracks {file} onmore={() => showTracks(r.key)} />{/if}
+            </Flyout>
+            {#if tl.dropped}<span class="line meta" class:meta--warn={tracksAtRisk(r, choices)}>{tl.dropped}</span>{/if}
           </span>
-          {/if}
           <span class="c-preset" role="cell">
             <Select size="md" class={`rv-preset${r.preset?.mismatch ? " rv-preset--warn" : ""}`} options={presetOptionsFor(r, preset)} value={preset} placeholder={CUSTOM_LABEL}
               onchange={(id) => setPreset(r, id)} disabled={out} aria-label={`Préréglage de ${r.sourceName}`}
@@ -708,6 +709,7 @@
     <MenuSeparator />
     <MenuItem reserve="check" onclick={() => act((k) => inspector.setFocusedPath(k))}>Montrer dans l'inspecteur</MenuItem>
     <MenuItem reserve="check" disabled={isOut} onclick={() => act(startName)}>Renommer la sortie</MenuItem>
+    <MenuItem reserve="check" disabled={isOut} onclick={() => act((k) => (tracksOpen = k))}>Pistes…</MenuItem>
     <MenuItem reserve="check" disabled={!!settingsReason} note={settingsReason} onclick={() => act(openSettings)}>Paramètres d'encodage…</MenuItem>
     <MenuItem reserve="check" onclick={() => act(toggleIncluded)}>{isOut ? "Réinclure dans ce lot" : "Retirer de ce lot"}</MenuItem>
     <MenuItem reserve="check" disabled={ctxIndex <= 0} onclick={() => act((k) => move(k, -1))}>Monter</MenuItem>
@@ -787,7 +789,7 @@
   .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* Le lot : grille de colonnes, en-tête comme celui du tableau, filets entre les lignes. */
-  .rv-table { display: flex; flex-direction: column; min-width: 0; margin: 0 var(--sp-7) var(--sp-6); }
+  .rv-table { display: flex; flex-direction: column; min-width: 0; margin: var(--sp-5) var(--sp-7) var(--sp-6); }
   .rv-row {
     display: grid; grid-template-columns: var(--rv-cols);
     align-items: center; gap: var(--sp-5); min-height: 44px; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border);
@@ -822,7 +824,10 @@
   .c-preset :global(.select.rv-preset) { flex: 1 1 auto; min-width: 0; }
   .rv :global(.select.rv-preset--warn .select-value) { color: var(--color-warning); }
   /* Pistes : audio sur la 1re ligne, sous-titres (et retraits) sur la 2e. */
-  .c-tracks { display: flex; flex-direction: column; gap: 1px; white-space: normal; }
+  .c-tracks { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; }
+  .c-tracks :global(.btn.rv-tracks:not(:disabled)) { color: var(--color-text); }
+  .c-tracks :global(.btn.rv-tracks) { max-width: 100%; min-width: 0; font-weight: 400; }
+  .c-tracks :global(.btn.rv-tracks.rv-tracks--err:not(:disabled)) { color: var(--color-danger); }
   .c-tracks .line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Indicateur de dossier : existant (neutre) ou à créer (accent, il sera créé au lancement). */
   .dir { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); }
@@ -839,15 +844,6 @@
   .drop.meta--warn { color: var(--color-warning); }
 
   /* Commun à tout le lot : une rangée de paires, sous les points d'attention, avant le tableau. */
-  .rv-common {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-7); margin: 0;
-    padding: var(--sp-6) var(--sp-7) var(--sp-4); font-size: var(--fs-xs);
-  }
-  .rv-common-title { font-weight: 600; color: var(--color-text); margin-right: var(--sp-5); }
-  .rv-common-item { display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; max-width: 100%; }
-  .rv-common dt { flex: none; color: var(--color-subtext); }
-  .rv-common dd { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; margin: 0; color: var(--color-text); }
-  .rv-common :global(.rv-path) { color: var(--color-text); }
   .rv-unknown { font-weight: 400; color: var(--color-subtext); }
   .c-src { justify-self: stretch; min-width: 0; }
   /* Sort de la source : liste compacte ; « Déplacer » en accent, « Corbeille » en avertissement, « Conserver » neutre. */
@@ -858,7 +854,7 @@
   .rv-foot { margin: 0; padding: 0 var(--sp-7) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
 
   /* Place insuffisante pour toutes les colonnes : chaque fichier passe sur plusieurs lignes, rien ne sort de l'écran. */
-  @container rv (max-width: 1145px) {
+  @container rv (max-width: 1245px) {
     .rv-row:not(.rv-row--head) {
       grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 56px; row-gap: var(--sp-1); padding-block: var(--sp-3);
       grid-template-areas: "q name name mv" ". dest preset preset" ". size src src" ". tracks tracks tracks";
