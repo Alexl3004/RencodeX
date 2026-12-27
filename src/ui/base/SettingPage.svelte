@@ -217,7 +217,8 @@
   }
 
   /* ── Navigation en barre au-dessus ─────────────────────────────────────────────────────────────────────────── */
-  .sp-t { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  /* Fenêtre basse : titre et chiffres clés prennent la hauteur ; le contenu garde un minimum et la page défile. */
+  .sp-t { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
   /* Titre de page et chiffres clés au-dessus des onglets (direction B) ; même marge que le contenu. */
   .sp-t-head {
     flex: none; display: flex; flex-direction: column; gap: var(--sp-6);
@@ -240,10 +241,16 @@
   }
   .sp-t-toolbar { margin-left: auto; display: flex; align-items: center; gap: var(--sp-4); }
   .sp-t-body {
-    flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box;
+    flex: 1 0 var(--page-tabs-body-min); min-width: 0; min-height: var(--page-tabs-body-min); overflow-y: auto; box-sizing: border-box;
     padding: var(--win-pad-page, 28px 32px 40px); display: flex; flex-direction: column; gap: var(--win-gap, 24px);
   }
   /* Page continue : une section atteinte par la barre s'arrête un peu sous le bord. */
   .sp-t-body--scroll { scroll-padding-top: var(--sp-6); }
   .sp-t-body :global(.sc) { display: contents; }
+  /* Zone étroite : les colonnes d'un onglet s'empilent. Sections et cartes gardent alors leur hauteur naturelle (sinon
+     elles s'écrasent et leurs contenus se chevauchent), et la page n'a qu'un seul défilement. */
+  @container win (max-width: 1000px) {
+    .sp-t-body { flex: none; overflow: visible; }
+    .sp-t-body :global(.ss--fill), .sp-t-body :global(.sg--fill), .sp-t-body :global(.sg--fill > .sg-body) { flex: none; }
+  }
 </style>

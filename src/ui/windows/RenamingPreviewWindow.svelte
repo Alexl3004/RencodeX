@@ -5,7 +5,7 @@
   import PreviewTab from "#components/renaming/PreviewTab.svelte";
 </script>
 
-<WindowBody dense fit>
+<WindowBody dense>
   {#snippet header()}<NamingPreviewBar />{/snippet}
   <PreviewTab />
 </WindowBody>
