@@ -610,7 +610,7 @@
         help={PRESET_HELP.videoMode}
         description={encoder.videoMode === "copy"
           ? "Mode copie : CQ, vitesse, AQ et multipass sont ignorés — la vidéo est copiée telle quelle. Choisissez ci-dessous si l'audio est copié ou réencodé."
-          : "Ré-encode la vidéo avec NVENC (CQ, vitesse, AQ). Le codec se choisit ci-dessous."}
+          : "Recompresse la vidéo pour réduire sa taille. Le codec se choisit ci-dessous."}
       >
         <Segmented options={VIDEO_MODES} value={encoder.videoMode} onchange={(m) => encoder.setVideoMode(m)} label="Mode vidéo" />
       </SettingRow>
@@ -621,8 +621,8 @@
           title="Codec"
           help={PRESET_HELP.codec}
           description={isH264
-            ? "H.264 / AVC (h264_nvenc) : compatibilité maximale, fichiers plus lourds qu'en H.265 à qualité égale."
-            : "H.265 / HEVC (hevc_nvenc) : meilleure compression, 10 bits, HDR et Dolby Vision possibles."}
+            ? "H.264 / AVC : compatibilité maximale, fichiers plus lourds qu'en H.265 à qualité égale."
+            : "H.265 / HEVC : meilleure compression, 10 bits, HDR et Dolby Vision possibles."}
         >
           <Segmented options={VIDEO_CODECS} value={encoder.videoCodec} onchange={(c) => encoder.setVideoCodec(c)} label="Codec vidéo" />
         </SettingRow>
@@ -643,7 +643,7 @@
           ? "Préserver Dolby Vision : en mode copie, les métadonnées sont conservées nativement."
           : isH264
           ? "Sans objet en H.264 : la sortie est en 8 bits, sans HDR ni Dolby Vision."
-          : "Préserver Dolby Vision (réencodage NVENC : ajoute -dolbyvision_profile 8 -strict experimental). Certains pilotes ou versions de FFmpeg ne le supportent pas — en cas d'erreur, désactivez-le."}
+          : "Garde le Dolby Vision des vidéos qui en ont. Si un encodage échoue, désactivez ce réglage."}
       >
         {#if hasDvFiles}<Badge tone="on">DV détecté</Badge>{/if}
         <Switch checked={encoder.preserveDv && !isH264} disabled={isH264} label="Préserver Dolby Vision" onchange={(v) => encoder.setPreserveDv(v)} />
@@ -664,7 +664,7 @@
 {/snippet}
 {#snippet grpQuality()}
       <SettingGroup title="Qualité vidéo">
-        <SettingRow title="Qualité constante (CQ)" help={PRESET_HELP.cq} description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit. Qualité constante NVENC (-cq) : les valeurs ne se comparent pas au CRF de x265.">
+        <SettingRow title="Qualité constante (CQ)" help={PRESET_HELP.cq} description="{scale.min} · meilleure qualité — {scale.max} · fichier plus petit.">
           <div class="slider-row">
             <input
               type="range"
