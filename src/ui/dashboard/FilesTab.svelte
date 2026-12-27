@@ -358,15 +358,16 @@
   /* Case à cocher + nom dans la même cellule (la colonne « Fichier » reste collée au défilement horizontal). */
   .nm { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
   .nm-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .dt--files tbody tr.dt-picked td:first-child { background: var(--color-layer-0); background-image: linear-gradient(var(--row-selected), var(--row-selected)); }
-  .dt--files tbody tr.dt-picked:hover td:first-child { background-color: var(--color-layer-1); }
-  /* Défilement horizontal : colonne « Fichier » collée, pour garder le nom sous les yeux. */
+  /* Défilement horizontal : colonne « Fichier » collée, pour garder le nom sous les yeux. Son fond doit être opaque
+     (les autres colonnes passent dessous) : celui de la carte (StatPanel), plus les voiles de la ligne. */
   .dt--files th:first-child,
-  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-layer-0); }
+  .dt--files td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-layer-1); }
   .dt--files thead th:first-child { z-index: 2; background: var(--color-layer-2); }
   /* L'en-tête collé passe au-dessus de la colonne collée (même z-index sinon : la colonne, plus loin dans le DOM, le recouvrait). */
   .dt--files thead { z-index: 3; }
-  .dt--files tbody tr:hover td:first-child { background: var(--color-layer-1); }
+  .dt--files tbody tr:hover td:first-child { background-image: linear-gradient(var(--row-hover), var(--row-hover)); }
+  .dt--files tbody tr.dt-picked td:first-child { background-color: var(--color-layer-1); background-image: linear-gradient(var(--row-selected), var(--row-selected)); }
+  .dt--files tbody tr.dt-picked:hover td:first-child { background-image: linear-gradient(var(--row-selected), var(--row-selected)), linear-gradient(var(--row-hover), var(--row-hover)); }
   .td-empty { padding: var(--sp-6) 0; text-align: center; color: var(--color-subtext2); }
 
   /* « Toujours afficher » : le sous-titre apparaît aussi en mode large. */
