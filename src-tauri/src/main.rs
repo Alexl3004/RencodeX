@@ -215,6 +215,7 @@ fn main() {
             // boutons de miniature (barre des tâches)
             commands::taskbar::set_taskbar_controls,
             commands::machine::read_machine_sensors,
+            commands::machine::read_hardware_info,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,

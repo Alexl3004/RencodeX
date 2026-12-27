@@ -21,6 +21,7 @@ import SettingsAppearanceWindow from "#components/windows/SettingsAppearanceWind
 import SettingsMotionWindow from "#components/windows/SettingsMotionWindow.svelte";
 import SettingsNotificationsWindow from "#components/windows/SettingsNotificationsWindow.svelte";
 import SettingsFfmpegWindow from "#components/windows/SettingsFfmpegWindow.svelte";
+import SettingsHardwareWindow from "#components/windows/SettingsHardwareWindow.svelte";
 import SettingsPathsWindow from "#components/windows/SettingsPathsWindow.svelte";
 import SettingsLibraryWindow from "#components/windows/SettingsLibraryWindow.svelte";
 import SettingsDetectionWindow from "#components/windows/SettingsDetectionWindow.svelte";
@@ -37,7 +38,7 @@ export const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any
   EncodingPresetsWindow, EncodingPresetEditorWindow, EncodingAutoAssignWindow, EncodingAudioWindow, EncodingVerifyWindow, EncodingBatchWindow,
   RenamingTemplateWindow, RenamingLangtagsWindow, RenamingExclusionsWindow, RenamingPreviewWindow,
   StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
-  SettingsHomeWindow, SettingsAppearanceWindow, SettingsMotionWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsPathsWindow, SettingsLibraryWindow,
+  SettingsHomeWindow, SettingsAppearanceWindow, SettingsMotionWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsHardwareWindow, SettingsPathsWindow, SettingsLibraryWindow,
   SettingsDetectionWindow, SettingsOpenSubtitlesWindow, SettingsShortcutsWindow, SettingsDiscordWindow, SettingsBackupsWindow,
   HelpAboutWindow, HelpChangelogWindow, LogConsole,
 };

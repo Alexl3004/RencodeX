@@ -29,11 +29,13 @@
     /** Direction B : bloc sous le titre de page (chiffres clés <SettingStats>). Avec `nav="tabs"`, titre et bloc
      *  sont posés au-dessus de la barre d'onglets. */
     intro?: Snippet;
+    /** Boutons de la page, à droite du titre (avec `heading`). */
+    actions?: Snippet;
     class?: string;
     children?: Snippet;
   }
 
-  let { title, description, heading = false, fit = false, cols = 2, nav = false, showAll = false, toolbar, intro, class: cls = "", children }: Props = $props();
+  let { title, description, heading = false, fit = false, cols = 2, nav = false, showAll = false, toolbar, intro, actions, class: cls = "", children }: Props = $props();
 
   // La page ne change jamais de mode après montage : `nav` et `title` sont lus une fois.
   const navState = (() => (nav ? new SettingNav(title, () => showAll, nav === true || nav === "anchors") : null))();
@@ -154,6 +156,7 @@
   <header class="sp-head">
     <h1>{title}</h1>
     {#if description}<p>{description}</p>{/if}
+    {#if actions}<div class="sp-head-acts">{@render actions()}</div>{/if}
   </header>
 {/snippet}
 
@@ -178,6 +181,8 @@
   .sp-head :global(p) { max-width: 780px; }
   .sp-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
   .sp-head p { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .sp-head:has(> .sp-head-acts) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-6); }
+  .sp-head-acts { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: var(--sp-4); }
   .sp--fit > .sp-head { grid-column: 1 / -1; margin-bottom: 0; }
   .sp-a { width: 100%; height: 100%; min-height: 0; display: flex; }
   .sp-a-body {

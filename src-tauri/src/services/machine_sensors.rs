@@ -83,7 +83,7 @@ fn read_cpu_times() -> Option<CpuTimes> {
 }
 
 /// (utilisée, totale) en Mo.
-fn read_ram() -> Option<(u64, u64)> {
+pub(crate) fn read_ram() -> Option<(u64, u64)> {
     let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
     // SAFETY : `dwLength` est renseigné, comme l'API le demande.
     unsafe { GlobalMemoryStatusEx(&mut m) }.ok()?;
@@ -206,6 +206,50 @@ impl Drop for Nvidia {
     fn drop(&mut self) {
         // SAFETY : session ouverte dans `open`.
         unsafe { (self.api.shutdown)() };
+    }
+}
+
+/// Ce que le pilote NVIDIA dit de ses cartes (Paramètres › Matériel).
+#[derive(Debug, Clone)]
+pub struct NvidiaInfo {
+    /// Version commerciale du pilote (« 616.92 »).
+    pub driver: Option<String>,
+    /// Nom et mémoire vidéo (Mo) de chaque carte.
+    pub cards: Vec<(String, Option<u64>)>,
+}
+
+/// `None` sans pilote NVIDIA. Session à part : NVML compte ses ouvertures, le relevé en cours n'est pas touché.
+pub fn nvidia_info() -> Option<NvidiaInfo> {
+    let session = Nvidia::open()?;
+    let lib = load_system_library("nvml.dll")?;
+    let driver_fn = export!(lib, "nvmlSystemGetDriverVersion", unsafe extern "system" fn(*mut c_char, c_uint) -> c_int);
+    let count_fn = export!(lib, "nvmlDeviceGetCount_v2", unsafe extern "system" fn(*mut c_uint) -> c_int);
+    let name_fn = export!(lib, "nvmlDeviceGetName", unsafe extern "system" fn(NvmlDevice, *mut c_char, c_uint) -> c_int);
+    // Texte rendu par NVML, terminé par un zéro dans un tampon assez grand (96 octets au plus d'après `nvml.h`).
+    let text = |fill: &dyn Fn(*mut c_char, c_uint) -> c_int| {
+        let mut buf = [0u8; 128];
+        let ok = fill(buf.as_mut_ptr().cast(), buf.len() as c_uint) == 0;
+        let s = std::ffi::CStr::from_bytes_until_nul(&buf).ok()?.to_string_lossy().trim().to_string();
+        (ok && !s.is_empty()).then_some(s)
+    };
+    // SAFETY : signatures de `nvml.h` ; `session` reste ouverte jusqu'à la fin de la fonction.
+    unsafe {
+        let mut count = 0;
+        if count_fn(&mut count) != 0 {
+            count = 0;
+        }
+        let mut cards = Vec::new();
+        for i in 0..count {
+            let mut device = std::ptr::null_mut();
+            if (session.api.device)(i, &mut device) != 0 {
+                continue;
+            }
+            let Some(name) = text(&|p, n| name_fn(device, p, n)) else { continue };
+            let mut mem = NvmlMemory::default();
+            let vram = ((session.api.memory)(device, &mut mem) == 0 && mem.total > 0).then_some(to_mb(mem.total));
+            cards.push((name, vram));
+        }
+        Some(NvidiaInfo { driver: text(&|p, n| driver_fn(p, n)), cards })
     }
 }
 

@@ -63,6 +63,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "settings-motion": "réglages animations mouvement transitions vitesse défilement fluide survol fondu zoom réduire accessibilité motion",
   "settings-notifications": "alertes synthèse fin de lot hevc av1 windows toast centre de notifications récapitulatif",
   "settings-ffmpeg": "binaire ffmpeg.exe chemin version",
+  "settings-hardware": "matériel processeur cpu carte graphique gpu nvidia pilote vram ram mémoire disque stockage encodeur nvenc h264 h265 hevc av1 windows système configuration",
   "settings-paths": "sortie chemins dossiers et chemins dossier de sortie destination doublon existe déjà",
   "encoding-batch": "déroulement du lot revue récapitulatif avant le lot synthèse fin de lot rapport fin de fichier onglet infos",
   "settings-library": "rangement bibliothèque tri trier ranger classement dossier série saison film animé plex jellyfin emby titre modèle racine organiser médiathèque",

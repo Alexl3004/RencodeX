@@ -90,5 +90,7 @@ mod tests_metadata_lookup;
 mod tests_taskbar_buttons;
 
 // Carte « Machine » du lot en cours : calculs purs et lecture réelle (session des pilotes propre à cette suite).
+#[path = "tests_hardware_info.rs"]
+mod tests_hardware_info;
 #[path = "tests_machine_sensors.rs"]
 mod tests_machine_sensors;

@@ -231,6 +231,7 @@
       "settings-shortcuts": `${plural(shortcutsStore.shortcuts.length, "raccourci", "raccourcis")}${custom ? ` · ${plural(custom, "personnalisé", "personnalisés")}` : ""}`,
       "settings-notifications": [notifs.length ? `Windows : ${notifs.join(", ")}` : "aucune notification Windows", codec ? `alertes ${codec}` : ""].filter(Boolean).join(" · "),
       "settings-ffmpeg": cfg.form.ffmpeg_path || "Détection automatique du binaire",
+      "settings-hardware": "Processeur, carte graphique, encodeurs et disques",
       "settings-detection": det.active ? "Détection du type de contenu active" : det.enabled ? "Activée, clé API manquante" : "Détection désactivée",
       "settings-opensubtitles": os.enabled ? (langs ? `Langues : ${langs}` : "Aucune langue préférée") : "Recherche désactivée",
       "settings-discord": bot.enabled ? `Bot ${bot.status === "connected" ? "connecté" : "hors ligne"}` : "Bot désactivé",

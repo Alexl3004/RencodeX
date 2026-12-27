@@ -45,7 +45,7 @@ describe("menuRows", () => {
       expect(rows[1]).toMatchObject({ kind: "submenu", sub: "display" });
       expect(rows.at(-1)).toMatchObject({ kind: "submenu", sub: "backups" });
       expect(rows.filter((r) => r.kind === "entry").map((r) => r.entry.windowId))
-        .toEqual(["settings-home", "settings-shortcuts"]);
+        .toEqual(["settings-home", "settings-hardware", "settings-shortcuts"]);
     }
     // Fichier : plus de section ; « Sortie » (sous-menu « Dossier de sortie ») et « Rangement » sont sous Encodage
     {
