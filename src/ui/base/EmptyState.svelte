@@ -39,7 +39,7 @@
       {#if action}<Button size="sm" variant="secondary" onclick={action.onClick}>{action.label}</Button>{/if}
     </div>
   {:else}
-    <div class="flex flex-col items-start gap-1 px-3 py-2" role="status">
+    <div class="el flex flex-col items-start gap-1 py-2" role="status">
       <p class="m-0 text-subtext text-meta inline-flex items-center gap-1.5">{#if busy}<Loader size={10} />{/if}{title}</p>
       {#if description}<p class="m-0 text-subtext2 text-meta">{description}</p>{/if}
       {#if action}<Button size="sm" variant="ghost" onclick={action.onClick}>{action.label}</Button>{/if}
@@ -48,6 +48,8 @@
 {/if}
 
 <style>
+  /* Marge du conteneur : 12 px par défaut, réglable (--empty-pad) là où le reste est aligné à 16 px (inspecteur). */
+  .el { padding-inline: var(--empty-pad, var(--sp-5)); }
   .ez {
     flex: 1;
     display: flex;

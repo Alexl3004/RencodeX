@@ -470,5 +470,5 @@
   .fv-panel-h { flex: none; display: flex; align-items: center; gap: var(--sp-4); height: var(--fiche-cell-h); padding: 0 var(--sp-3) 0 var(--sp-6); border-bottom: 1px solid var(--color-border2); }
   /* Titre focalisable par programme seulement (tabindex -1, à l'ouverture) : pas d'anneau, comme le titre d'ExtractionDrawer. */
   .fv-panel-h h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); outline: none; }
-  .fv-panel-b { flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; --inspector-bg: var(--color-layer-3); }
+  .fv-panel-b { --empty-pad: var(--sp-6); flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; --inspector-bg: var(--color-layer-3); }
 </style>

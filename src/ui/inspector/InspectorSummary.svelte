@@ -1,24 +1,20 @@
 <!--
-  InspectorSummary — résumé de l'inspecteur : des aperçus, pas des liens (la navigation vers les onglets passe par le
-  rail d'InspectorPanel). Trois valeurs se modifient sur place, avec les mêmes actions qu'ailleurs :
-  · Type : sélecteur « Auto (détecté) » + types (`encoder.setContentKind` + `setAnimation`, comme Configuration) ;
-  · Préréglage : sélecteur, nom du préréglage seulement (`encoder.setFilePreset`) ;
-  · Nom de sortie (fichier unique) : champ multiligne, extension fixe à côté ; Entrée ou sortie du champ = valider,
-    Échap = annuler (`encoder.renameFile`, comme le renommage du tableau ; verrouillé pendant l'encodage et une fois
-    terminé : `isNameLocked`).
-  Le reste est en lecture seule.
-  En tête (fichier unique analysé, maquette L2-01) : titre de l'œuvre (TMDB s'il est connu) sur deux lignes au plus,
-  « 2024 · S01E22 · Série TMDB · VO japonaise », puis grille des faits du fichier. L'affiche est dans la Détection.
-  Puis deux sections compactes de la grammaire des onglets (ConfigSection / ConfigRow) : Réglages (type, origine de
-  la détection si le bloc d'infos ne la montre pas déjà, préréglage, nom, dossier, vérification) et Pistes conservées
-  (une ligne par piste audio / sous-titre : langue, codec de sortie, drapeaux ; exclues en atténué). Le détail des
-  réglages d'encodage du préréglage est dans Avancé › Configuration. Multi-sélection : valeurs agrégées (« Mixte »,
-  « fre ×3 »). Sources : mêmes fonctions que les onglets (vues de pistes de l'onglet Pistes, origine de la détection).
-  Destination (fichier unique) : si le tri en bibliothèque range le fichier, la ligne devient « Bibliothèque » avec le
-  dossier calculé par Rust (`preview_library_path`, comme l'onglet Configuration) ; sinon le dossier de sortie. Comme
-  dans la revue avant encodage : indicateur « existe » / « nouveau » (`dirs_exist`), Ctrl+clic ouvre le dossier,
-  double-clic le crée d'abord s'il n'existe pas encore.
-  Ordre et libellés : #lib/inspector/inspectorSummary.
+  InspectorSummary — onglet Résumé de l'inspecteur (fiche média, maquette 5) : ce que vous obtenez, puis ce que vous
+  pouvez changer. Le titre, l'année et la durée sont dans la tête de l'inspecteur (InspectorHeader).
+  Premier bloc, selon l'étape du fichier :
+  · à encoder : taille prévue en grand, vidéo, audio et sous-titres de la sortie, puis les points à vérifier ;
+  · en cours : avancement en grand à la même place, vitesse, taille écrite, place dans le lot ;
+  · terminé : taille obtenue, gain, durée, vérification, et les actions sur le résultat ;
+  · échec : le rapport court (ResultReport), cause comprise ;
+  · plusieurs fichiers : les totaux.
+  Puis les valeurs modifiables sur place, avec les mêmes actions qu'ailleurs :
+  · Préréglage (`encoder.setFilePreset`) et réglages du fichier (`fileSettingsUi`) ;
+  · Type : « Auto (détecté) » + types (`encoder.setContentKind` + `setAnimation`, comme Configuration) ;
+  · Nom de sortie (fichier unique) : Entrée ou sortie du champ = valider, Échap = annuler (`encoder.renameFile` ;
+    verrouillé pendant l'encodage et une fois terminé : `isNameLocked`).
+  Destination : la bibliothèque si le tri range le fichier (`preview_library_path`, calculé par Rust), sinon le dossier de
+  sortie ; indicateur « nouveau » (`dirs_exist`), Ctrl+clic ouvre le dossier, double-clic le crée d'abord au besoin.
+  `fiche` : case Sortie de la fiche détaillée (sections compactes de `summarySections`, blocs du nom, source du titre).
 -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
@@ -32,28 +28,42 @@
   import { isProfileKey } from "#lib/stores/encoding/contentProfiles";
   import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
   import type { AppFile } from "#lib/stores/types";
-  import { fileFacts, infoBlock, langCounts, summarySections, voAdjective } from "#lib/inspector/inspectorSummary";
+  import { fileFacts, infoBlock, langCounts, longClock, summarySections } from "#lib/inspector/inspectorSummary";
   import { encodeSummary } from "#lib/stores/encoding/profileRecap";
   import { outputTrackViews } from "#lib/inspector/outputTrackViews";
   import { detectionMarker } from "#lib/fileTable/rowSignals";
-  import { frNum, formatSize } from "#lib/utils";
-  import { audioCodecLabel } from "#lib/fileTable/rowModel";
-  import { copyOnDblClick } from "#lib/actions/copyOnDblClick";
+  import { codecShortLabel } from "#lib/fileTable/rowSignals";
+  import { formatSize, formatTime } from "#lib/utils";
+  import { resolutionCell } from "#lib/fileTable/rowModel";
+  import Num from "#components/Num.svelte";
+  import { appLog } from "#lib/stores/app/appLog";
+  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { sortAlerts } from "#lib/inspector/apercuModel";
+  import { externalSubRows } from "#lib/inspector/externalSubsModel";
+  import { fileAlerts } from "#lib/inspector/fileAlerts";
+  import { liveProgress } from "#lib/inspector/liveModel";
+  import { reportActions } from "#lib/inspector/resultReportModel";
+  import { keptText, roughClock, sizeTotal, videoCounts, videoText } from "#lib/inspector/summaryText";
+  import { clock } from "#lib/encoding/batchTimeline";
+  import { doneRatio, encodedSoFar } from "#lib/encoding/renderModel";
+  import { LOW_GAIN_LABEL } from "#lib/fileTable/outputEstimate";
+  import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+  import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
+  import { formatQualityShort } from "#lib/stores/encoding/qualityMetric";
+  import { sizeSummary } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { CUSTOM_LABEL, CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
-  import { fileTechLine } from "#lib/fileTable/techLine";
-  import { splitMiddle } from "#lib/fileTable/middleTrim";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { presetLabel } from "#lib/stores/encoding/progressView";
-  import { filePresetCell, presetSelectOptions } from "#lib/stores/encoding/filePreset";
+  import { filePresetCell, presetCodecBadge, presetSelectOptions } from "#lib/stores/encoding/filePreset";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
-  import { VERIFY_STATUS_LABEL } from "#lib/stores/encoding/verify";
+  import { VERIFY_STATUS_LABEL, verifyHeadline } from "#lib/stores/encoding/verify";
   import { langName } from "#lib/stores/naming";
   import ConfigSection from "./ConfigSection.svelte";
-  import PlanChanges from "./PlanChanges.svelte";
+  import OutputNameField from "./OutputNameField.svelte";
   import ResultReport from "./ResultReport.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import { Segmented } from "#components/base";
@@ -62,13 +72,11 @@
   import { namingSourceView } from "#lib/inspector/namingTmdbView";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
 
-  let { files, detectionVisible, showInfo = true, fiche = false }: {
+  let { files, detectionVisible, fiche = false }: {
     /** Fichiers ciblés (1 = résumé du fichier, plusieurs = valeurs agrégées). */
     files: AppFile[];
     detectionVisible: boolean;
-    /** Bloc d'infos (affiche, titre, faits) : masqué dans la fiche détaillée, qui l'a déjà dans son en-tête. */
-    showInfo?: boolean;
-    /** Case « Sortie » de la fiche détaillée : ni bloc d'infos, ni « Ce qui va changer », ni pistes conservées (la fiche
+    /** Case « Sortie » de la fiche détaillée : ni taille prévue ni pistes conservées (la fiche
      *  les montre ailleurs) ; sous le nom de sortie, ses blocs (origine de chaque bloc) et la source du titre. */
     fiche?: boolean;
   } = $props();
@@ -83,16 +91,6 @@
     if (!fiche || !single?.output_name) return [];
     const src = namingSourceView(single, encoder.titleSource, detectionSettings.active);
     return nameTokens(single.output_name, { seasonEpisode: single.cleaned?.season_episode, titleFromTmdb: src?.state === "used", separator: encoder.tagSeparator });
-  });
-  // Cycle de vie du fichier unique : Plan (prêt / en file) → Live (bloc « Encodage en cours », posé par InspectorPanel)
-  // → Rapport (terminé, en échec). Le Résumé ouvre sur l'étape en cours ; le reste des sections ne change pas.
-  const stage = $derived.by((): "plan" | "report" | null => {
-    const f = single;
-    if (!f) return null;
-    if (f.status === "ready" || f.status === "queued") return f.streams.length > 0 ? "plan" : null;
-    // Échec : toujours le rapport (cause courte, ou « Erreur d'analyse » quand rien n'a été capturé).
-    if (f.status === "done" || f.status === "error") return "report";
-    return null;
   });
   /** Valeur commune à tous les fichiers, sinon « Mixte ». */
   const common = (values: string[]) => (new Set(values).size === 1 ? values[0] : "Mixte");
@@ -129,7 +127,7 @@
   const globalLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   const presetOf = (f: AppFile): string => filePresetCell(encoder.filePresetState(f), globalLabel, null).text;
   /** Origine déjà lisible dans le bloc d'infos (ligne « TMDB · … · fiche exacte ») : pas de ligne Origine en double. */
-  const originInInfo = (f: AppFile) => (showInfo || fiche) && !!info?.tmdb && detectionMarker(f)?.icon === "confirmed";
+  const originInInfo = (f: AppFile) => !!info?.tmdb && detectionMarker(f)?.icon === "confirmed";
 
   // ── Destination : tri en bibliothèque (aperçu Rust, même appel que l'onglet Configuration) ──
   let libPreview = $state<LibraryPreview | null>(null);
@@ -220,8 +218,6 @@
     ),
   );
 
-  const fpsOf = (f: AppFile) => (f.fps > 0 ? `${frNum(f.fps, Number.isInteger(f.fps) ? 0 : 3)} i/s` : "");
-  // Bloc d'infos compact (fichier unique analysé). Le nom de sortie est dans la section Sortie.
   const info = $derived(
     single && single.status !== "pending" && single.status !== "analysing"
       ? infoBlock({
@@ -230,20 +226,69 @@
           cleanedYear: single.cleaned?.year ?? "",
           seasonEpisode: single.cleaned?.season_episode ?? "",
           outputName: single.output_name,
-          general: [fileTechLine(single), fpsOf(single), single.size_mb > 0 ? formatSize(single.size_mb) : "", audioCodecLabel(single)],
+          general: [],
         })
       : null,
   );
-  /** « 2024 · S01E22 · Série TMDB · VO japonaise » (maquette L2-01) ; le détail TMDB complet est en infobulle. */
-  const headSub = $derived.by(() => {
-    if (!info || !single) return "";
-    const r = single.remote_kind;
-    const media = r?.media_type === "tv" ? "Série TMDB" : r?.media_type === "movie" ? "Film TMDB" : r ? "TMDB" : "";
-    const vo = r?.original_language ? `VO ${voAdjective(r.original_language)}` : "";
-    return [info.sub, media, vo].filter(Boolean).join(" · ");
+
+  // ── Ce que vous obtenez ──
+  const targetOf = (f: AppFile) => presetCodecBadge(encoder.fileSettings(f));
+  const estimate = $derived(single ? fileEstimates.forFile(single) : null);
+  const eta = $derived(single ? batchRun.eta.get(single.path) : undefined);
+  const views = $derived(single && analysed(single) && single.streams.length > 0 ? trackViews(single) : null);
+  /** Vidéo, audio et sous-titres de la sortie, en clair ; l'infobulle donne la source et les réglages exacts. */
+  const media = $derived.by(() => {
+    if (!single || !views) return null;
+    const enc = encodeSummary(encoder.fileSettings(single));
+    const source = fileFacts(single).map((x) => `${x.label} : ${x.value}`).join("\n");
+    return {
+      video: videoText(targetOf(single), codecShortLabel(single), resolutionCell(single)),
+      videoTitle: [`Source\n${source}`, `Encodage\n${[enc.line, enc.sub].filter(Boolean).join(" · ")}`].join("\n\n"),
+      audio: keptText(views, "audio"),
+      subs: keptText(views, "subtitle", externalSubRows(single.external_subs, langName).map((r) => (r.lang === "—" ? "Langue inconnue" : r.lang))),
+    };
   });
-  /** Faits du fichier (grille libellé / valeur) : tout ce que l'app connaît, valeurs inconnues omises. */
-  const facts = $derived(info && single ? fileFacts(single) : []);
+  const alerts = $derived(single && !fiche ? sortAlerts(fileAlerts(single)).filter((a) => a.id !== "error") : []);
+
+  // En cours : mêmes sources que la ligne de la file et la carte du lot en cours.
+  const live = $derived(single?.status === "encoding" ? liveProgress(single, encoder.progress) : null);
+  const written = $derived(live && single ? encodedSoFar(encoder.progress, single.size_mb, doneRatio(encoder.files)) : null);
+
+  // Terminé : tailles réelles et actions sur le résultat.
+  const result = $derived(single?.status === "done" ? (single.result ?? null) : null);
+  const sizes = $derived(single && result ? sizeSummary(single) : null);
+  const quality = $derived(result ? formatQualityShort(result.quality_metric, result.quality_score) : "");
+  const actions = $derived(single && result ? reportActions(single, { encoding: encoder.encoding, outputDir: encoder.outputDir }) : null);
+  async function copyOutputPath(path: string) {
+    try {
+      await navigator.clipboard.writeText(path);
+      notice.show("Chemin copié");
+    } catch {
+      appLog("Impossible d'accéder au presse-papiers", "warn");
+      notice.show("Copie impossible : presse-papiers indisponible");
+    }
+  }
+
+  // Plusieurs fichiers : totaux.
+  const totals = $derived.by(() => {
+    if (single || fiche) return null;
+    const ok = files.filter(analysed);
+    const count = (type: "audio" | "subtitle") => langCounts(ok.map((f) => keptLangs(f, type).map(langName)));
+    return {
+      size: sizeTotal(files.map((f) => {
+        const done = f.status === "done" && (f.result?.encoded_mb ?? 0) > 0;
+        const e = done ? null : fileEstimates.forFile(f);
+        return { sourceMb: f.result?.original_mb || f.size_mb, done, outMb: done ? f.result!.encoded_mb : !e ? null : e.kind === "encode" ? e.expectedMb : e.sourceMb };
+      })),
+      video: videoCounts(ok.map(targetOf)),
+      audio: count("audio") || "Aucune",
+      subs: count("subtitle") || "Aucun",
+    };
+  });
+  /** Lecture seule : l'encodage est lancé ou fini, les réglages du fichier ne changent plus. */
+  const frozen = $derived(!!single && (single.status === "encoding" || single.status === "done"));
+  /** Nom réel de la sortie d'un fichier terminé (peut avoir été numéroté), sinon le nom prévu. */
+  const frozenName = $derived(single?.result?.output_path?.split(/[\\/]/).pop() || (single ? single.output_name + single.output_ext : ""));
 
   // ── Type (sélecteur ; même écriture que l'onglet Configuration : setContentKind + setAnimation) ──
   const AUTO = "auto";
@@ -289,158 +334,98 @@
     const label = id ? (allPresets.find((p) => p.id === id)?.label ?? id) : `Par défaut (${globalLabel})`;
     encoder.log(`Préréglage « ${label} » appliqué${files.length > 1 ? ` à ${n} fichier${n > 1 ? "s" : ""}` : ""}`, "success");
   }
-
-  // ── Nom de sortie (fichier unique : champ modifiable, même action que le renommage du tableau) ──
-  const outLocked = $derived(!single || !single.output_name || isNameLocked(single));
-  const outExt = $derived(single?.output_ext ?? "");
-  let outDraft = $state("");
-  // Au repos : coupé au milieu comme les cartes, le titre cède la place en premier et l'épisode reste lisible.
-  const outParts = $derived(splitMiddle(outDraft, single?.cleaned?.season_episode));
-  let outEditing = $state(false);
-  // Hors édition, le champ suit le nom du store (réglages, détection, renommage depuis le tableau…).
-  $effect(() => { const n = single?.output_name ?? ""; if (!outEditing) outDraft = n; });
-  function commitOut() {
-    outEditing = false;
-    if (!single || outLocked) return;
-    // Un retour à la ligne collé n'a pas sa place dans un nom de fichier.
-    let next = outDraft.replace(/\s*[\r\n]+\s*/g, " ").trim();
-    // Extension retapée à la main : on la retire (elle est fixe, affichée à côté).
-    if (outExt && next.toLowerCase().endsWith(outExt.toLowerCase())) next = next.slice(0, -outExt.length).trim();
-    if (next && next !== single.output_name) encoder.renameFile(single.path, next);
-    outDraft = single.output_name;
-  }
-  let outBox = $state<HTMLElement | null>(null);
-  function onOutKey(e: KeyboardEvent) {
-    const input = e.currentTarget as HTMLInputElement;
-    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
-    else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      outDraft = single?.output_name ?? "";
-      outEditing = false;
-      input.blur();
-    }
-  }
 </script>
 
-{#if info && showInfo && !fiche}
-  <div class="info">
-    <!-- Identité de l'œuvre (maquette L2-01) : titre sur deux lignes, puis année · épisode · TMDB · VO. -->
-    <div class="info-text">
-      <span class="info-title" title="{info.title} · double-clic pour copier" use:copyOnDblClick={{ text: () => info?.title ?? "", done: "Titre copié" }}>{info.title}</span>
-      {#if headSub}<span class="info-sub" title={info.tmdb ? `TMDB : ${info.tmdb}` : undefined}>{headSub}</span>{/if}
-    </div>
-    <!-- Faits du fichier : une ligne par fait (deux paires par ligne seulement si l'inspecteur est très large). -->
-    {#if facts.length > 0}
-      <dl class="facts">
-        {#each facts as fact (fact.label)}
-          <div class="fact"><dt>{fact.label}</dt><dd title={fact.value}>{fact.value}</dd></div>
-        {/each}
-      </dl>
-    {/if}
-  </div>
-{/if}
+{#snippet kindCtl()}
+  <Select
+    class="sum-select"
+    aria-label="Type de média"
+    title={kindLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours, terminé ou pas encore analysé") : undefined}
+    value={kindValue}
+    placeholder="Mixte"
+    disabled={kindLocked}
+    onchange={onKind}
+    options={[{ value: AUTO, label: `Auto (${autoLabel})` }, ...profileSelectOptions()]}
+  />
+{/snippet}
 
-<div class="sum" aria-label="Résumé">
-  {#if single && stage === "plan" && !fiche}
-    <PlanChanges file={single} />
-  {:else if single && stage === "report"}
+{#snippet presetCtl()}
+  <span class="sum-preset">
+  <Select
+    class="sum-select"
+    aria-label="Préréglage"
+    title={presetLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours ou terminé") : undefined}
+    value={presetValue}
+    placeholder={presetValue === CUSTOM_PRESET ? CUSTOM_LABEL : "Mixte"}
+    disabled={presetLocked}
+    onchange={onPreset}
+    options={presetOptions}
+  />
+  <Button variant="ghost" size="sm" class="sum-tune" aria-label="Paramètres d'encodage" disabled={!!settingsReason}
+    title={settingsReason ?? "Modifier les paramètres d'encodage sans créer de préréglage"} onclick={() => fileSettingsUi.open(files)}>
+    <Settings2 class="ico-sm" aria-hidden="true" />
+  </Button>
+  </span>
+{/snippet}
+
+{#snippet nameCtl()}
+  {#if single}<OutputNameField file={single} />{/if}
+{/snippet}
+
+{#snippet destCtl()}
+  <span class="dest">
+    {#if destExists === false}
+      <span class="dir dir--new" title="Le dossier n'existe pas encore : il sera créé au lancement"><FolderPlus class="ico-sm" aria-hidden="true" /><span>nouveau</span></span>
+    {:else}
+      <span class="dir dir--ok" role="img" aria-label={destExists ? "Dossier existant" : "Dossier"} title={destExists ? "Le dossier existe déjà" : undefined}><Folder class="ico-sm" /></span>
+    {/if}
+    <span class="dest-path" role="presentation" ondblclick={() => void openDest()}>
+      <FolderLink class="dest-link" path={dest} title={destExists === false ? `${dest}\nSera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}\nDouble-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\"), dest.lastIndexOf("/"))}<span class="dest-head">{cut > 0 ? dest.slice(0, cut) : dest}</span>{#if cut > 0}<span class="dest-tail">{dest.slice(cut)}</span>{/if}</FolderLink>
+    </span>
+  </span>
+{/snippet}
+
+{#snippet mediaRows()}
+  {#if media}
+    <ConfigRow label="Vidéo" title={media.videoTitle}>{media.video.text}{#if media.video.note}<span class="dim">, {media.video.note}</span>{/if}</ConfigRow>
+    <ConfigRow label="Audio">{media.audio.kept}{#if media.audio.removed}{" "}<span class="dim">({media.audio.removed})</span>{/if}</ConfigRow>
+    <ConfigRow label="Sous-titres">{media.subs.kept}{#if media.subs.removed}{" "}<span class="dim">({media.subs.removed})</span>{/if}</ConfigRow>
+  {/if}
+{/snippet}
+
+{#if fiche}
+<div class="sum sum--fiche" aria-label="Résumé">
+  {#if single && (single.status === "done" || single.status === "error")}
     <section class="sum-report" aria-label="Résultat"><ResultReport file={single} compact /></section>
   {/if}
-  {#each fiche ? sections.filter((x) => !x.tracks) : sections as s (s.id)}
+  {#each sections.filter((x) => !x.tracks) as s (s.id)}
     <ConfigSection title={s.title} aside={s.aside} flush>
-      {#if s.tracks && s.tracks.length > 0}
-        <div class="trk" role="list" aria-label="Pistes conservées">
-          {#each s.tracks as t (t.index)}
-            <div class="trk-row" role="listitem">
-              <span class="trk-kind">{t.kind === "ST" ? "Sous-titres" : t.kind}</span>
-              <span class="trk-lang" title={langName(t.lang.split(" ")[0])}>{t.lang}</span>
-              <span class="trk-tech" title={t.techTitle}>{t.tech}</span>
-              {#if t.flags}<span class="trk-flags" title={t.flags}>{t.flags}</span>{/if}
-            </div>
-          {/each}
-        </div>
-      {/if}
       {#each s.rows as r (r.label)}
         {#if r.edit === "kind"}
           <ConfigRow label={r.label}>
-            <Select
-              class="sum-select"
-              aria-label="Type de média"
-              title={kindLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours, terminé ou pas encore analysé") : undefined}
-              value={kindValue}
-              placeholder="Mixte"
-              disabled={kindLocked}
-              onchange={onKind}
-              options={[{ value: AUTO, label: `Auto (${autoLabel})` }, ...profileSelectOptions()]}
-            />
+            {@render kindCtl()}
           </ConfigRow>
         {:else if r.edit === "preset"}
           <ConfigRow label={r.label}>
-            <span class="sum-preset">
-            <Select
-              class="sum-select"
-              aria-label="Préréglage"
-              title={presetLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours ou terminé") : undefined}
-              value={presetValue}
-              placeholder={presetValue === CUSTOM_PRESET ? CUSTOM_LABEL : "Mixte"}
-              disabled={presetLocked}
-              onchange={onPreset}
-              options={presetOptions}
-            />
-            <Button variant="ghost" size="sm" class="sum-tune" aria-label="Paramètres d'encodage" disabled={!!settingsReason}
-              title={settingsReason ?? "Modifier les paramètres d'encodage sans créer de préréglage"} onclick={() => fileSettingsUi.open(files)}>
-              <Settings2 class="ico-sm" aria-hidden="true" />
-            </Button>
-            </span>
+            {@render presetCtl()}
           </ConfigRow>
         {:else if r.edit === "output" && single?.output_name}
           <ConfigRow label={r.label}>
-            <!-- Maquette L2-01 : champ d'une ligne ; au repos, la FIN du nom reste visible (« …S01E22 VOSTFR 1080P »),
-                 l'extension fixe est à droite dans le champ. En saisie, le nom entier défile normalement. -->
-            <span class="out-field" class:out-field--locked={outLocked} class:out-field--editing={outEditing} bind:this={outBox}>
-              {#if !outEditing}<span class="out-view" aria-hidden="true"><span class="out-head">{outParts.head}</span>{#if outParts.tail}<span class="out-tail">{outParts.tail}</span>{/if}</span>{/if}
-              <Field
-                class="out-input"
-                aria-label="Nom du fichier de sortie"
-                title={outLocked ? "Nom verrouillé : fichier en cours d'encodage ou terminé" : single.output_name + outExt}
-                readonly={outLocked}
-                spellcheck={false}
-                autocomplete="off"
-                bind:value={outDraft}
-                onfocus={() => { if (!outLocked) outEditing = true; }}
-                onblur={commitOut}
-                onkeydown={onOutKey}
-              />
-              {#if outExt}<span class="out-ext">{outExt}</span>{/if}
-            </span>
+            {@render nameCtl()}
           </ConfigRow>
-          {#if fiche && tokens.length > 0}
+          {#if tokens.length > 0}
             <ConfigRow label="">
               <span class="tokens" aria-label="Blocs du nom de sortie">
                 {#each tokens as t, i (i)}<span class="token" title="{t.text} · {t.origin}">{t.label}<span class="token-src">{t.origin}</span></span>{/each}
               </span>
             </ConfigRow>
           {/if}
-          {#if fiche}
-            <ConfigRow label="Titre retenu">
-              <Segmented options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie" fill onchange={(v) => encoder.setTitleSource(v)} />
-            </ConfigRow>
-          {/if}
+          <ConfigRow label="Titre retenu">
+            <Segmented options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie" fill onchange={(v) => encoder.setTitleSource(v)} />
+          </ConfigRow>
         {:else if r.dir && single && dest}
           <ConfigRow label={r.label}>
-            <span class="dest">
-              {#if destExists === false}
-                <span class="dir dir--new" title="Le dossier n'existe pas encore : il sera créé au lancement"><FolderPlus class="ico-sm" aria-hidden="true" /><span>nouveau</span></span>
-              {:else}
-                <span class="dir dir--ok" role="img" aria-label={destExists ? "Dossier existant" : "Dossier"} title={destExists ? "Le dossier existe déjà" : undefined}><Folder class="ico-sm" /></span>
-              {/if}
-              <span class="dest-path" role="presentation" ondblclick={() => void openDest()}>
-                <FolderLink class="dest-link" path={dest} title={destExists === false ? `${dest}
-Sera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}
-Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\"), dest.lastIndexOf("/"))}<span class="dest-head">{cut > 0 ? dest.slice(0, cut) : dest}</span>{#if cut > 0}<span class="dest-tail">{dest.slice(cut)}</span>{/if}</FolderLink>
-              </span>
-            </span>
+            {@render destCtl()}
           </ConfigRow>
         {:else if r.oneLine}
           <ConfigRow label={r.label} title={r.value}><span class="sum-one-line">{r.value}</span></ConfigRow>
@@ -453,65 +438,152 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
     </ConfigSection>
   {/each}
 </div>
+{:else}
+<div class="sum" aria-label="Résumé">
+  {#if single?.status === "encoding"}
+    <ConfigSection flush>
+      <ConfigRow label="Encodage">
+        <span class="big">{#if live}<Num value={live.percent} decimals={0} suffix=" %" />{:else}—{/if}</span>
+        {#if encoder.paused}<span class="warn">en pause</span>{:else if live?.remainingFile != null}<span class="dim">{longClock(live.remainingFile)} restantes</span>{/if}
+      </ConfigRow>
+      <ConfigRow label="Vitesse">{#if live?.speedKnown}<Num value={live.speed} decimals={1} suffix="×" locales="fr-FR" />{:else}<span class="dim">Mesure en cours</span>{/if}</ConfigRow>
+      {#if written?.doneMb != null}
+        <ConfigRow label="Écrit">{formatSize(written.doneMb, 0)}{#if written.totalMb != null}{" "}<span class="dim">sur ≈ {formatSize(written.totalMb, 0)}</span>{/if}</ConfigRow>
+      {/if}
+      {#if live?.position}
+        <ConfigRow label="Lot">{live.position.replace(" / ", " sur ")}{#if live.remainingTotal != null}{" "}<span class="dim">{roughClock(live.remainingTotal)} restantes</span>{/if}</ConfigRow>
+      {/if}
+    </ConfigSection>
+    {#if media}<ConfigSection flush>{@render mediaRows()}</ConfigSection>{/if}
+  {:else if single && result && sizes}
+    <ConfigSection flush>
+      <ConfigRow label="Taille"><span class="big">{sizes.after || "—"}</span> <span class="dim">au lieu de {sizes.before}</span></ConfigRow>
+      {#if result.original_mb > 0 && result.encoded_mb > 0}
+        <ConfigRow label="Gain"><span class={sizes.heavier ? "warn" : "good"}>{sizes.delta}</span>{#if sizes.heavier}{" "}<span class="dim">plus lourd que la source</span>{/if}</ConfigRow>
+      {/if}
+      {#if (result.encode_secs ?? 0) > 0}<ConfigRow label="Encodé en" value={longClock(result.encode_secs ?? 0)} />{/if}
+      <ConfigRow label="Vérification">
+        {#if result.verify}
+          <span class={result.verify.status === "ok" ? "good" : result.verify.status === "warning" ? "warn" : "bad"}>{verifyHeadline(result.verify)}</span>
+        {:else}<span class="dim">Non demandée</span>{/if}
+      </ConfigRow>
+      {#if quality}<ConfigRow label="Qualité" value={quality} />{/if}
+      <div class="acts" role="group" aria-label="Actions sur le résultat">
+        {#if actions?.openDestination.visible}
+          <Button size="sm" variant="secondary" disabled={!actions.openDestination.path} title={actions.openDestination.title}
+            onclick={() => { const p = actions?.openDestination.path; if (p) void revealPath(p); }}>Ouvrir le dossier</Button>
+        {/if}
+        {#if actions?.copyPath.visible}
+          <Button size="sm" variant="ghost" disabled={!actions.copyPath.path} title={actions.copyPath.title}
+            onclick={() => { const p = actions?.copyPath.path; if (p) void copyOutputPath(p); }}>Copier le chemin</Button>
+        {/if}
+        <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Infos)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
+      </div>
+    </ConfigSection>
+    {#if media}<ConfigSection flush>{@render mediaRows()}</ConfigSection>{/if}
+  {:else if single}
+    {#if single.status === "error"}<section class="sum-report" aria-label="Résultat"><ResultReport file={single} compact /></section>{/if}
+    <ConfigSection flush>
+      <ConfigRow label="Taille" title={estimate?.kind === "encode" ? `Estimation : ${estimate.basis}` : undefined}>
+        {#if estimate?.kind === "encode"}
+          <span class="big">≈ {formatSize(estimate.expectedMb, 0)}</span> <span class={estimate.gainPct > 0 ? "warn" : "dim"}>au lieu de {formatSize(estimate.sourceMb)}</span>
+        {:else}
+          <span class="big">{single.size_mb > 0 ? formatSize(single.size_mb) : "—"}</span>
+          <span class="dim">{estimate?.kind === "copy" ? "quasi inchangée" : estimate?.kind === "lowGain" ? LOW_GAIN_LABEL : "aujourd'hui"}</span>
+        {/if}
+      </ConfigRow>
+      {@render mediaRows()}
+      {#if eta !== undefined && encoder.encoding && !encoder.paused}<ConfigRow label="Départ prévu" value="vers {clock(eta)}" />{/if}
+      <!-- Pourquoi la taille ne bouge pas, et comment la réduire (sinon « Lancer » semble ne rien faire). -->
+      {#if estimate?.kind === "copy"}
+        <p class="note">La vidéo est copiée sans réencodage. Choisissez un préréglage d'encodage pour gagner de la place.</p>
+      {:else if !estimate && single.status === "ready"}
+        <p class="note">La taille prévue s'affichera après un premier encodage comparable.</p>
+      {/if}
+      {#each alerts as a (a.id)}
+        {#if a.trackIndex != null}
+          <Button variant="bare" class="alert alert--{a.tone}" title="Ouvrir l'onglet Pistes" onclick={() => inspector.setActiveTab("pistes")}>{a.text}</Button>
+        {:else}<p class="alert alert--{a.tone}">{a.text}</p>{/if}
+      {/each}
+    </ConfigSection>
+  {:else if totals}
+    <ConfigSection flush>
+      <ConfigRow label="Taille">
+        {#if totals.size.outMb !== null && !totals.size.real && Math.abs(totals.size.outMb - totals.size.sourceMb) < totals.size.sourceMb * 0.01}
+          <span class="big">{formatSize(totals.size.sourceMb)}</span> <span class="dim">quasi inchangée</span>
+        {:else if totals.size.outMb !== null}
+          <span class="big">{totals.size.real ? "" : "≈ "}{formatSize(totals.size.outMb, totals.size.outMb < 1024 ? 0 : undefined)}</span> <span class="dim">au lieu de {formatSize(totals.size.sourceMb)}</span>
+        {:else}
+          <span class="big">{formatSize(totals.size.sourceMb)}</span> <span class="dim">aujourd'hui</span>
+        {/if}
+      </ConfigRow>
+      {#if totals.video}<ConfigRow label="Vidéo" value={totals.video} />{/if}
+      <ConfigRow label="Audio" value={totals.audio} />
+      <ConfigRow label="Sous-titres" value={totals.subs} />
+      {#if files.some((f) => f.status === "done")}<ConfigRow label="Vérification" value={common(files.map((f) => verifyOf(f) ?? "Pas terminé"))} />{/if}
+    </ConfigSection>
+  {/if}
+
+  {#if frozen && single}
+    <ConfigSection flush>
+      <ConfigRow label="Préréglage" value={presetOf(single)} />
+      <ConfigRow label="Nom" title={frozenName}><span class="one-line">{frozenName}</span></ConfigRow>
+      <ConfigRow label={libraryDir && !doneDir ? "Bibliothèque" : "Dossier"}>{@render destCtl()}</ConfigRow>
+    </ConfigSection>
+  {:else}
+    <ConfigSection title={single ? undefined : `Pour les ${files.length} fichiers`} flush>
+      <ConfigRow label="Préréglage">{@render presetCtl()}</ConfigRow>
+      <ConfigRow label="Type">{@render kindCtl()}</ConfigRow>
+      {#if !single}<ConfigRow label="Dossier" value={common(files.map((f) => effectiveOutputDir(f, encoder.outputDir) || "Non défini"))} />{/if}
+    </ConfigSection>
+    {#if single}
+      <ConfigSection flush>
+        {#if single.output_name}<ConfigRow label="Nom">{@render nameCtl()}</ConfigRow>{/if}
+        {#if dest}<ConfigRow label={libraryDir ? "Bibliothèque" : "Dossier"}>{@render destCtl()}</ConfigRow>
+        {:else}<ConfigRow label="Dossier" value="Non défini" muted />{/if}
+        {#if !libraryDir && libraryNote}<ConfigRow label="Bibliothèque" value={libraryNote} muted />{/if}
+      </ConfigSection>
+    {/if}
+  {/if}
+</div>
+{/if}
 
 <style>
-  /* Maquette L2-01 : marges de 16 px, colonne de libellés de 96 px, valeurs en 12 px, aucune ligne entre les rangées
-     (les sections seules sont séparées par un filet). */
-  .sum, .info { --irow-label: 6rem; }
-  /* Rapport de fin en tête du Résumé : même filet que les sections (ConfigSection) qui suivent. */
+  /* Chiffre à retenir (taille, avancement) : seul élément de grande taille du Résumé. */
+  .big { font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .dim { color: var(--color-subtext); }
+  .good { color: var(--color-success); }
+  .warn { color: var(--color-warning); }
+  .bad { color: var(--color-danger); }
+  .one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+  .note { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  /* Point à vérifier : une phrase sur toute la largeur ; cliquable quand il porte sur une piste. */
+  .alert, .sum :global(.btn-bare.alert) { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.5; text-align: left; white-space: normal; color: var(--color-warning); }
+  .sum :global(.btn-bare.alert) { display: block; width: 100%; }
+  .sum :global(.btn-bare.alert:hover) { background: var(--row-hover); }
+  .alert--info { color: var(--color-subtext); }
+  .alert--error, .sum :global(.btn-bare.alert--error) { color: var(--color-danger); }
+  .acts { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-3) var(--sp-6) var(--sp-2); }
+  /* Rapport d'échec en tête du Résumé : même filet que les blocs qui suivent. */
   .sum-report { padding-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
-  /* Bloc d'infos : identité de l'œuvre puis grille de faits ; typographie et filets, pas de carte. */
-  .info { display: flex; flex-direction: column; gap: var(--sp-6); padding: var(--sp-6) var(--sp-6) var(--sp-6); border-bottom: 1px solid var(--color-border); }
-  .info-text { min-width: 0; display: flex; flex-direction: column; gap: 0; }
-  /* overflow-wrap: anywhere : un nom de release sans espace se coupe où il faut, et la limite de 2 lignes pose son « … ». */
-  .info-title {
-    min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2;
-    font-size: var(--fs-body-lg); font-weight: 600; line-height: 1.43; color: var(--color-text);
-  }
-  .info-sub { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2) var(--sp-6); margin: 0; }
-  .fact { display: grid; grid-template-columns: var(--irow-label) minmax(0, 1fr); align-items: baseline; min-width: 0; }
-  .fact dt { font-size: var(--fs-xs); color: var(--color-subtext); }
-  /* Une ligne chacun (le Résumé tient sans défiler) : une valeur trop longue est coupée, le détail est au survol (title). */
-  .fact dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-text); font-variant-numeric: tabular-nums; }
-  /* Inspecteur très large : deux paires par ligne. */
-  @container inspector (min-width: 720px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-  /* Résumé : la dernière section garde son filet seulement si quelque chose suit. */
+  /* La dernière section ne garde pas de filet : rien ne suit. */
   .sum :global(.csec:last-child) { border-bottom: 0; }
-  /* Sections du Résumé (maquette) : titre à 16 px du filet, rangées serrées de 20 px, 16 px avant le filet suivant. */
-  .sum :global(.chead) { min-height: 0; padding: var(--sp-6) var(--sp-6) var(--sp-3); }
-  .sum :global(.cbody--flush) { padding-bottom: var(--sp-5); }
-  .sum :global(.irow) { gap: 0; padding: var(--sp-1) var(--sp-6); border-bottom: 0; }
-  .sum :global(.irow .ival) { font-size: var(--fs-xs); line-height: 1.42; }
+
+  /* Case Sortie de la fiche détaillée : rangées serrées (elle ne défile pas). */
+  .sum--fiche { --irow-label: 6rem; }
+  .sum--fiche :global(.chead) { min-height: 0; padding: var(--sp-6) var(--sp-6) var(--sp-3); color: var(--color-subtext); }
+  .sum--fiche :global(.cbody--flush) { padding: 0 0 var(--sp-5); }
+  .sum--fiche :global(.irow) { padding: var(--sp-1) var(--sp-6); }
+  .sum--fiche :global(.irow .ival) { font-size: var(--fs-xs); line-height: 1.42; }
   .sum-val { display: block; }
   .sum-sub { display: block; color: var(--color-subtext); }
 
   /* Valeurs modifiables : le contrôle occupe la colonne de valeur ; la ligne se centre sur lui (pas sur la ligne de base). */
-  .sum :global(.irow:has(.sum-select, .out-field)) { align-items: center; padding-block: var(--sp-2); }
+  .sum :global(.irow:has(.sum-select, .out-field, .dest)) { align-items: center; padding-block: var(--sp-2); }
   .sum :global(.sum-select) { width: 100%; min-width: 0; }
   .sum-preset { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
   .sum-preset :global(.sum-select) { flex: 1 1 0; }
   .sum-preset :global(.sum-tune) { flex: none; }
-  /* Nom de sortie : champ d'une ligne (Field), extension fixe à droite dans le champ. Au repos, un calque affiche le nom
-     coupé au milieu (titre tronqué en premier, épisode et suite lisibles) par-dessus le texte du champ, rendu
-     transparent ; le clic va au champ, qui reprend la main. */
-  .out-field { position: relative; min-width: 0; display: flex; align-items: center; }
-  .out-field :global(.out-input) { flex: 1 1 auto; min-width: 0; padding-right: calc(var(--sp-5) + 4ch); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-  .out-field:not(.out-field--editing) :global(.out-input) { color: transparent; }
-  .out-view {
-    position: absolute; left: 0; right: calc(var(--sp-5) + 4ch); top: 0; bottom: 0; z-index: 1; pointer-events: none;
-    display: flex; line-height: var(--ctl-h-md); padding-left: var(--sp-4);
-    overflow: hidden; white-space: pre;
-    font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums;
-  }
-  /* Le titre (tête) rétrécit bien avant la suite (queue) : celle-ci n'est coupée que si elle ne tient pas seule. */
-  .out-head, .out-tail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .out-head { flex: 0 1000 auto; min-width: 3ch; }
-  .out-tail { flex: 0 1 auto; }
-  .out-field--locked .out-view, .out-field--locked :global(.out-input) { color: var(--color-subtext); }
-  .out-ext { position: absolute; right: var(--sp-4); z-index: 1; pointer-events: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-
   /* Destination (maquette) : icône de dossier puis le chemin ; « nouveau » si le dossier sera créé au lancement. */
   .dest { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
   .dir { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); }
@@ -527,20 +599,8 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
 
   /* Valeur longue d'un fichier terminé (nom de sortie) : une ligne, le nom entier en infobulle. */
   .sum-one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
-  /* Pistes conservées (maquette) : type dans la colonne de libellé, langue en gras, technique, drapeaux à droite ;
-     rangées de 24 px sans filet. */
-  .trk { display: flex; flex-direction: column; }
   /* Fiche : blocs du nom sous le champ (texte du bloc, puis son origine en atténué). */
   .tokens { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
   .token { display: inline-flex; align-items: center; gap: var(--sp-2); height: calc(var(--ctl-h-sm) - var(--sp-2)); padding: 0 var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-2xs); font-weight: 600; color: var(--color-text); }
   .token-src { font-weight: 400; color: var(--color-subtext2); }
-  .trk-row {
-    display: flex; align-items: baseline; min-width: 0;
-    padding: var(--sp-2) var(--sp-6) 0;
-    font-size: var(--fs-xs); line-height: 1.42; font-variant-numeric: tabular-nums;
-  }
-  .trk-kind { flex: 0 0 var(--irow-label); min-width: 0; color: var(--color-subtext); }
-  .trk-lang { flex: 0 1 auto; max-width: 50%; min-width: 0; padding-right: var(--sp-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-text); }
-  .trk-tech { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
-  .trk-flags { flex: 0 1 auto; min-width: 0; padding-left: var(--sp-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--color-subtext); }
 </style>

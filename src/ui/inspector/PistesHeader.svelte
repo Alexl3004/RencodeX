@@ -127,11 +127,11 @@
     <p class="phead"><span class={["phead-a", warningCount > 0 && "phead-a--warn"]}>{summary}</span></p>
   {/if}
 
-  <!-- Mode d'affichage sur toute la largeur, actions dessous alignées à gauche (même lecture que le reste du panneau). -->
-  <div class="flex flex-col gap-2">
-    <div class="pmodes"><Segmented options={MODES} value={mode} onchange={onModeChange} label="Affichage des pistes" fill /></div>
+  <!-- Mode d'affichage à gauche, actions à droite ; les actions passent dessous si la place manque. -->
+  <div class="pbar">
+    <Segmented options={MODES} value={mode} onchange={onModeChange} label="Affichage des pistes" compact />
 
-    <div class="flex min-w-0 items-center gap-1">
+    <div class="pacts">
       {#if !mono && fileFilterOptions.length > 1}
         <Select
           size="sm"
@@ -157,7 +157,7 @@
           aria-expanded={syncMenu !== null}
           onclick={openSync}
         >
-          <Clock class="ico" aria-hidden="true" />{#if !compact}Synchroniser{/if}
+          {#if compact}<Clock class="ico" aria-hidden="true" />{:else}Synchroniser{/if}
         </Button>
       {/if}
       <Button
@@ -170,7 +170,7 @@
         aria-expanded={menu !== null}
         onclick={openFilter}
       >
-        <SlidersHorizontal class="ico" aria-hidden="true" />{#if !compact}Filtrer{/if}
+        {#if compact}<SlidersHorizontal class="ico" aria-hidden="true" />{:else}Filtrer{/if}
         {#if activeCriteria > 0}<Badge tone="on" pill>{activeCriteria}</Badge>{/if}
       </Button>
       <Button
@@ -188,10 +188,9 @@
 </header>
 
 <style>
-  /* Maquette L2-04 : « 5 pistes · 3 langues », mode sur 264 px, puis Synchroniser / Filtrer ; pas de filet (les bandes de
-     série suivent directement). */
-  .header { padding: var(--sp-6) var(--sp-6) var(--sp-5); }
-  .pmodes { max-width: 264px; }
+  .header { padding: 10px var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .pbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); min-width: 0; }
+  .pacts { display: flex; align-items: center; min-width: 0; margin-right: calc(-1 * var(--sp-3)); }
   .header :global(.btn) { font-weight: 400; }
   .phead { display: flex; align-items: baseline; gap: var(--sp-4); min-width: 0; margin: 0; }
   .phead-a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }

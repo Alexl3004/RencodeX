@@ -26,6 +26,8 @@
     id: string;
     label: string;
     disabled?: boolean;
+    /** Infobulle (raccourci, ou raison pour laquelle l'onglet est indisponible). */
+    title?: string;
   }
 
   interface Props {
@@ -140,6 +142,7 @@
       aria-selected={active}
       aria-controls={panelDomId(idPrefix, t.id)}
       aria-disabled={t.disabled ? true : undefined}
+      title={t.title}
       tabindex={t.id === stopId ? 0 : -1}
       onclick={() => select(t)}
     >

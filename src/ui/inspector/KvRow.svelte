@@ -30,9 +30,8 @@
 </div>
 
 <style>
-  .kr { display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0; padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--row-line); }
-  .kr:last-child { border-bottom-color: transparent; }
-  .kr-l { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
+  .kr { display: flex; align-items: baseline; min-width: 0; padding: var(--sp-2) var(--sp-6); }
+  .kr-l { flex: 0 0 var(--irow-label, 6.5rem); min-width: 0; padding-right: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
   .kr-lead { display: inline-block; width: 1.1em; margin-right: var(--sp-1); font-family: var(--font-mono), monospace; font-weight: 700; text-align: center; }
   .kr-lead--success { color: var(--color-success); }
   .kr-lead--warn { color: var(--color-warning); }

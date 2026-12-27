@@ -24,6 +24,7 @@
   import { nameTokens } from "#lib/inspector/nameTokens";
   import type { OutputExistsPolicy } from "#lib/stores/types";
   import ConfigSection from "./ConfigSection.svelte";
+  import OutputNameField from "./OutputNameField.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import ColsGrid from "./ColsGrid.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -280,84 +281,86 @@
       </div>
     {/if}
 
-    <!-- 1. Nom de sortie : source en rappel, nom complet, blocs du nom et leur origine. -->
-    <ConfigSection title="Nom de sortie" flush>
+    <!-- 1. Nom du fichier : modifiable sur place, ses blocs (origine en infobulle), la source en rappel. -->
+    <ConfigSection title="Nom du fichier" flush>
       {#snippet actions()}
         <Button variant="ghost" size="sm" class="alink" onclick={() => void windows.open({ id: "renaming-template" })}>Paramètres de nommage</Button>
       {/snippet}
-      <span class="asrc" title={single.filename}>Source : <span class="select-text">{single.filename}</span></span>
-      {#if single.output_name}
-        <span class="aout select-text">{outputFileName(single)}</span>
-      {:else}
-        <span class="aout aout--pending">Calcul en cours…</span>
-      {/if}
+      <ConfigRow label="Nom">
+        {#if single.output_name}<OutputNameField file={single} />{:else}<span class="adim">Calcul en cours…</span>{/if}
+      </ConfigRow>
       {#if tokens.length > 0}
-        <ul class="atokens" aria-label="Blocs du nom de sortie">
-          {#each tokens as t, i (i)}
-            <li class="atok" title={`${t.text} · ${t.origin}`}>
-              <span class="atok-chip" class:atok-chip--warn={t.origin === "suffixe"}>{t.label}</span>
-              <span class="atok-origin">{t.origin}</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </ConfigSection>
-
-    <!-- 2. Réglages du titre, collision, dossier, taille. -->
-    <ConfigSection flush>
-      {#if singleSource}
-        <ConfigRow label="Titre retenu" title={singleSource.note ?? undefined}>
-          <span class="arow-val" title={singleSource.state === "used" ? singleSource.title : "Nom du fichier"}>
-            {singleSource.state === "used" ? singleSource.title : "Nom du fichier"}{#if singleSource.idLabel}<span class="text-subtext">{` · ${singleSource.idLabel}`}</span>{/if}
-          </span>
+        <ConfigRow label="Composé de">
+          <ul class="atokens" aria-label="Blocs du nom de sortie">
+            {#each tokens as t, i (i)}
+              <li class="atok-chip" class:atok-chip--warn={t.origin === "suffixe"} title={`${t.text} · ${t.origin}`}>{t.label}</li>
+            {/each}
+          </ul>
         </ConfigRow>
       {/if}
-      <ConfigRow label="Source du titre" title={sourceHint}>
-        <Segmented options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie" fill onchange={(v) => encoder.setTitleSource(v)} />
-      </ConfigRow>
-      <ConfigRow label="ID TMDB dans le nom" title="Ajoute {'{tmdb-129}'} au nom de sortie">
-        <span class="aswitch"><Switch checked={encoder.tmdbIdInName} label="Ajouter l'ID TMDB au nom de sortie" onchange={(v) => encoder.setTmdbIdInName(v)} /></span>
-      </ConfigRow>
-      {#if encoder.titleSource !== "file" && !tmdbActive}
-        <div class="aact">
-          <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>Activer la détection (clé TMDB)</Button>
-        </div>
-      {/if}
+      <ConfigRow label="Source" value={single.filename} muted />
       {#if issue}
         <ConfigRow label="Si la sortie existe">
           <Select class="aselect" aria-label="Si la sortie existe déjà" value={encoder.onOutputExists} options={EXISTS_OPTIONS}
             onchange={(v) => encoder.setOnOutputExists(v)} />
         </ConfigRow>
       {/if}
-      {#if dir}<ConfigRow label="Dossier" value={dir} />{/if}
+    </ConfigSection>
+
+    <!-- 2. Titre : d'où il vient, et l'ID TMDB. -->
+    <ConfigSection title="Titre" flush>
+      <ConfigRow label="Titre pris de" title={sourceHint}>
+        <Segmented options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie" fill onchange={(v) => encoder.setTitleSource(v)} />
+      </ConfigRow>
+      {#if singleSource && encoder.titleSource !== "file"}
+        <ConfigRow label="Titre retenu" title={singleSource.note ?? undefined}>
+          <span class="arow-val" title={singleSource.state === "used" ? singleSource.title : "Nom du fichier"}>
+            {singleSource.state === "used" ? singleSource.title : "Nom du fichier"}{#if singleSource.idLabel}<span class="adim">{` · ${singleSource.idLabel}`}</span>{/if}
+          </span>
+        </ConfigRow>
+      {/if}
+      <ConfigRow label="ID TMDB" title="Ajoute {'{tmdb-129}'} au nom de sortie">
+        <span class="aswitch">
+          <Switch checked={encoder.tmdbIdInName} label="Ajouter l'ID TMDB au nom de sortie" onchange={(v) => encoder.setTmdbIdInName(v)} />
+          <span class="adim">{encoder.tmdbIdInName ? "Ajouté au nom" : "Non ajouté au nom"}</span>
+        </span>
+      </ConfigRow>
+      {#if encoder.titleSource !== "file" && !tmdbActive}
+        <div class="aact">
+          <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>Activer la détection (clé TMDB)</Button>
+        </div>
+      {/if}
+    </ConfigSection>
+
+    <!-- 3. Emplacement et taille. -->
+    <ConfigSection title="Emplacement" flush>
+      <ConfigRow label="Dossier" value={dir || "Non défini"} muted={!dir} />
       {#if size}
-        <ConfigRow label={single.status === "done" ? "Taille obtenue" : "Taille estimée"}
+        <ConfigRow label="Taille"
           title={[size.worstLabel ? `Pire cas : ${size.worstLabel}` : "", size.timeLabel ? `Durée d'encodage ${size.timeLabel}` : "", size.indicative ? INDICATIVE_HINT : ""].filter(Boolean).join("\n") || undefined}>
           {#if size.outputLabel}
-            {size.outputLabel}{#if size.deltaLabel} · {size.deltaLabel}{/if}{#if size.indicative}<span class="aind">· indicatif</span>{/if}
-          {:else}<span class="text-subtext">Non estimable pour ce fichier</span>{/if}
+            {size.outputLabel}{#if size.deltaLabel}{" "}<span class="adim">au lieu de {size.sourceLabel} · {size.deltaLabel}{size.indicative ? " · indicatif" : ""}</span>{/if}
+          {:else}<span class="adim">Non estimable pour ce fichier</span>{/if}
         </ConfigRow>
       {:else if single.status !== "ready"}
         <ConfigRow label="Taille" value={formatSize(single.size_mb)} />
       {/if}
     </ConfigSection>
 
-    <!-- 3. Alertes, seulement s'il y en a -->
+    <!-- 4. Alertes, seulement s'il y en a -->
     {#if monoAlerts.length > 0}
       <div class="alerts">
         {#each monoAlerts as a (a.id)}{@render alertLine(a)}{/each}
       </div>
     {/if}
 
-    <!-- 4. Actions (maquette) -->
+    <!-- 5. Actions -->
     <div class="aacts">
-      <Button variant="secondary" onclick={copyRows} title="Copier « source → sortie »">
-        {#if copied}<span class="swap-in"><Check class="ico" />Copié</span>{:else}<Copy class="ico" />Copier « source → sortie »{/if}
+      <Button variant="secondary" onclick={renameFile} title="Renommer la sortie (fenêtre)">Renommer…</Button>
+      <Button variant="ghost" class="aghost" onclick={copyRows} title="Copier « source → sortie »">
+        {#if copied}<span class="swap-in">Copié</span>{:else}Copier « source → sortie »{/if}
       </Button>
-      <Button variant="ghost" class="aghost" onclick={renameFile} title="Renommer la sortie (fenêtre)"><Pencil class="ico" />Renommer…</Button>
     </div>
-
-    <!-- Gardé (absent de la maquette) : essai d'encodage d'un extrait. -->
   </div>
 {:else if multi}
   <div class="flex flex-col">
@@ -412,7 +415,7 @@
       {#each rows as r (r.path)}
         <Button
           variant="ghost" size="sm"
-          class="h-auto w-full flex-col items-stretch gap-0 py-1 text-left"
+          class="aren"
           title="Inspecter ce fichier seul"
           onclick={() => inspector.focusSingle(r.path)}
         >
@@ -459,31 +462,25 @@
 <style>
   /* Largeur : sous 520 px d'inspecteur une colonne ; au-delà, les paires libellé / valeur courtes (lot, tailles) passent sur
      2 colonnes (ColsGrid). Les libellés peuvent revenir à la ligne, jamais déborder. */
-  /* Mêmes gabarits qu'Infos : lignes à filet fin, étiquette à gauche ; titres de section discrets. */
+  /* Mêmes gabarits que ConfigRow : étiquette à gauche, sans filet entre les rangées. */
   .arow {
-    display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
-    padding: var(--sp-3) var(--sp-5);
-    border-bottom: 1px solid var(--row-line);
+    display: flex; align-items: baseline; min-width: 0;
+    padding: var(--sp-2) var(--sp-6);
   }
-  .arow:last-child { border-bottom-color: transparent; }
-  .alabel { flex: 0 0 var(--irow-label, 7rem); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  /* Sortie (maquette L2-08) : source en rappel, nom dans un cadre (couche des groupes, liseré bas), blocs du nom en
-     pastilles avec leur origine dessous. */
+  .alabel { flex: 0 0 var(--irow-label, 6.5rem); min-width: 0; padding-right: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
   :global(.btn.alink) { height: auto; min-height: 0; padding: 0; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
   :global(.btn.alink:hover) { background: transparent; color: var(--color-text); text-decoration: underline; }
-  .atokens { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-3); margin: 0; padding: var(--sp-5) var(--sp-6) var(--sp-2); list-style: none; }
-  .atok { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
-  .atok-chip { padding: var(--sp-1) var(--sp-4); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
+  .atokens { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+  .atok-chip { padding: 1px var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-xs); color: var(--color-text); }
+  /* Un renommage : source barrée, puis le nom de sortie ; alignés à gauche, coupés s'ils sont trop longs. */
+  :global(.btn.aren) { flex-direction: column; align-items: stretch; gap: 0; width: 100%; min-width: 0; height: auto; padding: var(--sp-2) var(--sp-4); font-weight: 400; text-align: left; }
+  .adim { color: var(--color-subtext); }
   .atok-chip--warn { color: var(--color-warning); }
-  .atok-origin { font-size: var(--fs-xs); color: var(--color-subtext); }
   .arow-val { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .aswitch { display: flex; justify-content: flex-end; }
-  /* Libellé long (« ID TMDB dans le nom ») : sur une ligne, l'interrupteur reste à droite. */
-  :global(.irow:has(.aswitch) .ilabel) { flex-basis: auto; white-space: nowrap; }
-  .aind { margin-left: var(--sp-5); color: var(--color-subtext); }
+  .aswitch { display: flex; align-items: center; gap: var(--sp-4); }
   .aact { padding: var(--sp-2) var(--sp-6); }
   :global(.aselect) { width: 100%; min-width: 0; }
-  :global(.irow:has(.aselect, .seg)) { align-items: center; padding-block: var(--sp-2); }
+  :global(.irow:has(.aselect, .aswitch, .out-field, .seg)) { align-items: center; padding-block: var(--sp-2); }
   .aacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-6); border-bottom: 1px solid var(--color-border); }
   .aacts :global(.btn.aghost) { color: var(--color-subtext); }
   .abanner { display: flex; gap: var(--sp-5); margin: var(--sp-6) var(--sp-6) 0; padding: var(--sp-5); border-radius: var(--r-ctl); background: var(--tint-warning); }
@@ -493,29 +490,9 @@
   .abanner-text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .abanner-title { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
   .abanner-sub { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
-  /* Sortie (fichier seul) : blocs séparés par un filet, titre discret à gauche, actions à droite. */
-  .ablock { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); min-width: 0; }
-  .ahead { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--ctl-h-sm); }
-  .atitle { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
-  .aout {
-    margin: var(--sp-5) var(--sp-6) 0; padding: var(--sp-4) var(--sp-4); border-radius: var(--r-ctl);
-    background: var(--color-layer-2);
-    font-size: var(--fs-body-lg); line-height: 1.43; color: var(--color-text); overflow-wrap: anywhere;
-  }
-  .aout--pending { color: var(--color-subtext); }
-  .acrumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--color-subtext); min-width: 0; }
-  .acrumb-part { color: var(--color-text); overflow-wrap: anywhere; }
-  .asrc { display: block; padding: 0 var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
-  /* Barres : piste neutre, source en gris, sortie en accent de surface ; le pire cas prolonge la sortie, atténué. */
-  .acmp { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-4); row-gap: var(--sp-3); }
-  .acmp-k { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .acmp-v { font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums; text-align: right; }
-  .abar { position: relative; height: 8px; border-radius: 2px; background: var(--color-track); overflow: hidden; }
-  .abar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 2px; }
-  .abar-fill--src { background: var(--color-subtext2); }
-  .abar-fill--out { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
-  .abar-fill--worst { background: var(--color-accent-fill); opacity: 0.35; }
   .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  :global(.cbody) .alerts { border-bottom: 0; padding-block: var(--sp-2); }
+  .arow:has(:global(.seg), :global([role="switch"])) { align-items: center; }
   .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }
   .aalert :global(svg) { margin-top: 3px; }
   .aalert--error { color: var(--color-danger); }

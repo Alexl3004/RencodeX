@@ -144,6 +144,8 @@
   /* Pastille posée sur l'image (timecode, état du calage) : voile sombre FIXE, dérivé du fond des visionneuses.
      `--scrim` s'éclaircit en mode clair (ombres adoucies) : du texte blanc dessus ne se lirait plus sur une image claire. */
   --player-chip: color-mix(in srgb, var(--color-viewer) 72%, transparent);
+  /* Titre posé en bas de l'image (tête de l'inspecteur) : assez sombre pour qu'un texte blanc se lise sur une image claire. */
+  --player-caption: linear-gradient(to top, color-mix(in srgb, var(--color-viewer) 86%, transparent), color-mix(in srgb, var(--color-viewer) 64%, transparent) 55%, transparent);
   /* Anti-spoil : flou de l'image fixe d'une source (vue Rendu, mini-lecteur). Assez fort pour ne rien reconnaître ;
      l'image est légèrement agrandie (--spoiler-scale) pour que le bord flou ne laisse pas de liseré clair. */
   --spoiler-blur: 24px;
@@ -224,7 +226,7 @@
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
   --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
-  --rail-btn: 36px;   /* bouton carré d'un rail d'icônes : AppRail (gauche) et InspectorRail (droite), même gabarit */
+  --rail-btn: 36px;   /* bouton carré d'un rail d'icônes : AppRail */
   --rail-ico: 20px;   /* icône d'un rail d'icônes (les deux rails) */
   --settings-home-w: 100%;          /* Paramètres › Vue d'ensemble : toute la largeur, comme les autres pages */
   --settings-home-name-w: 120px;    /* … colonne « service » de l'état des outils */

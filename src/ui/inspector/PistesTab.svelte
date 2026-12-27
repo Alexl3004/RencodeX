@@ -27,6 +27,7 @@
   import { menuPoint } from "#components/menus/menuPoint";
   import SimilarApplyModal from "#components/modals/SimilarApplyModal.svelte";
   import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { addSubtitleFile } from "#lib/sync/addSubtitleFile";
   import { shortDelay, syncEntries, syncUnavailableReason } from "#lib/inspector/syncEntries";
     import PisteProps from "./PisteProps.svelte";
   import PisteTable from "./PisteTable.svelte";
@@ -120,6 +121,9 @@
     };
   });
 
+  /** Plusieurs pistes audio gardées, aucune par défaut (en Sortie : ce que fera le fichier encodé). */
+  const noDefaultAudio = $derived(!readonly && !!views?.model.warnings.audio.some((w) => w.code === "no_default"));
+
   /** Pourquoi toutes les pistes d'un type sont gardées : aucune ne correspond aux langues demandées. */
   const unmatchedText = (langs: ReadonlySet<string>) =>
     `Tout est gardé : ${langs.size > 0 ? `aucune piste en ${[...langs].map(langName).join(", ")}` : "aucune langue choisie"}`;
@@ -127,7 +131,9 @@
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
     if (!views) return [];
-    const list = applyFilterAndSort(views.after, filter, outputSort());
+    const sorted = applyFilterAndSort(views.after, filter, outputSort());
+    // Affichage seulement : ce qu'on vient régler (audio, sous-titres) d'abord, la vidéo en dernier.
+    const list = [...sorted.filter((t) => t.kind !== "video"), ...sorted.filter((t) => t.kind === "video")];
     return focusIndex === null ? list : list.filter((t) => t.index === focusIndex);
   });
   const filterLangs = $derived(agg ? sortedLangs(Object.keys(agg.byLang)) : []);
@@ -374,8 +380,8 @@
   <div>
     {#if resultSummaryKind(file)}
       <!-- Le rapport de fin vit dans l'onglet Infos (ResultReport) : ici, un simple renvoi. -->
-      <div class="flex flex-col items-start gap-2 p-3">
-        <Note>{file.status === "error" ? "Cet encodage a échoué" : "Ce fichier est encodé"} : ses pistes ne sont plus modifiables. Le résultat est dans l'onglet Infos.</Note>
+      <div class="flex flex-col items-start gap-3 border-b border-border p-4">
+        <Note>{file.status === "error" ? "Cet encodage a échoué" : "Ce fichier est encodé"} : ses pistes ne sont plus modifiables. Le résultat est dans Avancé › Infos.</Note>
         <Button size="sm" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>Voir le résultat</Button>
       </div>
     {:else}
@@ -384,6 +390,7 @@
           {mode}
           onModeChange={(m) => (mode = m)}
           showExpand={false}
+          showSummary={false}
           trackCount={agg.count}
           langCount={agg.languages.length}
           warningCount={trackWarningCount(views.model)}
@@ -436,8 +443,16 @@
             onContextMenu={openTrackMenu}
             warningsOf={(t) => trackWarningMessages(views.model, t)}
             label="Pistes de {file.filename}"
+            {headAside}
           />
           </div>
+          {#snippet headAside(kind: TrackView["kind"])}
+            {#if kind === "audio" && noDefaultAudio}
+              <span class="pt-warn" title="Aucune piste audio par défaut : le lecteur choisira à votre place">Aucune piste par défaut</span>
+            {:else if kind === "subtitle" && !readonly}
+              <Button variant="bare" class="pt-add" title="Ajouter un sous-titre externe (.srt / .ass) avec aperçu vidéo" onclick={() => void addSubtitleFile(file.path)}>Ajouter un fichier…</Button>
+            {/if}
+          {/snippet}
           {#snippet props(_t: TrackView)}{@render propsPanel()}{/snippet}
           {#if selectedTrack && wide}
             <div class="pt-props">{@render propsPanel()}</div>
@@ -464,7 +479,7 @@
         {#if !readonly}
           <!-- Légende des gestes et des drapeaux de la liste (les icônes étoile / drapeau n'ont pas de libellé). -->
           <p class="pt-legend">
-            {#if reorderable}Glissez une piste pour changer son ordre. {/if}<Star class="pt-legend-ico" aria-hidden="true" /> défaut · <Flag class="pt-legend-ico" aria-hidden="true" /> forcée.
+            {#if reorderable}Glissez une piste pour changer l'ordre.{" "}{/if}L'étoile <Star class="pt-legend-ico" aria-hidden="true" /> la met par défaut, le drapeau <Flag class="pt-legend-ico" aria-hidden="true" /> la marque forcée.
           </p>
         {/if}
         {#if result}
@@ -544,10 +559,13 @@
 {/if}
 <style>
   .pt-legend {
-    display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1);
-    margin: 0; padding: var(--sp-6); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);
+    margin: 0; padding: var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border);
+    font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext);
   }
-  .pt-legend :global(.pt-legend-ico) { width: 12px; height: 12px; flex: none; }
+  .pt-warn { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-warning); }
+  .pt-table :global(.btn-bare.pt-add) { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .pt-table :global(.btn-bare.pt-add:hover) { color: var(--color-text); text-decoration: underline; }
+  .pt-legend :global(.pt-legend-ico) { display: inline; width: 12px; height: 12px; vertical-align: -2px; }
   /* Tableau et propriétés : empilés dans l'inspecteur ; côte à côte quand il est large (fiche détaillée). */
   .pt-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
   @container inspector (min-width: 960px) {

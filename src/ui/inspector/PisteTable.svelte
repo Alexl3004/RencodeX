@@ -24,8 +24,8 @@
   · Séries : quand plusieurs types sont affichés, un en-tête collant « Vidéo · 1 / Audio · 3 / Sous-titres · 12 » ouvre chaque série
     de pistes de même type (décoratif : chaque ligne annonce déjà son type). L'ordre des pistes n'est pas modifié.
   · Variante « lignes » (`variant="lines"`, fichier seul) : pas d'en-tête de colonnes ; un titre par série (Vidéo, Audio,
-    Sous-titres), même s'il n'y a qu'un type ; chaque ligne lit « case · langue · codec de sortie · nom · Défaut / Forcé ».
-    Une piste exclue est barrée avec « hors sortie ». `detail` (snippet) s'affiche sous la ligne sélectionnée : les propriétés
+    Sous-titres), même s'il n'y a qu'un type ; chaque ligne lit « case · langue en toutes lettres · codec de sortie · nom · Défaut / Forcé ».
+    Une piste exclue est atténuée, avec « retirée ». `detail` (snippet) s'affiche sous la ligne sélectionnée : les propriétés
     de la piste s'ouvrent sur place au lieu d'un bloc séparé. Interactions identiques (clic, ↑/↓, F2, poignée, Alt+↑/↓).
   Composant de présentation : aucun accès aux stores.
 -->
@@ -52,6 +52,7 @@
   import { NO_VALUE, type PisteExtraCells } from "#lib/inspector/pisteColumns";
   import { validateName } from "#lib/inspector/tracksValidate";
   import type { TrackView } from "#lib/inspector/tracksModel";
+  import { videoCodecName } from "#lib/inspector/summaryText";
 
   type Props = {
     tracks: readonly TrackView[];
@@ -86,6 +87,8 @@
     variant?: "table" | "lines";
     /** Contenu affiché sous la ligne sélectionnée (variante « lignes ») : propriétés de la piste. */
     detail?: Snippet<[TrackView]>;
+    /** Complément à droite d'un titre de série (variante « lignes ») : alerte ou action propre à ce type de piste. */
+    headAside?: Snippet<[TrackView["kind"]]>;
   };
 
   let {
@@ -108,12 +111,19 @@
     emptyText = "Aucune piste ne correspond au filtre.",
     variant = "table",
     detail,
+    headAside,
   }: Props = $props();
   const lines = $derived(variant === "lines");
 
   /** « und » (langue indéterminée) : tiret estompé plutôt qu'un code technique. */
   const isUnd = (lang: string) => langCode(lang) === "und";
   const langText = (lang: string) => (isUnd(lang) ? "—" : langCode(lang));
+
+  /** Vidéo en variante « lignes » : « H.265 · 1080p · depuis H.264 » (résolution : colonne Canaux du modèle). */
+  const videoLine = (v: TrackView, res: string | undefined) => {
+    const changed = mode !== "before" && v.output.changed;
+    return [videoCodecName(changed ? v.output.text : v.codec), res && res !== NO_VALUE ? res : "", changed ? `depuis ${videoCodecName(v.codec)}` : ""].filter(Boolean).join(" · ");
+  };
 
   /** En-têtes de série (Vidéo / Audio / Sous-titres), seulement quand plusieurs types sont affichés. */
   const heads = $derived(lines ? seriesHeads(tracks) : kindHeads(tracks));
@@ -291,15 +301,16 @@
 
     {#if head}
       <!-- En-tête de série : collant sous les titres de colonnes. Décoratif (aria-hidden) : chaque ligne annonce déjà son type. -->
-      <div class="grp-row" aria-hidden="true">
-        <Icon class="ico-sm" />
-        <span class="grp-name">{KIND_LABEL[head.kind]}</span>
-        <span class="grp-count">{head.count}</span>
+      <div class="grp-row" role="presentation">
+        {#if !lines}<Icon class="ico-sm" aria-hidden="true" />{/if}
+        <span class="grp-name" aria-hidden="true">{KIND_LABEL[head.kind]}</span>
+        <span class="grp-count" aria-hidden="true">{head.count}</span>
+        {#if headAside}<span class="grp-aside">{@render headAside(head.kind)}</span>{/if}
       </div>
     {/if}
     <div
       class={[
-        "row", "body", excluded && "row--excluded", selected === t.index && "row--selected", selectable && "row--pick",
+        "row", "body", t.kind === "video" && "row--video", excluded && "row--excluded", selected === t.index && "row--selected", selectable && "row--pick",
         drag?.from === t.index && "row--dragging",
         drag?.over === t.index && (drag.side === "before" ? "row--drop-before" : "row--drop-after"),
       ]}
@@ -357,8 +368,10 @@
       </span>
 
       <!-- Codec -->
-      <span class={["c-codec", "txt", dCodec && "text-accent-ink"]} role="gridcell" title={displayCodec(v, mode)}>
-        {#if dCodec}
+      <span class={["c-codec", "txt", dCodec && "text-accent-ink"]} role="gridcell" title={lines && t.kind === "video" ? videoLine(v, ex?.channels) : displayCodec(v, mode)}>
+        {#if lines && t.kind === "video"}
+          {videoLine(v, ex?.channels)}
+        {:else if dCodec}
           <span class="text-subtext line-through">{fmtDelta(dCodec.from)}</span> {fmtDelta(dCodec.to)}
         {:else}
           {displayCodec(v, mode)}
@@ -374,9 +387,11 @@
       <span class={["c-lang", "txt", dLang && "text-accent-ink", !dLang && isUnd(v.lang) && !v.region && "text-subtext2"]} role="gridcell" title={isUnd(v.lang) && !v.region ? "Langue non définie (und)" : langLabelWithRegion(v.langLabel, v.region)}>
         {#if dLang}
           <span class="text-subtext line-through">{langText(fmtDelta(dLang.from))}</span> {langText(fmtDelta(dLang.to))}
+        {:else if lines}
+          {isUnd(v.lang) ? "Inconnue" : v.langLabel}
         {:else}
           {langText(v.lang)}
-        {/if}{#if v.region}-{v.region}{/if}
+        {/if}{#if v.region}{lines && !dLang ? " " : "-"}{v.region}{/if}
       </span>
 
       <!-- Nom (+ avertissement) : double-clic ou F2 pour renommer -->
@@ -406,10 +421,10 @@
             {#if dTitle}
               {fmtDelta(dTitle.to) || "Sans titre"}
             {:else}
-              {v.title || "—"}
+              {v.title || (lines && (excluded || t.kind === "video") ? "" : "—")}
             {/if}
           </span>
-          {#if lines && excluded}<span class="off-note">hors sortie</span>{/if}
+          {#if lines && excluded}<span class="off-note">retirée</span>{/if}
           {#if t.warned && mode !== "before"}
             <span class="text-warning shrink-0" role="img" aria-label="Avertissement" title={warningTip(warningsOf?.(t))}>
               <TriangleAlert class="ico-sm" aria-hidden="true" />
@@ -621,37 +636,46 @@
   /* ── Variante « lignes » (fichier seul) ──
      Ordre visuel : poignée · case · langue · codec · nom · Défaut · Forcé (propriété CSS `order`, le DOM ne change pas).
      Sélecteurs à deux classes : ils l'emportent sur les container queries de la variante tableau ci-dessous. */
-  /* Maquette L2-04 : rangées de 36 px (poignée · case · langue 14 px gras · codec · titre atténué · étoile · drapeau),
-     filet en retrait de 16 px ; bandes de série de 28 px sur le fond des en-têtes. */
-  .tbl--lines { font-size: var(--fs-xs); }
-  .tbl--lines .row { --cols: 12px 16px 40px 76px minmax(0, 1fr) 16px 16px; column-gap: var(--sp-4); padding: 0 var(--sp-6) 0 var(--sp-2); }
-  .tbl--lines .body {
-    min-height: 36px; border-bottom: 0;
-    background-image: linear-gradient(var(--row-line), var(--row-line));
-    background-size: calc(100% - 2 * var(--sp-6)) 1px; background-position: var(--sp-6) 100%; background-repeat: no-repeat;
-  }
-  .tbl--lines .chk { width: 16px; height: 16px; accent-color: var(--color-accent-fill); }
+  /* Fiche média (maquette 5) : rangées de 36 px à filet (poignée · case · langue · codec · nom atténué · étoile ·
+     drapeau) ; bandes de série de 32 px sur le plan des barres. */
+  .tbl--lines { font-size: var(--fs-sm); }
+  .tbl--lines .row { --cols: 12px 14px 78px 88px minmax(0, 1fr) 16px 16px; column-gap: 10px; padding: 0 var(--sp-6) 0 10px; }
+  .tbl--lines .body { min-height: 36px; border-bottom: 1px solid var(--row-line); }
+  .tbl--lines .chk { width: 14px; height: 14px; accent-color: var(--color-accent-fill); }
   .tbl--lines .c-flag { justify-content: center; }
-  .tbl--lines .row--selected, .tbl--lines .row--selected:hover { background-color: var(--color-layer-2); box-shadow: var(--sh-row-bar-strong); }
+  .tbl--lines .row--selected, .tbl--lines .row--selected:hover { background-color: var(--row-selected); box-shadow: none; }
+  .tbl--lines .row--selected:focus-visible { box-shadow: var(--sh-row-ring); }
   .tbl--lines .c-type, .tbl--lines .x-wide, .tbl--lines .x-xwide, .tbl--lines .id-num { display: none; }
   .tbl--lines .c-id { display: flex; }
-  .tbl--lines .c-lang { order: 1; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .tbl--lines .c-lang { order: 1; color: var(--color-text); }
   .tbl--lines .c-codec { order: 2; }
   .tbl--lines .c-name { order: 3; color: var(--color-subtext); }
   .tbl--lines .c-name .txt:not(.text-accent-ink) { color: var(--color-subtext); }
   .tbl--lines .c-flag { order: 4; }
-  /* Piste exclue (maquette) : toute la ligne atténuée, case vide. */
   .tbl--lines .row--excluded .c-lang, .tbl--lines .row--excluded .c-codec { color: var(--color-subtext); }
+  /* Vidéo : une phrase, sans colonnes ; la langue n'est montrée que si elle est déclarée. */
+  .tbl--lines .row--video { display: flex; }
+  .tbl--lines .row--video > .c-id { flex: 0 0 12px; }
+  .tbl--lines .row--video > .c-copy { flex: 0 0 14px; }
+  .tbl--lines .row--video > .c-codec { flex: 0 1 auto; order: 1; }
+  .tbl--lines .row--video > .c-lang { flex: none; order: 2; color: var(--color-subtext); }
+  .tbl--lines .row--video > .c-lang.text-subtext2, .tbl--lines .row--video > .c-flag { display: none; }
+  .tbl--lines .row--video > .c-name { flex: 1 1 0; }
+  .c-name .txt:empty { display: none; }
   .off-note { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
   .tbl--lines .grp-row {
-    position: static; min-height: 28px; padding: 0 var(--sp-6); gap: var(--sp-4);
-    background: var(--head-bg); border: 0;
-    font-size: var(--fs-xs); font-weight: 600;
+    position: static; min-height: var(--head-h); padding: 0 var(--sp-6); gap: var(--sp-3);
+    background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
+    font-size: var(--fs-xs); font-weight: 600; color: var(--color-text);
   }
-  .tbl--lines .grp-count { color: var(--color-subtext); }
-  /* Propriétés de la piste dépliée : fond des en-têtes, même liseré d'accent que la ligne. */
-  .detail-row { background: var(--head-bg); box-shadow: var(--sh-row-bar-strong); }
-  .detail-row :global(.props) { border-top: 0; background: transparent; }
+  .tbl--lines .body + .grp-row { border-top: 1px solid var(--color-border); margin-top: -1px; }
+  .tbl--lines .grp-count { font-weight: 400; color: var(--color-subtext); }
+  .grp-aside { margin-left: auto; min-width: 0; display: flex; align-items: center; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Propriétés de la piste ouverte : plan des barres, sous sa ligne teintée (les champs gardent leur contraste). */
+  .detail-row { background: var(--bar-bg); border-bottom: 1px solid var(--row-line); }
+  .tbl--lines .row--selected:has(+ .detail-row) { border-bottom-color: transparent; }
+  .detail-row :global(.props) { border-top: 0; background: transparent; padding: var(--sp-5) var(--sp-6) var(--sp-5) calc(var(--sp-7) + var(--sp-6) + var(--sp-3)); }
+  .detail-row :global(.props .fl) { flex-basis: 6.25rem; }
 
   /* Étroit (< 400 px de tableau) : l'ID disparaît. La grille est posée sur .row (et non .tbl) pour que cette requête,
      sans nom, mesure bien le tableau. */
