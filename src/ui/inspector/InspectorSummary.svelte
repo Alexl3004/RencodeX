@@ -540,7 +540,7 @@ Double-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\
     font-size: var(--fs-xs); line-height: 1.42; font-variant-numeric: tabular-nums;
   }
   .trk-kind { flex: 0 0 var(--irow-label); min-width: 0; color: var(--color-subtext); }
-  .trk-lang { flex: 0 0 3rem; min-width: 0; padding-right: var(--sp-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-text); }
+  .trk-lang { flex: 0 1 auto; max-width: 50%; min-width: 0; padding-right: var(--sp-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--color-text); }
   .trk-tech { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
   .trk-flags { flex: 0 1 auto; min-width: 0; padding-left: var(--sp-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--color-subtext); }
 </style>

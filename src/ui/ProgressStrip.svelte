@@ -276,10 +276,13 @@
   // Plus rien à encoder mais des échecs : « Réessayer » prend la place de « Lancer ».
   /** Rien n'a échoué : les fichiers à relancer ont seulement été ignorés (sortie déjà présente). */
   let onlySkipped = $derived(encoder.files.every((f) => !isRetryable(f) || f.status === "skipped"));
-  let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
-  // Ni prêt ni échec, mais des fichiers annulés : la barre propose de reprendre au lieu d'un « Lancer » grisé.
+  // Plus rien de prêt, mais des fichiers annulés : la barre propose d'abord de les reprendre (les échecs ensuite).
   let cancelledPaths = $derived(encoder.files.filter((f) => f.status === "cancelled").map((f) => f.path));
-  let resumeMode = $derived(!encoder.encoding && !encoder.analysis.active && encodeTargetCount === 0 && failedCount === 0 && cancelledPaths.length > 0);
+  let resumeMode = $derived(!encoder.encoding && !encoder.analysis.active && encodeTargetCount === 0 && cancelledPaths.length > 0);
+  let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0 && !resumeMode);
+  /** Échecs et fichiers ignorés de CE lot (la file peut en garder d'un lot précédent). */
+  let lotFailed = $derived(view ? view.failed.length : 0);
+  let lotSkipped = $derived(view ? view.skippedCount : 0);
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
 </script>
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
@@ -425,7 +428,7 @@
           view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
         ].filter(Boolean).join(" · ")}
-      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if failedCount > 0}{" · "}{failedCount} {onlySkipped ? "ignoré" : "erreur"}{failedCount > 1 ? "s" : ""}{/if}</span>
+      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if lotFailed > 0}{" · "}{lotFailed} erreur{lotFailed > 1 ? "s" : ""}{/if}{#if lotSkipped > 0}{" · "}{lotSkipped} ignoré{lotSkipped > 1 ? "s" : ""}{/if}</span>
       <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
       <span class="item item-sub" title={s.total_original_mb > 0 ? "Réduction de taille (source → sortie)" : undefined}>
         {#if s.total_original_mb > 0}{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{/if}{#if batchRun.endedAt}<span class="opt-wide">{s.total_original_mb > 0 ? " · terminé à " : "Terminé à "}{clock(batchRun.endedAt)}</span>{/if}

@@ -245,7 +245,7 @@
         {#if originals}<p class="rv-note">{originals}</p>{/if}
         <!-- Rien à relancer : pas de ligne (un bouton toujours grisé n'apporte rien). -->
         {#if retryable > 0}
-          <div class="rv-set"><span>Fichiers en échec</span>
+          <div class="rv-set"><span>{encoder.files.some((f) => f.status === "error" && isRetryable(f)) ? "Fichiers en échec" : "Fichiers ignorés"}</span>
             <Button size="md" disabled={encoder.encoding} onclick={retryAll} title={retryTitle(retryC)}>
               <RotateCcw class="ico" aria-hidden="true" />{`Réessayer (${retryNoun(retryC)})`}
             </Button></div>
@@ -318,7 +318,7 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           </span>
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
           <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
-          <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res ? formatSize(res.original_mb) : "—"}</span>
+          <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res && res.original_mb > 0 ? formatSize(res.original_mb) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
