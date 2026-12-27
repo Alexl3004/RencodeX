@@ -214,6 +214,10 @@ function createEncoder() {
 
   // ─── Wrappers setters prefs ───────────────────────────────────────────────
 
+  function setContainer(v: import("./types").ContainerFormat) {
+    prefs.setContainer(v);
+    filesStore.refreshOutputNames();   // extension et variable {container}
+  }
   function setSeasonEpisodeFormat(v: import("./types").SeasonEpisodeFormat) {
     prefs.setSeasonEpisodeFormat(v);
     filesStore.refreshOutputNames();
@@ -780,7 +784,7 @@ function createEncoder() {
     setTemporalAq:           prefs.setTemporalAq,
     setAqStrength:           prefs.setAqStrength,
     setMultipass:            prefs.setMultipass,
-    setContainer:            prefs.setContainer,
+    setContainer,
     setTitleMode:            prefs.setTitleMode,
     setEncoderTag:           prefs.setEncoderTag,
     setTrackTitleMode:       prefs.setTrackTitleMode,

@@ -31,7 +31,7 @@ import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOr
 import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
-import { applyTrackInclusion, computeFileOutputName, isNameLocked } from "./outputName";
+import { applyTrackInclusion, computeFileOutputName, isNameLocked, outputExtOf } from "./outputName";
 import {
   assignFilePreset,
   assignFileSettings,
@@ -171,8 +171,13 @@ function createFilesStore() {
       externalSubLangs: (f.external_subs ?? []).map((e) => e.language),
       // Le type (correction manuelle, sinon détection) choisit le gabarit du nom.
       kind:            f.content_kind_override ?? detectMediaKind(f.cleaned, isAnimeFile(f)),
-      outputExt:       f.output_ext,
+      outputExt:       _extFor(f),
     };
+  }
+
+  /** Extension de sortie d'un fichier d'après son conteneur effectif (réglages propres, préréglage ou globaux). */
+  function _extFor(f: AppFile): string {
+    return outputExtOf(prefs.fileSettings(f).container);
   }
 
   /** Nom de sortie d'un fichier d'après son `cleaned` et les réglages courants. */
@@ -199,7 +204,7 @@ function createFilesStore() {
   // ─── Rafraîchissement des noms ────────────────────────────────────────────
 
   /**
-   * Recalcule le nom de sortie des fichiers analysés et non verrouillés.
+   * Recalcule le nom et l'extension de sortie des fichiers analysés et non verrouillés.
    * Un nom édité à la main (`output_name_edited`) est conservé, sauf `force: true`
    * (action explicite de l'utilisateur : « Régénérer les noms »), qui l'écrase.
    */
@@ -207,10 +212,11 @@ function createFilesStore() {
     const force = opts.force === true;
     files = files.map((f) => {
       if (!f.cleaned || isNameLocked(f)) return f;
-      if (f.output_name_edited === true && !force) return f;
+      const output_ext = _extFor(f);
+      if (f.output_name_edited === true && !force) return f.output_ext === output_ext ? f : { ...f, output_ext };
       // Le nom est recalculé par les réglages : il n'est plus « édité à la main ».
       const { output_name_edited: _e, ...rest } = f;
-      return { ...rest, output_name: _nameFor(f) };
+      return { ...rest, output_name: _nameFor(f), output_ext };
     });
   }
 
@@ -341,6 +347,7 @@ function createFilesStore() {
     const trackRule = trackRules.enabled
       ? trackRuleSelection(analysis.streams, contentKind, trackRules.rules, true)
       : null;
+    const outExt = outputExtOf(prefs.settingsFor(autoPresetId ?? undefined).container);
     const outName = computeFileOutputName(prefs, {
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
@@ -356,7 +363,7 @@ function createFilesStore() {
         duration_secs: analysis.duration_secs,
         cleaned:       cleanedWithHdr,
       })),
-      outputExt:       ".mkv",
+      outputExt:       outExt,
     });
 
     return {
@@ -364,7 +371,7 @@ function createFilesStore() {
       path,
       status: "ready",
       output_name: outName,
-      output_ext: ".mkv",
+      output_ext: outExt,
       cleaned: cleanedWithHdr,
       sub_extract_status: "none",
       hdr_format:      hdrTag,
@@ -1133,7 +1140,8 @@ function createFilesStore() {
 
   /** Range une session relue (voir sessionPersist) : fichiers à la suite, overrides des fichiers disparus écartés. */
   function _applyRestored(data: SavedSession, restored: AppFile[], keep: Set<string>) {
-    files               = [...files, ...restored];
+    // Extension relue des réglages : les anciennes sessions l'enregistraient toujours en .mkv.
+    files               = [...files, ...restored.map((f) => isNameLocked(f) ? f : { ...f, output_ext: _extFor(f) })];
     selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
     selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
     // Nettoyage des overrides orphelins (fichiers disparus)

@@ -13,6 +13,7 @@ import type {
 } from "../types";
 import type { EncodeSettings } from "./filePreset";
 import { cloneDefaultAudioRules } from "./defaultAudio";
+import { outputExtOf } from "../files/outputName";
 import { resolveDetection } from "../files/resolveDetection";
 import { detectProfileKey } from "./contentProfiles";
 import { defaultSubLangFor } from "./autoDefaultSub";
@@ -112,7 +113,7 @@ export interface JobInput {
 
 export function buildEncodeJob(i: JobInput): EncodeJob {
   const { file: f, eff, selections: sel } = i;
-  const outExt = eff.container === "mp4" ? ".mp4" : ".mkv";
+  const outExt = outputExtOf(eff.container);
   // Dossier propre au fichier (Configuration) sinon dossier global.
   const dir    = (f.output_dir?.trim() || i.outputDir).replace(/[\\\/]+$/, "");
   // Copie : le job ne partage rien avec le store.

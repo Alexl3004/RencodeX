@@ -233,6 +233,43 @@ describe("removeFiles (suppression groupée)", () => {
 
 // ─── Pipeline de nommage complet ───────────────────────────────────────────────
 
+describe("refreshOutputNames — extension de sortie", () => {
+  const ext = () => filesStore.files.map((f) => f.output_ext);
+  const mp4 = () => ({ ...prefs.settingsFor(null), container: "mp4" as const });
+
+  it("suit le conteneur propre au fichier, même si le nom a été édité à la main", () => {
+    filesStore.files = [
+      makeFile({ path: "a", cleaned: makeCleaned(), encode_settings: mp4() }),
+      makeFile({ path: "b", cleaned: makeCleaned(), encode_settings: mp4(), output_name: "à moi", output_name_edited: true }),
+      makeFile({ path: "c", cleaned: makeCleaned() }),
+    ];
+    filesStore.refreshOutputNames();
+    expect(ext()).toEqual([".mp4", ".mp4", ".mkv"]);
+    expect(filesStore.files[1].output_name).toBe("à moi");
+  });
+
+  it("suit le conteneur global et le reprend dans {container}", () => {
+    const { container, namingTemplates } = prefs;
+    try {
+      filesStore.files = [makeFile({ path: "a", cleaned: makeCleaned() })];
+      prefs.setNamingTemplate("movie", "{title} {container}");
+      prefs.setContainer("mp4");
+      filesStore.refreshOutputNames();
+      expect(ext()).toEqual([".mp4"]);
+      expect(filesStore.files[0].output_name).toBe("Mon Film MP4");
+    } finally {
+      prefs.setContainer(container);
+      prefs.setNamingTemplate("movie", namingTemplates.movie);
+    }
+  });
+
+  it("ne touche pas à un fichier déjà encodé", () => {
+    filesStore.files = [makeFile({ path: "a", cleaned: makeCleaned(), status: "done", output_ext: ".mkv", encode_settings: mp4() })];
+    filesStore.refreshOutputNames();
+    expect(ext()).toEqual([".mkv"]);
+  });
+});
+
 describe("refreshOutputNames — pipeline complet", () => {
   it("refreshOutputNames — pipeline complet", () => {
     const resetBeforeTest = () => {

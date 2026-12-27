@@ -202,6 +202,11 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
   );
 }
 
+/** Extension du fichier produit, d'après le conteneur choisi. */
+export function outputExtOf(container: string | undefined): string {
+  return container === "mp4" ? ".mp4" : ".mkv";
+}
+
 /** Un fichier dont le nom ne doit plus changer (encodage en cours ou terminé). */
 export function isNameLocked(f: Pick<AppFile, "status">): boolean {
   return f.status === "encoding" || f.status === "done";
