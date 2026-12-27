@@ -37,6 +37,7 @@
   import { ChevronDown, CircleAlert, TriangleAlert, Info, ArrowUp, ArrowDown, FolderCheck, FolderPlus, FolderPen, Pencil, Settings2, Undo2 } from "@lucide/svelte";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import ReviewTracks from "./ReviewTracks.svelte";
+  import { MeasuredRows } from "#lib/actions/measuredRows.svelte";
   import { CUSTOM_LABEL, CUSTOM_PRESET, presetSelectOptions } from "#lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { cleanDir } from "#lib/stores/files/outputDir";
@@ -284,6 +285,10 @@
   // ── Points d'attention → fichiers concernés ───────────────────────────────
   // Un clic montre le fichier suivant concerné : il passe dans l'inspecteur (à droite) et sa ligne défile en vue ; la
   // revue reste affichée. La sélection n'est pas touchée (elle définit peut-être le lot).
+  // Gros lots : seules les lignes proches de la zone visible sont montées (une ligne compte une soixantaine d'éléments).
+  const vrows = new MeasuredRows(() => listed.map((r) => r.key));
+  const shown = $derived(listed.slice(vrows.win.start, vrows.win.end));
+  let headH = $state(0);
   const alertKeys = $derived({
     audio: rows.filter((r) => lacksAudio(r.tracks)).map((r) => r.key),
     risk: rows.filter((r) => tracksAtRisk(r, choices)).map((r) => r.key),
@@ -298,7 +303,7 @@
     cursor.set(id, i + 1);
     const key = known[i];
     inspector.setFocusedPath(key);
-    document.querySelector(`[data-rv-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" });
+    vrows.scrollTo(key, headH);
   }
   const alertTitle = (n: number) => (n > 1 ? `Montrer les ${n} fichiers concernés, un par clic` : "Montrer le fichier concerné");
 
@@ -561,7 +566,7 @@
     <Button size="md" onclick={cancel} title="Annuler le lot (Échap) — rien n'a été lancé">Annuler le lot</Button>
   </header>
 
-  <div class="rv-scroll">
+  <div class="rv-scroll" {@attach vrows.scroller}>
     <div class="rv-settings">
       <div class="rv-group" role="group" aria-labelledby="rv-g1">
         <span class="rv-group-title" id="rv-g1" title="Ces réglages sont enregistrés : les changer ici les change aussi pour les prochains lots.">Réglages</span>
@@ -646,8 +651,8 @@
       </ul>
     {/if}
 
-    <div class="rv-table" role="table" aria-label="Fichiers du lot" style:--rv-cols={gridCols} oncontextmenu={onTableCtx}>
-      <div class="rv-row rv-row--head" role="row">
+    <div class="rv-table" role="table" aria-label="Fichiers du lot" aria-rowcount={listed.length + 1} style:--rv-cols={gridCols} oncontextmenu={onTableCtx}>
+      <div class="rv-row rv-row--head" role="row" aria-rowindex={1} bind:clientHeight={headH}>
         <span role="columnheader" class="c-q"><span class="sr-only">Inclure et ordre</span></span>
         <span role="columnheader" class="c-name">Fichier</span>
         <span role="columnheader" class="c-dest">Destination</span>
@@ -657,13 +662,15 @@
         <span role="columnheader" class="c-src" title="Ce que devient le fichier d'origine quand l'encodage a réussi">Fichier d'origine</span>
         <span role="columnheader" class="c-mv"><span class="sr-only">Ordre</span></span>
       </div>
-      {#each listed as r, i (r.key)}
+      <div class="rv-pad" role="presentation" style:height="{vrows.win.padTop}px" {@attach vrows.list}></div>
+      {#each shown as r, n (r.key)}
+        {@const i = vrows.win.start + n}
         {@const action = chosenAction(r, choices)}
         {@const out = excluded.has(r.key)}
         {@const tl = trackLines(r.tracks)}
         {@const preset = presetValue(r.key)}
         {@const file = fileOf(r.key)}
-        <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row">
+        <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row" aria-rowindex={i + 2} {@attach vrows.row(r.key)}>
           <span class="c-q" role="cell">
             <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
             <span class="q-n" aria-hidden="true">{i + 1}</span>
@@ -737,6 +744,7 @@
             </span>
         </div>
       {/each}
+      <div class="rv-pad" role="presentation" style:height="{vrows.win.padBottom}px"></div>
     </div>
     {#if libOn > 0 || counts.forcedVerify > 0}
       <p class="rv-foot">
@@ -845,6 +853,8 @@
     align-items: center; gap: var(--sp-5); min-height: 44px; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border);
     font-size: var(--fs-xs);
   }
+  /* Hauteur des lignes non montées, au-dessus et en dessous. */
+  .rv-pad { flex: none; }
   .rv-row:hover:not(.rv-row--head) { background: var(--row-hover); }
   /* Fichier affiché dans l'inspecteur (clic sur un point d'attention) : même marque que la sélection du tableau. */
   .rv-row.rv-row--focus, .rv-row.rv-row--focus:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
