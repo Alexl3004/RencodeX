@@ -18,7 +18,8 @@
   };
   /** Carte « Encodeur NVENC » : même page que FFmpeg, mais une clé de liste à part. */
   const NVENC_KEY = "nvenc";
-  import { Button } from "#components/base";
+  import { Button, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { explorerMenu } from "#lib/stores/app/explorerMenu.svelte";
   import WindowBody from "./WindowBody.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { SPACES } from "#lib/stores/app/spacesModel";
@@ -60,6 +61,7 @@
   }
 
   onMount(() => {
+    void explorerMenu.load();
     void cfg.load().then(() => cfg.runFfmpegCheck(cfg.form.ffmpeg_path));
     void det.load();
     void det.refreshStats();
@@ -306,6 +308,20 @@
         </div>
       </section>
     {/if}
+
+    <SettingGroup title="Intégration à Windows">
+      <SettingRow
+        title="Clic droit de l'Explorateur"
+        description="« Ouvrir avec RenCodeX » sur les vidéos et « Ajouter à RenCodeX » sur les dossiers. Sous Windows 11 : dans « Afficher plus d'options »."
+      >
+        <Switch
+          checked={explorerMenu.enabled}
+          disabled={explorerMenu.busy}
+          label="Ajouter RenCodeX au clic droit de l'Explorateur"
+          onchange={(v) => void explorerMenu.set(v)}
+        />
+      </SettingRow>
+    </SettingGroup>
 
     <section class="families" aria-label="Sections des paramètres">
       {#each families as f (f.label)}

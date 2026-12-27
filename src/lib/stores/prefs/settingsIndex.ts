@@ -94,6 +94,9 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N_COD, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N_COD, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
 
+  // ── Vue d'ensemble : intégration à Windows ─────────────────────────────
+  { window: "settings-home", label: "Clic droit de l'Explorateur", section: "Vue d'ensemble", anchor: "Clic droit de l'Explorateur", keywords: "menu contextuel windows ouvrir avec ajouter à rencodex intégration dossier vidéo à propos shell" },
+
   // ── FFmpeg ─────────────────────────────────────────────────────────────
   { window: "settings-ffmpeg", label: "Installer automatiquement les mises à jour", section: "FFmpeg", keywords: "mise à jour automatique ffmpeg build stable démarrage installer" },
   { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },

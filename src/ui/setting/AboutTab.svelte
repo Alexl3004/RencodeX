@@ -12,13 +12,11 @@
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import TmdbAttribution from "./TmdbAttribution.svelte";
-  import { Button, SettingGroup, SettingPage, SettingRow, Switch } from "#components/base";
-  import { explorerMenu } from "#lib/stores/app/explorerMenu.svelte";
+  import { Button, SettingGroup, SettingPage, SettingRow } from "#components/base";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
 
   onMount(async () => {
-    void explorerMenu.load();
     await about.init();
     // Ouverture de l'onglet : on vérifie si rien n'a encore été fait (ou si la
     // vérification du démarrage a échoué, ex. hors-ligne). Une mise à jour déjà
@@ -212,17 +210,10 @@
       </SettingRow>
     </SettingGroup>
 
+    <!-- Réglage déplacé dans Paramètres › Vue d'ensemble : renvoi pour qui le cherche encore ici. -->
     <SettingGroup title="Intégration à Windows">
-      <SettingRow
-        title="Clic droit de l'Explorateur"
-        description="« Ouvrir avec RenCodeX » sur les vidéos et « Ajouter à RenCodeX » sur les dossiers. Sous Windows 11 : dans « Afficher plus d'options »."
-      >
-        <Switch
-          checked={explorerMenu.enabled}
-          disabled={explorerMenu.busy}
-          label="Ajouter RenCodeX au clic droit de l'Explorateur"
-          onchange={(v) => void explorerMenu.set(v)}
-        />
+      <SettingRow title="Clic droit de l'Explorateur" description="Ce réglage est dans les Paramètres.">
+        <Button variant="secondary" onclick={() => windows.open({ id: "settings-home", anchor: "Clic droit de l'Explorateur" })}>Ouvrir le réglage</Button>
       </SettingRow>
     </SettingGroup>
 
