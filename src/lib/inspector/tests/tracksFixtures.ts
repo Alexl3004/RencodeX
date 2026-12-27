@@ -44,6 +44,7 @@ export function ctxOf(over: Partial<TrackContext> = {}): TrackContext {
     subRules: { "3": { action: "copy", targetCodec: "srt" }, "4": { action: "convert", targetCodec: "srt" } },
     settings: SETTINGS,
     externalSubLangs: [],
+    contentKind: "movie",
     langLabel: (c) => c.toUpperCase(),
     ...over,
   };

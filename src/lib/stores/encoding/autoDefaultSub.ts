@@ -55,6 +55,25 @@ export function pickDefaultSubLang(
   return i >= 0 ? { lang: state.rules[i].lang, ruleIndex: i } : { lang: fallback, ruleIndex: -1 };
 }
 
+/** Le titre annonce un sous-titre forcé ou SDH. Mêmes mots que `is_forced_or_sdh_title` (Rust). */
+function isForcedOrSdhTitle(title: string): boolean {
+  const t = title.toLowerCase();
+  const words = t.split(/[^\p{L}\p{N}]+/u);
+  return ["forced", "forcé", "sdh", "malentendant", "sourd", "hearing", "closed caption"].some((k) => t.includes(k))
+    || words.includes("cc") || words.includes("force");
+}
+
+/**
+ * Rang de la piste marquée « par défaut » parmi les sous-titres de SORTIE, -1 si la langue est absente.
+ * Même algorithme que `pick_default_subtitle` côté Rust : une piste complète passe avant une piste forcée ou SDH.
+ */
+export function pickDefaultSubtitle(tracks: readonly { lang: string; title: string }[], wanted: string): number {
+  const w = wanted.trim().toLowerCase();
+  const hit = (t: { lang: string }) => t.lang.trim().toLowerCase() === w;
+  const full = tracks.findIndex((t) => hit(t) && !isForcedOrSdhTitle(t.title));
+  return full >= 0 ? full : tracks.findIndex(hit);
+}
+
 /** Index d'une exception antérieure qui rend l'exception `index` inatteignable, ou -1. */
 export const defaultSubShadowedBy = (rules: readonly DefaultSubRule[], index: number): number => shadowedIndex(rules, index);
 

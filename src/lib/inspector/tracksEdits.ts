@@ -31,6 +31,7 @@ import {
   trackFlag,
   trackLang,
   type TrackContext,
+  type TrackGroup,
   type TrackModel,
 } from "./tracksModel";
 
@@ -141,11 +142,10 @@ export function setTitleEdits(ctx: TrackContext, s: StreamInfo, value: string): 
 export function toggleDefaultEdits(
   ctx: TrackContext,
   s: StreamInfo,
-  incl: ReadonlySet<number>,
-  rows: readonly StreamInfo[],
+  group: Pick<TrackGroup, "rows" | "incl" | "defaults">,
 ): FileTrackEdits {
-  const siblings = rows.filter((r) => incl.has(r.index)).map((r) => r.index);
-  return setDefaultFlag(ctx.edits, s.index, !trackFlag(s, "default", ctx), siblings);
+  const siblings = group.rows.filter((r) => group.incl.has(r.index)).map((r) => r.index);
+  return setDefaultFlag(ctx.edits, s.index, !group.defaults.has(s.index), siblings);
 }
 
 /** Bascule « forcé » ; retomber sur la valeur de la source retire la correction. */

@@ -102,11 +102,11 @@ describe("titre, drapeaux, attributs", () => {
     {
       const ctx = ctxOf();
       const m = modelOf(ctx);
-      const next = toggleDefaultEdits(ctx, A1, m.audio.incl, m.audio.rows); // A1 est « défaut » dans la source → on la retire
+      const next = toggleDefaultEdits(ctx, A1, m.audio); // A1 est « défaut » dans la source → on la retire
       expect(next.edits["1"]?.default).toBe(false);
       const ctx2 = ctxOf();
       const m2 = modelOf(ctx2);
-      const on = toggleDefaultEdits(ctx2, S2, m2.subtitle.incl, m2.subtitle.rows);
+      const on = toggleDefaultEdits(ctx2, S2, m2.subtitle);
       expect(on.edits["4"]?.default).toBe(true);
     }
     // toggleForced : retomber sur la source retire la correction

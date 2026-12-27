@@ -11,6 +11,7 @@
 import type {
   AudioCodec,
   FileTrackEdits,
+  MediaKind,
   StreamExtra,
   StreamInfo,
   SubtitleTargetCodec,
@@ -30,7 +31,10 @@ import {
   type TrackKind,
 } from "#lib/stores/encoding/trackEdits";
 import { autoTrackTitle, CHANNELS } from "#lib/stores/encoding/trackTitles";
+import { pickDefaultAudio } from "#lib/stores/encoding/defaultAudio";
+import { pickDefaultSubtitle } from "#lib/stores/encoding/autoDefaultSub";
 import {
+  DEFAULT_SUB_NONE,
   subDefaultIsAutomatic,
   trackWarnings,
   type TrackWarning,
@@ -69,6 +73,10 @@ export interface TrackContext {
   settings: TrackSettings;
   /** Langues des sous-titres externes du fichier (comptent pour le sous-titre par défaut). */
   externalSubLangs: readonly string[];
+  /** Titres de ces sous-titres externes, dans le même ordre (absent = sans titre). */
+  externalSubTitles?: readonly string[];
+  /** Type de contenu du fichier, lu par les règles « audio par défaut ». */
+  contentKind: MediaKind;
   langLabel: (code: string) => string;
 }
 
@@ -127,7 +135,10 @@ export function trackTitleHint(s: StreamInfo, ctx: TrackContext): string {
   return auto !== (s.title ?? "") ? `Mis à jour selon le profil (source : « ${s.title ?? ""} »)` : "Titre de la source";
 }
 
-/** Drapeau « défaut » / « forcé » tel que sorti. */
+/**
+ * Drapeau « défaut » / « forcé » : correction manuelle, sinon source. « Défaut » ignore ici les règles
+ * automatiques : pour la valeur écrite dans la sortie, lire `outputDefault`.
+ */
 export function trackFlag(s: StreamInfo, field: "default" | "forced", ctx: TrackContext): boolean {
   return shownFlag(ctx.edits.edits[String(s.index)], field, sourceFlags(ctx.extras, s.index));
 }
@@ -204,6 +215,8 @@ export interface TrackGroup {
   incl: Set<number>;
   /** Pistes retenues par la seule règle de langue. */
   auto: Set<number>;
+  /** Pistes affichées « par défaut » (voir `defaultIndexes`). */
+  defaults: Set<number>;
 }
 
 export interface TrackModel {
@@ -228,16 +241,70 @@ function defaultIsAutomatic(kind: TrackKind, tracks: readonly { lang: string }[]
     : subDefaultIsAutomatic(ctx.settings.defaultSubLang, [...tracks.map((t) => t.lang), ...ctx.externalSubLangs]);
 }
 
+/**
+ * Piste que les règles automatiques marquent « par défaut » dans un groupe : index de flux, `null` si aucune piste
+ * interne ne l'est, `undefined` si les drapeaux de la source sont gardés. Miroir de `audio_auto_disposition` et
+ * `subtitle_disposition_args` (Rust), qui lisent le titre de la SOURCE (ou corrigé à la main), pas le titre automatique.
+ */
+function autoDefaultIndex(g: Pick<TrackGroup, "kind" | "rows" | "incl">, ctx: TrackContext): number | null | undefined {
+  const out = g.rows.filter((s) => g.incl.has(s.index));
+  if (out.length === 0) return undefined;
+  const tracks = out.map((s) => ({
+    lang: trackLang(s, ctx),
+    region: trackRegion(s, ctx),
+    title: ctx.edits.edits[String(s.index)]?.title ?? s.title ?? "",
+  }));
+
+  if (g.kind === "audio") {
+    const rules = ctx.settings.defaultAudioRules;
+    if (!rules?.enabled) return undefined;
+    // Comme le backend : langues conservées par la règle de langue, sans les cases cochées à la main.
+    const subs = [...autoIncludedIndexes(ctx.streams, "subtitle", ctx.subSel, ctx.subLangOv)]
+      .flatMap((i) => ctx.streams.filter((s) => s.index === i).map((s) => trackLang(s, ctx)));
+    const pick = pickDefaultAudio(tracks, { kind: ctx.contentKind, subs: [...subs, ...ctx.externalSubLangs] }, rules);
+    return pick.index === null ? undefined : out[pick.index].index;
+  }
+
+  const wanted = (ctx.settings.defaultSubLang ?? "").trim();
+  if (wanted === "") return undefined;
+  if (wanted === DEFAULT_SUB_NONE) return null;
+  const external = ctx.externalSubLangs.map((lang, i) => ({ lang, title: ctx.externalSubTitles?.[i] ?? "" }));
+  const i = pickDefaultSubtitle([...tracks, ...external], wanted);
+  return i < 0 ? undefined : (out[i]?.index ?? null);
+}
+
+/**
+ * Pistes marquées « par défaut » : ce que la sortie portera (choix manuel, sinon règle automatique, sinon source).
+ * Une piste retirée de la sortie garde sa valeur de source. Miroir de `merge_dispositions` (Rust).
+ */
+function defaultIndexes(g: Pick<TrackGroup, "kind" | "rows" | "incl">, ctx: TrackContext): Set<number> {
+  const manual = (s: StreamInfo) => ctx.edits.edits[String(s.index)]?.default;
+  const manualPick = g.rows.some((s) => g.incl.has(s.index) && manual(s) === true);
+  const auto = autoDefaultIndex(g, ctx);
+  return new Set(
+    g.rows
+      .filter((s) => {
+        if (!g.incl.has(s.index) || manual(s) !== undefined) return trackFlag(s, "default", ctx);
+        if (manualPick) return false;
+        return auto === undefined ? trackFlag(s, "default", ctx) : s.index === auto;
+      })
+      .map((s) => s.index),
+  );
+}
+
 function buildGroup(kind: TrackKind, label: string, ctx: TrackContext): TrackGroup {
   const sel = kind === "audio" ? ctx.audioSel : ctx.subSel;
   const ov = kind === "audio" ? ctx.audioLangOv : ctx.subLangOv;
   const order = kind === "audio" ? ctx.edits.audio_order : ctx.edits.sub_order;
+  const rows = orderedRows(ctx.streams, kind, order);
+  const incl = includedIndexes(ctx.streams, kind, sel, ov, ctx.edits);
   return {
     kind,
     label,
-    rows: orderedRows(ctx.streams, kind, order),
-    incl: includedIndexes(ctx.streams, kind, sel, ov, ctx.edits),
+    rows,
+    incl,
     auto: autoIncludedIndexes(ctx.streams, kind, sel, ov),
+    defaults: defaultIndexes({ kind, rows, incl }, ctx),
   };
 }
 
@@ -334,6 +401,12 @@ export interface TrackView {
   warned: boolean;
 }
 
+/** Drapeau « défaut » tel que sorti, règles automatiques comprises. */
+export function outputDefault(s: StreamInfo, ctx: TrackContext, model: Pick<TrackModel, "audio" | "subtitle">): boolean {
+  if (s.codec_type === "video") return trackFlag(s, "default", ctx);
+  return (s.codec_type === "audio" ? model.audio : model.subtitle).defaults.has(s.index);
+}
+
 /** Vue d'une piste ; `included` vaut toujours `true` pour la vidéo. */
 export function deriveTrackView(s: StreamInfo, ctx: TrackContext, model: TrackModel): TrackView {
   const isVideo = s.codec_type === "video";
@@ -351,7 +424,7 @@ export function deriveTrackView(s: StreamInfo, ctx: TrackContext, model: TrackMo
     regionOverridden: hasRegion(s) && ctx.regionOv !== undefined && String(s.index) in ctx.regionOv,
     title: trackTitle(s, ctx),
     titleEdited: edit?.title !== undefined,
-    isDefault: trackFlag(s, "default", ctx),
+    isDefault: outputDefault(s, ctx, model),
     isForced: trackFlag(s, "forced", ctx),
     isCommentary: attr("commentary"),
     isOriginal: attr("original"),
