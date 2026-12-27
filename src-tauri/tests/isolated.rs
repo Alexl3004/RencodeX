@@ -100,3 +100,11 @@ mod tests_batch_monitor;
 // Récap machine enregistré avec chaque lot dans l'historique (base en mémoire).
 #[path = "tests_session_machine.rs"]
 mod tests_session_machine;
+
+// Mentions Discord : fonctions pures.
+#[path = "tests_discord_mention.rs"]
+mod tests_discord_mention;
+
+// Codec enregistré par session : base SQLite en mémoire, aucun global.
+#[path = "tests_session_codec.rs"]
+mod tests_session_codec;

@@ -1,6 +1,6 @@
 //! Tests unitaires — chiffrement des secrets (crypto.rs, correctif S1).
 //!
-//! Sur Windows, `encrypt_secret`/`decrypt_secret` utilisent réellement DPAPI
+//! Sur Windows, `seal_secret`/`decrypt_secret` utilisent réellement DPAPI
 //! (CryptProtectData/CryptUnprotectData) : ces tests tournent donc contre
 //! la vraie implémentation quand `cargo test` est exécuté sur un poste
 //! Windows (le cas visé par ce projet). Sur les autres OS, `crypto.rs`
@@ -8,13 +8,13 @@
 //! tests de round-trip restent valides, mais ceux qui vérifient
 //! explicitement l'opacité du blob chiffré sont ignorés hors Windows.
 
-use rencodex::crypto::{decrypt_secret, encrypt_secret};
+use rencodex::crypto::{decrypt_secret, seal_secret};
 
 // ── Cas vides ────────────────────────────────────────────────────────────
 
 #[test]
 fn test_encrypt_empty_is_empty() {
-    assert_eq!(encrypt_secret(""), "");
+    assert_eq!(seal_secret("", None), "");
 }
 
 // ── Round-trip ───────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ fn test_encrypt_empty_is_empty() {
 #[test]
 fn test_roundtrip_simple_token() {
     let secret = "MTIzNDU2Nzg5MDEyMzQ1Njc4.abcDEF.ghijklmnopqrstuvwxyz1234567890";
-    let encrypted = encrypt_secret(secret);
+    let encrypted = seal_secret(secret, None);
     assert_eq!(decrypt_secret(&encrypted), secret);
 }
 
@@ -32,7 +32,7 @@ fn test_roundtrip_unicode_token() {
     // mais la fonction ne doit pas paniquer ni corrompre les données si
     // jamais un champ contient des caractères non-ASCII.
     let secret = "tökén-éàü-日本語-🔒";
-    let encrypted = encrypt_secret(secret);
+    let encrypted = seal_secret(secret, None);
     assert_eq!(decrypt_secret(&encrypted), secret);
 }
 
@@ -44,7 +44,7 @@ fn test_encrypted_value_does_not_contain_plaintext() {
     // Non-régression directe de S1 : le texte en clair ne doit apparaître
     // nulle part dans la valeur destinée à être écrite sur disque.
     let secret = "MonTokenDiscordSuperSecret123";
-    let encrypted = encrypt_secret(secret);
+    let encrypted = seal_secret(secret, None);
     assert!(
         !encrypted.contains(secret),
         "le blob chiffré ne doit jamais contenir le texte en clair"
@@ -96,9 +96,9 @@ fn test_migration_scenario_plain_then_reencrypted() {
     let loaded = decrypt_secret(legacy_plain);
     assert_eq!(loaded, legacy_plain);
 
-    // 2. save_config() : encrypt_secret avant écriture sur disque →
+    // 2. save_config() : seal_secret avant écriture sur disque →
     //    doit maintenant être préfixé et ne plus exposer le clair.
-    let reencrypted = encrypt_secret(&loaded);
+    let reencrypted = seal_secret(&loaded, None);
     assert!(reencrypted.starts_with("dpapi:") || cfg!(not(target_os = "windows")));
 
     // 3. Un prochain load_config() doit retrouver la valeur d'origine.

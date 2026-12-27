@@ -3,7 +3,7 @@
 # Limitations connues
 
 - **Windows 10/11 x64 uniquement** ; GPU NVIDIA requis pour l'encodage. L'effet Mica de la fenêtre dépend de Windows 11 ⚠️ (rendu sous Windows 10 non vérifié).
-- Si le chiffrement DPAPI échoue, le token est écrit **en clair** (journalisé).
+- Si Windows refuse de chiffrer (DPAPI), les clés et jetons ne sont **pas enregistrés** (jamais écrits en clair) : l'app le signale et il faut les saisir à nouveau.
 - Une config copiée sur une autre machine ou un autre utilisateur ne permet pas de relire le token (champ vide).
 - Seul le **premier flux vidéo** est conservé (`-map 0:v:0`).
 - Le tag `bitdepth` est fixe : `10bit` en mode encodage, vide en mode copie.
@@ -11,8 +11,6 @@
 - Les sous-titres image (PGS, VobSub) sont copiés et ne s'extraient pas en SRT/ASS ; ⚠️ leur copie vers MP4 n'a pas été vérifiée.
 - Pas de détection automatique de sous-titres externes ; extensions d'entrée limitées à `mp4`, `mkv`, `avi`, `mov`, `flv`.
 - Sans liste blanche activée, le bot n'a aucun contrôle d'accès hormis le salon et le rate limit.
-- Deux fichiers de `src-tauri/tests/` (`tests_discord_mention.rs`, `tests_session_codec.rs` — 13 tests) ne sont rattachés à aucune cible et ne sont donc pas exécutés : voir [Développement](dev/developpement.md#tests).
-- La CI (`ci.yml`) n'exécute ni Vitest ni `cargo test` ; ils ne tournent qu'à la release.
 - Le score **VMAF** exige une build FFmpeg avec `libvmaf` ; la vérification, le score de qualité, la garde de taille et l'action sur la source sont **désactivés par défaut**. Une seule extraction de sous-titres à la fois.
 - Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; le préréglage n'est pas un critère de tri ; l'extension affichée dans le tableau reste `.mkv` même si le préréglage d'un fichier force MP4 (le fichier produit a bien la bonne extension).
 - `Cargo.toml` n'est pas synchronisé avec la version de l'application (choix assumé).

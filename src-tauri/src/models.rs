@@ -919,11 +919,20 @@ impl AppConfig {
             Some(d) => {
                 let mut d = d.clone();
                 d.normalize();
-                d.tmdb_api_key = crate::crypto::encrypt_secret(&d.tmdb_api_key);
+                let stored = existing.and_then(|c| c.detection.as_ref()).map(|e| e.tmdb_api_key.as_str());
+                d.tmdb_api_key = crate::crypto::seal_secret(&d.tmdb_api_key, stored);
                 Some(d)
             }
             None => existing.and_then(|c| c.detection.clone()),
         }
+    }
+
+    /// La config (en mémoire) porte-t-elle au moins un secret à protéger ?
+    pub fn has_secrets(&self) -> bool {
+        let filled = |v: Option<&String>| v.is_some_and(|s| !s.is_empty());
+        !self.discord_bot_token.is_empty()
+            || self.detection.as_ref().is_some_and(|d| !d.tmdb_api_key.is_empty())
+            || self.opensubtitles.as_ref().is_some_and(|o| filled(o.api_key.as_ref()) || filled(o.password.as_ref()))
     }
 
     /// Retire de la config tout ce qui ne doit jamais quitter le poste (export, partage) :
@@ -962,8 +971,11 @@ impl AppConfig {
             Some(o) => {
                 let mut o = o.clone();
                 o.normalize();
-                o.api_key = o.api_key.as_deref().map(crate::crypto::encrypt_secret);
-                o.password = o.password.as_deref().map(crate::crypto::encrypt_secret);
+                let stored = existing.and_then(|c| c.opensubtitles.as_ref());
+                o.api_key = o.api_key.as_deref()
+                    .map(|v| crate::crypto::seal_secret(v, stored.and_then(|s| s.api_key.as_deref())));
+                o.password = o.password.as_deref()
+                    .map(|v| crate::crypto::seal_secret(v, stored.and_then(|s| s.password.as_deref())));
                 Some(o)
             }
             None => existing.and_then(|c| c.opensubtitles.clone()),
