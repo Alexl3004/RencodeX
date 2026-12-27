@@ -133,6 +133,7 @@ function createPrefsStore() {
     get langOrder() { return s.langOrder; },
     get defaultAudioLangs() { return s.defaultAudioLangs; },
     get defaultSubLangs() { return s.defaultSubLangs; },
+    get keepUnmatchedSubs() { return s.keepUnmatchedSubs; },
     get defaultSubLang() { return s.defaultSubLang; },
     get defaultAudioRules() { return s.defaultAudio; },
     get langTagMapping() { return s.langTagMapping; },

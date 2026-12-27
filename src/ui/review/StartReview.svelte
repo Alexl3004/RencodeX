@@ -11,7 +11,7 @@
   Ce composant ne calcule rien d'autre que l'état d'écran : il rend `startRecapUi` et lui rend la décision.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Field, Flyout, FolderLink, Menu, MenuItem, MenuSeparator, Select, Switch, type SelectOption } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
@@ -26,7 +26,7 @@
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
   import {
-    allSame, chosenAction, forcesVerification, isInert, lacksAudio, plural, sourceCounts, totalSourceMb,
+    allSame, chosenAction, forcesVerification, isInert, lacksAudio, losesSubs, plural, sourceCounts, totalSourceMb,
     tracksAtRisk, type BatchNotifyChoice, type BatchSettings,
   } from "#lib/stores/encoding/startRecap";
   import { moveDirLabel } from "#lib/stores/encoding/sourceAction";
@@ -160,6 +160,19 @@
   });
   const rows = $derived(listed.filter((r) => !excluded.has(r.key)));
   const lackAudio = $derived(rows.filter((r) => lacksAudio(r.tracks)).length);
+  // Sous-titres : fichiers qui les perdent tous sans que ce soit un choix fait à la main, et fichiers qui les gardent tous
+  // faute de sous-titre dans les langues demandées.
+  const byPath = $derived(new Map(encoder.files.map((f) => [f.path, f] as const)));
+  const lostSubs = $derived(rows.filter((r) => {
+    const f = byPath.get(r.key);
+    if (!f || !losesSubs(r.tracks) || encoder.trackSelFor(f, "subs").origin === "manual") return false;
+    const edits = encoder.trackEdits[f.path]?.edits ?? {};
+    return !f.streams.some((s) => s.codec_type === "subtitle" && edits[String(s.index)]?.included !== undefined);
+  }).map((r) => r.key));
+  const allSubsKept = $derived(rows.filter((r) => {
+    const f = byPath.get(r.key);
+    return f !== undefined && encoder.trackSelFor(f, "subs").unmatched !== undefined;
+  }).map((r) => r.key));
   const atRisk = $derived(rows.filter((r) => tracksAtRisk(r, choices)).length);
   const presetGaps = $derived(rows.filter((r) => r.preset?.mismatch).length);
   const counts = $derived(sourceCounts(rows, choices));
@@ -499,13 +512,19 @@
   });
 </script>
 
-{#snippet alert(id: string, severity: "error" | "warn" | "info", keys: readonly string[], title: string, detail: string, tip?: string)}
+{#snippet alert(id: string, severity: "error" | "warn" | "info", keys: readonly string[], title: string, detail: string, tip?: string, actions?: Snippet)}
   <li class="rv-alert rv-alert--{severity}" title={tip}>
     {@render alertBody(severity, title, detail)}
+    {#if actions}{@render actions()}{/if}
     {#if keys.length > 0}
       <Button size="sm" variant="ghost" class="rv-show" title={alertTitle(keys.length)} onclick={() => showAlert(id, keys)}>Montrer</Button>
     {/if}
   </li>
+{/snippet}
+
+{#snippet lostSubsActions()}
+  <Button size="sm" variant="secondary" class="rv-act" onclick={() => encoder.keepAllSubs(lostSubs)}>Les garder</Button>
+  <Button size="sm" variant="ghost" class="rv-act" onclick={() => { showAlert("subs", lostSubs.slice(0, 1)); tracksOpen = lostSubs[0]; }}>Choisir…</Button>
 {/snippet}
 
 {#snippet alertBody(severity: "error" | "warn" | "info", title: string, detail: string)}
@@ -579,13 +598,19 @@
       </div>
     </div>
 
-    {#if unreadable.length > 0 || lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
+    {#if unreadable.length > 0 || lostSubs.length > 0 || allSubsKept.length > 0 || lackAudio > 0 || atRisk > 0 || presetGaps > 0 || counts.inert > 0 || (recap.preflight && recap.preflight.items.length > 0)}
       <ul class="rv-alerts" aria-label="Points d'attention du lot">
         {#if unreadable.length > 0}
           {@render alert("unreadable", "info", [], unreadableNotice(unreadable.length), unreadable.map((f) => f.filename).join(", "), unreadable.map((f) => f.path).join("\n"))}
         {/if}
         {#if lackAudio > 0}
           {@render alert("audio", "error", alertKeys.audio, `${lackAudio} ${plural(lackAudio, "fichier")} sans piste audio en sortie`, "vérifiez les langues cochées ou le panneau Pistes.")}
+        {/if}
+        {#if lostSubs.length > 0}
+          {@render alert("subs", "warn", lostSubs, `${lostSubs.length} ${plural(lostSubs.length, "fichier")} ${lostSubs.length > 1 ? "perdent" : "perd"} tous ${lostSubs.length > 1 ? "leurs" : "ses"} sous-titres`, "aucun dans les langues choisies.", undefined, lostSubsActions)}
+        {/if}
+        {#if allSubsKept.length > 0}
+          {@render alert("subs-kept", "info", allSubsKept, `${allSubsKept.length} ${plural(allSubsKept.length, "fichier")} ${allSubsKept.length > 1 ? "gardent" : "garde"} tous ${allSubsKept.length > 1 ? "leurs" : "ses"} sous-titres`, "aucun n'est dans les langues choisies.")}
         {/if}
         {#if atRisk > 0}
           {@render alert("risk", "warn", alertKeys.risk, `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et source traitée`, "elles ne seront plus récupérables.")}
@@ -792,6 +817,7 @@
   .rv-alert > :global(svg) { flex: none; width: 18px; height: 18px; color: var(--color-subtext); }
   .rv-alert--error > :global(svg) { color: var(--color-danger); }
   .rv-alert--warn > :global(svg) { color: var(--color-warning); }
+  .rv-alert :global(.btn.rv-act) { flex: none; font-size: var(--fs-xs); }
   .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* Le lot : grille de colonnes, en-tête comme celui du tableau, filets entre les lignes. */

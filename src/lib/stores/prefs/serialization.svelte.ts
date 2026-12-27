@@ -125,6 +125,7 @@ export type LoadedPrefs = {
   provider_case?: string;
   keep_japanese_ver?: boolean;
   strip_accents?: boolean;
+  keep_unmatched_subs?: boolean;
   bit_depth_format?: string;
   audio_codec_style?: string;
   preserve_dv?: boolean;
@@ -170,6 +171,7 @@ export function snapshotPrefs(s: PrefsState) {
     lang_order:              s.langOrder,
     default_audio_langs:     s.defaultAudioLangs,
     default_sub_langs:       s.defaultSubLangs,
+    keep_unmatched_subs:     s.keepUnmatchedSubs,
     default_sub_lang:        s.defaultSubLang,
     default_audio_rules:     s.defaultAudio,
     lang_tag_mapping:        s.langTagMapping,
@@ -304,6 +306,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
     s.defaultAudioLangs = p.default_audio_langs as string[];
   if (Array.isArray(p.default_sub_langs))
     s.defaultSubLangs = p.default_sub_langs as string[];
+  if (typeof p.keep_unmatched_subs === "boolean") s.keepUnmatchedSubs = p.keep_unmatched_subs;
   if (typeof p.default_sub_lang === "string")
     s.defaultSubLang = p.default_sub_lang;
   // Ancienne config sans le champ → réglage d'usine (désactivé : comportement inchangé).

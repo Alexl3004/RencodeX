@@ -504,6 +504,7 @@ function createEncoder() {
     toggleSubLang:             (l: string)      => filesStore.toggleSubLang(l),
     setFileLangSel:            recorded("Sélection de pistes", filesStore.setFileLangSel),
     setBatchFileLangSel:       filesStore.setBatchFileLangSel,
+    keepAllSubs:               recorded("Sous-titres gardés", filesStore.keepAllSubs),
     clearFileLangSel:          recorded("Sélection de pistes", filesStore.clearFileLangSel),
     setAudioOverride:          recorded("Langue de piste", filesStore.setAudioOverride),
     setSubOverride:            recorded("Langue de piste", filesStore.setSubOverride),

@@ -113,14 +113,21 @@ function createFilesStore() {
   }
   /**
    * Langues réellement gardées. `unmatched` = langues demandées dont aucune n'est dans le fichier : toutes ses pistes de
-   * ce type sont alors gardées (voir `resolveUnmatchedLangs`) ; absent sinon.
+   * ce type sont alors gardées (voir `resolveUnmatchedLangs`) ; absent sinon. Sous-titres : même règle que l'audio, sauf
+   * réglage strict, choix fait à la main, aucune langue demandée, ou sous-titre externe dans une langue demandée.
    */
   function trackSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin; unmatched?: Set<string> } {
     const wanted = wantedSelFor(f, kind);
-    if (kind !== "audio") return wanted;
-    const r = resolveUnmatchedLangs(f.streams ?? [], "audio", wanted.langs, audioOverrides[f.path], trackEdits[f.path]);
+    if (kind === "subs" && (wanted.origin === "manual" || !_keepsUnmatchedSubs(wanted.langs, f.external_subs))) return wanted;
+    const r = kind === "audio"
+      ? resolveUnmatchedLangs(f.streams ?? [], "audio", wanted.langs, audioOverrides[f.path], trackEdits[f.path])
+      : resolveUnmatchedLangs(f.streams ?? [], "subtitle", wanted.langs, subOverrides[f.path], trackEdits[f.path]);
     return r.unmatched ? { langs: r.langs, origin: wanted.origin, unmatched: wanted.langs } : wanted;
   }
+  const _keepsUnmatchedSubs = (wanted: ReadonlySet<string>, external: AppFile["external_subs"]) =>
+    prefs.keepUnmatchedSubs && wanted.size > 0 && !(external ?? []).some((e) => wanted.has(e.language));
+  /** Langues de sous-titres DEMANDÉES, sans repli : l'extraction n'écrit que celles-là. */
+  const wantedSubsFor = (f: AppFile): Set<string> => wantedSelFor(f, "subs").langs;
   const audioSelFor = (f: AppFile): Set<string> => trackSelFor(f, "audio").langs;
   const subSelFor   = (f: AppFile): Set<string> => trackSelFor(f, "subs").langs;
 
@@ -363,13 +370,16 @@ function createFilesStore() {
     const trackRule = trackRules.enabled
       ? trackRuleSelection(analysis.streams, contentKind, trackRules.rules, true)
       : null;
+    const wantedSubs = trackRule?.subs ? new Set(trackRule.subs) : getSelSubs();
     const outExt = outputExtOf(prefs.settingsFor(autoPresetId ?? undefined).container);
     const outName = computeFileOutputName(prefs, {
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
       presetId:        autoPresetId ?? undefined,
       selAudio:        resolveUnmatchedLangs(analysis.streams, "audio", trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(), audioOverrides[path], trackEdits[path]).langs,
-      selSubs:         trackRule?.subs  ? new Set(trackRule.subs)  : getSelSubs(),
+      selSubs:         _keepsUnmatchedSubs(wantedSubs, [])
+        ? resolveUnmatchedLangs(analysis.streams, "subtitle", wantedSubs, subOverrides[path], trackEdits[path]).langs
+        : wantedSubs,
       audioOverrides:  audioOverrides[path],
       subOverrides:    subOverrides[path],
       regionOverrides: regionOverrides[path],
@@ -686,6 +696,19 @@ function createFilesStore() {
       }
       fileSelSubs = m;
     }
+    refreshOutputNames();
+  }
+
+  /** Garde tous les sous-titres de ces fichiers (choix à la main, valable même si le réglage est strict). */
+  function keepAllSubs(paths: readonly string[]) {
+    const wanted = new Set(paths);
+    const m = new Map(fileSelSubs);
+    for (const f of files) {
+      if (!wanted.has(f.path)) continue;
+      const langs = f.streams.filter((s) => s.codec_type === "subtitle").map((s) => subOverrides[f.path]?.[String(s.index)] ?? s.language);
+      if (langs.length > 0) m.set(f.path, new Set(langs));
+    }
+    fileSelSubs = m;
     refreshOutputNames();
   }
 
@@ -1302,6 +1325,7 @@ function createFilesStore() {
     /** Sélection effective d'un fichier (choix manuel > règle de pistes > globale). */
     audioSelFor,
     subSelFor,
+    wantedSubsFor,
     /** Sélection effective et son origine (« manual » | « rule » | « global »). */
     trackSelFor,
     /** Règle de pistes qui s'applique au fichier (interrupteur coupé ou aucune : `ruleIndex` = -1). */
@@ -1342,6 +1366,7 @@ function createFilesStore() {
     toggleSubLang,
     setFileLangSel,
     setBatchFileLangSel,
+    keepAllSubs,
     canSetFilePreset,
     setFilePreset,
     canSetFileOutputDir,

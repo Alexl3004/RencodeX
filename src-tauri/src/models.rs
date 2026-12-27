@@ -1454,6 +1454,10 @@ pub struct EncodingPrefs {
     pub default_audio_langs: Vec<String>,
     #[serde(default = "default_sub_langs")]
     pub default_sub_langs: Vec<String>,
+    /// Aucun sous-titre dans les langues demandées → les garder tous (`true`, défaut) au lieu de tous les retirer.
+    /// Résolu par le frontend : le job reçoit les langues réellement gardées.
+    #[serde(default = "default_keep_unmatched_subs")]
+    pub keep_unmatched_subs: bool,
     /// Piste de sous-titres « par défaut » du fichier de sortie (voir `EncodeJob::default_sub_lang`).
     #[serde(default)]
     pub default_sub_lang: String,
@@ -1550,6 +1554,7 @@ fn default_audio_codec_style() -> String { "codec".to_string() }
 fn default_provider_case()     -> String { "original".to_string() }
 fn default_audio_langs()       -> Vec<String> { vec!["fre".into(), "eng".into(), "jpn".into()] }
 fn default_sub_langs()         -> Vec<String> { vec!["fre".into()] }
+fn default_keep_unmatched_subs() -> bool { true }
 
 impl Default for EncodingPrefs {
     fn default() -> Self {
@@ -1622,6 +1627,7 @@ impl Default for EncodingPrefs {
             lang_order: Vec::new(),
             default_audio_langs: default_audio_langs(),
             default_sub_langs: default_sub_langs(),
+            keep_unmatched_subs: default_keep_unmatched_subs(),
             default_sub_lang: String::new(),
             default_audio_rules: DefaultAudioRules::default(),
             lang_tag_mapping: LangTagMapping::default(),

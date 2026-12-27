@@ -474,6 +474,9 @@
             {#if ctx?.audioUnmatched}
               <ConfigRow label="Audio" value={unmatchedText(ctx.audioUnmatched)} muted />
             {/if}
+            {#if ctx?.subUnmatched}
+              <ConfigRow label="Sous-titres" value={unmatchedText(ctx.subUnmatched)} muted />
+            {/if}
             <ConfigRow label="Par défaut" value={result.defaults || "Aucune"} muted={!result.defaults} />
           </ConfigSection>
         {/if}

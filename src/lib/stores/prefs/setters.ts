@@ -298,6 +298,7 @@ export function createSetters(
 
   function setDefaultAudioLangs(v: string[])       { s.defaultAudioLangs = v; namingChanged(); }
   function setDefaultSubLangs(v: string[])         { s.defaultSubLangs = v;   namingChanged(); }
+  function setKeepUnmatchedSubs(v: boolean)        { s.keepUnmatchedSubs = v; namingChanged(); }
   function setDefaultSubLang(v: string)            { s.defaultSubLang = v;    markCustom(); schedule(); }
   function setDefaultAudioRules(v: DefaultAudioRules) {
     s.defaultAudio = sanitizeDefaultAudioRules(v);
@@ -338,7 +339,7 @@ export function createSetters(
     setTitleCase, setTitleSource, setTmdbIdInName, setTmdbYearFallback, setCodecFormat, setSourceCase, setYearFormat, setWebSourceFormat,
     setTagSeparator, setProviderCase, setTeam, setKeepJapaneseVer, setStripAccents, setBitDepthFormat, setAudioCodecStyle,
     setNamingTemplate, resetNamingTemplate, setUseTemplate,
-    setDefaultAudioLangs, setDefaultSubLangs, setDefaultSubLang, setDefaultAudioRules,
+    setDefaultAudioLangs, setDefaultSubLangs, setKeepUnmatchedSubs, setDefaultSubLang, setDefaultAudioRules,
     setLangOrder, setLangTagMapping, resetLangTagMapping,
   };
 }

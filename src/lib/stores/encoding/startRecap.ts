@@ -158,6 +158,11 @@ export function lacksAudio(t: TrackSummary): boolean {
   return t.audioTotal > 0 && t.audioKept === 0;
 }
 
+/** Plus aucun sous-titre alors que la source en a, et aucun fichier externe ne les remplace. */
+export function losesSubs(t: TrackSummary): boolean {
+  return t.subTotal > 0 && t.subKept === 0 && t.subExternal === 0;
+}
+
 /** Des pistes sont retirées ET la source partira (si vérification OK) : la perte serait définitive. */
 export function tracksAtRisk(row: Pick<StartRecapRow, "key" | "sourceAction" | "tracks">, choices: SourceChoices): boolean {
   return row.tracks.dropped.length > 0 && chosenAction(row, choices) !== "keep";

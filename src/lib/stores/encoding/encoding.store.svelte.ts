@@ -771,7 +771,7 @@ function createEncodingStore() {
     const readyFiles = files.filter((f) => f.status === "ready");
 
     // Sélection effective par fichier (choix manuel > règle de pistes > globale) : rien à faire si elle est vide partout.
-    if (readyFiles.length === 0 || readyFiles.every((f) => filesStore.subSelFor(f).size === 0) || extractingSubs) return;
+    if (readyFiles.length === 0 || readyFiles.every((f) => filesStore.wantedSubsFor(f).size === 0) || extractingSubs) return;
 
     const targetFiles =
       filesStore.selectedForExtraction.size > 0
@@ -847,7 +847,7 @@ function createEncodingStore() {
 
           const baseName = subtitleBaseName(file, prefs.subExtractNaming);
 
-          const activeSubs = filesStore.subSelFor(file);
+          const activeSubs = filesStore.wantedSubsFor(file);
           const extracted: string[] = [];
 
           let trackCancelled = false;

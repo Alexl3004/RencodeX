@@ -16,6 +16,7 @@
   import { ArrowDown, ArrowUp, Ellipsis, GripVertical, ListFilter, Plus, Power, Trash2, TriangleAlert } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { PROFILE_LABELS, detectProfileKey } from "#lib/stores/encoding/contentProfiles";
@@ -65,6 +66,8 @@
     subs: string[];
     /** Des pistes audio, mais aucune ne correspond : l'encodeur les garde toutes (repli). */
     audioFallback: boolean;
+    /** Même repli pour les sous-titres (réglage « Garder les sous-titres… »). */
+    subsFallback: boolean;
   }
   let files = $derived.by<FileRow[]>(() => {
     const keyOf = (f: unknown) => detectProfileKey(f as AppFile);
@@ -73,13 +76,13 @@
     return encoder.files.map((f, i) => {
       const rule = trackRuleSelection(f.streams ?? [], keyOf(f), rules, on);
       const selA = resolveTrackSelection(encoder.fileSelAudio.get(f.path), rule.audio, encoder.selAudio).langs;
-      const selS = resolveTrackSelection(encoder.fileSelSubs.get(f.path), rule.subs, encoder.selSubs).langs;
+      const subs = encoder.trackSelFor(f, "subs");
       const presentA = effectiveLangs(f, "audio", encoder.audioOverrides, encoder.subOverrides);
       const presentS = effectiveLangs(f, "subtitle", encoder.audioOverrides, encoder.subOverrides);
       const audio = presentA.filter((l) => selA.has(l));
       return {
         path: f.path, filename: f.filename, info: sourceInfo(f.streams ?? [], keyOf(f)), preview: preview[i],
-        audio, subs: presentS.filter((l) => selS.has(l)), audioFallback: presentA.length > 0 && audio.length === 0,
+        audio, subs: presentS.filter((l) => subs.langs.has(l)), subsFallback: subs.unmatched !== undefined, audioFallback: presentA.length > 0 && audio.length === 0,
       };
     });
   });
@@ -184,7 +187,7 @@
   function keptText(r: FileRow): string {
     const tag = (o: TrackPreview["audio"]) => (o === "manual" ? " (à la main)" : "");
     const audio = r.audioFallback ? "toutes (aucune ne correspond)" : r.audio.join(", ") || "aucune";
-    return `Audio ${audio}${tag(r.preview.audio)} · Sous-titres ${r.subs.join(", ") || "aucun"}${tag(r.preview.subs)}`;
+    return `Audio ${audio}${tag(r.preview.audio)} · Sous-titres ${r.subsFallback ? "tous (aucun ne correspond)" : r.subs.join(", ") || "aucun"}${tag(r.preview.subs)}`;
   }
   const filesLabel = (n: number) => (n === 0 ? "—" : `${n} fichier${n > 1 ? "s" : ""}`);
 </script>
@@ -233,6 +236,14 @@
       : "Coupé : tous les fichiers gardent les langues de la dernière ligne."}
   >
     <Switch checked={on} label="Exceptions selon le type de contenu" onchange={(v) => encoder.setAutoTracksEnabled(v)} />
+  </SettingRow>
+  <SettingRow
+    title="Garder les sous-titres si aucun ne correspond"
+    description={prefs.keepUnmatchedSubs
+      ? "Une vidéo sans sous-titre dans ces langues garde tous les siens, comme pour l'audio."
+      : "Strict : une vidéo sans sous-titre dans ces langues perd tous les siens."}
+  >
+    <Switch checked={prefs.keepUnmatchedSubs} label="Garder les sous-titres si aucun ne correspond" onchange={(v) => { prefs.setKeepUnmatchedSubs(v); filesStore.refreshOutputNames(); }} />
   </SettingRow>
 </SettingGroup>
 
