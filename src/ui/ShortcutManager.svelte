@@ -183,7 +183,9 @@
       const hasFailed = encoder.files.some((f) => f.status === "error" && f.error_msg !== undefined);
       if (!encoder.encoding && targets === 0 && hasFailed) encoder.retryFailed();
       else encoder.startEncoding();
+      const cancelled = encoder.files.filter((f) => f.status === "cancelled").map((f) => f.path);
     },
+      else if (!encoder.encoding && targets === 0 && cancelled.length > 0) void encoder.encodeMany(cancelled);
     "pause-resume":   () => {
       if (encoder.extractingSubs) {
         if (encoder.extractPaused) encoder.resumeSubtitleExtraction();

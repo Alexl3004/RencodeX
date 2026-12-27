@@ -8,17 +8,19 @@ export type ClearKind = "list" | "session" | "encoding";
 interface Pending {
   kind: ClearKind;
   count: number;
+  /** Phrase ajoutée au texte (ex. où sont les fichiers d'origine). */
+  note?: string;
   resolve: (ok: boolean) => void;
 }
 
 class ClearConfirmStore {
   current = $state.raw<Pending | null>(null);
 
-  ask(kind: ClearKind, count: number): Promise<boolean> {
+  ask(kind: ClearKind, count: number, note?: string): Promise<boolean> {
     if (count <= 0) return Promise.resolve(true);
     this.current?.resolve(false); // une demande en remplace une autre : l'ancienne est annulée
     return new Promise((resolve) => {
-      this.current = { kind, count, resolve };
+      this.current = { kind, count, note, resolve };
     });
   }
 

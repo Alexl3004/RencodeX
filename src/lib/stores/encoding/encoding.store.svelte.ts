@@ -521,7 +521,10 @@ function createEncodingStore() {
 
       // Un lot de plusieurs fichiers ouvre son bilan seul (réglable : Paramètres › Notifications) : la revue de fin de
       // lot, à la place de la file. Sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
-      if (!manuallyCancelled && jobs.length > 1 && (extras.summary ?? prefs.batchSummaryAuto)) batchSummaryUi.open();
+      // Annulé à la main : la synthèse s'ouvre aussi (elle propose de relancer), sauf si un autre lot est déjà parti
+      // (`encoding` est retombé à faux dès l'annulation).
+      const replaced = manuallyCancelled && encoding;
+      if (!replaced && jobs.length > 1 && (extras.summary ?? prefs.batchSummaryAuto)) batchSummaryUi.open();
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));
     } finally {

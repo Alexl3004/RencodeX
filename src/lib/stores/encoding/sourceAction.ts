@@ -1,7 +1,7 @@
 // Action sur la SOURCE après vérification OK (helpers purs, sans store ni Tauri).
 // Miroir de `services::source_action` côté Rust : mêmes valeurs, mêmes défauts
 // (action « keep », dossier « _originals »).
-import type { FileResult, SourceAction, SourceActionResult } from "../types";
+import type { FileResult, SourceAction, SourceActionOutcome, SourceActionResult } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 
 /** Défaut = comportement historique : la source n'est pas touchée. */

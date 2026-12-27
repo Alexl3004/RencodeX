@@ -20,6 +20,7 @@
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
+  import { originalsNote } from "#lib/stores/encoding/sourceAction";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -86,6 +87,10 @@
 
   const retryable = $derived(encoder.files.filter(isRetryable).length);
   const retryC = $derived(retryCounts(encoder.files));
+  /** Annulés de ce lot encore dans la file : l'action principale devient leur relance. */
+  const cancelledPaths = $derived((summary?.files ?? []).map((r) => r.path)
+    .filter((p) => encoder.files.some((f) => f.path === p && f.status === "cancelled")));
+  const originals = $derived(view && view.cancelledCount > 0 ? originalsNote(summary?.files ?? []) : "");
   const doneCount = $derived(encoder.files.filter((f) => f.status === "done").length);
   const canRetry = (path: string) => {
     const f = encoder.files.find((x) => x.path === path);
@@ -106,6 +111,12 @@
     if (encoder.encoding || retryable === 0) return;
     close(); // le lot suivant remplace ce bilan
     void encoder.retryFailed();
+  }
+  function relaunchCancelled() {
+    if (encoder.encoding || cancelledPaths.length === 0) return;
+    const paths = [...cancelledPaths];
+    close();
+    void encoder.encodeMany(paths);
   }
   function retryOne(path: string) {
     if (encoder.encoding) return;
@@ -201,7 +212,12 @@
     </dl>
     <span class="rv-gap"></span>
     <Button size="md" onclick={close} title="Revenir à la file (Échap)">Retour à la file</Button>
-    <Button size="md" variant="primary" disabled={!folder} onclick={() => folder && void revealPath(folder.dir)}
+    {#if cancelledPaths.length > 0}
+      <Button size="md" variant="primary" disabled={encoder.encoding} onclick={relaunchCancelled} title="Reprendre le lot avec les fichiers annulés">
+        <RotateCcw class="ico" aria-hidden="true" />{cancelledPaths.length > 1 ? `Relancer les ${cancelledPaths.length} fichiers annulés` : "Relancer le fichier annulé"}
+      </Button>
+    {/if}
+    <Button size="md" variant={cancelledPaths.length > 0 ? "secondary" : "primary"} disabled={!folder} onclick={() => folder && void revealPath(folder.dir)}
       title={folder ? `${folder.dir}${folder.multiple ? " (plusieurs dossiers)" : ""}` : "Aucun fichier produit"}>
       <FolderOpen class="ico" aria-hidden="true" />Ouvrir le dossier
     </Button>
@@ -225,6 +241,7 @@
       </div>
       <div class="rv-group" role="group" aria-labelledby="er-g2">
         <span class="rv-group-title" id="er-g2">Et maintenant</span>
+        {#if originals}<p class="rv-note">{originals}</p>{/if}
         <!-- Rien à relancer : pas de ligne (un bouton toujours grisé n'apporte rien). -->
         {#if retryable > 0}
           <div class="rv-set"><span>Fichiers en échec</span>
@@ -327,6 +344,7 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
     flex: none; display: flex; align-items: center; gap: var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
+  .rv-note { margin: 0; font-size: var(--fs-body-lg); line-height: 1.4; color: var(--color-text); }
   .rv-title { margin: 0 var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; }
   .rv-stats { display: flex; gap: var(--sp-7); margin: 0; min-width: 0; overflow: hidden; }
   .rv-stats div { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }

@@ -275,6 +275,9 @@
   let retryC = $derived(retryCounts(encoder.files));
   // Plus rien à encoder mais des échecs : « Réessayer » prend la place de « Lancer ».
   let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
+  // Ni prêt ni échec, mais des fichiers annulés : la barre propose de reprendre au lieu d'un « Lancer » grisé.
+  let cancelledPaths = $derived(encoder.files.filter((f) => f.status === "cancelled").map((f) => f.path));
+  let resumeMode = $derived(!encoder.encoding && !encoder.analysis.active && encodeTargetCount === 0 && failedCount === 0 && cancelledPaths.length > 0);
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
 </script>
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
@@ -325,6 +328,10 @@
     {:else if retryMode}
       <Button variant="primary" size="lg" title={withShortcut(retryTitle(retryC), "start-encoding")} onclick={() => encoder.retryFailed()}>
         <RotateCcw class="ico" /><span>Réessayer {failedCount} échec{failedCount > 1 ? "s" : ""}</span>
+      </Button>
+    {:else if resumeMode}
+      <Button variant="primary" size="lg" title={withShortcut("Relancer les fichiers annulés", "start-encoding")} onclick={() => void encoder.encodeMany(cancelledPaths)}>
+        <RotateCcw class="ico" /><span>Relancer {cancelledPaths.length} annulé{cancelledPaths.length > 1 ? "s" : ""}</span>
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
