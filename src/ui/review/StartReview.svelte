@@ -6,16 +6,17 @@
       changer ici les change partout, et ils sont reportés sur les jobs de ce lot) ; sort des sources, synthèse et
       notifications (CE lot seulement) ;
     · points d'attention et contrôles avant encodage ;
-    · le lot, fichier par fichier : inclure / retirer, ordre, destination, pistes, préréglage, sort de la source.
+    · le lot, fichier par fichier : inclure / retirer, ordre, nom, destination, pistes, préréglage, sort de la source.
+      Nom, destination et préréglage s'écrivent sur le FICHIER (mêmes réglages que l'inspecteur), pas sur le lot seul.
   Ce composant ne calcule rien d'autre que l'état d'écran : il rend `startRecapUi` et lui rend la décision.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { Button, FolderLink, Menu, MenuItem, MenuSeparator, Select, Switch, type SelectOption } from "#components/base";
+  import { Button, Field, FolderLink, Menu, MenuItem, MenuSeparator, Select, Switch, type SelectOption } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
-  import { commonValue, tailPath, trackLines } from "#lib/review/reviewView";
+  import { commonValue, liveRow, tailPath, trackLines, typedName } from "#lib/review/reviewView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { revealPath } from "#lib/revealPath";
@@ -31,21 +32,27 @@
   import { moveDirLabel } from "#lib/stores/encoding/sourceAction";
   import { formatSize } from "#lib/utils";
   import type { OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "#lib/stores/types";
-  import { CircleAlert, TriangleAlert, Info, ArrowUp, ArrowDown, FolderCheck, FolderPlus } from "@lucide/svelte";
+  import { CircleAlert, TriangleAlert, Info, ArrowUp, ArrowDown, FolderCheck, FolderPlus, FolderPen, Pencil, Settings2, Undo2 } from "@lucide/svelte";
+  import { CUSTOM_LABEL, CUSTOM_PRESET, presetSelectOptions } from "#lib/stores/encoding/filePreset";
+  import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
+  import { cleanDir } from "#lib/stores/files/outputDir";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
 
   const recap = $derived(startRecapUi.current);
   // Pistes en direct : modifiées dans l'inspecteur pendant la revue, la colonne et les alertes suivent.
   const liveTracks = $derived(recap?.liveTracks?.() ?? null);
-  // Paramètres d'encodage en direct (fenêtre ouverte d'ici ou de l'inspecteur) : nom, détail et préréglage de la ligne.
+  /** Fichiers dont le préréglage a été choisi sur leur ligne : un choix délibéré, pas un écart avec les règles à signaler. */
+  let chosenPreset = $state<Set<string>>(new Set());
+  // Réglages du fichier en direct (modifiés ici ou dans l'inspecteur) : nom, destination, détail et préréglage de la ligne.
   const liveEncode = $derived(recap?.liveEncode?.() ?? null);
   const allRows = $derived.by(() => {
     const base = recap?.rows ?? [];
     return base.map((r) => {
       const t = liveTracks?.get(r.key);
-      const e = liveEncode?.get(r.key);
-      return { ...r, ...(t ? { tracks: t } : {}), ...(e ? { detail: e.detail, outputName: e.outputName, preset: e.preset ?? r.preset } : {}) };
+      const row = liveRow(r, liveEncode?.get(r.key), recap?.library);
+      if (row.preset?.mismatch && chosenPreset.has(r.key)) row.preset = { ...row.preset, mismatch: false };
+      return t ? { ...row, tracks: t } : row;
     });
   });
   const encodeSig = $derived(liveEncode ? [...liveEncode.values()].map((e) => e.key).join("|") : "");
@@ -63,6 +70,10 @@
   let endChoice = $state<EndActionId | undefined>(undefined);
   /** Dossier de sortie choisi pour tout ce lot ; `undefined` : celui de chaque fichier. */
   let outDir = $state<string | undefined>(undefined);
+  /** Fichiers dont le dossier de sortie a été choisi sur leur ligne : `outDir` ne les concerne pas. */
+  let ownOutput = $state<Set<string>>(new Set());
+  /** Ligne dont le nom est en cours de saisie. */
+  let nameKey = $state<string | null>(null);
   let seeded: unknown = null;
   $effect.pre(() => {
     if (recap && seeded !== recap) {
@@ -76,6 +87,9 @@
       summary = undefined;
       endChoice = undefined;
       outDir = undefined;
+      ownOutput = new Set();
+      chosenPreset = new Set();
+      nameKey = null;
     }
   });
 
@@ -89,19 +103,20 @@
     const kept = new Set(libChecked);
     const out = new Set(excluded);
     const dir = outDir;
-    void encodeSig; // autres paramètres d'encodage = autre taille de sortie
+    const own = new Set(ownOutput);
+    void encodeSig; // autres réglages = autre taille de sortie ou autre volume
     if (!r?.diskFor) return;
     if (diskSeeded !== r) { diskSeeded = r; return; }
     let stale = false;
     const timer = setTimeout(() => {
-      void r.diskFor!({ libraryKept: kept, excluded: out, outputDir: dir })
+      void r.diskFor!({ libraryKept: kept, excluded: out, outputDir: dir, ownOutput: own })
         .then((items) => { if (!stale && items && startRecapUi.current === r) startRecapUi.setDiskItems(items); })
         .catch(() => { /* contrôle impossible : le constat affiché reste */ });
     }, 300);
     return () => { stale = true; clearTimeout(timer); };
   });
 
-  // ── Paramètres d'encodage modifiés pendant la revue : contrôles (noms, dossiers) et estimation refaits de la même façon ──
+  // ── Réglages d'un fichier modifiés pendant la revue : contrôles (noms, dossiers), rangement et estimation refaits de même ──
   let checkSeeded: { recap: unknown; sig: string } | null = null;
   $effect(() => {
     const r = recap;
@@ -147,7 +162,6 @@
   /** Fichiers inclus et rangés (un fichier retiré du lot ne compte pas). */
   const libKept = $derived(libEditable.filter((r) => libChecked.has(r.key)).length);
   const libOn = $derived(rows.filter((r) => r.library && r.library.state === "ready" && (!r.libraryEditable || libChecked.has(r.key))).length);
-  const hasLibrary = $derived(listed.some((r) => r.library));
   /** Fichiers listés qui seront rangés en bibliothèque après l'encodage (pour eux, le dossier de sortie est une étape). */
   const libLater = $derived(listed.filter((r) => r.library && r.library.state === "ready" && (!r.libraryEditable || libChecked.has(r.key))).length);
 
@@ -157,41 +171,26 @@
     const e = estimates.get(r.key);
     return e?.kind === "encode" ? `${src} → ≈ ${formatSize(e.expectedMb)}` : src;
   }
-  const presetLabel = (r: (typeof listed)[number]) => (r.preset ? `${r.preset.label}${r.preset.origin === "auto" ? " (auto)" : ""}` : "—");
   const tracksKey = (r: (typeof listed)[number]) => { const t = trackLines(r.tracks); return `${t.kept}|${t.dropped ?? ""}`; };
-  // Colonnes communes à tout le lot : sorties du tableau et montrées une fois au-dessus (le tableau ne garde que ce qui
-  // diffère). Un lot avec un fichier marqué (sans audio, préréglage hors règles, tri bloqué) garde la colonne.
-  // Mise en page FIGÉE à l'ouverture (tout le lot, choix « Ranger » initiaux) : inclure / retirer un fichier, le ranger
-  // ou non, changer le sort d'une source ne modifie que sa ligne, jamais les colonnes des autres.
-  const commonDest = $derived(listed.some((r) => r.library?.state === "blocked") ? null : commonValue(listed, initialDest));
+  // Destination et préréglage se modifient sur chaque ligne : leurs colonnes sont toujours là. Les pistes, en lecture
+  // seule ici, sortent du tableau quand elles sont les mêmes partout (montrées une fois au-dessus), sauf si un fichier
+  // n'a plus d'audio. Calculé sur tout le lot : retirer un fichier ne change pas les colonnes des autres.
   const commonTracks = $derived(listed.some((r) => lacksAudio(r.tracks)) ? null : commonValue(listed, tracksKey));
-  const commonPreset = $derived(listed.some((r) => r.preset?.mismatch) ? null : commonValue(listed, presetLabel));
-  /** Destination commune mais tri modifiable fichier par fichier : la colonne ne garde que la case « Ranger ». */
-  const destAsLib = $derived(commonDest !== null && hasLibrary && listed.some((r) => r.library?.selectable && r.libraryEditable));
   const gridCols = $derived(
     [
-      "48px", "minmax(200px, 2fr)",
-      commonDest === null ? "minmax(160px, 1.4fr)" : destAsLib ? "56px" : null,
-      commonTracks === null ? "minmax(110px, 0.9fr)" : null,
-      commonPreset === null ? "minmax(90px, 0.8fr)" : null,
-      "minmax(150px, 0.8fr)", "140px", "56px",
+      "48px", "minmax(180px, 2fr)", "minmax(170px, 1.4fr)",
+      commonTracks === null ? "minmax(100px, 0.8fr)" : null,
+      "minmax(170px, 1fr)", "minmax(140px, 0.7fr)", "130px", "56px",
     ].filter(Boolean).join(" "),
   );
 
-  /** Destination prévue à l'ouverture de la revue (choix « Ranger » d'origine) : base de la mise en page figée. */
-  function initialDest(r: (typeof listed)[number]): string {
-    if (r.library && hasLibrary && r.library.state !== "blocked" && (!r.libraryEditable || !r.library.selectable || r.library.checked)) {
-      return r.library.to;
-    }
-    return outDir ?? r.outputDir;
-  }
-
   // ── Dossier de destination : celui où la sortie arrivera (bibliothèque si rangée, sinon dossier de sortie) ──
-  function destOf(r: (typeof listed)[number]): string {
-    if (r.library && hasLibrary && r.library.state !== "blocked" && (!r.libraryEditable || !r.library.selectable || libChecked.has(r.key))) {
-      return r.library.to;
-    }
-    return outDir ?? r.outputDir;
+  type Row = (typeof listed)[number];
+  /** Le fichier sera rangé en bibliothèque, d'après les choix en cours. */
+  const isSorted = (r: Row) => !!r.library && r.library.state !== "blocked" && (!r.libraryEditable || !r.library.selectable || libChecked.has(r.key));
+  function destOf(r: Row): string {
+    if (isSorted(r)) return r.library!.to;
+    return ownOutput.has(r.key) ? r.outputDir : (outDir ?? r.outputDir);
   }
   /** Existence de chaque dossier affiché (chemin → oui / non) ; absent = pas encore connu (aucun indicateur). */
   let dirExists = $state<Map<string, boolean>>(new Map());
@@ -295,6 +294,93 @@
     void revealPath(dest);
   }
 
+  // ── Réglages du fichier modifiés sur sa ligne ─────────────────────────────
+  const fileOf = (key: string) => encoder.files.find((f) => f.path === key);
+
+  // Destination : l'endroit où le fichier arrivera. Rangé (ou rangement impossible) = son dossier de bibliothèque ;
+  // sinon = son dossier de sortie.
+  const destInLibrary = (r: Row) => isSorted(r) || r.library?.state === "blocked";
+  /** Destination choisie pour ce fichier (ici ou dans l'inspecteur) : peut être rétablie. */
+  function hasOwnDest(r: Row): boolean {
+    const f = fileOf(r.key);
+    if (destInLibrary(r)) return f?.library_mode === "custom";
+    return ownOutput.has(r.key) || (!outDir && !!cleanDir(f?.output_dir));
+  }
+  async function pickDest(r: Row) {
+    const from = destOf(r);
+    const inLibrary = destInLibrary(r);
+    let dir: string | null = null;
+    try {
+      const dialog = await import("@tauri-apps/plugin-dialog");
+      const picked = await dialog.open({ directory: true, defaultPath: from || undefined, title: `Destination de ${r.outputName}` });
+      dir = typeof picked === "string" && picked ? picked : null;
+    } catch (e) {
+      notice.show(`Sélecteur de dossier indisponible : ${String(e)}`);
+    }
+    // La revue a pu être fermée pendant le choix : le lot est alors parti (ou annulé).
+    if (!dir || dir === from || !startRecapUi.current) return;
+    if (inLibrary) {
+      encoder.setFileLibrary([r.key], "custom", dir);
+      libChecked = new Set(libChecked).add(r.key);
+    } else {
+      encoder.setFileOutputDir([r.key], dir);
+      ownOutput = new Set(ownOutput).add(r.key);
+    }
+    encoder.log(`Destination de « ${r.outputName} » : ${dir}`, "success");
+  }
+  function resetDest(r: Row) {
+    if (destInLibrary(r)) encoder.setFileLibrary([r.key], "auto");
+    else {
+      encoder.setFileOutputDir([r.key], null);
+      ownOutput = new Set([...ownOutput].filter((k) => k !== r.key));
+    }
+    encoder.log(`Destination prévue rétablie pour « ${r.outputName} »`, "success");
+  }
+
+  // Préréglage : même liste que l'inspecteur.
+  const presets = $derived(encoder.allEncodePresets());
+  const presetOptions = $derived(presetSelectOptions(presets, globalPresetLabel(encoder.activePresetId, encoder.customPresets) ?? CUSTOM_LABEL));
+  function presetValue(key: string): string {
+    const f = fileOf(key);
+    const st = f ? encoder.filePresetState(f) : null;
+    return st?.kind === "preset" ? st.preset.id : st?.kind === "custom" ? CUSTOM_PRESET : "";
+  }
+  /** Le préréglage posé par les règles automatiques est signalé comme tel. */
+  function presetOptionsFor(r: Row, value: string) {
+    return r.preset?.origin === "auto" ? presetOptions.map((o) => (o.value === value ? { ...o, label: `${o.label} (auto)` } : o)) : presetOptions;
+  }
+  function setPreset(r: Row, id: string) {
+    encoder.setFilePreset([r.key], id || null);
+    chosenPreset = new Set(chosenPreset).add(r.key);
+    encoder.log(`Préréglage de « ${r.sourceName} » : ${presetOptions.find((o) => o.value === id)?.label ?? id}`, "success");
+  }
+
+  // Nom de sortie : double-clic, crayon ou F2 ; Entrée ou clic ailleurs = valider, Échap = annuler. Extension fixe.
+  let nameDraft = $state("");
+  let nameEl = $state<HTMLInputElement | null>(null);
+  const extOf = (key: string) => fileOf(key)?.output_ext ?? "";
+  function startName(key: string) {
+    const f = fileOf(key);
+    if (!f || excluded.has(key)) return;
+    nameDraft = f.output_name;
+    nameKey = key;
+  }
+  $effect(() => { nameEl?.focus(); nameEl?.select(); });
+  function commitName() {
+    const key = nameKey;
+    if (!key) return;
+    nameKey = null;
+    const next = typedName(nameDraft, extOf(key));
+    if (next && next !== fileOf(key)?.output_name) encoder.renameFile(key, next);
+  }
+  function onNameKey(e: KeyboardEvent) {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) return;   // « Lancer » : valide aussi la saisie
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Enter") commitName(); else nameKey = null;
+  }
+
   // ── Dossier de sortie du lot : celui de tous les fichiers s'il est commun, sinon « Mixte » ──
   const baseOutDir = $derived(listed.length === 1 ? listed[0].outputDir : commonValue(listed, (r) => r.outputDir));
   const outDirShown = $derived(outDir ?? baseOutDir);
@@ -318,6 +404,7 @@
   // ── Lancement ─────────────────────────────────────────────────────────────
   const startLabel = $derived(`Lancer ${rows.length} ${plural(rows.length, "fichier")}`);
   function confirm() {
+    commitName();
     if (rows.length === 0) return;
     // Comme les autres choix de « Ce lot seulement » : appliqué au lancement seulement (« Annuler le lot » ne change rien).
     if (endChoice !== undefined && endChoice !== endAction.action) {
@@ -325,7 +412,7 @@
     }
     recap?.settle({
       libraryKept: new Set(libChecked), sources: new Map(choices), order: [...order], excluded: new Set(excluded),
-      settings: { ...settings }, notify: { ...notify }, summary, outputDir: outDir,
+      settings: { ...settings }, notify: { ...notify }, summary, outputDir: outDir, ownOutput: new Set(ownOutput),
     });
   }
   function cancel() { recap?.settle(null); }
@@ -381,11 +468,19 @@
       cancel();
       return;
     }
-    const def = shortcutsStore.shortcuts.find((x) => x.id === "start-encoding");
-    if (def && bindingEquals(def.binding, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) })) {
+    const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
+    const isShortcut = (id: string) => shortcutsStore.shortcuts.some((x) => x.id === id && bindingEquals(x.binding, pressed));
+    if (isShortcut("start-encoding")) {
       e.preventDefault();
       e.stopPropagation();
       confirm();
+    } else if (isShortcut("rename-file") && !textFocused()) {
+      // Ligne du contrôle focalisé, sinon celle montrée dans l'inspecteur.
+      const key = document.activeElement?.closest<HTMLElement>("[data-rv-key]")?.dataset.rvKey ?? inspector.focusedPath;
+      if (!key || !listed.some((r) => r.key === key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      startName(key);
     }
   }
   $effect(() => {
@@ -444,7 +539,7 @@
             {#if outDir}
               <Button size="sm" variant="ghost" onclick={() => (outDir = undefined)} title="Revenir au dossier de chaque fichier">Rétablir</Button>
             {/if}
-            <Button size="sm" onclick={pickOutDir} title="Choisir un autre dossier de sortie pour tous les fichiers de ce lot (les fichiers rangés en bibliothèque gardent leur destination)">Changer…</Button>
+            <Button size="sm" onclick={pickOutDir} title="Choisir un autre dossier de sortie pour tous les fichiers de ce lot (sauf ceux rangés en bibliothèque ou dont la destination a été choisie sur leur ligne)">Changer…</Button>
           </span>
         </div>
         {#if libLater > 0}
@@ -495,25 +590,12 @@
       </ul>
     {/if}
 
-    {#if commonDest !== null || commonTracks !== null || commonPreset !== null}
-      {@const t0 = rows[0] ? trackLines(rows[0].tracks) : null}
+    {#if commonTracks !== null && rows.length > 0}
+      {@const t0 = trackLines(rows[0].tracks)}
       <dl class="rv-common" aria-label="Commun à tout le lot">
         <span class="rv-common-title">Commun aux {rows.length} fichiers</span>
-        {#if commonDest !== null}
-          {@const known = dirExists.get(commonDest)}
-          <div class="rv-common-item"><dt>Destination</dt>
-            <dd class="rv-dest" role="presentation" ondblclick={() => void openDest(commonDest)}>
-              {#if known === false}<span class="dir dir--new" title="Le dossier n'existe pas encore : il sera créé au lancement"><FolderPlus class="ico-sm" aria-hidden="true" />nouveau</span>{/if}
-              <FolderLink class="rv-path" path={commonDest} title={`${commonDest} — double-clic pour ouvrir le dossier`}>{commonDest}</FolderLink>
-            </dd></div>
-        {/if}
-        {#if commonTracks !== null && t0}
           <div class="rv-common-item" title={rows[0].tracks.dropped.length ? `Retirées : ${rows[0].tracks.dropped.join(", ")}` : undefined}>
             <dt>Pistes</dt><dd>{t0.kept}{#if t0.dropped}<span class="drop" class:meta--warn={atRisk > 0}> · {t0.dropped}</span>{/if}</dd></div>
-        {/if}
-        {#if commonPreset !== null}
-          <div class="rv-common-item"><dt>Préréglage</dt><dd>{commonPreset}</dd></div>
-        {/if}
       </dl>
     {/if}
 
@@ -521,10 +603,9 @@
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader" class="c-q"><span class="sr-only">Inclure et ordre</span></span>
         <span role="columnheader" class="c-name">Fichier</span>
-        {#if commonDest === null}<span role="columnheader" class="c-dest">Destination</span>
-        {:else if destAsLib}<span role="columnheader" class="c-dest c-dest--lib" title="Ranger en bibliothèque">Ranger</span>{/if}
+        <span role="columnheader" class="c-dest">Destination</span>
         {#if commonTracks === null}<span role="columnheader" class="c-tracks">Pistes</span>{/if}
-        {#if commonPreset === null}<span role="columnheader" class="c-preset">Préréglage</span>{/if}
+        <span role="columnheader" class="c-preset">Préréglage</span>
         <span role="columnheader" class="c-size">Taille estimée</span>
         <span role="columnheader" class="c-src">Source si OK</span>
         <span role="columnheader" class="c-mv"><span class="sr-only">Ordre</span></span>
@@ -533,54 +614,55 @@
         {@const action = chosenAction(r, choices)}
         {@const out = excluded.has(r.key)}
         {@const tl = trackLines(r.tracks)}
+        {@const preset = presetValue(r.key)}
         <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row">
           <span class="c-q" role="cell">
             <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
             <span class="q-n" aria-hidden="true">{i + 1}</span>
           </span>
           <span class="c-name" role="cell">
-            <span class="name" title={r.sourceName}>{r.outputName}</span>
-            <span class="meta">{r.detail}</span>
-            {#if !out && commonDest !== null && destOf(r) !== commonDest}
-              <span class="meta" title={destOf(r)}>Destination : {tailPath(destOf(r))}</span>
+            {#if nameKey === r.key}
+              <span class="name-edit">
+                <Field size="sm" bind:el={nameEl} bind:value={nameDraft} onblur={commitName} onkeydown={onNameKey} spellcheck={false} autocomplete="off"
+                  aria-label={`Nom de sortie de ${r.sourceName}`} />
+                <span class="meta">{extOf(r.key)}</span>
+              </span>
+            {:else}
+              <span class="name-line">
+                <span class="name" role="presentation" title={`${r.outputName}\nSource : ${r.sourceName}\nDouble-clic ou F2 : renommer`} ondblclick={() => startName(r.key)}>{r.outputName}</span>
+                <Button size="sm" variant="ghost" class="mv row-hint" disabled={out} onclick={() => startName(r.key)} aria-label={`Renommer ${r.outputName}`} title="Renommer la sortie (F2)"><Pencil class="ico-sm" aria-hidden="true" /></Button>
+              </span>
             {/if}
+            <span class="meta">{r.detail}</span>
             {#if out}<span class="meta">Exclu de ce lot</span>
             {:else if lacksAudio(r.tracks)}<span class="meta meta--warn">Aucune piste audio en sortie</span>
             {:else if tracksAtRisk(r, choices)}<span class="meta meta--warn" title={r.tracks.dropped.join(", ")}>Pistes retirées : {r.tracks.dropped.join(", ")} · source {action === "trash" ? "à la corbeille" : "déplacée"}</span>{/if}
             {#if !out && forcesVerification(r, choices)}<span class="meta">Vérification activée pour ce fichier</span>
             {:else if !out && isInert(r, choices)}<span class="meta meta--warn">Vérification désactivée : source non traitée</span>{/if}
           </span>
-          {#if destAsLib}
-            <span class="c-dest c-dest--lib" role="cell">
-              {#if r.library?.selectable && r.libraryEditable}
-                <input type="checkbox" checked={libChecked.has(r.key)} onchange={() => toggleLib(r.key)} aria-label={`Ranger ${r.outputName} en bibliothèque`} title="Ranger en bibliothèque" />
-              {/if}
-            </span>
-          {:else if commonDest === null}
           <span class="c-dest" role="cell">
-            {#if r.library && hasLibrary && r.library.state === "blocked"}
-              <span class="meta meta--warn" title={r.library.note}>Non trié — {r.library.note}</span>
+            {#if r.library?.state === "blocked"}
+              <span class="meta meta--warn dest-main" title={r.library.note}>Non trié — {r.library.note}</span>
             {:else}
               {@const dest = destOf(r)}
               {@const known = dirExists.get(dest)}
-              <span class="lib">
-                {#if r.library && hasLibrary && r.libraryEditable && r.library.selectable}
-                  <input type="checkbox" checked={libChecked.has(r.key)} onchange={() => toggleLib(r.key)} aria-label={`Ranger ${r.outputName} en bibliothèque`} title="Ranger en bibliothèque" />
-                {/if}
-                {#if known === true}
-                  <span class="dir dir--ok" role="img" aria-label="Dossier existant" title="Le dossier existe déjà"><FolderCheck class="ico" /></span>
-                {:else if known === false}
-                  <span class="dir dir--new" title="Le dossier n'existe pas encore : il sera créé au lancement"><FolderPlus class="ico" aria-hidden="true" /><span>nouveau</span></span>
-                {/if}
-                <span class="rv-dest" role="presentation" ondblclick={() => void openDest(dest)}>
-                  <FolderLink class="rv-path" path={dest} title={known === false ? `${dest}
-Sera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}
-Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie"}</FolderLink>
-                </span>
+              {#if r.library && r.libraryEditable && r.library.selectable}
+                <input type="checkbox" checked={libChecked.has(r.key)} onchange={() => toggleLib(r.key)} aria-label={`Ranger ${r.outputName} en bibliothèque`} title="Ranger en bibliothèque" />
+              {/if}
+              {#if known === true}
+                <span class="dir dir--ok" role="img" aria-label="Dossier existant" title="Le dossier existe déjà"><FolderCheck class="ico" /></span>
+              {:else if known === false}
+                <span class="dir dir--new" title="Le dossier n'existe pas encore : il sera créé au lancement"><FolderPlus class="ico" aria-hidden="true" /><span>nouveau</span></span>
+              {/if}
+              <span class="rv-dest dest-main" role="presentation" ondblclick={() => void openDest(dest)}>
+                <FolderLink class="rv-path" path={dest} title={known === false ? `${dest}\nSera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}\nDouble-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie"}</FolderLink>
               </span>
             {/if}
+            {#if hasOwnDest(r)}
+              <Button size="sm" variant="ghost" class="mv" disabled={out} onclick={() => resetDest(r)} aria-label={`Rétablir la destination de ${r.outputName}`} title="Rétablir la destination prévue"><Undo2 class="ico-sm" aria-hidden="true" /></Button>
+            {/if}
+            <Button size="sm" variant="ghost" class="mv" disabled={out} onclick={() => void pickDest(r)} aria-label={`Changer la destination de ${r.outputName}`} title="Choisir la destination de ce fichier"><FolderPen class="ico-sm" aria-hidden="true" /></Button>
           </span>
-          {/if}
           {#if commonTracks === null}
           <span class="c-tracks meta" role="cell" class:meta--err={lacksAudio(r.tracks)}
             title={r.tracks.dropped.length ? `Retirées : ${r.tracks.dropped.join(", ")}` : "Toutes les pistes sont conservées"}>
@@ -588,12 +670,12 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
             {#if tl.dropped}<span class="line drop" class:meta--warn={tracksAtRisk(r, choices)}>{tl.dropped}</span>{/if}
           </span>
           {/if}
-          {#if commonPreset === null}
-          <span class="c-preset meta" role="cell" class:meta--warn={r.preset?.mismatch}
-            title={r.preset?.mismatch ? `Les règles automatiques donneraient « ${r.preset.expectedLabel ?? "aucun préréglage"} »` : undefined}>
-            {presetLabel(r)}
+          <span class="c-preset" role="cell">
+            <Select size="md" class={`rv-preset${r.preset?.mismatch ? " rv-preset--warn" : ""}`} options={presetOptionsFor(r, preset)} value={preset} placeholder={CUSTOM_LABEL}
+              onchange={(id) => setPreset(r, id)} disabled={out} aria-label={`Préréglage de ${r.sourceName}`}
+              title={r.preset?.mismatch ? `Les règles automatiques donneraient « ${r.preset.expectedLabel ?? "aucun préréglage"} »` : undefined} />
+            <Button size="sm" variant="ghost" class="mv" disabled={out} onclick={() => openSettings(r.key)} aria-label={`Paramètres d'encodage de ${r.outputName}`} title="Modifier les paramètres d'encodage sans créer de préréglage"><Settings2 class="ico-sm" aria-hidden="true" /></Button>
           </span>
-          {/if}
           <span class="c-size" role="cell" title={estimates.get(r.key)?.kind === "encode" ? "Taille source → taille de sortie estimée" : undefined}>{sizeCell(r)}</span>
           <span class="c-src" role="cell">
             <Select size="md" class={`rv-src rv-src--${action}`} options={SOURCE_SELECT} value={action} onchange={(a) => setSource(r.key, a)} disabled={out}
@@ -625,13 +707,18 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
     <div class="ctx-detect-info">{row.detail}{row.sizeMb > 0 ? ` · ${formatSize(row.sizeMb)}` : ""}</div>
     <MenuSeparator />
     <MenuItem reserve="check" onclick={() => act((k) => inspector.setFocusedPath(k))}>Montrer dans l'inspecteur</MenuItem>
+    <MenuItem reserve="check" disabled={isOut} onclick={() => act(startName)}>Renommer la sortie</MenuItem>
     <MenuItem reserve="check" disabled={!!settingsReason} note={settingsReason} onclick={() => act(openSettings)}>Paramètres d'encodage…</MenuItem>
     <MenuItem reserve="check" onclick={() => act(toggleIncluded)}>{isOut ? "Réinclure dans ce lot" : "Retirer de ce lot"}</MenuItem>
     <MenuItem reserve="check" disabled={ctxIndex <= 0} onclick={() => act((k) => move(k, -1))}>Monter</MenuItem>
     <MenuItem reserve="check" disabled={ctxIndex < 0 || ctxIndex >= listed.length - 1} onclick={() => act((k) => move(k, 1))}>Descendre</MenuItem>
     <MenuSeparator />
     <MenuItem reserve="check" disabled={!dest} onclick={() => act(() => void openDest(dest))}>{dirExists.get(dest) === false ? "Créer et ouvrir la destination" : "Ouvrir la destination"}</MenuItem>
-    {#if row.library && hasLibrary && row.libraryEditable && row.library.selectable}
+    <MenuItem reserve="check" disabled={isOut} onclick={() => act(() => void pickDest(row))}>Changer la destination…</MenuItem>
+    {#if hasOwnDest(row)}
+      <MenuItem reserve="check" disabled={isOut} onclick={() => act(() => resetDest(row))}>Rétablir la destination prévue</MenuItem>
+    {/if}
+    {#if row.library && row.libraryEditable && row.library.selectable}
       <MenuItem checked={libChecked.has(row.key)} checkbox onclick={() => act(toggleLib)}>Ranger en bibliothèque</MenuItem>
     {/if}
     <MenuSeparator />
@@ -659,7 +746,7 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .rv-stats dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
   .rv-gap { flex: 1 1 auto; }
 
-  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; container: rv / inline-size; }
 
   /* Réglages : deux groupes côte à côte, lignes « libellé — contrôle », séparés par un filet. */
   .rv-settings {
@@ -700,7 +787,7 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
 
   /* Le lot : grille de colonnes, en-tête comme celui du tableau, filets entre les lignes. */
-  .rv-table { display: flex; flex-direction: column; min-width: 760px; margin: 0 var(--sp-7) var(--sp-6); }
+  .rv-table { display: flex; flex-direction: column; min-width: 0; margin: 0 var(--sp-7) var(--sp-6); }
   .rv-row {
     display: grid; grid-template-columns: var(--rv-cols);
     align-items: center; gap: var(--sp-5); min-height: 44px; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border);
@@ -717,7 +804,7 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .c-q { display: flex; align-items: center; gap: var(--sp-2); }
   .q-n { min-width: 16px; text-align: right; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .c-mv { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-1); }
-  .c-mv :global(.btn.mv) { width: var(--ctl-h-sm); padding: 0; background-color: transparent; }
+  .rv-row :global(.btn.mv) { flex: none; width: var(--ctl-h-sm); padding: 0; background-color: transparent; }
   .c-size { color: var(--color-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .c-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   /* Nom de sortie en titre (texte courant, plus de monospace gras) ; épisode et détail dessous. */
@@ -725,11 +812,18 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .meta { color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta--warn { color: var(--color-warning); }
   .meta--err { color: var(--color-danger); }
-  .c-dest { min-width: 0; }
+  .name-line, .name-edit { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .name-edit :global(.ctl-input) { flex: 1 1 auto; min-width: 0; }
+  /* Crayon discret : montré au survol de la ligne ou au clavier (le double-clic et F2 font la même chose). */
+  .rv-row :global(.btn.row-hint:not(:focus-visible)) { opacity: 0; }
+  .rv-row:hover :global(.btn.row-hint:not(:disabled)) { opacity: 1; }
+  .c-dest, .c-preset { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .dest-main { flex: 1 1 auto; }
+  .c-preset :global(.select.rv-preset) { flex: 1 1 auto; min-width: 0; }
+  .rv :global(.select.rv-preset--warn .select-value) { color: var(--color-warning); }
   /* Pistes : audio sur la 1re ligne, sous-titres (et retraits) sur la 2e. */
   .c-tracks { display: flex; flex-direction: column; gap: 1px; white-space: normal; }
   .c-tracks .line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lib { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; }
   /* Indicateur de dossier : existant (neutre) ou à créer (accent, il sera créé au lancement). */
   .dir { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); }
   .dir--ok { color: var(--color-subtext2); }
@@ -740,7 +834,6 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
     display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: var(--fs-xs); color: var(--color-subtext);
   }
-  .c-dest--lib { display: flex; justify-content: center; }
   /* Pistes retirées : neutres (c'est un choix) ; avertissement seulement si la source partira. */
   .drop { color: var(--color-subtext); }
   .drop.meta--warn { color: var(--color-warning); }
@@ -763,4 +856,22 @@ Double-clic pour ouvrir le dossier`}>{dest ? tailPath(dest) : "dossier de sortie
   .rv :global(.select.rv-src--trash .select-value) { color: var(--color-warning); }
   .rv-dest { display: block; min-width: 0; }
   .rv-foot { margin: 0; padding: 0 var(--sp-7) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
+
+  /* Place insuffisante pour toutes les colonnes : chaque fichier passe sur plusieurs lignes, rien ne sort de l'écran. */
+  @container rv (max-width: 1145px) {
+    .rv-row:not(.rv-row--head) {
+      grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 56px; row-gap: var(--sp-1); padding-block: var(--sp-3);
+      grid-template-areas: "q name name mv" ". dest preset preset" ". size src src" ". tracks tracks tracks";
+    }
+    .rv-row--head { grid-template-columns: 48px minmax(0, 1fr); }
+    .rv-row--head > :not(.c-q, .c-name) { display: none; }
+    .rv-row:not(.rv-row--head) .c-q { grid-area: q; }
+    .rv-row:not(.rv-row--head) .c-name { grid-area: name; }
+    .rv-row:not(.rv-row--head) .c-mv { grid-area: mv; }
+    .rv-row:not(.rv-row--head) .c-dest { grid-area: dest; }
+    .rv-row:not(.rv-row--head) .c-preset { grid-area: preset; }
+    .rv-row:not(.rv-row--head) .c-size { grid-area: size; }
+    .rv-row:not(.rv-row--head) .c-src { grid-area: src; }
+    .rv-row:not(.rv-row--head) .c-tracks { grid-area: tracks; }
+  }
 </style>

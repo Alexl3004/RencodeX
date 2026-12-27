@@ -4,6 +4,7 @@
 import type { BatchEstimateView } from "./diskSpace";
 import { COLLISION_ITEM_IDS, DISK_ITEM_IDS, worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
 import type { OutputExistsPolicy } from "../types";
+import type { ReviewRow } from "./libraryReview";
 import type { BatchOption, PresetInfo, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
 
 /** Ce que les paramètres d'encodage actuels donnent pour un fichier de la revue. */
@@ -12,6 +13,9 @@ export interface LiveEncode {
   key: string;
   detail: string;
   outputName: string;
+  outputDir: string;
+  /** Dossier de bibliothèque imposé à ce fichier ; `null` = règles de la bibliothèque. */
+  libraryDir: string | null;
   preset: PresetInfo | null;
 }
 
@@ -20,6 +24,8 @@ export interface RecheckResult {
   items: PreflightItem[] | null;
   collisionsFor?: (policy: OutputExistsPolicy) => PreflightItem[];
   estimate: BatchEstimateView | null;
+  /** Rangement en bibliothèque prévu pour chaque fichier (clé = chemin source ; absent = pas rangé). */
+  library?: ReadonlyMap<string, ReviewRow>;
 }
 
 export interface StartRecapInput {
@@ -54,9 +60,11 @@ export interface StartRecapInput {
 }
 
 /** Choix de la revue qui changent l'espace disque nécessaire (et sur quel volume). */
-export type DiskChoices = Pick<StartDecision, "libraryKept" | "excluded" | "outputDir">;
+export type DiskChoices = Pick<StartDecision, "libraryKept" | "excluded" | "outputDir" | "ownOutput">;
 
 export interface StartRecapState extends StartRecapInput {
+  /** Rangement recalculé par le dernier contrôle ; absent = celui de `rows` (ouverture). */
+  library?: ReadonlyMap<string, ReviewRow>;
   /** Appelé une fois, à la fermeture : la décision, ou `null` si l'utilisateur annule le lot. */
   settle: (d: StartDecision | null) => void;
 }
@@ -133,6 +141,7 @@ export const startRecapUi = {
   setRecheck(r: RecheckResult) {
     if (!current) return;
     current.estimate = r.estimate;
+    if (r.library) current.library = r.library;
     if (!r.items) return;
     current.collisionsFor = r.collisionsFor;
     const own = (i: PreflightItem) => DISK_ITEM_IDS.includes(i.id) || i.id === "nvenc";

@@ -48,7 +48,7 @@
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { presetLabel } from "#lib/stores/encoding/progressView";
-  import { filePresetCell, presetCodecBadge, presetSummary } from "#lib/stores/encoding/filePreset";
+  import { filePresetCell, presetSelectOptions } from "#lib/stores/encoding/filePreset";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import { VERIFY_STATUS_LABEL } from "#lib/stores/encoding/verify";
   import { langName } from "#lib/stores/naming";
@@ -275,13 +275,7 @@
   const DEFAULT_PRESET = "";
   const allPresets = $derived(encoder.allEncodePresets());
   // Indication à droite de chaque option : ce que fait le préréglage (« H.265 · CQ 28 · P5 », « copie vidéo »).
-  const presetOptions = $derived([
-    { value: DEFAULT_PRESET, label: `Par défaut (${globalLabel})`, hint: "réglage global" },
-    ...allPresets.map((p) => {
-      const codec = presetCodecBadge(p);
-      return { value: p.id, label: p.label, hint: codec ? `${codec} · ${presetSummary(p)}` : "copie vidéo" };
-    }),
-  ]);
+  const presetOptions = $derived(presetSelectOptions(allPresets, globalLabel));
   const presetEditable = $derived(files.filter((f) => encoder.canSetFilePreset(f)));
   const presetIds = $derived(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : st.kind === "custom" ? CUSTOM_PRESET : DEFAULT_PRESET; }));
   const presetValue = $derived(new Set(presetIds).size === 1 ? presetIds[0] : null);

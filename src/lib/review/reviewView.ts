@@ -3,7 +3,9 @@
 //   · colonnes communes à tout le lot, sorties du tableau et montrées une seule fois ;
 //   · chemin raccourci par la fin (« …\Série\S01 »), le chemin complet restant en infobulle.
 
-import { plural, type TrackSummary } from "#lib/stores/encoding/startRecap";
+import type { ReviewRow } from "#lib/stores/encoding/libraryReview";
+import { plural, type StartRecapRow, type TrackSummary } from "#lib/stores/encoding/startRecap";
+import type { LiveEncode } from "#lib/stores/encoding/startRecapUi.svelte";
 
 export interface TrackLines {
   /** Pistes conservées : « 1 audio · 2 sous-titres (+1 externe) ». */
@@ -23,6 +25,29 @@ export function trackLines(t: TrackSummary): TrackLines {
   if (audioOut > 0) out.push(`${audioOut} audio ${plural(audioOut, "retiré")}`);
   if (subOut > 0) out.push(`${subOut} ${plural(subOut, "sous-titre")} ${plural(subOut, "retiré")}`);
   return { kept: bits.join(" · ") || "aucune piste", dropped: out.length > 0 ? out.join(" · ") : null };
+}
+
+/**
+ * Ligne de la revue à jour des réglages actuels du fichier (`live`) et du rangement recalculé (`library` ; absent = celui
+ * de l'ouverture). Un dossier de bibliothèque imposé s'affiche aussitôt, sans attendre le recalcul.
+ */
+export function liveRow(r: StartRecapRow, live: LiveEncode | undefined, library: ReadonlyMap<string, ReviewRow> | undefined): StartRecapRow {
+  const lib = library ? (library.get(r.key) ?? null) : r.library;
+  if (!live) return { ...r, library: lib };
+  const { detail, outputName, outputDir, libraryDir } = live;
+  return {
+    ...r, detail, outputName, outputDir, preset: live.preset ?? r.preset,
+    library: libraryDir
+      ? { key: r.key, name: outputName, from: outputDir, to: libraryDir, state: "ready", note: "", checked: true, selectable: true }
+      : lib,
+  };
+}
+
+/** Nom saisi sur une ligne, sans l'extension (fixe) ni les caractères interdits par Windows ; vide = saisie ignorée. */
+export function typedName(draft: string, ext: string): string {
+  let name = draft.replace(/\s*[\r\n]+\s*/g, " ").trim();
+  if (ext && name.toLowerCase().endsWith(ext.toLowerCase())) name = name.slice(0, -ext.length);
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").replace(/[. ]+$/, "").trim();
 }
 
 /** Même valeur pour toutes les lignes (au moins deux) : la colonne peut sortir du tableau. */

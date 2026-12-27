@@ -9,7 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { EncodeJob, LibraryPreview, OutputExistsPolicy, VideoCodec } from "../types";
 import type { LogFn } from "./diskSpace";
 import { describeBatchEstimate, estimateBatch, fetchDiskReport, type BatchEstimateView } from "./diskSpace";
-import { baseName, beforeRows, type ReviewRow } from "./libraryReview";
+import { baseName, beforeRows, dirName, type ReviewRow } from "./libraryReview";
 import { collectPreflightWithCollisions } from "./preflightCheck";
 import { testNvencDuringReview } from "./nvencPreflight";
 import { diskItems, type PreflightItem, type PreflightReport } from "./preflight";
@@ -46,7 +46,8 @@ function liveEncodeOf(ctx: StartRecapContext): ReadonlyMap<string, LiveEncode> {
   try {
     const presets = ctx.livePresets?.();
     return new Map(ctx.liveJobs!().map((j) => [j.input_path, {
-      key: encodeKey(j), detail: describeJob(j), outputName: baseName(j.output_path), preset: presets?.get(j.input_path) ?? null,
+      key: encodeKey(j), detail: describeJob(j), outputName: baseName(j.output_path), outputDir: dirName(j.output_path),
+      libraryDir: j.library_sort?.file_mode === "custom" ? j.library_sort.custom_dir : null, preset: presets?.get(j.input_path) ?? null,
     }] as const));
   } catch { return new Map(); }
 }
@@ -144,6 +145,13 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
   const editable = new Set(jobs.filter((j) => j.library_sort.config.review === "before").map((j) => j.input_path));
   const rows = buildStartRows(jobs, library, ctx.sizes, editable, ctx.presets);
 
+  /** Rangement recalculé après un changement de destination, de nom ou de préréglage : les lignes le suivent. */
+  const refreshLibrary = async (now: EncodeJob[]) => {
+    const fresh = await libraryRows(now, log);
+    for (const r of rows) r.library = fresh.get(r.key) ?? null;
+    return fresh;
+  };
+
   const asked = startRecapUi.ask({
     rows,
     options: describeBatchOptions(jobs, ctx.policy),
@@ -155,8 +163,8 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     liveEncode: ctx.liveJobs ? () => liveEncodeOf(ctx) : undefined,
     recheck: async (policy) => {
       const now = currentJobs(jobs, ctx);
-      const [p, e] = await Promise.all([safePreflight(now, policy), safeEstimate(now, ctx.sizes)]);
-      return { items: p?.report.items ?? null, collisionsFor: p?.collisionsFor, estimate: e };
+      const [p, e, lib] = await Promise.all([safePreflight(now, policy), safeEstimate(now, ctx.sizes), refreshLibrary(now)]);
+      return { items: p?.report.items ?? null, collisionsFor: p?.collisionsFor, estimate: e, library: lib };
     },
     diskFor: (choices) => diskItemsFor(currentJobs(jobs, ctx), rows, choices),
   });
@@ -176,12 +184,15 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     return null;
   }
 
-  // Pistes et paramètres modifiés pendant la revue : le lot part avec ce qui est affiché, pas avec la photo prise à l'ouverture.
+  // Pistes et réglages modifiés pendant la revue : le lot part avec ce qui est affiché, pas avec la photo prise à l'ouverture.
   if (ctx.liveJobs) {
     try {
       const fresh = ctx.liveJobs();
       const encoded = refreshEncodeFields(jobs, fresh);
-      if (encoded > 0) log(`Paramètres d'encodage mis à jour pour ${encoded} ${plural(encoded, "fichier")} (modifiés pendant le récapitulatif)`, "info");
+      if (encoded > 0) {
+        await refreshLibrary(jobs);   // « Lancer » a pu devancer le dernier contrôle
+        log(`Réglages mis à jour pour ${encoded} ${plural(encoded, "fichier")} (modifiés pendant le récapitulatif)`, "info");
+      }
       const n = refreshTrackFields(jobs, fresh);
       if (n > 0) log(`🎚 Pistes mises à jour pour ${n} ${plural(n, "fichier")} (modifiées pendant le récapitulatif)`, "info");
     } catch { /* aperçu impossible : pistes et paramètres restent ceux de l'ouverture */ }

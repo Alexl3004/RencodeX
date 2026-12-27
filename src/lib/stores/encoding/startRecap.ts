@@ -110,28 +110,29 @@ export function refreshTrackFields(jobs: EncodeJob[], fresh: readonly EncodeJob[
   return changed;
 }
 
-/** Champs du job qui viennent des paramètres d'encodage du fichier (préréglage, ou paramètres propres). */
+/** Champs du job qui viennent des réglages du fichier : préréglage ou paramètres propres, et rangement en bibliothèque. */
 const ENCODE_FIELDS = [
   "crf", "preset", "video_mode", "video_codec", "stream_audio_rules", "audio_bitrate", "spatial_aq", "temporal_aq",
   "aq_strength", "multipass", "container", "preserve_dv", "default_sub_lang", "default_audio", "title_mode", "encoder_tag",
   "track_title_mode", "chapters_mode", "custom_chapters", "metadata_mode", "attachments_mode",
+  "library_sort",
 ] as const satisfies readonly (keyof EncodeJob)[];
 
-/** Empreinte des paramètres d'encodage d'un job, nom de sortie compris : change = contrôles et estimation à refaire. */
+/** Empreinte des réglages d'un job, nom et dossier de sortie compris : change = contrôles et estimation à refaire. */
 export function encodeKey(j: EncodeJob): string {
   return JSON.stringify([j.output_path, ...ENCODE_FIELDS.map((k) => j[k])]);
 }
 
 /**
- * Paramètres d'encodage modifiés PENDANT la revue : même principe que `refreshTrackFields`. Le nom de sortie suit (codec,
- * extension) ; à appeler AVANT `applyStartDecision`, qui pose ensuite le dossier choisi. Renvoie le nombre de jobs changés.
+ * Réglages modifiés PENDANT la revue (préréglage, paramètres, nom, destination) : même principe que `refreshTrackFields`.
+ * Le chemin de sortie suit ; à appeler AVANT `applyStartDecision`, qui pose ensuite le dossier choisi. Renvoie le nombre de jobs changés.
  */
 export function refreshEncodeFields(jobs: EncodeJob[], fresh: readonly EncodeJob[]): number {
   const byPath = new Map(fresh.map((j) => [j.input_path, j] as const));
   let changed = 0;
   for (const job of jobs) {
     const f = byPath.get(job.input_path);
-    if (!f || ENCODE_FIELDS.every((k) => JSON.stringify(job[k]) === JSON.stringify(f[k]))) continue;
+    if (!f || encodeKey(job) === encodeKey(f)) continue;
     changed++;
     Object.assign(job, Object.fromEntries(ENCODE_FIELDS.map((k) => [k, f[k]])));
     job.output_path = f.output_path;
@@ -340,6 +341,8 @@ export interface StartDecision {
   summary?: boolean;
   /** Dossier de sortie choisi dans la revue pour tout CE lot ; absent = celui de chaque fichier. */
   outputDir?: string;
+  /** Fichiers dont le dossier de sortie a été choisi sur leur ligne : `outputDir` ne les remplace pas. */
+  ownOutput?: ReadonlySet<string>;
 }
 
 /** Réglages du lot modifiables dans la revue. Chaque champ absent laisse le job tel qu'il a été construit. */
@@ -408,7 +411,7 @@ export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapR
   if (dir) {
     for (const r of live) {
       const job = byKey.get(r.key);
-      if (!job) continue;
+      if (!job || d.ownOutput?.has(r.key)) continue;
       const next = withOutputDir(job.output_path, dir);
       if (next !== job.output_path) { job.output_path = next; outputDirChanged++; }
     }

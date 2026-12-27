@@ -101,6 +101,20 @@ export function overlayFileSettings(base: EncodeSettings, own: EncodeSettings | 
 export const CUSTOM_LABEL = "Personnalisé";
 export const CUSTOM_PRESET = "__custom__";
 
+/** Options d'une liste de préréglages : « Par défaut » (valeur ""), puis chacun avec ce qu'il fait. */
+export function presetSelectOptions(
+  presets: readonly Pick<EncodePreset, "id" | "label" | "videoMode" | "videoCodec" | "crf" | "preset">[],
+  globalLabel: string,
+): { value: string; label: string; hint: string }[] {
+  return [
+    { value: "", label: `Par défaut (${globalLabel})`, hint: "réglage global" },
+    ...presets.map((p) => {
+      const codec = presetCodecBadge(p);
+      return { value: p.id, label: p.label, hint: codec ? `${codec} · ${presetSummary(p)}` : "copie vidéo" };
+    }),
+  ];
+}
+
 /** Préréglage commun affiché dans un menu : `null` = mixte, "" = par défaut, `CUSTOM_PRESET` ou un id. */
 export function presetMenuValue(current: string | null, presets: readonly { id: string; label: string }[]): string | undefined {
   if (current === null) return "Mixte";

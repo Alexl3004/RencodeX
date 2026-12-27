@@ -383,6 +383,14 @@ describe("applyStartDecision — dossier de sortie du lot", () => {
     expect(done.outputDirChanged).toBe(1);
     expect(jobs.map((j) => j.output_path)).toEqual(["E:\\Films\\a.mkv"]);
   });
+  it("un fichier dont le dossier a été choisi sur sa ligne garde le sien", () => {
+    const jobs = [job("a"), job("b")];
+    const done = applyStartDecision(jobs, rowsOf(jobs), {
+      libraryKept: new Set(), sources: new Map(), outputDir: "E:\\Films", ownOutput: new Set([jobs[1].input_path]),
+    });
+    expect(done.outputDirChanged).toBe(1);
+    expect(jobs.map((j) => j.output_path)).toEqual(["E:\\Films\\a.mkv", "D:\\out\\b.mkv"]);
+  });
   it("sans dossier choisi, rien ne change", () => {
     const jobs = [job("a")];
     const done = applyStartDecision(jobs, rowsOf(jobs), { libraryKept: new Set(), sources: new Map() });

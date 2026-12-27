@@ -131,7 +131,13 @@ describe("revue : paramètres modifiés pendant qu'elle est ouverte", () => {
   });
   it("sans changement, le job n'est pas touché", () => {
     const jobs = [job()];
-    expect(refreshEncodeFields(jobs, [job({ output_path: "D:\\autre\\b.mkv" })])).toBe(0);
+    expect(refreshEncodeFields(jobs, [job()])).toBe(0);
     expect(jobs[0].output_path).toBe("D:\\out\\a.mkv");
+  });
+
+  it("un nom ou un dossier changé seul est repris", () => {
+    const jobs = [job()];
+    expect(refreshEncodeFields(jobs, [job({ output_path: "D:\\autre\\b.mkv" })])).toBe(1);
+    expect(jobs[0].output_path).toBe("D:\\autre\\b.mkv");
   });
 });
