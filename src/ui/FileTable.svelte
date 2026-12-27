@@ -51,7 +51,8 @@
   import { planRowClick, FILE_LIST_ATTR } from "#lib/fileTable/selection";
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
-  import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { startFileDropListener } from "#lib/fileTable/fileDrop";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
   import { startLaunchPathsListener } from "#lib/fileTable/launchPaths";
   import { scrollBehavior, motionMs } from "#lib/motion";
   import { slide } from "svelte/transition";

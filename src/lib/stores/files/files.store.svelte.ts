@@ -464,15 +464,17 @@ function createFilesStore() {
   }
 
   async function addFiles(paths: string[]) {
-    const ignored = paths.filter((p) => !/\.(mp4|mkv|avi|mov|flv)$/i.test(p));
-    ignored.forEach((p) => {
-      _log(`Ignoré : ${baseName(p)} (format non supporté)`, "warn");
-    });
+    const refused = refusedVideos(paths);
+    if (refused.length > 0) {
+      const text = refusedNotice(refused);
+      notice.show(text);
+      _log(`${text} (${refused.slice(0, 5).map(baseName).join(", ")}${refused.length > 5 ? "…" : ""})`, "warn");
+    }
     const known = new Set(files.map((f) => f.path));
     const valid = [
       ...new Set(
         paths.filter(
-          (p) => /\.(mp4|mkv|avi|mov|flv)$/i.test(p) && !known.has(p) && !analysisPaths.has(p),
+          (p) => isSupportedVideo(p) && !known.has(p) && !analysisPaths.has(p),
         ),
       ),
     ];
@@ -501,11 +503,11 @@ function createFilesStore() {
     // La liste a été vidée pendant l'analyse : ce lot n'a plus de raison d'être ajouté.
     if (epoch !== analysisEpoch) return;
 
-    // Ajout du lot en une seule écriture, dans l'ordre demandé (pas dans l'ordre d'arrivée).
-    const present = new Set(files.map((f) => f.path));
     const analysed = [...outcomes.values()].flatMap((o) => (o.ok ? [o.analysis] : []));
     for (const l of unmatchedAudioLogs(analysed, getSelAudio())) _log(l.msg, l.level);
 
+    // Ajout du lot en une seule écriture, dans l'ordre demandé (pas dans l'ordre d'arrivée).
+    const present = new Set(files.map((f) => f.path));
     const added: AppFile[] = [];
     for (const path of valid) {
       if (present.has(path)) continue;

@@ -14,7 +14,7 @@
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
   import { recentFolders, type RecentFolder } from "#lib/stores/app/recentFolders.svelte";
   import { revealPath } from "#lib/revealPath";
   import { appLog } from "#lib/stores/app/appLog";

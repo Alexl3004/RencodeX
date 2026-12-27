@@ -74,7 +74,7 @@
   } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { fileDragOver } from "#lib/stores/app/fileDragOver.svelte";
-  import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
 
