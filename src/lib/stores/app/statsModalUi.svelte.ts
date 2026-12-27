@@ -4,12 +4,13 @@
 
 import { navMemory } from "./nav.svelte";
 
-export type StatsTab = "overview" | "quality" | "settings";
+export type StatsTab = "overview" | "quality" | "settings" | "machine";
 
 export const STATS_TABS: readonly { id: StatsTab; label: string }[] = [
   { id: "overview", label: "Vue d'ensemble" },
   { id: "quality", label: "Qualité" },
   { id: "settings", label: "Réglages et fichiers" },
+  { id: "machine", label: "Machine" },
 ];
 
 let tab = $state<StatsTab>(navMemory.statsTab as StatsTab);

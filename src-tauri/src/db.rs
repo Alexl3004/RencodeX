@@ -15,7 +15,7 @@ use sea_orm::{
 use crate::entities::{
     encode_sessions, encoded_files, extract_sessions, file_records, stats,
 };
-use crate::models::{EncodeSession, EncodedFileRow, ExtractSession, FileRecord, Stats};
+use crate::models::{EncodeSession, EncodedFileRow, ExtractSession, FileRecord, MachineSummary, Stats};
 
 // ── Handle global ─────────────────────────────────────────────────────────────
 
@@ -115,6 +115,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/m20240101_000004_session_video_codec.sql"),
     include_str!("migrations/m20240101_000005_metadata_cache.sql"),
     include_str!("migrations/m20240101_000006_subtitle_cache.sql"),
+    include_str!("migrations/m20240101_000007_session_machine.sql"),
 ];
 
 /// Applique `MIGRATIONS` sur `db` (publique : les tests l'appliquent sur une base en mémoire).
@@ -210,17 +211,7 @@ async fn migrate_from_json() {
 
     // Sessions d'encodage (ordre chronologique).
     for session in s.encode_sessions.iter().rev() {
-        let _ = encode_sessions::ActiveModel {
-            date: Set(session.date.clone()),
-            files: Set(session.files as i32),
-            ratio_pct: Set(session.ratio_pct),
-            saved_mb: Set(session.saved_mb),
-            encode_secs: Set(session.encode_secs),
-            video_codec: Set(session_codec(&session.video_codec)),
-            ..Default::default()
-        }
-        .insert(conn())
-        .await;
+        let _ = session_to_row(session).insert(conn()).await;
     }
 
     // Sessions d'extraction.
@@ -256,6 +247,55 @@ async fn migrate_from_json() {
 /// → "hevc", comme la valeur par défaut de la colonne.
 fn session_codec(raw: &str) -> String {
     if raw.trim().is_empty() { "hevc".to_string() } else { raw.to_string() }
+}
+
+/// Ligne `encode_sessions` à insérer pour un lot.
+pub fn session_to_row(s: &EncodeSession) -> encode_sessions::ActiveModel {
+    let m = s.machine.clone().unwrap_or_default();
+    let int = |v: Option<u32>| Set(v.map(|v| v as i32));
+    encode_sessions::ActiveModel {
+        date: Set(s.date.clone()),
+        files: Set(s.files as i32),
+        ratio_pct: Set(s.ratio_pct),
+        saved_mb: Set(s.saved_mb),
+        encode_secs: Set(s.encode_secs),
+        video_codec: Set(session_codec(&s.video_codec)),
+        quality_metric: Set(s.quality_metric.clone()),
+        quality_score: Set(s.quality_score),
+        cpu_temp_avg_c: int(m.cpu_temp_avg_c),
+        cpu_temp_max_c: int(m.cpu_temp_max_c),
+        cpu_load_avg_pct: int(m.cpu_load_avg_pct),
+        gpu_temp_avg_c: int(m.gpu_temp_avg_c),
+        gpu_temp_max_c: int(m.gpu_temp_max_c),
+        gpu_load_avg_pct: int(m.gpu_load_avg_pct),
+        encoder_load_avg_pct: int(m.encoder_load_avg_pct),
+        ..Default::default()
+    }
+}
+
+/// Lot relu depuis `encode_sessions`. Aucune mesure machine sur la ligne → `machine: None`.
+pub fn session_from_row(s: encode_sessions::Model) -> EncodeSession {
+    let int = |v: Option<i32>| v.and_then(|v| u32::try_from(v).ok());
+    let machine = MachineSummary {
+        cpu_temp_avg_c: int(s.cpu_temp_avg_c),
+        cpu_temp_max_c: int(s.cpu_temp_max_c),
+        cpu_load_avg_pct: int(s.cpu_load_avg_pct),
+        gpu_temp_avg_c: int(s.gpu_temp_avg_c),
+        gpu_temp_max_c: int(s.gpu_temp_max_c),
+        gpu_load_avg_pct: int(s.gpu_load_avg_pct),
+        encoder_load_avg_pct: int(s.encoder_load_avg_pct),
+    };
+    EncodeSession {
+        date: s.date,
+        files: s.files as u32,
+        ratio_pct: s.ratio_pct,
+        saved_mb: s.saved_mb,
+        encode_secs: s.encode_secs,
+        video_codec: s.video_codec,
+        quality_metric: s.quality_metric,
+        quality_score: s.quality_score,
+        machine: (machine != MachineSummary::default()).then_some(machine),
+    }
 }
 
 /// Charge les statistiques globales depuis SQLite.
@@ -311,16 +351,7 @@ pub async fn load_stats_from_db() -> Result<Stats, sea_orm::DbErr> {
         last_updated:           row.last_updated,
         encode_sessions: encode_rows
             .into_iter()
-            .map(|s| EncodeSession {
-                date:       s.date,
-                files:      s.files as u32,
-                ratio_pct:  s.ratio_pct,
-                saved_mb:   s.saved_mb,
-                encode_secs: s.encode_secs,
-                video_codec: s.video_codec,
-                quality_metric: s.quality_metric,
-                quality_score:  s.quality_score,
-            })
+            .map(session_from_row)
             .collect(),
         extract_sessions: extract_rows
             .into_iter()
@@ -369,19 +400,7 @@ pub async fn save_stats_to_db(s: &Stats) -> Result<(), sea_orm::DbErr> {
             .await?;
 
         if exists == 0 {
-            encode_sessions::ActiveModel {
-                date: Set(session.date.clone()),
-                files: Set(session.files as i32),
-                ratio_pct: Set(session.ratio_pct),
-                saved_mb: Set(session.saved_mb),
-                encode_secs: Set(session.encode_secs),
-                video_codec: Set(session_codec(&session.video_codec)),
-                quality_metric: Set(session.quality_metric.clone()),
-                quality_score: Set(session.quality_score),
-                ..Default::default()
-            }
-            .insert(conn())
-            .await?;
+            session_to_row(session).insert(conn()).await?;
         }
     }
 

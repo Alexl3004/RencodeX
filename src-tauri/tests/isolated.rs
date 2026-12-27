@@ -97,3 +97,6 @@ mod tests_machine_sensors;
 // Récap de la machine pendant un lot : totaux et résumé Discord, capteurs simulés.
 #[path = "tests_batch_monitor.rs"]
 mod tests_batch_monitor;
+// Récap machine enregistré avec chaque lot dans l'historique (base en mémoire).
+#[path = "tests_session_machine.rs"]
+mod tests_session_machine;

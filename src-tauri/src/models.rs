@@ -1664,6 +1664,8 @@ pub struct EncodeSession {
     #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_metric: Option<String>,
     /// Score moyen de la session, `None` = non calculé.
     #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_score: Option<f32>,
+    /// Récap machine du lot, `None` = non mesuré (lot d'avant ALE-117) ou rien de lisible.
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub machine: Option<MachineSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

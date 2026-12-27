@@ -11,6 +11,7 @@
 import { stats, type FileRecord } from "#lib/stores/app/stats.svelte";
 import { navMemory } from "#lib/stores/app/nav.svelte";
 import { filterByCodec, type CodecFilter } from "#lib/stores/files/encodedFiles";
+import { machineBatches } from "#lib/stores/app/machineHistory";
 
 export type Period = "7d" | "30d" | "all";
 
@@ -63,6 +64,11 @@ class StatsView {
       (s) => this.inPeriod(s.date) && (!this.codecFiltered || (s.video_codec ?? "hevc") === this.codec),
     ),
   );
+  /** Lots mesurés de la période ; leur température habituelle, elle, vient de tout l'historique. */
+  machineLots = $derived.by(() => {
+    const visible = new Set(this.encodeSessions);
+    return machineBatches(stats.encodeSessions).filter((b) => visible.has(b.session));
+  });
   extractSessions = $derived(stats.extractSessions.filter((s) => this.inPeriod(s.date)));
   periodRows = $derived(
     this.isFiltered

@@ -1,5 +1,5 @@
 <!--
-  StatsDashboard.svelte — tableau de bord de Statistiques › Encodage (espace Statistiques) : trois onglets (Vue d'ensemble · Qualité · Réglages et fichiers).
+  StatsDashboard.svelte — tableau de bord de Statistiques › Encodage (espace Statistiques) : quatre onglets (Vue d'ensemble · Qualité · Réglages et fichiers · Machine).
 
   Ce composant ne calcule rien d'autre que des choix d'affichage : tous les chiffres viennent de `dashboardModel.ts`
   (pur, testé). Période et codec sont ceux de `statsView` (partagés avec les autres fenêtres Statistiques) ; les écarts
@@ -18,6 +18,8 @@
   import { deleteCopy } from "#lib/stores/app/historyDelete";
   import { windows } from "#lib/stores/app/windows.svelte";
   import DashEmpty from "./parts/DashEmpty.svelte";
+  import MachineTab from "./MachineTab.svelte";
+  import TempPanel from "./TempPanel.svelte";
   import KpiCard from "./charts/KpiCard.svelte";
   import StatPanel from "./charts/StatPanel.svelte";
   import StackedBar from "./charts/StackedBar.svelte";
@@ -194,6 +196,8 @@
   <div class="sd-body" role="tabpanel" id={panelDomId(PREFIX, active)} aria-labelledby={tabDomId(PREFIX, active)}>
     {#if !stats.loaded}
       <DashEmpty loading />
+    {:else if active === "machine"}
+      <MachineTab />
     {:else if s.files === 0 && all.length === 0}
       <DashEmpty label="Aucun encodage enregistré" sub="Les graphiques apparaissent après le premier lot encodé." />
     {:else if s.files === 0}
@@ -219,6 +223,7 @@
         {/each}
         <span class="mi-foot">{compare ? `écarts vs les ${days} jours précédents · ` : ""}courbes : 13 semaines</span>
       </div>
+      <div class="act">
       <div class="row row--activity">
         <StatPanel title="Activité" sub="Go économisés par jour · cliquez un jour pour son détail">
           <ActivityHeatmap model={heat} selected={selDay} onselect={(d, a) => { selDay = d; dayAnchor = a; }} />
@@ -226,6 +231,8 @@
         <StatPanel fill title="Go économisés cumulés" sub="cliquez un jour pour son détail · projection au rythme des 30 derniers jours (≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go)">
           <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} {now} height={Math.max(140, cumH)} onselect={(d, a) => { selDay = d === null ? null : dayKeyAt(now, d); dayAnchor = a; }} /></div></div>
         </StatPanel>
+        <TempPanel />
+      </div>
       </div>
       <DayDetailPanel detail={dayInfo} anchor={dayAnchor} onclose={() => { selDay = null; dayAnchor = null; }} />
       <div class="row row--vol">
@@ -439,7 +446,8 @@
 <style>
   /* Maquette L5-10 : chiffres et blocs en cartes (couche 1, filet, rayon) séparées par un écart de 12 px. */
   .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-layer-0); }
-  .sd-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
+  /* Base 0 : une page longue défile, au lieu d'écraser la barre d'onglets. */
+  .sd-body { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
   .kpis, .row, .col, .solo { gap: var(--sp-5); }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row { display: grid; min-width: 0; }
@@ -447,7 +455,13 @@
   /* Colonne de droite (Qualité) : le premier bloc (histogramme) prend la hauteur, le second garde la sienne. */
   .col > :global(.sp:first-child) { flex: 1 1 0; }
   .row--settings { grid-template-columns: minmax(0, 1fr); }
-  .row--activity { grid-template-columns: auto minmax(0, 1fr); }
+  /* Activité · cumul · températures ; sous 1400 px, les températures passent dessous, sur toute la largeur. */
+  .act { container-type: inline-size; }
+  .row--activity { grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr); }
+  @container (max-width: 1400px) {
+    .row--activity { grid-template-columns: auto minmax(0, 1fr); }
+    .row--activity > :global(.sp:last-child) { grid-column: 1 / -1; --tp-dir: row; }
+  }
   .row--vol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .row--quality { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .row--lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -464,7 +478,7 @@
   .dot--accent2 { background: var(--color-accent2); }
   .dot--warn { background: var(--color-warning); }
   /* Vue d'ensemble : les bandeaux gardent leur hauteur, la dernière rangée prend le reste de la fenêtre. */
-  .kpis, .minor, .row--activity { flex: none; }
+  .kpis, .minor, .act { flex: none; }
   /* Rangées qui se partagent la hauteur restante ; sous leur minimum, la page défile (petite fenêtre). */
   .row--vol, .grow { flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 9); grid-template-rows: minmax(0, 1fr); }
   /* Réglages : le tableau prend sa hauteur réelle (et défile au-delà de la moitié) ; les listes prennent le reste. */

@@ -52,7 +52,14 @@ mod db_reset {
             encode_secs REAL    NOT NULL DEFAULT 0.0,
             video_codec TEXT    NOT NULL DEFAULT 'hevc',
             quality_metric TEXT,
-            quality_score  REAL
+            quality_score  REAL,
+            cpu_temp_avg_c INTEGER,
+            cpu_temp_max_c INTEGER,
+            cpu_load_avg_pct INTEGER,
+            gpu_temp_avg_c INTEGER,
+            gpu_temp_max_c INTEGER,
+            gpu_load_avg_pct INTEGER,
+            encoder_load_avg_pct INTEGER
         );
         CREATE TABLE IF NOT EXISTS extract_sessions (
             id     INTEGER PRIMARY KEY AUTOINCREMENT,

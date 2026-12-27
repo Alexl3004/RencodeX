@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { EncodeSummary } from "../types";
+import type { EncodeSummary, MachineSummary } from "../types";
 import type { EncodedFileRow } from "../files/encodedFiles";
 import { appLogFail } from "./appLog";
 import { notice } from "./notice.svelte";
@@ -24,6 +24,8 @@ interface EncodeSession {
   /** Score de qualité moyen de la session ; absents si aucun fichier n'a été noté. */
   quality_metric?: "vmaf" | "ssim";
   quality_score?:  number;
+  /** Récap machine du lot (moyennes, maximums) ; absent = lot non mesuré. */
+  machine?: MachineSummary;
 }
 
 // ── Session d'extraction ───────────────────────────────────────────────────
@@ -202,6 +204,7 @@ function createStats() {
         ...(summary.quality_metric && typeof summary.quality_score === "number"
           ? { quality_metric: summary.quality_metric, quality_score: summary.quality_score }
           : {}),
+        ...(summary.machine ? { machine: summary.machine } : {}),
       };
       encodeSessions = [newSession, ...encodeSessions].slice(0, MAX_SESSIONS);
     }
