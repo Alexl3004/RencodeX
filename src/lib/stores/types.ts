@@ -701,6 +701,19 @@ export interface EncodeSummary {
   /** Métrique de la session et score MOYEN des fichiers notés ; absents si aucun score. */
   quality_metric?: ScoredQualityMetric;
   quality_score?: number;
+  /** Machine pendant le lot ; absent des bilans enregistrés avant son ajout. */
+  machine?: MachineSummary;
+}
+
+/** Machine pendant un lot, pauses exclues (miroir de `MachineSummary`, models.rs). `null` = valeur illisible. */
+export interface MachineSummary {
+  cpu_temp_avg_c: number | null;
+  cpu_temp_max_c: number | null;
+  cpu_load_avg_pct: number | null;
+  gpu_temp_avg_c: number | null;
+  gpu_temp_max_c: number | null;
+  gpu_load_avg_pct: number | null;
+  encoder_load_avg_pct: number | null;
 }
 
 export interface CleanedName {

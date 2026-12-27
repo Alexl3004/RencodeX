@@ -13,7 +13,7 @@
 use std::ffi::{c_char, c_int, c_uint, c_void};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use windows::core::{PCSTR, PCWSTR};
@@ -26,6 +26,8 @@ use windows::Win32::System::Threading::GetSystemTimes;
 pub const IDLE_RELEASE: Duration = Duration::from_secs(10);
 /// Écart entre les deux premiers relevés de charge du processeur (une charge se calcule entre deux instants).
 const FIRST_CPU_GAP: Duration = Duration::from_millis(200);
+/// Âge maximal d'un relevé repris par `read`.
+const SHARED_AGE: Duration = Duration::from_secs(1);
 
 /// Un relevé. `None` = valeur illisible sur cette machine.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -391,6 +393,8 @@ struct Session {
     nvidia: Option<Nvidia>,
     amd: Option<Amd>,
     cpu: Option<CpuTimes>,
+    /// Dernier relevé, partagé entre les demandeurs (`read`).
+    last: Option<(Instant, MachineSample)>,
 }
 
 // SAFETY : les pointeurs (contexte ADL, carte NVML) ne sont liés à aucun thread, et la session n'est lue que sous `SESSION`.
@@ -404,12 +408,20 @@ fn session() -> MutexGuard<'static, Option<Session>> {
 }
 
 /// Lit toutes les valeurs. Bloquant (quelques ms ; ~200 ms la première fois) : à appeler hors du thread async.
+///
+/// Un relevé de moins de `SHARED_AGE` est repris tel quel : « Lot en cours » et le récap du lot lisent en même temps, et
+/// la charge du processeur porterait sinon sur les quelques ms entre leurs deux lectures.
 pub fn read() -> MachineSample {
     READS.fetch_add(1, Ordering::SeqCst);
     let mut guard = session();
+    if let Some((at, sample)) = guard.as_ref().and_then(|s| s.last.as_ref()) {
+        if at.elapsed() < SHARED_AGE {
+            return sample.clone();
+        }
+    }
     let s = guard.get_or_insert_with(|| {
         let cpu = read_cpu_times();
-        let session = Session { nvidia: Nvidia::open(), amd: Amd::open(), cpu };
+        let session = Session { nvidia: Nvidia::open(), amd: Amd::open(), cpu, last: None };
         std::thread::sleep(FIRST_CPU_GAP);
         session
     });
@@ -429,6 +441,7 @@ pub fn read() -> MachineSample {
     if s.nvidia.as_ref().is_some_and(|n| !n.read(&mut out)) {
         s.nvidia = None; // rouverte à la lecture suivante
     }
+    s.last = Some((Instant::now(), out.clone()));
     out
 }
 

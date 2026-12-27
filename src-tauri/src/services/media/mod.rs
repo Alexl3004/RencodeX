@@ -150,6 +150,8 @@ pub async fn start_encoding(
     // plusieurs heures ne doit pas être interrompu. Garde RAII : relâchée aussi
     // sur `?`, retour anticipé ou panic.
     let sleep_guard = crate::services::power::prevent_sleep();
+    // Relevés de la machine pour le récap de fin de lot ; arrêtés aussi sur un retour anticipé.
+    let monitor = crate::services::batch_monitor::BatchMonitor::start();
 
     let ffmpeg = ffmpeg_path();
     let total = jobs.len();
@@ -620,7 +622,7 @@ pub async fn start_encoding(
 
     // Résumé global
     let success_count = results.iter().filter(|r| r.status == FileStatus::Ok).count();
-    let summary = session::summarize(results, start_all);
+    let summary = session::summarize(results, start_all, monitor.finish().await);
     let (total_original, total_encoded) = (summary.total_original_mb, summary.total_encoded_mb);
     let elapsed_secs = start_all.elapsed().as_secs();
 

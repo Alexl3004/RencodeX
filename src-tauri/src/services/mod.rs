@@ -24,4 +24,5 @@ pub mod metadata;
 pub mod subtitles;
 pub mod taskbar;
 pub mod machine_sensors;
+pub mod batch_monitor;
 pub mod hardware_info;

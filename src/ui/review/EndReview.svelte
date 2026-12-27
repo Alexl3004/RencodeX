@@ -5,6 +5,7 @@
   surface pour le bilan.
     · bandeau : « Lot terminé » (ou interrompu / annulé), chiffres du lot, « Retour à la file » (Échap), « Ouvrir le dossier » ;
     · Bilan (taille, économisé, vérification, vitesse, qualité) et Et maintenant (réessayer, retirer, exporter le rapport) ;
+    · Machine : températures et utilisation moyennes pendant le lot, pauses exclues (absent d'un bilan plus ancien) ;
     · À traiter : un point par échec ou avertissement, avec son action (Réessayer / Voir le rapport) ;
     · le lot, fichier par fichier (problèmes d'abord), avec la destination réelle de chaque sortie (Ctrl+clic : l'Explorateur
       sur le fichier, comme dans « Lot en cours ») ; un clic sur un nom montre le fichier dans l'inspecteur,
@@ -34,6 +35,7 @@
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { formatSize, frNum } from "#lib/utils";
   import { cleanupNote } from "#lib/encoding/cancelCleanup";
+  import { machineSummaryRows } from "#lib/encoding/machineView";
   import type { FileResult } from "#lib/stores/types";
 
   const KIND_ICON: Record<BatchRowKind, Component<any>> = {
@@ -73,6 +75,7 @@
     return enc > 0 ? done.reduce((s, r) => s + r.duration_secs, 0) / enc : null;
   });
   const quality = $derived(summary ? summarizeQuality(summary.files) : null);
+  const machineRows = $derived(summary?.machine ? machineSummaryRows(summary.machine) : []);
   const qDigits = $derived(quality?.metric === "ssim" ? 3 : 1);
   const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "warning") : []);
   /** Fichier annulé dont le partiel n'a pas pu être supprimé : signalé avec son chemin, à retirer à la main. */
@@ -244,6 +247,14 @@
             </span></div>
         {/if}
       </div>
+      {#if machineRows.length > 0}
+        <div class="rv-group rv-group--machine" role="group" aria-labelledby="er-g3" title="Moyennes relevées pendant le lot, pauses exclues">
+          <span class="rv-group-title" id="er-g3">Machine (moyennes du lot)</span>
+          {#each machineRows as r (r.id)}
+            <div class="rv-set"><span>{r.label}</span><span class="rv-val" class:rv-off={r.unavailable}>{r.value}</span></div>
+          {/each}
+        </div>
+      {/if}
     </div>
 
     {#if toTreat.length > 0 || leftovers.length > 0}
@@ -325,17 +336,24 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .rv-ok { color: var(--color-success) !important; }
   .rv-warn { color: var(--color-warning) !important; }
 
-  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+  .rv-scroll { container-type: inline-size; flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .rv-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-6); padding: var(--sp-6) var(--sp-7) 0; }
   .rv-group {
     display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6);
     background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  /* Deux colonnes seulement : le troisième groupe prend toute la ligne sur deux
+     colonnes, plutôt que de laisser un trou à droite. */
+  @container (min-width: 704px) and (max-width: 1039px) {
+    .rv-group--machine { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--sp-7); }
+    .rv-group--machine .rv-group-title { grid-column: 1 / -1; }
   }
   .rv-group-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); padding-bottom: var(--sp-2); }
   .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); font-size: var(--fs-body-lg); color: var(--color-text); }
   .rv-set > span:first-child { flex: none; white-space: nowrap; }
   .rv-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text); }
   .rv-strong { font-weight: 600; }
+  .rv-off { color: var(--color-subtext); }
   .rv-export { display: flex; gap: var(--sp-2); }
 
   .rv-alerts { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7) 0; display: flex; flex-direction: column; gap: var(--sp-3); }

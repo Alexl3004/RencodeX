@@ -770,6 +770,23 @@ pub struct EncodeSummary {
     /// Score moyen des fichiers notés de la session, `None` si aucun.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality_score: Option<f32>,
+    /// Récap de la machine pendant le lot ; absent des résumés enregistrés avant son ajout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<MachineSummary>,
+}
+
+/// Machine pendant un lot, pauses exclues (services/batch_monitor.rs). `None` = valeur illisible.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct MachineSummary {
+    pub cpu_temp_avg_c: Option<u32>,
+    pub cpu_temp_max_c: Option<u32>,
+    pub cpu_load_avg_pct: Option<u32>,
+    pub gpu_temp_avg_c: Option<u32>,
+    pub gpu_temp_max_c: Option<u32>,
+    pub gpu_load_avg_pct: Option<u32>,
+    /// Encodeur matériel (NVENC).
+    pub encoder_load_avg_pct: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -789,6 +806,10 @@ pub struct AppConfig {
     pub discord_progress_interval: u64,
     #[serde(default)]
     pub discord_fields: HashMap<String, Vec<String>>,
+    /// Version du catalogue suivie par `discord_fields` : les champs ajoutés depuis sont activés une seule fois
+    /// (`discord_fields::upgrade`). Absente d'un ancien fichier = 0, d'où le défaut propre au champ.
+    #[serde(default)]
+    pub discord_fields_version: u32,
     #[serde(default = "default_nav_layout")]
     pub nav_layout: String,
     #[serde(default)]
@@ -1214,6 +1235,7 @@ impl Default for AppConfig {
             discord_notify_progress:  false,
             discord_progress_interval: 30,
             discord_fields: HashMap::new(),
+            discord_fields_version: crate::services::discord_fields::CATALOG_VERSION,
             nav_layout: default_nav_layout(),
             output_dir_presets: Vec::new(),
             output_dir_history: Vec::new(),

@@ -94,3 +94,6 @@ mod tests_taskbar_buttons;
 mod tests_hardware_info;
 #[path = "tests_machine_sensors.rs"]
 mod tests_machine_sensors;
+// Récap de la machine pendant un lot : totaux et résumé Discord, capteurs simulés.
+#[path = "tests_batch_monitor.rs"]
+mod tests_batch_monitor;

@@ -1,7 +1,9 @@
-// machineView.ts — lignes de la carte « Machine » de « Lot en cours » (températures, charges, mémoires).
+// machineView.ts — lignes de la carte « Machine » de « Lot en cours » (températures, charges, mémoires) et du récap
+// « Machine » de « Lot terminé ».
 // Pur : le relevé vient de `read_machine_sensors` (Rust), où une valeur illisible vaut `null` → « indisponible ».
 
 import { frNum } from "#lib/utils";
+import type { MachineSummary } from "#lib/stores/types";
 
 /** Relevé rendu par le backend (miroir de `MachineSample`, services/machine_sensors.rs). */
 export interface MachineSample {
@@ -59,5 +61,28 @@ export function machineRows(s: MachineSample | null | undefined): MachineRow[] {
     row("encoder", "Encodeur", "Utilisation de l'encodeur matériel (NVENC)", (x) => (x.encoder_load_pct === null ? UNAVAILABLE : pct(x.encoder_load_pct))),
     row("ram", "Mémoire", "Mémoire vive utilisée, sur le total", (x) => memory(x.ram_used_mb, x.ram_total_mb)),
     row("vram", "Mémoire vidéo", "Mémoire de la carte graphique utilisée, sur le total", (x) => memory(x.vram_used_mb, x.vram_total_mb)),
+  ];
+}
+
+export interface MachineSummaryRow {
+  id: "cpu-temp" | "gpu-temp" | "cpu-load" | "gpu-load" | "encoder-load";
+  label: string;
+  value: string;
+  unavailable: boolean;
+}
+
+/** Lignes du récap « Machine » de « Lot terminé » : moyennes du lot, et maximum des températures. */
+export function machineSummaryRows(m: MachineSummary): MachineSummaryRow[] {
+  const row = (id: MachineSummaryRow["id"], label: string, value: string | null): MachineSummaryRow =>
+    ({ id, label, value: value ?? UNAVAILABLE, unavailable: value === null });
+  const temp = (avg: number | null, max: number | null) =>
+    avg === null || max === null ? null : `${avg}${NBSP}°C · max ${max}${NBSP}°C`;
+  const load = (v: number | null) => (v === null ? null : pct(v));
+  return [
+    row("cpu-temp", "Température du processeur", temp(m.cpu_temp_avg_c, m.cpu_temp_max_c)),
+    row("gpu-temp", "Température de la carte graphique", temp(m.gpu_temp_avg_c, m.gpu_temp_max_c)),
+    row("cpu-load", "Utilisation du processeur", load(m.cpu_load_avg_pct)),
+    row("gpu-load", "Utilisation de la carte graphique", load(m.gpu_load_avg_pct)),
+    row("encoder-load", "Utilisation de l'encodeur", load(m.encoder_load_avg_pct)),
   ];
 }

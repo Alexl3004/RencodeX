@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { machineRows, type MachineSample } from "#lib/encoding/machineView";
+import { machineRows, machineSummaryRows, type MachineSample } from "#lib/encoding/machineView";
 
 const SAMPLE: MachineSample = {
   cpu_temp_c: 62, cpu_load_pct: 45, gpu_temp_c: 58, gpu_load_pct: 27, encoder_load_pct: 88,
@@ -36,5 +36,23 @@ describe("machineRows", () => {
   it("avant le premier relevé « — », relevé impossible « indisponible »", () => {
     expect(new Set(Object.values(values(undefined)))).toEqual(new Set(["—"]));
     expect(machineRows(null).every((r) => r.unavailable)).toBe(true);
+  });
+});
+
+describe("machineSummaryRows", () => {
+  const FULL = {
+    cpu_temp_avg_c: 68, cpu_temp_max_c: 81, cpu_load_avg_pct: 42,
+    gpu_temp_avg_c: 61, gpu_temp_max_c: 67, gpu_load_avg_pct: 0, encoder_load_avg_pct: 88,
+  };
+  const text = (m: typeof FULL | { [K in keyof typeof FULL]: number | null }) =>
+    machineSummaryRows(m).map((r) => r.value.replaceAll("\u00a0", " "));
+
+  it("moyennes, et maximum des températures", () => {
+    expect(text(FULL)).toEqual(["68 °C · max 81 °C", "61 °C · max 67 °C", "42 %", "0 %", "88 %"]);
+  });
+
+  it("une valeur illisible est « indisponible » sans masquer les autres", () => {
+    const rows = machineSummaryRows({ ...FULL, cpu_temp_avg_c: null, cpu_temp_max_c: null });
+    expect(rows.filter((r) => r.unavailable).map((r) => [r.id, r.value])).toEqual([["cpu-temp", "indisponible"]]);
   });
 });
