@@ -166,9 +166,8 @@
               <svg class="cols" width={chartW} height={chartH} role="img" aria-label="Pistes extraites par session, de la plus ancienne à la plus récente">
                 <line class="cols-base" x1="0" x2={chartW} y1={chartH - AXIS + 0.5} y2={chartH - AXIS + 0.5} />
                 {#each cols as c, i (c.s.date + i)}
-                  <rect class="cols-bar" x={c.x} y={c.y} width={c.w} height={c.h} rx="2">
-                    <title>{formatDateTimeFr(c.s.date)} : {plural(c.s.tracks, "piste")}, {plural(c.s.files, "fichier")}</title>
-                  </rect>
+                  <rect class="cols-bar" x={c.x} y={c.y} width={c.w} height={c.h} rx="2"
+                    data-tip={`${formatDateTimeFr(c.s.date)} : ${plural(c.s.tracks, "piste")}, ${plural(c.s.files, "fichier")}`} />
                 {/each}
                 <text class="cols-lbl" x="0" y={chartH - 4}>{axisFirst}</text>
                 {#if chrono.length > 1}<text class="cols-lbl" x={chartW} y={chartH - 4} text-anchor="end">{axisLast}</text>{/if}
