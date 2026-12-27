@@ -249,7 +249,7 @@
   </ul>
 {/snippet}
 
-<div class="ar">
+<div class="ar" class:rl-wait={!active}>
   <!-- Liste des règles, par priorité -->
   <div class="ar-list">
     <div class="ar-list-head">
@@ -302,7 +302,7 @@
             options={presetExists(rule.presetId) ? presets.map((p) => ({ value: p.id, label: p.label })) : [{ value: rule.presetId, label: "Préréglage introuvable" }, ...presets.map((p) => ({ value: p.id, label: p.label }))]} />
           <span class="rl-count" class:rl-count--warn={warn} title={warn ? "Règle à vérifier (préréglage introuvable ou règle masquée par une autre)" : undefined}>
             <span class="rl-n">{#if warn}<TriangleAlert class="ico-sm" aria-label="Règle à vérifier" />{/if}{rule.enabled ? counts[i] : 0}</span>
-            <span class="rl-pris">{rule.enabled ? "pris" : "inactive"}</span>
+            <span class="rl-pris">{!rule.enabled ? "inactive" : active ? "pris" : counts[i] > 1 ? "correspondent" : "correspond"}</span>
           </span>
         </li>
       {/each}
@@ -325,7 +325,7 @@
           <span class="rl-when">Sinon</span>
           <span class="rl-preset">Ce que reçoit un fichier qu'aucune règle ne prend : {fallbackLabel}</span>
         </span>
-        <span class="rl-count"><span class="rl-n">{fallbackRows.length}</span><span class="rl-pris">pris</span></span>
+        <span class="rl-count"><span class="rl-n">{fallbackRows.length}</span><span class="rl-pris">{active ? "pris" : fallbackRows.length > 1 ? "autres" : "autre"}</span></span>
       </Button>
     </div>
 
@@ -408,7 +408,7 @@
           {#if rows.length === 0}
             <EmptyState title="Aucun fichier chargé" description="Ajoutez des fichiers à la file : ceux que cette règle prend s'affichent ici." />
           {:else}
-            <h4 class="section-title">Fichiers pris <span class="ed-n">· {takenRows.length} sur {rows.length}</span></h4>
+            <h4 class="section-title">{active ? "Fichiers pris" : "Fichiers qui correspondent"} <span class="ed-n">· {takenRows.length} sur {rows.length}</span></h4>
             {#if takenRows.length > 0}{@render fileList(takenRows, sel)}
             {:else}<p class="ed-none">Aucun fichier chargé ne remplit tous ses critères.</p>{/if}
             {#if otherRows.length > 0}
@@ -493,6 +493,9 @@
   .rl-row:hover { background: var(--row-hover); }
   .rl-row--on, .rl-row--on:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
   .rl-row--off .rl-text { opacity: 0.5; }
+  /* Mode « un seul préréglage » : règles en attente, texte atténué mais lisible (pas d'opacité), toujours modifiables. */
+  .rl-wait .rl-chip, .rl-wait .rl-n, .rl-wait .rl-when { color: var(--color-subtext); }
+  .rl-wait .rl-count { min-width: 5.5rem; }
   .rl-row--dragging { opacity: 0.4; }
   .rl-row--over { box-shadow: var(--sh-drop-before); }
   .rl-row--fallback { flex: none; padding-left: var(--sp-5); border-top: 1px solid var(--color-border); }
