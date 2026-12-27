@@ -6,6 +6,8 @@
       Pause, Passer et Annuler restent dans la barre du bas (pas de doublon) ;
     · deux cartes égales : En ce moment (vignette de la source rafraîchie ~10 s, fichier, avancement, bascules anti-spoil)
       et Bilan en direct (économisé, vitesse, fin estimée, espace libre des disques écrits, échecs, action à la fin) ;
+    · carte Machine : températures et charges du processeur et de la carte graphique, encodeur, mémoires (relevé toutes les
+      2 s, tant que la vue est affichée) ; à côté des deux autres si la place le permet, sinon dessous sur toute la largeur ;
     · alerte sous les cartes si l'espace restant devient juste ou insuffisant pour finir le lot (rien ne bloque) ;
     · le lot, fichier par fichier (RenderView).
   S'ouvre au lancement si « Lot en cours au lancement » est actif (`encoder.batchRunAuto`), ou par l'état du lot dans la
@@ -34,6 +36,7 @@
   import { endActionOptions, type EndActionId } from "#lib/stores/encoding/endActionModel";
   import { computeTotalPercent } from "#lib/stores/encoding/progressView";
   import { bilan } from "#lib/encoding/renderModel";
+  import { MACHINE_POLL_MS, machineRows, type MachineSample } from "#lib/encoding/machineView";
   import { clock } from "#lib/encoding/batchTimeline";
   import { formatSize, frNum } from "#lib/utils";
   import type { AppFile } from "#lib/stores/types";
@@ -82,6 +85,24 @@
   $effect(() => {
     const id = setInterval(() => void refreshDisk(), 30_000);
     return () => clearInterval(id);
+  });
+
+  // ── Machine : un relevé toutes les 2 s, jamais deux à la fois, aucun si la fenêtre est réduite. Le backend rend les
+  // pilotes tout seul quand les demandes cessent. ──
+  let machine = $state<MachineSample | null | undefined>(undefined);
+  $effect(() => {
+    let alive = true;
+    let busy = false;
+    const read = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      const s = await invoke<MachineSample>("read_machine_sensors").catch(() => null);
+      busy = false;
+      if (alive) machine = s;
+    };
+    void read();
+    const id = setInterval(() => void read(), MACHINE_POLL_MS);
+    return () => { alive = false; clearInterval(id); };
   });
 
   // Action de fin de file (pendant le lot seulement) : appliquée tout de suite, suit aussi `/fin` sur Discord.
@@ -212,6 +233,14 @@
         <div class="rv-set"><span>À la fin du lot</span>
           <Select class="rr-end" options={endOptions} value={endAction.action} onchange={setEnd} aria-label="Action à la fin du lot" /></div>
       </div>
+      <div class="rv-group rr-machine" role="group" aria-labelledby="rr-g3">
+        <span class="rv-group-title" id="rr-g3">Machine</span>
+        <div class="rr-machine-rows">
+          {#each machineRows(machine) as r (r.id)}
+            <div class="rv-set" title={r.title}><span>{r.label}</span><span class="rv-val" class:rr-dim={r.unavailable}>{r.value}</span></div>
+          {/each}
+        </div>
+      </div>
     </div>
 
     {#if disk?.alert}
@@ -261,7 +290,7 @@
   .rv-alert--warn > :global(svg) { color: var(--color-warning); }
 
   .rv { --rr-thumb-w: 176px; } /* vignette de la maquette A (≈ 176 × 99) */
-  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; container: rv / inline-size; }
   .rv-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--sp-6); padding: var(--sp-6) var(--sp-7) 0; }
   .rv-group {
     display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6);
@@ -285,5 +314,14 @@
   .rr-tools { display: flex; gap: var(--sp-2); }
   .rr-tools :global(.rr-tool) { padding: var(--sp-2); min-width: 0; }
   :global(.rr-end) { width: 180px; }
+  /* Machine : sous les deux cartes, ses lignes se répartissent en colonnes ; à côté d'elles dès qu'il y a la place. */
+  .rr-machine { grid-column: 1 / -1; }
+  .rr-machine-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 var(--sp-7); }
+  .rr-dim { color: var(--color-subtext); }
+  @container rv (min-width: 1200px) {
+    .rv-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rr-machine { grid-column: auto; }
+    .rr-machine-rows { grid-template-columns: minmax(0, 1fr); }
+  }
   .rr-wait { margin: 0; font-size: var(--fs-sm); color: var(--color-subtext); }
 </style>

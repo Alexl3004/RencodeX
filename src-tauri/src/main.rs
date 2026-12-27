@@ -214,6 +214,7 @@ fn main() {
             commands::explorer_menu::set_explorer_menu,
             // boutons de miniature (barre des tâches)
             commands::taskbar::set_taskbar_controls,
+            commands::machine::read_machine_sensors,
             // settings
             commands::settings::load_config,
             commands::settings::save_config,

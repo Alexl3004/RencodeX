@@ -88,3 +88,7 @@ mod tests_metadata_lookup;
 // Boutons de miniature de la barre des tâches : description des boutons, action d'un clic, pictogrammes (pur).
 #[path = "tests_taskbar_buttons.rs"]
 mod tests_taskbar_buttons;
+
+// Carte « Machine » du lot en cours : calculs purs et lecture réelle (session des pilotes propre à cette suite).
+#[path = "tests_machine_sensors.rs"]
+mod tests_machine_sensors;

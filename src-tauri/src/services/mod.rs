@@ -23,3 +23,4 @@ pub mod quality;
 pub mod metadata;
 pub mod subtitles;
 pub mod taskbar;
+pub mod machine_sensors;
