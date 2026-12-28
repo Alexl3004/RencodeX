@@ -86,7 +86,7 @@ export function previewName(mode: PreviewMode | null = "series"): string {
     content_kind_override: previewKindOf(m),
     output_name: "VOSTFR AAC",
     path: "",
-    filename: "",
+    filename: "Nom d'origine.mkv",
     size_mb: 0,
     duration_secs: 0,
     fps: 0,

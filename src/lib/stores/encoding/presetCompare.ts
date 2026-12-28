@@ -70,7 +70,7 @@ function langsSummary(p: EncodePreset): string {
 }
 
 function namingSummary(p: EncodePreset): string {
-  if (p.namingTemplates !== undefined) return "Gabarits inclus";
+  if (p.namingTemplates !== undefined) return "Modèles de nom inclus";
   return "Inchangé";
 }
 

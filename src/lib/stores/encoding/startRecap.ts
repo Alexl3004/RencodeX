@@ -11,6 +11,7 @@
 // la source n'est touchée que si la vérification est activée ET que son rapport est OK. Choisir « déplacer » ou
 // « corbeille » pour un fichier dont la vérification est désactivée active donc la vérification pour ce fichier.
 
+import { moveOutput } from "./outputPath";
 import { crfEffect } from "./crfScale";
 import type { EncodeJob, OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "../types";
 import { SOURCE_ACTIONS } from "../types";
@@ -381,11 +382,6 @@ export interface AppliedDecision {
   outputDirChanged: number;
 }
 
-/** Même sortie, autre dossier : `D:\Films` + `C:\x\Film.mkv` → `D:\Films\Film.mkv`. */
-export function withOutputDir(outputPath: string, dir: string): string {
-  return `${dir.replace(/[\\/]+$/, "")}\\${baseName(outputPath)}`;
-}
-
 /**
  * Applique la décision aux jobs (mutation, comme `excludeUnchecked`) ; aucun réglage enregistré n'est touché.
  * Un sort choisi ici qui fait partir la source (déplacée / corbeille) active la vérification du fichier : sans
@@ -411,14 +407,14 @@ export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapR
       if (s.sizeGuard !== undefined) job.size_guard_mode = s.sizeGuard;
     }
   }
-  // Dossier de sortie du lot : le nom de sortie ne change pas, seul son dossier.
+  // Dossier de sortie du lot : seul le dossier change (« (1) » suit, voir outputPath.ts).
   let outputDirChanged = 0;
   const dir = d.outputDir?.trim();
   if (dir) {
     for (const r of live) {
       const job = byKey.get(r.key);
       if (!job || d.ownOutput?.has(r.key)) continue;
-      const next = withOutputDir(job.output_path, dir);
+      const next = moveOutput(job.input_path, job.output_path, dir);
       if (next !== job.output_path) { job.output_path = next; outputDirChanged++; }
     }
   }

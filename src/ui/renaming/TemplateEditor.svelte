@@ -1,75 +1,34 @@
 <!--
-  TemplateEditor — Nommage › Nom de sortie (ex-« Structure du nom » + « Mise en forme »). Le nom de sortie vient d'un modèle
-  libre par type de média (l'ancien « Ordre des tags » a été converti en modèles). L'aperçu EST l'éditeur : le nom de l'exemple s'affiche en blocs qui montrent leur vraie
-  valeur (« Severance », « S02E03 ») avec leur rôle dessous. Glisser (ou ← →) réordonne, « + » insère un bloc entre deux,
-  un clic ouvre les options du bloc (forme, retirer). Les blocs inutilisés sont proposés sous le nom ; le modèle texte
-  (variables, modificateurs, blocs optionnels) reste disponible, replié derrière « Modèle texte ».
-  Sous le nom, NameFormatPanel range la mise en forme par bloc (la ligne du bloc cliqué est mise en avant).
+  TemplateEditor — Nommage › Nom de sortie. D'abord trois choix simples (NameChoice), puis les blocs du nom. Le nom vient
+  d'un modèle par type de média ; l'éditeur le montre en blocs avec leur vraie valeur (« Severance », « S02E03 »).
+  Glisser (ou ← →) réordonne ; un clic ouvre les réglages du bloc juste dessous ; « Ajouter un bloc » explique chacun.
+  Repliés en bas : le tableau de tous les blocs, et le modèle texte (variables, modificateurs, blocs optionnels).
+  Avec « Nom d'origine », aucun bloc ne sert : la page dit seulement ce qu'il faut savoir.
 -->
 <script lang="ts">
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, SettingPage, SettingStats } from "#components/base";
-  import type { StatItem } from "#components/base/SettingStats.svelte";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Segmented, Select, SettingPage } from "#components/base";
   import { tick, untrack } from "svelte";
-  import { RotateCcw, Plus, ChevronRight } from "@lucide/svelte";
+  import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Info, Plus, RotateCcw, X } from "@lucide/svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { nameModels } from "#lib/stores/app/nameModels.svelte";
+  import { CUSTOM_TEMPLATE_ID, OTHER_TEMPLATE_PRESETS, TEMPLATE_KIND_LABELS, matchTemplatePreset } from "#lib/stores/app/namingMenuModel";
+  import { BLOCKS, GLOBAL_OPTIONS, blockDef } from "#lib/renaming/blockSettingsModel";
+  import { nameExample } from "#lib/renaming/nameExample.svelte";
+  import BlockOptionControl from "./BlockOptionControl.svelte";
+  import NameChoice from "./NameChoice.svelte";
   import NameFormatPanel from "./NameFormatPanel.svelte";
-  import { selectedFile } from "#lib/renamingPreview";
-  import { fileMediaKind } from "#lib/fileTable/sortFilter";
   import {
-    buildOutputNameFromTemplate,
-    computeVideoCodecTag,
     findUnknownVariables,
-    MEDIA_KIND_LABELS,
+    originalNameOf,
     TEMPLATE_MODIFIERS,
     TEMPLATE_VARIABLES,
-    type TemplateExtras,
     DEFAULT_TEMPLATES,
     DEFAULT_TAG_ORDER,
   } from "#lib/stores/naming";
-  import type {
-    AppFile,
-    CleanedName,
-    MediaKind,
-    NamingOptions,
-    TagId,
-  } from "#lib/stores/types";
+  import type { MediaKind, TagId } from "#lib/stores/types";
 
   const KINDS: MediaKind[] = ["movie", "series", "anime"];
-
-  // ── Exemples d'aperçu (un par type de média) ───────────────────────────────
-
-  const MOCKS: Record<MediaKind, { cleaned: CleanedName; audioTag: string; tag: string; extras: TemplateExtras }> = {
-    movie: {
-      cleaned: {
-        title: "Inception", year: "2010", season_episode: "", edition: "IMAX",
-        resolution: "1080P", source: "BluRay", hdr: "HDR10", provider: "AMZN",
-        audio_tags: "", suggested: "",
-      },
-      tag: "MULTI",
-      audioTag: "AAC",
-      extras: { channels: "5.1", container: "MKV", kind: MEDIA_KIND_LABELS.movie },
-    },
-    series: {
-      cleaned: {
-        title: "Severance", year: "", season_episode: "S02E03", edition: "",
-        resolution: "2160P", source: "WEB-DL", hdr: "DV", provider: "ATVP",
-        audio_tags: "", suggested: "",
-      },
-      tag: "MULTI",
-      audioTag: "EAC3",
-      extras: { channels: "5.1", container: "MKV", kind: MEDIA_KIND_LABELS.series },
-    },
-    anime: {
-      cleaned: {
-        title: "Jujutsu Kaisen", year: "", season_episode: "S03E01", edition: "",
-        resolution: "1080P", source: "BluRay", hdr: "", provider: "NF",
-        audio_tags: "", suggested: "",
-      },
-      tag: "VOSTFR",
-      audioTag: "AAC",
-      extras: { channels: "2.0", container: "MKV", kind: MEDIA_KIND_LABELS.anime },
-    },
-  };
 
   // ── Blocs : un bloc = un « mot » du template (séparé par des espaces) ──────
   // `{title}`, `{title:upper}`, `({year})`, `[{team}]`, un texte libre comme `-`, ou un bloc optionnel `<- {edition}>`
@@ -106,20 +65,16 @@
 
   // ── État ───────────────────────────────────────────────────────────────────
 
-  // Exemple tiré du fichier sélectionné dans la file quand il y en a un (son titre, sa saison / son épisode, sa source),
-  // pour le type de média de ce fichier ; les autres types gardent leur exemple neutre.
-  const kindOfFile = (f: AppFile): MediaKind => {
-    const k = fileMediaKind(f);
-    return k === "movie" || k === "animation_movie" ? "movie" : k === "anime" ? "anime" : "series";
-  };
-  const selFile = $derived(selectedFile());
-  const selKind = $derived<MediaKind | null>(selFile ? kindOfFile(selFile) : null);
-  function exampleFor(kind: MediaKind) {
-    return selFile?.cleaned && selKind === kind ? { ...MOCKS[kind], cleaned: selFile.cleaned } : MOCKS[kind];
-  }
-
-  let activeKind   = $state<MediaKind>(untrack(() => { const f = selectedFile(); return f ? kindOfFile(f) : "series"; }));
-  const fromFile = $derived(!!selFile?.cleaned && selKind === activeKind);
+  // Type dont on montre les blocs : partagé avec le bandeau et les cartes ; suit le fichier sélectionné.
+  const activeKind = $derived(nameExample.kind);
+  $effect.pre(() => {
+    void nameExample.file?.path;
+    untrack(() => nameExample.follow());
+  });
+  /** Modèle prêt en cours ; `null` = personnalisé. */
+  const preset = $derived(matchTemplatePreset(encoder.namingTemplates));
+  /** « Nom d'origine » : aucun bloc ne sert. */
+  const original = $derived(preset?.id === "original");
   let draft        = $state("");
   let tokens       = $state<Tok[]>([]);
   let dragIdx      = $state<number | null>(null);
@@ -130,11 +85,15 @@
   let seqEl: HTMLDivElement | undefined = $state();
   let newBlockEl: HTMLInputElement | undefined = $state();
 
-  /** Bloc sélectionné (variable) : sa ligne est mise en avant dans les réglages des blocs. */
-  let selectedBlock = $state<string | null>(null);
+  /** Bloc choisi : ses réglages s'ouvrent sous le nom. */
+  let selId = $state<number | null>(null);
+  const selIndex = $derived(tokens.findIndex((t) => t.id === selId));
+  const selTok = $derived(selIndex < 0 ? null : tokens[selIndex]);
+  const selVar = $derived(selTok ? (varsOf(selTok.text)[0] ?? null) : null);
+  const selDef = $derived(selTok && !selTok.text.startsWith("<") && selVar ? (blockDef(selVar) ?? null) : null);
 
-  /** Menu ouvert : options d'un bloc, ou insertion à une position. */
-  let menu = $state<{ kind: "block" | "insert"; i: number; x: number; y: number } | null>(null);
+  /** Menu ouvert : ajouter un bloc, ou autres modèles. */
+  let menu = $state<{ kind: "add" | "models"; x: number; y: number } | null>(null);
 
   let stored       = $derived(encoder.namingTemplates[activeKind]);
   let unknownVars  = $derived(findUnknownVariables(draft));
@@ -180,7 +139,8 @@
   function selectKind(kind: MediaKind) {
     if (kind === activeKind) return;
     if (commitTimer) commit(activeKind, draft); // ne pas perdre la saisie en cours
-    activeKind = kind;
+    selId = null;
+    nameExample.kind = kind;
   }
 
   function resetKind() {
@@ -196,16 +156,18 @@
     setTokens(tokens.filter((_, j) => j !== i), true);
   }
 
-  /** Réinsère la variable à sa place « naturelle » (ordre par défaut des tags) ; une variable propre au gabarit va à la fin. */
+  /** Ajoute la variable après le bloc choisi, sinon à sa place « naturelle » (ordre par défaut des tags) ; une variable propre au gabarit va à la fin. */
   function activateVar(id: string) {
     const rankOf = (t: Tok) => {
       const v = varsOf(t.text)[0];
       return v ? DEFAULT_TAG_ORDER.indexOf(v as TagId) : -1;
     };
     const mine = DEFAULT_TAG_ORDER.indexOf(id as TagId);
-    let at = mine < 0 ? -1 : tokens.findIndex((t) => rankOf(t) > mine);
+    let at = selTok ? selIndex + 1 : mine < 0 ? -1 : tokens.findIndex((t) => rankOf(t) > mine);
     if (at < 0) at = tokens.length;
-    insertAt(at, [{ id: ++uid, text: `{${id}}` }]);
+    const added = { id: ++uid, text: `{${id}}` };
+    insertAt(at, [added]);
+    selId = added.id;
   }
 
   function insertAt(at: number, added: Tok[]) {
@@ -231,18 +193,21 @@
     addingAt = null;
   }
 
-  async function openAddBlock(at: number | null = null) {
+  async function openAddBlock() {
+    addingAt = selTok ? selIndex + 1 : null;
     menu = null;
-    addingAt = at;
     addingBlock = true;
     await tick();
     newBlockEl?.focus();
   }
 
-  function openMenu(kind: "block" | "insert", i: number, e: MouseEvent) {
+  function openMenu(kind: "add" | "models", e: MouseEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    menu = { kind, i, x: r.left, y: r.bottom + 4 };
+    menu = { kind, x: r.left, y: r.bottom + 4 };
   }
+
+  /** « Composer un nom avec des blocs » : retour au modèle personnalisé mis de côté, sinon départ du nom propre. */
+  const compose = () => nameModels.pick(nameModels.savedCustom ? CUSTOM_TEMPLATE_ID : "plex");
 
   // ── Réordonner : glisser-déposer (événements pointeur) ─────────────────────
   // Événements pointeur plutôt que le DnD HTML5 : ce dernier est intercepté par
@@ -251,6 +216,7 @@
   let suppressClick = false;
 
   function startDrag(e: PointerEvent, from: number) {
+    suppressClick = false; // un glisser lâché hors du bloc ne produit pas de clic : ne pas avaler le suivant
     if (e.button !== 0) return;
     dragIdx = from;
     let moved = false;
@@ -292,18 +258,19 @@
     window.addEventListener("pointercancel", onUp);
   }
 
-  function onBlockClick(e: MouseEvent, i: number) {
+  function onBlockClick(i: number) {
     if (suppressClick) { suppressClick = false; return; }
-    selectedBlock = varsOf(tokens[i]?.text ?? "")[0] ?? null;
-    openMenu("block", i, e);
+    const id = tokens[i]?.id ?? null;
+    selId = selId === id ? null : id;
   }
 
-  async function moveBy(i: number, delta: -1 | 1) {
+  async function moveBy(i: number, delta: -1 | 1, refocus = true) {
     const j = i + delta;
     if (j < 0 || j >= tokens.length) return;
     const next = [...tokens];
     [next[i], next[j]] = [next[j], next[i]];
     setTokens(next, true);
+    if (!refocus) return;
     await tick();
     seqEl?.querySelector<HTMLElement>(`[data-tok="${j}"] .nb-blk`)?.focus();
   }
@@ -314,119 +281,83 @@
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeToken(i); }
   }
 
-  // ── Valeurs d'exemple (le moteur de nommage, appliqué à un bloc ou au modèle entier) ──
+  // ── Valeurs d'exemple ─────────────────────────────────────────────────────
 
-  let options = $derived({
-    resolutionCase:  encoder.resolutionCase,
-    titleCase:       encoder.titleCase,
-    codecFormat:     computeVideoCodecTag([], encoder.videoMode, encoder.codecFormat, encoder.videoCodec) as NamingOptions["codecFormat"],
-    sourceCase:      encoder.sourceCase,
-    yearFormat:      encoder.yearFormat,
-    webSourceFormat: encoder.webSourceFormat,
-    tagSeparator:    encoder.tagSeparator,
-    providerCase:    encoder.providerCase,
-    keepJapaneseVer: encoder.keepJapaneseVer,
-    stripAccents:    encoder.stripAccents,
-    bitDepthFormat:  encoder.bitDepthFormat,
-    audioCodecStyle: encoder.audioCodecStyle,
-    videoMode:       encoder.videoMode,
-    videoCodec:      encoder.videoCodec,
-  } satisfies NamingOptions);
-
-  function render(tpl: string): string {
-    // Exemple tiré du fichier sélectionné : calculé sur le fichier réel (son préréglage, ses pistes, ses tags de
-    // langue), comme dans la file ; sinon l'exemple fictif du type de média.
-    if (fromFile && selFile) return encoder.getDisplayName(selFile, tpl);
-    const m = exampleFor(activeKind);
-    return buildOutputNameFromTemplate(tpl, m.cleaned, m.tag, encoder.seasonEpisodeFormat, m.audioTag, encoder.team, options, undefined, m.extras);
-  }
-
-  let preview = $derived(render(draft));
+  let preview = $derived(nameExample.render(draft));
   /** Valeur de chaque bloc pour l'exemple ; `""` = vide pour cet exemple (le bloc disparaîtra du nom). */
-  let values = $derived(tokens.map((t) => (varsOf(t.text).length === 0 && !t.text.startsWith("<") ? t.text : render(t.text))));
+  let values = $derived(tokens.map((t) => (varsOf(t.text).length === 0 && !t.text.startsWith("<") ? t.text : nameExample.render(t.text))));
 
-  // ── Réglages des blocs (bas de page) : blocs du nom et valeur d'exemple de chacun ─────────────────────────────
+  // Tableau de tous les blocs : blocs du nom et valeur d'exemple de chacun (`{original}` seul est rendu tel quel).
   let panelBlocks = $derived(tokens.flatMap((t) => varsOf(t.text)));
-  let panelValues = $derived(Object.fromEntries(
-    [...new Set([...panelBlocks, ...TEMPLATE_VARIABLES.map((v) => v.id)])].map((id) => [id, render(`{${id}}`)]),
-  ));
-
-  // Direction B : chiffres clés en tête de page.
-  const stats = $derived.by((): StatItem[] => {
-    const used = new Set(panelBlocks).size;
-    const full = preview ? `${preview}.mkv` : "";
-    return [
-      { label: "Gabarit", value: MEDIA_KIND_LABELS[activeKind], detail: fromFile ? "Fichier sélectionné" : "Exemple intégré", tone: "ok" },
-      { label: "Blocs dans le nom", value: `${used} / ${TEMPLATE_VARIABLES.length}`, detail: `${inactiveVars.length} non utilisé${inactiveVars.length > 1 ? "s" : ""}`, tone: used ? "ok" : "warn" },
-      { label: "Modèle", value: isDefault ? "Par défaut" : "Personnalisé", detail: isDefault ? "Modèle d'origine de ce type" : "« Rétablir » revient à l'origine", tone: isDefault ? "ok" : "warn" },
-      { label: "Nom d'exemple", value: full ? `${full.length} caractères` : "—", detail: full ? "Extension comprise" : "Nom vide", tone: full ? "ok" : "error" },
-    ];
-  });
+  let panelValues = $derived(Object.fromEntries([...new Set(panelBlocks)].map((id) => [id, nameExample.render(`{${id}}`)])));
 </script>
 
-{#snippet engineTemplate()}
+{#snippet fold(title: string, aside: string)}
+  <ChevronRight class="nb-chev" aria-hidden="true" /><span>{title}</span><span class="nb-hint">{aside}</span>
+{/snippet}
+
+<SettingPage title="Nom de sortie">
+  <NameChoice />
+
+  {#if original}
+    <div class="nb">
+      <div class="nb-note">
+        <FileText class="ico" aria-hidden="true" />
+        <span>Les blocs ne servent pas avec ce choix : le nom est repris lettre pour lettre.</span>
+        <Button size="sm" title={nameModels.savedCustom ? "Reprend votre modèle personnalisé" : "Part du « Nom propre » : le titre, avec l'année ou l'épisode"} onclick={compose}>Composer un nom avec des blocs</Button>
+      </div>
+      <div class="nb-note">
+        <Info class="ico" aria-hidden="true" />
+        <span>Un original déjà en {nameExample.ext.slice(1).toUpperCase()}, encodé dans son propre dossier, donnerait le même nom : le nouveau s'appellera <b>{originalNameOf(nameExample.sourceName)} (1){nameExample.ext}</b>. L'original n'est jamais écrasé.</span>
+      </div>
+    </div>
+  {:else}
     <div class="nb">
       <div class="nb-bar">
-        <span class="nb-lbl">Gabarit</span>
+        <h3 class="nb-lbl">Blocs du nom</h3>
         <Segmented
-          options={KINDS.map((k) => ({ id: k, label: MEDIA_KIND_LABELS[k] }))}
+          options={KINDS.map((k) => ({ id: k, label: TEMPLATE_KIND_LABELS[k] }))}
           value={activeKind}
           onchange={selectKind}
           label="Type de média"
         />
-        <span class="nb-hint" title="« Film » : pas de saison ni d'épisode. « Anime » : première piste audio japonaise.">
-          {fromFile ? "Fichier sélectionné" : "Exemple"} : {exampleFor(activeKind).cleaned.title}{exampleFor(activeKind).cleaned.season_episode ? ` ${exampleFor(activeKind).cleaned.season_episode}` : ""}
+        <span class="nb-hint nb-hint--grow" title="« Film » : pas de saison ni d'épisode. « Animé » : première piste audio japonaise.">
+          {nameExample.ofFile || !nameExample.file ? "Chaque type a ses propres blocs. Cliquez un bloc pour le régler." : `Exemple : ${nameExample.workLabel}`}
         </span>
-        <Button variant="ghost" size="sm" onclick={resetKind} disabled={isDefault} title="Rétablir le modèle par défaut de ce type">
-          <RotateCcw class="ico-sm" /> Rétablir
+        <Button variant="ghost" size="sm" aria-haspopup="menu" aria-expanded={menu?.kind === "models"} onclick={(e) => openMenu("models", e)}>
+          Autres modèles <ChevronDown class="ico-sm" aria-hidden="true" />
+        </Button>
+        <Button variant="ghost" size="sm" onclick={resetKind} disabled={isDefault || preset !== null} title="Remettre les blocs du modèle « Complet » pour ce type">
+          <RotateCcw class="ico-sm" aria-hidden="true" /> Rétablir
         </Button>
       </div>
 
       <!-- Le nom, en blocs illustrés. -->
-      <div
-        class="nb-seq"
-        class:nb-seq--dragging={dragIdx !== null}
-        role="list"
-        aria-label="Blocs du nom : {preview || 'nom vide'}"
-        bind:this={seqEl}
-      >
-        {#each tokens as t, i (t.id)}
-          {#if i > 0}
-            <Button variant="ghost" size="sm" class="nb-plus" aria-label="Insérer un bloc ici" title="Insérer un bloc ici"
-              aria-haspopup="menu" aria-expanded={menu?.kind === "insert" && menu.i === i}
-              onclick={(e) => openMenu("insert", i, e)}><Plus class="ico-sm" aria-hidden="true" /></Button>
-          {/if}
-          <div class="nb-tok" role="listitem" data-tok={i}>
-            <Button
-              variant="ghost"
-              class="nb-blk {dragIdx === i ? 'nb-blk--drag' : ''} {menu?.kind === 'block' && menu.i === i ? 'nb-blk--open' : ''} {selectedBlock && varsOf(t.text)[0] === selectedBlock ? 'nb-blk--sel' : ''} {values[i] ? '' : 'nb-blk--empty'}"
-              title="{varsOf(t.text)[0] ? varLabel(varsOf(t.text)[0]) : roleOf(t.text)} · {t.text}"
-              aria-label="{roleOf(t.text)} : {values[i] || 'vide pour cet exemple'}. Entrée pour les options, flèches gauche et droite pour déplacer, Suppr pour retirer."
-              aria-haspopup="menu"
-              onpointerdown={(e) => startDrag(e, i)}
-              onkeydown={(e) => onTokKey(e, i)}
-              onclick={(e) => onBlockClick(e, i)}
-            >
-              <span class="nb-role">{roleOf(t.text)}</span>
-              <span class="nb-val">{values[i] || "vide"}</span>
-            </Button>
-          </div>
-        {/each}
+      <div class="nb-seq" class:nb-seq--dragging={dragIdx !== null}>
+        <div class="nb-list" role="list" aria-label="Blocs du nom : {preview || 'nom vide'}" bind:this={seqEl}>
+          {#each tokens as t, i (t.id)}
+            <div class="nb-tok" role="listitem" data-tok={i}>
+              <Button
+                variant="ghost"
+                class="nb-blk {dragIdx === i ? 'nb-blk--drag' : ''} {t.id === selId ? 'nb-blk--sel' : ''} {values[i] ? '' : 'nb-blk--empty'}"
+                title="{roleOf(t.text)} · {t.text}{values[i] ? '' : ' · absent de cet exemple'}"
+                aria-label="{roleOf(t.text)} : {values[i] || 'absent de cet exemple'}. Entrée pour les réglages, flèches gauche et droite pour déplacer, Suppr pour retirer."
+                aria-expanded={t.id === selId}
+                onpointerdown={(e) => startDrag(e, i)}
+                onkeydown={(e) => onTokKey(e, i)}
+                onclick={() => onBlockClick(i)}
+              >
+                <span class="nb-role">{roleOf(t.text)}</span>
+                {#if values[i]}<span class="nb-val">{values[i]}</span>{/if}
+              </Button>
+            </div>
+          {/each}
+        </div>
         {#if tokens.length === 0}
-          <p class="nb-empty">Nom vide : ajoutez un bloc ci-dessous.</p>
+          <p class="nb-hint">Nom vide : ajoutez un bloc.</p>
         {:else}
-          <span class="nb-ext">.mkv</span>
+          <span class="nb-ext">{nameExample.ext}</span>
         {/if}
-      </div>
-
-      <!-- Blocs non utilisés, texte libre, modèle texte. -->
-      <div class="nb-pool" role="group" aria-label="Blocs non utilisés">
-        <span class="nb-pool-label">Non utilisés</span>
-        {#each inactiveVars as v (v.id)}
-          <Button variant="ghost" size="sm" class="nb-add" title="Ajouter « {v.label} » au nom" onclick={() => activateVar(v.id)}>
-            <Plus class="ico-sm" aria-hidden="true" />{shortLabel(v.label)}
-          </Button>
-        {/each}
         {#if addingBlock}
           <span class="nb-add-inline">
             <Field
@@ -450,16 +381,40 @@
             </Button>
           </span>
         {:else}
-          <Button variant="ghost" size="sm" class="nb-add nb-add--free" onclick={() => openAddBlock(null)}>
-            <Plus class="ico-sm" aria-hidden="true" />Texte libre
+          <Button variant="ghost" class="nb-add" aria-haspopup="menu" aria-expanded={menu?.kind === "add"}
+            title={selTok ? `Ajouter un bloc après « ${roleOf(selTok.text)} »` : "Ajouter un bloc"} onclick={(e) => openMenu("add", e)}>
+            <Plus class="ico-sm" aria-hidden="true" />Ajouter un bloc
           </Button>
         {/if}
-        <span class="nb-gap"></span>
-        <Button variant="ghost" size="sm" class="nb-raw-toggle" aria-expanded={rawOpen} onclick={() => (rawOpen = !rawOpen)}>
-          <ChevronRight class="ico-sm chev-toggle {rawOpen ? 'chev-toggle--open' : ''}" aria-hidden="true" />
-          Modèle texte
-        </Button>
       </div>
+
+      <!-- Réglages du bloc choisi. -->
+      {#if selTok}
+        {@const pv = pureVar(selTok.text)}
+        <div class="nb-set" role="group" aria-label="Réglages du bloc {roleOf(selTok.text)}">
+          <div class="nb-set-head">
+            <span class="nb-set-name">{roleOf(selTok.text)}</span>
+            <span class="nb-hint nb-hint--grow">{selDef?.description ?? (selTok.text.startsWith("<") ? "Disparaît quand ses variables sont vides. Se modifie dans le modèle texte." : "Repris tel quel dans le nom.")}</span>
+            <Button variant="ghost" size="sm" disabled={selIndex === 0} title="Déplacer vers la gauche (←)" onclick={() => void moveBy(selIndex, -1, false)}><ArrowLeft class="ico-sm" aria-hidden="true" />Avant</Button>
+            <Button variant="ghost" size="sm" disabled={selIndex === tokens.length - 1} title="Déplacer vers la droite (→)" onclick={() => void moveBy(selIndex, 1, false)}>Après<ArrowRight class="ico-sm" aria-hidden="true" /></Button>
+            <Button variant="ghost" size="sm" title="Retirer du nom (Suppr)" onclick={() => removeToken(selIndex)}><X class="ico-sm" aria-hidden="true" />Retirer</Button>
+          </div>
+          {#if pv || selDef?.options.length || selDef?.link}
+            <div class="nb-ops">
+              {#each selDef?.options ?? [] as o (o.id)}<BlockOptionControl option={o} />{/each}
+              {#if selDef?.link}
+                {@const link = selDef.link}
+                <Button size="sm" title={link.label} onclick={() => void windows.open({ id: link.window })}>Ouvrir Langues</Button>
+              {/if}
+              {#if pv}
+                <span class="nb-op"><span class="nb-hint">Dans ce modèle seulement</span>
+                  <Select size="sm" class="w-48" options={FORMS.map((f) => ({ value: f.mod, label: f.label }))} value={pv.mod} aria-label="Forme du bloc dans ce modèle" onchange={(v) => setForm(selIndex, v)} />
+                </span>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
 
       {#if unknownVars.length > 0}
         <Note tone="warn">
@@ -469,7 +424,22 @@
         </Note>
       {/if}
 
-      {#if rawOpen}
+      <div class="nb-all">
+        <span class="nb-set-name">Partout</span>
+        {#each GLOBAL_OPTIONS as o (o.id)}<BlockOptionControl option={o} />{/each}
+        <span class="nb-gap"></span>
+        <Button variant="ghost" size="sm" title="Casse et formats de tous les blocs ; le nom de la team est conservé" onclick={() => encoder.resetFormatOptions()}>
+          <RotateCcw class="ico-sm" aria-hidden="true" /> Réinitialiser les écritures
+        </Button>
+      </div>
+
+      <details class="nb-fold" open={nameModels.tableOpen} ontoggle={(e) => nameModels.setTableOpen(e.currentTarget.open)}>
+        <summary>{@render fold("Tous les blocs et leurs écritures", `${BLOCKS.length} blocs`)}</summary>
+        <NameFormatPanel inName={panelBlocks} values={panelValues} selected={selVar} onadd={activateVar} />
+      </details>
+
+      <details class="nb-fold" bind:open={rawOpen}>
+        <summary>{@render fold("Modèle texte", "pour écrire les variables à la main")}</summary>
         <div class="nb-raw">
           <label class="nb-raw-label" for="te-input">Modèle en texte (variables entre accolades, par exemple {"{title}"} ou {"({year})"})</label>
           <Field
@@ -483,7 +453,7 @@
             oninput={onRawInput}
           />
           <Note>
-            <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
+            <code>{"{original}"}</code> seul garde le nom d'origine. <code>{"{year}"}</code> suit le réglage « Année » ; <code>{"({year})"}</code> force les parenthèses.
             Les caractères <code>{': " / \\ | ? *'}</code> sont retirés du texte. Une variable vide disparaît avec les
             <code>()</code> / <code>[]</code> qui l'entourent.
           </Note>
@@ -494,101 +464,100 @@
             Bloc optionnel : <code>{"<- {edition}>"}</code> disparaît entièrement quand ses variables sont vides.
           </Note>
         </div>
-      {/if}
+      </details>
     </div>
-
-  {#if menu?.kind === "block" && tokens[menu.i]}
-    {@const i = menu.i}
-    {@const pv = pureVar(tokens[i].text)}
-    <Menu x={menu.x} y={menu.y} anchor="element" label="Options du bloc {roleOf(tokens[i].text)}" onclose={() => (menu = null)}>
-      {#if pv}
-        {#each FORMS as f (f.label)}
-          <MenuItem checked={pv.mod === f.mod} onclick={() => { setForm(i, f.mod); menu = null; }}>{f.label}</MenuItem>
-        {/each}
-        <MenuSeparator />
-      {/if}
-      <!-- Agir AVANT de fermer : `i` et `at` se lisent dans `menu`, qui vaut null une fois le menu fermé. -->
-      <MenuItem disabled={i === 0} hint="←" onclick={() => { void moveBy(i, -1); menu = null; }}>Déplacer à gauche</MenuItem>
-      <MenuItem disabled={i === tokens.length - 1} hint="→" onclick={() => { void moveBy(i, 1); menu = null; }}>Déplacer à droite</MenuItem>
-      <MenuSeparator />
-      <MenuItem danger hint="Suppr" onclick={() => { removeToken(i); menu = null; }}>Retirer du nom</MenuItem>
-    </Menu>
   {/if}
-
-  {#if menu?.kind === "insert"}
-    {@const at = menu.i}
-    <Menu x={menu.x} y={menu.y} anchor="element" label="Insérer un bloc" onclose={() => (menu = null)}>
-      {#each inactiveVars as v (v.id)}
-        <MenuItem onclick={() => { insertAt(at, [{ id: ++uid, text: `{${v.id}}` }]); menu = null; }} title={v.label}>{shortLabel(v.label)}</MenuItem>
-      {/each}
-      {#if inactiveVars.length > 0}<MenuSeparator />{/if}
-      <MenuItem onclick={() => void openAddBlock(at)}>Texte libre…</MenuItem>
-    </Menu>
-  {/if}
-{/snippet}
-
-<!-- Une seule page : l'éditeur du modèle, puis la mise en forme rangée par bloc. -->
-<!-- Direction B : titre, chiffres clés, l'éditeur du gabarit en carte, puis les deux cartes de mise en forme. -->
-<SettingPage title="Nom de sortie" heading description="Le nom du fichier encodé, bloc par bloc, pour chaque type de média ; et l'écriture de chaque bloc.">
-  {#snippet intro()}<SettingStats items={stats} label="Nom de sortie" />{/snippet}
-  {@render engineTemplate()}
-  <NameFormatPanel inName={panelBlocks} values={panelValues} selected={selectedBlock} />
 </SettingPage>
+
+{#if menu?.kind === "add"}
+  <Menu x={menu.x} y={menu.y} width={420} anchor="element" label={selTok ? `Ajouter un bloc après ${roleOf(selTok.text)}` : "Ajouter un bloc"} onclose={() => (menu = null)}>
+    {#each inactiveVars as v (v.id)}
+      <MenuItem onclick={() => { activateVar(v.id); menu = null; }}>
+        <span class="nb-mi"><span>{shortLabel(v.label)}</span><span class="nb-mi-ex">{blockDef(v.id)?.example}</span></span>
+      </MenuItem>
+    {/each}
+    {#if inactiveVars.length > 0}<MenuSeparator />{/if}
+    <MenuItem onclick={() => void openAddBlock()}>
+      <span class="nb-mi"><span>Texte libre…</span><span class="nb-mi-ex">Un tiret, un mot, des crochets</span></span>
+    </MenuItem>
+  </Menu>
+{:else if menu?.kind === "models"}
+  <Menu x={menu.x} y={menu.y} anchor="element" label="Autres modèles" onclose={() => (menu = null)}>
+    {#each OTHER_TEMPLATE_PRESETS as p (p.id)}
+      <MenuItem checked={preset?.id === p.id} title={nameExample.nameWith(p.templates)} onclick={() => { nameModels.pick(p.id); menu = null; }}>{p.label}</MenuItem>
+    {/each}
+    {#if nameModels.savedCustom && preset}
+      <MenuItem checked={false} title={nameExample.nameWith(nameModels.savedCustom)} onclick={() => { nameModels.pick(CUSTOM_TEMPLATE_ID); menu = null; }}>Personnalisé</MenuItem>
+    {/if}
+  </Menu>
+{/if}
 
 <style>
   .nb {
-    display: flex; flex-direction: column; gap: 0; min-width: 0; overflow: hidden;
+    display: flex; flex-direction: column; min-width: 0; overflow: hidden;
     background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
-  .nb > :global(.note) { margin: 0 var(--sp-5) var(--sp-4); }
-  /* Maquette L4-09 : « Gabarit » en 14/600, segmenté, exemple à côté, « Rétablir » au bout. */
-  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-5); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .nb > :global(.note) { margin: 0 var(--sp-6) var(--sp-5); }
+  .nb :global(.btn) { gap: var(--sp-3); }
+  .nb-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); padding: var(--sp-4) var(--sp-5) var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
   .nb-gap { flex: 1 1 0; }
-  .nb-lbl { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .nb-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
-  .nb-bar :global(.btn) { gap: var(--sp-2); }
+  .nb-lbl { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-hint { margin: 0; min-width: 0; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
+  .nb-hint--grow { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nb :global(.btn-ghost.btn-sm) { font-weight: 400; color: var(--color-subtext); }
+  .nb :global(.btn-ghost.btn-sm:hover:not(:disabled)) { color: var(--color-text); }
 
-  /* Le nom en blocs, dans une carte : libellé du rôle au-dessus, valeur en 600 dessous. */
-  .nb-seq {
-    display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
-    min-height: 64px; padding: var(--sp-5); box-sizing: border-box;
-  }
-  .nb-seq--dragging { cursor: grabbing; user-select: none; }
-  .nb-tok { display: inline-flex; }
+  /* « Nom d'origine » : ce qu'il faut savoir, à la place des blocs. */
+  .nb-note { display: flex; align-items: center; gap: var(--sp-4); min-height: 48px; padding: var(--sp-4) var(--sp-6); box-sizing: border-box; color: var(--color-text); }
+  .nb-note + .nb-note { border-top: 1px solid var(--color-border); }
+  .nb-note > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .nb-note b { font-weight: 600; }
+  .nb-note > :global(svg) { flex: none; color: var(--color-subtext); }
+
+  /* Le nom en blocs : rôle au-dessus, valeur en 600 dessous. */
+  .nb-seq { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-3); padding: var(--sp-6); }
+  .nb-seq--dragging { user-select: none; }
+  .nb-list { display: contents; }
+  .nb-tok { display: inline-flex; min-width: 0; max-width: 100%; }
   .nb-seq :global(.btn.nb-blk) {
-    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-1);
-    height: auto; min-height: 0; padding: var(--sp-2) var(--sp-4);
+    display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0;
+    height: auto; min-height: 44px; min-width: 0; padding: var(--sp-2) var(--sp-4);
     border: 1px solid transparent; border-radius: var(--r-ctl); background-color: var(--color-layer-2);
     font-weight: 400; text-align: left; touch-action: none; user-select: none;
   }
   .nb-seq :global(.btn.nb-blk:hover) { border-color: var(--color-border2); }
-  .nb-seq :global(.btn.nb-blk--open), .nb-seq :global(.btn.nb-blk--sel) { border-color: var(--color-accent); box-shadow: var(--sh-focus-ring); }
+  .nb-seq :global(.btn.nb-blk--sel), .nb-seq :global(.btn.nb-blk--sel:hover) { border-color: var(--color-accent); box-shadow: var(--sh-row-ring); }
+  .nb-seq :global(.btn.nb-blk:focus-visible) { box-shadow: var(--sh-focus-ring); }
   .nb-seq :global(.btn.nb-blk--drag) { opacity: 0.55; border-color: var(--color-subtext); }
-  .nb-val { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-val { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
   .nb-role { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; }
-  /* Vide pour cet exemple (ex. l'année d'une série) : le bloc reste, en pointillés, il disparaîtra du nom. */
+  /* Absent de cet exemple (ex. l'année d'une série) : le bloc reste, en pointillés ; il disparaîtra du nom. */
   .nb-seq :global(.btn.nb-blk--empty) { border: 1px dashed var(--color-border2); background-color: transparent; }
-  :global(.btn.nb-blk--empty) .nb-val { font-weight: 400; font-style: italic; color: var(--color-subtext2); }
-  /* « + » entre deux blocs : discret, il s'affirme au survol ou au focus. */
-  .nb-seq :global(.btn.nb-plus) { min-width: 0; width: var(--sp-6); padding: 0; color: var(--color-subtext2); opacity: 0.6; }
-  .nb-seq :global(.btn.nb-plus:hover), .nb-seq :global(.btn.nb-plus:focus-visible) { opacity: 1; color: var(--color-text); }
-  .nb-ext { margin-left: var(--sp-2); font-size: var(--fs-sm); color: var(--color-subtext2); }
-  .nb-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
+  .nb-ext { align-self: center; color: var(--color-subtext); }
+  .nb-seq :global(.btn.nb-add) { height: auto; min-height: 44px; border: 1px solid var(--color-border2); font-size: var(--fs-xs); font-weight: 400; }
+  .nb-add-inline { display: inline-flex; align-items: center; gap: var(--sp-2); }
 
-  /* Blocs non utilisés : pastilles arrondies « + Libellé ». */
-  .nb-pool { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--row-line); }
-  .nb-pool-label { margin-right: var(--sp-4); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .nb-pool :global(.btn.nb-add) {
-    gap: var(--sp-1); min-height: var(--ctl-h-sm); padding: 0 var(--sp-4); border-radius: var(--radius-full);
-    border: 1px solid var(--color-border2); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext);
-  }
-  .nb-pool :global(.btn.nb-add:hover) { color: var(--color-text); }
-  .nb-pool :global(.btn.nb-add--free) { border-style: dashed; }
-  .nb-pool :global(.btn.nb-raw-toggle) { gap: var(--sp-1); font-weight: 400; color: var(--color-subtext); }
-  .nb-pool :global(.btn.nb-raw-toggle:hover) { color: var(--color-text); }
-  .nb-add-inline { display: inline-flex; align-items: stretch; gap: var(--sp-2); }
+  /* Réglages du bloc choisi, posés sous le nom. */
+  .nb-set { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-top: 1px solid var(--color-border); background: var(--color-layer-2); }
+  .nb-set-head { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+  .nb-set-name { font-weight: 600; color: var(--color-text); white-space: nowrap; }
+  .nb-ops { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-7); }
+  .nb-op { display: inline-flex; align-items: center; gap: var(--sp-4); }
 
-  /* Modèle texte (replié par défaut). */
-  .nb-raw { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5) var(--sp-5); border-top: 1px solid var(--row-line); }
+  .nb-all { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-7); min-height: 44px; padding: var(--sp-2) var(--sp-5) var(--sp-2) var(--sp-6); box-sizing: border-box; border-top: 1px solid var(--color-border); }
+
+  /* Sections repliées (<details> natif) : la recherche des réglages les déplie d'elle-même. */
+  .nb-fold { border-top: 1px solid var(--color-border); }
+  .nb-fold > summary { display: flex; align-items: center; gap: var(--sp-4); min-height: 40px; padding: 0 var(--sp-5) 0 var(--sp-6); list-style: none; color: var(--color-text); }
+  .nb-fold > summary::-webkit-details-marker { display: none; }
+  .nb-fold > summary:hover { background-color: var(--hover-veil); }
+  .nb-fold > summary:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
+  summary :global(.nb-chev) { width: 16px; height: 16px; flex: none; transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
+  .nb-fold[open] > summary :global(.nb-chev) { transform: rotate(90deg); }
+
+  .nb-raw { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-6) var(--sp-5); }
   .nb-raw-label { font-size: var(--fs-xs); color: var(--color-subtext); }
+
+  .nb-mi { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--sp-4); width: 100%; }
+  .nb-mi-ex { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

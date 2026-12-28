@@ -22,8 +22,8 @@ export const NAME_FIELD_LABELS: Record<NameField, string> = {
   resolution: "Résolution",
   source: "Source",
   hdr: "HDR",
-  provider: "Provider",
-  audio_tags: "Tags audio",
+  provider: "Plateforme",
+  audio_tags: "Langue",
 };
 
 /** Morceau du nom : une valeur extraite (`field`), un mot non retenu (`ignored`), ou un séparateur (`sep`). */

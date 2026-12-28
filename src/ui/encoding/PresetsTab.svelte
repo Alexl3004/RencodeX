@@ -597,7 +597,7 @@
     >
       <SettingRow
         title="Renommage en masse"
-        description="Gabarits du nom de sortie (film, série, anime)."
+        description="Modèles du nom de sortie (film, série, animé)."
       >
         <Switch checked={includeNaming} label="Mémoriser le renommage en masse" onchange={(v) => (includeNaming = v)} />
       </SettingRow>

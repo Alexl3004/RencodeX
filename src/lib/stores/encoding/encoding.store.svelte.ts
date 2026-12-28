@@ -1,3 +1,4 @@
+import { plainOutput } from "./outputPath";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { cleanupFromEvent, type CancelCleanup, type CleanupEvent } from "#lib/encoding/cancelCleanup";
@@ -478,6 +479,15 @@ function createEncodingStore() {
     );
 
     filesStore.files = markQueued(filesStore.files, new Set(targetFiles.map((f) => f.path)));
+    // Sortie qui tombait sur la source : écrite sous « nom (1) » (outputPath.ts), la file montre ce nom-là.
+    // En politique « numéroter », le backend choisit lui-même le premier numéro libre et l'annonce (`output-renamed`).
+    const numbering = (opts?.onExists ?? prefs.onOutputExists) === "number";
+    for (const j of jobs) {
+      if (numbering) { j.output_path = plainOutput(j.input_path, j.output_path); continue; }
+      const f = targetFiles.find((x) => x.path === j.input_path);
+      const name = j.output_path.split(/[\\/]/).pop() ?? "";
+      if (f && name.startsWith(`${f.output_name} (1).`)) filesStore.files = applyOutputRenamed(filesStore.files, j.input_path, name);
+    }
     jobs.forEach((j, i) => {
       const name = j.input_path.split(/[\\\/]/).pop() ?? j.input_path;
       log(`  [${i + 1}/${jobs.length}] En file : ${name}`, "info");

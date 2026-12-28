@@ -64,7 +64,7 @@
       cleaned: testCleaned,
       output_name: "",
       path: "",
-      filename: "",
+      filename: testInput.trim(),
       size_mb: 0,
       duration_secs: 0,
       fps: 0,
@@ -88,7 +88,7 @@
           { key: "Résolution", val: testCleaned.resolution },
           { key: "Source", val: testCleaned.source },
           { key: "HDR", val: testCleaned.hdr },
-          { key: "Provider", val: testCleaned.provider },
+          { key: "Plateforme", val: testCleaned.provider },
         ]
       : [],
   );

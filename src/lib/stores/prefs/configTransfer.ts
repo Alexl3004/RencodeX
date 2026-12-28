@@ -389,7 +389,7 @@ export function buildSectionPreviews(
         return { available: true, summary: parts.join(" · ") };
       }
       case "naming_encoding": {
-        const tpl = isObj(ep.naming_templates) || Array.isArray(ep.tag_order) ? ", gabarits du nom" : "";
+        const tpl = isObj(ep.naming_templates) || Array.isArray(ep.tag_order) ? ", modèles de nom" : "";
         const active = ui.activePresetId !== undefined ? " · préréglage actif inclus" : "";
         const nCustom = libraryCustomTypesOf(parsed).length;
         const types = nCustom ? ` · ${plural(nCustom, "type de contenu personnalisé", "types de contenu personnalisés")}` : "";

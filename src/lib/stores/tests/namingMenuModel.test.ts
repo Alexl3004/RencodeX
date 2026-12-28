@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   CUSTOM_TEMPLATE_ID, MAX_RECENT_TEAMS, NO_TEAM_LABEL, TEMPLATE_PRESETS, buildFormatMenu, buildLangTagsMenu,
   describeLangTagWhen, buildPreviewMenu, buildTeamMenu, buildTemplateMenu, ellipsize, matchTemplatePreset,
-  namesToClipboard, pushRecentTeam, sanitizeRecentTeams, templatesToClipboard,
+  nameCards, namesToClipboard, parseSavedTemplates, pushRecentTeam, sanitizeRecentTeams, templatesToClipboard,
 } from "../app/namingMenuModel";
 import { DEFAULT_TEMPLATES } from "../naming";
 
@@ -43,9 +43,31 @@ describe("modèles prêts à l'emploi", () => {
     {
       expect(templatesToClipboard(TPL, "anime")).toBe("{title} {se}");
       expect(templatesToClipboard(TPL, null).split("\n")).toEqual([
-        "Film : {title} {year} {team}", "Série : {title} {se} {audio}", "Anime : {title} {se}",
+        "Film : {title} {year} {team}", "Série : {title} {se} {audio}", "Animé : {title} {se}",
       ]);
     }
+  });
+});
+
+describe("cartes de la page « Nom de sortie »", () => {
+  const checked = (t: typeof TPL, saved: typeof TPL | null = null) => nameCards(t, saved).map((c) => [c.id, c.checked]);
+  const plex = TEMPLATE_PRESETS.find((p) => p.id === "plex")!.templates;
+  const compact = TEMPLATE_PRESETS.find((p) => p.id === "compact")!.templates;
+
+  it("trois choix, un seul coché", () => {
+    expect(checked({ ...DEFAULT_TEMPLATES })).toEqual([["original", false], ["plex", false], ["full", true]]);
+  });
+
+  it("quatrième carte seulement si elle sert", () => {
+    expect(checked(TPL).at(-1)).toEqual([CUSTOM_TEMPLATE_ID, true]);
+    expect(checked({ ...plex }, TPL)).toEqual([["original", false], ["plex", true], ["full", false], [CUSTOM_TEMPLATE_ID, false]]);
+    expect(nameCards(plex, TPL).at(-1)!.templates).toEqual(TPL);
+    expect(checked({ ...compact }).at(-1)).toEqual(["compact", true]);
+  });
+
+  it("modèle mis de côté : relu, ignoré s'il est abîmé", () => {
+    expect(parseSavedTemplates(JSON.stringify(TPL))).toEqual(TPL);
+    for (const bad of [null, "", "{", "null", "3", JSON.stringify({ movie: "{title}" })]) expect(parseSavedTemplates(bad)).toBeNull();
   });
 });
 
@@ -55,7 +77,7 @@ describe("buildTemplateMenu", () => {
     {
       const m = buildTemplateMenu({ templates: TPL, activeKind: null });
       expect(m.value).toBe("Personnalisé");
-      expect(m.heading).toBe("Gabarits");
+      expect(m.heading).toBe("Modèles");
       expect(m.lines.map((l) => l.kind)).toEqual(["movie", "series", "anime"]);
       expect(m.lines[0].label).toBe("Film : {title} {year} {team}");
     }
@@ -63,7 +85,7 @@ describe("buildTemplateMenu", () => {
     {
       const m = buildTemplateMenu({ templates: TPL, activeKind: "anime" });
       expect(m.value).toBe("Personnalisé");
-      expect(m.heading).toBe("Gabarit anime");
+      expect(m.heading).toBe("Modèle animé");
       expect(m.lines).toEqual([{ kind: "anime", label: "{title} {se}" }]);
     }
     // modèle prêt reconnu : son nom court en valeur

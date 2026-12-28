@@ -43,6 +43,7 @@
     allSame, chosenAction, forcesVerification, isInert, lacksAudio, losesSubs, plural, sourceCounts, totalSourceMb,
     tracksAtRisk, type BatchNotifyChoice, type BatchSettings,
   } from "#lib/stores/encoding/startRecap";
+  import { isBesideSource, moveOutput } from "#lib/stores/encoding/outputPath";
   import { moveDirLabel } from "#lib/stores/encoding/sourceAction";
   import { formatSize } from "#lib/utils";
   import type { OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "#lib/stores/types";
@@ -171,7 +172,12 @@
   const verifyNow = $derived(settings.verify ?? encoder.verifyEnabled);
   const listed = $derived.by(() => {
     const byKey = new Map(allRows.map((r) => [r.key, r] as const));
-    return order.flatMap((k) => byKey.get(k) ?? []).map((r) => (settings.verify !== undefined ? { ...r, verifyEnabled: settings.verify } : r));
+    return order.flatMap((k) => byKey.get(k) ?? []).map((r) => ({
+      ...r,
+      ...(settings.verify !== undefined && { verifyEnabled: settings.verify }),
+      // Dossier du lot changé : le « (1) » qui évite l'original suit le dossier.
+      ...(outDir && !ownOutput.has(r.key) && { outputName: moveOutput(r.key, `${r.outputDir}\\${r.outputName}`, outDir).split("\\").pop() ?? r.outputName }),
+    }));
   });
   const rows = $derived(listed.filter((r) => !excluded.has(r.key)));
   const lackAudio = $derived(rows.filter((r) => lacksAudio(r.tracks)).length);
@@ -373,6 +379,9 @@
     if (tracksAtRisk(r, choices)) {
       const text = `Original ${chosenAction(r, choices) === "trash" ? "à la corbeille" : "déplacé"} · ${n} ${n > 1 ? "pistes retirées ne seront plus récupérables" : "piste retirée ne sera plus récupérable"}`;
       notes.push({ text, tone: "warn", tip: `${text} : ${r.tracks.dropped.join(", ")}` });
+    }
+    if (isBesideSource(r.key, `${ownOutput.has(r.key) ? r.outputDir : (outDir ?? r.outputDir)}\\${r.outputName}`)) {
+      notes.push({ text: "« (1) » ajouté : l'original porte déjà ce nom", tone: "", tip: "La sortie est écrite à côté de l'original, qui n'est jamais écrasé" });
     }
     if (isInert(r, choices)) notes.push({ text: "Vérification désactivée : original non traité", tone: "warn" });
     if (r.library?.state === "blocked") notes.push({ text: `Non rangé en bibliothèque : ${r.library.note}`, tone: "warn" });

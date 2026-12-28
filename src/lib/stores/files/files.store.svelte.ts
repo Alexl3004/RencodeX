@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSettings } from "../encoding/filePreset";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, NamingTemplate, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
 import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays, resolveUnmatchedLangs } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -179,6 +179,7 @@ function createFilesStore() {
       trackEdits[f.path],
     );
     return {
+      filename:        f.filename,
       cleaned:         f.cleaned!,
       streams:         kept.streams,
       presetId:        f.preset_id,
@@ -211,6 +212,11 @@ function createFilesStore() {
   /** Nom de sortie que recevrait `f` avec ce `cleaned` (mêmes règles que le tableau ; ne modifie rien). */
   function previewNameFor(f: AppFile, cleaned: CleanedName): string {
     return _nameFor({ ...f, cleaned });
+  }
+
+  /** Nom que donneraient ces modèles à `f`, calculé comme celui de la file (ne modifie rien). */
+  function nameWithTemplates(f: AppFile, templates: NamingTemplate): string {
+    return f.cleaned ? computeFileOutputName(prefs, _nameInput(f), templates) : f.output_name;
   }
 
   function rebuildLangs() {
@@ -373,6 +379,7 @@ function createFilesStore() {
     const wantedSubs = trackRule?.subs ? new Set(trackRule.subs) : getSelSubs();
     const outExt = outputExtOf(prefs.settingsFor(autoPresetId ?? undefined).container);
     const outName = computeFileOutputName(prefs, {
+      filename:        analysis.filename,
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
       presetId:        autoPresetId ?? undefined,
@@ -1361,6 +1368,7 @@ function createFilesStore() {
     applySnapshot,
     refreshOutputNames,
     previewNameFor,
+    nameWithTemplates,
     recomputeNames,
     toggleAudioLang,
     toggleSubLang,

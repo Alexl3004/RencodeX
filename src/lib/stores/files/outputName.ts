@@ -47,6 +47,8 @@ export interface NamingPrefs {
   stripAccents: NamingOptions["stripAccents"];
   bitDepthFormat: NamingOptions["bitDepthFormat"];
   audioCodecStyle: NamingOptions["audioCodecStyle"];
+  /** Écriture d'un épisode sans saison (« EP1180 »). */
+  episodeFormat?: NamingOptions["episodeFormat"];
   videoMode: NamingOptions["videoMode"];
   /** Réglages effectifs d'un préréglage (= globaux si id vide ou inconnu). */
   settingsFor(presetId?: string | null): EncodeSettings;
@@ -68,6 +70,7 @@ export function buildNamingOptions(p: NamingPrefs): NamingOptions {
     stripAccents:    p.stripAccents,
     bitDepthFormat:  p.bitDepthFormat,
     audioCodecStyle: p.audioCodecStyle,
+    episodeFormat:   p.episodeFormat,
     videoMode:       p.videoMode,
     langTagMapping:  p.langTagMapping,
   };
@@ -138,6 +141,8 @@ export function applyTrackInclusion(
 
 /** Ce qui varie d'un fichier à l'autre dans le calcul du nom. */
 export interface FileNameInput {
+  /** Nom du fichier source, avec son extension (variable `{original}`). */
+  filename?: string;
   cleaned: CleanedName;
   streams: StreamInfo[];
   presetId?: string | null;
@@ -162,8 +167,11 @@ export interface FileNameInput {
   outputExt?: string;
 }
 
-/** Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre. */
-export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string {
+/**
+ * Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre.
+ * `templates` : modèles à essayer à la place de ceux enregistrés (exemples de la page « Nom de sortie »).
+ */
+export function computeFileOutputName(p: NamingPrefs, f: FileNameInput, templates: NamingTemplate = p.namingTemplates): string {
   const effAudioLangs = effectiveLangs(f.streams, f.audioOverrides, "audio",    f.regionOverrides, p.langOrder);
   let effSubLangs     = effectiveLangs(f.streams, f.subOverrides,   "subtitle", undefined,         p.langOrder);
   let selSubs         = f.selSubs;
@@ -182,7 +190,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
   const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat, own.videoCodec);
   const kind     = f.kind ?? detectMediaKind(f.cleaned, false);
   return buildOutputNameFromTemplate(
-    p.namingTemplates[kind],
+    templates[kind],
     // Nom source sans qualité : `{resolution}` prend la définition détectée de la vidéo ;
     // sans année : celle de la fiche TMDB (exacte ou proche).
     withDetectedResolution(p.tmdbYearFallback ? withTmdbYear(f.cleaned, f.remote, f.remoteState) : f.cleaned, f.streams),
@@ -198,7 +206,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput): string 
       tmdb:        tmdbNamingOf(f.remote, f.remoteState, p.titleSource),
     },
     f.hdrFormat,
-    templateExtrasOf({ streams: f.streams, output_ext: f.outputExt ?? ".mkv" }, kind),
+    templateExtrasOf({ streams: f.streams, output_ext: f.outputExt ?? ".mkv", filename: f.filename }, kind),
   );
 }
 

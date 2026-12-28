@@ -2,6 +2,7 @@
 // effectifs et des sélections. Fonction pure : le store lui fournit des valeurs déjà
 // lues (réglages, sélections), elle ne touche ni aux stores ni à Tauri.
 
+import { avoidSource } from "./outputPath";
 import { isCompactSource } from "../files/copyHint";
 import type {
   AppFile,
@@ -131,7 +132,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
   return {
     job_id:             i.jobId,
     input_path:         f.path,
-    output_path:        `${dir}\\${f.output_name}${outExt}`,
+    output_path:        avoidSource(f.path, `${dir}\\${f.output_name}${outExt}`),
     audio_langs:        sel.audioLangs,
     sub_langs:          sel.subLangs,
     audio_overrides:    sel.audioOverrides,
