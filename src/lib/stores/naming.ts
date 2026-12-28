@@ -1,3 +1,4 @@
+import { ALL_LANGS } from "./encoding/allLangs";
 import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat, StreamInfo, AppFile, VideoMode, VideoCodec, TagId, AudioCodecRules, MediaKind, NamingTemplate, LangEntry, LangTagMapping } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
 import { resolveDetection } from "./files/resolveDetection";
@@ -208,6 +209,7 @@ let displayNames: Intl.DisplayNames | null | undefined;
 
 /** Nom français d'une langue : table de l'app d'abord, puis Intl (toutes les langues ISO), sinon le code en majuscules. */
 export function langName(code: string): string {
+  if (code === ALL_LANGS) return "Toutes les langues";
   const known = LANG_NAMES[code];
   if (known) return known;
   try {

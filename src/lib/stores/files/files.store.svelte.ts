@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSettings } from "../encoding/filePreset";
 import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, NamingTemplate, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
+import { expandAllLangs, presentLangsOf } from "../encoding/allLangs";
 import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays, resolveUnmatchedLangs } from "../encoding/trackEdits";
 import {
   cloneChapters,
@@ -104,12 +105,16 @@ function createFilesStore() {
     if (!t.enabled) return { ruleIndex: -1, audio: null, subs: null };
     return trackRuleSelection(f.streams ?? [], detectProfileKey(f), t.rules, true);
   }
-  /** Langues demandées pour un fichier, qu'il en contienne ou non. */
+  /** Langues demandées pour un fichier, qu'il en contienne ou non (« toutes les langues » = celles du fichier). */
   function wantedSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin } {
     const rule = ruleSelFor(f);
-    return kind === "audio"
+    const sel = kind === "audio"
       ? resolveTrackSelection(fileSelAudio.get(f.path), rule.audio, getSelAudio())
       : resolveTrackSelection(fileSelSubs.get(f.path), rule.subs, getSelSubs());
+    const present = kind === "audio"
+      ? presentLangsOf(f.streams ?? [], "audio", audioOverrides[f.path])
+      : presentLangsOf(f.streams ?? [], "subtitle", subOverrides[f.path]);
+    return { ...sel, langs: expandAllLangs(sel.langs, present) };
   }
   /**
    * Langues réellement gardées. `unmatched` = langues demandées dont aucune n'est dans le fichier : toutes ses pistes de
@@ -376,14 +381,15 @@ function createFilesStore() {
     const trackRule = trackRules.enabled
       ? trackRuleSelection(analysis.streams, contentKind, trackRules.rules, true)
       : null;
-    const wantedSubs = trackRule?.subs ? new Set(trackRule.subs) : getSelSubs();
+    const wantedAudio = expandAllLangs(trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(), presentLangsOf(analysis.streams, "audio", audioOverrides[path]));
+    const wantedSubs = expandAllLangs(trackRule?.subs ? new Set(trackRule.subs) : getSelSubs(), presentLangsOf(analysis.streams, "subtitle", subOverrides[path]));
     const outExt = outputExtOf(prefs.settingsFor(autoPresetId ?? undefined).container);
     const outName = computeFileOutputName(prefs, {
       filename:        analysis.filename,
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
       presetId:        autoPresetId ?? undefined,
-      selAudio:        resolveUnmatchedLangs(analysis.streams, "audio", trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(), audioOverrides[path], trackEdits[path]).langs,
+      selAudio:        resolveUnmatchedLangs(analysis.streams, "audio", wantedAudio, audioOverrides[path], trackEdits[path]).langs,
       selSubs:         _keepsUnmatchedSubs(wantedSubs, [])
         ? resolveUnmatchedLangs(analysis.streams, "subtitle", wantedSubs, subOverrides[path], trackEdits[path]).langs
         : wantedSubs,
@@ -665,14 +671,14 @@ function createFilesStore() {
   // ─── Sélection de langues globales ───────────────────────────────────────
 
   function toggleAudioLang(lang: string) {
-    const s = toggled(getSelAudio(), lang);
+    const s = toggled(expandAllLangs(getSelAudio(), audioLangs), lang);
     selAudioOverride = s;
     refreshOutputNames();
     _log(`Piste audio : ${langName(lang)} ${s.has(lang) ? "activée" : "désactivée"}`, "info");
   }
 
   function toggleSubLang(lang: string) {
-    const s = toggled(getSelSubs(), lang);
+    const s = toggled(expandAllLangs(getSelSubs(), subLangs), lang);
     selSubsOverride = s;
     refreshOutputNames();
     _log(`Sous-titres : ${langName(lang)} ${s.has(lang) ? "activés" : "désactivés"}`, "info");

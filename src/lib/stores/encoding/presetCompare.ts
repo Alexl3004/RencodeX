@@ -3,6 +3,7 @@
 // `EncodePreset` en lignes {libellé, valeur A, valeur B, différent ?}.
 // Pur (aucune dépendance Svelte / Tauri) → testable seul. Lecture : PresetCompare.
 
+import { langCodesText } from "./allLangs";
 import type { AudioCodecRules, EncodePreset, VideoCodec } from "../types";
 import { metadataSummary } from "./outputMetadata";
 import { crfBandLabel, crfScale } from "./crfScale";
@@ -52,8 +53,8 @@ export function crfBand(crf: number, codec?: VideoCodec): string {
 
 function langsSummary(p: EncodePreset): string {
   const parts: string[] = [];
-  if (p.defaultAudioLangs !== undefined) parts.push(`audio ${p.defaultAudioLangs.join(", ") || "aucune"}`);
-  if (p.defaultSubLangs !== undefined)   parts.push(`ST ${p.defaultSubLangs.join(", ") || "aucun"}`);
+  if (p.defaultAudioLangs !== undefined) parts.push(`audio ${langCodesText(p.defaultAudioLangs, "aucune")}`);
+  if (p.defaultSubLangs !== undefined)   parts.push(`ST ${langCodesText(p.defaultSubLangs, "aucun", "tous")}`);
   if (p.defaultSubLang !== undefined && p.defaultSubLang !== "") {
     parts.push(p.defaultSubLang === "__none__" ? "ST par défaut : aucun" : `ST par défaut : ${p.defaultSubLang}`);
   }

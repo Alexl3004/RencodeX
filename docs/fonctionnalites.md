@@ -71,7 +71,7 @@
 | Action sur la source après vérification OK : déplacer (`_originals`) ou corbeille Windows                                                          | ✅ (désactivée par défaut) |
 | Contrôles avant encodage (espace disque, collisions de noms) en pastille                                                                          | ✅ |
 | Sauvegardes automatiques de la configuration (rotation, sauvegarde avant import / réinitialisation) + réinitialisation                            | ✅ |
-| Assistant de premier lancement ; détection, téléchargement (SHA-256) et mise à jour de FFmpeg depuis l'application                                  | ✅ |
+| Assistant de premier lancement (test de la carte graphique, type de vidéos, langues à garder ou « Tout garder ») ; détection, téléchargement (SHA-256) et mise à jour de FFmpeg depuis l'application                                  | ✅ |
 | Barre des tâches Windows : progression, clignotement en fin de lot, barre rouge en cas d'échec fenêtre inactive                                  | ✅ |
 | Fenêtre : taille et position mémorisées (`tauri-plugin-window-state`), tailles des fenêtres d'outils mémorisées par fenêtre                       | ✅ |
 | Encodage CPU (`libx265`)                                                                                                                          | ❌ NVENC uniquement                                      |

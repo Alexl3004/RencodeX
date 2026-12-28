@@ -7,6 +7,7 @@
 // Format « distincts » : on réutilise `summarizeDistinct` de infosModel (C1) — une seule définition,
 // donc « HEVC » (1 valeur) ou « 2 distincts (A, B) » / « 5 distincts (A, B, C…) » (+ infobulle).
 
+import { keepsAllLangs } from "#lib/stores/encoding/allLangs";
 import { CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
 import type { AppFile, StreamInfo } from "#lib/stores/types";
 import { detectProfileKey, PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
@@ -278,7 +279,7 @@ export function fileLangs(f: AppFile, kind: LangKind, ctx: LangsContext): { code
   if (explicit) return { codes: [...explicit], explicit: true };
   const present = presentLangs(f, kind, ctx);
   const rule = ctx.ruleLangs?.(f, kind);
-  return { codes: rule ? present.filter((c) => rule.includes(c)) : present, explicit: false };
+  return { codes: rule && !keepsAllLangs(rule) ? present.filter((c) => rule.includes(c)) : present, explicit: false };
 }
 
 function hasTracks(f: AppFile, kind: LangKind): boolean {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { langCodesText } from "#lib/stores/encoding/allLangs";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { plural } from "#lib/utils";
   import { Note, SettingGroup, SettingRow, Switch } from "#components/base";
@@ -13,7 +14,7 @@
   } = $props();
 
   let langsSummary = $derived(
-    `Audio : ${encoder.defaultAudioLangs.join(", ") || "—"} · Sous-titres : ${encoder.defaultSubLangs.join(", ") || "—"} · Sous-titres par défaut : ${
+    `Audio : ${langCodesText(encoder.defaultAudioLangs, "—")} · Sous-titres : ${langCodesText(encoder.defaultSubLangs, "—", "tous")} · Sous-titres par défaut : ${
       encoder.defaultSubLang === "" ? "inchangé" : encoder.defaultSubLang === "__none__" ? "aucun" : encoder.defaultSubLang
     } · Audio par défaut : ${
       encoder.defaultAudioRules.enabled ? plural(encoder.defaultAudioRules.rules.filter((r) => r.enabled).length, "règle") : "inchangé"

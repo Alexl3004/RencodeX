@@ -1,3 +1,4 @@
+import { expandAllLangs } from "./allLangs";
 import { plainOutput } from "./outputPath";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -915,7 +916,7 @@ function createEncodingStore() {
         }
       }
 
-      await stats.recordExtraction(filesStore.files, filesStore.selSubs);
+      await stats.recordExtraction(filesStore.files, expandAllLangs(filesStore.selSubs, filesStore.subLangs));
     } catch (e) {
       log(`Erreur globale lors de l'extraction : ${e}`, "error");
     } finally {

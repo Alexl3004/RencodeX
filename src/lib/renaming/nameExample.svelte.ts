@@ -106,6 +106,11 @@ class NameExample {
       undefined, { ...m.extras, original: originalNameOf(m.filename) });
   }
 
+  /** Œuvre fictive de ce type : nom source, puis nom que donneraient ces modèles (assistant de premier lancement). */
+  fiction(kind: MediaKind, templates: Readonly<NamingTemplate>): { source: string; name: string } {
+    return { source: MOCKS[kind].filename, name: this.#mock(kind, templates[kind]) };
+  }
+
   /** Titre (et épisode) de l'œuvre dont les blocs sont affichés. */
   get workLabel(): string {
     const c = this.ofFile && this.file?.cleaned ? this.file.cleaned : MOCKS[this.kind].cleaned;

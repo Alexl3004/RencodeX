@@ -1,6 +1,7 @@
 // unmatchedAudio.ts — ce que dit le journal quand l'audio d'un fichier ajouté n'est dans aucune langue choisie (toutes ses
 // pistes sont alors gardées). Pur. Une vidéo personnelle sans langue déclarée, ou à piste unique, est un cas NORMAL :
 // une seule ligne d'information pour tout l'ajout. L'avertissement est réservé aux fichiers où il y avait un choix à faire.
+import { keepsAllLangs } from "../encoding/allLangs";
 import type { FileAnalysis } from "#lib/stores/types";
 import { langName } from "#lib/stores/naming";
 
@@ -13,6 +14,7 @@ const names = (langs: Iterable<string>) => [...langs].map((l) => langName(l)).jo
 
 export function unmatchedAudioLogs(added: readonly Analysis[], wanted: ReadonlySet<string>): AudioLog[] {
   const out: AudioLog[] = [];
+  if (keepsAllLangs(wanted)) return out;
   let ordinary = 0;
   for (const a of added) {
     const tracks = (a.streams ?? []).filter((s) => s.codec_type === "audio").length || a.audio_langs.length;
