@@ -26,6 +26,7 @@ import { encoderTest } from "./encoderTest.svelte";
 import { ffmpegSetup } from "./ffmpegSetup.svelte";
 import { nameModels } from "./nameModels.svelte";
 import { notice } from "./notice.svelte";
+import { tips } from "./tips.svelte";
 import { tour } from "./tour.svelte";
 import {
   DEFAULT_AUDIO_LANGS, DEFAULT_SUB_LANGS, KIND_SETTINGS, STEP_LABELS,
@@ -159,6 +160,7 @@ function createOnboarding() {
     }
     write(DONE_KEY, "1");
     visible = false;
+    if (!reopened) tips.arm(); // nouvel utilisateur : les conseils l'attendent sur chaque écran, même s'il passe la visite
   }
 
   /** « Passer l'assistant » : ferme sans rien appliquer ; il ne se rouvre plus tout seul. */

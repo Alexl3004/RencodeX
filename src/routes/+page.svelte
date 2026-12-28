@@ -52,6 +52,8 @@
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
+  import TipCard from "#components/TipCard.svelte";
+  import type { TipView } from "#lib/stores/app/tipsModel";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
   import { createWavePrefetch } from "#lib/sync/wavePrefetch";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -73,6 +75,14 @@
   // Revue de fin de lot : à la place de la file, comme la revue avant encodage (qui passe devant).
   let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current);
   let runShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
+  /** Écran affiché, pour les conseils : un par écran, la première fois qu'il s'ouvre. */
+  let tipView = $derived<TipView>(
+    startRecapUi.current ? "review"
+      : spaceOf(windows.current?.id) || syncView.current || ficheShown ? "other"
+      : runShown ? "run"
+      : endShown ? "end"
+      : "queue",
+  );
   /** Nom du repère principal pour les lecteurs d'écran : ce qui occupe vraiment la zone (et non « Accueil » en toutes circonstances). */
   let mainLabel = $derived(
     startRecapUi.current ? "Revue avant encodage"
@@ -225,6 +235,7 @@
       </main>
       <!-- Aperçu rapide (double-clic sur un fichier) : popover posé sur le fichier. -->
       <QuickLook />
+      <TipCard view={tipView} />
       </div>
 
       <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->

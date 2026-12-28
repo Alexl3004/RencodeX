@@ -1,49 +1,48 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// tour.svelte.ts — visite guidée de l'application (9 bulles), proposée (message « Lancer la visite »)
-// une seule fois après l'assistant de premier lancement (« Terminer »). Rejouable depuis Aide › Visite guidée.
+// tour.svelte.ts — visite guidée en 4 étapes. Lancée à la demande : dernière page de l'assistant de premier lancement,
+// Aide › Visite guidée, Aide › À propos. Elle réactive aussi les conseils (`tips.svelte.ts`), qui prennent la suite.
 //
-// Un utilisateur existant, ou qui a passé l'assistant, ne la voit pas d'office.
-// Le rendu est dans `ui/TourOverlay.svelte` ; la logique pure dans `tourModel.ts`.
+// Le rendu est dans `ui/TourOverlay.svelte` ; les étapes et leurs textes dans `tourModel.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { TOUR_DONE_KEY, TOUR_STEPS, TOUR_STEP_COUNT, clampTourIndex } from "./tourModel";
-
-function read(key: string): string | null {
-  try { return localStorage.getItem(key); } catch { return null; }
-}
-function write(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch { /* stockage indisponible */ }
-}
+import { encoder } from "#lib/stores/encoder.svelte";
+import { isSourceActionEffective } from "#lib/stores/encoding/sourceAction";
+import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
+import { inspectorPanel } from "./inspectorPanel.svelte";
+import { tips } from "./tips.svelte";
+import { tourSteps, type TourStepDef } from "./tourModel";
 
 function createTour() {
   let visible = $state(false);
-  let index   = $state(0);
+  let index = $state(0);
+  /** Étapes figées au départ : elles ne changent pas sous les yeux si un fichier finit d'être analysé. */
+  let steps = $state.raw<readonly TourStepDef[]>([]);
 
-  function start() { index = 0; visible = true; }
-
-  function close() {
-    write(TOUR_DONE_KEY, "1");
-    visible = false;
+  function start() {
+    steps = tourSteps({
+      files: encoder.files.length,
+      inspector: inspectorPanel.shown,
+      encoding: encoder.encoding,
+      recap: prefs.startRecapAuto,
+      source: isSourceActionEffective(prefs.verifyEnabled, prefs.sourceAction) ? prefs.sourceAction : "keep",
+    });
+    index = 0;
+    visible = true;
+    tips.arm();
   }
 
-  /** Masque la visite sans la marquer comme vue (elle sera reproposée). */
-  function cancel() { visible = false; }
-
-  function next() { if (index >= TOUR_STEP_COUNT - 1) close(); else index = clampTourIndex(index + 1); }
-  function back() { index = clampTourIndex(index - 1); }
+  function close() { visible = false; }
+  function next() { if (index >= steps.length - 1) close(); else index += 1; }
+  function back() { if (index > 0) index -= 1; }
 
   return {
     get visible() { return visible; },
-    /** Visite déjà vue (terminée ou passée) : on ne la repropose plus. */
-    get seen()    { return !!read(TOUR_DONE_KEY); },
     get index()   { return index; },
-    get step()    { return TOUR_STEPS[clampTourIndex(index)]; },
-    get count()   { return TOUR_STEP_COUNT; },
+    get step()    { return steps[index]; },
+    get count()   { return steps.length; },
     get isFirst() { return index === 0; },
-    get isLast()  { return index >= TOUR_STEP_COUNT - 1; },
-    start, next, back, cancel,
-    /** « Passer la visite » ou fin de parcours : ne se rouvre plus tout seul. */
-    close,
+    get isLast()  { return index >= steps.length - 1; },
+    start, next, back, close,
   };
 }
 

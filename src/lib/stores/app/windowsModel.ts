@@ -350,7 +350,7 @@ export const MENUS: readonly MenuDef[] = [
   // « Fichier » : aucune fenêtre d'outil, ses entrées sont des actions (ouvrir, dossiers récents…) rendues par MenuBar.
   { id: "file", label: "Fichier", dataTour: "menu-file", entries: [] },
   {
-    id: "encoding", label: "Encodage", dataTour: "menu-encoding",
+    id: "encoding", label: "Encodage",
     entries: [
       item("Bibliothèque des préréglages…", "encoding-presets", "presets"),
       item("Créer un préréglage…", "encoding-preset-editor", "presets-actions"),
@@ -365,7 +365,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "renaming", label: "Nommage", dataTour: "menu-renaming",
+    id: "renaming", label: "Nommage",
     entries: [
       // Une seule page « Nom de sortie » (structure, mise en forme, team) et un seul sous-menu rapide : modèles, puis
       // mise en forme et team en second niveau (trois entrées ouvraient la même page).
@@ -376,7 +376,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "stats", label: "Statistiques", dataTour: "menu-stats",
+    id: "stats", label: "Statistiques",
     entries: [
       item("Encodage", "stats-encoding"),
       item("Extraction", "stats-extraction"),
@@ -385,7 +385,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "settings", label: "Paramètres", dataTour: "menu-settings",
+    id: "settings", label: "Paramètres",
     entries: [
       item("Vue d'ensemble", "settings-home"),
       afterSeparator(item("Apparence", "settings-appearance", "display")),
@@ -401,7 +401,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "help", label: "Aide", dataTour: "menu-help",
+    id: "help", label: "Aide",
     entries: [
       item("À propos", "help-about", "about"),
       item("Visite guidée", "help-tour"),

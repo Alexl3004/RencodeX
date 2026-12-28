@@ -293,7 +293,7 @@
 <div class="sb" class:sb--paused={isPaused}>
 
   <!-- ══ COMMANDES : tout à gauche ; Lancer est la seule action en accent ══ -->
-  <div class="sb-run" role="group" aria-label="Commandes du lot">
+  <div class="sb-run" data-tour="run" role="group" aria-label="Commandes du lot">
     {#if mode === "review"}
       <!-- Revue : le lancement se confirme ici, au même endroit que le clic qui a ouvert la revue ; l'abandon est dans
            le bandeau de la revue (et Échap). -->

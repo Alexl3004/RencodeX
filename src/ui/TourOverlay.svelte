@@ -1,113 +1,168 @@
-<!-- TourOverlay.svelte — visite guidée : met un élément en surbrillance et affiche une bulle
-     d'explication. Les étapes sont dans `tourModel.ts`, l'état dans `tour.svelte.ts`. -->
+<!-- TourOverlay.svelte — visite guidée : met un élément en lumière et affiche une bulle à côté. Les étapes sont dans
+     `tourModel.ts`, l'état dans `tour.svelte.ts`. La visite se joue sur la file : ce qui la recouvre est fermé au départ, sauf
+     un travail en attente (revue, Studio), qui la fait renoncer. Clavier : → / ← changent d'étape, Échap ferme, Tab reste
+     dans la bulle, Entrée active le bouton qui a le focus. -->
 <script lang="ts">
   import { Button } from "#components/base";
   import { tick, untrack } from "svelte";
+  import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
+  import { renderView } from "#lib/stores/encoding/renderView.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
+  import { ficheView } from "#lib/stores/app/ficheView.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
-  import { tourSelector, computePlacement, spotlightRect, type Placement, type Rect } from "#lib/stores/app/tourModel";
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { tourSelector, centered, computePlacement, spotlightRect, type Rect } from "#lib/stores/app/tourModel";
+  import { encoder } from "#lib/stores/encoder.svelte";
+  import { shortcutLabel } from "#lib/stores/prefs/shortcuts.store.svelte";
 
-  /** Ramène l'interface sur l'Accueil, où se trouvent les éléments des premières étapes. */
+  /** Ferme la page d'outil affichée : la visite se joue sur la file. `false` : l'utilisateur a voulu y rester. */
   let { closeAllWindows }: { closeAllWindows: () => Promise<boolean> } = $props();
 
   let bubbleEl = $state<HTMLElement | null>(null);
   let nextBtn  = $state<HTMLButtonElement | null>(null);
-  let rect     = $state<Rect | null>(null);
-  let place    = $state<Placement | null>(null);
+  let hole     = $state<Rect | null>(null);
+  let pos      = $state<{ top: number; left: number } | null>(null);
   let targetEl: HTMLElement | null = null;
+  let returnFocus: HTMLElement | null = null;
   let token = 0;
 
-  const hole = $derived(rect ? spotlightRect(rect) : null);
+  /** Raccourci actuel (personnalisable) de la recherche ; vide s'il est retiré. */
+  const searchKey = $derived(shortcutLabel("command-palette"));
+  /** File vide au départ de la visite : elle se termine sur le choix des vidéos. */
+  const canAdd = $derived(encoder.files.length === 0);
 
   function measure() {
-    if (!targetEl) return;
+    if (!bubbleEl || !tour.step) return;
+    const view = { w: window.innerWidth, h: window.innerHeight };
+    const bubble = { w: bubbleEl.offsetWidth, h: bubbleEl.offsetHeight };
+    if (!targetEl) { hole = null; pos = centered(bubble, view); return; }
     const r = targetEl.getBoundingClientRect();
-    rect = { top: r.top, left: r.left, width: r.width, height: r.height };
-    const w = bubbleEl?.offsetWidth ?? 320;
-    const h = bubbleEl?.offsetHeight ?? 170;
-    place = computePlacement(rect, { w, h }, { w: window.innerWidth, h: window.innerHeight });
+    const rect = { top: r.top, left: r.left, width: r.width, height: r.height };
+    hole = spotlightRect(rect, view);
+    pos = computePlacement(rect, bubble, view, tour.step.prefer);
   }
 
-  async function locate(selector: string, mine: number): Promise<HTMLElement | null> {
-    for (let i = 0; i < 24; i++) {
-      if (mine !== token) return null;
-      const el = document.querySelector<HTMLElement>(selector);
+  function visibleTarget(targets: readonly string[]): HTMLElement | null {
+    for (const t of targets) {
+      const el = document.querySelector<HTMLElement>(tourSelector(t));
       if (el && el.getBoundingClientRect().width > 0) return el;
+    }
+    return null;
+  }
+  /** Laisse à l'écran le temps de revenir à la file ; `null` = rien à désigner, la bulle se pose au milieu. */
+  async function locate(targets: readonly string[], mine: number): Promise<HTMLElement | null> {
+    for (let i = 0; i < 12 && mine === token; i++) {
+      const el = visibleTarget(targets);
+      if (el) return el;
       await new Promise((r) => setTimeout(r, 50));
     }
     return null;
   }
 
-  // Au démarrage : retour à l'Accueil.
+  async function showQueue() {
+    if (startRecapUi.current || syncView.current) {
+      tour.close();
+      notice.show(startRecapUi.current ? "Terminez la revue avant de lancer la visite guidée" : "Fermez le Studio avant de lancer la visite guidée");
+      return;
+    }
+    if (!(await closeAllWindows())) { tour.close(); return; }
+    ficheView.close();
+    batchSummaryUi.close();
+    renderView.show(false);
+  }
+
   $effect(() => {
-    if (tour.visible) untrack(() => { void closeAllWindows().then((ok) => { if (!ok) tour.cancel(); }); });
+    if (!tour.visible) return;
+    untrack(() => {
+      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      void showQueue();
+    });
+    return () => { if (returnFocus?.isConnected) returnFocus.focus(); returnFocus = null; };
   });
 
-  // À chaque étape : trouve l'élément, le met en évidence, place la bulle.
+  // À chaque étape : trouve l'élément, le met en lumière, place la bulle.
   $effect(() => {
-    if (!tour.visible) { targetEl = null; rect = null; place = null; return; }
-    const selector = tourSelector(tour.step);
+    const step = tour.visible ? tour.step : null;
     const mine = ++token;
+    if (!step) { targetEl = null; hole = null; pos = null; return; }
     void (async () => {
-      const el = await locate(selector, mine);
+      const el = await locate(step.targets, mine);
       if (mine !== token) return;
-      if (!el) { untrack(() => tour.next()); return; } // élément absent : on saute l'étape
       targetEl = el;
-      el.scrollIntoView({ block: "nearest", inline: "nearest" });
-      measure();
+      el?.scrollIntoView({ block: "nearest", inline: "nearest" });
       await tick();
       measure();
+      await tick(); // la bulle doit être visible pour recevoir le focus
       nextBtn?.focus();
     })();
   });
 
+  function addVideos() {
+    tour.close();
+    window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "add-files" })); // même chemin que Ctrl+O
+  }
+
+  /** Tab tourne dans la bulle : l'app derrière est voilée. */
+  function cycleFocus(back: boolean) {
+    const items = [...(bubbleEl?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
+    if (items.length === 0) return;
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    items[at < 0 ? items.length - 1 : (at + (back ? -1 : 1) + items.length) % items.length].focus();
+  }
+
   function onKeydown(e: KeyboardEvent) {
     if (!tour.visible) return;
     const handled = (fn: () => void) => { e.preventDefault(); e.stopPropagation(); fn(); };
-    if (e.key === "Escape")                         return handled(() => tour.close());
-    if (e.key === "ArrowRight" || e.key === "Enter") return handled(() => tour.next());
-    if (e.key === "ArrowLeft")                      return handled(() => tour.back());
-    // Pas de raccourcis globaux (Ctrl+O…) derrière la visite.
-    if (e.ctrlKey || e.metaKey || e.altKey) { e.preventDefault(); e.stopPropagation(); }
+    if (e.key === "Escape")     return handled(() => tour.close());
+    if (e.key === "ArrowRight") return handled(() => { if (!tour.isLast) tour.next(); });
+    if (e.key === "ArrowLeft")  return handled(() => tour.back());
+    if (e.key === "Tab")        return handled(() => cycleFocus(e.shiftKey));
+    // Entrée et Espace restent aux boutons de la bulle ; rien n'atteint l'app derrière (Ctrl+O, Suppr…).
+    if (!bubbleEl?.contains(e.target as Node)) return handled(() => nextBtn?.focus());
+    e.stopPropagation();
+    if (e.ctrlKey || e.metaKey || e.altKey) e.preventDefault();
   }
 </script>
 
 <svelte:window onkeydowncapture={onKeydown} onresize={measure} />
 
-{#if tour.visible}
-  <div class="shield" role="presentation"></div>
+{#if tour.visible && tour.step}
+  {@const step = tour.step}
+  <div class="shield" class:shield--veil={!hole} role="presentation"></div>
   {#if hole}
     <div class="hole" style={`transform:translate(${hole.left}px, ${hole.top}px);width:${hole.width}px;height:${hole.height}px;`}></div>
   {/if}
-  <div class="bubble" class:bubble--ready={!!place} bind:this={bubbleEl}
+  <div class="bubble" class:bubble--ready={!!pos} class:bubble--wide={!!step.places} bind:this={bubbleEl}
        role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text"
-       data-side={place?.side}
-       style={place ? `top:${place.top}px;left:${place.left}px;--arrow:${place.arrow}px;` : "top:-9999px;left:-9999px;"}>
-    <span class="arrow" aria-hidden="true"></span>
-    <!-- Maquette L5-16 : « Étape N sur M » et « Passer la visite » en tête ; points, Précédent, Suivant en pied. -->
+       style={pos ? `top:${pos.top}px;left:${pos.left}px;` : "top:0;left:0;"}>
     <div class="top">
-      <div class="count">Étape {tour.index + 1} sur {tour.count}</div>
-      <Button variant="ghost" size="sm" class="link" onclick={() => tour.close()}>Passer la visite</Button>
+      <span>{tour.index + 1} sur {tour.count}</span>
+      {#if !tour.isLast}<Button variant="ghost" size="sm" class="link" onclick={() => tour.close()}>Passer la visite</Button>{/if}
     </div>
-    <h2 id="tour-title">{tour.step.title}</h2>
-    <p id="tour-text">{tour.step.text}</p>
-    <div class="foot">
-      <div class="dots" aria-hidden="true">
-        {#each Array(tour.count) as _, i}<span class="d" class:d--done={i < tour.index} class:d--on={i === tour.index}></span>{/each}
-      </div>
-      <span class="spacer"></span>
-      {#if !tour.isFirst}
-        <Button variant="ghost" onclick={() => tour.back()}><ChevronLeft class="ico" aria-hidden="true" /> Précédent</Button>
+    <h2 id="tour-title">{step.title}</h2>
+    <div id="tour-text" class="text">
+      {#if step.text}<p>{step.text}</p>{/if}
+      {#if step.places}
+        <dl>{#each step.places as [name, use] (name)}<dt>{name}</dt><dd>{use}</dd>{/each}</dl>
+        <p>Vous cherchez un réglage ? {#if searchKey}<kbd>{searchKey}</kbd>{:else}La barre de recherche, en haut,{/if} le trouve par son nom.</p>
       {/if}
-      <Button variant="primary" bind:el={nextBtn} onclick={() => tour.next()}>
-        {tour.isLast ? "Terminer" : "Suivant"}{#if !tour.isLast}<ChevronRight class="ico" />{/if}
-      </Button>
+    </div>
+    <div class="foot">
+      {#if !tour.isFirst}<Button variant="ghost" onclick={() => tour.back()}>Précédent</Button>{/if}
+      {#if tour.isLast && canAdd}
+        <Button variant="ghost" onclick={() => tour.close()}>Terminer</Button>
+        <Button variant="primary" bind:el={nextBtn} onclick={addVideos}>Ajouter mes vidéos</Button>
+      {:else}
+        <Button variant="primary" bind:el={nextBtn} onclick={() => tour.next()}>{tour.isLast ? "Terminer" : "Suivant"}</Button>
+      {/if}
     </div>
   </div>
 {/if}
 
 <style>
   .shield { position: fixed; inset: 0; z-index: 9990; background: transparent; }
+  .shield--veil { background: var(--scrim); }
   .hole {
     position: fixed; top: 0; left: 0; z-index: 9991; pointer-events: none;
     border-radius: var(--r-ctl);
@@ -120,34 +175,24 @@
   .hole { transition: transform var(--dur-move) var(--ease); }
   :global(html[data-motion="none"]) .hole { transition: none; }
   .bubble {
-    position: fixed; z-index: 9992; width: 320px; max-width: calc(100vw - 24px); box-sizing: border-box;
-    padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 8px;
-    background: var(--color-layer-2); color: var(--color-text);
-    border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    position: fixed; z-index: 9992; width: 360px; max-width: calc(100vw - 24px); box-sizing: border-box;
+    padding: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-4);
+    background: var(--color-layer-3); color: var(--color-text);
+    border: 1px solid var(--color-border2); border-radius: var(--r-card);
     box-shadow: var(--sh-modal);
     visibility: hidden;
   }
+  .bubble--wide { width: 400px; }
   .bubble--ready { visibility: visible; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
-  .count { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
   .top :global(.btn.link) { min-height: 0; padding: 0; font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); background: transparent; }
   .top :global(.btn.link:hover) { color: var(--color-text); }
   h2 { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; }
-  p { margin: 0; font-size: var(--fs-body-lg); color: var(--color-text); line-height: 1.5; }
-  .dots { display: flex; align-items: center; gap: var(--sp-2); }
-  .d { width: var(--sp-2); height: var(--sp-2); border-radius: var(--radius-full); background: var(--color-border2); }
-  .d--done { background: var(--color-subtext); }
-  .d--on { width: var(--sp-6); background: var(--color-accent-fill); }
-  .foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-  .spacer { flex: 1; }
-
-  /* Flèche : petit carré tourné sur le bord de la bulle tourné vers l'élément visé. */
-  .arrow {
-    position: absolute; width: 10px; height: 10px; background: var(--color-layer-2);
-    border: 1px solid var(--color-border); transform: rotate(45deg);
-  }
-  .bubble[data-side="bottom"] .arrow { top: -6px;    left: calc(var(--arrow) - 5px); border-right: none; border-bottom: none; }
-  .bubble[data-side="top"]    .arrow { bottom: -6px; left: calc(var(--arrow) - 5px); border-left: none;  border-top: none; }
-  .bubble[data-side="right"]  .arrow { left: -6px;   top: calc(var(--arrow) - 5px);  border-right: none; border-top: none; }
-  .bubble[data-side="left"]   .arrow { right: -6px;  top: calc(var(--arrow) - 5px);  border-left: none;  border-bottom: none; }
+  .text { display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-body-lg); line-height: 1.5; }
+  p { margin: 0; }
+  dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-2) var(--sp-5); font-size: var(--fs-sm); }
+  dt { font-weight: 600; }
+  dd { margin: 0; color: var(--color-subtext); }
+  kbd { padding: 0 var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); }
+  .foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); margin-top: var(--sp-2); }
 </style>

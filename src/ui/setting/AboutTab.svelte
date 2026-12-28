@@ -205,7 +205,7 @@
       <SettingRow title="Assistant de configuration" description="Rouvre les étapes de premier démarrage.">
         <Button variant="secondary" onclick={() => onboarding.reopen()}>Relancer l'assistant de configuration</Button>
       </SettingRow>
-      <SettingRow title="Visite guidée">
+      <SettingRow title="Visite guidée" description="L'essentiel en 4 étapes, puis un conseil la première fois que chaque écran s'ouvre.">
         <Button variant="secondary" onclick={() => tour.start()}>Revoir la visite guidée</Button>
       </SettingRow>
     </SettingGroup>

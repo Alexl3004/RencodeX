@@ -1008,4 +1008,5 @@ html .ldr.ldr, html .ldr.ldr > i {
   --color-danger: #a93832;
   --color-warning: #79591e;
   --shadow-color: rgb(0 0 0 / 0.35);
+  --sh-spotlight: 0 0 0 9999px var(--shadow-color), 0 0 0 2px var(--color-accent);  /* visite guidée : 60 % de cette ombre déjà claire ne détachaient plus l'élément visé */
 }

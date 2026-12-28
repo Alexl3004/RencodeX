@@ -1,93 +1,99 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // tourModel.ts — logique pure de la visite guidée (testable, sans DOM ni Svelte).
 //
-// La visite pointe des éléments de l'Accueil, du rail et de la barre de menus réduite via des attributs `data-tour="…"`.
-// Ce module décrit les étapes et calcule où poser la bulle d'explication par rapport à
-// l'élément visé, sans jamais sortir de la fenêtre.
+// Quatre étapes, le chemin d'une première vidéo : ajouter, régler, lancer, puis tout le reste en une bulle. Elles dépendent
+// de l'état de l'app au démarrage (file vide ou non, revue activée, sort des originaux) : la visite ne doit rien annoncer
+// que les réglages contredisent. Les éléments visés portent un attribut `data-tour="…"` (existence vérifiée par le test).
+// Les écrans qui viennent plus tard (revue, lot en cours, fin) sont présentés sur place : voir `tipsModel.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const TOUR_DONE_KEY = "rencodeX:tourDone";
+import type { SourceAction } from "../types";
+
+export interface TourContext {
+  /** Nombre de fichiers dans la file. */
+  files: number;
+  /** Inspecteur affiché (ni replié, ni masqué par une fenêtre étroite). */
+  inspector: boolean;
+  encoding: boolean;
+  /** Revue avant encodage activée. */
+  recap: boolean;
+  /** Ce qui arrive VRAIMENT aux originaux (« keep » si la vérification est désactivée). */
+  source: SourceAction;
+}
+
+export type TourStepId = "add" | "settings" | "launch" | "rest";
 
 export interface TourStepDef {
-  id: string;
-  /** Valeur de l'attribut `data-tour` de l'élément à mettre en avant. */
-  target: string;
+  id: TourStepId;
+  /** Valeurs de `data-tour`, par préférence : le premier élément visible est mis en avant. Aucun : bulle centrée. */
+  targets: readonly string[];
+  /** Côtés à essayer d'abord pour poser la bulle. */
+  prefer: readonly Side[];
   title: string;
   text: string;
+  /** Liste « nom : à quoi ça sert », sous le texte. */
+  places?: readonly (readonly [name: string, use: string])[];
 }
 
-export const TOUR_STEPS: readonly TourStepDef[] = [
-  {
-    id: "add-files",
-    target: "menu-file",
-    title: "Ajoutez vos vidéos",
-    text: "Fichier › Ajouter des fichiers ou Ajouter un dossier. Vous pouvez aussi glisser-déposer des fichiers, ou un dossier entier, directement dans la fenêtre.",
-  },
-  {
-    id: "output-dir",
-    target: "menu-encoding",
-    title: "Réglages rapides d'encodage",
-    text: "Ce menu change en un clic le préréglage actif, l'attribution automatique et le dossier où les vidéos terminées sont enregistrées.",
-  },
-  {
-    id: "encode",
-    target: "encode",
-    title: "Lancez le traitement",
-    text: "Ce bouton se débloque dès qu'un fichier est prêt. Une fois lancé, vous pouvez mettre en pause ou annuler à tout moment.",
-  },
-  {
-    id: "studio",
-    target: "queue",
-    title: "Studio : retouchez sur l'image",
-    text: "Clic droit sur un fichier › Ouvrir le Studio : calez l'audio et les sous-titres, éditez les chapitres, coupez des passages ou ajoutez des pistes, en regardant la vidéo.",
-  },
-  {
-    id: "menu-encoding",
-    target: "rail-presets",
-    title: "Encodage : tous les réglages d'un lot",
-    text: "Préréglages (vidéo, son, sous-titres, langues conservées), attribution automatique, règles audio, sortie, rangement, vérification et déroulement du lot : tout ce qui règle un encodage est ici.",
-  },
-  {
-    id: "menu-renaming",
-    target: "rail-naming",
-    title: "Nommage : des fichiers bien rangés",
-    text: "Définissez comment les fichiers terminés sont nommés (modèle, étiquettes de langue, groupe) et vérifiez le résultat dans l'aperçu avant de lancer.",
-  },
-  {
-    id: "menu-stats",
-    target: "rail-stats",
-    title: "Statistiques : le bilan",
-    text: "Retrouvez l'historique de vos traitements, l'espace gagné et le détail par fichier, sur 7 jours, 30 jours ou depuis le début.",
-  },
-  {
-    id: "logs",
-    target: "rail-logs",
-    title: "Logs : si quelque chose coince",
-    text: "Le journal détaille ce qui se passe en coulisses. Un badge rouge apparaît ici quand une erreur ou un avertissement mérite votre attention.",
-  },
-  {
-    id: "menu-settings",
-    target: "rail-settings",
-    title: "Retrouvez tous les réglages",
-    text: "Apparence, notifications, FFmpeg, Discord… tout se règle ici. Le menu Paramètres, en haut, garde les réglages rapides à portée de clic.",
-  },
-  {
-    id: "menu-help",
-    target: "rail-help",
-    title: "Aide et visite guidée",
-    text: "« À propos », le journal des modifications, et la possibilité de relancer cette visite quand vous voulez.",
-  },
+const PLACES = [
+  ["Encodage", "qualité, son, sous-titres, dossiers"],
+  ["Nommage", "le nom des vidéos terminées"],
+  ["Statistiques", "l'espace gagné et l'historique"],
+  ["Activité", "ce que fait l'app, et les erreurs"],
+  ["Aide", "dont cette visite, à revoir quand vous voulez"],
+  ["Paramètres", "apparence, FFmpeg, services"],
 ] as const;
 
-export const TOUR_STEP_COUNT = TOUR_STEPS.length;
+const ORIGINALS: Record<SourceAction, string> = {
+  keep: "Vos originaux sont conservés, sauf si vous choisissez le contraire.",
+  move: "D'après vos réglages, chaque original est déplacé une fois sa nouvelle vidéo vérifiée.",
+  trash: "D'après vos réglages, chaque original va à la Corbeille une fois sa nouvelle vidéo vérifiée.",
+};
 
-export function clampTourIndex(i: number): number {
-  if (!Number.isFinite(i)) return 0;
-  return Math.min(TOUR_STEP_COUNT - 1, Math.max(0, Math.trunc(i)));
+function addStep({ files, source }: TourContext): TourStepDef {
+  return files === 0
+    ? { id: "add", targets: ["drop"], prefer: ["right", "bottom"], title: "Ajoutez vos vidéos", text: `Déposez ici des fichiers ou un dossier entier. ${ORIGINALS[source]}` }
+    : { id: "add", targets: ["menu-file"], prefer: ["bottom"], title: "Ajoutez d'autres vidéos", text: `Passez par ce menu, ou déposez des fichiers et des dossiers n'importe où dans la liste. ${ORIGINALS[source]}` };
 }
 
-export function tourSelector(step: TourStepDef): string {
-  return `[data-tour="${step.target}"]`;
+function settingsStep({ files, inspector }: TourContext): TourStepDef {
+  if (files === 0) {
+    return {
+      id: "settings", targets: ["next-files"], prefer: ["right", "top"], title: "Vos réglages sont prêts",
+      text: "Voici la qualité et le dossier de vos prochaines vidéos. «\u00a0Modifier\u00a0» les change pour toutes celles que vous ajouterez.",
+    };
+  }
+  return {
+    id: "settings", targets: inspector ? ["inspector"] : ["queue"], prefer: ["left"], title: "Vos réglages, vidéo par vidéo",
+    text: inspector
+      ? "La fiche dit ce que vous allez obtenir. Changez ici la qualité, les pistes ou le nom de la vidéo sélectionnée."
+      : "Double-cliquez sur une vidéo pour voir ce que vous allez obtenir. Un clic droit permet de changer ses réglages.",
+  };
+}
+
+function launchStep({ files, encoding, recap }: TourContext): TourStepDef {
+  const base = { id: "launch", targets: ["encode", "run"], prefer: ["top", "right"] } as const;
+  if (encoding) {
+    return { ...base, title: "Un encodage est en cours", text: "«\u00a0Pause\u00a0» et «\u00a0Annuler\u00a0» sont ici. Si vous annulez, les vidéos déjà terminées sont conservées." };
+  }
+  const when = files === 0 ? "Ce bouton s'active dès qu'une vidéo est prête." : "Ce bouton traite les vidéos prêtes.";
+  return recap
+    ? { ...base, title: "Lancez sans crainte", text: `${when} Il ouvre d'abord une revue : rien ne démarre avant votre accord.` }
+    : { ...base, title: "Lancez", text: `${when} L'encodage démarre aussitôt, car vous avez désactivé la revue. «\u00a0Pause\u00a0» et «\u00a0Annuler\u00a0» apparaissent alors ici.` };
+}
+
+/** Les quatre étapes, écrites pour l'état de l'app. */
+export function tourSteps(ctx: TourContext): readonly TourStepDef[] {
+  return [
+    addStep(ctx),
+    settingsStep(ctx),
+    launchStep(ctx),
+    { id: "rest", targets: ["rail"], prefer: ["right"], title: "Et quand vous en aurez besoin", text: "", places: PLACES },
+  ];
+}
+
+export function tourSelector(target: string): string {
+  return `[data-tour="${target}"]`;
 }
 
 // ─── Placement de la bulle ───────────────────────────────────────────────────
@@ -99,10 +105,8 @@ export type Side = "top" | "bottom" | "left" | "right";
 export interface Placement {
   top: number;
   left: number;
-  /** Côté de l'élément visé où se trouve la bulle (la flèche est sur le bord opposé). */
+  /** Côté de l'élément visé où se trouve la bulle. */
   side: Side;
-  /** Position de la flèche le long du bord de la bulle, en px depuis son coin haut/gauche. */
-  arrow: number;
 }
 
 const ORDER: readonly Side[] = ["bottom", "top", "right", "left"];
@@ -112,13 +116,14 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 /**
- * Choisit le côté (dessous, dessus, droite, gauche) où la bulle tient en entier, dans cet ordre
- * de préférence ; sinon le côté le plus spacieux. La bulle est ensuite recadrée dans la fenêtre.
+ * Choisit le côté où la bulle tient en entier : d'abord ceux de `prefer`, puis dessous, dessus, droite, gauche ; sinon le
+ * côté le plus spacieux. La bulle est ensuite recadrée dans la fenêtre.
  */
 export function computePlacement(
   target: Rect,
   bubble: Size,
   viewport: Size,
+  prefer: readonly Side[] = [],
   gap = 14,
   margin = 12,
 ): Placement {
@@ -130,7 +135,7 @@ export function computePlacement(
   };
   const need = (s: Side) => (s === "top" || s === "bottom" ? bubble.h : bubble.w);
 
-  let side: Side = ORDER.find((s) => space[s] >= need(s))
+  const side: Side = [...prefer, ...ORDER].find((s) => space[s] >= need(s))
     ?? ORDER.reduce((best, s) => (space[s] - need(s) > space[best] - need(best) ? s : best), "bottom" as Side);
 
   const cx = target.left + target.width / 2;
@@ -149,19 +154,22 @@ export function computePlacement(
   left = clamp(left, margin, viewport.w - bubble.w - margin);
   top = clamp(top, margin, viewport.h - bubble.h - margin);
 
-  const arrow = side === "bottom" || side === "top"
-    ? clamp(cx - left, 16, bubble.w - 16)
-    : clamp(cy - top, 16, bubble.h - 16);
-
-  return { top, left, side, arrow };
+  return { top, left, side };
 }
 
-/** Rectangle de mise en évidence : l'élément visé agrandi de `pad` px de chaque côté. */
-export function spotlightRect(target: Rect, pad = 6): Rect {
+/** Bulle au milieu de la fenêtre : aucun élément à désigner. */
+export function centered(bubble: Size, viewport: Size): { top: number; left: number } {
+  return { top: Math.max(0, (viewport.h - bubble.h) / 2), left: Math.max(0, (viewport.w - bubble.w) / 2) };
+}
+
+/** Rectangle de mise en évidence : l'élément visé agrandi de `pad` px, sans que son contour sorte de la fenêtre. */
+export function spotlightRect(target: Rect, viewport: Size, pad = 4, edge = 2): Rect {
+  const left = Math.max(edge, target.left - pad);
+  const top = Math.max(edge, target.top - pad);
   return {
-    top: target.top - pad,
-    left: target.left - pad,
-    width: target.width + pad * 2,
-    height: target.height + pad * 2,
+    top,
+    left,
+    width: Math.min(viewport.w - edge, target.left + target.width + pad) - left,
+    height: Math.min(viewport.h - edge, target.top + target.height + pad) - top,
   };
 }

@@ -246,7 +246,7 @@
   </div>
 {/snippet}
 
-<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}
+<aside class="inspector-aside flex h-full min-h-0 shrink-0 flex-col overflow-hidden" data-tour="inspector" aria-label="Inspecteur" style:width="{inspector.width}px" bind:this={asideEl}
   onpointerdowncapture={() => (pointerAt = performance.now())}>
   <InspectorHeader files={targetFiles} {band} blank={monoFile && (summaryEmpty === "loading" || summaryEmpty === "error") ? summaryEmpty : null}
     onfiche={monoFile && !unreadable ? () => ficheView.open(monoFile.path, detailOpen ? tab : "resume") : undefined} />
