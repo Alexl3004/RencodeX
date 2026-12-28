@@ -6,6 +6,6 @@
 </script>
 
 <WindowBody dense fit>
-  {#snippet header()}<NamingPreviewBar />{/snippet}
+  {#snippet header()}<NamingPreviewBar langs />{/snippet}
   <LangTagsTab />
 </WindowBody>

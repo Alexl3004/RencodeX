@@ -115,7 +115,7 @@ const RENAMING_RAW: RenamingEntry[] = [
   { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus", anchor: "Groupes", keywords: "groupes tags providers sources ignorer ajouts personnalisés liste noire" },
 
   // ── Nommage › Banc d'essai ────────────────────────────────────────────
-  { window: "renaming-preview", label: "Tester un nom de fichier brut", section: "Banc d'essai", keywords: "aperçu du nom coller nom suggéré backend nom généré série film" },
+  { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Quel nom voulez-vous essayer ?", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },
 ];
 
 export const RENAMING_INDEX: readonly RenamingEntry[] = RENAMING_RAW;

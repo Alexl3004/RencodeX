@@ -224,6 +224,12 @@ function createFilesStore() {
     return f.cleaned ? computeFileOutputName(prefs, _nameInput(f), templates) : f.output_name;
   }
 
+  /** Nom d'un fichier qui n'est pas dans la file (Banc d'essai) : toutes les langues de `f` sont supposées gardées. */
+  function trialNameFor(f: AppFile, templates: NamingTemplate = prefs.namingTemplates): string {
+    if (!f.cleaned) return "";
+    return computeFileOutputName(prefs, { ..._nameInput(f), selAudio: new Set(f.audio_langs), selSubs: new Set(f.sub_langs) }, templates);
+  }
+
   function rebuildLangs() {
     const a = new Set<string>(), s = new Set<string>();
     files.forEach((f) => {
@@ -1374,6 +1380,7 @@ function createFilesStore() {
     applySnapshot,
     refreshOutputNames,
     previewNameFor,
+    trialNameFor,
     nameWithTemplates,
     recomputeNames,
     toggleAudioLang,

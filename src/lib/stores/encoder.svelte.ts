@@ -530,6 +530,7 @@ function createEncoder() {
     renameFile:                filesStore.renameFile,
     recomputeNames:            filesStore.recomputeNames,
     previewNameFor:            filesStore.previewNameFor,
+    trialNameFor:              filesStore.trialNameFor,
     nameWithTemplates:         filesStore.nameWithTemplates,
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
