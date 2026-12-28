@@ -2,6 +2,12 @@
 
 Les changements notables de RenCodeX, du plus récent au plus ancien. Le détail de chaque version majeure ou mineure est dans [docs/releases/](docs/releases/) ; les binaires et notes de chaque version sont sur la [page des releases](https://github.com/Alexl3004/RencodeX/releases).
 
+## [2.3.0](https://github.com/Alexl3004/RencodeX/releases/tag/v2.3.0) — 2026-12-28 · Une app plus claire, du premier lancement au dernier fichier
+
+La 2.3 rend RenCodeX plus simple à prendre en main, sans retirer de fonction. Les écrans principaux montrent d'abord le résultat attendu, chaque fichier peut avoir ses propres réglages, et le Studio s'ouvre presque instantanément.
+
+Détail : [docs/releases/2.3.md](docs/releases/2.3.md).
+
 ## [2.2.3](https://github.com/Alexl3004/RencodeX/releases/tag/v2.2.3) — 2026-12-10 · Bibliothèque directe, fil d'activité et lot plus transparent
 
 La 2.2.3 écrit les fichiers encodés directement dans leur dossier de bibliothèque, suit l'espace disque en direct pendant tout le lot et dit précisément ce qu'une annulation a laissé derrière elle. La console de logs devient un fil d'activité lisible, et l'application résiste mieux aux erreurs internes.
