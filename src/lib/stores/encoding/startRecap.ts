@@ -268,7 +268,7 @@ const EXISTS_LABEL: Record<OutputExistsPolicy, string> = {
   number: "Numéroter la sortie",
 };
 const SIZE_GUARD_LABEL: Record<string, string> = {
-  off: "Désactivé",
+  off: "Ne rien faire",
   warn: "Avertir",
   discard: "Supprimer la sortie",
 };

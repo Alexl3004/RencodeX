@@ -35,9 +35,9 @@ export interface SourceActionOption {
 }
 
 export const SOURCE_ACTION_OPTIONS: readonly SourceActionOption[] = [
-  { id: "keep",  label: "Conserver",  desc: "La source n'est pas touchée (comportement actuel)." },
-  { id: "move",  label: "Déplacer",   desc: "Une fois la vérification OK, la source est déplacée vers le dossier ci-dessous." },
-  { id: "trash", label: "Corbeille",  desc: "Une fois la vérification OK, la source est mise à la corbeille Windows." },
+  { id: "keep",  label: "Conserver",  desc: "L'original n'est pas touché." },
+  { id: "move",  label: "Déplacer",   desc: "Déplacé dans le dossier ci-dessous une fois la vérification réussie." },
+  { id: "trash", label: "Corbeille",  desc: "Mis à la corbeille de Windows une fois la vérification réussie." },
 ];
 
 /**

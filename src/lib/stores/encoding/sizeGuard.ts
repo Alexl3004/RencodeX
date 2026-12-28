@@ -23,9 +23,9 @@ export interface SizeGuardOption {
 }
 
 export const SIZE_GUARD_OPTIONS: readonly SizeGuardOption[] = [
-  { id: "off",     label: "Désactivé",           desc: "Aucun contrôle (comportement actuel)." },
-  { id: "warn",    label: "Avertir",             desc: "Garde la sortie et signale qu'elle n'est pas plus légère que la source." },
-  { id: "discard", label: "Supprimer la sortie", desc: "Supprime la sortie et marque le fichier « ignoré ». La source n'est jamais touchée." },
+  { id: "off",     label: "Ne rien faire",       desc: "Rien n'est signalé. Ne concerne que les vidéos réencodées." },
+  { id: "warn",    label: "Avertir",             desc: "Il est gardé et signalé. Ne concerne que les vidéos réencodées." },
+  { id: "discard", label: "Supprimer la sortie", desc: "Il est supprimé et marqué « ignoré ». L'original n'est jamais touché." },
 ];
 
 const fmtMb = (v: number) => `${v.toFixed(1).replace(".", ",")} Mo`;
