@@ -1,7 +1,7 @@
 // Action sur la SOURCE après vérification OK (helpers purs, sans store ni Tauri).
 // Miroir de `services::source_action` côté Rust : mêmes valeurs, mêmes défauts
 // (action « keep », dossier « _originals »).
-import type { FileResult, SourceAction, SourceActionResult } from "../types";
+import type { FileResult, SourceAction, SourceActionOutcome, SourceActionResult } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 
 /** Défaut = comportement historique : la source n'est pas touchée. */
@@ -35,9 +35,9 @@ export interface SourceActionOption {
 }
 
 export const SOURCE_ACTION_OPTIONS: readonly SourceActionOption[] = [
-  { id: "keep",  label: "Conserver",  desc: "La source n'est pas touchée (comportement actuel)." },
-  { id: "move",  label: "Déplacer",   desc: "Une fois la vérification OK, la source est déplacée vers le dossier ci-dessous." },
-  { id: "trash", label: "Corbeille",  desc: "Une fois la vérification OK, la source est mise à la corbeille Windows." },
+  { id: "keep",  label: "Conserver",  desc: "L'original n'est pas touché." },
+  { id: "move",  label: "Déplacer",   desc: "Déplacé dans le dossier ci-dessous une fois la vérification réussie." },
+  { id: "trash", label: "Corbeille",  desc: "Mis à la corbeille de Windows une fois la vérification réussie." },
 ];
 
 /**
@@ -62,8 +62,23 @@ export interface SourceActionFeedback {
  */
 export function sourceActionFeedback(r: SourceActionResult): SourceActionFeedback {
   const done = r.outcome === "moved" || r.outcome === "trashed";
-  const icon = r.outcome === "moved" ? "📁" : r.outcome === "trashed" ? "🗑" : "⚠";
-  return { level: done ? "success" : "warn", log: `${icon} ${r.message}` };
+  const icon = r.outcome === "moved" ? "📁 " : r.outcome === "trashed" ? "🗑 " : ""; // avertissement : le niveau a déjà son symbole
+  return { level: done ? "success" : "warn", log: `${icon}${r.message}` };
+}
+
+/**
+ * Où sont les fichiers d'origine d'un lot arrêté, d'après ce qui a RÉELLEMENT été fait : une source n'est déplacée ou
+ * jetée qu'après la réussite de son encodage, les autres n'ont jamais été touchées.
+ */
+export function originalsNote(results: readonly (Pick<FileResult, "source_action"> | null | undefined)[]): string {
+  const count = (o: SourceActionOutcome) => results.filter((r) => r?.source_action?.outcome === o).length;
+  const moved = count("moved"), trashed = count("trashed");
+  if (moved + trashed === 0) return "Vos fichiers d'origine sont intacts, à leur place.";
+  const parts = [
+    moved > 0 ? `${moved} ${moved > 1 ? "ont été déplacés" : "a été déplacé"}` : "",
+    trashed > 0 ? `${trashed} ${trashed > 1 ? "sont" : "est"} dans la corbeille` : "",
+  ].filter(Boolean);
+  return `Fichiers d'origine déjà encodés : ${parts.join(", ")}, comme demandé. Les autres sont intacts, à leur place.`;
 }
 
 // ─── Action APRÈS COUP, depuis le rapport de vérification ─────────────────────

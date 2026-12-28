@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
-import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays } from "../encoding/trackEdits";
+import type { EncodeSettings } from "../encoding/filePreset";
+import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, NamingTemplate, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
+import { expandAllLangs, presentLangsOf } from "../encoding/allLangs";
+import { cloneTrackEdits, isEmptyTrackEdits, keepSyncDelays, resolveUnmatchedLangs } from "../encoding/trackEdits";
 import {
   cloneChapters,
   editedChapters,
@@ -25,14 +27,21 @@ export interface SimilarOptions {
   /** Comment replacer les chapitres sur des durées différentes (défaut : proportionnel). */
   chapterMode?: ChapterCopyMode;
 }
+import { isSupportedVideo, refusedNotice, refusedVideos } from "#lib/fileTable/videoFormats";
+import { notice } from "../app/notice.svelte";
+import { unmatchedAudioLogs } from "./unmatchedAudio";
+import { explainAnalysisError, isUnreadable } from "../encoding/analysisError";
 import { detectProfileKey } from "../encoding/contentProfiles";
+import { errorText } from "../encoding/errorExplain";
 import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOrigin, type TrackRuleSelection } from "../encoding/autoTracks";
 import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
-import { applyTrackInclusion, computeFileOutputName, isNameLocked } from "./outputName";
+import { applyTrackInclusion, computeFileOutputName, isNameLocked, outputExtOf } from "./outputName";
 import {
   assignFilePreset,
+  assignFileSettings,
+  clearFileSettings,
   assignContentKind,
   assignAnimation,
   reapplyAuto,
@@ -96,12 +105,34 @@ function createFilesStore() {
     if (!t.enabled) return { ruleIndex: -1, audio: null, subs: null };
     return trackRuleSelection(f.streams ?? [], detectProfileKey(f), t.rules, true);
   }
-  function trackSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin } {
+  /** Langues demandées pour un fichier, qu'il en contienne ou non (« toutes les langues » = celles du fichier). */
+  function wantedSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin } {
     const rule = ruleSelFor(f);
-    return kind === "audio"
+    const sel = kind === "audio"
       ? resolveTrackSelection(fileSelAudio.get(f.path), rule.audio, getSelAudio())
       : resolveTrackSelection(fileSelSubs.get(f.path), rule.subs, getSelSubs());
+    const present = kind === "audio"
+      ? presentLangsOf(f.streams ?? [], "audio", audioOverrides[f.path])
+      : presentLangsOf(f.streams ?? [], "subtitle", subOverrides[f.path]);
+    return { ...sel, langs: expandAllLangs(sel.langs, present) };
   }
+  /**
+   * Langues réellement gardées. `unmatched` = langues demandées dont aucune n'est dans le fichier : toutes ses pistes de
+   * ce type sont alors gardées (voir `resolveUnmatchedLangs`) ; absent sinon. Sous-titres : même règle que l'audio, sauf
+   * réglage strict, choix fait à la main, aucune langue demandée, ou sous-titre externe dans une langue demandée.
+   */
+  function trackSelFor(f: AppFile, kind: TrackKind): { langs: Set<string>; origin: TrackOrigin; unmatched?: Set<string> } {
+    const wanted = wantedSelFor(f, kind);
+    if (kind === "subs" && (wanted.origin === "manual" || !_keepsUnmatchedSubs(wanted.langs, f.external_subs))) return wanted;
+    const r = kind === "audio"
+      ? resolveUnmatchedLangs(f.streams ?? [], "audio", wanted.langs, audioOverrides[f.path], trackEdits[f.path])
+      : resolveUnmatchedLangs(f.streams ?? [], "subtitle", wanted.langs, subOverrides[f.path], trackEdits[f.path]);
+    return r.unmatched ? { langs: r.langs, origin: wanted.origin, unmatched: wanted.langs } : wanted;
+  }
+  const _keepsUnmatchedSubs = (wanted: ReadonlySet<string>, external: AppFile["external_subs"]) =>
+    prefs.keepUnmatchedSubs && wanted.size > 0 && !(external ?? []).some((e) => wanted.has(e.language));
+  /** Langues de sous-titres DEMANDÉES, sans repli : l'extraction n'écrit que celles-là. */
+  const wantedSubsFor = (f: AppFile): Set<string> => wantedSelFor(f, "subs").langs;
   const audioSelFor = (f: AppFile): Set<string> => trackSelFor(f, "audio").langs;
   const subSelFor   = (f: AppFile): Set<string> => trackSelFor(f, "subs").langs;
 
@@ -153,9 +184,11 @@ function createFilesStore() {
       trackEdits[f.path],
     );
     return {
+      filename:        f.filename,
       cleaned:         f.cleaned!,
       streams:         kept.streams,
       presetId:        f.preset_id,
+      settings:        f.encode_settings ? prefs.fileSettings(f) : undefined,
       hdrFormat:       f.hdr_format,
       selAudio:        kept.selAudio,
       selSubs:         kept.selSubs,
@@ -167,8 +200,13 @@ function createFilesStore() {
       externalSubLangs: (f.external_subs ?? []).map((e) => e.language),
       // Le type (correction manuelle, sinon détection) choisit le gabarit du nom.
       kind:            f.content_kind_override ?? detectMediaKind(f.cleaned, isAnimeFile(f)),
-      outputExt:       f.output_ext,
+      outputExt:       _extFor(f),
     };
+  }
+
+  /** Extension de sortie d'un fichier d'après son conteneur effectif (réglages propres, préréglage ou globaux). */
+  function _extFor(f: AppFile): string {
+    return outputExtOf(prefs.fileSettings(f).container);
   }
 
   /** Nom de sortie d'un fichier d'après son `cleaned` et les réglages courants. */
@@ -179,6 +217,17 @@ function createFilesStore() {
   /** Nom de sortie que recevrait `f` avec ce `cleaned` (mêmes règles que le tableau ; ne modifie rien). */
   function previewNameFor(f: AppFile, cleaned: CleanedName): string {
     return _nameFor({ ...f, cleaned });
+  }
+
+  /** Nom que donneraient ces modèles à `f`, calculé comme celui de la file (ne modifie rien). */
+  function nameWithTemplates(f: AppFile, templates: NamingTemplate): string {
+    return f.cleaned ? computeFileOutputName(prefs, _nameInput(f), templates) : f.output_name;
+  }
+
+  /** Nom d'un fichier qui n'est pas dans la file (Banc d'essai) : toutes les langues de `f` sont supposées gardées. */
+  function trialNameFor(f: AppFile, templates: NamingTemplate = prefs.namingTemplates): string {
+    if (!f.cleaned) return "";
+    return computeFileOutputName(prefs, { ..._nameInput(f), selAudio: new Set(f.audio_langs), selSubs: new Set(f.sub_langs) }, templates);
   }
 
   function rebuildLangs() {
@@ -195,7 +244,7 @@ function createFilesStore() {
   // ─── Rafraîchissement des noms ────────────────────────────────────────────
 
   /**
-   * Recalcule le nom de sortie des fichiers analysés et non verrouillés.
+   * Recalcule le nom et l'extension de sortie des fichiers analysés et non verrouillés.
    * Un nom édité à la main (`output_name_edited`) est conservé, sauf `force: true`
    * (action explicite de l'utilisateur : « Régénérer les noms »), qui l'écrase.
    */
@@ -203,10 +252,11 @@ function createFilesStore() {
     const force = opts.force === true;
     files = files.map((f) => {
       if (!f.cleaned || isNameLocked(f)) return f;
-      if (f.output_name_edited === true && !force) return f;
+      const output_ext = _extFor(f);
+      if (f.output_name_edited === true && !force) return f.output_ext === output_ext ? f : { ...f, output_ext };
       // Le nom est recalculé par les réglages : il n'est plus « édité à la main ».
       const { output_name_edited: _e, ...rest } = f;
-      return { ...rest, output_name: _nameFor(f) };
+      return { ...rest, output_name: _nameFor(f), output_ext };
     });
   }
 
@@ -309,7 +359,7 @@ function createFilesStore() {
 
   type AnalysisOutcome =
     | { ok: true; analysis: FileAnalysis; cleaned: CleanedName }
-    | { ok: false };
+    | { ok: false; error: string };
 
   /** Construit la ligne « prête » d'un fichier analysé (nom de sortie, préréglage auto, HDR…). */
   function _buildAnalysedFile(path: string, analysis: FileAnalysis, cleaned: CleanedName): AppFile {
@@ -337,12 +387,18 @@ function createFilesStore() {
     const trackRule = trackRules.enabled
       ? trackRuleSelection(analysis.streams, contentKind, trackRules.rules, true)
       : null;
+    const wantedAudio = expandAllLangs(trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(), presentLangsOf(analysis.streams, "audio", audioOverrides[path]));
+    const wantedSubs = expandAllLangs(trackRule?.subs ? new Set(trackRule.subs) : getSelSubs(), presentLangsOf(analysis.streams, "subtitle", subOverrides[path]));
+    const outExt = outputExtOf(prefs.settingsFor(autoPresetId ?? undefined).container);
     const outName = computeFileOutputName(prefs, {
+      filename:        analysis.filename,
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
       presetId:        autoPresetId ?? undefined,
-      selAudio:        trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(),
-      selSubs:         trackRule?.subs  ? new Set(trackRule.subs)  : getSelSubs(),
+      selAudio:        resolveUnmatchedLangs(analysis.streams, "audio", wantedAudio, audioOverrides[path], trackEdits[path]).langs,
+      selSubs:         _keepsUnmatchedSubs(wantedSubs, [])
+        ? resolveUnmatchedLangs(analysis.streams, "subtitle", wantedSubs, subOverrides[path], trackEdits[path]).langs
+        : wantedSubs,
       audioOverrides:  audioOverrides[path],
       subOverrides:    subOverrides[path],
       regionOverrides: regionOverrides[path],
@@ -352,7 +408,7 @@ function createFilesStore() {
         duration_secs: analysis.duration_secs,
         cleaned:       cleanedWithHdr,
       })),
-      outputExt:       ".mkv",
+      outputExt:       outExt,
     });
 
     return {
@@ -360,7 +416,7 @@ function createFilesStore() {
       path,
       status: "ready",
       output_name: outName,
-      output_ext: ".mkv",
+      output_ext: outExt,
       cleaned: cleanedWithHdr,
       sub_extract_status: "none",
       hdr_format:      hdrTag,
@@ -373,7 +429,7 @@ function createFilesStore() {
   }
 
   /** Ligne affichée pour un fichier dont l'analyse a échoué. */
-  function _buildFailedFile(path: string): AppFile {
+  function _buildFailedFile(path: string, error: string): AppFile {
     return {
       path,
       filename: baseName(path),
@@ -384,6 +440,7 @@ function createFilesStore() {
       sub_langs: [],
       streams: [],
       status: "error",
+      analysis_error: error,
       output_name: baseName(path).replace(/\.[^.]+$/, ""),
       output_ext: ".mkv",
       sub_extract_status: "none",
@@ -409,16 +466,44 @@ function createFilesStore() {
     void _startKindLookup();   // les recherches en vol de l'époque précédente sont abandonnées : on relance celles des fichiers déjà listés
   }
 
+  /** Lit un fichier (pistes, durée, nom proposé) et l'écrit au journal. Ne lève jamais : l'échec porte sa cause. */
+  async function _analyse(path: string): Promise<AnalysisOutcome> {
+    const name = baseName(path);
+    try {
+      const analysis = await invoke<FileAnalysis>("analyze_file", { path });
+      const cleaned = await invoke<CleanedName>("clean_filename", {
+        raw: analysis.filename,
+        audioLangs: analysis.audio_langs,
+        subLangs: analysis.sub_langs,
+      });
+      const dur   = formatDuration(analysis.duration_secs);
+      const size  = formatMb(analysis.size_mb);
+      const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
+      const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
+      _log(
+        `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
+        "info",
+      );
+      return { ok: true, analysis, cleaned };
+    } catch (e) {
+      const error = errorText(e);
+      _log(`Fichier illisible : ${name} — ${explainAnalysisError(error, path).message} (${error})`, "error");
+      return { ok: false, error };
+    }
+  }
+
   async function addFiles(paths: string[]) {
-    const ignored = paths.filter((p) => !/\.(mp4|mkv|avi|mov|flv)$/i.test(p));
-    ignored.forEach((p) => {
-      _log(`Ignoré : ${baseName(p)} (format non supporté)`, "warn");
-    });
+    const refused = refusedVideos(paths);
+    if (refused.length > 0) {
+      const text = refusedNotice(refused);
+      notice.show(text);
+      _log(`${text} (${refused.slice(0, 5).map(baseName).join(", ")}${refused.length > 5 ? "…" : ""})`, "warn");
+    }
     const known = new Set(files.map((f) => f.path));
     const valid = [
       ...new Set(
         paths.filter(
-          (p) => /\.(mp4|mkv|avi|mov|flv)$/i.test(p) && !known.has(p) && !analysisPaths.has(p),
+          (p) => isSupportedVideo(p) && !known.has(p) && !analysisPaths.has(p),
         ),
       ),
     ];
@@ -440,40 +525,15 @@ function createFilesStore() {
     await runWithConcurrency(valid, MAX_CONCURRENT_ANALYSIS, async (path) => {
       // Analyse annulée (ou liste vidée) : on ne lance plus de nouveau ffprobe pour ce lot.
       if (epoch !== analysisEpoch) return;
-      const name = baseName(path);
-      try {
-        const analysis = await invoke<FileAnalysis>("analyze_file", { path });
-        const cleaned = await invoke<CleanedName>("clean_filename", {
-          raw: analysis.filename,
-          audioLangs: analysis.audio_langs,
-          subLangs: analysis.sub_langs,
-        });
-        outcomes.set(path, { ok: true, analysis, cleaned });
-
-        const dur   = formatDuration(analysis.duration_secs);
-        const size  = formatMb(analysis.size_mb);
-        const audio = analysis.audio_langs.map((l) => l.toUpperCase()).join("+") || "—";
-        const subs  = analysis.sub_langs.map((l) => l.toUpperCase()).join("+") || "aucun";
-        _log(
-          `Analysé : ${analysis.filename} — ${size}${dur ? `, ${dur}` : ""}, audio [${audio}], sous-titres [${subs}]`,
-          "info",
-        );
-        const audioMatch = analysis.audio_langs.some((l) => getSelAudio().has(l));
-        if (!audioMatch)
-          _log(
-            `  ⚠ Aucune piste audio sélectionnée présente dans ${name} — toutes les pistes seront conservées`,
-            "warn",
-          );
-      } catch (e) {
-        outcomes.set(path, { ok: false });
-        _log(`Erreur analyse : ${name} — ${e}`, "error");
-      } finally {
-        if (epoch === analysisEpoch) analysisDone++;
-      }
+      outcomes.set(path, await _analyse(path));
+      if (epoch === analysisEpoch) analysisDone++;
     });
 
     // La liste a été vidée pendant l'analyse : ce lot n'a plus de raison d'être ajouté.
     if (epoch !== analysisEpoch) return;
+
+    const analysed = [...outcomes.values()].flatMap((o) => (o.ok ? [o.analysis] : []));
+    for (const l of unmatchedAudioLogs(analysed, getSelAudio())) _log(l.msg, l.level);
 
     // Ajout du lot en une seule écriture, dans l'ordre demandé (pas dans l'ordre d'arrivée).
     const present = new Set(files.map((f) => f.path));
@@ -482,7 +542,7 @@ function createFilesStore() {
       if (present.has(path)) continue;
       const out = outcomes.get(path);
       if (!out) continue;
-      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path));
+      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path, out.error));
     }
 
     valid.forEach((p) => analysisPaths.delete(p));
@@ -495,6 +555,31 @@ function createFilesStore() {
       analysisTotal = 0;
       analysisDone  = 0;
     }
+  }
+
+  /**
+   * Relit des fichiers illisibles (téléchargement terminé entre-temps, disque rebranché…). Chacun garde sa place dans
+   * la liste ; ceux qui restent illisibles reprennent leur état d'erreur, avec la nouvelle cause.
+   */
+  async function retryAnalysis(paths: readonly string[]) {
+    const wanted = new Set(paths);
+    const targets = files.filter((f) => wanted.has(f.path) && isUnreadable(f)).map((f) => f.path);
+    if (targets.length === 0) return;
+    const epoch = analysisEpoch;
+    const targeted = new Set(targets);
+    files = files.map((f) => (targeted.has(f.path) ? { ...f, status: "analysing" as const } : f));
+    const outcomes = new Map<string, AnalysisOutcome>();
+    await runWithConcurrency(targets, MAX_CONCURRENT_ANALYSIS, async (path) => {
+      outcomes.set(path, await _analyse(path));
+    });
+    // Fichier retiré de la liste pendant la lecture : rien à remettre. Liste remplacée : les nouvelles lignes font foi.
+    files = files.map((f) => {
+      const out = targeted.has(f.path) && f.status === "analysing" ? outcomes.get(f.path) : undefined;
+      if (!out) return f;
+      return out.ok ? _buildAnalysedFile(f.path, out.analysis, out.cleaned) : _buildFailedFile(f.path, out.error);
+    });
+    rebuildLangs();
+    if (epoch === analysisEpoch) void _startKindLookup();
   }
 
   // ─── Suppression ─────────────────────────────────────────────────────────
@@ -592,14 +677,14 @@ function createFilesStore() {
   // ─── Sélection de langues globales ───────────────────────────────────────
 
   function toggleAudioLang(lang: string) {
-    const s = toggled(getSelAudio(), lang);
+    const s = toggled(expandAllLangs(getSelAudio(), audioLangs), lang);
     selAudioOverride = s;
     refreshOutputNames();
     _log(`Piste audio : ${langName(lang)} ${s.has(lang) ? "activée" : "désactivée"}`, "info");
   }
 
   function toggleSubLang(lang: string) {
-    const s = toggled(getSelSubs(), lang);
+    const s = toggled(expandAllLangs(getSelSubs(), subLangs), lang);
     selSubsOverride = s;
     refreshOutputNames();
     _log(`Sous-titres : ${langName(lang)} ${s.has(lang) ? "activés" : "désactivés"}`, "info");
@@ -633,6 +718,19 @@ function createFilesStore() {
     refreshOutputNames();
   }
 
+  /** Garde tous les sous-titres de ces fichiers (choix à la main, valable même si le réglage est strict). */
+  function keepAllSubs(paths: readonly string[]) {
+    const wanted = new Set(paths);
+    const m = new Map(fileSelSubs);
+    for (const f of files) {
+      if (!wanted.has(f.path)) continue;
+      const langs = f.streams.filter((s) => s.codec_type === "subtitle").map((s) => subOverrides[f.path]?.[String(s.index)] ?? s.language);
+      if (langs.length > 0) m.set(f.path, new Set(langs));
+    }
+    fileSelSubs = m;
+    refreshOutputNames();
+  }
+
   // ─── Préréglage d'encodage par fichier ────────────────────────────────────
 
   /**
@@ -642,6 +740,22 @@ function createFilesStore() {
    */
   function setFilePreset(paths: string[], presetId: string | null): number {
     const r = assignFilePreset(files, paths, presetId);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
+  /** Donne aux fichiers `paths` leurs propres paramètres d'encodage (voir `assignFileSettings`). */
+  function setFileSettings(paths: string[], settingsOf: (f: AppFile) => EncodeSettings): number {
+    const r = assignFileSettings(files, paths, settingsOf);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
+  }
+
+  /** « Revenir au préréglage » : retire les paramètres propres de `paths`. */
+  function resetFileSettings(paths: string[]): number {
+    const r = clearFileSettings(files, paths, autoPresetFor);
     files = r.files;
     if (r.changed > 0) refreshOutputNames();
     return r.changed;
@@ -1113,7 +1227,8 @@ function createFilesStore() {
 
   /** Range une session relue (voir sessionPersist) : fichiers à la suite, overrides des fichiers disparus écartés. */
   function _applyRestored(data: SavedSession, restored: AppFile[], keep: Set<string>) {
-    files               = [...files, ...restored];
+    // Extension relue des réglages : les anciennes sessions l'enregistraient toujours en .mkv.
+    files               = [...files, ...restored.map((f) => isNameLocked(f) ? f : { ...f, output_ext: _extFor(f) })];
     selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
     selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
     // Nettoyage des overrides orphelins (fichiers disparus)
@@ -1229,6 +1344,7 @@ function createFilesStore() {
     /** Sélection effective d'un fichier (choix manuel > règle de pistes > globale). */
     audioSelFor,
     subSelFor,
+    wantedSubsFor,
     /** Sélection effective et son origine (« manual » | « rule » | « global »). */
     trackSelFor,
     /** Règle de pistes qui s'applique au fichier (interrupteur coupé ou aucune : `ruleIndex` = -1). */
@@ -1254,6 +1370,7 @@ function createFilesStore() {
     flushSession,
     addFiles,
     cancelAnalysis,
+    retryAnalysis,
     removeFile,
     removeFiles,
     renamePaths,
@@ -1263,11 +1380,14 @@ function createFilesStore() {
     applySnapshot,
     refreshOutputNames,
     previewNameFor,
+    trialNameFor,
+    nameWithTemplates,
     recomputeNames,
     toggleAudioLang,
     toggleSubLang,
     setFileLangSel,
     setBatchFileLangSel,
+    keepAllSubs,
     canSetFilePreset,
     setFilePreset,
     canSetFileOutputDir,
@@ -1280,6 +1400,8 @@ function createFilesStore() {
     setAnimation,
     reapplyAutoPresets,
     releaseFilePresets,
+    setFileSettings,
+    clearFileSettings: resetFileSettings,
     clearPresetRefs,
     presetRefs,
     restorePresetRefs,

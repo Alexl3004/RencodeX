@@ -8,6 +8,7 @@
 // existantes (`estimate_batch`, `check_output_collisions`) : ce module ne fait que mettre en forme.
 // Testé seul : voir tests/apercuModel.test.ts.
 
+import { LOW_GAIN_LABEL } from "#lib/fileTable/outputEstimate";
 import type { AppFile, OutputExistsPolicy } from "../stores/types";
 import {
   collisionOutcome,
@@ -158,6 +159,14 @@ export function describeSize(sourceMb: number, est: BatchEstimate | null): SizeV
       smaller: false,
       worstLabel: null,
       timeLabel: est?.time ? `≈ ${formatApproxDuration(est.time.expected_secs)}` : null,
+      indicative: false,
+    };
+  }
+  // Source(s) déjà compacte(s) : pas de chiffre, seulement ce qui est probable.
+  if (est.ratio?.low_gain) {
+    return {
+      sourceLabel, outputLabel: LOW_GAIN_LABEL, deltaLabel: null, smaller: false, worstLabel: null,
+      timeLabel: est.time ? `≈ ${formatApproxDuration(est.time.expected_secs)}` : null,
       indicative: false,
     };
   }

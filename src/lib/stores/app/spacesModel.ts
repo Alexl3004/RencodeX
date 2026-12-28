@@ -32,7 +32,7 @@ type SectionGroup = { label: string; ids: readonly WindowId[] };
 /** Familles des Paramètres (navigation en intertitres). Une section absente d'ici reste à la fin, sans famille. */
 const SETTINGS_GROUPS: readonly SectionGroup[] = [
   { label: "Interface", ids: ["settings-appearance", "settings-motion", "settings-shortcuts", "settings-notifications"] },
-  { label: "Outils", ids: ["settings-ffmpeg"] },
+  { label: "Outils", ids: ["settings-ffmpeg", "settings-hardware"] },
   { label: "Services en ligne", ids: ["settings-detection", "settings-opensubtitles", "settings-discord"] },
   { label: "Données", ids: ["settings-backups"] },
 ];

@@ -121,6 +121,7 @@ export function prepareReencode(
   // Autre préréglage : choix manuel → le fichier sort du pilotage automatique (comme setFilePreset).
   if (opts.presetId !== undefined) {
     delete next.preset_auto;
+    delete next.encode_settings;
     if (opts.presetId) next.preset_id = opts.presetId; else delete next.preset_id;
   }
   return next;

@@ -1,3 +1,5 @@
+import { expandAllLangs } from "./allLangs";
+import { plainOutput } from "./outputPath";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { cleanupFromEvent, type CancelCleanup, type CleanupEvent } from "#lib/encoding/cancelCleanup";
@@ -95,6 +97,8 @@ function createEncodingStore() {
 
   // Ordre des chemins du batch en cours (pour résoudre file_index → path)
   let encodingFilePaths = $state<string[]>([]);
+  /** Fichier que le backend encode (dernier évènement de progression) ; `null` = aucun, ou pas encore annoncé. */
+  let currentPath = $state<string | null>(null);
   /**
    * Jobs du lot tel qu'il est parti (choix du récapitulatif compris : rangement décoché, dossier de sortie…). Lecture
    * seule, pour l'affichage pendant le lot (destination prévue, espace disque restant) ; vidé au lot suivant.
@@ -112,7 +116,7 @@ function createEncodingStore() {
   const fileNameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
   /** Fin de lot : une ligne par avertissement répété, au lieu d'une par fichier. */
   function flushBatchWarnings() {
-    for (const [msg, n] of batchWarnings) if (n > 1) log(`⚠ ${msg} (${n} fichiers du lot)`, "warn");
+    for (const [msg, n] of batchWarnings) if (n > 1) log(`${msg} (${n} fichiers du lot)`, "warn");
     batchWarnings.clear();
   }
 
@@ -158,7 +162,10 @@ function createEncodingStore() {
   async function listenEvents() {
     const u1 = await listen<ProgressEvent>("encode-progress", (e) => {
       progress = e.payload;
-      filesStore.files = applyProgress(filesStore.files, encodingFilePaths[e.payload.file_index]);
+      // Par job : l'ordre de la file peut changer pendant le lot, le rang ne désigne plus alors le bon fichier.
+      const path = jobIdToPath.get(e.payload.job_id ?? "") ?? encodingFilePaths[e.payload.file_index];
+      currentPath = path ?? null;
+      filesStore.files = applyProgress(filesStore.files, path);
     });
 
     const u2 = await listen<FileDonePayload>("encode-file-done", (e) => {
@@ -228,7 +235,7 @@ function createEncodingStore() {
         const msg = e.payload.message;
         const n = (batchWarnings.get(msg) ?? 0) + 1;
         batchWarnings.set(msg, n);
-        if (n === 1) log(`⚠ ${fileNameOf(e.payload.file)} : ${msg}`, "warn");
+        if (n === 1) log(`${fileNameOf(e.payload.file)} : ${msg}`, "warn");
       },
     );
 
@@ -243,7 +250,7 @@ function createEncodingStore() {
     const u7 = await listen<CleanupEvent>(
       "partial-file-delete-failed",
       (e) => {
-        log(`⚠ Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
+        log(`Échec de suppression du fichier partiel : ${e.payload.name}`, "error");
         recordCleanup(e.payload, false);
       },
     );
@@ -299,8 +306,8 @@ function createEncodingStore() {
       file: f,
       jobId: id,
       outputDir,
-      // Réglages effectifs : globaux, surchargés par le préréglage propre au fichier.
-      eff: prefs.settingsFor(f.preset_id),
+      // Réglages effectifs : ceux du fichier s'il en a, sinon globaux surchargés par son préréglage.
+      eff: prefs.fileSettings(f),
       subtitleCodecRules: prefs.subtitleCodecRules,
       // Tri du fichier encodé en bibliothèque : réglage global (hors préréglages), désactivé par défaut.
       libraryConfig: $state.snapshot(prefs.librarySort),
@@ -411,14 +418,15 @@ function createEncodingStore() {
       const sizes = new Map(targetFiles.map((f) => [f.path, f.size_mb] as const));
       // Préréglage de chaque fichier + celui que l'attribution automatique donnerait aujourd'hui (écart signalé).
       const labelOf = (id: string) => prefs.allEncodePresets().find((p) => p.id === id)?.label;
-      const presets = new Map(targetFiles.map((f) => [
+      const batchPaths = targetFiles.map((f) => f.path);
+      const inBatch = new Set(batchPaths);
+      const presetsNow = () => new Map(filesStore.files.filter((f) => inBatch.has(f.path)).map((f) => [
         f.path,
         describePreset(f, f.streams?.length ? prefs.autoPresetFor(f.streams, detectProfileKey(f)) : null, labelOf),
       ] as const));
-      const batchPaths = targetFiles.map((f) => f.path);
       const decided = await confirmBatchStart(jobs, {
-        sizes, presets, policy: opts?.onExists ?? prefs.onOutputExists,
-        // Pistes modifiées dans l'inspecteur pendant la revue : relues ici (colonne en direct, puis jobs du lot).
+        sizes, presets: presetsNow(), livePresets: presetsNow, policy: opts?.onExists ?? prefs.onOutputExists,
+        // Pistes et paramètres d'encodage modifiés pendant la revue : relus ici (lignes en direct, puis jobs du lot).
         liveJobs: () => previewJobs(outputDir, batchPaths),
       }, log);
       if (!decided) {
@@ -472,12 +480,22 @@ function createEncodingStore() {
     );
 
     filesStore.files = markQueued(filesStore.files, new Set(targetFiles.map((f) => f.path)));
+    // Sortie qui tombait sur la source : écrite sous « nom (1) » (outputPath.ts), la file montre ce nom-là.
+    // En politique « numéroter », le backend choisit lui-même le premier numéro libre et l'annonce (`output-renamed`).
+    const numbering = (opts?.onExists ?? prefs.onOutputExists) === "number";
+    for (const j of jobs) {
+      if (numbering) { j.output_path = plainOutput(j.input_path, j.output_path); continue; }
+      const f = targetFiles.find((x) => x.path === j.input_path);
+      const name = j.output_path.split(/[\\/]/).pop() ?? "";
+      if (f && name.startsWith(`${f.output_name} (1).`)) filesStore.files = applyOutputRenamed(filesStore.files, j.input_path, name);
+    }
     jobs.forEach((j, i) => {
       const name = j.input_path.split(/[\\\/]/).pop() ?? j.input_path;
       log(`  [${i + 1}/${jobs.length}] En file : ${name}`, "info");
     });
 
     encodingFilePaths = targetFiles.map((f) => f.path);
+    currentPath = null;
     batchJobs = jobs.map((j) => ({ ...j }));
     cancelCleanup = new Map();
 
@@ -514,7 +532,10 @@ function createEncodingStore() {
 
       // Un lot de plusieurs fichiers ouvre son bilan seul (réglable : Paramètres › Notifications) : la revue de fin de
       // lot, à la place de la file. Sinon elle reste accessible depuis le bouton « Synthèse » du bandeau du bas.
-      if (!manuallyCancelled && jobs.length > 1 && (extras.summary ?? prefs.batchSummaryAuto)) batchSummaryUi.open();
+      // Annulé à la main : la synthèse s'ouvre aussi (elle propose de relancer), sauf si un autre lot est déjà parti
+      // (`encoding` est retombé à faux dès l'annulation).
+      const replaced = manuallyCancelled && encoding;
+      if (!replaced && jobs.length > 1 && (extras.summary ?? prefs.batchSummaryAuto)) batchSummaryUi.open();
     } catch (e) {
       log(`Erreur fatale encodage : ${e}`, "error", formatExplained(explainError(e)));
     } finally {
@@ -523,6 +544,7 @@ function createEncodingStore() {
       paused                = false;
       progress              = null;
       encodingFilePaths     = [];
+      currentPath           = null;
       jobIdToPath           = new Map();   // nettoyage de la map
       pathToJobId           = new Map();
       copyJobIds            = new Set();
@@ -760,7 +782,7 @@ function createEncodingStore() {
     const readyFiles = files.filter((f) => f.status === "ready");
 
     // Sélection effective par fichier (choix manuel > règle de pistes > globale) : rien à faire si elle est vide partout.
-    if (readyFiles.length === 0 || readyFiles.every((f) => filesStore.subSelFor(f).size === 0) || extractingSubs) return;
+    if (readyFiles.length === 0 || readyFiles.every((f) => filesStore.wantedSubsFor(f).size === 0) || extractingSubs) return;
 
     const targetFiles =
       filesStore.selectedForExtraction.size > 0
@@ -836,7 +858,7 @@ function createEncodingStore() {
 
           const baseName = subtitleBaseName(file, prefs.subExtractNaming);
 
-          const activeSubs = filesStore.subSelFor(file);
+          const activeSubs = filesStore.wantedSubsFor(file);
           const extracted: string[] = [];
 
           let trackCancelled = false;
@@ -894,7 +916,7 @@ function createEncodingStore() {
         }
       }
 
-      await stats.recordExtraction(filesStore.files, filesStore.selSubs);
+      await stats.recordExtraction(filesStore.files, expandAllLangs(filesStore.selSubs, filesStore.subLangs));
     } catch (e) {
       log(`Erreur globale lors de l'extraction : ${e}`, "error");
     } finally {
@@ -920,6 +942,7 @@ function createEncodingStore() {
     get encoding()           { return encoding; },
     get paused()             { return paused; },
     get progress()           { return progress; },
+    get currentPath()        { return currentPath; },
     get summary()            { return summary; },
     get batchJobs()          { return batchJobs; },
     get cancelCleanup()      { return cancelCleanup; },

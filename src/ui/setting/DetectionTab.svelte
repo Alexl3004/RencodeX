@@ -187,7 +187,7 @@
 {/snippet}
 
 <!-- Page à navigation : une section à la fois (activation, clé, cache, mesure, attribution, historique). -->
-<SettingPage title="Détection" nav heading description="Reconnaît films, séries et animes avec la base TMDB pour choisir le bon gabarit de nom.">
+<SettingPage title="Détection" nav heading description="Reconnaît films, séries et animés avec la base TMDB pour choisir le bon modèle de nom.">
   <!-- Deux colonnes équilibrées : réglages et historique à gauche, cache et mesure à droite. -->
   <SettingStats items={stats} label="État de la détection" />
   <!-- Direction B : Activation | Clé API, Cache | Mesure, puis l'historique et l'attribution sur toute la largeur. -->

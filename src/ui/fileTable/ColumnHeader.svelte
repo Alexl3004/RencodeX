@@ -1,7 +1,7 @@
 <!--
   ColumnHeader — en-tête de colonnes de la liste de fichiers (audit UI S-1, étape a : en-tête statique + tri au clic).
 
-  Reprend la grille de `FileListRow` (mêmes marges, même liseré gauche, mêmes largeurs de colonnes via `--col-*`)
+  Reprend la grille de `FileListRow` (mêmes marges, mêmes largeurs de colonnes via `--col-*`)
   pour que chaque titre reste au-dessus de sa colonne. Un clic sur un titre suit le cycle de `nextSort` :
   croissant → décroissant → aucun tri (ordre de la file). `aria-sort` sur le titre de la colonne triée.
   `gutter` = largeur de la barre de défilement de la liste, compensée pour garder l'alignement.
@@ -75,7 +75,7 @@
     background: var(--head-bg);  /* même bandeau que les onglets de l'inspecteur, en face */
     border-bottom: 1px solid var(--head-line);
   }
-  /* Même grille que .frow (FileListRow) : liseré gauche de 2 px transparent + mêmes marges. */
+  /* Même grille que .frow (FileListRow) : mêmes marges. */
   .chead {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -83,8 +83,7 @@
     column-gap: var(--sp-6);
     box-sizing: border-box;
     height: var(--head-h);
-    padding: 0 var(--sp-5);
-    border-left: 2px solid transparent;
+    padding: 0 var(--sp-5) 0 calc(var(--sp-5) + var(--sp-1));
   }
   /* « Nom » aligné sur le nom des lignes, décalé de la case de sélection (place réservée). */
   .chead > .chead-cell:first-child { padding-left: var(--sel-gutter); }
@@ -102,10 +101,11 @@
   :global(html[data-qd~="col-duration-on"]) .chead-duration { display: flex; }
   :global(html[data-qd~="col-preset-on"]) .chead-preset { display: flex; }
   :global(html[data-qd~="col-res-off"]) .chead-res { display: none; }
-  /* Miniature dans les lignes : « Nom » se décale de sa largeur (+ l'écart de colonne), comme le nom des lignes. */
-  .chead-wrap { --rthumb-h: calc(var(--list-row-h, var(--row-h-done, 56px)) - 2 * var(--sp-3)); }
-  :global(html[data-qd~="thumb-capture"]) .chead > .chead-cell:first-child { padding-left: calc(var(--sel-gutter) + var(--rthumb-h) * 16 / 9 + var(--sp-5)); }
-  :global(html[data-qd~="thumb-poster"]) .chead > .chead-cell:first-child { padding-left: calc(var(--sel-gutter) + var(--rthumb-h) * 2 / 3 + var(--sp-5)); }
+  /* Miniature dans les lignes (collée au bord gauche) : « Nom » commence après sa largeur + l'écart de colonne, moins la
+     marge gauche déjà posée par .chead. La case de sélection est alors sur l'image : pas de place réservée devant le nom. */
+  .chead-wrap { --rthumb-h: var(--list-row-h, var(--row-h-done, 56px)); --name-shift: calc(var(--sp-6) - var(--sp-5) - var(--sp-1)); }
+  :global(html[data-qd~="thumb-capture"]) .chead > .chead-cell:first-child { padding-left: calc(var(--rthumb-h) * 16 / 9 + var(--name-shift)); }
+  :global(html[data-qd~="thumb-poster"]) .chead > .chead-cell:first-child { padding-left: calc(var(--rthumb-h) * 2 / 3 + var(--name-shift)); }
   .chead-static { font-size: var(--fs-caption); color: var(--color-subtext); white-space: nowrap; }
   @container frow (width < 760px) { .chead-size { display: none; } }
   @container frow (width < 640px) { .chead-subs { display: none; } }

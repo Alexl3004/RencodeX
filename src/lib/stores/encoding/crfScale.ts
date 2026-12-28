@@ -18,6 +18,8 @@ export interface CrfBandDef {
   from: number;
   to: number;
   label: string;
+  /** Ce que ça donne, en clair : placé avant les valeurs techniques sur les premiers écrans. */
+  effect: string;
 }
 
 export interface CrfScale {
@@ -30,11 +32,11 @@ const HEVC_SCALE: CrfScale = {
   min: 18,
   max: 35,
   bands: [
-    { from: 18, to: 20, label: "Archive" },
-    { from: 21, to: 23, label: "Très haute qualité" },
-    { from: 24, to: 26, label: "Haute qualité" },
-    { from: 27, to: 29, label: "Équilibré" },
-    { from: 30, to: 35, label: "Compact" },
+    { from: 18, to: 20, label: "Archive", effect: "qualité maximale" },
+    { from: 21, to: 23, label: "Très haute qualité", effect: "très haute qualité" },
+    { from: 24, to: 26, label: "Haute qualité", effect: "haute qualité" },
+    { from: 27, to: 29, label: "Équilibré", effect: "bonne qualité" },
+    { from: 30, to: 35, label: "Compact", effect: "fichiers légers" },
   ],
 };
 
@@ -42,11 +44,11 @@ const H264_SCALE: CrfScale = {
   min: HEVC_SCALE.min - H264_CRF_OFFSET,
   max: HEVC_SCALE.max,
   bands: [
-    { from: 15, to: 17, label: "Archive" },
-    { from: 18, to: 20, label: "Très haute qualité" },
-    { from: 21, to: 23, label: "Haute qualité" },
-    { from: 24, to: 26, label: "Équilibré" },
-    { from: 27, to: 35, label: "Compact" },
+    { from: 15, to: 17, label: "Archive", effect: "qualité maximale" },
+    { from: 18, to: 20, label: "Très haute qualité", effect: "très haute qualité" },
+    { from: 21, to: 23, label: "Haute qualité", effect: "haute qualité" },
+    { from: 24, to: 26, label: "Équilibré", effect: "bonne qualité" },
+    { from: 27, to: 35, label: "Compact", effect: "fichiers légers" },
   ],
 };
 
@@ -65,4 +67,10 @@ export function crfBandIndex(crf: number, codec?: VideoCodec): number {
 /** Libellé de qualité associé à `crf` pour ce codec (HEVC par défaut). */
 export function crfBandLabel(crf: number, codec?: VideoCodec): string {
   return crfScale(codec).bands[crfBandIndex(crf, codec)].label;
+}
+
+/** « Bonne qualité » : l'effet de `crf`, à écrire avant « H.265, CQ 28 ». */
+export function crfEffect(crf: number, codec?: VideoCodec): string {
+  const e = crfScale(codec).bands[crfBandIndex(crf, codec)].effect;
+  return e.charAt(0).toUpperCase() + e.slice(1);
 }

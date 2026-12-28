@@ -7,6 +7,7 @@ import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, computeVideoCodecTag, templateHasVar, withTmdbIdVar } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
 import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, LibraryCustomTypeId, RemoteMediaType } from "./types";
+import type { EncodeSettings } from "./encoding/filePreset";
 import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
@@ -67,7 +68,7 @@ function createEncoder() {
         const msg = rec.deleted
           ? `Encodage interrompu lors de la dernière session — fichier partiel supprimé : « ${rec.name} »`
           : `Encodage interrompu lors de la dernière session — impossible de supprimer le fichier partiel « ${rec.path} », supprimez-le manuellement`;
-        encodingStore.log(`⚠️ ${msg}`, "warn");
+        encodingStore.log(`${msg}`, "warn");
       }
     } catch (e) {
       encodingStore.log(`Vérification post-crash impossible : ${e}`, "warn");
@@ -85,12 +86,12 @@ function createEncoder() {
       const ffCheck = await invoke<FfmpegCheckResult>("check_ffmpeg", { path: "" });
       if (!ffCheck.exists) {
         encodingStore.log(
-          `⚠️ FFmpeg introuvable : « ${ffCheck.path} » — configurez le chemin dans Paramètres › FFmpeg`,
+          `FFmpeg introuvable : « ${ffCheck.path} » — configurez le chemin dans Paramètres › FFmpeg`,
           "warn",
         );
       } else if (!ffCheck.executable) {
         encodingStore.log(
-          `⚠️ FFmpeg présent mais non exécutable : « ${ffCheck.path} » — vérifiez les permissions`,
+          `FFmpeg présent mais non exécutable : « ${ffCheck.path} » — vérifiez les permissions`,
           "warn",
         );
       } else {
@@ -150,7 +151,7 @@ function createEncoder() {
 
       if (res.fell_back && res.configured_path) {
         const msg = `Dossier de sortie par défaut introuvable (« ${res.configured_path} ») — repli sur Téléchargements`;
-        encodingStore.log(`⚠️ ${msg}`, "warn");
+        encodingStore.log(`${msg}`, "warn");
       }
       return res.path;
     } catch {
@@ -185,7 +186,7 @@ function createEncoder() {
    * l'éditeur « Nom de sortie ») ; il remplace le gabarit, quel que soit le type de média détecté.
    */
   function getDisplayName(file: AppFile, templateOverride?: string): string {
-    const fileSettings  = prefs.settingsFor(file.preset_id);   // préréglage propre au fichier, sinon global
+    const fileSettings  = prefs.fileSettings(file);   // réglages ou préréglage propres au fichier, sinon globaux
     const fileVideoMode = fileSettings.videoMode;
     const codecTag = computeVideoCodecTag(file.streams, fileVideoMode, prefs.codecFormat, fileSettings.videoCodec);
     return applySeFormat(file, prefs.seasonEpisodeFormat, prefs.team, {
@@ -213,6 +214,10 @@ function createEncoder() {
 
   // ─── Wrappers setters prefs ───────────────────────────────────────────────
 
+  function setContainer(v: import("./types").ContainerFormat) {
+    prefs.setContainer(v);
+    filesStore.refreshOutputNames();   // extension et variable {container}
+  }
   function setSeasonEpisodeFormat(v: import("./types").SeasonEpisodeFormat) {
     prefs.setSeasonEpisodeFormat(v);
     filesStore.refreshOutputNames();
@@ -458,6 +463,8 @@ function createEncoder() {
     /** Analyse d'un lot en cours (`done` / `total`) : la liste n'est mise à jour qu'à la fin. */
     get analysis()   { return filesStore.analysis; },
     cancelAnalysis:            () => filesStore.cancelAnalysis(),
+    /** Relit des fichiers illisibles, sans les retirer de la liste. */
+    retryAnalysis:             (paths: string[]) => { clearHistory(); return filesStore.retryAnalysis(paths); },
     get audioLangs() { return filesStore.audioLangs; },
     get subLangs()   { return filesStore.subLangs; },
     get selAudio()   { return filesStore.selAudio; },
@@ -497,6 +504,7 @@ function createEncoder() {
     toggleSubLang:             (l: string)      => filesStore.toggleSubLang(l),
     setFileLangSel:            recorded("Sélection de pistes", filesStore.setFileLangSel),
     setBatchFileLangSel:       filesStore.setBatchFileLangSel,
+    keepAllSubs:               recorded("Sous-titres gardés", filesStore.keepAllSubs),
     clearFileLangSel:          recorded("Sélection de pistes", filesStore.clearFileLangSel),
     setAudioOverride:          recorded("Langue de piste", filesStore.setAudioOverride),
     setSubOverride:            recorded("Langue de piste", filesStore.setSubOverride),
@@ -522,10 +530,15 @@ function createEncoder() {
     renameFile:                filesStore.renameFile,
     recomputeNames:            filesStore.recomputeNames,
     previewNameFor:            filesStore.previewNameFor,
+    trialNameFor:              filesStore.trialNameFor,
+    nameWithTemplates:         filesStore.nameWithTemplates,
     // Préréglage d'encodage par fichier
     canSetFilePreset:          filesStore.canSetFilePreset,
     setFilePreset:             (paths: string[], presetId: string | null) => filesStore.setFilePreset(paths, presetId),
     /** « Rendre aux règles » : préréglages choisis à la main → attribution automatique. Retourne le nombre de fichiers. */
+    // Paramètres d'encodage propres au fichier (« Personnalisé ») ; `clear` = revenir au préréglage
+    setFileSettings:           (paths: string[], settingsOf: (f: AppFile) => EncodeSettings) => filesStore.setFileSettings(paths, settingsOf),
+    clearFileSettings:         (paths: string[]) => filesStore.clearFileSettings(paths),
     releaseFilePresets:        (paths: string[]) => filesStore.releaseFilePresets(paths),
     // Dossier de sortie par fichier (onglet Configuration)
     canSetFileOutputDir:       filesStore.canSetFileOutputDir,
@@ -546,7 +559,8 @@ function createEncoder() {
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
     isKindPending:             (path: string) => filesStore.isKindPending(path),
     settingsFor:               (presetId?: string | null) => prefs.settingsFor(presetId),
-    filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets()),
+    fileSettings:              (f?: AppFile | null) => prefs.fileSettings(f),
+    filePresetState:           (f: AppFile) => resolveFilePreset(f.preset_id, prefs.allEncodePresets(), f.encode_settings),
     reorderFiles:              filesStore.reorderFiles,
     setFileOrder:              filesStore.setFileOrder,
     // Réordonnancement pendant l'encodage : distinct de `reorderFiles` (qui
@@ -570,6 +584,7 @@ function createEncoder() {
     get encoding()           { return encodingStore.encoding; },
     get paused()             { return encodingStore.paused; },
     get progress()           { return encodingStore.progress; },
+    get currentPath()        { return encodingStore.currentPath; },
     get summary()            { return encodingStore.summary; },
     get batchJobs()          { return encodingStore.batchJobs; },
     get cancelCleanup()      { return encodingStore.cancelCleanup; },
@@ -775,7 +790,7 @@ function createEncoder() {
     setTemporalAq:           prefs.setTemporalAq,
     setAqStrength:           prefs.setAqStrength,
     setMultipass:            prefs.setMultipass,
-    setContainer:            prefs.setContainer,
+    setContainer,
     setTitleMode:            prefs.setTitleMode,
     setEncoderTag:           prefs.setEncoderTag,
     setTrackTitleMode:       prefs.setTrackTitleMode,

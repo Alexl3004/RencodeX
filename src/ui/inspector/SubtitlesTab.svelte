@@ -38,6 +38,7 @@
   import type { AppFile } from "#lib/stores/types";
   import type { SubtitleSearchResult } from "#lib/subtitles/searchModel";
   import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { addSubtitleFile } from "#lib/sync/addSubtitleFile";
   import { hasSession, sessionKey } from "#lib/subtitles/syncSessions.svelte";
 
   // `file` : fichier imposé (Studio, onglet Ajouter) au lieu des cibles de l'inspecteur.
@@ -161,10 +162,7 @@
 
   /** « Ajouter un sous-titre » : choisit un .srt / .ass local puis ouvre le même aperçu vidéo / calage que pour un résultat téléchargé. */
   async function addLocal() {
-    if (!single) return;
-    const dialog = await import("@tauri-apps/plugin-dialog");
-    const selected = await dialog.open({ filters: [{ name: "Sous-titres", extensions: ["srt", "ass"] }], multiple: false });
-    if (selected && typeof selected === "string") openSync(single.path, null, selected);
+    if (single) await addSubtitleFile(single.path);
   }
 
   const removeExternal = (trackPath: string) => { if (single && editable) filesStore.removeExternalSub(single.path, trackPath); };
@@ -185,7 +183,7 @@
 <div class="sub" class:sub--ghost={ghost}>
   <!-- 1. Titre + résumé (intégrés · externes · quota), puis les actions (maquette L2-06) -->
   <header class="asec asec--first">
-    <h3 class="asec-t">Sous-titres</h3>
+    <h3 class="asec-t">Trouver des sous-titres</h3>
     <span class={["asec-a", quotaWarn && "asec-a--warn"]} title={quotaLine(search.quota)}>{verdictLine}</span>
   </header>
 
@@ -331,14 +329,14 @@
   /* État vide (maquette L2-06) : icône de sous-titres au-dessus du titre, puis un filet. */
   .sempty { display: flex; flex-direction: column; align-items: center; padding-top: var(--sp-7); border-bottom: 1px solid var(--color-border); }
   .sempty :global(.sempty-ico) { width: 24px; height: 24px; color: var(--color-subtext); }
-  .note { padding: var(--sp-3) var(--sp-5); }
-  .status { margin: 0; padding: var(--sp-1) var(--sp-5); display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-text); }
+  .note { padding: var(--sp-3) var(--sp-6); }
+  .status { margin: 0; padding: var(--sp-5) var(--sp-6); display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: var(--fs-sm); color: var(--color-text); }
   .card .status, .act .status { padding: 0; }
   .status--warn { color: var(--color-warning); }
   /* Titres de section : même grammaire que ConfigSection (13 px semi-gras, résumé discret à droite, filet entre sections). */
-  .asec { display: flex; align-items: baseline; gap: var(--sp-6); min-width: 0; padding: var(--sp-6) var(--sp-6) var(--sp-3); }
+  .asec { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-6); min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-2); }
   .asec--first { border-top: 0; }
-  .asec-t { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .asec-t { flex: none; margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .asec-t--sub { font-size: var(--fs-xs); color: var(--color-subtext); }
   .asec-a--end { margin-left: auto; }
   .asec-a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }

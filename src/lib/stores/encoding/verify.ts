@@ -15,13 +15,13 @@ export const VERIFY_STATUS_ICON: Record<VerifyStatus, string> = {
 };
 
 export const VERIFY_CHECK_LABEL: Record<VerifyCheckId, string> = {
-  probe: "Lecture ffprobe",
+  probe: "Lecture",
   duration: "Durée",
   video_tracks: "Pistes vidéo",
   audio_tracks: "Pistes audio",
   subtitle_tracks: "Sous-titres",
   video_codec: "Codec vidéo",
-  video_pixfmt: "Espace pixel",
+  video_pixfmt: "Format des couleurs",
   video_resolution: "Résolution",
   video_fps: "Images par seconde",
   hdr: "Métadonnées HDR",
@@ -34,8 +34,8 @@ export const VERIFY_CHECK_LABEL: Record<VerifyCheckId, string> = {
   track_titles: "Titres des pistes",
   title: "Titre du fichier",
   chapters: "Chapitres",
-  av_sync: "Synchro audio / vidéo",
-  audio_levels: "Volume audio",
+  av_sync: "Synchronisation du son",
+  audio_levels: "Volume du son",
   quality: "Score de qualité",
 };
 

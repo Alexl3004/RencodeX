@@ -175,7 +175,7 @@ fn tmp_file(bytes: &[u8]) -> tempfile::NamedTempFile {
 fn naive_hash(bytes: &[u8]) -> String {
     let size = bytes.len();
     let n = size.min(65536);
-    let sum = |b: &[u8]| b.chunks_exact(8).fold(0u64, |a, w| a.wrapping_add(u64::from_le_bytes(w.try_into().unwrap())));
+    let sum = |b: &[u8]| b.as_chunks::<8>().0.iter().fold(0u64, |a, w| a.wrapping_add(u64::from_le_bytes(*w)));
     let h = (size as u64).wrapping_add(sum(&bytes[..n])).wrapping_add(sum(&bytes[size - n..]));
     format!("{h:016x}")
 }

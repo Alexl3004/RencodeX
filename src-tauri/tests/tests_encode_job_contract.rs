@@ -95,6 +95,7 @@ fn fixture_values_arrive_intact_with_no_silent_defaults() {
 
     // Codec vidéo : la fixture porte la valeur par défaut explicite (le front l'envoie toujours).
     assert_eq!(j.video_codec, "hevc");
+    assert_eq!(j.source_compact, Some(true));
 
     assert_eq!(j.color_primaries, "bt2020");
     assert_eq!(j.color_transfer, "smpte2084");
@@ -260,6 +261,10 @@ fn legacy_encoding_prefs_without_video_codec_fall_back_to_hevc() {
 
     // Préréglage vide et valeur par défaut de la struct : même repli.
     let empty: EncodingPrefs = serde_json::from_str("{}").unwrap();
+    // Ancienne config : les sous-titres sans langue correspondante sont gardés ; le réglage strict est relu tel quel.
+    assert!(empty.keep_unmatched_subs && EncodingPrefs::default().keep_unmatched_subs);
+    let strict: EncodingPrefs = serde_json::from_str(r#"{ "keep_unmatched_subs": false }"#).unwrap();
+    assert!(!strict.keep_unmatched_subs);
     assert_eq!(empty.video_codec, "hevc");
     assert_eq!(EncodingPrefs::default().video_codec, "hevc");
 

@@ -11,9 +11,12 @@
 // la source n'est touchée que si la vérification est activée ET que son rapport est OK. Choisir « déplacer » ou
 // « corbeille » pour un fichier dont la vérification est désactivée active donc la vérification pour ce fichier.
 
+import { moveOutput } from "./outputPath";
+import { crfEffect } from "./crfScale";
 import type { EncodeJob, OutputExistsPolicy, QualityMetric, SizeGuardMode, SourceAction } from "../types";
 import { SOURCE_ACTIONS } from "../types";
 import { baseName, dirName, excludeUnchecked, type ReviewRow } from "./libraryReview";
+import { CUSTOM_LABEL } from "./filePreset";
 import { includedIndexes, outputAudioIndexes } from "./trackEdits";
 
 // ─── Lignes ──────────────────────────────────────────────────────────────────
@@ -73,7 +76,7 @@ export function summarizeTracks(job: TrackJob): TrackSummary {
     if (isAudio) { out.audioTotal++; if (kept) out.audioKept++; } else { out.subTotal++; if (kept) out.subKept++; }
     if (!kept) {
       const lang = (isAudio ? job.audio_overrides : job.sub_overrides)?.[st.index] ?? st.language;
-      out.dropped.push([isAudio ? "audio" : "sous-titres", lang || "und", st.codec_name].filter(Boolean).join(" · "));
+      out.dropped.push([isAudio ? "audio" : "sous-titres", !lang || lang === "und" ? "langue inconnue" : lang, st.codec_name].filter(Boolean).join(" · "));
     }
   }
   return out;
@@ -109,6 +112,37 @@ export function refreshTrackFields(jobs: EncodeJob[], fresh: readonly EncodeJob[
   return changed;
 }
 
+/** Champs du job qui viennent des réglages du fichier : préréglage ou paramètres propres, et rangement en bibliothèque. */
+const ENCODE_FIELDS = [
+  "crf", "preset", "video_mode", "video_codec", "stream_audio_rules", "audio_bitrate", "spatial_aq", "temporal_aq",
+  "aq_strength", "multipass", "container", "preserve_dv", "default_sub_lang", "default_audio", "title_mode", "encoder_tag",
+  "track_title_mode", "chapters_mode", "custom_chapters", "metadata_mode", "attachments_mode",
+  "library_sort",
+] as const satisfies readonly (keyof EncodeJob)[];
+
+/** Empreinte des réglages d'un job, nom et dossier de sortie compris : change = contrôles et estimation à refaire. */
+export function encodeKey(j: EncodeJob): string {
+  return JSON.stringify([j.output_path, ...ENCODE_FIELDS.map((k) => j[k])]);
+}
+
+/**
+ * Réglages modifiés PENDANT la revue (préréglage, paramètres, nom, destination) : même principe que `refreshTrackFields`.
+ * Le chemin de sortie suit ; à appeler AVANT `applyStartDecision`, qui pose ensuite le dossier choisi. Renvoie le nombre de jobs changés.
+ */
+export function refreshEncodeFields(jobs: EncodeJob[], fresh: readonly EncodeJob[]): number {
+  const byPath = new Map(fresh.map((j) => [j.input_path, j] as const));
+  let changed = 0;
+  for (const job of jobs) {
+    const f = byPath.get(job.input_path);
+    if (!f || encodeKey(job) === encodeKey(f)) continue;
+    changed++;
+    Object.assign(job, Object.fromEntries(ENCODE_FIELDS.map((k) => [k, f[k]])));
+    job.output_path = f.output_path;
+    job.cleaned_title = f.cleaned_title;
+  }
+  return changed;
+}
+
 /** « audio 2/3 · sous-titres 1/4 (+1 externe) » ; type absent de la source → omis. */
 export function describeTracks(t: TrackSummary): string {
   const bits: string[] = [];
@@ -124,6 +158,11 @@ export function describeTracks(t: TrackSummary): string {
 /** Plus aucune piste audio alors que la source en a : presque toujours une erreur de réglage. */
 export function lacksAudio(t: TrackSummary): boolean {
   return t.audioTotal > 0 && t.audioKept === 0;
+}
+
+/** Plus aucun sous-titre alors que la source en a, et aucun fichier externe ne les remplace. */
+export function losesSubs(t: TrackSummary): boolean {
+  return t.subTotal > 0 && t.subKept === 0 && t.subExternal === 0;
 }
 
 /** Des pistes sont retirées ET la source partira (si vérification OK) : la perte serait définitive. */
@@ -149,12 +188,14 @@ export interface PresetInfo {
  * désactivée ou sans règle applicable) ; l'écart est signalé, jamais corrigé ici.
  */
 export function describePreset(
-  file: { preset_id?: string | null; preset_auto?: boolean },
+  file: { preset_id?: string | null; preset_auto?: boolean; encode_settings?: unknown },
   expectedId: string | null,
   labelOf: (id: string) => string | undefined,
 ): PresetInfo {
   const id = file.preset_id ?? null;
   const expected = expectedId ?? null;
+  // Paramètres propres au fichier : un choix délibéré, jamais un écart avec les règles.
+  if (file.encode_settings) return { label: CUSTOM_LABEL, origin: "manual", expectedLabel: null, mismatch: false };
   return {
     label: id ? (labelOf(id) ?? "préréglage supprimé") : "Réglages globaux",
     origin: id ? (file.preset_auto ? "auto" : "manual") : "global",
@@ -163,14 +204,14 @@ export function describePreset(
   };
 }
 
-const CODEC_LABEL: Record<string, string> = { hevc: "HEVC", h264: "H.264", av1: "AV1" };
+const CODEC_LABEL: Record<string, string> = { hevc: "H.265", h264: "H.264", av1: "AV1" };
 
-/** « HEVC · CQ 19 · MKV » ; en copie vidéo : « Vidéo copiée · MKV ». */
+/** « Très haute qualité · H.265, CQ 19 · MKV » : l'effet d'abord, les valeurs ensuite ; en copie vidéo : « Vidéo copiée · MKV ». */
 export function describeJob(j: Pick<EncodeJob, "video_mode" | "video_codec" | "crf" | "container">): string {
   const container = (j.container || "mkv").toUpperCase();
   if (j.video_mode === "copy") return `Vidéo copiée · ${container}`;
   const codec = CODEC_LABEL[(j.video_codec ?? "").toLowerCase()] ?? (j.video_codec || "").toUpperCase();
-  return [codec, `CQ ${j.crf}`, container].filter(Boolean).join(" · ");
+  return [crfEffect(j.crf, codec === "H.264" ? "h264" : "hevc"), [codec, `CQ ${j.crf}`].filter(Boolean).join(", "), container].join(" · ");
 }
 
 export function sanitizeJobSourceAction(v: unknown): SourceAction {
@@ -227,7 +268,7 @@ const EXISTS_LABEL: Record<OutputExistsPolicy, string> = {
   number: "Numéroter la sortie",
 };
 const SIZE_GUARD_LABEL: Record<string, string> = {
-  off: "Désactivé",
+  off: "Ne rien faire",
   warn: "Avertir",
   discard: "Supprimer la sortie",
 };
@@ -241,7 +282,7 @@ export function describeBatchOptions(jobs: readonly EncodeJob[], policy: OutputE
   return [
     { id: "verify", label: "Vérification", value: verify },
     { id: "quality", label: "Score qualité", value: quality },
-    { id: "sizeGuard", label: "Garde-fou taille", value: guard, tone: guard === "Supprimer la sortie" ? "warn" : undefined },
+    { id: "sizeGuard", label: "Si la sortie est plus lourde", value: guard, tone: guard === "Supprimer la sortie" ? "warn" : undefined },
     { id: "exists", label: "Si la sortie existe", value: EXISTS_LABEL[policy] ?? policy, tone: policy === "overwrite" ? "warn" : undefined },
   ];
 }
@@ -307,6 +348,8 @@ export interface StartDecision {
   summary?: boolean;
   /** Dossier de sortie choisi dans la revue pour tout CE lot ; absent = celui de chaque fichier. */
   outputDir?: string;
+  /** Fichiers dont le dossier de sortie a été choisi sur leur ligne : `outputDir` ne les remplace pas. */
+  ownOutput?: ReadonlySet<string>;
 }
 
 /** Réglages du lot modifiables dans la revue. Chaque champ absent laisse le job tel qu'il a été construit. */
@@ -339,11 +382,6 @@ export interface AppliedDecision {
   outputDirChanged: number;
 }
 
-/** Même sortie, autre dossier : `D:\Films` + `C:\x\Film.mkv` → `D:\Films\Film.mkv`. */
-export function withOutputDir(outputPath: string, dir: string): string {
-  return `${dir.replace(/[\\/]+$/, "")}\\${baseName(outputPath)}`;
-}
-
 /**
  * Applique la décision aux jobs (mutation, comme `excludeUnchecked`) ; aucun réglage enregistré n'est touché.
  * Un sort choisi ici qui fait partir la source (déplacée / corbeille) active la vérification du fichier : sans
@@ -369,14 +407,14 @@ export function applyStartDecision(jobs: EncodeJob[], rows: readonly StartRecapR
       if (s.sizeGuard !== undefined) job.size_guard_mode = s.sizeGuard;
     }
   }
-  // Dossier de sortie du lot : le nom de sortie ne change pas, seul son dossier.
+  // Dossier de sortie du lot : seul le dossier change (« (1) » suit, voir outputPath.ts).
   let outputDirChanged = 0;
   const dir = d.outputDir?.trim();
   if (dir) {
     for (const r of live) {
       const job = byKey.get(r.key);
-      if (!job) continue;
-      const next = withOutputDir(job.output_path, dir);
+      if (!job || d.ownOutput?.has(r.key)) continue;
+      const next = moveOutput(job.input_path, job.output_path, dir);
       if (next !== job.output_path) { job.output_path = next; outputDirChanged++; }
     }
   }

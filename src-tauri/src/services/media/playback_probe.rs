@@ -32,6 +32,16 @@ pub struct PlaybackProbe {
     pub has_audio: bool,
     /// Cadence de la piste vidéo (images / s), `None` si ffprobe n'en donne pas d'exploitable.
     pub fps: Option<f64>,
+    /// Profil, niveau et format des pixels de la vidéo (ffprobe) : disent si la WebView peut la lire telle quelle.
+    #[serde(default)]
+    pub video_profile: String,
+    #[serde(default)]
+    pub video_level: i64,
+    #[serde(default)]
+    pub pix_fmt: String,
+    /// Débit total du fichier (bits / s), 0 si inconnu.
+    #[serde(default)]
+    pub bit_rate: u64,
 }
 
 #[derive(Debug)]
@@ -101,6 +111,10 @@ pub fn parse_playback_probe(json: &Value) -> Result<PlaybackProbe, PlaybackError
         duration: crate::services::probe::duration_secs(json).max(0.0),
         start_time: num(&json["format"]["start_time"]).filter(|t| t.is_finite()).unwrap_or(0.0),
         fps: parse_rate(&video["avg_frame_rate"]).or_else(|| parse_rate(&video["r_frame_rate"])),
+        video_profile: video["profile"].as_str().unwrap_or("").to_string(),
+        video_level: video["level"].as_i64().unwrap_or(0),
+        pix_fmt: video["pix_fmt"].as_str().unwrap_or("").to_lowercase(),
+        bit_rate: num(&json["format"]["bit_rate"]).filter(|b| *b > 0.0).unwrap_or(0.0) as u64,
     })
 }
 

@@ -24,12 +24,12 @@ describe("libellés de pistes", () => {
       expect(subtitleCodecName("subrip")).toBe("SRT");
       expect(subtitleCodecName("")).toBe("?");
     }
-    // langue : nom français, « Indéterminée » pour und / vide
+    // langue : nom français, « Langue inconnue » pour und / vide
     {
       expect(trackLanguageLabel("fre")).toBe("Français");
-      expect(trackLanguageLabel("und")).toBe("Indéterminée");
-      expect(trackLanguageLabel("")).toBe("Indéterminée");
-      expect(trackLanguageLabel(undefined)).toBe("Indéterminée");
+      expect(trackLanguageLabel("und")).toBe("Langue inconnue");
+      expect(trackLanguageLabel("")).toBe("Langue inconnue");
+      expect(trackLanguageLabel(undefined)).toBe("Langue inconnue");
     }
     // canaux
     {

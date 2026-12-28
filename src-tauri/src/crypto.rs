@@ -15,25 +15,34 @@
 
 const PREFIX: &str = "dpapi:";
 
-/// Chiffre `plaintext` avec DPAPI et retourne une chaîne préfixée `dpapi:`
-/// contenant le blob encodé en base64. Chaîne vide → chaîne vide (on ne
-/// chiffre pas l'absence de secret, ça n'a pas de sens et ça évite du bruit
-/// dans le fichier de config).
-pub fn encrypt_secret(plaintext: &str) -> String {
+/// Valeur à écrire sur disque pour un secret : chiffrée avec DPAPI, préfixée `dpapi:`, en base64.
+/// Chaîne vide → chaîne vide. Chiffrement refusé par Windows → on garde la valeur déjà enregistrée
+/// (`on_disk`) si elle est chiffrée, sinon rien ; jamais le texte en clair. `save_config` prévient
+/// alors l'utilisateur (voir `can_protect`).
+pub fn seal_secret(plaintext: &str, on_disk: Option<&str>) -> String {
+    seal_with(dpapi::protect, plaintext, on_disk)
+}
+
+fn seal_with(
+    protect: impl Fn(&[u8]) -> Result<Vec<u8>, String>,
+    plaintext: &str,
+    on_disk: Option<&str>,
+) -> String {
     if plaintext.is_empty() {
         return String::new();
     }
-    match dpapi::protect(plaintext.as_bytes()) {
+    match protect(plaintext.as_bytes()) {
         Ok(blob) => format!("{PREFIX}{}", base64_encode(&blob)),
         Err(e) => {
-            // Ne doit pas arriver en pratique sur un poste Windows sain.
-            // On préfère ne pas planter l'appli : on journalise et on
-            // retombe sur du clair plutôt que de perdre la config
-            // utilisateur (BUG connu, à corriger si observé en prod).
-            eprintln!("[crypto] Échec chiffrement DPAPI, stockage en clair : {e}");
-            plaintext.to_string()
+            eprintln!("[crypto] Échec du chiffrement DPAPI, secret non enregistré : {e}");
+            on_disk.filter(|v| v.starts_with(PREFIX)).unwrap_or_default().to_string()
         }
     }
+}
+
+/// Windows sait-il chiffrer pour cet utilisateur, maintenant ? (essai sur une valeur sans intérêt)
+pub fn can_protect() -> bool {
+    dpapi::protect(b"rencodex").is_ok()
 }
 
 /// Déchiffre une valeur issue de `config.json`. Gère de façon transparente
@@ -148,5 +157,32 @@ mod dpapi {
     }
     pub fn unprotect(blob: &[u8]) -> Result<Vec<u8>, String> {
         Ok(blob.to_vec())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const REFUSED: fn(&[u8]) -> Result<Vec<u8>, String> = |_| Err("refus".into());
+
+    #[test]
+    fn refused_encryption_never_writes_the_secret() {
+        assert_eq!(seal_with(REFUSED, "jeton-secret", None), "");
+        // Ancienne valeur en clair : elle n'est pas reconduite non plus.
+        assert_eq!(seal_with(REFUSED, "jeton-secret", Some("ancien-en-clair")), "");
+        // Valeur déjà chiffrée : l'enregistrement précédent est gardé.
+        assert_eq!(seal_with(REFUSED, "jeton-secret", Some("dpapi:AAAA")), "dpapi:AAAA");
+    }
+
+    #[test]
+    fn empty_secret_clears_the_stored_one() {
+        assert_eq!(seal_with(REFUSED, "", Some("dpapi:AAAA")), "");
+    }
+
+    #[test]
+    fn sealed_secret_can_be_read_back() {
+        assert!(can_protect());
+        assert_eq!(decrypt_secret(&seal_secret("jeton", None)), "jeton");
     }
 }

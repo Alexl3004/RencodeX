@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildOutputNameFromTemplate, findUnknownVariables, templateExtrasOf } from "../naming";
+import { buildOutputNameFromTemplate, findUnknownVariables, originalNameOf, templateExtrasOf } from "../naming";
 import type { CleanedName, StreamInfo } from "../types";
 
 function makeCleaned(overrides: Partial<CleanedName> = {}): CleanedName {
@@ -53,6 +53,21 @@ describe("blocs optionnels <…>", () => {
   });
 });
 
+describe("Nom d'origine", () => {
+  it("seul : repris lettre pour lettre, sans séparateur ni accents retirés", () => {
+    const original = "Été_2024.Vidéo  (brute)";
+    expect(render("{original}", {}, { original }, { tagSeparator: ".", stripAccents: true })).toBe(original);
+    expect(originalNameOf("IMG_4821.mov")).toBe("IMG_4821");
+    expect(originalNameOf(undefined)).toBe("");
+  });
+
+  it("avec d'autres blocs, c'est une variable comme les autres ; vide si inconnue", () => {
+    expect(render("{original} {year}", {}, { original: "IMG_4821" })).toContain("4821");
+    expect(render("{title} {original}")).toBe("Inception");
+    expect(findUnknownVariables("{original}")).toEqual([]);
+  });
+});
+
 describe("variables propres au gabarit", () => {
   const streams: StreamInfo[] = [
     { index: 0, codec_type: "video", codec_name: "hevc", language: "" },
@@ -62,7 +77,7 @@ describe("variables propres au gabarit", () => {
   it("variables propres au gabarit", () => {
     // canaux (piste la plus riche), conteneur, type
     {
-      expect(templateExtrasOf({ streams, output_ext: ".mkv" }, "movie")).toEqual({ channels: "5.1", container: "MKV", kind: "Film" });
+      expect(templateExtrasOf({ streams, output_ext: ".mkv", filename: "IMG_4821.mov" }, "movie")).toEqual({ original: "IMG_4821", channels: "5.1", container: "MKV", kind: "Film" });
     }
     // insérées dans le nom, vides si inconnues
     {

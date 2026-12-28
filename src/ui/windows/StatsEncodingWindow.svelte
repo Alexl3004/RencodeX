@@ -1,6 +1,6 @@
 <!--
   StatsEncodingWindow.svelte — Statistiques › Encodage, affichée dans l'espace Statistiques (direction Studio).
-  Contenu : le tableau de bord complet (StatsDashboard : Vue d'ensemble · Qualité · Réglages et fichiers), autrefois
+  Contenu : le tableau de bord complet (StatsDashboard : Vue d'ensemble · Qualité · Réglages et fichiers · Machine), autrefois
   dans la modale StatsModal, posé dans le cadre commun des statistiques (StatsFrame : barre d'outils période, codec, export CSV des sessions,
   réinitialisation ; « aucune donnée »).
 -->

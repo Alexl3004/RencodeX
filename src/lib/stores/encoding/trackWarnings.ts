@@ -4,7 +4,7 @@
 //   - aucune piste par défaut / plusieurs pistes par défaut dans la même catégorie ;
 //   - piste « commentaire » ou « audiodescription » définie par défaut ;
 //   - deux pistes forcées dans la même langue ; sous-titre à la fois SDH et forcé ;
-//   - piste « Indéfini » incluse ;
+//   - piste de langue inconnue incluse ;
 //   - titre qui annonce « forcé », « SDH », « commentaire » ou « audiodescription » alors que le
 //     drapeau correspondant n'est pas posé.
 // Pur (aucune dépendance Svelte / Tauri) → testable seul. Ne bloque rien : informatif.
@@ -217,7 +217,7 @@ export function trackWarnings(
     }
   }
 
-  // 3. Piste « Indéfini » incluse.
+  // 3. Piste de langue inconnue incluse.
   const und = tracks.filter((t) => isUnd(t.lang));
   if (und.length > 0) {
     out.push({
@@ -225,8 +225,8 @@ export function trackWarnings(
       indexes: und.map((t) => t.index),
       message:
         und.length === 1
-          ? "Une piste de langue « Indéfini » est incluse : attribuez-lui une langue."
-          : `${und.length} pistes de langue « Indéfini » sont incluses : attribuez-leur une langue.`,
+          ? "Une piste n'indique pas sa langue : choisissez-la pour que votre lecteur la propose sous le bon nom."
+          : `${und.length} pistes n'indiquent pas leur langue : choisissez-la pour que votre lecteur les propose sous le bon nom.`,
     });
   }
 

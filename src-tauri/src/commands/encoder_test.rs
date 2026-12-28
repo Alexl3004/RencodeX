@@ -1,7 +1,8 @@
 //! Test de l'encodeur vidéo : encode 1 seconde de mire avec les mêmes paramètres NVENC que les
 //! vrais encodages (`hevc_nvenc` main10 p010le, ou `h264_nvenc` high yuv420p selon le codec
 //! demandé), sortie jetée (`-f null`). Permet de détecter un pilote NVIDIA absent ou trop ancien,
-//! ou un FFmpeg sans NVENC, avant un long lot.
+//! ou un FFmpeg sans NVENC, avant un long lot. « av1 » (`av1_nvenc`) n'est testé que pour information
+//! (Paramètres › Matériel) : l'app n'encode pas en AV1.
 
 use serde::Serialize;
 use std::sync::atomic::Ordering;
@@ -20,43 +21,57 @@ pub struct EncoderTestResult {
     pub duration_ms: u64,
     /// Explication en français de la cause probable (échec uniquement).
     pub hint: Option<String>,
+    /// Échec parce que la carte ne sait pas encoder dans ce codec (et non à cause du pilote ou de FFmpeg).
+    pub unsupported: bool,
     /// Dernières lignes de la sortie d'erreur de FFmpeg (échec uniquement).
     pub detail: String,
 }
 
-/// Codec à tester : « h264 » (insensible à la casse) → `h264_nvenc` ; absent ou toute autre
+/// Codec à tester : « h264 » ou « av1 » (insensible à la casse) ; absent ou toute autre
 /// valeur → « hevc » (défaut, comme `video_codec` dans `EncodeJob`).
 fn normalize_codec(codec: Option<&str>) -> &'static str {
     match codec.map(str::trim) {
         Some(c) if c.eq_ignore_ascii_case("h264") => "h264",
+        Some(c) if c.eq_ignore_ascii_case("av1") => "av1",
         _ => "hevc",
     }
 }
 
 /// Nom de l'encodeur FFmpeg correspondant à `codec` (déjà normalisé).
 fn encoder_name(codec: &str) -> &'static str {
-    if codec == "h264" { "h264_nvenc" } else { "hevc_nvenc" }
+    match codec {
+        "h264" => "h264_nvenc",
+        "av1" => "av1_nvenc",
+        _ => "hevc_nvenc",
+    }
 }
 
 /// Arguments du test (même profil que `build_ffmpeg_args`, sans audio ni sous-titres).
 /// H.264 : NVENC ne fait pas de 10 bits → `high` + `yuv420p` (ni main10 ni p010le).
 fn test_args(codec: &str) -> Vec<String> {
-    let (enc, profile, pix_fmt) = if codec == "h264" {
-        ("h264_nvenc", "high", "yuv420p")
-    } else {
-        ("hevc_nvenc", "main10", "p010le")
+    let enc = encoder_name(codec);
+    let (profile, pix_fmt) = match codec {
+        "h264" => (Some("high"), "yuv420p"),
+        // `av1_nvenc` n'a pas de profil nommé : son unique profil couvre déjà le 10 bits.
+        "av1" => (None, "p010le"),
+        _ => (Some("main10"), "p010le"),
     };
-    [
+    let mut args = vec![
         "-hide_banner", "-nostdin", "-loglevel", "error",
         "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24:duration=1",
         "-frames:v", "24",
-        "-c:v", enc, "-profile:v", profile, "-pix_fmt", pix_fmt,
-        "-preset", "p4", "-cq", "28",
-        "-f", "null", "-",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect()
+        "-c:v", enc,
+    ];
+    if let Some(p) = profile {
+        args.extend(["-profile:v", p]);
+    }
+    args.extend(["-pix_fmt", pix_fmt, "-preset", "p4", "-cq", "28", "-f", "null", "-"]);
+    args.into_iter().map(String::from).collect()
+}
+
+/// La carte est là et répond, mais n'encode pas dans ce codec (FFmpeg écarte alors toutes les cartes).
+fn is_unsupported(stderr: &str) -> bool {
+    stderr.to_lowercase().contains("no capable devices found")
 }
 
 /// Cause probable d'un échec, d'après la sortie d'erreur de FFmpeg et le codec testé.
@@ -73,7 +88,13 @@ fn diagnose(stderr: &str, codec: &str) -> Option<String> {
         Some("Le pilote NVIDIA est trop ancien pour cette version de FFmpeg : mettez-le à jour.".into())
     } else if has("openencodesessionex failed") || has("out of memory") || has("incompatible client key") {
         Some("Le GPU refuse d'ouvrir une session d'encodage (trop de sessions NVENC ouvertes, mémoire vidéo saturée ou clé incompatible) : fermez les autres applications d'encodage et réessayez.".into())
-    } else if codec != "h264" && has("main10") && (has("profile") || has("not supported")) {
+    } else if is_unsupported(stderr) {
+        Some(match codec {
+            "h264" => "Cette carte graphique n'encode pas en H.264.",
+            "av1" => "Cette carte graphique n'encode pas en AV1.",
+            _ => "Cette carte graphique n'encode pas en H.265 10 bits.",
+        }.into())
+    } else if codec == "hevc" && has("main10") && (has("profile") || has("not supported")) {
         // Propre à HEVC : le H.264 NVENC est 8 bits, il n'utilise jamais main10.
         Some("Ce GPU ne gère pas l'encodage HEVC 10 bits (main10) : il faut une carte NVIDIA plus récente.".into())
     } else {
@@ -105,7 +126,7 @@ pub async fn test_encoder(path: Option<String>, codec: Option<String>) -> Result
         None => resolve_config(load_config()).ffmpeg_path,
     };
     if !std::path::Path::new(&ffmpeg).is_file() {
-        return Err("FFmpeg introuvable : vérifiez le chemin ci-dessus.".into());
+        return Err("FFmpeg introuvable : vérifiez son chemin dans Paramètres › FFmpeg.".into());
     }
 
     let codec = normalize_codec(codec.as_deref());
@@ -121,6 +142,7 @@ pub async fn test_encoder(path: Option<String>, codec: Option<String>) -> Result
                 ok: false,
                 duration_ms: started.elapsed().as_millis() as u64,
                 hint: Some("Le test a dépassé 30 s (pilote bloqué ?). Redémarrez l'ordinateur ou réinstallez le pilote NVIDIA.".into()),
+                unsupported: false,
                 detail: String::new(),
             })
         }
@@ -131,12 +153,13 @@ pub async fn test_encoder(path: Option<String>, codec: Option<String>) -> Result
     let duration_ms = started.elapsed().as_millis() as u64;
     let stderr = String::from_utf8_lossy(&out.stderr);
     if out.status.success() {
-        return Ok(EncoderTestResult { ok: true, duration_ms, hint: None, detail: String::new() });
+        return Ok(EncoderTestResult { ok: true, duration_ms, hint: None, unsupported: false, detail: String::new() });
     }
     Ok(EncoderTestResult {
         ok: false,
         duration_ms,
         hint: diagnose(&stderr, codec),
+        unsupported: is_unsupported(&stderr),
         detail: tail_detail(&stderr),
     })
 }
@@ -181,7 +204,8 @@ mod tests {
         assert_eq!(normalize_codec(Some("h264")), "h264");
         assert_eq!(normalize_codec(Some(" H264 ")), "h264");
         assert_eq!(normalize_codec(Some("")), "hevc");
-        assert_eq!(normalize_codec(Some("av1")), "hevc");
+        assert_eq!(normalize_codec(Some("AV1")), "av1");
+        assert_eq!(normalize_codec(Some("vp9")), "hevc");
     }
 
     #[test]
@@ -196,6 +220,25 @@ mod tests {
             assert!(diagnose("OpenEncodeSessionEx failed: out of memory (10)", codec).unwrap().contains("session"));
             assert!(diagnose("quelque chose d'inattendu", codec).is_none());
         }
+    }
+
+    #[test]
+    fn av1_est_teste_avec_son_encodeur_en_10_bits_sans_profil() {
+        let a = test_args("av1");
+        assert_eq!(val(&a, "-c:v"), "av1_nvenc");
+        // `-profile:v main` ferait échouer FFmpeg avant même d'interroger la carte.
+        assert!(!a.iter().any(|x| x == "-profile:v"));
+        assert_eq!(val(&a, "-pix_fmt"), "p010le");
+    }
+
+    #[test]
+    fn carte_sans_le_codec_se_distingue_d_un_pilote_absent() {
+        // Vraie sortie de FFmpeg sur une GTX 1650 Ti.
+        let err = "[av1_nvenc @ 000001d0] No capable devices found";
+        assert!(is_unsupported(err));
+        assert!(diagnose(err, "av1").unwrap().contains("AV1"));
+        assert!(!is_unsupported("[av1_nvenc] Cannot load nvcuda.dll"));
+        assert!(!is_unsupported("No NVENC capable devices found"));
     }
 
     #[test]

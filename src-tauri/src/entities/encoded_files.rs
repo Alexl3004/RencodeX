@@ -19,6 +19,8 @@ pub struct Model {
     pub video_codec: String,
     pub quality_metric: Option<String>,
     pub quality_score: Option<f32>,
+    /// Source déjà compacte (1 / 0) ; NULL = encodé avant l'ajout de la colonne.
+    pub source_compact: Option<i32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -10,6 +10,8 @@ export interface PreviewFile {
   filename: string;
   streams: readonly StreamInfo[];
   preset_id?: string | null;
+  /** Présent = le fichier a ses propres paramètres (aucun préréglage ne s'applique). */
+  encode_settings?: unknown;
   preset_auto?: boolean;
 }
 
@@ -57,6 +59,7 @@ export function presetOriginLabel(
   keyOf: (f: PreviewFile) => ProfileKey | null,
   fallbackId: string | null = null,
 ): string {
+  if (f.encode_settings) return "Propre au fichier";
   if (!hasPreset) return "Global";
   if (!f.preset_auto) return "Choisi à la main";
   const o = previewAssignments([f], rules, presets, keyOf, true, fallbackId)[0].outcome;

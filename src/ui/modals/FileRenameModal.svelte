@@ -113,7 +113,7 @@
         <Field class="w-full" bind:value={editValue} placeholder="Nom du fichier de sortie…" bind:el={nameEl} aria-label="Nouveau nom" />
         <span class="rn-ext" aria-hidden="true">{file.output_ext}</span>
       </span>
-      <span class="rn-note">Le gabarit de nommage ne s'applique plus à ce fichier tant que ce nom est forcé.</span>
+      <span class="rn-note">Le modèle de nom ne s'applique plus à ce fichier tant que ce nom est forcé.</span>
     </div>
   </div>
 

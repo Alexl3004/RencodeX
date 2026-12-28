@@ -3,6 +3,7 @@
 // Persistés en localStorage (comme le thème) et appliqués au DOM via des
 // variables CSS posées sur <html>. Logique pure : appearanceModel.ts.
 
+import { migrateListDefaults } from "../app/listDefaults";
 import { theme, isValidHex, type ThemeCombo } from "./theme.svelte";
 import { DEFAULT_CODEC_ALERT_PREFS, sanitizeCodecAlertPrefs, type CodecAlertPrefs } from "./codecAlertPrefsModel";
 import { DEFAULT_NOTICE_PREFS, sanitizeNoticePrefs, type NoticePrefs } from "./noticePrefsModel";
@@ -113,6 +114,7 @@ function createAppearance() {
   }
 
   function init() {
+    migrateListDefaults();
     try {
       const raw = typeof localStorage !== "undefined" ? localStorage.getItem(APPEARANCE_STORAGE_KEY) : null;
       s = sanitizeAppearance(raw ? JSON.parse(raw) : null);

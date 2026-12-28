@@ -10,6 +10,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { downloadDir } from "@tauri-apps/api/path";
 import { encoder } from "#lib/stores/encoder.svelte";
+import { notice } from "#lib/stores/app/notice.svelte";
 
 export type FieldDef = { id: string; label: string; default?: boolean };
 
@@ -271,6 +272,7 @@ class SettingsConfig {
       window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
     } catch (e) {
       encoder.log(`Erreur sauvegarde : ${e}`, "error");
+      notice.show(String(e));
     } finally {
       this.saving = false;
     }

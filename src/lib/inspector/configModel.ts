@@ -7,6 +7,8 @@
 // Format « distincts » : on réutilise `summarizeDistinct` de infosModel (C1) — une seule définition,
 // donc « HEVC » (1 valeur) ou « 2 distincts (A, B) » / « 5 distincts (A, B, C…) » (+ infobulle).
 
+import { keepsAllLangs } from "#lib/stores/encoding/allLangs";
+import { CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
 import type { AppFile, StreamInfo } from "#lib/stores/types";
 import { detectProfileKey, PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
 import type { RecapItem } from "#lib/stores/encoding/profileRecap";
@@ -85,9 +87,10 @@ export function aggregateTypes(files: readonly AppFile[]): AggregateOf<ProfileKe
 
 /**
  * Préréglage propre au fichier ; `null` = « Par défaut » (aucun, ou préréglage disparu → réglages globaux,
- * comme `filePresetCell`). `knownIds` : ids des préréglages existants.
+ * comme `filePresetCell`) ; `CUSTOM_PRESET` = paramètres propres au fichier. `knownIds` : ids des préréglages existants.
  */
 export function ownPresetId(f: AppFile, knownIds: ReadonlySet<string>): string | null {
+  if (f.encode_settings) return CUSTOM_PRESET;
   return f.preset_id && knownIds.has(f.preset_id) ? f.preset_id : null;
 }
 
@@ -152,6 +155,8 @@ export function aggregateEncodingRecap(perFile: readonly (readonly RecapItem[])[
 export interface PreviewDeps {
   /** Récapitulatif du préréglage `presetId` (null = réglages globaux) — `profileRecap(settingsFor(id))`. */
   recapFor(presetId: string | null): RecapItem[];
+  /** Récapitulatif des paramètres propres à un fichier (`encode_settings`). */
+  recapOf(f: AppFile): RecapItem[];
   /** Règles automatiques — `prefs.autoPresetFor`. Lecture seule. */
   autoPresetFor(streams: StreamInfo[], key: ProfileKey | null): string | null;
   /** Le type du fichier peut-il encore être corrigé ? (`canSetContentKind`) */
@@ -191,7 +196,9 @@ export function applyPendingToRecap(
   pending: PendingConfig,
   deps: PreviewDeps,
 ): RecapAggregateRow[] {
-  return aggregateEncodingRecap(files.map((f) => deps.recapFor(previewPresetId(f, pending, deps))));
+  // Paramètres propres au fichier : gardés, sauf si le brouillon impose un préréglage (qui les efface).
+  const keepsOwn = (f: AppFile) => !!f.encode_settings && !(pending.presetOverride !== undefined && deps.canSetPreset(f));
+  return aggregateEncodingRecap(files.map((f) => (keepsOwn(f) ? deps.recapOf(f) : deps.recapFor(previewPresetId(f, pending, deps)))));
 }
 
 // ── États ────────────────────────────────────────────────────────────────────
@@ -272,7 +279,7 @@ export function fileLangs(f: AppFile, kind: LangKind, ctx: LangsContext): { code
   if (explicit) return { codes: [...explicit], explicit: true };
   const present = presentLangs(f, kind, ctx);
   const rule = ctx.ruleLangs?.(f, kind);
-  return { codes: rule ? present.filter((c) => rule.includes(c)) : present, explicit: false };
+  return { codes: rule && !keepsAllLangs(rule) ? present.filter((c) => rule.includes(c)) : present, explicit: false };
 }
 
 function hasTracks(f: AppFile, kind: LangKind): boolean {

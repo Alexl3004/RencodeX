@@ -24,16 +24,17 @@ export interface QualityOption {
 }
 
 export const QUALITY_OPTIONS: readonly QualityOption[] = [
-  { id: "none", label: "Aucun",  desc: "Aucun calcul (comportement actuel)." },
-  { id: "vmaf", label: "VMAF",   desc: "Score perceptuel de 0 à 100 (≥ 93 : différence quasi invisible). Nécessite un FFmpeg compilé avec libvmaf." },
-  { id: "ssim", label: "SSIM",   desc: "Score de similarité structurelle de 0 à 1 (≥ 0,98 : très fidèle). Plus rapide que VMAF, moins proche de la perception." },
+  { id: "none", label: "Aucun",  desc: "Compare chaque image à l'original. De quelques minutes à plusieurs dizaines par fichier." },
+  { id: "vmaf", label: "VMAF",   desc: "De 0 à 100. À partir de 93, la différence est presque invisible." },
+  { id: "ssim", label: "SSIM",   desc: "De 0 à 1. À partir de 0,98, très fidèle. Plus rapide que VMAF, moins proche de l'œil." },
 ];
 
 /** Avertissement affiché sous le sélecteur (et repris en infobulle). */
 export const QUALITY_COST_WARNING =
   "Coût élevé : la sortie est décodée et comparée à la source image par image, après l'encodage. " +
   "Comptez de quelques minutes à plusieurs dizaines de minutes par fichier (VMAF est nettement plus lent que SSIM) " +
-  "en plus du temps d'encodage. Ne s'applique qu'au réencodage vidéo.";
+  "en plus du temps d'encodage. Ne s'applique qu'au réencodage vidéo. " +
+  "VMAF demande un FFmpeg compilé avec libvmaf ; sans lui, le score n'est pas calculé et un avertissement le dit.";
 
 /** Libellé court : « VMAF: 94.2 » | « SSIM: 0.98 » | « » si pas de score exploitable. */
 export function formatQualityScore(metric: unknown, score: unknown): string {
@@ -105,9 +106,9 @@ export interface QualityThresholdOption {
 }
 
 export const QUALITY_THRESHOLD_OPTIONS: readonly QualityThresholdOption[] = [
-  { id: "off",  label: "Aucun",         desc: "Le score est seulement affiché (comportement actuel)." },
-  { id: "warn", label: "Avertissement", desc: "Un score sous le seuil passe la vérification en avertissement : la source n'est pas touchée." },
-  { id: "fail", label: "Échec",         desc: "Un score sous le seuil fait échouer la vérification : la source n'est pas touchée." },
+  { id: "off",  label: "Ne rien faire", desc: "Le score est seulement affiché." },
+  { id: "warn", label: "Avertissement", desc: "Le fichier est signalé, l'original est conservé." },
+  { id: "fail", label: "Échec",         desc: "La vérification échoue, l'original est conservé." },
 ];
 
 /** Seuil par défaut d'une métrique : VMAF ≥ 93, SSIM ≥ 0,98 (`null` si pas de métrique). */

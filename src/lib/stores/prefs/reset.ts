@@ -140,6 +140,7 @@ export function createResetMethods(
     s.langOrder            = [...LANG_ORDER];
     s.defaultAudioLangs    = base.defaultAudioLangs ? [...base.defaultAudioLangs] : ["fre", "eng", "jpn"];
     s.defaultSubLangs      = base.defaultSubLangs ? [...base.defaultSubLangs] : ["fre"];
+    s.keepUnmatchedSubs    = true;
     s.defaultSubLang       = base.defaultSubLang ?? "";
     s.defaultAudio         = base.defaultAudioRules ? cloneDefaultAudioRules(base.defaultAudioRules) : makeDefaultAudioRules();
     s.langTagMapping       = defaultLangTagMapping();

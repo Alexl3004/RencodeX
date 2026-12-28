@@ -248,7 +248,7 @@ describe("encode-file-done : message d'erreur FFmpeg conservé sur le fichier", 
 
 
 describe("copie vidéo : gain nul expliqué", () => {
-  it("journalise « copie vidéo, pas de réencodage » au lieu de « gain 0.0% » et marque le fichier", async () => {
+  it("journalise « copie vidéo, pas de réencodage » au lieu de « gain 0,0 % » et marque le fichier", async () => {
     await encodingStore.listenEvents();
     filesStore.files = [makeFile({ path: "a", preset_id: "remux" }), makeFile({ path: "b" })];
     const run = mockStartEncoding();
@@ -267,8 +267,8 @@ describe("copie vidéo : gain nul expliqué", () => {
 
     const logOf = (name: string) => encodingStore.logs.find((l) => l.msg.includes(name))!.msg;
     expect(logOf("copie.mkv")).toContain("copie vidéo, pas de réencodage");
-    expect(logOf("copie.mkv")).not.toContain("gain 0.0%");
-    expect(logOf("encode.mkv")).toContain("gain 56.2%");
+    expect(logOf("copie.mkv")).not.toContain("gain 0,0 %");
+    expect(logOf("encode.mkv")).toContain("gain 56,2 %");
     expect(logOf("encode.mkv")).not.toContain("copie vidéo");
 
     const byPath = Object.fromEntries(filesStore.files.map((f) => [f.path, f]));

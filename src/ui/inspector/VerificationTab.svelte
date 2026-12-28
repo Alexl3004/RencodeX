@@ -177,7 +177,7 @@
   let advice = $derived(reencodeAdvice(file, result));
   let reencodeBlocked = $derived(reencodeBlockedReason(result, encoder.encoding));
   // CQ en vigueur : celui du ré-encodage précédent, sinon préréglage / réglages globaux.
-  let currentCrf = $derived(file ? (file.crf_override ?? encoder.settingsFor(file.preset_id).crf) : 0);
+  let currentCrf = $derived(file ? (file.crf_override ?? encoder.fileSettings(file).crf) : 0);
   let quickCrf = $derived(advice ? suggestCrf(currentCrf, advice.direction) : currentCrf);
   let quickPossible = $derived(!!advice && canMoveCrf(currentCrf, advice.direction));
   // Préréglages proposables : ceux qui réencodent la vidéo (un « copie vidéo » ne change rien au CQ).
@@ -545,7 +545,7 @@
   /* ── Mono (maquettes L2-10 / L2-11) ── */
   .vt { display: flex; flex-direction: column; }
   /* Bandeau de statut : teinte sémantique, icône 20 px, titre 16/600 et décompte. */
-  .vban { display: flex; align-items: flex-start; gap: var(--sp-5); margin: var(--sp-6) var(--sp-6) 0; padding: var(--sp-6); border-radius: var(--r-card); background: var(--tint-success); }
+  .vban { display: flex; align-items: flex-start; gap: var(--sp-5); padding: var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); background: var(--tint-success); }
   .vban--warning { background: var(--tint-warning); }
   .vban--failed { background: var(--tint-danger); }
   .vban :global(.hero-icon) { width: 20px; height: 20px; flex-shrink: 0; margin-top: var(--sp-1); }
@@ -555,16 +555,16 @@
   .vban-t { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .vban-t strong { font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .vban-t span { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .vfacts { display: flex; flex-direction: column; padding: var(--sp-6) var(--sp-6) var(--sp-6); border-bottom: 1px solid var(--color-border); }
-  .vfact { display: flex; align-items: baseline; min-height: 20px; font-size: var(--fs-xs); line-height: 1.42; }
-  .vfact-l { flex: 0 0 6rem; padding-right: var(--sp-4); color: var(--color-subtext); }
+  .vfacts { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .vfact { display: flex; align-items: baseline; min-height: 20px; font-size: var(--fs-sm); line-height: 1.42; }
+  .vfact-l { flex: 0 0 6.5rem; padding-right: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
   .vfact-v { flex: 1 1 0; min-width: 0; color: var(--color-text); overflow-wrap: anywhere; }
   .vfact-v--strong { font-weight: 600; }
   .vfact-v--warn { font-weight: 600; color: var(--color-warning); }
   .vfact-v--danger { font-weight: 600; color: var(--color-danger); }
   .vfact-v--muted { color: var(--color-subtext); }
   .vcrit { display: flex; flex-direction: column; padding: var(--sp-3) var(--sp-6) var(--sp-6); border-bottom: 1px solid var(--color-border); }
-  .vsub { padding: var(--sp-5) 0 var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .vsub { padding: var(--sp-5) 0 var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .vcheck { display: flex; align-items: center; gap: var(--sp-4); min-height: 22px; font-size: var(--fs-xs); }
   .vcheck :global(.vcheck-i) { width: 16px; height: 16px; flex-shrink: 0; color: var(--color-subtext); }
   .vcheck--warning :global(.vcheck-i) { color: var(--color-warning); }
@@ -575,7 +575,7 @@
   .vcheck--failed .vcheck-v { font-weight: 600; color: var(--color-danger); }
   .vsec { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6) var(--sp-6) 0; }
   .vsec-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); }
-  .vsec-t { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); }
+  .vsec-t { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
   .vsec-a { min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext2); text-align: right; }
   .vrow { display: flex; align-items: center; gap: var(--sp-4); }
   .vrow :global(.vre-sel) { flex: 1 1 0; min-width: 0; }

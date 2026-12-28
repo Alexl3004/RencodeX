@@ -77,6 +77,25 @@ const hasField = (e: TrackEdit): boolean =>
   e.normalize !== undefined ||
   e.language !== undefined;
 
+/**
+ * Copie sans les choix de sélection faits à la main (gardée / retirée, par défaut, forcée) : la règle automatique
+ * reprend la main. Titres, langues, ordre et décalages sont conservés.
+ */
+export function stripSelection(t: FileTrackEdits | undefined | null): FileTrackEdits {
+  const copy = cloneTrackEdits(t);
+  const edits: Record<string, TrackEdit> = {};
+  for (const [k, v] of Object.entries(copy.edits)) {
+    const kept = pruneEdit({ ...v, included: undefined, default: undefined, forced: undefined });
+    if (kept) edits[k] = kept;
+  }
+  return { ...copy, edits };
+}
+
+/** Au moins une piste gardée, retirée, mise par défaut ou forcée à la main ? */
+export function hasSelectionEdits(t: FileTrackEdits | undefined | null): boolean {
+  return Object.values(t?.edits ?? {}).some((e) => e.included !== undefined || e.default !== undefined || e.forced !== undefined);
+}
+
 /** Un fichier sans aucune correction ? (les clés ne portant que des champs vides comptent pour rien) */
 export function isEmptyTrackEdits(t: FileTrackEdits | undefined | null): boolean {
   if (!t) return true;
@@ -232,6 +251,28 @@ export function includedIndexes(
     else if (manual === false) out.delete(s.index);
   }
   return out;
+}
+
+/**
+ * Langues gardées d'un type de piste : `wanted`, sauf si AUCUNE piste du fichier n'y correspond ; toutes les langues du
+ * fichier sont alors gardées (`unmatched: true`). Décidé ici, une fois, pour l'interface, le nom de sortie et le job :
+ * le backend reçoit les langues déjà résolues. Une piste cochée à la main montre un choix : le repli ne s'applique pas.
+ */
+export function resolveUnmatchedLangs(
+  streams: readonly StreamInfo[],
+  kind: TrackKind,
+  wanted: ReadonlySet<string>,
+  langOverrides: Readonly<Record<string, string>> | undefined,
+  edits?: FileTrackEdits | null,
+): { langs: Set<string>; unmatched: boolean } {
+  const present = new Set<string>();
+  for (const s of streams) {
+    if (s.codec_type !== kind) continue;
+    const lang = langOverrides?.[String(s.index)] ?? s.language;
+    if (wanted.has(lang) || edits?.edits[String(s.index)]?.included === true) return { langs: new Set(wanted), unmatched: false };
+    present.add(lang);
+  }
+  return present.size > 0 ? { langs: present, unmatched: true } : { langs: new Set(wanted), unmatched: false };
 }
 
 /**

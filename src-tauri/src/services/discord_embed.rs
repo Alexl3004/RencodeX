@@ -17,7 +17,7 @@
 use chrono::Utc;
 use serde_json::{json, Value};
 
-use crate::models::{EncodeSummary, FileResult, FileStatus};
+use crate::models::{EncodeSummary, FileResult, FileStatus, MachineSummary};
 
 pub const BOT_NAME: &str = "RenCodeX";
 
@@ -485,7 +485,30 @@ fn detail_value(files: &[FileResult]) -> String {
     out.trim_end().to_string()
 }
 
-/// Champs : `files`, `gain`, `duration`, `saved`, `quality`, `detail`.
+/// Vitesse moyenne du lot (« Lot terminé » fait le même calcul) : durée vidéo des fichiers encodés ÷ temps d'encodage.
+pub fn average_speed(files: &[FileResult]) -> Option<f64> {
+    let done = || files.iter().filter(|f| f.status == FileStatus::Ok && f.encode_secs > 0.0 && f.duration_secs > 0.0);
+    let encode: f64 = done().map(|f| f.encode_secs).sum();
+    (encode > 0.0).then(|| done().map(|f| f.duration_secs).sum::<f64>() / encode)
+}
+
+/// Récap de la machine, une ligne par composant ; une valeur illisible est nommée « indisponible ».
+fn machine_value(m: &MachineSummary) -> String {
+    const NONE: &str = "indisponible";
+    let temp = |avg: Option<u32>, max: Option<u32>| match (avg, max) {
+        (Some(a), Some(x)) => format!("{} (max {x} °C)", inline_code(&format!("{a} °C"))),
+        _ => format!("température {NONE}"),
+    };
+    let load = |v: Option<u32>| v.map_or_else(|| format!("utilisation {NONE}"), |v| inline_code(&format!("{v} %")));
+    format!(
+        "Processeur : {} · {}\nCarte graphique : {} · {}\nEncodeur : {}",
+        temp(m.cpu_temp_avg_c, m.cpu_temp_max_c), load(m.cpu_load_avg_pct),
+        temp(m.gpu_temp_avg_c, m.gpu_temp_max_c), load(m.gpu_load_avg_pct),
+        m.encoder_load_avg_pct.map_or_else(|| NONE.to_string(), |v| inline_code(&format!("{v} %"))),
+    )
+}
+
+/// Champs : `files`, `gain`, `duration`, `saved`, `speed`, `quality`, `machine`, `detail`.
 pub fn build_summary(summary: &EncodeSummary, enabled: &[String], note: &str) -> Value {
     let on = Enabled(enabled);
 
@@ -522,10 +545,20 @@ pub fn build_summary(summary: &EncodeSummary, enabled: &[String], note: &str) ->
     if on.has("saved") && saved_mb > 0.0 {
         f.push(field("Espace libéré", inline_code(&saved), true));
     }
+    if on.has("speed") {
+        if let Some(speed) = average_speed(&summary.files) {
+            f.push(field("Vitesse moyenne", inline_code(&format!("{speed:.1}×").replace('.', ",")), true));
+        }
+    }
     if on.has("quality") {
         if let (Some(metric), Some(score)) = (summary.quality_metric.as_deref(), summary.quality_score) {
             let value = if metric.eq_ignore_ascii_case("ssim") { format!("{:.3}", score) } else { format!("{:.1}", score) };
             f.push(field("Qualité moyenne", inline_code(&format!("{} {}", metric.to_uppercase(), value)), true));
+        }
+    }
+    if on.has("machine") {
+        if let Some(m) = &summary.machine {
+            f.push(field("Machine (moyennes)", machine_value(m), false));
         }
     }
     if on.has("detail") && total > 0 {
@@ -579,6 +612,10 @@ fn sample_summary() -> Option<EncodeSummary> {
         "total_original_mb": 13020.0,
         "total_encoded_mb":  5085.0,
         "total_secs":        3750.0,
+        "machine": {
+            "cpu_temp_avg_c": 68, "cpu_temp_max_c": 81, "cpu_load_avg_pct": 42,
+            "gpu_temp_avg_c": 61, "gpu_temp_max_c": 67, "gpu_load_avg_pct": 27, "encoder_load_avg_pct": 88,
+        },
     })).ok()
 }
 

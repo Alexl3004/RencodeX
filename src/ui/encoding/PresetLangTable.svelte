@@ -14,8 +14,10 @@
   import { tick } from "svelte";
   import { Button, Flyout, Menu, MenuItem, MenuSeparator, Select, SettingGroup, SettingRow, Switch } from "#components/base";
   import { ArrowDown, ArrowUp, Ellipsis, GripVertical, ListFilter, Plus, Power, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { ALL_LANGS, keepsAllLangs } from "#lib/stores/encoding/allLangs";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { listAnimate } from "#lib/actions/listAnimate";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { showUndo } from "#lib/stores/app/notice.svelte";
   import { PROFILE_LABELS, detectProfileKey } from "#lib/stores/encoding/contentProfiles";
@@ -46,7 +48,7 @@
   /** Langues proposées : ordre de priorité de l'app, plus celles des règles et des fichiers chargés. */
   let choices = $derived.by(() => {
     const set = new Set<string>(order);
-    for (const r of rules) for (const l of [...(r.audio ?? []), ...(r.subs ?? [])]) set.add(l);
+    for (const r of rules) for (const l of [...(r.audio ?? []), ...(r.subs ?? [])]) if (l !== ALL_LANGS) set.add(l);
     for (const f of encoder.files) {
       for (const s of f.streams ?? []) {
         if ((s.codec_type === "audio" || s.codec_type === "subtitle") && s.language) set.add(s.language.toLowerCase());
@@ -65,6 +67,8 @@
     subs: string[];
     /** Des pistes audio, mais aucune ne correspond : l'encodeur les garde toutes (repli). */
     audioFallback: boolean;
+    /** Même repli pour les sous-titres (réglage « Garder les sous-titres… »). */
+    subsFallback: boolean;
   }
   let files = $derived.by<FileRow[]>(() => {
     const keyOf = (f: unknown) => detectProfileKey(f as AppFile);
@@ -73,13 +77,13 @@
     return encoder.files.map((f, i) => {
       const rule = trackRuleSelection(f.streams ?? [], keyOf(f), rules, on);
       const selA = resolveTrackSelection(encoder.fileSelAudio.get(f.path), rule.audio, encoder.selAudio).langs;
-      const selS = resolveTrackSelection(encoder.fileSelSubs.get(f.path), rule.subs, encoder.selSubs).langs;
+      const subs = encoder.trackSelFor(f, "subs");
       const presentA = effectiveLangs(f, "audio", encoder.audioOverrides, encoder.subOverrides);
       const presentS = effectiveLangs(f, "subtitle", encoder.audioOverrides, encoder.subOverrides);
-      const audio = presentA.filter((l) => selA.has(l));
+      const audio = keepsAllLangs(selA) ? presentA : presentA.filter((l) => selA.has(l));
       return {
         path: f.path, filename: f.filename, info: sourceInfo(f.streams ?? [], keyOf(f)), preview: preview[i],
-        audio, subs: presentS.filter((l) => selS.has(l)), audioFallback: presentA.length > 0 && audio.length === 0,
+        audio, subs: presentS.filter((l) => subs.langs.has(l)), subsFallback: subs.unmatched !== undefined, audioFallback: presentA.length > 0 && audio.length === 0,
       };
     });
   });
@@ -184,7 +188,7 @@
   function keptText(r: FileRow): string {
     const tag = (o: TrackPreview["audio"]) => (o === "manual" ? " (à la main)" : "");
     const audio = r.audioFallback ? "toutes (aucune ne correspond)" : r.audio.join(", ") || "aucune";
-    return `Audio ${audio}${tag(r.preview.audio)} · Sous-titres ${r.subs.join(", ") || "aucun"}${tag(r.preview.subs)}`;
+    return `Audio ${audio}${tag(r.preview.audio)} · Sous-titres ${r.subsFallback ? "tous (aucun ne correspond)" : r.subs.join(", ") || "aucun"}${tag(r.preview.subs)}`;
   }
   const filesLabel = (n: number) => (n === 0 ? "—" : `${n} fichier${n > 1 ? "s" : ""}`);
 </script>
@@ -233,6 +237,14 @@
       : "Coupé : tous les fichiers gardent les langues de la dernière ligne."}
   >
     <Switch checked={on} label="Exceptions selon le type de contenu" onchange={(v) => encoder.setAutoTracksEnabled(v)} />
+  </SettingRow>
+  <SettingRow
+    title="Garder les sous-titres si aucun ne correspond"
+    description={prefs.keepUnmatchedSubs
+      ? "Une vidéo sans sous-titre dans ces langues garde tous les siens, comme pour l'audio."
+      : "Strict : une vidéo sans sous-titre dans ces langues perd tous les siens."}
+  >
+    <Switch checked={prefs.keepUnmatchedSubs} label="Garder les sous-titres si aucun ne correspond" onchange={(v) => { prefs.setKeepUnmatchedSubs(v); filesStore.refreshOutputNames(); }} />
   </SettingRow>
 </SettingGroup>
 
@@ -288,8 +300,8 @@
         {#if warn}<span class="rt-warn" title={warn}><TriangleAlert class="ico-sm" aria-label={warn} /></span>{/if}
         {#if !rule.enabled}<span class="rt-tag">inactive</span>{/if}
       </span>
-      <span role="cell"><LangPicker label="Audio — exception {i + 1}" value={rule.audio} {choices} inherit={defAudio} muted={dim} onchange={(v) => patch(rule.id, { audio: v })} /></span>
-      <span role="cell"><LangPicker label="Sous-titres — exception {i + 1}" value={rule.subs} {choices} inherit={defSubs} muted={dim} onchange={(v) => patch(rule.id, { subs: v })} /></span>
+      <span role="cell"><LangPicker label="Audio — exception {i + 1}" value={rule.audio} {choices} inherit={defAudio} allowAll muted={dim} onchange={(v) => patch(rule.id, { audio: v })} /></span>
+      <span role="cell"><LangPicker label="Sous-titres — exception {i + 1}" value={rule.subs} {choices} inherit={defSubs} allowAll muted={dim} onchange={(v) => patch(rule.id, { subs: v })} /></span>
       <span role="cell" class="rt-count">{@render filesCell(ruleFiles[i] ?? [], `exception ${i + 1}`)}</span>
       <span role="cell" class="rt-act">
         <Button variant="ghost" size="sm" aria-label="Actions de l'exception {i + 1}" aria-haspopup="menu" onclick={(e: MouseEvent) => openMenu(e, i)}><Ellipsis class="ico-sm" /></Button>
@@ -322,8 +334,8 @@
   <div class="rt-row rt-default" role="row">
     <span role="cell"></span>
     <span role="cell" class="rt-default-lbl">{on && rules.length > 0 ? "Tous les autres" : "Tous les fichiers"}</span>
-    <span role="cell"><LangPicker label="Audio — tous les autres" value={defAudio} {choices} onchange={(v) => prefs.setDefaultAudioLangs(v ?? [])} /></span>
-    <span role="cell"><LangPicker label="Sous-titres — tous les autres" value={defSubs} {choices} onchange={(v) => prefs.setDefaultSubLangs(v ?? [])} /></span>
+    <span role="cell"><LangPicker label="Audio — tous les autres" value={defAudio} {choices} allowAll onchange={(v) => prefs.setDefaultAudioLangs(v ?? [])} /></span>
+    <span role="cell"><LangPicker label="Sous-titres — tous les autres" value={defSubs} {choices} allowAll onchange={(v) => prefs.setDefaultSubLangs(v ?? [])} /></span>
     <span role="cell" class="rt-count">{@render filesCell(otherFiles, on && rules.length > 0 ? "tous les autres" : "tous les fichiers", manualFiles)}</span>
     <span role="cell"></span>
   </div>

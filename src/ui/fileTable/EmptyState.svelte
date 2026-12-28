@@ -14,7 +14,7 @@
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { shortcutKeys } from "#lib/stores/prefs/shortcuts.store.svelte";
-  import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
   import { recentFolders, type RecentFolder } from "#lib/stores/app/recentFolders.svelte";
   import { revealPath } from "#lib/revealPath";
   import { appLog } from "#lib/stores/app/appLog";
@@ -94,7 +94,7 @@
   <div class="empty-state" role={variant === "no-results" ? "status" : undefined}>
     {#if variant === "empty"}
       <!-- Zone de dépôt : le dépôt fonctionne partout dans la liste, ce cadre ne fait que le montrer. -->
-      <div class="drop-zone" class:drop-zone--over={dragOver} style:min-height={dragOver && restH ? `${restH}px` : undefined} bind:offsetHeight={() => restH, (h) => { if (!dragOver) restH = h; }}>
+      <div class="drop-zone" data-tour="drop" class:drop-zone--over={dragOver} style:min-height={dragOver && restH ? `${restH}px` : undefined} bind:offsetHeight={() => restH, (h) => { if (!dragOver) restH = h; }}>
         <Upload class="drop-ico" aria-hidden="true" />
         {#if dragOver}
           <p class="empty-title">{dragTitle}</p>
@@ -125,7 +125,7 @@
       {/if}
 
       <!-- File vide : l'inspecteur est masqué, ses réglages des prochains fichiers sont ici, dans l'ordre de lecture. -->
-      <section class="next" class:empty-actions--hidden={dragOver} aria-labelledby="next-title">
+      <section class="next" data-tour="next-files" class:empty-actions--hidden={dragOver} aria-labelledby="next-title">
         <p class="recent-title" id="next-title">Réglages des prochains fichiers</p>
         <NextFilesSettings />
       </section>

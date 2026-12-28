@@ -4,11 +4,15 @@
 
 import { encoder } from "#lib/stores/encoder.svelte";
 import { filesStore } from "#lib/stores/files/files.store.svelte";
+import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
+import { originalsNote } from "#lib/stores/encoding/sourceAction";
 import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
 
 export async function confirmCancelEncoding(): Promise<void> {
   if (!encoder.encoding) return;
   const left = filesStore.files.filter((f) => f.status === "queued" || f.status === "encoding").length;
-  if (!(await clearConfirm.ask("encoding", Math.max(1, left)))) return;
+  const batch = batchRun.paths;
+  const note = originalsNote(filesStore.files.filter((f) => batch?.has(f.path)).map((f) => f.result));
+  if (!(await clearConfirm.ask("encoding", Math.max(1, left), note))) return;
   if (encoder.encoding) await encoder.cancelEncoding(); // le lot a pu finir pendant la question
 }

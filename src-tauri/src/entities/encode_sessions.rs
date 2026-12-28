@@ -14,6 +14,14 @@ pub struct Model {
     pub video_codec: String,
     pub quality_metric: Option<String>,
     pub quality_score: Option<f32>,
+    // Récap machine du lot (°C, %) ; NULL = illisible, ou lot d'avant l'ajout des colonnes.
+    pub cpu_temp_avg_c: Option<i32>,
+    pub cpu_temp_max_c: Option<i32>,
+    pub cpu_load_avg_pct: Option<i32>,
+    pub gpu_temp_avg_c: Option<i32>,
+    pub gpu_temp_max_c: Option<i32>,
+    pub gpu_load_avg_pct: Option<i32>,
+    pub encoder_load_avg_pct: Option<i32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

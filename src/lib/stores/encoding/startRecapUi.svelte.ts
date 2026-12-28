@@ -4,7 +4,29 @@
 import type { BatchEstimateView } from "./diskSpace";
 import { COLLISION_ITEM_IDS, DISK_ITEM_IDS, worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
 import type { OutputExistsPolicy } from "../types";
-import type { BatchOption, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
+import type { ReviewRow } from "./libraryReview";
+import type { BatchOption, PresetInfo, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
+
+/** Ce que les paramètres d'encodage actuels donnent pour un fichier de la revue. */
+export interface LiveEncode {
+  /** Empreinte des paramètres (`encodeKey`) : change = contrôles et estimation à refaire. */
+  key: string;
+  detail: string;
+  outputName: string;
+  outputDir: string;
+  /** Dossier de bibliothèque imposé à ce fichier ; `null` = règles de la bibliothèque. */
+  libraryDir: string | null;
+  preset: PresetInfo | null;
+}
+
+/** Contrôles et estimation refaits ; `items` / `estimate` à `null` = indisponibles. */
+export interface RecheckResult {
+  items: PreflightItem[] | null;
+  collisionsFor?: (policy: OutputExistsPolicy) => PreflightItem[];
+  estimate: BatchEstimateView | null;
+  /** Rangement en bibliothèque prévu pour chaque fichier (clé = chemin source ; absent = pas rangé). */
+  library?: ReadonlyMap<string, ReviewRow>;
+}
 
 export interface StartRecapInput {
   rows: StartRecapRow[];
@@ -25,6 +47,10 @@ export interface StartRecapInput {
    * suit les modifications faites dans l'inspecteur pendant la revue. Absent = pistes de `rows` (photo d'ouverture).
    */
   liveTracks?: () => ReadonlyMap<string, TrackSummary>;
+  /** Idem pour les paramètres d'encodage : détail de la ligne, nom de sortie, préréglage. */
+  liveEncode?: () => ReadonlyMap<string, LiveEncode>;
+  /** Refait contrôles et estimation après un changement de paramètres pendant la revue. */
+  recheck?: (policy: OutputExistsPolicy) => Promise<RecheckResult>;
   /**
    * Constats d'espace disque (« disque », « sources illisibles ») recalculés pour les choix en cours de la revue :
    * une case de tri décochée, un fichier retiré ou un autre dossier de sortie changent le volume écrit. `null` =
@@ -34,9 +60,11 @@ export interface StartRecapInput {
 }
 
 /** Choix de la revue qui changent l'espace disque nécessaire (et sur quel volume). */
-export type DiskChoices = Pick<StartDecision, "libraryKept" | "excluded" | "outputDir">;
+export type DiskChoices = Pick<StartDecision, "libraryKept" | "excluded" | "outputDir" | "ownOutput">;
 
 export interface StartRecapState extends StartRecapInput {
+  /** Rangement recalculé par le dernier contrôle ; absent = celui de `rows` (ouverture). */
+  library?: ReadonlyMap<string, ReviewRow>;
   /** Appelé une fois, à la fermeture : la décision, ou `null` si l'utilisateur annule le lot. */
   settle: (d: StartDecision | null) => void;
 }
@@ -103,6 +131,24 @@ export const startRecapUi = {
     const kept = old.filter((i) => !DISK_ITEM_IDS.includes(i.id));
     const pos = at >= 0 ? at : 0;
     const items = [...kept.slice(0, pos), ...fresh, ...kept.slice(pos)];
+    current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
+  },
+
+  /**
+   * Pose le résultat d'un nouveau contrôle. Restent en place : l'espace disque (il dépend des choix de la revue, voir
+   * `setDiskItems`) et le test de la carte graphique (`setPreflightItem`), qui ont leur propre mise à jour.
+   */
+  setRecheck(r: RecheckResult) {
+    if (!current) return;
+    current.estimate = r.estimate;
+    if (r.library) current.library = r.library;
+    if (!r.items) return;
+    current.collisionsFor = r.collisionsFor;
+    const own = (i: PreflightItem) => DISK_ITEM_IDS.includes(i.id) || i.id === "nvenc";
+    const old = current.preflight?.items ?? [];
+    const items = [
+      ...old.filter((i) => DISK_ITEM_IDS.includes(i.id)), ...r.items.filter((i) => !own(i)), ...old.filter((i) => i.id === "nvenc"),
+    ];
     current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
   },
 

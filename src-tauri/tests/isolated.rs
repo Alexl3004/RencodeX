@@ -88,3 +88,23 @@ mod tests_metadata_lookup;
 // Boutons de miniature de la barre des tâches : description des boutons, action d'un clic, pictogrammes (pur).
 #[path = "tests_taskbar_buttons.rs"]
 mod tests_taskbar_buttons;
+
+// Carte « Machine » du lot en cours : calculs purs et lecture réelle (session des pilotes propre à cette suite).
+#[path = "tests_hardware_info.rs"]
+mod tests_hardware_info;
+#[path = "tests_machine_sensors.rs"]
+mod tests_machine_sensors;
+// Récap de la machine pendant un lot : totaux et résumé Discord, capteurs simulés.
+#[path = "tests_batch_monitor.rs"]
+mod tests_batch_monitor;
+// Récap machine enregistré avec chaque lot dans l'historique (base en mémoire).
+#[path = "tests_session_machine.rs"]
+mod tests_session_machine;
+
+// Mentions Discord : fonctions pures.
+#[path = "tests_discord_mention.rs"]
+mod tests_discord_mention;
+
+// Codec enregistré par session : base SQLite en mémoire, aucun global.
+#[path = "tests_session_codec.rs"]
+mod tests_session_codec;

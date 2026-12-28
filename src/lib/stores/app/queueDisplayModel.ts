@@ -80,7 +80,7 @@ export const GRID_GAP_OPTIONS: readonly { id: GridGap; label: string }[] = [
 export const DEFAULT_QUEUE_DISPLAY: QueueDisplay = {
   listCols: { res: true, duration: false, preset: false, size: true, audio: true, subs: true },
   subline: { kind: true, episode: true, resolution: true, codec: true, duration: true, container: true, audio: true },
-  listThumb: "none",
+  listThumb: "capture",
   zebra: false,
   listProgress: "bar",
   tileFields: { size: true, state: true, gain: true, langs: true },

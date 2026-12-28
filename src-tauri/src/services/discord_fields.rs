@@ -32,7 +32,9 @@ const SUMMARY: &[FieldDef] = &[
     def("gain",     "Gain total (%)",     true),
     def("duration", "Durée totale",       true),
     def("saved",    "Espace libéré",      true),
+    def("speed",    "Vitesse moyenne",    true),
     def("quality",  "Qualité moyenne",    true),
+    def("machine",  "Machine (températures, utilisation)", true),
     def("detail",   "Détail par fichier", true),
 ];
 
@@ -144,6 +146,27 @@ pub fn normalize_fields(notif_type: &str, ids: &[String]) -> Vec<String> {
 
     out.sort_by_key(|id| defs.iter().position(|d| d.id == id).unwrap_or(usize::MAX));
     out
+}
+
+/// Version du catalogue : à augmenter avec `ADDED` quand un champ activé par défaut est ajouté.
+pub const CATALOG_VERSION: u32 = 1;
+
+/// Champs ajoutés après coup : (version, type de notification, identifiant).
+const ADDED: &[(u32, &str, &str)] = &[
+    (1, "summary", "speed"),
+    (1, "summary", "machine"),
+];
+
+/// Active, une seule fois, les champs ajoutés depuis la version `from` de la configuration : une liste enregistrée ne
+/// peut pas les contenir. Une liste vide (« aucun champ ») le reste ; un type absent suit déjà les défauts.
+pub fn upgrade(map: &mut HashMap<String, Vec<String>>, from: u32) {
+    for (version, notif_type, id) in ADDED {
+        if *version > from {
+            if let Some(ids) = map.get_mut(*notif_type).filter(|ids| !ids.is_empty()) {
+                push_unique(ids, id);
+            }
+        }
+    }
 }
 
 /// Normalise toute la table `discord_fields` d'une configuration.

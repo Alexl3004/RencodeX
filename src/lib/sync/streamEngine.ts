@@ -5,13 +5,18 @@
 // - Les décisions (relancer ailleurs, pause/reprise, purge) sont dans `streamPlan.ts` ; ici, la plomberie DOM et IPC.
 // - Temps : le flux commence à 0 à la position demandée ; `timestampOffset` le replace au temps réel du fichier, donc
 //   `element.currentTime` EST le temps réel (comme en lecture directe).
+// - Copie directe (`copy`, voir `streamCopy.ts`) : la vidéo d'origine, sans réencodage ; ses fragments portent déjà les
+//   temps réels. Si la WebView n'en tire rien (vidéo sans vraie image clé…), `onError` : l'appelant relance réencodé.
 // - Chaque flux a sa génération : les morceaux d'un flux remplacé sont ignorés.
 
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { LEAD_IN, planEvict, planTick, toRanges, type Range } from "./streamPlan";
+import { COPY_STALL_MS, LEAD_IN, RESTART_GAP_MS, planEvict, planTick, rangeAt, toRanges, type Range } from "./streamPlan";
+import type { CopyPlan } from "./streamCopy";
 
 const VIDEO_CODEC = "avc1.4D401F";
 const AUDIO_CODEC = "mp4a.40.2";
+/** Palier d'accusé de réception, bien sous la limite du backend (4 Mo en route). */
+const ACK_BYTES = 512 * 1024;
 
 /** Type MIME du flux, selon la présence de vidéo et d'audio. */
 export function streamMime(audioOnly: boolean, hasAudio: boolean): string {
@@ -33,6 +38,10 @@ export interface StreamEngineOptions {
   durationSec: number;
   /** `format.start_time` du conteneur (s) : `-ss` est relatif au début, le temps réel l'inclut. */
   startTimeSec: number;
+  /** Codec vidéo du fichier (nom ffprobe) : le backend retient l'encodeur qui marche pour lui. */
+  codec?: string;
+  /** Vidéo recopiée sans réencodage ; absent = réencodée. */
+  copy?: CopyPlan | null;
   /** Le lecteur n'a pas d'image à la position courante (chargement). */
   onBuffering?: (buffering: boolean) => void;
   /** Échec du flux (ffmpeg, Media Source) : l'appelant se rabat sur l'ancien proxy. */
@@ -59,13 +68,23 @@ export function createStreamEngine(opts: StreamEngineOptions) {
   let lastEvict = 0;
   let buffering: boolean | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
+  const copy = opts.audioOnly ? null : (opts.copy ?? null);
+  let lastStart = 0;
+  let restartTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Première donnée du flux en cours (copie directe : détection d'une vidéo illisible). */
+  let firstDataAt = 0;
+  /** Octets reçus du flux en cours, et total déjà annoncé au backend (qui limite ce qui est en route). */
+  let received = 0;
+  let acked = 0;
+  /** Tampon plein : pas de nouvel essai d'ajout avant cet instant. */
+  let fullUntil = 0;
 
   const opened = new Promise<void>((resolve) => {
     ms.addEventListener("sourceopen", () => {
       if (destroyed) return;
       try {
         if (total > 0) ms.duration = total;
-        sb = ms.addSourceBuffer(streamMime(opts.audioOnly, opts.hasAudio));
+        sb = ms.addSourceBuffer(copy ? copy.mime : streamMime(opts.audioOnly, opts.hasAudio));
         sb.mode = "segments";
         sb.addEventListener("updateend", () => { pump(); tick(); });
         sb.addEventListener("error", () => fail("Le flux d'aperçu est illisible."));
@@ -98,10 +117,22 @@ export function createStreamEngine(opts: StreamEngineOptions) {
     if (streamId !== null) void invoke("preview_stream_pause", { id: streamId, paused: p }).catch(() => {});
   }
 
+  /** Annonce les octets reçus, par paliers : sans réponse, le backend cesse d'envoyer. */
+  function ack() {
+    if (streamId === null || received - acked < ACK_BYTES) return;
+    acked = received;
+    void invoke("preview_stream_received", { id: streamId, bytes: received }).catch(() => {});
+  }
+
   /** Lance (ou relance) le flux à `fromSec` (temps du média). */
   async function start(fromSec: number): Promise<void> {
     const my = ++gen;
     started = true;
+    lastStart = Date.now();
+    firstDataAt = 0;
+    fullUntil = 0;
+    received = 0;
+    acked = 0;
     stopStream();
     queue.length = 0;
     paused = false;
@@ -116,7 +147,7 @@ export function createStreamEngine(opts: StreamEngineOptions) {
     if (my !== gen || destroyed || !sb) return;
     try {
       if (ms.readyState === "open") sb.abort(); // repart d'un analyseur propre : le nouveau flux recommence par son en-tête
-      sb.timestampOffset = from;
+      sb.timestampOffset = copy ? 0 : from;
     } catch (e) {
       fail(e instanceof Error ? e.message : String(e));
       return;
@@ -125,7 +156,10 @@ export function createStreamEngine(opts: StreamEngineOptions) {
     ch.onmessage = (m) => {
       if (my !== gen || destroyed) return;
       if (m instanceof ArrayBuffer) {
+        if (firstDataAt === 0) firstDataAt = Date.now();
         queue.push(m);
+        received += m.byteLength;
+        ack();
         pump();
       } else if (m.error) {
         fail(m.error);
@@ -140,17 +174,22 @@ export function createStreamEngine(opts: StreamEngineOptions) {
         startMs: Math.max(0, Math.round((from - opts.startTimeSec) * 1000)),
         audioIndex: opts.audioIndex,
         audioOnly: opts.audioOnly,
+        codec: opts.codec ?? "",
+        copy: copy !== null,
         onData: ch,
       });
       if (my !== gen || destroyed) { void invoke("preview_stream_stop", { id }).catch(() => {}); return; }
       streamId = id;
+      ack();
+      // Pause décidée avant de connaître l'identifiant : transmise maintenant.
+      if (paused) void invoke("preview_stream_pause", { id, paused: true }).catch(() => {});
     } catch (e) {
       if (my === gen) fail(e instanceof Error ? e.message : String(e));
     }
   }
 
   function pump() {
-    if (!sb || sb.updating || destroyed) return;
+    if (!sb || sb.updating || destroyed || Date.now() < fullUntil) return;
     const next = queue.shift();
     if (next) {
       try {
@@ -158,7 +197,8 @@ export function createStreamEngine(opts: StreamEngineOptions) {
       } catch (e) {
         queue.unshift(next);
         if (e instanceof DOMException && e.name === "QuotaExceededError") {
-          // Tampon plein : on arrête de produire et on libère loin de la position.
+          // Tampon plein : on arrête de produire, on libère loin de la position et on réessaie un peu plus tard.
+          fullUntil = Date.now() + 1000;
           setPaused(true);
           const cur = el?.currentTime ?? 0;
           try { if (cur - 5 > 0) sb.remove(0, cur - 5); } catch { /* réessayé au prochain tour */ }
@@ -187,12 +227,25 @@ export function createStreamEngine(opts: StreamEngineOptions) {
     if (destroyed || !el || !started) return;
     const cur = el.currentTime;
     const rs = ranges();
-    const plan = planTick({ ranges: rs, cur, streamStart, streamLive, paused, total });
+    const plan = planTick({ ranges: rs, cur, streamStart, streamLive, paused, total, aheadHigh: copy?.aheadSec });
+    // Relancer au même endroit un flux complet dont rien n'était lisible ne donnerait rien de plus.
+    const useless = copy && plan.restartAt !== null && !streamLive && firstDataAt > 0 && queue.length === 0 && !sb?.updating
+      && streamStart !== null && Math.abs(plan.restartAt - streamStart) < LEAD_IN;
+    if (useless) {
+      fail("copie directe illisible");
+      return;
+    }
     if (plan.restartAt !== null) {
-      void start(plan.restartAt);
-    } else {
+      const wait = lastStart + RESTART_GAP_MS - Date.now();
+      if (wait <= 0) void start(plan.restartAt);
+      else restartTimer ??= setTimeout(() => { restartTimer = null; tick(); }, wait);
+    } else if (copy && firstDataAt > 0 && Date.now() - firstDataAt > COPY_STALL_MS && queue.length === 0 && !rangeAt(rs, cur)) {
+      fail("copie directe illisible");
+      return;
+    } else if (Date.now() >= fullUntil) {
       setPaused(plan.pause);
     }
+    if (queue.length > 0) pump();
     reportBuffering();
     const now = Date.now();
     if (sb && !sb.updating && queue.length === 0 && now - lastEvict > 5000) {
@@ -211,6 +264,10 @@ export function createStreamEngine(opts: StreamEngineOptions) {
     /** URL `blob:` à donner à l'élément média. */
     url,
     get started() { return started; },
+    /** Vidéo d'origine recopiée (sinon réencodée). */
+    get copying() { return copy !== null; },
+    /** Image déjà dans le tampon à cette position (saut immédiat). */
+    hasData(sec: number) { return rangeAt(ranges(), sec) !== null; },
     /** Branche l'élément média (ou le débranche avec `null`). */
     attach(next: HTMLMediaElement | null) {
       if (el === next) return;
@@ -227,6 +284,7 @@ export function createStreamEngine(opts: StreamEngineOptions) {
     destroy() {
       destroyed = true;
       gen++;
+      if (restartTimer !== null) clearTimeout(restartTimer);
       stopStream();
       this.attach(null);
       queue.length = 0;

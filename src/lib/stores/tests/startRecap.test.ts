@@ -25,8 +25,8 @@ describe("describeJob", () => {
   it("describeJob", () => {
     // réencodage : codec · CQ · conteneur
     {
-      expect(describeJob(job("a"))).toBe("HEVC · CQ 19 · MKV");
-      expect(describeJob(job("a", { video_codec: "h264", container: "mp4" }))).toBe("H.264 · CQ 19 · MP4");
+      expect(describeJob(job("a"))).toBe("Qualité maximale · H.265, CQ 19 · MKV");
+      expect(describeJob(job("a", { video_codec: "h264", container: "mp4" }))).toBe("Très haute qualité · H.264, CQ 19 · MP4");
     }
     // copie vidéo : pas de CQ
     {
@@ -382,6 +382,14 @@ describe("applyStartDecision — dossier de sortie du lot", () => {
     });
     expect(done.outputDirChanged).toBe(1);
     expect(jobs.map((j) => j.output_path)).toEqual(["E:\\Films\\a.mkv"]);
+  });
+  it("un fichier dont le dossier a été choisi sur sa ligne garde le sien", () => {
+    const jobs = [job("a"), job("b")];
+    const done = applyStartDecision(jobs, rowsOf(jobs), {
+      libraryKept: new Set(), sources: new Map(), outputDir: "E:\\Films", ownOutput: new Set([jobs[1].input_path]),
+    });
+    expect(done.outputDirChanged).toBe(1);
+    expect(jobs.map((j) => j.output_path)).toEqual(["E:\\Films\\a.mkv", "D:\\out\\b.mkv"]);
   });
   it("sans dossier choisi, rien ne change", () => {
     const jobs = [job("a")];

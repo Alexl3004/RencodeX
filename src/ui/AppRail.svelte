@@ -115,7 +115,6 @@
     class="rail-btn {active ? 'rail-btn--on' : ''} {it.id === 'logs' ? 'rail-btn--logs' : ''}"
     aria-label={it.id === "queue" && run ? `${it.label}, ${run.label}` : it.id === "logs" ? logsView.ariaLabel : it.label}
     aria-current={active ? "page" : undefined}
-    data-tour="rail-{it.id}"
     title={it.id === "help" && updateAvailable ? `${tipLabel(it)} — mise à jour disponible` : it.id === "queue" && run ? `${tipLabel(it)}
 ${run.label}` : tipLabel(it)}
     onclick={() => go(it)}
@@ -134,7 +133,7 @@ ${run.label}` : tipLabel(it)}
 
 <!-- Trait d'accent : un seul pour les espaces, qui glisse vers l'icône active. Logs (console flottante, ouverte en
      plus d'un espace) garde son propre liseré fixe. -->
-<nav class="rail" aria-label="Espaces de travail" data-tip-side="right" use:slideIndicator={{ selector: ".rail-btn--on:not(.rail-btn--logs)", className: "rail-ind", inset: 10 }}>
+<nav class="rail" data-tour="rail" aria-label="Espaces de travail" data-tip-side="right" use:slideIndicator={{ selector: ".rail-btn--on:not(.rail-btn--logs)", className: "rail-ind", inset: 10 }}>
   {#each TOP as it (it.id)}{@render railButton(it)}{/each}
   <span class="rail-spacer"></span>
   {#each BOTTOM as it (it.id)}{@render railButton(it)}{/each}
@@ -223,5 +222,5 @@ ${run.label}` : tipLabel(it)}
     font-variant-numeric: tabular-nums;
   }
   /* Logs : erreurs ou avertissements à voir (même pastille que le compteur, en couleur de danger). */
-  .rail-count--alert { background: var(--color-danger); color: var(--color-on-danger); }
+  .rail-count--alert { background: var(--color-danger); color: var(--color-on-danger-fill); }
 </style>

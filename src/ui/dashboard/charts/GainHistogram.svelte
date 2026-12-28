@@ -26,7 +26,7 @@
         <text class="lbl" x={L - 4} y={base - bh(t) + 4} text-anchor="end">{t}</text>
       {/each}
       {#each model.bins as b, i (b.from)}
-        <rect class={["bar", intro && "chart-grow-y"]} x={L + i * bw + 2} y={base - bh(b.count)} width={Math.max(1, bw - 4)} height={bh(b.count)} rx="2"><title>{b.from}–{b.from + 10} % : {b.count} fichier{b.count > 1 ? "s" : ""}</title></rect>
+        <rect class={["bar", intro && "chart-grow-y"]} x={L + i * bw + 2} y={base - bh(b.count)} width={Math.max(1, bw - 4)} height={bh(b.count)} rx="2" data-tip={`${b.from}–${b.from + 10} % : ${b.count} fichier${b.count > 1 ? "s" : ""}`} />
         <text class="lbl" x={L + i * bw + bw / 2} y={base + 14} text-anchor="middle">{b.from}</text>
       {/each}
       {#if model.median !== null}

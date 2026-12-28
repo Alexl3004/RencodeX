@@ -2,6 +2,7 @@
 // En grille : deux dispositions de cellule (cartes : image à gauche, texte à droite ; vignettes : image au-dessus),
 // un nombre d'éléments par ligne (automatique ou fixe) et une taille en pourcentage, elles aussi persistées. Titre dans les lignes (RowTitle) : persisté de même.
 
+import { migrateListDefaults } from "./listDefaults";
 import { DEFAULT_QUEUE_DISPLAY, displayTokens, sanitizeQueueDisplay, type QueueDisplay } from "./queueDisplayModel";
 
 export type QueueLayout = "list" | "grid";
@@ -38,6 +39,7 @@ export const ROW_TITLE_STORAGE_KEY = "rencodex.rowTitle";
 export const QUEUE_DISPLAY_STORAGE_KEY = "rencodex.queueDisplay";
 
 function readDisplay(): QueueDisplay {
+  migrateListDefaults();
   try {
     const raw = typeof localStorage !== "undefined" ? localStorage.getItem(QUEUE_DISPLAY_STORAGE_KEY) : null;
     return sanitizeQueueDisplay(raw ? JSON.parse(raw) : null);

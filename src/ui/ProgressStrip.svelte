@@ -38,6 +38,7 @@
   import { formatTime, formatSize } from "#lib/utils";
   import { durText } from "#lib/encoding/renderModel";
   import { donePaths } from "#lib/fileTable/doneFiles";
+  import { explainAnalysisError, isUnreadable } from "#lib/stores/encoding/analysisError";
   import { shortErrorReason } from "#lib/stores/encoding/errorReason";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { renderView } from "#lib/stores/encoding/renderView.svelte";
@@ -73,7 +74,7 @@
   } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { fileDragOver } from "#lib/stores/app/fileDragOver.svelte";
-  import { VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
 
   let { onOpenEncoding }: { onOpenEncoding?: () => void } = $props();
 
@@ -226,7 +227,7 @@
       ? view.failed.map((r) => ({ name: failName(r), path: r.path, reason: shortErrorReason(r.error_msg) }))
       : activeFiles
           .filter((f) => f.status === "error")
-          .map((f) => ({ name: outputName(f), path: f.path, reason: shortErrorReason(f.error_msg) })),
+          .map((f) => ({ name: outputName(f), path: f.path, reason: isUnreadable(f) ? explainAnalysisError(f.analysis_error, f.path).message : shortErrorReason(f.error_msg) })),
   );
   let errorNoun = $derived(mode === "summary" ? "échec" : "erreur");
 
@@ -273,7 +274,15 @@
   // Échecs et fichiers ignorés (sortie déjà existante) sont relançables, mais pas nommés pareil.
   let retryC = $derived(retryCounts(encoder.files));
   // Plus rien à encoder mais des échecs : « Réessayer » prend la place de « Lancer ».
-  let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0);
+  /** Rien n'a échoué : les fichiers à relancer ont seulement été ignorés (sortie déjà présente). */
+  let onlySkipped = $derived(encoder.files.every((f) => !isRetryable(f) || f.status === "skipped"));
+  // Plus rien de prêt, mais des fichiers annulés : la barre propose d'abord de les reprendre (les échecs ensuite).
+  let cancelledPaths = $derived(encoder.files.filter((f) => f.status === "cancelled").map((f) => f.path));
+  let resumeMode = $derived(!encoder.encoding && !encoder.analysis.active && encodeTargetCount === 0 && cancelledPaths.length > 0);
+  let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0 && !resumeMode);
+  /** Échecs et fichiers ignorés de CE lot (la file peut en garder d'un lot précédent). */
+  let lotFailed = $derived(view ? view.failed.length : 0);
+  let lotSkipped = $derived(view ? view.skippedCount : 0);
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
 </script>
 <svelte:window onclick={onWindowClick} onkeydown={onWindowKey} />
@@ -284,7 +293,7 @@
 <div class="sb" class:sb--paused={isPaused}>
 
   <!-- ══ COMMANDES : tout à gauche ; Lancer est la seule action en accent ══ -->
-  <div class="sb-run" role="group" aria-label="Commandes du lot">
+  <div class="sb-run" data-tour="run" role="group" aria-label="Commandes du lot">
     {#if mode === "review"}
       <!-- Revue : le lancement se confirme ici, au même endroit que le clic qui a ouvert la revue ; l'abandon est dans
            le bandeau de la revue (et Échap). -->
@@ -323,7 +332,11 @@
       </Button>
     {:else if retryMode}
       <Button variant="primary" size="lg" title={withShortcut(retryTitle(retryC), "start-encoding")} onclick={() => encoder.retryFailed()}>
-        <RotateCcw class="ico" /><span>Réessayer {failedCount} échec{failedCount > 1 ? "s" : ""}</span>
+        <RotateCcw class="ico" /><span>Réessayer {failedCount} {onlySkipped ? "ignoré" : "échec"}{failedCount > 1 ? "s" : ""}</span>
+      </Button>
+    {:else if resumeMode}
+      <Button variant="primary" size="lg" title={withShortcut("Relancer les fichiers annulés", "start-encoding")} onclick={() => void encoder.encodeMany(cancelledPaths)}>
+        <RotateCcw class="ico" /><span>Relancer {cancelledPaths.length} annulé{cancelledPaths.length > 1 ? "s" : ""}</span>
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
@@ -415,7 +428,7 @@
           view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
         ].filter(Boolean).join(" · ")}
-      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if failedCount > 0}{" · "}{failedCount} erreur{failedCount > 1 ? "s" : ""}{/if}</span>
+      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if lotFailed > 0}{" · "}{lotFailed} erreur{lotFailed > 1 ? "s" : ""}{/if}{#if lotSkipped > 0}{" · "}{lotSkipped} ignoré{lotSkipped > 1 ? "s" : ""}{/if}</span>
       <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
       <span class="item item-sub" title={s.total_original_mb > 0 ? "Réduction de taille (source → sortie)" : undefined}>
         {#if s.total_original_mb > 0}{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{/if}{#if batchRun.endedAt}<span class="opt-wide">{s.total_original_mb > 0 ? " · terminé à " : "Terminé à "}{clock(batchRun.endedAt)}</span>{/if}
@@ -434,8 +447,10 @@
         <!-- Sélection (maquette L1-09) : « 3 sélectionnés » ; les chiffres qui suivent portent sur la sélection. -->
         <span class="state">{blockReason ?? (selectionActive ? `${agg.count} sélectionné${agg.count > 1 ? "s" : ""}` : agg.readyCount === agg.count ? `${agg.count} fichier${agg.count > 1 ? "s" : ""} prêt${agg.count > 1 ? "s" : ""}` : `${agg.count} fichier${agg.count > 1 ? "s" : ""} · ${agg.readyCount} prêt${agg.readyCount > 1 ? "s" : ""}`)}</span>
         <span class="item item-sub">
-          {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}{formatSize(agg.totalMb)}
-          {#if est?.sizeUnchanged}
+          {#if analysingCount > 0}{analysingCount} en analyse{" · "}{/if}<!-- Même périmètre que l'estimation qui suit : les fichiers prêts. Sans fichier prêt, le poids de la liste. -->{formatSize(agg.readyCount > 0 ? agg.readyMb : agg.totalMb)}
+          {#if est?.lowGain}
+            <span title={est.sizeTitle}>→ gain faible probable</span>
+          {:else if est?.sizeUnchanged}
             <span title={est.sizeTitle}>→ taille inchangée</span>
           {:else if est?.sizeLabel}
             <span title={est.sizeTitle}>→ {est.sizeLabel} estimés{#if estGainPct !== null}{" · "}{estGainPct >= 0 ? "−" : "+"}{Math.abs(estGainPct)} %{/if}</span>

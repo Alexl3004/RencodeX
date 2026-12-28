@@ -27,6 +27,7 @@
 {#if c && copy}
   <Modal title={copy.title} icon={c.kind === "encoding" ? Ban : Trash2} tone="danger" size="sm" dim initialFocus="[data-clear-cancel]" onclose={() => clearConfirm.answer(false)}>
     <p class="msg">{copy.body}</p>
+    {#if c.note}<p class="msg msg--note">{c.note}</p>{/if}
 
     {#snippet footer()}
       <span></span>
@@ -41,4 +42,5 @@
 <style>
   .actions-right { display: flex; align-items: center; gap: var(--sp-3); }
   .msg { margin: 0; font-size: var(--fs-body-lg); line-height: 1.5; color: var(--color-text); }
+  .msg--note { margin-top: var(--sp-4); color: var(--color-subtext); }
 </style>

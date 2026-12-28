@@ -69,6 +69,7 @@ impl StderrTail {
 /// Ce que la boucle de progression doit savoir du fichier en cours.
 pub(super) struct ProgressCtx<'a> {
     pub app: &'a AppHandle,
+    pub job_id: &'a str,
     pub idx: usize,
     pub total: usize,
     pub file_name: &'a str,
@@ -90,6 +91,7 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
 
     let mut current_frame: Option<f64> = None;
     let mut out_time_us: Option<f64> = None;
+    let mut encoded_bytes: Option<u64> = None;
     let mut last_emit = Instant::now();
     let mut last_discord_progress = Instant::now();
     // Réglages modifiés pendant l'encodage (ex. intervalle Discord) : vérifiés toutes les 5 s, mais relus seulement
@@ -122,6 +124,7 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
                 out_time_us = Some(us / 1_000_000.0);
             }
         }
+        encoded_bytes = parse_total_size(l).or(encoded_bytes);
         let is_progress_line = l.starts_with("progress=");
         let should_emit = is_progress_line || last_emit.elapsed() >= Duration::from_millis(800);
         if !should_emit { continue; }
@@ -164,6 +167,7 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
         store_f64(&REMAINING, remaining_total);
 
         let _ = ctx.app.emit("encode-progress", ProgressEvent {
+            job_id: ctx.job_id.to_string(),
             file_index: ctx.idx,
             file_total: ctx.total,
             file_name: ctx.file_name.to_string(),
@@ -171,6 +175,7 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
             speed: avg_speed,
             remaining_file,
             remaining_total,
+            encoded_bytes,
         });
 
         if last_cfg_check.elapsed() >= Duration::from_secs(5) {
@@ -210,7 +215,25 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
     }
 }
 
+/// Taille écrite annoncée par une ligne `total_size=` ; `None` pour une autre ligne, « N/A » ou zéro (rien d'écrit).
+fn parse_total_size(line: &str) -> Option<u64> {
+    line.strip_prefix("total_size=")?.trim().parse::<u64>().ok().filter(|&b| b > 0)
+}
+
 /// Date de modification de config.json (`None` si illisible : on relit alors à chaque contrôle, par prudence).
 fn config_mtime() -> Option<std::time::SystemTime> {
     std::fs::metadata(crate::utils::config_path()).and_then(|m| m.modified()).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_total_size;
+
+    #[test]
+    fn total_size_is_read_only_when_announced() {
+        assert_eq!(parse_total_size("total_size=327155712"), Some(327_155_712));
+        assert_eq!(parse_total_size("total_size=N/A"), None);
+        assert_eq!(parse_total_size("total_size=0"), None);
+        assert_eq!(parse_total_size("out_time_us=12000"), None);
+    }
 }

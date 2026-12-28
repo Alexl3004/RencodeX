@@ -10,10 +10,7 @@
 const TITLE: &str = "RenCodeX — Erreur au démarrage";
 
 fn log_path() -> std::path::PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("RenCodeX")
-        .join("startup-error.log")
+    crate::utils::config_dir().join("startup-error.log")
 }
 
 fn write_log(message: &str) {

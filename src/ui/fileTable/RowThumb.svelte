@@ -2,7 +2,7 @@
   RowThumb — miniature à gauche d'une ligne de la liste (Paramètres › Apparence › Affichage de la file › Miniature).
     « capture » : image tirée du fichier (store `thumbnails`, demandée quand la ligne apparaît, annulée si elle sort avant).
     « poster »  : affiche TMDB de l'œuvre (store `posters`, une requête par œuvre identifiée) ; capture en repli.
-  Hauteur = hauteur de ligne moins une marge ; largeur 16:9 ou 2:3 (voir --rthumb-* dans FileListRow et ColumnHeader).
+  Bord à bord, sur toute la hauteur de la ligne ; largeur 16:9 ou 2:3 (voir --rthumb-h dans FileListRow et ColumnHeader).
 -->
 <script lang="ts">
   import { ImageOff } from "@lucide/svelte";
@@ -54,10 +54,10 @@
 
 <style>
   .rthumb {
-    grid-area: thumb; flex: none; position: relative; overflow: hidden;
+    flex: none; position: relative; overflow: hidden;
     display: flex; align-items: center; justify-content: center;
-    height: var(--rthumb-h); width: calc(var(--rthumb-h) * 16 / 9);
-    border-radius: var(--radius-sm); background: var(--color-layer-2); color: var(--color-subtext2);
+    height: 100%; width: calc(var(--rthumb-h) * 16 / 9);
+    background: var(--color-track); color: var(--color-subtext2);
   }
   .rthumb--poster { width: calc(var(--rthumb-h) * 2 / 3); }
   .rthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

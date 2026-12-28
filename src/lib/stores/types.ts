@@ -1,4 +1,5 @@
 import type { DefaultAudioRules } from "./encoding/defaultAudio";
+import type { EncodeSettings } from "./encoding/filePreset";
 import type { TrackRulesState } from "./encoding/autoTracks";
 import type { DefaultSubRulesState } from "./encoding/autoDefaultSub";
 
@@ -308,6 +309,8 @@ export interface EncodeJob {
    */
   stream_subtitle_rules: Record<string, { action: "copy" | "convert"; targetCodec: SubtitleTargetCodec }>;
   duration_secs: number;
+  /** Source déjà compacte (HEVC / AV1 à faible débit) : son résultat ne sert d'estimation qu'à ses semblables. */
+  source_compact?: boolean;
   fps: number;
   crf: number;
   preset: string;
@@ -399,6 +402,8 @@ export interface EncodeJob {
 }
 
 export interface ProgressEvent {
+  /** Job en cours (seul repère sûr du fichier : `file_index` est un rang dans le lot). */
+  job_id?: string;
   file_index: number;
   file_total: number;
   file_name: string;
@@ -406,6 +411,8 @@ export interface ProgressEvent {
   speed: number;
   remaining_file: number;
   remaining_total: number;
+  /** Octets déjà écrits dans la sortie ; absent / null = pas encore annoncés. */
+  encoded_bytes?: number | null;
 }
 
 // ─── Vérification post-encodage ──────────────────────────────────────────────
@@ -633,6 +640,8 @@ export interface LibrarySortJob {
   season_episode: string;
   file_mode: LibraryFileMode;
   custom_dir: string;
+  /** Nom de sortie modifié à la main : Rust en tire le dossier de ce qui a changé. Absent = jamais renommé. */
+  renamed_to?: string;
 }
 
 /**
@@ -694,6 +703,19 @@ export interface EncodeSummary {
   /** Métrique de la session et score MOYEN des fichiers notés ; absents si aucun score. */
   quality_metric?: ScoredQualityMetric;
   quality_score?: number;
+  /** Machine pendant le lot ; absent des bilans enregistrés avant son ajout. */
+  machine?: MachineSummary;
+}
+
+/** Machine pendant un lot, pauses exclues (miroir de `MachineSummary`, models.rs). `null` = valeur illisible. */
+export interface MachineSummary {
+  cpu_temp_avg_c: number | null;
+  cpu_temp_max_c: number | null;
+  cpu_load_avg_pct: number | null;
+  gpu_temp_avg_c: number | null;
+  gpu_temp_max_c: number | null;
+  gpu_load_avg_pct: number | null;
+  encoder_load_avg_pct: number | null;
 }
 
 export interface CleanedName {
@@ -736,6 +758,8 @@ export interface AppFile {
    * Défini (même vide) = échec d'encodage rejouable ; absent pour une erreur d'analyse.
    */
   error_msg?: string;
+  /** Fichier illisible à l'ajout : message brut de l'analyse (ffprobe). Aucun encodage n'a été tenté, donc pas d'`error_msg`. */
+  analysis_error?: string;
   /** Raison d'un fichier ignoré sans erreur (ex. sortie déjà existante). */
   skip_reason?: string;
   /** Encodé en copie vidéo (remux) : un gain proche de 0 % est normal, pas un bug. */
@@ -797,6 +821,12 @@ export interface AppFile {
    * CQ du préréglage / des réglages globaux, uniquement pour ce fichier. Absent = aucun.
    */
   crf_override?: number;
+  /**
+   * Paramètres d'encodage propres à ce fichier (fenêtre « Paramètres d'encodage ») : copie COMPLÈTE, qui remplace celle du
+   * préréglage partout (« Personnalisé »). `preset_id` reste l'origine : règles de pistes, « Revenir au préréglage ».
+   * Choisir un préréglage les efface. Absent = préréglage ou réglages globaux. Persisté avec la session.
+   */
+  encode_settings?: EncodeSettings | null;
   /**
    * Type de contenu forcé par l'utilisateur (clic droit › Type de contenu) quand la détection
    * automatique se trompe. Absent / null = détection automatique. Persisté avec la session.

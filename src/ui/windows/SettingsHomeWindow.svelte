@@ -18,7 +18,8 @@
   };
   /** Carte « Encodeur NVENC » : même page que FFmpeg, mais une clé de liste à part. */
   const NVENC_KEY = "nvenc";
-  import { Button } from "#components/base";
+  import { Button, SettingGroup, SettingRow, Switch } from "#components/base";
+  import { explorerMenu } from "#lib/stores/app/explorerMenu.svelte";
   import WindowBody from "./WindowBody.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { SPACES } from "#lib/stores/app/spacesModel";
@@ -60,6 +61,7 @@
   }
 
   onMount(() => {
+    void explorerMenu.load();
     void cfg.load().then(() => cfg.runFfmpegCheck(cfg.form.ffmpeg_path));
     void det.load();
     void det.refreshStats();
@@ -231,6 +233,7 @@
       "settings-shortcuts": `${plural(shortcutsStore.shortcuts.length, "raccourci", "raccourcis")}${custom ? ` · ${plural(custom, "personnalisé", "personnalisés")}` : ""}`,
       "settings-notifications": [notifs.length ? `Windows : ${notifs.join(", ")}` : "aucune notification Windows", codec ? `alertes ${codec}` : ""].filter(Boolean).join(" · "),
       "settings-ffmpeg": cfg.form.ffmpeg_path || "Détection automatique du binaire",
+      "settings-hardware": "Processeur, carte graphique, encodeurs et disques",
       "settings-detection": det.active ? "Détection du type de contenu active" : det.enabled ? "Activée, clé API manquante" : "Détection désactivée",
       "settings-opensubtitles": os.enabled ? (langs ? `Langues : ${langs}` : "Aucune langue préférée") : "Recherche désactivée",
       "settings-discord": bot.enabled ? `Bot ${bot.status === "connected" ? "connecté" : "hors ligne"}` : "Bot désactivé",
@@ -252,7 +255,7 @@
   });
 </script>
 
-<WindowBody fit>
+<WindowBody>
   <div class="home">
     <header class="home-head">
       <h1>Vue d'ensemble</h1>
@@ -285,7 +288,7 @@
     </section>
 
     {#if modified.length}
-      <section class="block block--mod" aria-labelledby="home-modified">
+      <section class="block" aria-labelledby="home-modified">
         <h2 class="cap" id="home-modified">Modifiés par rapport aux valeurs par défaut <span class="cap-n">{modified.length}</span></h2>
         <div class="status">
           {#each modified as r (r.id)}
@@ -305,6 +308,20 @@
         </div>
       </section>
     {/if}
+
+    <SettingGroup title="Intégration à Windows">
+      <SettingRow
+        title="Clic droit de l'Explorateur"
+        description="« Ouvrir avec RenCodeX » sur les vidéos et « Ajouter à RenCodeX » sur les dossiers. Sous Windows 11 : dans « Afficher plus d'options »."
+      >
+        <Switch
+          checked={explorerMenu.enabled}
+          disabled={explorerMenu.busy}
+          label="Ajouter RenCodeX au clic droit de l'Explorateur"
+          onchange={(v) => void explorerMenu.set(v)}
+        />
+      </SettingRow>
+    </SettingGroup>
 
     <section class="families" aria-label="Sections des paramètres">
       {#each families as f (f.label)}
@@ -328,8 +345,7 @@
 <style>
   /* Page posée sur layer-0, largeur bornée et centrée ; séparation par filets et typographie, sans cartes. */
   .home {
-    /* La page ne défile pas : seule la liste des réglages modifiés défile si elle devient longue. */
-    height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden;
+    box-sizing: border-box;
     width: 100%; max-width: var(--settings-home-w); margin: 0;
     padding: var(--sp-7) var(--sp-7) var(--sp-6);
     display: flex; flex-direction: column; gap: var(--sp-7);
@@ -340,12 +356,9 @@
   #home-status { margin-bottom: var(--sp-4); font-size: var(--fs-body-lg); color: var(--color-text); }
 
   /* ── État : cartes (couche 1, filet, rayon), deux par ligne ── */
-  /* Les six services sur une ligne en plein écran (sans défilement de page) ; ils passent à la ligne si la fenêtre se rétrécit. */
-  .home > :global(*) { flex: none; }
+  /* Les six services sur une ligne en plein écran ; ils passent à la ligne si la fenêtre se rétrécit. */
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--sp-4); }
   .card-head .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .home > .block--mod { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .block--mod > .status { min-height: 0; overflow-y: auto; }
   .card {
     min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3);
     padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
@@ -409,9 +422,8 @@
   .sec-sum { font-size: var(--fs-xs); color: var(--color-subtext); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .family :global(.sec-chev) { flex: none; color: var(--color-subtext2); }
 
-  /* Fenêtre étroite : familles sur une colonne ; la page défile alors (repli). */
+  /* Fenêtre étroite : familles sur une colonne (repli). */
   @container win (max-width: 760px) {
-    .home { overflow: visible; height: auto; }
     .families { grid-template-columns: minmax(0, 1fr); }
     .status :global(.btn.st-open) { grid-template-columns: var(--settings-home-name-w) minmax(0, 1fr); }
     .st-detail, .mod-where { display: none; }

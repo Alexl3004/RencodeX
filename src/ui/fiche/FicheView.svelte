@@ -18,6 +18,7 @@
 <script lang="ts">
   import { ArrowLeft, ChevronLeft, ChevronRight, ChevronRight as Go, Clapperboard, FolderOpen, Play, RotateCcw, Search, TriangleAlert, X } from "@lucide/svelte";
   import { Button, EmptyState } from "#components/base";
+  import UnreadableFile from "#components/inspector/UnreadableFile.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -32,8 +33,9 @@
   import { tabEntries } from "#lib/sync/studioModel";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
+  import { crfEffect } from "#lib/stores/encoding/crfScale";
   import { codecShortLabel } from "#lib/fileTable/rowSignals";
-  import { formatGain } from "#lib/fileTable/outputEstimate";
+  import { estimateSizeLabel, formatGain } from "#lib/fileTable/outputEstimate";
   import { fileStateActions } from "#lib/fileTable/contextActions";
   import { isRunnable, runStateAction } from "#lib/fileTable/stateRunner";
   import { effectiveChapters } from "#lib/stores/encoding/chapterEdits";
@@ -138,7 +140,7 @@
   const estimate = $derived(file ? fileEstimates.forFile(file) : null);
   const before = $derived.by(() => {
     if (!file || !analysed) return null;
-    const settings = encoder.settingsFor(file.preset_id);
+    const settings = encoder.fileSettings(file);
     const target = presetCodecBadge(settings);
     const kept = (() => { try { return outputTrackViews(file); } catch { return null; } })();
     const na = file.streams.filter((s) => s.codec_type === "audio").length;
@@ -148,7 +150,8 @@
     return {
       duration: file.duration_secs > 0 ? longClock(file.duration_secs) : "—",
       video: { from: codecShortLabel(file) || "—", to: target ?? "copie" },
-      size: { from: file.size_mb > 0 ? formatSize(file.size_mb) : "—", to: estimate?.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb)}` : estimate?.kind === "copy" ? formatSize(estimate.sourceMb) : "—", gain: estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null, good: estimate?.kind === "encode" && estimate.gainPct < 0 },
+      quality: target ? { effect: crfEffect(settings.crf, settings.videoCodec), cq: `CQ ${settings.crf}` } : null,
+      size: { from: file.size_mb > 0 ? formatSize(file.size_mb) : "—", to: estimate?.kind === "encode" ? `≈ ${formatSize(estimate.expectedMb)}` : estimate?.kind === "copy" ? formatSize(estimate.sourceMb) : estimate ? estimateSizeLabel(estimate) : "—", gain: estimate?.kind === "encode" ? formatGain(estimate.gainPct) : null, good: estimate?.kind === "encode" && estimate.gainPct < 0 },
       tracks: ka === null ? `${na} audio · ${ns} sous-titre${ns > 1 ? "s" : ""}` : `${ka} / ${na} audio · ${ks} / ${ns} sous-titre${ns > 1 ? "s" : ""}`,
     };
   });
@@ -284,6 +287,7 @@
             <dl class="fv-ba">
               <dt>Durée</dt><dd>{before.duration}</dd>
               <dt>Vidéo</dt><dd title="{before.video.from} → {before.video.to}">{before.video.from}<span class="fv-to">→</span>{before.video.to}</dd>
+              {#if before.quality}<dt>Qualité</dt><dd>{before.quality.effect} · {before.quality.cq}</dd>{/if}
               <dt>Taille</dt><dd>{before.size.from}<span class="fv-to">→</span>{before.size.to}{#if before.size.gain}<span class="fv-gain" class:fv-good={before.size.good}>{before.size.gain}</span>{/if}</dd>
               <dt>Pistes</dt><dd title={before.tracks}>{before.tracks}</dd>
             </dl>
@@ -309,8 +313,7 @@
           {#if empty("pistes") === "loading"}
             <EmptyState title="Analyse en cours…" busy delay={200} />
           {:else if empty("pistes") === "error"}
-            <EmptyState title="Erreur lors de l'analyse"
-              description={file.error_msg ? `Ce fichier n'a pas pu être lu : ${file.error_msg}` : "Ce fichier n'a pas pu être lu. Vérifiez qu'il s'ouvre dans un lecteur vidéo ; le détail est dans les Logs."} />
+            <UnreadableFile {file} />
           {:else if empty("pistes") === "no-tracks"}
             <EmptyState title="Aucune piste détectée" description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet." />
           {:else}
@@ -467,5 +470,5 @@
   .fv-panel-h { flex: none; display: flex; align-items: center; gap: var(--sp-4); height: var(--fiche-cell-h); padding: 0 var(--sp-3) 0 var(--sp-6); border-bottom: 1px solid var(--color-border2); }
   /* Titre focalisable par programme seulement (tabindex -1, à l'ouverture) : pas d'anneau, comme le titre d'ExtractionDrawer. */
   .fv-panel-h h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--color-text); outline: none; }
-  .fv-panel-b { flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; --inspector-bg: var(--color-layer-3); }
+  .fv-panel-b { --empty-pad: var(--sp-6); flex: 1 1 0; min-height: 0; overflow-y: auto; container: inspector / inline-size; --inspector-bg: var(--color-layer-3); }
 </style>

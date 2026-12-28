@@ -1,6 +1,6 @@
 <!--
   ConfigSection — LA section des onglets de l'inspecteur (gabarit unique, même grammaire que SettingGroup, en plus dense) :
-  titre 12 px semi-gras couleur subtext (hiérarchie : le nom du fichier reste seul en texte plein), sans bandeau ; `aside` = compteur / résumé discret juste après le titre ;
+  titre 12 px semi-gras, sans bandeau ; `aside` = compteur / résumé discret à droite du titre ;
   `actions` = boutons discrets alignés à droite du titre. Les sections sont séparées par un filet fin.
   Sans contenu : le titre seul (pas de corps vide avec ses marges). Sans `title` : simple bloc. `labelFor` : le titre devient un <label> du champ. `flush` : corps sans marge latérale
   (suite de ConfigRow / KvRow à filets propres).
@@ -33,17 +33,17 @@
 
 <style>
   .csec { border-bottom: 1px solid var(--color-border); }
-  /* Maquettes du lot 2 : titre à 16 px du filet et des bords, 6 px avant la première rangée. */
+  /* Titre à 12 px du filet et 16 px des bords. */
   .chead {
     display: flex; align-items: center; gap: var(--sp-4); min-width: 0;
-    padding: var(--sp-6) var(--sp-6) var(--sp-3);
-    font-size: var(--fs-caption); font-weight: 600; color: var(--color-subtext);
+    padding: var(--sp-5) var(--sp-6) var(--sp-2);
+    font-size: var(--fs-caption); font-weight: 600; color: var(--color-text);
   }
   .chead h3, .chead label { margin: 0; font: inherit; color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Avec un résumé : le titre (court) garde sa largeur, c'est le résumé qui s'abrège. */
   .chead:has(.caside) :is(h3, label) { flex: none; max-width: 60%; }
   .caside {
-    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    flex: 0 1 auto; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext);
   }
   .cact { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; flex: none; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
@@ -52,7 +52,7 @@
   .cbody { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) var(--sp-6) var(--sp-6); min-width: 0; }
   .cbody--bare { padding-top: var(--sp-6); }
   .cbody--md { gap: var(--sp-5); }
-  .cbody--flush { gap: 0; padding: 0 0 var(--sp-5); }
+  .cbody--flush { gap: 0; padding: 0 0 var(--sp-4); }
   /* Section sans titre (suite de rangées) : même marge haute qu'après un titre. */
-  .cbody--flush.cbody--bare { padding-top: var(--sp-5); }
+  .cbody--flush.cbody--bare { padding-top: var(--sp-4); }
 </style>

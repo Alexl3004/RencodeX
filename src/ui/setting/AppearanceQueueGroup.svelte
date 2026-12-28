@@ -60,7 +60,7 @@
           <SettingRow title="Lignes alternées" description="Un fond léger une ligne sur deux, pour suivre les longues listes.">
             <Switch checked={d.zebra} label="Lignes alternées" onchange={(v) => queueLayout.setDisplay({ zebra: v })} />
           </SettingRow>
-          <SettingRow title="Progression" description="Fichier en cours : petite barre dans la colonne État, ou toute la ligne qui se remplit.">
+          <SettingRow title="Progression" description="Fichier en cours : barre sous la ligne, ou toute la ligne qui se remplit.">
             <Segmented label="Progression dans la liste" options={LIST_PROGRESS_OPTIONS} value={d.listProgress} onchange={(v: ListProgress) => queueLayout.setDisplay({ listProgress: v })} />
           </SettingRow>
         {:else}

@@ -30,6 +30,8 @@ export interface BlockDef {
   id: BlockId;
   /** Nom court affiché sur la ligne (sans les exemples entre parenthèses de `TAG_LABELS`). */
   label: string;
+  /** Quelques mots ou exemples, pour choisir le bloc dans le menu « Ajouter un bloc ». */
+  example: string;
   /** Ce que contient le bloc ; affiché sur la ligne du bloc sélectionné, ou à la place des réglages s'il n'en a pas. */
   description: string;
   options: readonly BlockOption[];
@@ -57,7 +59,7 @@ export const CODEC_CHOICES: readonly Choice[] = [{ id: "H265", label: "H265" }, 
 export const SOURCE_CHOICES: readonly Choice[] = [{ id: "original", label: "BluRay" }, { id: "upper", label: "BLURAY" }, { id: "lower", label: "bluray" }];
 export const WEB_CHOICES: readonly Choice[] = [{ id: "WEB-DL", label: "WEB-DL" }, { id: "WEBDL", label: "WEBDL" }, { id: "Web-DL", label: "Web-DL" }];
 export const PROVIDER_CHOICES: readonly Choice[] = [
-  { id: "original", label: "Original" }, { id: "upper", label: "AMZN" }, { id: "lower", label: "amzn" }, { id: "hidden", label: "Masqué" },
+  { id: "original", label: "Original" }, { id: "upper", label: "AMZN" }, { id: "lower", label: "amzn" }, { id: "hidden", label: "Masquée" },
 ];
 export const SEP_CHOICES: readonly Choice[] = [
   { id: " ", label: "Espace" }, { id: ".", label: "Point" }, { id: "_", label: "Underscore" }, { id: "-", label: "Tiret" },
@@ -68,8 +70,37 @@ const SE_CHOICES: readonly Choice[] = SEASON_EPISODE_FORMATS.map((f) => ({ id: f
 const EP_CHOICES: readonly Choice[] = EPISODE_ONLY_FORMATS.map((f) => ({ id: f.value, label: f.label }));
 const SOURCE_TITLE_CHOICES: readonly Choice[] = TITLE_SOURCE_CHOICES.map((c) => ({ id: c.value, label: c.label, hint: c.hint }));
 
+const EXAMPLES: Record<BlockId, string> = {
+  title: "Le nom du film ou de la série",
+  year: "(2024), 2024 ou [2024]",
+  tmdbid: "{tmdb-129}, pour Plex et Jellyfin",
+  se: "S01E01, EP12…",
+  edition: "Director's Cut, IMAX, Remastered…",
+  audio: "VF, VOSTFR, MULTI : d'après les pistes gardées",
+  resolution: "1080p, 2160p…",
+  provider: "Où la vidéo a été diffusée : Netflix, Amazon…",
+  source: "BluRay, WEB-DL, HDTV…",
+  hdr: "HDR10, HLG, Dolby Vision",
+  codec: "H265, H264…",
+  bitdepth: "10bit",
+  audioCodec: "AAC, EAC3, FLAC…",
+  team: "Votre nom d'équipe",
+  japver: "La mention « (Japanese ver.) » du titre",
+  original: "Le nom du fichier source, tel quel",
+  channels: "2.0, 5.1…",
+  container: "MKV ou MP4",
+  kind: "Film, Série ou Anime",
+};
+
+const EXTRA_DESCRIPTIONS: Record<TemplateExtraId, string> = {
+  original: "Nom du fichier source, sans son extension. Seul dans le nom, il est repris lettre pour lettre.",
+  channels: "2.0, 5.1… de la piste audio principale.",
+  container: "Extension du fichier de sortie (MKV, MP4).",
+  kind: "Film, Série ou Anime, d'après la détection.",
+};
+
 const tag = (id: TagId, description: string, options: readonly BlockOption[] = [], extra: Partial<BlockDef> = {}): BlockDef =>
-  ({ id, label: shortLabel(TAG_LABELS[id]), description, options, ...extra });
+  ({ id, label: shortLabel(TAG_LABELS[id]), example: EXAMPLES[id], description, options, ...extra });
 
 /** Tous les blocs connus, dans l'ordre par défaut du nom, puis les variables propres au gabarit. */
 export const BLOCKS: readonly BlockDef[] = [
@@ -82,7 +113,7 @@ export const BLOCKS: readonly BlockDef[] = [
     { id: "tmdbYearFallback", label: "Année TMDB si absente", kind: "switch", hint: "Fiche exacte ou proche seulement" },
   ]),
   tag("tmdbid", "« {tmdb-129} » quand l'identifiant TMDB est connu (convention Jellyfin / Plex).", [
-    { id: "tmdbIdInName", label: "Dans les trois gabarits", kind: "switch", hint: "Ajouté après l'année, ou retiré" },
+    { id: "tmdbIdInName", label: "Dans les trois modèles", kind: "switch", hint: "Ajouté après l'année, ou retiré" },
   ]),
   tag("se", "Saison et épisode ; absents des films.", [
     sel("seasonEpisodeFormat", "Écriture", SE_CHOICES),
@@ -117,8 +148,8 @@ export const BLOCKS: readonly BlockDef[] = [
   ...TEMPLATE_EXTRA_VARIABLES.map((v): BlockDef => ({
     id: v.id,
     label: shortLabel(v.label),
-    description: v.id === "channels" ? "2.0, 5.1… de la piste audio principale."
-      : v.id === "container" ? "Extension du fichier de sortie (MKV, MP4)." : "Film, Série ou Anime, d'après la détection.",
+    example: EXAMPLES[v.id],
+    description: EXTRA_DESCRIPTIONS[v.id],
     options: [],
   })),
 ];
@@ -131,7 +162,7 @@ export function blockDef(id: string): BlockDef | undefined {
 
 /** Réglages qui ne dépendent d'aucun bloc (colonne « Partout dans le nom »). */
 export const GLOBAL_OPTIONS: readonly BlockOption[] = [
-  { id: "tagSeparator", label: "Séparateur", kind: "select", choices: SEP_CHOICES },
+  { id: "tagSeparator", label: "Entre les blocs", kind: "select", choices: SEP_CHOICES },
   { id: "stripAccents", label: "Retirer les accents", kind: "switch", hint: "Pokémon → Pokemon, œ → oe" },
 ];
 

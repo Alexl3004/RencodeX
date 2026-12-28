@@ -9,7 +9,7 @@
 ```
 RencodeX/
 ├── .github/workflows/
-│   ├── ci.yml                    # PR / push main (hors src-tauri et *.md) : style guard, svelte-check, build
+│   ├── ci.yml                    # PR / push main (hors *.md) : style guard, svelte-check, build, Vitest, Clippy, cargo test
 │   ├── bump-version.yml          # Bump manuel (patch/minor/major) + commit + tag
 │   └── release.yml               # Tests + build + publication (tauri-action)
 ├── scripts/                      # check-style.mjs · style-baseline.json (garde de style : couleurs en dur interdites)

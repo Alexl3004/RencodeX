@@ -26,6 +26,32 @@ export function estimateOutputMb(sizeMb: number, ratio: number | null): number |
   return ratio !== null && sizeMb > 0 ? sizeMb * ratio : null;
 }
 
+/** Nom d'un fichier du lot : œuvre (TMDB ou nom nettoyé) et épisode, à part pour rester lisible quand l'œuvre est coupée. */
+export function fileLabel(
+  f: Pick<AppFile, "output_name"> & { remote_kind?: { title?: string | null } | null; cleaned?: { title?: string; season_episode?: string } | null },
+): { work: string; episode: string } {
+  const work = f.remote_kind?.title?.trim() || f.cleaned?.title?.trim() || "";
+  return work ? { work, episode: f.cleaned?.season_episode?.trim() || "" } : { work: f.output_name, episode: "" };
+}
+
+/** En dessous, la taille écrite ne dit rien de la taille finale (en-têtes, premières images). */
+const PROJECTION_MIN_PCT = 5;
+
+/**
+ * Taille déjà encodée du fichier en cours et taille finale estimée (Mo). L'estimation prolonge ce qui est écrit ;
+ * au tout début, elle vient du taux des fichiers terminés (`ratio`), sinon elle est inconnue.
+ */
+export function encodedSoFar(
+  p: { percent: number; encoded_bytes?: number | null } | null,
+  sourceMb: number,
+  ratio: number | null,
+): { doneMb: number | null; totalMb: number | null } {
+  const doneMb = p?.encoded_bytes ? p.encoded_bytes / 1_048_576 : null;
+  const totalMb = p && doneMb !== null && p.percent >= PROJECTION_MIN_PCT ? doneMb / (p.percent / 100) : estimateOutputMb(sourceMb, ratio);
+  // Un taux optimiste ne doit pas annoncer moins que ce qui est déjà écrit.
+  return { doneMb, totalMb: totalMb !== null && doneMb !== null ? Math.max(totalMb, doneMb) : totalMb };
+}
+
 export interface Bilan {
   done: number;
   total: number;
@@ -142,6 +168,44 @@ export function rowDestination(
     return dir ? { dir, exact: false } : null;
   }
   return null;
+}
+
+// ── Largeur des colonnes du tableau « Lot en cours » ──
+
+export type RunColumn = "name" | "state" | "dur" | "src" | "out" | "gain" | "ctl" | "dest";
+
+/** Colonnes dans l'ordre d'affichage : largeur minimale (contenu usuel lisible) et confortable, en px. */
+const RUN_COLUMNS: readonly { id: RunColumn; min: number; max: number }[] = [
+  { id: "name", min: 160, max: Infinity },
+  { id: "state", min: 88, max: 120 },
+  { id: "dur", min: 84, max: 96 },
+  { id: "src", min: 64, max: 80 },
+  { id: "out", min: 76, max: 80 },
+  { id: "gain", min: 60, max: 64 },
+  { id: "ctl", min: 92, max: 128 },
+  { id: "dest", min: 100, max: Infinity },
+];
+/** Colonnes masquées quand la place manque, la moins utile pendant l'encodage d'abord. */
+const RUN_DROP_ORDER: readonly RunColumn[] = ["dest", "src", "ctl", "dur"];
+
+/**
+ * Colonnes affichées et gabarit de grille pour `width` px disponibles : elles se resserrent jusqu'à leur minimum, puis
+ * les moins utiles se masquent. `hasValue` = colonnes qui ont quelque chose à montrer. Largeur inconnue (0) = toutes.
+ * La place libre va au nom du fichier, partagée avec Destination quand elle est affichée.
+ */
+export function runColumns(width: number, hasValue: ReadonlySet<RunColumn>): { shown: ReadonlySet<RunColumn>; template: string } {
+  let cols = RUN_COLUMNS.filter((c) => hasValue.has(c.id));
+  const need = () => cols.reduce((s, c) => s + c.min, 0);
+  if (width > 0) {
+    for (const id of RUN_DROP_ORDER) {
+      if (need() <= width) break;
+      cols = cols.filter((c) => c.id !== id);
+    }
+  }
+  return {
+    shown: new Set(cols.map((c) => c.id)),
+    template: cols.map((c) => `minmax(${c.min}px, ${c.max === Infinity ? "1fr" : `${c.max}px`})`).join(" "),
+  };
 }
 
 // ── Bilan du lot terminé ──

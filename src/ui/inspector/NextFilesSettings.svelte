@@ -11,7 +11,8 @@
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import { openSubtitlesSettings as osSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
   import { buildPresetMenuItems, presetButtonLabel } from "#lib/stores/app/presetsMenuModel";
-  import { presetCodecBadge, presetSummary } from "#lib/stores/encoding/filePreset";
+  import { presetCodecBadge } from "#lib/stores/encoding/filePreset";
+  import { crfEffect } from "#lib/stores/encoding/crfScale";
 
   type WinId = "encoding-presets" | "settings-paths" | "settings-detection" | "settings-opensubtitles";
 
@@ -22,14 +23,14 @@
     const fallback = encoder.autoFallbackPresetId ? (all.find((p) => p.id === encoder.autoFallbackPresetId)?.label ?? null) : null;
     return presetButtonLabel(encoder.assignMode, items, fallback);
   });
-  // Détail technique du préréglage appliqué par défaut : « H.265 NVENC · CQ 22 · P6 », ou « Copie vidéo ».
+  // Détail technique du préréglage appliqué par défaut : « Très haute qualité · H.265, CQ 22, P6 », ou « Copie vidéo ».
   const presetDetail = $derived.by(() => {
     const all = encoder.allEncodePresets();
     const id = encoder.assignMode === "rules" ? (encoder.autoFallbackPresetId ?? encoder.activePresetId) : encoder.activePresetId;
     const p = all.find((x) => x.id === id);
     if (!p) return "";
     const codec = presetCodecBadge(p);
-    return codec ? `${codec} NVENC · ${presetSummary(p)}` : presetSummary(p);
+    return codec ? `${crfEffect(p.crf, p.videoCodec)} · ${codec}, CQ ${p.crf}, ${p.preset.toUpperCase()}` : "Vidéo copiée telle quelle, sans perte";
   });
   const EXISTS: Record<string, string> = { skip: "ignorer", overwrite: "écraser", number: "numéroter" };
   const existsText = $derived(`Si le fichier existe : ${EXISTS[String(encoder.onOutputExists)] ?? String(encoder.onOutputExists)}`);
@@ -39,10 +40,10 @@
       ? { value: "TMDB · active", detail: "Titre, saison et épisode reconnus" }
       : detectionSettings.hasKey
         ? { value: "TMDB · désactivée", detail: "Type déduit du nom et des pistes" }
-        : { value: "TMDB · clé API manquante", detail: "Type déduit du nom et des pistes" },
+        : { value: "En ligne (TMDB) · non configurée, facultatif", detail: "Type déduit du nom et des pistes" },
   );
   const os = $derived.by(() => {
-    if (!osSettings.enabled) return { value: "OpenSubtitles · désactivé", detail: "Aucune recherche de sous-titres" };
+    if (!osSettings.enabled) return { value: "OpenSubtitles · désactivé, facultatif", detail: "Aucune recherche de sous-titres en ligne" };
     if (!osSettings.configured) return { value: "OpenSubtitles · à configurer", detail: "Identifiants et clé API à renseigner" };
     const q = osSettings.quota?.remaining;
     return { value: "OpenSubtitles · connecté", detail: typeof q === "number" ? `Quota : ${q} téléchargement${q > 1 ? "s" : ""} restant${q > 1 ? "s" : ""}` : "Quota non vérifié" };

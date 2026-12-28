@@ -39,6 +39,9 @@
   --color-warning: #c4a25f;      /* 6,17:1 sur #272727 */
   --color-muted: #3a3a3a;
   --color-on-danger: #ffffff;
+  /* Texte posé sur `--color-danger` (pastille d'alerte). Le rouge d'état est ≥ 4,5:1 sur la couche 0 dans les deux modes et sur
+     tous les thèmes : le même couple, inversé, reste donc lisible, y compris avec une couleur d'état personnalisée. */
+  --color-on-danger-fill: var(--color-layer-0);
   --color-close: #c42b1c;          /* bouton Fermer au survol (Windows 11) */
   --color-close-active: #b22a1b;
   --color-viewer: #0a0a0a;         /* fond des visionneuses d'image */
@@ -141,6 +144,8 @@
   /* Pastille posée sur l'image (timecode, état du calage) : voile sombre FIXE, dérivé du fond des visionneuses.
      `--scrim` s'éclaircit en mode clair (ombres adoucies) : du texte blanc dessus ne se lirait plus sur une image claire. */
   --player-chip: color-mix(in srgb, var(--color-viewer) 72%, transparent);
+  /* Titre posé en bas de l'image (tête de l'inspecteur) : assez sombre pour qu'un texte blanc se lise sur une image claire. */
+  --player-caption: linear-gradient(to top, color-mix(in srgb, var(--color-viewer) 86%, transparent), color-mix(in srgb, var(--color-viewer) 64%, transparent) 55%, transparent);
   /* Anti-spoil : flou de l'image fixe d'une source (vue Rendu, mini-lecteur). Assez fort pour ne rien reconnaître ;
      l'image est légèrement agrandie (--spoiler-scale) pour que le bord flou ne laisse pas de liseré clair. */
   --spoiler-blur: 24px;
@@ -161,7 +166,8 @@
   --fiche-cell-h: var(--bar-h);                           /* fiche détaillée : barre de titre de chaque case de la grille */
   --fiche-row-h: calc(var(--ctl-h-sm) + 6px);             /* fiche détaillée : lignes des listes Studio et Avancé, 30 px */
   --head-h: 32px;                                         /* bandeau de tête : en-tête de colonnes = onglets */
-  --col-size: 112px;                                     /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête). Taille : « source barrée → sortie » sur une ligne */
+  --page-tabs-body-min: 420px;                            /* page à onglets : hauteur mini du contenu ; en dessous, la page entière défile */
+  --col-size: 124px;                                     /* colonnes de la liste de fichiers : partagées par FileListRow et ColumnHeader (alignement de l'en-tête). Taille : « source barrée → sortie » sur une ligne */
   --col-res: 48px;                                       /* colonne Résolution (mode une ligne seulement) */
   --col-lang: 64px;
   --col-state: 112px;
@@ -220,7 +226,7 @@
   --chrome-bg: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --titlebar-h: 40px;
   --rail-w: 48px;     /* rail d'icônes à gauche (direction Studio) : espaces de travail, fond Mica comme la barre de titre */
-  --rail-btn: 36px;   /* bouton carré d'un rail d'icônes : AppRail (gauche) et InspectorRail (droite), même gabarit */
+  --rail-btn: 36px;   /* bouton carré d'un rail d'icônes : AppRail */
   --rail-ico: 20px;   /* icône d'un rail d'icônes (les deux rails) */
   --settings-home-w: 100%;          /* Paramètres › Vue d'ensemble : toute la largeur, comme les autres pages */
   --settings-home-name-w: 120px;    /* … colonne « service » de l'état des outils */
@@ -240,6 +246,8 @@
    désactivée) la fenêtre est transparente et le bureau se verrait à travers la barre de titre. `html[data-chrome="opaque"]` est le
    point d'accroche pour une détection côté Rust ; `prefers-reduced-transparency` n'est pas fiable dans WebView2, donc seulement un complément. */
 html[data-chrome="opaque"] { --chrome-bg: var(--color-surface); }
+/* Liste en une ligne : le mot d'état et son chiffre sont côte à côte, la colonne État est un peu plus large. */
+html.list-one-line { --col-state: 124px; }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :root { --chrome-bg: var(--color-surface); }
 }
@@ -913,7 +921,7 @@ svg.lucide-icon:is([width="9"], [width="10"], [width="11"], [width="12"], .w-3, 
 .dt th { height: 32px; padding: 0 var(--sp-5); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); text-align: left; white-space: nowrap; }
 .dt td { height: 36px; padding: 0 var(--sp-5); color: var(--color-subtext); white-space: nowrap; }
 .dt tbody tr + tr { border-top: 1px solid var(--color-border); }
-.dt tbody tr:hover { background: var(--color-layer-1); }
+.dt tbody tr:hover { background: var(--row-hover); }
 .dt tr.dt-hl td { background: color-mix(in srgb, var(--color-accent) 5%, transparent); }
 /* Lignes d'espacement d'un tableau virtualisé (virtualRows.svelte.ts) : hauteur posée en ligne, ni filet, ni fond,
    ni survol ; la ligne qui suit garde son filet comme si les lignes non montées étaient là. */
@@ -1000,4 +1008,5 @@ html .ldr.ldr, html .ldr.ldr > i {
   --color-danger: #a93832;
   --color-warning: #79591e;
   --shadow-color: rgb(0 0 0 / 0.35);
+  --sh-spotlight: 0 0 0 9999px var(--shadow-color), 0 0 0 2px var(--color-accent);  /* visite guidée : 60 % de cette ombre déjà claire ne détachaient plus l'élément visé */
 }

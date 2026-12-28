@@ -4,7 +4,7 @@
 
 | Fonctionnalité                                                                                                                                    | Statut                                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Ajout par dialogue, glisser-déposer (fichiers **et dossiers**), scan récursif (profondeur 32, `jwalk`) — extensions `mp4` `mkv` `avi` `mov` `flv` | ✅                                                       |
+| Ajout par dialogue, glisser-déposer (fichiers **et dossiers**), scan récursif (profondeur 32, `jwalk`) — extensions `mp4` `mkv` `avi` `mov` `flv` `m4v` `webm` `ts` `m2ts` `mts` `wmv` `mpg` `mpeg` | ✅                                                       |
 | Analyse ffprobe concurrente (de 2 à 8 analyses selon les cœurs logiques)                                                                          | ✅                                                       |
 | Onglet **Infos** de l'inspecteur : détails par piste (profil, pix_fmt, profondeur, débit, canaux, ratio…), Dolby Vision (profil/niveau/RPU), chapitres et tags globaux du conteneur | ✅ |
 | Éditeur de chapitres (onglet **Chapitre** de l'inspecteur) : renommer, supprimer, ajouter un chapitre à un timecode précis, décaler un début (double-clic sur le timecode), fusionner avec le suivant, importer / exporter en fichier texte (format OGM de MKVToolNix ; l'import lit aussi `0:00 Titre`), ou générer un chapitre toutes les N minutes quand il n'y en a pas ; relus par FFmpeg via un fichier FFMETADATA temporaire | ✅ |
@@ -20,6 +20,7 @@
 | Sous-titres externes `.srt` / `.ass` (ajout manuel par fichier)                                                                                   | ✅                                                       |
 | Piste audio par défaut pilotée par règles ordonnées                                                                                               | ✅                                                       |
 | Piste de sous-titres par défaut (langue, ou aucune)                                                                                               | ✅                                                       |
+| Sous-titres tous gardés si aucun n'est dans les langues choisies (réglage strict possible), fichiers concernés signalés dans la revue           | ✅                                                       |
 | Extraction de sous-titres **par lot** (plan avec chemins finaux, SRT/ASS, pause / skip / annulation, écriture `.part` puis renommage atomique) — [détails](utilisateur/extraction.md) | ✅ |
 | **Sous-titres OpenSubtitles** : recherche (ID TMDB, empreinte du fichier, titre), téléchargement (quota, cache disque), calage (image, décalage, deux points, cadence), lecture vidéo directe ou proxy ffmpeg, **enregistrement** `.srt` (à côté de la vidéo, dossier de sortie, dossier choisi), ajout au fichier comme piste externe, raccourcis de la modale — [détails](utilisateur/opensubtitles.md) | ✅ |
 | **Calage d'une piste audio** : fenêtre « Caler l'audio… » (onglet Pistes), aperçu vidéo avec la piste décalée entendue en direct, réglage fin (±10 ms / 100 ms / 1 s) ou saisie libre, écrit `audio_delay_ms` appliqué par `-itsoffset` (copie ou ré-encodage) — [limites](limitations.md#calage-dune-piste-audio--caler-laudio-) | ✅ |
@@ -70,7 +71,8 @@
 | Action sur la source après vérification OK : déplacer (`_originals`) ou corbeille Windows                                                          | ✅ (désactivée par défaut) |
 | Contrôles avant encodage (espace disque, collisions de noms) en pastille                                                                          | ✅ |
 | Sauvegardes automatiques de la configuration (rotation, sauvegarde avant import / réinitialisation) + réinitialisation                            | ✅ |
-| Assistant de premier lancement ; détection, téléchargement (SHA-256) et mise à jour de FFmpeg depuis l'application                                  | ✅ |
+| Visite guidée en 4 étapes, puis un conseil à la première vidéo ajoutée, à la première revue, au premier encodage et au premier lot terminé (nouveaux utilisateurs, ou visite relancée) | ✅ |
+| Assistant de premier lancement (test de la carte graphique, type de vidéos, langues à garder ou « Tout garder ») ; détection, téléchargement (SHA-256) et mise à jour de FFmpeg depuis l'application                                  | ✅ |
 | Barre des tâches Windows : progression, clignotement en fin de lot, barre rouge en cas d'échec fenêtre inactive                                  | ✅ |
 | Fenêtre : taille et position mémorisées (`tauri-plugin-window-state`), tailles des fenêtres d'outils mémorisées par fenêtre                       | ✅ |
 | Encodage CPU (`libx265`)                                                                                                                          | ❌ NVENC uniquement                                      |

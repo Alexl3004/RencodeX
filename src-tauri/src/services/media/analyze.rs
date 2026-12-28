@@ -133,8 +133,8 @@ pub async fn analyze_file(path: String) -> Result<crate::models::FileAnalysis, S
         } else { None };
 
         match codec_type.as_str() {
-            "audio" => { if !audio_langs.contains(&language) { audio_langs.push(language.clone()); } }
-            "subtitle" => { if !sub_langs.contains(&language) { sub_langs.push(language.clone()); } }
+            "audio" if !audio_langs.contains(&language) => audio_langs.push(language.clone()),
+            "subtitle" if !sub_langs.contains(&language) => sub_langs.push(language.clone()),
             _ => {}
         }
         // Nombre de canaux : audio uniquement (titre « normalisé » des pistes).

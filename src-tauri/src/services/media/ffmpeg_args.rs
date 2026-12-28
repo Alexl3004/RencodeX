@@ -602,8 +602,7 @@ fn push_audio_fallback(sec: &mut AudioSection, job: &EncodeJob, audio_streams: &
         job.input_path,
     );
     sec.fallback_warning = Some(format!(
-        "Aucune piste audio ne correspond aux langues demandées [{}]. \
-         Toutes les pistes audio sont incluses en fallback.",
+        "aucune piste audio dans les langues choisies ({}), toutes les pistes audio sont gardées",
         langs_str,
     ));
     sec.maps.extend(["-map".into(), "0:a".into()]);

@@ -136,6 +136,8 @@ export function summarize(s: EncodeSummary): SummaryView {
 export interface Aggregates {
   count: number;
   totalMb: number;
+  /** Taille des seuls fichiers prêts : le point de départ de l'estimation, qui ne porte que sur eux. */
+  readyMb: number;
   readyCount: number;
   errorCount: number;
   subCount: number;
@@ -145,6 +147,7 @@ export function aggregateFiles(files: AppFile[]): Aggregates {
   return {
     count: files.length,
     totalMb: files.reduce((s, f) => s + f.size_mb, 0),
+    readyMb: files.reduce((s, f) => (f.status === "ready" ? s + f.size_mb : s), 0),
     readyCount: files.filter((f) => f.status === "ready").length,
     errorCount: files.filter((f) => f.status === "error").length,
     subCount: files.reduce((s, f) => s + f.sub_langs.length + (f.external_subs?.length ?? 0), 0),

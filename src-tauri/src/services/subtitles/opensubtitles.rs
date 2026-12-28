@@ -457,7 +457,7 @@ impl std::fmt::Display for HashError {
 const HASH_CHUNK: u64 = 64 * 1024;
 
 fn sum_words(buf: &[u8]) -> u64 {
-    buf.chunks_exact(8).fold(0u64, |acc, w| acc.wrapping_add(u64::from_le_bytes(w.try_into().unwrap_or([0; 8]))))
+    buf.as_chunks::<8>().0.iter().fold(0u64, |acc, w| acc.wrapping_add(u64::from_le_bytes(*w)))
 }
 
 /// `moviehash` : taille + somme (mod 2^64) des mots u64 little-endian des 64 premiers et 64 derniers Ko.

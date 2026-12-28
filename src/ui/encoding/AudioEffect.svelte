@@ -6,6 +6,7 @@
 -->
 <script module lang="ts">
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { CUSTOM_LABEL } from "#lib/stores/encoding/filePreset";
   import { includedIndexes } from "#lib/stores/encoding/trackEdits";
   import { DEFAULT_SRC, KNOWN_CODECS, TARGET_CODECS } from "#lib/stores/encoding/audioCodecTable";
 
@@ -46,7 +47,7 @@
         };
       });
       const st = encoder.filePresetState(f);
-      return [{ path: f.path, filename: f.filename, tracks, ownPreset: st.kind === "preset" ? st.preset.label : null, dropped: audio.length - tracks.length }];
+      return [{ path: f.path, filename: f.filename, tracks, ownPreset: st.kind === "preset" ? st.preset.label : st.kind === "custom" ? CUSTOM_LABEL : null, dropped: audio.length - tracks.length }];
     });
   }
 </script>

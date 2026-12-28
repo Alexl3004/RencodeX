@@ -14,7 +14,7 @@ import type {
   CodecFormat, LangTagWhen, MediaKind, ProviderCase, ResolutionCase, SeasonEpisodeFormat, TagSeparator,
   TitleCaseMode, YearFormat,
 } from "../types";
-import { DEFAULT_TEMPLATES } from "../naming";
+import { DEFAULT_TEMPLATES, ORIGINAL_TEMPLATE } from "../naming";
 import { buildRadios, type RadioChoice, type RadioRow } from "./radioMenuModel";
 
 // ─── Format ▸ ────────────────────────────────────────────────────────────────
@@ -119,6 +119,11 @@ export interface TemplatePreset {
 }
 
 export const TEMPLATE_PRESETS: readonly TemplatePreset[] = [
+  { id: "original", label: "Nom d'origine", templates: { movie: ORIGINAL_TEMPLATE, series: ORIGINAL_TEMPLATE, anime: ORIGINAL_TEMPLATE } },
+  {
+    id: "plex", label: "Nom propre (Plex, Jellyfin)",
+    templates: { movie: "{title} ({year})", series: "{title} {se}", anime: "{title} {se}" },
+  },
   { id: "full", label: "Complet (par défaut)", templates: DEFAULT_TEMPLATES },
   {
     id: "compact", label: "Compact",
@@ -127,10 +132,6 @@ export const TEMPLATE_PRESETS: readonly TemplatePreset[] = [
       series: "{title} {se} {audio} {resolution} {codec} {team}",
       anime: "{title} {se} {audio} {resolution} {codec} {team}",
     },
-  },
-  {
-    id: "plex", label: "Plex / Jellyfin",
-    templates: { movie: "{title} ({year})", series: "{title} {se}", anime: "{title} {se}" },
   },
 ];
 
@@ -145,7 +146,53 @@ export function matchTemplatePreset(templates: Readonly<Record<MediaKind, string
   return TEMPLATE_PRESETS.find((p) => sameTemplates(p.templates, templates)) ?? null;
 }
 
-/** Texte copié par « Copier le gabarit » : celui du type actif, sinon les trois (« Film : … » par ligne). */
+/** Une carte de la page « Nom de sortie » : un modèle prêt, ou le modèle hors des trois premiers. */
+export interface NameCard {
+  id: string;
+  label: string;
+  description: string;
+  templates: Readonly<Record<MediaKind, string>>;
+  checked: boolean;
+}
+
+const NAME_CARDS: readonly { id: string; label: string; description: string }[] = [
+  { id: "original", label: "Nom d'origine", description: "Le nom ne change pas. Seule l'extension suit le format de sortie." },
+  { id: "plex", label: "Nom propre", description: "Le titre, avec l'année ou l'épisode. Reconnu par Plex et Jellyfin." },
+  { id: "full", label: "Complet", description: "Ajoute la langue, la résolution, la source et les codecs." },
+];
+
+/** Modèles prêts hors des cartes, proposés sous « Autres modèles ». */
+export const OTHER_TEMPLATE_PRESETS: readonly TemplatePreset[] = TEMPLATE_PRESETS.filter((p) => !NAME_CARDS.some((c) => c.id === p.id));
+
+/**
+ * Trois choix simples, puis une quatrième carte seulement si elle sert : le modèle personnalisé (utilisé, ou mis de
+ * côté), ou un autre modèle prêt en cours (« Compact »).
+ */
+export function nameCards(templates: Readonly<Record<MediaKind, string>>, savedCustom: Readonly<Record<MediaKind, string>> | null): NameCard[] {
+  const match = matchTemplatePreset(templates);
+  const cards: NameCard[] = NAME_CARDS.map((c) => ({
+    ...c, templates: TEMPLATE_PRESETS.find((p) => p.id === c.id)!.templates, checked: match?.id === c.id,
+  }));
+  const custom = { id: CUSTOM_TEMPLATE_ID, label: "Personnalisé", description: "Vos blocs, gardés même si vous essayez un autre choix." };
+  if (!match) cards.push({ ...custom, templates, checked: true });
+  else if (!cards.some((c) => c.checked)) cards.push({ id: match.id, label: match.label, description: "Un autre modèle prêt à l'emploi.", templates: match.templates, checked: true });
+  else if (savedCustom && !matchTemplatePreset(savedCustom)) cards.push({ ...custom, templates: savedCustom, checked: false });
+  return cards;
+}
+
+/** Relit un modèle personnalisé enregistré localement ; `null` si absent ou abîmé. */
+export function parseSavedTemplates(raw: string | null): Record<MediaKind, string> | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!v || !TEMPLATE_KINDS.every((k) => typeof v[k] === "string")) return null;
+    return { movie: v.movie as string, series: v.series as string, anime: v.anime as string };
+  } catch {
+    return null;
+  }
+}
+
+/** Texte copié par « Copier le modèle » : celui du type actif, sinon les trois (« Film : … » par ligne). */
 export function templatesToClipboard(templates: Readonly<Record<MediaKind, string>>, activeKind: MediaKind | null): string {
   return activeKind
     ? templates[activeKind]
@@ -167,9 +214,9 @@ export interface TemplateMenuModel {
 }
 
 export const TEMPLATE_PRESETS_HEADING = "Modèles prêts à l'emploi";
-export const TEMPLATE_COPY_LABEL = "Copier le gabarit";
+export const TEMPLATE_COPY_LABEL = "Copier le modèle";
 export const TEMPLATE_MANAGE_LABEL = "Nom de sortie…";
-export const TEMPLATE_KIND_LABELS: Readonly<Record<MediaKind, string>> = { movie: "Film", series: "Série", anime: "Anime" };
+export const TEMPLATE_KIND_LABELS: Readonly<Record<MediaKind, string>> = { movie: "Film", series: "Série", anime: "Animé" };
 const TEMPLATE_KINDS: readonly MediaKind[] = ["movie", "series", "anime"];
 export const MENU_TEXT_MAX = 44;
 
@@ -181,7 +228,7 @@ export function ellipsize(text: string, max = MENU_TEXT_MAX): string {
 
 export function buildTemplateMenu(i: TemplateInput): TemplateMenuModel {
   const kinds = i.activeKind ? [i.activeKind] : TEMPLATE_KINDS;
-  const base = i.activeKind ? `Gabarit ${TEMPLATE_KIND_LABELS[i.activeKind].toLowerCase()}` : "Gabarits";
+  const base = i.activeKind ? `Modèle ${TEMPLATE_KIND_LABELS[i.activeKind].toLowerCase()}` : "Modèles";
   const match = matchTemplatePreset(i.templates);
   const showCustom = match === null || (i.savedCustom != null && matchTemplatePreset(i.savedCustom) === null);
   return {
@@ -190,7 +237,7 @@ export function buildTemplateMenu(i: TemplateInput): TemplateMenuModel {
       ...TEMPLATE_PRESETS.map((p) => ({ id: p.id, label: p.label, checked: match?.id === p.id })),
       ...(showCustom ? [{ id: CUSTOM_TEMPLATE_ID, label: "Personnalisé", checked: match === null }] : []),
     ],
-    copyLabel: i.activeKind ? TEMPLATE_COPY_LABEL : "Copier les gabarits",
+    copyLabel: i.activeKind ? TEMPLATE_COPY_LABEL : "Copier les modèles",
     heading: base,
     lines: kinds.map((kind) => ({
       kind,

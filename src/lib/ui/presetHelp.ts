@@ -11,12 +11,14 @@ export const PRESET_HELP = {
   codec:
     "H.265 (HEVC) : environ deux fois plus efficace que le H.264 à qualité égale, en 10 bits, avec HDR et Dolby Vision. " +
     "C'est le bon choix pour une médiathèque.\n\n" +
-    "H.264 (AVC) : lisible partout, même sur les vieux appareils, mais plus lourd et limité au 8 bits sans HDR.",
+    "H.264 (AVC) : lisible partout, même sur les vieux appareils, mais plus lourd et limité au 8 bits sans HDR.\n\n" +
+    "Encodeurs FFmpeg utilisés : hevc_nvenc et h264_nvenc.",
 
   dolbyVision:
     "Conserve les métadonnées Dolby Vision des sources qui en ont. Sans elles, l'image reste en HDR10 classique.\n\n" +
     "En encodage, certains pilotes ou versions de FFmpeg ne le gèrent pas : si un fichier échoue, désactivez ce réglage. " +
-    "Sans effet sur les sources sans Dolby Vision.",
+    "Sans effet sur les sources sans Dolby Vision.\n\n" +
+    "Options FFmpeg ajoutées : -dolbyvision_profile 8 -strict experimental.",
 
   audioProcessing:
     "Tout copier : les pistes audio sont gardées telles quelles, sans perte et sans temps de calcul.\n\n" +

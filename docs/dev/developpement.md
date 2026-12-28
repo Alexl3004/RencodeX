@@ -39,7 +39,11 @@ npm run tauri build        # production : .msi + NSIS dans src-tauri/target/rele
 
 ## Intégration continue (`ci.yml`)
 
-Sur **toute pull request** et sur push `main` (sauf si seuls `src-tauri/**` ou `**/*.md` changent) : Node 22, `npm ci`, **style guard**, `svelte-kit sync` + `svelte-check --fail-on-warnings`, `vite build`. ⚠️ Cette CI n'exécute **ni Vitest ni `cargo test`** : les deux suites ne tournent qu'au moment de la release (voir [Mises à jour et releases](releases.md)) ou à la main (`npm run test:all`).
+Sur **toute pull request** et sur push `main` (sauf si seuls des `**/*.md` changent), quatre tâches en parallèle :
+
+- `frontend` (Ubuntu, Node 22) : **style guard**, `svelte-kit sync` + `svelte-check --fail-on-warnings`, `vite build` ;
+- `test-frontend` (Windows) : **Vitest** ;
+- `backend` (Windows) : **Clippy** d'un côté, **`cargo test`** de l'autre.
 
 ## Tests
 
@@ -47,11 +51,10 @@ La suite couvre les parties où une régression coûte cher (résultat de l'enco
 
 | Suite                     | Volume                                      | Contenu |
 | ------------------------- | ------------------------------------------- | ------- |
-| Rust — `src-tauri/tests/` | 264 tests, 23 fichiers, 8 cibles (**251 réellement exécutés**, voir ci-dessous) | arguments FFmpeg, nommage et regex, audio/sous-titres par défaut, espace disque, file d'attente et contrôle du process, garde-fous de sortie (collisions, suppression de partiels), action sur la source, qualité VMAF/SSIM, crypto du token, config, fusion à l'import, crash recovery, contrat `EncodeJob` |
+| Rust — `src-tauri/tests/` | 264 tests, 23 fichiers, 8 cibles | arguments FFmpeg, nommage et regex, audio/sous-titres par défaut, espace disque, file d'attente et contrôle du process, garde-fous de sortie (collisions, suppression de partiels), action sur la source, qualité VMAF/SSIM, crypto du token, config, fusion à l'import, crash recovery, contrat `EncodeJob` |
 | Frontend — Vitest         | ≈ 1 030 tests, 66 fichiers                  | nommage de sortie, tags de langue, stores fichiers/encodage, règles audio par défaut, préréglages (auto, par fichier, par type), espace disque, vérification, garde de taille, action sur la source, modèles de menus et de fenêtres, inspecteur (pistes, chapitres, configuration, commande), tri / filtre / fenêtrage du tableau, explication d'erreurs, import/export de config, contrat `EncodeJob` |
 
-- `autotests = false` : chaque cible est déclarée dans `Cargo.toml`. La cible `isolated` regroupe 13 suites sans état global (un seul link) ; les suites qui modifient des globals (`tests`, `tests_extended`, `tests_sources`, `p1_merge`, `tests_default_audio`, `tests_state`, `tests_naming_codecs`) ont chacune leur processus.
-- ⚠️ **Deux fichiers ne sont rattachés à aucune cible** et ne sont donc **jamais exécutés** : `tests_discord_mention.rs` (8 tests) et `tests_session_codec.rs` (5 tests). Pour les activer : les ajouter comme `mod` dans `tests/isolated.rs` (ils n'utilisent pas d'état global ⚠️ à confirmer) ou déclarer une cible `[[test]]`.
+- `autotests = false` : chaque cible est déclarée dans `Cargo.toml`. La cible `isolated` regroupe les suites sans état global (un seul link) ; les suites qui modifient des globals (`tests`, `tests_extended`, `tests_sources`, `p1_merge`, `tests_default_audio`, `tests_state`, `tests_naming_codecs`) ont chacune leur processus.
 - Les **tests inline** (`#[test]` dans `src/`, 267 dans 24 fichiers) sont exécutés par `cargo test` via la cible `[lib]`. `[[bin]]` garde `test = false` : il déclare les mêmes modules, ses tests seraient des doublons (voir le commentaire de `Cargo.toml`).
 - Les corpus de `shared/` garantissent la cohérence Rust ↔ TypeScript (noms, tags de langue, contrat `EncodeJob`).
 - **Non couverts** : composants Svelte (rendu), thèmes, animations, tour guidé, aperçu Discord, ETA, blocage de veille. Si l'un d'eux devient sensible, ajouter un test ciblé plutôt que de restaurer une batterie complète.

@@ -72,6 +72,9 @@ pub struct DiskCheckJob {
     /// Durée de la vidéo source (s) : sert à estimer le temps d'encodage.
     #[serde(default)]
     pub duration_secs: f64,
+    /// Source déjà compacte (HEVC / AV1 à faible débit) : voir `low_gain_ratio`.
+    #[serde(default)]
+    pub source_compact: bool,
     /// Rangement en bibliothèque du job : s'il est prévu, l'encodage écrit directement dans la
     /// bibliothèque (`library_sort::staging_target`), c'est donc ce volume qu'il faut contrôler.
     /// Absent (ancien front) → tri désactivé, volume du dossier de sortie.
@@ -132,6 +135,9 @@ pub struct EstimateJob {
     /// Durée de la vidéo source (s).
     #[serde(default)]
     pub duration_secs: f64,
+    /// Source déjà compacte (HEVC / AV1 à faible débit) : voir `low_gain_ratio`.
+    #[serde(default)]
+    pub source_compact: bool,
 }
 
 /// Codec servant de clé à l'historique : "h264" reste "h264", tout le reste (vide, absent,
@@ -149,6 +155,8 @@ pub struct BatchEstimate {
     pub worst_bytes: Option<u64>,
     pub ratio: Option<RatioEstimate>,
     pub time: Option<TimeEstimate>,
+    /// Fichiers déjà compacts comptés sans aucun gain (voir `low_gain_ratio`).
+    pub low_gain_jobs: usize,
 }
 
 /// Un job dont la taille source est connue.
@@ -157,6 +165,8 @@ pub struct JobSize {
     pub output_path: String,
     pub source_bytes: u64,
     pub video_copy: bool,
+    /// Ratio propre aux réglages de ce job ; `None` = celui du lot (`build_report`).
+    pub ratio: Option<RatioEstimate>,
 }
 
 /// Résumé d'une session passée : nombre de fichiers et gain moyen en %
@@ -213,6 +223,9 @@ pub struct RatioEstimate {
     /// `true` : aucune mesure derrière, valeur INDICATIVE tirée du codec et du CRF (`default_ratio`).
     /// Sert à l'affichage seulement : elle n'entre jamais dans le verdict d'espace disque.
     pub from_defaults: bool,
+    /// `true` : source déjà compacte, sans mesure comparable. Aucun gain n'est annoncé ni compté ;
+    /// l'interface dit « gain faible probable » au lieu d'un pourcentage.
+    pub low_gain: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -246,6 +259,8 @@ pub struct VolumeReport {
     /// Dossier de sortie du premier job de ce volume (affichage).
     pub dir: String,
     pub free_bytes: Option<u64>,
+    /// Capacité du volume (affichage seul, voir `fill_capacities`) ; `None` si illisible.
+    pub total_bytes: Option<u64>,
     pub jobs: usize,
     pub source_bytes: u64,
     pub expected_bytes: u64,
@@ -310,6 +325,7 @@ fn summarize(
         files_used,
         exact_settings,
         from_defaults: false,
+        low_gain: false,
     })
 }
 
@@ -346,6 +362,23 @@ pub fn default_ratio(codec: &str, crf: u32) -> RatioEstimate {
         files_used: 0,
         exact_settings: false,
         from_defaults: true,
+        low_gain: false,
+    }
+}
+
+/// Source déjà compacte et aucun fichier comparable dans l'historique : l'historique des autres
+/// sources annoncerait un gain qui n'arrivera pas. On compte une sortie de la taille de la source,
+/// et un pire cas au-dessus (un H.264 fait à partir d'un HEVC grossit nettement) : le contrôle
+/// d'espace disque reste prudent.
+pub fn low_gain_ratio(codec: &str) -> RatioEstimate {
+    RatioEstimate {
+        expected: 1.0,
+        pessimistic: if history_codec(codec) == "h264" { MAX_RATIO } else { PESSIMISTIC_FACTOR },
+        sessions_used: 0,
+        files_used: 0,
+        exact_settings: false,
+        from_defaults: false,
+        low_gain: true,
     }
 }
 
@@ -390,6 +423,77 @@ pub fn estimate_ratio_same_settings(samples: &[FileSample]) -> Option<RatioEstim
     }
     let files_used = pts.len() as u32;
     summarize(pts, 0, files_used, true)
+}
+
+/// Ratio global d'un lot dont les fichiers n'ont pas tous les mêmes réglages.
+///
+/// `parts` = (ratio du job, octets source). La moyenne est pondérée par la taille : appliquée au
+/// total du lot, elle redonne la somme des estimations fichier par fichier. L'origine annoncée est
+/// celle de la part la moins sûre (indicative, puis sessions, puis fichiers aux mêmes réglages).
+pub fn combine_ratios(parts: &[(RatioEstimate, f64)]) -> Option<RatioEstimate> {
+    let mut distinct: Vec<&RatioEstimate> = Vec::new();
+    for (r, _) in parts {
+        if !distinct.contains(&r) {
+            distinct.push(r);
+        }
+    }
+    if distinct.len() <= 1 {
+        return distinct.first().map(|r| (*r).clone());
+    }
+
+    let known: f64 = parts.iter().map(|p| p.1).sum();
+    // Tailles inconnues : chaque fichier pèse autant.
+    let weight = |w: f64| if known > 0.0 { w } else { 1.0 };
+    let total: f64 = parts.iter().map(|p| weight(p.1)).sum();
+    let mean = |of: fn(&RatioEstimate) -> f64| parts.iter().map(|(r, w)| of(r) * weight(*w)).sum::<f64>() / total;
+
+    // L'origine annoncée est celle des parts estimées ; les sources compactes sont signalées à part.
+    let low_gain = distinct.iter().all(|r| r.low_gain);
+    let distinct: Vec<&RatioEstimate> = distinct.into_iter().filter(|r| low_gain || !r.low_gain).collect();
+    let from_defaults = distinct.iter().any(|r| r.from_defaults);
+    let exact_settings = distinct.iter().all(|r| r.exact_settings);
+    let basis = distinct.iter().filter(|r| r.from_defaults == from_defaults && r.exact_settings == exact_settings);
+    Some(RatioEstimate {
+        expected: mean(|r| r.expected),
+        pessimistic: mean(|r| r.pessimistic),
+        sessions_used: basis.clone().map(|r| r.sessions_used).sum(),
+        files_used: basis.map(|r| r.files_used).sum(),
+        exact_settings,
+        from_defaults,
+        low_gain,
+    })
+}
+
+/// Durée d'un lot aux réglages variés : `parts` = (estimation du groupe, durée de vidéo du groupe).
+///
+/// Un groupe sans mesure prend la vitesse moyenne des autres (l'estimation n'est alors plus
+/// « aux mêmes réglages »). `None` si aucun groupe n'est mesuré.
+pub fn combine_times(
+    parts: &[(Option<TimeEstimate>, f64)],
+    jobs_counted: usize,
+    jobs_skipped: usize,
+) -> Option<TimeEstimate> {
+    let measured: Vec<(&TimeEstimate, f64)> = parts.iter().filter_map(|(t, d)| t.as_ref().map(|t| (t, *d))).collect();
+    let measured_duration: f64 = measured.iter().map(|m| m.1).sum();
+    if measured_duration <= 0.0 {
+        return None;
+    }
+    let total_duration: f64 = parts.iter().map(|p| p.1).sum();
+    let scale = total_duration / measured_duration;
+    let exact_settings = measured.len() == parts.len() && measured.iter().all(|(t, _)| t.exact_settings);
+    Some(TimeEstimate {
+        expected_secs: measured.iter().map(|(t, _)| t.expected_secs).sum::<f64>() * scale,
+        pessimistic_secs: measured.iter().map(|(t, _)| t.pessimistic_secs).sum::<f64>() * scale,
+        files_used: if exact_settings {
+            measured.iter().map(|(t, _)| t.files_used).sum()
+        } else {
+            // Les replis partagent le même historique : ne pas le compter plusieurs fois.
+            measured.iter().map(|(t, _)| t.files_used).max().unwrap_or(0)
+        },
+        exact_settings,
+        jobs_counted,
+        jobs_skipped,
+    })
 }
 
 /// Estime la durée d'un lot de `total_duration_s` secondes de vidéo à partir de
@@ -561,6 +665,15 @@ pub fn space_for_output(output_path: &str) -> Option<(u64, u64)> {
     Some((fs4::available_space(&dir).ok()?, fs4::total_space(&dir).ok()?))
 }
 
+/// Capacité de chaque volume du rapport. N'entre pas dans le verdict : sert à la barre d'occupation de « Lot en cours ».
+pub fn fill_capacities(report: &mut DiskCheckReport) {
+    for v in &mut report.volumes {
+        // `existing_ancestor` part du dossier parent : on lui donne un fichier de ce dossier.
+        let sample = Path::new(&v.dir).join("_");
+        v.total_bytes = sample.to_str().and_then(space_for_output).map(|(_, total)| total);
+    }
+}
+
 fn parent_display(output_path: &str) -> String {
     Path::new(output_path)
         .parent()
@@ -574,7 +687,7 @@ fn scale(bytes: u64, ratio: f64) -> u64 {
     (bytes as f64 * ratio).ceil() as u64
 }
 
-fn level_for(free: Option<u64>, expected: u64, worst: u64, has_history: bool, source: u64) -> DiskLevel {
+fn level_for(free: Option<u64>, expected: u64, worst: u64, has_history: bool) -> DiskLevel {
     let Some(free) = free else {
         return DiskLevel::Unknown;
     };
@@ -582,9 +695,9 @@ fn level_for(free: Option<u64>, expected: u64, worst: u64, has_history: bool, so
 
     if !has_history {
         // Sans historique on ne sait rien du ratio : seule la borne « aucune
-        // compression » (sortie = source) est certaine. Si elle tient → Ok,
-        // sinon on ne peut rien affirmer → Unknown (jamais de blocage).
-        return if avail >= source { DiskLevel::Ok } else { DiskLevel::Unknown };
+        // compression » (sortie = source, déjà comptée dans `worst`) est certaine. Si elle
+        // tient → Ok, sinon on ne peut rien affirmer → Unknown (jamais de blocage).
+        return if avail >= worst { DiskLevel::Ok } else { DiskLevel::Unknown };
     }
 
     if avail >= worst {
@@ -596,7 +709,8 @@ fn level_for(free: Option<u64>, expected: u64, worst: u64, has_history: bool, so
     }
 }
 
-/// Construit le rapport complet. `free_of` reçoit un chemin de sortie et
+/// Construit le rapport complet. Chaque job compte avec son propre ratio (`JobSize::ratio`) ;
+/// `ratio` sert à ceux qui n'en ont pas, et au rapport si aucun job n'en a. `free_of` reçoit un chemin de sortie et
 /// renvoie l'espace libre de son volume (injectable pour les tests).
 pub fn build_report(
     jobs: &[JobSize],
@@ -606,37 +720,39 @@ pub fn build_report(
 ) -> DiskCheckReport {
     // Une valeur par défaut (sans historique) reste indicative : ni les volumes ni le verdict n'en tiennent
     // compte (comportement inchangé : jamais de blocage sur une supposition), elle ne sert qu'à l'affichage.
-    let measured = ratio.as_ref().filter(|r| !r.from_defaults);
+    let measured_of = |j: &JobSize| j.ratio.as_ref().or(ratio.as_ref()).filter(|r| !r.from_defaults).cloned();
+    let any_measured = ratio.as_ref().is_some_and(|r| !r.from_defaults) || jobs.iter().any(|j| measured_of(j).is_some());
 
-    // volume → (chemin d'un job représentatif, nb jobs, source, attendu, pessimiste)
-    let mut groups: BTreeMap<String, (String, usize, u64, u64, u64)> = BTreeMap::new();
+    // volume → (chemin d'un job représentatif, nb jobs, source, attendu, pessimiste, tout est mesuré)
+    let mut groups: BTreeMap<String, (String, usize, u64, u64, u64, bool)> = BTreeMap::new();
 
     for job in jobs {
-        let (r_exp, r_worst) = if job.video_copy {
-            (1.0, 1.0)
-        } else if let Some(r) = measured {
-            (r.expected, r.pessimistic)
+        let (r_exp, r_worst, known) = if job.video_copy {
+            (1.0, 1.0, true)
+        } else if let Some(r) = measured_of(job) {
+            (r.expected, r.pessimistic, true)
         } else {
-            (1.0, 1.0)
+            (1.0, 1.0, false)
         };
         let g = groups
             .entry(volume_key(&job.output_path))
-            .or_insert_with(|| (job.output_path.clone(), 0, 0, 0, 0));
+            .or_insert_with(|| (job.output_path.clone(), 0, 0, 0, 0, any_measured));
         g.1 += 1;
         g.2 += job.source_bytes;
         g.3 += scale(job.source_bytes, r_exp);
         g.4 += scale(job.source_bytes, r_worst);
+        g.5 &= known;
     }
 
-    let has_history = measured.is_some();
     let volumes: Vec<VolumeReport> = groups
         .into_iter()
-        .map(|(volume, (sample, jobs, source, expected, worst))| {
+        .map(|(volume, (sample, jobs, source, expected, worst, has_history))| {
             let free = free_of(&sample);
             VolumeReport {
-                level: level_for(free, expected, worst, has_history, source),
+                level: level_for(free, expected, worst, has_history),
                 dir: parent_display(&sample),
                 free_bytes: free,
+                total_bytes: None,
                 volume,
                 jobs,
                 source_bytes: source,
@@ -652,10 +768,16 @@ pub fn build_report(
         .max_by_key(|l| l.severity())
         .unwrap_or(DiskLevel::Ok);
 
+    let own: Vec<(RatioEstimate, f64)> = jobs
+        .iter()
+        .filter(|j| !j.video_copy)
+        .filter_map(|j| j.ratio.clone().map(|r| (r, j.source_bytes as f64)))
+        .collect();
+
     DiskCheckReport {
         level,
         volumes,
-        ratio,
+        ratio: combine_ratios(&own).or(ratio),
         margin_bytes: SAFETY_MARGIN_BYTES,
         unreadable_inputs,
         unreadable_names: Vec::new(),

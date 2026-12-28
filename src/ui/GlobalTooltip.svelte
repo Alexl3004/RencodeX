@@ -6,8 +6,11 @@
   une infobulle, sans toucher à leurs attributs.
   - Survol : l'infobulle apparaît après SHOW_DELAY ms ; si une infobulle vient d'être affichée,
     la suivante est immédiate (on balaie une barre d'icônes sans attendre à chaque fois).
-  - Pendant le survol, `title` est mis de côté (`data-tip`) pour supprimer l'infobulle native,
-    puis restauré à la sortie.
+  - Tant que la souris est sur un élément, son `title` ET ceux de ses ancêtres sont mis de côté (#lib/titleStash) :
+    sinon l'infobulle native d'un ancêtre s'afficherait en plus, ou celle de l'élément après un clic. Un `title` que
+    l'app change pendant le survol est écarté aussi, et le texte affiché suit.
+  - `data-tip` : même infobulle pour un élément SVG (barre de graphique), où l'attribut `title` n'existe pas et où une
+    balise `<title>` afficherait l'infobulle native.
   - Position : sous l'élément, ou à côté si un ancêtre porte `data-tip-side="right|left"` (rails d'icônes).
   - Focus clavier (`:focus-visible`, donc pas au clic) : même infobulle, pour que le nom des boutons « icône seule »
     se voie aussi au clavier. Le `title` est alors laissé en place : il sert de nom accessible au lecteur d'écran au
@@ -19,6 +22,7 @@
 -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { createTitleStash } from "#lib/titleStash";
 
   const SHOW_DELAY = 150;   // ms avant la 1re infobulle
   const WARM_WINDOW = 500;  // ms pendant lesquelles la suivante s'affiche sans délai
@@ -31,43 +35,34 @@
   let y = $state(0);
   let tipEl = $state<HTMLDivElement | null>(null);
 
-  let current: HTMLElement | null = null;
+  const stash = createTitleStash<Element>();
+  let current: Element | null = null;
   let showTimer: ReturnType<typeof setTimeout> | undefined;
   let lastHiddenAt = 0;
   // Élément dont l'infobulle a été fermée par un clic / une touche / un scroll : pas de réaffichage
   // tant que la souris ne l'a pas quitté (sinon le moindre mouvement la ferait revenir).
-  let dismissed: HTMLElement | null = null;
+  let dismissed: Element | null = null;
 
   /** Texte d'infobulle d'un élément : `title`, `data-tip`, ou `aria-label` d'un bouton sans texte visible. */
-  function tipText(el: HTMLElement): string {
-    const t = el.getAttribute("title") ?? el.getAttribute("data-tip");
+  function tipText(el: Element): string {
+    const t = stash.titleOf(el) ?? el.getAttribute("data-tip");
     if (t !== null) return t;
     if (el instanceof HTMLButtonElement && !(el.textContent ?? "").trim()) return el.getAttribute("aria-label") ?? "";
     return "";
   }
 
   /** Premier ancêtre (ou l'élément lui-même) qui porte une infobulle. */
-  function findTipEl(node: Element | null): HTMLElement | null {
+  function findTipEl(node: Element | null): Element | null {
     for (let el = node; el; el = el.parentElement) {
-      if (el instanceof HTMLElement && tipText(el).trim()) return el;
+      if (tipText(el).trim()) return el;
     }
     return null;
-  }
-
-  function restore(el: HTMLElement | null) {
-    if (!el) return;
-    const t = el.getAttribute("data-tip");
-    if (t !== null) {
-      if (!el.hasAttribute("title")) el.setAttribute("title", t);
-      el.removeAttribute("data-tip");
-    }
   }
 
   function hide() {
     clearTimeout(showTimer);
     if (visible) lastHiddenAt = Date.now();
     visible = false;
-    restore(current);
     current = null;
   }
 
@@ -76,7 +71,7 @@
     hide();
   }
 
-  async function place(el: HTMLElement) {
+  async function place(el: Element) {
     // Le texte est déjà posé : on attend le rendu, on mesure (l'élément est masqué mais a une
     // taille), on positionne, PUIS on affiche → pas d'éclair à l'ancienne position.
     await tick();
@@ -106,6 +101,7 @@
   /** Les éléments `disabled` ne reçoivent pas d'événements souris : on retrouve la cible par position. */
   function onMove(e: MouseEvent) {
     const under = document.elementFromPoint(e.clientX, e.clientY);
+    stash.hover(under);
     const el = findTipEl(under);
     if (el === current || el === dismissed) return;
     if (!el) { dismissed = null; if (current) hide(); return; }
@@ -115,35 +111,35 @@
   function onOver(e: MouseEvent) {
     const target = e.target;
     if (!(target instanceof Element)) return;
+    stash.hover(target);
     const el = findTipEl(target);
     if (el) show(el);
   }
 
-  /** Met le titre natif de côté pour éviter la double infobulle au survol (inutile pour un simple aria-label). */
-  function stashTitle(el: HTMLElement) {
-    const t = el.getAttribute("title");
-    if (t === null) return;
-    el.setAttribute("data-tip", t);
-    el.removeAttribute("title");
-  }
-
-  /** `byFocus` : ouverte par le focus clavier, le `title` reste en place (nom accessible, voir l'en-tête). */
-  function show(el: HTMLElement, byFocus = false) {
-    // Déjà affichée par le focus, puis survolée : on écarte maintenant le titre natif.
-    if (el === current) { if (!byFocus) stashTitle(el); return; }
-    if (el === dismissed) return;
+  function show(el: Element) {
+    if (el === current || el === dismissed) return;
     dismissed = null;
     hide();
     const t = tipText(el);
     if (!t.trim()) return;
-    if (!byFocus) stashTitle(el);
     current = el;
     text = t;
     const warm = Date.now() - lastHiddenAt < WARM_WINDOW;
     showTimer = setTimeout(() => { if (current === el) place(el); }, warm ? 0 : SHOW_DELAY);
   }
 
+  /** L'app a changé un `title` : l'écarter s'il est sous la souris, et suivre le nouveau texte. */
+  function onTitleChange() {
+    stash.refresh();
+    if (!current) return;
+    const t = tipText(current);
+    if (!t.trim()) hide();
+    else if (t !== text) { text = t; if (visible) void place(current); }
+  }
+
   function onOut(e: MouseEvent) {
+    // Sortie de la fenêtre (sinon le `mouseover` suivant s'en charge).
+    if (!(e.relatedTarget instanceof Node)) stash.hover(null);
     if (dismissed && !(e.relatedTarget instanceof Node && dismissed.contains(e.relatedTarget))) dismissed = null;
     if (!current) return;
     const to = e.relatedTarget;
@@ -164,7 +160,7 @@
     // Focus à la souris (clic) : rien, le survol s'en charge déjà.
     if (!target.matches(":focus-visible")) return;
     const el = findTipEl(target);
-    if (el) show(el, true);
+    if (el) show(el);
   }
 
   function onFocusOut(e: FocusEvent) {
@@ -194,7 +190,11 @@
     document.addEventListener("keydown", dismiss, true);
     document.addEventListener("scroll", dismiss, true);
     window.addEventListener("blur", hide);
+    const titles = new MutationObserver(onTitleChange);
+    titles.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["title"] });
     return () => {
+      titles.disconnect();
+      stash.hover(null);
       document.removeEventListener("mouseover", onOver, true);
       document.removeEventListener("mousemove", onMove, true);
       document.removeEventListener("mouseout", onOut, true);

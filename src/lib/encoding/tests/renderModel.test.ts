@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilan, bilanVerdict, dirOf, doneRatio, outputFolder, estimateOutputMb, rowControls, rowDestination, rowState, rowTime, shortSecs } from "../renderModel";
+import { bilan, bilanVerdict, dirOf, doneRatio, encodedSoFar, fileLabel, outputFolder, estimateOutputMb, rowControls, rowDestination, rowState, rowTime, runColumns, shortSecs, type RunColumn } from "../renderModel";
 import type { TimelineBlock } from "../batchTimeline";
 
 const done = (p: string, o: number, e: number, verify?: string) =>
@@ -66,5 +66,53 @@ describe("renderModel", () => {
     expect(rowDestination(block({ state: "next" }), {}, "C:\\Bib\\Dark", "D:\\Out")).toEqual({ dir: "C:\\Bib\\Dark", exact: false });
     expect(rowDestination(block({ state: "run" }), {}, null, "D:\\Out")).toEqual({ dir: "D:\\Out", exact: false });
     expect(rowDestination(block({ state: "skipped" }), {}, null, "D:\\Out")).toBeNull();
+  });
+});
+
+describe("fichier en cours", () => {
+  it("sépare l'œuvre de l'épisode ; sans œuvre, le nom de sortie", () => {
+    expect(fileLabel({ output_name: "x", remote_kind: { title: "Œuvre" }, cleaned: { title: "oeuvre", season_episode: "S01E02" } })).toEqual({ work: "Œuvre", episode: "S01E02" });
+    expect(fileLabel({ output_name: "Film (2026)", cleaned: { title: " ", season_episode: "S01E02" } })).toEqual({ work: "Film (2026)", episode: "" });
+  });
+
+  it("taille encodée : prolonge ce qui est écrit, sinon le taux des terminés", () => {
+    const MB = 1_048_576;
+    expect(encodedSoFar({ percent: 50, encoded_bytes: 200 * MB }, 1000, 0.9)).toEqual({ doneMb: 200, totalMb: 400 });
+    expect(encodedSoFar({ percent: 2, encoded_bytes: 5 * MB }, 1000, 0.5)).toEqual({ doneMb: 5, totalMb: 500 });
+    expect(encodedSoFar({ percent: 2, encoded_bytes: 5 * MB }, 1000, null)).toEqual({ doneMb: 5, totalMb: null });
+    expect(encodedSoFar({ percent: 1, encoded_bytes: 60 * MB }, 100, 0.5)).toEqual({ doneMb: 60, totalMb: 60 });
+    expect(encodedSoFar(null, 1000, null)).toEqual({ doneMb: null, totalMb: null });
+  });
+});
+
+describe("runColumns", () => {
+  const ALL: RunColumn[] = ["name", "state", "dur", "src", "out", "gain", "ctl", "dest"];
+  const shown = (w: number, has = ALL) => [...runColumns(w, new Set(has)).shown];
+  const minSum = (t: string) => [...t.matchAll(/minmax\((\d+)px/g)].reduce((s, m) => s + Number(m[1]), 0);
+
+  it("garde toutes les colonnes tant que leurs minimums tiennent", () => {
+    expect(shown(1400)).toEqual(ALL);
+    expect(shown(724)).toEqual(ALL);
+    expect(shown(0)).toEqual(ALL);
+  });
+
+  it("masque Destination, puis Source, Contrôles et Durée", () => {
+    expect(shown(723)).toEqual(ALL.filter((c) => c !== "dest"));
+    expect(shown(600)).toEqual(ALL.filter((c) => c !== "dest" && c !== "src"));
+    expect(shown(480)).toEqual(["name", "state", "dur", "out", "gain"]);
+    expect(shown(400)).toEqual(["name", "state", "out", "gain"]);
+  });
+
+  it("ne déborde jamais de la largeur minimale de la fenêtre", () => {
+    for (let w = 384; w <= 1600; w += 1) expect(minSum(runColumns(w, new Set(ALL)).template)).toBeLessThanOrEqual(w);
+  });
+
+  it("partage la place libre entre le nom et Destination, sinon la donne au nom", () => {
+    expect(runColumns(1400, new Set(ALL)).template).toMatch(/^minmax\(160px, 1fr\).* minmax\(100px, 1fr\)$/);
+    expect(runColumns(546, new Set(ALL)).template).toMatch(/^minmax\(160px, 1fr\)/);
+  });
+
+  it("ignore les colonnes sans valeur avant d'en masquer", () => {
+    expect(shown(420, ["name", "state", "src", "dest"])).toEqual(["name", "state", "src", "dest"]);
   });
 });

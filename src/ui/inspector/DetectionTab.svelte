@@ -28,7 +28,7 @@
 
 <script lang="ts">
   import { detectConfirm } from "#lib/stores/app/detectConfirm.svelte";
-  import { Check, Hash, RefreshCw, Search, Settings, TriangleAlert, Undo2 } from "@lucide/svelte";
+  import { Check, Hash, Minus, RefreshCw, TriangleAlert, Undo2 } from "@lucide/svelte";
   import { Button, EmptyState, Field, Segmented, Select } from "#components/base";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { voAdjective } from "#lib/inspector/inspectorSummary";
@@ -46,6 +46,7 @@
     detectionMixSummary, detectionView, detectLabel, refreshLabel, refreshableFiles, requestView, tmdbSearchQuery, tmdbSearchUrl,
   } from "#lib/inspector/detectionView";
   import { confirmIdentification, detectNow, openTmdbPage, previewById, refreshMetadata, revertDetection } from "#lib/inspector/detectionActions";
+  import { explainReasons } from "#lib/inspector/detectionReasons";
   import { TMDB_ID_INVALID_TEXT, TMDB_ID_PLACEHOLDER, parseTmdbIdInput } from "#lib/inspector/tmdbIdInput";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
@@ -89,10 +90,10 @@
   let multiRefreshing = $derived(multiRefreshable.some((f) => encoder.isKindRefreshing(f.path)));
 
 
-  // Verdict (type · source · confiance) : résumé discret à droite du titre de la section.
-  let verdict = $derived(det
-    ? [det.typeLabel, det.sourceLabel, det.confidenceLabel ? (det.ambiguousNote ?? det.confidenceLabel) : null].filter(Boolean).join(" · ")
-    : "");
+  /** D'où vient le type, en clair. */
+  const ORIGIN = { heuristic: "Estimée d'après le nom et les pistes", remote: "Fiche TMDB", override: "Choisie à la main" } as const;
+  /** Raisons en français courant ; le calcul d'origine reste dans « Détails ». */
+  const why = $derived(det ? explainReasons(det.reasons) : null);
 
   // Œuvre reconnue (mono) : fiche en lecture seule. Échec ou clé absente → pas de carte, sans bruit.
   let workPreview = $state<TmdbPreview | null>(null);
@@ -224,8 +225,8 @@
 
 {#snippet idForm(paths: string[], editable: boolean)}
   {@const pv = idPreview}
-  <ConfigSection title="Identifier par ID TMDB" flush>
-    <!-- Maquette L2-02 : champ et « Appliquer » (affiche la fiche, à confirmer avant toute modification). Le choix
+  <ConfigSection title="Identifier l'œuvre" flush>
+    <!-- Champ et « Appliquer » (affiche la fiche, à confirmer avant toute modification). Le choix
          Série / Film n'apparaît que pour un identifiant seul (un lien porte déjà le type). -->
     <div class="dact dact--id">
       <Field
@@ -281,7 +282,27 @@
     {#if idResult}
       <ConfigRow label={idResult.ok ? "Identifié" : "Erreur"} value={idResult.message} />
     {/if}
+    {#if singleFile && det && !toConfirm}{@render tools(singleFile, det)}{/if}
   </ConfigSection>
+{/snippet}
+
+{#snippet tools(sf: AppFile, d: NonNullable<typeof det>)}
+  <div class="dact dact--tools">
+    {#if !d.work}
+      {@const searchUrl = tmdbSearchUrl(sf, idSuggestedType)}
+      <Button variant="secondary" title="Rechercher « {tmdbSearchQuery(sf)} » sur themoviedb.org" onclick={() => void openTmdbPage(searchUrl)}>Chercher sur TMDB</Button>
+    {/if}
+    {#if d.disabled}
+      <Button variant="ghost" disabled={!singleEditable || singleRefreshing || !detectionSettings.hasKey}
+        title={!detectionSettings.hasKey ? "Il faut une clé API TMDB (Paramètres › Détection)" : singleEditable ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
+        onclick={() => void confirmDetect([sf.path])}>{singleRefreshing ? "Détection…" : detectLabel(1)}</Button>
+    {:else}
+      <Button variant="ghost" disabled={!singleEditable || singleRefreshing}
+        title={singleEditable ? "Relancer la recherche sur TMDB (ignore le cache)" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
+        onclick={() => void confirmRefresh([sf.path])}>{singleRefreshing ? "Actualisation…" : refreshLabel(1)}</Button>
+    {/if}
+    <Button variant="ghost" onclick={() => void windows.open({ id: "settings-detection" })}>Paramètres de détection</Button>
+  </div>
 {/snippet}
 
 {#if single}
@@ -304,10 +325,10 @@
       </div>
     {/snippet}
     {#snippet details()}
-      {#if (toConfirm && det.reasons.length > 0) || req}
-        <DetailsFold title="Détails de la détection" aside="Requête · Réponse">
-          {#if toConfirm && det.reasons.length > 0}
-            <ConfigRow label="Raisons">
+      {#if det.reasons.length > 0 || req}
+        <DetailsFold title="Détails" aside="Requête et réponse">
+          {#if det.reasons.length > 0}
+            <ConfigRow label="Calcul">
               <ul class="dreasons select-text">
                 {#each det.reasons as reason, i (i)}<li>{reason}</li>{/each}
               </ul>
@@ -350,64 +371,36 @@
       {#if idFieldOpen}{@render idForm([sf.path], singleEditable)}{/if}
       {@render details()}
     {:else}
-      <ConfigSection title="Œuvre" flush>
-        {#snippet actions()}{work ? "Fiche TMDB de l'œuvre reconnue" : ""}{/snippet}
-        {#if work}
-          {@render workCard(false)}
-        {:else}
-          <ConfigRow label="Œuvre" value="Aucune œuvre reconnue" muted />
-        {/if}
-      </ConfigSection>
-
-      <ConfigSection flush>
-        <ConfigRow label="Type d'œuvre">
+      <ConfigSection title="Résultat" flush>
+        <ConfigRow label="Type">
           <Select class="dselect" aria-label="Type d'œuvre" value={kindValue} disabled={!singleEditable} onchange={onKind}
             title={singleEditable ? undefined : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
             options={[{ value: AUTO, label: `Auto (${autoLabel})` }, ...profileSelectOptions()]} />
         </ConfigRow>
-        <ConfigRow label="État" value={[work ? "Reconnue" : "Non reconnue", det.confidenceLabel ? `confiance ${det.confidenceLabel.toLowerCase()}` : ""].filter(Boolean).join(" · ")} />
-        {#if det.disabled}
-          <ConfigRow label="" value={work ? DETECTION_DISABLED_KEPT_TEXT : DETECTION_DISABLED_TEXT} muted />
-        {:else if det.unreachable}
-          <ConfigRow label="" value={DETECTION_UNREACHABLE_TEXT} />
-        {/if}
-        {#if det.overridden}<ConfigRow label="" value={DETECTION_OVERRIDE_TEXT} />{/if}
-        <ConfigRow label="Sources" value={det.sourceLabel} />
+        {#if work}{@render workCard(false)}{:else}<ConfigRow label="Œuvre" value="Non reconnue" muted />{/if}
+        <ConfigRow label="Origine" value={[ORIGIN[det.source], work && det.confidenceLabel ? `confiance ${det.confidenceLabel.toLowerCase()}` : ""].filter(Boolean).join(", ")} />
         {#if work?.id}<ConfigRow label="ID TMDB" value={String(work.id)} />{/if}
-        <!-- Gardés (absents de la maquette) : actions de détection, en boutons discrets. -->
-        <div class="dact dact--tools">
-          {#if det.disabled}
-            <Button size="sm" variant="ghost" disabled={!singleEditable || singleRefreshing || !detectionSettings.hasKey}
-              title={!detectionSettings.hasKey ? "Il faut une clé API TMDB (Paramètres › Détection)" : singleEditable ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
-              onclick={() => void confirmDetect([sf.path])}>
-              <RefreshCw class="ico-sm" aria-hidden="true" />{singleRefreshing ? "Détection…" : detectLabel(1)}
-            </Button>
-            <Button size="sm" variant="ghost" onclick={() => void windows.open({ id: "settings-detection" })}><Settings class="ico-sm" aria-hidden="true" />Ouvrir les paramètres</Button>
-          {:else}
-            <Button size="sm" variant="ghost" disabled={!singleEditable || singleRefreshing}
-              title={singleEditable ? "Relancer la recherche sur TMDB (ignore le cache)" : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
-              onclick={() => void confirmRefresh([sf.path])}>
-              <RefreshCw class="ico-sm" aria-hidden="true" />{singleRefreshing ? "Actualisation…" : refreshLabel(1)}
-            </Button>
-          {/if}
-          {#if !work}
-            {@const searchUrl = tmdbSearchUrl(sf, idSuggestedType)}
-            <Button size="sm" variant="ghost" title="Rechercher « {tmdbSearchQuery(sf)} » sur themoviedb.org" onclick={() => void openTmdbPage(searchUrl)}>
-              <Search class="ico-sm" aria-hidden="true" />Chercher sur TMDB
-            </Button>
-          {/if}
-          {#if det.overridden}
+        {#if det.disabled}
+          <ConfigRow label="TMDB" value={work ? DETECTION_DISABLED_KEPT_TEXT : DETECTION_DISABLED_TEXT} muted />
+        {:else if det.unreachable}
+          <ConfigRow label="TMDB" value={DETECTION_UNREACHABLE_TEXT} />
+        {/if}
+        {#if det.overridden}
+          <div class="dact">
             <Button size="sm" variant="ghost" disabled={!singleEditable} title="Retirer la correction manuelle du type" onclick={() => revertDetection([sf.path])}>
               <Undo2 class="ico-sm" aria-hidden="true" />Revenir à la détection
             </Button>
-          {/if}
-        </div>
+          </div>
+        {/if}
       </ConfigSection>
 
-      {#if det.reasons.length > 0}
-        <ConfigSection title="Raisons" flush>
+      {#if why && why.lines.length > 0}
+        <ConfigSection title="Pourquoi ce type" flush>
+          {#snippet actions()}{why?.score}{/snippet}
           <ul class="dticks select-text">
-            {#each det.reasons as reason, i (i)}<li><Check class="ico-sm" aria-hidden="true" /><span>{reason}</span></li>{/each}
+            {#each why.lines as l (l.text)}
+              <li class:dticks--against={l.against}>{#if l.against}<Minus class="ico-sm" aria-hidden="true" />{:else}<Check class="ico-sm" aria-hidden="true" />{/if}<span>{l.text}{#if l.against}<span class="sr-only"> (indice contraire)</span>{/if}</span></li>
+            {/each}
           </ul>
         </ConfigSection>
       {/if}
@@ -472,7 +465,7 @@
 
 <style>
   /* Œuvre (maquette L2-02) : affiche 64 × 96 à gauche, identité à droite (titre 14 px sur deux lignes). */
-  .dwork { display: flex; gap: var(--sp-6); padding: var(--sp-3) var(--sp-6) 0; min-width: 0; }
+  .dwork { display: flex; gap: var(--sp-6); padding: var(--sp-3) var(--sp-6); min-width: 0; }
   .dwork-text { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-xs); line-height: 1.42; }
   .dwork-title {
     margin-bottom: var(--sp-2); font-size: var(--fs-body-lg); font-weight: 600; line-height: 1.43; color: var(--color-text); overflow-wrap: anywhere;
@@ -499,15 +492,15 @@
   .dact--flat { padding: 0; gap: var(--sp-6); }
   .dact--flat :global(.btn) { color: var(--color-subtext); }
   .dnote { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .dact--tools { padding: var(--sp-3) var(--sp-5) 0; gap: var(--sp-1); }
-  .dact--tools :global(.btn) { color: var(--color-subtext); }
+  .dact--tools :global(.btn-ghost) { color: var(--color-subtext); }
+  .dticks--against { color: var(--color-subtext); }
   .dact--id { padding: var(--sp-2) var(--sp-6) 0; gap: var(--sp-4); }
   .dlabel { flex: 0 0 auto; font-size: var(--fs-xs); color: var(--color-subtext); }
   :global(.dselect) { width: 100%; min-width: 0; }
   /* La ligne du sélecteur se centre sur lui. */
   :global(.irow:has(.dselect)) { align-items: center; padding-block: var(--sp-2); }
   /* Raisons (maquette) : une coche par raison, 22 px par ligne. */
-  .dticks { margin: 0; padding: 0 var(--sp-6); list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-text); }
+  .dticks { margin: 0; padding: 0 var(--sp-6); list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text); }
   .dticks li { display: flex; gap: var(--sp-4); align-items: flex-start; overflow-wrap: anywhere; }
   .dticks :global(svg) { flex: none; margin-top: var(--sp-1); color: var(--color-subtext); }
   .dreasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }

@@ -134,7 +134,7 @@ describe("preflightDiskSpace", () => {
 // ─── Aperçu du lot (panneau « Prêt ») ─────────────────────────────────────────
 
 describe("estimateBatch", () => {
-  const input = [{ size_mb: 1000, video_mode: "encode", crf: 28, preset: "p5", video_codec: "h264" as const, duration_secs: 3600 }];
+  const input = [{ size_mb: 1000, video_mode: "encode", crf: 28, preset: "p5", video_codec: "h264" as const, duration_secs: 3600 , source_compact: false}];
 
   it("estimateBatch", async () => {
     const resetBeforeTest = () => {

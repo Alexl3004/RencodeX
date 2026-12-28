@@ -39,14 +39,14 @@ describe("messages", () => {
   it("messages", () => {
     // tailles et pourcentage signé
     {
-      expect(sizeGuardSizes(hit)).toBe("100.0 Mo → 120.0 Mo, +20.0 %");
-      expect(sizeGuardSizes({ ...hit, encoded_mb: 100 })).toBe("100.0 Mo → 100.0 Mo, +0.0 %");
+      expect(sizeGuardSizes(hit)).toBe("100,0 Mo → 120,0 Mo, +20,0 %");
+      expect(sizeGuardSizes({ ...hit, encoded_mb: 100 })).toBe("100,0 Mo → 100,0 Mo, +0,0 %");
     }
     // raison d'un fichier supprimé et infobulle d'avertissement
     {
       expect(sizeGuardSkipReason(hit)).toContain("Sortie plus lourde que la source");
       expect(sizeGuardSkipReason(hit)).toContain("source conservée");
-      expect(sizeGuardTooltip({ ...hit, discarded: false })).toContain("+20.0 %");
+      expect(sizeGuardTooltip({ ...hit, discarded: false })).toContain("+20,0 %");
     }
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EncodePreset } from "#lib/stores/types";
 import { BUILTIN_PRESETS } from "#lib/stores/prefs/builtinPresets";
-import { buildLibrary, libraryLine } from "#lib/stores/encoding/presetsListModel";
+import { buildLibrary, libraryDetail, libraryLine } from "#lib/stores/encoding/presetsListModel";
 
 const builtin = BUILTIN_PRESETS[0];
 const custom = (label: string, over: Partial<EncodePreset> = {}): EncodePreset =>
@@ -28,7 +28,8 @@ describe("bibliothèque de presets", () => {
     }
     // résume un preset en une ligne
     {
-      expect(libraryLine({ ...builtin, videoMode: "encode", videoCodec: "hevc", crf: 24 } as EncodePreset)).toMatch(/^H\.265 · CQ 24/);
+      expect(libraryLine({ ...builtin, videoMode: "encode", videoCodec: "hevc", crf: 24 } as EncodePreset)).toBe("Haute qualité · H.265 · CQ 24");
+      expect(libraryDetail({ ...builtin, videoMode: "encode", videoCodec: "hevc", crf: 24 } as EncodePreset)).toMatch(/^Haute qualité · H\.265 · CQ 24 · Audio /);
       expect(libraryLine({ ...builtin, videoMode: "copy" } as EncodePreset)).toMatch(/^Copie \(remux\)/);
     }
   });

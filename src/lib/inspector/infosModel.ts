@@ -7,7 +7,7 @@
 
 import type { AppFile } from "#lib/stores/types";
 import { formatSize } from "#lib/utils";
-import { formatDuration, langName } from "#lib/stores/naming";
+import { LANG_NAMES, formatDuration, langName } from "#lib/stores/naming";
 import { CHANNELS } from "#lib/stores/encoding/trackTitles";
 
 // ── Formateurs partagés (extraits de FileInfoModal) ──────────────────────────
@@ -218,10 +218,10 @@ export function subtitleCodecName(name: string | undefined): string {
   return SUB_CODEC_NAMES[name.toLowerCase()] ?? name.toUpperCase();
 }
 
-/** Nom français de la langue ; « Indéterminée » pour « und » / vide. */
+/** Nom français de la langue ; « Langue inconnue » pour « und » / vide. */
 export function trackLanguageLabel(code: string | undefined): string {
   const c = (code ?? "").trim().toLowerCase();
-  return !c || c === "und" ? "Indéterminée" : langName(c);
+  return !c || c === "und" ? LANG_NAMES.und : langName(c);
 }
 
 /** « 5.1 » pour 6 canaux ; « N canaux » hors table ; vide si inconnu. */

@@ -26,8 +26,8 @@ mod settings_roundtrip {
     ///
     /// Reproduit fidèlement le comportement de `commands::settings::save_config`
     /// / `load_config` : on chiffre le token avant écriture sur disque
-    /// (`encrypt_secret`) et on le déchiffre à la relecture (`decrypt_secret`).
-    /// Sans cet appel à `encrypt_secret`, ce helper n'exerçait jamais le
+    /// (`seal_secret`) et on le déchiffre à la relecture (`decrypt_secret`).
+    /// Sans cet appel à `seal_secret`, ce helper n'exerçait jamais le
     /// chemin de chiffrement réel et le test de non-régression S1 était donc
     /// un faux négatif garanti — il testait `serde_json`, pas l'appli.
     fn write_then_read_config(dir: &TempDir, config: &AppConfig) -> AppConfig {
@@ -36,7 +36,7 @@ mod settings_roundtrip {
         // Même logique que save_config() : on chiffre une copie juste avant
         // écriture, sans toucher au `config` original en mémoire.
         let mut on_disk = config.clone();
-        on_disk.discord_bot_token = rencodex::crypto::encrypt_secret(&config.discord_bot_token);
+        on_disk.discord_bot_token = rencodex::crypto::seal_secret(&config.discord_bot_token, None);
 
         let json = serde_json::to_string_pretty(&on_disk).expect("sérialisation config");
         fs::write(&path, &json).expect("écriture config");
@@ -132,13 +132,13 @@ mod settings_roundtrip {
         // Si ce test passe après la tâche S1 implémentée, c'est que le token
         // brut a été écrit en clair — c'est une RÉGRESSION.
         // Ici on vérifie que notre modèle de test est correct : en simulation,
-        // le raw token serait refusé en amont par encrypt_secret(), et seul
+        // le raw token serait refusé en amont par seal_secret(), et seul
         // `dpapi:<blob>` devrait être sérialisé.
         //
         // Test de non-régression : si on écrit accidentellement le raw token,
         // on le détecte à la lecture du JSON brut.
         let config = AppConfig {
-            // Simule ce qui se passe si encrypt_secret() n'est pas appelé avant
+            // Simule ce qui se passe si seal_secret() n'est pas appelé avant
             // la sauvegarde — la valeur brute arriverait ici.
             discord_bot_token: raw_token.to_string(),
             ..AppConfig::default()
@@ -152,7 +152,7 @@ mod settings_roundtrip {
         assert!(
             !token_in_clear,
             "RÉGRESSION S1 : le token Discord brut a été trouvé en clair sur disque !\n\
-             Vérifier que encrypt_secret() est bien appelé avant save_config().\n\
+             Vérifier que seal_secret() est bien appelé avant save_config().\n\
              JSON:\n{on_disk}"
         );
     }

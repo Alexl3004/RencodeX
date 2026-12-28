@@ -36,6 +36,61 @@ async function answer(fn: (ui: NonNullable<typeof startRecapUi.current>) => void
   fn(startRecapUi.current!);
 }
 
+describe("destination et nom modifiés pendant la revue", () => {
+  const preview = { preview_library_path: ({ job: ls, fileName }: any) =>
+    ls.file_mode === "custom" ? { status: "ok", dir: ls.custom_dir } : ls.config.enabled ? { status: "ok", dir: `D:\\B\\${fileName}` } : { status: "off" } };
+
+  it("le lot part avec le dossier imposé et le nouveau nom, sans toucher l'autre fichier", async () => {
+    backend(preview);
+    const jobs = [job("a"), job("b")];
+    let fresh = [job("a"), job("b")];
+    const p = confirmBatchStart(jobs, { ...ctx(jobs), liveJobs: () => fresh }, log);
+    const key = jobs[0].input_path;
+    await answer((ui) => {
+      const before = ui.liveEncode!().get(key)!;
+      fresh = [job("a", "before", { output_path: "D:\\out\\Renommé.mkv" }), job("b")];
+      fresh[0].library_sort = { ...fresh[0].library_sort, file_mode: "custom", custom_dir: "E:\\Perso" };
+      const now = ui.liveEncode!().get(key)!;
+      expect(now).toMatchObject({ outputName: "Renommé.mkv", outputDir: "D:\\out", libraryDir: "E:\\Perso" });
+      expect(now.key).not.toBe(before.key);
+      ui.settle({ libraryKept: new Set(jobs.map((j) => j.input_path)), sources: new Map() });
+    });
+    expect(await p).not.toBeNull();
+    expect(jobs[0].output_path).toBe("D:\\out\\Renommé.mkv");
+    expect(jobs[0].library_sort).toMatchObject({ file_mode: "custom", custom_dir: "E:\\Perso" });
+    expect(jobs[1].library_sort.file_mode).toBe("auto");
+    expect(jobs[1].output_path).toBe("D:\\out\\b.mkv");
+  });
+
+  it("un nom changé seul est repris, et le contrôle rend le rangement recalculé", async () => {
+    backend(preview);
+    const jobs = [job("a")];
+    let fresh = [job("a")];
+    const p = confirmBatchStart(jobs, { ...ctx(jobs), liveJobs: () => fresh }, log);
+    await vi.waitFor(() => expect(startRecapUi.current).not.toBeNull());
+    const ui = startRecapUi.current!;
+    fresh = [job("a", "before", { output_path: "D:\\out\\Neuf.mkv" })];
+    const res = await ui.recheck!("skip");
+    startRecapUi.setRecheck(res);
+    expect(startRecapUi.current!.library?.get(jobs[0].input_path)?.to).toBe("D:\\B\\Neuf.mkv");
+    ui.settle({ libraryKept: new Set([jobs[0].input_path]), sources: new Map() });
+    await p;
+    expect(jobs[0].output_path).toBe("D:\\out\\Neuf.mkv");
+  });
+
+  it("un fichier non rangé peut recevoir un dossier de bibliothèque", async () => {
+    backend(preview);
+    const off = () => { const j = job("a"); j.library_sort.config.enabled = false; return j; };
+    const jobs = [off()];
+    const fresh = [off()];
+    fresh[0].library_sort = { ...fresh[0].library_sort, file_mode: "custom", custom_dir: "E:\\Perso" };
+    const p = confirmBatchStart(jobs, { ...ctx(jobs), liveJobs: () => fresh }, log);
+    await answer((ui) => ui.settle({ libraryKept: new Set([jobs[0].input_path]), sources: new Map() }));
+    await p;
+    expect(jobs[0].library_sort.file_mode).toBe("custom");
+  });
+});
+
 describe("confirmBatchStart", () => {
   it("confirmBatchStart", async () => {
     const resetBeforeTest = () => {

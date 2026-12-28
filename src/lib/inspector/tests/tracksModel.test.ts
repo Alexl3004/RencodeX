@@ -5,6 +5,7 @@ import {
   trackOutputTech, trackRegion, trackSummaryLine, trackTitle, trackTitleHint, trackWarningCount,
 } from "#lib/inspector/tracksModel";
 import type { TrackSettings } from "#lib/inspector/tracksModel";
+import { derivePistesViews, planFlagEdit } from "#lib/inspector/pistesContext";
 import { EXTRAS, STREAMS, SETTINGS, ctxOf, withEdits } from "./tracksFixtures";
 
 const [V, A1, A2, S1, S2] = STREAMS;
@@ -162,7 +163,7 @@ describe("deriveTracksForFile", () => {
     }
     // règle audio automatique : plus d'avertissement « défaut », mais l'indice s'affiche
     {
-      const auto: TrackSettings = { ...SETTINGS, defaultAudioRules: { enabled: true } as unknown as TrackSettings["defaultAudioRules"] };
+      const auto: TrackSettings = { ...SETTINGS, defaultAudioRules: { enabled: true, rules: [], ifNone: "first" } };
       const m = deriveTracksForFile(ctxOf({ settings: auto }));
       expect(m.warnings.audio.some((w) => w.code === "multiple_default")).toBe(false);
       expect(m.autoDefaultHint.audio).toBe(true);
@@ -344,5 +345,68 @@ describe("région des pistes", () => {
       expect(trackAutoTitle(streams[2], ctxOf({ streams, settings }))).toBe("Français canadien 5.1");
       expect(trackAutoTitle(streams[2], ctxOf({ streams, settings, regionOv: { "2": "FR" } }))).toBe("Français 5.1");
     }
+  });
+});
+
+describe("piste « par défaut » de la sortie", () => {
+  const rule = (lang: string, when: object = {}) => ({ id: lang, enabled: true, when, pick: { lang } });
+  const audio = (rules: ReturnType<typeof rule>[], ifNone: "first" | "keep" = "first"): TrackSettings =>
+    ({ ...SETTINGS, defaultAudioRules: { enabled: true, rules, ifNone } });
+  const defaults = (ctx: ReturnType<typeof ctxOf>) => {
+    const m = deriveTracksForFile(ctx);
+    return deriveTrackViews(ctx, m).filter((v) => v.isDefault).map((v) => v.index);
+  };
+  const flags = (...on: number[]) => EXTRAS.map((e) => ({ ...e, default_flag: on.includes(e.index) }));
+
+  it("audio : la règle automatique l'emporte sur la source", () => {
+    expect(defaults(ctxOf({ extras: flags(1), settings: audio([rule("fre")]) }))).toEqual([2]);
+    // Règles coupées, ou aucune piste désignée et « garder la source » : drapeaux de la source.
+    expect(defaults(ctxOf({ extras: flags(1) }))).toEqual([1]);
+    expect(defaults(ctxOf({ extras: flags(2), settings: audio([rule("ger")], "keep") }))).toEqual([2]);
+    expect(defaults(ctxOf({ extras: flags(2), settings: audio([rule("ger")]) }))).toEqual([1]);
+  });
+
+  it("audio : type de contenu, sous-titres conservés et ordre de sortie", () => {
+    const anime = audio([rule("jpn", { kind: "anime" }), rule("fre")]);
+    expect(defaults(ctxOf({ extras: flags(), settings: anime }))).toEqual([2]);
+    expect(defaults(ctxOf({ extras: flags(), settings: anime, contentKind: "anime" }))).toEqual([1]);
+    const withSubs = audio([rule("fre", { subsInclude: ["ita"] })]);
+    expect(defaults(ctxOf({ extras: flags(), settings: withSubs }))).toEqual([1]);
+    expect(defaults(ctxOf({ extras: flags(), settings: withSubs, externalSubLangs: ["ita"] }))).toEqual([2]);
+    expect(defaults(ctxOf({ extras: flags(), settings: audio([]), edits: withEdits({ audio_order: [2, 1] }) }))).toEqual([2]);
+  });
+
+  it("audio : choix manuel et piste retirée", () => {
+    const settings = audio([rule("fre")]);
+    expect(defaults(ctxOf({ settings, edits: withEdits({ edits: { "1": { default: true } } }) }))).toEqual([1]);
+    // Retirer l'étoile de la piste choisie par la règle : plus aucune piste par défaut.
+    expect(defaults(ctxOf({ settings, edits: withEdits({ edits: { "2": { default: false } } }) }))).toEqual([]);
+    expect(defaults(ctxOf({ extras: flags(), settings, edits: withEdits({ edits: { "2": { included: false } } }) }))).toEqual([1]);
+  });
+
+  it("sous-titres : langue demandée, aucune, piste forcée évitée, sous-titre externe", () => {
+    const sub = (defaultSubLang: string, over: Parameters<typeof ctxOf>[0] = {}) =>
+      ctxOf({ extras: flags(3), subSel: new Set(["fre", "eng"]), settings: { ...SETTINGS, defaultSubLang }, ...over });
+    expect(defaults(sub(""))).toEqual([3]);
+    expect(defaults(sub("eng"))).toEqual([4]);
+    expect(defaults(sub("ita"))).toEqual([3]);
+    expect(defaults(sub("__none__"))).toEqual([]);
+    const forced = withEdits({ edits: { "3": { title: "FR Forced" } } });
+    expect(defaults(sub("fre", { edits: forced }))).toEqual([3]);
+    expect(defaults(sub("fre", { edits: forced, externalSubLangs: ["fre"] }))).toEqual([]);
+    expect(defaults(sub("fre", { edits: forced, externalSubLangs: ["fre"], externalSubTitles: ["SDH"] }))).toEqual([3]);
+  });
+
+  it("vue « Avant » : drapeaux de la source, règles ignorées", () => {
+    const { before, after } = derivePistesViews(ctxOf({ extras: flags(1), settings: audio([rule("fre")]) }));
+    expect([before.get(1)?.isDefault, before.get(2)?.isDefault]).toEqual([true, false]);
+    expect(after.filter((v) => v.isDefault).map((v) => v.index)).toEqual([2]);
+  });
+
+  it("l'étoile bascule depuis la valeur affichée", () => {
+    const ctx = ctxOf({ extras: flags(1), settings: audio([rule("fre")]) });
+    const m = deriveTracksForFile(ctx);
+    expect(planFlagEdit(ctx, m, A2, "default", true)).toBeNull();
+    expect(planFlagEdit(ctx, m, A1, "default", true)?.edits).toEqual({ "1": { default: true }, "2": { default: false } });
   });
 });

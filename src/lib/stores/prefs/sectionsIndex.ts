@@ -70,17 +70,18 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-preset-editor", editor: true, label: "Dossier de destination des sous-titres", section: PS, anchor: "Dossier des sous-titres extraits", keywords: "onglet sous-titres chemin parcourir dossier de destination" },
 
   // ── Contrôle › Vérification ────────────────────────────────────────────
-  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Contrôle du fichier`, anchor: "Contrôle du fichier", keywords: "vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
-  { window: "encoding-verify", label: "Tolérance sur la durée", section: `${VS} › Contrôle du fichier`, anchor: "Contrôle du fichier", keywords: "durée écart secondes pourcentage source sortie tronqué" },
-  { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Tout remettre par défaut", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
+  { window: "encoding-verify", label: "Vérifier chaque fichier après l'encodage", section: `${VS} › Niveau`, anchor: "Que vérifier après chaque encodage", keywords: "niveau aucune essentielle complète personnalisée vérification contrôle ffprobe intégrité badge ok avertissement échec post-encodage" },
+  { window: "encoding-verify", label: "Écart de durée accepté", section: `${VS} › Durée`, anchor: "Écart de durée accepté", keywords: "tolérance durée écart secondes pourcentage source sortie tronqué" },
+  { window: "encoding-verify", label: "Critères contrôlés et sévérités", section: `${VS} › Critères`, anchor: "Tous les critères", keywords: "critères sévérité échec avertissement ignoré codec hevc main10 résolution fps hdr dolby vision débit bitrate langues pistes défaut forcée synchro titres chapitres" },
   { window: "encoding-verify", label: "Score de qualité (VMAF, SSIM)", section: `${VS} › Score de qualité`, anchor: "Score de qualité", keywords: "mesures qualité vmaf ssim seuil score minimal libvmaf" },
-  { window: "encoding-verify", label: "Contrôler le volume audio", section: `${VS} › Volume audio`, anchor: "Volume audio", keywords: "mesures volume audio muet écrêté silence saturation" },
-  { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Taille`, anchor: "Si la sortie est plus lourde", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
-  { window: "encoding-verify", label: "Action sur le fichier source", section: `${VS} › Source`, anchor: "Si la vérification est OK", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
+  { window: "encoding-verify", label: "Contrôler le volume du son", section: `${VS} › Contrôles plus longs`, anchor: "Contrôles plus longs", keywords: "mesures volume audio muet écrêté silence saturation" },
+  { window: "encoding-verify", label: "Garde-fou taille de la sortie", section: `${VS} › Et ensuite ?`, anchor: "Si le nouveau fichier est plus lourd", keywords: "taille sortie source plus lourd gros supprimer avertir poids réencodage gain" },
+  { window: "encoding-verify", label: "Fichier d'origine après vérification", section: `${VS} › Et ensuite ?`, anchor: "Fichier d'origine", keywords: "source original déplacer dossier _originals corbeille supprimer ranger conserver garder après vérification" },
 
   // ── Préréglages › Pistes (ex-onglet Pistes) ───────────────────────────────────
   { window: "encoding-preset-editor", editor: true, label: "Mémoriser les pistes avec le préréglage", section: PT, anchor: "Mémoriser avec ce préréglage", keywords: "onglet pistes langues audio sous-titres par défaut embarquer global" },
   { window: "encoding-preset-editor", editor: true, label: "Langues sélectionnées", section: `${PT} › Langues conservées`, anchor: "Langues conservées", keywords: "onglet pistes langues audio sous-titres priorité ordre conserver fre eng jpn" },
+  { window: "encoding-preset-editor", editor: true, label: "Garder les sous-titres si aucun ne correspond", section: `${PT} › Langues conservées`, anchor: "Garder les sous-titres si aucun ne correspond", keywords: "onglet pistes sous-titres perdus retirés strict langue absente repli" },
   { window: "encoding-preset-editor", editor: true, label: "Piste audio par défaut", section: `${PD} › Audio par défaut`, anchor: "Choisir la piste audio par défaut", keywords: "onglet pistes par défaut lue d'office disposition flag règles type contenu langue région réordonner" },
   { window: "encoding-preset-editor", editor: true, label: "Jeux de règles audio prêts à l'emploi", section: `${PD} › Audio par défaut`, anchor: "Jeux prêts à l'emploi", keywords: "démarrage rapide vo vf usine" },
   { window: "encoding-preset-editor", editor: true, label: "Sous-titres par défaut", section: `${PD} › Sous-titres par défaut`, anchor: "Sous-titres par défaut", keywords: "onglet pistes par défaut forcés piste affichée d'office aucun type contenu animé série film exception" },
@@ -91,18 +92,19 @@ export const ENCODING_INDEX: readonly EncodingEntry[] = ENCODING_RAW;
 
 const RENAMING_RAW: RenamingEntry[] = [
   // ── Nommage › Nom de sortie (structure + mise en forme) ────────────────────────────────────────
-  { window: "renaming-template", label: "Modèle libre", section: "Nom de sortie › Gabarit", anchor: "Gabarit", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
+  { window: "renaming-template", label: "Garder le nom d'origine", section: "Nom de sortie", anchor: "Comment nommer", keywords: "nom propre complet plex jellyfin ne pas renommer original simple" },
+  { window: "renaming-template", label: "Blocs du nom", section: "Nom de sortie", anchor: "Blocs du nom", keywords: "template nom libre variables blocs glisser réordonner tags ordre des tags structure du nom séparateur team film série anime" },
   { window: "renaming-template", label: "Éditer le template en texte brut", section: "Nom de sortie › Modèle texte", anchor: "Modèle texte", keywords: "avancé variables" },
-  { window: "renaming-template", label: "Réglages des blocs", section: "Nom de sortie", anchor: "Réglages des blocs", keywords: "mise en forme format des noms casse options" },
-  { window: "renaming-template", label: "Casse du titre", section: "Nom de sortie › Réglages des blocs", anchor: "Titre", keywords: "casse majuscules minuscules source du titre tmdb" },
-  { window: "renaming-template", label: "Format saison / épisode", section: "Nom de sortie › Réglages des blocs", anchor: "Saison/Épisode", keywords: "s01e01 1x01 numérotation s/e format ep1180" },
-  { window: "renaming-template", label: "Version japonaise", section: "Nom de sortie › Réglages des blocs", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
-  { window: "renaming-template", label: "Année", section: "Nom de sortie › Réglages des blocs", anchor: "Année", keywords: "parenthèses crochets année tmdb si absente films" },
-  { window: "renaming-template", label: "Résolution", section: "Nom de sortie › Réglages des blocs", anchor: "Résolution", keywords: "1080p 720p casse majuscules minuscules" },
-  { window: "renaming-template", label: "Codec vidéo", section: "Nom de sortie › Réglages des blocs", anchor: "Codec vidéo", keywords: "codec x265 x264 h265 hevc h264 avc" },
-  { window: "renaming-template", label: "Provider", section: "Nom de sortie › Réglages des blocs", anchor: "Provider", keywords: "amzn nf netflix plateforme source web" },
-  { window: "renaming-template", label: "Séparateur de tags", section: "Nom de sortie › Partout dans le nom", anchor: "Séparateur", keywords: "point espace tiret underscore accents" },
-  { window: "renaming-template", label: "Nom de la team", section: "Nom de sortie › Réglages des blocs", anchor: "Team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
+  { window: "renaming-template", label: "Tous les blocs et leurs écritures", section: "Nom de sortie", anchor: "Tous les blocs et leurs écritures", keywords: "mise en forme format des noms casse options" },
+  { window: "renaming-template", label: "Casse du titre", section: "Nom de sortie › Blocs", anchor: "Titre", keywords: "casse majuscules minuscules source du titre tmdb" },
+  { window: "renaming-template", label: "Format saison / épisode", section: "Nom de sortie › Blocs", anchor: "Saison/Épisode", keywords: "s01e01 1x01 numérotation s/e format ep1180" },
+  { window: "renaming-template", label: "Version japonaise", section: "Nom de sortie › Blocs", anchor: "(Japanese ver.)", keywords: "japanese ver jap" },
+  { window: "renaming-template", label: "Année", section: "Nom de sortie › Blocs", anchor: "Année", keywords: "parenthèses crochets année tmdb si absente films" },
+  { window: "renaming-template", label: "Résolution", section: "Nom de sortie › Blocs", anchor: "Résolution", keywords: "1080p 720p casse majuscules minuscules" },
+  { window: "renaming-template", label: "Codec vidéo", section: "Nom de sortie › Blocs", anchor: "Codec vidéo", keywords: "codec x265 x264 h265 hevc h264 avc" },
+  { window: "renaming-template", label: "Plateforme", section: "Nom de sortie › Blocs", anchor: "Plateforme", keywords: "provider amzn nf netflix plateforme source web" },
+  { window: "renaming-template", label: "Séparateur de tags", section: "Nom de sortie › Partout", anchor: "Entre les blocs", keywords: "point espace tiret underscore accents" },
+  { window: "renaming-template", label: "Nom de la team", section: "Nom de sortie › Blocs", anchor: "Team", keywords: "onglet groupe team groupe tag inséré subsplease erai-raws release" },
 
   // ── Nommage › Langues ─────────────────────────────────────────────────
   { window: "renaming-langtags", label: "Règles de tag de langue", section: "Langues › Règles", anchor: "Règles", keywords: "tag produit vf vfq vostfr vo multi règles" },
@@ -113,7 +115,7 @@ const RENAMING_RAW: RenamingEntry[] = [
   { window: "renaming-exclusions", label: "Exclusions", section: "Mots exclus", anchor: "Groupes", keywords: "groupes tags providers sources ignorer ajouts personnalisés liste noire" },
 
   // ── Nommage › Banc d'essai ────────────────────────────────────────────
-  { window: "renaming-preview", label: "Tester un nom de fichier brut", section: "Banc d'essai", keywords: "aperçu du nom coller nom suggéré backend nom généré série film" },
+  { window: "renaming-preview", label: "Essayer un nom de fichier", section: "Banc d'essai", anchor: "Quel nom voulez-vous essayer ?", keywords: "tester aperçu du nom coller plusieurs noms mot de trop groupe généré série film" },
 ];
 
 export const RENAMING_INDEX: readonly RenamingEntry[] = RENAMING_RAW;

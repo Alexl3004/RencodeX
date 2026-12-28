@@ -5,6 +5,7 @@
   surface pour le bilan.
     · bandeau : « Lot terminé » (ou interrompu / annulé), chiffres du lot, « Retour à la file » (Échap), « Ouvrir le dossier » ;
     · Bilan (taille, économisé, vérification, vitesse, qualité) et Et maintenant (réessayer, retirer, exporter le rapport) ;
+    · Machine : températures et utilisation moyennes pendant le lot, pauses exclues (absent d'un bilan plus ancien) ;
     · À traiter : un point par échec ou avertissement, avec son action (Réessayer / Voir le rapport) ;
     · le lot, fichier par fichier (problèmes d'abord), avec la destination réelle de chaque sortie (Ctrl+clic : l'Explorateur
       sur le fichier, comme dans « Lot en cours ») ; un clic sur un nom montre le fichier dans l'inspecteur,
@@ -14,11 +15,13 @@
 -->
 <script lang="ts">
   import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { gainLabel, gainPercent } from "#lib/stores/encoding/sampleEncode";
   import type { Component } from "svelte";
   import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
+  import { originalsNote } from "#lib/stores/encoding/sourceAction";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -34,6 +37,7 @@
   import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { formatSize, frNum } from "#lib/utils";
   import { cleanupNote } from "#lib/encoding/cancelCleanup";
+  import { machineSummaryRows } from "#lib/encoding/machineView";
   import type { FileResult } from "#lib/stores/types";
 
   const KIND_ICON: Record<BatchRowKind, Component<any>> = {
@@ -73,6 +77,7 @@
     return enc > 0 ? done.reduce((s, r) => s + r.duration_secs, 0) / enc : null;
   });
   const quality = $derived(summary ? summarizeQuality(summary.files) : null);
+  const machineRows = $derived(summary?.machine ? machineSummaryRows(summary.machine) : []);
   const qDigits = $derived(quality?.metric === "ssim" ? 3 : 1);
   const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "warning") : []);
   /** Fichier annulé dont le partiel n'a pas pu être supprimé : signalé avec son chemin, à retirer à la main. */
@@ -83,6 +88,10 @@
 
   const retryable = $derived(encoder.files.filter(isRetryable).length);
   const retryC = $derived(retryCounts(encoder.files));
+  /** Annulés de ce lot encore dans la file : l'action principale devient leur relance. */
+  const cancelledPaths = $derived((summary?.files ?? []).map((r) => r.path)
+    .filter((p) => encoder.files.some((f) => f.path === p && f.status === "cancelled")));
+  const originals = $derived(view && view.cancelledCount > 0 ? originalsNote(summary?.files ?? []) : "");
   const doneCount = $derived(encoder.files.filter((f) => f.status === "done").length);
   const canRetry = (path: string) => {
     const f = encoder.files.find((x) => x.path === path);
@@ -103,6 +112,12 @@
     if (encoder.encoding || retryable === 0) return;
     close(); // le lot suivant remplace ce bilan
     void encoder.retryFailed();
+  }
+  function relaunchCancelled() {
+    if (encoder.encoding || cancelledPaths.length === 0) return;
+    const paths = [...cancelledPaths];
+    close();
+    void encoder.encodeMany(paths);
   }
   function retryOne(path: string) {
     if (encoder.encoding) return;
@@ -198,7 +213,12 @@
     </dl>
     <span class="rv-gap"></span>
     <Button size="md" onclick={close} title="Revenir à la file (Échap)">Retour à la file</Button>
-    <Button size="md" variant="primary" disabled={!folder} onclick={() => folder && void revealPath(folder.dir)}
+    {#if cancelledPaths.length > 0}
+      <Button size="md" variant="primary" disabled={encoder.encoding} onclick={relaunchCancelled} title="Reprendre le lot avec les fichiers annulés">
+        <RotateCcw class="ico" aria-hidden="true" />{cancelledPaths.length > 1 ? `Relancer les ${cancelledPaths.length} fichiers annulés` : "Relancer le fichier annulé"}
+      </Button>
+    {/if}
+    <Button size="md" variant={cancelledPaths.length > 0 ? "secondary" : "primary"} disabled={!folder} onclick={() => folder && void revealPath(folder.dir)}
       title={folder ? `${folder.dir}${folder.multiple ? " (plusieurs dossiers)" : ""}` : "Aucun fichier produit"}>
       <FolderOpen class="ico" aria-hidden="true" />Ouvrir le dossier
     </Button>
@@ -222,9 +242,10 @@
       </div>
       <div class="rv-group" role="group" aria-labelledby="er-g2">
         <span class="rv-group-title" id="er-g2">Et maintenant</span>
+        {#if originals}<p class="rv-note">{originals}</p>{/if}
         <!-- Rien à relancer : pas de ligne (un bouton toujours grisé n'apporte rien). -->
         {#if retryable > 0}
-          <div class="rv-set"><span>Fichiers en échec</span>
+          <div class="rv-set"><span>{encoder.files.some((f) => f.status === "error" && isRetryable(f)) ? "Fichiers en échec" : "Fichiers ignorés"}</span>
             <Button size="md" disabled={encoder.encoding} onclick={retryAll} title={retryTitle(retryC)}>
               <RotateCcw class="ico" aria-hidden="true" />{`Réessayer (${retryNoun(retryC)})`}
             </Button></div>
@@ -244,6 +265,14 @@
             </span></div>
         {/if}
       </div>
+      {#if machineRows.length > 0}
+        <div class="rv-group rv-group--machine" role="group" aria-labelledby="er-g3" title="Moyennes relevées pendant le lot, pauses exclues">
+          <span class="rv-group-title" id="er-g3">Machine (moyennes du lot)</span>
+          {#each machineRows as r (r.id)}
+            <div class="rv-set"><span>{r.label}</span><span class="rv-val" class:rv-off={r.unavailable}>{r.value}</span></div>
+          {/each}
+        </div>
+      {/if}
     </div>
 
     {#if toTreat.length > 0 || leftovers.length > 0}
@@ -289,8 +318,8 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           </span>
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
           <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
-          <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res ? formatSize(res.original_mb) : "—"}</span>
-          <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? `−${frNum((1 - res.encoded_mb / res.original_mb) * 100, 0)} %` : "—"}</span>
+          <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res && res.original_mb > 0 ? formatSize(res.original_mb) : "—"}</span>
+          <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
               {@const out = res.output_path}
@@ -316,6 +345,7 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
     flex: none; display: flex; align-items: center; gap: var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
+  .rv-note { margin: 0; font-size: var(--fs-body-lg); line-height: 1.4; color: var(--color-text); }
   .rv-title { margin: 0 var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; }
   .rv-stats { display: flex; gap: var(--sp-7); margin: 0; min-width: 0; overflow: hidden; }
   .rv-stats div { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
@@ -325,17 +355,24 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .rv-ok { color: var(--color-success) !important; }
   .rv-warn { color: var(--color-warning) !important; }
 
-  .rv-scroll { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+  .rv-scroll { container-type: inline-size; flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .rv-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-6); padding: var(--sp-6) var(--sp-7) 0; }
   .rv-group {
     display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6);
     background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
+  }
+  /* Deux colonnes seulement : le troisième groupe prend toute la ligne sur deux
+     colonnes, plutôt que de laisser un trou à droite. */
+  @container (min-width: 704px) and (max-width: 1039px) {
+    .rv-group--machine { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--sp-7); }
+    .rv-group--machine .rv-group-title { grid-column: 1 / -1; }
   }
   .rv-group-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); padding-bottom: var(--sp-2); }
   .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); font-size: var(--fs-body-lg); color: var(--color-text); }
   .rv-set > span:first-child { flex: none; white-space: nowrap; }
   .rv-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text); }
   .rv-strong { font-weight: 600; }
+  .rv-off { color: var(--color-subtext); }
   .rv-export { display: flex; gap: var(--sp-2); }
 
   .rv-alerts { list-style: none; margin: 0; padding: var(--sp-5) var(--sp-7) 0; display: flex; flex-direction: column; gap: var(--sp-3); }

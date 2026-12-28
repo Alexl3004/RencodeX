@@ -15,6 +15,7 @@ import {
   VERIFY_CHECK_LABEL, VERIFY_STATUS_ICON, VERIFY_STATUS_LABEL, countChecks, groupVerifyChecks, verifyHeadline,
 } from "../stores/encoding/verify";
 import { formatQualityScoreExact } from "../stores/encoding/qualityMetric";
+import { explainAnalysisError } from "../stores/encoding/analysisError";
 import { summarizeFailure } from "../stores/encoding/errorExplain";
 import { sizeGuardTooltip } from "../stores/encoding/sizeGuard";
 
@@ -334,6 +335,7 @@ function buildDoneReport(file: AppFile, ctx: ReportContext, state: ReportState):
 
 function buildErrorReport(file: AppFile, ctx: ReportContext, state: ReportState): ResultReportView {
   const raw = failureRaw(file);
+  const problem = explainAnalysisError(file.analysis_error, file.path);
   const f = summarizeFailure(raw);
   const hint = failureHint(raw);
   const analysis = state === "error-analysis";
@@ -347,8 +349,8 @@ function buildErrorReport(file: AppFile, ctx: ReportContext, state: ReportState)
   return {
     state,
     tone: "danger",
-    title: analysis ? "Erreur d'analyse" : "Échec de l'encodage",
-    headline: analysis ? "Aucune sortie ffmpeg disponible" : f.short,
+    title: analysis ? "Fichier illisible" : "Échec de l'encodage",
+    headline: analysis ? problem.message : f.short,
     sections: [{ id: "context", title: "Contexte", rows: ctxRows }],
     criteria: null,
     failure: analysis

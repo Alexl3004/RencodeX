@@ -31,6 +31,7 @@ import {
   trackFlag,
   trackLang,
   type TrackContext,
+  type TrackGroup,
   type TrackModel,
 } from "./tracksModel";
 
@@ -49,6 +50,28 @@ export interface LangPlan {
   langChanges: LangChange[];
 }
 
+const unmatchedOf = (ctx: TrackContext, kind: TrackKind) => (kind === "audio" ? ctx.audioUnmatched : ctx.subUnmatched);
+
+/**
+ * Le fichier gardait toutes ses pistes de ce type faute de langue correspondante, et la nouvelle langue correspond : le
+ * repli cesse. Les autres pistes encore gardées sont cochées à la main, pour ne pas disparaître sans avoir été décochées.
+ */
+function keepOthersAfterMatch(ctx: TrackContext, edits: FileTrackEdits, kind: TrackKind, changed: ReadonlySet<number>, lang: string): FileTrackEdits {
+  if (!unmatchedOf(ctx, kind)?.has(lang)) return edits;
+  let next = edits;
+  for (const s of ctx.streams) {
+    if (s.codec_type !== kind || changed.has(s.index)) continue;
+    if (next.edits[String(s.index)]?.included === undefined) next = patchEdit(next, s.index, { included: true });
+  }
+  return next;
+}
+
+/** Sélection à appliquer après un changement de langue : en repli, une langue sans correspondance reste gardée d'office. */
+function selAfterLang(ctx: TrackContext, kind: TrackKind, lang: string): ReadonlySet<string> {
+  const sel = kind === "audio" ? ctx.audioSel : ctx.subSel;
+  return unmatchedOf(ctx, kind) ? new Set([...sel, lang]) : sel;
+}
+
 const sameEdits = (a: FileTrackEdits, b: FileTrackEdits): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 // ── Langue ───────────────────────────────────────────────────────────────────
@@ -62,16 +85,17 @@ export function planSetLang(ctx: TrackContext, s: StreamInfo, lang: string, wasI
   if (lang === trackLang(s, ctx)) return null;
   const kind = kindOf(s);
   const keep = s.language === "und" && lang !== "und" ? true : wasIncluded;
-  const next = keepIncludedOnLangChange(
+  const own = keepIncludedOnLangChange(
     ctx.edits,
     ctx.streams,
     kind,
     s.index,
     keep,
-    kind === "audio" ? ctx.audioSel : ctx.subSel,
+    selAfterLang(ctx, kind, lang),
     kind === "audio" ? ctx.audioLangOv : ctx.subLangOv,
     lang,
   );
+  const next = keepOthersAfterMatch(ctx, own, kind, new Set([s.index]), lang);
   return { edits: next, changed: !sameEdits(next, ctx.edits), langChanges: [{ index: s.index, kind, lang }] };
 }
 
@@ -103,12 +127,16 @@ export function planBulkLang(
       kind,
       s.index,
       keep,
-      kind === "audio" ? ctx.audioSel : ctx.subSel,
+      selAfterLang(ctx, kind, lang),
       ov[kind],
       lang,
     );
     ov[kind][s.index] = lang;
     langChanges.push({ index: s.index, kind, lang });
+  }
+  for (const kind of ["audio", "subtitle"] as const) {
+    const changed = new Set(langChanges.filter((c) => c.kind === kind).map((c) => c.index));
+    if (changed.size > 0) next = keepOthersAfterMatch(ctx, next, kind, changed, lang);
   }
   return { edits: next, changed: !sameEdits(next, ctx.edits), langChanges };
 }
@@ -141,11 +169,10 @@ export function setTitleEdits(ctx: TrackContext, s: StreamInfo, value: string): 
 export function toggleDefaultEdits(
   ctx: TrackContext,
   s: StreamInfo,
-  incl: ReadonlySet<number>,
-  rows: readonly StreamInfo[],
+  group: Pick<TrackGroup, "rows" | "incl" | "defaults">,
 ): FileTrackEdits {
-  const siblings = rows.filter((r) => incl.has(r.index)).map((r) => r.index);
-  return setDefaultFlag(ctx.edits, s.index, !trackFlag(s, "default", ctx), siblings);
+  const siblings = group.rows.filter((r) => group.incl.has(r.index)).map((r) => r.index);
+  return setDefaultFlag(ctx.edits, s.index, !group.defaults.has(s.index), siblings);
 }
 
 /** Bascule « forcé » ; retomber sur la valeur de la source retire la correction. */

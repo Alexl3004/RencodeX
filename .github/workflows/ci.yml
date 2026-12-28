@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - "src-tauri/**"
       - "**/*.md"
 
 jobs:
@@ -33,3 +32,51 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # Tests du front, à part : ils tournent en même temps que le style, les types et le build. Sous Windows, comme à la release.
+  test-frontend:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Vitest
+        run: npm test
+
+  # L'app ne vise que Windows (DPAPI, NVENC, Mica) : le Rust est vérifié sur Windows. Clippy et les tests compilent
+  # chacun de leur côté, donc en parallèle.
+  backend:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Clippy
+            command: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          - name: Tests
+            command: cargo test --manifest-path src-tauri/Cargo.toml --no-fail-fast
+    name: Rust (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.name }}
+
+      # tauri::generate_context! exige que frontendDist (../build) existe à la compilation : un dossier vide suffit.
+      - name: ${{ matrix.name }}
+        shell: bash
+        run: |
+          mkdir -p build
+          ${{ matrix.command }}

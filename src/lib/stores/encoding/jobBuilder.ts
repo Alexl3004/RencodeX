@@ -2,6 +2,8 @@
 // effectifs et des sélections. Fonction pure : le store lui fournit des valeurs déjà
 // lues (réglages, sélections), elle ne touche ni aux stores ni à Tauri.
 
+import { avoidSource } from "./outputPath";
+import { isCompactSource } from "../files/copyHint";
 import type {
   AppFile,
   AudioCodec,
@@ -13,6 +15,7 @@ import type {
 } from "../types";
 import type { EncodeSettings } from "./filePreset";
 import { cloneDefaultAudioRules } from "./defaultAudio";
+import { outputExtOf } from "../files/outputName";
 import { resolveDetection } from "../files/resolveDetection";
 import { detectProfileKey } from "./contentProfiles";
 import { defaultSubLangFor } from "./autoDefaultSub";
@@ -112,7 +115,7 @@ export interface JobInput {
 
 export function buildEncodeJob(i: JobInput): EncodeJob {
   const { file: f, eff, selections: sel } = i;
-  const outExt = eff.container === "mp4" ? ".mp4" : ".mkv";
+  const outExt = outputExtOf(eff.container);
   // Dossier propre au fichier (Configuration) sinon dossier global.
   const dir    = (f.output_dir?.trim() || i.outputDir).replace(/[\\\/]+$/, "");
   // Copie : le job ne partage rien avec le store.
@@ -129,7 +132,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
   return {
     job_id:             i.jobId,
     input_path:         f.path,
-    output_path:        `${dir}\\${f.output_name}${outExt}`,
+    output_path:        avoidSource(f.path, `${dir}\\${f.output_name}${outExt}`),
     audio_langs:        sel.audioLangs,
     sub_langs:          sel.subLangs,
     audio_overrides:    sel.audioOverrides,
@@ -138,6 +141,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     stream_audio_rules:    resolveAudioRules(f.streams, eff.audioCodecRules),
     stream_subtitle_rules: resolveSubtitleRules(f.streams, i.subtitleCodecRules),
     duration_secs:      cut ? Math.max(0, f.duration_secs - removedMs(cuts) / 1000) : f.duration_secs,
+    source_compact:          isCompactSource(f),
     fps:                     f.fps ?? 25,
     crf:                     f.crf_override ?? eff.crf,   // CQ propre au fichier (ré-encodage depuis le rapport)
     preset:                  eff.preset,

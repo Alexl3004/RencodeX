@@ -18,6 +18,7 @@ pub mod sample_encode;
 pub mod metadata_lookup;
 pub mod appearance;
 pub mod taskbar;
+pub mod machine;
 pub mod opensubtitles;
 pub mod subtitles_save;
 pub mod explorer_menu;

@@ -9,6 +9,7 @@
   Les décisions (quelle touche, quelle fenêtre, quel champ) sont pures et testées dans shortcutsModel.ts.
 -->
 <script lang="ts">
+  import { isSupportedVideo, KNOWN_VIDEO_EXTENSIONS, VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -48,7 +49,7 @@
     if (encoder.encoding) return;
     const result = await open({
       multiple: true,
-      filters: [{ name: "Vidéo", extensions: ["mp4", "mkv", "avi", "mov", "flv"] }],
+      filters: [{ name: "Vidéo", extensions: [...VIDEO_EXTENSIONS] }],
     });
     if (!result) return;
     await encoder.addFiles(Array.isArray(result) ? result : [result]);
@@ -70,7 +71,7 @@
     try {
       const paths = await invoke<string[]>("scan_folder", {
         folder,
-        extensions: ["mp4", "mkv", "avi", "mov", "flv"],
+        extensions: [...KNOWN_VIDEO_EXTENSIONS],
         scanId: crypto.randomUUID(),
       });
       if (paths.length === 0) {
@@ -80,7 +81,8 @@
         notice.show(`Aucune vidéo dans ${folderName(folder)}`, known ? { action: { label: "Retirer des récents", run: () => recentFolders.forget(folder) } } : {});
         return;
       }
-      recentFolders.remember(folder, paths.length);
+      const usable = paths.filter(isSupportedVideo).length;
+      if (usable > 0) recentFolders.remember(folder, usable);
       await encoder.addFiles(paths);
     } catch (e) {
       recentFolders.forget(folder);
@@ -181,7 +183,9 @@
         ? encoder.selectedForEncoding.size
         : encoder.files.filter((f) => f.status === "ready").length;
       const hasFailed = encoder.files.some((f) => f.status === "error" && f.error_msg !== undefined);
+      const cancelled = encoder.files.filter((f) => f.status === "cancelled").map((f) => f.path);
       if (!encoder.encoding && targets === 0 && hasFailed) encoder.retryFailed();
+      else if (!encoder.encoding && targets === 0 && cancelled.length > 0) void encoder.encodeMany(cancelled);
       else encoder.startEncoding();
     },
     "pause-resume":   () => {

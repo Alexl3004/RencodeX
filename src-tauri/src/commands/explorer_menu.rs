@@ -15,8 +15,10 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-/// Extensions proposées au clic droit : même liste que `VIDEO_EXTENSIONS` (src/lib/fileTable/fileDrop.ts).
-pub const VIDEO_EXTENSIONS: [&str; 5] = ["mp4", "mkv", "avi", "mov", "flv"];
+/// Extensions proposées au clic droit : même liste que `VIDEO_EXTENSIONS` (src/lib/fileTable/videoFormats.ts), vérifié par videoFormats.test.ts.
+pub const VIDEO_EXTENSIONS: [&str; 13] = [
+    "mp4", "mkv", "avi", "mov", "flv", "m4v", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg",
+];
 
 const VERB: &str = "RenCodeX";
 const FILE_LABEL: &str = "Ouvrir avec RenCodeX";

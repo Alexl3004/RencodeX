@@ -63,6 +63,19 @@ async fn session_without_codec_defaults_to_hevc() {
     db::apply_migrations(&db).await.expect("migrations rejouables");
 }
 
+#[tokio::test]
+async fn encoded_file_remembers_whether_its_source_was_compact() {
+    use rencodex::entities::encoded_files;
+    let db = memory_db().await;
+    for compact in [Some(true), Some(false), None] {
+        db::insert_encoded_file(&db, "a.mkv", 100.0, 90.0, 60.0, 10.0, 28, "p5", "encode", "hevc", None, None, compact)
+            .await
+            .expect("insertion");
+    }
+    let rows = encoded_files::Entity::find().order_by_asc(encoded_files::Column::Id).all(&db).await.unwrap();
+    assert_eq!(rows.iter().map(|r| r.source_compact).collect::<Vec<_>>(), [Some(1), Some(0), None]);
+}
+
 #[test]
 fn legacy_session_json_deserializes_as_hevc() {
     let s: EncodeSession = serde_json::from_str(

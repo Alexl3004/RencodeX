@@ -3,6 +3,7 @@
   import { Button, Note, SettingGroup, SettingPage, SettingSection, SettingStats } from "#components/base";
   import type { StatItem } from "#components/base/SettingStats.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { nameTrial } from "#lib/renaming/nameTrial.svelte";
   import { onDestroy, onMount } from "svelte";
   import ExclusionList, {
     type ExclusionConfig,
@@ -162,7 +163,11 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => { timer = null; if (encoder.files.length > 0) void applyToLoaded(); }, 250);
+    timer = setTimeout(() => {
+      timer = null;
+      void nameTrial.refresh();   // nom essayé dans le bandeau
+      if (encoder.files.length > 0) void applyToLoaded();
+    }, 250);
   });
   onDestroy(() => { if (timer) clearTimeout(timer); });
 

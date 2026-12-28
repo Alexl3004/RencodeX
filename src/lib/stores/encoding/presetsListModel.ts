@@ -10,6 +10,7 @@
 
 import type { EncodePreset } from "../types";
 import { BUILTIN_PRESETS } from "../prefs/builtinPresets";
+import { crfEffect } from "./crfScale";
 import { audioSummary, comparePresets, type CompareRow } from "./presetCompare";
 
 export type ModsSort = "name" | "date";
@@ -123,15 +124,23 @@ export interface LibraryRow {
   modified: boolean;
   active: boolean;
   isDefault: boolean;
-  /** Ligne de résumé : « H.265 · CQ 24 · Opus 192k » ou « Copie (remux) · … ». */
+  /** Ligne de résumé, l'effet d'abord : « Haute qualité · H.265 · CQ 24 » ou « Copie (remux) · … ». */
   line: string;
+  /** La même ligne avec le traitement audio (infobulle, menu contextuel). */
+  detail: string;
 }
 
-/** Résumé court d'un préréglage pour la bibliothèque (mêmes libellés que la comparaison). */
+/** Résumé complet d'un préréglage : l'effet, les valeurs, puis le traitement audio. */
+export function libraryDetail(p: EncodePreset): string {
+  const audio = audioSummary(p.audioCodecRules, p.audioBitrate);
+  if (p.videoMode === "copy") return ["Copie (remux)", audio.replace(/^Audio /, "")].filter(Boolean).join(" · ");
+  return [libraryLine(p), audio].filter(Boolean).join(" · ");
+}
+
+/** Résumé court pour la liste : en réencodage, l'audio n'y tient pas (voir `libraryDetail`) ; en copie, c'est lui qui distingue. */
 export function libraryLine(p: EncodePreset): string {
-  const audio = audioSummary(p.audioCodecRules, p.audioBitrate).replace(/^Audio /, "");
-  if (p.videoMode === "copy") return ["Copie (remux)", audio].filter(Boolean).join(" · ");
-  return [p.videoCodec === "h264" ? "H.264" : "H.265", `CQ ${p.crf}`, audio].filter(Boolean).join(" · ");
+  if (p.videoMode === "copy") return libraryDetail(p);
+  return [crfEffect(p.crf, p.videoCodec), p.videoCodec === "h264" ? "H.264" : "H.265", `CQ ${p.crf}`].join(" · ");
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
@@ -158,6 +167,7 @@ export function buildLibrary({ presets, activeId, defaultId, filter = "" }: Libr
         active: activeId !== null && p.id === activeId,
         isDefault: p.id === defaultId,
         line: libraryLine(p),
+        detail: libraryDetail(p),
       };
     });
   const byLabel = (a: LibraryRow, b: LibraryRow) => a.preset.label.localeCompare(b.preset.label, "fr", { sensitivity: "base", numeric: true });

@@ -14,6 +14,10 @@ export const LEAD_IN = 0.5;
 /** Avance au-delà de laquelle on met le flux en pause, et en deçà de laquelle on le reprend. */
 export const AHEAD_HIGH = 60;
 export const AHEAD_LOW = 30;
+/** Délai minimal entre deux relances : un glisser sur la frise ne lance pas un ffmpeg par pixel. */
+export const RESTART_GAP_MS = 250;
+/** Copie directe : données reçues depuis ce délai sans rien de lisible à la position → la WebView ne sait pas la lire. */
+export const COPY_STALL_MS = 3000;
 /** Fin de plage proche (sans flux qui la prolonge) : on relance le flux à sa fin. */
 export const REFILL = 5;
 /** Ce qu'on garde derrière et devant la position quand on purge le tampon. */
@@ -44,6 +48,8 @@ export interface TickInput {
   paused: boolean;
   /** Fin du média. */
   total: number;
+  /** Avance maximale (s) ; `AHEAD_HIGH` par défaut, moins pour une copie directe à haut débit. */
+  aheadHigh?: number;
 }
 
 export interface TickPlan {
@@ -68,7 +74,8 @@ export function planTick(i: TickInput): TickPlan {
   const inHead = head !== null && here.start === head.start;
   if (inHead && feeding) {
     const ahead = here.end - i.cur;
-    return { restartAt: null, pause: i.paused ? ahead > AHEAD_LOW : ahead > AHEAD_HIGH };
+    const high = i.aheadHigh ?? AHEAD_HIGH;
+    return { restartAt: null, pause: ahead > (i.paused ? high * (AHEAD_LOW / AHEAD_HIGH) : high) };
   }
   // Plage déjà lue (le flux, s'il y en a un, remplit ailleurs) : on le prolonge quand on approche de sa fin.
   const nearEnd = here.end - i.cur < REFILL && here.end < i.total - 0.5;

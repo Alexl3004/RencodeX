@@ -17,6 +17,8 @@ export interface RatioEstimate {
   exact_settings?: boolean;
   /** true = aucune mesure : valeur indicative tirée du codec et du CQ (absent avec un ancien backend) */
   from_defaults?: boolean;
+  /** true = source déjà compacte, sans mesure comparable : aucun gain annoncé */
+  low_gain?: boolean;
 }
 
 /** Libellé court d'une estimation sans historique (infobulles, journal). */
@@ -43,6 +45,8 @@ export interface BatchEstimate {
   worst_bytes:    number | null;
   ratio:          RatioEstimate | null;
   time:           TimeEstimate | null;
+  /** Fichiers déjà compacts comptés sans aucun gain (absent avec un ancien backend). */
+  low_gain_jobs?: number;
 }
 
 /** Ce que l'interface envoie pour l'aperçu : tailles et durées déjà connues. */
@@ -54,12 +58,16 @@ export interface EstimateJobInput {
   /** Codec cible : l'historique d'estimation est filtré par codec (H.264 ≫ HEVC en taille). */
   video_codec:   VideoCodec;
   duration_secs: number;
+  /** HEVC / AV1 à faible débit (`isCompactSource`) : estimé à part. */
+  source_compact: boolean;
 }
 
 export interface VolumeReport {
   volume:         string;
   dir:            string;
   free_bytes:     number | null;
+  /** Capacité du volume (absent / null = illisible). */
+  total_bytes?:   number | null;
   jobs:           number;
   source_bytes:   number;
   expected_bytes: number;
@@ -114,10 +122,14 @@ export function formatApproxDuration(secs: number): string {
 export interface BatchEstimateView {
   /** « ≈ 3 h 20 » ou null si la durée n'est pas estimable */
   timeLabel: string | null;
+  /** Durée attendue en secondes (heure de fin de la revue) ; null si elle n'est pas estimable. */
+  timeSecs: number | null;
   timeTitle: string;
   /** « ≈ 12.40 GB » ou null si la taille n'est pas estimable */
   sizeLabel: string | null;
   sizeTitle: string;
+  /** true si tous les fichiers à réencoder sont déjà compacts : « gain faible probable », sans chiffre. */
+  lowGain: boolean;
   /** true si la taille estimée est (à 2 % près) celle de la source : copie / remux. L'interface le dit au lieu d'afficher une flèche vers le même nombre. */
   sizeUnchanged: boolean;
 }
@@ -152,7 +164,9 @@ export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
       parts.push(`Jusqu'à ${formatBytes(b.worst_bytes)} dans le pire des cas`);
     }
     const r = b.ratio;
-    if (r?.from_defaults) {
+    if (r?.low_gain) {
+      parts.push("vidéos déjà compactes : les réencoder ne fera presque rien gagner");
+    } else if (r?.from_defaults) {
       parts.push(DEFAULT_ESTIMATE_BASIS);
     } else if (r) {
       parts.push(
@@ -161,13 +175,16 @@ export function describeBatchEstimate(b: BatchEstimate): BatchEstimateView {
           : `d'après ${r.sessions_used} ${plural(r.sessions_used, "session", "sessions")}, réglages variés`,
       );
     }
+    const low = b.low_gain_jobs ?? 0;
+    if (low > 0 && !r?.low_gain) parts.push(`${low} ${plural(low, "fichier déjà compact compté", "fichiers déjà compacts comptés")} sans gain`);
     sizeTitle = parts.join(" · ") || "Estimation de la taille de sortie";
   }
 
+  const lowGain = b.ratio?.low_gain === true && (b.low_gain_jobs ?? 0) > 0;
   const sizeUnchanged =
-    b.expected_bytes !== null && b.source_bytes > 0 && Math.abs(b.expected_bytes / b.source_bytes - 1) < 0.02;
+    !lowGain && b.expected_bytes !== null && b.source_bytes > 0 && Math.abs(b.expected_bytes / b.source_bytes - 1) < 0.02;
 
-  return { timeLabel, timeTitle, sizeLabel, sizeTitle, sizeUnchanged };
+  return { timeLabel, timeSecs: t?.expected_secs ?? null, timeTitle, sizeLabel, sizeTitle, lowGain, sizeUnchanged };
 }
 
 /**
@@ -217,7 +234,9 @@ export function summarizeDiskReport(report: DiskCheckReport): DiskSummary {
   const details: string[] = [];
 
   const r = report.ratio;
-  if (r?.from_defaults) {
+  if (r?.low_gain) {
+    lines.push({ text: "Vidéos déjà compactes : gain faible probable, sortie comptée à la taille de la source", level: "info" });
+  } else if (r?.from_defaults) {
     lines.push({
       text:
         `${DEFAULT_ESTIMATE_BASIS[0].toUpperCase()}${DEFAULT_ESTIMATE_BASIS.slice(1)} : sortie ≈ ${pct(r.expected)} ` +
@@ -330,6 +349,7 @@ export function diskJobsPayload(jobs: EncodeJob[], written?: ReadonlyMap<string,
     preset:      j.preset,
     video_codec: j.video_codec,
     duration_secs: j.duration_secs,
+    source_compact: j.source_compact === true,
     // Rangement prévu : l'encodage écrit directement dans la bibliothèque, c'est ce volume que Rust contrôle.
     library_sort: j.library_sort,
     // Part déjà écrite (0 à 1), pendant le lot seulement : Rust ne compte que le reste sur le disque d'écriture.

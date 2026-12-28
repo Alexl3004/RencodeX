@@ -37,7 +37,7 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount, untrack, type Snippet } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import {
@@ -75,7 +75,7 @@
   import { LENS_SIZE_NAMES, LENS_ZOOMS, PlayerLens, lensPrefs } from "./playerLens.svelte";
   import { PlayerScene } from "./playerScene.svelte";
 
-  let { file, variant, essai = false, onexpand, onreduce }: {
+  let { file, variant, essai = false, onexpand, onreduce, caption }: {
     file: AppFile;
     variant: "mini" | "full";
     /** Lecteur de l'essai d'encodage : choix et relais sous leur propre clé, l'aperçu de l'inspecteur n'est pas touché. */
@@ -84,6 +84,9 @@
     onexpand?: () => void;
     /** Agrandie : réduire (retour à la liste). */
     onreduce?: () => void;
+    /** Mini, tête de l'inspecteur : titre posé en bas de l'image, bord à bord. Au survol, au focus ou une fois la vidéo
+     *  ouverte, les commandes prennent sa place. */
+    caption?: Snippet;
   } = $props();
 
   const video = createVideoStore();
@@ -614,9 +617,9 @@
   const showSubs = $derived(subOptions.length > 1);
 </script>
 
-<div class="mp mp--{variant}" bind:this={rootEl} tabindex="-1">
+<div class={["mp", `mp--${variant}`, caption && "mp--hero"]} bind:this={rootEl} tabindex="-1">
   <div
-    class="mp-frame" data-paused={!playing || undefined} data-alt={(compareOn && holding) || undefined} role="presentation" bind:this={frameEl}
+    class="mp-frame" data-paused={!playing || undefined} data-rest={(!!caption && !opened) || undefined} data-alt={(compareOn && holding) || undefined} role="presentation" bind:this={frameEl}
     oncontextmenu={openCtx} onpointermove={(e) => lens.onPointer(e)} onpointerleave={() => lens.hide()}
   >
     {#if !opened}
@@ -698,6 +701,7 @@
         </span>
       {/if}
     {/if}
+    {#if caption}<div class="mp-cap">{@render caption()}</div>{/if}
     {#if variant !== "full"}{@render controls()}{/if}
   </div>
   {#if variant === "full"}{@render controls()}{/if}
@@ -997,6 +1001,25 @@
   /* Aperçu étroit avec les commandes de comparaison : la durée totale cède la place (la position reste). */
   @container (max-width: 400px) { .mp-dur--fold { display: none; } }
   .mp-gap { flex: 1 1 auto; }
+
+  /* ── Tête de l'inspecteur (`caption`) : image bord à bord, titre en bas au repos, commandes au survol ou au focus ──
+     Hauteur plafonnée : dans un inspecteur large ou une petite fenêtre, le contenu garde l'essentiel de la place. */
+  .mp--hero { padding: 0; }
+  .mp--hero .mp-frame { border-radius: 0; max-height: 36vh; }
+  /* Au repos, l'image remplit le cadre ; dès qu'on compare (loupe) ou qu'on lit, elle est montrée en entier. */
+  .mp--hero .mp-frame:not(:has(.mp-lens)) .mp-poster:not(.mp-still) { object-fit: cover; }
+  .mp-cap {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; pointer-events: none;
+    padding: calc(var(--sp-7) * 2) var(--sp-6) var(--sp-5); background: var(--player-caption); color: var(--player-fg);
+    opacity: 0; transition: opacity calc(150ms * var(--motion-scale, 1));
+  }
+  .mp-frame[data-rest]:not(:hover, :focus-within) .mp-cap { opacity: 1; }
+  .mp-frame[data-rest]:not(:hover, :focus-within) .mp-ctrl { opacity: 0; }
+  .mp--hero .mp-frame :global(.btn.mp-bigplay) { margin-bottom: 0; background: var(--player-chip); }
+  /* Coin haut droit réservé aux actions du fichier : la pastille « Source / Sortie » passe à gauche. */
+  .mp--hero .mp-chip { right: auto; left: var(--sp-4); top: var(--sp-4); }
+  .mp--hero .mp-frame:has(.mp-chip) :is(.mp-tl, .mp-corner) { top: calc(var(--sp-7) + var(--sp-5)); }
+  .mp--hero .mp-notice { padding: 0 var(--sp-6) var(--sp-2); }
 
   /* Gros bouton Lecture sur l'image : voile sombre + icône claire, dans les deux modes. */
   .mp-frame :global(.btn.mp-bigplay) { background: var(--scrim); color: var(--player-fg); --hover-veil: var(--player-hover); }

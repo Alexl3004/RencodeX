@@ -1,64 +1,116 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // onboardingModel.ts — logique pure de l'assistant de premier lancement (testable).
 //
-// Aucune dépendance Svelte / Tauri : le store `onboarding.svelte.ts` s'appuie dessus pour la
-// liste des étapes, la navigation, la sélection de langues et le récapitulatif final.
+// Aucune dépendance Svelte / Tauri : le store `onboarding.svelte.ts` s'appuie dessus pour les étapes (cinq ou six selon
+// le type de vidéos), l'état de la carte graphique, les langues et le résumé final.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type OnboardingStepId =
-  | "welcome"
-  | "ffmpeg"
-  | "output"
-  | "preset"
-  | "languages"
-  | "appearance"
-  | "done";
+import { ALL_LANGS, keepsAllLangs } from "../encoding/allLangs";
+import type { ContainerFormat, MediaKind } from "../types";
+import { matchTemplatePreset } from "./namingMenuModel";
 
-export interface OnboardingStepDef {
-  id: OnboardingStepId;
-  label: string;
-  /** Étape facultative : l'utilisateur peut avancer sans rien changer. */
-  optional: boolean;
-  /** Phrase courte, en langage courant, affichée sous la barre d'étapes. */
-  hint: string;
+// ─── Étapes ──────────────────────────────────────────────────────────────────
+
+export type OnboardingStepId = "pc" | "videos" | "preset" | "languages" | "appearance" | "done";
+
+export const STEP_LABELS: Readonly<Record<OnboardingStepId, string>> = {
+  pc: "Votre PC",
+  videos: "Vos vidéos",
+  preset: "Qualité",
+  languages: "Langues",
+  appearance: "Apparence",
+  done: "C'est prêt",
+};
+
+const ALL_STEPS: readonly OnboardingStepId[] = ["pc", "videos", "preset", "languages", "appearance", "done"];
+
+/** Ce que l'on veut alléger ; `current` = garder le nom et le format déjà réglés (assistant rouvert). */
+export type VideoKind = "library" | "personal" | "current";
+
+/** Des vidéos personnelles gardent toutes leurs pistes : l'étape Langues n'a rien à demander. */
+export function stepsFor(kind: VideoKind): OnboardingStepId[] {
+  return ALL_STEPS.filter((s) => s !== "languages" || kind !== "personal");
 }
 
-export const ONBOARDING_STEP_DEFS: readonly OnboardingStepDef[] = [
-  { id: "welcome",    label: "Bienvenue",         optional: true,  hint: "Un tour rapide, rien à régler ici." },
-  { id: "ffmpeg",     label: "Outil d'encodage",  optional: false, hint: "Nécessaire pour que l'application fonctionne." },
-  { id: "output",     label: "Dossier de sortie", optional: true,  hint: "Facultatif : le dossier Téléchargements convient très bien." },
-  { id: "preset",     label: "Qualité",           optional: true,  hint: "Facultatif : « Équilibré » est un bon choix pour débuter." },
-  { id: "languages",  label: "Langues",           optional: true,  hint: "Facultatif : les valeurs proposées conviennent à la plupart des cas." },
-  { id: "appearance", label: "Apparence",         optional: true,  hint: "Facultatif : uniquement une question de goût." },
-  { id: "done",       label: "Terminé",           optional: true,  hint: "Vérifiez, puis c'est parti." },
-] as const;
-
-export const ONBOARDING_STEP_COUNT = ONBOARDING_STEP_DEFS.length;
-
-/** Borne un index d'étape dans [0, nombre d'étapes − 1] (valeur non numérique → 0). */
-export function clampStep(i: number): number {
-  if (!Number.isFinite(i)) return 0;
-  return Math.min(ONBOARDING_STEP_COUNT - 1, Math.max(0, Math.trunc(i)));
+/** Étape voisine (`+1` / `-1`), bornée ; une étape absente du parcours retombe sur celle qui la précède. */
+export function neighbour(steps: readonly OnboardingStepId[], from: OnboardingStepId, delta: -1 | 1): OnboardingStepId {
+  const known = steps.indexOf(from);
+  if (known >= 0) return steps[Math.min(steps.length - 1, Math.max(0, known + delta))];
+  const before = steps.filter((s) => ALL_STEPS.indexOf(s) < ALL_STEPS.indexOf(from)).length;
+  return steps[Math.min(steps.length - 1, Math.max(0, delta > 0 ? before : before - 1))];
 }
 
-export function stepId(i: number): OnboardingStepId {
-  return ONBOARDING_STEP_DEFS[clampStep(i)].id;
+/** La plus avancée de deux étapes (étapes déjà vues : on peut y revenir d'un clic). */
+export const furthest = (a: OnboardingStepId, b: OnboardingStepId): OnboardingStepId =>
+  ALL_STEPS.indexOf(b) > ALL_STEPS.indexOf(a) ? b : a;
+export const isReached = (step: OnboardingStepId, reached: OnboardingStepId): boolean =>
+  ALL_STEPS.indexOf(step) <= ALL_STEPS.indexOf(reached);
+
+// ─── Vos vidéos ──────────────────────────────────────────────────────────────
+
+/** Nom et format qui découlent du type de vidéos. */
+export const KIND_SETTINGS: Readonly<Record<Exclude<VideoKind, "current">, { templateId: string; container: ContainerFormat }>> = {
+  library: { templateId: "full", container: "mkv" },
+  personal: { templateId: "original", container: "mp4" },
+};
+
+export const KIND_LABELS: Readonly<Record<VideoKind, string>> = {
+  library: "Films, séries, animés",
+  personal: "Vidéos personnelles",
+  current: "Réglages actuels gardés",
+};
+
+/** Type de vidéos que décrivent les réglages en place ; `current` = ni l'un ni l'autre, à ne pas écraser. */
+export function detectKind(
+  templates: Readonly<Record<MediaKind, string>>,
+  container: ContainerFormat,
+  audio: readonly string[],
+  subs: readonly string[],
+): VideoKind {
+  const id = matchTemplatePreset(templates)?.id;
+  if (id === KIND_SETTINGS.library.templateId && container === KIND_SETTINGS.library.container) return "library";
+  if (id === KIND_SETTINGS.personal.templateId && container === KIND_SETTINGS.personal.container && keepsAllLangs(audio) && keepsAllLangs(subs)) return "personal";
+  return "current";
 }
 
-export function isLastStep(i: number): boolean {
-  return clampStep(i) === ONBOARDING_STEP_COUNT - 1;
+// ─── Carte graphique ─────────────────────────────────────────────────────────
+
+export interface GpuCodecState { ok: boolean | null; cause: string | null }
+export interface GpuInput { ffmpegReady: boolean; encoding: boolean; testing: boolean; hevc: GpuCodecState; h264: GpuCodecState }
+export interface GpuView {
+  status: "waiting" | "testing" | "ok" | "warn";
+  title: string;
+  detail: string;
+  /** L'encodage est impossible (et non limité à un format) : expliquer quoi faire. */
+  blocked: boolean;
 }
 
-/** Progression 0‑100 (affichée dans la barre sous le titre). */
-export function progressPercent(i: number): number {
-  return Math.round((clampStep(i) / (ONBOARDING_STEP_COUNT - 1)) * 100);
+/** `ok: null` + cause = le test lui-même n'a pas pu se faire. */
+export function gpuView(g: GpuInput): GpuView {
+  const waiting = (detail: string): GpuView => ({ status: "waiting", title: "Carte graphique", detail, blocked: false });
+  if (!g.ffmpegReady) return waiting("Testée toute seule après l'installation, en deux secondes.");
+  if (g.testing) return { status: "testing", title: "Test de la carte graphique…", detail: "Deux secondes environ.", blocked: false };
+  if (g.hevc.ok && g.h264.ok) return { status: "ok", title: "Carte graphique compatible", detail: "Encodage H.265 et H.264 disponible.", blocked: false };
+  if (g.hevc.ok) return { status: "ok", title: "Carte graphique compatible", detail: "Encodage H.265 disponible.", blocked: false };
+  if (g.h264.ok) {
+    return { status: "warn", title: "Encodage H.265 indisponible", detail: "Votre carte encode en H.264 seulement : choisissez ce format dans Encodage › Préréglages.", blocked: false };
+  }
+  const cause = g.hevc.cause ?? g.h264.cause;
+  if (cause === null) return waiting(g.encoding ? "Un encodage est en cours : le test attendra." : "Pas encore testée.");
+  if (g.hevc.ok === null) return { status: "warn", title: "La carte graphique n'a pas pu être testée", detail: cause, blocked: false };
+  return { status: "warn", title: "La carte graphique ne répond pas", detail: cause, blocked: true };
+}
+
+// ─── Dossier ─────────────────────────────────────────────────────────────────
+
+/** Nom court d'un dossier : « Téléchargements » pour celui de Windows, sinon le dernier élément du chemin. */
+export function folderTitle(path: string, downloads: string | null): string {
+  const norm = (p: string) => p.replace(/[\\/]+$/, "").toLowerCase();
+  if (downloads && norm(path) === norm(downloads)) return "Téléchargements";
+  return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
 }
 
 // ─── Textes d'aide ───────────────────────────────────────────────────────────
-
-/** Phrase de réassurance affichée sur les étapes facultatives. */
-export const OPTIONAL_REASSURANCE =
-  "Facultatif — les réglages recommandés conviennent à la plupart des gens. Vous pourrez tout changer plus tard.";
 
 /** Descriptions sans jargon des préréglages intégrés (les autres gardent leur description). */
 export const PRESET_HINTS: Readonly<Record<string, { tagline: string; recommended?: boolean }>> = {
@@ -74,6 +126,9 @@ export function presetTagline(id: string, fallback: string): string {
   return PRESET_HINTS[id]?.tagline ?? fallback;
 }
 
+/** Préréglages montrés d'emblée, dans cet ordre ; les autres (copie, préréglages créés) sont sous « Autres préréglages ». */
+export const MAIN_PRESET_IDS: readonly string[] = ["fast", "balanced", "quality", "archive"];
+
 export function isRecommendedPreset(id: string): boolean {
   return PRESET_HINTS[id]?.recommended === true;
 }
@@ -86,113 +141,73 @@ export const ONBOARDING_LANGS = ["fre", "eng", "jpn", "kor", "ger", "spa", "ita"
 export const DEFAULT_AUDIO_LANGS: readonly string[] = ["fre", "eng", "jpn"];
 export const DEFAULT_SUB_LANGS: readonly string[] = ["fre"];
 
-export interface LangPreset {
-  id: string;
-  label: string;
-  desc: string;
-  audio: readonly string[];
-  subs: readonly string[];
+export type LangMode = "mine" | "all";
+
+/** Listes à montrer et mode à cocher d'après les réglages en place. Une langue hors des dix proposées est gardée. */
+export function readLangs(audio: readonly string[], subs: readonly string[]): { mode: LangMode; audio: string[]; subs: string[] } {
+  const all = keepsAllLangs(audio) && keepsAllLangs(subs);
+  return all
+    ? { mode: "all", audio: [...DEFAULT_AUDIO_LANGS], subs: [...DEFAULT_SUB_LANGS] }
+    : { mode: "mine", audio: [...new Set(audio)], subs: [...new Set(subs)] };
 }
 
-/** Raccourcis en un clic pour l'étape « Langues ». */
-export const LANG_PRESETS: readonly LangPreset[] = [
-  { id: "fr",  label: "Français d'abord",  desc: "VF en priorité, puis anglais et japonais.",           audio: ["fre", "eng", "jpn"], subs: ["fre"] },
-  { id: "vo",  label: "VO sous-titrée",    desc: "Version originale, avec sous-titres français.",       audio: ["jpn", "eng", "fre"], subs: ["fre", "eng"] },
-  { id: "en",  label: "Anglais d'abord",   desc: "Anglais en priorité, puis français.",                 audio: ["eng", "fre"],        subs: ["eng", "fre"] },
-] as const;
-
-/** Identifiant du raccourci qui correspond exactement aux listes données (sinon `null`). */
-export function matchLangPreset(audio: readonly string[], subs: readonly string[]): string | null {
-  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
-  return LANG_PRESETS.find((p) => same(p.audio, audio) && same(p.subs, subs))?.id ?? null;
+/** Listes à enregistrer. Aucune voix choisie : l'app les garde toutes, autant l'écrire (une liste vide n'est pas relue). */
+export function langsToSave(kind: VideoKind, mode: LangMode, audio: readonly string[], subs: readonly string[]): { audio: string[]; subs: string[] } {
+  if (kind === "personal" || mode === "all") return { audio: [ALL_LANGS], subs: [ALL_LANGS] };
+  return { audio: audio.length ? [...audio] : [ALL_LANGS], subs: [...subs] };
 }
 
-/** Ajoute ou retire `code` de la liste (l'ordre de sélection = l'ordre de priorité). */
+/** Ajoute ou retire `code` ; choisir une langue précise remplace « Toutes les langues ». */
 export function toggleLang(list: readonly string[], code: string): string[] {
-  return list.includes(code) ? list.filter((c) => c !== code) : [...list, code];
+  return list.includes(code) ? list.filter((c) => c !== code) : [...list.filter((c) => c !== ALL_LANGS), code];
 }
 
-/** Déplace `code` d'un cran vers le haut (`-1`) ou vers le bas (`+1`) ; liste inchangée si impossible. */
-export function moveLang(list: readonly string[], code: string, delta: -1 | 1): string[] {
-  const from = list.indexOf(code);
-  const to = from + delta;
-  if (from < 0 || to < 0 || to >= list.length) return [...list];
-  const out = [...list];
-  [out[from], out[to]] = [out[to], out[from]];
-  return out;
+/** Ce qui arrive aux vidéos sans langue de la liste, selon les listes et le réglage des sous-titres. */
+export function langsNote(audio: readonly string[], subs: readonly string[], keepUnmatchedSubs: boolean): string {
+  const voices = audio.length === 0 ? "Sans langue choisie, toutes les voix sont gardées." : null;
+  const texts = subs.length === 0 ? "Sans langue choisie, aucun sous-titre n'est gardé."
+    : !keepUnmatchedSubs ? "Si une vidéo n'a aucun sous-titre dans ces langues, tous ses sous-titres sont retirés (réglage strict)." : null;
+  if (!voices && !texts) return "Si une vidéo n'a aucune de ces langues, toutes ses pistes sont gardées.";
+  return [voices ?? "Si une vidéo n'a aucune de ces voix, elles sont toutes gardées.", texts ?? "De même pour les sous-titres."].join(" ");
 }
 
-/** Ne garde que les codes connus, sans doublon, en conservant l'ordre. */
-export function sanitizeLangs(list: readonly string[]): string[] {
-  const known = new Set<string>(ONBOARDING_LANGS);
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const c of list) {
-    if (known.has(c) && !seen.has(c)) { seen.add(c); out.push(c); }
-  }
-  return out;
-}
-
-// ─── Récapitulatif ───────────────────────────────────────────────────────────
+// ─── Résumé ──────────────────────────────────────────────────────────────────
 
 export interface OnboardingSummaryInput {
-  ffmpegReady: boolean;
-  ffmpegVersion?: string | null;
+  kind: VideoKind;
+  container: ContainerFormat;
   outputDir: string;
-  /** `true` si un dossier par défaut a été choisi (sinon : Téléchargements). */
-  customOutputDir: boolean;
   presetLabel: string | null;
+  langMode: LangMode;
   audioLangs: readonly string[];
   subLangs: readonly string[];
   themeLabel: string;
-  dark: boolean;
+  modeLabel: string;
 }
 
 export interface SummaryRow {
-  key: "ffmpeg" | "output" | "preset" | "languages" | "appearance";
+  /** Étape où la ligne se modifie. */
+  step: OnboardingStepId;
   label: string;
   value: string;
-  /** `warn` : à traiter (ex. FFmpeg manquant) ; `ok` : configuré ; `default` : valeur d'usine. */
-  status: "ok" | "warn" | "default";
 }
 
-export function summarize(
-  s: OnboardingSummaryInput,
-  nameOf: (code: string) => string = (c) => c,
-): SummaryRow[] {
-  const langs = (l: readonly string[]) => (l.length ? l.map(nameOf).join(" › ") : "aucune");
-  return [
-    {
-      key: "ffmpeg",
-      label: "FFmpeg",
-      value: s.ffmpegReady ? `Prêt${s.ffmpegVersion ? ` (v${s.ffmpegVersion.replace(/^n(?=\d)/, "")})` : ""}` : "Non configuré",
-      status: s.ffmpegReady ? "ok" : "warn",
-    },
-    {
-      key: "output",
-      label: "Dossier de sortie",
-      value: s.outputDir || "—",
-      status: s.customOutputDir ? "ok" : "default",
-    },
-    {
-      key: "preset",
-      label: "Préréglage",
-      value: s.presetLabel ?? "Équilibré (défaut)",
-      status: s.presetLabel ? "ok" : "default",
-    },
-    {
-      key: "languages",
-      label: "Langues",
-      value: `Audio : ${langs(s.audioLangs)} · Sous-titres : ${langs(s.subLangs)}`,
-      status: "ok",
-    },
-    {
-      key: "appearance",
-      label: "Apparence",
-      value: `${s.themeLabel} · ${s.dark ? "sombre" : "clair"}`,
-      status: "ok",
-    },
+export function summarize(s: OnboardingSummaryInput, nameOf: (code: string) => string = (c) => c): SummaryRow[] {
+  const names = (l: readonly string[], empty: string) => (keepsAllLangs(l) ? "toutes" : l.map((c) => nameOf(c).toLowerCase()).join(", ") || empty);
+  const container = s.kind === "current" ? s.container : KIND_SETTINGS[s.kind].container;
+  const rows: SummaryRow[] = [
+    { step: "videos", label: "Vos vidéos", value: `${KIND_LABELS[s.kind]} · ${container.toUpperCase()}` },
+    { step: "videos", label: "Dossier", value: s.outputDir || "—" },
+    { step: "preset", label: "Qualité", value: s.presetLabel ?? "Équilibré" },
   ];
+  if (s.kind !== "personal") {
+    rows.push({
+      step: "languages", label: "Langues",
+      value: s.langMode === "all" ? "Tout garder" : `Voix : ${names(s.audioLangs, "toutes")} · Sous-titres : ${names(s.subLangs, "aucun")}`,
+    });
+  }
+  rows.push({ step: "appearance", label: "Apparence", value: `${s.themeLabel} · ${s.modeLabel}` });
+  return rows;
 }
 
 // ─── Autres réglages (non configurés dans l'assistant) ───────────────────────
@@ -215,9 +230,9 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
   {
     title: "Nommage",
     items: [
-      { key: "template",   label: "Template",    where: "Nommage › Nom de sortie",      desc: "Gabarit libre du nom de sortie pour films, séries et animes, avec la mise en forme de chaque bloc." },
-      { key: "format",     label: "Format",      where: "Nommage › Mise en forme",     desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
-      { key: "exclusions", label: "Exclusions",  where: "Nommage › Mots exclus", desc: "Mots et tags à retirer du nom source (providers, sources, tags techniques)." },
+      { key: "template",   label: "Nom",         where: "Nommage › Nom de sortie",      desc: "Nom d'origine, nom propre ou complet, et réglage de chaque bloc pour les films, séries et animés." },
+      { key: "format",     label: "Écritures",   where: "Nommage › Nom de sortie",      desc: "Casse, séparateur, format saison/épisode, année, source web, nom de votre team." },
+      { key: "exclusions", label: "Exclusions",  where: "Nommage › Mots exclus", desc: "Mots et tags à retirer du nom source (plateformes, sources, tags techniques)." },
       { key: "lang-tags",  label: "Tags de langue", where: "Nommage › Langues", desc: "Règles, alias et régions (VFF / VFQ) pour le tag de langue." },
       { key: "preview",    label: "Aperçu",      where: "Nommage › Banc d'essai",     desc: "Résultat du nommage sur vos fichiers avant encodage." },
     ],
@@ -225,9 +240,10 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
   {
     title: "Encodage",
     items: [
+      { key: "verify",     label: "Vérification", where: "Encodage › Vérification des encodages", desc: "Contrôle de chaque fichier terminé, et sort du fichier d'origine." },
       { key: "audio",      label: "Audio",       where: "Encodage › Règles audio",       desc: "Règles par codec source (copie / AAC, AC3, Opus) et débit." },
-      { key: "presets",    label: "Préréglages perso", where: "Encodage › Préréglages d'encodage", desc: "Vidéo (CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision), conteneur MKV / MP4 ; créer, dupliquer, comparer et masquer des préréglages." },
-      { key: "tracks",     label: "Pistes & sous-titres", where: "Encodage › Préréglages d'encodage (éditeur)", desc: "Langues conservées, piste audio et sous-titres par défaut, règles par codec (copie / SRT, ASS, mov_text) et extraction." },
+      { key: "presets",    label: "Préréglages perso", where: "Encodage › Bibliothèque des préréglages", desc: "Vidéo (CQ, preset NVENC, AQ, multipass, mode copie, Dolby Vision), conteneur MKV / MP4 ; créer, dupliquer, comparer et masquer des préréglages." },
+      { key: "tracks",     label: "Pistes & sous-titres", where: "Encodage › Bibliothèque des préréglages (éditeur)", desc: "Langues conservées, piste audio et sous-titres par défaut, règles par codec (copie / SRT, ASS, mov_text) et extraction." },
     ],
   },
   {
@@ -238,12 +254,7 @@ export const OTHER_SETTINGS: readonly OtherSettingGroup[] = [
       { key: "paths",      label: "Chemins",       where: "Encodage › Sortie",                  desc: "Dossiers de sortie récents et par défaut." },
       { key: "shortcuts",  label: "Raccourcis",    where: "Paramètres › Raccourcis",    desc: "Tous les raccourcis clavier sont modifiables." },
       { key: "discord",    label: "Discord",       where: "Paramètres › Bot Discord",       desc: "Notifications riches et bot de commandes (jeton chiffré)." },
-      { key: "transfer",   label: "Transfert",     where: "Paramètres › Sauvegardes ▸",     desc: "Sauvegarde, export et import de la configuration, depuis le sous-menu." },
+      { key: "transfer",   label: "Transfert",     where: "Paramètres › Sauvegardes",     desc: "Sauvegarde, export et import de la configuration." },
     ],
   },
 ] as const;
-
-/** Nombre total de réglages listés (pour l'affichage « N réglages à explorer »). */
-export function otherSettingsCount(groups: readonly OtherSettingGroup[] = OTHER_SETTINGS): number {
-  return groups.reduce((n, g) => n + g.items.length, 0);
-}

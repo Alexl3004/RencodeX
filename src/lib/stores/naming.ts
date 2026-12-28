@@ -1,3 +1,4 @@
+import { ALL_LANGS } from "./encoding/allLangs";
 import type { CleanedName, NamingOptions, SeasonEpisodeFormat, EpisodeOnlyFormat, StreamInfo, AppFile, VideoMode, VideoCodec, TagId, AudioCodecRules, MediaKind, NamingTemplate, LangEntry, LangTagMapping } from "./types";
 import { computeLangTag, extractLangTag, DEFAULT_LANG_TAG_MAPPING } from "./files/langTags";
 import { resolveDetection } from "./files/resolveDetection";
@@ -120,9 +121,9 @@ export const TAG_LABELS: Record<TagId, string> = {
   tmdbid:     "ID TMDB ({tmdb-129})",
   se:         "Saison/Épisode",
   edition:    "Édition (Director's Cut, IMAX…)",
-  audio:      "Tag audio (VF, VFQ, VOSTFR…)",
+  audio:      "Langue (VF, VFQ, VOSTFR…)",
   resolution: "Résolution",
-  provider:   "Provider",
+  provider:   "Plateforme (NF, AMZN…)",
   source:     "Source (BluRay, WEB-DL…)",
   hdr:        "HDR (HDR10, HLG, DV…)",
   codec:      "Codec vidéo (H265)",
@@ -143,7 +144,7 @@ export const LANG_NAMES: Record<string, string> = {
   por: "Portugais",
   rus: "Russe",
   chi: "Chinois",
-  und: "Indéfini",
+  und: "Langue inconnue",
 };
 
 /** Ordre par défaut — peut être remplacé par `prefs.langOrder`. */
@@ -208,6 +209,7 @@ let displayNames: Intl.DisplayNames | null | undefined;
 
 /** Nom français d'une langue : table de l'app d'abord, puis Intl (toutes les langues ISO), sinon le code en majuscules. */
 export function langName(code: string): string {
+  if (code === ALL_LANGS) return "Toutes les langues";
   const known = LANG_NAMES[code];
   if (known) return known;
   try {
@@ -631,13 +633,25 @@ export function buildOutputName(
 const VAR_RE = /\{(\w+)(?::([^{}]*))?\}/g;
 
 /** Variables propres au gabarit (pas de tag équivalent dans le mode « tags »). */
-export type TemplateExtraId = "channels" | "container" | "kind";
+export type TemplateExtraId = "original" | "channels" | "container" | "kind";
 export type TemplateExtras = Partial<Record<TemplateExtraId, string>>;
 export const TEMPLATE_EXTRA_VARIABLES: readonly { id: TemplateExtraId; token: string; label: string }[] = [
+  { id: "original",  token: "{original}",  label: "Nom d'origine" },
   { id: "channels",  token: "{channels}",  label: "Canaux audio (5.1, 2.0…)" },
   { id: "container", token: "{container}", label: "Conteneur (MKV, MP4)" },
   { id: "kind",      token: "{kind}",      label: "Type (Film, Série, Anime)" },
 ];
+
+/**
+ * Modèle « Nom d'origine » : le nom du fichier source, repris lettre pour lettre (ni séparateur, ni accents, ni
+ * nettoyage). Avec un autre bloc à côté, `{original}` redevient une variable comme les autres.
+ */
+export const ORIGINAL_TEMPLATE = "{original}";
+
+/** Nom d'un fichier sans son extension (« IMG_4821.mov » → « IMG_4821 »). */
+export function originalNameOf(filename: string | undefined): string {
+  return (filename ?? "").replace(/\.[a-z0-9]{1,5}$/i, "");
+}
 
 const KNOWN_VARS = new Set<string>([...DEFAULT_TAG_ORDER, ...TEMPLATE_EXTRA_VARIABLES.map((v) => v.id)]);
 
@@ -686,13 +700,14 @@ function applyTemplateModifier(value: string, mod: string | undefined, raw: stri
   }
 }
 
-/** Valeurs propres au gabarit pour un fichier : canaux (piste audio la plus riche), conteneur, type. */
+/** Valeurs propres au gabarit pour un fichier : nom d'origine, canaux (piste audio la plus riche), conteneur, type. */
 export function templateExtrasOf(
-  file: Pick<AppFile, "streams" | "output_ext">,
+  file: Pick<AppFile, "streams" | "output_ext"> & Partial<Pick<AppFile, "filename">>,
   kind: MediaKind,
 ): TemplateExtras {
   const maxChannels = Math.max(0, ...(file.streams ?? []).filter((s) => s.codec_type === "audio").map((s) => s.channels ?? 0));
   return {
+    original: originalNameOf(file.filename),
     channels: CHANNELS[maxChannels] ?? "",
     container: (file.output_ext ?? "").replace(/^\./, "").toUpperCase(),
     kind: MEDIA_KIND_LABELS[kind],
@@ -737,7 +752,8 @@ export function detectMediaKind(
  * - variable (ou modificateur) inconnue laissée telle quelle pour que l'erreur soit visible ;
  * - caractères interdits dans un nom de fichier retirés du texte du template (hors variables) ;
  * - `tagSeparator` s'applique aux espaces du template et des valeurs ;
- * - `extras` : variables propres au gabarit (`{channels}`, `{container}`, `{kind}`).
+ * - `extras` : variables propres au gabarit (`{original}`, `{channels}`, `{container}`, `{kind}`) ;
+ * - `{original}` seul : le nom source tel quel, sans aucune mise en forme.
  */
 export function buildOutputNameFromTemplate(
   template: string,
@@ -750,10 +766,12 @@ export function buildOutputNameFromTemplate(
   hdrOverride?: string,
   extras: TemplateExtras = {},
 ): string {
+  if (template.trim() === ORIGINAL_TEMPLATE && extras.original) return extras.original;
   const sep = options.tagSeparator ?? " ";
   const rawYear = applyTmdbToCleaned(cleaned, options.tmdb).year ?? "";
   const values: Record<string, string> = {
     ...buildTagValues(cleaned, tag, seFormat, audioTag, team, options, hdrOverride),
+    original: extras.original ?? "",
     channels: extras.channels ?? "",
     container: extras.container ?? "",
     kind: extras.kind ?? "",

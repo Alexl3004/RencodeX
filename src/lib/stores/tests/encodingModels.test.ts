@@ -59,7 +59,7 @@ describe("batchOutcome", () => {
       const base: any = { job_id: "j", status: "ok", name: "A", original_mb: 100, encoded_mb: 100, duration_secs: 0 };
       expect(fileDoneLog(base, true).msg).toContain("copie vidéo, pas de réencodage");
       expect(fileDoneLog(base, true).msg).not.toContain("gain");
-      expect(fileDoneLog({ ...base, encoded_mb: 50 }, false).msg).toContain("gain 50.0%");
+      expect(fileDoneLog({ ...base, encoded_mb: 50 }, false).msg).toContain("gain 50,0 %");
       expect(fileDoneLog({ ...base, status: "skipped" }, false)).toMatchObject({ level: "warn" });
       expect(fileDoneLog({ ...base, status: "error", error_msg: "boom" }, false).level).toBe("error");
       // Annulation (ex. depuis Discord) : une ligne « annulé », pas un échec.

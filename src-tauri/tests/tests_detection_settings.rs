@@ -109,7 +109,7 @@ fn key_and_discord_token_do_not_interfere() {
     let mut cfg = with_detection(true, KEY);
     cfg.discord_bot_token = "discord-secret".into();
     let mut on_disk = cfg.clone();
-    on_disk.discord_bot_token = rencodex::crypto::encrypt_secret(&cfg.discord_bot_token);
+    on_disk.discord_bot_token = rencodex::crypto::seal_secret(&cfg.discord_bot_token, None);
     on_disk.detection = cfg.detection_for_disk(None);
     let json = serde_json::to_string(&on_disk).unwrap();
     assert!(!json.contains(KEY) && !json.contains("discord-secret"));

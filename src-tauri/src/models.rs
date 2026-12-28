@@ -447,6 +447,9 @@ pub struct EncodeJob {
     pub sub_overrides: HashMap<String, String>,
     pub streams: Vec<StreamInfo>,
     pub duration_secs: f64,
+    /// Source déjà compacte (HEVC / AV1 à faible débit), décidé par le frontend ; `None` = ancien front.
+    #[serde(default)]
+    pub source_compact: Option<bool>,
     pub fps: f64,
     pub crf:             u32,
     pub preset:          String,
@@ -638,6 +641,9 @@ impl EncodeJob {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ProgressEvent {
+    /// Job en cours : seul repère sûr du fichier. `file_index` n'est qu'un rang dans le lot, dont l'ordre peut
+    /// changer pendant l'encodage.
+    pub job_id: String,
     pub file_index: usize,
     pub file_total: usize,
     pub file_name: String,
@@ -645,6 +651,8 @@ pub struct ProgressEvent {
     pub speed: f64,
     pub remaining_file: f64,
     pub remaining_total: f64,
+    /// Octets déjà écrits dans la sortie ; `None` tant que FFmpeg ne les annonce pas.
+    pub encoded_bytes: Option<u64>,
 }
 
 /// Résultat d'un critère de vérification post-encodage. L'ordre des variantes sert à
@@ -765,6 +773,23 @@ pub struct EncodeSummary {
     /// Score moyen des fichiers notés de la session, `None` si aucun.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quality_score: Option<f32>,
+    /// Récap de la machine pendant le lot ; absent des résumés enregistrés avant son ajout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<MachineSummary>,
+}
+
+/// Machine pendant un lot, pauses exclues (services/batch_monitor.rs). `None` = valeur illisible.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct MachineSummary {
+    pub cpu_temp_avg_c: Option<u32>,
+    pub cpu_temp_max_c: Option<u32>,
+    pub cpu_load_avg_pct: Option<u32>,
+    pub gpu_temp_avg_c: Option<u32>,
+    pub gpu_temp_max_c: Option<u32>,
+    pub gpu_load_avg_pct: Option<u32>,
+    /// Encodeur matériel (NVENC).
+    pub encoder_load_avg_pct: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -784,6 +809,10 @@ pub struct AppConfig {
     pub discord_progress_interval: u64,
     #[serde(default)]
     pub discord_fields: HashMap<String, Vec<String>>,
+    /// Version du catalogue suivie par `discord_fields` : les champs ajoutés depuis sont activés une seule fois
+    /// (`discord_fields::upgrade`). Absente d'un ancien fichier = 0, d'où le défaut propre au champ.
+    #[serde(default)]
+    pub discord_fields_version: u32,
     #[serde(default = "default_nav_layout")]
     pub nav_layout: String,
     #[serde(default)]
@@ -893,11 +922,20 @@ impl AppConfig {
             Some(d) => {
                 let mut d = d.clone();
                 d.normalize();
-                d.tmdb_api_key = crate::crypto::encrypt_secret(&d.tmdb_api_key);
+                let stored = existing.and_then(|c| c.detection.as_ref()).map(|e| e.tmdb_api_key.as_str());
+                d.tmdb_api_key = crate::crypto::seal_secret(&d.tmdb_api_key, stored);
                 Some(d)
             }
             None => existing.and_then(|c| c.detection.clone()),
         }
+    }
+
+    /// La config (en mémoire) porte-t-elle au moins un secret à protéger ?
+    pub fn has_secrets(&self) -> bool {
+        let filled = |v: Option<&String>| v.is_some_and(|s| !s.is_empty());
+        !self.discord_bot_token.is_empty()
+            || self.detection.as_ref().is_some_and(|d| !d.tmdb_api_key.is_empty())
+            || self.opensubtitles.as_ref().is_some_and(|o| filled(o.api_key.as_ref()) || filled(o.password.as_ref()))
     }
 
     /// Retire de la config tout ce qui ne doit jamais quitter le poste (export, partage) :
@@ -936,8 +974,11 @@ impl AppConfig {
             Some(o) => {
                 let mut o = o.clone();
                 o.normalize();
-                o.api_key = o.api_key.as_deref().map(crate::crypto::encrypt_secret);
-                o.password = o.password.as_deref().map(crate::crypto::encrypt_secret);
+                let stored = existing.and_then(|c| c.opensubtitles.as_ref());
+                o.api_key = o.api_key.as_deref()
+                    .map(|v| crate::crypto::seal_secret(v, stored.and_then(|s| s.api_key.as_deref())));
+                o.password = o.password.as_deref()
+                    .map(|v| crate::crypto::seal_secret(v, stored.and_then(|s| s.password.as_deref())));
                 Some(o)
             }
             None => existing.and_then(|c| c.opensubtitles.clone()),
@@ -1209,6 +1250,7 @@ impl Default for AppConfig {
             discord_notify_progress:  false,
             discord_progress_interval: 30,
             discord_fields: HashMap::new(),
+            discord_fields_version: crate::services::discord_fields::CATALOG_VERSION,
             nav_layout: default_nav_layout(),
             output_dir_presets: Vec::new(),
             output_dir_history: Vec::new(),
@@ -1415,6 +1457,10 @@ pub struct EncodingPrefs {
     pub default_audio_langs: Vec<String>,
     #[serde(default = "default_sub_langs")]
     pub default_sub_langs: Vec<String>,
+    /// Aucun sous-titre dans les langues demandées → les garder tous (`true`, défaut) au lieu de tous les retirer.
+    /// Résolu par le frontend : le job reçoit les langues réellement gardées.
+    #[serde(default = "default_keep_unmatched_subs")]
+    pub keep_unmatched_subs: bool,
     /// Piste de sous-titres « par défaut » du fichier de sortie (voir `EncodeJob::default_sub_lang`).
     #[serde(default)]
     pub default_sub_lang: String,
@@ -1511,6 +1557,7 @@ fn default_audio_codec_style() -> String { "codec".to_string() }
 fn default_provider_case()     -> String { "original".to_string() }
 fn default_audio_langs()       -> Vec<String> { vec!["fre".into(), "eng".into(), "jpn".into()] }
 fn default_sub_langs()         -> Vec<String> { vec!["fre".into()] }
+fn default_keep_unmatched_subs() -> bool { true }
 
 impl Default for EncodingPrefs {
     fn default() -> Self {
@@ -1583,6 +1630,7 @@ impl Default for EncodingPrefs {
             lang_order: Vec::new(),
             default_audio_langs: default_audio_langs(),
             default_sub_langs: default_sub_langs(),
+            keep_unmatched_subs: default_keep_unmatched_subs(),
             default_sub_lang: String::new(),
             default_audio_rules: DefaultAudioRules::default(),
             lang_tag_mapping: LangTagMapping::default(),
@@ -1637,6 +1685,8 @@ pub struct EncodeSession {
     #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_metric: Option<String>,
     /// Score moyen de la session, `None` = non calculé.
     #[serde(default, skip_serializing_if = "Option::is_none")] pub quality_score: Option<f32>,
+    /// Récap machine du lot, `None` = non mesuré (lot d'avant ALE-117) ou rien de lisible.
+    #[serde(default, skip_serializing_if = "Option::is_none")] pub machine: Option<MachineSummary>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

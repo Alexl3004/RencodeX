@@ -30,6 +30,7 @@
   import { loopAround } from "#lib/sync/audioMarkers";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
   import SyncTimeline from "./SyncTimeline.svelte";
+  import { createStillFrame } from "#lib/sync/stillFrame.svelte";
   import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
   import { thumbAt } from "#lib/fileTable/gridModel";
 
@@ -93,6 +94,26 @@
   // image n'est pas arrivée : le Studio montre le film tout de suite au lieu d'un cadre noir.
   $effect(() => { if (durationMs > 0) thumbnails.request(path, thumbAt(durationMs / 1000)); });
   const poster = $derived.by(() => { const t = thumbnails.get(path); return t?.status === "ok" ? t.src : undefined; });
+
+  // Saut vers une partie pas encore chargée : l'image la plus proche s'affiche tout de suite, la vidéo la remplace.
+  const DIRECT_NEAR_SEC = 5;
+  const still = createStillFrame();
+  /** Saut terminé. L'image a pu être présentée juste avant, `seeking` encore vrai : l'image fixe est retirée ici aussi. */
+  function onSeeked() {
+    syncAudio();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (el && !el.seeking) still.clear(); }));
+  }
+  $effect(() => {
+    const t = video.seekTarget;
+    const mode = video.mode;
+    if (!t || (mode !== "stream" && mode !== "direct")) return;
+    untrack(() => {
+      // Lecture directe : la WebView décode depuis l'image clé précédente (jusqu'à 1,5 s). Pas d'image fixe pour un petit
+      // pas : elle montrerait une image plus ancienne que celle déjà à l'écran.
+      const ready = mode === "stream" ? video.hasData(t.sec) : !!el && Math.abs(el.currentTime - t.sec) < DIRECT_NEAR_SEC;
+      if (!ready) still.request(path, t.sec - (video.probe?.start_time ?? 0));
+    });
+  });
 
   let el = $state<HTMLVideoElement | null>(null);
   let aud = $state<HTMLAudioElement | null>(null);
@@ -194,6 +215,7 @@
     if ("requestVideoFrameCallback" in el) {
       frameHandle = el.requestVideoFrameCallback((_now, meta) => {
         publish(meta.mediaTime);
+        if (!el?.seeking) still.clear();
         scheduleFrame();
       });
     }
@@ -315,11 +337,12 @@
       onplay={onVideoPlay}
       onpause={onVideoPause}
       onended={onVideoPause}
-      onseeked={() => syncAudio()}
+      onseeked={onSeeked}
       onratechange={() => syncAudio()}
       onerror={() => void video.onMediaError()}
       ontimeupdate={() => { if (el && frameHandle === null) publish(el.currentTime); }}
     ><track kind="captions" /></video>
+    {#if still.src && (video.mode === "stream" || video.mode === "direct")}<img class="still" src={still.src} alt="" />{/if}
     {#if shifted && video.src}
       <audio bind:this={aud} src={video.mode === "stream" ? undefined : video.src} preload="auto" onloadedmetadata={() => syncAudio()} onerror={() => {}}></audio>
     {/if}
@@ -406,6 +429,7 @@
     overflow: hidden; background: var(--color-viewer);
   }
   .vid { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
+  .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .msg { position: absolute; inset: 0; z-index: 2; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); font-size: var(--fs-sm); color: var(--player-fg-muted); }
   .notice { padding: var(--sp-3) var(--sp-6) 0; background: var(--color-layer-1); }
 

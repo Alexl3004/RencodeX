@@ -26,7 +26,7 @@ export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify", "encoding-batch",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
-  "settings-home", "settings-appearance", "settings-motion", "settings-notifications", "settings-ffmpeg", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
+  "settings-home", "settings-appearance", "settings-motion", "settings-notifications", "settings-ffmpeg", "settings-hardware", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
   "help-about", "help-tour", "help-setup", "help-changelog",
   "logs",
@@ -198,6 +198,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "settings-motion":        { title: "Paramètres › Animations",    ...TOOL },
   "settings-notifications": { title: "Paramètres › Notifications", ...TOOL },
   "settings-ffmpeg":        { title: "Paramètres › FFmpeg",        ...TOOL },
+  "settings-hardware":      { title: "Paramètres › Matériel",      ...TOOL },
   "settings-paths":         { title: "Encodage › Sortie",                ...TOOL },
   "settings-library":       { title: "Encodage › Rangement",       ...TOOL },
   "settings-detection":     { title: "Paramètres › Détection",     ...TOOL },
@@ -225,7 +226,7 @@ export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow" | "EncodingBatchWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
-  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsMotionWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
+  | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsMotionWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsHardwareWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
   | "HelpAboutWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
@@ -236,7 +237,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingTemplateWindow", /* alias, jamais monté (WINDOW_ALIASES) */ "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
-  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-motion": "SettingsMotionWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow",
+  "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-motion": "SettingsMotionWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow", "settings-hardware": "SettingsHardwareWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
   "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
@@ -349,7 +350,7 @@ export const MENUS: readonly MenuDef[] = [
   // « Fichier » : aucune fenêtre d'outil, ses entrées sont des actions (ouvrir, dossiers récents…) rendues par MenuBar.
   { id: "file", label: "Fichier", dataTour: "menu-file", entries: [] },
   {
-    id: "encoding", label: "Encodage", dataTour: "menu-encoding",
+    id: "encoding", label: "Encodage",
     entries: [
       item("Bibliothèque des préréglages…", "encoding-presets", "presets"),
       item("Créer un préréglage…", "encoding-preset-editor", "presets-actions"),
@@ -364,7 +365,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "renaming", label: "Nommage", dataTour: "menu-renaming",
+    id: "renaming", label: "Nommage",
     entries: [
       // Une seule page « Nom de sortie » (structure, mise en forme, team) et un seul sous-menu rapide : modèles, puis
       // mise en forme et team en second niveau (trois entrées ouvraient la même page).
@@ -375,7 +376,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "stats", label: "Statistiques", dataTour: "menu-stats",
+    id: "stats", label: "Statistiques",
     entries: [
       item("Encodage", "stats-encoding"),
       item("Extraction", "stats-extraction"),
@@ -384,13 +385,14 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "settings", label: "Paramètres", dataTour: "menu-settings",
+    id: "settings", label: "Paramètres",
     entries: [
       item("Vue d'ensemble", "settings-home"),
       afterSeparator(item("Apparence", "settings-appearance", "display")),
       item("Animations", "settings-motion", "motion"),
       item("Notifications", "settings-notifications", "notifications"),
       item("FFmpeg", "settings-ffmpeg", "ffmpeg"),
+      item("Matériel", "settings-hardware"),
       item("Détection", "settings-detection", "detection"),
       item("OpenSubtitles", "settings-opensubtitles", "opensubtitles"),
       item("Raccourcis", "settings-shortcuts"),
@@ -399,7 +401,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   {
-    id: "help", label: "Aide", dataTour: "menu-help",
+    id: "help", label: "Aide",
     entries: [
       item("À propos", "help-about", "about"),
       item("Visite guidée", "help-tour"),

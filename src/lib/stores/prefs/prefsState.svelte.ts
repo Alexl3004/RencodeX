@@ -80,6 +80,8 @@ export interface PrefsState {
   langOrder: string[];
   defaultAudioLangs: string[];
   defaultSubLangs: string[];
+  /** Aucun sous-titre dans les langues demandées → les garder tous (sinon : tous retirés). */
+  keepUnmatchedSubs: boolean;
   /** "" = inchangé, "__none__" = aucune, ou code langue. */
   defaultSubLang: string;
   defaultAudio: DefaultAudioRules;
@@ -203,6 +205,7 @@ export function createPrefsState(): PrefsState {
     langOrder: [...LANG_ORDER],
     defaultAudioLangs: ["fre", "eng", "jpn"],
     defaultSubLangs: ["fre"],
+    keepUnmatchedSubs: true,
     defaultSubLang: "",
     // Piste audio marquée « par défaut » dans la sortie, selon le type de contenu.
     defaultAudio: makeDefaultAudioRules(),

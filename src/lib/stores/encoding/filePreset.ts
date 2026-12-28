@@ -92,8 +92,39 @@ export function overlayPreset(base: EncodeSettings, p: EncodePreset | null | und
   };
 }
 
+/** Réglages d'un fichier qui a les siens. `base` complète un champ ajouté depuis leur enregistrement (ancienne session). */
+export function overlayFileSettings(base: EncodeSettings, own: EncodeSettings | null | undefined): EncodeSettings {
+  return own ? { ...base, ...own } : base;
+}
+
+/** Libellé d'un fichier qui a ses propres paramètres, et sa valeur dans les listes et filtres de préréglages. */
+export const CUSTOM_LABEL = "Personnalisé";
+export const CUSTOM_PRESET = "__custom__";
+
+/** Options d'une liste de préréglages : « Par défaut » (valeur ""), puis chacun avec ce qu'il fait. */
+export function presetSelectOptions(
+  presets: readonly Pick<EncodePreset, "id" | "label" | "videoMode" | "videoCodec" | "crf" | "preset">[],
+  globalLabel: string,
+): { value: string; label: string; hint: string }[] {
+  return [
+    { value: "", label: `Par défaut (${globalLabel})`, hint: "réglage global" },
+    ...presets.map((p) => {
+      const codec = presetCodecBadge(p);
+      return { value: p.id, label: p.label, hint: codec ? `${codec} · ${presetSummary(p)}` : "copie vidéo" };
+    }),
+  ];
+}
+
+/** Préréglage commun affiché dans un menu : `null` = mixte, "" = par défaut, `CUSTOM_PRESET` ou un id. */
+export function presetMenuValue(current: string | null, presets: readonly { id: string; label: string }[]): string | undefined {
+  if (current === null) return "Mixte";
+  if (current === "") return "Par défaut";
+  return current === CUSTOM_PRESET ? CUSTOM_LABEL : presets.find((p) => p.id === current)?.label;
+}
+
 /** Situation d'un fichier vis-à-vis des préréglages. */
 export type FilePresetState =
+  | { kind: "custom"; settings: EncodeSettings }         // paramètres propres au fichier : aucun préréglage ne s'applique
   | { kind: "global" }                                   // aucun préréglage propre : réglages globaux
   | { kind: "preset"; preset: EncodePreset }             // préréglage valide
   | { kind: "missing"; id: string };                     // préréglage supprimé ou masqué depuis
@@ -101,7 +132,9 @@ export type FilePresetState =
 export function resolveFilePreset(
   presetId: string | null | undefined,
   presets: readonly EncodePreset[],
+  own?: EncodeSettings | null,
 ): FilePresetState {
+  if (own) return { kind: "custom", settings: own };
   if (!presetId) return { kind: "global" };
   const preset = presets.find((p) => p.id === presetId);
   return preset ? { kind: "preset", preset } : { kind: "missing", id: presetId };
@@ -128,6 +161,14 @@ export function filePresetCell(
   globalIcon?: string | null,
 ): { text: string; title: string; own: boolean; missing: boolean; icon: string | null } {
   switch (state.kind) {
+    case "custom":
+      return {
+        text: CUSTOM_LABEL,
+        title: `Paramètres propres à ce fichier — ${presetSummary(state.settings)}`,
+        own: true,
+        missing: false,
+        icon: null,
+      };
     case "preset":
       return {
         text: state.preset.label,

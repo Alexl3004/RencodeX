@@ -35,6 +35,8 @@ pub fn load_config() -> AppConfig {
         cfg.open_opensubtitles_from_disk();
         cfg.normalize_access();
         // Migre d'anciens identifiants de champs Discord vers le catalogue actuel.
+        crate::services::discord_fields::upgrade(&mut cfg.discord_fields, cfg.discord_fields_version);
+        cfg.discord_fields_version = crate::services::discord_fields::CATALOG_VERSION;
         crate::services::discord_fields::normalize_all(&mut cfg.discord_fields);
         cfg
     } else {
@@ -57,14 +59,19 @@ pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), Strin
     // juste avant écriture ; `config` (en mémoire, utilisée par le reste
     // de la commande / retournée à l'appelant) garde le token en clair.
     let mut on_disk = config.clone();
+    // Les listes de champs reçues viennent de `load_config`, déjà à jour (les formulaires n'envoient pas la version).
+    on_disk.discord_fields_version = crate::services::discord_fields::CATALOG_VERSION;
     // Whitelist : dédoublonnage + garde-fou (liste vide ⇒ restriction off).
     on_disk.normalize_access();
-    on_disk.discord_bot_token = crate::crypto::encrypt_secret(&config.discord_bot_token);
     // Détection distante : clé chiffrée. Si l'appelant n'envoie pas le bloc `detection` (formulaires
     // qui reconstruisent la config champ par champ), on conserve celui du disque tel quel.
     let existing: Option<AppConfig> = std::fs::read_to_string(&path)
         .ok()
         .and_then(|d| serde_json::from_str(&d).ok());
+    on_disk.discord_bot_token = crate::crypto::seal_secret(
+        &config.discord_bot_token,
+        existing.as_ref().map(|c| c.discord_bot_token.as_str()),
+    );
     on_disk.detection = config.detection_for_disk(existing.as_ref());
     // OpenSubtitles : clé API et mot de passe chiffrés, même règle de conservation.
     on_disk.opensubtitles = config.opensubtitles_for_disk(existing.as_ref());
@@ -80,6 +87,12 @@ pub fn save_config(config: AppConfig, app: tauri::AppHandle) -> Result<(), Strin
     // pour un usage CI/CD explicite défini par l'utilisateur.
 
     let _ = app.emit("config-saved", ());
+    // Jamais de secret en clair sur le disque : s'il n'a pas pu être chiffré, il n'est pas enregistré, et on le dit.
+    if config.has_secrets() && !crate::crypto::can_protect() {
+        return Err("Windows n'a pas pu chiffrer vos clés et jetons : ils n'ont pas été enregistrés. \
+                    Les autres réglages le sont. Redémarrez Windows, puis saisissez-les à nouveau."
+            .into());
+    }
     Ok(())
 }
 
@@ -424,6 +437,7 @@ fn merge_app_config(
         cfg.discord_notify_progress = imported.discord_notify_progress;
         cfg.discord_progress_interval = imported.discord_progress_interval;
         cfg.discord_fields = imported.discord_fields.clone();
+        crate::services::discord_fields::upgrade(&mut cfg.discord_fields, imported.discord_fields_version);
         cfg.discord_custom_notes = imported.discord_custom_notes.clone();
         cfg.discord_mention_user_id = imported.discord_mention_user_id.clone();
         cfg.discord_mention_role_id = imported.discord_mention_role_id.clone();

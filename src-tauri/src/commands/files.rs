@@ -381,11 +381,31 @@ pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32, keep_
     let part = dir.join(format!("{}.{}.part", name, ext));
 
     let cfg = resolve_config(load_config());
+    // MKV : les répliques sont lues par l'index du fichier (moins d'une seconde) au lieu de parcourir tout le film.
+    // Un ASS gardé tel quel est alors prêt ; sinon ffmpeg convertit ce petit fichier texte, et non la vidéo.
+    let direct = read_indexed_subtitle(&source_path, sub_rank).await;
+    let small = match direct {
+        Some(t) => {
+            use crate::services::media::mkv_subs::TextFormat;
+            if keep_ass && t.format == TextFormat::Ass {
+                std::fs::write(&part, &t.bytes).map_err(|e| format!("Cache illisible : {}", e))?;
+                std::fs::rename(&part, &out).map_err(|e| format!("Cache illisible : {}", e))?;
+                return Ok(out.to_string_lossy().to_string());
+            }
+            let raw = dir.join(format!("{}.{}", name, if t.format == TextFormat::Ass { "raw.ass" } else { "raw.srt" }));
+            std::fs::write(&raw, &t.bytes).ok().map(|_| raw)
+        }
+        None => None,
+    };
+    let (input, map) = match &small {
+        Some(p) => (p.to_string_lossy().to_string(), "0:s:0".to_string()),
+        None => (source_path.clone(), format!("0:s:{}", sub_rank)),
+    };
     let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
     cmd.args([
         "-y", "-v", "error",
-        "-i", &source_path,
-        "-map", &format!("0:s:{}", sub_rank),
+        "-i", &input,
+        "-map", &map,
         "-c:s", if keep_ass { "copy" } else { "srt" },
         "-f", ext,
     ]);
@@ -394,8 +414,11 @@ pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32, keep_
     cmd.creation_flags(0x08000000);
     let output = cmd
         .output()
-        .await
-        .map_err(|e| format!("ffmpeg introuvable : {}", e))?;
+        .await;
+    if let Some(p) = &small {
+        let _ = std::fs::remove_file(p);
+    }
+    let output = output.map_err(|e| format!("ffmpeg introuvable : {}", e))?;
 
     if !output.status.success() {
         let _ = std::fs::remove_file(&part);
@@ -408,6 +431,28 @@ pub async fn extract_embedded_subtitle(source_path: String, sub_rank: u32, keep_
     }
     std::fs::rename(&part, &out).map_err(|e| format!("Cache illisible : {}", e))?;
     Ok(out.to_string_lossy().to_string())
+}
+
+/// Piste de sous-titres texte d'un MKV lue par son index ; `None` = à extraire par ffmpeg.
+async fn read_indexed_subtitle(source: &str, sub_rank: u32) -> Option<crate::services::media::mkv_subs::SubtitleText> {
+    let is_mkv = std::path::Path::new(source).extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv") || e.eq_ignore_ascii_case("mks"));
+    if !is_mkv {
+        return None;
+    }
+    // Début du fichier selon ffprobe : ffmpeg le retranche des temps, la lecture directe doit faire pareil.
+    let mut cmd = tokio::process::Command::new(crate::utils::ffprobe_path());
+    cmd.args(["-v", "error", "-show_entries", "format=start_time", "-of", "csv=p=0"]).arg(source);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let probe = cmd.output().await.ok().filter(|o| o.status.success())?;
+    let start: f64 = String::from_utf8_lossy(&probe.stdout).trim().parse().ok()?;
+    let path = std::path::PathBuf::from(source);
+    tokio::task::spawn_blocking(move || {
+        crate::services::media::mkv_subs::read_track(&path, sub_rank as usize, (start * 1000.0).round() as i64)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// Annule immédiatement l'extraction de sous-titres en cours.

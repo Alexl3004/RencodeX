@@ -9,6 +9,7 @@
   Ce sont les réglages EN COURS : « Mémoriser avec ce préréglage » (onglet Pistes) les embarque dans le préréglage.
 -->
 <script lang="ts">
+  import { keepsAllLangs } from "#lib/stores/encoding/allLangs";
   import "./ruleTable.css";
   import { tick } from "svelte";
   import { Button, Flyout, Menu, MenuItem, MenuSeparator, Select, SettingGroup, SettingRow, Switch } from "#components/base";
@@ -67,16 +68,17 @@
 
   /** Langues de sous-titres gardées quelque part (ligne commune ou une exception des langues conservées). */
   let keptSomewhere = $derived(new Set<string>([...(prefs.defaultSubLangs as string[]), ...encoder.autoTrackRules.flatMap((r) => r.subs ?? [])]));
+  let keepsAll = $derived(keepsAllLangs(keptSomewhere));
   function warning(rule: DefaultSubRule, i: number): string | null {
     const s = defaultSubShadowedBy(rules, i);
     if (s >= 0) return `Jamais appliquée : l'exception ${s + 1} couvre déjà ces cas et passe avant.`;
-    if (rule.lang && rule.lang !== NONE && !keptSomewhere.has(rule.lang)) {
+    if (rule.lang && rule.lang !== NONE && !keepsAll && !keptSomewhere.has(rule.lang)) {
       return `« ${langName(rule.lang)} » n'est gardée par aucune ligne des langues conservées (onglet Pistes) : rien ne serait marqué.`;
     }
     return null;
   }
   let fallbackWarn = $derived(
-    fallback && fallback !== NONE && !keptSomewhere.has(fallback)
+    fallback && fallback !== NONE && !keepsAll && !keptSomewhere.has(fallback)
       ? `« ${langName(fallback)} » n'est gardée par aucune ligne des langues conservées (onglet Pistes) : rien ne serait marqué.`
       : null,
   );

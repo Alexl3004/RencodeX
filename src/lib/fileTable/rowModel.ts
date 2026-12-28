@@ -148,7 +148,8 @@ export function sublineSplit(file: SublineInput, kind: ProfileKey, opts: Subline
 export function langSummaryLabel(b: Pick<LangChips, "chips" | "more" | "empty">): string {
   if (b.empty || b.chips.length === 0) return "—";
   const rest = b.chips.length - 1 + b.more;
-  return rest > 0 ? `${b.chips[0].code} +${rest}` : b.chips[0].code;
+  const first = b.chips[0].code === "und" ? "inconnue" : b.chips[0].code;
+  return rest > 0 ? `${first} +${rest}` : first;
 }
 
 // ── Découpage du nom (épisode en gras) ───────────────────────────────────────
@@ -249,4 +250,12 @@ export function episodeTitleOf(filename: string, cleaned: CleanedName | undefine
   }
   const title = out.replace(/[._]+/g, " ").replace(/\s+/g, " ").replace(/^[\s\-–—:,+]+|[\s\-–—:,+]+$/g, "");
   return /[\p{L}]/u.test(title) ? title : "";
+}
+
+/** Durée en horloge (« 23:40 », « 1:05:12 ») pour le badge posé sur l'image ; vide si inconnue. */
+export function durationClock(secs: number): string {
+  const t = Math.round(secs);
+  if (!(t > 0)) return "";
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }

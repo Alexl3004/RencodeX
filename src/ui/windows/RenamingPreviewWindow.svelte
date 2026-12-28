@@ -1,11 +1,9 @@
-<!-- RenamingPreviewWindow.svelte — Nommage › Banc d'essai : tester un nom de fichier brut. UNE section, sans coquille de navigation. -->
+<!-- RenamingPreviewWindow.svelte — Nommage › Banc d'essai : essayer un ou plusieurs noms de fichiers. Sans bandeau d'aperçu : la page montre elle-même le nom essayé. -->
 <script lang="ts">
   import WindowBody from "./WindowBody.svelte";
-  import NamingPreviewBar from "#components/renaming/NamingPreviewBar.svelte";
   import PreviewTab from "#components/renaming/PreviewTab.svelte";
 </script>
 
-<WindowBody dense fit>
-  {#snippet header()}<NamingPreviewBar />{/snippet}
+<WindowBody dense>
   <PreviewTab />
 </WindowBody>

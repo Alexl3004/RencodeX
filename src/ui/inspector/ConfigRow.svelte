@@ -16,12 +16,10 @@
 </div>
 
 <style>
-  /* Maquettes du lot 2 : libellés dans une colonne de 96 px à 16 px du bord, valeurs en 12 px, rangées de 20 px sans
-     filet (seules les sections sont séparées). */
-  .irow {
-    display: flex; align-items: baseline; min-width: 0;
-    padding: var(--sp-1) var(--sp-6);
-  }
-  .ilabel { flex: 0 0 var(--irow-label, 6rem); min-width: 0; padding-right: var(--sp-4); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
-  .ival { flex: 1 1 0; min-width: 0; font-size: var(--fs-xs); line-height: 1.42; }
+  /* Fiche média (maquette 5) : libellés de 12 px dans une colonne de 104 px à 16 px du bord, valeurs en 13 px, rangées
+     sans filet (seules les sections sont séparées). */
+  .irow { display: flex; align-items: baseline; min-width: 0; padding: var(--sp-2) var(--sp-6); }
+  .ilabel { flex: 0 0 var(--irow-label, 6.5rem); min-width: 0; padding-right: var(--sp-5); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
+  .ival { flex: 1 1 0; min-width: 0; font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .ival.text-subtext { color: var(--color-subtext); }
 </style>

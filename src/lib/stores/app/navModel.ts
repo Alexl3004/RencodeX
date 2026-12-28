@@ -7,7 +7,7 @@
 //   - `settingsDiscord`  : vue affichée par la fenêtre Paramètres › Bot Discord (Connexion / Notifications) ;
 //   - `settingsNotifications` : vue affichée par la fenêtre Paramètres › Notifications (Application / Windows / Alertes codec) ;
 //   - `dashboardPeriod`  : période des fenêtres Statistiques (7 j / 30 j / tout) ;
-//   - `statsTab`         : onglet de Statistiques › Encodage (Vue d'ensemble / Qualité / Réglages et fichiers).
+//   - `statsTab`         : onglet de Statistiques › Encodage (Vue d'ensemble / Qualité / Réglages et fichiers / Machine).
 // La dernière section de chaque espace est retenue à part (spaceMemoryModel.ts).
 // Chaque valeur sauvegardée est validée contre la liste des identifiants connus : une valeur inconnue (stockage corrompu,
 // ancienne version) retombe sur la valeur par défaut. Les anciennes clés (`renaming`, `encoding`, `dashboard`, `settings`)
@@ -30,7 +30,7 @@ export const NAV_ALLOWED: Record<keyof NavState, readonly string[]> = {
   dashboardPeriod: ["7d", "30d", "all"],
   settingsDiscord: ["bot", "notifs"],
   settingsNotifications: ["app", "windows", "codec"],
-  statsTab: ["overview", "quality", "settings"],
+  statsTab: ["overview", "quality", "settings", "machine"],
 };
 
 export function restoreNav(

@@ -61,6 +61,10 @@ windows                   = { version = "0.58", features = [
     "Win32_UI_Shell",
     "Win32_System_Com",
     "Win32_Graphics_Gdi",
+    # Cartes graphiques et disques (Paramètres › Matériel, services/hardware_info.rs)
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Storage_FileSystem",
 ] }
 
 # ── Discord — twilight (remplace serenity) ────────────────────────────────────
@@ -81,6 +85,8 @@ tauri-plugin-updater = "2.11.0"
 tauri-plugin-process = "2.3.1"
 tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = "2"
+# Pistes de sous-titres compressées dans les MKV (services/media/mkv_subs.rs) ; déjà tiré par `zip`
+flate2 = "1"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]

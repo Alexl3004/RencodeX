@@ -57,7 +57,7 @@
   let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
 
   function contextFor(file: AppFile): InfoContext {
-    const settings = encoder.settingsFor(file.preset_id);
+    const settings = encoder.fileSettings(file);
     const key = detectProfileKey(file);
     // Même avertissement que la bannière de FileInfoModal (« copie recommandée »), mêmes réglages.
     const alert = appearance.codecAlert.infoBanner

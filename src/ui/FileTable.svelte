@@ -42,7 +42,8 @@
   import { Upload } from "@lucide/svelte";
   import { computePendingPaths, sameSet, nextSort, computeStatusCounts, filterAndSortFiles, computeFacets, FACET_ALL, PRESET_GLOBAL, groupFiles, resolveGroupBy, seriesInfo, type GroupBy, type SortKey } from "#lib/fileTable/sortFilter";
   import { flattenGroups, visualFiles as toVisualFiles, collapsedFilePaths, countHiddenSelected, precedingGroupIndexes, itemIndexOfFile, type ListItem, type GroupItem } from "#lib/fileTable/listItems";
-  import { filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { CUSTOM_LABEL, CUSTOM_PRESET, filePresetCell } from "#lib/stores/encoding/filePreset";
+  import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { describeActiveFilters } from "#lib/fileTable/activeFilters";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -50,11 +51,12 @@
   import { planRowClick, FILE_LIST_ATTR } from "#lib/fileTable/selection";
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
-  import { startFileDropListener, VIDEO_EXTENSIONS } from "#lib/fileTable/fileDrop";
+  import { startFileDropListener } from "#lib/fileTable/fileDrop";
+  import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
   import { startLaunchPathsListener } from "#lib/fileTable/launchPaths";
   import { scrollBehavior, motionMs } from "#lib/motion";
   import { slide } from "svelte/transition";
-  import { computeItemWindow, buildOffsets, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
+  import { computeItemWindow, buildOffsets, itemIndexAt, scrollTargetForSpan } from "#lib/fileTable/virtualWindow";
   import { createTableShortcuts } from "#lib/fileTable/tableShortcuts";
 
   // ── Filtre / tri ──────────────────────────────────────────────────────────
@@ -126,10 +128,8 @@
   // Chemin du fichier en cours d'encodage — calculé une fois ici (et non par ligne) ;
   // c'est une chaîne : seules les lignes concernées se réévaluent à chaque tick.
   let currentEncodingPath = $derived.by(() => {
-    const idx = encoder.progress?.file_index;
-    if (idx == null) return null;
-    const f = encoder.files[idx];
-    return f && f.status === "encoding" ? f.path : null;
+    const path = encoder.progress ? encoder.currentPath : null;
+    return path && encoder.files.some((f) => f.path === path && f.status === "encoding") ? path : null;
   });
 
   // Lot en cours (frise, heures prévues, vue Rendu puis bilan) : relevé quand ses fichiers sont mis en file, gardé à la fin.
@@ -186,9 +186,9 @@
   // en cours ou terminés sont laissés de côté.
   let presetMenu = $state<{ x: number; y: number; files: AppFile[] } | null>(null);
   const editableOf = (files: readonly AppFile[]) => files.filter((f) => encoder.canSetFilePreset(f));
-  /** Préréglage commun des fichiers : son id, `""` = par défaut (global), `null` = mixte. */
+  /** Préréglage commun des fichiers : son id, `""` = par défaut (global), `CUSTOM_PRESET` = paramètres propres, `null` = mixte. */
   function commonPresetId(files: readonly AppFile[]): string | null {
-    const ids = new Set(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : ""; }));
+    const ids = new Set(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : st.kind === "custom" ? CUSTOM_PRESET : ""; }));
     return ids.size === 1 ? [...ids][0] : null;
   }
   function openPresetMenu(e: MouseEvent, files: AppFile[]) {
@@ -211,7 +211,7 @@
   }
 
   function presetOptionLabel(id: string): string {
-    return allPresets.find((p) => p.id === id)?.label ?? id;
+    return id === CUSTOM_PRESET ? CUSTOM_LABEL : (allPresets.find((p) => p.id === id)?.label ?? id);
   }
 
   // Une valeur de filtre qui n'existe plus dans la liste (fichiers retirés) repasse sur « Tous ».
@@ -688,6 +688,45 @@
     inspector.setFocusedPath(visualFiles[0]?.path ?? files[0].path);
   });
 
+  // ── Focus clavier : la liste est un seul arrêt de tabulation ──
+  // L'élément tabulable est le fichier actif ; s'il est masqué (groupe replié, filtre) ou hors des lignes montées, le
+  // premier fichier visible prend le relais.
+  const visualIndex = $derived(new Map(visualFiles.map((f, i) => [f.path, i] as const)));
+  const tabStopPath = $derived.by(() => {
+    if (focusedPath && visualIndex.has(focusedPath)) {
+      if (grid || !virtual || renderedItems.some((it) => it.type === "file" && it.file.path === focusedPath)) return focusedPath;
+    }
+    if (grid || !virtual) return visualFiles[0]?.path ?? null;
+    const first = items.slice(itemIndexAt(offsets, scrollTop)).find((it) => it.type === "file");
+    return first?.type === "file" ? first.file.path : null;
+  });
+  /** Arrivée au clavier sur un autre fichier que l'actif : il le devient (sinon les touches agiraient ailleurs). */
+  function onListFocus(e: FocusEvent) {
+    const el = e.target as HTMLElement;
+    const path = el.dataset.filePath;
+    if (path && path !== focusedPath && el.matches(":focus-visible")) inspector.setFocusedPath(path);
+  }
+  // Le focus réel suit le fichier actif quand il est déjà dans la liste (ou nulle part : la ligne vient de disparaître).
+  // La ligne visée peut ne pas être montée tout de suite (saut avec Fin, défilement animé) : on l'attend 3 s au plus.
+  $effect(() => {
+    const path = focusedPath;
+    if (!path) return;
+    let until = performance.now() + 3000;
+    let frame = 0;
+    const follow = () => {
+      const a = document.activeElement as HTMLElement | null;
+      const free = !a || a === document.body;
+      if (!free && !(a.dataset.filePath && scrollEl?.contains(a))) return;
+      if (free && document.querySelector('[aria-modal="true"], [role="menu"]')) return;
+      if (a?.dataset.filePath === path) return;
+      const el = rowElement(path);
+      if (el) el.focus({ preventScroll: true });
+      else if (performance.now() < until) frame = requestAnimationFrame(follow);
+    };
+    void tick().then(follow);
+    return () => { until = 0; cancelAnimationFrame(frame); };
+  });
+
   // Premier ajout (file vide → N fichiers) : le bouton cliqué (état vide) a disparu et le focus est parti ailleurs
   // (barre de titre…). On le pose sur le fichier affiché dans l'inspecteur pour que ↑ / ↓ répondent tout de suite.
   // Sans défilement ni animation ; jamais si un champ, un menu ou une fenêtre a le focus.
@@ -885,6 +924,7 @@
     isCurrentEncoding={file.path === currentEncodingPath}
     isPending={pendingPaths.has(file.path)}
     isFocused={focusedPath === file.path}
+    tabStop={tabStopPath === file.path}
     variant={queueLayout.gridStyle}
     workGrouped={dropWorkTitle}
     {showEpisodeTitle}
@@ -946,6 +986,10 @@
       {#each allPresets as p (p.id)}
         <MenuItem checked={current === p.id} onclick={() => applyGroupPreset(files, p.id)}>{p.label}</MenuItem>
       {/each}
+      <MenuSeparator />
+      {@const reason = fileSettingsUi.blockedReason(files)}
+      <MenuItem checked={current === CUSTOM_PRESET} disabled={!!reason} note={reason}
+        onclick={() => { fileSettingsUi.open(files); presetMenu = null; /* dans cet ordre : `files` vient du menu */ }}>Paramètres d'encodage…</MenuItem>
     </Menu>
   {/if}
 
@@ -964,7 +1008,7 @@
        Le fichier focalisé, lui, reste : l'inspecteur montre toujours un fichier tant que la file en contient. -->
   <!-- Conteneur de défilement sans sémantique propre (role="presentation") : le clic sur le vide, qui retire le détail,
        est un simple raccourci souris. -->
-  <div bind:this={scrollEl} data-file-scroll role="presentation" class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} oncontextmenu={openQueueCtx} onclick={(e) => {
+  <div bind:this={scrollEl} data-file-scroll role="presentation" class="flex-1 overflow-y-auto overflow-x-hidden flex flex-col" onscroll={onScroll} onfocusin={onListFocus} oncontextmenu={openQueueCtx} onclick={(e) => {
       if ((e.target as Element).closest(`[${FILE_LIST_ATTR}]`)) return;
       encoder.setDetailFile(null);
     }}>
@@ -1032,6 +1076,9 @@
               isCurrentEncoding={file.path === currentEncodingPath}
               isPending={pendingPaths.has(file.path)}
               isFocused={focusedPath === file.path}
+              tabStop={tabStopPath === file.path}
+              pos={(visualIndex.get(file.path) ?? 0) + 1}
+              total={visualFiles.length}
               dropEdge={file.path === drag.dragOverPath ? dropEdge : null}
               isBeingDragged={drag.active && drag.draggedPath === file.path}
               reorderable={canDragReorder()}

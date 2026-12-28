@@ -569,9 +569,10 @@ export function cleanLibraryDir(raw: string | null | undefined): string | null {
  * base distante > heuristique) ; le titre et l'année viennent de `cleaned`, remplacés par ceux de TMDB selon
  * `config.title_source` (même règle que le nommage). Sans analyse (`cleaned` absent) : titre vide → Rust
  * répond « titre introuvable » plutôt que de ranger sous un nom inventé.
+ * Après un renommage à la main, `renamed_to` fait suivre au dossier ce qui a changé dans le nom (côté Rust).
  */
 export function libraryJobFor(
-  f: Pick<AppFile, "cleaned" | "remote_kind" | "remote_state" | "library_mode" | "library_dir" | "library_type" | "content_kind_override" | "animation_override" | "filename" | "duration_secs" | "path">,
+  f: Pick<AppFile, "cleaned" | "remote_kind" | "remote_state" | "library_mode" | "library_dir" | "library_type" | "content_kind_override" | "animation_override" | "filename" | "duration_secs" | "path" | "output_name" | "output_name_edited">,
   config: LibrarySortConfig,
 ): LibrarySortJob {
   const tmdb = tmdbNamingOf(f.remote_kind, f.remote_state, config.title_source);
@@ -585,6 +586,7 @@ export function libraryJobFor(
     season_episode: cleaned?.season_episode ?? "",
     file_mode: isLibraryFileMode(f.library_mode) ? f.library_mode : "auto",
     custom_dir: cleanLibraryDir(f.library_dir) ?? "",
+    ...(f.output_name_edited ? { renamed_to: f.output_name } : {}),
   };
 }
 
@@ -655,7 +657,7 @@ export interface LibrarySortFeedback {
 export function librarySortFeedback(r: LibrarySortResult): LibrarySortFeedback {
   if (r.outcome === "pending") return { level: "info", log: `🗂 ${r.message}` };
   const done = r.outcome === "moved";
-  return { level: done ? "success" : "warn", log: `${done ? "🗂" : "⚠"} ${r.message}` };
+  return { level: done ? "success" : "warn", log: done ? `🗂 ${r.message}` : r.message };
 }
 
 // ─── Exemples pour l'aperçu des réglages ─────────────────────────────────────

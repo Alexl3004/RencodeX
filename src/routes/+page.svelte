@@ -38,6 +38,7 @@
   import OnboardingModal from "#components/modals/OnboardingModal.svelte";
   import ConfigTransferModal from "#components/modals/ConfigTransferModal.svelte";
   import PresetImportModal from "#components/modals/PresetImportModal.svelte";
+  import FileSettingsModal from "#components/modals/FileSettingsModal.svelte";
   import LibraryReviewModal from "#components/modals/LibraryReviewModal.svelte";
   import StartReview from "#components/review/StartReview.svelte";
   import EndReview from "#components/review/EndReview.svelte";
@@ -51,7 +52,10 @@
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import TourOverlay from "#components/TourOverlay.svelte";
+  import TipCard from "#components/TipCard.svelte";
+  import type { TipView } from "#lib/stores/app/tipsModel";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
+  import { createWavePrefetch } from "#lib/sync/wavePrefetch";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
@@ -71,6 +75,14 @@
   // Revue de fin de lot : à la place de la file, comme la revue avant encodage (qui passe devant).
   let endShown = $derived(batchSummaryUi.opened && !!encoder.summary && !encoder.encoding && !startRecapUi.current);
   let runShown = $derived(renderView.shown && renderView.available && !startRecapUi.current && !syncView.current && !ficheShown);
+  /** Écran affiché, pour les conseils : un par écran, la première fois qu'il s'ouvre. */
+  let tipView = $derived<TipView>(
+    startRecapUi.current ? "review"
+      : spaceOf(windows.current?.id) || syncView.current || ficheShown ? "other"
+      : runShown ? "run"
+      : endShown ? "end"
+      : "queue",
+  );
   /** Nom du repère principal pour les lecteurs d'écran : ce qui occupe vraiment la zone (et non « Accueil » en toutes circonstances). */
   let mainLabel = $derived(
     startRecapUi.current ? "Revue avant encodage"
@@ -135,6 +147,18 @@
   void onboarding.maybeStart().then((shown) => { if (!shown) ffmpegSetup.check(); });
   setTimeout(() => void ffmpegAutoUpdate.checkAtStartup(), 20_000); // mise à jour FFmpeg ? (log discret ; installe si le réglage l'autorise)
 });
+
+  // Au calme (ni encodage, ni extraction, ni analyse, ni Studio) : prépare l'onde des fichiers prêts, pour que le Studio l'affiche aussitôt.
+  const wavePrefetch = createWavePrefetch();
+  $effect(() => {
+    const idle = !encoder.encoding && !syncView.current && !extraction.running && !encoder.extractingSubs && !encoder.analysis.active
+      && !encoder.files.some((f) => f.status === "analysing" || f.status === "pending");
+    const files = idle
+      ? encoder.files.filter((f) => f.status === "ready").map((f) => ({ path: f.path, audioCount: f.streams.filter((s) => s.codec_type === "audio").length }))
+      : [];
+    wavePrefetch.update({ files, focused: inspector.focusedPath, idle });
+  });
+  onMount(() => () => wavePrefetch.stop());
 
   onMount(() => { stats.init(); });
   onMount(() => startTaskbarSync()); // barre de progression + flash dans la barre des tâches Windows
@@ -211,6 +235,7 @@
       </main>
       <!-- Aperçu rapide (double-clic sur un fichier) : popover posé sur le fichier. -->
       <QuickLook />
+      <TipCard view={tipView} />
       </div>
 
       <!-- Drawer d'extraction de sous-titres (non modal, colonne du layout) -->
@@ -235,6 +260,7 @@
 <ConfigTransferModal />
 <PresetImportModal />
 <LibraryReviewModal />
+<FileSettingsModal />
 <ClearConfirmModal />
 <RenameOnlyModal />
 <DetectConfirmModal />

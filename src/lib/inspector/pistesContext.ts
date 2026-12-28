@@ -9,10 +9,12 @@ import type { EncodeSettings } from "#lib/stores/encoding/filePreset";
 import { EMPTY_TRACK_EDITS, type AttrFlag } from "#lib/stores/encoding/trackEdits";
 import { resolveAudioRules, resolveSubtitleRules } from "#lib/stores/encoding/jobBuilder";
 import { defaultSubLangFor } from "#lib/stores/encoding/autoDefaultSub";
+import { detectAudioContentKind } from "#lib/stores/encoding/defaultAudio";
 import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
 import {
   deriveTrackViews,
   deriveTracksForFile,
+  outputDefault,
   trackAttr,
   trackFlag,
   type TrackContext,
@@ -35,7 +37,10 @@ export interface TrackEnv {
   /** Sélection effective du fichier : choix manuel > règle de pistes > globale (`encoder.audioSelFor(file)`). */
   audioSel: ReadonlySet<string>;
   subSel: ReadonlySet<string>;
-  /** `encoder.settingsFor(file.preset_id)`. */
+  /** Langues demandées sans correspondance dans le fichier (`encoder.trackSelFor(...).unmatched`). */
+  audioUnmatched?: ReadonlySet<string>;
+  subUnmatched?: ReadonlySet<string>;
+  /** `encoder.fileSettings(file)`. */
   settings: EncodeSettings;
   /** `encoder.subtitleCodecRules`. */
   subtitleCodecRules: Parameters<typeof resolveSubtitleRules>[1];
@@ -52,18 +57,22 @@ export function buildTrackContext(file: AppFile, env: TrackEnv): TrackContext {
     regionOv: env.regionOv,
     audioSel: env.audioSel,
     subSel: env.subSel,
+    audioUnmatched: env.audioUnmatched,
+    subUnmatched: env.subUnmatched,
     audioRules: resolveAudioRules(file.streams, env.settings.audioCodecRules),
     subRules: resolveSubtitleRules(file.streams, env.subtitleCodecRules),
     // Sous-titres « par défaut » résolus pour CE fichier (exception selon son type, sinon valeur commune).
     settings: { ...env.settings, defaultSubLang: defaultSubLangFor(env.settings, file.streams, detectProfileKey(file)) },
     externalSubLangs: (file.external_subs ?? []).map((e) => e.language),
+    externalSubTitles: (file.external_subs ?? []).map((e) => e.title ?? ""),
+    contentKind: detectAudioContentKind(file),
     langLabel: env.langLabel,
   };
 }
 
 /**
  * Contexte « source » : le fichier tel qu'importé — ni correction manuelle, ni langue corrigée, ni
- * règle de codec, titres conservés. Sert à calculer la vue « Avant » (et le diff).
+ * règle de codec, ni piste par défaut automatique, titres conservés. Sert à calculer la vue « Avant » (et le diff).
  */
 export function sourceContext(ctx: TrackContext): TrackContext {
   return {
@@ -74,7 +83,12 @@ export function sourceContext(ctx: TrackContext): TrackContext {
     regionOv: undefined,
     audioRules: {},
     subRules: {},
-    settings: { ...ctx.settings, trackTitleMode: "keep" },
+    settings: {
+      ...ctx.settings,
+      trackTitleMode: "keep",
+      defaultAudioRules: { ...ctx.settings.defaultAudioRules, enabled: false },
+      defaultSubLang: "",
+    },
   };
 }
 
@@ -124,10 +138,10 @@ export function planFlagEdit(
   const attr = ATTR_OF[flag];
   const current = attr
     ? trackAttr(s, attr, ctx)
-    : trackFlag(s, flag as "default" | "forced", ctx);
+    : flag === "default" ? outputDefault(s, ctx, model) : trackFlag(s, "forced", ctx);
   if (current === value) return null;
   if (attr) return toggleAttrEdits(ctx, s, attr);
   if (flag === "forced") return toggleForcedEdits(ctx, s);
   const group = s.codec_type === "audio" ? model.audio : model.subtitle;
-  return toggleDefaultEdits(ctx, s, group.incl, group.rows);
+  return toggleDefaultEdits(ctx, s, group);
 }

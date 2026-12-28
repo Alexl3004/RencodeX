@@ -45,8 +45,8 @@
     const modified = libAll.builtin.filter((r) => r.modified).length;
     return [
       { label: "Préréglages", value: String(rows.length), detail: `${libAll.builtin.length} intégré${libAll.builtin.length > 1 ? "s" : ""} · ${libAll.custom.length} perso`, tone: rows.length ? "ok" : "off" },
-      { label: "Actif", value: active?.preset.label ?? "Aucun", detail: active ? active.line : "Aucun préréglage actif", tone: active ? "ok" : "warn" },
-      { label: "Par défaut", value: def?.preset.label ?? "Aucun", detail: "Pour les nouveaux fichiers", tone: def ? "ok" : "off" },
+      { label: "Actif", value: active?.preset.label ?? "Aucun", detail: active ? "Appliqué à tous les fichiers sans préréglage propre" : "Réglages personnalisés, sans préréglage", tone: active ? "ok" : "warn" },
+      { label: "Par défaut", value: def?.preset.label ?? "Aucun", detail: "Repris quand on réinitialise les réglages", tone: def ? "ok" : "off" },
       { label: "Intégrés modifiés", value: String(modified), detail: modified ? "« Réinitialiser » revient à l'origine" : "Tous d'origine", tone: modified ? "warn" : "ok" },
     ];
   });
@@ -154,7 +154,7 @@
     <span class="lib-ico" aria-hidden="true"><Ico class="ico" /></span>
     <span class="lib-text">
       <span class="lib-name">{r.preset.label}</span>
-      <span class="lib-tech" title={r.line}>{r.line}</span>
+      <span class="lib-tech" title={r.detail}>{r.line}</span>
       <span class={["lib-line", !outcome && "lib-line--none"]} title={outcome ? outcomeTitle(outcome) : undefined}>{outcome ? outcomeLine(outcome) : NO_OUTCOME}</span>
     </span>
     {#if r.active}<span class="lib-pill lib-pill--on">Actif</span>{/if}
@@ -207,18 +207,20 @@
             <div class="sheet-head">
               <span class="sheet-ico" aria-hidden="true"><Ico class="ico" /></span>
               <div class="sheet-id">
-                <h2 class="sheet-title">{shown.label}</h2>
+                <h2 class="sheet-title" title={shown.label}>{shown.label}</h2>
                 <p class="sheet-sub">
                   {[shownRow.origin === "builtin" ? "Intégré" : "Personnel", shownRow.active && "Actif", shownRow.isDefault && "Par défaut", shownRow.modified && "Modifié"].filter(Boolean).join(" · ")}{#if shown.description}{` — ${shown.description}`}{/if}
                 </p>
               </div>
-              <span class="sheet-gap"></span>
+              <!-- Groupées : en petite fenêtre, elles passent ensemble sous le nom au lieu de le recouvrir. -->
+              <div class="sheet-acts">
               <Button variant="secondary" size="md" onclick={() => sheet?.edit(shown)}><Pencil class="ico" aria-hidden="true" />Modifier</Button>
               <Button variant="secondary" size="md" onclick={() => duplicate(shown)}>Dupliquer</Button>
-              <Button variant={shownRow.active ? "secondary" : "primary"} size="md" disabled={shownRow.active} onclick={() => use(shown)}>{shownRow.active ? "Déjà actif" : "Utiliser"}</Button>
+              <Button variant={shownRow.active ? "secondary" : "primary"} size="md" disabled={shownRow.active} title={shownRow.active ? "Ce préréglage s'applique déjà" : "L'appliquer à tous les fichiers sans préréglage propre"} onclick={() => use(shown)}>{shownRow.active ? "Déjà actif" : "Utiliser"}</Button>
               <Button variant="ghost" size="md" class="sheet-more" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={!!more} onclick={openMore}>
                 <Ellipsis class="ico" aria-hidden="true" />
               </Button>
+              </div>
             </div>
           {/if}
         {/snippet}
@@ -253,7 +255,7 @@
   {@const r = ctx.row}
   <Menu x={ctx.x} y={ctx.y} label="Préréglage {r.preset.label}" class="ctx-menu" onclose={() => (ctx = null)}>
     <div class="ctx-filename"><span class="truncate" title={r.preset.label}>{r.preset.label}</span></div>
-    <div class="ctx-detect-info">{r.line}</div>
+    <div class="ctx-detect-info">{r.detail}</div>
     <MenuSeparator />
     <MenuItem disabled={r.active} note={r.active ? "Déjà actif" : undefined} onclick={() => ctxAct((x) => use(x.preset))}>
       <CircleCheck class="ico-sm shrink-0" /> Utiliser
@@ -274,14 +276,15 @@
 
 <style>
   .lib-page {
-    flex: 1 1 0; min-width: 0; min-height: 0; box-sizing: border-box;
+    flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box;
     display: flex; flex-direction: column; gap: var(--sp-7);
     /* Même marge que les autres pages de l'espace Encodage (WindowBody dense : 16 / 24 / 24). */
     padding: var(--sp-6) var(--sp-7) var(--sp-7);
   }
   .lib-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
   .lib-head p { margin: var(--sp-2) 0 0; max-width: 780px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .lib { flex: 1 1 0; min-height: 0; display: flex; gap: var(--sp-5); }
+  /* Remplit la page ; fenêtre basse : garde une hauteur utile et la page défile, au lieu d'écraser la liste et la fiche. */
+  .lib { flex: 1 0 24rem; min-height: 0; display: flex; gap: var(--sp-5); }
   .lib-side, .sheet { background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); overflow: hidden; }
 
   /* Bibliothèque (maquette L4-01) : outils en md, lignes à pastille d'icône, pied « Réinitialiser… ». */
@@ -320,12 +323,12 @@
 
   /* Fiche : la tête (nom, badges, actions), puis les onglets de PresetsTab ; seul l'onglet affiché défile. */
   .sheet { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: var(--sp-5); }
-  .sheet-head { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-lg); padding-bottom: var(--sp-5); }
+  .sheet-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-lg); padding-bottom: var(--sp-5); }
   .sheet-ico { flex: none; display: grid; place-items: center; width: var(--ctl-h-lg); height: var(--ctl-h-lg); margin-right: var(--sp-3); border-radius: var(--r-card); background: var(--color-layer-2); color: var(--color-subtext); }
-  .sheet-id { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .sheet-title { margin: 0; min-width: 0; font-family: var(--font-display); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
+  .sheet-id { flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .sheet-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: var(--fs-subtitle); font-weight: 600; color: var(--color-text); }
   .sheet-sub { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .sheet-gap { flex: 1 1 0; }
+  .sheet-acts { flex: none; display: flex; align-items: center; gap: var(--sp-3); }
   .sheet-head :global(.btn) { flex: none; gap: var(--sp-2); }
   .sheet-head :global(.btn.sheet-more) { width: var(--ctl-h-md); padding: 0; min-width: 0; }
 </style>

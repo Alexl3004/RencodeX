@@ -33,7 +33,7 @@
   summary:hover { color: var(--color-text); background-color: var(--hover-veil); }
   summary:focus-visible { outline: none; box-shadow: var(--sh-focus-ring); }
   /* Maquette L2-02 : titre semi-gras, résumé discret à droite. */
-  .df-title { font-weight: 600; }
+  .df-title { font-weight: 600; color: var(--color-text); }
   .df-aside { margin-left: auto; font-weight: 400; color: var(--color-subtext2); }
   summary :global(.df-chev) { width: 16px; height: 16px; flex: none; transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
   .df[open] > summary :global(.df-chev) { transform: rotate(90deg); }

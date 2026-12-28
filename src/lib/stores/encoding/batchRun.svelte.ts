@@ -73,8 +73,7 @@ class BatchRun {
     if (files.length === 0) return null;
     const ended = this.endedAt;
     const p = ended === null ? encoder.progress : null;
-    const idx = p?.file_index;
-    const cur = idx != null ? encoder.files[idx] : undefined;
+    const cur = p ? files.find((f) => f.path === encoder.currentPath) : undefined;
     return batchTimeline({
       files,
       currentPath: cur && cur.status === "encoding" ? cur.path : null,
