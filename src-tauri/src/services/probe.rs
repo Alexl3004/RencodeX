@@ -28,7 +28,7 @@ pub fn parse_rational(s: &str) -> Option<f64> {
         None => (num > 0.0).then_some(num),
         Some(d) => {
             let den: f64 = d.trim().parse().ok()?;
-            (den > 0.0 && num > 0.0).then(|| num / den)
+            (den > 0.0 && num > 0.0).then_some(num / den)
         }
     }
 }

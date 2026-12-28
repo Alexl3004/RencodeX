@@ -116,7 +116,7 @@ pub const HISTORY_MAX: usize = 25;
 
 /// Gain en pourcentage (positif : plus petit que la source).
 fn gain_pct(original_mb: f64, encoded_mb: f64) -> Option<f64> {
-    (original_mb > 0.0).then(|| 100.0 * (original_mb - encoded_mb) / original_mb)
+    (original_mb > 0.0).then_some(100.0 * (original_mb - encoded_mb) / original_mb)
 }
 
 /// Nom court pour une ligne d'historique (45 caractères) : 25 lignes tiennent dans un embed.

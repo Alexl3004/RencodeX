@@ -70,9 +70,9 @@ fn job_for(path: &str, audio_count: u32, wanted: u32) -> (Arc<Mutex<JobState>>, 
             let mut s = st.lock().unwrap_or_else(|e| e.into_inner());
             let n = s.ranks.len();
             s.peaks.resize(n, Vec::new());
-            for c in 0..n {
-                let have = s.peaks[c].len();
-                s.peaks[c].extend_from_slice(&acc.channel(c)[have..]);
+            for (c, peaks) in s.peaks.iter_mut().enumerate() {
+                let have = peaks.len();
+                peaks.extend_from_slice(&acc.channel(c)[have..]);
             }
             drop(s);
             nt.notify_waiters();
