@@ -1,4 +1,4 @@
-// detectionView.ts — logique pure du bloc « Détection » (Inspector › Infos) et de la ligne d'info du menu fichier.
+// detectionView.ts — logique pure de l'onglet Détection et de la ligne d'info du menu fichier.
 //
 // Aucune dépendance Svelte / Tauri / store. Aucune décision de type ici : tout vient de `resolveDetection`
 // (type, source, confiance, raisons) et de `detectProfileKey` (libellé « Film d'animation »…). `active` (détection
@@ -24,7 +24,7 @@ export const DETECTION_CONFIDENCE_LABELS: Record<RemoteConfidence, string> = {
 
 export const DETECTION_DISABLED_TEXT = "Détection distante désactivée";
 /** Détection automatique coupée, mais une fiche obtenue plus tôt (ou à la demande) reste associée au fichier. */
-export const DETECTION_DISABLED_KEPT_TEXT = "Détection automatique désactivée · fiche déjà associée";
+export const DETECTION_DISABLED_KEPT_TEXT = "Détection automatique désactivée, fiche déjà associée";
 export const DETECTION_UNREACHABLE_TEXT = "Détection distante indisponible";
 export const DETECTION_OVERRIDE_TEXT = "Type forcé manuellement";
 /** Le nombre de correspondances n'est pas transmis par le Rust : libellé volontairement sans chiffre. */
@@ -108,24 +108,12 @@ export function detectionSummaryLine(file: AppFile, active: boolean): string {
   return `Détecté : ${v.typeLabel} · ${v.source === "remote" ? "base TMDB" : "heuristique"}`;
 }
 
-/** Résumé d'une sélection multiple : « 3 base TMDB · 1 heuristique · 1 forcé manuellement ». `null` si vide. */
-export function detectionMixSummary(files: readonly AppFile[], active: boolean): string | null {
-  if (files.length === 0) return null;
-  const n: Record<DetectionSource, number> = { remote: 0, heuristic: 0, override: 0 };
-  for (const f of files) n[detectionView(f, active).source]++;
-  const parts: string[] = [];
-  if (n.remote) parts.push(`${n.remote} base TMDB`);
-  if (n.heuristic) parts.push(`${n.heuristic} heuristique`);
-  if (n.override) parts.push(`${n.override} forcé${n.override > 1 ? "s" : ""} manuellement`);
-  return parts.join(" · ");
-}
-
 /** Fichiers dont le type peut encore être recalculé (même règle que la correction manuelle du type). */
 export function refreshableFiles(files: readonly AppFile[], canSet: (f: AppFile) => boolean): AppFile[] {
   return files.filter((f) => canSet(f));
 }
 
-// ── Suivi de la requête (Inspector › Infos › Détection) ───────────────────────
+// ── Suivi de la requête (onglet Détection, « Détails de la recherche ») ───────────────────────
 
 export type RequestState = "disabled" | "no-title" | "pending" | "unreachable" | "answered" | "idle";
 
@@ -135,7 +123,7 @@ export interface RequestView {
   statusLabel: string;
   /** Ce qui part vers TMDB : titre normalisé + année. `null` si aucun titre exploitable. Jamais de chemin. */
   sent: string | null;
-  /** Réponse reçue (confiance · origine · heure) ; `null` sans réponse. */
+  /** Réponse reçue (confiance, origine, heure) ; `null` sans réponse. */
   answer: string | null;
 }
 
@@ -153,19 +141,19 @@ function timeOf(iso: string): string | null {
 export function requestView(file: AppFile, active: boolean, pending: boolean): RequestView {
   const title = lookupTitleOf(file);
   const year = yearOfFile(file);
-  const sent = title ? `« ${title} »${year ? ` · ${year}` : ""}` : null;
-  if (pending) return { state: "pending", statusLabel: "Requête envoyée · en attente de la réponse…", sent, answer: null };
+  const sent = title ? `« ${title} »${year ? ` (${year})` : ""}` : null;
+  if (pending) return { state: "pending", statusLabel: "Demande envoyée, en attente de la réponse…", sent, answer: null };
   if (!active && !file.remote_kind && file.remote_state !== "unreachable") {
-    return { state: "disabled", statusLabel: "Aucune requête (détection désactivée)", sent, answer: null };
+    return { state: "disabled", statusLabel: "Aucune demande : la détection est désactivée", sent, answer: null };
   }
-  if (file.remote_state === "unreachable") return { state: "unreachable", statusLabel: "Base injoignable · pas de réponse", sent, answer: null };
+  if (file.remote_state === "unreachable") return { state: "unreachable", statusLabel: "TMDB n'a pas répondu", sent, answer: null };
   const r = file.remote_kind;
   if (r) {
     const origin = r.stale ? "cache périmé (hors ligne)" : r.from_cache ? "depuis le cache" : "depuis TMDB";
     const at = timeOf(String(r.fetched_at));
-    const answer = [DETECTION_CONFIDENCE_LABELS[r.confidence], origin, at ? `à ${at}` : null].filter(Boolean).join(" · ");
+    const answer = [DETECTION_CONFIDENCE_LABELS[r.confidence], origin, at ? `à ${at}` : null].filter(Boolean).join(", ");
     return { state: "answered", statusLabel: active ? "Réponse reçue" : "Réponse reçue (détection forcée)", sent, answer };
   }
-  if (!title) return { state: "no-title", statusLabel: "Aucune requête (titre inexploitable)", sent: null, answer: null };
+  if (!title) return { state: "no-title", statusLabel: "Aucune demande : pas de titre lisible", sent: null, answer: null };
   return { state: "idle", statusLabel: "Pas encore envoyée", sent, answer: null };
 }

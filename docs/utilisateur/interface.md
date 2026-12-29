@@ -25,7 +25,7 @@ Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et «
 
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
-| Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, choix de l'œuvre parmi les fiches proches. Visible seulement pour un fichier analysé ([détails](detection.md)) |
+| Détection | — | Œuvre reconnue et type, modifiables ; une ligne par œuvre pour plusieurs fichiers. Visible seulement pour un fichier analysé ([détails](detection.md)) |
 | Sortie | `A` | Nom final modifiable sur place, taille prévue, conflit de nom, titre utilisé, dossier et bibliothèque (voir ci-dessous) |
 | Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  DETECTION_AMBIGUOUS_TEXT, detectionMixSummary, detectionSummaryLine, detectionView,
+  DETECTION_AMBIGUOUS_TEXT, detectionSummaryLine, detectionView,
   refreshableFiles, requestView, tmdbUrl,
 } from "../detectionView";
 import type { AppFile, RemoteKindResult } from "#lib/stores/types";
@@ -160,18 +160,6 @@ describe("outils", () => {
       expect(tmdbUrl({ provider_id: 1.5, media_type: "tv" })).toBeNull();
       expect(tmdbUrl({ provider_id: 5, media_type: null })).toBeNull();
     }
-    // detectionMixSummary : sources mixtes, vide → null
-    {
-      expect(detectionMixSummary([], true)).toBeNull();
-      const files = [
-        bluey({ path: "a", remote_kind: remote(), remote_state: "resolved" }),
-        bluey({ path: "b", remote_kind: remote(), remote_state: "resolved" }),
-        show({ path: "c" }),
-        show({ path: "d", content_kind_override: "movie" }),
-        show({ path: "e", content_kind_override: "movie" }),
-      ];
-      expect(detectionMixSummary(files, true)).toBe("2 base TMDB · 1 heuristique · 2 forcés manuellement");
-    }
     // refreshableFiles : applique la règle du store (prêts uniquement)
     {
       const files = [bluey({ path: "a" }), bluey({ path: "b", status: "queued" })];
@@ -196,12 +184,12 @@ describe("requestView (suivi de la requête TMDB)", () => {
     // en vol : « en attente », titre + année envoyés, jamais le chemin
     {
       const r = requestView(mk(), true, true);
-      expect(r).toMatchObject({ state: "pending", sent: "« Bluey » · 2018", answer: null });
+      expect(r).toMatchObject({ state: "pending", sent: "« Bluey » (2018)", answer: null });
       expect(JSON.stringify(r)).not.toContain("C:\\");
     }
     // réponse : confiance, origine (TMDB / cache / périmé) et heure
     {
-      expect(requestView(mk({ remote_kind: remote(), remote_state: "resolved" }), true, false).answer).toMatch(/^Exacte · depuis TMDB · à /);
+      expect(requestView(mk({ remote_kind: remote(), remote_state: "resolved" }), true, false).answer).toMatch(/^Exacte, depuis TMDB, à /);
       expect(requestView(mk({ remote_kind: remote({ from_cache: true }), remote_state: "resolved" }), true, false).answer).toContain("depuis le cache");
       expect(requestView(mk({ remote_kind: remote({ stale: true, from_cache: true }), remote_state: "resolved" }), true, false).answer).toContain("périmé");
       expect(requestView(mk({ remote_kind: remote({ confidence: "none" }), remote_state: "resolved" }), true, false).answer).toContain("Aucun résultat");
@@ -234,7 +222,7 @@ describe("détection forcée (interrupteur coupé)", () => {
     {
       const r = requestView(mk({ remote_kind: verdict, remote_state: "resolved" }), false, false);
       expect(r).toMatchObject({ state: "answered", statusLabel: "Réponse reçue (détection forcée)" });
-      expect(r.answer).toMatch(/^Exacte · depuis TMDB/);
+      expect(r.answer).toMatch(/^Exacte, depuis TMDB/);
     }
     // le type suit le verdict forcé (base exacte) même détection coupée
     {

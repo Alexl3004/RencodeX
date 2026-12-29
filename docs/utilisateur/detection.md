@@ -56,7 +56,7 @@ Comme pour Bot Discord, « Détection » est un sous-menu du menu Paramètres. I
 
 L'onglet **Historique** de la fenêtre liste les 100 dernières requêtes envoyées à TMDB depuis le lancement de l'application : heure, type (recherche ou actualisation), titre envoyé, résultat (trouvé, proche, ambigu, introuvable, injoignable, erreur), origine (TMDB, cache, cache périmé) et détail (œuvre reconnue ou message d'erreur). Une ligne par titre distinct : 24 épisodes d'une même série n'en font qu'une, avec le nombre de fichiers.
 
-Utile pour diagnostiquer une clé refusée, un réseau coupé ou un titre qui ne se rapproche de rien. L'historique reste en mémoire : il n'est jamais écrit sur le disque, disparaît à la fermeture de l'application, et ne contient aucun chemin. Le bouton **Effacer l'historique** le vide. Pour une seule œuvre, le bloc Inspector › Infos › Détection montre aussi la requête, le titre envoyé et la réponse.
+Utile pour diagnostiquer une clé refusée, un réseau coupé ou un titre qui ne se rapproche de rien. L'historique reste en mémoire : il n'est jamais écrit sur le disque, disparaît à la fermeture de l'application, et ne contient aucun chemin. Le bouton **Effacer l'historique** le vide. Pour une seule œuvre, l'onglet **Détection** de l'inspecteur, « Détails de la recherche », montre aussi le titre envoyé et la réponse.
 
 ## Réglages
 
@@ -119,7 +119,7 @@ Paramètres › Détection › Activation › **Utiliser le cache même si la d�
 
 ## Fiche d'un fichier
 
-Inspector › **Détection** : œuvre reconnue (lien vers sa fiche TMDB), type retenu, titre lu, origine et raisons de la décision. Une œuvre que vous avez choisie est marquée « Validée par vous » jusqu'à la fermeture de l'application. Le clic droit sur un fichier affiche la même information sur une ligne.
+Inspecteur › **Détection** : l'œuvre reconnue (affiche, épisode, « Voir sur TMDB »), puis le type, modifiable, avec sa raison en une phrase. « Détails de la recherche », replié, donne le titre lu, la demande envoyée, la réponse et le calcul du type. Avec plusieurs fichiers : une ligne par œuvre, celles à vérifier d'abord ; un clic ouvre la fenêtre de choix. Une œuvre que vous avez choisie est marquée « Validée par vous » jusqu'à la fermeture de l'application. Le clic droit sur un fichier affiche la même information sur une ligne.
 
 Un fichier déjà en file, en cours ou terminé n'est jamais retypé par l'arrivée tardive d'un verdict, et un nom de sortie modifié à la main n'est jamais écrasé.
 
