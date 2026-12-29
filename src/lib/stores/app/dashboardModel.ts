@@ -132,7 +132,7 @@ export function weeklySeries(rows: readonly Row[], now: number, weeks: number, p
 export interface HeatCell { col: number; row: number; date: string; savedMb: number; files: number; level: 0 | 1 | 2 | 3 | 4 }
 export interface Heatmap {
   cells: HeatCell[];
-  /** Mois affiché au-dessus de la première colonne où il apparaît. */
+  /** Mois affiché au-dessus de la première colonne où il apparaît ; omis s'il chevaucherait le suivant. */
   months: { col: number; month: number }[];
   weeks: number;
   activeDays: number;
@@ -181,7 +181,12 @@ export function heatmap(rows: readonly Row[], now: number, weeks = 18): Heatmap 
   for (let c = 0; c < weeks; c++) {
     const colStart = new Date(monday);
     colStart.setDate(monday.getDate() + c * 7);
-    if (colStart.getMonth() !== lastMonth) { months.push({ col: c, month: colStart.getMonth() }); lastMonth = colStart.getMonth(); }
+    if (colStart.getMonth() !== lastMonth) {
+      // Un nom de mois couvre deux colonnes : un premier mois réduit à une semaine laisse la place au suivant.
+      if (months.length > 0 && c - months[months.length - 1].col < 2) months.pop();
+      months.push({ col: c, month: colStart.getMonth() });
+      lastMonth = colStart.getMonth();
+    }
     for (let r = 0; r < 7; r++) {
       const d = new Date(colStart);
       d.setDate(colStart.getDate() + r);

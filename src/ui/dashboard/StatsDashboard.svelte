@@ -228,7 +228,7 @@
         <StatPanel title="Activité" sub="Go économisés par jour · cliquez un jour pour son détail">
           <ActivityHeatmap model={heat} selected={selDay} onselect={(d, a) => { selDay = d; dayAnchor = a; }} />
         </StatPanel>
-        <StatPanel fill title="Go économisés cumulés" sub="cliquez un jour pour son détail · projection au rythme des 30 derniers jours (≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go)">
+        <StatPanel fill title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours (≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go) · cliquez un jour pour son détail">
           <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} {now} height={Math.max(140, cumH)} onselect={(d, a) => { selDay = d === null ? null : dayKeyAt(now, d); dayAnchor = a; }} /></div></div>
         </StatPanel>
         <TempPanel />
@@ -285,7 +285,7 @@
           {/snippet}
           {#if sessions.length}
             <div class="dt-wrap fill-scroll">
-              <table class="dt">
+              <table class="dt dt--ses">
                 <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="ses-bar">Économisé</th><th class="dt-r">Variation</th><th class="dt-r">Durée</th>{#if sessionsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Codec</th></tr></thead>
                 <tbody>
                   {#each sessions as x, i (x.date + i)}
@@ -361,7 +361,7 @@
         <StatPanel fill title="Par réglages" sub="les {groups.length} plus utilisés">
           {#if groups.length}
             <div class="dt-wrap fill-scroll">
-              <table class="dt">
+              <table class="dt dt--set">
                 <thead>
                   <tr><th>Réglage</th><th class="dt-r">Fichiers</th><th class="ses-bar">Gain moyen</th><th class="ses-bar">Vitesse</th><th class="dt-r">Source moy.</th><th class="dt-r">Sortie moy.</th><th class="dt-r">Économisé</th>{#if groupsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Durée moy.</th></tr>
                 </thead>
@@ -447,7 +447,7 @@
   /* Maquette L5-10 : chiffres et blocs en cartes (couche 1, filet, rayon) séparées par un écart de 12 px. */
   .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-layer-0); }
   /* Base 0 : une page longue défile, au lieu d'écraser la barre d'onglets. */
-  .sd-body { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
+  .sd-body { container-type: inline-size; flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
   .kpis, .row, .col, .solo { gap: var(--sp-5); }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row { display: grid; min-width: 0; }
@@ -455,15 +455,15 @@
   /* Colonne de droite (Qualité) : le premier bloc (histogramme) prend la hauteur, le second garde la sienne. */
   .col > :global(.sp:first-child) { flex: 1 1 0; }
   .row--settings { grid-template-columns: minmax(0, 1fr); }
-  /* Activité · cumul · températures ; sous 1400 px, les températures passent dessous, sur toute la largeur. */
-  .act { container-type: inline-size; }
-  .row--activity { grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr); }
-  @container (max-width: 1400px) {
-    .row--activity { grid-template-columns: auto minmax(0, 1fr); }
+  /* Activité · cumul · températures, à largeur égale ; sous 1440 px, les températures passent dessous, sur toute la
+     largeur ; sous 960 px (le calendrier ne tient plus dans une moitié), un bloc par ligne. */
+  .row--activity { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @container (max-width: 1440px) {
+    .row--activity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .row--activity > :global(.sp:last-child) { grid-column: 1 / -1; --tp-dir: row; }
   }
   .row--vol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .row--quality { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .row--quality { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .row--lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .blocks { display: flex; flex-direction: column; gap: var(--sp-5); }
   .block-head { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); margin-bottom: var(--sp-2); color: var(--color-text); }
@@ -481,9 +481,15 @@
   .kpis, .minor, .act { flex: none; }
   /* Rangées qui se partagent la hauteur restante ; sous leur minimum, la page défile (petite fenêtre). */
   .row--vol, .grow { flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 9); grid-template-rows: minmax(0, 1fr); }
-  /* Réglages : le tableau prend sa hauteur réelle (et défile au-delà de la moitié) ; les listes prennent le reste. */
-  .row--settings.grow { flex: 0 1 auto; min-height: calc(var(--ctl-h-md) * 5); max-height: 55%; }
-  .row--lists.grow { min-height: calc(var(--ctl-h-md) * 7); }
+  /* « Volume et qualité » n'est jamais coupé : il fixe la hauteur minimale de la rangée. Le tableau des sessions n'y
+     compte pas (`contain`), il défile dans la hauteur obtenue. */
+  .row--vol { grid-template-rows: minmax(auto, 1fr); flex-shrink: 0; }
+  .row--vol .fill-scroll { contain: size; }
+  /* Réglages : le tableau (8 lignes au plus) est affiché en entier ; les listes prennent le reste, et la page défile
+     quand il n'en reste pas assez. */
+  .row--settings.grow { flex: none; min-height: 0; grid-template-rows: auto; }
+  .row--settings .fill-scroll { flex: none; }
+  .row--lists.grow { min-height: calc(var(--ctl-h-md) * 10); }
 
   /* Zone qui prend le reste d'un bloc `fill` : sa hauteur vient de la mise en page (enfant en absolu), jamais du
      graphique qu'elle contient — d'où une mesure stable, passée au graphique. */
@@ -532,6 +538,9 @@
   .ses-hide { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
   .ses-sub { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .ses-bar { width: 32%; min-width: calc(var(--ctl-h-md) * 4); }
+  /* Sept colonnes dans une moitié de page : marges resserrées, pour que la dernière reste visible. */
+  .dt--ses :is(th, td) { padding-inline: var(--sp-3); }
+  .dt--ses .ses-bar { width: 26%; min-width: calc(var(--ctl-h-md) * 3); }
   .ses-idle td { color: var(--color-subtext2); }
   .ses-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
   .ses-foot :global(.btn) { gap: var(--sp-2); }
@@ -547,4 +556,17 @@
   .idea { margin: var(--sp-5) 0 0; padding-top: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); border-top: 1px solid var(--color-border); }
   .idea span { display: block; margin-top: var(--sp-1); font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .dt-wrap { max-height: none; }
+
+  /* Petite fenêtre : un bloc par ligne, la page défile ; le tableau des réglages garde ses neuf colonnes visibles. */
+  @container (max-width: 960px) {
+    .row--activity, .row--vol, .row--quality, .row--lists { grid-template-columns: minmax(0, 1fr); }
+    .row--vol, .row--quality.grow, .row--lists.grow { flex: none; }
+    .row--vol { grid-template-rows: auto calc(var(--ctl-h-md) * 10); }
+    .row--quality { grid-template-rows: calc(var(--ctl-h-md) * 10) auto; }
+    .row--lists { grid-template-rows: calc(var(--ctl-h-md) * 10) auto; }
+    .col > :global(.sp:first-child) { flex: none; }
+    .row--quality .fill { min-height: calc(var(--ctl-h-md) * 5); }
+    .dt--set :is(th, td) { padding-inline: var(--sp-1) var(--sp-2); }
+    .dt--set .ses-bar { width: 14%; min-width: calc(var(--ctl-h-md) * 2); }
+  }
 </style>

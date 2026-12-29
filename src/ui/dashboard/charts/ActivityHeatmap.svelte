@@ -69,15 +69,17 @@
 </div>
 
 <style>
-  .hm { display: flex; align-items: flex-start; gap: var(--sp-6); }
+  /* Cases de 14 à 18 px selon la largeur du bloc (9rem : la colonne de chiffres). */
+  .hm { container-type: inline-size; display: flex; align-items: flex-start; gap: var(--sp-6); }
   .grid {
     flex-shrink: 0;
     display: grid;
-    grid-template-columns: 14px repeat(var(--weeks), 14px);
-    grid-template-rows: 14px repeat(7, 14px);
+    --cell: clamp(14px, calc((100cqi - 9rem) / (var(--weeks) + 1) - 3px), 18px);
+    grid-template-columns: 14px repeat(var(--weeks), var(--cell));
+    grid-template-rows: 14px repeat(7, var(--cell));
     gap: 3px;
   }
-  .lbl { color: var(--color-subtext2); font-size: var(--fs-2xs); line-height: 14px; white-space: nowrap; }
+  .lbl { color: var(--color-subtext2); font-size: var(--fs-2xs); line-height: 14px; white-space: nowrap; align-self: center; }
   .lbl--month { overflow: visible; }
   .cell {
     padding: 0; border: 0; border-radius: 3px; cursor: default;

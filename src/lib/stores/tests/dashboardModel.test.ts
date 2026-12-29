@@ -118,6 +118,14 @@ describe("heatmap", () => {
       expect(h.cells.every((c) => c.level === 0)).toBe(true);
       expect(h.cells.every((c) => c.files === 0)).toBe(true);
     }
+    // noms de mois jamais sur deux colonnes voisines : un mois réduit à une semaine au bord cède la place au suivant
+    {
+      for (let d = 0; d < 60; d++) {
+        const { months } = heatmap([], NOW + d * 86_400_000);
+        expect(months.slice(1).every((m, i) => m.col - months[i].col >= 2)).toBe(true);
+        expect(months.length).toBeGreaterThanOrEqual(4);
+      }
+    }
     // compte les fichiers du jour, copies comprises (infobulle de la case)
     {
       const rows = [
