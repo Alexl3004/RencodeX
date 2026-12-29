@@ -50,7 +50,7 @@ export function buildLibraryMenu(i: LibraryMenuInput): LibraryMenuModel {
   const customCount = modes.filter((m) => m === "custom").length;
 
   const fileOptions = FILE_MODE_OPTIONS.filter((o) => o.id !== "custom") as { id: "auto" | "off"; label: string }[];
-  // « custom » n'a pas de ligne ici (il faut choisir un dossier : onglet Configuration) → aucun radio coché.
+  // « custom » n'a pas de ligne ici (il faut choisir un dossier : onglet Sortie) → aucun radio coché.
   const fileRadios = i.targets.length
     ? buildRadios(fileOptions, (uniform === "auto" || uniform === "off" ? uniform : "__none__") as "auto" | "off")
     : null;

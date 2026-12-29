@@ -625,7 +625,7 @@ export interface LibrarySortConfig {
   review: LibraryReviewMode;
 }
 
-/** Surcharge par fichier (onglet Configuration) : règles globales · jamais trié · dossier imposé. */
+/** Surcharge par fichier (onglet Sortie) : règles globales · jamais trié · dossier imposé. */
 export type LibraryFileMode = "auto" | "off" | "custom";
 export const LIBRARY_FILE_MODES: readonly LibraryFileMode[] = ["auto", "off", "custom"];
 
@@ -794,19 +794,19 @@ export interface AppFile {
    */
   preset_id?: string | null;
   /**
-   * Dossier de sortie propre à ce fichier (onglet « Configuration »). Absent = dossier de sortie global.
+   * Dossier de sortie propre à ce fichier (onglet Sortie). Absent = dossier de sortie global.
    * Ne change que le dossier : le nom et l'extension de sortie restent ceux du fichier. Persisté avec la session.
    */
   output_dir?: string | null;
   /**
-   * Tri en bibliothèque propre à ce fichier (onglet « Configuration »). Absent / « auto » = règles globales
+   * Tri en bibliothèque propre à ce fichier (onglet Sortie). Absent / « auto » = règles globales
    * (Paramètres › Bibliothèque) ; « off » = jamais trié ; « custom » = rangé dans `library_dir`. Persisté avec la session.
    */
   library_mode?: LibraryFileMode | null;
   /** Dossier imposé quand `library_mode === "custom"` (chemin absolu). */
   library_dir?: string | null;
   /**
-   * Type de bibliothèque affecté À LA MAIN à ce fichier (onglet « Configuration ») : l'id d'un type personnalisé.
+   * Type de bibliothèque affecté À LA MAIN à ce fichier (onglet Sortie) : l'id d'un type personnalisé.
    * Absent = détection normale (règles des types personnalisés, puis détection intégrée). Un id qui ne désigne plus un type
    * existant et activé est ignoré sans erreur (voir `resolveLibraryType`). Persisté avec la session.
    */

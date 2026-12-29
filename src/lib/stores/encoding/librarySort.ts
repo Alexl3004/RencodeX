@@ -590,7 +590,7 @@ export function libraryJobFor(
   };
 }
 
-// ─── Surcharge par fichier (onglet Configuration) ────────────────────────────
+// ─── Surcharge par fichier (onglet Sortie) ────────────────────────────
 
 /** Même règle que le préréglage et le dossier de sortie : plus modifiable une fois le fichier en file / terminé. */
 export const canSetFileLibrary = canSetFilePreset;

@@ -53,6 +53,7 @@
   import SubtitlesTab from "#components/inspector/SubtitlesTab.svelte";
   import DetectionTab from "#components/inspector/DetectionTab.svelte";
   import VerificationTab from "#components/inspector/VerificationTab.svelte";
+  import ApercuTab from "#components/inspector/ApercuTab.svelte";
   import InfosTab from "#components/inspector/InfosTab.svelte";
   import AnalyseTab from "#components/inspector/AnalyseTab.svelte";
   import ChapitreTab from "#components/inspector/ChapitreTab.svelte";
@@ -164,9 +165,10 @@
   }
 
   // ── Avancé : panneau flottant ──
-  type AdvId = "detection" | "verification" | "soustitres" | (typeof ADVANCED_TABS)[number];
+  type AdvId = "detection" | "verification" | "apercu" | "soustitres" | (typeof ADVANCED_TABS)[number];
   const HINT: Partial<Record<AdvId, string>> = {
     verification: "contrôle de la sortie après encodage",
+    apercu: "nom, titre, dossier et bibliothèque",
     infos: "conteneur, flux et métadonnées",
     analyse: "débit, images clés, niveaux audio",
     commande: "commande ffmpeg générée pour ce fichier",
@@ -176,6 +178,7 @@
     const ids: AdvId[] = [];
     if (visible.includes("detection")) ids.push("detection");
     if (visible.includes("verification")) ids.push("verification");
+    if (visible.includes("apercu")) ids.push("apercu");
     for (const t of ADVANCED_TABS) if (visible.includes(t)) ids.push(t);
     return ids.map((id) => ({
       id,
@@ -359,6 +362,7 @@
             {#if panel === "soustitres"}<SubtitlesTab />
             {:else if panel === "detection"}<DetectionTab />
             {:else if panel === "verification"}<VerificationTab />
+            {:else if panel === "apercu"}<ApercuTab />
             {:else if panel === "infos"}<InfosTab />
             {:else if panel === "analyse"}<AnalyseTab />
             {:else if panel === "chapitre"}<ChapitreTab />

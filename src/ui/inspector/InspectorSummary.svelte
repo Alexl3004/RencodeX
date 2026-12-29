@@ -129,7 +129,7 @@
   /** Origine déjà lisible dans le bloc d'infos (ligne « TMDB · … · fiche exacte ») : pas de ligne Origine en double. */
   const originInInfo = (f: AppFile) => !!info?.tmdb && detectionMarker(f)?.icon === "confirmed";
 
-  // ── Destination : tri en bibliothèque (aperçu Rust, même appel que l'onglet Configuration) ──
+  // ── Destination : tri en bibliothèque (aperçu Rust, même appel que l'onglet Sortie) ──
   let libPreview = $state<LibraryPreview | null>(null);
   let libSeq = 0;
   $effect(() => {

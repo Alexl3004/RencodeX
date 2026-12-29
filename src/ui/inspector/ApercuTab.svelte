@@ -1,41 +1,32 @@
 <!--
-  ApercuTab — onglet « Nom de sortie » de l’inspecteur (id historique « apercu »), placé juste après Infos : ce qui va ressortir
-  de l'encodage, sans toucher au rendu vidéo, et les réglages qui décident du nom (titre TMDB, ID TMDB).
-  Bloc « Titre & ID TMDB » (mono, multi, fantôme) : source du titre (fichier / TMDB exacte / TMDB proche) et option
-  « ID TMDB dans le nom » ({tmdb-129}). Ces réglages sont GLOBAUX (les mêmes que Nommage) ; la logique de décision est
-  dans #lib/stores/tmdbNaming et #lib/inspector/namingTmdbView.
-  Mono (1 cible, maquettes L2-08 / L2-09) : bandeau « Ce nom existe déjà » en cas de collision ; « Nom de sortie » (lien
-    « Paramètres de nommage »), source en rappel, nom complet dans un cadre, blocs du nom avec leur origine (nameTokens) ;
-    puis Titre retenu, Source du titre, ID TMDB dans le nom, « Si la sortie existe » (collision), Dossier, Taille estimée ;
-    alertes (disque, HDR → H.264, copie recommandée, pistes, erreur / ignoré) ; « Copier « source → sortie » » et
-    « Renommer… ». Gardés en plus : l'essai d'encodage, le pire cas et la durée (infobulle de la taille).
-  Multi (≥ 2) : résumé du lot (fichiers, taille source, sortie estimée, durée, renommés), alertes du lot,
-    puis le tableau des renommages « source → sortie » avec les collisions mises en évidence.
-    Clic sur une ligne → `inspector.focusSingle`. « Copier » = une ligne « source → sortie » par fichier.
-  Estimations et contrôles : mêmes commandes que la barre du bas (estimate_batch, check_disk_space,
-  check_output_collisions), anti-rebond, jamais bloquant. Logique de mise en forme : #lib/inspector/apercuModel.
-  L'aperçu visuel avant / après d'un fichier terminé est dans le lecteur de l'inspecteur (comparaison source ↔ sortie et
-  loupe) : voir #components/player/MediaPlayer.
+  ApercuTab — onglet « Sortie » de l'inspecteur (id historique « apercu ») : ce qui va ressortir de l'encodage.
+  Un fichier : le nom final, modifiable sur place, et la taille prévue ; le conflit de nom et quoi faire, seulement s'il y en a un ;
+  de quoi le nom est fait ; le titre utilisé ; la destination. Plusieurs : combien de noms changent, un nom par ligne où seul
+  l'épisode ressort (les noms d'origine sur demande), puis les mêmes réglages. Un clic sur un nom ouvre le fichier seul.
+  Le reste (copier les noms, fenêtre de renommage, paramètres) est dans « ••• ».
+  Estimations et contrôles : mêmes commandes que la barre du bas (estimate_batch, check_disk_space, check_output_collisions),
+  anti-rebond, jamais bloquant. Logique : #lib/inspector/apercuModel, textes : #lib/inspector/outputView.
 -->
 <script lang="ts">
-  import { ArrowRight, Check, CircleAlert, Copy, Info, Pencil, SlidersHorizontal, TriangleAlert } from "@lucide/svelte";
-  import { Badge, Button, Segmented, Select, Switch } from "#components/base";
-  import ConfigRow from "./ConfigRow.svelte";
+  import { CircleAlert, Info, TriangleAlert } from "@lucide/svelte";
+  import { Button, Select } from "#components/base";
   import { nameTokens } from "#lib/inspector/nameTokens";
+  import { conflictView, nameParts, renameTitle, sizeLine } from "#lib/inspector/outputView";
   import type { OutputExistsPolicy } from "#lib/stores/types";
+  import ConfigRow from "./ConfigRow.svelte";
   import ConfigSection from "./ConfigSection.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
+  import OutputDestination from "./OutputDestination.svelte";
   import OutputNameField from "./OutputNameField.svelte";
-  import DetailsFold from "./DetailsFold.svelte";
-  import ColsGrid from "./ColsGrid.svelte";
+  import TitleSourceChoice from "./TitleSourceChoice.svelte";
+  import TracksHead from "./TracksHead.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
-  import { TITLE_SOURCE_CHOICES } from "#lib/stores/tmdbNaming";
-  import { countTmdbTitles, namingSourceView } from "#lib/inspector/namingTmdbView";
-  import { langName } from "#lib/stores/naming";
+  import { namingSourceView } from "#lib/inspector/namingTmdbView";
   import {
-    estimateBatch, fetchDiskReport, formatApproxDuration,
+    estimateBatch, fetchDiskReport,
     type BatchEstimate, type DiskCheckReport, type EstimateJobInput,
   } from "#lib/stores/encoding/diskSpace";
   import { fetchCollisions } from "#lib/stores/encoding/preflightCheck";
@@ -43,16 +34,11 @@
   import { fileAlerts } from "#lib/inspector/fileAlerts";
   import { isCompactSource } from "#lib/stores/files/copyHint";
   import type { AppFile, EncodeJob } from "#lib/stores/types";
-  import { formatSize } from "#lib/utils";
-  import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import {
-    countOutcomes, describeActualSize, describeSize, localDuplicates, nameIssues,
-    outputFileName, renameRows, renameRowsToText, sortAlerts, summarizeBatch,
+    describeActualSize, describeSize, localDuplicates, nameIssues,
+    renameRows, renameRowsToText, sortAlerts, summarizeBatch,
     type ApercuAlert,
   } from "#lib/inspector/apercuModel";
-
-  // `ghost` : aucune cible → même structure que le mono (verdict, source → sortie, taille, actions, réglages repliés), valeurs « — », rien d'actif.
-  let { ghost = false }: { ghost?: boolean } = $props();
 
   // ── Cibles ──────────────────────────────────────────────────────────────
   const files = $derived.by<AppFile[]>(() => {
@@ -61,7 +47,6 @@
   });
   const readyFiles = $derived(files.filter((f) => f.status === "ready"));
   const single = $derived(files.length === 1 ? files[0] : null);
-  const multi = $derived(files.length > 1);
 
   // ── Estimation + contrôles (anti-rebond, ignorés si erreur ou si un encodage tourne) ──
   let estimate = $state<BatchEstimate | null>(null);
@@ -107,395 +92,175 @@
     nameIssues(files.map((f) => f.path), { duplicates, collisions, outputPaths, policy: encoder.onOutputExists }),
   );
   const rows = $derived(renameRows(files, issues));
-  const outcomes = $derived(countOutcomes(issues));
+  const conflict = $derived(conflictView([...issues.values()], files.length));
 
-  // ── Titre & ID TMDB ─────────────────────────────────────────────────────
-  const sourceOptions = TITLE_SOURCE_CHOICES.map((c) => ({
-    id: c.value,
-    label: c.value === "file" ? "Fichier" : c.value === "tmdb_exact" ? "TMDB exacte" : "TMDB proche",
-  }));
-  const sourceHint = $derived(TITLE_SOURCE_CHOICES.find((c) => c.value === encoder.titleSource)?.hint ?? "");
-  const tmdbActive = $derived(detectionSettings.active);
-  const singleSource = $derived(single ? namingSourceView(single, encoder.titleSource, tmdbActive) : null);
-  const tmdbTitleCount = $derived(multi ? countTmdbTitles(files, encoder.titleSource, tmdbActive) : 0);
+  const EXISTS_OPTIONS: { value: OutputExistsPolicy; label: string }[] = [
+    { value: "number", label: "Ajouter un numéro (1)" },
+    { value: "skip", label: "Ignorer le fichier" },
+    { value: "overwrite", label: "Remplacer l'ancien" },
+  ];
+
+  // De quoi le nom est fait : découpage indicatif du nom de sortie.
+  const tokens = $derived(
+    single?.output_name
+      ? nameTokens(single.output_name, {
+          seasonEpisode: single.cleaned?.season_episode, separator: encoder.tagSeparator,
+          titleFromTmdb: namingSourceView(single, encoder.titleSource, detectionSettings.active).state === "used",
+        })
+      : [],
+  );
 
   // ── Taille ──────────────────────────────────────────────────────────────
   const INDICATIVE_HINT = "Ordre de grandeur d'après le codec et le CQ : aucun fichier encodé avec ces réglages. Il sera remplacé par une estimation mesurée dès qu'il y aura assez d'historique.";
-  const size = $derived.by(() => {
-    if (!single) return null;
-    if (single.status === "done" && single.result && single.result.status === "ok") {
-      return describeActualSize(single.result.original_mb, single.result.encoded_mb);
-    }
-    return single.status === "ready" ? describeSize(single.size_mb, estimate) : null;
-  });
-  // Blocs du nom (maquette L2-08) : découpage indicatif du nom de sortie, avec l'origine de chaque bloc.
-  const tokens = $derived(
-    single?.output_name
-      ? nameTokens(single.output_name, { seasonEpisode: single.cleaned?.season_episode, titleFromTmdb: singleSource?.state === "used", separator: encoder.tagSeparator })
-      : [],
-  );
-  const EXISTS_OPTIONS: { value: OutputExistsPolicy; label: string }[] = [
-    { value: "number", label: "Ajouter un suffixe (1)" },
-    { value: "skip", label: "Ignorer" },
-    { value: "overwrite", label: "Écraser" },
-  ];
-  const renameFile = () => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "file-rename" }));
   const batch = $derived(summarizeBatch(files));
-  const batchSize = $derived(multi && batch.readyCount > 0 ? describeSize(batch.readyMb, estimate) : null);
+  const size = $derived.by(() => {
+    if (single?.status === "done" && single.result?.status === "ok") return describeActualSize(single.result.original_mb, single.result.encoded_mb);
+    return batch.readyCount > 0 ? describeSize(batch.readyMb, estimate) : null;
+  });
+  const sizeHint = $derived(size ? [size.worstLabel ? `Pire cas : ${size.worstLabel}` : "", size.indicative ? INDICATIVE_HINT : ""].filter(Boolean).join("\n") || undefined : undefined);
+  const batchNote = $derived([
+    size ? sizeLine(size) : "",
+    batch.readyCount > 0 && batch.otherCount > 0 ? `${batch.otherCount} déjà traité${batch.otherCount > 1 ? "s" : ""} ou en cours` : "",
+  ].filter(Boolean).join(", "));
 
   // ── Alertes (par fichier : #lib/inspector/fileAlerts) ─────────────────────
-  /** Alertes du lot sans rapport avec un fichier précis : disque, sources illisibles, HDR → H.264. */
+  /** Sans rapport avec un fichier précis : disque, sources illisibles, HDR → H.264. */
   const batchAlerts = $derived.by<ApercuAlert[]>(() => {
     if (jobs.length === 0) return [];
     const report = buildPreflight({ disk, collisions: null, jobs, policy: encoder.onOutputExists });
     return report.items.map((i) => ({
-      id: i.id, tone: i.severity, text: i.lines.length > 0 && jobs.length === 1 ? `${i.title} — ${i.lines[0]}` : i.title,
+      id: i.id, tone: i.severity, text: i.lines.length > 0 && jobs.length === 1 ? `${i.title} : ${i.lines[0]}` : i.title,
     }));
   });
-
-  const perFile = $derived(new Map(files.map((f) => [f.path, fileAlerts(f)] as const)));
-  const monoAlerts = $derived(single ? sortAlerts([...batchAlerts, ...(perFile.get(single.path) ?? [])]) : []);
-
-  const multiAlerts = $derived.by<ApercuAlert[]>(() => {
+  const alerts = $derived.by<ApercuAlert[]>(() => {
+    if (single) return sortAlerts([...batchAlerts, ...fileAlerts(single)]);
     const out: ApercuAlert[] = [...batchAlerts];
-    const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
-    if (outcomes.blocked > 0) out.push({ id: "n-blocked", tone: "error", text: `${outcomes.blocked} ${plural(outcomes.blocked, "fichier ne sera pas encodé", "fichiers ne seront pas encodés")} (collision de nom)` });
-    if (outcomes.overwritten > 0) out.push({ id: "n-over", tone: "warn", text: `${outcomes.overwritten} ${plural(outcomes.overwritten, "fichier existant sera écrasé", "fichiers existants seront écrasés")}` });
-    if (outcomes.renamed > 0) out.push({ id: "n-ren", tone: "info", text: `${outcomes.renamed} ${plural(outcomes.renamed, "sortie sera numérotée", "sorties seront numérotées")}` });
-    let withTrackWarn = 0;
-    for (const list of perFile.values()) if (list.some((a) => a.tone === "warn")) withTrackWarn++;
-    if (withTrackWarn > 0) out.push({ id: "n-warn", tone: "warn", text: `${withTrackWarn} ${plural(withTrackWarn, "fichier avec un avertissement", "fichiers avec des avertissements")}`, trackIndex: null });
+    const warned = files.filter((f) => fileAlerts(f).some((a) => a.tone === "warn")).length;
+    if (warned > 0) out.push({ id: "n-warn", tone: "warn", text: `${warned} fichier${warned > 1 ? "s" : ""} avec des pistes à vérifier`, trackIndex: null });
     const errs = files.filter((f) => f.status === "error").length;
-    if (errs > 0) out.push({ id: "n-err", tone: "error", text: `${errs} ${plural(errs, "fichier en erreur", "fichiers en erreur")}` });
+    if (errs > 0) out.push({ id: "n-err", tone: "error", text: `${errs} fichier${errs > 1 ? "s" : ""} en erreur` });
     return sortAlerts(out);
   });
 
-  // ── Copie du tableau ────────────────────────────────────────────────────
-  let copied = $state(false);
-  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  // ── « ••• » ─────────────────────────────────────────────────────────────
   async function copyRows() {
     try {
       await navigator.clipboard.writeText(renameRowsToText(rows));
-      copied = true;
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => (copied = false), 1200);
+      encoder.log(rows.length > 1 ? "Noms copiés" : "Nom copié", "success");
     } catch {
-      // presse-papiers indisponible — ignoré silencieusement (comme ailleurs dans l'app)
+      // presse-papiers indisponible : ignoré, comme ailleurs dans l'app
     }
   }
+  const more = $derived([
+    { label: "Copier les noms, avant et après", onclick: () => void copyRows() },
+    ...(single ? [{ label: "Renommer dans une fenêtre…", onclick: () => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "file-rename" })) }] : []),
+    null,
+    { label: "Paramètres de nommage…", onclick: () => void windows.open({ id: "renaming-template" }) },
+  ]);
 
+  let showSource = $state(false);
 </script>
-
-{#snippet row(label: string, value: string, title?: string)}
-  <div class="arow" {title}>
-    <span class="alabel">{label}</span>
-    <span class="min-w-0 break-all text-body select-text" class:text-text={!ghost} class:text-subtext2={ghost}>{value}</span>
-  </div>
-{/snippet}
 
 {#snippet alertLine(a: ApercuAlert)}
   {#if a.trackIndex !== undefined}
-    <Button
-      variant="warn" size="sm" class="h-auto self-start py-1 text-left whitespace-normal"
-      title="Afficher dans l'onglet Pistes"
-      onclick={() => inspector.showTracks(a.trackIndex ?? null)}
-    >
-      <TriangleAlert class="ico shrink-0" /> {a.text}
+    <Button variant="ghost" size="sm" class="oalert oalert--{a.tone}" title="Afficher dans l'onglet Pistes" onclick={() => inspector.showTracks(a.trackIndex ?? null)}>
+      <TriangleAlert class="ico-sm" aria-hidden="true" /><span>{a.text}</span>
     </Button>
   {:else}
-    <div class="aalert aalert--{a.tone}">
-      {#if a.tone === "info"}<Info class="ico-sm shrink-0" />{:else}<CircleAlert class="ico-sm shrink-0" />{/if}
-      <span class="min-w-0">{a.text}</span>
+    <div class="oalert oalert--{a.tone}">
+      {#if a.tone === "info"}<Info class="ico-sm" aria-hidden="true" />{:else}<CircleAlert class="ico-sm" aria-hidden="true" />{/if}<span>{a.text}</span>
     </div>
   {/if}
 {/snippet}
 
-{#snippet tmdbSection()}
-  <div class="arow" title={sourceHint}>
-    <span class="alabel">Titre</span>
-    <Segmented
-      options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie"
-      disabled={ghost} onchange={(v) => encoder.setTitleSource(v)}
-    />
-  </div>
-  <div class="arow">
-    <span class="alabel">ID TMDB</span>
-    <span class="flex min-w-0 items-center gap-2 text-body text-text">
-      <Switch
-        checked={encoder.tmdbIdInName} label="Ajouter l'ID TMDB au nom de sortie"
-        disabled={ghost} onchange={(v) => encoder.setTmdbIdInName(v)}
-      />
-      <span class="font-mono text-meta text-subtext">{"{tmdb-129}"}</span>
-    </span>
-  </div>
-  {#if singleSource}
-    <div class="arow">
-      <span class="alabel">Titre retenu</span>
-      <span class="flex min-w-0 flex-col gap-1">
-        <span class="break-all text-body select-text text-text">
-          {#if singleSource.state === "used"}{singleSource.title}{:else}Nom du fichier{/if}
-          {#if singleSource.idLabel}<span class="font-mono text-subtext" title="Identifiant TMDB">{` · ${singleSource.idLabel}`}</span>{/if}
-        </span>
-        {#if singleSource.note}<span class="text-meta text-subtext">{singleSource.note}</span>{/if}
-      </span>
-    </div>
-  {:else if multi && encoder.titleSource !== "file"}
-    <div class="arow">
-      <span class="alabel">Titre retenu</span>
-      <span class="text-body text-text">
-        {tmdbActive ? `${tmdbTitleCount} sur ${files.length} depuis TMDB` : "Détection distante désactivée"}
-      </span>
+{#snippet notices()}
+  {#if conflict}
+    <div class="oconf" role="status">
+      <ConfigRow label={conflict.title} control>
+        <Select class="w-full" aria-label="Si le nom existe déjà" title="Vaut pour tous les fichiers de la file" value={encoder.onOutputExists} options={EXISTS_OPTIONS} onchange={(v) => encoder.setOnOutputExists(v)} />
+      </ConfigRow>
+      {#if conflict.effect}<p class="onote">{conflict.effect}</p>{/if}
     </div>
   {/if}
-  {#if !ghost && encoder.titleSource !== "file" && !tmdbActive}
-    <div class="arow">
-      <span class="alabel"></span>
-      <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>
-        Activer la détection (clé TMDB)
-      </Button>
-    </div>
+  {#if alerts.length > 0}
+    <div class="oalerts">{#each alerts as a (a.id)}{@render alertLine(a)}{/each}</div>
   {/if}
-{/snippet}
-
-{#snippet nameActions(disabled: boolean)}
-  <Button size="sm" variant="ghost" {disabled} onclick={copyRows} title="Copier « source → sortie »">
-    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
-  </Button>
-  <Button size="sm" variant="ghost" {disabled} onclick={() => void windows.open({ id: "renaming-template" })} title="Paramètres de nommage">
-    <SlidersHorizontal class="ico" /> Nommage
-  </Button>
 {/snippet}
 
 {#if single}
-  {@const issue = issues.get(single.path)}
-  {@const dir = effectiveOutputDir(single, encoder.outputDir)}
-  <div class="flex flex-col">
-    {#if issue}
-      <!-- Maquette L2-09 : la sortie existe déjà (ou porte le même nom qu'un autre fichier de la file). -->
-      <div class="abanner abanner--{issue.outcome === 'blocked' ? 'err' : 'warn'}" role="status">
-        <TriangleAlert class="ico abanner-ico" aria-hidden="true" />
-        <div class="abanner-text">
-          <span class="abanner-title">Ce nom existe déjà</span>
-          <span class="abanner-sub">{issue.label}{dir ? ` · ${dir}` : ""}</span>
-        </div>
-      </div>
-    {/if}
-
-    <!-- 1. Nom du fichier : modifiable sur place, ses blocs (origine en infobulle), la source en rappel. -->
-    <ConfigSection title="Nom du fichier" flush>
-      {#snippet actions()}
-        <Button variant="ghost" size="sm" class="alink" onclick={() => void windows.open({ id: "renaming-template" })}>Paramètres de nommage</Button>
-      {/snippet}
-      <ConfigRow label="Nom">
-        {#if single.output_name}<OutputNameField file={single} />{:else}<span class="adim">Calcul en cours…</span>{/if}
-      </ConfigRow>
-      {#if tokens.length > 0}
-        <ConfigRow label="Composé de">
-          <ul class="atokens" aria-label="Blocs du nom de sortie">
-            {#each tokens as t, i (i)}
-              <li class="atok-chip" class:atok-chip--warn={t.origin === "suffixe"} title={`${t.text} · ${t.origin}`}>{t.label}</li>
-            {/each}
-          </ul>
-        </ConfigRow>
-      {/if}
-      <ConfigRow label="Source" value={single.filename} muted />
-      {#if issue}
-        <ConfigRow label="Si la sortie existe">
-          <Select class="aselect" aria-label="Si la sortie existe déjà" value={encoder.onOutputExists} options={EXISTS_OPTIONS}
-            onchange={(v) => encoder.setOnOutputExists(v)} />
-        </ConfigRow>
-      {/if}
-    </ConfigSection>
-
-    <!-- 2. Titre : d'où il vient, et l'ID TMDB. -->
-    <ConfigSection title="Titre" flush>
-      <ConfigRow label="Titre pris de" title={sourceHint}>
-        <Segmented options={sourceOptions} value={encoder.titleSource} label="Source du titre du nom de sortie" fill onchange={(v) => encoder.setTitleSource(v)} />
-      </ConfigRow>
-      {#if singleSource && encoder.titleSource !== "file"}
-        <ConfigRow label="Titre retenu" title={singleSource.note ?? undefined}>
-          <span class="arow-val" title={singleSource.state === "used" ? singleSource.title : "Nom du fichier"}>
-            {singleSource.state === "used" ? singleSource.title : "Nom du fichier"}{#if singleSource.idLabel}<span class="adim">{` · ${singleSource.idLabel}`}</span>{/if}
-          </span>
-        </ConfigRow>
-      {/if}
-      <ConfigRow label="ID TMDB" title="Ajoute {'{tmdb-129}'} au nom de sortie">
-        <span class="aswitch">
-          <Switch checked={encoder.tmdbIdInName} label="Ajouter l'ID TMDB au nom de sortie" onchange={(v) => encoder.setTmdbIdInName(v)} />
-          <span class="adim">{encoder.tmdbIdInName ? "Ajouté au nom" : "Non ajouté au nom"}</span>
-        </span>
-      </ConfigRow>
-      {#if encoder.titleSource !== "file" && !tmdbActive}
-        <div class="aact">
-          <Button size="sm" variant="secondary" onclick={() => void windows.open({ id: "settings-detection" })}>Activer la détection (clé TMDB)</Button>
-        </div>
-      {/if}
-    </ConfigSection>
-
-    <!-- 3. Emplacement et taille. -->
-    <ConfigSection title="Emplacement" flush>
-      <ConfigRow label="Dossier" value={dir || "Non défini"} muted={!dir} />
-      {#if size}
-        <ConfigRow label="Taille"
-          title={[size.worstLabel ? `Pire cas : ${size.worstLabel}` : "", size.timeLabel ? `Durée d'encodage ${size.timeLabel}` : "", size.indicative ? INDICATIVE_HINT : ""].filter(Boolean).join("\n") || undefined}>
-          {#if size.outputLabel}
-            {size.outputLabel}{#if size.deltaLabel}{" "}<span class="adim">au lieu de {size.sourceLabel} · {size.deltaLabel}{size.indicative ? " · indicatif" : ""}</span>{/if}
-          {:else}<span class="adim">Non estimable pour ce fichier</span>{/if}
-        </ConfigRow>
-      {:else if single.status !== "ready"}
-        <ConfigRow label="Taille" value={formatSize(single.size_mb)} />
-      {/if}
-    </ConfigSection>
-
-    <!-- 4. Alertes, seulement s'il y en a -->
-    {#if monoAlerts.length > 0}
-      <div class="alerts">
-        {#each monoAlerts as a (a.id)}{@render alertLine(a)}{/each}
-      </div>
-    {/if}
-
-    <!-- 5. Actions -->
-    <div class="aacts">
-      <Button variant="secondary" onclick={renameFile} title="Renommer la sortie (fenêtre)">Renommer…</Button>
-      <Button variant="ghost" class="aghost" onclick={copyRows} title="Copier « source → sortie »">
-        {#if copied}<span class="swap-in">Copié</span>{:else}Copier « source → sortie »{/if}
-      </Button>
+  <header class="ohead">
+    <div class="ohead-main">
+      <p class="olabel">Nom du fichier final</p>
+      {#if single.output_name}<OutputNameField file={single} large />{:else}<p class="onote onote--flat">Calcul en cours…</p>{/if}
+      {#if size}<p class="osize" title={sizeHint}>{sizeLine(size)}</p>{/if}
     </div>
-  </div>
-{:else if multi}
-  <div class="flex flex-col">
-    <!-- Résumé du lot -->
-    <ConfigSection title="Lot" flush>
-    <ColsGrid from="md">
-    {@render row(
-      "Fichiers",
-      `${batch.count}${batch.otherCount > 0 ? ` (${batch.readyCount} prêt${batch.readyCount > 1 ? "s" : ""}, ${batch.otherCount} déjà traité${batch.otherCount > 1 ? "s" : ""} ou en cours)` : ""}`,
-    )}
-    {@render row("Taille source", formatSize(batch.totalMb))}
-    {#if batch.totalDurationSecs > 0}{@render row("Durée vidéo", formatApproxDuration(batch.totalDurationSecs))}{/if}
-    {#if batchSize}
-      <div class="arow">
-        <span class="alabel">Sortie</span>
-        {#if batchSize.outputLabel}
-          <span class="flex min-w-0 flex-wrap items-center gap-2 text-text text-body">
-            <span>{batchSize.outputLabel}</span>
-            {#if batchSize.deltaLabel}<Badge tone={batchSize.smaller ? "success" : "warn"}>{batchSize.deltaLabel}</Badge>{/if}
-            {#if batchSize.worstLabel}<span class="text-meta text-subtext">({batchSize.worstLabel})</span>{/if}
-            {#if batchSize.indicative}<span class="text-meta text-subtext" title={INDICATIVE_HINT}>· indicatif</span>{/if}
-          </span>
-        {:else}
-          <span class="text-subtext text-body" title="Taille non estimable pour ce lot">Estimation indisponible</span>
-        {/if}
-      </div>
-      {#if batchSize.timeLabel}{@render row("Durée d'encodage", batchSize.timeLabel, "Durée d'encodage estimée du lot")}{/if}
+    <MoreMenu label="Autres actions sur le nom" items={more} />
+  </header>
+  {@render notices()}
+  <ConfigSection flush>
+    {#if tokens.length > 1}
+      <ul class="otokens" aria-label="De quoi le nom est fait">
+        {#each tokens as t, i (i)}<li><span>{t.text}</span><small>{t.role}</small></li>{/each}
+      </ul>
     {/if}
-    {@render row("Renommés", `${batch.renamedCount} sur ${batch.count}`)}
-    </ColsGrid>
-    </ConfigSection>
-
-    <ConfigSection title="Titre &amp; ID TMDB" flush>{@render tmdbSection()}</ConfigSection>
-
-    <!-- Alertes du lot -->
-    {#if multiAlerts.length > 0}
-      <ConfigSection title="Alertes" aside={String(multiAlerts.length)} flush>
-        <div class="alerts">
-          {#each multiAlerts as a (a.id)}{@render alertLine(a)}{/each}
-        </div>
-      </ConfigSection>
-    {/if}
-
-    <!-- Tableau des renommages -->
-    {#snippet lotActions()}
-      <Button size="sm" variant="ghost" onclick={copyRows} title="Copier « source → sortie », un fichier par ligne">
-        {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
+    <p class="onote">Nom d'origine : {single.filename}</p>
+  </ConfigSection>
+  <TitleSourceChoice {files} />
+  <OutputDestination {files} />
+{:else if files.length > 1}
+  <TracksHead title={renameTitle(batch)} note={batchNote}>
+    <MoreMenu label="Autres actions sur les noms" items={more} />
+  </TracksHead>
+  {@render notices()}
+  {#snippet namesActions()}
+    <Button size="sm" variant="ghost" onclick={() => (showSource = !showSource)}>{showSource ? "Masquer les noms d'origine" : "Voir les noms d'origine"}</Button>
+  {/snippet}
+  <ConfigSection title="Noms" actions={namesActions} flush>
+    {#each rows as r, i (r.path)}
+      {@const n = nameParts(r.output, files[i]?.cleaned?.season_episode)}
+      <Button variant="bare" class="oname" title="Ouvrir ce fichier seul" onclick={() => inspector.focusSingle(r.path)}>
+        {#if r.pending}<span>Calcul en cours…</span>
+        {:else}<span class={["oname-n", !n.key && "oname-n--plain"]}>{n.head}{#if n.key}<b>{n.key}</b>{/if}{n.tail}</span>{/if}
+        {#if r.issue}<span class="oname-w">{r.issue.label}</span>{/if}
+        {#if showSource || r.pending}<span class="oname-s">{r.source}</span>
+        {:else if !r.renamed}<span class="oname-s">Nom inchangé</span>{/if}
       </Button>
-    {/snippet}
-    <ConfigSection title="Renommages" aside={`${batch.renamedCount} sur ${batch.count}`} actions={lotActions} flush>
-    <div class="flex flex-col gap-1 px-2">
-      {#each rows as r (r.path)}
-        <Button
-          variant="ghost" size="sm"
-          class="aren"
-          title="Inspecter ce fichier seul"
-          onclick={() => inspector.focusSingle(r.path)}
-        >
-          <span class="truncate text-meta text-subtext {r.renamed ? 'line-through' : ''}" title={r.source}>{r.source}</span>
-          <span class="flex min-w-0 items-center gap-1 text-body">
-            {#if r.pending}
-              <span class="text-subtext">Calcul en cours…</span>
-            {:else}
-              <ArrowRight class="ico shrink-0 text-subtext2 {r.renamed ? '' : 'opacity-40'}" />
-              <span class="min-w-0 truncate {r.renamed ? 'text-text' : 'text-subtext'}" title={r.output}>{r.renamed ? r.output : "Nom inchangé"}</span>
-            {/if}
-            <span class="flex-1"></span>
-            {#if r.issue}
-              <Badge tone={r.issue.outcome === "blocked" ? "danger" : r.issue.outcome === "overwritten" ? "warn" : "muted"} title={r.issue.label}>
-                <TriangleAlert class="ico" />
-              </Badge>
-            {/if}
-          </span>
-        </Button>
-      {/each}
-    </div>
-    </ConfigSection>
-  </div>
-{:else if ghost}
-  <!-- Même structure que le mono : verdict · source → sortie · taille · actions · réglages repliés. Rien d'actif. -->
-  <div class="flex flex-col">
-    {#snippet ghostActions()}{@render nameActions(true)}{/snippet}
-    <ConfigSection title="Nom de sortie" aside="—" actions={ghostActions} flush>
-      {@render row("Source", "—")}
-      {@render row("Sortie", "—")}
-      {@render row("Dossier", "—")}
-    </ConfigSection>
-    <ConfigSection title="Taille estimée" flush>
-      {@render row("Source", "—")}
-      {@render row("Sortie", "—")}
-      {@render row("Durée", "—")}
-    </ConfigSection>
-    <DetailsFold title="Titre &amp; ID TMDB (réglages)">
-      {@render tmdbSection()}
-    </DetailsFold>
-  </div>
+    {/each}
+  </ConfigSection>
+  <TitleSourceChoice {files} />
+  <OutputDestination {files} />
 {/if}
 
 <style>
-  /* Largeur : sous 520 px d'inspecteur une colonne ; au-delà, les paires libellé / valeur courtes (lot, tailles) passent sur
-     2 colonnes (ColsGrid). Les libellés peuvent revenir à la ligne, jamais déborder. */
-  /* Mêmes gabarits que ConfigRow : étiquette à gauche, sans filet entre les rangées. */
-  .arow {
-    display: flex; align-items: baseline; min-width: 0;
-    padding: var(--sp-2) var(--sp-6);
-  }
-  .alabel { flex: 0 0 var(--irow-label, 6.5rem); min-width: 0; padding-right: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
-  :global(.btn.alink) { height: auto; min-height: 0; padding: 0; font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
-  :global(.btn.alink:hover) { background: transparent; color: var(--color-text); text-decoration: underline; }
-  .atokens { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
-  .atok-chip { padding: 1px var(--sp-3); border-radius: var(--r-ctl); background: var(--color-layer-2); font-size: var(--fs-xs); color: var(--color-text); }
-  /* Un renommage : source barrée, puis le nom de sortie ; alignés à gauche, coupés s'ils sont trop longs. */
-  :global(.btn.aren) { flex-direction: column; align-items: stretch; gap: 0; width: 100%; min-width: 0; height: auto; padding: var(--sp-2) var(--sp-4); font-weight: 400; text-align: left; }
-  .adim { color: var(--color-subtext); }
-  .atok-chip--warn { color: var(--color-warning); }
-  .arow-val { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .aswitch { display: flex; align-items: center; gap: var(--sp-4); }
-  .aact { padding: var(--sp-2) var(--sp-6); }
-  :global(.aselect) { width: 100%; min-width: 0; }
-  :global(.irow:has(.aselect, .aswitch, .out-field, .seg)) { align-items: center; padding-block: var(--sp-2); }
-  .aacts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-6); border-bottom: 1px solid var(--color-border); }
-  .aacts :global(.btn.aghost) { color: var(--color-subtext); }
-  .abanner { display: flex; gap: var(--sp-5); margin: var(--sp-6) var(--sp-6) 0; padding: var(--sp-5); border-radius: var(--r-ctl); background: var(--tint-warning); }
-  .abanner--err { background: var(--tint-danger); }
-  .abanner :global(.abanner-ico) { flex: none; margin-top: var(--sp-1); color: var(--color-warning); }
-  .abanner--err :global(.abanner-ico) { color: var(--color-danger); }
-  .abanner-text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .abanner-title { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .abanner-sub { font-size: var(--fs-xs); color: var(--color-subtext); overflow-wrap: anywhere; }
-  .alerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
-  :global(.cbody) .alerts { border-bottom: 0; padding-block: var(--sp-2); }
-  .arow:has(:global(.seg), :global([role="switch"])) { align-items: center; }
-  .aalert { display: inline-flex; align-items: flex-start; gap: 6px; font-size: var(--fs-xs); line-height: 1.5; }
-  .aalert :global(svg) { margin-top: 3px; }
-  .aalert--error { color: var(--color-danger); }
-  .aalert--warn { color: var(--color-warning); }
-  .aalert--info { color: var(--color-subtext); }
+  .ohead { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5) var(--sp-4) var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .ohead-main { flex: 1; min-width: 0; }
+  .olabel, .osize { margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .olabel { margin-bottom: var(--sp-2); }
+  .osize { margin-top: var(--sp-3); }
+  .onote { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
+  .onote--flat { padding-inline: 0; }
+
+  .oconf { padding-block: var(--sp-4); border-bottom: 1px solid var(--color-border); --irow-label: 8.5rem; }
+  .oconf :global(.ilabel) { color: var(--color-warning); }
+  .oalerts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
+  .oalerts :global(.oalert) { display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--sp-3); height: auto; padding: 0; font-size: var(--fs-xs); font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; color: var(--color-subtext); }
+  .oalerts :global(.btn.oalert:hover) { background: transparent; text-decoration: underline; }
+  .oalerts :global(.oalert svg) { flex: none; margin-top: 3px; }
+  .oalerts :global(.oalert--warn) { color: var(--color-warning); }
+  .oalerts :global(.oalert--error) { color: var(--color-danger); }
+
+  .otokens { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6); margin: 0; padding: var(--sp-3) var(--sp-6) var(--sp-4); list-style: none; }
+  .otokens li { min-width: 0; font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text); overflow-wrap: anywhere; }
+  .otokens small { display: block; font-size: var(--fs-xs); color: var(--color-subtext); }
+
+  /* Un nom par ligne : l'épisode ressort, le reste, identique d'un fichier à l'autre, s'efface. */
+  :global(.btn-bare.oname) { display: block; width: 100%; padding: var(--sp-3) var(--sp-6); text-align: left; white-space: normal; }
+  :global(.btn-bare.oname:hover) { background: var(--hover-veil); }
+  :global(.btn-bare.oname:active) { background: var(--press-veil); }
+  :global(.btn-bare.oname:focus-visible) { box-shadow: var(--sh-focus-ring); }
+  :global(.btn-bare.oname) > span { display: block; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
+  :global(.btn-bare.oname) > .oname-n { font-size: var(--fs-sm); }
+  :global(.btn-bare.oname) > .oname-n--plain, .oname-n b { color: var(--color-text); }
+  .oname-n b { font-weight: 600; }
+  :global(.btn-bare.oname) > .oname-w { color: var(--color-warning); }
 </style>

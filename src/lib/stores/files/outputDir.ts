@@ -1,6 +1,6 @@
 // outputDir.ts — dossier de sortie PROPRE à un fichier (transformations pures de la liste de fichiers).
 //
-// Absent / vide = le dossier de sortie global (barre d'outils). Posé depuis l'onglet « Configuration » de l'inspecteur,
+// Absent / vide = le dossier de sortie global (barre d'outils). Posé depuis l'onglet Sortie de l'inspecteur,
 // il ne change que le DOSSIER de la sortie : le nom (`output_name`) et l'extension restent ceux du fichier.
 
 import type { AppFile } from "../types";

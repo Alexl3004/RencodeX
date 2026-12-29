@@ -21,13 +21,13 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 
 ### Inspecteur
 
-Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **6 entrées d'onglet** alignées à gauche, dans l'ordre Pistes · Nom de sortie · Infos · Détection · Vérification · Avancé (ouvert par défaut sur **Pistes** ; Détection et Vérification, conditionnels, sont en fin de liste pour ne pas décaler les autres) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Chapitre**, **Commande** et **Configuration** sont regroupés sous **Avancé** : un sélecteur sous la barre d'onglets permet de passer de l'un à l'autre, et l'application revient à la dernière section avancée utilisée.
+Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **6 entrées d'onglet** alignées à gauche, dans l'ordre Pistes · Sortie · Infos · Détection · Vérification · Avancé (ouvert par défaut sur **Pistes** ; Détection et Vérification, conditionnels, sont en fin de liste pour ne pas décaler les autres) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Chapitre**, **Commande** et **Configuration** sont regroupés sous **Avancé** : un sélecteur sous la barre d'onglets permet de passer de l'un à l'autre, et l'application revient à la dernière section avancée utilisée.
 
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
 | Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur ; rapport de fin quand le fichier est terminé |
 | Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, choix de l'œuvre parmi les fiches proches. Visible seulement pour un fichier analysé ([détails](detection.md)) |
-| Nom de sortie (ex-Aperçu, ex-Nommage) | `A` | Nom de sortie, titre / ID TMDB, taille estimée |
+| Sortie | `A` | Nom final modifiable sur place, taille prévue, conflit de nom, titre utilisé, dossier et bibliothèque (voir ci-dessous) |
 | Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
 | Avancé › Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
@@ -43,7 +43,7 @@ L'inspecteur mesure **540 px par défaut**. Le séparateur permet de le régler 
 | Largeur de l'inspecteur | Pistes | Autres onglets |
 | ----------------------- | ------ | -------------- |
 | 420 – 520 px | Tableau compact : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé | Une colonne |
-| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Infos : 2 colonnes ; Nom de sortie (lot, tailles), Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
+| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Infos : 2 colonnes ; Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
 | au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Détection et Configuration : sections côte à côte |
 
 Les valeurs des colonnes supplémentaires sont celles de la **source** (elles ne changent pas avec vos corrections) ; « — » indique une information absente. Aucun onglet ne défile horizontalement : un texte trop long est coupé par « … » et son contenu complet s'affiche dans l'infobulle (survol).
@@ -151,7 +151,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne de vues |
 |                             | `Ctrl+←` / `Ctrl+→`                     | Replier / déplier tous les groupes                               |
 |                             | `Ctrl+Maj+Retour arrière`               | Retirer les fichiers terminés (annulable)                        |
-| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Nom de sortie · Commande                                |
+| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Sortie · Commande                                |
 |                             | `P` · `C` · `S`                         | Onglets Pistes · Chapitre · Configuration                        |
 |                             | `T`                                     | Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)  |
 | Sélection clavier (liste de fichiers) | `↑` `↓` / `Maj+↑↓`            | Déplacer le curseur / étendre la sélection (non configurable)    |
@@ -170,6 +170,13 @@ Les infobulles de la barre de gauche et des boutons de la file, ainsi que le men
 L'en-tête du menu clic droit propose les actions utiles à l'**état** du fichier (encoder / relancer, réessayer, ouvrir la destination, pause, rapport de vérification, erreur FFmpeg…). `Entrée`, `Maj+R` et `O` déclenchent les trois premières depuis le clavier ; leur raccourci est affiché dans le menu et se change dans Paramètres → Raccourcis. (`R` étant déjà « Renommer », « Réessayer » prend `Maj+R`.) Ces touches n'agissent que si l'action existe pour l'état du fichier focalisé : sinon `Entrée` garde son rôle normal, comme quand un bouton a le focus ou qu'une fenêtre modale est ouverte.
 
 En mode sélection (bouton **Sélection**, `Ctrl+clic` ou `Maj+clic`), les fichiers **non prêts** (en échec, annulés, ignorés, terminés) peuvent aussi être cochés. Ils n'entrent jamais dans « Encoder (N) » : ils servent aux actions groupées du menu, avec le compteur dans le libellé — **Encoder / Relancer (N)**, **Réessayer (N)**, **Ouvrir la destination (N)** (un seul explorateur par dossier, 5 fenêtres au plus). Les coches se vident avec « Aucun », en quittant le mode sélection ou au lancement d'un lot.
+
+**Onglet Sortie.** En haut, le nom du fichier final, modifiable sur place, et sa taille prévue. Si le nom est déjà pris, une ligne le dit et propose d'ajouter un numéro, d'ignorer le fichier ou de remplacer l'ancien (réglage valable pour toute la file). Dessous, ce que désigne chaque partie du nom et le nom d'origine.
+
+- **Titre utilisé** : celui du nom de fichier, celui de TMDB si la correspondance est exacte, ou celui de TMDB même approchant. Sous chaque choix, le titre que vous obtiendriez. Ces choix, comme l'identifiant TMDB, valent pour tous les fichiers de la file.
+- **Destination** : le dossier de sortie, et le [rangement en bibliothèque](bibliotheque.md) d'un fichier seul.
+- **Plusieurs fichiers** : un nom par ligne, où seul l'épisode ressort ; « Voir les noms d'origine » les ajoute dessous, et un clic ouvre le fichier seul. Le dossier choisi s'applique aussitôt à tous ; `Ctrl+Z` le défait.
+- **Menu « ••• »** : copier les noms avant et après, renommer dans une fenêtre, ouvrir les paramètres de nommage.
 
 **Onglet Pistes (un seul fichier).** L'onglet (touche `P`) dit d'abord ce que le fichier final contiendra : « 3 pistes audio, 2 sous-titres », le nombre de pistes retirées, puis les alertes éventuelles (aucune piste par défaut, langue demandée absente…). La liste suit, une ligne par piste : à gauche la langue et ses rôles en toutes lettres (« Par défaut », « Forcés », « Ajouté »), à droite le format de sortie, avec « depuis FLAC » quand la piste est convertie. Le titre n'est écrit que s'il apprend quelque chose : « English Dub » oui, « Japonais AAC 2.0 » non.
 

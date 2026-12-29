@@ -10,9 +10,8 @@
   · Récapitulatif : `profileRecap(settings)` (même source que TrackPanel) sur le préréglage EFFECTIF.
   · États : non analysé → récap « En attente d'analyse » ; en file / en cours / terminé → selects désactivés
     (règles `canSetContentKind` / `canSetFilePreset` du store).
-  · Dossier de sortie du fichier : « Par défaut » (dossier global de la barre d'outils) ou un dossier propre au fichier
-    (`file.output_dir`) ; écrit via `encoder.setFileOutputDir`. Ne change que le dossier, jamais le nom de sortie.
-  Multi (≥ 2 cibles, lots C4a-b) : Type + Préréglage + Dossier de sortie + Langues à conserver en « Conserver par fichier » / « Forcer »
+  Le dossier de sortie et la bibliothèque sont dans l'onglet Sortie (OutputDestination).
+  Multi (≥ 2 cibles, lots C4a-b) : Type + Préréglage + Langues à conserver en « Conserver par fichier » / « Forcer »
   (Langues : chips + assignation UND groupée, en Forcer seulement), valeurs actuelles agrégées (format « distincts »
   de C1), récapitulatif agrégé avec aperçu du brouillon.
   Le brouillon `pending` est local, perdu quand la sélection change (signature des cibles) ou en retour mono.
@@ -22,15 +21,13 @@
   Logique pure : #lib/inspector/configModel.
 -->
 <script lang="ts">
-  import { Badge, Button, FolderLink, Menu, MenuItem, Note, Select } from "#components/base";
-  import { fromSegments } from "#lib/ui/selectModel";
+  import { Badge, Button, Menu, Note, Select } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { CUSTOM_LABEL, CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { prefs } from "#lib/stores/prefs/prefs.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { detectProfileKey, isProfileKey, profileLabel, resolveLibraryType, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
-  import { FolderOpen, RotateCcw } from "@lucide/svelte";
+  import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { overridesFromProfileKey, profileSelectOptions } from "#lib/inspector/profileOverrides";
   
   import { presetLabel } from "#lib/stores/encoding/progressView";
@@ -38,7 +35,7 @@
   import type { AppFile } from "#lib/stores/types";
   import { presetOriginLabel } from "#lib/stores/encoding/autoPreview";
   import {
-    aggregateAudioLangs, aggregateOutputDirs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
+    aggregateAudioLangs, aggregatePresets, aggregateSubLangs, aggregateTypes, applyLangsPending, applyPendingToRecap,
     availableAudioLangs, availableSubLangs, countUndAudio, countUndSubs, formatDistinct, hasPending, isAnalysed,
     lockedSummary, lockedText, rowDisplay, targetsSignature, withoutLangs,
     type LangsContext, type PendingConfig, type PreviewDeps, type TypeChoice,
@@ -48,23 +45,15 @@
   import { trackOriginSummary, type TrackKind } from "#lib/stores/encoding/autoTracks";
   import ColsGrid from "./ColsGrid.svelte";
   import ConfigSection from "./ConfigSection.svelte";
-  import PathField from "./PathField.svelte";
   import ConfigRow from "./ConfigRow.svelte";
   import DetailsFold from "./DetailsFold.svelte";
   import SampleTest from "./SampleTest.svelte";
   import ConfigApplyBar from "./ConfigApplyBar.svelte";
   import ConfigApplyDetails from "./ConfigApplyDetails.svelte";
-  import { open } from "@tauri-apps/plugin-dialog";
   import { tick, onDestroy } from "svelte";
-  import { slide } from "svelte/transition";
-  import { motionMs } from "#lib/motion";
   import { appliedFields, applyConfig, canApply as checkCanApply, signatureOf, type ApplyResult } from "#lib/inspector/configApply";
   import { lockedNote } from "#lib/inspector/liveModel";
   import { filesLabel } from "#lib/stores/files/sessionHistory";
-  import { cleanDir, effectiveOutputDir } from "#lib/stores/files/outputDir";
-  import { invoke } from "@tauri-apps/api/core";
-  import type { LibraryCustomTypeId, LibraryFileMode, LibraryPreview } from "#lib/stores/types";
-  import { FILE_MODE_OPTIONS, cleanLibraryDir, fileLibraryMode, libraryJobFor } from "#lib/stores/encoding/librarySort";
   import { LANG_NAMES } from "#lib/stores/naming";
   import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
 
@@ -129,110 +118,6 @@
     encoder.log(label ? `Préréglage « ${label} » appliqué` : "Réglages globaux rétablis", "success");
   }
 
-  // ── Dossier de sortie du fichier ──
-  const ownDir = $derived(file ? cleanDir(file.output_dir) : null);
-  const effectiveDir = $derived(file ? effectiveOutputDir(file, encoder.outputDir) : "");
-  const dirLocked = $derived(file === null || encoder.encoding || !encoder.canSetFileOutputDir(file));
-
-  async function pickDir(start: string): Promise<string | null> {
-    const dir = await open({ directory: true, defaultPath: start || encoder.outputDir || undefined });
-    return dir && typeof dir === "string" ? dir : null;
-  }
-  async function onPickFileDir() {
-    if (!file || dirLocked) return;
-    const dir = await pickDir(effectiveDir);
-    if (!dir) return;
-    encoder.setFileOutputDir([file.path], dir);
-    encoder.log(`Dossier de sortie de « ${file.filename} » : ${dir}`, "success");
-  }
-  /** Chemin saisi ou collé dans le champ : vide = retour au dossier global. */
-  function onCommitFileDir(dir: string) {
-    if (!file || dirLocked) return;
-    if (!dir) { onResetFileDir(); return; }
-    if (dir === effectiveDir) return;
-    encoder.setFileOutputDir([file.path], dir);
-    encoder.log(`Dossier de sortie de « ${file.filename} » : ${dir}`, "success");
-  }
-  function onResetFileDir() {
-    if (!file || dirLocked || !ownDir) return;
-    encoder.setFileOutputDir([file.path], null);
-    encoder.log(`Dossier de sortie global rétabli pour « ${file.filename} »`, "success");
-  }
-
-  // ── Tri en bibliothèque du fichier encodé ──
-  const libMode = $derived<LibraryFileMode>(file ? fileLibraryMode(file) : "auto");
-  const libDir = $derived(file ? cleanLibraryDir(file.library_dir) : null);
-  const libLocked = $derived(file === null || encoder.encoding || !encoder.canSetFileLibrary(file));
-  const libModeDesc = $derived(FILE_MODE_OPTIONS.find((o) => o.id === libMode)?.desc ?? "");
-  let libPreview = $state<LibraryPreview | null>(null);
-  let libSeq = 0;
-  // Aperçu calculé par Rust (même fonction que le rangement réel) ; une réponse périmée est ignorée.
-  $effect(() => {
-    if (!file) { libPreview = null; return; }
-    const job = libraryJobFor($state.snapshot(file), $state.snapshot(encoder.librarySort));
-    const fileName = file.output_name || file.filename;
-    const mine = ++libSeq;
-    invoke<LibraryPreview>("preview_library_path", { job, fileName })
-      .then((r) => { if (mine === libSeq) libPreview = r; })
-      .catch((e) => { if (mine === libSeq) libPreview = { status: "kept", reason: String(e) }; });
-  });
-  const libPreviewText = $derived(
-    !libPreview ? "…"
-    : libPreview.status === "ok" ? (libPreview.path ?? libPreview.dir ?? "")
-    : libPreview.status === "kept" ? `Non trié : ${libPreview.reason ?? "réglage incomplet"}`
-    : encoder.librarySort.enabled ? "Ce fichier ne sera pas trié." : "Rangement automatique désactivé (Encodage › Rangement).",
-  );
-  // Type de bibliothèque : affectation manuelle d'un type personnalisé (prioritaire sur les règles et la détection).
-  const customTypes = $derived(encoder.librarySort.custom_types);
-  const libTypeId = $derived<LibraryCustomTypeId | null>(file?.library_type ?? null);
-  const libTypeOwn = $derived(libTypeId ? (customTypes.find((t) => t.id === libTypeId) ?? null) : null);
-  /** « ignored » : un type est affecté mais il a été supprimé ou désactivé → la détection normale s'applique. */
-  const libTypeState = $derived<"auto" | "manual" | "ignored">(libTypeId === null ? "auto" : libTypeOwn?.enabled ? "manual" : "ignored");
-  const libAuto = $derived(file ? resolveLibraryType(file, { customTypes, manual: null }) : null);
-  const libAutoText = $derived(libAuto ? `${profileLabel(libAuto.ref, customTypes)}${libAuto.source === "rule" ? " (règle)" : ""}` : "");
-  const libTypeLabel = $derived(libTypeState === "manual" && libTypeOwn ? libTypeOwn.name : `Automatique (${libAutoText})`);
-  let typePick = $state<{ x: number; y: number } | null>(null);
-  function toggleTypePick(e: MouseEvent) {
-    if (typePick) { typePick = null; return; }
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    typePick = { x: r.left, y: r.bottom + 2 };
-  }
-  function onLibType(id: LibraryCustomTypeId | null) {
-    typePick = null;
-    if (!file || libLocked || id === libTypeId) return;
-    encoder.setFileLibraryType([file.path], id);
-    const name = id ? (customTypes.find((t) => t.id === id)?.name ?? id) : null;
-    encoder.log(name ? `Type de bibliothèque de « ${file.filename} » : ${name}` : `Type de bibliothèque automatique rétabli pour « ${file.filename} »`, "success");
-  }
-  function onLibMode(mode: LibraryFileMode) {
-    if (!file || libLocked || mode === libMode) return;
-    if (mode === "custom") {
-      // Sans dossier connu, on en demande un ; annulé = le mode ne change pas.
-      void (async () => {
-        const dir = libDir ?? (await pickDir(effectiveDir));
-        if (!dir || !file) return;
-        encoder.setFileLibrary([file.path], "custom", dir);
-        encoder.log(`Bibliothèque de « ${file.filename} » : ${dir}`, "success");
-      })();
-      return;
-    }
-    encoder.setFileLibrary([file.path], mode);
-    encoder.log(mode === "off" ? `« ${file.filename} » ne sera pas trié en bibliothèque` : `Tri en bibliothèque par défaut rétabli pour « ${file.filename} »`, "success");
-  }
-  async function onPickLibDir() {
-    if (!file || libLocked) return;
-    const dir = await pickDir(libDir ?? effectiveDir);
-    if (!dir) return;
-    encoder.setFileLibrary([file.path], "custom", dir);
-    encoder.log(`Bibliothèque de « ${file.filename} » : ${dir}`, "success");
-  }
-  function onCommitLibDir(dir: string) {
-    if (!file || libLocked) return;
-    if (!dir) { encoder.setFileLibrary([file.path], "auto"); return; }
-    if (dir === libDir) return;
-    encoder.setFileLibrary([file.path], "custom", dir);
-  }
-
   // ── Récapitulatif (préréglage effectif) ──
   const analysed = $derived(file !== null && file.status !== "pending" && file.status !== "analysing");
   const recap = $derived(file ? profileRecap(encoder.fileSettings(file)) : []);
@@ -270,29 +155,6 @@
     ),
   );
   const presetCurrent = $derived(formatDistinct(presetAgg.labels));
-
-  const dirAgg = $derived(
-    aggregateOutputDirs(multiFiles, (d) => d ?? "Par défaut"),
-  );
-  const dirCurrent = $derived(formatDistinct(dirAgg.labels));
-  const dirForced = $derived(pending.outputDirOverride !== undefined);
-
-  function setDirMode(forced: boolean) {
-    if (!forced) {
-      const { outputDirOverride: _d, ...rest } = pending;
-      setPending(rest);
-      return;
-    }
-    // Départ sur la valeur commune s'il y en a une, sinon « Par défaut » (dossier global).
-    setPending({ ...pending, outputDirOverride: dirAgg.values.length === 1 ? dirAgg.values[0] : null });
-  }
-  function onCommitMultiDir(dir: string) {
-    setPending({ ...pending, outputDirOverride: dir || null });
-  }
-  async function onPickMultiDir() {
-    const dir = await pickDir(pending.outputDirOverride ?? "");
-    if (dir) setPending({ ...pending, outputDirOverride: dir });
-  }
 
   const typeForced = $derived(pending.typeOverride !== undefined);
   const presetForced = $derived(pending.presetOverride !== undefined);
@@ -484,16 +346,6 @@
   // Verdict mono : type effectif, préréglage effectif, dossier de sortie.
 </script>
 
-{#snippet dirActions()}
-  {#if ownDir}
-    <Button size="sm" variant="ghost" disabled={dirLocked} onclick={onResetFileDir} title="Revenir au dossier par défaut">
-      <RotateCcw class="ico" aria-hidden="true" /> Par défaut
-    </Button>
-  {:else}
-    <span title="Le dossier de sortie par défaut s'applique">Par défaut</span>
-  {/if}
-{/snippet}
-
 {#snippet row(label: string, value: string)}
   <ConfigRow {label} {value} />
 {/snippet}
@@ -539,32 +391,6 @@
     </ConfigSection>
     </ColsGrid>
 
-    <ConfigSection title="Dossier de sortie">
-      {#snippet actions()}
-        {#if dirForced && pending.outputDirOverride !== null}
-          <Button size="sm" variant="ghost" onclick={() => setPending({ ...pending, outputDirOverride: null })} title="Imposer le dossier par défaut">
-            <RotateCcw class="ico" aria-hidden="true" /> Par défaut
-          </Button>
-        {:else}
-          <span>{dirForced ? "Par défaut" : dirAgg.values.length > 1 ? "Mixte" : "Actuel"}</span>
-        {/if}
-      {/snippet}
-      <div class="cfg-line">
-        <span class="cfg-path">
-          <FolderOpen class="cfg-path-i" aria-hidden="true" />
-          <PathField
-            class="min-w-0 flex-1"
-            value={dirForced
-              ? (pending.outputDirOverride ?? `Par défaut (${encoder.outputDir || "non défini"})`)
-              : keepLabel(dirAgg, dirCurrent.text)}
-            editValue={pending.outputDirOverride ?? (dirAgg.values.length === 1 ? (dirAgg.values[0] ?? "") : "")}
-            onCommit={onCommitMultiDir}
-          />
-        </span>
-        <Button size="md" variant="secondary" onclick={onPickMultiDir}>Choisir…</Button>
-      </div>
-      <span class="cfg-note" title={dirCurrent.title}>Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
-    </ConfigSection>
     </div>
 
     <ConfigLangsBlock
@@ -655,18 +481,6 @@
       </div>
     </ConfigSection>
 
-    {#snippet ghostDirActions()}
-      <Button size="sm" variant="ghost" disabled><FolderOpen class="ico" aria-hidden="true" /> Choisir…</Button>
-      <Button size="sm" variant="ghost" disabled><RotateCcw class="ico" aria-hidden="true" /> Par défaut</Button>
-    {/snippet}
-    <ConfigSection title="Dossier de sortie" actions={ghostDirActions}>
-      <div class="flex items-center gap-2">
-        <span class="min-w-0 flex-1 truncate text-subtext2 text-body">—</span>
-        <Badge tone="muted">—</Badge>
-      </div>
-      <span class="text-subtext text-meta">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
-    </ConfigSection>
-
     <DetailsFold title="Récapitulatif d'encodage" />
   </div>
 {:else if !file}
@@ -721,53 +535,13 @@
     </ConfigSection>
     </ColsGrid>
 
-    <ColsGrid from="lg">
-    <ConfigSection title="Dossier de sortie" actions={dirActions}>
-      <div class="cfg-line">
-        <span class="cfg-path">
-          <FolderOpen class="cfg-path-i" aria-hidden="true" />
-          <PathField class="min-w-0 flex-1" value={effectiveDir} placeholder="Non défini" disabled={dirLocked} onCommit={onCommitFileDir} />
-        </span>
-        <Button size="md" variant="secondary" disabled={dirLocked} onclick={onPickFileDir} title="Choisir un dossier de sortie pour ce fichier">Choisir…</Button>
-      </div>
-      <span class="cfg-note">Ne change que le dossier : le nom de sortie reste celui du fichier.</span>
-    </ConfigSection>
-
-    <ConfigSection title="Bibliothèque">
-      <div class="cfg-line">
-        <Select size="md" class="cfg-sel cfg-sel--lib" aria-label="Tri en bibliothèque" options={fromSegments(FILE_MODE_OPTIONS)} value={libMode} disabled={libLocked} onchange={onLibMode} />
-        <span class="cfg-tag cfg-tag--wrap">{libModeDesc}</span>
-      </div>
-      {#if libMode === "custom"}
-        <div class="flex flex-wrap items-center gap-2" transition:slide={{ duration: motionMs(120) }}>
-          <PathField class="min-w-0 flex-1 basis-36" value={libDir ?? ""} placeholder="Choisir un dossier" disabled={libLocked} openOnCtrlClick onCommit={onCommitLibDir} />
-          <Button size="md" variant="secondary" disabled={libLocked} onclick={onPickLibDir}>Choisir…</Button>
-        </div>
-      {/if}
-      {#if customTypes.length > 0 || libTypeId}
-        <div class="flex items-center gap-2">
-          <span class="text-subtext text-meta">Type</span>
-          <Button size="sm" variant="secondary" class="min-w-0" aria-haspopup="menu" aria-expanded={!!typePick} disabled={libLocked} onclick={toggleTypePick}>
-            {libTypeLabel}
-          </Button>
-          <Badge tone="muted">{libTypeState === "manual" ? "Manuel" : "Auto"}</Badge>
-        </div>
-        {#if libTypeState === "ignored"}
-          <Note tone="warn">Le type affecté à ce fichier n'existe plus ou est désactivé : la détection normale s'applique.</Note>
-        {/if}
-      {/if}
-      {#if libMode !== "off"}
-        <FolderLink class="min-w-0 break-all text-subtext text-meta" path={libPreview?.status === "ok" ? (libPreview.dir ?? "") : ""} title={libPreviewText}>Destination : {libPreviewText}</FolderLink>
-      {/if}
-    </ConfigSection>
-    </ColsGrid>
     </div>
 
     <!-- Essai d'encodage (venu de l'onglet Sortie) : fichier prêt uniquement -->
     {#if file.status === "ready"}<SampleTest {file} />{/if}
 
     <!-- 2. États -->
-    {#if (typeLocked || presetLocked || dirLocked || libLocked) && lockReason}
+    {#if (typeLocked || presetLocked) && lockReason}
       <ConfigSection><Note>{lockedNote(file.status) ?? `${lockReason} : la configuration n'est plus modifiable.`}</Note></ConfigSection>
     {/if}
 
@@ -786,15 +560,6 @@
 
 {#if reportMenu && reportShown}
   <ConfigApplyDetails x={reportMenu.x} y={reportMenu.y} result={reportShown} onclose={() => (reportMenu = null)} />
-{/if}
-
-{#if typePick}
-  <Menu x={typePick.x} y={typePick.y} onclose={() => (typePick = null)} label="Type de bibliothèque du fichier" width={260}>
-    <MenuItem checked={libTypeState !== "manual"} onclick={() => onLibType(null)}>Automatique ({libAutoText})</MenuItem>
-    {#each customTypes.filter((t) => t.enabled) as t (t.id)}
-      <MenuItem checked={libTypeState === "manual" && libTypeId === t.id} onclick={() => onLibType(t.id)}>{t.name}</MenuItem>
-    {/each}
-  </Menu>
 {/if}
 
 {#if detail}
@@ -818,12 +583,6 @@
   .cfg-note { font-size: var(--fs-xs); color: var(--color-subtext); }
   .cfg-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); min-width: 0; }
   .cfg-line :global(.cfg-sel) { flex: 0 1 12.5rem; min-width: 8rem; }
-  .cfg-line :global(.cfg-sel--lib) { flex-basis: 10rem; }
   .cfg-tag { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .cfg-tag--wrap { flex: 1 1 8rem; min-width: 0; }
   .cfg-line :global(.btn.cfg-link) { padding-inline: var(--sp-3); font-size: var(--fs-xs); font-weight: 400; }
-  /* Dossier : icône de dossier devant le chemin, dans le champ. */
-  .cfg-path { position: relative; flex: 1 1 10rem; min-width: 0; display: flex; }
-  .cfg-path :global(.cfg-path-i) { position: absolute; left: var(--sp-4); top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--color-subtext); pointer-events: none; z-index: 1; }
-  .cfg-path :global(.pf-view), .cfg-path :global(.ctl-input) { flex: 1 1 auto; min-height: var(--ctl-h-md); height: var(--ctl-h-md); padding-left: calc(var(--sp-4) + 16px + var(--sp-4)); font-size: var(--fs-xs); }
 </style>

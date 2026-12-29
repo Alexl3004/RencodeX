@@ -85,7 +85,7 @@ Le **nom doit être unique** : la casse et les espaces autour sont ignorés, et 
 
 Dans l'ordre, la **première** de ces étapes qui s'applique décide :
 
-1. **Affectation manuelle** : onglet **Configuration › Bibliothèque** d'un fichier, sélecteur **Type** (« Automatique » ou un type personnalisé activé). Elle passe avant tout le reste, y compris un type forcé dans Détection.
+1. **Affectation manuelle** : onglet **Sortie › Destination** d'un fichier, sélecteur **Type** (« Automatique » ou un type personnalisé activé). Elle passe avant tout le reste, y compris un type forcé dans Détection.
 2. **Règles des types personnalisés** : les types sont examinés **dans leur ordre** (le premier type activé dont une règle correspond gagne) et, dans un type, les règles dans leur ordre (la première qui correspond gagne).
 3. **Détection normale** : film, série, animé, film d'animation ou série d'animation, comme avant.
 
@@ -109,15 +109,15 @@ Le sous-menu ne garde que l'essentiel, sans ouvrir la fenêtre :
 - activer ou désactiver le tri (la valeur « Activé / Désactivé » s'affiche à droite du menu) ;
 - voir la racine et en **choisir une** (« Choisir la racine… ») ;
 - choisir quand **valider les déplacements** (avant le lot, avant de déplacer, désactivée) ;
-- pour les fichiers sélectionnés : **Auto** ou **Jamais** (le dossier imposé se règle dans l'onglet Configuration).
+- pour les fichiers sélectionnés : **Auto** ou **Jamais** (le dossier imposé se règle dans l'onglet Sortie).
 
 Tout le reste (types, modèles, saison introuvable, fichier existant, titre, fusion des dossiers, vérification) se règle dans la fenêtre « Bibliothèque… » (dernière ligne du sous-menu). Les réglages sont grisés tant que le tri est désactivé.
 
-## Par fichier : onglet Configuration › Bibliothèque
+## Par fichier : onglet Sortie › Destination
 
-- **Auto** : règles globales.
-- **Jamais** : ce fichier n'est pas trié.
-- **Dossier…** : ce fichier est rangé dans un dossier précis (utilisé tel quel, sans modèle), même si le tri global est désactivé.
+- **Automatique** : règles globales.
+- **Ne pas ranger** : ce fichier reste dans le dossier de sortie.
+- **Dossier choisi** : ce fichier est rangé dans un dossier précis (utilisé tel quel, sans modèle), même si le tri global est désactivé.
 - **Type** (affiché dès qu'un type personnalisé existe) : *Automatique* (règles puis détection normale, avec le type retenu entre parenthèses) ou **affectation manuelle** à un type personnalisé activé. Si le type affecté a été supprimé ou désactivé depuis, un avertissement le signale et la détection normale s'applique.
 
 La destination prévue s'affiche sous le sélecteur. La surcharge (mode, dossier et type) n'est plus modifiable une fois le fichier en file d'attente ou terminé.
@@ -151,7 +151,7 @@ Quand un dossier de titre existe déjà dans la bibliothèque, RencodeX le **ré
 
 Précisions :
 - Un dossier de nom **identique** est toujours préféré. S'il y en a plusieurs équivalents, celui qui contient l'année du fichier gagne, sinon l'ordre alphabétique (résultat stable).
-- Seuls les dossiers contenant `{title}` sont fusionnés : `Séries` ou `Saison 02` ne sont pas touchés. Un dossier imposé (onglet Configuration) n'est jamais modifié.
+- Seuls les dossiers contenant `{title}` sont fusionnés : `Séries` ou `Saison 02` ne sont pas touchés. Un dossier imposé (onglet Sortie) n'est jamais modifié.
 - Aucun dossier existant n'est renommé : on réutilise celui qui est là.
 - Réglable dans Paramètres › Bibliothèque › « Dossiers existants » (et dans le sous-menu).
 
@@ -164,4 +164,4 @@ Précisions :
 - Un fichier annulé ou ignoré pendant les contrôles n'est pas trié.
 - Entre deux disques, le déplacement est une copie suivie d'une suppression ; en cas d'échec, l'original est conservé.
 
-> **Ctrl+clic** sur le dossier de bibliothèque d'un fichier (Inspecteur › Avancé › Configuration, champ du dossier et ligne « Destination ») ouvre ce dossier dans l'Explorateur.
+> **Ctrl+clic** sur le dossier de bibliothèque d'un fichier (Inspecteur › Sortie, champ du dossier et ligne « Rangé dans ») ouvre ce dossier dans l'Explorateur.

@@ -540,10 +540,10 @@ function createEncoder() {
     setFileSettings:           (paths: string[], settingsOf: (f: AppFile) => EncodeSettings) => filesStore.setFileSettings(paths, settingsOf),
     clearFileSettings:         (paths: string[]) => filesStore.clearFileSettings(paths),
     releaseFilePresets:        (paths: string[]) => filesStore.releaseFilePresets(paths),
-    // Dossier de sortie par fichier (onglet Configuration)
+    // Dossier de sortie par fichier (onglet Sortie)
     canSetFileOutputDir:       filesStore.canSetFileOutputDir,
     setFileOutputDir:          (paths: string[], dir: string | null) => filesStore.setFileOutputDir(paths, dir),
-    // Tri en bibliothèque par fichier (onglet Configuration)
+    // Tri en bibliothèque par fichier (onglet Sortie)
     canSetFileLibrary:         filesStore.canSetFileLibrary,
     setFileLibrary:            (paths: string[], mode: LibraryFileMode, dir?: string | null) => filesStore.setFileLibrary(paths, mode, dir ?? null),
     setFileLibraryType:        (paths: string[], typeId: LibraryCustomTypeId | null) => filesStore.setFileLibraryType(paths, typeId),

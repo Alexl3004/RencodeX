@@ -15,7 +15,7 @@ export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
   analyse: "Analyse",
   detection: "Détection",
   soustitres: "Sous-titres",
-  apercu: "Nom de sortie", // id historique « apercu » conservé (préférences, raccourcis) ; affiché « Nom de sortie » (« Nommage » = le menu)
+  apercu: "Sortie", // id historique « apercu » conservé (préférences, raccourcis)
   verification: "Vérification",
   pistes: "Pistes",
   chapitre: "Chapitre",

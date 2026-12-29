@@ -114,13 +114,6 @@ export function nameIssues(paths: readonly string[], input: NameIssueInput): Map
   return out;
 }
 
-/** Nombre de fichiers par conséquence (pour l'en-tête du tableau). */
-export function countOutcomes(issues: ReadonlyMap<string, NameIssue>): Record<CollisionOutcome, number> {
-  const c: Record<CollisionOutcome, number> = { blocked: 0, overwritten: 0, renamed: 0 };
-  for (const i of issues.values()) c[i.outcome]++;
-  return c;
-}
-
 // ── Taille estimée ───────────────────────────────────────────────────────────
 
 export interface SizeView {

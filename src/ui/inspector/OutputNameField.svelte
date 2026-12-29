@@ -10,7 +10,8 @@
   import { isNameLocked } from "#lib/stores/files/outputName";
   import type { AppFile } from "#lib/stores/types";
 
-  let { file }: { file: AppFile } = $props();
+  /** `large` : nom mis en avant (tête de l'onglet Sortie). */
+  let { file, large = false }: { file: AppFile; large?: boolean } = $props();
 
   const locked = $derived(!file.output_name || isNameLocked(file));
   const ext = $derived(file.output_ext ?? "");
@@ -44,7 +45,7 @@
   }
 </script>
 
-<span class="out-field" class:out-field--locked={locked} class:out-field--editing={editing}>
+<span class="out-field" class:out-field--large={large} class:out-field--locked={locked} class:out-field--editing={editing}>
   {#if !editing}<span class="out-view" aria-hidden="true"><span class="out-head">{parts.head}</span>{#if parts.tail}<span class="out-tail">{parts.tail}</span>{/if}</span>{/if}
   <Field
     class="out-input"
@@ -78,6 +79,10 @@
   .out-head, .out-tail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .out-head { flex: 0 1000 auto; min-width: 3ch; }
   .out-tail { flex: 0 1 auto; }
+  .out-field--large :global(.out-input) { height: var(--ctl-h-lg); font-size: var(--fs-body-lg); font-weight: 600; }
+  /* Nom mis en avant : le titre et la suite cèdent la place ensemble. */
+  .out-field--large .out-head { flex-shrink: 1; }
+  .out-field--large .out-view { line-height: var(--ctl-h-lg); font-size: var(--fs-body-lg); font-weight: 600; }
   .out-field--locked .out-view, .out-field--locked :global(.out-input) { color: var(--color-subtext); }
   .out-ext { position: absolute; right: var(--sp-4); z-index: 1; pointer-events: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
 </style>

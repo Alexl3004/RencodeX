@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { assignFileLibraryType, createLibraryCustomType, defaultLibrarySortConfig, libraryJobFor } from "../encoding/librarySort";
 import type { AppFile } from "../types";
 
-// Affectation manuelle d'un type personnalisé à un fichier (sélecteur de l'onglet Configuration) et job envoyé à Rust.
+// Affectation manuelle d'un type personnalisé à un fichier (sélecteur de l'onglet Sortie) et job envoyé à Rust.
 
 const file = (over: Partial<AppFile> = {}): AppFile =>
   ({
