@@ -146,6 +146,7 @@
   --player-chip: color-mix(in srgb, var(--color-viewer) 72%, transparent);
   /* Titre posé en bas de l'image (tête de l'inspecteur) : assez sombre pour qu'un texte blanc se lise sur une image claire. */
   --player-caption: linear-gradient(to top, color-mix(in srgb, var(--color-viewer) 86%, transparent), color-mix(in srgb, var(--color-viewer) 64%, transparent) 55%, transparent);
+  --player-head: linear-gradient(to bottom, color-mix(in srgb, var(--color-viewer) 86%, transparent), color-mix(in srgb, var(--color-viewer) 64%, transparent) 55%, transparent);  /* le même, en haut (lecteur agrandi) */
   /* Anti-spoil : flou de l'image fixe d'une source (vue Rendu, mini-lecteur). Assez fort pour ne rien reconnaître ;
      l'image est légèrement agrandie (--spoiler-scale) pour que le bord flou ne laisse pas de liseré clair. */
   --spoiler-blur: 24px;

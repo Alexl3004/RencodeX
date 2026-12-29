@@ -59,6 +59,7 @@ export type ShortcutId =
   | "file-open-output"
   | "file-expand"
   | "open-studio"
+  | "player-expand"
   | "file-chapter-import"
   | "file-chapter-export"
   | "sub-play-pause"
@@ -146,6 +147,7 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
   { id: "file-expand",    group: "Inspecteur", description: "Ouvrir Pistes",             binding: { key: "p" } },
   { id: "open-studio",         group: "Inspecteur", description: "Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)", binding: { key: "t" } },
+  { id: "player-expand",       group: "Inspecteur", description: "Agrandir le lecteur, puis plein écran", binding: { key: "f" } },
   // Chapitres du fichier focalisé : import / export (inchangés en E2).
   { id: "file-chapter-import", group: "Sélection clavier (liste de fichiers)", description: "Importer les chapitres depuis un fichier texte", binding: { shift: true, key: "i" } },
   { id: "file-chapter-export", group: "Sélection clavier (liste de fichiers)", description: "Exporter les chapitres vers un fichier texte",   binding: { shift: true, key: "e" } },

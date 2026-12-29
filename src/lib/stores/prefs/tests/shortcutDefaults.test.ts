@@ -23,6 +23,11 @@ describe("raccourcis par défaut", () => {
     expect(key("goto-stats")).toEqual({ ctrl: true, key: "4" });
   });
 
+  it("agrandir le lecteur : F, avec les actions du fichier (suspendu quand une fenêtre est ouverte)", () => {
+    expect(DEFAULTS.find((d) => d.id === "player-expand")?.binding).toEqual({ key: "f" });
+    expect(FILE_SHORTCUT_IDS.has("player-expand")).toBe(true);
+  });
+
   it("les raccourcis de la file sont suspendus quand une vue est ouverte, pas ceux de navigation", () => {
     for (const d of DEFAULTS.filter((x) => x.group === "File d'attente")) expect(FILE_SHORTCUT_IDS.has(d.id)).toBe(true);
     for (const id of ["goto-queue", "goto-presets", "goto-renaming", "goto-stats"]) expect(FILE_SHORTCUT_IDS.has(id)).toBe(false);

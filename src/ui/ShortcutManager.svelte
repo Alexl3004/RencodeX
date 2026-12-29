@@ -19,6 +19,10 @@
   import { requestNewPreset } from "#lib/stores/app/presetsEditor.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
+  import { canPlay } from "#lib/inspector/playerTracks";
+  import { mediaPlayer } from "#lib/stores/app/mediaPlayer.svelte";
+  import { syncView } from "#lib/stores/app/syncView.svelte";
+  import { fullscreen } from "#lib/stores/app/fullscreen.svelte";
   import { recentFolders } from "#lib/stores/app/recentFolders.svelte";
   import type { InspectorTab } from "#lib/inspector/inspectorModel";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
@@ -284,6 +288,20 @@
       const path = inspector.targets[0];
       const f = path ? encoder.files.find((x) => x.path === path) : undefined;
       if (!f || studioUnavailableReason(f, encoder.encoding) !== null || !openStudio(f)) return false;
+    },
+    // Agrandit le lecteur du premier fichier ciblé ; déjà agrandi : plein écran (au clavier, MediaPlayer traite la touche).
+    "player-expand": () => {
+      if (startRecapUi.current) return false;
+      if (syncView.current) {
+        if (syncView.current.kind !== "player") return false;
+        fullscreen.toggle();
+        return;
+      }
+      const path = inspector.targets[0];
+      const f = path ? encoder.files.find((x) => x.path === path) : undefined;
+      if (!f || !canPlay(f)) return false;
+      if (mediaPlayer.mini?.path === f.path) mediaPlayer.mini.expand();
+      else syncView.open({ kind: "player", path: f.path });
     },
     "file-chapter-import": () => fileAction("file-chapter-import"),
     "file-chapter-export": () => fileAction("file-chapter-export"),

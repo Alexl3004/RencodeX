@@ -2,14 +2,17 @@
   MediaPlayer — lecteur du fichier inspecté, en deux tailles :
     · « mini » dans l'inspecteur : image fixe tant qu'on n'a pas lancé la lecture (parcourir la liste ne charge aucune
       vidéo), le curseur y déplace l'image ; Lecture ouvre le moteur ;
-    · « full » dans la colonne centrale (même place que le calage, `PlayerView`).
+    · « full » sur toute la zone centrale (`PlayerView`) : l'image prend toute la place, les commandes sont posées dessus
+      (`PlayerCinemaBar`) et s'effacent pendant la lecture quand la souris ne bouge plus.
   Moteur : `createVideoStore` du calage (lecture directe, sinon aperçu à la demande, sinon proxy à extraits). Chaque taille
   a le sien ; agrandir / réduire passe la position et l'état de lecture par `mediaPlayer.hand` / `take`.
   Agrandi : mêmes touches que le Studio (Espace, ← → 5 s, Maj+← → une image, J K L, Début / Fin) ; clic droit sur
   l'image : lecture, position, boucle de 5 s, copier le temps, ouvrir dans le Studio.
   Pistes : audio (rang), sous-titre (aucun, interne, externe) et, pour un fichier terminé, source ou sortie. Les listes
   suivent le fichier (`playerTracks`) : une piste ajoutée apparaît, une piste retirée ramène sur un choix valide.
-  Comparaison (fichier terminé) : maintenir le bouton ⇄ ou la touche C met la lecture en pause et montre L'AUTRE version
+  Comparaison, agrandi : « Comparer » ou C pose un rideau à glisser entre source et sortie (`CompareCurtain`), à l'arrêt
+  seulement ; reprendre la lecture le retire, la pause le ramène.
+  Comparaison (fichier terminé), les deux tailles : maintenir le bouton ⇄ ou la touche C met la lecture en pause et montre L'AUTRE version
   (source ↔ sortie) à la même image, sur place ; relâcher revient. Les deux versions sont alors des images fixes pleine
   définition (PNG sans perte, `generate_thumbnail` en mode `full`) au même temps, tirées des vrais fichiers, avant comme
   après le lancement de la lecture. Pendant le maintien : grand libellé SOURCE / SORTIE et cadre clair autour de l'image.
@@ -41,10 +44,9 @@
   import { invoke } from "@tauri-apps/api/core";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
   import {
-    ArrowLeftRight, AudioLines, Captions, CaptionsOff, ImageOff, Maximize2, Minimize2, Pause, Play,
-    ZoomIn, Search, SkipBack, SkipForward, RotateCcw, RotateCw,
+    ArrowLeftRight, AudioLines, Captions, CaptionsOff, ImageOff, Maximize2, Pause, Play, ZoomIn,
   } from "@lucide/svelte";
-  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented, Select } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { loopAround } from "#lib/sync/audioMarkers";
@@ -54,7 +56,7 @@
   import type { AppFile } from "#lib/stores/types";
   import { langName } from "#lib/stores/naming";
   import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
-  import { bindingEquals, eventKey, shortcutsStore, SUBTITLE_MODAL_GROUP, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { bindingEquals, eventKey, shortcutLabel, shortcutsStore, SUBTITLE_MODAL_GROUP, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { createVideoStore, webViewCanPlay } from "#lib/subtitles/videoStore.svelte";
   import { activeCues, type SubtitleTrack } from "#lib/subtitles/subtitleModel";
   import { cueLines } from "#lib/subtitles/syncModel";
@@ -71,11 +73,15 @@
   import { mapPlayerPosition, sampleTotalMs, type SampleWindow } from "#lib/inspector/playerSample";
   import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
   import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
+  import { scrubSegments } from "#lib/inspector/playerScrub";
+  import { effectiveChapters } from "#lib/stores/encoding/chapterEdits";
+  import CompareCurtain from "./CompareCurtain.svelte";
+  import PlayerCinemaBar from "./PlayerCinemaBar.svelte";
   import VolumeControl from "./VolumeControl.svelte";
   import { LENS_SIZE_NAMES, LENS_ZOOMS, PlayerLens, lensPrefs } from "./playerLens.svelte";
   import { PlayerScene } from "./playerScene.svelte";
 
-  let { file, variant, essai = false, onexpand, onreduce, caption }: {
+  let { file, variant, essai = false, onexpand, onreduce, onfullscreen, isFullscreen = false, caption }: {
     file: AppFile;
     variant: "mini" | "full";
     /** Lecteur de l'essai d'encodage : choix et relais sous leur propre clé, l'aperçu de l'inspecteur n'est pas touché. */
@@ -84,6 +90,9 @@
     onexpand?: () => void;
     /** Agrandie : réduire (retour à la liste). */
     onreduce?: () => void;
+    /** Agrandie : passer en plein écran ou en sortir. */
+    onfullscreen?: () => void;
+    isFullscreen?: boolean;
     /** Mini, tête de l'inspecteur : titre posé en bas de l'image, bord à bord. Au survol, au focus ou une fois la vidéo
      *  ouverte, les commandes prennent sa place. */
     caption?: Snippet;
@@ -312,6 +321,7 @@
     mediaPlayer.hand({ path: key, ms: currentMs, playing });
     el?.pause();
   }
+  export function isPlaying(): boolean { return playing; }
   function expand() { handOff(); onexpand?.(); }
   function reduce() { handOff(); onreduce?.(); }
 
@@ -323,6 +333,10 @@
       // Après le focus posé par le cadre (bouton retour) : Espace / ← / → pilotent la lecture sans clic préalable.
       setTimeout(() => rootEl?.focus(), 0);
     } else if (h?.playing) void openAt(currentMs, true);
+    if (variant !== "mini" || essai || !onexpand) return;
+    const me = { path: key, expand };
+    mediaPlayer.mini = me;
+    return () => { if (mediaPlayer.mini === me) mediaPlayer.mini = null; };
   });
 
   onDestroy(() => {
@@ -347,6 +361,8 @@
     // Dans le lecteur, Maj + ← → avance d'une image (dans le calage, ces touches décalent le sous-titre).
     "sub-offset-minus-100": () => stepFrame(-1),
     "sub-offset-plus-100": () => stepFrame(1),
+    // Dans l'inspecteur, la même touche agrandit (ShortcutManager).
+    "player-expand": () => onfullscreen?.(),
   };
   /** J K L : reculer de 5 s, lecture / pause, avancer de 5 s (sans modificateur). */
   const JKL: Record<string, () => void> = { j: () => jump(-5000), k: () => toggle(), l: () => jump(5000) };
@@ -355,15 +371,19 @@
     const zone = viewKeyTarget(e.target, rootEl?.closest(".player-view") ?? rootEl);
     if (!zone.owns || isEditableTarget(e.target)) return;
     const pressed = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };
-    const hit = shortcutsStore.shortcuts.find((sc) => sc.group === SUBTITLE_MODAL_GROUP && bindingEquals(sc.binding, pressed));
+    const hit = shortcutsStore.shortcuts.find((sc) => (sc.group === SUBTITLE_MODAL_GROUP || sc.id === "player-expand") && bindingEquals(sc.binding, pressed));
     const plain = !pressed.ctrl && !pressed.shift && !pressed.alt;
     const run = hit ? KEY_ACTIONS[hit.id] : plain ? JKL[pressed.key.toLowerCase()] : undefined;
     if (!run) return;
+    // Limite du rideau ciblée : ← → la déplacent.
+    if (pressed.key.startsWith("Arrow") && (e.target as Element | null)?.closest?.("[data-own-keys]")) return;
     // Bouton ou liste de la vue ciblé : Espace garde son sens (cliquer, ouvrir).
     if (zone.inside && pressed.key === " " && (e.target as Element | null)?.closest?.('button, [role="button"], [role="combobox"]')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!zone.inside) rootEl?.focus({ preventScroll: true });
+    // Touche gardée enfoncée : un seul passage en plein écran (l'appui a pu commencer dans l'inspecteur).
+    if (e.repeat && hit?.id === "player-expand") return;
     run();
   }
   onMount(() => {
@@ -465,6 +485,27 @@
     }
   }
 
+  // ── Rideau (agrandi) : les deux versions côte à côte sur la même image, à l'arrêt ──
+  let comparing = $state(false);
+  let split = $state(50);
+  let curtainSource = $state<HTMLImageElement | null>(null);
+  let curtainOutput = $state<HTMLImageElement | null>(null);
+  const curtainOn = $derived(variant === "full" && comparing && !!altPath && !playing && !holding);
+  const pairReady = $derived(!!pair && pair.key === stillKey && !!pair.main && !!pair.alt);
+  function toggleCompare() {
+    if (!altPath) return;
+    comparing = !comparing;
+    if (!comparing) return;
+    if (playing) el?.pause();
+    setTimeout(() => scene.measure(), 200); // la position se pose après la pause
+  }
+  // Images à la position courante, une fois qu'elle ne bouge plus.
+  $effect(() => {
+    if (!curtainOn || !stillKey) return;
+    const t = setTimeout(() => void preparePair(), 160);
+    return () => clearTimeout(t);
+  });
+
   function holdStart() {
     if (!altPath || holding) return;
     if (playing) el?.pause();
@@ -495,10 +536,16 @@
     untrack(() => { holding = false; pair = null; preparing = false; prepSeq++; scene.cancel(); });
   });
 
-  /** Touche C maintenue (sans modificateur) quand le lecteur a le focus : même effet que le bouton. */
+  /** Touche C (sans modificateur) quand le lecteur a le focus. Mini : maintenir = le bouton ⇄. Agrandi : un appui bref
+   *  ouvre ou ferme le rideau, maintenir montre l'autre version. */
+  let holdTimer: ReturnType<typeof setTimeout> | null = null;
   function onHoldKey(e: KeyboardEvent) {
     if (e.key.toLowerCase() !== "c") return;
-    if (e.type === "keyup") { if (holding) holdEnd(); return; }
+    if (e.type === "keyup") {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; toggleCompare(); }
+      if (holding) holdEnd();
+      return;
+    }
     if (!altPath || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || shortcutsStore.capturing || isEditableTarget(e.target)) return;
     const owns = variant === "full"
       ? viewKeyTarget(e.target, rootEl?.closest(".player-view") ?? rootEl).owns
@@ -506,8 +553,11 @@
     if (!owns) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // sinon « C » ouvre aussi les chapitres dans l'inspecteur
-    if (!e.repeat) holdStart();
+    if (e.repeat) return;
+    if (variant === "full") holdTimer = setTimeout(() => { holdTimer = null; holdStart(); }, 220);
+    else holdStart();
   }
+  onDestroy(() => { if (holdTimer) clearTimeout(holdTimer); });
   onMount(() => {
     window.addEventListener("keydown", onHoldKey, true);
     window.addEventListener("keyup", onHoldKey, true);
@@ -563,6 +613,10 @@
 
   /** Ce qui est à l'écran, à dessiner dans la loupe (image d'origine et ses dimensions). */
   function lensMedia(): { node: CanvasImageSource; w: number; h: number } | null {
+    if (curtainOn && pairReady) {
+      const img = (lens.at?.x ?? 0) < ((frameEl?.clientWidth ?? 0) * split) / 100 ? curtainSource : curtainOutput;
+      return img && img.naturalWidth > 0 ? { node: img, w: img.naturalWidth, h: img.naturalHeight } : null;
+    }
     if (shownStill) return stillEl && stillEl.naturalWidth > 0 ? { node: stillEl, w: stillEl.naturalWidth, h: stillEl.naturalHeight } : null;
     // Anti-spoil : la loupe ne révèle pas l'image fixe floutée.
     if (veiled) return null;
@@ -578,7 +632,7 @@
 
   // Redessin quand le contenu affiché change (maintien, autre version prête, image fixe chargée).
   $effect(() => {
-    void [lens.at, shownStill, poster, lens.canvas, currentMs, lens.zoom, lens.px];
+    void [split, curtainOn, pairReady, lens.at, shownStill, poster, lens.canvas, currentMs, lens.zoom, lens.px];
     if (lens.on) untrack(() => lens.draw());
   });
 
@@ -587,14 +641,14 @@
   function openTrackMenu(e: MouseEvent, kind: "audio" | "sub") {
     if (trackMenu?.kind === kind) { trackMenu = null; return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    // Agrandi : la barre est en bas de la vidéo, le menu s'ouvre au-dessus du bouton.
+    // Agrandi : la barre est en bas de l'image, le menu s'ouvre au-dessus du bouton.
     trackMenu = { kind, x: r.right, y: variant === "full" ? r.top - 4 : r.bottom + 4 };
   }
 
   // ── Clic droit sur l'image (Maj+F10 / touche Menu) ──
   let ctx = $state<{ x: number; y: number } | null>(null);
   function openCtx(e: MouseEvent) {
-    if ((e.target as Element | null)?.closest?.(".mp-bar, .mp-scrub")) return;
+    if ((e.target as Element | null)?.closest?.(".mp-bar, .mp-scrub, .pc")) { if (variant === "full") e.preventDefault(); return; }
     e.preventDefault();
     trackMenu = null;
     ctx = menuPoint(e);
@@ -612,12 +666,57 @@
     openStudio(file);
   }
 
+  // ── Agrandi : barre à chapitres, version lue, commandes effacées pendant la lecture ──
+  /** Chapitres du fichier ; pas sur l'extrait, ni sur une sortie d'une autre durée (passages coupés). */
+  const segments = $derived.by(() => {
+    const same = source === "source" || (source === "output" && Math.abs(totalMs - file.duration_secs * 1000) < 2000);
+    return scrubSegments(variant === "full" && same ? effectiveChapters(file) : [], totalMs);
+  });
+  const scrubThumb = (ms: number) => thumbAt(playPath, toTimestamp(ms / 1000));
+  /** L'autre fichier lisible (source ↔ sortie ou extrait), s'il y en a un. */
+  const otherSource = $derived(sourceOptions.find((o) => o.id !== source) ?? null);
+
+  const IDLE_MS = 2500;
+  let idle = $state(false);
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastPoint = "";
+  function wake() {
+    idle = false;
+    clearTimeout(idleTimer);
+    if (variant === "full" && playing) idleTimer = setTimeout(hush, IDLE_MS);
+  }
+  function hush() {
+    // Menu ou aide ouverts : les commandes restent.
+    if (trackMenu || ctx || lens.menu || document.querySelector('[data-surface="flyout"][data-state="open"]')) wake();
+    else idle = playing;
+  }
+  $effect(() => { void playing; untrack(wake); });
+  onMount(() => {
+    if (variant !== "full") return;
+    // Effacer le curseur produit un faux déplacement au même point : ignoré.
+    const move = (e: PointerEvent) => {
+      const p = `${e.clientX},${e.clientY}`;
+      if (p !== lastPoint) { lastPoint = p; wake(); }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake, true);
+    return () => {
+      clearTimeout(idleTimer);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake, true);
+    };
+  });
+
+  const expandKey = $derived(shortcutLabel("player-expand") ?? undefined);
+
   const busy = $derived(opened && (video.status === "probing" || (video.mode === "stream" && video.buffering)));
   const showAudio = $derived(audioOptions.length > 1);
   const showSubs = $derived(subOptions.length > 1);
 </script>
 
-<div class={["mp", `mp--${variant}`, caption && "mp--hero"]} bind:this={rootEl} tabindex="-1">
+<div class={["mp", `mp--${variant}`, caption && "mp--hero"]} bind:this={rootEl} tabindex="-1" data-idle={idle || undefined} data-curtain={curtainOn || undefined}>
   <div
     class="mp-frame" data-paused={!playing || undefined} data-rest={(!!caption && !opened) || undefined} data-alt={(compareOn && holding) || undefined} role="presentation" bind:this={frameEl}
     oncontextmenu={openCtx} onpointermove={(e) => lens.onPointer(e)} onpointerleave={() => lens.hide()}
@@ -654,7 +753,7 @@
         onerror={() => void video.onMediaError()}
         ontimeupdate={() => { if (el && frameHandle === null) publish(el.currentTime); }}
       ><track kind="captions" /></video>
-      {#if busy}<span class="mp-corner" role="status" aria-label="Chargement"><Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} /></span>{/if}
+      {#if busy && !curtainOn}<span class="mp-corner" role="status" aria-label="Chargement"><Loader size={14} stroke={2} color="var(--player-fg)" speed={0.8} /></span>{/if}
     {/if}
     <!-- Comparaison à l'arrêt : image fixe pleine définition de la version voulue, posée sur la vidéo / l'image d'attente.
          Bascule instantanée (le src change), sans transition : c'est le changement brusque qui fait voir la différence. -->
@@ -663,6 +762,16 @@
         bind:this={stillEl} class="mp-poster mp-still" class:mp-poster--veiled={veiled}
         src={shownStill} alt="Image {shownSource === 'output' ? 'de la sortie' : 'de la source'} à {playerTimecode(currentMs)}" draggable="false"
         onload={() => { if (lens.at) lens.draw(); }}
+      />
+    {/if}
+    {#if curtainOn}
+      <CompareCurtain
+        source={pairReady && pair ? (source === "output" ? pair.alt : pair.main) : null}
+        output={pairReady && pair ? (source === "output" ? pair.main : pair.alt) : null}
+        sourceLabel="Source{sizes ? ` · ${sizes.sourceLabel}` : ''}"
+        outputLabel="Sortie{sizes?.outputLabel ? ` · ${sizes.outputLabel}` : ''}{sizes?.deltaLabel ? ` · ${sizes.deltaLabel}` : ''}"
+        preparing={!pairReady && !pairFailed} failed={pairFailed}
+        bind:split bind:sourceEl={curtainSource} bind:outputEl={curtainOutput}
       />
     {/if}
     <!-- Maintien : grand libellé de la version regardée (dès l'appui, anneau tant que les images se préparent). -->
@@ -688,7 +797,14 @@
     {#if lines.length > 0}
       <div class="mp-subs" aria-live="off">{#each lines as line, i (i)}<span class="mp-line">{line}</span>{/each}</div>
     {/if}
-    {#if chip}<span class="mp-chip" class:mp-chip--alt={compareOn && holding} class:mp-chip--tip={!!chipTitle} title={chipTitle} aria-live="polite">{chip}</span>{/if}
+    {#if chip && variant === "full" && otherSource && !holding}
+      {#if !curtainOn}
+        <Button
+          variant="bare" class="mp-chip mp-chip--btn" onclick={() => pickSource(otherSource.id)}
+          title="{chipTitle ? `${chipTitle} ` : ''}Cliquer pour lire {otherSource.id === 'source' ? 'la source' : otherSource.id === 'output' ? 'la sortie' : `l'extrait`}"
+        ><ArrowLeftRight class="ico-sm" aria-hidden="true" />{chip}</Button>
+      {/if}
+    {:else if chip}<span class="mp-chip" class:mp-chip--alt={compareOn && holding} class:mp-chip--tip={!!chipTitle} title={chipTitle} aria-live="polite">{chip}</span>{/if}
     {#if lens.on}
       <canvas
         bind:this={lens.canvas} class="mp-lens" class:mp-lens--on={lens.visible} aria-hidden="true"
@@ -702,13 +818,26 @@
       {/if}
     {/if}
     {#if caption}<div class="mp-cap">{@render caption()}</div>{/if}
-    {#if variant !== "full"}{@render controls()}{/if}
+    {#if variant === "full"}
+      {#if (video.notice && opened) || subError}
+        <div class="mp-notices">
+          {#if video.notice && opened}<p>{video.notice}</p>{/if}
+          {#if subError}<p>Sous-titre indisponible : {subError}</p>{/if}
+        </div>
+      {/if}
+      <PlayerCinemaBar
+        {segments} {currentMs} {totalMs} {playing} blur={spoilerGuard.blur}
+        audioLabel={audioOptions.find((o) => o.value === audio)?.label ?? "Aucun son"} audioCount={audioOptions.length}
+        subLabel={subOptions.find((o) => o.value === sub)?.label ?? "Aucun sous-titre"} subCount={subOptions.length}
+        menuOpen={trackMenu?.kind ?? null} canCompare={!!altPath} {comparing} {lens}
+        onseek={seek} onjump={jump} ontoggle={toggle} oncompare={toggleCompare} onprepare={warmAlt} ontracks={openTrackMenu} thumb={scrubThumb}
+      />
+    {:else}{@render controls()}{/if}
   </div>
-  {#if variant === "full"}{@render controls()}{/if}
-
-  {#if video.notice && opened}<p class="mp-notice">{video.notice}</p>{/if}
-  {#if subError}<p class="mp-notice">Sous-titre indisponible : {subError}</p>{/if}
-
+  {#if variant !== "full"}
+    {#if video.notice && opened}<p class="mp-notice">{video.notice}</p>{/if}
+    {#if subError}<p class="mp-notice">Sous-titre indisponible : {subError}</p>{/if}
+  {/if}
 </div>
 
 {#if ctx}
@@ -724,14 +853,21 @@
     <MenuItem hint={variant === "full" ? "Début" : undefined} onclick={() => act(() => seek(0))}>Revenir au début</MenuItem>
     <MenuSeparator />
     <MenuItem onclick={() => act(copyTime)}>Copier le temps ({playerTimecode(currentMs)})</MenuItem>
+    {#if variant === "full" && otherSource}
+      <MenuItem onclick={() => act(() => pickSource(otherSource.id))}>{otherSource.id === "source" ? "Lire la source" : otherSource.id === "output" ? "Lire la sortie" : "Lire l'extrait"}</MenuItem>
+    {/if}
+    {#if variant === "full" && altPath}
+      <MenuItem hint="C" onclick={() => act(toggleCompare)}>{comparing ? "Fermer la comparaison" : "Comparer source et sortie"}</MenuItem>
+    {/if}
     {#if outPath}
       <MenuItem onclick={() => act(() => { if (playing) el?.pause(); scene.measure(true); })}>Mesurer la qualité de cette scène</MenuItem>
     {/if}
     <MenuItem onclick={() => act(toStudio)}>Ouvrir dans le Studio</MenuItem>
     {#if variant === "mini"}
-      <MenuItem onclick={() => act(expand)}>Agrandir le lecteur</MenuItem>
+      <MenuItem hint={essai ? undefined : expandKey} onclick={() => act(expand)}>Agrandir le lecteur</MenuItem>
     {:else}
-      <MenuItem hint="Échap" onclick={() => act(reduce)}>Réduire le lecteur</MenuItem>
+      <MenuItem hint={expandKey} onclick={() => act(() => onfullscreen?.())}>{isFullscreen ? "Quitter le plein écran" : "Plein écran"}</MenuItem>
+      <MenuItem hint={isFullscreen ? undefined : "Échap"} onclick={() => act(reduce)}>Réduire le lecteur</MenuItem>
     {/if}
   </Menu>
 {/if}
@@ -778,40 +914,20 @@
     />
 
     <div class="mp-bar" role="toolbar" aria-label="Lecture">
-      {#if variant === "full"}
-        <Button size="md" variant="ghost" class="mp-sq" aria-label="Revenir au début" title="Début" onclick={() => seek(0)}><SkipBack class="ico" aria-hidden="true" /></Button>
-        <Button size="md" variant="ghost" class="mp-sq" aria-label="Reculer de 5 secondes" title="−5 s (←)" onclick={() => jump(-5000)}><RotateCcw class="ico" aria-hidden="true" /></Button>
-      {/if}
-      <Button size={variant === "full" ? "md" : "sm"} variant={variant === "full" ? "secondary" : "ghost"} class={variant === "full" ? "mp-sq" : ""} aria-label={playing ? "Pause" : "Lecture"} title={variant === "full" ? (playing ? "Pause (Espace)" : "Lecture (Espace)") : playing ? "Pause" : "Lecture"} onclick={toggle}>
+      <Button size="sm" variant="ghost" aria-label={playing ? "Pause" : "Lecture"} title={playing ? "Pause" : "Lecture"} onclick={toggle}>
         {#if playing}<Pause class="ico" aria-hidden="true" />{:else}<Play class="ico" aria-hidden="true" />{/if}
       </Button>
-      {#if variant === "full"}
-        <Button size="md" variant="ghost" class="mp-sq" aria-label="Avancer de 5 secondes" title="+5 s (→)" onclick={() => jump(5000)}><RotateCw class="ico" aria-hidden="true" /></Button>
-        <Button size="md" variant="ghost" class="mp-sq" aria-label="Aller à la fin" title="Fin" onclick={() => seek(totalMs)}><SkipForward class="ico" aria-hidden="true" /></Button>
-      {/if}
       <span class="mp-time">{playerTimecode(currentMs)}<span class="mp-dur" class:mp-dur--fold={!!altPath}>{` / ${playerTimecode(totalMs)}`}</span></span>
       <span class="mp-gap"></span>
-      {#if variant === "full" && sourceOptions.length > 0}
-        <Segmented label="Fichier lu" value={source} onchange={pickSource} options={sourceOptions} />
-      {/if}
-      {#if variant === "full"}
-        {#if audioOptions.length > 0}
-          <Select size="md" class="mp-track" options={audioOptions} value={audio} onchange={(v) => void pickAudio(v)} aria-label="Piste audio" />
-        {/if}
-        {#if showSubs}
-          <Select size="md" class="mp-track" options={subOptions} value={sub} onchange={(v) => pickSub(v)} aria-label="Sous-titre" />
-        {/if}
-      {:else}
       {#if showAudio}
-          <Button size="sm" variant="ghost" aria-label="Piste audio" title="Piste audio : {audioOptions.find((o) => o.value === audio)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "audio"} onclick={(e) => openTrackMenu(e, "audio")}><AudioLines class="ico" aria-hidden="true" /></Button>
-        {/if}
-        {#if showSubs}
-          <Button size="sm" variant={sub === "none" ? "ghost" : "secondary"} aria-label="Sous-titre" title="Sous-titre : {subOptions.find((o) => o.value === sub)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "sub"} onclick={(e) => openTrackMenu(e, "sub")}>
-            {#if subLoading}<Loader size={14} stroke={2} color="var(--color-subtext)" speed={0.8} />{:else if sub === "none"}<CaptionsOff class="ico" aria-hidden="true" />{:else}<Captions class="ico" aria-hidden="true" />{/if}
-          </Button>
-        {/if}
+        <Button size="sm" variant="ghost" aria-label="Piste audio" title="Piste audio : {audioOptions.find((o) => o.value === audio)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "audio"} onclick={(e) => openTrackMenu(e, "audio")}><AudioLines class="ico" aria-hidden="true" /></Button>
       {/if}
-      {#if variant !== "full" && sourceOptions.length > 0}
+      {#if showSubs}
+        <Button size="sm" variant={sub === "none" ? "ghost" : "secondary"} aria-label="Sous-titre" title="Sous-titre : {subOptions.find((o) => o.value === sub)?.label ?? ''}" aria-haspopup="menu" aria-expanded={trackMenu?.kind === "sub"} onclick={(e) => openTrackMenu(e, "sub")}>
+            {#if subLoading}<Loader size={14} stroke={2} color="var(--color-subtext)" speed={0.8} />{:else if sub === "none"}<CaptionsOff class="ico" aria-hidden="true" />{:else}<Captions class="ico" aria-hidden="true" />{/if}
+        </Button>
+        {/if}
+      {#if sourceOptions.length > 0}
         <Segmented compact label="Fichier lu" value={source} onchange={pickSource} options={sourceOptions} />
       {/if}
       {#if altPath}
@@ -819,7 +935,7 @@
           size="sm" variant="ghost" aria-pressed={lens.on} aria-label="Loupe" aria-haspopup="menu"
           title="Loupe ×{lens.zoom} — molette : zoom · Maj + molette : taille · clic droit : réglages"
           onclick={() => lens.toggle()} oncontextmenu={(e) => lens.openMenu(e)}
-        >{#if variant === "full"}<Search class="ico" aria-hidden="true" />{:else}<ZoomIn class="ico" aria-hidden="true" />{/if}</Button>
+        ><ZoomIn class="ico" aria-hidden="true" /></Button>
         <Button
           size="sm" variant="ghost" aria-pressed={holding}
           aria-label="Maintenir pour voir la {altName}" title="Maintenir pour voir la {altName} (C)"
@@ -830,12 +946,8 @@
           <ArrowLeftRight class="ico" aria-hidden="true" />
         </Button>
       {/if}
-      <VolumeControl overlay compact={variant === "mini"} />
-      {#if variant === "mini"}
-        <Button size="sm" variant="ghost" aria-label="Agrandir le lecteur" title="Agrandir" onclick={expand}><Maximize2 class="ico" aria-hidden="true" /></Button>
-      {:else}
-        <Button size="sm" variant="ghost" aria-label="Réduire le lecteur" title="Réduire (Échap)" onclick={reduce}><Minimize2 class="ico" aria-hidden="true" /></Button>
-      {/if}
+      <VolumeControl overlay compact />
+      <Button size="sm" variant="ghost" aria-label="Agrandir le lecteur" title="Agrandir{expandKey && !essai ? ` (${expandKey})` : ''}" onclick={expand}><Maximize2 class="ico" aria-hidden="true" /></Button>
     </div>
   </div>
 {/snippet}
@@ -853,7 +965,7 @@
     display: flex; align-items: center; justify-content: center; background: var(--color-viewer);
   }
   .mp--mini .mp-frame { aspect-ratio: 16 / 9; width: 100%; border-radius: var(--r-ctl); }
-  .mp--full .mp-frame { flex: 1 1 0; min-height: 200px; }
+  .mp--full .mp-frame { flex: 1 1 0; min-height: 0; }
   .mp-poster, .mp-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   /* Anti-spoil (mini) : image fixe floutée ; levée dès la lecture (la vidéo remplace l'image). */
   .mp-poster--veiled { filter: blur(var(--spoiler-blur)); transform: scale(var(--spoiler-scale)); }
@@ -878,7 +990,8 @@
     position: absolute; z-index: 2; top: var(--sp-3); left: var(--sp-3); right: 40%;
     display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); pointer-events: none;
   }
-  .mp--full .mp-tl { top: var(--sp-5); left: var(--sp-5); }
+  .mp--full .mp-tl { top: calc(var(--bar-h) + var(--sp-5)); left: var(--sp-6); }
+  .mp--full[data-curtain] .mp-tl { top: calc(var(--bar-h) + var(--sp-5) + var(--ctl-h-md)); }
   .mp-badge {
     display: inline-flex; align-items: center; gap: var(--sp-3);
     padding: var(--sp-2) var(--sp-4); border-radius: var(--r-ctl); background: var(--player-chip);
@@ -924,7 +1037,8 @@
   .mp-line { padding: 0 4px; text-shadow: -1px -1px 0 black, 1px -1px 0 black, -1px 1px 0 black, 1px 1px 0 black; }
 
   .mp-notice { margin: var(--sp-2) 0 0; font-size: var(--fs-2xs); color: var(--color-subtext); }
-  .mp--full .mp-notice { margin: 0; padding: var(--sp-2) var(--sp-5); background: var(--color-layer-1); }
+  .mp-notices { position: absolute; z-index: 2; left: 50%; top: calc(var(--bar-h) + var(--sp-5)); transform: translateX(-50%); max-width: 60%; pointer-events: none; }
+  .mp-notices p { margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-ctl); background: var(--player-chip); font-size: var(--fs-xs); color: var(--player-fg); text-align: center; }
 
   /* Barre de lecture : trait fin (3 px) à l'arrêt, sans poignée ; au survol, au focus ou pendant le glissement, elle
      s'épaissit (5 px) et la poignée apparaît. Partie lue en clair « sur l'image » (l'accent de surface suit le mode :
@@ -960,7 +1074,7 @@
   /* Commandes POSÉES SUR L'IMAGE (dégradé translucide en bas) : visibles à l'arrêt, au survol de l'image et au focus
      clavier ; effacées pendant la lecture quand la souris quitte l'image. `--ctl-band` = hauteur réservée aux sous-titres. */
   .mp--mini { --ctl-band: 44px; }
-  .mp--full { --ctl-band: 0px; }
+  .mp--full { --ctl-band: 84px; }
   /* Sur l'image, les tokens de texte et de voile sont remplacés par leur version « sur l'image » (toujours claire) :
      boutons, heure, volume et contrôle segmenté restent lisibles en mode clair. */
   .mp-ctrl {
@@ -976,27 +1090,27 @@
     padding: var(--sp-6) var(--sp-2) var(--sp-1); background: var(--player-veil);
     opacity: 0; transition: opacity calc(150ms * var(--motion-scale, 1));
   }
-  /* Agrandi (maquette L3-04) : bande opaque sous l'image, toujours visible ; tokens du thème (pas ceux « sur l'image »). */
-  .mp--full .mp-ctrl {
-    --color-text: inherit; --color-subtext: inherit; --color-subtext2: inherit; --hover-veil: inherit;
-    --pressed-veil: inherit; --color-layer-3: inherit; --color-border2: inherit;
-    position: static; flex: none; opacity: 1; padding: var(--sp-5) var(--sp-7) var(--sp-5);
-    background: var(--color-layer-1); border-top: 1px solid var(--color-border);
+  /* Agrandi : commandes sur l'image, effacées pendant la lecture (`data-idle`), comme la tête de la vue (SyncShell). */
+  .mp--full .mp-frame :global(.mp-ctrl) { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; opacity: 1; transition: opacity calc(200ms * var(--motion-scale, 1)); }
+  .mp--full[data-idle] .mp-frame { cursor: none; }
+  .mp--full[data-idle] .mp-frame :global(.mp-ctrl), .mp--full[data-idle] .mp-frame :global(.mp-chip--btn) { opacity: 0; pointer-events: none; }
+  .mp--full .mp-subs { bottom: calc(3cqh + var(--ctl-band)); transition: bottom calc(200ms * var(--motion-scale, 1)) var(--ease); }
+  .mp--full[data-idle] .mp-frame .mp-subs { bottom: 6cqh; }
+  .mp-frame :global(.mp-chip--btn) {
+    position: absolute; z-index: 2; top: calc(var(--bar-h) + var(--sp-5)); right: var(--sp-6);
+    display: inline-flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-ctl);
+    background: var(--player-chip); font-size: var(--fs-xs); color: var(--player-fg); font-variant-numeric: tabular-nums; white-space: nowrap;
+    transition: opacity calc(200ms * var(--motion-scale, 1));
   }
-  .mp--full .mp-scrub { --h: 4px; height: 16px; }
-  .mp--full .mp-scrub::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--color-text) var(--pct, 0%), var(--color-track) var(--pct, 0%)); }
-  .mp--full .mp-scrub::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: calc((var(--h) - 14px) / 2); background: var(--color-text); transform: scale(1); }
-  .mp--full .mp-bar { gap: var(--sp-4); margin-top: var(--sp-5); }
-  .mp--full .mp-bar :global(.btn.mp-sq) { width: var(--ctl-h-md); padding: 0; }
-  .mp--full .mp-bar :global(.select.mp-track) { flex: 0 1 11rem; min-width: 8rem; }
+  .mp-frame :global(.mp-chip--btn:hover) { background: var(--color-viewer); }
+  .mp--full .mp-chip { top: calc(var(--bar-h) + var(--sp-5)); right: var(--sp-6); height: auto; padding: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); }
   .mp-frame:hover .mp-ctrl, .mp-frame:focus-within .mp-ctrl, .mp-frame[data-paused] .mp-ctrl { opacity: 1; }
   .mp-frame :global(.btn.mp-bigplay) { margin-bottom: var(--sp-6); }
   .mp-corner { top: var(--sp-3); bottom: auto; left: var(--sp-3); right: auto; }
+  .mp--full .mp-corner { top: calc(var(--bar-h) + var(--sp-5)); left: var(--sp-6); }
   /* Sous-titre remonté au-dessus des commandes quand elles sont visibles. */
-  .mp-frame:hover .mp-subs, .mp-frame:focus-within .mp-subs, .mp-frame[data-paused] .mp-subs { bottom: calc(6cqh + var(--ctl-band)); }
+  .mp--mini .mp-frame:hover .mp-subs, .mp--mini .mp-frame:focus-within .mp-subs, .mp--mini .mp-frame[data-paused] .mp-subs { bottom: calc(6cqh + var(--ctl-band)); }
   .mp-time { margin-left: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .mp--full .mp-time { margin-left: var(--sp-6); font-family: var(--font-ui); font-size: var(--fs-body-lg); font-weight: 600; }
-  .mp--full .mp-dur { margin-left: var(--sp-4); font-weight: 400; font-size: var(--fs-sm); }
   .mp-dur { color: var(--color-subtext); }
   /* Aperçu étroit avec les commandes de comparaison : la durée totale cède la place (la position reste). */
   @container (max-width: 400px) { .mp-dur--fold { display: none; } }

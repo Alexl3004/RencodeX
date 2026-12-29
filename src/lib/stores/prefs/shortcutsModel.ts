@@ -73,7 +73,7 @@ export const FILE_SHORTCUT_IDS: ReadonlySet<string> = new Set([
   // Fichiers
   "delete-selected", "select-all", "deselect-all", "rename-file",
   // Inspecteur (onglets du fichier focalisé)
-  "file-info", "file-thumbnail", "file-expand", "open-studio",
+  "file-info", "file-thumbnail", "file-expand", "open-studio", "player-expand",
   // Sélection clavier (liste de fichiers)
   "file-rename", "file-menu", "file-chapter-import", "file-chapter-export",
   "file-encode", "file-retry", "file-open-output",

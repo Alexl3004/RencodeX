@@ -4,9 +4,11 @@
 //  - Audio / Sous-titres : piste de même type et même langue, au même rang parmi les pistes de cette langue
 //    (2e piste française → 2e piste française), en préférant la même origine (interne / externe) ;
 //  - Couper, Chapitres : le même onglet ; Ajouter (recherche ou aperçu téléchargé) : la recherche du voisin ;
-//  - lecteur agrandi : pas de navigation.
-// Seuls les fichiers prêts sont proposés (même règle que le calage : en lecture seule sinon).
+//  - lecteur agrandi : le même lecteur ; pas de navigation depuis l'essai d'encodage (propre à un fichier).
+// Seuls les fichiers prêts sont proposés (même règle que le calage : en lecture seule sinon) ; pour le lecteur, tous
+// ceux qu'il peut montrer, terminés compris.
 
+import { canPlay } from "#lib/inspector/playerTracks";
 import type { AppFile } from "#lib/stores/types";
 import type { SyncRequest } from "#lib/stores/app/syncView.svelte";
 
@@ -50,11 +52,11 @@ function sigOf(f: NavFile, r: SyncRequest): TrackSig | null {
   return trackSigs(f).find((s) => key(s.request) === k) ?? null;
 }
 
-/** Calage équivalent sur `target` ; `null` si `target` n'a pas de piste correspondante (ou lecteur agrandi). */
+/** Calage équivalent sur `target` ; `null` si `target` n'a pas de piste correspondante (ou essai d'encodage). */
 export function matchRequest(current: NavFile, r: SyncRequest, target: NavFile): SyncRequest | null {
   switch (r.kind) {
     case "player":
-      return null;
+      return r.sample ? null : { kind: "player", path: target.path };
     case "cut":
     case "chapters":
       return { kind: r.kind, path: target.path };
@@ -90,7 +92,7 @@ export interface SeriesNav {
 
 /**
  * Voisins du fichier calé dans l'ordre affiché de la file (`order` : chemins ; fichiers absents ajoutés à la fin,
- * dans l'ordre de `files`). Seuls les fichiers prêts comptent.
+ * dans l'ordre de `files`). Seuls les fichiers prêts comptent (lecteur : tous les fichiers lisibles).
  */
 export function seriesNav(files: readonly NavFile[], order: readonly string[], r: SyncRequest): SeriesNav {
   const byPath = new Map(files.map((f) => [f.path, f]));
@@ -100,12 +102,13 @@ export function seriesNav(files: readonly NavFile[], order: readonly string[], r
     if (listed.has(p)) continue;
     listed.add(p);
     const f = byPath.get(p);
-    if (f && (f.status === "ready" || f.path === r.path)) seq.push(f);
+    const usable = !!f && (r.kind === "player" ? canPlay(f) : f.status === "ready");
+    if (f && (usable || f.path === r.path)) seq.push(f);
   }
   const i = seq.findIndex((f) => f.path === r.path);
   const current = i >= 0 ? seq[i] : null;
   const total = seq.length;
-  if (!current || r.kind === "player") return { index: 0, total, prev: null, next: null };
+  if (!current || (r.kind === "player" && r.sample)) return { index: 0, total, prev: null, next: null };
   const at = (j: number): SeriesNeighbour | null => {
     const f = seq[j];
     return f ? { file: f, request: matchRequest(current, r, f) } : null;

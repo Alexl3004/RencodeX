@@ -8,6 +8,9 @@ export async function showMainWindow(): Promise<void> {
   try {
     // Laisse le premier rendu se peindre avant d'afficher la fenêtre.
     await new Promise<void>((r) => requestAnimationFrame(() => r()));
-    await getCurrentWindow().show();
+    const win = getCurrentWindow();
+    // Application fermée en plein écran (lecteur agrandi) : la fenêtre rouvre normalement.
+    if (await win.isFullscreen()) await win.setFullscreen(false);
+    await win.show();
   } catch { /* hors Tauri ou fenêtre déjà visible */ }
 }

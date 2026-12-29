@@ -51,6 +51,9 @@ class MediaPlayerStore {
    *  « Position de l'aperçu »). */
   readonly positions = new Map<string, number>();
 
+  /** Lecteur de l'inspecteur affiché : l'agrandir par lui transmet sa position (raccourci « Agrandir le lecteur »). */
+  mini: { path: string; expand: () => void } | null = null;
+
   hand(h: PlayerHandoff) {
     this.handoff = h;
   }

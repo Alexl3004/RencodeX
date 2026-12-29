@@ -32,9 +32,9 @@ describe("pistes du lecteur", () => {
   });
 
   it("fichier lisible et timecode", () => {
-    expect(canPlay({ status: "pending", duration_secs: 10 })).toBe(false);
-    expect(canPlay({ status: "error", duration_secs: 10 })).toBe(false);
-    expect(canPlay({ status: "ready", duration_secs: 10 })).toBe(true);
+    expect(canPlay({ status: "pending" })).toBe(false);
+    expect(canPlay({ status: "error" })).toBe(false);
+    expect(canPlay({ status: "ready" })).toBe(true);
     expect(canPlay(null)).toBe(false);
     expect(playerTimecode(62_500)).toBe("1:02");
     expect(playerTimecode(3_909_000)).toBe("1:05:09");

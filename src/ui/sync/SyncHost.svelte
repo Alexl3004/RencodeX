@@ -12,6 +12,8 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { spaceOf } from "#lib/stores/app/spacesModel";
+  import { fullscreen } from "#lib/stores/app/fullscreen.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { syncRequestKey, syncView } from "#lib/stores/app/syncView.svelte";
   import PlayerView from "#components/player/PlayerView.svelte";
   import StudioFrame from "./StudioFrame.svelte";
@@ -32,6 +34,14 @@
   $effect(() => {
     if (!spaceOpen) return;
     for (const v of document.querySelectorAll<HTMLVideoElement>(".sync-host video")) v.pause();
+  });
+
+  // Plein écran : seulement pour le lecteur agrandi à l'écran ; gardé d'un fichier à l'autre, quitté dans tous les autres cas.
+  const playerUp = $derived(req?.kind === "player" && !!file && !spaceOpen && !startRecapUi.current);
+  $effect(() => { if (!playerUp) void fullscreen.set(false); });
+  $effect(() => {
+    const unwatch = fullscreen.watch();
+    return () => { unwatch(); void fullscreen.set(false); };
   });
 
   const close = () => syncView.close();
