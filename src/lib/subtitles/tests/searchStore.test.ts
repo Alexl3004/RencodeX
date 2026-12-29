@@ -160,6 +160,41 @@ describe("epoch et annulation", () => {
   });
 });
 
+describe("searchAgain", () => {
+  const searchCalls = () => calls.filter((c) => c.cmd === "search_subtitles");
+  const answer = async (n: number, id: number) => {
+    await vi.waitFor(() => expect(searchCalls()).toHaveLength(n));
+    const { epoch } = searchCalls()[n - 1].args;
+    emitResult(epoch, [result({ file_id: id })]);
+    emitDone(epoch);
+  };
+
+  it("relance un fichier sans abandonner les autres", async () => {
+    const p = s.startSearches([file("a"), file("b")]);
+    await answer(1, 1);
+    void s.searchAgain([file("a")], () => ({ work: { type: "tv", id: 5, title: "" }, season: 1, episode: 2 }));
+    await answer(2, 2);
+    await answer(3, 3);
+    await p;
+    // Le fichier corrigé passe devant ceux qui attendent.
+    expect(searchCalls()[1].args.requests[0]).toMatchObject({ parent_tmdb_id: 5, season_number: 1, episode_number: 2 });
+    expect(s.forFile("a")).toMatchObject({ status: "done", results: [{ file_id: 2 }] });
+    expect(s.forFile("b")).toMatchObject({ status: "done", results: [{ file_id: 3 }] });
+  });
+
+  it("ignore la réponse à l'ancienne demande du même fichier", async () => {
+    const p = s.startSearches([file("a")]);
+    await vi.waitFor(() => expect(searchCalls()).toHaveLength(1));
+    const old = searchCalls()[0].args.epoch;
+    void s.searchAgain([file("a")]);
+    emitResult(old, [result({ file_id: 9 })]);
+    emitDone(old);
+    await answer(2, 2);
+    await p;
+    expect(s.forFile("a").results.map((r) => r.file_id)).toEqual([2]);
+  });
+});
+
 describe("download", () => {
   it("download", async () => {
     const resetBeforeTest = async () => {

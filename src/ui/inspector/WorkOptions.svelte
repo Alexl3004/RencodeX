@@ -1,6 +1,7 @@
 <!--
   WorkOptions — fiches TMDB proposées pour une œuvre, une seule choisie : affiche, titre, « Animé, 2009, VO japonaise ».
   Partagée par la fenêtre « Choisir l'œuvre » et l'onglet Détection de l'inspecteur. Choisir n'applique rien.
+  `onchoose` : un clic retient la fiche aussitôt, les flèches ne font que la parcourir.
 -->
 <script lang="ts">
   import { Button } from "#components/base";
@@ -8,7 +9,7 @@
   import { workFacts, workKey } from "#lib/inspector/workChoice";
   import type { TmdbPreview } from "#lib/stores/files/remoteKind";
 
-  let { options, selected, current, nearest, onpick }: {
+  let { options, selected, current, nearest, onpick, onchoose }: {
     options: readonly TmdbPreview[];
     selected: TmdbPreview | null;
     /** Fiche déjà associée aux fichiers. */
@@ -16,6 +17,7 @@
     /** Premier résultat de la recherche. */
     nearest: TmdbPreview | null;
     onpick: (p: TmdbPreview) => void;
+    onchoose?: (p: TmdbPreview) => void;
   } = $props();
 
   let listEl = $state<HTMLElement | null>(null);
@@ -40,7 +42,7 @@
   {#each options as p, i (workKey(p.remote))}
     {@const on = p === selected}
     {@const tag = workKey(p.remote) === current ? "Fiche actuelle" : p === nearest ? "Le plus proche" : ""}
-    <Button variant="bare" class="wo {on ? 'wo--on' : ''}" role="radio" aria-checked={on} tabindex={on ? 0 : -1} onclick={() => onpick(p)} onkeydown={(e: KeyboardEvent) => onkeydown(e, i)}>
+    <Button variant="bare" class="wo {on ? 'wo--on' : ''}" role="radio" aria-checked={on} tabindex={on ? 0 : -1} onclick={() => (onchoose ?? onpick)(p)} onkeydown={(e: KeyboardEvent) => onkeydown(e, i)}>
       <ReleasePoster title={p.remote.title} poster={p.poster_url ?? undefined} />
       <span class={["wo-text", on && "wo-text--on"]}>
         <span class="wo-title">{p.remote.title || p.original_title}</span>

@@ -23,6 +23,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { attachSubtitle } from "#lib/subtitles/subtitleActions";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
@@ -208,9 +209,7 @@
       const r = await sync.saveToDisk(buildSaveOptions(form), { outputDir, outputName: file.output_name, confirmReplace });
       if (!r.ok) { notice.show(`Création impossible : ${r.error}`, { ms: 8000 }); return; }
       if (ext) filesStore.removeExternalSub(file.path, ext.path);
-      filesStore.addExternalSub(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: /\.ass$/i.test(r.path) ? "ass" : "subrip", offset_ms: 0 });
-      const current = filesStore.subSelFor(file);
-      if (!current.has(form.lang)) filesStore.setFileLangSel(file.path, null, new Set([...current, form.lang]));
+      attachSubtitle(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: /\.ass$/i.test(r.path) ? "ass" : "subrip", offset_ms: 0 });
       finished = true;
       dropAudioSession(key);
       notice.show(

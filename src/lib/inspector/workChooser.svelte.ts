@@ -23,7 +23,7 @@ export interface ChooserApi {
   apply(paths: string[], preview: TmdbPreview): IdentifyOutcome;
 }
 
-const tmdb: ChooserApi = {
+export const tmdb: ChooserApi = {
   search: (title, year, type) => encoder.searchTmdb(title, year, type),
   preview: (id, type) => encoder.previewTmdbId(id, type),
   apply: confirmIdentification,

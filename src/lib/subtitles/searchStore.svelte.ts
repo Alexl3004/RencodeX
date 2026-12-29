@@ -1,4 +1,4 @@
-// searchStore.svelte.ts — recherche et téléchargement de sous-titres OpenSubtitles (état de l'onglet Inspector « Sous-titres »).
+// searchStore.svelte.ts — recherche et téléchargement de sous-titres OpenSubtitles (fenêtre « Rechercher des sous-titres »).
 // Modèle : `files.store.svelte.ts` (événements Tauri + `epoch`). Logique pure : `searchModel.ts`.
 //
 // - Une recherche = une époque (`epoch`). Le Rust interrompt un lot dès qu'une époque plus récente arrive : plusieurs
@@ -12,10 +12,9 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AppFile } from "#lib/stores/types";
 import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
 import type { Quota } from "#lib/stores/prefs/opensubtitlesModel";
-import type { SearchStatus } from "#lib/inspector/subtitlesViewModel";
 import {
-  buildSearchRequest, isQuotaMessage, resetAtFromMessage,
-  type SearchDonePayload, type SearchEventPayload, type SubtitleDownloadResult, type SubtitleSearchResult,
+  buildSearchRequest, isQuotaMessage, resetAtFromMessage, targetOf,
+  type SearchDonePayload, type SearchEventPayload, type SearchStatus, type SearchTarget, type SubtitleDownloadResult, type SubtitleSearchResult,
 } from "./searchModel";
 
 export interface FileSearch {
@@ -29,6 +28,8 @@ export type DownloadState =
   | { state: "done"; path: string; fileName: string; fromCache: boolean }
   | { state: "error"; message: string };
 
+interface Job { file: AppFile; target: SearchTarget }
+
 const IDLE: FileSearch = { status: "idle", results: [], error: null };
 
 function createSearchStore() {
@@ -41,7 +42,9 @@ function createSearchStore() {
   let epoch = 0;
   /** Époque → chemin du fichier qui l'a lancée. */
   const epochPath = new Map<number, string>();
-  let queue: AppFile[] = [];
+  let queue: Job[] = [];
+  /** Fichier dont la recherche est en cours. */
+  let active: string | null = null;
   let running = false;
   let listening: Promise<void> | null = null;
   const unlisten: UnlistenFn[] = [];
@@ -96,13 +99,13 @@ function createSearchStore() {
     }
   }
 
-  async function runOne(file: AppFile): Promise<void> {
+  async function runOne({ file, target }: Job): Promise<void> {
     const my = ++epoch;
     epochPath.set(my, file.path);
     patch(file.path, { status: "searching", results: [], error: null });
     const hash = await moviehashOf(file.path);
     if (my !== epoch) return; // annulée ou remplacée pendant le calcul du hash
-    const request = buildSearchRequest(file, openSubtitlesSettings.languages, hash);
+    const request = buildSearchRequest(file, openSubtitlesSettings.languages, hash, target);
     const finished = new Promise<void>((resolve) => { waiter = resolve; });
     try {
       await invoke("search_subtitles", { requests: [request], epoch: my });
@@ -122,7 +125,9 @@ function createSearchStore() {
       await ensureListening();
       while (queue.length > 0) {
         const next = queue.shift()!;
+        active = next.file.path;
         await runOne(next);
+        active = null;
       }
     } finally {
       running = false;
@@ -135,11 +140,22 @@ function createSearchStore() {
   }
 
   /** Lance une recherche par fichier, en séquence. Remplace une recherche en cours. */
-  async function startSearches(files: readonly AppFile[]): Promise<void> {
+  async function startSearches(files: readonly AppFile[], target: (f: AppFile) => SearchTarget = targetOf): Promise<void> {
     if (files.length === 0) return;
     cancelSearch();
-    queue = [...files];
-    for (const f of files) patch(f.path, { status: "searching", results: [], error: null });
+    await searchAgain(files, target);
+  }
+
+  /** Cherche ces fichiers en premier, sans abandonner les autres recherches en attente. */
+  async function searchAgain(files: readonly AppFile[], target: (f: AppFile) => SearchTarget = targetOf): Promise<void> {
+    const paths = new Set(files.map((f) => f.path));
+    queue = [...files.map((file) => ({ file, target: target(file) })), ...queue.filter((j) => !paths.has(j.file.path))];
+    for (const path of paths) patch(path, { status: "searching", results: [], error: null });
+    if (active !== null && paths.has(active)) {
+      epoch++; // la réponse à l'ancienne demande ne doit plus arriver
+      waiter?.();
+      waiter = null;
+    }
     await drain();
   }
 
@@ -202,6 +218,7 @@ function createSearchStore() {
     forFile,
     startSearch,
     startSearches,
+    searchAgain,
     cancelSearch,
     download,
     refreshQuota,

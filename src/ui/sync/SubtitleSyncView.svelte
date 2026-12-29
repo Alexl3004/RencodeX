@@ -1,7 +1,7 @@
 <!--
   SubtitleSyncView — caler un sous-titre téléchargé (OpenSubtitles) ou choisi sur le disque, avant de l'ajouter au fichier.
   Affiché EN PLACE dans la colonne centrale (SyncShell, direction Studio). Logique inchangée :
-  - « Ajouter au fichier » réutilise le flux existant (`filesStore.addExternalSub`) avec le SRT en cache et le décalage en
+  - « Ajouter au fichier » réutilise le flux existant (`attachSubtitle`) avec le SRT en cache et le décalage en
     `offset_ms` ; une échelle (deux points, cadence) n'y est pas exprimable → « Enregistrer » la prend en charge.
   - Échelle ou répliques modifiées (liste des répliques, frise, nettoyage) : le SRT en cache ne les contient pas ; « Ajouter au
     fichier » enregistre d'abord le SRT corrigé (destination choisie) puis ajoute CE fichier, sans décalage.
@@ -15,7 +15,7 @@
   import { Button, Flyout, MenuItem, Note } from "#components/base";
   import Loader from "#components/Loader.svelte";
   import { Captions, ChevronDown, Plus } from "@lucide/svelte";
-  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { attachSubtitle } from "#lib/subtitles/subtitleActions";
   import { invoke } from "@tauri-apps/api/core";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
@@ -136,9 +136,7 @@
       if (!sync.srtPath) return;
       entry = { path: sync.srtPath, codec: /\.(ass|ssa)$/i.test(sync.srtPath) ? "ass" : "subrip", offset_ms: sync.offsetMs };
     }
-    filesStore.addExternalSub(file.path, { ...entry, language: form.lang, title: form.title.trim() });
-    const current = filesStore.subSelFor(file);
-    if (!current.has(form.lang)) filesStore.setFileLangSel(file.path, null, new Set([...current, form.lang]));
+    attachSubtitle(file.path, { ...entry, language: form.lang, title: form.title.trim() });
     dropSession(key); // consommé : le sous-titre est désormais une piste externe du fichier
     onclose();
   }

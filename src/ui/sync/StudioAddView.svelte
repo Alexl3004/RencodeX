@@ -3,7 +3,7 @@
   (ExternalAudioPanel), puis la recherche OpenSubtitles et « Ajouter un sous-titre… » (fichier local). C'est le panneau de l'onglet Sous-titres de l'inspecteur (SubtitlesTab),
   fixé sur le fichier du Studio : mêmes filtres, même quota, mêmes résultats. « Prévisualiser / Caler » sur un résultat,
   ou un fichier local choisi, ouvre l'aperçu calé (`download`, SubtitleSyncView) dans le même onglet.
-  Aucune logique nouvelle : recherche, téléchargement et ajout restent ceux de SubtitlesTab / SubtitleSyncView.
+  Aucune logique nouvelle : recherche, téléchargement et ajout restent ceux de SubtitleFinderModal / SubtitleSyncView.
 -->
 <script lang="ts">
   import type { AppFile } from "#lib/stores/types";

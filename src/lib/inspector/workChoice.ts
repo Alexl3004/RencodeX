@@ -56,7 +56,7 @@ function kindOf({ media_type, is_animation, original_language }: RemoteKindResul
 }
 
 /** « Animé, 2009, VO japonaise ». */
-export const workFacts = ({ remote: r }: TmdbPreview): string =>
+export const workFacts = ({ remote: r }: Pick<TmdbPreview, "remote">): string =>
   [kindOf(r), r.year ?? "date inconnue", r.original_language ? `VO ${voAdjective(r.original_language)}` : ""].filter(Boolean).join(", ");
 
 /** « 5 saisons, 64 épisodes » ; vide pour un film ou une fiche pas encore complète. */

@@ -12,8 +12,7 @@
   import { resolveDetection } from "#lib/stores/files/resolveDetection";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
-  import { subtitleSearch } from "#lib/subtitles/searchStore.svelte";
-  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { subtitleFinder } from "#lib/subtitles/subtitleFinder.svelte";
   import {
     detectionSummaryLine, refreshableFiles,
   } from "#lib/inspector/detectionView";
@@ -289,13 +288,11 @@
     subSearchTargets.length > 1 ? `Rechercher des sous-titres (${subSearchTargets.length})…` : "Rechercher des sous-titres…",
   );
 
-  /** Ouvre l'onglet Sous-titres puis lance une recherche par fichier (en séquence). Un seul fichier : il devient la cible de l'inspecteur. */
+  /** Ouvre la fenêtre « Rechercher des sous-titres » sur les fichiers visés. */
   function searchSubs() {
     const targets = subSearchTargets;
     if (targets.length === 0 || !openSubtitlesSettings.active) return;
-    if (targets.length === 1) inspector.focusSingle(targets[0].path);
-    inspector.setActiveTab("soustitres");
-    void subtitleSearch.startSearches(targets);
+    subtitleFinder.open(targets);
     onclose();
   }
   let isBatchMode = $derived(batch.isBatchMode);

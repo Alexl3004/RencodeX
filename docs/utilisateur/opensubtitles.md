@@ -30,19 +30,41 @@ Comme pour Détection et Bot Discord, « OpenSubtitles » est un sous-menu du me
 
 Une saisie en cours dans la fenêtre (clé, mot de passe, identifiant) n'est jamais effacée par une action du menu. **Supprimer les identifiants** n'y figure pas volontairement : cette action demande une confirmation et reste dans le pied de la fenêtre.
 
-## 3. Rechercher un sous-titre
+## 3. Rechercher des sous-titres
 
-Sélectionnez un fichier, ouvrez l'onglet **Sous-titres** de l'inspecteur : la recherche utilise l'identifiant TMDB (si connu), l'empreinte du fichier, puis le titre. Les résultats indiquent la langue, le nombre de téléchargements et les mentions « forcé » / « malentendants ».
+Sélectionnez un ou plusieurs fichiers, puis cliquez sur **Rechercher…** dans l'onglet **Sous-titres** de l'inspecteur, ou passez par le clic droit sur les fichiers. Une fenêtre s'ouvre et la recherche part aussitôt. Chercher ne consomme pas de quota.
 
-`[capture: onglet Sous-titres de l'inspecteur]`
+`[capture: fenêtre Rechercher des sous-titres]`
 
-## 4. Télécharger
+**Corriger la recherche**
 
-Le téléchargement consomme **un crédit de votre quota quotidien** OpenSubtitles, même si le fichier se révèle inutilisable. Un sous-titre déjà téléchargé est relu depuis le cache disque, sans nouveau crédit.
+- **Changer…** cherche une autre œuvre sur TMDB : titre, identifiant ou lien. Ce choix ne sert qu'aux sous-titres, la détection du fichier ne change pas. Il s'applique à tous les fichiers de la même œuvre.
+- **Saison** et **Épisode** se modifient directement. Avec plusieurs fichiers, un bouton propose ensuite la même correction aux autres.
+- Tant que l'œuvre ou la saison manque, la recherche se fait avec le nom du fichier : elle est moins fiable, et aucun résultat n'est choisi d'avance.
+
+**Lire les résultats**
+
+| Mention | Ce qu'elle veut dire |
+| --- | --- |
+| Même fichier | L'empreinte est identique : le sous-titre a été fait pour cette vidéo |
+| Bon épisode, Bon film | L'œuvre et l'épisode correspondent, mais la version peut différer |
+| À vérifier | Rien ne le prouve ; l'œuvre trouvée est indiquée quand elle est connue |
+
+Le résultat choisi affiche aussi sa cadence. Si elle diffère de celle de la vidéo, un décalage est probable. Les traductions automatiques sont masquées au départ.
+
+**Plusieurs fichiers** : la liste de gauche montre le sous-titre proposé pour chacun. Un fichier qui contient déjà la langue voulue est laissé de côté, sauf si vous choisissez un résultat. « Rien pour É05 » retire une proposition.
+
+## 4. Ajouter
+
+**Ajouter** télécharge les sous-titres choisis et les joint à leurs fichiers, un par fichier, sans calage. Rien n'est téléchargé avant. Le bas de la fenêtre annonce le coût : chaque téléchargement prend **un crédit de votre quota quotidien** OpenSubtitles, même si le fichier se révèle inutilisable. Un sous-titre déjà téléchargé est relu depuis le cache disque, sans nouveau crédit.
+
+Si le quota ne suffit pas, les premiers fichiers sont servis et les autres restent à faire. **Arrêter** s'arrête après le téléchargement en cours.
+
+Pour un seul fichier, **Prévisualiser et caler…** ouvre le sous-titre sur la vidéo avant de l'ajouter. **Enregistrer sous…**, sous le résultat choisi, en garde une copie sur le disque. Ces deux actions téléchargent aussi le sous-titre.
 
 ## 5. Caler
 
-Ouvrez la modale de calage depuis un résultat. Choisissez l'aperçu **Vidéo** (lecture dans la fenêtre) ou **Image** (image fixe à l'instant choisi).
+Ouvrez la fenêtre de calage avec **Prévisualiser et caler…**, depuis la recherche d'un seul fichier. Choisissez l'aperçu **Vidéo** (lecture dans la fenêtre) ou **Image** (image fixe à l'instant choisi).
 
 - **Décalage global** : avancer ou reculer tout le sous-titre (±10 minutes).
 - **Sur une réplique** : sélectionnez une réplique, placez la vidéo sur l'image où elle doit apparaître, puis « Caler sur cette réplique ».
@@ -85,7 +107,7 @@ Ils sont modifiables dans **Paramètres › Raccourcis** (groupe « Sous-titres 
 La fenêtre de calage est **non modale** : elle se déplace et l'application derrière reste utilisable (liste des fichiers, onglet Pistes…). Les raccourcis de la fenêtre ne s'appliquent que lorsque le focus est dedans.
 
 - **×** ou **Échap** ferment la fenêtre **sans rien perdre** : décalage, échelle, position de lecture, réglages d'affichage et champs du pied (langue, titre, drapeaux, destination) sont conservés.
-- Le bouton du résultat devient **Reprendre le calage** : il rouvre la fenêtre là où vous l'aviez laissée (la lecture reprend à la même position).
+- Dans la recherche, le bouton devient **Reprendre le calage** : il rouvre la fenêtre là où vous l'aviez laissée (la lecture reprend à la même position).
 - **Annuler** abandonne le calage (confirmation s'il y a des modifications) ; la prochaine ouverture repart de zéro. Un sous-titre **ajouté au fichier** consomme aussi la session.
 - Les sessions vivent le temps de l'application (8 au maximum, les plus anciennes sont oubliées).
 
