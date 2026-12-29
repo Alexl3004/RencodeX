@@ -2,13 +2,15 @@
   ReleasesList — un titre par ligne, regroupés selon leur prochaine sortie (cette semaine, plus tard, sans date à venir).
     Ma liste : les titres suivis. Un titre retiré reste affiché, estompé, jusqu'à ce qu'on quitte la vue : le marque-page
                permet de le reprendre.
+    Un clic ouvre la fiche de la prochaine sortie, sinon de la dernière ; hors calendrier, la page AniList ou TMDB.
     `search` : les titres trouvés par la recherche (`releases.found`), suivis ou non.
 -->
 <script lang="ts">
   import { Button, EmptyState } from "#components/base";
   import { openReleasePage } from "#lib/actions/openReleasePage";
   import { releases } from "#lib/stores/app/releases.svelte";
-  import { CURRENT_WEEK, SOURCE_LABEL, formatDay, formatWhen, groupFollowed, type Release } from "#lib/stores/app/releasesModel";
+  import { releaseSheet } from "#lib/stores/app/releaseSheet.svelte";
+  import { CURRENT_WEEK, SOURCE_LABEL, formatDay, formatWhen, groupFollowed, type FollowedRow, type Release } from "#lib/stores/app/releasesModel";
   import FollowButton from "./FollowButton.svelte";
   import ReleasePoster from "./ReleasePoster.svelte";
 
@@ -19,6 +21,13 @@
   // Version à jour de chaque titre (nouvelle affiche, nouveau nom), sinon celle de l'ouverture s'il vient d'être retiré.
   const titles = $derived(search ? releases.found : opened.map((t) => releases.followed.find((f) => f.id === t.id) ?? t));
   const groups = $derived(groupFollowed(titles, releases.all, releases.today, releases.weeks[CURRENT_WEEK]!.at(-1)!, search ? "Déjà sortis" : undefined));
+
+  const sheetOf = ({ next, title }: FollowedRow) => next ?? releases.all.filter((r) => r.id === title.id).sort((a, b) => a.day.localeCompare(b.day)).at(-1);
+  function open(row: FollowedRow) {
+    const release = sheetOf(row);
+    if (release) releaseSheet.open(release, groups.flatMap((g) => g.rows.flatMap((other) => sheetOf(other) ?? [])));
+    else void openReleasePage(row.title);
+  }
 </script>
 
 {#snippet when(r: Release)}
@@ -33,11 +42,12 @@
       <section aria-labelledby="ml-{g.id}">
         <h2 class="ml-group" id="ml-{g.id}">{g.label}</h2>
         <ul class="ml-rows">
-          {#each g.rows as { title, next, then, last } (title.id)}
+          {#each g.rows as row (row.title.id)}
+            {@const { title, next, then, last } = row}
             <li class="ml-cols ml-row" class:ml-row--off={!search && !releases.isFollowed(title.id)}>
               <ReleasePoster title={title.title} poster={title.poster} />
               <div class="ml-cell">
-                <Button variant="bare" class="ml-title" title="{title.title}&#10;Ouvrir sa page {title.source === 'anime' ? 'AniList' : 'TMDB'}" onclick={() => void openReleasePage(title)}>{title.title}</Button>
+                <Button variant="bare" class="ml-title" title={title.title} onclick={() => open(row)}>{title.title}</Button>
                 <span class="ml-sub">{SOURCE_LABEL[title.source]}</span>
               </div>
               <div class="ml-cell">

@@ -1,6 +1,6 @@
 <!--
   ReleasesWindow — espace « Sorties » : une semaine de sorties en streaming, une colonne par jour.
-  Chaque sortie : affiche (monogramme en repli), titre, épisode et heure, plateforme ; un clic ouvre sa page AniList ou TMDB.
+  Chaque sortie : affiche (monogramme en repli), titre, épisode et heure, plateforme ; un clic ouvre sa fiche (ReleaseSheet).
   Marque-page : au survol ou au focus, toujours visible sur un titre suivi, qui garde sa place dans la journée.
   « Ma liste » et les résultats de la recherche (ReleasesList) prennent la place de la semaine, selon `releases.shown`.
   Semaines, filtres et sources : ReleasesNav et ReleasesHead (posés par SpaceView). Données : store `releases`.
@@ -8,11 +8,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Button, EmptyState } from "#components/base";
-  import { openReleasePage } from "#lib/actions/openReleasePage";
   import FollowButton from "#components/releases/FollowButton.svelte";
   import ReleasePoster from "#components/releases/ReleasePoster.svelte";
+  import ReleaseSheet from "#components/releases/ReleaseSheet.svelte";
   import ReleasesList from "#components/releases/ReleasesList.svelte";
   import { releases, RELEASES_RETRY_MS } from "#lib/stores/app/releases.svelte";
+  import { releaseSheet } from "#lib/stores/app/releaseSheet.svelte";
   import { formatColumn, formatDay, formatWeekday, releaseKey, shortDetail, type Release } from "#lib/stores/app/releasesModel";
 
   let scrollEl = $state<HTMLElement | null>(null);
@@ -21,7 +22,7 @@
   onMount(() => {
     void releases.refresh();
     const timer = setInterval(() => void releases.refresh(), RELEASES_RETRY_MS);
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); releaseSheet.close(); };
   });
 
   // Autre semaine ou autre filtre : on repart du haut.
@@ -32,6 +33,8 @@
 
   const details = (r: Release) => [r.title, r.detail, r.platforms.join(", ")].filter(Boolean).join("\n");
 </script>
+
+{#if releaseSheet.current}<ReleaseSheet release={releaseSheet.current} />{/if}
 
 {#if releases.loaded && releases.shown === "search"}
   <ReleasesList search />
@@ -48,7 +51,7 @@
           <ul class="rl-list">
             {#each list as r (releaseKey(r))}
               <li class="rl-card" class:rl-card--on={releases.isFollowed(r.id)}>
-                <Button variant="bare" class="rl-item" title={details(r)} onclick={() => void openReleasePage(r)}>
+                <Button variant="bare" class="rl-item" title={details(r)} onclick={() => releaseSheet.open(r)}>
                   <ReleasePoster title={r.title} poster={r.poster} />
                   <span class="rl-text">
                     <span class="rl-title">{r.title}</span>

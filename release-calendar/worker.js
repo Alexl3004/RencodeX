@@ -2,17 +2,18 @@
 //
 // Deux entrées :
 //   scheduled : lit une source par passage, puis modifie LE message du jour si son contenu change.
-//   fetch     : reçoit les clics sur les boutons (POST, signés par Discord) et donne les sorties en lecture seule
-//               à l'onglet Sorties de l'application (GET /calendar.json, public). Aucune autre route.
+//   fetch     : reçoit les clics sur les boutons (POST, signés par Discord) et répond en lecture seule à l'onglet
+//               Sorties de l'application : la liste (GET /calendar.json) et la fiche d'une série ou d'un film DU
+//               CALENDRIER (GET /title/series:123/2026-12-29). Adresses publiques. Aucune autre route.
 //
 // Ce bot est DISTINCT de celui de l'application : Discord envoie les clics d'un bot à un seul endroit, et relier
 // celui de RenCodeX à cette adresse couperait ses commandes.
 //
 // Secrets (posés par `npm run secrets`) : DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, TMDB_API_KEY.
-// Stockage KV CALENDAR : entries (sorties), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), emojis (logos).
+// Stockage KV CALENDAR : entries (sorties), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), emojis (logos), title:… (fiches, 24 h).
 
 import { FILTERS, calendarDays, dayKey, mergeEntries, renderDaily, renderPage } from "./calendar.js";
-import { readAnime, readMovies, readSeasons, readShows, seriesEntries } from "./sources.js";
+import { readAnime, readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
 
 const DISCORD = "https://discord.com/api/v10";
 const SECRETS = ["DISCORD_BOT_TOKEN", "DISCORD_CHANNEL_ID", "DISCORD_PUBLIC_KEY", "TMDB_API_KEY"];
@@ -190,13 +191,49 @@ async function publicCalendar(env) {
   });
 }
 
+const TITLE_PATH = /^\/title\/((?:series|movies):\d{1,10})\/(\d{4}-\d{2}-\d{2})$/;
+const TITLE_TTL = 24 * 60 * 60;
+
+/**
+ * Fiche lue chez TMDB au premier clic, puis gardée 24 h. Limitée aux sorties du calendrier : sans cela, n'importe qui
+ * pourrait consulter tout TMDB avec notre clé, et remplir le stockage.
+ */
+async function publicTitle(env, id, day) {
+  const reply = (body, status, maxAge) => new Response(body, {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": maxAge ? `public, max-age=${maxAge}` : "no-store", "Access-Control-Allow-Origin": "*" },
+  });
+  const entry = (await load(env, "entries", [])).find((e) => e.id === id && e.day === day);
+  if (!entry) return reply('{"error":"absent du calendrier"}', 404);
+
+  const key = `title:${id}:${entry.detail}`;
+  const kept = await env.CALENDAR.get(key);
+  if (kept) return reply(kept, 200, 3600);
+  try {
+    const details = await readTitle(entry, env.TMDB_API_KEY);
+    if (!details) return reply('{"error":"inconnu de TMDB"}', 404);
+    const body = JSON.stringify(details);
+    // L'offre gratuite limite les écritures par jour : au-delà, la fiche s'affiche quand même.
+    await env.CALENDAR.put(key, body, { expirationTtl: TITLE_TTL }).catch((e) => console.warn(`Fiche non gardée : ${e.message}`));
+    return reply(body, 200, 3600);
+  } catch (e) {
+    console.warn(`Fiche ${id} : ${e.message}`);
+    return reply('{"error":"TMDB indisponible"}', 502);
+  }
+}
+
 export default {
   async scheduled(controller, env) {
     await run(env, controller.scheduledTime);
   },
 
   async fetch(request, env) {
-    if (request.method === "GET" && new URL(request.url).pathname === "/calendar.json") return publicCalendar(env);
+    if (request.method === "GET") {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/calendar.json") return publicCalendar(env);
+      const title = TITLE_PATH.exec(pathname);
+      if (title) return publicTitle(env, title[1], title[2]);
+    }
     if (request.method !== "POST") return new Response("Not found", { status: 404 });
     const body = await request.text();
     if (!(await isFromDiscord(request, body, env.DISCORD_PUBLIC_KEY))) return new Response("Signature invalide", { status: 401 });

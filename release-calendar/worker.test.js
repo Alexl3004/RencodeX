@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { channelId, handleInteraction, run, stepAt } from "./worker.js";
-import { animeEntries, movieEntries, readAnime, readMovies, readSeasons, readShows, seriesEntries, seriesShow } from "./sources.js";
+import { animeEntries, episodeOf, movieEntries, readAnime, readMovies, readSeasons, readShows, seriesEntries, seriesShow } from "./sources.js";
 import { calendarDays } from "./calendar.js";
 
 const DAYS = calendarDays("2026-12-28");
@@ -141,6 +141,62 @@ describe("lecture par l'application", () => {
     expect(await (await read()).json()).toEqual({ version: 1, updatedAt: null, entries: [] });
     for (const path of ["/", "/entries", "/calendar.json/x"]) expect((await read(path)).status).toBe(404);
     expect((await read("/calendar.json", "PUT")).status).toBe(404);
+  });
+});
+
+describe("fiches", () => {
+  const DAY = "2026-12-29";
+  const get = (path) => worker.fetch(new Request(`https://w.test${path}`), env);
+  const show = {
+    overview: "Résumé", first_air_date: "2025-06-04", number_of_seasons: 2, vote_count: 50, vote_average: 7.44, genres: [{ name: "Comédie" }],
+    created_by: [{ name: "Jason Keller" }], credits: { cast: [{ name: "Owen Wilson" }] }, status: "Returning Series", backdrop_path: "/b.jpg", poster_path: "/p.jpg",
+    videos: { results: [{ site: "YouTube", type: "Teaser", key: "non" }, { site: "YouTube", type: "Trailer", key: "oui" }] },
+    "season/2/episode/10": { name: "Épisode 10", overview: "Le dernier tour", runtime: 31, still_path: null },
+  };
+  const calls = [];
+  beforeEach(async () => {
+    calls.length = 0;
+    await env.CALENDAR.put("entries", JSON.stringify([
+      { id: "series:7", source: "series", day: DAY, title: "Stick", detail: "Saison 2 · Épisode 10", platforms: [], pop: 1 },
+      { id: "anime:8", source: "anime", day: DAY, title: "Anime", detail: "Épisode 1", platforms: [], pop: 1 },
+    ]));
+    vi.stubGlobal("fetch", async (url) => { calls.push(new URL(url)); return Response.json(show); });
+  });
+
+  it("réunit la série et l'épisode en une requête, puis garde la réponse", async () => {
+    const res = await get(`/title/series:7/${DAY}`);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(await res.json()).toEqual({
+      overview: "Résumé", year: "2025", seasons: 2, minutes: 31, score: 7.4, genres: ["Comédie"], by: ["Jason Keller"], cast: ["Owen Wilson"], status: "En cours",
+      trailer: "oui", banner: "https://image.tmdb.org/t/p/w1280/b.jpg", poster: "https://image.tmdb.org/t/p/w342/p.jpg",
+      episode: { name: "", overview: "Le dernier tour", still: null },
+    });
+    expect((await get(`/title/series:7/${DAY}`)).status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].pathname).toBe("/3/tv/7");
+    expect(calls[0].searchParams.get("append_to_response")).toBe("videos,credits,season/2/episode/10");
+  });
+
+  it("refuse, sans interroger TMDB, ce qui n'est pas au calendrier", async () => {
+    for (const path of [`/title/series:9/${DAY}`, "/title/series:7/2026-12-30", `/title/anime:8/${DAY}`, `/title/series:7/${DAY}/x`, "/title/series:7"]) {
+      expect((await get(path)).status).toBe(404);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("ne garde pas un échec et ne montre pas la clé", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async () => new Response("", { status: 500 }));
+    const res = await get(`/title/series:7/${DAY}`);
+    expect(res.status).toBe(502);
+    expect(await res.text()).toBe('{"error":"TMDB indisponible"}');
+    vi.stubGlobal("fetch", async () => Response.json(show));
+    expect((await get(`/title/series:7/${DAY}`)).status).toBe(200);
+  });
+
+  it("lit la saison seule quand plusieurs épisodes sortent le même jour", () => {
+    expect(episodeOf("Saison 3 · Épisodes 1 à 3").path).toBe("season/3");
+    expect(episodeOf("Film")).toBeNull();
   });
 });
 

@@ -304,3 +304,55 @@ export async function readMovies(days, key) {
   );
   return dates.flatMap((d) => (d.dates ? movieEntries(d.item, d.dates, days) : []));
 }
+
+// ── Fiches (séries et films) ─────────────────────────────────────────────────
+
+const image = (path, size) => (path ? `https://image.tmdb.org/t/p/${size}${path}` : null);
+const names = (people, max) => (people ?? []).map((p) => p.name).slice(0, max);
+const STATUS = {
+  "Returning Series": "En cours", Ended: "Terminée", Canceled: "Annulée", "In Production": "En production", Planned: "Prévue", Pilot: "Pilote",
+};
+/** « Épisode 5 » n'est pas un titre : TMDB le met quand il n'en connaît pas. */
+const realName = (name) => (name && !/^(épisode|episode|saison|season) \d+$/i.test(name) ? name : "");
+
+/** Saison et épisode d'une sortie, lus dans « Saison 2 · Épisode 10 ». Plusieurs épisodes le même jour : la saison seule. */
+export function episodeOf(detail) {
+  const season = /Saison (\d+)/.exec(detail)?.[1];
+  const episode = /Épisode (\d+)/.exec(detail)?.[1];
+  return season ? { season, episode, path: `season/${season}${episode ? `/episode/${episode}` : ""}` } : null;
+}
+
+/** Réponse de TMDB, réduite à ce que la fiche de l'application affiche. */
+export function titleDetails(item, kind, episode) {
+  const movie = kind === "movies";
+  const ep = episode && item[episode.path];
+  const trailer = item.videos?.results?.find((v) => v.site === "YouTube" && v.type === "Trailer");
+  return {
+    overview: item.overview ?? "",
+    year: (item.release_date || item.first_air_date || "").slice(0, 4),
+    seasons: item.number_of_seasons ?? null,
+    minutes: ep?.runtime || item.runtime || item.episode_run_time?.[0] || item.last_episode_to_air?.runtime || null,
+    // Trop peu de votes : une note ne voudrait rien dire.
+    score: item.vote_count >= 10 ? Math.round(item.vote_average * 10) / 10 : null,
+    genres: (item.genres ?? []).map((g) => g.name),
+    by: movie ? names(item.credits?.crew?.filter((c) => c.job === "Director"), 2) : names(item.created_by, 2),
+    cast: names(item.credits?.cast, 4),
+    status: STATUS[item.status] ?? "",
+    trailer: trailer?.key ?? null,
+    banner: image(item.backdrop_path, "w1280"),
+    poster: image(item.poster_path, "w342"),
+    episode: ep ? { name: realName(ep.name), overview: ep.overview ?? "", still: image(ep.still_path, "w300") } : null,
+  };
+}
+
+/** Fiche d'une sortie du calendrier. `null` : TMDB ne connaît plus ce titre. */
+export async function readTitle(entry, key) {
+  const [kind, id] = entry.id.split(":");
+  const episode = kind === "series" ? episodeOf(entry.detail) : null;
+  const item = await tmdb(key, `/${kind === "movies" ? "movie" : "tv"}/${id}`, {
+    language: "fr-FR",
+    include_video_language: "fr,en",
+    append_to_response: ["videos", "credits", episode?.path].filter(Boolean).join(","),
+  });
+  return item && titleDetails(item, kind, episode);
+}

@@ -6,15 +6,16 @@ Les animes, séries et films attendus en streaming, dans l'application (vue **So
 
 ## Dans l'application
 
-La vue **Sorties** (rail de gauche ou `Ctrl+5`) montre une semaine à la fois, une colonne par jour. Un clic sur une sortie ouvre sa page AniList ou TMDB dans le navigateur.
+La vue **Sorties** (rail de gauche ou `Ctrl+5`) montre une semaine à la fois, une colonne par jour. Un clic sur une sortie ouvre sa fiche.
 
+- **Fiche** : épisode et résumé, genres, note, distribution ou studio, et les autres épisodes du calendrier. `‹` `›` ou les flèches `←` `→` passent à la sortie voisine ; `Échap`, la croix ou un clic à côté ferment. La bande-annonce et la page AniList ou TMDB s'ouvrent dans le navigateur. Les résumés d'épisodes manquent souvent, surtout avant la diffusion ; ceux des animes sont en anglais et portent sur l'œuvre entière.
 - **Semaines** : cinq, des deux passées aux deux à venir. Plus un jour ressort, plus il a de sorties.
 - **Filtres** : type d'œuvre et plateforme, cumulables. Un second clic sur la plateforme la retire.
 - **Rechercher un titre** : le champ en haut à gauche (`Ctrl+F`) cherche dans les 5 semaines, sans tenir compte des filtres. Accents et majuscules sont ignorés ; chaque mot tapé doit commencer un mot du titre affiché. `Échap` efface la recherche et ramène à la vue précédente.
 - **Suivre un titre** : le marque-page d'une sortie (au survol) l'ajoute à **Ma liste**. Un titre suivi garde sa place dans la journée, sur un fond léger, et un point signale ses jours dans le calendrier. Ma liste donne sa prochaine sortie et la suivante ; un titre retiré y reste jusqu'à ce qu'on quitte la vue, pour pouvoir le reprendre. Seuls les titres présents au calendrier peuvent être ajoutés. La liste reste sur ce PC (`rencodex.releases.followed`) et ne figure pas dans les sauvegardes de configuration.
-- **Réseau** : la liste est lue à l'ouverture de la vue, au plus une fois par heure, sans clé ni compte. Aucune information sur vos fichiers n'est envoyée. Les affiches viennent d'AniList et de TMDB. Hors ligne, la dernière liste reste affichée.
+- **Réseau** : la liste est lue à l'ouverture de la vue, au plus une fois par heure, sans clé ni compte. Aucune information sur vos fichiers n'est envoyée. Les affiches viennent d'AniList et de TMDB. Ouvrir une fiche demande ses détails au Worker (séries, films) ou à AniList (animes) : seul l'identifiant public du titre est envoyé. Hors ligne, la dernière liste reste affichée.
 
-La liste vient de `GET /calendar.json`, adresse publique en lecture seule du Worker décrit ci-dessous : titres, dates, plateformes et affiches, rien d'autre. Si elle change d'adresse, mettre à jour `RELEASES_URL` (`releasesModel.ts`) **et** la CSP (`tauri.conf.json`).
+La liste vient de `GET /calendar.json`, adresse publique en lecture seule du Worker décrit ci-dessous : titres, dates, plateformes et affiches, rien d'autre. Les fiches de séries et de films viennent de `GET /title/<id>/<jour>`, limitée aux sorties du calendrier et gardée 24 h : la clé TMDB reste dans le Worker. Si le Worker change d'adresse, mettre à jour `RELEASES_URL` (`releasesModel.ts`) **et** la CSP (`tauri.conf.json`).
 
 ## Sur Discord
 

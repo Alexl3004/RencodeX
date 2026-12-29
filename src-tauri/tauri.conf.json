@@ -35,7 +35,7 @@
         "enable": true,
         "scope": []
       },
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: https://asset.localhost data: https://image.tmdb.org https://s4.anilist.co; connect-src 'self' ipc: http://ipc.localhost https://discord.com https://discordapp.com https://api.github.com https://github.com https://rencodex-release-calendar.rencodex.workers.dev; font-src 'self'; media-src 'self' blob: asset: http://asset.localhost https://asset.localhost"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: https://asset.localhost data: https://image.tmdb.org https://s4.anilist.co; connect-src 'self' ipc: http://ipc.localhost https://discord.com https://discordapp.com https://api.github.com https://github.com https://rencodex-release-calendar.rencodex.workers.dev https://graphql.anilist.co; font-src 'self'; media-src 'self' blob: asset: http://asset.localhost https://asset.localhost"
     }
   },
   "bundle": {
