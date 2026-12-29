@@ -24,6 +24,8 @@ Une fois la sortie écrite, `services::verify` la relit avec ffprobe et la compa
 
 Le rapport apparaît dans l'onglet **Vérification** de l'inspecteur, par une pastille sur la ligne du fichier et dans le résumé de fin de lot, exportable en **CSV, JSON ou HTML**.
 
+Dans l'inspecteur, l'onglet commence par le verdict (« Tout est conforme », « 2 points à vérifier »), puis ne montre que les points à vérifier, avec la valeur constatée et celle attendue. Les contrôles réussis sont repliés en bas. « Ré-encoder ce fichier » n'apparaît que si la qualité ou la taille est en défaut. « Fichier d'origine » permet de le déplacer ou de le mettre à la corbeille, après confirmation et seulement si tout est conforme. Avec plusieurs fichiers, ceux à vérifier sont en tête ; un clic ouvre le fichier seul.
+
 ## Score de qualité (VMAF ou SSIM)
 
 Mesure optionnelle (`quality_metric` : `none` par défaut, `vmaf` ou `ssim`). Elle compare la sortie à la source dans une **seconde exécution FFmpeg** lancée juste après l'encodage ; VMAF exige une build FFmpeg avec `libvmaf`. Si le préréglage change la définition, la sortie est remise à celle de la source avant la comparaison (lue par ffprobe) : le score tient compte de la réduction. Le score s'ajoute au rapport (critère « Score de qualité ») et à l'historique par fichier. Il n'existe donc que si la vérification est activée.

@@ -27,7 +27,7 @@ Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et «
 | ------ | ------ | ------- |
 | Détection | — | Œuvre reconnue et type, modifiables ; une ligne par œuvre pour plusieurs fichiers. Visible seulement pour un fichier analysé ([détails](detection.md)) |
 | Sortie | `A` | Nom final modifiable sur place, taille prévue, conflit de nom, titre utilisé, dossier et bibliothèque (voir ci-dessous) |
-| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
+| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Verdict puis points à vérifier ; plusieurs fichiers : ceux à vérifier en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
 | Avancé › Paramètres d'encodage | `S` | Ce que fait le préréglage du fichier, « Modifier… » ; langues à garder pour plusieurs fichiers |
 | Avancé › Essai d'encodage | — | Taille finale, gain et vitesse estimés sur un extrait (un seul fichier, prêt) |
@@ -44,7 +44,7 @@ L'inspecteur mesure **540 px par défaut**. Le séparateur permet de le régler 
 | Largeur de l'inspecteur | Pistes | Autres onglets |
 | ----------------------- | ------ | -------------- |
 | 420 – 520 px | Tableau compact : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé | Une colonne |
-| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Rapport de fin : 2 colonnes ; Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
+| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Rapport de fin : 2 colonnes |
 | au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Une colonne |
 
 Les valeurs des colonnes supplémentaires sont celles de la **source** (elles ne changent pas avec vos corrections) ; « — » indique une information absente. Aucun onglet ne défile horizontalement : un texte trop long est coupé par « … » et son contenu complet s'affiche dans l'infobulle (survol).

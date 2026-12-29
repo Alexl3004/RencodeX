@@ -90,9 +90,3 @@ export function reencodeBlockedReason(
 export function crfShift(current: number, next: number): string {
   return `CQ ${current} → ${next}`;
 }
-
-/** Libellé court d'un critère en cause. */
-export const REENCODE_REASON_LABEL: Record<ReencodeReason, string> = {
-  quality: "Qualité sous le seuil",
-  size: "Sortie plus lourde que la source",
-};

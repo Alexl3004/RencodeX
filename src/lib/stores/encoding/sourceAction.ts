@@ -105,7 +105,7 @@ export function canApplySourceLater(r: FileResult | null | undefined): boolean {
 export function sourceLaterBlockedReason(r: FileResult | null | undefined): string | null {
   if (!r || isSourceGone(r)) return null;
   if (r.verify?.status !== "ok") {
-    return "Disponible uniquement quand la vérification est OK : la source n'est jamais touchée sur un fichier non contrôlé.";
+    return "Disponible quand tout est conforme : le fichier d'origine n'est jamais touché si un contrôle a échoué.";
   }
   return null;
 }
@@ -119,6 +119,6 @@ export function moveDirLabel(configured: string): string {
 /** Texte de confirmation (une action sur un fichier se défait mal : on demande avant). */
 export function laterConfirmText(action: LaterSourceAction, configuredDir: string): string {
   return action === "trash"
-    ? "Mettre la source à la corbeille ?"
-    : `Déplacer la source vers « ${moveDirLabel(configuredDir)} » ?`;
+    ? "Mettre le fichier d'origine à la corbeille ? Un fichier trop gros pour elle peut être supprimé définitivement."
+    : `Déplacer le fichier d'origine vers « ${moveDirLabel(configuredDir)} » ?`;
 }
