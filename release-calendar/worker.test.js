@@ -1,0 +1,308 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import worker, { channelId, handleInteraction, run, stepAt } from "./worker.js";
+import { animeEntries, movieEntries, readAnime, readMovies, readSeasons, readShows, seriesEntries, seriesShow } from "./sources.js";
+import { calendarDays } from "./calendar.js";
+
+const DAYS = calendarDays("2026-12-28");
+const MONDAY = Date.parse("2026-12-28T10:05:00Z");
+const TUESDAY = Date.parse("2026-12-29T10:05:00Z");
+const CHANNEL = "222222222222222222";
+
+const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
+const seconds = (iso) => Date.parse(iso) / 1000;
+
+const airing = (over = {}, media = {}) => ({
+  airingAt: seconds("2026-12-28T14:00:00Z"), episode: 3, ...over,
+  media: {
+    id: 7, title: { romaji: "Romaji", english: "English" }, popularity: 9000, isAdult: false,
+    externalLinks: [{ site: "Crunchyroll", type: "STREAMING" }, { site: "Twitter", type: "SOCIAL" }], ...media,
+  },
+});
+
+function memoryKv() {
+  const data = new Map();
+  return {
+    data,
+    writes: 0,
+    async get(k, type) { return data.has(k) ? (type === "json" ? JSON.parse(data.get(k)) : data.get(k)) : null; },
+    async put(k, v) { this.writes++; data.set(k, v); },
+  };
+}
+
+/** Faux AniList + faux Discord. `calls` : messages envoyés ou modifiés, dans l'ordre. */
+function fakeNetwork({ schedules = [airing()], anilistStatus = 200, onDiscord } = {}) {
+  const net = { calls: [], schedules, anilistStatus, onDiscord };
+  vi.stubGlobal("fetch", async (input, init = {}) => {
+    const url = new URL(input);
+    if (url.hostname === "graphql.anilist.co") {
+      return json({ data: { Page: { pageInfo: { hasNextPage: false }, airingSchedules: net.schedules } } }, net.anilistStatus);
+    }
+    if (url.pathname.endsWith("/applications/@me")) return json({ id: "777" });
+    // Comme Discord : « @me » est refusé ici.
+    if (url.pathname.endsWith("/emojis")) return url.pathname.includes("/777/") ? json({ items: [{ name: "crunchyroll", id: "55" }] }) : json({ message: "Invalid Form Body" }, 400);
+    if (url.hostname === "discord.com") {
+      const call = { method: init.method, path: url.pathname, auth: init.headers.Authorization, body: JSON.parse(init.body) };
+      net.calls.push(call);
+      return net.onDiscord?.(call) ?? json({ id: `m${net.calls.length}` });
+    }
+    throw new Error(`appel inattendu : ${url.hostname}`);
+  });
+  return net;
+}
+
+let env;
+beforeEach(() => {
+  env = { DISCORD_BOT_TOKEN: ' "Bot abc.def" ', DISCORD_CHANNEL_ID: `${CHANNEL}\n`, DISCORD_PUBLIC_KEY: "00", TMDB_API_KEY: "k", CALENDAR: memoryKv() };
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe("passages", () => {
+  it("fait une étape par passage", () => {
+    expect(["05", "20", "35", "50"].map((m) => stepAt(Date.parse(`2026-12-28T10:${m}:00Z`)).name)).toEqual(["anime", "series", "movies", "seasons"]);
+  });
+
+  it("envoie le message une fois, puis ne refait rien tant que rien ne change", async () => {
+    const net = fakeNetwork();
+    await worker.scheduled({ scheduledTime: MONDAY }, env);
+    await run(env, MONDAY + 3_600_000);
+    expect(net.calls).toHaveLength(1);
+    expect(net.calls[0]).toMatchObject({ method: "POST", path: `/api/v10/channels/${CHANNEL}/messages`, auth: "Bot abc.def" });
+    expect(net.calls[0].body.embeds[0].description).toContain("<:crunchyroll:55> **English**");
+  });
+
+  it("modifie le même message le lendemain, même si la source est en panne", async () => {
+    const net = fakeNetwork();
+    await run(env, MONDAY);
+    net.anilistStatus = 503;
+    await expect(run(env, TUESDAY)).rejects.toThrow("AniList : HTTP 503");
+    expect(net.calls.map((c) => `${c.method} ${c.path.split("/messages")[1]}`)).toEqual(["POST ", "PATCH /m1"]);
+    expect(net.calls[1].body.embeds[0].description).toContain("mardi 29 décembre");
+  });
+
+  it("renvoie le message s'il est supprimé ou vient d'un autre bot, mais pas si le salon est inaccessible", async () => {
+    for (const code of [10008, 50005]) {
+      env.CALENDAR = memoryKv();
+      const net = fakeNetwork();
+      await run(env, MONDAY);
+      net.onDiscord = (c) => (c.method === "PATCH" ? json({ code }, 403) : null);
+      await run(env, TUESDAY);
+      expect(net.calls.map((c) => c.method)).toEqual(["POST", "PATCH", "POST"]);
+      net.onDiscord = () => json({ code: 50001, message: "Missing Access" }, 403);
+      await expect(run(env, TUESDAY + 86_400_000)).rejects.toThrow(/403.*droits/);
+      expect(net.calls).toHaveLength(4);
+    }
+  });
+
+  it("retente l'envoi au passage suivant, et n'annonce rien avant une première lecture réussie", async () => {
+    const net = fakeNetwork({ anilistStatus: 503 });
+    await expect(run(env, MONDAY)).rejects.toThrow("503");
+    expect(net.calls).toHaveLength(0);
+    net.anilistStatus = 200;
+    net.onDiscord = () => json({ message: "down" }, 500);
+    await expect(run(env, MONDAY)).rejects.toThrow("500");
+    net.onDiscord = undefined;
+    await run(env, MONDAY + 3_600_000);
+    expect(net.calls.map((c) => c.method)).toEqual(["POST", "POST"]);
+  });
+
+  it("accepte l'identifiant du salon ou son lien, et refuse le reste clairement", () => {
+    for (const raw of [CHANNEL, ` "${CHANNEL}"\n`, `<#${CHANNEL}>`, `https://discord.com/channels/111111111111111111/${CHANNEL}`]) expect(channelId(raw)).toBe(CHANNEL);
+    for (const raw of ["#sorties", "42", "https://discord.com/channels/111111111111111111"]) expect(() => channelId(raw)).toThrow("DISCORD_CHANNEL_ID invalide");
+  });
+
+  it("nomme le secret manquant", async () => {
+    await expect(run({ ...env, DISCORD_PUBLIC_KEY: "" }, MONDAY)).rejects.toThrow("Secret manquant : DISCORD_PUBLIC_KEY");
+  });
+});
+
+describe("logos", () => {
+  it("sont lus avec l'identifiant du bot, puis affichés dans le message", async () => {
+    const net = fakeNetwork();
+    await run(env, MONDAY);
+    expect(JSON.stringify(net.calls.at(-1).body)).toContain("<:crunchyroll:55>");
+  });
+});
+
+describe("lecture par l'application", () => {
+  const read = (path = "/calendar.json", method = "GET") => worker.fetch(new Request(`https://w.test${path}`, { method }), env);
+
+  it("donne les sorties, leur affiche et la date de lecture, sans rien d'autre", async () => {
+    fakeNetwork({ schedules: [airing({}, { coverImage: { medium: "https://s4.anilist.co/x.jpg" } })] });
+    await run(env, MONDAY);
+    const res = await read();
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    const body = await res.json();
+    expect(Object.keys(body)).toEqual(["version", "updatedAt", "entries"]);
+    expect(body).toMatchObject({ version: 1, updatedAt: MONDAY, entries: [{ id: "anime:7", poster: "https://s4.anilist.co/x.jpg" }] });
+  });
+
+  it("reste lisible avant la première lecture, et n'ouvre aucune autre adresse", async () => {
+    expect(await (await read()).json()).toEqual({ version: 1, updatedAt: null, entries: [] });
+    for (const path of ["/", "/entries", "/calendar.json/x"]) expect((await read(path)).status).toBe(404);
+    expect((await read("/calendar.json", "PUT")).status).toBe(404);
+  });
+});
+
+describe("boutons", () => {
+  const click = (custom_id) => ({ type: 3, data: { custom_id } });
+
+  it("ouvre une réponse privée, puis la modifie", async () => {
+    fakeNetwork();
+    await run(env, MONDAY);
+    const opened = await handleInteraction(click("open"), env, MONDAY);
+    expect(opened).toMatchObject({ type: 4, data: { flags: 64 } });
+    expect(opened.data.embeds[0].description).toContain("<:crunchyroll:55> **English**");
+    const moved = await handleInteraction(click("day+:2026-12-29:anime"), env, MONDAY);
+    expect(moved.type).toBe(7);
+    expect(moved.data.embeds[0].description).toContain("mardi 29 décembre");
+  });
+
+  it("ignore un bouton inconnu", async () => {
+    for (const id of ["day+:demain:all", "day+:2026-12-29:pirate", "x"]) expect(await handleInteraction(click(id), env, MONDAY)).toBeNull();
+    expect(await handleInteraction({ type: 2, data: {} }, env, MONDAY)).toBeNull();
+  });
+
+  it("n'accepte que les appels signés par Discord", async () => {
+    const { publicKey, privateKey } = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
+    const hex = (buffer) => Buffer.from(buffer).toString("hex");
+    env.DISCORD_PUBLIC_KEY = hex(await crypto.subtle.exportKey("raw", publicKey));
+    const body = JSON.stringify({ type: 1 });
+    const signature = hex(await crypto.subtle.sign("Ed25519", privateKey, new TextEncoder().encode(`123${body}`)));
+    const call = (headers, sent = body) => worker.fetch(new Request("https://w.test/", { method: "POST", body: sent, headers }), env);
+    const signed = { "X-Signature-Ed25519": signature, "X-Signature-Timestamp": "123" };
+
+    expect(await (await call(signed)).json()).toEqual({ type: 1 });
+    expect((await call(signed, '{"type":3}')).status).toBe(401);
+    expect((await call({ ...signed, "X-Signature-Timestamp": "124" })).status).toBe(401);
+    expect((await call({ ...signed, "X-Signature-Ed25519": "zz" })).status).toBe(401);
+    expect((await call({})).status).toBe(401);
+    expect((await worker.fetch(new Request("https://w.test/"), env)).status).toBe(404);
+  });
+});
+
+describe("animes", () => {
+  it("écarte adultes, confidentiels, hors calendrier et sans plateforme française", () => {
+    const kept = animeEntries([
+      airing(),
+      airing({}, { id: 1, isAdult: true }),
+      airing({}, { id: 2, popularity: 10 }),
+      airing({ airingAt: seconds("2027-03-04T10:00:00Z") }, { id: 3 }),
+      airing({}, { id: 4, externalLinks: [{ site: "YouTube", type: "STREAMING" }] }),
+    ], DAYS);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ id: "anime:7", day: "2026-12-28", title: "English", detail: "Épisode 3", platforms: ["Crunchyroll"] });
+    expect(animeEntries([airing(), airing({ episode: 5 }), airing({ episode: 4 })], DAYS).map((e) => e.detail)).toEqual(["Épisodes 3-5"]);
+  });
+
+  it("patiente quand AniList limite les requêtes, sans insister indéfiniment", async () => {
+    vi.useFakeTimers();
+    let refusals = 1;
+    vi.stubGlobal("fetch", async () => (refusals-- > 0 ? json({}, 429, { "Retry-After": "20" }) : json({ data: { Page: { pageInfo: {}, airingSchedules: [airing()] } } })));
+    const read = readAnime(DAYS);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await read).toHaveLength(1);
+    refusals = 99;
+    const failed = expect(readAnime(DAYS)).rejects.toThrow("429");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await failed;
+  });
+});
+
+describe("TMDB", () => {
+  const show = { id: 5, name: "Série", popularity: 50, platforms: [] };
+  const ep = (day, season, number) => ({ air_date: day, season_number: season, episode_number: number });
+
+  it("ajoute l'affiche quand la fiche en a une", () => {
+    const next = { networks: [{ id: 213 }], next_episode_to_air: ep("2027-01-01", 1, 1) };
+    const poster = (item) => seriesEntries([seriesShow(item, next)], {}, DAYS)[0].poster;
+    expect(poster({ ...show, poster_path: "/a.jpg" })).toBe("https://image.tmdb.org/t/p/w92/a.jpg");
+    expect(poster({ ...show, poster_path: null })).toBeUndefined();
+  });
+
+  it("réunit le prochain épisode et la suite de la saison", () => {
+    const sheet = seriesShow(show, { networks: [{ id: 213 }], last_episode_to_air: ep("2026-12-28", 2, 4), next_episode_to_air: ep("2027-01-04", 2, 5) });
+    expect(sheet).toMatchObject({ season: 2, platforms: ["Netflix"] });
+    const list = (seasons) => seriesEntries([sheet], seasons, DAYS).map((e) => [e.day, e.detail]).sort();
+    expect(list({})).toEqual([["2026-12-28", "Saison 2 · Épisode 4"], ["2027-01-04", "Saison 2 · Épisode 5"]]);
+    const season = { season: 2, count: 8, episodes: [["2026-12-28", 2, 4], ["2027-01-04", 2, 5], ["2027-01-11", 2, 6], ["2027-02-01", 2, 7]] };
+    expect(list({ 5: season })).toEqual([["2026-12-28", "Saison 2 · Épisode 4"], ["2027-01-04", "Saison 2 · Épisode 5"], ["2027-01-11", "Saison 2 · Épisode 6"]]);
+  });
+
+  it("reconnaît une saison mise en ligne d'un coup", () => {
+    const sheet = seriesShow(show, { networks: [{ id: 213 }], next_episode_to_air: ep("2027-01-01", 1, 1) });
+    const episodes = [1, 2, 3].map((n) => ["2027-01-01", 1, n]);
+    expect(seriesEntries([sheet], { 5: { season: 1, count: 3, episodes } }, DAYS)[0].detail).toBe("Saison 1 · intégrale");
+    expect(seriesEntries([sheet], { 5: { season: 1, count: 8, episodes } }, DAYS)[0].detail).toBe("Saison 1 · Épisodes 1-3");
+    expect(seriesShow(show, { networks: [{ id: 1 }], next_episode_to_air: ep("2027-01-01", 1, 1) })).toBeNull();
+  });
+
+  it("ne garde que la sortie numérique française, avec sa vraie plateforme", () => {
+    const film = { id: 9, title: "Film", popularity: 5, vote_count: 50, platforms: [] };
+    const dates = (country, type, note) => ({ results: [{ iso_3166_1: country, release_dates: [{ type, release_date: "2027-01-01T00:00:00.000Z", note }] }] });
+    expect(movieEntries(film, dates("FR", 4, "Netflix"), DAYS)[0]).toMatchObject({ day: "2027-01-01", detail: "Film", platforms: ["Netflix"] });
+    expect(movieEntries({ ...film, platforms: ["Disney+"] }, dates("FR", 4, "Netflix"), DAYS)[0].platforms).toEqual(["Netflix"]);
+    expect(movieEntries(film, dates("FR", 4), DAYS)[0].detail).toBe("Film · sortie numérique (VOD)");
+    expect(movieEntries({ ...film, vote_count: 0 }, dates("FR", 4), DAYS)).toEqual([]);
+    expect(movieEntries(film, dates("US", 4), DAYS)).toEqual([]);
+    expect(movieEntries(film, dates("FR", 3), DAYS)).toEqual([]);
+  });
+
+  /** Faux TMDB : chaque page est pleine, et tous les titres à traduire si demandé, pour compter les requêtes au pire. */
+  function fakeTmdb(title = (i) => `T${i}`) {
+    const urls = [];
+    vi.stubGlobal("fetch", async (input) => {
+      const url = new URL(input);
+      urls.push(url);
+      if (url.pathname.includes("/discover/")) {
+        const base = urls.length * 100;
+        return json({ results: Array.from({ length: 20 }, (_, i) => ({
+          id: base + i, name: title(i), title: title(i), popularity: i, vote_count: 100, original_language: i === 19 ? "ja" : "en", genre_ids: i === 19 ? [16] : i === 18 ? [10767] : [18],
+        })) });
+      }
+      if (url.pathname.includes("/season/")) return json({ episodes: [ep("2027-01-08", 1, 3)] });
+      if (url.pathname.endsWith("/release_dates")) return json({ results: [{ iso_3166_1: "FR", release_dates: [{ type: 4, release_date: "2027-01-01T00:00:00.000Z" }] }] });
+      return json({ name: "English", title: "English", networks: [], next_episode_to_air: ep("2027-01-01", 1, 2) });
+    });
+    return urls;
+  }
+
+  it("tient dans les 50 requêtes d'un passage, même au pire", async () => {
+    for (const read of [(k) => readShows(DAYS, k, [], 0), (k) => readMovies(DAYS, k)]) {
+      const urls = fakeTmdb(() => "캐치");
+      expect((await read("cle")).length).toBeGreaterThan(0);
+      expect(urls.length + 2).toBeLessThanOrEqual(50); // Discord en ajoute au plus deux
+    }
+  });
+
+  it("lit les séries en deux moitiés, et les saisons à tour de rôle", async () => {
+    fakeTmdb();
+    const first = await readShows(DAYS, "cle", [], 0);
+    const both = await readShows(DAYS, "cle", first, 1);
+    expect(both.length).toBe(first.length * 2);
+    expect(both.every((s) => !["T18", "T19"].includes(s.title))).toBe(true);
+
+    let seasons = {};
+    for (let turn = 1; turn <= Math.ceil(both.length / 12); turn++) seasons = await readSeasons(both, seasons, "cle", turn);
+    expect(Object.keys(seasons)).toHaveLength(both.length);
+    expect(Object.keys(await readSeasons(first, seasons, "cle", 99))).toHaveLength(first.length);
+  });
+
+  it("prend le titre anglais sans traduction lisible, et écarte les séries confidentielles sauf les nouveautés", async () => {
+    const item = (id, over) => ({ id, name: `Série ${id}`, popularity: 100 - id, vote_count: 0, first_air_date: "2020-01-01", original_language: "ko", genre_ids: [18], ...over });
+    vi.stubGlobal("fetch", async (input) => (new URL(input).pathname.includes("/discover/")
+      ? json({ results: [item(1), item(2, { vote_count: 50 }), item(3, { first_air_date: "2026-12-05" }), item(4, { vote_count: 50, name: "선물" }), item(5, { vote_count: 50, genre_ids: [10762] })] })
+      : json({ name: "Gift", networks: [], next_episode_to_air: ep("2027-01-01", 1, 2) })));
+    expect((await readShows(DAYS, "cle", [], 0)).map((s) => s.title)).toEqual(["Série 2", "Série 3", "Gift"]);
+  });
+
+  it("ne révèle jamais la clé dans une erreur, et accepte le jeton long", async () => {
+    vi.stubGlobal("fetch", async () => json({}, 500));
+    await expect(readShows(DAYS, "cle-secrete", [], 0)).rejects.toThrow(/^(?!.*cle-secrete).*HTTP 500/);
+    let seen;
+    vi.stubGlobal("fetch", async (url, init) => { seen = { url: String(url), auth: init.headers.Authorization }; return json({ results: [] }); });
+    await readMovies(DAYS, "eyJjeton");
+    expect(seen.auth).toBe("Bearer eyJjeton");
+    expect(seen.url).not.toContain("eyJ");
+  });
+});
