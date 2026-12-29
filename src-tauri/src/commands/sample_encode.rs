@@ -311,6 +311,10 @@ async fn run(app: &AppHandle, job: &EncodeJob, starts: Option<&[f64]>) -> Result
         }
     };
 
+    // Même conversion que l'encodage complet : sans elle, un vieux `.srt` ferait échouer l'essai.
+    let (_utf8_files, utf8_job, _) = crate::services::subtitles::charset::prepare(job);
+    let job = utf8_job.as_ref().unwrap_or(job);
+
     let started = Instant::now();
     let last_pct = std::sync::Arc::new(std::sync::atomic::AtomicI64::new(-1));
     let mut done = 0.0;

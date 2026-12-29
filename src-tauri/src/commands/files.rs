@@ -237,6 +237,18 @@ pub async fn expand_dropped_paths(
     .map_err(|e| format!("Erreur interne du scan : {}", e))
 }
 
+/// Sous-titres posés à côté de ces vidéos (`services::subtitles::side`). `extensions` : extensions vidéo connues, pour savoir
+/// si une vidéo est seule dans son dossier.
+#[tauri::command]
+pub async fn find_side_subtitles(
+    videos: Vec<String>,
+    extensions: Vec<String>,
+) -> Result<Vec<crate::services::subtitles::side::VideoSideSubtitles>, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::services::subtitles::side::find(&videos, &extensions))
+        .await
+        .map_err(|e| format!("Recherche des sous-titres impossible : {e}"))
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
 pub struct SubtitleTrack {
     pub index: u32,

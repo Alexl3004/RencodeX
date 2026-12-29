@@ -6,9 +6,11 @@
   import type { Snippet } from "svelte";
   import { Button } from "#components/base";
 
-  let { title, note, alerts = [], partial = null, children }: {
+  let { title, note, aside = "", alerts = [], partial = null, children }: {
     title: string;
     note: string;
+    /** Sous-titres trouvés à côté des vidéos et pas encore ajoutés. */
+    aside?: string;
     alerts?: readonly string[];
     partial?: { text: string; back: string; reset: () => void } | null;
     /** Actions à droite. */
@@ -19,7 +21,8 @@
 <header class="th">
   <div class="th-sum">
     <p class="th-title">{title}</p>
-    <p class="th-note">{note}</p>
+    {#if note}<p class="th-note">{note}</p>{/if}
+    {#if aside}<p class="th-note">{aside}</p>{/if}
     {#each alerts as a (a)}<p class="th-note th-note--warn">{a}</p>{/each}
   </div>
   {@render children?.()}

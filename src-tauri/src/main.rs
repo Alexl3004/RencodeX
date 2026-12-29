@@ -314,6 +314,7 @@ fn main() {
             commands::files::extract_embedded_subtitle,
             commands::files::scan_folder,
             commands::files::expand_dropped_paths,
+            commands::files::find_side_subtitles,
             commands::files::check_paths_exist,
             commands::files::apply_source_action,
             commands::files::preview_library_path,

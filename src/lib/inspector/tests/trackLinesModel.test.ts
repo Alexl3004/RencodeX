@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeLines, codecName, externalNote, lineFormat, lineLang, lineRoles, lineTitle, tracksHead, unmatchedText } from "#lib/inspector/trackLinesModel";
+import { changeLines, codecName, lineFormat, lineLang, lineRoles, lineTitle, tracksHead, unmatchedText } from "#lib/inspector/trackLinesModel";
 import { derivePistesViews } from "#lib/inspector/pistesContext";
 import type { TrackView } from "#lib/inspector/tracksModel";
 import { ctxOf } from "./tracksFixtures";
@@ -15,14 +15,14 @@ const ja = { lang: "jpn", langLabel: "Japonais" };
 describe("tracksHead", () => {
   const list = [view(audio, ja), view(audio, fr), view(sub, fr), view(sub, { ...en, included: false })];
   it("dit ce que la sortie garde et retire", () => {
-    expect(tracksHead(list, 0, "after")).toEqual({ title: "2 pistes audio, 1 sous-titre", note: "1 piste retirée du fichier final" });
+    expect(tracksHead(list, 0, "after")).toMatchObject({ title: "2 pistes audio, 1 sous-titre", note: "1 piste retirée du fichier final" });
   });
   it("compte les sous-titres ajoutés, et accorde", () => {
-    expect(tracksHead(list.slice(1, 3), 1, "after")).toEqual({ title: "1 piste audio, 2 sous-titres", note: "Rien n'est retiré du fichier final" });
+    expect(tracksHead(list.slice(1, 3), 1, "after")).toMatchObject({ title: "1 piste audio, 2 sous-titres", note: "Rien n'est retiré du fichier final" });
   });
   it("sans piste", () => expect(tracksHead([], 0, "after").title).toBe("Aucune piste audio, aucun sous-titre"));
   it("source : tout est compté, sans les fichiers ajoutés", () => {
-    expect(tracksHead(list, 3, "before")).toEqual({ title: "2 pistes audio, 2 sous-titres", note: "Contenu du fichier source" });
+    expect(tracksHead(list, 3, "before")).toMatchObject({ title: "2 pistes audio, 2 sous-titres", note: "Contenu du fichier source" });
   });
 });
 
@@ -67,11 +67,6 @@ describe("lineTitle", () => {
 it("lineRoles : en toutes lettres, jamais « Par défaut » sur une piste retirée", () => {
   expect(lineRoles(view(sub, { ...fr, isDefault: true, isForced: true })).map((r) => r.label)).toEqual(["Par défaut", "Forcés"]);
   expect(lineRoles(view(audio, { ...fr, isDefault: true, isCommentary: true, included: false })).map((r) => r.flag)).toEqual(["commentary"]);
-});
-
-it("externalNote", () => {
-  expect(externalNote({ title: "", fileName: "Film.fr.srt", offset: null })).toBe("Film.fr.srt");
-  expect(externalNote({ title: "Complet", fileName: "Film.fr.srt", offset: "+1,5 s" })).toBe("Complet, décalé de +1,5 s");
 });
 
 it("changeLines : une phrase par écart", () => {

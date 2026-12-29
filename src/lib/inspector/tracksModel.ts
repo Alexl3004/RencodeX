@@ -78,6 +78,8 @@ export interface TrackContext {
   externalSubLangs: readonly string[];
   /** Titres de ces sous-titres externes, dans le même ordre (absent = sans titre). */
   externalSubTitles?: readonly string[];
+  /** Leur étoile posée à la main, dans le même ordre (`undefined` = règle automatique). */
+  externalSubDefaults?: readonly (boolean | undefined)[];
   /** Type de contenu du fichier, lu par les règles « audio par défaut ». */
   contentKind: MediaKind;
   langLabel: (code: string) => string;
@@ -244,19 +246,33 @@ function defaultIsAutomatic(kind: TrackKind, tracks: readonly { lang: string }[]
     : subDefaultIsAutomatic(ctx.settings.defaultSubLang, [...tracks.map((t) => t.lang), ...ctx.externalSubLangs]);
 }
 
+/** Pistes d'un groupe présentes dans la sortie, telles que les règles « par défaut » les lisent. */
+const outputTracks = (g: Pick<TrackGroup, "rows" | "incl">, ctx: TrackContext) =>
+  g.rows.filter((s) => g.incl.has(s.index)).map((s) => ({
+    index: s.index,
+    lang: trackLang(s, ctx),
+    region: trackRegion(s, ctx),
+    title: ctx.edits.edits[String(s.index)]?.title ?? s.title ?? "",
+  }));
+
+/** Rang du sous-titre par défaut automatique parmi les pistes internes puis externes ; mêmes `null` / `undefined` qu'`autoDefaultIndex`. */
+function autoDefaultSubRank(tracks: readonly { lang: string; title: string }[], ctx: TrackContext): number | null | undefined {
+  const wanted = (ctx.settings.defaultSubLang ?? "").trim();
+  if (wanted === "") return undefined;
+  if (wanted === DEFAULT_SUB_NONE) return null;
+  const external = ctx.externalSubLangs.map((lang, i) => ({ lang, title: ctx.externalSubTitles?.[i] ?? "" }));
+  const i = pickDefaultSubtitle([...tracks, ...external], wanted);
+  return i < 0 ? undefined : i;
+}
+
 /**
  * Piste que les règles automatiques marquent « par défaut » dans un groupe : index de flux, `null` si aucune piste
  * interne ne l'est, `undefined` si les drapeaux de la source sont gardés. Miroir de `audio_auto_disposition` et
  * `subtitle_disposition_args` (Rust), qui lisent le titre de la SOURCE (ou corrigé à la main), pas le titre automatique.
  */
 function autoDefaultIndex(g: Pick<TrackGroup, "kind" | "rows" | "incl">, ctx: TrackContext): number | null | undefined {
-  const out = g.rows.filter((s) => g.incl.has(s.index));
-  if (out.length === 0) return undefined;
-  const tracks = out.map((s) => ({
-    lang: trackLang(s, ctx),
-    region: trackRegion(s, ctx),
-    title: ctx.edits.edits[String(s.index)]?.title ?? s.title ?? "",
-  }));
+  const tracks = outputTracks(g, ctx);
+  if (tracks.length === 0) return undefined;
 
   if (g.kind === "audio") {
     const rules = ctx.settings.defaultAudioRules;
@@ -265,15 +281,20 @@ function autoDefaultIndex(g: Pick<TrackGroup, "kind" | "rows" | "incl">, ctx: Tr
     const subs = [...autoIncludedIndexes(ctx.streams, "subtitle", ctx.subSel, ctx.subLangOv)]
       .flatMap((i) => ctx.streams.filter((s) => s.index === i).map((s) => trackLang(s, ctx)));
     const pick = pickDefaultAudio(tracks, { kind: ctx.contentKind, subs: [...subs, ...ctx.externalSubLangs] }, rules);
-    return pick.index === null ? undefined : out[pick.index].index;
+    return pick.index === null ? undefined : tracks[pick.index].index;
   }
 
-  const wanted = (ctx.settings.defaultSubLang ?? "").trim();
-  if (wanted === "") return undefined;
-  if (wanted === DEFAULT_SUB_NONE) return null;
-  const external = ctx.externalSubLangs.map((lang, i) => ({ lang, title: ctx.externalSubTitles?.[i] ?? "" }));
-  const i = pickDefaultSubtitle([...tracks, ...external], wanted);
-  return i < 0 ? undefined : (out[i]?.index ?? null);
+  const i = autoDefaultSubRank(tracks, ctx);
+  return i == null ? i : (tracks[i]?.index ?? null);
+}
+
+/** Sous-titres externes que la sortie marquera « par défaut », dans l'ordre de `externalSubLangs`. */
+export function externalDefaults(ctx: TrackContext, subs: Pick<TrackGroup, "rows" | "incl">): boolean[] {
+  const manual = ctx.externalSubDefaults ?? [];
+  const tracks = outputTracks(subs, ctx);
+  const picked = manual.includes(true) || tracks.some((t) => ctx.edits.edits[String(t.index)]?.default === true);
+  const auto = picked ? null : autoDefaultSubRank(tracks, ctx);
+  return ctx.externalSubLangs.map((_, i) => manual[i] ?? auto === tracks.length + i);
 }
 
 /**
@@ -282,11 +303,14 @@ function autoDefaultIndex(g: Pick<TrackGroup, "kind" | "rows" | "incl">, ctx: Tr
  */
 function defaultIndexes(g: Pick<TrackGroup, "kind" | "rows" | "incl">, ctx: TrackContext): Set<number> {
   const manual = (s: StreamInfo) => ctx.edits.edits[String(s.index)]?.default;
+  // L'étoile d'un sous-titre ajouté l'emporte (`build_subtitle_section`).
+  const external = g.kind === "subtitle" && ctx.externalSubDefaults?.includes(true) === true;
   const manualPick = g.rows.some((s) => g.incl.has(s.index) && manual(s) === true);
   const auto = autoDefaultIndex(g, ctx);
   return new Set(
     g.rows
       .filter((s) => {
+        if (external && g.incl.has(s.index)) return false;
         if (!g.incl.has(s.index) || manual(s) !== undefined) return trackFlag(s, "default", ctx);
         if (manualPick) return false;
         return auto === undefined ? trackFlag(s, "default", ctx) : s.index === auto;

@@ -4,7 +4,6 @@
 // format en toutes lettres, un titre qui ne ferait que les répéter n'est pas affiché.
 
 import { langName } from "#lib/stores/naming";
-import type { ExternalSubRow } from "./externalSubsModel";
 import { audioCodecName, subtitleCodecName } from "./infosModel";
 import { FLAG_ORDER, flagDef, flagValue, isExcluded, langCode, langLabelWithRegion, type PisteCardMode, type TrackFlag } from "./pisteCardModel";
 import { videoCodecName } from "./summaryText";
@@ -20,6 +19,8 @@ export interface TracksHead {
   title: string;
   /** « 4 pistes retirées du fichier final ». */
   note: string;
+  /** Nombre de pistes retirées. */
+  removed: number;
 }
 
 /** Ce que contient le fichier : sa sortie, ou sa source en mode « avant ». `external` : nombre de sous-titres ajoutés. */
@@ -33,6 +34,7 @@ export function tracksHead(tracks: readonly TrackView[], external: number, mode:
   return {
     title: `${audio ? plural(audio, "piste audio", "pistes audio") : "Aucune piste audio"}, ${subs ? plural(subs, "sous-titre") : "aucun sous-titre"}`,
     note: source ? "Contenu du fichier source" : removed ? `${plural(removed, "piste retirée", "pistes retirées")} du fichier final` : "Rien n'est retiré du fichier final",
+    removed,
   };
 }
 
@@ -123,10 +125,6 @@ export function lineTitle(t: TrackView): string {
   const said = (w: string) => NOISE.has(w) || lang.has(w) || (t.isForced && FORCED.has(w)) || (!!region && (REGIONAL.has(w) || region.has(w)));
   return words(title).every(said) ? "" : title;
 }
-
-/** Sous-titre ajouté depuis un fichier : son titre, sinon le nom du fichier ; décalage en clair. */
-export const externalNote = (r: Pick<ExternalSubRow, "title" | "fileName" | "offset">): string =>
-  [r.title || r.fileName, r.offset ? `décalé de ${r.offset}` : ""].filter(Boolean).join(", ");
 
 // ── Différences avec la source ───────────────────────────────────────────────
 

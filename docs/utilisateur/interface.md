@@ -187,7 +187,8 @@ En mode sélection (bouton **Sélection**, `Ctrl+clic` ou `Maj+clic`), les fichi
 - **Régler une piste** : un clic sur la ligne (ou `Entrée`) ouvre langue, titre, « Par défaut », « Forcés » et décalage. « Plus de réglages » ajoute la région, la langue originale, le commentaire, et sourds et malentendants (sous-titres) ou audiodescription (audio). La vidéo a sa langue et son titre. Le titre proposé est celui que la **sortie** aura ; `F2` ou un double-clic y mène directement (Entrée valide, Échap annule).
 - **Par défaut et forcée** : l'étoile et le drapeau, à droite de chaque piste, se basculent d'un clic (plein = actif ; barré = posé sur une piste retirée, sans effet).
 - **Ordre de sortie** : glissez la poignée ⋮⋮ qui apparaît au survol, ou `Alt+↑` / `Alt+↓` sur la ligne, au sein d'un même type. Indisponible sur la source, avec un filtre actif ou une seule piste affichée.
-- **Sous-titres** : « Rechercher… » (OpenSubtitles) et « Ajouter… » (fichier .srt ou .ass) sont sur le titre du groupe. Un fichier ajouté se cale ou se retire au survol de sa ligne.
+- **Sous-titres** : « Rechercher… » (OpenSubtitles) et « Ajouter… » (fichier .srt ou .ass) sont sur le titre du groupe. Un fichier ajouté a la même ligne que les autres pistes ; un clic ouvre sa langue, son titre, « Caler… » et « Retirer ».
+- **Trouvés à côté de la vidéo** : les `.srt`, `.ass` et `.ssa` posés dans le dossier de la vidéo, ou dans un sous-dossier `Subs` ou `Subtitles`, sont listés à la suite, décochés. Cochez pour ajouter, décochez pour retirer. La langue et « Forcés » viennent du nom (`Film.fr.forced.srt`). Le nom peut différer de celui de la vidéo : le même titre et le même épisode suffisent (`[KH] Show - 01 - Titre.mkv` et `Show_E01.fre.ass`), ou le même titre et la même année pour un film. Si seul le numéro d'épisode correspond, ou si la vidéo est seule dans son dossier, le sous-titre est proposé avec la mention « à vérifier ». À l'ajout de vidéos, un message propose de les voir.
 - **Menu « ••• »** : caler une piste, appliquer les corrections aux fichiers semblables, voir le fichier source ou les différences, filtrer.
 
 Les modifications sont appliquées **directement**.
@@ -198,6 +199,7 @@ Les modifications sont appliquées **directement**.
 - **Fichier réglé autrement** : la ligne le nomme (« Gardée, sauf dans E05 »), et la case ou l'étoile est à moitié posée ; un clic met tous les fichiers d'accord. « Voir les fichiers » liste ceux du groupe avec leurs écarts ; un clic sur l'un d'eux l'affiche seul.
 - **Fichiers à part** : le plus grand groupe est ouvert ; un fichier aux pistes différentes est replié en dessous, avec ses langues et ses alertes. Un fichier en file, encodé ou en échec est listé à la fin, sans réglage.
 - **Sous-titres** : « Rechercher… » porte sur les fichiers du groupe ; le menu « ••• » cherche pour toute la sélection. « Ajouter… » demande un seul fichier.
+- **Trouvés à côté des vidéos** : une case ajoute à chaque fichier le sien. La ligne nomme les épisodes qui n'en ont pas : « Trouvé pour 11 fichiers, pas pour E07 ».
 
 Les attributs (malentendants, audiodescription, commentaire, langue originale) sont écrits via `-disposition` (`hearing_impaired`, `visual_impaired`, `comment`, `original`, dans la même valeur que défaut / forcé). Sans correction, le drapeau de la source est conservé ; revenir à la valeur de la source retire la correction. Le MP4 ne conserve pas toujours ces drapeaux (le contrôle de fin d'encodage ne fait alors que prévenir) : préférer le MKV.
 

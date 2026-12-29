@@ -256,6 +256,9 @@ export interface ExternalSubtitleTrack {
   codec: "subrip" | "ass"; // détecté depuis l'extension
   /** Décalage de synchronisation en ms (positif = plus tard). Absent / 0 = aucun (`-itsoffset`). */
   offset_ms?: number;
+  /** Étoile et drapeau posés à la main ; absents = règle automatique. Un seul « par défaut » par fichier. */
+  default?: boolean;
+  forced?: boolean;
 }
 
 /** Passage RETIRÉ de la vidéo (Studio › Couper), en ms sur la ligne de temps de la source (fin exclue). */

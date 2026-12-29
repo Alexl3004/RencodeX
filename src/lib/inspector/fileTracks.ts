@@ -4,6 +4,7 @@
 
 import { encoder } from "#lib/stores/encoder.svelte";
 import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "#lib/stores/encoding/trackEdits";
+import { filesStore } from "#lib/stores/files/files.store.svelte";
 import { langName } from "#lib/stores/naming";
 import type { AppFile } from "#lib/stores/types";
 import type { TrackFlag } from "./pisteCardModel";
@@ -48,7 +49,9 @@ export function setTrackFlag(e: FileTracks, t: TrackView, flag: TrackFlag, value
   if (e.file.status !== "ready") return;
   const s = e.file.streams.find((x) => x.index === t.index);
   const next = s ? planFlagEdit(e.ctx, e.views.model, s, flag, value) : null;
-  if (next) encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(next, e.file.streams));
+  if (!next) return;
+  encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(next, e.file.streams));
+  if (flag === "default" && value && t.kind === "subtitle") filesStore.clearExternalSubDefaults(e.file.path);
 }
 
 /** Corrige la langue d'une piste (vidéo comprise). */

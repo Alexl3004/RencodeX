@@ -3,8 +3,8 @@
   · Un fichier : ce que la sortie contiendra (une phrase, puis les alertes), le menu « ••• » (TracksMenu : caler, fichiers
     semblables, source / différences, filtre), et la liste TrackLines. Les réglages d'une piste (PisteProps) s'ouvrent au clic
     sous sa ligne ; dans la fiche détaillée (container « inspector » ≥ 960 px), ils restent à droite de la liste.
-  · Sous-titres : « Rechercher… » (OpenSubtitles) et « Ajouter… » sur leur titre ; les fichiers ajoutés (`file.external_subs`,
-    hors flux de la source) sont listés avec eux.
+  · Sous-titres : « Rechercher… » (OpenSubtitles) et « Ajouter… » sur leur titre ; ceux qui viennent d'un fichier (ajoutés,
+    ou trouvés à côté de la vidéo et proposés décochés) sont listés avec eux (SubtitleFileLines).
   · Plusieurs fichiers : TrackGroups (fichiers aux mêmes pistes réglés ensemble).
   · Fichier terminé / en erreur : un renvoi vers le résultat, jamais l'édition.
   · Contexte et vues : `pistesContext.ts` ; écritures : `fileTracks.ts` (partagées avec TrackGroups). L'historique est tenu par les
@@ -26,12 +26,13 @@
   import PisteProps from "./PisteProps.svelte";
   import TrackLines from "./TrackLines.svelte";
   import TracksMenu from "./TracksMenu.svelte";
-  import ExternalSubRows from "./ExternalSubRows.svelte";
+  import SubtitleFileLines from "./SubtitleFileLines.svelte";
   import TrackGroups from "./TrackGroups.svelte";
   import TracksHead from "./TracksHead.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
-  import { externalSubRows } from "#lib/inspector/externalSubsModel";
+  import { addedSubRows, sideLeftText, sideSubRows } from "#lib/inspector/subtitleFilesModel";
+  import { sideSubs } from "#lib/subtitles/sideSubs.svelte";
   import { fileAlerts } from "#lib/inspector/trackGroupsModel";
   import { roleLabel, tracksHead } from "#lib/inspector/trackLinesModel";
   import { subtitleFinder } from "#lib/subtitles/subtitleFinder.svelte";
@@ -48,7 +49,7 @@
   import { buildTrackContext, derivePistesViews, trackWarningMessages } from "#lib/inspector/pistesContext";
   import { setTrackFlag, setTrackIncluded, setTrackLang, setTrackRegion, setTrackTitle, trackEnvOf } from "#lib/inspector/fileTracks";
   import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
-  import { aggregateTracks, type TrackView } from "#lib/inspector/tracksModel";
+  import { aggregateTracks, externalDefaults, type TrackView } from "#lib/inspector/tracksModel";
   import { moveTrackEdits } from "#lib/inspector/tracksEdits";
   import { applyFilterAndSort, emptyFilter, outputSort, type TrackFilter } from "#lib/inspector/tracksFilters";
 
@@ -68,7 +69,6 @@
   // Calage d'une piste : affiché en place dans la zone centrale (store `syncView`, voir SyncHost).
   const syncAudio = (f: AppFile, streamIndex: number) => syncView.open({ kind: "audio", path: f.path, streamIndex });
   const syncSub = (f: AppFile, streamIndex: number) => syncView.open({ kind: "subtitle", path: f.path, streamIndex });
-  const syncExternal = (f: AppFile, externalPath: string) => syncView.open({ kind: "external", path: f.path, externalPath });
   // Bouton « Synchroniser » de l'en-tête : toutes les pistes calables du fichier (audio, sous-titres internes et externes).
   const syncList = $derived(file ? syncEntries(file, encoder.trackEdits[file.path], langName) : []);
   const syncItems = $derived(syncList.map((e) => ({ key: e.key, label: e.label, value: e.delayMs !== 0 ? shortDelay(e.delayMs) : undefined })));
@@ -98,10 +98,16 @@
   // Colonnes élargies (Canaux, Débit, Détails) : valeurs de la source, hors modèle (pisteColumns.ts).
   const extras = $derived(file ? pisteExtrasOf(file.streams, file.stream_extras) : undefined);
 
-  const externalRows = $derived(externalSubRows(file?.external_subs, langName));
+  // ── Sous-titres venus d'un fichier : ajoutés à la main, puis trouvés à côté de la vidéo (relus à chaque fichier ouvert) ──
+  $effect(() => { if (!multi && path) void sideSubs.refresh([path]); });
+  const subSource = $derived(file && ctx && views ? { file, side: readonly ? [] : sideSubs.of(file.path), after: views.after, defaults: externalDefaults(ctx, views.model.subtitle) } : null);
+  const addedRows = $derived(subSource ? addedSubRows(subSource) : []);
+  const sideRows = $derived(subSource ? sideSubRows([subSource], () => null) : []);
+  let openedSub = $state<string | null>(null);
 
   // ── Tête : ce que le fichier final contiendra, puis ce qui mérite l'attention ──
-  const head = $derived(views ? tracksHead(views.after, externalRows.length, mode) : null);
+  const head = $derived(views ? tracksHead(views.after, file?.external_subs.length ?? 0, mode) : null);
+  const aside = $derived(mode === "before" ? "" : sideLeftText(sideRows, 1));
   const alerts = $derived(views && ctx && !readonly && mode !== "before" ? fileAlerts(ctx, views.model, views.after) : []);
 
   const focusIndex = $derived(inspector.trackFilter);
@@ -124,6 +130,7 @@
   $effect(() => {
     void path; // dépendance : nouveau fichier ⇒ nouvelle sélection
     selectedIndex = null;
+    openedSub = null;
   });
 
   // ── Même structure ──
@@ -151,10 +158,6 @@
     if (entry) setTrackTitle(entry, t, name);
   }
 
-  function removeExternal(trackPath: string) {
-    if (file && !readonly) filesStore.removeExternalSub(file.path, trackPath);
-  }
-
   function changeIncluded(t: TrackView, on: boolean) {
     if (entry) setTrackIncluded(entry, t, on);
   }
@@ -179,7 +182,14 @@
   // ── Menu contextuel d'une piste (mono) : les mêmes actions que la ligne et PisteProps, au même endroit ──
   let lines = $state<ReturnType<typeof TrackLines> | null>(null);
   let splitEl = $state<HTMLElement | null>(null);
-  const toggleTrack = (i: number) => (selectedIndex = !wide && selectedIndex === i ? null : i);
+  function toggleTrack(i: number) {
+    selectedIndex = !wide && selectedIndex === i ? null : i;
+    openedSub = null;
+  }
+  function openSub(key: string | null) {
+    openedSub = key;
+    if (!wide) selectedIndex = null;
+  }
   /** Renommer : ouvre les réglages de la piste, titre sélectionné. */
   async function renameTrack(i: number) {
     selectedIndex = i;
@@ -238,7 +248,7 @@
     {:else}
       <div class="flex flex-col">
         {#if head}
-          <TracksHead title={head.title} note={head.note} {alerts} {partial}>
+          <TracksHead title={head.title} note={aside && !head.removed ? "" : head.note} {aside} {alerts} {partial}>
             <TracksMenu
               {mode} onModeChange={(m) => (mode = m)}
               {filter} onFilterChange={(f) => (filter = f)} languages={filterLangs}
@@ -277,7 +287,7 @@
               detail={propsPanel}
               {subtitleActions}
               externals={whole && mode !== "before" ? externals : undefined}
-              externalCount={externalRows.length}
+              externalCount={addedRows.length + sideRows.length}
             />
             {#if selectedTrack && wide}<div class="pt-props">{@render propsPanel()}</div>{/if}
           </div>
@@ -290,7 +300,7 @@
             {/if}
           {/snippet}
           {#snippet externals()}
-            <ExternalSubRows lines rows={externalRows} onRemove={readonly ? undefined : removeExternal} onSync={readonly ? undefined : (p) => syncExternal(file, p)} />
+            <SubtitleFileLines added={addedRows} side={sideRows} files={1} editable={!readonly} opened={openedSub} onOpen={openSub} />
           {/snippet}
           {#snippet propsPanel()}
             {#if selectedTrack}

@@ -136,7 +136,7 @@
       if (!sync.srtPath) return;
       entry = { path: sync.srtPath, codec: /\.(ass|ssa)$/i.test(sync.srtPath) ? "ass" : "subrip", offset_ms: sync.offsetMs };
     }
-    attachSubtitle(file.path, { ...entry, language: form.lang, title: form.title.trim() });
+    attachSubtitle(file.path, { ...entry, language: form.lang, title: form.title.trim(), ...(form.forced ? { forced: true } : {}) });
     dropSession(key); // consommé : le sous-titre est désormais une piste externe du fichier
     onclose();
   }

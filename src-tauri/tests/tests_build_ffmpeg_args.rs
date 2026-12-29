@@ -217,3 +217,66 @@ mod video_codec_args {
         assert!(has_pair(&args(&j), "-metadata:s:v:0", "title=2160p HEVC"));
     }
 }
+
+/// Sous-titres ajoutés : étoile, drapeau et format selon le conteneur.
+mod external_sub_args {
+    use rencodex::models::EncodeJob;
+    use rencodex::services::media::build_ffmpeg_args;
+
+    /// Deux sous-titres ajoutés (anglais, allemand), sans règle de sous-titre par défaut ni piste interne.
+    fn job() -> EncodeJob {
+        let mut j: EncodeJob = serde_json::from_str(include_str!("../../shared/encode_job_contract.json")).expect("fixture EncodeJob");
+        j.streams.retain(|s| s.codec_type != "subtitle");
+        j.default_sub_lang.clear();
+        j
+    }
+
+    fn value(j: &EncodeJob, flag: &str) -> Option<String> {
+        let (a, _) = build_ffmpeg_args(j);
+        a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+    }
+
+    #[test]
+    fn star_and_flag_are_written() {
+        let mut j = job();
+        assert_eq!(value(&j, "-disposition:s:0"), None);
+        j.external_subs[1].default = Some(true);
+        j.external_subs[1].forced = Some(true);
+        assert_eq!(value(&j, "-disposition:s:0").as_deref(), Some("-default"));
+        assert_eq!(value(&j, "-disposition:s:1").as_deref(), Some("+default+forced"));
+    }
+
+    /// Réglages recopiés d'un autre fichier : une piste de la source garde son étoile, mais une seule piste est écrite par défaut.
+    #[test]
+    fn star_on_added_subtitle_wins_over_the_source() {
+        let mut j: EncodeJob = serde_json::from_str(include_str!("../../shared/encode_job_contract.json")).expect("fixture EncodeJob");
+        j.streams.retain(|s| s.codec_type != "subtitle");
+        let mut sub = j.streams[0].clone();
+        (sub.index, sub.codec_type, sub.codec_name, sub.language) = (90, "subtitle".into(), "subrip".into(), "fre".into());
+        j.streams.push(sub);
+        j.track_edits = serde_json::from_str(r#"{"90":{"included":true,"default":true}}"#).unwrap();
+        j.sub_order.clear();
+        assert_eq!(value(&j, "-disposition:s:0").as_deref(), Some("+default"));
+        j.external_subs[0].default = Some(true);
+        let flags: Vec<_> = (0..3).map(|i| value(&j, &format!("-disposition:s:{i}"))).collect();
+        assert_eq!(flags.iter().map(|f| f.as_deref().unwrap_or("")).collect::<Vec<_>>(), ["-default", "+default", "-default"]);
+    }
+
+    #[test]
+    fn mp4_gets_mov_text() {
+        let mut j = job();
+        assert_eq!(value(&j, "-c:s:0").as_deref(), Some("ass"));
+        assert_eq!(value(&j, "-c:s:1").as_deref(), Some("subrip"));
+        j.container = "mp4".into();
+        assert_eq!(value(&j, "-c:s:0").as_deref(), Some("mov_text"));
+        assert_eq!(value(&j, "-c:s:1").as_deref(), Some("mov_text"));
+    }
+
+    #[test]
+    fn front_keys_are_read() {
+        let t: rencodex::models::ExternalSubtitleTrack = serde_json::from_str(
+            r#"{"path":"a.srt","language":"fre","codec":"subrip","default":false,"forced":true}"#,
+        ).unwrap();
+        assert_eq!((t.default, t.forced), (Some(false), Some(true)));
+    }
+}

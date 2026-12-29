@@ -871,6 +871,13 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
 
     push_external_subtitles(&mut sec, job, &mut out_subs, &mut sub_manual, &mut sub_extra);
 
+    // Une seule piste par défaut : l'étoile posée sur un sous-titre ajouté l'emporte sur celle d'une piste de la source
+    // (réglages recopiés d'un autre fichier). Miroir : `defaultIndexes` (tracksModel.ts).
+    if job.external_subs.iter().any(|e| e.default == Some(true)) {
+        let internal = sub_manual.len() - job.external_subs.len();
+        for m in &mut sub_manual[..internal] { m.0 = Some(false); }
+    }
+
     // Flag « par défaut » : la piste choisie est lue directement par les lecteurs.
     sec.disposition_args = merge_dispositions_ext(
         &subtitle_disposition_args(&out_subs, &job.default_sub_lang),
@@ -909,14 +916,15 @@ fn push_external_subtitles(
             ]);
         }
 
-        let ffmpeg_codec = if ext.codec == "ass" { "ass" } else { "subrip" };
+        // MP4 n'accepte ni SRT ni ASS : mov_text, comme les pistes internes.
+        let ffmpeg_codec = if job.container == "mp4" { "mov_text" } else if ext.codec == "ass" { "ass" } else { "subrip" };
         sec.codec_args.extend([
             format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
         ]);
         // Un sous-titre externe est toujours encodé (srt/ass) → marqué comme tel.
         sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
         out_subs.push((ext.language.clone(), ext.title.clone()));
-        sub_manual.push((None, None)); // un sous-titre externe n'est pas éditable : rang aligné
+        sub_manual.push((ext.default, ext.forced));
         sub_extra.push(Vec::new());
 
         sec.count += 1;

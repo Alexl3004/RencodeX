@@ -168,7 +168,7 @@
 
   // ── Conversion en sous-titre externe calé (échelle ≠ 1) ──────────────────────────────────────────
   const initLang = untrack(() => ext?.language || stream?.language || "und");
-  const initForced = untrack(() => !!extra?.forced_flag);
+  const initForced = untrack(() => ext?.forced ?? !!extra?.forced_flag);
   const initSdh = untrack(() => !!extra?.hearing_impaired_flag);
   const form = $state<{ lang: string; title: string; forced: boolean; sdh: boolean; outputPath: SaveOutputPath; customDir: string }>({
     lang: initLang,
@@ -209,7 +209,7 @@
       const r = await sync.saveToDisk(buildSaveOptions(form), { outputDir, outputName: file.output_name, confirmReplace });
       if (!r.ok) { notice.show(`Création impossible : ${r.error}`, { ms: 8000 }); return; }
       if (ext) filesStore.removeExternalSub(file.path, ext.path);
-      attachSubtitle(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: /\.ass$/i.test(r.path) ? "ass" : "subrip", offset_ms: 0 });
+      attachSubtitle(file.path, { path: r.path, language: form.lang, title: form.title.trim(), codec: /\.ass$/i.test(r.path) ? "ass" : "subrip", offset_ms: 0, default: ext?.default, ...(form.forced ? { forced: true } : {}) });
       finished = true;
       dropAudioSession(key);
       notice.show(

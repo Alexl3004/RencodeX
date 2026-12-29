@@ -25,6 +25,7 @@ export function trackOf(r: SubtitleSearchResult, path: string): ExternalSubtitle
     path, language, offset_ms: 0,
     title: defaultSubTitle(language, { forced: r.foreign_parts_only, sdh: r.hearing_impaired }),
     codec: /\.(ass|ssa)$/i.test(path) ? "ass" : "subrip",
+    ...(r.foreign_parts_only ? { forced: true } : {}),
   };
 }
 

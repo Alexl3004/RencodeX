@@ -202,6 +202,11 @@ pub struct ExternalSubtitleTrack {
     /// négatif = plus tôt). 0 = aucun décalage (pas de `-itsoffset`).
     #[serde(default)]
     pub offset_ms: i64,
+    /// Drapeaux choisis à la main (étoile, drapeau de l'onglet Pistes). Absent = règle automatique, comme une piste interne.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forced: Option<bool>,
 }
 
 /// Style appliqué aux sous-titres SRT à l'encodage (Paramètres › Sous-titres) : chaque piste SRT incluse (interne

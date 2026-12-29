@@ -52,7 +52,7 @@
     detail: Snippet;
     /** Boutons à droite du titre « Sous-titres ». */
     subtitleActions?: Snippet;
-    /** Lignes des sous-titres ajoutés depuis un fichier. */
+    /** Lignes des sous-titres venus d'un fichier (SubtitleFileLines). */
     externals?: Snippet;
     externalCount?: number;
   } = $props();
@@ -137,10 +137,10 @@
       const delta = e.key === "ArrowUp" ? -1 : 1;
       e.preventDefault();
       if (e.altKey) { void step(t.index, delta); return; }
-      const rows = [...(rootEl?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+      const rows = [...(rootEl?.querySelectorAll<HTMLElement>("[data-row], [data-sub-row]") ?? [])];
       const next = rows[rows.indexOf(e.currentTarget as HTMLElement) + delta];
       next?.focus();
-      if (next && !inline) onToggle(Number(next.dataset.row));
+      if (next?.dataset.row && !inline) onToggle(Number(next.dataset.row));
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       onToggle(t.index);

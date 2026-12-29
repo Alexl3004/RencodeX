@@ -76,7 +76,7 @@ export function fileNamer(all: readonly NamedFile[]): FileNamer {
 }
 
 /** Pour finir une phrase (« sauf dans … ») : épisodes, sinon le nom du fichier s'il est seul, sinon leur nombre. */
-const where = (files: readonly NamedFile[], name: FileNamer): string => name(files) ?? (files.length === 1 ? files[0].filename : `${files.length} fichiers`);
+export const where = (files: readonly NamedFile[], name: FileNamer): string => name(files) ?? (files.length === 1 ? files[0].filename : `${files.length} fichiers`);
 
 /** Titre d'un groupe : « 10 fichiers : E01 à E10 », « 1 fichier : E07 », « Soul.2020.mkv ». */
 export function groupTitle(files: readonly NamedFile[], name: FileNamer): string {
@@ -111,7 +111,7 @@ export interface MergedTracks {
 }
 
 /** Valeur la plus fréquente (la première en cas d'égalité) et rang des fichiers qui s'en écartent. */
-function majority<T>(values: readonly T[]): { value: T; odd: number[] } {
+export function majority<T>(values: readonly T[]): { value: T; odd: number[] } {
   const counts = new Map<T, number>();
   for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
   const value = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0];

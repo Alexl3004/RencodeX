@@ -4,30 +4,31 @@
   sur la ligne (« Gardée, sauf dans E05 ») et dans « Voir les fichiers ».
   · Le plus grand groupe est ouvert ; un groupe d'un seul fichier est replié, avec ses langues et ses alertes.
   · Fichier en file, encodé, en analyse : une ligne, jamais modifiable.
+  · Sous-titres trouvés à côté des vidéos : une case ajoute à chaque fichier le sien (SubtitleFileLines).
   · Décalage et ordre des pistes : fichier par fichier (« Ouvrir seul »).
   Regroupement, fusion et textes : `trackGroupsModel.ts`. Écritures : `fileTracks.ts`.
 -->
 <script lang="ts">
   import { ChevronRight } from "@lucide/svelte";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
-  import { langName, sortedLangs } from "#lib/stores/naming";
+  import { sortedLangs } from "#lib/stores/naming";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
-  import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
   import { subtitleFinder } from "#lib/subtitles/subtitleFinder.svelte";
-  import { externalSubRows } from "#lib/inspector/externalSubsModel";
+  import { addedSubRows, sideLeftText, sideSubRows } from "#lib/inspector/subtitleFilesModel";
+  import { sideSubs } from "#lib/subtitles/sideSubs.svelte";
   import { fileTracksOf, forEachTrack, setTrackFlag, setTrackIncluded, setTrackLang, setTrackRegion, setTrackTitle, type FileTracks } from "#lib/inspector/fileTracks";
   import type { PisteCardMode, TrackFlag } from "#lib/inspector/pisteCardModel";
   import { trackWarningMessages } from "#lib/inspector/pistesContext";
   import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
-  import { aggregateTracks, type TrackView } from "#lib/inspector/tracksModel";
+  import { aggregateTracks, externalDefaults, type TrackView } from "#lib/inspector/tracksModel";
   import { applyFilterAndSort, emptyFilter, outputSort, type TrackFilter } from "#lib/inspector/tracksFilters";
-  import { countSummary, fileAlerts, fileNamer, groupAlerts, groupByTracks, groupTitle, groupsHead, langSummary, lockedText, mergeTracks } from "#lib/inspector/trackGroupsModel";
+  import { countSummary, fileAlerts, fileNamer, groupAlerts, groupByTracks, groupTitle, groupsHead, langSummary, lockedText, majority, mergeTracks } from "#lib/inspector/trackGroupsModel";
   import { syncView } from "#lib/stores/app/syncView.svelte";
-  import ExternalSubRows from "./ExternalSubRows.svelte";
+  import SubtitleFileLines from "./SubtitleFileLines.svelte";
   import PisteProps from "./PisteProps.svelte";
   import TrackLines from "./TrackLines.svelte";
   import TracksHead from "./TracksHead.svelte";
@@ -41,6 +42,8 @@
   let listed = $state<ReadonlySet<string>>(new Set());
   /** Piste dont les réglages sont ouverts : une seule à la fois, tous groupes confondus. */
   let opened = $state<{ key: string; index: number } | null>(null);
+  /** … ou ceux d'un sous-titre venu d'un fichier (SubtitleFileLines). */
+  let openedSub = $state<{ key: string; sub: string } | null>(null);
   let rootEl = $state<HTMLElement | null>(null);
 
   const flip = (set: ReadonlySet<string>, key: string) => {
@@ -59,6 +62,8 @@
     toggled = new Set();
     listed = new Set();
     opened = null;
+    openedSub = null;
+    void sideSubs.refresh(untrack(() => inspector.targets));
   });
 
   const entries = $derived.by(() => {
@@ -74,19 +79,26 @@
   const groups = $derived(groupByTracks(entries).map((g, i) => {
     const merged = mergeTracks(g.entries, mode, name);
     const files = g.entries.map((e) => e.file);
-    const added = g.entries.map((e) => externalSubRows(e.file.external_subs, langName));
+    const sources = g.entries.map((e) => ({ file: e.file, side: g.locked ? [] : sideSubs.of(e.file.path), after: e.views.after, defaults: externalDefaults(e.ctx, e.views.model.subtitle) }));
+    const added = sources.map(addedSubRows);
+    const side = mode === "before" ? [] : sideSubRows(sources, name);
+    // Sous-titres ajoutés : le nombre le plus courant ; les fichiers qui s'en écartent sont « réglés autrement ».
+    const { value: external, odd } = majority(files.map((f) => f.external_subs.length));
+    if (mode !== "before") for (const i of odd) {
+      const n = files[i].external_subs.length;
+      merged.exceptions.set(files[i].path, [...(merged.exceptions.get(files[i].path) ?? []), n ? `${n} sous-titre${plural(n)} ajouté${plural(n)}` : "aucun sous-titre ajouté"]);
+    }
     const alerts = g.locked || mode === "before" ? [] : groupAlerts(g.entries.map((e) => ({ file: e.file, alerts: fileAlerts(e.ctx, e.views.model, e.views.after) })), name);
     const many = files.length > 1;
     // Un filtre sert à trouver des pistes : tout groupe qui en contient s'ouvre.
     const open = !g.locked && ((filtered || (i === 0 && many)) !== toggled.has(g.key));
-    const external = Math.min(...added.map((r) => r.length));
     return {
-      ...g, merged, files, added, alerts, many, open, external,
+      ...g, merged, files, added, side, aside: sideLeftText(side, files.length), alerts, many, open, external,
       shown: applyFilterAndSort(merged.tracks, filter, outputSort()),
       title: groupTitle(files, name),
       summary: g.locked ? lockedText(files[0].status)
         : open || many ? countSummary(merged.tracks, external, mode)
-        : langSummary(merged.tracks, added[0].map((r) => r.lang)),
+        : langSummary(merged.tracks, [...added[0], ...side.filter((r) => r.added)].map((r) => r.langLabel)),
     };
   }));
   const visible = $derived(filtered ? groups.filter((g) => !g.locked && g.shown.length > 0) : groups);
@@ -106,7 +118,14 @@
   const setFlag = (list: readonly FileTracks[], t: TrackView, flag: TrackFlag, on: boolean) => forEachTrack(list, t.index, (e, own) => setTrackFlag(e, own, flag, on));
   const warningsOf = (list: readonly FileTracks[], t: TrackView) => [...new Set(list.flatMap((e) => trackWarningMessages(e.views.model, t)))];
 
-  const toggleTrack = (key: string, index: number) => (opened = opened?.key === key && opened.index === index ? null : { key, index });
+  function toggleTrack(key: string, index: number) {
+    opened = opened?.key === key && opened.index === index ? null : { key, index };
+    openedSub = null;
+  }
+  function openSub(key: string, sub: string | null) {
+    openedSub = sub ? { key, sub } : null;
+    opened = null;
+  }
   async function rename(key: string, index: number) {
     opened = { key, index };
     await tick();
@@ -135,7 +154,7 @@
 {/snippet}
 
 <div class="tg" bind:this={rootEl}>
-  <TracksHead title={head.title} note={head.note} alerts={single?.alerts} {partial}>
+  <TracksHead title={head.title} note={head.note} aside={single?.aside} alerts={single?.alerts} {partial}>
     {#if single}{@render filesButton(single.key)}{/if}
     <TracksMenu
       {mode} onModeChange={(m) => (mode = m)}
@@ -196,7 +215,7 @@
           onRename={(t) => void rename(g.key, t.index)}
           warningsOf={(t) => warningsOf(g.entries, t)}
           label="Pistes : {g.title}"
-          externalCount={mode === "before" ? 0 : g.added.flat().length}
+          externalCount={mode === "before" ? 0 : g.added.flat().length + g.side.length}
         >
           {#snippet detail()}
             {@const t = g.merged.tracks.find((x) => x.index === opened?.index)}
@@ -225,13 +244,14 @@
           {/snippet}
           {#snippet externals()}
             {#if filtered || mode === "before"}<!-- Hors flux de la source, et jamais filtrés. -->
-            {:else if g.many}
+            {:else}
+            {#if g.many}
               {@const withSubs = g.files.filter((_, k) => g.added[k].length > 0)}
               {#if withSubs.length > 0}
                 <p class="tg-added">Sous-titres ajoutés {withSubs.length === g.files.length ? "dans tous les fichiers" : `dans ${name(withSubs) ?? `${withSubs.length} fichier${plural(withSubs.length)}`}`}</p>
               {/if}
-            {:else}
-              <ExternalSubRows lines rows={g.added[0]} onRemove={(p) => filesStore.removeExternalSub(path, p)} onSync={(p) => syncView.open({ kind: "external", path, externalPath: p })} />
+            {/if}
+            <SubtitleFileLines added={g.many ? [] : g.added[0]} side={g.side} files={g.files.length} editable opened={openedSub?.key === g.key ? openedSub.sub : null} onOpen={(sub) => openSub(g.key, sub)} />
             {/if}
           {/snippet}
         </TrackLines>
@@ -246,6 +266,7 @@
   <span class="tg-text">
     <span class="tg-line tg-title" title={g.title}>{g.title}</span>
     <span class="tg-line tg-sub" title={g.summary}>{g.summary}</span>
+    {#if g.aside}<span class="tg-sub">{g.aside}</span>{/if}
     {#each g.alerts as a (a)}<span class="tg-sub tg-sub--warn">{a}</span>{/each}
   </span>
 {/snippet}

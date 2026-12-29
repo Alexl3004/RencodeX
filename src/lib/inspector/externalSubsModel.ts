@@ -14,6 +14,9 @@ export interface ExternalSubRow {
   title: string;
   /** « +1,5 s » / « −0,2 s » ; `null` sans décalage. */
   offset: string | null;
+  /** Étoile et drapeau posés à la main. */
+  isDefault: boolean;
+  isForced: boolean;
 }
 
 const baseName = (p: string): string => p.split(/[\\/]/).pop() || p;
@@ -37,5 +40,7 @@ export function externalSubRows(
     lang: s.language ? langLabel(s.language) : "—",
     title: s.title?.trim() ?? "",
     offset: formatOffsetLabel(s.offset_ms),
+    isDefault: s.default === true,
+    isForced: s.forced === true,
   }));
 }

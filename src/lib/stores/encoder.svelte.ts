@@ -486,7 +486,12 @@ function createEncoder() {
     get encodeSelectionMode()   { return filesStore.encodeSelectionMode; },
     get selectedForEncoding()   { return filesStore.selectedForEncoding; },
     get selectedForState()      { return filesStore.selectedForState; },
-    addFiles:                  (paths: string[]) => { clearHistory(); return filesStore.addFiles(paths); },
+    addFiles:                  async (paths: string[]) => {
+      clearHistory();
+      await filesStore.addFiles(paths);
+      // En arrière-plan : l'ajout n'attend pas la lecture des dossiers. Import différé : sideActions lit ce store.
+      void import("#lib/subtitles/sideActions").then((m) => m.announceSideSubs(paths));
+    },
     removeFile:                (path: string)    => { _lastDeleteId = recordHistory("Retrait d'un fichier"); filesStore.removeFile(path); },
     removeFiles,
     clearDone,

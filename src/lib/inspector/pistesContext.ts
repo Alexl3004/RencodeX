@@ -65,6 +65,7 @@ export function buildTrackContext(file: AppFile, env: TrackEnv): TrackContext {
     settings: { ...env.settings, defaultSubLang: defaultSubLangFor(env.settings, file.streams, detectProfileKey(file)) },
     externalSubLangs: (file.external_subs ?? []).map((e) => e.language),
     externalSubTitles: (file.external_subs ?? []).map((e) => e.title ?? ""),
+    externalSubDefaults: (file.external_subs ?? []).map((e) => e.default),
     contentKind: detectAudioContentKind(file),
     langLabel: env.langLabel,
   };
@@ -81,6 +82,7 @@ export function sourceContext(ctx: TrackContext): TrackContext {
     audioLangOv: undefined,
     subLangOv: undefined,
     regionOv: undefined,
+    externalSubDefaults: undefined,
     audioRules: {},
     subRules: {},
     settings: {

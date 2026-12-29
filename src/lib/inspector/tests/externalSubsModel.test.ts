@@ -32,7 +32,7 @@ describe("externalSubRows", () => {
     // une ligne par sous-titre : nom de fichier, codec, langue, titre, décalage
     {
       const [r] = externalSubRows([sub({ title: "Français", offset_ms: -1500 })], label);
-      expect(r).toEqual({ path: "C:\\subs\\ep01.fre.srt", fileName: "ep01.fre.srt", codec: "SRT", lang: "Français", title: "Français", offset: "−1,5 s" });
+      expect(r).toEqual({ path: "C:\\subs\\ep01.fre.srt", fileName: "ep01.fre.srt", codec: "SRT", lang: "Français", title: "Français", offset: "−1,5 s", isDefault: false, isForced: false });
     }
     // ASS, langue inconnue gardée telle quelle, chemin POSIX
     {

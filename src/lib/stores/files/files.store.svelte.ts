@@ -1168,6 +1168,19 @@ function createFilesStore() {
     files = patchExternalSub(files, filePath, trackPath, { offset_ms: normalizeOffsetMs(offsetMs) });
   }
 
+  /** Règle une piste externe. « Par défaut » est exclusif : les autres pistes externes du fichier le perdent. */
+  function updateExternalSub(filePath: string, trackPath: string, patch: Partial<Omit<ExternalSubtitleTrack, "path">>) {
+    if (patch.default) clearExternalSubDefaults(filePath);
+    files = patchExternalSub(files, filePath, trackPath, patch);
+    if (patch.language !== undefined) refreshOutputNames();
+  }
+
+  /** Une autre piste devient « par défaut » : aucune piste externe ne le reste. */
+  function clearExternalSubDefaults(filePath: string) {
+    if (!files.find((f) => f.path === filePath)?.external_subs.some((s) => s.default)) return;
+    files = mapFile(files, filePath, (f) => ({ ...f, external_subs: f.external_subs.map((s) => (s.default ? { ...s, default: undefined } : s)) }));
+  }
+
   // ─── Studio : coupes et pistes audio externes ─────────────────────────────
 
   /** Passages retirés du fichier (déjà normalisés par l'écran Couper) ; vide = fichier entier. */
@@ -1445,6 +1458,8 @@ function createFilesStore() {
     clearStateSelection,
     addExternalSub,
     updateExternalSubLang,
+    updateExternalSub,
+    clearExternalSubDefaults,
     updateExternalSubTitle,
     updateExternalSubOffset,
     removeExternalSub,

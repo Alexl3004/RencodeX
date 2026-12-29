@@ -388,6 +388,17 @@ pub async fn start_encoding(
         }
         let job = cut_job.as_ref().unwrap_or(job);
 
+        // Sous-titres externes dans un ancien encodage : copies UTF-8, supprimées à la fin de l'itération.
+        let (_utf8_files, utf8_job, utf8_warnings) = crate::services::subtitles::charset::prepare(job);
+        for message in utf8_warnings {
+            let _ = app.emit("encode-warning", serde_json::json!({
+                "job_id":  job.job_id,
+                "file":    job.input_path,
+                "message": message,
+            }));
+        }
+        let job = utf8_job.as_ref().unwrap_or(job);
+
         // Build FFmpeg args (logique partagée avec l'aperçu de commande), sortie vers le temporaire.
         let ff_job = EncodeJob { output_path: part_out.clone(), ..job.clone() };
         let (cmd_args, audio_fallback_warning) = build_ffmpeg_args(&ff_job);
