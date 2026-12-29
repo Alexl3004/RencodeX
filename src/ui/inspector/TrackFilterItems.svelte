@@ -1,6 +1,6 @@
 <!--
   TrackFilterItems — entrées de menu du filtre des pistes (type, langue, avertissements, réinitialiser). À placer dans un
-  <Menu> ou dans son sous-menu ; partagé par l'en-tête multi-fichiers (PistesHeader) et le menu d'un fichier (TracksMenu).
+  <Menu> ou dans son sous-menu ; dans le menu « ••• » de l'onglet Pistes (TracksMenu).
 -->
 <script lang="ts">
   import { MenuItem, MenuSeparator } from "#components/base";

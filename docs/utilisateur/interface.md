@@ -180,7 +180,14 @@ En mode sélection (bouton **Sélection**, `Ctrl+clic` ou `Maj+clic`), les fichi
 - **Sous-titres** : « Rechercher… » (OpenSubtitles) et « Ajouter… » (fichier .srt ou .ass) sont sur le titre du groupe. Un fichier ajouté se cale ou se retire au survol de sa ligne.
 - **Menu « ••• »** : caler une piste, appliquer les corrections aux fichiers semblables, voir le fichier source ou les différences, filtrer.
 
-Les modifications sont appliquées **directement**. Avec **plusieurs fichiers** sélectionnés, l'onglet garde un tableau par fichier (Copier, Défaut, Forcé), et la recherche de sous-titres est en dessous.
+Les modifications sont appliquées **directement**.
+
+**Onglet Pistes (plusieurs fichiers).** Les fichiers qui ont exactement les mêmes pistes (type, format, langue, région, sous-titres forcés dans la source) forment un groupe, présenté comme un seul fichier : une saison se lit et se règle en une liste. L'en-tête le dit : « 10 fichiers sur 12 ont les mêmes pistes ».
+
+- **Régler le groupe** : la case, l'étoile, le drapeau, la langue et le titre s'appliquent à tous ses fichiers. `Ctrl+Z` défait le tout en une fois. Le décalage et l'ordre des pistes se règlent fichier par fichier.
+- **Fichier réglé autrement** : la ligne le nomme (« Gardée, sauf dans E05 »), et la case ou l'étoile est à moitié posée ; un clic met tous les fichiers d'accord. « Voir les fichiers » liste ceux du groupe avec leurs écarts ; un clic sur l'un d'eux l'affiche seul.
+- **Fichiers à part** : le plus grand groupe est ouvert ; un fichier aux pistes différentes est replié en dessous, avec ses langues et ses alertes. Un fichier en file, encodé ou en échec est listé à la fin, sans réglage.
+- **Sous-titres** : « Rechercher… » porte sur les fichiers du groupe ; le menu « ••• » cherche pour toute la sélection. « Ajouter… » demande un seul fichier.
 
 Les attributs (malentendants, audiodescription, commentaire, langue originale) sont écrits via `-disposition` (`hearing_impaired`, `visual_impaired`, `comment`, `original`, dans la même valeur que défaut / forcé). Sans correction, le drapeau de la source est conservé ; revenir à la valeur de la source retire la correction. Le MP4 ne conserve pas toujours ces drapeaux (le contrôle de fin d'encodage ne fait alors que prévenir) : préférer le MKV.
 

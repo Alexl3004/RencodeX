@@ -1,5 +1,5 @@
 <!--
-  TrackLines — pistes d'UN fichier (onglet Pistes, un seul fichier), à lire au premier regard :
+  TrackLines — pistes d'un fichier, ou d'un groupe de fichiers aux mêmes pistes (`cells`, voir TrackGroups), à lire au premier regard :
   · la vidéo sur une ligne, puis « Audio » et « Sous-titres » ;
   · une ligne par piste : case « garder », langue en toutes lettres et rôles (« Par défaut », « Forcés »), format, puis étoile
     (par défaut) et drapeau (forcée) à basculer d'un clic. Le titre n'est écrit que s'il apprend quelque chose (`lineTitle`) ;
@@ -18,16 +18,19 @@
   import { shortDelay } from "#lib/inspector/syncEntries";
   import { computeDelta } from "#lib/inspector/trackDelta";
   import { changeLines, lineFormat, lineLang, lineRoles, lineTitle } from "#lib/inspector/trackLinesModel";
+  import type { GroupCell } from "#lib/inspector/trackGroupsModel";
   import type { TrackView } from "#lib/inspector/tracksModel";
   import TrackFlagToggle from "./TrackFlagToggle.svelte";
 
   type Kind = "audio" | "subtitle";
 
-  let { tracks, mode, before, extras, editable, whole, reorderable, opened, inline, onToggle, onIncludedChange, onFlagChange, onRename, onMove, onContextMenu, warningsOf, label, detail, subtitleActions, externals, externalCount = 0 }: {
+  let { tracks, mode, before, cells, extras, editable, whole, reorderable, opened, inline, onToggle, onIncludedChange, onFlagChange, onRename, onMove, onContextMenu, warningsOf, label, detail, subtitleActions, externals, externalCount = 0 }: {
     /** Pistes à afficher, dans l'ordre de sortie. */
     tracks: readonly TrackView[];
     mode: PisteCardMode;
     before: ReadonlyMap<number, TrackView>;
+    /** Groupe de fichiers : ce qui diffère de l'un à l'autre, par index de flux (les notes remplacent celles du mode « diff »). */
+    cells?: ReadonlyMap<number, GroupCell>;
     /** Résolution de la vidéo (colonne Canaux du modèle), par index de flux. */
     extras?: ReadonlyMap<number, PisteExtraCells>;
     editable: boolean;
@@ -42,8 +45,8 @@
     onIncludedChange: (track: TrackView, included: boolean) => void;
     onFlagChange: (track: TrackView, flag: TrackFlag, value: boolean) => void;
     onRename: (track: TrackView) => void;
-    onMove: (from: number, to: number, side: "before" | "after") => void;
-    onContextMenu: (e: MouseEvent, track: TrackView) => void;
+    onMove?: (from: number, to: number, side: "before" | "after") => void;
+    onContextMenu?: (e: MouseEvent, track: TrackView) => void;
     warningsOf: (track: TrackView) => readonly string[];
     label: string;
     detail: Snippet;
@@ -65,6 +68,8 @@
 
   const shown = (t: TrackView): TrackView => (mode === "before" ? (before.get(t.index) ?? t) : t);
   function changes(t: TrackView): string[] {
+    const cell = cells?.get(t.index);
+    if (cell) return cell.notes;
     const b = mode === "diff" ? before.get(t.index) : undefined;
     return b ? changeLines(t.kind, computeDelta(b, t)) : [];
   }
@@ -87,7 +92,7 @@
   export async function step(index: number, delta: -1 | 1) {
     const to = reorderable ? neighbour(index, delta) : undefined;
     if (!to) return;
-    onMove(index, to.index, delta < 0 ? "before" : "after");
+    onMove?.(index, to.index, delta < 0 ? "before" : "after");
     await settle(index);
     rowEl(index)?.focus();
   }
@@ -122,7 +127,7 @@
     const d = drag;
     drag = null;
     if (!commit || !d || d.over === null) return;
-    onMove(d.from, d.over, d.side);
+    onMove?.(d.from, d.over, d.side);
     void settle(d.from);
   }
 
@@ -154,7 +159,7 @@
     onclick: (e: MouseEvent) => { if (e.detail < 2) onToggle(t.index); },
     ondblclick: () => { if (canEdit) onRename(t); },
     onkeydown: (e: KeyboardEvent) => onKey(e, t),
-    oncontextmenu: (e: MouseEvent) => { e.preventDefault(); onContextMenu(e, t); },
+    oncontextmenu: (e: MouseEvent) => { if (onContextMenu) { e.preventDefault(); onContextMenu(e, t); } },
   });
 </script>
 
@@ -162,6 +167,7 @@
   {@const v = shown(t)}
   {@const off = isExcluded(v)}
   {@const fmt = lineFormat(v, mode)}
+  {@const cell = cells?.get(t.index)}
   {@const note = [lineTitle(v), v.delayMs ? `décalé de ${shortDelay(v.delayMs)}` : ""].filter(Boolean).join(", ")}
   <div
     {...rowProps(t)}
@@ -176,8 +182,8 @@
         onclick={(e) => e.stopPropagation()}><GripVertical class="ico-sm" aria-hidden="true" /></span>
     {/if}
     <span role="gridcell" class="c-keep">
-      <input type="checkbox" class="chk" checked={!off} disabled={!canEdit} aria-label={`Garder ${lineLang(v)} (${KIND_LABEL[t.kind]})`}
-        title={off ? "Piste retirée : cocher pour la garder" : "Piste gardée : décocher pour la retirer"}
+      <input type="checkbox" class="chk" checked={!off && !cell?.keptPartly} indeterminate={cell?.keptPartly ?? false} disabled={!canEdit} aria-label={`Garder ${lineLang(v)} (${KIND_LABEL[t.kind]})`}
+        title={cell?.keptPartly ? "Gardée dans une partie des fichiers : cocher pour la garder partout" : off ? "Piste retirée : cocher pour la garder" : "Piste gardée : décocher pour la retirer"}
         onclick={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()}
         onchange={(e) => onIncludedChange(t, e.currentTarget.checked)} />
     </span>
@@ -197,7 +203,7 @@
     <span role="gridcell" class="c-fmt">{fmt.text}{#if fmt.from}<span class="note">{fmt.from}</span>{/if}</span>
     <span role="gridcell" class="c-flags">
       {#each ["default", "forced"] as const as flag (flag)}
-        <TrackFlagToggle {flag} on={flagValue(v, flag)} excluded={off} editable={canEdit} onToggle={(value) => onFlagChange(t, flag, value)} />
+        <TrackFlagToggle {flag} on={flagValue(v, flag)} partly={flag === "default" ? cell?.defaultPartly : cell?.forcedPartly} excluded={off} editable={canEdit} onToggle={(value) => onFlagChange(t, flag, value)} />
       {/each}
     </span>
   </div>
@@ -211,7 +217,7 @@
     {@const fmt = lineFormat(shown(t), mode, extras?.get(t.index)?.channels)}
     <div {...rowProps(t)} aria-label="Vidéo" class={["head", "head--row", opened === t.index && "row--open"]}>
       <span role="gridcell" class="head-t">Vidéo</span>
-      <span role="gridcell" class="head-v">{[fmt.text, fmt.from].filter(Boolean).join(", ")}</span>
+      <span role="gridcell" class="head-v">{cells?.get(t.index)?.formatDiffers ? "Format différent selon les fichiers" : [fmt.text, fmt.from].filter(Boolean).join(", ")}</span>
     </div>
     {#each changes(t) as c (c)}<p class="empty">{c}</p>{/each}
     {#if inline && opened === t.index}<div class="detail">{@render detail()}</div>{/if}

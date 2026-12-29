@@ -8,6 +8,7 @@
     imposée, ou « Aucune ». Distingue deux pistes de même langue (VFF / VFQ, sous-titres fr / fr-CA).
   · Le nom est validé à la frappe (message + champ invalide) mais n'est APPLIQUÉ qu'à la validation
     (Entrée / sortie du champ) pour ne pas écrire dans le store à chaque touche ; Échap annule.
+  · Plusieurs fichiers (`shared`) : langue et titre seulement, appliqués à tous ; les drapeaux sont sur la ligne.
   · Lecture seule (`editable` faux ou mode « avant ») : mêmes lignes, sans contrôle.
 -->
 <script module lang="ts">
@@ -52,11 +53,16 @@
     onFlagChange: (flag: TrackFlag, value: boolean) => void;
     /** Ouvre le calage de la piste sur la vidéo (absent = pas de bouton). */
     onSync?: () => void;
+    /** Nombre de fichiers réglés ensemble (absent = un seul). */
+    shared?: number;
+    /** Réglés ensemble, mais pas pareils pour l'instant : ne pas montrer une valeur comme commune. */
+    langDiffers?: boolean;
+    titleDiffers?: boolean;
     /** Débit et détails de la source. */
     extra?: PisteExtraCells;
   };
 
-  let { track, mode, editable, onLangChange, onRegionChange, detectedRegion = "", onNameChange, onFlagChange, onSync, extra }: Props = $props();
+  let { track, mode, editable, onLangChange, onRegionChange, detectedRegion = "", onNameChange, onFlagChange, onSync, shared, langDiffers = false, titleDiffers = false, extra }: Props = $props();
 
   const editors = $derived(showEditors(editable, true, mode));
   const flags = $derived(applicableFlags(track.kind));
@@ -143,9 +149,10 @@
         <Select
           id={`piste-${track.index}-lang`}
           class="w-full"
-          title={`${langName(track.lang)} (${langCode(track.lang)})`}
+          title={langDiffers ? undefined : `${langName(track.lang)} (${langCode(track.lang)})`}
           invalid={langError !== ""}
-          value={langCode(track.lang)}
+          value={langDiffers ? "" : langCode(track.lang)}
+          placeholder="Différente selon les fichiers"
           onchange={commitLang}
           options={langs.map((code) => ({ value: code, label: `${langName(code)} (${code})` }))}
         />
@@ -157,7 +164,7 @@
       <div class="pval">
         <Field
           id={`piste-${track.index}-name`}
-          placeholder="Sans titre"
+          placeholder={titleDiffers ? "Différent selon les fichiers" : "Sans titre"}
           class="pfield"
           invalid={!nameCheck.valid}
           value={nameValue}
@@ -173,6 +180,9 @@
     <div class="prow"><span class="fl">Titre</span><span class="pval ptext truncate" title={track.title}>{track.title || "Sans titre"}</span></div>
   {/if}
 
+  {#if shared}
+    <p class="psource">Appliqué aux {shared} fichiers. Le décalage et l'ordre des pistes se règlent fichier par fichier.</p>
+  {:else}
   {#each mainFlags as flag (flag)}{@render flagRow(flag)}{/each}
 
   {#if track.kind !== "video"}
@@ -203,6 +213,7 @@
     <p class="psource">{sourceText}</p>
   {/if}
   <Button size="sm" variant="ghost" class="pmore" aria-expanded={more} onclick={() => (more = !more)}>{more ? "Moins de réglages" : "Plus de réglages"}</Button>
+  {/if}
 </section>
 
 <style>

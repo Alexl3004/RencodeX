@@ -7,9 +7,11 @@
   import { Flag, Star } from "@lucide/svelte";
   import { Button } from "#components/base";
 
-  let { flag, on, excluded = false, editable, changed = false, onToggle }: {
+  let { flag, on, partly = "", excluded = false, editable, changed = false, onToggle }: {
     flag: "default" | "forced";
     on: boolean;
+    /** Plusieurs fichiers : posé dans une partie seulement (« dans 5 fichiers sur 6 ») ; un clic le pose partout. */
+    partly?: string;
     /** Piste retirée du fichier final. */
     excluded?: boolean;
     editable: boolean;
@@ -21,16 +23,16 @@
   const inert = $derived(on && excluded);
   const tip = $derived(
     inert ? (flag === "default" ? "Piste exclue : ne sera pas la piste par défaut" : "Piste exclue : ne sera pas forcée")
-    : flag === "default" ? "Piste par défaut" : "Affichage forcé",
+    : `${flag === "default" ? "Piste par défaut" : "Affichage forcé"}${partly ? ` ${partly}` : ""}`,
   );
   const Icon = $derived(flag === "default" ? Star : Flag);
 </script>
 
 <span class="tf">
   {#if editable}
-    <Button variant="bare" class="flag {changed ? 'flag--changed' : ''}" role="switch" aria-checked={on} aria-label={tip} title={tip}
+    <Button variant="bare" class="flag {changed ? 'flag--changed' : ''}" role={partly ? "checkbox" : "switch"} aria-checked={partly ? "mixed" : on} aria-label={tip} title={tip}
       onclick={(e) => { e.stopPropagation(); onToggle(!on); }} ondblclick={(e) => e.stopPropagation()}>
-      <span class={["flag-glyph", on && !inert && "flag-glyph--on", inert && "flag-glyph--inert"]} aria-hidden="true"><Icon class="ico-sm" /></span>
+      <span class={["flag-glyph", on && !inert && "flag-glyph--on", inert && "flag-glyph--inert", partly && "flag-glyph--partly"]} aria-hidden="true"><Icon class="ico-sm" /></span>
     </Button>
   {:else}
     <span class={["flag flag--ro", changed && "flag--changed"]}>
@@ -55,6 +57,7 @@
   /* Bascule icône : étoile = défaut, drapeau = forcé. Éteint : contour pâle (affordance) ; allumé : plein, couleur du texte. */
   .flag-glyph { display: inline-flex; color: var(--color-control-stroke); } /* éteint : contour ≥ 3:1 (jeton des contrôles), sans opacité */
   .flag-glyph--on { color: var(--color-text); }
+  .flag-glyph--partly { color: var(--color-text); } /* une partie des fichiers : contour net, sans remplissage */
   .flag-glyph--on :global(svg) { fill: currentColor; }
   :global(.flag:hover) .flag-glyph:not(.flag-glyph--on) { color: var(--color-subtext); }
   /* Appui : l'icône se tasse sous le clic puis revient (120 ms × vitesse) ; « Survol » instantané ou « Aucun » : sans retour animé. */

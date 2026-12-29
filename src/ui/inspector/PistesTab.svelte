@@ -5,11 +5,9 @@
     sous sa ligne ; dans la fiche détaillée (container « inspector » ≥ 960 px), ils restent à droite de la liste.
   · Sous-titres : « Rechercher… » (OpenSubtitles) et « Ajouter… » sur leur titre ; les fichiers ajoutés (`file.external_subs`,
     hors flux de la source) sont listés avec eux.
-  · Plusieurs fichiers : un PisteGroup par fichier cible ; Copier / Défaut / Forcé s'éditent dans chaque groupe (fichiers
-    « prêts » uniquement ; renommage et langue restent pour un seul fichier). Groupes repliés d'office au-delà de 3 fichiers.
-    « Éditer » → `inspector.focusSingle`. Le mode Source / Sortie / Différences et le filtre sont communs à tous les groupes.
+  · Plusieurs fichiers : TrackGroups (fichiers aux mêmes pistes réglés ensemble).
   · Fichier terminé / en erreur : un renvoi vers le résultat, jamais l'édition.
-  · Contexte et vues : `pistesContext.ts`. Effets : INLINE (voir `commit` / `changeLang`) ; l'historique est tenu par les
+  · Contexte et vues : `pistesContext.ts` ; écritures : `fileTracks.ts` (partagées avec TrackGroups). L'historique est tenu par les
     wrappers `recorded()` du store.
   · `inspector.trackFilter` (posé par l'avertissement de l'onglet Infos) : une seule piste est affichée, avec un bouton
     « Tout afficher ».
@@ -28,13 +26,14 @@
   import PisteProps from "./PisteProps.svelte";
   import TrackLines from "./TrackLines.svelte";
   import TracksMenu from "./TracksMenu.svelte";
-  import PisteGroup from "./PisteGroup.svelte";
   import ExternalSubRows from "./ExternalSubRows.svelte";
-  import PistesHeader from "./PistesHeader.svelte";
+  import TrackGroups from "./TrackGroups.svelte";
+  import TracksHead from "./TracksHead.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { externalSubRows } from "#lib/inspector/externalSubsModel";
-  import { roleLabel, tracksHead, unmatchedText } from "#lib/inspector/trackLinesModel";
+  import { fileAlerts } from "#lib/inspector/trackGroupsModel";
+  import { roleLabel, tracksHead } from "#lib/inspector/trackLinesModel";
   import { subtitleFinder } from "#lib/subtitles/subtitleFinder.svelte";
   import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -42,16 +41,15 @@
   import { LANG_ORDER, langName, sortedLangs } from "#lib/stores/naming";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { hasCorrections } from "#lib/stores/files/sameStructure";
-  import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "#lib/stores/encoding/trackEdits";
-  import type { AppFile, FileTrackEdits } from "#lib/stores/types";
-  import { formatSize } from "#lib/utils";
+  import { normalizeTrackEdits } from "#lib/stores/encoding/trackEdits";
+  import type { AppFile } from "#lib/stores/types";
   import { lockedNote } from "#lib/inspector/liveModel";
   import { applicableFlags, flagDef, flagValue, isExcluded, langCode, langOptions, KIND_LABEL, type PisteCardMode, type TrackFlag } from "#lib/inspector/pisteCardModel";
-  import { buildTrackContext, derivePistesViews, planFlagEdit, trackWarningMessages } from "#lib/inspector/pistesContext";
-  import { fileTracksOf, setTrackFlag, setTrackIncluded, trackEnvOf } from "#lib/inspector/fileTracks";
+  import { buildTrackContext, derivePistesViews, trackWarningMessages } from "#lib/inspector/pistesContext";
+  import { setTrackFlag, setTrackIncluded, setTrackLang, setTrackRegion, setTrackTitle, trackEnvOf } from "#lib/inspector/fileTracks";
   import { pisteExtrasOf } from "#lib/inspector/pisteColumns";
-  import { aggregateTracks, trackAutoTitle, trackWarningCount, type TrackView } from "#lib/inspector/tracksModel";
-  import { moveTrackEdits, planSetLang, setIncludedEdits, setTitleEdits } from "#lib/inspector/tracksEdits";
+  import { aggregateTracks, type TrackView } from "#lib/inspector/tracksModel";
+  import { moveTrackEdits } from "#lib/inspector/tracksEdits";
   import { applyFilterAndSort, emptyFilter, outputSort, type TrackFilter } from "#lib/inspector/tracksFilters";
 
   /** `search` : bouton « Rechercher… » des sous-titres (la fiche détaillée a déjà le sien). */
@@ -104,15 +102,7 @@
 
   // ── Tête : ce que le fichier final contiendra, puis ce qui mérite l'attention ──
   const head = $derived(views ? tracksHead(views.after, externalRows.length, mode) : null);
-  const alerts = $derived.by(() => {
-    if (!views || !ctx || readonly || mode === "before") return [];
-    return [
-      ctx.audioUnmatched ? unmatchedText("audio", ctx.audioUnmatched) : "",
-      ctx.subUnmatched ? unmatchedText("subtitle", ctx.subUnmatched) : "",
-      views.after.some((t) => t.kind === "audio" && t.included) ? "" : "Le fichier final n'aura pas de son.",
-      ...[...views.model.warnings.audio, ...views.model.warnings.subtitle].map((w) => w.message),
-    ].filter(Boolean);
-  });
+  const alerts = $derived(views && ctx && !readonly && mode !== "before" ? fileAlerts(ctx, views.model, views.after) : []);
 
   const focusIndex = $derived(inspector.trackFilter);
   const visible = $derived.by(() => {
@@ -147,90 +137,18 @@
     return `Ouvre un aperçu des ${similarCount} fichier${similarCount > 1 ? "s" : ""} de même structure. Rien n'est modifié avant votre confirmation.`;
   });
 
-  // ── Multi (B2b-3b) : lecture seule ──
-  /** Fichier affiché seul (`null` = tous) ; repart de « Tous » dès que les cibles changent. */
-  let fileFilter = $state<string | null>(null);
-  /** Groupes dont l'état diffère du défaut (déplié si ≤ 3 fichiers, replié sinon). */
-  let toggledGroups = $state<Set<string>>(new Set());
-  const targetsKey = $derived(inspector.targets.join("\n"));
-  let lastKey: string | null = null;
-  $effect(() => {
-    const k = targetsKey;
-    if (k === lastKey) return;
-    lastKey = k;
-    fileFilter = null;
-    toggledGroups = new Set();
-  });
-
-  const groupsOpenByDefault = $derived(inspector.targets.length <= 3);
-  const groupOpen = (p: string) => groupsOpenByDefault !== toggledGroups.has(p);
-  function toggleGroup(p: string) {
-    const next = new Set(toggledGroups);
-    if (!next.delete(p)) next.add(p);
-    toggledGroups = next;
-  }
-  /** Tout déplier / replier : les cartes sont toujours dépliées en multi, ce sont les groupes qui bougent. */
-  const setAllGroups = (openAll: boolean) =>
-    (toggledGroups = openAll === groupsOpenByDefault ? new Set() : new Set(inspector.targets));
-
-  const entries = $derived.by(() => {
-    if (!multi) return [];
-    const byPath = new Map(encoder.files.map((f) => [f.path, f]));
-    return inspector.targets.flatMap((p) => {
-      const f = byPath.get(p);
-      return f ? [fileTracksOf(f)] : [];
-    });
-  });
-  const multiAgg = $derived(aggregateTracks(entries.flatMap((e) => e.views.after)));
-  const multiWarnings = $derived(entries.reduce((n, e) => n + trackWarningCount(e.views.model), 0));
-  const multiLangs = $derived(sortedLangs(Object.keys(multiAgg.byLang)));
-  const fileOptions = $derived(entries.map((e) => ({ value: e.file.path, label: e.file.filename })));
-  const filterActive = $derived(Boolean(filter.kinds?.length || filter.langs?.length || filter.warningsOnly));
-  /** Groupes à afficher : fichier choisi, et — filtre de pistes actif — seulement ceux qui ont des pistes retenues. */
-  const groups = $derived(
-    entries
-      .filter((e) => fileFilter === null || e.file.path === fileFilter)
-      .map((e) => ({ ...e, shown: applyFilterAndSort(e.views.after, filter, outputSort()) }))
-      .filter((g) => !filterActive || g.shown.length > 0),
-  );
-
   // ── Effets : écriture dans le store (mêmes appels que TrackPanel) ──
-  function commit(next: FileTrackEdits) {
-    if (!file) return;
-    // `setFileTrackEdits` retire l'entrée du fichier si plus rien n'est corrigé.
-    encoder.setFileTrackEdits(file.path, normalizeTrackEdits(next, file.streams));
-  }
+  const entry = $derived(file && ctx && views ? { file, ctx, views } : null);
 
   function changeLang(t: TrackView, lang: string) {
-    if (!file || !ctx || readonly) return;
-    const s = file.streams.find((x) => x.index === t.index);
-    if (!s) return;
-    if (s.codec_type === "video") {
-      commit(setVideoLanguage(ctx.edits, s, lang));
-      return;
-    }
-    const plan = planSetLang(ctx, s, lang, t.included);
-    if (!plan) return;
-    for (const c of plan.langChanges) {
-      if (c.kind === "audio") encoder.setAudioOverride(file.path, c.index, c.lang);
-      else encoder.setSubOverride(file.path, c.index, c.lang);
-    }
-    if (plan.changed) commit(plan.edits);
+    if (entry) setTrackLang(entry, t, lang);
   }
-
   /** `null` = revenir à la région détectée ; "" = imposer « aucune région ». Audio et sous-titres. */
   function changeRegion(t: TrackView, region: string | null) {
-    if (!file || readonly || t.kind === "video") return;
-    if (region === null) encoder.clearRegionOverride(file.path, t.index);
-    else encoder.setRegionOverride(file.path, t.index, region);
+    if (entry) setTrackRegion(entry, t, region);
   }
-
   function changeName(t: TrackView, name: string) {
-    if (!file || !ctx || readonly) return;
-    const s = file.streams.find((x) => x.index === t.index);
-    if (!s) return;
-    if (s.codec_type === "video") commit(setVideoTitle(ctx.edits, s, name.trim(), trackAutoTitle(s, ctx)));
-    else commit(setTitleEdits(ctx, s, name));
+    if (entry) setTrackTitle(entry, t, name);
   }
 
   function removeExternal(trackPath: string) {
@@ -238,9 +156,7 @@
   }
 
   function changeIncluded(t: TrackView, on: boolean) {
-    if (!file || !ctx || readonly || t.kind === "video") return;
-    const s = file.streams.find((x) => x.index === t.index);
-    if (s) commit(setIncludedEdits(ctx, s, on));
+    if (entry) setTrackIncluded(entry, t, on);
   }
 
   // Ordre de sortie : seulement sur la liste complète (un filtre masque des pistes : « avant / après » y serait ambigu),
@@ -253,14 +169,11 @@
   function changeMove(from: number, to: number, side: "before" | "after") {
     if (!file || !ctx || readonly) return;
     const next = moveTrackEdits(ctx, from, to, side);
-    if (next) commit(next);
+    if (next) encoder.setFileTrackEdits(file.path, normalizeTrackEdits(next, file.streams));
   }
 
   function changeFlag(t: TrackView, flag: TrackFlag, value: boolean) {
-    if (!file || !ctx || !views || readonly) return;
-    const s = file.streams.find((x) => x.index === t.index);
-    const next = s ? planFlagEdit(ctx, views.model, s, flag, value) : null;
-    if (next) commit(next);
+    if (entry) setTrackFlag(entry, t, flag, value);
   }
 
   // ── Menu contextuel d'une piste (mono) : les mêmes actions que la ligne et PisteProps, au même endroit ──
@@ -313,47 +226,7 @@
 </script>
 
 {#if multi}
-  <div class="flex flex-col">
-    <PistesHeader
-      {mode}
-      onModeChange={(m) => (mode = m)}
-      trackCount={multiAgg.count}
-      langCount={multiAgg.languages.length}
-      warningCount={multiWarnings}
-      onExpandAll={() => setAllGroups(true)}
-      onCollapseAll={() => setAllGroups(false)}
-      anyOpen={inspector.targets.some(groupOpen)}
-      {filter}
-      onFilterChange={(f) => (filter = f)}
-      languages={multiLangs}
-      {fileFilter}
-      fileFilterOptions={fileOptions}
-      onFileFilterChange={(v) => (fileFilter = v)}
-    />
-
-    {#each groups as g (g.file.path)}
-      <PisteGroup
-        file={g.file}
-        tracks={g.shown}
-        trackTotal={g.views.after.length}
-        {mode}
-        expanded={fileFilter !== null || groupOpen(g.file.path)}
-        onToggleGroup={() => toggleGroup(g.file.path)}
-        onEditFile={() => inspector.focusSingle(g.file.path)}
-        warningsCount={trackWarningCount(g.views.model)}
-        size={g.file.size_mb > 0 ? formatSize(g.file.size_mb) : "—"}
-        before={g.views.before}
-        extras={pisteExtrasOf(g.file.streams, g.file.stream_extras)}
-        warningsOf={(t) => trackWarningMessages(g.views.model, t)}
-        externalSubs={externalSubRows(g.file.external_subs, langName)}
-        editable={g.file.status === "ready"}
-        onIncludedChange={(t, on) => setTrackIncluded(g, t, on)}
-        onFlagChange={(t, flag, v) => setTrackFlag(g, t, flag, v)}
-      />
-    {:else}
-      <p class="m-0 py-4 text-center text-meta text-subtext">Aucune piste ne correspond au filtre.</p>
-    {/each}
-  </div>
+  <TrackGroups />
 {:else if file && ctx && views && agg}
   <div>
     {#if resultSummaryKind(file)}
@@ -365,27 +238,18 @@
     {:else}
       <div class="flex flex-col">
         {#if head}
-          <header class="pt-head">
-            <div class="pt-sum">
-              <p class="pt-title">{head.title}</p>
-              <p class="pt-note">{head.note}</p>
-              {#each alerts as a (a)}<p class="pt-note pt-note--warn">{a}</p>{/each}
-            </div>
+          <TracksHead title={head.title} note={head.note} {alerts} {partial}>
             <TracksMenu
               {mode} onModeChange={(m) => (mode = m)}
               {filter} onFilterChange={(f) => (filter = f)} languages={filterLangs}
               {syncItems} syncDisabledTitle={syncReason} onSync={syncByKey}
               {sameAvailable} {sameTitle} onSame={(at) => (similar = at)}
             />
-          </header>
+          </TracksHead>
         {/if}
 
         {#if lockedNote(file.status)}
           <div class="border-b border-border px-4 py-2"><Note>{lockedNote(file.status)}</Note></div>
-        {/if}
-
-        {#if partial}
-          <div class="pt-partial"><span>{partial.text}</span><Button size="sm" variant="ghost" onclick={partial.reset}>{partial.back}</Button></div>
         {/if}
 
         {#key file.path}
@@ -509,13 +373,6 @@
   {/if}
 {/if}
 <style>
-  /* Tête : le résultat d'abord, en un regard. */
-  .pt-head { display: flex; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5) var(--sp-4) var(--sp-5) var(--sp-6); border-bottom: 1px solid var(--color-border); }
-  .pt-sum { flex: 1; min-width: 0; }
-  .pt-title { margin: 0; font-size: var(--fs-subtitle); line-height: 22px; font-weight: 600; color: var(--color-text); }
-  .pt-note { margin: 0; font-size: var(--fs-xs); line-height: 17px; color: var(--color-subtext); }
-  .pt-note--warn { color: var(--color-warning); }
-  .pt-partial { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-6); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-text); }
   /* Tableau et propriétés : empilés dans l'inspecteur ; côte à côte quand il est large (fiche détaillée). */
   .pt-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
   @container inspector (min-width: 960px) {

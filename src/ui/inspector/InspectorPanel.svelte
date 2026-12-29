@@ -161,8 +161,10 @@
   const unreadable = $derived(!!monoFile && summaryEmpty === "error");
   /** Image en grand : sur le Résumé, aperçu affiché. Un seul lecteur à la fois (celui de la fiche détaillée s'il est ouvert). */
   const band = $derived((detailOpen && !unreadable) || !inspectorPreview.shown || !!ficheView.current || summaryEmpty === "no-tracks");
-  /** Un seul fichier à régler : la liste des pistes porte déjà « Rechercher… » et « Ajouter… » sur le titre Sous-titres. */
-  const subtitlesInTracks = $derived(!!monoFile && emptyFor("pistes") === null && !resultSummaryKind(monoFile));
+  /** Au moins un fichier à régler : la liste des pistes porte déjà « Rechercher… » (et « Ajouter… » pour un seul fichier). */
+  const subtitlesInTracks = $derived(monoFile
+    ? emptyFor("pistes") === null && !resultSummaryKind(monoFile)
+    : encoder.files.some((f) => f.status === "ready" && inspector.targets.includes(f.path)));
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
   const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs).filter((t) => t !== "soustitres" || !subtitlesInTracks));
 
