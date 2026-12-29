@@ -70,7 +70,7 @@ export function activationStatus(c: Pick<DetectionConfig, "enabled" | "tmdb_api_
 const NBSP = "\u00A0";
 
 /** « 12 345 » avec espace insécable (indépendant de la locale du moteur JS). */
-function grouped(n: number): string {
+export function formatCount(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
 }
 
@@ -78,13 +78,13 @@ function grouped(n: number): string {
 export function formatCacheSize(bytes: number): string {
   const b = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
   const ko = b === 0 ? 0 : Math.max(1, Math.round(b / 1024));
-  return `≈${NBSP}${grouped(ko)}${NBSP}Ko de données`;
+  return `≈${NBSP}${formatCount(ko)}${NBSP}Ko de données`;
 }
 
 /** « 0 entrée », « 1 entrée », « 1 234 entrées ». */
 export function formatEntries(n: number): string {
   const v = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-  return `${grouped(v)}${NBSP}${v > 1 ? "entrées" : "entrée"}`;
+  return `${formatCount(v)}${NBSP}${v > 1 ? "entrées" : "entrée"}`;
 }
 
 /** « 90 jours si trouvé · 7 jours sinon ». */

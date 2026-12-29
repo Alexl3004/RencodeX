@@ -4,6 +4,6 @@
   import AudioTab from "#components/encoding/AudioTab.svelte";
 </script>
 
-<WindowBody dense fit>
+<WindowBody dense steady>
   <AudioTab />
 </WindowBody>

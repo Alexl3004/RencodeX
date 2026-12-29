@@ -157,7 +157,7 @@ export const BUILTIN_AUDIO_PRESETS: AudioPreset[] = [
   },
   {
     id:      "audio_reencode_all",
-    label:   "Tout réencoder",
+    label:   "Tout en AAC",
     builtin: true,
     rules:   AUDIO_RULES_REENCODE_ALL,
   },

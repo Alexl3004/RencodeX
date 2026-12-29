@@ -15,6 +15,7 @@ export { default as SettingPage } from "./SettingPage.svelte";
 export { default as SettingColumn } from "./SettingColumn.svelte";
 export { default as SettingSection } from "./SettingSection.svelte";
 export { default as SettingStats } from "./SettingStats.svelte";
+export { default as StatStrip, type StatCell } from "./StatStrip.svelte";
 export { default as SettingGrid } from "./SettingGrid.svelte";
 export { default as Note } from "./Note.svelte";
 export { default as FolderLink } from "./FolderLink.svelte";

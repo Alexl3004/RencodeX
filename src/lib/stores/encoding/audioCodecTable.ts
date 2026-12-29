@@ -69,7 +69,7 @@ export interface RowView {
   target: AudioCodec;
   /** La cible mémorisée n'est pas disponible avec ce conteneur (OPUS en MP4). */
   targetBlocked: boolean;
-  /** Débit hérité du groupe « Débit de réencodage » ; null si la piste est copiée. */
+  /** Débit hérité du réglage « Débit des pistes converties » ; null si la piste est copiée. */
   bitrate: number | null;
 }
 

@@ -11,7 +11,7 @@ Six presets intégrés ; en appliquer un règle CRF, preset NVENC, mode vidéo, 
 | Haute qualité                  | 24  | p7    | encode     | Intelligent          | 320   | oui                        | qres      |
 | Archive                        | 20  | p7    | encode     | Tout copier          | 192   | oui                        | fullres   |
 | Copie / Remux                  | —   | —     | **copy**   | Tout copier          | 192   | non                        | disabled  |
-| Vidéo copiée · audio réencodé  | —   | —     | **copy**   | Tout réencoder (AAC) | 192   | non                        | disabled  |
+| Vidéo copiée · audio réencodé  | —   | —     | **copy**   | Tout en AAC          | 192   | non                        | disabled  |
 
 ## Préréglage par fichier
 

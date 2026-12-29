@@ -1,19 +1,21 @@
 <!--
-  AudioTab — Encodage › Règles audio (direction « Règles + effet ») :
-    · en-tête : le profil audio (liste) et ses actions (⋯ : enregistrer, renommer, supprimer) ;
-    · à gauche, une ligne par codec source, UN choix (Copier / → AAC / → AC3 / → OPUS), codecs des fichiers en tête,
-      débit de réencodage une seule fois ;
-    · à droite, l'effet sur les fichiers prêts : pistes gardées et ce qui leur arrive ; cliquer un codec met ses pistes
-      en évidence. Logique inchangée : mêmes appels à l'encodeur (règles, débit, profils).
+  AudioTab — Encodage › Règles audio, sur toute la largeur :
+    · le profil audio et ses actions, le débit des pistes converties, en deux cases égales ;
+    · deux chiffres clés cliquables (StatStrip) : « Règles » (une ligne par format d'origine) et « Effet sur vos fichiers »
+      (ce que deviennent les pistes gardées, une saison d'un coup).
+  Logique inchangée : mêmes appels à l'encodeur (règles, débit, profils).
 -->
 <script lang="ts">
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Select, SettingStats } from "#components/base";
-  import type { StatItem } from "#components/base/SettingStats.svelte";
+  import { untrack } from "svelte";
+  import { Button, Field, Menu, MenuItem, Select, SettingPage, StatStrip, type StatCell } from "#components/base";
   import AudioCodecTable from "./AudioCodecTable.svelte";
   import AudioEffect, { audioEffectRows } from "./AudioEffect.svelte";
+  import { codecUse, countFiles } from "#lib/encoding/audioEffectModel";
   import { showUndo } from "#lib/stores/app/notice.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { AudioCodec } from "#lib/stores/types";
+  import { audioCell, type AudioCell } from "#lib/ui/settingCells";
   import {
     DEFAULT_SRC,
     KNOWN_CODECS,
@@ -31,22 +33,14 @@
   let audioBitrate = $derived(encoder.audioBitrate);
   let container = $derived(encoder.container);
 
-  const BITRATES = [128, 192, 256, 320].map((id) => ({ id, label: `${id}` }));
+  const BITRATES = [128, 192, 256, 320].map((b) => ({ value: b, label: `${b} kb/s` }));
+  const ALL: readonly CodecSrc[] = [...KNOWN_CODECS, DEFAULT_SRC];
 
-  /* ── Effet sur les fichiers, et nombre de pistes gardées par codec ──────── */
-  let effect = $derived(audioEffectRows());
-  let counts = $derived.by(() => {
-    const m = new Map<string, number>();
-    for (const f of effect) for (const t of f.tracks) m.set(t.srcId, (m.get(t.srcId) ?? 0) + 1);
-    return m;
-  });
-  /** Tous les codecs, ceux de vos fichiers en tête (par nombre de pistes), « Autres codecs » en dernier sinon. */
-  let tableSources = $derived.by<CodecSrc[]>(() => {
-    const all = [...KNOWN_CODECS, DEFAULT_SRC];
-    const present = all.filter((c) => counts.has(c.id)).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
-    return [...present, ...all.filter((c) => !counts.has(c.id))];
-  });
-  let selected = $state<string | null>(null);
+  /* ── Effet sur les fichiers, et pistes gardées par format ───────────────── */
+  let ready = $derived(audioEffectRows());
+  let use = $derived(codecUse(ready));
+  /** Formats de vos fichiers en tête (par nombre de pistes), les autres dans l'ordre habituel. */
+  let sources = $derived([...ALL].sort((a, b) => (use.get(b.id)?.tracks ?? 0) - (use.get(a.id)?.tracks ?? 0)));
 
   /* ── Règles (logique inchangée : voir audioCodecTable.ts) ───────────────── */
   const rule = (srcId: string) => getRule(audioCodecRules, srcId);
@@ -66,16 +60,29 @@
     ...allAudioPresets.map((p) => ({ value: p.id, label: p.builtin ? p.label : `${p.label} (perso)` })),
   ]);
 
-  // Direction B : chiffres clés en tête de page.
-  const stats = $derived.by((): StatItem[] => {
-    const all = [...KNOWN_CODECS, DEFAULT_SRC];
-    const re = all.filter((c) => rule(c.id).action === "reencode").length;
-    const kept = effect.reduce((n, f) => n + f.tracks.length, 0);
+  /* ── Cases ──────────────────────────────────────────────────────────────── */
+  let cell = $state<AudioCell>("rules");
+  // Réglage choisi dans la palette ou la recherche : ouvre sa case avant que l'espace n'y défile.
+  $effect(() => {
+    const p = windows.pendingAnchor;
+    const id = p?.id === "encoding-audio" ? audioCell(p.anchor) : null;
+    if (id) untrack(() => { cell = id; });
+  });
+  const cells = $derived.by((): StatCell<AudioCell>[] => {
+    const re = ALL.filter((c) => rule(c.id).action === "reencode").length;
+    const tracks = ready.flatMap((f) => f.tracks);
+    const copied = tracks.filter((t) => t.copy).length, conv = tracks.length - copied;
     return [
-      { label: "Profil audio", value: active?.label ?? "Réglages modifiés", detail: active ? (active.builtin ? "Profil intégré" : "Profil perso") : "Aucun profil ne correspond", tone: active ? "ok" : "warn" },
-      { label: "Codecs réencodés", value: `${re} / ${all.length}`, detail: "Les autres sont copiés tels quels", tone: re ? "ok" : "off" },
-      { label: "Débit de réencodage", value: anyReencode ? `${audioBitrate} kb/s` : "Non utilisé", detail: anyReencode ? "Pistes réencodées" : "Aucun codec réencodé", tone: anyReencode ? "ok" : "off" },
-      { label: "Pistes gardées", value: String(kept), detail: effect.length ? `${effect.length} fichier${effect.length > 1 ? "s" : ""} prêt${effect.length > 1 ? "s" : ""}` : "Aucun fichier prêt", tone: kept ? "ok" : "off" },
+      {
+        id: "rules", label: "Règles", tone: re ? "ok" : "off",
+        value: re ? `${re} format${re > 1 ? "s" : ""} sur ${ALL.length} converti${re > 1 ? "s" : ""}` : "Tout est copié",
+        detail: re === ALL.length ? "Aucun n'est copié" : re ? "Les autres sont copiés tels quels" : "Aucun format converti",
+      },
+      {
+        id: "effect", label: "Effet sur vos fichiers", tone: tracks.length ? "ok" : "off",
+        value: tracks.length ? `${copied} copiée${copied > 1 ? "s" : ""}, ${conv} convertie${conv > 1 ? "s" : ""}` : ready.length ? "Aucune piste gardée" : "Aucun fichier prêt",
+        detail: ready.length ? `${tracks.length} piste${tracks.length > 1 ? "s" : ""} dans ${countFiles(ready)}` : "Ajoutez des fichiers à la file",
+      },
     ];
   });
 
@@ -107,124 +114,71 @@
   }
 </script>
 
-<!-- Maquette L4-04 : « Profil audio » + ⋯ à gauche, « Débit de réencodage » à droite ; tableau en carte ;
-     « Enregistrer les règles comme profil… » dessous ; carte « Effet sur vos fichiers » à droite (détail par fichier gardé). -->
-<div class="au">
-  <header class="au-page">
-    <h1>Règles audio</h1>
-    <p>Pour chaque codec audio source, copier la piste telle quelle ou la réencoder, et l'effet sur les fichiers prêts.</p>
-  </header>
-  <SettingStats items={stats} label="Règles audio" />
-  <!-- Direction B : le profil dans une carte pleine largeur, puis règles | effet en deux cartes de même hauteur. -->
-  <section class="au-head" aria-label="Profil audio">
-    <span class="au-lbl">Profil audio</span>
-    {#if naming}
-      <div class="au-name">
-        <Field size="md" class="w-60"
-          placeholder={naming === "save" ? "Nom du profil…" : "Nouveau nom…"}
-          bind:value={nameInput}
-          aria-label={naming === "save" ? "Nom du nouveau profil" : "Nouveau nom du profil"}
-          onkeydown={(e) => {
-            if (e.key === "Enter") confirmName();
-            if (e.key === "Escape") naming = null;
-          }}
-        />
-        <Button variant="primary" size="md" disabled={!nameInput.trim()} onclick={confirmName}>{naming === "save" ? "Enregistrer" : "Renommer"}</Button>
-        <Button variant="ghost" size="md" onclick={() => (naming = null)}>Annuler</Button>
+<SettingPage title="Règles audio" heading description="Copier chaque piste audio telle quelle, ou la convertir dans un autre format.">
+  <section class="au-top" aria-label="Profil et débit">
+    <div class="au-cell">
+      <span class="au-lbl">Profil</span>
+      <div class="au-line">
+        {#if naming}
+          <Field class="au-grow" placeholder={naming === "save" ? "Nom du profil" : "Nouveau nom"} bind:value={nameInput}
+            aria-label={naming === "save" ? "Nom du nouveau profil" : "Nouveau nom du profil"}
+            onkeydown={(e) => {
+              if (e.key === "Enter") confirmName();
+              if (e.key === "Escape") naming = null;
+            }} />
+          <span class="au-acts">
+            <Button variant="primary" disabled={!nameInput.trim()} onclick={confirmName}>{naming === "save" ? "Enregistrer" : "Renommer"}</Button>
+            <Button variant="ghost" onclick={() => (naming = null)}>Annuler</Button>
+          </span>
+        {:else}
+          <Select class="au-grow" value={activeId ?? CUSTOM} options={profileOptions}
+            onchange={(id) => { if (id !== CUSTOM) encoder.applyAudioPreset(id); }} aria-label="Profil audio" />
+          <span class="au-acts">
+            <Button variant="secondary" disabled={!!active} title={active ? "Ces règles sont déjà celles de ce profil" : undefined} onclick={() => startNaming("save")}>Enregistrer comme profil…</Button>
+            <Button variant="ghost" aria-label="Renommer ou supprimer le profil" title={active?.builtin ? "Un profil intégré ne se modifie pas" : "Renommer ou supprimer le profil"} disabled={!active || active.builtin} aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>
+              <Ellipsis class="ico" />
+            </Button>
+          </span>
+        {/if}
       </div>
-    {:else}
-      <Select size="md" class="w-60" value={activeId ?? CUSTOM} options={profileOptions}
-        onchange={(id) => { if (id !== CUSTOM) encoder.applyAudioPreset(id); }} aria-label="Profil audio" />
-      <Button variant="ghost" size="md" aria-label="Actions du profil" title="Actions du profil" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>
-        <Ellipsis class="ico" />
-      </Button>
-    {/if}
-    <span class="au-bitrate" class:au-bitrate--off={!anyReencode} title={anyReencode ? undefined : "Aucun codec réencodé"}>
-      <span>Débit de réencodage</span>
-      <Select size="md" class="w-36" options={BITRATES.map((b) => ({ value: b.id, label: `${b.id} kb/s` }))} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} aria-label="Débit de réencodage (kbps)" disabled={!anyReencode} />
-    </span>
+    </div>
+    <div class="au-cell">
+      <span class="au-lbl">Débit des pistes converties</span>
+      <div class="au-line" title={anyReencode ? undefined : "Aucun format n'est converti"}>
+        <Select class="au-grow" options={BITRATES} value={audioBitrate} onchange={(v) => encoder.setAudioBitrate(v)} aria-label="Débit des pistes converties" disabled={!anyReencode} />
+      </div>
+    </div>
   </section>
 
-  <div class="au-body">
-    <section class="au-rules" aria-label="Règles par codec source">
-      <div class="au-rhead">
-      <h2 class="au-h">Règles par codec source</h2>
-      <p class="au-sub">
-        {#if active}Profil <strong>{active.label}</strong>{active.builtin ? "" : " (perso)"} · pour chaque codec, copier la piste telle quelle ou la réencoder.
-        {:else}Réglages modifiés : ces règles ne correspondent à aucun profil. Enregistrez-les pour les retrouver.{/if}
-      </p>
-      </div>
-      <div class="au-scroll">
-        <AudioCodecTable
-          sources={tableSources}
-          {counts}
-          rules={audioCodecRules}
-          {container}
-          {selected}
-          onselect={(id) => (selected = id)}
-          onaction={setAction}
-          ontarget={setTarget}
-        />
-        <div class="au-save"><Button variant="secondary" size="md" onclick={() => startNaming("save")}>Enregistrer les règles comme profil…</Button></div>
-        <p class="au-foot">
-          Le point signale un codec présent dans vos fichiers. « Autres codecs » couvre tout codec absent de la liste.
-          {#if container === "mp4"}OPUS n'est pas disponible en MP4 : il n'est proposé qu'avec MKV.{/if}
-        </p>
-      </div>
-    </section>
-
-    <aside class="au-fx">
-      <AudioEffect files={effect} {selected} onclear={() => (selected = null)} />
-    </aside>
-  </div>
-</div>
-
-{#if menu}
-  <Menu x={menu.x} y={menu.y} label="Actions du profil audio" onclose={() => (menu = null)}>
-    <MenuItem onclick={() => startNaming("save")}>Enregistrer les règles comme profil…</MenuItem>
-    {#if active && !active.builtin}
-      <MenuSeparator />
-      <MenuItem onclick={() => startNaming("rename")}>Renommer « {active.label} »…</MenuItem>
-      <MenuItem danger onclick={removeActive}>Supprimer « {active.label} »</MenuItem>
+  <StatStrip items={cells} label="Règles et effet" value={cell} onpick={(id) => (cell = id)}>
+    {#if cell === "rules"}
+      <AudioCodecTable {sources} {use} rules={audioCodecRules} {container} bitrate={audioBitrate} onaction={setAction} ontarget={setTarget} />
+      {#if container === "mp4"}<p class="au-foot">OPUS n'existe pas en MP4 : il n'est proposé qu'avec MKV.</p>{/if}
+    {:else}
+      <AudioEffect files={ready} />
     {/if}
+  </StatStrip>
+</SettingPage>
+
+{#if menu && active && !active.builtin}
+  <Menu x={menu.x} y={menu.y} label="Actions du profil audio" onclose={() => (menu = null)}>
+    <MenuItem onclick={() => startNaming("rename")}>Renommer « {active.label} »…</MenuItem>
+    <MenuItem danger onclick={removeActive}>Supprimer « {active.label} »</MenuItem>
   </Menu>
 {/if}
 
 <style>
-  /* Direction B : titre de page, chiffres clés, carte du profil, puis règles | effet en deux cartes. */
-  .au {
-    height: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box;
-    display: flex; flex-direction: column; gap: var(--sp-7); padding: var(--win-pad-page, 28px 32px 40px);
+  /* Deux cases égales, séparées par un filet (même dessin que StatStrip). */
+  .au-top {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden;
+    background: var(--color-border); border: 1px solid var(--color-border); border-radius: var(--r-card);
   }
-  .au-page h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); }
-  .au-page p { margin: var(--sp-2) 0 0; max-width: 780px; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .au-head {
-    flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); padding: var(--sp-5);
-    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
-  }
-  .au-head :global(.btn) { gap: var(--sp-2); }
-  .au-lbl, .au-bitrate { font-size: var(--fs-body-lg); color: var(--color-text); }
-  .au-lbl { margin-right: var(--sp-4); }
-  .au-name { display: flex; align-items: center; gap: var(--sp-3); }
-  .au-bitrate { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-6); }
-  .au-bitrate--off { color: var(--color-subtext2); }
-
-  .au-body { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--sp-5); }
-  @media (max-width: 1100px) { .au-body { grid-template-columns: minmax(0, 1fr); } }
-  .au-rules {
-    min-width: 0; display: flex; flex-direction: column; overflow: hidden;
-    background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card);
-  }
-  .au-rhead { padding: var(--sp-5) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--color-border); }
-  .au-h { margin: 0; font-family: var(--font-display); font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .au-sub { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  .au-sub strong { font-weight: 600; color: var(--color-text); }
-  .au-scroll { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: var(--sp-5); }
-  /* Le tableau est posé à plat dans la carte : pas de second cadre. */
-  .au-scroll :global(.ct) { background: none; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; }
-  .au-save, .au-foot { padding: 0 var(--sp-5); }
-  .au-save { flex: none; }
-  .au-foot { flex: none; margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext2); }
-
-  .au-fx { min-width: 0; display: flex; flex-direction: column; padding: var(--sp-5); background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  .au-cell { min-width: 0; padding: var(--sp-5) var(--sp-6) var(--sp-6); background: var(--color-layer-1); }
+  .au-lbl { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .au-line { display: flex; gap: var(--sp-4); margin-top: var(--sp-3); }
+  .au-line :global(.au-grow) { flex: 1 1 0; width: auto; min-width: 0; }
+  /* Même largeur pour « Enregistrer comme profil… » et pour la saisie d'un nom : la liste ne bouge pas. */
+  .au-acts { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); width: calc(var(--ctl-h-lg) * 6); }
+  .au-foot { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
+  @container win (max-width: 760px) { .au-top { grid-template-columns: minmax(0, 1fr); } }
 </style>

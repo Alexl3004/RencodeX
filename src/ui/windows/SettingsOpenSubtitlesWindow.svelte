@@ -1,6 +1,5 @@
 <!-- SettingsOpenSubtitlesWindow.svelte — Paramètres › OpenSubtitles : UNE section, sans coquille de navigation.
-     Pied de fenêtre : « Enregistrer » (primaire, à droite) et « Supprimer les identifiants » ; pas de « Annuler »
-     (cohérent avec les autres fenêtres Paramètres). Garde de fermeture : modifications non enregistrées → confirmation. -->
+     Pied toujours affiché : état de l'enregistrement, « Annuler » et « Enregistrer ». Garde de fermeture : modifications non enregistrées → confirmation. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
@@ -21,15 +20,11 @@
       }),
     );
 
-  async function clearCredentials() {
-    const ok = await ask("Supprimer la clé API, l'identifiant et le mot de passe OpenSubtitles enregistrés ?", {
-      title: "Supprimer les identifiants",
-      kind: "warning",
-      okLabel: "Supprimer",
-      cancelLabel: "Annuler",
-    });
-    if (ok) await os.clearCredentials();
-  }
+  // Toujours affichée, boutons inactifs quand il n'y a rien à enregistrer : modifier un réglage ne déplace rien.
+  let failed = $state(false);
+  const note = $derived(!os.isDirty ? "Tout est enregistré" : failed ? "Non enregistré : le détail est dans le journal" : "Modifications non enregistrées");
+  async function save() { failed = !(await os.save()); }
+  function discard() { failed = false; os.discard(); }
 
   onMount(() => {
     windows.registerGuard("settings-opensubtitles", canLeave);
@@ -37,16 +32,19 @@
   });
 </script>
 
-<WindowBody dense fit>
+<WindowBody dense steady>
   <OpenSubtitlesTab />
   {#snippet footer()}
-    <div class="os-footer">
-      <Button variant="secondary" disabled={os.saving || (!os.hasApiKey && !os.hasPassword && os.saved.username === "")} onclick={clearCredentials}>Supprimer les identifiants</Button>
-      <Button variant="primary" disabled={!os.isDirty || os.saving} onclick={() => os.save()}>{os.saving ? "Enregistrement…" : "Enregistrer"}</Button>
+    <div class="save">
+      <span class={["save-note", failed && os.isDirty && "save-note--error"]} role="status">{note}</span>
+      <Button variant="ghost" disabled={!os.isDirty || os.saving} onclick={discard}>Annuler</Button>
+      <Button variant="primary" busy={os.saving} disabled={!os.isDirty} onclick={save}>Enregistrer</Button>
     </div>
   {/snippet}
 </WindowBody>
 
 <style>
-  .os-footer { display: flex; gap: var(--sp-2, 8px); align-items: center; }
+  .save { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-4); }
+  .save-note { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--color-subtext); }
+  .save-note--error { color: var(--color-danger); }
 </style>

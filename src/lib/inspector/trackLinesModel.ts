@@ -117,7 +117,7 @@ function langWords(code: string): ReadonlySet<string> {
 }
 
 /** Titre à afficher sous la langue : "" s'il ne fait que répéter la langue, le format ou un rôle déjà écrits. */
-export function lineTitle(t: TrackView): string {
+export function lineTitle(t: Pick<TrackView, "title" | "titleEdited" | "lang" | "langLabel" | "region" | "isForced">): string {
   const title = t.title.trim();
   if (!title || t.titleEdited) return title;
   const lang = langWords(langCode(t.lang));

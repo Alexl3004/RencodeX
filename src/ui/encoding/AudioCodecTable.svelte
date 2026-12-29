@@ -1,81 +1,77 @@
-<!-- AudioCodecTable.svelte — « Règles par codec source » : une ligne par codec, UN choix (Copier / → AAC / → AC3 / → OPUS),
-     codecs des fichiers chargés en tête avec leur nombre de pistes. Cliquer le nom d'un codec le sélectionne (ses pistes
-     ressortent dans « Effet sur vos fichiers »). Aucune logique de règle ici : les changements remontent par
-     onaction / ontarget (AudioTab → encoder.setAudioCodecRule). -->
+<!-- AudioCodecTable.svelte — « Règles » : une ligne par format d'origine, UN choix (Copier, AAC, AC3, OPUS) et son résultat
+     écrit à côté. Les formats présents dans les fichiers d'abord, les autres en gris dessous. Aucune logique de règle
+     ici : les changements remontent par onaction / ontarget (AudioTab → encoder.setAudioCodecRule). -->
 <script lang="ts">
-  import { Button, Segmented, Select } from "#components/base";
+  import { Segmented } from "#components/base";
   import type { AudioCodec, AudioCodecRules, ContainerFormat } from "#lib/stores/types";
-  import { getRule, targetOptions, type CodecSrc, type RuleAction } from "#lib/stores/encoding/audioCodecTable";
+  import { DEFAULT_SRC, TARGET_CODECS, getRule, rowView, targetOptions, type CodecSrc, type RuleAction } from "#lib/stores/encoding/audioCodecTable";
 
   interface Props {
     sources: readonly CodecSrc[];
-    /** Nombre de pistes gardées par codec source (fichiers chargés) ; absent = codec absent des fichiers. */
-    counts?: ReadonlyMap<string, number>;
+    /** Par format présent dans les fichiers : « 12 pistes, dans 12 épisodes ». */
+    use: ReadonlyMap<string, { text: string }>;
     rules: AudioCodecRules;
     container: ContainerFormat;
-    /** Codec sélectionné (mis en évidence dans l'effet sur les fichiers), ou null. */
-    selected?: string | null;
-    onselect?: (srcId: string | null) => void;
+    bitrate: number;
     onaction: (srcId: string, action: RuleAction) => void;
     ontarget: (srcId: string, target: AudioCodec) => void;
   }
-  let { sources, counts = new Map(), rules, container, selected = null, onselect, onaction, ontarget }: Props = $props();
+  let { sources, use, rules, container, bitrate, onaction, ontarget }: Props = $props();
 
-  /* Maquette L4-04 : Copier / Réencoder, puis la cible (grisée quand la piste est copiée). */
-  const ACTIONS = [{ id: "copy" as RuleAction, label: "Copier" }, { id: "reencode" as RuleAction, label: "Réencoder" }];
-  let targets = $derived(targetOptions(container).map((t) => ({ value: t.id, label: t.label, disabled: t.disabled })));
-  const tracks = (n: number) => `${n} piste${n > 1 ? "s" : ""}`;
+  type Choice = "copy" | AudioCodec;
+  const options = $derived([{ id: "copy" as Choice, label: "Copier" }, ...targetOptions(container)]);
+  const present = $derived(sources.filter((s) => use.has(s.id)));
+  const absent = $derived(sources.filter((s) => !use.has(s.id)));
+  const nameOf = (s: CodecSrc) => (s.id === DEFAULT_SRC.id ? "Tous les autres" : s.label);
+
+  function result(src: CodecSrc): { text: string; warn: boolean } {
+    const v = rowView(getRule(rules, src.id), container, bitrate);
+    if (v.isCopy) return { text: src.id === DEFAULT_SRC.id ? "Restent tels quels" : `Reste en ${src.label}`, warn: false };
+    const target = TARGET_CODECS.find((t) => t.id === v.target)?.label ?? v.target;
+    if (v.targetBlocked) return { text: `${target} impossible en MP4`, warn: true };
+    return { text: `${src.id === DEFAULT_SRC.id ? "Deviennent" : "Devient"} ${target} ${bitrate} kb/s`, warn: false };
+  }
+  const pick = (src: CodecSrc, c: Choice) => (c === "copy" ? onaction(src.id, "copy") : ontarget(src.id, c));
 </script>
 
-<div class="ct" role="table" aria-label="Règles par codec source">
-  <div class="ct-head" role="row">
-    <span role="columnheader">Codec source · que faire de ses pistes</span>
-    <span role="columnheader"></span>
-    <span role="columnheader">Cible</span>
-    <span role="columnheader">Dans vos fichiers</span>
+{#snippet row(src: CodecSrc)}
+  {@const r = getRule(rules, src.id)}
+  {@const res = result(src)}
+  <div class={["ct-row", !use.has(src.id) && "ct-row--absent"]} role="row">
+    <span class="ct-name" role="cell">{nameOf(src)}</span>
+    <span class="ct-use" role="cell" title={use.get(src.id)?.text}>{use.get(src.id)?.text ?? "Aucune piste"}</span>
+    <span role="cell"><Segmented fill {options} value={r.action === "copy" ? "copy" : r.targetCodec} onchange={(c) => pick(src, c)} label="Pistes {nameOf(src)}" /></span>
+    <span class={["ct-res", res.warn && "ct-res--warn"]} role="cell">{res.text}</span>
   </div>
-  {#each sources as src (src.id)}
-    {@const n = counts.get(src.id)}
-    {@const on = selected === src.id}
-    {@const r = getRule(rules, src.id)}
-    <div class="ct-row" role="row" class:ct-row--on={on} class:ct-row--absent={n === undefined}>
-      <Button
-        variant="ghost"
-        class="ct-name"
-        aria-pressed={on}
-        title={on ? "Ne plus mettre ses pistes en évidence" : "Mettre ses pistes en évidence dans vos fichiers"}
-        onclick={() => onselect?.(on ? null : src.id)}
-      >
-        <span class="ct-dot" aria-hidden="true"></span>{src.label}
-      </Button>
-      <Segmented options={ACTIONS} value={r.action === "copy" ? "copy" : "reencode"} onchange={(a) => onaction(src.id, a)} label="Pistes {src.label}" />
-      <Select size="md" class="ct-target" aria-label="Cible des pistes {src.label}" disabled={r.action === "copy"}
-        value={r.targetCodec} options={targets} onchange={(v) => ontarget(src.id, v as AudioCodec)} />
-      <span class="ct-n">{n === undefined ? "—" : tracks(n)}</span>
-    </div>
-  {/each}
+{/snippet}
+
+<div class="ct" role="table" aria-label="Règles par format d'origine">
+  <div class="ct-row ct-head" role="row">
+    <span role="columnheader">Format d'origine</span>
+    <span class="ct-use" role="columnheader">Dans vos fichiers</span>
+    <span role="columnheader">Que faire</span>
+    <span role="columnheader">Résultat</span>
+  </div>
+  {#each present as src (src.id)}{@render row(src)}{/each}
+  {#if present.length > 0 && absent.length > 0}<p class="ct-sep">Absents de vos fichiers</p>{/if}
+  {#each absent as src (src.id)}{@render row(src)}{/each}
 </div>
 
 <style>
-  /* Maquette L4-04 : tableau en carte, en-tête de colonnes, lignes de 40 px séparées par un filet. */
-  .ct { background: var(--color-layer-1); border: 1px solid var(--color-border); border-radius: var(--r-card); overflow: hidden; }
-  .ct-head, .ct-row {
-    display: grid; grid-template-columns: minmax(calc(var(--ctl-h-md) * 4), 1fr) auto 6.5rem 7rem;
-    align-items: center; gap: var(--sp-5); padding: 0 var(--sp-5) 0 var(--sp-3);
+  .ct-row {
+    display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 6fr) minmax(0, 4fr);
+    align-items: center; gap: var(--sp-6); min-height: var(--ctl-h-lg); font-size: var(--fs-sm); color: var(--color-text);
   }
-  .ct-head { min-height: var(--ctl-h-lg); padding-left: var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); border-bottom: 1px solid var(--color-border); }
-  .ct-row { min-height: var(--ctl-h-lg); }
-  .ct-row + .ct-row { border-top: 1px solid var(--row-line); }
-  .ct-row:hover { background: var(--row-hover); }
-  .ct-row--on, .ct-row--on:hover { background: var(--row-selected); box-shadow: var(--sh-row-bar); }
-  .ct-row :global(.btn.ct-name) {
-    justify-content: flex-start; gap: var(--sp-3); padding: 0 var(--sp-2); border: 0; background: transparent; box-shadow: none;
-    font-size: var(--fs-body-lg); font-weight: 400; color: var(--color-text);
+  .ct-row + .ct-row, .ct-sep + .ct-row { border-top: 1px solid var(--row-line); }
+  .ct-head { min-height: var(--ctl-h-sm); padding-bottom: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .ct-name { font-weight: 600; }
+  .ct-name, .ct-use, .ct-res { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ct-row--absent .ct-name { font-weight: 400; }
+  .ct-row--absent :is(.ct-name, .ct-use, .ct-res) { color: var(--color-subtext); }
+  .ct-row .ct-res--warn { color: var(--color-warning); }
+  .ct-sep { margin: 0; padding: var(--sp-5) 0 var(--sp-3); border-top: 1px solid var(--row-line); font-size: var(--fs-xs); color: var(--color-subtext); }
+  @container win (max-width: 760px) {
+    .ct-row { grid-template-columns: minmax(0, 3fr) minmax(0, 8fr) minmax(0, 5fr); gap: var(--sp-4); }
+    .ct-use { display: none; }
   }
-  .ct-row:not(.ct-row--absent) :global(.btn.ct-name) { font-weight: 600; }
-  .ct-dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--color-accent); }
-  .ct-row--absent .ct-dot { visibility: hidden; }
-  .ct-row :global(.ct-target) { width: 100%; min-width: 0; }
-  .ct-n { font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums; }
-  .ct-row--absent .ct-n { color: var(--color-subtext2); }
 </style>

@@ -5,6 +5,6 @@
   import DetectionTab from "#components/setting/DetectionTab.svelte";
 </script>
 
-<WindowBody dense fit>
+<WindowBody dense steady>
   <DetectionTab />
 </WindowBody>

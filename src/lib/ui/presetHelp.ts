@@ -22,11 +22,11 @@ export const PRESET_HELP = {
 
   audioProcessing:
     "Tout copier : les pistes audio sont gardées telles quelles, sans perte et sans temps de calcul.\n\n" +
-    "Intelligent : copie les formats déjà compacts (AAC, AC3) et réencode les formats lourds (DTS, TrueHD, FLAC) en AAC.\n\n" +
-    "Tout réencoder : toutes les pistes passent en AAC. Le plus léger et le plus compatible, avec une petite perte.",
+    "Intelligent : copie les formats déjà compacts (AAC, AC3) et convertit les formats lourds (DTS, TrueHD, FLAC) en AAC.\n\n" +
+    "Tout en AAC : toutes les pistes passent en AAC. Le plus léger et le plus compatible, avec une petite perte.",
 
   audioBitrate:
-    "Débit des pistes audio réencodées en AAC. Il ne s'applique pas aux pistes copiées.\n\n" +
+    "Débit des pistes audio converties. Il ne s'applique pas aux pistes copiées.\n\n" +
     "128k suffit pour la stéréo d'un épisode ; 192k est un bon défaut ; 256 à 320k pour du 5.1 ou une écoute exigeante.",
 
   cq:
