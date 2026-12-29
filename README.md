@@ -57,10 +57,11 @@ Les mises à jour suivantes s'installent depuis l'application (Aide › À propo
 
 ## Confidentialité
 
-RenCodeX fonctionne hors ligne. Les services en ligne sont facultatifs et désactivés par défaut :
+RenCodeX fonctionne hors ligne. Les services qui utilisent vos clés sont facultatifs et désactivés par défaut :
 
 - **TMDB** (détection du type de contenu) : seuls le titre normalisé et l'année sont envoyés, jamais un chemin ni un nom de fichier complet.
 - **OpenSubtitles** et **Discord** : uniquement si vous les configurez avec vos propres clés.
+- **Sorties** : ouvrir cette vue lit un calendrier public et les affiches (AniList, TMDB). Rien n'est lu tant que la vue n'est pas ouverte, et rien sur vos fichiers n'est envoyé.
 
 Les clés sont chiffrées avec Windows (DPAPI) et ne sont jamais exportées. Détails : [docs/utilisateur/detection.md](docs/utilisateur/detection.md).
 

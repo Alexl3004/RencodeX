@@ -229,6 +229,7 @@
     "goto-presets":  () => openWindowFor("goto-presets"),
     "goto-renaming": () => openWindowFor("goto-renaming"),
     "goto-stats":    () => openWindowFor("goto-stats"),
+    "goto-releases": () => openWindowFor("goto-releases"),
     // File d'attente
     "toggle-views": () => { queueViews.toggle(); },
     "toggle-inspector": () => { if (!inspectorPanel.roomy) return false; inspectorPanel.toggle(); },

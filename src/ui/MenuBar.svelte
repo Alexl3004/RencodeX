@@ -78,9 +78,9 @@
   // ── Rôle des menus face au rail : accès DIRECT à une section précise. Le menu de l'espace affiché porte le même
   //    repère que l'icône du rail, la section affichée est marquée dans le menu, et l'infobulle du titre donne le
   //    raccourci de l'espace (le même que celui du rail). ──
-  const SPACE_MENU: Record<SpaceId, MenuId> = { presets: "encoding", naming: "renaming", stats: "stats", settings: "settings", help: "help" };
+  const SPACE_MENU: Record<SpaceId, MenuId> = { presets: "encoding", naming: "renaming", releases: "releases", stats: "stats", settings: "settings", help: "help" };
   const MENU_SHORTCUT: Partial<Record<MenuId, ShortcutId>> = {
-    encoding: "goto-presets", renaming: "goto-renaming", stats: "goto-stats", settings: "goto-settings", help: "open-help",
+    encoding: "goto-presets", renaming: "goto-renaming", releases: "goto-releases", stats: "goto-stats", settings: "goto-settings", help: "open-help",
   };
   /** Section affichée (fenêtre d'outil en place), `null` sur l'Accueil. */
   const currentWindow = $derived<WindowId | null>(windows.current?.id ?? null);

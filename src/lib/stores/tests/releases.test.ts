@@ -1,0 +1,249 @@
+import { describe, expect, it, vi } from "vitest";
+import tauriConf from "../../../../src-tauri/tauri.conf.json";
+import { FOLLOWED_STORAGE_KEY, RELEASES_MAX_AGE_MS, RELEASES_RETRY_MS, RELEASES_STORAGE_KEY, ReleasesStore } from "#lib/stores/app/releases.svelte";
+import {
+  CURRENT_WEEK, RELEASES_URL, calendarWeeks, countLabel, dayKey, dayTint, formatColumn, formatDay, formatUpdated, formatWhen, groupByDay, groupFollowed,
+  parseFollowed, parseReleases, toFollowed,
+  platformCounts, releaseUrl, shortDetail, type Release,
+} from "#lib/stores/app/releasesModel";
+
+const NOW = Date.parse("2026-12-29T10:00:00Z");
+const POSTER = "https://image.tmdb.org/t/p/w92/a.jpg";
+const release = (over: Partial<Release> = {}): Release => ({
+  id: "series:1", source: "series", day: "2026-12-29", title: "Titre", detail: "Saison 6 · Épisode 6", platforms: ["Netflix"], pop: 10, ...over,
+});
+
+function memStorage(init: Record<string, string> = {}) {
+  const m = new Map(Object.entries(init));
+  return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+}
+
+describe("lecture de la liste", () => {
+  it("écarte les sorties illisibles, les doublons et les affiches d'un autre serveur", () => {
+    const list = parseReleases({
+      updatedAt: 5,
+      entries: [
+        release({ poster: POSTER }), release(), release({ id: "movies:2", poster: "https://ailleurs.test/x.jpg" }),
+        { ...release(), id: "series:1/../x" }, { ...release(), id: "series:3", day: "demain" }, { ...release(), id: "series:4", title: " " }, null,
+      ],
+    })!;
+    expect(list.updatedAt).toBe(5);
+    expect(list.entries.map((e) => [e.id, e.source, e.poster])).toEqual([["series:1", "series", POSTER], ["movies:2", "movies", undefined]]);
+    for (const bad of [null, "x", {}, { entries: "x" }]) expect(parseReleases(bad)).toBeNull();
+  });
+
+  it("n'appelle que des adresses autorisées par la CSP de l'application compilée", () => {
+    const csp = tauriConf.app.security.csp.split(";").map((d) => d.trim());
+    expect(csp.find((d) => d.startsWith("connect-src"))).toContain(new URL(RELEASES_URL).origin);
+    for (const host of ["https://image.tmdb.org", "https://s4.anilist.co"]) expect(csp.find((d) => d.startsWith("img-src"))).toContain(host);
+  });
+});
+
+describe("jours et libellés", () => {
+  it("couvre cinq semaines du lundi au dimanche, à l'heure de Paris", () => {
+    expect(dayKey(Date.parse("2026-12-28T23:05:00Z"))).toBe("2026-12-29");
+    const weeks = calendarWeeks("2027-01-03");
+    expect(weeks).toHaveLength(5);
+    expect([weeks[0]![0], weeks[CURRENT_WEEK]![0], weeks[4]![6]]).toEqual(["2026-12-14", "2026-12-28", "2027-01-17"]);
+  });
+
+  it("écrit les dates et les nombres comme en français", () => {
+    expect([formatDay("2027-01-01"), formatDay("2026-12-31"), formatColumn("2026-12-28")]).toEqual(["1er janvier", "31 décembre", "lun 28"]);
+    expect([0, 1, 2].map(countLabel)).toEqual(["Aucune sortie", "1 sortie", "2 sorties"]);
+    expect(formatUpdated(Date.parse("2026-12-29T00:20:00Z"), NOW)).toBe("aujourd'hui à 01:20");
+    expect(formatUpdated(Date.parse("2026-12-28T10:20:00Z"), NOW)).toBe("le 28 décembre à 11:20");
+  });
+
+  it("abrège le détail sans le perdre", () => {
+    expect(shortDetail(release())).toBe("S6 É6");
+    expect(shortDetail(release({ detail: "Saison 2 · Épisodes 1-3" }))).toBe("S2 É1-3");
+    expect(shortDetail(release({ detail: "Saison 1 · intégrale" }))).toBe("S1 intégrale");
+    expect(shortDetail(release({ source: "anime", detail: "Épisode 12", ts: Date.parse("2026-12-29T14:00:00Z") / 1000 }))).toBe("É12 à 15:00");
+    expect(shortDetail(release({ source: "movies", detail: "Film" }))).toBe("Film");
+    expect(shortDetail(release({ source: "movies", platforms: [] }))).toBe("Film en VOD");
+  });
+
+  it("mène à la bonne page", () => {
+    expect(releaseUrl({ id: "anime:7" })).toBe("https://anilist.co/anime/7");
+    expect(releaseUrl({ id: "series:7" })).toContain("themoviedb.org/tv/7");
+    expect(releaseUrl({ id: "movies:7" })).toContain("themoviedb.org/movie/7");
+  });
+});
+
+describe("regroupements", () => {
+  it("range un jour par heure, puis par popularité", () => {
+    const list = [release({ id: "series:1", pop: 1 }), release({ id: "series:2", pop: 9 }), release({ id: "anime:2", ts: 20 }), release({ id: "anime:1", ts: 10 })];
+    expect(groupByDay(list).get("2026-12-29")!.map((r) => r.id)).toEqual(["anime:1", "anime:2", "series:2", "series:1"]);
+  });
+
+  it("place les titres suivis en tête de leur journée", () => {
+    const list = [release({ id: "anime:1", ts: 10 }), release({ id: "series:1", pop: 1 }), release({ id: "series:2", pop: 9 })];
+    expect(groupByDay(list, new Set(["series:1"])).get("2026-12-29")!.map((r) => r.id)).toEqual(["series:1", "anime:1", "series:2"]);
+  });
+
+  it("compte les plateformes selon le type choisi et garde celle qui est filtrée", () => {
+    const list = [release({ platforms: ["Netflix", "Canal+"] }), release({ id: "series:2" }), release({ id: "movies:3", source: "movies", platforms: ["Disney+"] })];
+    expect(platformCounts(list, { source: "all", platform: null })).toEqual([{ name: "Netflix", count: 2 }, { name: "Canal+", count: 1 }, { name: "Disney+", count: 1 }]);
+    expect(platformCounts(list, { source: "movies", platform: "Netflix" })).toEqual([{ name: "Disney+", count: 1 }, { name: "Netflix", count: 0 }]);
+  });
+
+  it("teinte les jours sans jamais dépasser la limite lisible", () => {
+    expect([dayTint(0, 10), dayTint(10, 10), dayTint(0, 0)]).toEqual([0, 36, 0]);
+    expect(dayTint(1, 10)).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("titres suivis", () => {
+  const today = "2026-12-29";
+  const followed = (id: string, entries: Release[]) => toFollowed(id, entries)!;
+
+  it("garde de quoi afficher un titre sorti du calendrier", () => {
+    const known = followed("series:1", [release({ poster: POSTER }), release({ day: "2027-01-05" })]);
+    expect(known).toEqual({ id: "series:1", source: "series", title: "Titre", platforms: ["Netflix"], poster: POSTER, lastDay: "2027-01-05" });
+    expect(toFollowed("series:1", [], known)).toEqual(known);
+    expect(toFollowed("series:1", [release({ title: "Nouveau titre" })], known)).toMatchObject({ title: "Nouveau titre", poster: POSTER, lastDay: "2027-01-05" });
+    expect(toFollowed("series:9", [])).toBeNull();
+  });
+
+  it("relit la liste enregistrée en écartant ce qui est abîmé", () => {
+    const ok = followed("series:1", [release()]);
+    expect(parseFollowed([ok, ok, { ...ok, id: "x" }, { ...ok, id: "series:2", lastDay: 5 }, null])).toEqual([ok]);
+    expect(parseFollowed({})).toEqual([]);
+  });
+
+  it("regroupe par prochaine sortie", () => {
+    const entries = [
+      release({ day: "2027-01-05", detail: "Épisode 7" }), release(),
+      release({ id: "series:2", title: "B", day: "2027-01-10" }),
+      release({ id: "series:3", title: "C", day: "2026-12-24" }),
+      release({ id: "anime:4", source: "anime", title: "D", day: "2027-01-03", ts: 1 }),
+    ];
+    const gone = { ...followed("series:3", entries), id: "series:5", title: "A", lastDay: "2026-11-01" };
+    const groups = groupFollowed([...["series:2", "series:3", "anime:4", "series:1"].map((id) => followed(id, entries)), gone], entries, today, "2027-01-03");
+    expect(groups.map((g) => [g.id, g.rows.map((r) => r.title.id)])).toEqual([["week", ["series:1", "anime:4"]], ["later", ["series:2"]], ["none", ["series:5", "series:3"]]]);
+    expect(groups[0]!.rows[0]!.then?.detail).toBe("Épisode 7");
+    expect(groups[2]!.rows.map((r) => r.last)).toEqual(["2026-11-01", "2026-12-24"]);
+    expect(groupFollowed([], entries, today, "2027-01-03")).toEqual([]);
+  });
+
+  it("dit quand, sans date inutile", () => {
+    expect(formatWhen({ day: today }, today)).toBe("Aujourd'hui");
+    expect(formatWhen({ day: "2026-12-30", ts: Date.parse("2026-12-30T14:00:00Z") / 1000 }, today)).toBe("Demain à 15:00");
+    expect(formatWhen({ day: "2027-01-01" }, today)).toBe("Vendredi 1er janvier");
+  });
+});
+
+describe("store", () => {
+  const setup = (init?: Record<string, string>) => {
+    let now = NOW;
+    const fetcher = vi.fn(async (): Promise<unknown> => ({ updatedAt: NOW, entries: [release(), release({ id: "movies:2", source: "movies", platforms: ["Disney+"] }), release({ id: "anime:3", source: "anime" })] }));
+    const storage = memStorage(init);
+    return { fetcher, storage, store: new ReleasesStore(fetcher, storage, () => now), advance: (ms: number) => { now += ms; } };
+  };
+
+  it("lit une fois, garde une copie, et ne relit qu'après une heure", async () => {
+    const { fetcher, storage, store, advance } = setup();
+    await store.refresh();
+    await store.refresh();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(store.count("2026-12-29")).toBe(3);
+    const reopened = new ReleasesStore(fetcher, storage, () => NOW);
+    expect(reopened.all).toHaveLength(3);
+    await reopened.refresh();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    advance(RELEASES_MAX_AGE_MS);
+    await store.refresh();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("garde la dernière liste hors ligne et n'insiste pas", async () => {
+    const { fetcher, store, advance } = setup();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await store.refresh();
+    fetcher.mockRejectedValue(new Error("hors ligne"));
+    advance(RELEASES_MAX_AGE_MS);
+    await store.refresh();
+    await store.refresh();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect([store.failed, store.loading, store.all.length]).toEqual([true, false, 3]);
+    advance(RELEASES_RETRY_MS);
+    await store.refresh();
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("relit plus tôt une liste où il manque une source, même après un redémarrage", async () => {
+    const { fetcher, storage, store, advance } = setup();
+    fetcher.mockResolvedValue({ updatedAt: NOW, entries: [release()] });
+    await store.refresh();
+    expect(store.all).toHaveLength(1);
+    await new ReleasesStore(fetcher, storage, () => NOW).refresh();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    advance(RELEASES_RETRY_MS);
+    await store.refresh();
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuse une réponse inattendue et ignore une copie abîmée", async () => {
+    const { fetcher, store } = setup({ [RELEASES_STORAGE_KEY]: "{abîmé" });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(store.loaded).toBe(false);
+    fetcher.mockResolvedValue("<html>");
+    await store.refresh();
+    expect([store.loaded, store.failed]).toEqual([false, true]);
+  });
+
+  it("filtre par type et par plateforme, et reste dans les cinq semaines", async () => {
+    const { store } = setup();
+    await store.refresh();
+    store.source = "movies";
+    expect(store.count("2026-12-29")).toBe(1);
+    store.togglePlatform("Netflix");
+    expect(store.count("2026-12-29")).toBe(0);
+    store.togglePlatform("Netflix");
+    expect(store.platform).toBeNull();
+    store.showWeek(9);
+    expect(store.week).toBe(4);
+    store.showWeek(-1);
+    expect(store.week).toBe(0);
+  });
+
+  it("suit un titre, s'en souvient, et permet d'annuler un retrait", async () => {
+    const { fetcher, storage, store } = setup();
+    await store.refresh();
+    store.toggleFollow("series:1");
+    store.toggleFollow("series:404");
+    expect(store.followed.map((t) => t.id)).toEqual(["series:1"]);
+    expect(store.followedByDay.get("2026-12-29")).toHaveLength(1);
+    const reopened = new ReleasesStore(fetcher, storage, () => NOW);
+    expect(reopened.isFollowed("series:1")).toBe(true);
+
+    const known = reopened.followed[0]!;
+    fetcher.mockResolvedValue({ updatedAt: NOW, entries: [] });
+    await reopened.refresh(true);
+    reopened.toggleFollow("series:1");
+    expect(JSON.parse(storage.m.get(FOLLOWED_STORAGE_KEY)!)).toEqual([]);
+    reopened.toggleFollow("series:1", known);
+    expect(reopened.followed).toEqual([known]);
+  });
+
+  it("revient à la semaine dès qu'on choisit un filtre ou une semaine", () => {
+    const { store } = setup();
+    store.platform = "Netflix";
+    for (const act of [() => store.togglePlatform("Netflix"), () => store.showSource("anime"), () => store.showWeek(1)]) {
+      store.view = "list";
+      act();
+      expect(store.view).toBe("week");
+    }
+    expect(store.platform).toBe("Netflix");
+  });
+
+  it("fait avancer « aujourd'hui » quand l'app reste ouverte la nuit", async () => {
+    const { store, advance } = setup();
+    await store.refresh();
+    advance(RELEASES_RETRY_MS);
+    expect(store.today).toBe("2026-12-29");
+    advance(13 * 60 * 60 * 1000 - RELEASES_RETRY_MS);
+    await store.refresh();
+    expect(store.today).toBe("2026-12-30");
+  });
+});

@@ -2,7 +2,7 @@
   AppRail — rail d'icônes à gauche (direction « Studio », --rail-w) : les espaces de travail (#lib/stores/app/spacesModel).
   Une icône ouvre la première section de son espace (SpaceView, en place) ; File d'attente revient à l'Accueil.
     Haut : File d'attente (compteur des fichiers prêts ; pendant un encodage ou une extraction, anneau de progression du
-    lot, visible depuis tous les espaces), Encodage, Nommage, Statistiques.
+    lot, visible depuis tous les espaces), Encodage, Nommage, Sorties, Statistiques.
     Bas : Logs (console flottante, ouverte par-dessus l'espace affiché ; un second clic la ferme), Aide (point si une mise à jour est disponible), Paramètres.
   L'icône dont la section est affichée porte un liseré d'accent et `aria-current="page"`. Fond Mica (--chrome-bg),
   comme la barre de titre, peint par le conteneur (.body-row).
@@ -10,7 +10,7 @@
 <script lang="ts">
   import { withShortcut, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import type { Component } from "svelte";
-  import { ListVideo, SlidersHorizontal, Tags, ChartColumnDecreasing, Terminal, Settings, CircleHelp } from "@lucide/svelte";
+  import { ListVideo, SlidersHorizontal, Tags, CalendarDays, ChartColumnDecreasing, Terminal, Settings, CircleHelp } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { slideIndicator } from "#lib/actions/slideIndicator";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -39,6 +39,7 @@
     { id: "queue", label: "File d'attente", icon: ListVideo, window: null, shortcut: "goto-queue" },
     { id: "presets", label: "Encodage", icon: SlidersHorizontal, window: "encoding-presets", space: "presets", shortcut: "goto-presets" },
     { id: "naming", label: "Nommage", icon: Tags, window: "renaming-template", space: "naming", shortcut: "goto-renaming" },
+    { id: "releases", label: "Sorties", icon: CalendarDays, window: "releases", space: "releases", shortcut: "goto-releases" },
     { id: "stats", label: "Statistiques", icon: ChartColumnDecreasing, window: "stats-encoding", space: "stats", shortcut: "goto-stats" },
   ];
   const BOTTOM: RailItem[] = [

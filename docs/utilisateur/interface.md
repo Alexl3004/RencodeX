@@ -12,6 +12,7 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Encodage**     | Préréglages ▸ (liste, création, attribution automatique) · Règles audio ▸ (preset audio, débit) · Vérification des encodages ▸ (contrôles, qualité, garde de taille, source) |
 | **Nommage**      | Modèle du nom ▸ · Tags de langue · Format, qualité et team ▸ · Team ▸ · Mots exclus du nom · Aperçu des noms générés ▸                                               |
+| **Sorties**      | [Calendrier des sorties](calendrier.md) en streaming : cinq semaines, filtres par type et par plateforme, titres suivis (dans le rail, hors barre de menus)                                                            |
 | **Statistiques** | Vue d'ensemble (indicateurs, heatmap d'activité avec détail du jour) · Qualité · Réglages et fichiers — périodes 7 j / 30 j / tout                                                               |
 | **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
 | **Aide**         | À propos ▸ (version, mises à jour) · Visite guidée · Journal des modifications                                                                                       |
@@ -143,6 +144,7 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 | Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
 |                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / Aide                                         |
 |                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Statistiques |
+|                             | `Ctrl+5`                                | Sorties                                                          |
 | File d'attente              | `Alt+↑` / `Alt+↓`                       | Monter / descendre le fichier dans la file                       |
 |                             | `F8` / `Maj+F8`                         | Fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement ou en échec) |
 |                             | `Ctrl+J`                                | Aller au fichier en cours d'encodage                             |

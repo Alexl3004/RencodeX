@@ -40,6 +40,7 @@ export const WINDOW_SHORTCUT_TARGETS = {
   "open-verify":   { id: "encoding-verify" },
   "goto-renaming": { id: "renaming-template" },
   "goto-stats":    { id: "stats-encoding" },
+  "goto-releases": { id: "releases" },
   "open-help":     { id: "help-about" },
   "goto-settings": { id: "settings-home" },
   "goto-logs":     { id: "logs" },
