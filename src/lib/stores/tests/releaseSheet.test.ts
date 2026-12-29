@@ -68,7 +68,7 @@ describe("fiche : navigation", () => {
   const nextWeek = release({ day: "2027-01-05", detail: "Saison 2 · Épisode 11" });
 
   async function setup(fetcher: DetailsFetcher = async () => details) {
-    const calendar = new ReleasesStore(async () => ({ updatedAt: NOW, entries: [second, nextWeek, first] }), null, () => NOW);
+    const calendar = new ReleasesStore(async () => ({ updatedAt: NOW, entries: [second, nextWeek, first] }), null, () => NOW, async () => []);
     await calendar.refresh(true);
     const spy = vi.fn(fetcher);
     return { calendar, fetcher: spy, sheet: new ReleaseSheetStore(spy, async () => {}, calendar) };

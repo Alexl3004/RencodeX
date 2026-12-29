@@ -10,7 +10,7 @@
   import { openReleasePage } from "#lib/actions/openReleasePage";
   import { releases } from "#lib/stores/app/releases.svelte";
   import { releaseSheet } from "#lib/stores/app/releaseSheet.svelte";
-  import { CURRENT_WEEK, SOURCE_LABEL, formatDay, formatWhen, groupFollowed, type FollowedRow, type Release } from "#lib/stores/app/releasesModel";
+  import { CURRENT_WEEK, SOURCE_LABEL, formatDay, formatWhen, fullDetail, groupFollowed, type FollowedRow, type Release } from "#lib/stores/app/releasesModel";
   import FollowButton from "./FollowButton.svelte";
   import ReleasePoster from "./ReleasePoster.svelte";
 
@@ -32,7 +32,7 @@
 
 {#snippet when(r: Release)}
   <span class="ml-main" class:ml-main--today={r.day === releases.today}>{formatWhen(r, releases.today)}</span>
-  {#if r.source !== "movies"}<span class="ml-sub">{r.detail}</span>{/if}
+  {#if r.source !== "movies"}<span class="ml-sub">{fullDetail(r)}</span>{/if}
 {/snippet}
 
 {#if groups.length > 0}
@@ -43,7 +43,7 @@
         <h2 class="ml-group" id="ml-{g.id}">{g.label}</h2>
         <ul class="ml-rows">
           {#each g.rows as row (row.title.id)}
-            {@const { title, next, then, last } = row}
+            {@const { title, next, then, last, ended } = row}
             <li class="ml-cols ml-row" class:ml-row--off={!search && !releases.isFollowed(title.id)}>
               <ReleasePoster title={title.title} poster={title.poster} />
               <div class="ml-cell">
@@ -53,7 +53,7 @@
               <div class="ml-cell">
                 {#if next}{@render when(next)}{:else}
                   <span class="ml-main">Pas de date</span>
-                  {#if last}<span class="ml-sub">Dernière sortie le {formatDay(last)}</span>{/if}
+                  {#if last}<span class="ml-sub">Dernière sortie le {formatDay(last)}{ended ? ", fin de saison" : ""}</span>{/if}
                 {/if}
               </div>
               <div class="ml-cell">{#if then}{@render when(then)}{/if}</div>

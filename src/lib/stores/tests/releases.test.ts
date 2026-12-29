@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import tauriConf from "../../../../src-tauri/tauri.conf.json";
-import { FOLLOWED_STORAGE_KEY, RELEASES_MAX_AGE_MS, RELEASES_RETRY_MS, RELEASES_STORAGE_KEY, ReleasesStore } from "#lib/stores/app/releases.svelte";
+import { ANIME_MAX_AGE_MS, FOLLOWED_STORAGE_KEY, RELEASES_MAX_AGE_MS, RELEASES_RETRY_MS, RELEASES_STORAGE_KEY, ReleasesStore } from "#lib/stores/app/releases.svelte";
 import {
   CURRENT_WEEK, RELEASES_URL, calendarWeeks, countLabel, dayKey, dayTint, formatColumn, formatDay, formatUpdated, formatWhen, groupByDay, groupFollowed,
-  parseFollowed, parseReleases, searchTitles, toFollowed,
+  fullDetail, markSentence, matchesFilter, parseFollowed, parseReleases, searchTitles, toFollowed,
   platformCounts, releaseUrl, shortDetail, type Release,
 } from "#lib/stores/app/releasesModel";
 
@@ -116,6 +116,34 @@ describe("regroupements", () => {
   });
 });
 
+describe("débuts et fins de saison", () => {
+  it("le dit à côté de l'épisode et dans la fiche", () => {
+    const end = release({ mark: "end" });
+    expect(fullDetail(end)).toBe("Saison 6 · Épisode 6, fin de saison");
+    expect(fullDetail(release({ mark: "start" }))).toContain(", début de saison");
+    expect(fullDetail(release({ mark: "all", detail: "Saison 1 · intégrale" }))).toBe("Saison 1 · intégrale");
+    expect(markSentence(end, "2026-12-28")).toBe("Fin de la saison 6 : elle sera complète ce jour-là.");
+    expect(markSentence(end, end.day)).toBe("Fin de la saison 6 : elle est complète.");
+    expect(markSentence({ ...end, detail: "Épisode 12" }, end.day)).toBe("Dernier épisode : la saison est complète.");
+    expect(markSentence(release(), end.day)).toBe("");
+  });
+
+  it("se combine aux autres filtres et ignore un repère inconnu", () => {
+    const end = release({ mark: "end" });
+    expect(matchesFilter(end, { source: "series", platform: "Netflix", mark: "end" })).toBe(true);
+    expect(matchesFilter(end, { source: "anime", platform: null, mark: "end" })).toBe(false);
+    expect(matchesFilter(release(), { source: "all", platform: null, mark: "end" })).toBe(false);
+    expect(platformCounts([end, release({ id: "series:2" })], { source: "all", platform: null, mark: "end" })).toEqual([{ name: "Netflix", count: 1 }]);
+    expect(parseReleases({ entries: [{ ...end, mark: "x" }] })!.entries[0]!.mark).toBeUndefined();
+  });
+
+  it("dit si la dernière sortie d'un titre suivi terminait la saison", () => {
+    const past = release({ day: "2026-12-20", mark: "end" });
+    const [group] = groupFollowed([toFollowed(past.id, [past])!], [past], "2026-12-29", "2027-01-03");
+    expect(group!.rows[0]).toMatchObject({ last: "2026-12-20", ended: true });
+  });
+});
+
 describe("titres suivis", () => {
   const today = "2026-12-29";
   const followed = (id: string, entries: Release[]) => toFollowed(id, entries)!;
@@ -159,18 +187,68 @@ describe("titres suivis", () => {
 describe("store", () => {
   const setup = (init?: Record<string, string>) => {
     let now = NOW;
-    const fetcher = vi.fn(async (): Promise<unknown> => ({ updatedAt: NOW, entries: [release(), release({ id: "movies:2", source: "movies", platforms: ["Disney+"] }), release({ id: "anime:3", source: "anime" })] }));
+    const fetcher = vi.fn(async (): Promise<unknown> => ({ updatedAt: NOW, entries: [release(), release({ id: "movies:2", source: "movies", platforms: ["Disney+"] }), release({ id: "anime:99", source: "anime" })] }));
+    const anime = vi.fn(async (_days: readonly string[]) => [release({ id: "anime:3", source: "anime" })]);
     const storage = memStorage(init);
-    return { fetcher, storage, store: new ReleasesStore(fetcher, storage, () => now), advance: (ms: number) => { now += ms; } };
+    return { fetcher, anime, storage, store: new ReleasesStore(fetcher, storage, () => now, anime), advance: (ms: number) => { now += ms; } };
   };
 
+  it("lit les animes à part, plus rarement, et ignore ceux du Worker", async () => {
+    const { fetcher, anime, storage, store, advance } = setup();
+    await store.refresh();
+    expect(store.all.map((r) => r.id)).toEqual(["series:1", "movies:2", "anime:3"]);
+    expect(anime.mock.calls[0]![0]).toHaveLength(35);
+    advance(RELEASES_MAX_AGE_MS);
+    await store.refresh();
+    await store.refresh(true);
+    expect([fetcher.mock.calls.length, anime.mock.calls.length]).toEqual([3, 1]);
+    expect(store.all).toHaveLength(3);
+    advance(ANIME_MAX_AGE_MS);
+    await store.refresh();
+    expect(anime).toHaveBeenCalledTimes(2);
+    await new ReleasesStore(fetcher, storage, () => NOW + RELEASES_MAX_AGE_MS + ANIME_MAX_AGE_MS, anime).refresh();
+    expect(anime).toHaveBeenCalledTimes(2);
+  });
+
+  it("garde ce qu'une source en panne avait donné, et montre l'autre", async () => {
+    const { fetcher, anime, store, advance } = setup();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    anime.mockRejectedValueOnce(new Error("HTTP 429"));
+    await store.refresh();
+    expect([store.failed, store.all.map((r) => r.id)]).toEqual([true, ["series:1", "movies:2"]]);
+    await store.refresh();
+    expect(anime).toHaveBeenCalledTimes(1);
+    advance(RELEASES_RETRY_MS);
+    await store.refresh();
+    expect([store.failed, store.all.length, fetcher.mock.calls.length]).toEqual([false, 3, 1]);
+
+    fetcher.mockRejectedValue(new Error("hors ligne"));
+    anime.mockResolvedValue([]); // une réponse vide n'efface rien
+    advance(ANIME_MAX_AGE_MS);
+    await store.refresh();
+    expect([store.failed, store.all.length]).toEqual([true, 3]);
+  });
+
+  it("filtre les débuts et les fins, une saison entière comptant dans les deux", async () => {
+    const { anime, store } = setup();
+    anime.mockResolvedValue([release({ id: "anime:1", source: "anime", mark: "start" }), release({ id: "anime:2", source: "anime", mark: "end" }), release({ id: "anime:3", source: "anime", mark: "all" })]);
+    await store.refresh();
+    store.view = "list";
+    store.toggleMark("end");
+    expect([store.shown, store.byDay.get("2026-12-29")!.map((r) => r.id)]).toEqual(["week", ["anime:2", "anime:3"]]);
+    store.toggleMark("start");
+    expect(store.count("2026-12-29")).toBe(2);
+    store.toggleMark("start");
+    expect(store.count("2026-12-29")).toBe(5);
+  });
+
   it("lit une fois, garde une copie, et ne relit qu'après une heure", async () => {
-    const { fetcher, storage, store, advance } = setup();
+    const { fetcher, anime, storage, store, advance } = setup();
     await store.refresh();
     await store.refresh();
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(store.count("2026-12-29")).toBe(3);
-    const reopened = new ReleasesStore(fetcher, storage, () => NOW);
+    const reopened = new ReleasesStore(fetcher, storage, () => NOW, anime);
     expect(reopened.all).toHaveLength(3);
     await reopened.refresh();
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -195,11 +273,11 @@ describe("store", () => {
   });
 
   it("relit plus tôt une liste où il manque une source, même après un redémarrage", async () => {
-    const { fetcher, storage, store, advance } = setup();
+    const { fetcher, anime, storage, store, advance } = setup();
     fetcher.mockResolvedValue({ updatedAt: NOW, entries: [release()] });
     await store.refresh();
-    expect(store.all).toHaveLength(1);
-    await new ReleasesStore(fetcher, storage, () => NOW).refresh();
+    expect(store.all.map((e) => e.id)).toEqual(["series:1", "anime:3"]);
+    await new ReleasesStore(fetcher, storage, () => NOW, anime).refresh();
     expect(fetcher).toHaveBeenCalledTimes(2);
     advance(RELEASES_RETRY_MS);
     await store.refresh();
@@ -207,10 +285,11 @@ describe("store", () => {
   });
 
   it("refuse une réponse inattendue et ignore une copie abîmée", async () => {
-    const { fetcher, store } = setup({ [RELEASES_STORAGE_KEY]: "{abîmé" });
+    const { fetcher, anime, store } = setup({ [RELEASES_STORAGE_KEY]: "{abîmé" });
     vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(store.loaded).toBe(false);
     fetcher.mockResolvedValue("<html>");
+    anime.mockRejectedValue(new Error("HTTP 403"));
     await store.refresh();
     expect([store.loaded, store.failed]).toEqual([false, true]);
   });
@@ -231,13 +310,13 @@ describe("store", () => {
   });
 
   it("suit un titre, s'en souvient, et permet d'annuler un retrait", async () => {
-    const { fetcher, storage, store } = setup();
+    const { fetcher, anime, storage, store } = setup();
     await store.refresh();
     store.toggleFollow("series:1");
     store.toggleFollow("series:404");
     expect(store.followed.map((t) => t.id)).toEqual(["series:1"]);
     expect(store.followedByDay.get("2026-12-29")).toHaveLength(1);
-    const reopened = new ReleasesStore(fetcher, storage, () => NOW);
+    const reopened = new ReleasesStore(fetcher, storage, () => NOW, anime);
     expect(reopened.isFollowed("series:1")).toBe(true);
 
     const known = reopened.followed[0]!;
@@ -254,9 +333,9 @@ describe("store", () => {
     fetcher.mockResolvedValue({ updatedAt: NOW, entries: [release({ id: "series:2", pop: 9 }), release({ id: "series:1", pop: 1 })] });
     await store.refresh();
     const order = () => store.byDay.get("2026-12-29")!.map((r) => r.id);
-    expect(order()).toEqual(["series:2", "series:1"]);
+    expect(order()).toEqual(["anime:3", "series:2", "series:1"]);
     store.toggleFollow("series:1");
-    expect(order()).toEqual(["series:2", "series:1"]);
+    expect(order()).toEqual(["anime:3", "series:2", "series:1"]);
   });
 
   it("revient à la semaine dès qu'on choisit un filtre ou une semaine", () => {

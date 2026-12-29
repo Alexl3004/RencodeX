@@ -13,7 +13,7 @@
 // Stockage KV CALENDAR : entries (sorties), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), emojis (logos), title:… (fiches, 24 h).
 
 import { FILTERS, calendarDays, dayKey, mergeEntries, renderDaily, renderPage } from "./calendar.js";
-import { readAnime, readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
+import { animeEntries, readAnime, readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
 
 const DISCORD = "https://discord.com/api/v10";
 const SECRETS = ["DISCORD_BOT_TOKEN", "DISCORD_CHANNEL_ID", "DISCORD_PUBLIC_KEY", "TMDB_API_KEY"];
@@ -82,9 +82,12 @@ async function refreshEmojis(env) {
 
 /** Une étape par passage (:05, :20, :35, :50), pour rester sous les 50 requêtes et le temps de calcul gratuits. */
 const STEPS = [
-  async function anime(env, { days }) {
+  async function anime(env, { days, now }) {
     await refreshEmojis(env);
-    return { source: "anime", fresh: await readAnime(days) };
+    const shows = await readAnime(days, env.TMDB_API_KEY, await load(env, "anime", []), now);
+    await save(env, "anime", shows);
+    // Les fiches gardent aussi les épisodes passés : la liste est remplacée en entier.
+    return { source: "anime", fresh: animeEntries(shows, days), whole: true };
   },
   async function series(env, { days, now }) {
     const shows = await readShows(days, env.TMDB_API_KEY, await load(env, "shows", []), new Date(now).getUTCHours());
@@ -116,8 +119,8 @@ export async function run(env, time) {
   let entries = stored;
   let readError = null;
   try {
-    const { source, fresh } = await stepAt(now)(env, { days, now });
-    entries = mergeEntries(stored, fresh, source, today, days);
+    const { source, fresh, whole } = await stepAt(now)(env, { days, now });
+    entries = mergeEntries(whole ? stored.filter((e) => e.source !== source) : stored, fresh, source, today, days);
     if (JSON.stringify(entries) !== JSON.stringify(stored)) await save(env, "entries", entries);
     await save(env, "updated", now);
   } catch (e) {

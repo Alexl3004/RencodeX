@@ -1,6 +1,6 @@
 <!--
   ReleasesWindow — espace « Sorties » : une semaine de sorties en streaming, une colonne par jour.
-  Chaque sortie : affiche (monogramme en repli), titre, épisode et heure, plateforme ; un clic ouvre sa fiche (ReleaseSheet).
+  Chaque sortie : affiche (monogramme en repli), étiquette « Début » ou « Fin » de saison, titre, épisode et heure, plateforme ; un clic ouvre sa fiche (ReleaseSheet).
   Marque-page : au survol ou au focus, toujours visible sur un titre suivi, qui garde sa place dans la journée.
   « Ma liste » et les résultats de la recherche (ReleasesList) prennent la place de la semaine, selon `releases.shown`.
   Semaines, filtres et sources : ReleasesNav et ReleasesHead (posés par SpaceView). Données : store `releases`.
@@ -14,7 +14,7 @@
   import ReleasesList from "#components/releases/ReleasesList.svelte";
   import { releases, RELEASES_RETRY_MS } from "#lib/stores/app/releases.svelte";
   import { releaseSheet } from "#lib/stores/app/releaseSheet.svelte";
-  import { formatColumn, formatDay, formatWeekday, releaseKey, shortDetail, type Release } from "#lib/stores/app/releasesModel";
+  import { formatColumn, formatDay, formatWeekday, fullDetail, markLabel, releaseKey, shortDetail, type Release } from "#lib/stores/app/releasesModel";
 
   let scrollEl = $state<HTMLElement | null>(null);
 
@@ -27,11 +27,11 @@
 
   // Autre semaine ou autre filtre : on repart du haut.
   $effect(() => {
-    void [releases.week, releases.source, releases.platform];
+    void [releases.week, releases.source, releases.platform, releases.mark];
     scrollEl?.scrollTo({ top: 0 });
   });
 
-  const details = (r: Release) => [r.title, r.detail, r.platforms.join(", ")].filter(Boolean).join("\n");
+  const details = (r: Release) => [r.title, fullDetail(r), r.platforms.join(", ")].filter(Boolean).join("\n");
 </script>
 
 {#if releaseSheet.current}<ReleaseSheet release={releaseSheet.current} />{/if}
@@ -52,7 +52,7 @@
             {#each list as r (releaseKey(r))}
               <li class="rl-card" class:rl-card--on={releases.isFollowed(r.id)}>
                 <Button variant="bare" class="rl-item" title={details(r)} onclick={() => releaseSheet.open(r)}>
-                  <ReleasePoster title={r.title} poster={r.poster} />
+                  <ReleasePoster title={r.title} poster={r.poster} mark={markLabel(r)} />
                   <span class="rl-text">
                     <span class="rl-title">{r.title}</span>
                     <span>{shortDetail(r)}</span>

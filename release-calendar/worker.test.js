@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { channelId, handleInteraction, run, stepAt } from "./worker.js";
-import { animeEntries, episodeOf, movieEntries, readAnime, readMovies, readSeasons, readShows, seriesEntries, seriesShow } from "./sources.js";
-import { calendarDays } from "./calendar.js";
+import { animeEntries, episodeOf, movieEntries, parisDay, readAnime, readMovies, readSeasons, readShows, seriesEntries, seriesShow } from "./sources.js";
+import { calendarDays, dayKey } from "./calendar.js";
 
 const DAYS = calendarDays("2026-12-28");
 const MONDAY = Date.parse("2026-12-28T10:05:00Z");
@@ -11,13 +11,12 @@ const CHANNEL = "222222222222222222";
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
 const seconds = (iso) => Date.parse(iso) / 1000;
 
-const airing = (over = {}, media = {}) => ({
-  airingAt: seconds("2026-12-28T14:00:00Z"), episode: 3, ...over,
-  media: {
-    id: 7, title: { romaji: "Romaji", english: "English" }, popularity: 9000, isAdult: false,
-    externalLinks: [{ site: "Crunchyroll", type: "STREAMING" }, { site: "Twitter", type: "SOCIAL" }], ...media,
-  },
-});
+/** Un anime chez TMDB : diffusé le lundi 28 décembre, épisode 3. */
+const animeItem = { id: 7, name: "Anime", popularity: 9, vote_count: 5, poster_path: "/a.jpg", original_language: "ja", genre_ids: [16] };
+const animeDetails = {
+  networks: [], external_ids: { tvdb_id: 70 }, seasons: [{ season_number: 1, episode_count: 12 }],
+  next_episode_to_air: { air_date: "2026-12-28", season_number: 1, episode_number: 3 },
+};
 
 function memoryKv() {
   const data = new Map();
@@ -29,14 +28,16 @@ function memoryKv() {
   };
 }
 
-/** Faux AniList + faux Discord. `calls` : messages envoyés ou modifiés, dans l'ordre. */
-function fakeNetwork({ schedules = [airing()], anilistStatus = 200, onDiscord } = {}) {
-  const net = { calls: [], schedules, anilistStatus, onDiscord };
+/** Faux TMDB, faux TVmaze et faux Discord. `calls` : messages envoyés ou modifiés, dans l'ordre. */
+function fakeNetwork({ tmdbStatus = 200, onDiscord } = {}) {
+  const net = { calls: [], tmdbStatus, onDiscord };
   vi.stubGlobal("fetch", async (input, init = {}) => {
     const url = new URL(input);
-    if (url.hostname === "graphql.anilist.co") {
-      return json({ data: { Page: { pageInfo: { hasNextPage: false }, airingSchedules: net.schedules } } }, net.anilistStatus);
+    if (url.hostname === "api.themoviedb.org") {
+      if (url.pathname.endsWith("/discover/tv")) return json({ results: url.searchParams.get("with_watch_providers") === "283" ? [animeItem] : [] }, net.tmdbStatus);
+      return json(animeDetails, net.tmdbStatus);
     }
+    if (url.hostname === "api.tvmaze.com") return json({}, 404);
     if (url.pathname.endsWith("/applications/@me")) return json({ id: "777" });
     // Comme Discord : « @me » est refusé ici.
     if (url.pathname.endsWith("/emojis")) return url.pathname.includes("/777/") ? json({ items: [{ name: "crunchyroll", id: "55" }] }) : json({ message: "Invalid Form Body" }, 400);
@@ -68,14 +69,14 @@ describe("passages", () => {
     await run(env, MONDAY + 3_600_000);
     expect(net.calls).toHaveLength(1);
     expect(net.calls[0]).toMatchObject({ method: "POST", path: `/api/v10/channels/${CHANNEL}/messages`, auth: "Bot abc.def" });
-    expect(net.calls[0].body.embeds[0].description).toContain("<:crunchyroll:55> **English**");
+    expect(net.calls[0].body.embeds[0].description).toContain("<:crunchyroll:55> **Anime**");
   });
 
   it("modifie le même message le lendemain, même si la source est en panne", async () => {
     const net = fakeNetwork();
     await run(env, MONDAY);
-    net.anilistStatus = 503;
-    await expect(run(env, TUESDAY)).rejects.toThrow("AniList : HTTP 503");
+    net.tmdbStatus = 503;
+    await expect(run(env, TUESDAY)).rejects.toThrow("TMDB : HTTP 503");
     expect(net.calls.map((c) => `${c.method} ${c.path.split("/messages")[1]}`)).toEqual(["POST ", "PATCH /m1"]);
     expect(net.calls[1].body.embeds[0].description).toContain("mardi 29 décembre");
   });
@@ -95,10 +96,10 @@ describe("passages", () => {
   });
 
   it("retente l'envoi au passage suivant, et n'annonce rien avant une première lecture réussie", async () => {
-    const net = fakeNetwork({ anilistStatus: 503 });
+    const net = fakeNetwork({ tmdbStatus: 503 });
     await expect(run(env, MONDAY)).rejects.toThrow("503");
     expect(net.calls).toHaveLength(0);
-    net.anilistStatus = 200;
+    net.tmdbStatus = 200;
     net.onDiscord = () => json({ message: "down" }, 500);
     await expect(run(env, MONDAY)).rejects.toThrow("500");
     net.onDiscord = undefined;
@@ -116,6 +117,16 @@ describe("passages", () => {
   });
 });
 
+describe("changement de source", () => {
+  it("remplace tous les animes, même passés, sans toucher aux séries", async () => {
+    fakeNetwork();
+    const old = (id, source) => ({ id, source, day: "2026-12-20", title: "Ancien", detail: "Épisode 1", platforms: [], pop: 1 });
+    await env.CALENDAR.put("entries", JSON.stringify([old("anime:1234", "anime"), old("series:5", "series")]));
+    await run(env, MONDAY);
+    expect((await env.CALENDAR.get("entries", "json")).map((e) => e.id)).toEqual(["series:5", "anime:7"]);
+  });
+});
+
 describe("logos", () => {
   it("sont lus avec l'identifiant du bot, puis affichés dans le message", async () => {
     const net = fakeNetwork();
@@ -128,13 +139,13 @@ describe("lecture par l'application", () => {
   const read = (path = "/calendar.json", method = "GET") => worker.fetch(new Request(`https://w.test${path}`, { method }), env);
 
   it("donne les sorties, leur affiche et la date de lecture, sans rien d'autre", async () => {
-    fakeNetwork({ schedules: [airing({}, { coverImage: { medium: "https://s4.anilist.co/x.jpg" } })] });
+    fakeNetwork();
     await run(env, MONDAY);
     const res = await read();
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
     const body = await res.json();
     expect(Object.keys(body)).toEqual(["version", "updatedAt", "entries"]);
-    expect(body).toMatchObject({ version: 1, updatedAt: MONDAY, entries: [{ id: "anime:7", poster: "https://s4.anilist.co/x.jpg" }] });
+    expect(body).toMatchObject({ version: 1, updatedAt: MONDAY, entries: [{ id: "anime:7", poster: "https://image.tmdb.org/t/p/w92/a.jpg" }] });
   });
 
   it("reste lisible avant la première lecture, et n'ouvre aucune autre adresse", async () => {
@@ -208,7 +219,7 @@ describe("boutons", () => {
     await run(env, MONDAY);
     const opened = await handleInteraction(click("open"), env, MONDAY);
     expect(opened).toMatchObject({ type: 4, data: { flags: 64 } });
-    expect(opened.data.embeds[0].description).toContain("<:crunchyroll:55> **English**");
+    expect(opened.data.embeds[0].description).toContain("<:crunchyroll:55> **Anime**");
     const moved = await handleInteraction(click("day+:2026-12-29:anime"), env, MONDAY);
     expect(moved.type).toBe(7);
     expect(moved.data.embeds[0].description).toContain("mardi 29 décembre");
@@ -238,30 +249,98 @@ describe("boutons", () => {
 });
 
 describe("animes", () => {
-  it("écarte adultes, confidentiels, hors calendrier et sans plateforme française", () => {
-    const kept = animeEntries([
-      airing(),
-      airing({}, { id: 1, isAdult: true }),
-      airing({}, { id: 2, popularity: 10 }),
-      airing({ airingAt: seconds("2027-03-04T10:00:00Z") }, { id: 3 }),
-      airing({}, { id: 4, externalLinks: [{ site: "YouTube", type: "STREAMING" }] }),
-    ], DAYS);
-    expect(kept).toHaveLength(1);
-    expect(kept[0]).toMatchObject({ id: "anime:7", day: "2026-12-28", title: "English", detail: "Épisode 3", platforms: ["Crunchyroll"] });
-    expect(animeEntries([airing(), airing({ episode: 5 }), airing({ episode: 4 })], DAYS).map((e) => e.detail)).toEqual(["Épisodes 3-5"]);
+  const seconds = (iso) => Date.parse(iso) / 1000;
+  const show = (over = {}) => ({ id: 7, title: "Anime", platforms: ["Crunchyroll"], pop: 9, episodes: [["2026-12-29", 1, 3]], ...over });
+  const NOW = MONDAY;
+
+  it("numérote, regroupe et repère débuts et fins", () => {
+    const of = (episodes) => animeEntries([show({ episodes })], DAYS).map((e) => [e.day, e.detail, e.mark]);
+    expect(of([["2026-12-29", 1, 1], ["2027-01-05", 1, 12, 1], ["2027-03-01", 1, 13]])).toEqual([["2026-12-29", "Épisode 1", "start"], ["2027-01-05", "Épisode 12", "end"]]);
+    expect(of([["2026-12-29", 2, 4], ["2026-12-29", 2, 5]])).toEqual([["2026-12-29", "Saison 2 · Épisodes 4-5", undefined]]);
+    expect(of([["2026-12-29", 1, 1], ["2026-12-29", 1, 2, 1]])[0][2]).toBe("all");
+    expect(animeEntries([show({ platforms: [] }), show({ title: "ひらやすみ" })], DAYS)).toEqual([]);
   });
 
-  it("patiente quand AniList limite les requêtes, sans insister indéfiniment", async () => {
-    vi.useFakeTimers();
-    let refusals = 1;
-    vi.stubGlobal("fetch", async () => (refusals-- > 0 ? json({}, 429, { "Retry-After": "20" }) : json({ data: { Page: { pageInfo: {}, airingSchedules: [airing()] } } })));
-    const read = readAnime(DAYS);
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(await read).toHaveLength(1);
-    refusals = 99;
-    const failed = expect(readAnime(DAYS)).rejects.toThrow("429");
-    await vi.advanceTimersByTimeAsync(60_000);
-    await failed;
+  it("pose l'heure de TVmaze et ramène les diffusions de nuit au jour de Paris", () => {
+    // 29 décembre à 00:30 au Japon : le 28 à 16:30 à Paris. L'épisode suivant garde le même horaire.
+    const time = seconds("2026-12-28T15:30:00Z");
+    const list = animeEntries([show({ time, episodes: [["2026-12-29", 1, 3], ["2027-01-05", 1, 4]] })], DAYS);
+    expect(list.map((e) => [e.day, e.ts])).toEqual([["2026-12-28", time], ["2027-01-04", time + 7 * 86_400]]);
+    // Aucun épisode proche de cette heure : on garde la date, sans heure.
+    expect(animeEntries([show({ time: seconds("2026-12-10T15:30:00Z") })], DAYS)).toMatchObject([{ day: "2026-12-29", ts: undefined }]);
+  });
+
+  it("donne le même jour qu'Intl à toute heure, changements d'heure compris", () => {
+    for (const start of ["2026-10-24", "2026-12-31", "2027-03-27"]) {
+      for (let m = 0; m < 3 * 24 * 60; m += 15) {
+        const ts = seconds(`${start}T00:00:00Z`) + m * 60;
+        expect(parisDay(ts)).toBe(dayKey(ts * 1000));
+      }
+    }
+  });
+
+  /** Faux catalogue de `count` animes. `maze(url)` : réponse de TVmaze. */
+  function fakeAnime(count, { details = () => animeDetails, maze = () => json({}, 404) } = {}) {
+    const urls = [];
+    vi.stubGlobal("fetch", async (input) => {
+      const url = new URL(input);
+      urls.push(url);
+      if (url.hostname === "api.tvmaze.com") return maze(url);
+      if (!url.pathname.endsWith("/discover/tv")) return json(details(url));
+      const all = Array.from({ length: count }, (_, i) => ({ ...animeItem, id: i + 1, popularity: count - i }));
+      return json({ results: url.searchParams.get("with_watch_providers") === "283" ? all.slice((url.searchParams.get("page") - 1) * 20, url.searchParams.get("page") * 20) : [] });
+    });
+    return urls;
+  }
+  const redirect = () => new Response(null, { status: 301, headers: { Location: "https://api.tvmaze.com/shows/42" } });
+  const aired = (airtime) => json({ _embedded: { nextepisode: { airtime, airstamp: "2026-12-28T14:00:00+00:00" } } });
+
+  it("tient dans les 50 requêtes, et lit les fiches à tour de rôle", async () => {
+    let shows = [];
+    for (let turn = 0; turn < 10; turn++) {
+      const urls = fakeAnime(80, { maze: (url) => (url.pathname.startsWith("/lookup") ? redirect() : aired("23:00")) });
+      shows = await readAnime(DAYS, "cle", shows, NOW + turn);
+      expect(urls.length + 4).toBeLessThanOrEqual(50); // Discord en ajoute quatre
+    }
+    expect(shows).toHaveLength(80);
+    expect(shows.every((s) => s.at > 0)).toBe(true);
+    expect(shows.filter((s) => s.time)).toHaveLength(60);
+  });
+
+  it("relit les catalogues toutes les 6 heures, sans perdre ce qu'il sait", async () => {
+    fakeAnime(2);
+    const known = await readAnime(DAYS, "cle", [], NOW);
+    const between = fakeAnime(3);
+    expect(await readAnime(DAYS, "cle", known, NOW + 3_600_000)).toHaveLength(2);
+    expect(between.some((u) => u.pathname.includes("/discover/"))).toBe(false);
+    const urls = fakeAnime(3);
+    const shows = await readAnime(DAYS, "cle", known, NOW + 2 * 3_600_000); // 12 h UTC
+    expect(urls.every((u) => u.pathname.includes("/discover/"))).toBe(true);
+    expect(shows.map((s) => [s.id, s.episodes.length, s.at > 0])).toEqual([[1, 1, true], [2, 1, true], [3, 0, false]]);
+  });
+
+  it("joint la saison dès la deuxième lecture, sauf si elle est trop longue", async () => {
+    const asked = async (episode_count) => {
+      const details = () => ({ ...animeDetails, seasons: [{ season_number: 1, episode_count }] });
+      const first = await readAnime(DAYS, "cle", (fakeAnime(1, { details }), []), NOW);
+      const urls = fakeAnime(1, { details });
+      await readAnime(DAYS, "cle", first, NOW + 1);
+      return urls.find((u) => u.pathname.endsWith("/tv/1")).searchParams.get("append_to_response");
+    };
+    expect(await asked(12)).toBe("external_ids,season/1");
+    expect(await asked(1225)).toBe("external_ids");
+  });
+
+  it("garde la sortie sans heure quand TVmaze refuse ou ne sait pas", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fakeAnime(1, { maze: () => json({}, 429) });
+    const [refused] = await readAnime(DAYS, "cle", [], NOW);
+    expect(refused.timeAt).toBeUndefined(); // nouvel essai au passage suivant
+    expect(warn).toHaveBeenCalledTimes(1);
+    fakeAnime(1, { maze: (url) => (url.pathname.startsWith("/lookup") ? redirect() : aired("")) });
+    const [unknown] = await readAnime(DAYS, "cle", [refused], NOW);
+    expect(unknown).toMatchObject({ maze: 42, time: null, timeAt: NOW });
+    expect(animeEntries([unknown], DAYS)).toMatchObject([{ day: "2026-12-28", detail: "Épisode 3", ts: undefined }]);
   });
 });
 
@@ -283,6 +362,14 @@ describe("TMDB", () => {
     expect(list({})).toEqual([["2026-12-28", "Saison 2 · Épisode 4"], ["2027-01-04", "Saison 2 · Épisode 5"]]);
     const season = { season: 2, count: 8, episodes: [["2026-12-28", 2, 4], ["2027-01-04", 2, 5], ["2027-01-11", 2, 6], ["2027-02-01", 2, 7]] };
     expect(list({ 5: season })).toEqual([["2026-12-28", "Saison 2 · Épisode 4"], ["2027-01-04", "Saison 2 · Épisode 5"], ["2027-01-11", "Saison 2 · Épisode 6"]]);
+  });
+
+  it("repère le début et la fin d'une saison d'après TMDB, pas d'après le dernier épisode connu", () => {
+    const sheet = seriesShow(show, { networks: [{ id: 213 }], next_episode_to_air: ep("2027-01-01", 2, 1) });
+    const episodes = [["2027-01-01", 2, 1], ["2027-01-08", 2, 2], ["2027-01-15", 2, 3, 1]];
+    expect(seriesEntries([sheet], { 5: { season: 2, count: 3, episodes } }, DAYS).map((e) => e.mark)).toEqual(["start", undefined, "end"]);
+    const last = seriesShow(show, { networks: [{ id: 213 }], next_episode_to_air: { ...ep("2027-01-01", 2, 8), episode_type: "finale" } });
+    expect(seriesEntries([last], {}, DAYS)[0].mark).toBe("end");
   });
 
   it("reconnaît une saison mise en ligne d'un coup", () => {

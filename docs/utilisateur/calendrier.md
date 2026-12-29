@@ -10,12 +10,13 @@ La vue **Sorties** (rail de gauche ou `Ctrl+5`) montre une semaine à la fois, u
 
 - **Fiche** : épisode et résumé, genres, note, distribution ou studio, et les autres épisodes du calendrier. `‹` `›` ou les flèches `←` `→` passent à la sortie voisine ; `Échap`, la croix ou un clic à côté ferment. La bande-annonce et la page AniList ou TMDB s'ouvrent dans le navigateur. Les résumés d'épisodes manquent souvent, surtout avant la diffusion ; ceux des animes sont en anglais et portent sur l'œuvre entière.
 - **Semaines** : cinq, des deux passées aux deux à venir. Plus un jour ressort, plus il a de sorties.
-- **Filtres** : type d'œuvre et plateforme, cumulables. Un second clic sur la plateforme la retire.
+- **Filtres** : type d'œuvre, débuts ou fins de saison, plateforme, tous cumulables. Un second clic retire la plateforme, ou les débuts et fins.
+- **Débuts et fins de saison** : une étiquette sur l'affiche. La fiche d'une fin précise que la saison sera complète : c'est le moment de l'encoder d'un coup. Une saison mise en ligne le même jour n'a pas d'étiquette et figure dans les deux filtres. Une fin peut manquer quand la source ne connaît pas encore le nombre d'épisodes, ce qui est fréquent pour les animes.
 - **Rechercher un titre** : le champ en haut à gauche (`Ctrl+F`) cherche dans les 5 semaines, sans tenir compte des filtres. Accents et majuscules sont ignorés ; chaque mot tapé doit commencer un mot du titre affiché. `Échap` efface la recherche et ramène à la vue précédente.
 - **Suivre un titre** : le marque-page d'une sortie (au survol) l'ajoute à **Ma liste**. Un titre suivi garde sa place dans la journée, sur un fond léger, et un point signale ses jours dans le calendrier. Ma liste donne sa prochaine sortie et la suivante ; un titre retiré y reste jusqu'à ce qu'on quitte la vue, pour pouvoir le reprendre. Seuls les titres présents au calendrier peuvent être ajoutés. La liste reste sur ce PC (`rencodex.releases.followed`) et ne figure pas dans les sauvegardes de configuration.
-- **Réseau** : la liste est lue à l'ouverture de la vue, au plus une fois par heure, sans clé ni compte. Aucune information sur vos fichiers n'est envoyée. Les affiches viennent d'AniList et de TMDB. Ouvrir une fiche demande ses détails au Worker (séries, films) ou à AniList (animes) : seul l'identifiant public du titre est envoyé. Hors ligne, la dernière liste reste affichée.
+- **Réseau** : la liste est lue à l'ouverture de la vue, sans clé ni compte : séries et films auprès du Worker, au plus une fois par heure ; animes directement auprès d'AniList, au plus toutes les six heures. Si l'une des deux lectures échoue, ses dernières sorties restent affichées. Aucune information sur vos fichiers n'est envoyée. Les affiches viennent d'AniList et de TMDB. Ouvrir une fiche demande ses détails au Worker (séries, films) ou à AniList (animes) : seul l'identifiant public du titre est envoyé. Hors ligne, la dernière liste reste affichée.
 
-La liste vient de `GET /calendar.json`, adresse publique en lecture seule du Worker décrit ci-dessous : titres, dates, plateformes et affiches, rien d'autre. Les fiches de séries et de films viennent de `GET /title/<id>/<jour>`, limitée aux sorties du calendrier et gardée 24 h : la clé TMDB reste dans le Worker. Si le Worker change d'adresse, mettre à jour `RELEASES_URL` (`releasesModel.ts`) **et** la CSP (`tauri.conf.json`).
+Les séries et les films viennent de `GET /calendar.json`, adresse publique en lecture seule du Worker décrit ci-dessous : titres, dates, plateformes et affiches, rien d'autre. Ses animes servent au bot Discord : l'application les ignore (`animeReleases.ts` lit AniList). Les fiches de séries et de films viennent de `GET /title/<id>/<jour>`, limitée aux sorties du calendrier et gardée 24 h : la clé TMDB reste dans le Worker. Si le Worker change d'adresse, mettre à jour `RELEASES_URL` (`releasesModel.ts`) **et** la CSP (`tauri.conf.json`).
 
 ## Sur Discord
 
@@ -23,6 +24,8 @@ Un bot Discord dédié annonce les sorties **même quand le PC est éteint**. Il
 
 - **Message du jour** : un seul message, modifié chaque nuit à 00:05 (heure de Paris) puis quand une date change. Il montre au plus 10 sorties ; le reste devient « + N autres ». Une modification n'envoie pas de notification.
 - **Voir 5 semaines** : ouvre un calendrier visible seulement par la personne qui clique, des deux semaines passées aux deux semaines à venir. Navigation par jour et par semaine, filtres Tout, Animes, Séries et Films.
+
+Discord et l'application n'affichent pas exactement les mêmes animes : AniList refuse les adresses partagées de Cloudflare, donc le bot les lit chez TMDB et TVmaze, moins complets (voir _Limites_).
 
 ## Pourquoi un deuxième bot
 
@@ -50,26 +53,27 @@ Discord envoie les clics d'un bot à un seul endroit. Pour le bot de RenCodeX, c
 
    La commande demande le token et le salon, donne le lien d'invitation du bot, vérifie ses droits (un message de test est envoyé puis supprimé), ajoute les logos des plateformes, enregistre les secrets dans Cloudflare et relie les boutons.
 
-Cloudflare met jusqu'à 15 minutes à activer un nouvel horaire. Le message arrive au premier passage suivant ; les animes et les films sont complets en une heure, les séries en 5 heures environ.
+Cloudflare met jusqu'à 15 minutes à activer un nouvel horaire. Le message arrive au premier passage suivant ; les films sont complets en une heure, les séries en 5 heures et les animes en une journée environ, les plus populaires d'abord.
 
 Suivre les passages : `npm run tail`. Voir le calendrier sans rien publier : `npm run apercu`, ou `npm run apercu 2027-01-05` pour un autre jour.
 
 **Arrêter** : `npx wrangler delete` dans le même dossier. Le dernier message reste sur Discord.
 
-## D'où viennent les données
+## D'où viennent les données du bot
 
 | Passage | Source  | Contenu |
 | ------- | ------- | ------- |
-| hh:05   | AniList | Animes présents sur Crunchyroll, ADN, Netflix, Disney+ ou Prime Video et suivis par au moins 2 000 personnes |
+| hh:05   | TMDB, TVmaze | Animes des catalogues français de Crunchyroll, ADN, Netflix, Disney+ et Prime Video : 8 fiches relues par passage (TMDB), au plus 6 heures de diffusion (TVmaze) ; catalogues relus toutes les 6 heures |
 | hh:20   | TMDB    | Une cinquantaine de séries de Netflix, Prime Video, Disney+, Apple TV+, HBO Max, Canal+ et Paramount+, lues par moitié ; hors programmes quotidiens et jeunesse, et hors séries installées de moins de 10 votes |
 | hh:35   | TMDB    | Films dont la sortie numérique française tombe dans les 5 semaines ; sans plateforme connue, seulement à partir de 20 votes |
 | hh:50   | TMDB    | Dates des épisodes suivants, 12 saisons par passage |
 
-Si une source est en panne, les données du passage précédent sont conservées. Les disponibilités par plateforme viennent de JustWatch, par TMDB : la mention en pied de message est **obligatoire**, ne pas la retirer. AniList est gratuit pour un usage non commercial.
+Si une source est en panne, les données du passage précédent sont conservées. Les disponibilités par plateforme viennent de JustWatch, par TMDB : la mention en pied de message est **obligatoire**, ne pas la retirer. TVmaze est sous licence CC BY-SA 4.0 : le lien vers son site, sous les sorties, l'est aussi. AniList, lu par l'application, est gratuit pour un usage non commercial, dans la limite de 30 requêtes par minute.
 
 ## Limites
 
-- **Animes** : l'heure est celle de la diffusion d'origine ; la mise en ligne peut suivre de quelques minutes à quelques heures. Le catalogue AniList n'est pas propre à la France.
+- **Animes** : l'heure est celle de la diffusion d'origine ; la mise en ligne en France peut suivre de quelques minutes à quelques heures. Le catalogue AniList (application) n'est pas propre à la France.
+- **Animes sur Discord** : environ un quart des sorties de l'application y manque, surtout les nouveautés absentes des catalogues avant leur premier épisode. Une sortie sur cinq environ n'a pas d'heure. Les autres heures sont déduites d'un épisode récent : un changement d'horaire ponctuel n'est pas vu.
 - **Séries** : la date est celle de la diffusion d'origine ; une série américaine peut arriver le lendemain en France. La plateforme vient du catalogue actuel : une nouvelle saison peut arriver ailleurs que les précédentes.
 - **Films** : « sortie numérique (VOD) » signifie qu'aucune plateforme d'abonnement n'est connue. La date d'arrivée sur une plateforme n'est pas toujours annoncée.
 - Tous ceux qui voient le salon peuvent ouvrir le calendrier.

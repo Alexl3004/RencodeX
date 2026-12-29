@@ -1,17 +1,19 @@
 // Calendrier des sorties : dates, fusion et rendu Discord. Fonctions PURES, sans réseau.
 //
-// Une sortie : { id, source, day, title, detail, platforms, pop, ts?, poster? }
-//   id     : « anime:123 », « series:123 » ou « movies:123 » (identifiant AniList ou TMDB)
+// Une sortie : { id, source, day, title, detail, platforms, pop, ts?, poster?, mark? }
+//   id     : « anime:123 », « series:123 » ou « movies:123 » (identifiant TMDB)
 //   day    : « AAAA-MM-JJ » (heure de Paris)
 //   pop    : popularité, comparable seulement au sein d'une même source
 //   ts     : heure de diffusion en secondes Unix (animes uniquement)
-//   poster : adresse de l'affiche (AniList ou TMDB), pour l'onglet Sorties de l'application
-// L'application lit cette forme (`src/lib/stores/app/releasesModel.ts`) : ne pas renommer un champ sans elle.
+//   poster : adresse de l'affiche (TMDB), pour l'onglet Sorties de l'application
+//   mark   : « start », « end » ou « all » (début, fin ou saison entière), pour l'application
+// L'application lit cette forme (`src/lib/stores/app/releasesModel.ts`) : ne pas renommer un champ sans elle. Elle
+// ignore les animes de cette liste et les lit chez AniList.
 
 export const TIME_ZONE = "Europe/Paris";
 
 export const SOURCES = {
-  anime: { label: "Animes", icon: "🌸", url: (id) => `https://anilist.co/anime/${id}` },
+  anime: { label: "Animes", icon: "🌸", url: (id) => `https://www.themoviedb.org/tv/${id}?language=fr-FR` },
   series: { label: "Séries", icon: "📺", url: (id) => `https://www.themoviedb.org/tv/${id}?language=fr-FR` },
   movies: { label: "Films", icon: "🎬", url: (id) => `https://www.themoviedb.org/movie/${id}?language=fr-FR` },
 };
@@ -26,7 +28,9 @@ const DAILY_MAX = 10;
 /** Discord limite la description d'un embed à 4096 caractères ; on garde une marge pour l'en-tête et « + N autres ». */
 const LIST_BUDGET = 3700;
 const TITLE_MAX = 80;
-const CREDITS = "AniList, TMDB et JustWatch";
+const CREDITS = "TMDB, JustWatch et TVmaze";
+/** Lien exigé par la licence de TVmaze (CC BY-SA) ; un pied de message Discord n'accepte pas de lien. */
+const TIME_CREDIT = "-# Heure des animes : diffusion d'origine, d'après [TVmaze](https://www.tvmaze.com)";
 
 const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
@@ -113,7 +117,11 @@ function entryList(entries, emojis, max) {
   shown.sort((a, b) =>
     order.indexOf(a.e.source) - order.indexOf(b.e.source) || (a.e.ts ?? 0) - (b.e.ts ?? 0) || b.e.pop - a.e.pop || a.e.id.localeCompare(b.e.id));
   const hidden = entries.length - shown.length;
-  return [...shown.map((s) => s.block), ...(hidden ? [`-# + ${hidden} autre${hidden > 1 ? "s" : ""}`] : [])].join("\n\n");
+  return [
+    ...shown.map((s) => s.block),
+    ...(hidden ? [`-# + ${hidden} autre${hidden > 1 ? "s" : ""}`] : []),
+    ...(shown.some((s) => s.e.ts) ? [TIME_CREDIT] : []),
+  ].join("\n\n");
 }
 
 const releases = (n) => (n === 0 ? "aucune sortie" : `**${n} sortie${n > 1 ? "s" : ""}**`);

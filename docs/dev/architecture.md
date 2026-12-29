@@ -22,7 +22,7 @@ RencodeX/
 │   ├── worker.js · wrangler.toml · .dev.vars.example
 ├── release-calendar/             # Cloudflare Worker : calendrier des sorties, pour Discord (bot dédié, distinct de celui de l'app) et la vue Sorties
 │   ├── worker.js                 # Passages planifiés, message du jour, clics signés sur les boutons, `GET /calendar.json`, stockage KV
-│   ├── sources.js · calendar.js  # Lecture AniList et TMDB · dates, fusion et rendu (sans réseau)
+│   ├── sources.js · calendar.js  # Lecture TMDB et TVmaze · dates, fusion et rendu (sans réseau)
 │   ├── set-secrets.mjs           # `npm run secrets` : vérifie le bot, envoie les logos, enregistre les secrets, relie les boutons
 │   └── preview.mjs               # `npm run apercu` : calendrier dans le terminal, sans rien publier
 ├── src-tauri/

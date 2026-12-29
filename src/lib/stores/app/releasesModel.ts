@@ -1,7 +1,7 @@
 // releasesModel.ts — calendrier des sorties en streaming (espace « Sorties »), logique pure.
 //
-// Les sorties sont préparées par le Worker `release-calendar/` (le même qui alimente le bot Discord) : l'application ne
-// fait que lire sa liste publique. Rien n'est envoyé, aucune clé n'est nécessaire.
+// Séries et films : liste publique du Worker `release-calendar/` (le même qui alimente le bot Discord). Animes : AniList,
+// lu directement (`animeReleases.ts`). Rien n'est envoyé, aucune clé n'est nécessaire.
 // Jours « AAAA-MM-JJ » à l'heure de Paris, comme dans le Worker : 5 semaines, deux avant et deux après la semaine en cours.
 
 /** Autorisée dans la CSP (tauri.conf.json, connect-src) : la changer ici sans la changer là-bas bloque la lecture. */
@@ -16,6 +16,9 @@ const MAX_RELEASES = 2000;
 
 export type ReleaseSource = "anime" | "series" | "movies";
 export type SourceFilter = ReleaseSource | "all";
+/** Début ou fin de saison ; « all » : saison entière mise en ligne le même jour. */
+export type SeasonMark = "start" | "end" | "all";
+export type MarkFilter = Exclude<SeasonMark, "all">;
 
 export interface Release {
   /** « anime:123 », « series:123 » ou « movies:123 » (identifiant AniList ou TMDB). */
@@ -31,6 +34,7 @@ export interface Release {
   /** Heure de diffusion en secondes Unix (animes seulement). */
   ts?: number;
   poster?: string;
+  mark?: SeasonMark;
 }
 
 /** Ce qu'on garde d'un titre suivi : assez pour l'afficher quand il n'est plus au calendrier. */
@@ -48,6 +52,7 @@ export interface ReleaseList {
 export interface ReleaseFilter {
   source: SourceFilter;
   platform: string | null;
+  mark?: MarkFilter | null;
 }
 
 export const SOURCE_FILTERS: readonly { id: SourceFilter; label: string }[] = [
@@ -57,11 +62,17 @@ export const SOURCE_FILTERS: readonly { id: SourceFilter; label: string }[] = [
   { id: "movies", label: "Films" },
 ];
 
+export const MARK_FILTERS: readonly { id: MarkFilter; label: string }[] = [
+  { id: "start", label: "Débuts" },
+  { id: "end", label: "Fins" },
+];
+
 // ── Lecture ──────────────────────────────────────────────────────────────────
 
 /** Serveurs d'affiches autorisés par la CSP (img-src). */
 const POSTER_HOSTS = ["https://image.tmdb.org/", "https://s4.anilist.co/"];
 
+const isMark = (v: unknown): v is SeasonMark => v === "start" || v === "end" || v === "all";
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** Champs communs à une sortie et à un titre suivi. */
@@ -89,6 +100,7 @@ function toRelease(raw: unknown): Release | null {
     detail: typeof r.detail === "string" ? r.detail : "",
     pop: typeof r.pop === "number" ? r.pop : 0,
     ...(typeof r.ts === "number" && { ts: r.ts }),
+    ...(isMark(r.mark) && { mark: r.mark }),
   };
 }
 
@@ -109,9 +121,9 @@ export function parseReleases(raw: unknown): ReleaseList | null {
   return { updatedAt: typeof updatedAt === "number" ? updatedAt : null, entries: list };
 }
 
-/** Le Worker lit les sources l'une après l'autre : après son installation, il en manque pendant une heure. */
+/** Le Worker lit les séries et les films l'un après l'autre : après son installation, il en manque pendant une heure. */
 export const isComplete = (list: ReleaseList): boolean =>
-  SOURCE_FILTERS.every((s) => s.id === "all" || list.entries.some((r) => r.source === s.id));
+  (["series", "movies"] as const).every((source) => list.entries.some((r) => r.source === source));
 
 export const releaseKey = (r: Pick<Release, "id" | "day">): string => `${r.id}|${r.day}`;
 
@@ -156,8 +168,9 @@ export const countLabel = (n: number): string => `${n === 0 ? "Aucune" : n} sort
 
 // ── Filtres et regroupements ─────────────────────────────────────────────────
 
-export function matchesFilter(r: Release, { source, platform }: ReleaseFilter): boolean {
-  return (source === "all" || r.source === source) && (platform === null || r.platforms.includes(platform));
+export function matchesFilter(r: Release, { source, platform, mark = null }: ReleaseFilter): boolean {
+  return (source === "all" || r.source === source) && (platform === null || r.platforms.includes(platform))
+    && (mark === null || r.mark === mark || r.mark === "all");
 }
 
 /** Sorties par jour : animes dans l'ordre de diffusion, puis le reste du plus au moins populaire. */
@@ -173,10 +186,10 @@ export function groupByDay(list: readonly Release[]): Map<string, Release[]> {
 }
 
 /** Plateformes présentes, de la plus fournie à la moins fournie. La plateforme choisie reste listée, même vide. */
-export function platformCounts(list: readonly Release[], { source, platform }: ReleaseFilter): { name: string; count: number }[] {
+export function platformCounts(list: readonly Release[], { source, platform, mark }: ReleaseFilter): { name: string; count: number }[] {
   const counts = new Map<string, number>(platform ? [[platform, 0]] : []);
   for (const r of list) {
-    if (!matchesFilter(r, { source, platform: null })) continue;
+    if (!matchesFilter(r, { source, platform: null, mark })) continue;
     for (const p of r.platforms) counts.set(p, (counts.get(p) ?? 0) + 1);
   }
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "fr"));
@@ -237,6 +250,8 @@ export interface FollowedRow {
   then?: Release;
   /** Dernière sortie passée, quand rien n'est annoncé. */
   last?: string;
+  /** Cette dernière sortie terminait la saison. */
+  ended?: boolean;
 }
 
 export interface FollowedGroup {
@@ -250,8 +265,9 @@ export function groupFollowed(titles: readonly FollowedTitle[], entries: readonl
   const rows = titles.map((title): FollowedRow => {
     const days = entries.filter((r) => r.id === title.id).sort((a, b) => a.day.localeCompare(b.day));
     const [next, then] = days.filter((r) => r.day >= today);
-    const last = days.filter((r) => r.day < today).at(-1)?.day ?? (title.lastDay < today ? title.lastDay : undefined);
-    return { title, next, then, last };
+    const past = days.filter((r) => r.day < today).at(-1);
+    const last = past?.day ?? (title.lastDay < today ? title.lastDay : undefined);
+    return { title, next, then, last, ended: past?.mark === "end" };
   });
   const byTitle = (a: FollowedRow, b: FollowedRow) => a.title.title.localeCompare(b.title.title, "fr");
   const dated = rows.filter((r) => r.next).sort((a, b) =>
@@ -282,6 +298,25 @@ export function shortDetail(r: Release): string {
   if (r.source === "movies") return r.platforms.length > 0 ? "Film" : "Film en VOD";
   const code = r.detail.replace(/Saison (\d+)/, "S$1").replace(/Épisodes? (?=\d)/, "É").replace(" · ", " ");
   return r.ts === undefined ? code : `${code} à ${parisTime.format(r.ts * 1000)}`;
+}
+
+// ── Débuts et fins de saison ─────────────────────────────────────────────────
+
+export const seasonMark = (first: boolean, last: boolean): SeasonMark | undefined => (first && last ? "all" : first ? "start" : last ? "end" : undefined);
+
+/** Repère posé sur l'affiche. Une saison entière n'en a pas : son détail le dit déjà (« intégrale », « Épisodes 1-12 »). */
+export const markLabel = (r: Pick<Release, "mark">): string => (r.mark === "start" ? "Début" : r.mark === "end" ? "Fin" : "");
+
+/** « Saison 2 · Épisode 10, fin de saison ». */
+export const fullDetail = (r: Release): string => (markLabel(r) ? `${r.detail}, ${markLabel(r).toLowerCase()} de saison` : r.detail);
+
+/** Phrase de la fiche ; vide pour un épisode ordinaire. */
+export function markSentence(r: Release, today: string): string {
+  if (r.mark === "start") return "Début de saison.";
+  if (r.mark !== "end") return "";
+  const season = /Saison (\d+)/.exec(r.detail)?.[1];
+  const state = r.day <= today ? "est complète" : "sera complète ce jour-là";
+  return season ? `Fin de la saison ${season} : elle ${state}.` : `Dernier épisode : la saison ${state}.`;
 }
 
 /** Page de l'œuvre : AniList pour les animes, TMDB pour le reste. */

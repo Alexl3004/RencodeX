@@ -51,7 +51,7 @@ describe("fiches", () => {
   it("montre le logo, ou le nom de la plateforme sans logo", () => {
     const e = entry({ id: "anime:7", source: "anime", detail: "Épisode 12", ts: 1798552800, platforms: ["Crunchyroll", "ADN"] });
     expect(entryBlock(e, { crunchyroll: "55" })).toBe(
-      "<:crunchyroll:55> **Titre**\nÉpisode 12 à <t:1798552800:t> · ADN\n📎 [En voir plus](https://anilist.co/anime/7)");
+      "<:crunchyroll:55> **Titre**\nÉpisode 12 à <t:1798552800:t> · ADN\n📎 [En voir plus](https://www.themoviedb.org/tv/7?language=fr-FR)");
     expect(entryBlock(e)).toContain("🌸 **Titre**\nÉpisode 12 à <t:1798552800:t> · Crunchyroll, ADN");
   });
 });
@@ -64,6 +64,12 @@ describe("message du jour", () => {
     expect(msg.embeds[0].footer.text).toContain("JustWatch");
     expect(buttons(msg).map((b) => b.custom_id)).toEqual(["open"]);
     expect(msg.allowed_mentions).toEqual({ parse: [] });
+  });
+
+  it("cite TVmaze, avec un lien, quand une heure est affichée", () => {
+    const text = (over) => renderDaily([entry({ id: "anime:7", source: "anime", ...over })], TODAY, {}).embeds[0].description;
+    expect(text({ ts: 1798552800 })).toContain("(https://www.tvmaze.com)");
+    expect(text({})).not.toContain("tvmaze");
   });
 
   it("reste affiché un jour sans sortie, et court un jour chargé", () => {

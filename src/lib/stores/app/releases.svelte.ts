@@ -1,24 +1,29 @@
-// releases.svelte.ts — état de l'espace « Sorties » : liste lue auprès du Worker, copie locale, semaine, filtres et titres suivis.
+// releases.svelte.ts — état de l'espace « Sorties » : listes lues, copie locale, semaine, filtres et titres suivis.
 //
-// La liste n'est demandée que si l'espace est ouvert, et au plus une fois par heure. La dernière liste reste affichée
-// hors ligne ; une erreur ne l'efface jamais. Les titres suivis restent sur ce PC : rien n'est envoyé au Worker.
-// Lecteur et stockage injectables : testable sans réseau.
+// Deux lectures indépendantes, seulement si l'espace est ouvert : séries et films auprès du Worker, au plus une fois par
+// heure ; animes auprès d'AniList, au plus toutes les six heures. Si l'une échoue, ses dernières sorties restent
+// affichées. Les titres suivis restent sur ce PC : rien n'est envoyé.
+// Lecteurs et stockage injectables : testable sans réseau.
 
 import { SvelteDate } from "svelte/reactivity";
+import { fetchAnime } from "./animeReleases";
 import {
   CURRENT_WEEK, RELEASES_URL, WEEKS, calendarWeeks, dayKey, groupByDay, isComplete, matchesFilter, parseReleases,
   parseFollowed, searchTitles, searchWords, toFollowed,
-  type FollowedTitle, type ReleaseList, type SourceFilter,
+  type FollowedTitle, type MarkFilter, type Release, type ReleaseList, type SourceFilter,
 } from "./releasesModel";
 
 export const RELEASES_STORAGE_KEY = "rencodex.releases";
 export const FOLLOWED_STORAGE_KEY = "rencodex.releases.followed";
 export const RELEASES_MAX_AGE_MS = 60 * 60 * 1000;
+/** Une lecture des animes demande une dizaine de requêtes à AniList, qui en accepte 30 par minute. */
+export const ANIME_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 /** Liste encore incomplète (Worker qui vient de démarrer) ou lecture échouée : nouvel essai plus tôt. */
 export const RELEASES_RETRY_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 15_000;
 
 export type ReleasesFetcher = () => Promise<unknown>;
+export type AnimeFetcher = (days: readonly string[]) => Promise<Release[]>;
 
 // `no-store` : la fréquence des lectures est réglée ici, pas par le cache du navigateur.
 const httpFetcher: ReleasesFetcher = async () => {
@@ -30,6 +35,7 @@ const httpFetcher: ReleasesFetcher = async () => {
 export class ReleasesStore {
   #list = $state.raw<ReleaseList | null>(null);
   #fetchedAt = 0;
+  #animeAt = 0;
   #triedAt = 0;
   #now = new SvelteDate(0);
   loading = $state(false);
@@ -43,6 +49,7 @@ export class ReleasesStore {
   week = $state(CURRENT_WEEK);
   source = $state<SourceFilter>("all");
   platform = $state<string | null>(null);
+  mark = $state<MarkFilter | null>(null);
 
   followed = $state.raw<FollowedTitle[]>([]);
   readonly #followedIds = $derived(new Set(this.followed.map((t) => t.id)));
@@ -66,13 +73,16 @@ export class ReleasesStore {
     private readonly fetcher: ReleasesFetcher = httpFetcher,
     private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = typeof localStorage === "undefined" ? null : localStorage,
     private readonly clock: () => number = Date.now,
+    private readonly animeFetcher: AnimeFetcher = fetchAnime,
   ) {
     this.#now.setTime(this.clock());
     try {
       const saved: unknown = JSON.parse(this.storage?.getItem(RELEASES_STORAGE_KEY) ?? "null");
       this.#list = parseReleases(saved);
-      const at = (saved as { fetchedAt?: unknown } | null)?.fetchedAt;
-      if (this.#list && isComplete(this.#list) && typeof at === "number" && at <= this.clock()) this.#fetchedAt = at;
+      const { fetchedAt, animeAt } = (saved ?? {}) as { fetchedAt?: unknown; animeAt?: unknown };
+      const isPast = (at: unknown): at is number => typeof at === "number" && at <= this.clock();
+      if (this.#list && isComplete(this.#list) && isPast(fetchedAt)) this.#fetchedAt = fetchedAt;
+      if (this.#list && isPast(animeAt)) this.#animeAt = animeAt;
     } catch {
       /* stockage indisponible ou JSON invalide : lecture au premier affichage */
     }
@@ -89,36 +99,65 @@ export class ReleasesStore {
 
   count(day: string): number { return this.byDay.get(day)?.length ?? 0; }
 
-  /** Lit la liste si elle manque ou date. À appeler tant que l'espace est affiché ; fait aussi avancer « aujourd'hui ». */
+  /** Lit ce qui manque ou date. À appeler tant que l'espace est affiché ; fait aussi avancer « aujourd'hui ». */
   async refresh(force = false): Promise<void> {
     const now = this.clock();
     this.#now.setTime(now);
     if (this.loading) return;
-    const due = now - this.#fetchedAt >= RELEASES_MAX_AGE_MS && now - this.#triedAt >= RELEASES_RETRY_MS;
-    if (!force && !due) return;
+    const allowed = force || now - this.#triedAt >= RELEASES_RETRY_MS;
+    const listDue = force || (allowed && now - this.#fetchedAt >= RELEASES_MAX_AGE_MS);
+    // « Réessayer » ne relit pas des animes récents : AniList limite les lectures.
+    const animeDue = allowed && now - this.#animeAt >= ANIME_MAX_AGE_MS;
+    if (!listDue && !animeDue) return;
 
     this.loading = true;
     this.#triedAt = now;
-    try {
-      const list = parseReleases(await this.fetcher());
-      if (!list) throw new Error("réponse inattendue");
-      this.#list = list;
-      this.failed = false;
+    const [list, anime] = await Promise.all([
+      listDue ? this.#attempt("séries et films", () => this.#readList()) : undefined,
+      animeDue ? this.#attempt("animes", () => this.#readAnime()) : undefined,
+    ]);
+    // `null` : lecture échouée. Ses anciennes sorties restent affichées.
+    this.failed = list === null || anime === null;
+    if (list || anime) {
+      const known = this.#list?.entries ?? [];
+      this.#list = {
+        updatedAt: list ? list.updatedAt : this.updatedAt,
+        entries: [...(list?.entries ?? known.filter((r) => r.source !== "anime")), ...(anime ?? known.filter((r) => r.source === "anime"))],
+      };
       this.#updateFollowed();
       // Une liste incomplète s'affiche, mais n'est pas gardée comme à jour.
-      this.#fetchedAt = isComplete(list) ? now : 0;
+      if (list) this.#fetchedAt = isComplete(list) ? now : 0;
+      if (anime) this.#animeAt = now;
       this.#save();
-    } catch (e) {
-      console.warn("[sorties] lecture impossible :", e);
-      this.failed = true;
-    } finally {
-      this.loading = false;
     }
+    this.loading = false;
+  }
+
+  async #attempt<T>(what: string, read: () => Promise<T>): Promise<T | null> {
+    try {
+      return await read();
+    } catch (e) {
+      console.warn(`[sorties] lecture impossible (${what}) :`, e);
+      return null;
+    }
+  }
+
+  async #readList(): Promise<ReleaseList> {
+    const list = parseReleases(await this.fetcher());
+    if (!list) throw new Error("réponse inattendue");
+    // Les animes du Worker servent au bot Discord : moins complets, et sans identifiant AniList.
+    return { ...list, entries: list.entries.filter((r) => r.source !== "anime") };
+  }
+
+  async #readAnime(): Promise<Release[]> {
+    const anime = await this.animeFetcher(this.weeks.flat());
+    if (anime.length === 0) throw new Error("aucun anime reçu");
+    return anime;
   }
 
   #save(): void {
     try {
-      this.storage?.setItem(RELEASES_STORAGE_KEY, JSON.stringify({ ...this.#list, fetchedAt: this.#fetchedAt }));
+      this.storage?.setItem(RELEASES_STORAGE_KEY, JSON.stringify({ ...this.#list, fetchedAt: this.#fetchedAt, animeAt: this.#animeAt }));
     } catch {
       /* stockage plein : la liste reste en mémoire */
     }
@@ -162,6 +201,11 @@ export class ReleasesStore {
   togglePlatform(name: string): void {
     // Depuis Ma liste ou la recherche, le clic ramène à la semaine avec ce filtre, sans le retirer.
     this.platform = this.shown === "week" && this.platform === name ? null : name;
+    this.#show("week");
+  }
+  /** Débuts ou fins de saison seulement ; mêmes règles que `togglePlatform`. */
+  toggleMark(mark: MarkFilter): void {
+    this.mark = this.shown === "week" && this.mark === mark ? null : mark;
     this.#show("week");
   }
 }

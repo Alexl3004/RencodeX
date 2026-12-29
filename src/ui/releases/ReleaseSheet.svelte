@@ -11,7 +11,7 @@
   import { releases } from "#lib/stores/app/releases.svelte";
   import { releaseSheet as sheet } from "#lib/stores/app/releaseSheet.svelte";
   import { detailRows, formatFacts, noEpisodeOverview } from "#lib/stores/app/releaseSheetModel";
-  import { SOURCE_LABEL, formatColumn, formatDay, formatWhen, releaseKey, shortDetail, type Release } from "#lib/stores/app/releasesModel";
+  import { SOURCE_LABEL, formatColumn, formatDay, formatWhen, markLabel, markSentence, releaseKey, shortDetail, type Release } from "#lib/stores/app/releasesModel";
   import ReleasePoster from "./ReleasePoster.svelte";
 
   let { release: r }: { release: Release } = $props();
@@ -30,6 +30,9 @@
   const pending = $derived(!d && !sheet.failed);
   const on = $derived(releases.isFollowed(r.id));
   const when = $derived(formatWhen(r, releases.today));
+  /** L'heure d'AniList est celle de la première diffusion, pas de la mise en ligne en France. */
+  const aired = $derived(r.ts === undefined ? when : `${when}, heure de la diffusion d'origine`);
+  const season = $derived(markSentence(r, releases.today));
   const platforms = $derived(r.platforms.join(", ") || "sortie numérique (VOD)");
   const rows = $derived(d ? detailRows(r, d) : []);
   const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -94,7 +97,8 @@
         {#if r.source !== "movies"}
           <section>
             <h3>{d?.episode?.name || r.detail}</h3>
-            <p class="rs-meta">{d?.episode?.name ? `${r.detail}, ${lower(when)}` : when}</p>
+            <p class="rs-meta">{d?.episode?.name ? `${r.detail}, ${lower(aired)}` : aired}</p>
+            {#if season}<p class="rs-meta rs-season">{season}</p>{/if}
             {#if d}
               <div class:rs-episode={still}>
                 {#if still}<img use:fadeIn src={still} alt="" draggable="false" referrerpolicy="no-referrer" onerror={() => drop(still)} />{/if}
@@ -127,7 +131,7 @@
                 {@const current = e.day === r.day}
                 <li>
                   <Button variant="bare" class="rs-ep {current ? 'rs-ep--on' : ''}" aria-current={current || undefined} onclick={() => sheet.showEpisode(e)}>
-                    <span class="rs-ep-name" class:rs-ep-name--on={current}>{e.source === "series" ? shortDetail(e) : e.detail}</span>
+                    <span class="rs-ep-name" class:rs-ep-name--on={current}>{e.source === "series" ? shortDetail(e) : e.detail}{#if markLabel(e)}<span class="rs-ep-mark">{markLabel(e)}</span>{/if}</span>
                     <span>{e.day === releases.today ? "Aujourd'hui" : `${formatColumn(e.day).split(" ")[0]}. ${formatDay(e.day)}`}</span>
                   </Button>
                 </li>
@@ -172,6 +176,7 @@
   .rs-main h3 { font-size: var(--fs-subtitle); font-weight: 600; line-height: 1.35; color: var(--color-text); }
   .rs-side h3 { padding-bottom: var(--sp-3); font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .rs-meta { font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  .rs-season { color: var(--color-text); }
   .rs .rs-text { margin-top: var(--sp-4); font-size: var(--fs-body-lg); line-height: 1.5; white-space: pre-line; color: var(--color-text); }
   .rs .rs-none { margin-top: var(--sp-4); font-size: var(--fs-sm); color: var(--color-subtext); }
   .rs-retry { margin-top: var(--sp-5); }
@@ -193,5 +198,6 @@
   .rs-side :global(.btn-bare.rs-ep:active) { background: var(--press-veil); }
   .rs-side :global(.btn-bare.rs-ep--on) { background: var(--row-selected); }
   .rs-ep-name { color: var(--color-text); }
+  .rs-ep-mark { margin-left: var(--sp-3); font-weight: 600; }
   .rs-ep-name--on { font-weight: 600; }
 </style>

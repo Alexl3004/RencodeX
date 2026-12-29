@@ -5,7 +5,8 @@
     Semaines : les cinq semaines du calendrier, un bouton par semaine. Teinte d'un jour = nombre de sorties (filtres compris) ;
                aujourd'hui est cerné, un point signale un titre suivi, la semaine affichée porte le liseré des sections.
     Ma liste : ouvre la liste des titres suivis à la place de la semaine ; semaine ou filtre y ramènent.
-    Filtres  : type d'œuvre, puis plateforme (un second clic la retire). Les compteurs tiennent compte de l'autre filtre.
+    Filtres  : type d'œuvre, débuts ou fins de saison, plateforme (un second clic retire ces deux-là). Chaque compteur tient
+               compte des autres filtres.
     Pied     : date de lecture et sources. ⚠️ La mention JustWatch est exigée par TMDB : ne pas la retirer.
   Entrées `.sp-item` : habillage de la navigation des espaces (SpaceView).
 -->
@@ -14,12 +15,15 @@
   import { Button, SearchField } from "#components/base";
   import { releases } from "#lib/stores/app/releases.svelte";
   import {
-    SOURCE_FILTERS, countLabel, dayNumber, dayTint, formatDay, formatUpdated, formatWeekday, matchesFilter, platformCounts,
+    MARK_FILTERS, SOURCE_FILTERS, countLabel, dayNumber, dayTint, formatDay, formatUpdated, formatWeekday, matchesFilter, platformCounts,
   } from "#lib/stores/app/releasesModel";
 
   const max = $derived(Math.max(0, ...releases.weeks.flat().map((d) => releases.count(d))));
   const sources = $derived(SOURCE_FILTERS.map((s) => ({
-    ...s, count: releases.all.filter((r) => matchesFilter(r, { source: s.id, platform: releases.platform })).length,
+    ...s, count: releases.all.filter((r) => matchesFilter(r, { source: s.id, platform: releases.platform, mark: releases.mark })).length,
+  })));
+  const marks = $derived(MARK_FILTERS.map((m) => ({
+    ...m, count: releases.all.filter((r) => matchesFilter(r, { source: releases.source, platform: releases.platform, mark: m.id })).length,
   })));
   const platforms = $derived(platformCounts(releases.all, releases));
 
@@ -78,6 +82,11 @@
 
   <div class="rn-group" role="group" aria-label="Type d'œuvre">
     {#each sources as s (s.id)}{@render filter(s.label, s.count, week && releases.source === s.id, () => releases.showSource(s.id))}{/each}
+  </div>
+
+  <span class="sp-nav-cap" id="rn-marks">Débuts et fins de saison</span>
+  <div class="rn-group" role="group" aria-labelledby="rn-marks">
+    {#each marks as m (m.id)}{@render filter(m.label, m.count, week && releases.mark === m.id, () => releases.toggleMark(m.id))}{/each}
   </div>
 
   {#if platforms.length > 0}
