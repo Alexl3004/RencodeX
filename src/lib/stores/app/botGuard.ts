@@ -12,7 +12,7 @@ export interface BotGuardState {
   sub: string;
 }
 
-/** Seul Discord › Connexion porte des champs à perdre (BotTab se démonte quand on le quitte). */
+/** Seule la page Bot Discord porte des champs à perdre : elle se démonte quand on la quitte. */
 export function needsBotConfirm(s: BotGuardState): boolean {
   return s.dirty && s.tab === "discord" && s.sub === "bot";
 }

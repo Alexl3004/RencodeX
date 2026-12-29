@@ -8,7 +8,20 @@ Bibliothèque : **Twilight 0.16** (gateway WebSocket + HTTP) avec `rustls-native
 
 1. Créer une application et un bot dans le [portail développeur Discord](https://discord.com/developers/applications). Aucun intent privilégié n'est nécessaire.
 2. Inviter le bot avec les scopes `bot` et `applications.commands`, et les droits : voir le salon, envoyer des messages, intégrer des liens.
-3. Renseigner dans Paramètres → Discord : token, salon de logs, salon de commandes. L'onglet _Connexion_ propose des tests (token, salon, panneau, contrôle d'accès). Le bot démarre/s'arrête depuis l'UI ; l'arrêt manuel est mémorisé (`discord_bot_stopped`).
+3. Suivre les quatre étapes de **Paramètres › Bot Discord**. Elles forment une bande de quatre cases en haut de la page ; un clic affiche l'étape choisie dessous. Une étape réglée porte une coche et un résumé.
+
+| Étape | Ce qu'on y règle |
+| ----- | ---------------- |
+| **1. Connecter le bot** | Le token, avec son test. L'aide mène au portail développeur, puis au lien d'invitation du bot (droits déjà choisis), construit à partir du token collé. |
+| **2. Choisir les salons** | Le **salon de commandes** et le **salon des messages** (peut être le même). Coller le lien du salon, le lien d'un de ses messages ou son identifiant. « Tester » y envoie un vrai message. |
+| **3. Choisir qui peut le piloter** | Tout le salon, ou seulement certaines personnes (voir _Contrôle d'accès_). |
+| **4. Choisir ses messages** | Un interrupteur par message ; « Contenu… » ouvre les champs, la note et l'aperçu exact. Les mentions sont dessous. |
+
+Dessous, trois outils qui s'ouvrent d'un clic : les commandes à taper dans Discord, **Vérifier toute la configuration** (token, salons, panneau et accès d'un coup) et le journal du bot.
+
+**Enregistrer** : une seule barre, toujours en bas de la page ; ses boutons s'activent dès qu'il y a une modification. « Enregistrer et redémarrer » n'est actif que si le token ou un salon a changé et que le bot tourne : l'accès et les messages s'appliquent sans redémarrage. « Annuler » revient à la configuration enregistrée. Les tests utilisent les valeurs affichées, même non enregistrées, sauf le test d'accès.
+
+Le bot se démarre et s'arrête depuis la bande en haut de la page ; l'arrêt manuel est mémorisé (`discord_bot_stopped`).
 
 ## Contrôle d'accès
 
@@ -76,7 +89,9 @@ Le panneau remplace avantageusement la notification `progress`, qui publie un no
 
 Envoyées par le backend Rust (`reqwest`, jusqu'à 3 tentatives, gestion du 429). Chaque type est activable séparément, avec champs sélectionnables et note personnalisée ; l'intervalle de progression est configurable (défaut 30 s).
 
-**Mentions** : dans Réglages › Discord, un ID utilisateur et/ou un ID rôle peuvent être mentionnés uniquement sur les notifications d'erreur et/ou sur le résumé de fin de file. Seuls les IDs numériques sont acceptés, et `allowed_mentions` limite le ping à ces cibles (jamais `@everyone`).
+**Mentions** : à l'étape 4 de Paramètres › Bot Discord, un ID utilisateur et/ou un ID rôle peuvent être mentionnés uniquement sur les notifications d'erreur et/ou sur le résumé de fin de file. Seuls les IDs numériques sont acceptés, et `allowed_mentions` limite le ping à ces cibles (jamais `@everyone`).
+
+Dans l'application, ces messages s'appellent, dans l'ordre : Début du lot, Fichier terminé, Avancement, Fin du lot, Erreur.
 
 | Type        | Déclencheur                       | Champs disponibles (défauts en gras)                     |
 | ----------- | --------------------------------- | -------------------------------------------------------- |
@@ -97,7 +112,7 @@ Envoyées par le backend Rust (`reqwest`, jusqu'à 3 tentatives, gestion du 429)
 
 ## Connexion et reconnexion
 
-- **Fermetures de routine** (Discord demande une reconnexion, courte coupure) : Twilight reprend la session tout seul ; l'onglet Bot affiche brièvement « Déconnecté » puis « Reconnecté ».
+- **Fermetures de routine** (Discord demande une reconnexion, courte coupure) : Twilight reprend la session tout seul ; le journal du bot affiche brièvement « Déconnecté » puis « Reconnecté ».
 - **Session perdue** : nouvelle tentative avec un délai de 5 s doublé jusqu'à 300 s, remis à 5 s dès qu'une session a réussi à se connecter.
 - **Discord injoignable** (PC démarré avant le réseau, panne) : réessayé sans limite, sans compter comme un échec.
-- **Refus définitif** (token refusé — 401 ou 4004 —, intent non autorisé, fermeture sans reconnexion possible selon Twilight) : signalé dans l'onglet Bot ; la supervision s'arrête après 5 refus consécutifs, en le disant. Corriger la configuration puis relancer le bot depuis les réglages.
+- **Refus définitif** (token refusé — 401 ou 4004 —, intent non autorisé, fermeture sans reconnexion possible selon Twilight) : signalé en haut de la page Bot Discord ; la supervision s'arrête après 5 refus consécutifs, en le disant. Corriger la configuration puis relancer le bot depuis les réglages.

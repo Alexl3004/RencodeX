@@ -80,7 +80,7 @@ describe("buildDiscordMenu — notifications", () => {
         ["start", true], ["file_done", true], ["progress", false], ["summary", true], ["error", true],
       ]);
       expect(m.notifications.map((n) => n.label)).toEqual([
-        "Début d'encodage", "Fichier terminé", "Progression", "Résumé global", "Erreur d'encodage",
+        "Début du lot", "Fichier terminé", "Avancement", "Fin du lot", "Erreur",
       ]);
       expect(m.notifications.every((n) => !n.disabled)).toBe(true);
       expect(m.notifLockedLine).toBeNull();

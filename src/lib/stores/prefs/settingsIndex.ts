@@ -138,23 +138,25 @@ const SETTINGS_RAW: SettingsEntry[] = [
 
   // ── Discord › Connexion ────────────────────────────────────────────────
   { window: "settings-discord", sub: "bot", label: "Bot Discord",              section: D_BOT, keywords: "statut connexion arrêté démarrer contrôle" },
-  { window: "settings-discord", sub: "bot", label: "Identifiants du bot",      section: D_BOT, keywords: "credentials connexion" },
+  { window: "settings-discord", sub: "bot", label: "Connecter le bot",         section: D_BOT, keywords: "identifiants credentials connexion inviter serveur" },
   { window: "settings-discord", sub: "bot", label: "Token du bot",             section: D_BOT, keywords: "jeton secret clé api variable environnement env RENCODEX_DISCORD_TOKEN" },
   { window: "settings-discord", sub: "bot", label: "Salon de commandes",       section: D_BOT, keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
-  { window: "settings-discord", sub: "bot", label: "Salon de logs",            section: D_BOT, keywords: "channel canal id journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
+  { window: "settings-discord", sub: "bot", label: "Salon des messages",       section: D_BOT, keywords: "channel canal id logs journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
   { window: "settings-discord", sub: "bot", label: "Contrôle encodage",        section: D_BOT, keywords: "pause reprendre annuler skip boutons" },
-  { window: "settings-discord", sub: "bot", label: "Commandes Discord disponibles", section: D_BOT, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
-  { window: "settings-discord", sub: "bot", label: "Journal du bot",           section: D_BOT, anchor: "Journal", keywords: "événements log" },
+  { window: "settings-discord", sub: "bot", label: "Commandes à taper dans Discord", section: D_BOT, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
+  { window: "settings-discord", sub: "bot", label: "Journal du bot",           section: D_BOT, keywords: "événements log" },
+  { window: "settings-discord", sub: "bot", label: "Choisir qui peut piloter le bot", section: D_BOT, anchor: "Choisir qui peut le piloter", keywords: "accès restreindre liste blanche utilisateurs autorisés" },
+  { window: "settings-discord", sub: "bot", label: "Vérifier toute la configuration du bot", section: D_BOT, anchor: "Vérifier toute la configuration", keywords: "diagnostic tester token salons panneau accès" },
 
   // ── Discord › Notifications ────────────────────────────────────────────
-  { window: "settings-discord", sub: "notifs", label: "Notifications Discord",    section: D_NOT, keywords: "alertes messages embed" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : démarrage", section: D_NOT, anchor: "Démarrage",   keywords: "début encodage lancement" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : fichier terminé", section: D_NOT, anchor: "Fichier", keywords: "après chaque fichier" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : progression", section: D_NOT, anchor: "Progression", keywords: "mise à jour périodique intervalle" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : résumé",    section: D_NOT, anchor: "Résumé",      keywords: "bilan de session global" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : erreur",    section: D_NOT, anchor: "Erreur",      keywords: "échec" },
-  { window: "settings-discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, keywords: "variables embed champs note message" },
-  { window: "settings-discord", sub: "notifs", label: "Tester la notification",   section: D_NOT, anchor: "Tester", keywords: "test envoi" },
+  { window: "settings-discord", sub: "notifs", label: "Messages du bot Discord",  section: D_NOT, anchor: "Choisir ses messages", keywords: "notifications alertes embed" },
+  { window: "settings-discord", sub: "notifs", label: "Message : début du lot",   section: D_NOT, anchor: "Début du lot", keywords: "notification démarrage encodage lancement" },
+  { window: "settings-discord", sub: "notifs", label: "Message : fichier terminé", section: D_NOT, anchor: "Fichier terminé", keywords: "notification après chaque fichier" },
+  { window: "settings-discord", sub: "notifs", label: "Message : avancement",     section: D_NOT, anchor: "Avancement",  keywords: "notification progression mise à jour périodique intervalle" },
+  { window: "settings-discord", sub: "notifs", label: "Message : fin du lot",     section: D_NOT, anchor: "Fin du lot",  keywords: "notification résumé bilan de session global" },
+  { window: "settings-discord", sub: "notifs", label: "Message : erreur",         section: D_NOT, anchor: "Erreur",      keywords: "notification échec" },
+  { window: "settings-discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, anchor: "Contenu", keywords: "variables embed champs note message" },
+  { window: "settings-discord", sub: "notifs", label: "Envoyer un exemple de message", section: D_NOT, anchor: "Envoyer un exemple", keywords: "test envoi" },
 
   // ── Export et import (portés par la fenêtre Sauvegardes et par Sauvegardes ▸ du menu) ──
   { window: "settings-backups", label: "Exporter la configuration",  section: "Sauvegardes", anchor: "Exporter la configuration", keywords: "sauvegarde backup json fichier chemins locaux" },

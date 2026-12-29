@@ -199,7 +199,7 @@ export class SettingsMenus {
   };
 
   /**
-   * « Tester la connexion » : le token enregistré est-il accepté par Discord ? Puis, si un salon de logs est renseigné,
+   * « Tester la connexion » : le token enregistré est-il accepté par Discord ? Puis, si un salon des messages est renseigné,
    * un message de test y est envoyé. Le résultat s'affiche dans le sous-menu et le détail va au journal.
    */
   testDiscord = async () => {
@@ -215,11 +215,11 @@ export class SettingsMenus {
         this.discordTestResult = t;
         encoder.log(`Test Discord : ${t.message}`, "error");
       } else if (!logCh) {
-        this.discordTestResult = { ok: true, message: "Token valide — aucun salon de logs à tester" };
+        this.discordTestResult = { ok: true, message: "Token valide — aucun salon des messages à tester" };
         encoder.log(`Test Discord : ${t.message}`, "success");
       } else {
         const ch = await invoke<DiscordTestResult>("test_discord_channel", { token, channelId: logCh, label: "logs" });
-        this.discordTestResult = ch.ok ? { ok: true, message: "Connexion OK — message de test envoyé dans les logs" } : ch;
+        this.discordTestResult = ch.ok ? { ok: true, message: "Connexion OK — message de test envoyé dans le salon des messages" } : ch;
         encoder.log(`Test Discord : ${t.message} · ${ch.message}`, ch.ok ? "success" : "error");
       }
     } catch (e) {

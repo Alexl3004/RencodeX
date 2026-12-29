@@ -21,13 +21,13 @@ export type DiscordNotifId = "start" | "file_done" | "progress" | "summary" | "e
 
 export const DISCORD_NOTIF_IDS: readonly DiscordNotifId[] = ["start", "file_done", "progress", "summary", "error"];
 
-/** Libellés repris de la fenêtre (`NOTIF_ROWS`) : le modèle reste pur, sans importer de store Svelte. */
+/** Libellés des types, partagés par ce menu et par la page Bot Discord. */
 export const DISCORD_NOTIF_LABELS: Readonly<Record<DiscordNotifId, string>> = {
-  start: "Début d'encodage",
+  start: "Début du lot",
   file_done: "Fichier terminé",
-  progress: "Progression",
-  summary: "Résumé global",
-  error: "Erreur d'encodage",
+  progress: "Avancement",
+  summary: "Fin du lot",
+  error: "Erreur",
 };
 
 /** Clé de configuration d'un type de notification (`discord_notify_file_done`…). */
@@ -88,7 +88,7 @@ export interface DiscordMenuModel {
   notifications: { id: DiscordNotifId; label: string; checked: boolean; disabled: boolean }[];
   /** Raison, en lecture seule, pour laquelle les cases sont inactives ; `null` quand elles agissent. */
   notifLockedLine: string | null;
-  /** « Tester la connexion » : token valide, puis message de test dans le salon de logs. Inactif sans token ou en cours de test. */
+  /** « Tester la connexion » : token valide, puis message de test dans le salon des messages. Inactif sans token ou en cours de test. */
   test: DiscordAction;
   /** Résultat du dernier test (ligne colorée, lecture seule), `null` avant le premier test. */
   testResult: { tone: "success" | "danger"; text: string } | null;

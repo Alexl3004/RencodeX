@@ -121,6 +121,8 @@ class SettingsConfig {
   testing = $state(false);
   testResult = $state<"ok" | "error" | null>(null);
   testMessage = $state<string | null>(null);
+  /** Le dernier test global a échoué (le message reste affiché après `testResult`). */
+  testFailed = $state(false);
 
   ffmpegCheck = $state<FfmpegCheckResult | null>(null);
   ffmpegChecking = $state(false);
@@ -280,8 +282,8 @@ class SettingsConfig {
 
   // ── Test Discord ───────────────────────────────────────────────────────────
 
-  /** Envoie un exemple de chaque type de notification activé, avec la configuration affichée. */
-  testDiscord = async (): Promise<void> => {
+  /** Envoie un exemple de chaque type de notification activé, avec les valeurs affichées (`creds` : même non enregistrées). */
+  testDiscord = async (creds: { token: string; logChannel: string }): Promise<void> => {
     this.testing = true;
     this.testResult = null;
     this.testMessage = null;
@@ -291,8 +293,8 @@ class SettingsConfig {
     try {
       for (const notifType of types) {
         await invoke("send_discord_test_notification", {
-          botToken: form.discord_bot_token,
-          logChannelId: form.discord_log_channel_id,
+          botToken: creds.token,
+          logChannelId: creds.logChannel,
           notifType,
           fields: form.discord_fields[notifType] ?? [],
           note: form.discord_custom_notes[notifType] ?? "",
@@ -300,10 +302,12 @@ class SettingsConfig {
         sent++;
       }
       this.testResult = "ok";
-      this.testMessage = `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""} dans le salon de logs.`;
+      this.testFailed = false;
+      this.testMessage = `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""} dans le salon des messages.`;
       encoder.log(`Test Discord : ${this.testMessage}`, "success");
     } catch (e) {
       this.testResult = "error";
+      this.testFailed = true;
       this.testMessage = sent > 0 ? `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""}, puis : ${e}` : String(e);
       encoder.log(`Erreur Discord : ${e}`, "error");
     } finally {

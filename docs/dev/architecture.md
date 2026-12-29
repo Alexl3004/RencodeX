@@ -70,7 +70,7 @@ RencodeX/
 │   │   ├── AppWindow · MenuBar · CommandPalette · TopBar · WindowControls · FileTable · ProgressStrip · FilesSummary
 │   │   ├── TasksPopover · PreflightPopover · DockAlerts · UpdateBadge · TourOverlay · GlobalTooltip · ShortcutManager · KeyCapture
 │   │   ├── base/        composants de base (Button, Menu, Modal, Tabs, SettingRow…)
-│   │   ├── windows/     un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar
+│   │   ├── windows/     un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody
 │   │   ├── inspector/   InspectorPanel + onglets Infos · Nommage (id `apercu`) · Vérification · Pistes · Chapitre · Commande · Configuration
 │   │   ├── fileTable/   FileListRow · StatusPill · InlineRename · édition des chapitres…
 │   │   ├── menus/       FileContextMenu · GlobalContextMenu

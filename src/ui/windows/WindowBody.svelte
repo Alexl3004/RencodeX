@@ -11,17 +11,19 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { header, footer, dense = false, fit = false, children }: {
+  let { header, footer, dense = false, fit = false, steady = false, children }: {
     header?: Snippet; footer?: Snippet; dense?: boolean;
     /** Section « desktop » : pas de défilement de page (la SettingPage `fit` occupe toute la hauteur). */
     fit?: boolean;
+    /** Réserve la place de l'ascenseur : la page ne change pas de largeur quand il apparaît. */
+    steady?: boolean;
     children?: Snippet;
   } = $props();
 </script>
 
 <div class="win" class:win--dense={dense} class:win--fit={fit}>
   {#if header}{@render header()}{/if}
-  <div class="win-scroll" data-anchor-root>
+  <div class="win-scroll" class:win-scroll--steady={steady} data-anchor-root>
     {@render children?.()}
   </div>
   {#if footer}<footer class="win-footer">{@render footer()}</footer>{/if}
@@ -52,6 +54,7 @@
     overflow-y: auto;
     container: win / inline-size;
   }
+  .win-scroll--steady { scrollbar-gutter: stable; }
   .win--fit .win-scroll { overflow: hidden; display: flex; flex-direction: column; }
   .win--fit .win-scroll > :global(*) { flex: 1 1 0; min-height: 0; }
   /* Colonne trop étroite pour les colonnes côte à côte : elles s'empilent et la section défile (repli). */
