@@ -77,7 +77,7 @@ RencodeX/
 │   │   ├── modals/      FileInfoModal · FileFfmpegModal · FileRenameModal · FileErrorModal · BatchSummaryModal
 │   │   │                ConfigTransferModal · PresetImportModal · SimilarApplyModal · FfmpegSetupModal · OnboardingModal
 │   │   ├── encoding/    Presets · PresetWizard · Audio · Pistes · Langues · Sous-titres · Conteneur · AutoPresetRules · ContentKindProfiles · PresetCompare · VerifyTab
-│   │   ├── extraction/  ExtractionDrawer · Options · PlanTree · Result
+│   │   ├── extraction/  ExtractionDrawer · List · Options · Foot
 │   │   ├── verify/      VerifyBadge · VerifySummary · QualityBadge · QualitySummary
 │   │   ├── renaming/    Template · LangTags · Format · Groups · Exclusions · Preview…
 │   │   ├── dashboard/   Encodage · Extraction · Historique · Fichiers · CompressionChart

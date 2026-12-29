@@ -1,7 +1,8 @@
 <!--
   StatStrip — chiffres clés cliquables : une bande de cases de MÊME taille sur toute la largeur (2 à 4), et le contenu de la
   case choisie en pleine largeur dessous. Remplace <SettingStats> + cartes quand chaque chiffre a ses propres réglages :
-  l'information n'est écrite qu'une fois. Une case est toujours ouverte ; toutes gardent leur hauteur quand leur texte change.
+  l'information n'est écrite qu'une fois. `fill` : occupe un panneau entier, sans cadre ; la bande reste en haut, le contenu
+  défile dessous et gère ses marges. Une case est toujours ouverte ; toutes gardent leur hauteur quand leur texte change.
 -->
 <script lang="ts" module>
   import type { StatTone } from "./SettingStats.svelte";
@@ -12,11 +13,12 @@
   import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
 
-  let { items, label, value, onpick, children }: {
+  let { items, label, value, onpick, fill = false, children }: {
     items: readonly StatCell<Id>[];
     label: string;
     value: Id;
     onpick: (id: Id) => void;
+    fill?: boolean;
     /** Contenu de la case choisie. */
     children: Snippet;
   } = $props();
@@ -25,13 +27,13 @@
   const current = $derived(items.find((i) => i.id === value));
 </script>
 
-<section class="ss" aria-label={label}>
+<section class={["ss", fill && "ss--fill"]} aria-label={label}>
   <div class="ss-strip" style:--ss-n={items.length}>
     {#each items as it (it.id)}
       {@const on = it.id === value}
       <Button variant="ghost" class={on ? "ss-cell ss-cell--on" : "ss-cell"} onclick={() => onpick(it.id)}
         aria-current={on ? "true" : undefined} aria-controls={on ? `${uid}-body` : undefined}>
-        <span class="ss-label"><span class="ss-dot ss-dot--{it.tone ?? 'off'}" aria-hidden="true"></span>{it.label}</span>
+        <span class="ss-label">{#if it.tone || !fill}<span class="ss-dot ss-dot--{it.tone ?? 'off'}" aria-hidden="true"></span>{/if}{it.label}</span>
         <span class="ss-value" title={it.value}>{it.value}</span>
         <span class="ss-detail" title={it.detail}>{it.detail}</span>
       </Button>
@@ -65,6 +67,9 @@
 
   .ss-body { --sr-pad-x: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); padding: var(--sp-6); border-top: 1px solid var(--color-border); }
   .ss-body > :global(.setting-row + .setting-row) { padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .ss--fill { flex: 1; display: flex; flex-direction: column; min-height: 0; border: 0; border-radius: 0; }
+  .ss--fill .ss-strip { flex: none; border-top: 1px solid var(--color-border); }
+  .ss--fill .ss-body { flex: 1; display: block; min-height: 0; padding: 0; overflow-y: auto; scrollbar-gutter: stable; background: var(--color-layer-0); }
   /* Étroit : quatre cases passent à deux par ligne. */
   @container win (max-width: 760px) {
     .ss-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

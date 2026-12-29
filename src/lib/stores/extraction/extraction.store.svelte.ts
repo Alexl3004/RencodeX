@@ -27,7 +27,6 @@ import {
   fileName,
   isActivePhase,
   isTrackSelected,
-  langGroups,
   summaryText,
 } from "./extractionModel";
 import type { ExtractionOptions } from "./extractionModel";
@@ -201,43 +200,12 @@ function createExtractionStore() {
   function setCustomPath(v: string)                            { prefs.setSubExtractCustomPath(v); scheduleProbe(); }
 
   // ── Sélection des pistes ────────────────────────────────────────────────
-  function toggleTrack(path: string, t: PlanTrack) {
-    if (!t.extractable || t.collision === "exists_skip" || isActivePhase(phase)) return;
-    const m = new Map(overrides);
-    m.set(trackId(path, t.key), !isSelected(path, t));
-    overrides = m;
-  }
-  function setFileAll(path: string, on: boolean) {
+  /** Coche / décoche des pistes d'un coup (une ligne, un fichier, une langue, tout) ; les autres ne changent pas. */
+  function setTracks(items: readonly { path: string; track: PlanTrack }[], on: boolean) {
     if (isActivePhase(phase)) return;
-    const f = plan.find((x) => x.path === path);
-    if (!f) return;
     const m = new Map(overrides);
-    for (const t of f.tracks) {
+    for (const { path, track: t } of items) {
       if (t.extractable && t.collision !== "exists_skip") m.set(trackId(path, t.key), on);
-    }
-    overrides = m;
-  }
-
-  /** Coche / décoche toutes les pistes extractibles de tous les fichiers du plan. */
-  function setAll(on: boolean) {
-    if (isActivePhase(phase)) return;
-    const m = new Map(overrides);
-    for (const f of plan) {
-      for (const t of f.tracks) {
-        if (t.extractable && t.collision !== "exists_skip") m.set(trackId(f.path, t.key), on);
-      }
-    }
-    overrides = m;
-  }
-
-  /** Coche / décoche toutes les pistes extractibles d'une langue, sur tous les fichiers du plan. */
-  function setLangAll(lang: string, on: boolean) {
-    if (isActivePhase(phase)) return;
-    const m = new Map(overrides);
-    for (const f of plan) {
-      for (const t of f.tracks) {
-        if (t.language === lang && t.extractable && t.collision !== "exists_skip") m.set(trackId(f.path, t.key), on);
-      }
     }
     overrides = m;
   }
@@ -469,7 +437,6 @@ function createExtractionStore() {
       };
     },
     get counts()      { return counts(); },
-    get langs()       { return langGroups(plan, isSelected); },
     isSelected,
     openFor,
     openForTrack,
@@ -482,10 +449,7 @@ function createExtractionStore() {
     setNaming,
     setPathMode,
     setCustomPath,
-    toggleTrack,
-    setFileAll,
-    setAll,
-    setLangAll,
+    setTracks,
     start: () => start(),
     retryFailed,
     exportOptions,

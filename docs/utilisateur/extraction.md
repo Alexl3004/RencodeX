@@ -2,27 +2,38 @@
 
 # Extraction de sous-titres
 
-Raccourci par défaut : `Ctrl+E` (ou bouton **Extraire**). L'extraction ouvre un **tiroir** en deux temps volontairement séparés.
+Raccourci par défaut : `Ctrl+E` (ou bouton **Extraire**). Un panneau s'ouvre à droite, avec deux cases : **Sous-titres** (ce qui sera extrait) et **Réglages** (où et comment). Rien n'est écrit avant **Extraire**.
 
-1. **Plan** (`probe_extraction_plan`) : ne touche à rien sur le disque. Pour chaque fichier, l'arbre du plan liste les pistes retenues avec leur **chemin de sortie final** (collisions déjà résolues) : ce que vous voyez est exactement ce qui sera écrit.
-2. **Exécution** (`run_extraction`) : un seul processus FFmpeg par fichier (plusieurs `-map`), écriture dans un fichier `.part` puis **renommage atomique**.
+## Choisir les sous-titres
 
-## Options
+- Les épisodes d'une même saison forment un seul groupe : cocher « Français » vaut pour tous ses épisodes. Un film reste seul.
+- **Voir les fichiers** règle un épisode à part : décocher le fichier entier, ou cliquer sur son nom pour choisir ses sous-titres un par un. La liste l'indique alors à droite (« Sauf E05 », « 10 sur 12 »).
+- Avec plusieurs séries ou films, une rangée de cases coche ou décoche **une langue** partout, ou **tout**.
+- Chaque ligne donne la langue, le rôle (forcés, pour malentendants, par défaut) et le format écrit. Les cas particuliers sont expliqués : absent d'un épisode, déjà extrait, sous-titre image.
+- Clic droit sur un groupe ou un fichier : tout cocher, tout décocher, afficher dans l'Explorateur (fichier).
+- Clavier : `Tab` et `↑` / `↓` d'une case à l'autre, `Espace` pour cocher, `Ctrl+Entrée` pour lancer, `Échap` pour fermer le panneau (l'extraction continue).
 
-Format, nommage et dossier sont les mêmes réglages que Encodage → Préréglages → Sous-titres.
+## Réglages
 
-| Option | Valeurs |
-| ------ | ------- |
+Dossier, format et nom sont les mêmes réglages que Encodage → Préréglages → Sous-titres. **Exemple** montre le nom exact du premier fichier qui sera écrit.
+
+| Réglage | Choix |
+| ------- | ----- |
+| Enregistrer | à côté de chaque vidéo, dans Téléchargements ou dans un autre dossier |
 | Format | SRT ou ASS |
-| Nommage | nom source ou nom nettoyé ; fichier produit `<nom>.<langue>.<ext>` |
-| Dossier | à côté de la source, Téléchargements ou dossier personnalisé |
-| Si le fichier existe | Ignorer · Numéroter · Écraser |
+| Nom | le même que la vidéo, ou titre et épisode seulement ; fichier produit `<nom>.<langue>[.forced][.sdh].<ext>` |
+| Si le fichier existe | le laisser tel quel, en créer un second (numéroté) ou le remplacer |
+| Ajouter le titre de la piste au nom | utile pour deux pistes de même langue |
+| Cocher aussi les langues inconnues | pistes sans langue indiquée |
+| Garder les sous-titres image | les PGS sont copiés en `.sup`, sans conversion |
+| Tout réunir dans un fichier .zip | à partir de deux sous-titres |
 
 ## Contrôle
 
 - **Une seule extraction à la fois** (le PID et le drapeau d'annulation sont globaux).
-- **Pause / reprise**, **skip** du fichier courant et **annulation** à tout moment (FFmpeg est tué immédiatement) : `pause_extraction`, `resume_extraction`, `skip_extraction`, `cancel_subtitle_extraction`.
+- **Pause**, **Passer ce fichier** et **Arrêter** à tout moment (FFmpeg est arrêté immédiatement ; les sous-titres déjà extraits sont gardés) : `pause_extraction`, `resume_extraction`, `skip_extraction`, `cancel_subtitle_extraction`.
 - Progression par l'événement `subextract-progress` (limité à un événement / 120 ms) ; le bouton de la barre des tâches Windows reflète l'extraction quand aucun encodage n'est en cours.
-- Après extraction, un résultat par fichier permet d'**ouvrir le dossier** (`reveal_in_explorer`).
+- Chaque fichier est lu une seule fois, écrit dans un fichier `.part`, puis renommé une fois complet.
+- À la fin, la liste montre ce qui est extrait et la raison de chaque échec. **Ouvrir le dossier**, **Copier les chemins** et **Réessayer** sont en bas du panneau.
 - Les sous-titres image (PGS, VobSub) ne peuvent pas être extraits en texte.
 - Les sessions d'extraction alimentent Statistiques → Extraction.
