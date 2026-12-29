@@ -1,6 +1,6 @@
 <!--
-  PisteProps — propriétés de la piste SÉLECTIONNÉE dans PisteTable, sous le tableau (comme le panneau
-  « Propriétés » de MKVToolNix GUI) : Langue, Nom et drapeaux. Logique reprise de l'ancienne PisteCard.
+  PisteProps — réglages d'UNE piste, ouverts depuis sa ligne (TrackLines) : langue, titre, par défaut, forcée, décalage ; les
+  plus rares (région, langue originale, commentaire, accessibilité) sont sous « Plus de réglages », avec le détail de la source.
 
   · `track` = la vue à afficher (source en mode « avant », sinon la vue après).
   · Valeurs émises ABSOLUES. Callbacks dédiés : `onLangChange` / `onRegionChange` / `onNameChange` / `onFlagChange`.
@@ -8,13 +8,15 @@
     imposée, ou « Aucune ». Distingue deux pistes de même langue (VFF / VFQ, sous-titres fr / fr-CA).
   · Le nom est validé à la frappe (message + champ invalide) mais n'est APPLIQUÉ qu'à la validation
     (Entrée / sortie du champ) pour ne pas écrire dans le store à chaque touche ; Échap annule.
-  · Défaut et Forcé sont aussi éditables dans le tableau : ils sont repris ici pour ne rien cacher.
   · Lecture seule (`editable` faux ou mode « avant ») : mêmes lignes, sans contrôle.
-  · Inspecteur > 520 px (container query « inspector ») : Langue et Nom côte à côte ; Indicateurs pleine largeur dessous.
 -->
+<script module lang="ts">
+  /** « Plus de réglages » : reste comme on l'a laissé d'une piste à l'autre. */
+  let more = $state(false);
+</script>
+
 <script lang="ts">
-  import { Button, Field, Select, Switch } from "#components/base";
-  import { Clock } from "@lucide/svelte";
+  import { Button, Field, Select } from "#components/base";
   import { LANG_ORDER, langName } from "#lib/stores/naming";
   import {
     KIND_LABEL,
@@ -31,6 +33,9 @@
     type PisteCardMode,
     type TrackFlag,
   } from "#lib/inspector/pisteCardModel";
+  import { NO_VALUE, type PisteExtraCells } from "#lib/inspector/pisteColumns";
+  import { shortDelay } from "#lib/inspector/syncEntries";
+  import { codecName, roleLabel } from "#lib/inspector/trackLinesModel";
   import type { TrackView } from "#lib/inspector/tracksModel";
   import { normalizeLangInput, validateLang, validateName } from "#lib/inspector/tracksValidate";
 
@@ -45,16 +50,20 @@
     detectedRegion?: string;
     onNameChange: (name: string) => void;
     onFlagChange: (flag: TrackFlag, value: boolean) => void;
-    /** Ouvre l'éditeur de calage audio (pistes audio uniquement ; absent = pas de bouton). */
-    onSyncAudio?: () => void;
-    /** Ouvre l'éditeur de calage d'un sous-titre interne (pistes de sous-titres uniquement ; absent = pas de bouton). */
-    onSyncSub?: () => void;
+    /** Ouvre le calage de la piste sur la vidéo (absent = pas de bouton). */
+    onSync?: () => void;
+    /** Débit et détails de la source. */
+    extra?: PisteExtraCells;
   };
 
-  let { track, mode, editable, onLangChange, onRegionChange, detectedRegion = "", onNameChange, onFlagChange, onSyncAudio, onSyncSub }: Props = $props();
+  let { track, mode, editable, onLangChange, onRegionChange, detectedRegion = "", onNameChange, onFlagChange, onSync, extra }: Props = $props();
 
   const editors = $derived(showEditors(editable, true, mode));
   const flags = $derived(applicableFlags(track.kind));
+  const mainFlags = $derived(flags.filter((f) => f === "default" || (f === "forced" && track.kind === "subtitle")));
+  const rareFlags = $derived(flags.filter((f) => !mainFlags.includes(f)));
+  /** « Piste 3 : FLAC, 48 kHz, 912 kb/s ». */
+  const sourceText = $derived(`Piste ${track.index} : ${[codecName(track.kind, track.codec), ...[extra?.detail, extra?.bitrate].filter((x) => x && x !== NO_VALUE)].join(", ")}`);
 
   // ── Langue ──
   const langs = $derived(langOptions(LANG_ORDER, track.lang));
@@ -115,15 +124,18 @@
   });
 </script>
 
-<!-- Maquette L2-05 : « Piste 3 · Sous-titres · ASS », puis des rangées libellé / contrôle (colonne de 96 px) : Langue,
-     Région (gardée), Titre, indicateurs deux par ligne, Décalage, et « Caler dans le Studio ». -->
-<section class="props" aria-label={`Propriétés de la piste ${track.index} — ${KIND_LABEL[track.kind]}`}>
-  <p class="sub">
-    Piste {track.index} · {KIND_LABEL[track.kind]} · {track.codec}
-    {#if track.edited}<span class="pill" title="Cette piste a des corrections manuelles"> · modifiée</span>{/if}
-    {#if !track.included}<span class="pill" title="Cette piste ne sera pas dans le fichier de sortie"> · exclue</span>{/if}
-  </p>
+{#snippet flagRow(flag: TrackFlag)}
+  {@const label = roleLabel(track.kind, flag)}
+  {#if editors}
+    <label class="pflag" title={flagDef(flag).hint}>
+      <input type="checkbox" class="pchk" checked={flagValue(track, flag)} onchange={(e) => onFlagChange(flag, e.currentTarget.checked)} />{label}
+    </label>
+  {:else}
+    <div class="prow"><span class="fl">{label}</span><span class="ptext">{flagValue(track, flag) ? "Oui" : "Non"}</span></div>
+  {/if}
+{/snippet}
 
+<section class="props" aria-label={`Réglages de la piste ${track.index} (${KIND_LABEL[track.kind]})`}>
   {#if editors}
     <div class="prow">
       <label class="fl" for={`piste-${track.index}-lang`}>Langue</label>
@@ -140,21 +152,6 @@
         {#if langError}<p class="m-0 text-2xs text-danger" role="alert">{langError}</p>{/if}
       </div>
     </div>
-    {#if showRegion}
-      <div class="prow">
-        <label class="fl" for={`piste-${track.index}-region`}>Région</label>
-        <div class="pval">
-          <Select
-            id={`piste-${track.index}-region`}
-            class="w-full"
-            title={track.kind === "subtitle" ? "Variante régionale des sous-titres (ex. français de France ou du Canada). « Auto » garde la région détectée dans la source." : "Variante régionale de la langue (ex. VFF = France, VFQ = Canada). « Auto » garde la région détectée dans la source."}
-            value={regionValue}
-            onchange={commitRegion}
-            options={regionOptions}
-          />
-        </div>
-      </div>
-    {/if}
     <div class="prow">
       <label class="fl" for={`piste-${track.index}-name`}>Titre</label>
       <div class="pval">
@@ -176,64 +173,48 @@
     <div class="prow"><span class="fl">Titre</span><span class="pval ptext truncate" title={track.title}>{track.title || "Sans titre"}</span></div>
   {/if}
 
-  {#if flags.length > 0}
-    <div class="pflags" role="group" aria-label="Indicateurs">
-      {#each flags as flag (flag)}
-        {@const def = flagDef(flag)}
-        {@const on = flagValue(track, flag)}
-        <div class="pflag" title={def.hint}>
-          <span class="fl">{def.label}</span>
-          {#if editors}
-            <Switch label={def.label} checked={on} onchange={(v) => onFlagChange(flag, v)} />
-          {:else}
-            <span class="ptext">{on ? "Oui" : "Non"}</span>
-          {/if}
-        </div>
-      {/each}
+  {#each mainFlags as flag (flag)}{@render flagRow(flag)}{/each}
+
+  {#if track.kind !== "video"}
+    <div class="prow">
+      <span class="fl">Décalage</span>
+      <span class="ptext pdelay">{track.delayMs ? shortDelay(track.delayMs) : "Aucun"}</span>
+      {#if onSync}<Button size="sm" variant="secondary" title="Régler le décalage sur la vidéo, dans le Studio" onclick={onSync}>Caler…</Button>{/if}
     </div>
   {/if}
 
-  {#if (track.kind === "audio" && (onSyncAudio || track.delayMs !== 0)) || (track.kind === "subtitle" && (onSyncSub || track.delayMs !== 0))}
-    {@const isSub = track.kind === "subtitle"}
-    {@const open = isSub ? onSyncSub : onSyncAudio}
-    <div class="prow">
-      <span class="fl">Décalage</span>
-      <span class="pval pdelay">
-        <span class="pdelay-box" class:zero={track.delayMs === 0} title="Réglé en calant la piste dans le Studio">
-          {track.delayMs > 0 ? "+ " : track.delayMs < 0 ? "− " : "+ "}{Math.abs(track.delayMs)} ms
-        </span>
-      </span>
-    </div>
-    {#if open}
-      <div class="pactions">
-        <Button
-          variant="secondary"
-          title={isSub ? "Voir le sous-titre avec la vidéo et régler son décalage" : "Écouter la piste avec la vidéo et régler son décalage"}
-          onclick={open}
-        ><Clock class="ico" aria-hidden="true" />Caler dans le Studio</Button>
+  {#if more}
+    {#if showRegion && editors}
+      <div class="prow">
+        <label class="fl" for={`piste-${track.index}-region`}>Région</label>
+        <div class="pval">
+          <Select
+            id={`piste-${track.index}-region`}
+            class="w-full"
+            title={track.kind === "subtitle" ? "Variante régionale des sous-titres (ex. français de France ou du Canada). « Auto » garde la région détectée dans la source." : "Variante régionale de la langue (ex. VFF = France, VFQ = Canada). « Auto » garde la région détectée dans la source."}
+            value={regionValue}
+            onchange={commitRegion}
+            options={regionOptions}
+          />
+        </div>
       </div>
     {/if}
+    {#each rareFlags as flag (flag)}{@render flagRow(flag)}{/each}
+    <p class="psource">{sourceText}</p>
   {/if}
+  <Button size="sm" variant="ghost" class="pmore" aria-expanded={more} onclick={() => (more = !more)}>{more ? "Moins de réglages" : "Plus de réglages"}</Button>
 </section>
 
 <style>
   .props { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6) var(--sp-6); }
-  .sub { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .prow { display: flex; align-items: center; min-width: 0; }
-  .fl { flex: 0 0 6rem; padding-right: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .fl { flex: 0 0 6rem; padding-right: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); }
   .pval { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
   .ptext { font-size: var(--fs-xs); color: var(--color-text); }
   .props :global(.pfield) { font-size: var(--fs-xs); }
-  /* Indicateurs deux par ligne : « Par défaut [—] » puis « Forcée [—] » (maquette). */
-  .pflags { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4) 0; }
-  .pflag { display: flex; align-items: center; min-width: 0; }
-  .pflag:nth-child(2n) .fl { flex-basis: auto; padding-right: var(--sp-5); }
-  .pdelay { flex-direction: row; align-items: center; }
-  .pdelay-box {
-    display: inline-flex; align-items: center; min-width: 96px; height: var(--ctl-h-md); padding: 0 var(--sp-4);
-    border-radius: var(--radius-md); background: var(--hover-veil);
-    font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums;
-  }
-  .pdelay-box.zero { color: var(--color-subtext); }
-  .pactions { display: flex; gap: var(--sp-4); margin-top: var(--sp-3); }
+  .pflag { display: flex; align-items: center; align-self: flex-start; gap: var(--sp-4); min-height: 20px; font-size: var(--fs-xs); color: var(--color-text); }
+  .pchk { width: 16px; height: 16px; margin: 0; accent-color: var(--color-accent-fill); }
+  .pdelay { padding-right: var(--sp-5); font-variant-numeric: tabular-nums; }
+  .psource { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .props :global(.btn.pmore) { font-weight: 400; align-self: flex-start; margin-left: calc(-1 * var(--sp-4)); }
 </style>

@@ -20,6 +20,7 @@
   import { ChevronRight, Info, ListMusic } from "@lucide/svelte";
   import { Button, EmptyState, Tabs } from "#components/base";
   import { advancedSummary } from "#lib/inspector/advancedSummary";
+  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { effectiveOutputDir } from "#lib/stores/files/outputDir";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -131,7 +132,7 @@
     if (!detailOpen || isAdvancedTab(t)) return;
     void tick().then(() => {
       // Défilement du SEUL corps du détail (scrollIntoView ferait aussi glisser les ancêtres en overflow: hidden).
-      const el = document.getElementById(panelDomId(ID_PREFIX, t));
+      const el = document.getElementById(panelDomId(ID_PREFIX, t)) ?? (t === "soustitres" ? asideEl?.querySelector<HTMLElement>('[data-track-head="subtitle"]') : null);
       const body = el?.closest<HTMLElement>(".insp-scroll");
       if (!el || !body) return;
       body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top;
@@ -160,8 +161,10 @@
   const unreadable = $derived(!!monoFile && summaryEmpty === "error");
   /** Image en grand : sur le Résumé, aperçu affiché. Un seul lecteur à la fois (celui de la fiche détaillée s'il est ouvert). */
   const band = $derived((detailOpen && !unreadable) || !inspectorPreview.shown || !!ficheView.current || summaryEmpty === "no-tracks");
+  /** Un seul fichier à régler : la liste des pistes porte déjà « Rechercher… » et « Ajouter… » sur le titre Sous-titres. */
+  const subtitlesInTracks = $derived(!!monoFile && emptyFor("pistes") === null && !resultSummaryKind(monoFile));
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
-  const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs));
+  const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs).filter((t) => t !== "soustitres" || !subtitlesInTracks));
 
   // « Avancé » en accordéon : cliquer la rubrique ouverte la referme ; une autre rubrique s'ouvre à sa place.
   let advCollapsed = $state(false);

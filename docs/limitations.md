@@ -50,7 +50,7 @@
 
 ## Calage d'une piste audio (« Caler l'audio… »)
 
-- **Où** : onglet Pistes › Propriétés d'une piste audio › bouton « Caler l'audio… » (fenêtre non modale, comme le calage des sous-titres).
+- **Où** : onglet Pistes › clic sur une piste audio › bouton « Caler… » (fenêtre non modale, comme le calage des sous-titres).
 - **Effet** : écrit `audio_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit la piste depuis une entrée
   supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = audio retardé,
   négatif = audio avancé.
@@ -65,7 +65,7 @@
 
 ## Calage d'un sous-titre interne (« Caler le sous-titre… »)
 
-- **Où** : onglet Pistes › Propriétés d'un sous-titre › bouton « Caler le sous-titre… » (fenêtre non modale, même fonctionnement que « Caler l'audio… »).
+- **Où** : onglet Pistes › clic sur un sous-titre › bouton « Caler… » (fenêtre non modale, même fonctionnement que « Caler l'audio… »).
 - **Effet** : écrit `sub_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit le sous-titre depuis une entrée
   supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = sous-titres retardés,
   négatif = sous-titres avancés.

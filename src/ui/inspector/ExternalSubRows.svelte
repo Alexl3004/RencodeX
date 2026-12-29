@@ -10,15 +10,18 @@
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import type { ExternalSubRow } from "#lib/inspector/externalSubsModel";
+  import { externalNote } from "#lib/inspector/trackLinesModel";
   import { revealPath } from "#lib/revealPath";
   import { appLog } from "#lib/stores/app/appLog";
   import { notice } from "#lib/stores/app/notice.svelte";
 
-  let { rows, onRemove, onSync, label = "Externes ajoutés" }: {
+  let { rows, onRemove, onSync, label = "Externes ajoutés", lines = false }: {
     rows: readonly ExternalSubRow[];
     onRemove?: (path: string) => void;
     onSync?: (path: string) => void;
     label?: string;
+    /** Dans la liste TrackLines, à la suite des sous-titres du fichier : mêmes lignes, sans titre. */
+    lines?: boolean;
   } = $props();
 
   // Clic droit (ou Maj+F10 / touche Menu) sur une ligne : mêmes actions que ses boutons, plus Explorateur et copie du chemin.
@@ -45,7 +48,23 @@
   }
 </script>
 
-{#if rows.length > 0}
+{#if lines}
+  {#each rows as r (r.path)}
+    <div class="xl" role="row" tabindex="-1" aria-label={`${r.lang}, sous-titre ajouté`} oncontextmenu={(e) => openCtx(e, r)}>
+      <span role="gridcell" class="xl-name" title={r.path}>
+        <span class="xl-l1"><span class="xl-lang">{r.lang === "—" ? "Langue inconnue" : r.lang}</span><span class="xl-role">Ajouté</span></span>
+        <span class="xl-note">{externalNote(r)}</span>
+      </span>
+      <span role="gridcell" class="xl-codec">{r.codec}</span>
+      {#if onSync || onRemove}
+        <span role="gridcell" class="xl-acts">
+          {#if onSync}<Button size="sm" variant="secondary" aria-label={`Caler ${r.fileName}`} title="Voir le sous-titre avec la vidéo et régler son décalage" onclick={() => onSync(r.path)}>Caler…</Button>{/if}
+          {#if onRemove}<Button size="sm" variant="secondary" aria-label={`Retirer ${r.fileName}`} title="Retirer ce sous-titre du fichier final (le fichier reste sur le disque)" onclick={() => onRemove(r.path)}>Retirer</Button>{/if}
+        </span>
+      {/if}
+    </div>
+  {/each}
+{:else if rows.length > 0}
   <section class="ext" aria-label={label}>
     <!-- Maquette L2-07 : « Externes ajoutés  1 », puis une ligne par fichier : icône, langue en gras,
          « SRT · titre · décalage + 120 ms », retirer. -->
@@ -101,4 +120,17 @@
   .ext-row :global(.ext-ico) { flex: none; color: var(--color-subtext); }
   .ext-lang { flex: 0 0 32px; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); white-space: nowrap; }
   .ext-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+
+  /* Lignes de TrackLines : texte aligné sous la langue des autres pistes (case 16 px + écart 12 px). */
+  .xl { position: relative; display: flex; align-items: flex-start; gap: var(--sp-5); padding: var(--sp-4) var(--sp-6) var(--sp-4) calc(var(--sp-6) * 2 + var(--sp-5)); border-bottom: 1px solid var(--row-line); font-size: var(--fs-sm); line-height: 20px; }
+  .xl:hover { background: var(--row-hover); }
+  .xl-name { flex: 1; min-width: 0; }
+  .xl-l1 { display: flex; align-items: center; gap: var(--sp-4); }
+  .xl-lang { font-weight: 600; color: var(--color-text); }
+  .xl-role { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .xl-note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); line-height: 16px; color: var(--color-subtext); }
+  .xl-codec { margin-right: calc(var(--sp-6) * 2 + var(--sp-4) + var(--sp-5)); color: var(--color-text); }
+  .xl-acts { position: absolute; right: var(--sp-5); top: var(--sp-3); display: flex; gap: var(--sp-3); opacity: 0; pointer-events: none; }
+  .xl:hover .xl-acts, .xl:focus-within .xl-acts { opacity: 1; pointer-events: auto; }
+  .xl:hover:has(.xl-acts) .xl-codec, .xl:focus-within:has(.xl-acts) .xl-codec { visibility: hidden; }
 </style>

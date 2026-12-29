@@ -133,7 +133,9 @@ export class InspectorStore {
     this.setActiveTab(tab);
     if (!inZone) return;
     await tick();
-    const panel = document.getElementById(panelDomId(INSPECTOR_ID_PREFIX, tab));
+    // Un seul fichier : les sous-titres n'ont pas leur panneau, ils sont dans la liste des pistes.
+    const panel = document.getElementById(panelDomId(INSPECTOR_ID_PREFIX, tab))
+      ?? (tab === "soustitres" ? document.querySelector<HTMLElement>('aside[aria-label="Inspecteur"] [data-track-head="subtitle"]') : null);
     if (!panel || panel.contains(document.activeElement)) return;
     const first = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
       (el) => el.getClientRects().length > 0,

@@ -317,7 +317,7 @@
           {:else if empty("pistes") === "no-tracks"}
             <EmptyState title="Aucune piste détectée" description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet." />
           {:else}
-            <PistesTab />
+            <PistesTab search={false} />
           {/if}
         </div>
       </div>
