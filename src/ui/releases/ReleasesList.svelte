@@ -1,6 +1,8 @@
 <!--
-  ReleasesList — « Ma liste » : les titres suivis, regroupés selon leur prochaine sortie (cette semaine, plus tard, rien d'annoncé).
-  Un titre retiré reste affiché, estompé, jusqu'à ce qu'on quitte la vue : le marque-page permet de le reprendre.
+  ReleasesList — un titre par ligne, regroupés selon leur prochaine sortie (cette semaine, plus tard, sans date à venir).
+    Ma liste : les titres suivis. Un titre retiré reste affiché, estompé, jusqu'à ce qu'on quitte la vue : le marque-page
+               permet de le reprendre.
+    `search` : les titres trouvés par la recherche (`releases.found`), suivis ou non.
 -->
 <script lang="ts">
   import { Button, EmptyState } from "#components/base";
@@ -10,11 +12,13 @@
   import FollowButton from "./FollowButton.svelte";
   import ReleasePoster from "./ReleasePoster.svelte";
 
+  let { search = false }: { search?: boolean } = $props();
+
   /** Titres suivis à l'ouverture de la vue. */
   const opened = releases.followed;
   // Version à jour de chaque titre (nouvelle affiche, nouveau nom), sinon celle de l'ouverture s'il vient d'être retiré.
-  const titles = $derived(opened.map((t) => releases.followed.find((f) => f.id === t.id) ?? t));
-  const groups = $derived(groupFollowed(titles, releases.all, releases.today, releases.weeks[CURRENT_WEEK]!.at(-1)!));
+  const titles = $derived(search ? releases.found : opened.map((t) => releases.followed.find((f) => f.id === t.id) ?? t));
+  const groups = $derived(groupFollowed(titles, releases.all, releases.today, releases.weeks[CURRENT_WEEK]!.at(-1)!, search ? "Déjà sortis" : undefined));
 </script>
 
 {#snippet when(r: Release)}
@@ -30,7 +34,7 @@
         <h2 class="ml-group" id="ml-{g.id}">{g.label}</h2>
         <ul class="ml-rows">
           {#each g.rows as { title, next, then, last } (title.id)}
-            <li class="ml-cols ml-row" class:ml-row--off={!releases.isFollowed(title.id)}>
+            <li class="ml-cols ml-row" class:ml-row--off={!search && !releases.isFollowed(title.id)}>
               <ReleasePoster title={title.title} poster={title.poster} />
               <div class="ml-cell">
                 <Button variant="bare" class="ml-title" title="{title.title}&#10;Ouvrir sa page {title.source === 'anime' ? 'AniList' : 'TMDB'}" onclick={() => void openReleasePage(title)}>{title.title}</Button>
@@ -51,6 +55,12 @@
       </section>
     {/each}
   </div>
+{:else if search}
+  <EmptyState
+    variant="zone" title="Aucun titre trouvé"
+    description="La recherche couvre les sorties du {formatDay(releases.weeks[0]![0]!)} au {formatDay(releases.weeks.at(-1)!.at(-1)!)}."
+    action={{ label: "Effacer la recherche", onClick: () => (releases.query = "") }}
+  />
 {:else}
   <EmptyState
     variant="zone" title="Aucun titre suivi"

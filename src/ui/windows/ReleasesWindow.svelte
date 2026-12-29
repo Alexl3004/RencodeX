@@ -1,8 +1,8 @@
 <!--
   ReleasesWindow — espace « Sorties » : une semaine de sorties en streaming, une colonne par jour.
   Chaque sortie : affiche (monogramme en repli), titre, épisode et heure, plateforme ; un clic ouvre sa page AniList ou TMDB.
-  Marque-page : au survol ou au focus, toujours visible sur un titre suivi, qui passe en tête de sa journée.
-  « Ma liste » (ReleasesList) prend la place de la semaine quand `releases.view` vaut « list ».
+  Marque-page : au survol ou au focus, toujours visible sur un titre suivi, qui garde sa place dans la journée.
+  « Ma liste » et les résultats de la recherche (ReleasesList) prennent la place de la semaine, selon `releases.shown`.
   Semaines, filtres et sources : ReleasesNav et ReleasesHead (posés par SpaceView). Données : store `releases`.
 -->
 <script lang="ts">
@@ -33,7 +33,9 @@
   const details = (r: Release) => [r.title, r.detail, r.platforms.join(", ")].filter(Boolean).join("\n");
 </script>
 
-{#if releases.loaded && releases.view === "list"}
+{#if releases.loaded && releases.shown === "search"}
+  <ReleasesList search />
+{:else if releases.loaded && releases.shown === "list"}
   <ReleasesList />
 {:else if releases.loaded && releases.all.length > 0}
   <div class="rl" bind:this={scrollEl}>

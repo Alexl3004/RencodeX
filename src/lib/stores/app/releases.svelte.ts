@@ -7,7 +7,7 @@
 import { SvelteDate } from "svelte/reactivity";
 import {
   CURRENT_WEEK, RELEASES_URL, WEEKS, calendarWeeks, dayKey, groupByDay, isComplete, matchesFilter, parseReleases,
-  parseFollowed, toFollowed,
+  parseFollowed, searchTitles, searchWords, toFollowed,
   type FollowedTitle, type ReleaseList, type SourceFilter,
 } from "./releasesModel";
 
@@ -37,6 +37,9 @@ export class ReleasesStore {
 
   /** « list » : Ma liste, à la place de la semaine. */
   view = $state<"week" | "list">("week");
+  /** Texte cherché : les résultats prennent la place de `view`, qui revient dès qu'il est effacé. */
+  query = $state("");
+  readonly shown = $derived<"week" | "list" | "search">(searchWords(this.query).length > 0 ? "search" : this.view);
   week = $state(CURRENT_WEEK);
   source = $state<SourceFilter>("all");
   platform = $state<string | null>(null);
@@ -52,7 +55,9 @@ export class ReleasesStore {
     const last = this.weeks[WEEKS - 1]![6]!;
     return (this.#list?.entries ?? []).filter((r) => r.day >= first && r.day <= last);
   });
-  readonly byDay = $derived(groupByDay(this.all.filter((r) => matchesFilter(r, this)), this.#followedIds));
+  /** Titres trouvés dans les cinq semaines, sans filtre. */
+  readonly found = $derived(searchTitles(this.all, this.query));
+  readonly byDay = $derived(groupByDay(this.all.filter((r) => matchesFilter(r, this))));
   /** Sorties suivies par jour, sans filtre : points du calendrier. */
   readonly followedByDay = $derived(groupByDay(this.all.filter((r) => this.#followedIds.has(r.id))));
   readonly days = $derived(this.weeks[this.week]!);
@@ -148,13 +153,16 @@ export class ReleasesStore {
     }
   }
 
-  showWeek(week: number): void { this.week = Math.min(Math.max(week, 0), WEEKS - 1); this.view = "week"; }
-  showSource(source: SourceFilter): void { this.source = source; this.view = "week"; }
+  // Choisir une vue, une semaine ou un filtre efface la recherche.
+  #show(view: "week" | "list"): void { this.view = view; this.query = ""; }
+  showList(): void { this.#show("list"); }
+  showWeek(week: number): void { this.week = Math.min(Math.max(week, 0), WEEKS - 1); this.#show("week"); }
+  showSource(source: SourceFilter): void { this.source = source; this.#show("week"); }
   /** Un second clic sur la plateforme choisie retire le filtre. */
   togglePlatform(name: string): void {
-    // Depuis Ma liste, le clic ramène à la semaine avec ce filtre, sans le retirer.
-    this.platform = this.view === "week" && this.platform === name ? null : name;
-    this.view = "week";
+    // Depuis Ma liste ou la recherche, le clic ramène à la semaine avec ce filtre, sans le retirer.
+    this.platform = this.shown === "week" && this.platform === name ? null : name;
+    this.#show("week");
   }
 }
 

@@ -160,15 +160,15 @@ export function matchesFilter(r: Release, { source, platform }: ReleaseFilter): 
   return (source === "all" || r.source === source) && (platform === null || r.platforms.includes(platform));
 }
 
-/** Sorties par jour : titres suivis (`first`), puis animes dans l'ordre de diffusion, puis le reste du plus au moins populaire. */
-export function groupByDay(list: readonly Release[], first: ReadonlySet<string> = new Set()): Map<string, Release[]> {
+/** Sorties par jour : animes dans l'ordre de diffusion, puis le reste du plus au moins populaire. */
+export function groupByDay(list: readonly Release[]): Map<string, Release[]> {
   const days = new Map<string, Release[]>();
   for (const r of list) {
     const day = days.get(r.day);
     if (day) day.push(r);
     else days.set(r.day, [r]);
   }
-  for (const day of days.values()) day.sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id)) || (a.ts ?? Infinity) - (b.ts ?? Infinity) || b.pop - a.pop || a.title.localeCompare(b.title, "fr"));
+  for (const day of days.values()) day.sort((a, b) => (a.ts ?? Infinity) - (b.ts ?? Infinity) || b.pop - a.pop || a.title.localeCompare(b.title, "fr"));
   return days;
 }
 
@@ -184,6 +184,28 @@ export function platformCounts(list: readonly Release[], { source, platform }: R
 
 /** Teinte d'un jour dans le calendrier, en % d'accent : 0 sans sortie, puis de 8 à 36 selon la charge. */
 export const dayTint = (count: number, max: number): number => (count > 0 ? Math.round(8 + (count / Math.max(max, 1)) * 28) : 0);
+
+// ── Recherche ────────────────────────────────────────────────────────────────
+
+/** Mots comparables : sans accents ni majuscules, ligatures dépliées (« Cœur » se trouve avec « coeur »). */
+export const searchWords = (text: string): string[] =>
+  text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replaceAll("œ", "oe").replaceAll("æ", "ae").match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Titres dont chaque mot cherché commence un mot, dans n'importe quel ordre. Une ligne par titre. */
+export function searchTitles(entries: readonly Release[], query: string): FollowedTitle[] {
+  const words = searchWords(query);
+  if (words.length === 0) return [];
+  const byId = new Map<string, Release[]>();
+  for (const r of entries) {
+    const known = byId.get(r.id);
+    if (known) known.push(r);
+    else byId.set(r.id, [r]);
+  }
+  return [...byId].flatMap(([id, list]) => {
+    const title = searchWords(list[0]!.title);
+    return words.every((w) => title.some((t) => t.startsWith(w))) ? toFollowed(id, list) ?? [] : [];
+  });
+}
 
 // ── Titres suivis (« Ma liste ») ─────────────────────────────────────────────
 
@@ -224,7 +246,7 @@ export interface FollowedGroup {
 }
 
 /** Titres suivis, regroupés selon leur prochaine sortie ; les groupes vides sont omis. `weekEnd` : dimanche de la semaine en cours. */
-export function groupFollowed(titles: readonly FollowedTitle[], entries: readonly Release[], today: string, weekEnd: string): FollowedGroup[] {
+export function groupFollowed(titles: readonly FollowedTitle[], entries: readonly Release[], today: string, weekEnd: string, noneLabel = "Rien d'annoncé dans les prochaines semaines"): FollowedGroup[] {
   const rows = titles.map((title): FollowedRow => {
     const days = entries.filter((r) => r.id === title.id).sort((a, b) => a.day.localeCompare(b.day));
     const [next, then] = days.filter((r) => r.day >= today);
@@ -237,7 +259,7 @@ export function groupFollowed(titles: readonly FollowedTitle[], entries: readonl
   const groups: FollowedGroup[] = [
     { id: "week", label: "Cette semaine", rows: dated.filter((r) => r.next!.day <= weekEnd) },
     { id: "later", label: "Plus tard", rows: dated.filter((r) => r.next!.day > weekEnd) },
-    { id: "none", label: "Rien d'annoncé dans les prochaines semaines", rows: rows.filter((r) => !r.next).sort(byTitle) },
+    { id: "none", label: noneLabel, rows: rows.filter((r) => !r.next).sort(byTitle) },
   ];
   return groups.filter((g) => g.rows.length > 0);
 }

@@ -1,5 +1,7 @@
 <!--
   ReleasesNav — colonne de l'espace « Sorties » (dans SpaceView, à la place de la liste des sections).
+    Recherche : titre dans les cinq semaines, sans tenir compte des filtres. Les résultats remplacent la vue affichée, qui
+               revient dès que le champ est vide ; choisir une semaine, une liste ou un filtre efface la recherche.
     Semaines : les cinq semaines du calendrier, un bouton par semaine. Teinte d'un jour = nombre de sorties (filtres compris) ;
                aujourd'hui est cerné, un point signale un titre suivi, la semaine affichée porte le liseré des sections.
     Ma liste : ouvre la liste des titres suivis à la place de la semaine ; semaine ou filtre y ramènent.
@@ -9,7 +11,7 @@
 -->
 <script lang="ts">
   import { Bookmark } from "@lucide/svelte";
-  import { Button } from "#components/base";
+  import { Button, SearchField } from "#components/base";
   import { releases } from "#lib/stores/app/releases.svelte";
   import {
     SOURCE_FILTERS, countLabel, dayNumber, dayTint, formatDay, formatUpdated, formatWeekday, matchesFilter, platformCounts,
@@ -21,7 +23,8 @@
   })));
   const platforms = $derived(platformCounts(releases.all, releases));
 
-  const week = $derived(releases.view === "week");
+  const week = $derived(releases.shown === "week");
+  const list = $derived(releases.shown === "list");
   const dayLabel = (day: string) => {
     const mine = releases.followedByDay.get(day)?.length ?? 0;
     return `${formatWeekday(day)} ${formatDay(day)} : ${countLabel(releases.count(day)).toLowerCase()}${mine ? `, ${mine} de ma liste` : ""}`;
@@ -35,6 +38,10 @@
     <span class="rn-label">{label}</span><span class="rn-count" class:rn-count--on={on}>{count}</span>
   </Button>
 {/snippet}
+
+<div class="rn-search">
+  <SearchField hotkey bind:value={releases.query} placeholder="Rechercher un titre" label="Rechercher un titre dans les sorties" />
+</div>
 
 <div class="rn">
   <div class="rn-weeks" role="group" aria-label="Semaines">
@@ -63,9 +70,9 @@
   </div>
 
   <div class="rn-mine">
-    <Button variant="ghost" class="sp-item {week ? '' : 'sp-item--on'}" aria-pressed={!week} onclick={() => (releases.view = "list")}>
-      <Bookmark class="ico-sm" fill={week ? "none" : "currentColor"} aria-hidden="true" />
-      <span class="rn-label">Ma liste</span><span class="rn-count" class:rn-count--on={!week}>{releases.followed.length}</span>
+    <Button variant="ghost" class="sp-item {list ? 'sp-item--on' : ''}" aria-pressed={list} onclick={() => releases.showList()}>
+      <Bookmark class="ico-sm" fill={list ? "currentColor" : "none"} aria-hidden="true" />
+      <span class="rn-label">Ma liste</span><span class="rn-count" class:rn-count--on={list}>{releases.followed.length}</span>
     </Button>
   </div>
 
@@ -92,6 +99,7 @@
 </footer>
 
 <style>
+  .rn-search { flex: none; padding: 0 var(--sp-4) var(--sp-4); }
   .rn { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 var(--sp-4) var(--sp-4); }
   .rn-group { display: flex; flex-direction: column; gap: var(--sp-1); }
 

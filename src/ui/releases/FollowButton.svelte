@@ -3,7 +3,6 @@
   `known` : ce qu'on savait du titre, pour le reprendre après un retrait s'il n'est plus au calendrier.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
   import { Bookmark } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { releases } from "#lib/stores/app/releases.svelte";
@@ -11,18 +10,10 @@
 
   let { id, title, known }: { id: string; title: string; known?: FollowedTitle } = $props();
 
-  let el = $state<HTMLButtonElement | null>(null);
   const on = $derived(releases.isFollowed(id));
-
-  async function toggle() {
-    releases.toggleFollow(id, known);
-    // Le titre change de place dans sa journée : le navigateur retire le focus d'un élément déplacé.
-    await tick();
-    el?.focus({ preventScroll: true });
-  }
 </script>
 
-<Button bind:el variant="bare" class="follow {on ? 'follow--on' : ''}" aria-pressed={on} aria-label="Suivre {title}" title={on ? "Ne plus suivre" : "Suivre"} onclick={() => void toggle()}>
+<Button variant="bare" class="follow {on ? 'follow--on' : ''}" aria-pressed={on} aria-label="Suivre {title}" title={on ? "Ne plus suivre" : "Suivre"} onclick={() => releases.toggleFollow(id, known)}>
   <Bookmark class="ico-sm" fill={on ? "currentColor" : "none"} aria-hidden="true" />
 </Button>
 

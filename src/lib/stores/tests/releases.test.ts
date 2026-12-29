@@ -3,7 +3,7 @@ import tauriConf from "../../../../src-tauri/tauri.conf.json";
 import { FOLLOWED_STORAGE_KEY, RELEASES_MAX_AGE_MS, RELEASES_RETRY_MS, RELEASES_STORAGE_KEY, ReleasesStore } from "#lib/stores/app/releases.svelte";
 import {
   CURRENT_WEEK, RELEASES_URL, calendarWeeks, countLabel, dayKey, dayTint, formatColumn, formatDay, formatUpdated, formatWhen, groupByDay, groupFollowed,
-  parseFollowed, parseReleases, toFollowed,
+  parseFollowed, parseReleases, searchTitles, toFollowed,
   platformCounts, releaseUrl, shortDetail, type Release,
 } from "#lib/stores/app/releasesModel";
 
@@ -17,6 +17,34 @@ function memStorage(init: Record<string, string> = {}) {
   const m = new Map(Object.entries(init));
   return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 }
+
+describe("recherche", () => {
+  const entries = [
+    release({ id: "anime:1", source: "anime", title: "Detective Conan", day: "2027-01-02" }),
+    release({ id: "anime:1", source: "anime", title: "Detective Conan", day: "2027-01-09" }),
+    release({ id: "series:2", title: "Tulsa King" }),
+    release({ id: "anime:3", source: "anime", title: "#I'm Looking For a Zombie" }),
+    release({ id: "series:4", title: "Le Cœur a ses raisons" }),
+    release({ id: "series:5", title: "Sorcières de Mayfair" }),
+  ];
+  const ids = (query: string) => searchTitles(entries, query).map((t) => t.id);
+
+  it("ignore accents, majuscules et ordre des mots, et donne une ligne par titre", () => {
+    expect(ids("conan DÉT")).toEqual(["anime:1"]);
+    expect(ids("sorcieres")).toEqual(["series:5"]);
+    expect(ids("coeur")).toEqual(["series:4"]);
+    expect(ids("cœur")).toEqual(["series:4"]);
+  });
+
+  it("ne cherche qu'au début des mots", () => {
+    expect(ids("king")).toEqual(["series:2"]);
+    expect(ids("conan king")).toEqual([]);
+  });
+
+  it("ne trouve rien sans lettre ni chiffre", () => {
+    for (const q of ["", "  ", "#'"]) expect(ids(q)).toEqual([]);
+  });
+});
 
 describe("lecture de la liste", () => {
   it("écarte les sorties illisibles, les doublons et les affiches d'un autre serveur", () => {
@@ -74,11 +102,6 @@ describe("regroupements", () => {
   it("range un jour par heure, puis par popularité", () => {
     const list = [release({ id: "series:1", pop: 1 }), release({ id: "series:2", pop: 9 }), release({ id: "anime:2", ts: 20 }), release({ id: "anime:1", ts: 10 })];
     expect(groupByDay(list).get("2026-12-29")!.map((r) => r.id)).toEqual(["anime:1", "anime:2", "series:2", "series:1"]);
-  });
-
-  it("place les titres suivis en tête de leur journée", () => {
-    const list = [release({ id: "anime:1", ts: 10 }), release({ id: "series:1", pop: 1 }), release({ id: "series:2", pop: 9 })];
-    expect(groupByDay(list, new Set(["series:1"])).get("2026-12-29")!.map((r) => r.id)).toEqual(["series:1", "anime:1", "series:2"]);
   });
 
   it("compte les plateformes selon le type choisi et garde celle qui est filtrée", () => {
@@ -226,6 +249,16 @@ describe("store", () => {
     expect(reopened.followed).toEqual([known]);
   });
 
+  it("laisse un titre suivi à sa place dans la journée", async () => {
+    const { fetcher, store } = setup();
+    fetcher.mockResolvedValue({ updatedAt: NOW, entries: [release({ id: "series:2", pop: 9 }), release({ id: "series:1", pop: 1 })] });
+    await store.refresh();
+    const order = () => store.byDay.get("2026-12-29")!.map((r) => r.id);
+    expect(order()).toEqual(["series:2", "series:1"]);
+    store.toggleFollow("series:1");
+    expect(order()).toEqual(["series:2", "series:1"]);
+  });
+
   it("revient à la semaine dès qu'on choisit un filtre ou une semaine", () => {
     const { store } = setup();
     store.platform = "Netflix";
@@ -235,6 +268,30 @@ describe("store", () => {
       expect(store.view).toBe("week");
     }
     expect(store.platform).toBe("Netflix");
+  });
+
+  it("cherche sans tenir compte des filtres, puis revient à la vue d'avant", async () => {
+    const { store } = setup();
+    await store.refresh();
+    const word = store.all[0]!.title.split(" ")[0]!;
+    store.showList();
+    store.platform = "Aucune";
+    store.query = word;
+    expect(store.shown).toBe("search");
+    expect(store.found.length).toBeGreaterThan(0);
+    store.query = " ";
+    expect(store.shown).toBe("list");
+  });
+
+  it("efface la recherche dès qu'on choisit une vue, une semaine ou un filtre", () => {
+    const { store } = setup();
+    store.platform = "Netflix";
+    for (const act of [() => store.togglePlatform("Netflix"), () => store.showSource("anime"), () => store.showWeek(1), () => store.showList()]) {
+      store.query = "titre";
+      act();
+      expect(store.query).toBe("");
+    }
+    expect([store.platform, store.shown]).toEqual(["Netflix", "list"]);
   });
 
   it("fait avancer « aujourd'hui » quand l'app reste ouverte la nuit", async () => {
