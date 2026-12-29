@@ -263,6 +263,8 @@ fn main() {
             commands::metadata_lookup::test_metadata_connection,
             commands::metadata_lookup::get_metadata_cache_stats,
             commands::metadata_lookup::clear_metadata_cache,
+            commands::metadata_lookup::list_metadata_cache,
+            commands::metadata_lookup::delete_metadata_cache_entries,
             commands::opensubtitles::test_opensubtitles_connection,
             commands::opensubtitles::search_subtitles,
             commands::opensubtitles::download_subtitle,

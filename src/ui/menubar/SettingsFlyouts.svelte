@@ -19,6 +19,7 @@
   import { ffmpegSetup } from "#lib/stores/app/ffmpegSetup.svelte";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import type { SettingsMenus } from "./settingsMenus.svelte";
+  import ClearCacheMenuItem from "./ClearCacheMenuItem.svelte";
   import SubEntry from "./SubEntry.svelte";
 
   let { level, sub, sub2, onsub2, pick, hintOf, S, aboutMenu }: {
@@ -257,9 +258,7 @@
             </MenuItem>
           {:else if sub2 === "detection-cache"}
             <MenuItem readonly reserve="check"><span class="preset-label">{S.detectionMenu.cacheLine}</span></MenuItem>
-            <MenuItem reserve="check" aria-disabled={S.detectionMenu.clearCache.disabled} onclick={() => { if (!S.detectionMenu.clearCache.disabled) void detection.clearCache(); }}>
-              <span class="preset-label">{S.detectionMenu.clearCache.label}</span>
-            </MenuItem>
+            <ClearCacheMenuItem label={S.detectionMenu.clearCache.label} disabled={S.detectionMenu.clearCache.disabled} />
           {:else if sub2 === "detection-history"}
             <MenuItem readonly reserve="check"><span class="preset-label">{S.detectionMenu.historyLine}</span></MenuItem>
             <MenuItem reserve="check" aria-disabled={S.detectionMenu.clearHistory.disabled} onclick={() => { if (!S.detectionMenu.clearHistory.disabled) detectionHistory.clear(); }}>

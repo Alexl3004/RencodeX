@@ -87,12 +87,6 @@ export function formatEntries(n: number): string {
   return `${formatCount(v)}${NBSP}${v > 1 ? "entrées" : "entrée"}`;
 }
 
-/** « 90 jours si trouvé · 7 jours sinon ». */
-export function formatTtl(c: Pick<DetectionConfig, "ttl_found_days" | "ttl_miss_days">): string {
-  const d = (n: number) => `${n}${NBSP}${n > 1 ? "jours" : "jour"}`;
-  return `${d(c.ttl_found_days)} si trouvé · ${d(c.ttl_miss_days)} sinon`;
-}
-
 /** Attribution exigée par TMDB : texte anglais officiel, à ne pas modifier. */
 export const TMDB_ATTRIBUTION_EN = "This product uses the TMDB API but is not endorsed or certified by TMDB.";
 /** Traduction française, affichée sous le texte officiel. */

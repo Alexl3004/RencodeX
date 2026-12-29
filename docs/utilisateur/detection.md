@@ -47,7 +47,7 @@ Comme pour Bot Discord, « Détection » est un sous-menu du menu Paramètres. I
 
 - l'état (Activée, Sans clé ou Désactivée) et la case **Détecter le type avec TMDB** ;
 - la clé API : **Saisir / Modifier la clé…** (ouvre la fenêtre sur la ligne de la clé, car il faut la taper), **Tester la connexion** (avec son résultat) et **Supprimer la clé** ;
-- le cache : nombre d'entrées, taille, **Vider le cache** ;
+- le cache : nombre d'entrées, taille, **Vider le cache** (avec confirmation) ;
 - l'historique : résumé de la session et **Effacer l'historique** ;
 - **Copier le rapport de détection** ;
 - **Ouvrir Détection…** : la page complète, en quatre cases : **Détection**, **Clé TMDB**, **Recherches gardées** et **Requêtes**.
@@ -64,7 +64,7 @@ Quatre cases en haut de la page donnent l'état ; un clic ouvre les réglages de
 
 - **Détection** : interrupteur général **Reconnaître les titres avec TMDB**, appliqué immédiatement.
 - **Clé TMDB** : champ **Clé API TMDB (v3)**, boutons Tester, Enregistrer, Supprimer. Le résultat du test s'affiche sous le champ.
-- **Recherches gardées** (le cache) : nombre d'entrées, taille approximative (somme des textes stockés, pas la taille du fichier de base), bouton **Vider**. Vider le cache ne change pas le type des fichiers déjà détectés.
+- **Recherches gardées** (le cache) : nombre d'entrées, taille approximative (somme des textes stockés, pas la taille du fichier de base), et la liste des titres déjà cherchés, de la plus récente à la plus ancienne recherche : œuvre trouvée (la première proposée par TMDB, pas forcément celle retenue pour un fichier), type, date et fin de conservation. La liste se filtre par titre ou par résultat (**Trouvées**, **Rien trouvé**). La croix supprime une recherche ; les cases (Maj+clic pour une plage, Ctrl+A pour toute la liste affichée) puis **Supprimer** ou Suppr en suppriment plusieurs ; **Tout vider** les supprime toutes, même masquées par le filtre. Une confirmation est toujours demandée avant de supprimer. Le bouton à côté de la croix ouvre l'œuvre sur TMDB dans le navigateur, ou y cherche le titre quand rien n'a été trouvé ; le clic droit sur une ligne propose aussi de copier le titre, de cocher et de supprimer. Un titre supprimé est redemandé à TMDB la prochaine fois. Supprimer une recherche ne change pas le type des fichiers déjà détectés.
 - **Requêtes** : l'historique de la session et le bouton **Copier le rapport de détection**.
 
 ## Cache

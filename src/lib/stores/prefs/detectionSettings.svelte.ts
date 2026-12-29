@@ -19,6 +19,7 @@ import {
   type CacheStats,
   type DetectionConfig,
 } from "./detectionModel";
+import type { KeptSearch } from "./keptSearches";
 
 export interface ConnectionResult {
   ok: boolean;
@@ -37,6 +38,8 @@ function createDetectionSettings() {
   let stats = $state<CacheStats | null>(null);
   let statsError = $state<string | null>(null);
   let clearing = $state(false);
+  /** Recherches gardées, lues à l'ouverture de leur liste ; `null` tant qu'elles ne l'ont pas été. */
+  let kept = $state.raw<readonly KeptSearch[] | null>(null);
   let listening = false;
 
   // Même règle que botConfigForm : un champ n'est remplacé que s'il n'a pas été modifié depuis la dernière synchro.
@@ -138,17 +141,47 @@ function createDetectionSettings() {
     }
   }
 
-  async function clearCache(): Promise<void> {
-    if (clearing) return;
+  /** (Re)lit la liste des recherches gardées et les chiffres qui vont avec. */
+  async function loadKept(): Promise<void> {
+    try {
+      kept = await invoke<KeptSearch[]>("list_metadata_cache");
+      await refreshStats();
+    } catch (e) {
+      statsError = `Recherches gardées illisibles : ${e}`;
+    }
+  }
+
+  /** Supprime les recherches choisies. Renvoie le nombre supprimé, ou `null` en cas d'échec (motif dans le journal). */
+  async function deleteKept(keys: readonly string[]): Promise<number | null> {
+    if (clearing || keys.length === 0) return null;
+    clearing = true;
+    try {
+      const n = await invoke<number>("delete_metadata_cache_entries", { keys });
+      encodingStore.log(`Détection : ${n} ${n > 1 ? "recherches gardées supprimées" : "recherche gardée supprimée"}.`, "success");
+      return n;
+    } catch (e) {
+      encodingStore.log(`Détection : suppression impossible : ${e}`, "error");
+      return null;
+    } finally {
+      clearing = false;
+      await loadKept();
+    }
+  }
+
+  /** Vide tout. Renvoie le nombre supprimé, ou `null` en cas d'échec. */
+  async function clearCache(): Promise<number | null> {
+    if (clearing) return null;
     clearing = true;
     try {
       const n = await invoke<number>("clear_metadata_cache");
       encodingStore.log(`Cache de détection vidé (${n} ${n > 1 ? "entrées" : "entrée"}).`, "success");
+      return n;
     } catch (e) {
       encodingStore.log(`Détection : impossible de vider le cache : ${e}`, "error");
+      return null;
     } finally {
       clearing = false;
-      await refreshStats();
+      await (kept ? loadKept() : refreshStats());
     }
   }
 
@@ -185,6 +218,7 @@ function createDetectionSettings() {
     get stats() { return stats; },
     get statsError() { return statsError; },
     get clearing() { return clearing; },
+    get kept() { return kept; },
     init,
     load,
     setEnabled,
@@ -193,6 +227,8 @@ function createDetectionSettings() {
     removeKey,
     testConnection,
     refreshStats,
+    loadKept,
+    deleteKept,
     clearCache,
   };
 }

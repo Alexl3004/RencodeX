@@ -6,7 +6,7 @@ Viewport / DPI : ____
 
 > **Mode d'emploi** (à supprimer une fois le rapport rempli)
 >
-> 1. Paramètres › Détection : activer la détection, enregistrer la clé TMDB, puis **Recherches gardées › Vider** (mesure à froid).
+> 1. Paramètres › Détection : activer la détection, enregistrer la clé TMDB, puis **Recherches gardées › Tout vider** (mesure à froid).
 > 2. Déposer le lot de test (~40 fichiers) et attendre la fin des analyses puis des recherches.
 > 3. Paramètres › Détection › Requêtes › **Copier le rapport de détection** : coller le tableau ci-dessous, à la place de la ligne « (à remplir) ». Fichier, type obtenu, source et confiance sont déjà remplis ; aucun chemin n'est copié.
 > 4. Renseigner **Type attendu** avec l'un des cinq libellés exacts : `Film`, `Série`, `Animé`, `Film d'animation`, `Série d'animation`. Un film d'animation japonais (Ghibli, One Piece Red…) s'attend à **Film d'animation** ; **Animé** est réservé aux épisodes d'animés japonais. La catégorie libre (anime VF, anime VO, Disney, Pixar, drama JP, film live, série live…) se note dans **Notes**.

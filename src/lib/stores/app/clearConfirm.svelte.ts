@@ -1,9 +1,9 @@
 // clearConfirm.svelte.ts — confirmation avant « Vider la liste » (tableau), « Vider la session » (barre du haut, raccourci,
-// menu contextuel) et « Annuler l'encodage » (bandeau, menu contextuel, barre des tâches), affichée par ClearConfirmModal
+// menu contextuel), la suppression de recherches TMDB gardées (Paramètres › Détection, barre de menus) et « Annuler l'encodage » (bandeau, menu contextuel, barre des tâches), affichée par ClearConfirmModal
 // (montée dans la page). `ask` renvoie une promesse : `true` si l'utilisateur
 // confirme, `false` s'il annule. Même principe que presetImportConfirm. Liste vide : rien à perdre, pas de question (`true`).
 
-export type ClearKind = "list" | "session" | "encoding";
+export type ClearKind = "list" | "session" | "encoding" | "kept" | "kept-all";
 
 interface Pending {
   kind: ClearKind;
@@ -43,6 +43,15 @@ export function clearConfirmCopy(kind: ClearKind, count: number): { title: strin
       body: `Le fichier en cours est arrêté et sa sortie partielle supprimée ; ${count > 1 ? `les ${files} restants passent` : "il passe"} en « Annulé ». Les fichiers déjà terminés sont conservés.`,
       confirm: "Annuler l'encodage",
       keep: "Continuer",
+    };
+  }
+  if (kind === "kept" || kind === "kept-all") {
+    const many = count > 1;
+    return {
+      title: kind === "kept-all" ? "Vider les recherches gardées ?" : many ? `Supprimer ${count} recherches gardées ?` : "Supprimer cette recherche gardée ?",
+      body: `${kind === "kept-all" ? `${many ? `Les ${count} recherches gardées seront supprimées` : "La recherche gardée sera supprimée"}, même masquée${many ? "s" : ""} par un filtre. ` : ""}C'est définitif : TMDB sera interrogé de nouveau pour ${many ? "ces titres" : "ce titre"}. Les fichiers déjà reconnus gardent leur type.`,
+      confirm: kind === "kept-all" ? "Tout vider" : many ? `Supprimer (${count})` : "Supprimer",
+      keep: "Annuler",
     };
   }
   return kind === "session"

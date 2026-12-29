@@ -5,6 +5,7 @@ let disk: Record<string, any> = {};
 const calls: { cmd: string; args: any }[] = [];
 let failSave = false;
 let cacheRows = 3;
+let failDelete = false;
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn((cmd: string, args: any) => {
@@ -18,6 +19,11 @@ vi.mock("@tauri-apps/api/core", () => ({
       case "test_metadata_connection": return Promise.resolve({ ok: true, message: "Connexion à TMDB réussie, clé valide." });
       case "get_metadata_cache_stats": return Promise.resolve({ entries: cacheRows, oldest_fetched_at: cacheRows ? 1000 : null, size_bytes: cacheRows * 900 });
       case "clear_metadata_cache": { const n = cacheRows; cacheRows = 0; return Promise.resolve(n); }
+      case "list_metadata_cache": return Promise.resolve(Array.from({ length: cacheRows }, (_, i) => ({ key: `k${i}` })));
+      case "delete_metadata_cache_entries":
+        if (failDelete) return Promise.reject("base verrouillée");
+        cacheRows -= args.keys.length;
+        return Promise.resolve(args.keys.length);
       default: return Promise.resolve(undefined);
     }
   }),
@@ -144,6 +150,25 @@ describe("detectionSettings", () => {
       expect(calls.some((c) => c.cmd === "clear_metadata_cache")).toBe(true);
       expect(d.stats?.entries).toBe(0);
       expect(d.stats?.oldest_fetched_at).toBeNull();
+      expect(d.kept).toBeNull(); // liste jamais ouverte : pas relue pour rien
+    }
+    // recherches gardées : suppression choisie, échec, puis vidage, la liste suit
+    {
+      await resetBeforeTest();
+      await d.loadKept();
+      expect(d.kept?.length).toBe(3);
+      expect(await d.deleteKept([])).toBeNull();
+      expect(await d.deleteKept(["k0", "k2"])).toBe(2);
+      expect(calls.find((c) => c.cmd === "delete_metadata_cache_entries")!.args).toEqual({ keys: ["k0", "k2"] });
+      expect(d.kept?.length).toBe(1);
+      expect(d.stats?.entries).toBe(1);
+      failDelete = true;
+      expect(await d.deleteKept(["k0"])).toBeNull();
+      failDelete = false;
+      expect(d.kept?.length).toBe(1);
+      expect(d.clearing).toBe(false);
+      expect(await d.clearCache()).toBe(1);
+      expect(d.kept).toEqual([]);
     }
   });
 });

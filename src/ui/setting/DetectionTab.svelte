@@ -1,13 +1,14 @@
 <!-- DetectionTab.svelte — Paramètres › Détection : quatre chiffres clés cliquables (StatStrip), chacun ouvre ses réglages en
-     pleine largeur : activation, clé API, recherches gardées (cache), requêtes de la session et rapport.
+     pleine largeur : activation, clé API, recherches gardées (liste du cache), requêtes de la session et rapport.
      Pas de barre « Enregistrer » : les interrupteurs s'appliquent tout de suite, la clé s'enregistre par son bouton.
      Les retours d'action vont dans le journal ; le résultat du test remplace la ligne d'aide sous la clé. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { Button, EmptyState, Field, SettingPage, SettingRow, StatStrip, Switch, type StatCell } from "#components/base";
   import TmdbAttribution from "./TmdbAttribution.svelte";
+  import KeptSearches from "./KeptSearches.svelte";
   import { detectionSettings as d } from "#lib/stores/prefs/detectionSettings.svelte";
-  import { formatCacheSize, formatCount, formatTtl } from "#lib/stores/prefs/detectionModel";
+  import { formatCacheSize, formatCount } from "#lib/stores/prefs/detectionModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { reportMarkdown } from "#lib/inspector/detectionReport";
@@ -97,10 +98,7 @@
         <p class={["line", keyLine.tone && `line--${keyLine.tone}`]} role="status" title={keyLine.text}>{keyLine.text}</p>
       </div>
     {:else if cell === "cache"}
-      <SettingRow title="Vider les recherches gardées" description="Conservées {formatTtl(d.config)}. Les fichiers déjà reconnus gardent leur type.">
-        <Button variant="secondary" disabled={d.clearing || kept === 0} onclick={() => d.clearCache()}>Vider</Button>
-      </SettingRow>
-      {#if d.statsError}<p class="line line--warn" role="status" title={d.statsError}>{d.statsError}</p>{/if}
+      <KeptSearches />
     {:else}
       <SettingRow title={summarizeHistory(history)} description="Les 100 dernières, effacées à la fermeture. Le rapport liste vos fichiers et le type trouvé, sans leur chemin.">
         <Button variant="secondary" class="det-copy" disabled={encoder.files.length === 0} onclick={copyReport}>{reportCopied ? "Rapport copié" : "Copier le rapport de détection"}</Button>

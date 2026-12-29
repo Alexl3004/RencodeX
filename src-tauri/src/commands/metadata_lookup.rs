@@ -8,7 +8,7 @@
 //! plus récent interrompt côté Rust les requêtes du précédent.
 
 use crate::models::{DetectionConfig, RemoteKindResult, RemoteMediaType};
-use crate::services::metadata::cache::{self, CacheStats};
+use crate::services::metadata::cache::{self, CacheRow, CacheStats};
 use crate::services::metadata::engine::{exact_result_for, purge_at_startup, Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
 use crate::services::metadata::matching::choice_rank;
 use crate::services::metadata::tmdb::{TmdbClient, TmdbConfig, TmdbDetails, TmdbError};
@@ -258,6 +258,18 @@ pub async fn test_metadata_connection(api_key: Option<String>) -> TestResult {
 #[tauri::command]
 pub async fn get_metadata_cache_stats() -> Result<CacheStats, String> {
     cache::stats(crate::db::conn()).await
+}
+
+/// Recherches gardées, de la plus récente à la plus ancienne (au plus `MAX_ROWS` lignes).
+#[tauri::command]
+pub async fn list_metadata_cache() -> Result<Vec<CacheRow>, String> {
+    cache::list(crate::db::conn()).await
+}
+
+/// Supprime les recherches choisies : TMDB sera interrogé de nouveau pour ces titres. Renvoie le nombre de lignes supprimées.
+#[tauri::command]
+pub async fn delete_metadata_cache_entries(keys: Vec<String>) -> Result<u64, String> {
+    cache::delete_keys(crate::db::conn(), &keys).await
 }
 
 /// Vide le cache des métadonnées. Renvoie le nombre d'entrées supprimées. Les fichiers déjà
