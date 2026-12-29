@@ -1,19 +1,16 @@
 <!--
-  StudioPlayer — visionneuse du calage (direction Studio) : vidéo sur toute la hauteur disponible (fond des visionneuses),
-  barre de lecture, frise temporelle. Moteur `videoStore` : lecture directe, sinon aperçu À LA DEMANDE (flux encodé sur la
-  carte graphique depuis n'importe quelle position, Media Source), sinon proxy à extraits ; position par
-  `requestVideoFrameCallback` ; audio compagnon recalé quand `audioDelayMs` est fourni (en aperçu à la demande, il a son
-  propre flux audio : il peut être loin de la vidéo). La vue ouvre le store (`video.open`) ; s'y ajoutent :
-    · image précédente / suivante (pas d'une image, d'après la cadence du fichier) ;
-    · boucle de réécoute de 5 s autour de la position (`loop`, liée pour que la vue l'affiche) ;
-    · surimpression d'un sous-titre (`overlay` : piste calée, ou sous-titre de référence pendant un calage audio) ;
-    · pastille d'état en haut à droite (`badge`).
-  `host` publie la position et reçoit les déplacements (SyncStore pour un sous-titre, hôte minimal pour l'audio).
-  L'éditeur de chapitres garde son lecteur (VideoPlayer) : rien n'y change.
+  StudioPlayer — lecteur et frise du Studio : vidéo sur toute la hauteur disponible (fond des visionneuses), barre de
+  lecture avec les commandes d'ajout (`commands`), colonne à droite (`side`), frise en bas sur toute la largeur.
+  Moteur `videoStore` : lecture directe, sinon aperçu À LA DEMANDE (flux encodé sur la carte graphique depuis n'importe
+  quelle position, Media Source), sinon proxy à extraits ; position par `requestVideoFrameCallback` ; audio compagnon
+  recalé quand `audioDelayMs` est fourni (en aperçu à la demande, il a son propre flux audio : il peut être loin de la
+  vidéo). La vue ouvre le store (`video.open`) ; s'y ajoutent : image précédente / suivante (`stepFrame`), boucle de
+  réécoute de 5 s (`loop`), surimpression du sous-titre (`overlay`), pastille d'état (`badge`).
+  `host` publie la position et reçoit les déplacements.
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { Button, Menu, MenuItem, MenuSeparator, Note, Segmented } from "#components/base";
+  import { Button, Menu, MenuItem, MenuSeparator, Note, Select } from "#components/base";
   import "#components/menus/fileContext/fileContextMenu.css";
   import type { TimelineTarget } from "#lib/sync/timelineModel";
   import Loader from "#components/Loader.svelte";
@@ -27,6 +24,7 @@
   import type { StreamEngine } from "#lib/sync/streamEngine";
   import { previewCue, type StyledCuePreview } from "#lib/subtitles/assModel";
   import { DISPLAY_DEFAULTS, cueLines, formatTimestamp, type DisplaySettings } from "#lib/subtitles/syncModel";
+  import { clock } from "#lib/sync/studioRows";
   import { loopAround } from "#lib/sync/audioMarkers";
   import ProxyProgress from "#components/modals/subtitleSync/ProxyProgress.svelte";
   import SyncTimeline from "./SyncTimeline.svelte";
@@ -34,14 +32,14 @@
   import { thumbnails } from "#lib/stores/app/thumbnails.svelte";
   import { thumbAt } from "#lib/fileTable/gridModel";
 
-  type Cue = { startMs: number; endMs: number };
+  type Cue = { startMs: number; endMs: number; text?: string };
   let {
     host, video, path, resumeMs = null, durationMs = 0, fps = 0,
     overlay = null, display = DISPLAY_DEFAULTS, startAtMs = null, audioDelayMs = null, badge = "",
     before = null, after = null, selected = null, onpick, markers = [], onretime,
-    loop = $bindable(null), controls, cuts = null,
+    loop = $bindable(null), commands, side, heads, addTrack, cuts = null,
     contextItems, oncutedit, oncutcreate, oncutpick, selectedCut = null,
-    chapters = null, selectedChapter = null, onchapterpick, onchapteredit, wave = null, lanes = null, onlane,
+    chapters = null, selectedChapter = null, onchapterpick, onchapteredit, wave = null, lanes,
   }: {
     host: PlayerHost;
     video: VideoStore;
@@ -65,8 +63,13 @@
     onretime?: (index: number, startMs: number, endMs: number) => void;
     markers?: readonly { ms: number; label: string }[];
     loop?: { startMs: number; endMs: number } | null;
-    /** Barre de calage (décalage, méthodes), entre la lecture et la frise : toujours visible sous la vidéo. */
-    controls?: import("svelte").Snippet;
+    /** Commandes d'ajout, au milieu de la barre de lecture. */
+    commands: import("svelte").Snippet;
+    /** Colonne à droite de la vidéo. */
+    side: import("svelte").Snippet;
+    /** Commandes d'une rangée de la frise ; `addTrack` : à droite du zoom. */
+    heads: import("svelte").Snippet<[import("#lib/sync/studioStage.svelte").LaneId]>;
+    addTrack?: import("svelte").Snippet;
     /** Passages retirés (Studio › Couper), montrés sur la frise. */
     cuts?: readonly { startMs: number; endMs: number }[] | null;
     /**
@@ -85,9 +88,8 @@
     onchapteredit?: (index: number, startMs: number) => void;
     /** Forme d'onde de la piste écoutée, sous les répliques de la frise. */
     wave?: import("#lib/sync/waveform").WaveView | null;
-    /** Rangées de la frise (Studio) et clic sur leur nom. */
-    lanes?: readonly import("#lib/sync/studioStage.svelte").Lane[] | null;
-    onlane?: (id: import("#lib/sync/studioStage.svelte").LaneId) => void;
+    /** Rangées de la frise. */
+    lanes: readonly import("#lib/sync/studioStage.svelte").Lane[];
   } = $props();
 
   // Vignette du fichier (celle de la file, déjà en cache le plus souvent) affichée par la vidéo tant que sa première
@@ -278,14 +280,14 @@
   function onVideoPlay() { playing = true; if (shifted) { syncAudio(); startDrift(); } }
   function onVideoPause() { playing = false; stopDrift(); aud?.pause(); }
 
-  function toggle() {
+  export function toggle() {
     if (!el) return;
     if (el.paused) void el.play().catch(() => void video.onMediaError());
     else el.pause();
   }
   const seek = (ms: number) => void video.seekReal(Math.max(0, totalMs > 0 ? Math.min(totalMs, ms) : ms));
   const jump = (deltaMs: number) => seek(host.currentTimeMs + deltaMs);
-  function stepFrame(dir: -1 | 1) {
+  export function stepFrame(dir: -1 | 1) {
     el?.pause();
     jump(dir * frameMs);
   }
@@ -312,6 +314,8 @@
 </script>
 
 <div class="sp">
+ <div class="sp-main">
+  <div class="sp-left">
   <div class="frame" bind:clientWidth={frameW} bind:clientHeight={frameH}>
     {#if video.status === "error"}
       <div class="msg"><Note tone="warn">{video.error}</Note></div>
@@ -374,11 +378,11 @@
         Aperçu converti · {video.extracts.length} / {video.expected || 3} extraits
       </span>
     {/if}
+    {#if video.notice}<div class="notice"><Note tone="info">{video.notice}</Note></div>{/if}
   </div>
 
-  {#if video.notice}<div class="notice"><Note tone="info">{video.notice}</Note></div>{/if}
-
-  <div class="transport" role="toolbar" aria-label="Lecture">
+  <div class="transport" role="toolbar" aria-label="Lecture et ajout">
+   <div class="tp-group">
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Reculer de 5 secondes" title="−5 s" onclick={() => jump(-5000)}><ChevronsLeft class="ico" aria-hidden="true" /></Button>
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Image précédente" title="Image précédente" onclick={() => stepFrame(-1)}><StepBack class="ico" aria-hidden="true" /></Button>
     <Button size="sm" variant="secondary" class="tp-btn tp-play" aria-label={playing ? "Pause" : "Lecture"} title={playing ? "Pause (Espace)" : "Lecture (Espace)"} onclick={toggle}>
@@ -386,20 +390,22 @@
     </Button>
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Image suivante" title="Image suivante" onclick={() => stepFrame(1)}><StepForward class="ico" aria-hidden="true" /></Button>
     <Button size="sm" variant="ghost" class="tp-btn" aria-label="Avancer de 5 secondes" title="+5 s" onclick={() => jump(5000)}><ChevronsRight class="ico" aria-hidden="true" /></Button>
-    <span class="tp-time" aria-label="Position">{ts(host.currentTimeMs)}{#if totalMs > 0}<span class="tp-dur">{` / ${ts(totalMs)}`}</span>{/if}</span>
-    <span class="tp-gap"></span>
-    <Button size="sm" variant={loop ? "secondary" : "ghost"} class="tp-btn" aria-pressed={!!loop} title={loop ? "Arrêter la boucle" : "Réécouter 5 s en boucle autour de la position"} onclick={toggleLoop}>
-      <Repeat class="ico" aria-hidden="true" /><span class="tp-lbl">Boucle 5 s</span>
-    </Button>
-    <Segmented compact label="Vitesse de lecture" value={speed} onchange={(v) => (speed = v)} options={SPEEDS.map((s) => ({ id: s, label: `${s}×` }))} />
+    <span class="tp-time" aria-label="Position">{clock(host.currentTimeMs)}{#if totalMs > 0}<span class="tp-dur">{` / ${clock(totalMs, 0)}`}</span>{/if}</span>
+   </div>
+   <div class="tp-group tp-cmd">{@render commands()}</div>
+   <div class="tp-group tp-end">
+    <Button size="sm" variant="ghost" class="tp-btn" aria-pressed={!!loop} aria-label="Boucle de 5 secondes" title={loop ? "Arrêter la boucle" : "Réécouter 5 s en boucle autour de l'image affichée"} onclick={toggleLoop}><Repeat class="ico" aria-hidden="true" /></Button>
+    <Select size="sm" class="tp-speed" aria-label="Vitesse de lecture" title="Vitesse de lecture" value={String(speed)} options={SPEEDS.map((v) => ({ value: String(v), label: `${String(v).replace(".", ",")}×` }))} onchange={(v) => (speed = Number(v) as Speed)} />
     <VolumeControl />
+   </div>
   </div>
-
-  {#if controls}{@render controls()}{/if}
+  </div>
+  <aside class="sp-side" aria-label="Répliques, chapitres et coupes">{@render side()}</aside>
+ </div>
 
   <SyncTimeline durationMs={totalMs} posMs={host.currentTimeMs} onseek={seek} {before} {after} {selected} {onpick} {onretime} {markers} {loop} {ranges} {cuts}
     oncontext={(at, target) => (ctx = { ...at, target })} {oncutedit} {oncutcreate} {oncutpick} {selectedCut}
-    {chapters} {selectedChapter} {onchapterpick} {onchapteredit} {wave} {lanes} {onlane} />
+    {chapters} {selectedChapter} {onchapterpick} {onchapteredit} {wave} {lanes} {heads} tools={addTrack} />
 </div>
 
 {#if ctx}
@@ -424,14 +430,18 @@
 
 <style>
   .sp { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .sp-main { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(372px, 33vw, 560px); }
+  .sp-left { container: studio-left / inline-size; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .sp-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-1); border-left: 1px solid var(--color-border); }
   .frame {
-    position: relative; flex: 1 1 0; min-height: 200px; display: flex; align-items: center; justify-content: center;
+    position: relative; flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center;
     overflow: hidden; background: var(--color-viewer);
   }
   .vid { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
   .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .msg { position: absolute; inset: 0; z-index: 2; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); font-size: var(--fs-sm); color: var(--player-fg-muted); }
-  .notice { padding: var(--sp-3) var(--sp-6) 0; background: var(--color-layer-1); }
+  /* Par-dessus l'image : elle garde sa taille. */
+  .notice { position: absolute; left: var(--sp-4); right: var(--sp-4); top: calc(var(--sp-7) + var(--sp-4)); z-index: 2; border-radius: var(--r-ctl); background: var(--color-layer-1); }
 
   .chip {
     position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-2);
@@ -443,14 +453,18 @@
   .chip--proxy { bottom: var(--sp-4); right: var(--sp-4); pointer-events: auto; }
 
   .transport {
-    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-4);
     min-height: var(--bar-h); padding: var(--sp-2) var(--sp-5); background: var(--bar-bg); border-top: 1px solid var(--color-border);
   }
-  .transport :global(.btn.tp-btn) { gap: var(--sp-2); font-weight: 400; }
-  .tp-time { margin-left: var(--sp-4); font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--color-text); font-variant-numeric: tabular-nums; }
+  .tp-group { display: flex; align-items: center; gap: var(--sp-1); }
+  .transport :global(.btn.tp-btn) { width: var(--ctl-h-sm); padding: 0; justify-content: center; }
+  .transport :global(.tp-speed) { width: 4.75rem; }
+  .tp-time { min-width: 9.5rem; margin-left: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--color-text); font-variant-numeric: tabular-nums; }
   .tp-dur { color: var(--color-subtext); }
-  .tp-gap { flex: 1 1 auto; }
-  .tp-lbl { font-size: var(--fs-xs); }
+  .tp-cmd { gap: var(--sp-2); }
+  /* Place comptée : les touches s'effacent (elles restent dans les infobulles), puis les commandes passent dessous. */
+  @container studio-left (max-width: 880px) { .tp-cmd :global(.kbd) { display: none; } }
+  @container studio-left (max-width: 760px) { .tp-cmd { order: 3; flex-basis: 100%; } }
 
   /* Surimpression : mêmes réglages `data-*` que l'aperçu des anciennes fenêtres (aucun style en ligne). */
   .ovl { position: absolute; left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 var(--sp-6); pointer-events: none; text-align: center; color: white; }

@@ -51,22 +51,22 @@
 
 ## Calage d'une piste audio (« Caler l'audio… »)
 
-- **Où** : onglet Pistes › clic sur une piste audio › bouton « Caler… » (fenêtre non modale, comme le calage des sous-titres).
+- **Où** : onglet Pistes › clic sur une piste audio › bouton « Caler… », qui ouvre le Studio (voir [interface](utilisateur/interface.md)).
 - **Effet** : écrit `audio_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit la piste depuis une entrée
   supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = audio retardé,
   négatif = audio avancé.
 - **Aperçu** : le son propre de la vidéo est coupé ; un élément `<audio>` lit la même source, recalé toutes les 200 ms sur
   « position vidéo − décalage » (tolérance 80 ms). La précision est celle de la WebView (quelques dizaines de ms) : à affiner à l'oreille.
 - **Piste autre que la 1ʳᵉ** : la lecture directe ne sait pas choisir la piste → aperçu par le proxy ffmpeg (3 extraits, voir plus haut).
-- **Raccourcis** : ceux de la modale de calage des sous-titres (Espace, ←/→, Maj+←/→, Ctrl+←/→, Ctrl+Entrée = Appliquer). Ctrl+S est sans effet.
+- **Raccourcis** : ceux du Studio. `Maj` ou `Ctrl` + `←` `→` décalent la piste dont les outils sont ouverts, sinon le sous-titre.
 - Un brouillon fermé par × est conservé le temps de l'application ; « Annuler » ou « Appliquer » le supprime.
 - **Vérification après encodage** : le décalage voulu est attendu par le contrôle de synchronisation (départ et durée de la piste) et par la durée du fichier ; seul l'écart restant est signalé.
 - **« Appliquer aux fichiers de même structure »** ne copie pas les décalages (audio et sous-titres) : un calage se règle à l'oreille, fichier par fichier. Ceux déjà réglés sur les fichiers cibles sont conservés.
-- Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence), pas de calage multi-fichiers.
+- Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence). « Appliquer à la série… » recopie le décalage sur la piste équivalente des autres fichiers.
 
 ## Calage d'un sous-titre interne (« Caler le sous-titre… »)
 
-- **Où** : onglet Pistes › clic sur un sous-titre › bouton « Caler… » (fenêtre non modale, même fonctionnement que « Caler l'audio… »).
+- **Où** : onglet Pistes › clic sur un sous-titre › bouton « Caler… », qui ouvre le Studio.
 - **Effet** : écrit `sub_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit le sous-titre depuis une entrée
   supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = sous-titres retardés,
   négatif = sous-titres avancés.
@@ -76,9 +76,9 @@
   numérique et reste appliqué à l'encodage.
 - **Sous-titre externe** (déjà ajouté au fichier, `.srt` / `.ass`) : bouton « Caler… » sur sa ligne, sous le tableau des pistes. Même
   fenêtre, même aperçu (texte et minutage du fichier lus tels quels) ; le décalage est écrit dans son `offset_ms` (`-itsoffset`).
-- **Raccourcis** et brouillon fermé par × : comme pour le calage audio (Ctrl+S sans effet).
-- Hors périmètre : pas de calage par échelle (dérive de cadence) ni à deux points — pour cela, utiliser « Prévisualiser / Caler »
-  sur un sous-titre téléchargé ; pas de calage multi-fichiers (le calage groupé par valeur existe déjà dans les actions de sélection multiple).
+- **Raccourcis** et brouillon conservé à la fermeture : comme pour le calage audio.
+- **Cadence, deux points ou répliques modifiées** : un simple décalage ne suffit pas, « Appliquer » enregistre donc un nouveau sous-titre et
+  l'ajoute au fichier. « Appliquer à la série… » ne recopie que le décalage.
 
 ## Sous-titres OpenSubtitles (enregistrement et limites générales)
 

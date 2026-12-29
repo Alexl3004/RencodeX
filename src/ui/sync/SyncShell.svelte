@@ -1,11 +1,9 @@
 <!--
   SyncShell — cadre du Studio, affiché EN PLACE dans la zone centrale (l'inspecteur est masqué pendant le Studio,
-  voir +page) ; aussi celui du lecteur agrandi (sans colonne de travail).
+  voir +page) ; aussi celui du lecteur agrandi.
     Barre de tête (hauteur des barres) : « ← File d'attente », « Studio », fichier, actions à droite (Annuler, Appliquer…).
     « ? » : aide-mémoire des raccourcis de la vue (`help`), dans un volet.
-    Corps : scène (visionneuse, barre sous la vidéo, frise) à gauche, colonne `side` à droite (Studio : celle de
-      l'élément sélectionné ou le résumé, fournie par StudioFrame ; lecteur agrandi : aucune).
-    Sous 760 px de large, la colonne passe sous la scène.
+    Corps : la vue elle-même (`children`).
   Retour à la file : bouton, ou Échap depuis le calage hors champ de saisie / menu / volet / modale (session conservée).
   `class` est posé sur la racine (Studio : « studio-frame ») : les outils s'en servent pour limiter leurs raccourcis.
 -->
@@ -23,7 +21,7 @@
   import { displayOrder } from "#lib/stores/app/displayOrder.svelte";
   import { seriesNav, type SeriesNeighbour } from "#lib/sync/seriesNav";
 
-  let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, onback, children, side, help = [], actions }: {
+  let { title, file, trackKey = null, trackLabel = "", icon: Icon, class: cls = "", onclose, onback, children, help = [], extraHelp, before, actions }: {
     title: string;
     file: AppFile;
     /** Piste calée (clé de `syncEntries`) : surlignée dans la liste des pistes ; `null` = libellé fixe (`trackLabel`). */
@@ -37,10 +35,12 @@
     onback?: () => boolean;
     /** Scène : visionneuse, lecture, frise. */
     children: Snippet;
-    /** Colonne de travail à droite (liste des répliques, outils audio) ; absente = scène seule (lecteur agrandi). */
-    side?: Snippet;
     /** Raccourcis montrés par « ? » (ceux qui ont un sens dans la vue). */
     help?: readonly ShortcutId[];
+    /** Touches propres à la vue, au-dessus d'eux. */
+    extraHelp?: Snippet;
+    /** Commandes avant l'aide des raccourcis (annuler, rétablir). */
+    before?: Snippet;
     /** Actions de la barre de tête (à droite). */
     actions?: Snippet;
   } = $props();
@@ -100,9 +100,11 @@
       <span class="sv-track-label" title={trackLabel}>{trackLabel}</span>
     {/if}
     <span class="sv-gap"></span>
+    {@render before?.()}
     {#if help.length > 0}
-      <Flyout label="Raccourcis du calage" variant="ghost" placement="bottom-end" width={300}>
+      <Flyout label="Raccourcis" variant="ghost" placement="bottom-end" width={300}>
         {#snippet trigger()}<Keyboard class="ico" aria-hidden="true" /><span class="sv-help-q" aria-hidden="true">?</span>{/snippet}
+        {@render extraHelp?.()}
         <SyncShortcuts ids={help} />
       </Flyout>
     {/if}
@@ -110,9 +112,6 @@
   </header>
   <div class="sv-body">
     <div class="sv-stage">{@render children()}</div>
-    {#if side}
-      <aside class="sv-side" aria-label={tab ? "Colonne du Studio" : "Répliques et outils du calage"}>{@render side()}</aside>
-    {/if}
   </div>
 </section>
 
@@ -139,16 +138,5 @@
   .sv-body { flex: 1 1 0; min-height: 0; display: flex; }
   .sv-stage { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .sv-help-q { font-size: var(--fs-xs); font-weight: 600; }
-  .sv-side {
-    flex: none; width: 420px; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
-    background: var(--color-layer-1); border-left: 1px solid var(--color-border);
-  }
-
-  /* Colonne étroite : la colonne passe sous la scène, l'ensemble défile. */
-  @container sync (max-width: 760px) {
-    .sv-body { flex-direction: column; overflow-y: auto; }
-    .sv-stage { flex: none; min-height: 420px; }
-    .sv-side { width: auto; height: 480px; flex: none; border-left: 0; border-top: 1px solid var(--color-border); }
-    .sv-file { display: none; }
-  }
+  @container sync (max-width: 760px) { .sv-file { display: none; } }
 </style>

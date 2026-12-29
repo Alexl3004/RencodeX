@@ -66,18 +66,16 @@ Pour un seul fichier, **Prévisualiser et caler…** ouvre le sous-titre sur la 
 
 ## 5. Caler
 
-Ouvrez la fenêtre de calage avec **Prévisualiser et caler…**, depuis la recherche d'un seul fichier. Choisissez l'aperçu **Vidéo** (lecture dans la fenêtre) ou **Image** (image fixe à l'instant choisi).
+**Prévisualiser et caler…**, depuis la recherche d'un seul fichier, ouvre le sous-titre dans le [Studio](interface.md#studio), par-dessus la vidéo.
 
-- **Décalage global** : avancer ou reculer tout le sous-titre (±10 minutes).
-- **Sur une réplique** : sélectionnez une réplique, placez la vidéo sur l'image où elle doit apparaître, puis « Caler sur cette réplique ».
-- **Deux points** : indiquez deux répliques et leurs vrais instants ; RenCodeX calcule décalage **et** échelle (utile quand la dérive augmente au fil du film).
-- **Cadence** : presets pour les conversions classiques (23,976 ↔ 25 i/s…).
-
-`[capture: modale de calage]`
+- **Décalage** : la bande à gauche de la frise avance ou recule tout le sous-titre (±10 minutes).
+- **Sur une réplique** : choisissez une réplique, placez la vidéo sur l'image où elle doit apparaître, puis « Caler tout ici ».
+- **Deux points** : ouvrez « Caler », indiquez deux répliques éloignées et leurs vrais instants ; RenCodeX calcule décalage **et** échelle (utile quand la dérive augmente au fil du film).
+- **Cadence** : dans « Caler », pour les conversions classiques (23,976 ↔ 25 i/s…).
 
 ## 6. Enregistrer
 
-« **Enregistrer** » écrit le sous-titre calé en `.srt` (UTF-8). Choisissez la destination avec le sélecteur « Dossier d'enregistrement » :
+« **Appliquer** » demande la langue, le titre et le dossier, puis écrit le sous-titre calé (UTF-8) et l'ajoute au fichier. `Ctrl+S` l'enregistre sans l'ajouter.
 
 | Destination | Résultat |
 | --- | --- |
@@ -85,13 +83,11 @@ Ouvrez la fenêtre de calage avec **Prévisualiser et caler…**, depuis la rech
 | Dossier de sortie | `<nom de sortie>.fre.srt` dans le dossier de sortie configuré (option absente s'il n'y en a pas) |
 | Choisir un dossier… | `<nom de sortie>.fre.srt` dans le dossier choisi |
 
-Le nom suit celui de l'extraction : `<nom>.<langue>[.forced][.sdh].srt`. Si le fichier existe, RenCodeX demande « **Remplacer** » ou « **Garder les deux** » (le nouveau fichier devient `Film.fre.2.srt`). La modale reste ouverte ; la confirmation propose « Afficher dans l'Explorateur ».
+Le nom suit celui de l'extraction : `<nom>.<langue>[.forced][.sdh].srt`. Si le fichier existe, RenCodeX demande « **Remplacer** » ou « **Garder les deux** » (le nouveau fichier devient `Film.fre.2.srt`).
 
-## 7. Ajouter au fichier
+Le sous-titre ajouté devient une piste externe de la vidéo, intégrée à l'encodage (voir [encodage](encodage.md)).
 
-« **Ajouter au fichier** » ajoute le sous-titre comme piste externe de la vidéo, avec le décalage choisi, pour qu'il soit intégré à l'encodage (voir [encodage](encodage.md)). Un calage avec échelle (deux points, cadence) ne s'exprime pas en simple décalage : enregistrez-le d'abord.
-
-## 8. Raccourcis (modale ouverte)
+## 7. Raccourcis
 
 | Touche | Action |
 | --- | --- |
@@ -99,24 +95,22 @@ Le nom suit celui de l'extraction : `<nom>.<langue>[.forced][.sdh].srt`. Si le f
 | ← / → | −5 s / +5 s |
 | Maj+← / Maj+→ | Décalage −100 ms / +100 ms |
 | Ctrl+← / Ctrl+→ | Décalage −1 s / +1 s |
-| Ctrl+S | Enregistrer |
-| Ctrl+Entrée | Ajouter au fichier |
+| Ctrl+S | Enregistrer sans ajouter |
+| Ctrl+Entrée | Appliquer |
+| Ctrl+Z / Ctrl+Y | Annuler / rétablir |
 
-Ils sont modifiables dans **Paramètres › Raccourcis** (groupe « Sous-titres (modale) ») et n'agissent que tant que la modale est ouverte. Dans un champ de saisie, les flèches et Espace restent au champ.
+Ils sont modifiables dans **Paramètres › Raccourcis** (groupe « Sous-titres (modale) ») et n'agissent que dans le Studio. Dans un champ de saisie, les flèches et Espace restent au champ.
 
-## Fermer et rouvrir la fenêtre de calage
+## Fermer et reprendre le calage
 
-La fenêtre de calage est **non modale** : elle se déplace et l'application derrière reste utilisable (liste des fichiers, onglet Pistes…). Les raccourcis de la fenêtre ne s'appliquent que lorsque le focus est dedans.
+- **Échap** ou **File d'attente** ferment le Studio **sans rien perdre** : décalage, échelle, répliques modifiées et position de lecture sont conservés tant que l'application reste ouverte.
+- Dans la recherche, le bouton devient **Reprendre le calage**.
+- **Annuler** abandonne les modifications, après confirmation.
 
-- **×** ou **Échap** ferment la fenêtre **sans rien perdre** : décalage, échelle, position de lecture, réglages d'affichage et champs du pied (langue, titre, drapeaux, destination) sont conservés.
-- Dans la recherche, le bouton devient **Reprendre le calage** : il rouvre la fenêtre là où vous l'aviez laissée (la lecture reprend à la même position).
-- **Annuler** abandonne le calage (confirmation s'il y a des modifications) ; la prochaine ouverture repart de zéro. Un sous-titre **ajouté au fichier** consomme aussi la session.
-- Les sessions vivent le temps de l'application (8 au maximum, les plus anciennes sont oubliées).
-
-## 9. Limites
+## 8. Limites
 
 - **Quota** : partagé avec votre compte OpenSubtitles, remis à zéro chaque jour.
-- **Codecs** : si la vidéo n'est pas lisible directement (HEVC, AC3, DTS…), RenCodeX génère trois extraits de contrôle (début, milieu, fin). La préparation commence dès l'ouverture de la modale et la lecture démarre dès le premier extrait (début) ; les deux autres arrivent en arrière-plan, un compteur « extraits prêts : n / 3 » s'affiche sous le lecteur. Aux ouvertures suivantes, le cache rend la lecture immédiate.
+- **Codecs** : si la vidéo n'est pas lisible directement (HEVC, AC3, DTS…), RenCodeX génère trois extraits de contrôle (début, milieu, fin). La préparation commence dès l'ouverture du Studio et la lecture démarre dès le premier extrait (début) ; les deux autres arrivent en arrière-plan, un compteur « extraits prêts : n / 3 » s'affiche sous le lecteur. Aux ouvertures suivantes, le cache rend la lecture immédiate.
 - **Cache** : les extraits convertis peuvent occuper plusieurs centaines de Mo ; videz-les dans Paramètres › OpenSubtitles.
 
 Détails : [limitations](../limitations.md).

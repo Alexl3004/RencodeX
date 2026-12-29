@@ -34,7 +34,7 @@ Vous avez des dizaines d'épisodes ou de films à réencoder ? Déposez-les dans
 - **Avant le lot** : revue des fichiers, taille finale estimée, essai d'encodage de quelques secondes, contrôle de l'espace disque et des dossiers de sortie.
 - **Pendant le lot** : vue « Lot en cours » avec image de la source, gain en direct et heure de fin ; pause, reprise et annulation sans abîmer un fichier existant.
 - **Après le lot** : vérification automatique des sorties, score de qualité VMAF / SSIM, comparaison source / sortie image par image et synthèse du lot.
-- **Studio** : calage de l'audio et des sous-titres, chapitres et coupes sur une même frise.
+- **Studio** : répliques, chapitres, coupes et décalages de l'audio et des sous-titres sur un seul écran.
 - **Confort** : modes sombre, clair et « Système », dix thèmes, raccourcis clavier, notifications Discord et mises à jour intégrées.
 
 La liste complète est dans [docs/fonctionnalites.md](docs/fonctionnalites.md).

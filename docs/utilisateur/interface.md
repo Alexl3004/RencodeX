@@ -73,6 +73,17 @@ Pour un **fichier terminé**, le lecteur sert à juger le résultat :
 
 Lisser le grain ou les défauts d'une source déjà très compressée peut donner une sortie qui *paraît* plus propre : un réencodage ne crée pas de détail, et la mesure le confirme (un score sous le maximum).
 
+### Studio
+
+`T`, « Ouvrir le Studio » au clic droit sur un fichier, « Caler… » dans l'onglet Pistes ou « Prévisualiser et caler… » dans la recherche de sous-titres ouvrent le **Studio** à la place de la liste. Tout se règle sur un seul écran.
+
+- **À droite, la liste** suit l'ordre de la vidéo : les chapitres en titres, leurs répliques dessous, les passages retirés en rouge. Les répliques d'un passage retiré sont barrées. Au-dessus : recherche, remplacement, masquage des répliques, nettoyage et style.
+- **Sous la liste, la zone de réglage** règle ce que vous choisissez dans la liste ou sur la frise : début, fin, texte ou titre. Les flèches ‹ › déplacent d'une image, ou de 100 ms avec `Maj` ; « Ici » prend l'image affichée.
+- **Sous la vidéo**, quatre boutons ajoutent à l'image affichée : réplique (`N`), chapitre (`M`), début (`I`) et fin (`O`) d'un passage à retirer.
+- **En bas, la frise** montre l'audio, les sous-titres, les chapitres et les coupes. Tirez un bord pour le déplacer ; `Maj` + glisser retire un passage. À gauche de chaque piste : son choix et son décalage. « Caler » ouvre les repères image et son (audio), les deux points et la cadence (sous-titres). « Régler » agit sur tous les chapitres ou toutes les coupes. **+ Piste** ajoute un sous-titre ou une piste audio.
+
+`Ctrl+Z` et `Ctrl+Y` annulent et rétablissent toutes les modifications, dans l'ordre où elles ont été faites. **Appliquer** les écrit toutes d'un coup. Si des répliques ont changé, il demande d'abord où enregistrer le nouveau sous-titre : le fichier d'origine n'est jamais modifié. **Annuler** abandonne tout. Le bouton clavier, en haut, liste les raccourcis.
+
 ### Aperçus et anti-spoil
 
 Les images tirées de la source sont **floutées par défaut** pour ne rien dévoiler de l'épisode : dans la vue Rendu pendant l'encodage, dans le mini-lecteur de l'inspecteur et dans les vignettes de la grille. Dans le lecteur, le flou se lève dès qu'on lance la lecture ; avant, les images de comparaison sont floutées elles aussi et la loupe ne s'affiche pas.

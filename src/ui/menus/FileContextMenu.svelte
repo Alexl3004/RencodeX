@@ -32,16 +32,14 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, Search, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal, Settings2,
+    FileDown, Search, Captions, Clapperboard, Undo2, ListChecks, SlidersHorizontal, Settings2,
     Eye, Maximize2, SquareTerminal, PencilLine,
   } from "@lucide/svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { formatSize } from "#lib/utils";
-  import { syncEntries } from "#lib/inspector/syncEntries";
   import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
-  import type { StudioTab } from "#lib/sync/studioModel";
-  import { langName } from "#lib/stores/naming";
+  import { addSubtitleFile } from "#lib/sync/addSubtitleFile";
 
   import "./fileContext/fileContextMenu.css";
   import { extractSE } from "./fileContext/contextHelpers";
@@ -320,20 +318,27 @@
     return undefined;
   });
 
-  // ── Ouvrir le Studio (sous-menu) : caler l'audio, caler les sous-titres, ajouter un sous-titre — en place ──
+  // ── Sous-menu ouvert (Renommer, Sous-titres, Préréglage) ──
   let sub = $state<string | null>(null);
   // Nouveau menu (autre fichier, autre clic) : sous-menu refermé.
   $effect(() => { void menu; sub = null; });
-  const syncList = $derived(menu ? syncEntries(menu.file, encoder.trackEdits[menu.file.path], langName) : []);
+
+  // ── Ouvrir le Studio : une seule entrée, tout s'y règle sur le même écran ──
   const studioReason = $derived.by<string | null>(() => {
     if (!menu) return null;
     if (isBatchMode) return "Un seul fichier à la fois";
     return studioUnavailableReason(menu.file, encoder.encoding);
   });
-  function openStudioOn(tab: StudioTab) {
+  function toStudio() {
     const f = menu?.file;
     onclose();
-    if (f) openStudio(f, tab);
+    if (f) openStudio(f);
+  }
+  /** Fichier .srt / .ass choisi sur le PC, puis aperçu dans le Studio : rien n'est ajouté avant « Appliquer ». */
+  function addSubtitle() {
+    const f = menu?.file;
+    onclose();
+    if (f) void addSubtitleFile(f.path);
   }
   let deleteReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
@@ -417,7 +422,7 @@
     {onclose}
     class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
     bind:sub
-    flyLabel={sub === "preset" ? "Préréglage" : sub === "rename" ? "Renommer" : sub === "subs" ? "Sous-titres" : "Ouvrir le Studio"}
+    flyLabel={sub === "preset" ? "Préréglage" : sub === "rename" ? "Renommer" : "Sous-titres"}
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
          Sélection multiple : « N fichiers sélectionnés », puis le poids total. -->
@@ -498,8 +503,8 @@
       </MenuItem>
     {/if}
 
-    <!-- Un fichier : « Renommer ▸ » (sortie, source) et « Sous-titres ▸ » (extraire, rechercher) regroupent les actions
-         voisines, sur le modèle de « Ouvrir le Studio ▸ ». Sélection multiple : les seules actions possibles restent à plat. -->
+    <!-- Un fichier : « Renommer ▸ » (sortie, source) et « Sous-titres ▸ » (ajouter, extraire, rechercher) regroupent les actions
+         voisines. Sélection multiple : les seules actions possibles restent à plat. -->
     {#if !multi}
       <MenuItem sub="rename" expanded={sub === "rename"} onclick={() => (sub = "rename")}>
         <Pencil class="ico-sm shrink-0" />
@@ -517,18 +522,17 @@
     {#if !multi}
 
     <MenuItem
-      sub="studio"
-      expanded={sub === "studio"}
       disabled={!!studioReason}
       note={studioReason ?? undefined}
-      title={studioReason ?? "Caler l'audio et les sous-titres, ajouter un sous-titre : tout au même endroit"}
-      onclick={() => (sub = "studio")}
+      title={studioReason ?? "Audio, sous-titres, chapitres et coupes sur un seul écran"}
+      onclick={toStudio}
     >
       <Clapperboard class="ico-sm shrink-0" />
       Ouvrir le Studio
       {#if menu.file.external_subs?.length > 0}
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
       {/if}
+      <ShortcutKbd id="open-studio" />
     </MenuItem>
     {/if}
 
@@ -597,6 +601,15 @@
         </MenuItem>
         {@render renameSourceItem()}
       {:else if sub === "subs"}
+        <MenuItem
+          disabled={!!studioReason}
+          note={studioReason ?? undefined}
+          title={studioReason ?? "Choisir un fichier .srt ou .ass, avec aperçu sur la vidéo avant de l'ajouter"}
+          onclick={addSubtitle}
+        >
+          <FilePlus2 class="ico-sm shrink-0" />
+          Ajouter un sous-titre…
+        </MenuItem>
         {@render extractItem()}
         <MenuItem
           disabled={!!subSearchReason || subSearchTargets.length === 0}
@@ -613,21 +626,6 @@
         {#each presets as p (p.id)}
           <MenuItem checked={presetCurrent === p.id} onclick={() => { const f = scope; onclose(); onpreset(f, p.id); }}>{p.label}</MenuItem>
         {/each}
-      {:else}
-        {@const nAudio = syncList.filter((e) => e.kind === "audio").length}
-        {@const nSub = syncList.filter((e) => e.kind === "subtitle").length}
-        {@const nCuts = menu?.file.cuts?.length ?? 0}
-        {@const nChap = menu ? (menu.file.custom_chapters ?? menu.file.chapters ?? []).length : 0}
-        <MenuItem disabled={nAudio === 0} note={nAudio === 0 ? "Aucune piste audio" : undefined} value={nAudio > 1 ? `${nAudio} pistes` : undefined}
-          onclick={() => openStudioOn("audio")}><Volume2 class="ico-sm shrink-0" /> Caler l'audio</MenuItem>
-        <MenuItem disabled={nSub === 0} note={nSub === 0 ? "Aucun sous-titre" : undefined} value={nSub > 1 ? `${nSub} pistes` : undefined}
-          onclick={() => openStudioOn("subtitle")}><Captions class="ico-sm shrink-0" /> Caler les sous-titres</MenuItem>
-        <MenuItem value={nChap > 0 ? `${nChap} chapitre${nChap > 1 ? "s" : ""}` : undefined}
-          onclick={() => openStudioOn("chapters")}><ListVideo class="ico-sm shrink-0" /> Éditer les chapitres</MenuItem>
-        <MenuItem value={nCuts > 0 ? `${nCuts} passage${nCuts > 1 ? "s" : ""}` : undefined}
-          onclick={() => openStudioOn("cut")}><Scissors class="ico-sm shrink-0" /> Couper des passages</MenuItem>
-        <MenuSeparator />
-        <MenuItem onclick={() => openStudioOn("add")}><FilePlus2 class="ico-sm shrink-0" /> Ajouter un sous-titre ou un audio</MenuItem>
       {/if}
     {/snippet}
   </Menu>

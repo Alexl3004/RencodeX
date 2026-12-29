@@ -1,5 +1,5 @@
 <!--
-  CueMenuItems — actions d'une réplique, partagées par le menu de la liste (CueList) et celui de la frise (clic droit
+  CueMenuItems — actions d'une réplique, partagées par le menu de la liste et celui de la frise (clic droit
   sur une réplique) : mêmes libellés, mêmes règles. Les opérations du `syncStore` portent sur la réplique
   sélectionnée : `run` la sélectionne, ferme le menu puis exécute l'action (son message d'erreur éventuel est
   affiché par l'appelant). Toutes les modifications sont annulables (Ctrl+Z).
@@ -12,13 +12,13 @@
   import type { SyncStore } from "#lib/subtitles/syncStore.svelte";
   import { formatTimestamp } from "#lib/subtitles/syncModel";
 
-  let { sync, index, run, ongo }: {
+  let { sync, index, run, oncalage }: {
     sync: SyncStore;
     index: number;
     /** Sélectionne la réplique, ferme le menu et exécute `fn` (qui peut renvoyer un message d'erreur). */
     run: (fn: (index: number) => string | null | void) => void;
-    /** « Aller à la réplique » (l'appelant l'ouvre dans sa liste) ; absent = déplacement simple. */
-    ongo?: (index: number) => void;
+    /** « Caler tout le sous-titre ici » : décale toute la piste (historique du Studio). */
+    oncalage: () => void;
   } = $props();
 
   const NUDGE_MS = 100;
@@ -43,8 +43,8 @@
 </script>
 
 {#if cue}
-  <MenuItem onclick={() => run((n) => (ongo ? ongo(n) : sync.setTimeMs(sync.currentTrack.cues[n].startMs)))}><Play class="ico-sm shrink-0" /> Aller à la réplique</MenuItem>
-  <MenuItem title="Décale tout le sous-titre pour que cette réplique commence à l'image affichée" onclick={() => run(() => sync.syncOnSelectedCue())}>
+  <MenuItem onclick={() => run((n) => sync.setTimeMs(sync.currentTrack.cues[n].startMs))}><Play class="ico-sm shrink-0" /> Aller à la réplique</MenuItem>
+  <MenuItem title="Décale tout le sous-titre pour que cette réplique commence à l'image affichée" onclick={oncalage}>
     <Crosshair class="ico-sm shrink-0" /> Caler tout le sous-titre ici
   </MenuItem>
   <MenuSeparator />

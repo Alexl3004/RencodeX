@@ -1,135 +1,99 @@
 <!--
-  StudioCutView — Studio, onglet Couper : retirer des passages de la vidéo (générique, récapitulatif, publicité…).
-    · Scène : la vidéo, la barre de coupe et la frise.
-        Barre : « Début ici » / « Fin ici » (I / O), « Depuis le début » / « Jusqu'à la fin », passage précédent /
-        suivant ([ / ]), annuler / rétablir (Ctrl+Z / Ctrl+Y), « Sauter les passages retirés ».
-        Frise : passages hachurés ; bords à tirer ; Maj + glisser crée un passage ; clic droit = menu (passage :
-        aller, lire le raccord, bords ici, garder ; frise vide : bords de coupe, depuis le début, jusqu'à la fin,
-        retirer le chapitre).
-    · Colonne : durée finale ; réglage fin du passage sélectionné (temps saisis, ±1 image, ±100 ms) ; liste des
-      passages (clic = sélectionner et y aller ; clic droit = menu) ; chapitres du fichier (« Retirer ») ; notes.
-  Brouillon : « Appliquer » écrit les passages sur le fichier (`AppFile.cuts`) ; « Annuler » l'abandonne. Changer
-  d'onglet ou revenir à la file garde le brouillon (session par fichier). Le Rust applique les coupes à l'encodage
-  (services::media::cuts) ; la logique pure est dans #lib/sync/cutModel.
+  StudioCutView — coupes du Studio : retirer des passages de la vidéo (générique, récapitulatif, publicité…).
+    · Commandes sous la vidéo : « Début coupe » (I) puis « Fin coupe » (O).
+    · Frise : passages hachurés, bords à tirer ; Maj + glisser crée un passage ; clic droit = menu.
+    · Zone de réglage : le passage choisi (bords, lire le raccord, étendre au début ou à la fin, garder) ; « Régler » :
+      durée finale, retirer tout avant ou après l'image, tout garder.
+    · Lecture : les passages retirés sont sautés (« Sauter », à gauche de la frise). Touches [ et ] : passage voisin.
+  Brouillon par fichier (repris dans l'historique commun) : « Appliquer » écrit les passages (`AppFile.cuts`), « Annuler »
+  l'abandonne ; quitter le Studio le garde. Le Rust applique les coupes à l'encodage (services::media::cuts) ; la logique
+  pure est dans #lib/sync/cutModel.
 -->
 <script module lang="ts">
   import type { CutRange } from "#lib/stores/types";
-  /** Brouillon, historique et position par fichier : conservés en changeant d'onglet ou en revenant à la file. */
-  const sessions = new Map<string, { draft: CutRange[]; past: CutRange[][]; future: CutRange[][]; resumeMs: number | null }>();
+  import type { Draft } from "#lib/sync/studioHistory.svelte";
+  const sessions = new Map<string, Draft<CutRange[]>>();
 </script>
 
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from "svelte";
-  import {
-    ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crosshair, ListVideo,
-    Play, Redo2, Scissors, Trash2, Undo2,
-  } from "@lucide/svelte";
-  import { Button, Field, Menu, MenuItem, MenuSeparator, Note, Switch } from "#components/base";
-  import { menuPoint } from "#components/menus/menuPoint";
-  import "#components/menus/fileContext/fileContextMenu.css";
+  import { onDestroy, untrack } from "svelte";
+  import { ArrowLeftToLine, ArrowRightToLine, ChevronsLeft, ChevronsRight, ListVideo, Play, Trash2 } from "@lucide/svelte";
+  import { Button, MenuItem, MenuSeparator, Switch } from "#components/base";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
-  import { playerVolume, VOLUME_STEP } from "#lib/stores/app/playerVolume.svelte";
   import { useStage } from "#lib/sync/studioStage.svelte";
-  import { formatTimestamp, parseTimeInput } from "#lib/subtitles/syncModel";
-  import { isEditableTarget, viewKeyTarget } from "#lib/ui/focusZones";
+  import { trackDraft } from "#lib/sync/studioHistory.svelte";
+  import { formatTimestamp } from "#lib/subtitles/syncModel";
   import type { TimelineTarget } from "#lib/sync/timelineModel";
   import {
-    addCut, chapterAt, cutAt, cutIndexNear, describeLength, isRemoved, neighborCut, normalizeCuts, removeCutAt,
+    addCut, chapterAt, cutAt, cutIndexNear, describeLength, neighborCut, normalizeCuts, removeCutAt,
     removedMs, sameCuts, setCutAt, MIN_CUT_MS,
   } from "#lib/sync/cutModel";
   import type { AppFile, ChapterInfo } from "#lib/stores/types";
+  import EditPanel from "./EditPanel.svelte";
+  import TimeEdit from "./TimeEdit.svelte";
 
-  let { file, onclose }: { file: AppFile; onclose: () => void } = $props();
+  let { file }: { file: AppFile } = $props();
+
+  const stage = useStage();
 
   const durationMs = untrack(() => Math.round(file.duration_secs * 1000));
   const frameMs = untrack(() => 1000 / (file.fps && file.fps > 0 ? file.fps : 25));
   /** Passages écrits sur le fichier (point de retour d'« Annuler »). */
   const saved = untrack(() => normalizeCuts(file.cuts, durationMs));
-  const session = untrack(() => sessions.get(file.path) ?? { draft: saved.map((c) => ({ ...c })), past: [], future: [], resumeMs: null });
+  const session = untrack(() => sessions.get(file.path) ?? { value: saved.map((c) => ({ ...c })), past: [], future: [] });
   sessions.set(untrack(() => file.path), session);
 
-  let draft = $state<CutRange[]>(session.draft);
-  let past = $state<CutRange[][]>(session.past);
-  let future = $state<CutRange[][]>(session.future);
-  $effect(() => {
-    session.draft = $state.snapshot(draft) as CutRange[];
-    session.past = $state.snapshot(past) as CutRange[][];
-    session.future = $state.snapshot(future) as CutRange[][];
+  let draft = $state.raw<CutRange[]>(session.value);
+  /** Passage choisi (zone de réglage, Suppr, surlignage). */
+  let sel = $state<number | null>(null);
+  const push = trackDraft(stage.history, "cut", session, (v) => {
+    if (v.length !== draft.length) sel = null;
+    draft = v;
   });
+  onDestroy(() => stage.history.drop("cut"));
   const dirty = $derived(!sameCuts(draft, saved));
 
-  /** Passage sélectionné (réglage fin, Suppr, surlignage sur la frise). */
-  let sel = $state<number | null>(null);
   let markIn = $state<number | null>(null);
   let markOut = $state<number | null>(null);
   let skip = $state(true);
+  const NOTE = "Couper réencode la vidéo et l'audio, même en « Copie ». Sous-titres texte et chapitres sont recalés ; un sous-titre image est retiré.";
 
   /** Nouvelle liste de passages (annulable) ; `focusMs` sélectionne le passage qui contient cet instant. */
   function commit(next: CutRange[], focusMs: number | null = null) {
     if (sameCuts(next, draft)) return;
-    past = [...past.slice(-99), draft];
-    future = [];
-    draft = next;
-    sel = focusMs === null ? null : cutIndexNear(next, focusMs);
-  }
-  function undo() {
-    const prev = past[past.length - 1];
-    if (!prev) return;
-    future = [draft, ...future];
-    past = past.slice(0, -1);
-    draft = prev;
-    sel = null;
-  }
-  function redo() {
-    const next = future[0];
-    if (!next) return;
-    past = [...past, draft];
-    future = future.slice(1);
-    draft = next;
-    sel = null;
+    push(next);
+    const i = focusMs === null ? null : cutIndexNear(next, focusMs);
+    sel = i !== null && i >= 0 ? i : null;
+    if (sel !== null) stage.select("cut");
   }
 
   // ── Lecteur ──
-  const stage = useStage();
-  const video = stage.video;
-  let currentTimeMs = $state(0);
-  let seekFn: ((ms: number) => void) | null = null;
-  const host = {
-    get currentTimeMs() { return currentTimeMs; },
-    attachPlayback(onSeek: ((ms: number) => void) | null) { seekFn = onSeek; },
-    setPlaybackTime(ms: number) { currentTimeMs = ms; },
-  };
-  const seek = (ms: number) => seekFn?.(Math.min(durationMs, Math.max(0, ms)));
-  const videoEl = () => document.querySelector<HTMLVideoElement>(".studio-frame video");
-  const now = () => Math.round(currentTimeMs);
-
-  onDestroy(() => {
-    session.resumeMs = currentTimeMs > 0 ? currentTimeMs : null;
-  });
+  const nowMs = $derived(stage.host.currentTimeMs);
+  const now = () => Math.round(stage.host.currentTimeMs);
 
   // « Sauter les passages retirés » (et « Lire le raccord ») : seulement en lecture, et seulement en ENTRANT dans un
   // passage — on peut toujours s'y placer à la main pour régler ses bords.
   let joinStopAt: number | null = null;
   let lastMs = 0;
   $effect(() => {
-    const t = currentTimeMs;
+    const t = nowMs;
     const prev = lastMs;
     lastMs = t;
-    const v = videoEl();
+    const v = stage.el;
     if (joinStopAt !== null && t >= joinStopAt) { joinStopAt = null; v?.pause(); return; }
     if (!skip && joinStopAt === null) return;
     const c = cutAt(draft, t);
-    if (c && prev < c.start_ms && t - prev < 2000 && v?.paused === false) untrack(() => seek(c.end_ms));
+    if (c && prev < c.start_ms && t - prev < 2000 && v?.paused === false) untrack(() => stage.seek(c.end_ms));
   });
   /** Lit 3 s avant le passage puis saute au raccord et s'arrête 3 s après : on entend la coupe telle qu'elle sera. */
   function playJoin(i: number) {
     const c = draft[i];
     if (!c) return;
-    sel = i;
+    pick(i, false);
     joinStopAt = Math.min(durationMs, c.end_ms + 3000);
-    seek(Math.max(0, c.start_ms - 3000));
-    void videoEl()?.play().catch(() => {});
+    stage.seek(Math.max(0, c.start_ms - 3000));
+    void stage.el?.play().catch(() => {});
   }
 
   // ── Dérivés d'affichage ──
@@ -140,11 +104,10 @@
     ...(markIn !== null ? [{ ms: markIn, label: "Début" }] : []),
     ...(markOut !== null ? [{ ms: markOut, label: "Fin" }] : []),
   ]);
-  const current = $derived(draft.findIndex((c) => currentTimeMs >= c.start_ms && currentTimeMs < c.end_ms));
-  const focus = $derived(sel !== null && draft[sel] ? sel : current >= 0 ? current : null);
+  const current = $derived(draft.findIndex((c) => nowMs >= c.start_ms && nowMs < c.end_ms));
   const chapters = $derived<ChapterInfo[]>(file.custom_chapters ?? file.chapters ?? []);
-  const prevCut = $derived(neighborCut(draft, currentTimeMs, -1));
-  const nextCut = $derived(neighborCut(draft, currentTimeMs, 1));
+  const prevCut = $derived(neighborCut(draft, nowMs, -1));
+  const nextCut = $derived(neighborCut(draft, nowMs, 1));
 
   // ── Actions ──
   function commitMarks() {
@@ -172,216 +135,109 @@
     }
     commit(setCutAt(draft, i, next, durationMs), next.start_ms);
   }
-  function typedEdge(i: number, edge: "start" | "end", raw: string) {
-    const ms = parseTimeInput(raw);
-    if (ms === null) { notice.show("Temps illisible : HH:MM:SS.mmm, MM:SS ou secondes."); return; }
-    setEdge(i, edge, ms);
-  }
   function remove(i: number) { commit(removeCutAt(draft, i)); }
+  function removeRange(s: number, e: number) { commit(addCut(draft, s, e, durationMs), s); }
   function removeChapter(ch: ChapterInfo) {
     const s = Math.round(ch.start_secs * 1000);
     const e = Math.round(ch.end_secs * 1000);
-    commit(addCut(draft, s, e, durationMs), s);
+    removeRange(s, e);
     notice.show(`Chapitre retiré : ${ch.title || "sans titre"} (${describeLength(e - s)}).`);
   }
-  function goCut(i: number | null) {
+  function pick(i: number | null, go: boolean) {
     if (i === null || !draft[i]) return;
     sel = i;
-    seek(draft[i].start_ms);
+    stage.select("cut");
+    if (go) stage.seek(draft[i].start_ms);
   }
 
   function apply() {
     filesStore.setCuts(file.path, draft);
     notice.show(draft.length === 0 ? "Coupes retirées." : `${draft.length} passage${draft.length > 1 ? "s" : ""} retiré${draft.length > 1 ? "s" : ""} à l'encodage (${describeLength(removedMs(draft))}).`);
     sessions.delete(file.path);
-    onclose();
-  }
-  async function confirmDiscard(): Promise<boolean> {
-    const text = "Abandonner les modifications ? Les passages en cours seront perdus.";
-    try {
-      const { ask } = await import("@tauri-apps/plugin-dialog");
-      return await ask(text, { title: "Couper", kind: "warning" });
-    } catch {
-      return window.confirm(text);
-    }
-  }
-  async function cancel() {
-    if (dirty && !(await confirmDiscard())) return;
-    sessions.delete(file.path);
-    onclose();
+    return true;
   }
 
-  // ── Menu d'une ligne de la liste (clic droit, Maj+F10 / touche Menu) ──
-  let rowCtx = $state<{ x: number; y: number; index: number } | null>(null);
-  function openRowCtx(e: MouseEvent, i: number) {
-    e.preventDefault();
-    sel = i;
-    rowCtx = { ...menuPoint(e), index: i };
-  }
-  /** Exécute l'action PUIS ferme le menu : l'indice visé se lit dans `rowCtx`, qui disparaît à la fermeture. */
-  function rowAct(fn: () => void) {
-    try { fn(); } finally { rowCtx = null; }
-  }
-
-  // ── Clavier ──
-  function togglePlay() {
-    const el = videoEl();
-    if (!el) return;
-    if (el.paused) void el.play().catch(() => {});
-    else el.pause();
-  }
-  function onKeydown(e: KeyboardEvent) {
-    if (e.altKey || isEditableTarget(e.target)) return;
-    const zone = viewKeyTarget(e.target, document.querySelector(".studio-frame"));
-    if (!zone.owns) return;
-    // Studio sans onglets : seul l’outil qui a la main traite le clavier (sauf ses touches rapides).
-    if (!stage.ownsKey("cut", e.key)) return;
-    const k = e.key.toLowerCase();
-    const ctrl = e.ctrlKey || e.metaKey;
-    // Sur la frise (curseur) ou une liste, les flèches et Début / Fin leur appartiennent ; les autres touches restent ici.
-    const NAV = ["arrowleft", "arrowright", "arrowup", "arrowdown", "home", "end"];
-    if (!ctrl && NAV.includes(k) && (e.target as HTMLElement | null)?.closest?.("[role='slider'], [role='listbox']")) return;
-    if ((e.target as HTMLElement | null)?.closest?.("[role='menu']")) return;
-    const run: (() => void) | undefined = ctrl
-      ? ({ z: e.shiftKey ? redo : undo, y: redo } as Record<string, () => void>)[k]
-      : ({
-          i: () => setIn(),
-          o: () => setOut(),
-          "[": () => goCut(prevCut),
-          "]": () => goCut(nextCut),
-          " ": togglePlay,
-          arrowleft: () => seek(currentTimeMs - (e.shiftKey ? frameMs : 5000)),
-          arrowright: () => seek(currentTimeMs + (e.shiftKey ? frameMs : 5000)),
-          m: () => playerVolume.toggleMute(),
-          arrowup: () => playerVolume.step(VOLUME_STEP),
-          arrowdown: () => playerVolume.step(-VOLUME_STEP),
-          delete: () => { if (focus !== null) remove(focus); },
-          escape: () => { if (markIn !== null || markOut !== null) clearMarks(); else if (sel !== null) sel = null; else return void onclose(); },
-        } as Record<string, () => void>)[k];
-    if (!run) return;
-    if (k === " " && (e.target as HTMLElement | null)?.closest?.("button, [role='tab'], [role='switch']")) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    run();
-  }
-  onMount(() => {
-    window.addEventListener("keydown", onKeydown, true);
-    return () => window.removeEventListener("keydown", onKeydown, true);
-  });
-  // ── Studio sans onglets : l'outil Coupes se déclare à la scène (rangée Coupes, colonne, barre, appliquer) ──
-  function discard() { sessions.delete(file.path); }
   stage.register(() => ({
     id: "cut",
     label: "Coupes",
-    side,
-    controls: cutBar,
-    host,
+    head,
+    edit: sel !== null && draft[sel] ? edit : undefined,
+    tune,
+    selected: sel,
+    pick,
+    escape: () => { const had = markIn !== null || markOut !== null; clearMarks(); return had; },
+    removeRange,
     dirty,
     apply,
-    discard,
+    discard: () => sessions.delete(file.path),
     quick: [
-      { label: "Début de coupe", title: "Début du passage à retirer sur la position (I)", key: "i", run: () => setIn() },
-      { label: "Fin de coupe", title: "Fin du passage à retirer sur la position (O)", key: "o", run: () => setOut() },
+      { label: "Début coupe", title: markIn !== null ? `Début posé à ${ts(markIn)} : placez la fin (Échap : abandonner)` : "Début du passage à retirer, à l'image affichée", key: "i", run: () => setIn(), active: markIn !== null },
+      { label: "Fin coupe", title: markOut !== null ? `Fin posée à ${ts(markOut)} : placez le début (Échap : abandonner)` : "Fin du passage à retirer, à l'image affichée", key: "o", run: () => setOut(), active: markOut !== null },
     ],
+    keys: {
+      "[": () => pick(prevCut, true),
+      "]": () => pick(nextCut, true),
+    },
+    itemKeys: { delete: () => { if (sel !== null) remove(sel); } },
     player: {
       badge: current >= 0 ? "Passage retiré" : "",
       markers,
       cuts: bands,
-      selectedCut: sel,
-      oncutpick: (i) => (sel = i),
       oncutedit: (i, s, e) => commit(setCutAt(draft, i, { start_ms: s, end_ms: e }, durationMs), s),
-      oncutcreate: (s, e) => commit(addCut(draft, s, e, durationMs), s),
+      oncutcreate: removeRange,
       contextItems: timelineCtx,
     },
   }));
 </script>
 
+{#snippet head()}
+  <span class="cut-n">{draft.length}{draft.length > 0 ? `, −${describeLength(removedMs(draft))}` : ""}</span>
+  <label class="cut-skip" title="Sauter les passages retirés pendant la lecture">
+    <Switch checked={skip} onchange={(v) => (skip = v)} label="Sauter les passages retirés pendant la lecture" />
+    <span>Sauter</span>
+  </label>
+{/snippet}
 
-
-  {#snippet side()}
-    <div class="cut-panel">
-      <!-- Maquette L3-11 : en-tête « N passages retirés · −durée », puis une carte par passage. -->
-      <div class="cut-sum">
-        <h3 class="cut-title">{draft.length === 0 ? "Aucun passage retiré" : `${draft.length} passage${draft.length > 1 ? "s" : ""} retiré${draft.length > 1 ? "s" : ""}`}</h3>
-        {#if draft.length > 0}<span class="cut-k">−{describeLength(removedMs(draft))}</span>{/if}
+{#snippet edit()}
+  {#if sel !== null && draft[sel]}
+    {@const i = sel}
+    {@const c = draft[i]}
+    <EditPanel title="Passage retiré" aside="−{describeLength(c.end_ms - c.start_ms)}, il restera {ts(finalMs).slice(0, 8)}" onclose={() => stage.close()}>
+      <div class="ep-line">
+        <TimeEdit label="Début" of="du passage {i + 1}" ms={c.start_ms} {frameMs} onset={(ms) => setEdge(i, "start", ms)} onhere={() => setEdge(i, "start", now())} />
+        <span class="ep-gap"></span>
+        <TimeEdit label="Fin" of="du passage {i + 1}" ms={c.end_ms} {frameMs} onset={(ms) => setEdge(i, "end", ms)} onhere={() => setEdge(i, "end", now())} />
       </div>
-      <div class="cut-final"><span class="cut-k">Durée finale</span><span class="cut-v">{ts(finalMs).slice(0, 8)}</span></div>
+      <p class="ep-text">{NOTE}</p>
+      {#snippet foot()}
+        <Button size="sm" variant="secondary" title="3 s avant, le raccord, 3 s après" onclick={() => playJoin(i)}>Lire le raccord</Button>
+        <Button size="sm" variant="ghost" disabled={c.start_ms === 0} title="Étendre le passage jusqu'au début de la vidéo" onclick={() => setEdge(i, "start", 0)}>Dès le début</Button>
+        <Button size="sm" variant="ghost" disabled={c.end_ms >= durationMs} title="Étendre le passage jusqu'à la fin de la vidéo" onclick={() => setEdge(i, "end", durationMs)}>Jusqu'à la fin</Button>
+        <span class="ep-gap"></span>
+        <Button size="sm" variant="ghost" title="Garder ce passage dans la vidéo (Suppr)" onclick={() => remove(i)}>Garder</Button>
+      {/snippet}
+    </EditPanel>
+  {/if}
+{/snippet}
 
-      {#if draft.length === 0}
-        <p class="cut-empty">Placez la tête de lecture au début du passage à retirer, appuyez sur « Début ici » (I), puis à sa fin sur « Fin ici » (O). Sur la frise : Maj + glisser, ou clic droit.</p>
-      {:else}
-        <ol class="cut-list" aria-label="Passages retirés">
-          {#each draft as c, i (c.start_ms)}
-            <li class="cut-card" class:cut-card--on={i === current} class:cut-card--sel={i === sel} oncontextmenu={(e) => openRowCtx(e, i)}>
-              <Button variant="ghost" class="cut-go" title="Sélectionner et aller au début du passage (clic droit : actions)" aria-current={i === sel ? "true" : undefined} onclick={() => goCut(i)}>
-                <Scissors class="ico cut-sc" aria-hidden="true" />
-                <span class="cut-ct">Passage retiré</span>
-                <span class="cut-len">{describeLength(c.end_ms - c.start_ms)}</span>
-              </Button>
-              <div class="cut-edges">
-                {#each [["start", "Début", c.start_ms], ["end", "Fin", c.end_ms]] as const as [edge, label, ms] (edge)}
-                  <span class="cut-edge">
-                    <span class="cut-k">{label}</span>
-                    {#key ms}
-                      <Field size="sm" mono class="cut-time" value={ts(ms)} aria-label="{label} du passage {i + 1}" title="Saisir un temps (HH:MM:SS.mmm), Entrée pour valider"
-                        onchange={(e: Event) => typedEdge(i, edge, (e.currentTarget as HTMLInputElement).value)} />
-                    {/key}
-                  </span>
-                {/each}
-              </div>
-              {#if i === focus}
-                {#each [["start", "début", c.start_ms], ["end", "fin", c.end_ms]] as const as [edge, label, ms] (edge)}
-                  <span class="cut-nudge" role="group" aria-label="Ajuster la {label}">
-                    <span class="cut-k cut-nudge-l">{label === "début" ? "Début" : "Fin"}</span>
-                    <Button size="sm" variant="ghost" class="cut-ico" title="−100 ms" aria-label="{label} −100 ms" onclick={() => setEdge(i, edge, ms - 100)}><ChevronsLeft class="ico-sm" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" class="cut-ico" title="−1 image" aria-label="{label} −1 image" onclick={() => setEdge(i, edge, ms - frameMs)}><ChevronLeft class="ico-sm" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" class="cut-ico" title="+1 image" aria-label="{label} +1 image" onclick={() => setEdge(i, edge, ms + frameMs)}><ChevronRight class="ico-sm" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" class="cut-ico" title="+100 ms" aria-label="{label} +100 ms" onclick={() => setEdge(i, edge, ms + 100)}><ChevronsRight class="ico-sm" aria-hidden="true" /></Button>
-                    <Button size="sm" variant="ghost" class="cut-ico" title="Mettre sur la position ({ts(currentTimeMs)})" aria-label="{label} sur la position" onclick={() => setEdge(i, edge, now())}><Crosshair class="ico-sm" aria-hidden="true" /></Button>
-                  </span>
-                {/each}
-              {/if}
-              <div class="cut-acts">
-                <Button size="sm" variant="ghost" class="cut-keep" title="Garder ce passage (Suppr)" onclick={() => remove(i)}>Garder ce passage</Button>
-                <Button size="sm" variant="ghost" class="cut-keep" title="3 s avant, le raccord, 3 s après" onclick={() => playJoin(i)}><Play class="ico-sm" aria-hidden="true" />Lire le raccord</Button>
-              </div>
-            </li>
-          {/each}
-        </ol>
-      {/if}
-
-      {#if chapters.length > 0}
-        <section class="cut-chapters" aria-label="Chapitres du fichier">
-          <h3 class="cut-title">Retirer rapidement</h3>
-          <ul class="cut-ch-list">
-            {#each chapters as ch, k (k)}
-              {@const s = Math.round(ch.start_secs * 1000)}
-              {@const e = Math.round(ch.end_secs * 1000)}
-              {@const gone = isRemoved(draft, s, e)}
-              <li class="cut-ch" class:cut-ch--gone={gone}>
-                <Button variant="ghost" class="cut-ch-go" title="Aller au chapitre" onclick={() => seek(s)}>
-                  <span class="cut-ch-t">{ch.title || `Chapitre ${k + 1}`}</span>
-                  <span class="cut-len">{ts(s).slice(0, 8)} · {describeLength(e - s)}</span>
-                </Button>
-                <Button size="sm" variant="ghost" disabled={gone} title={gone ? "Déjà retiré" : "Retirer tout le chapitre"} onclick={() => removeChapter(ch)}>
-                  {gone ? "Retiré" : "Retirer"}
-                </Button>
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
-
-      <div class="cut-note">
-        <Note>Couper ré-encode la vidéo et l'audio, même avec le préréglage « Copie ». Les sous-titres texte et les chapitres sont recalés ; un sous-titre image (PGS, VobSub) est retiré.</Note>
-      </div>
+{#snippet tune()}
+  <EditPanel title="Toutes les coupes" aside="Durée finale {ts(finalMs).slice(0, 8)} sur {ts(durationMs).slice(0, 8)}" onclose={() => stage.close()}>
+    <div class="ep-line">
+      <Button size="sm" variant="secondary" title="Retirer tout ce qui précède l'image affichée" onclick={() => fromStart()}>Retirer du début jusqu'ici</Button>
+      <Button size="sm" variant="secondary" title="Retirer tout ce qui suit l'image affichée" onclick={() => toEnd()}>Retirer d'ici à la fin</Button>
     </div>
-  {/snippet}
+    <p class="ep-text">{NOTE}</p>
+    {#snippet foot()}
+      <span class="ep-gap"></span>
+      <Button size="sm" variant="ghost" disabled={draft.length === 0} title="Ne plus rien retirer (annulable)" onclick={() => commit([])}>Tout garder</Button>
+    {/snippet}
+  </EditPanel>
+{/snippet}
 
-<!-- Actions d'un passage : menu de la frise (`at` = instant cliqué) et menu d'une ligne (`at` = position). -->
+<!-- Actions d'un passage : menu de la frise (`at` = instant cliqué) et menu de la liste (`at` = image affichée). -->
 {#snippet cutItems(i: number, at: number, here: string, act: (fn: () => void) => void)}
-  <MenuItem onclick={() => act(() => goCut(i))}><ArrowLeftToLine class="ico-sm shrink-0" /> Aller au début</MenuItem>
-  <MenuItem onclick={() => act(() => { sel = i; seek(draft[i].end_ms); })}><ArrowRightToLine class="ico-sm shrink-0" /> Aller à la fin</MenuItem>
+  <MenuItem onclick={() => act(() => pick(i, true))}><ArrowLeftToLine class="ico-sm shrink-0" /> Aller au début</MenuItem>
+  <MenuItem onclick={() => act(() => { pick(i, false); stage.seek(draft[i].end_ms); })}><ArrowRightToLine class="ico-sm shrink-0" /> Aller à la fin</MenuItem>
   <MenuItem title="3 s avant, le raccord, 3 s après" onclick={() => act(() => playJoin(i))}><Play class="ico-sm shrink-0" /> Lire le raccord</MenuItem>
   <MenuSeparator />
   <MenuItem title={ts(at)} onclick={() => act(() => setEdge(i, "start", at))}><ArrowLeftToLine class="ico-sm shrink-0" /> Mettre le début {here}</MenuItem>
@@ -392,7 +248,7 @@
 
 {#snippet timelineCtx(t: TimelineTarget, act: (fn: () => void) => void)}
   {#if t.kind === "cut"}
-    {@render cutItems(t.index, Math.round(t.ms), "ici", act)}
+    {@render cutItems(t.index, Math.round(t.ms), t.atHead ? "à l'image affichée" : "ici", act)}
   {:else}
     {@const ms = Math.round(t.ms)}
     {@const ch = chapterAt(chapters, ms)}
@@ -409,81 +265,7 @@
   {/if}
 {/snippet}
 
-{#snippet cutBar()}
-  <div class="cut-bar" role="group" aria-label="Coupe">
-    <Button size="sm" variant={markIn !== null ? "primary" : "secondary"} title="Début du passage à retirer sur la position (I)" onclick={() => setIn()}>
-      <ArrowLeftToLine class="ico-sm" aria-hidden="true" />Début ici
-    </Button>
-    <Button size="sm" variant={markOut !== null ? "primary" : "secondary"} title="Fin du passage à retirer sur la position (O)" onclick={() => setOut()}>
-      <ArrowRightToLine class="ico-sm" aria-hidden="true" />Fin ici
-    </Button>
-    <span class="cut-sep" aria-hidden="true"></span>
-    <Button size="sm" variant="ghost" title="Retirer tout ce qui précède la position" onclick={() => fromStart()}><ChevronsLeft class="ico-sm" aria-hidden="true" />Depuis le début</Button>
-    <Button size="sm" variant="ghost" title="Retirer tout ce qui suit la position" onclick={() => toEnd()}>Jusqu'à la fin<ChevronsRight class="ico-sm" aria-hidden="true" /></Button>
-    <span class="cut-sep" aria-hidden="true"></span>
-    <Button size="sm" variant="ghost" class="cut-ico" disabled={prevCut === null} title="Passage précédent ([)" aria-label="Passage précédent" onclick={() => goCut(prevCut)}><ChevronLeft class="ico-sm" aria-hidden="true" /></Button>
-    <Button size="sm" variant="ghost" class="cut-ico" disabled={nextCut === null} title="Passage suivant (])" aria-label="Passage suivant" onclick={() => goCut(nextCut)}><ChevronRight class="ico-sm" aria-hidden="true" /></Button>
-    <Button size="sm" variant="ghost" class="cut-ico" disabled={past.length === 0} title="Annuler (Ctrl+Z)" aria-label="Annuler" onclick={undo}><Undo2 class="ico-sm" aria-hidden="true" /></Button>
-    <Button size="sm" variant="ghost" class="cut-ico" disabled={future.length === 0} title="Rétablir (Ctrl+Y)" aria-label="Rétablir" onclick={redo}><Redo2 class="ico-sm" aria-hidden="true" /></Button>
-    {#if markIn !== null || markOut !== null}
-      <span class="cut-pending">{markIn !== null ? `Début ${ts(markIn)}` : `Fin ${ts(markOut ?? 0)}`} : placez l'autre bord</span>
-      <Button size="sm" variant="ghost" onclick={clearMarks}>Effacer</Button>
-    {/if}
-    <span class="cut-gap"></span>
-    <label class="cut-skip">
-      <Switch checked={skip} onchange={(v) => (skip = v)} label="Sauter les passages retirés pendant la lecture" />
-      <span>Sauter les passages retirés</span>
-    </label>
-  </div>
-{/snippet}
-
-{#if rowCtx && draft[rowCtx.index]}
-  {@const i = rowCtx.index}
-  <Menu x={rowCtx.x} y={rowCtx.y} label="Passage retiré {i + 1}" class="ctx-menu" onclose={() => (rowCtx = null)}>
-    <div class="ctx-filename"><span class="truncate">Passage retiré {i + 1}</span></div>
-    <div class="ctx-detect-info">{ts(draft[i].start_ms)} → {ts(draft[i].end_ms)} · {describeLength(draft[i].end_ms - draft[i].start_ms)}</div>
-    <MenuSeparator />
-    {@render cutItems(i, now(), "à la position", rowAct)}
-  </Menu>
-{/if}
-
 <style>
-  .cut-bar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-3) var(--sp-6); border-top: 1px solid var(--color-border); background: var(--color-layer-1); }
-  .cut-sep { width: 1px; align-self: stretch; margin: var(--sp-1) var(--sp-2); background: var(--color-border); }
-  .cut-pending { font-size: var(--fs-xs); color: var(--color-warning); font-variant-numeric: tabular-nums; }
-  .cut-gap { flex: 1 1 auto; }
-  .cut-skip { display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  :global(.studio-frame) :global(.cut-ico) { padding: var(--sp-2); min-width: 0; }
-
-  .cut-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-  .cut-sum { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-6) var(--sp-5) var(--sp-1); }
-  .cut-title { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .cut-final { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); padding: 0 var(--sp-5) var(--sp-4); }
-  .cut-k { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .cut-v { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
-  .cut-empty { margin: 0; padding: 0 var(--sp-5) var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); line-height: 1.5; }
-  /* Une carte par passage retiré : ciseaux (danger), durée, Début / Fin, « Garder ce passage ». */
-  .cut-list { list-style: none; margin: 0; padding: 0 var(--sp-5) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); border-bottom: 1px solid var(--color-border); }
-  .cut-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--r-card); background: var(--color-layer-1); }
-  .cut-card--on { border-color: var(--color-danger); }
-  .cut-card--sel { background: var(--color-layer-2); }
-  .cut-card :global(.btn.cut-go) { justify-content: flex-start; gap: var(--sp-3); margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); font-weight: 400; }
-  .cut-card :global(.cut-sc) { flex: none; color: var(--color-danger); }
-  .cut-ct { flex: 1 1 auto; text-align: left; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .cut-len { flex: none; font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
-  .cut-edges { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
-  .cut-edge { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-  .cut-edge :global(.cut-time) { flex: 1 1 auto; min-width: 0; }
-  .cut-nudge { display: flex; align-items: center; gap: var(--sp-1); }
-  .cut-nudge-l { width: 3rem; }
-  .cut-acts { display: flex; align-items: center; gap: var(--sp-4); }
-  .cut-acts :global(.btn.cut-keep) { min-height: 0; padding: 0; gap: var(--sp-2); font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); background: transparent; }
-
-  .cut-chapters { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5) var(--sp-5) var(--sp-4); }
-  .cut-ch-list { list-style: none; margin: 0; padding: 0; }
-  .cut-ch { display: flex; align-items: center; gap: var(--sp-2); }
-  .cut-ch :global(.cut-ch-go) { flex: 1 1 auto; min-width: 0; justify-content: flex-start; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); }
-  .cut-ch-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-xs); color: var(--color-text); }
-  .cut-ch--gone .cut-ch-t { color: var(--color-subtext2); text-decoration: line-through; }
-  .cut-note { margin-top: auto; padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); }
+  .cut-n { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cut-skip { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); }
 </style>

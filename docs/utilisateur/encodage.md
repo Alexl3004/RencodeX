@@ -81,8 +81,8 @@ Règles d'usine : animé → jpn, série → eng, film → eng, puis fre › eng
 
 Cibles de conversion : `srt`, `ass` (MKV uniquement), `mov_text` (MP4 uniquement). Sans règle, le défaut est `mov_text` en MP4 et copie en MKV. Sans sous-titre retenu, la sortie utilise `-sn`.
 
-- **Externes** : un `.srt` / `.ass` s'ajoute par fichier (menu contextuel ou fenêtre d'infos), avec langue et titre modifiables.
-- **Import** : après le choix du fichier, une fenêtre permet de vérifier la langue (devinée depuis le nom, ex. `Film.fr.forced.srt`), le titre et le décalage, avec un aperçu des premières répliques. Rien n'est ajouté avant « Ajouter ».
+- **Externes** : un `.srt` / `.ass` s'ajoute par fichier (clic droit › **Sous-titres** › **Ajouter un sous-titre…**, ou « Ajouter… » dans l'onglet Pistes), avec langue et titre modifiables.
+- **Import** : après le choix du fichier, le Studio l'affiche sur la vidéo pour vérifier son décalage. « Appliquer » demande la langue (devinée depuis le nom, ex. `Film.fr.forced.srt`), le titre et le dossier. Rien n'est ajouté avant.
 - **Accents** : un sous-titre externe qui n'est pas en UTF-8 (vieux `.srt` français) est converti dans une copie temporaire ; votre fichier n'est pas modifié. En MP4, les sous-titres externes sont convertis en `mov_text`.
 - **Décalage de synchronisation** : chaque sous-titre externe a un champ « décalage » (secondes, positif = plus tard, négatif = plus tôt ; ±10 min), appliqué via `-itsoffset` sur son entrée. Les pistes internes ne sont pas décalables.
 - **Piste par défaut** (Encodage → Préréglages → Pistes → Sous-titres par défaut) : vide = flags de la source conservés ; `__none__` = aucune piste par défaut ; une langue = première piste de cette langue (en évitant forcée/SDH si possible).
