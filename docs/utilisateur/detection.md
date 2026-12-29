@@ -16,7 +16,7 @@ L'analyse d'un fichier n'attend jamais le réseau : le type affiché peut change
 4. Cliquer **Tester** : un message confirme que la clé est acceptée. `[capture: test réussi]`
 5. Activer l'interrupteur **Activation**. Le réglage est appliqué immédiatement. `[capture: activation]`
 
-La recherche part ensuite à chaque ajout de fichiers. Activer la détection **ne relance pas** la recherche sur les fichiers déjà dans la liste : elle les rattrape au prochain ajout de fichiers, à la reprise de session, ou fichier par fichier via **Actualiser les métadonnées**.
+La recherche part ensuite à chaque ajout de fichiers. Activer la détection **ne relance pas** la recherche sur les fichiers déjà dans la liste : elle les rattrape au prochain ajout de fichiers, à la reprise de session, ou fichier par fichier via **Choisir l'œuvre…**.
 
 ## Obtenir une clé TMDB gratuite
 
@@ -100,33 +100,36 @@ Aucun symbole = type déduit du nom et des pistes (cas normal).
 - **Clic droit › Type de contenu** : choisir Film, Série, Animé, ou forcer animation / prise de vue réelle. Le préréglage automatique est recalculé ; un préréglage choisi à la main n'est jamais touché.
 - **Inspector › Infos › Détection › Revenir à la détection** (ou la même entrée du menu) : retire la correction manuelle (type et animation) et rend la main à la base puis à l'heuristique.
 
-## Forcer la détection sur des fichiers choisis
+## Choisir l'œuvre
+
+Rien n'est associé à vos fichiers sans votre validation. La fenêtre **Choisir l'œuvre** s'ouvre depuis Inspector › **Détection** (**Vérifier ou changer…** ou **Choisir l'œuvre…**) ou par un clic droit sur un fichier.
+
+- **Recherche** : le titre lu dans le nom du fichier est déjà saisi. Le champ accepte aussi un identifiant ou un lien TMDB. Le filtre limite aux séries ou aux films.
+- **Résultats** : toutes les fiches proposées par TMDB, le même titre d'abord, avec affiche, année et langue d'origine ; le résumé est à droite. « Fiche actuelle » signale celle déjà associée.
+- **Valider** : la fiche est associée aux fichiers indiqués sur le bouton. **Annuler**, `Échap` ou la croix ne changent rien. Au clavier : `↑` `↓` pour parcourir, `Entrée` pour valider.
+- **Plusieurs œuvres sélectionnées** : elles sont proposées l'une après l'autre. **Passer** laisse la première telle quelle ; la case **La même œuvre pour les N fichiers restants** les associe toutes à la même fiche.
+
+Quand l'œuvre n'est pas reconnue, ou reste incertaine, l'inspecteur propose directement les trois fiches les plus proches. **Ignorer** les masque pour ce fichier. Cette recherche automatique n'a lieu que si la détection est active.
+
+Même avec la détection **désactivée**, la fenêtre permet d'interroger TMDB pour les fichiers choisis : seul le titre cherché est envoyé, et l'interrupteur reste coupé. Il faut une **clé API enregistrée**. Un fichier en file, en cours d'encodage ou terminé ne peut pas être modifié.
+
+## Détection désactivée : le cache
 
 Paramètres › Détection › Activation › **Utiliser le cache même si la détection est désactivée** (activé par défaut) : détection coupée, les séries et films déjà identifiés (présents dans le cache local) sont quand même reconnus à l'ouverture d'un nouveau fichier, sans aucun accès réseau. Les titres jamais identifiés restent sans verdict. Décochée, la détection coupée ne fait plus rien du tout.
 
-Même avec la détection **désactivée**, vous pouvez interroger TMDB pour quelques fichiers seulement : sélectionnez-les, ouvrez Inspector › Infos › **Détection** puis **Détecter ce fichier** (ou **Détecter la sélection (N)** pour plusieurs fichiers). Seule la sélection est envoyée ; l'interrupteur reste coupé et les autres fichiers ne sont pas touchés. Le verdict est conservé sur ces fichiers (marqueur ✓) et la réponse s'affiche dans le bloc (« Réponse reçue (détection forcée) »).
-
-Il faut tout de même une **clé API enregistrée** : sans clé, le bouton est grisé. Comme pour « Actualiser », le cache est ignoré, et un fichier en file, en cours d'encodage ou terminé n'est pas concerné.
-
 ## Fiche d'un fichier
 
-Inspector › Infos › bloc **Détection** : type retenu, source, confiance, œuvre reconnue (lien vers sa fiche TMDB) et raisons de la décision. Le clic droit sur un fichier affiche la même information sur une ligne.
+Inspector › **Détection** : œuvre reconnue (lien vers sa fiche TMDB), type retenu, titre lu, origine et raisons de la décision. Une œuvre que vous avez choisie est marquée « Validée par vous » jusqu'à la fermeture de l'application. Le clic droit sur un fichier affiche la même information sur une ligne.
 
 Un fichier déjà en file, en cours ou terminé n'est jamais retypé par l'arrivée tardive d'un verdict, et un nom de sortie modifié à la main n'est jamais écrasé.
 
-## Actualiser les métadonnées
+## Relancer la détection
 
-**Actualiser** (Inspector ou menu) relance la recherche **en ignorant le cache** (le réseau est interrogé d'abord). À utiliser :
-
-- quand l'œuvre reconnue est manifestement la mauvaise ou que la fiche TMDB a été corrigée depuis ;
-- quand le marqueur `?` s'affiche et que le réseau est revenu ;
-- après avoir corrigé le nom du fichier ou activé la détection sur des fichiers déjà listés.
-
-Si le réseau est coupé, l'ancienne entrée est conservée et servie comme « périmée ». L'actualisation ne vise que les fichiers sélectionnés.
+Quand TMDB n'a pas répondu (symbole `?`), l'inspecteur affiche **Relancer la détection** : la recherche automatique reprend pour ces fichiers, en ignorant le cache.
 
 ## Hors ligne et échecs
 
-Réseau coupé, clé refusée ou limite de requêtes atteinte : le type vient de l'heuristique (comportement sans détection distante), le symbole `?` s'affiche, et une nouvelle tentative a lieu au prochain ajout de fichiers ou via « Actualiser ». Il n'y a pas de relance automatique en boucle. Une réponse déjà en cache sert tant qu'elle n'a pas expiré, et en dernier recours même expirée.
+Réseau coupé, clé refusée ou limite de requêtes atteinte : le type vient de l'heuristique (comportement sans détection distante), le symbole `?` s'affiche, et une nouvelle tentative a lieu au prochain ajout de fichiers ou via **Relancer la détection**. Il n'y a pas de relance automatique en boucle. Une réponse déjà en cache sert tant qu'elle n'a pas expiré, et en dernier recours même expirée.
 
 ## Limites connues
 

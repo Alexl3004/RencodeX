@@ -100,7 +100,7 @@ export function buildLookupPlan(
 }
 
 /**
- * « Actualiser les métadonnées » : recherches de ces fichiers-là, qu'ils aient déjà un verdict, une base
+ * « Relancer la détection » : recherches de ces fichiers-là, qu'ils aient déjà un verdict, une base
  * déclarée injoignable ou rien. Seuls les fichiers dont le type peut encore changer (`canSetContentKind` :
  * prêts, hors file / encodage / terminés) et dont on tire un titre sont retenus ; `skip` = déjà en attente.
  */

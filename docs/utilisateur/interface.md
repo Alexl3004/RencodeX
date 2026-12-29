@@ -26,7 +26,7 @@ Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et «
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
 | Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur ; rapport de fin quand le fichier est terminé |
-| Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, identification par ID ou lien TMDB. Visible seulement pour un fichier analysé ([détails](detection.md)) |
+| Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, choix de l'œuvre parmi les fiches proches. Visible seulement pour un fichier analysé ([détails](detection.md)) |
 | Nom de sortie (ex-Aperçu, ex-Nommage) | `A` | Nom de sortie, titre / ID TMDB, taille estimée |
 | Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |

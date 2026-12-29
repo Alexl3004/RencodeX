@@ -167,23 +167,48 @@ pub fn parse_alternative_titles(body: &str, mt: RemoteMediaType) -> Result<Vec<S
 /// Corps non JSON ou sans tableau `results` → `Malformed` ; éléments inexploitables → ignorés.
 pub fn parse_search(body: &str, forced: Option<RemoteMediaType>) -> Result<Vec<Candidate>, TmdbError> {
     let v: Value = serde_json::from_str(body).map_err(|e| TmdbError::Malformed(e.to_string()))?;
-    let results = v
-        .get("results")
-        .and_then(Value::as_array)
-        .ok_or_else(|| TmdbError::Malformed("champ `results` absent".into()))?;
-    Ok(results.iter().filter_map(|i| parse_item(i, forced)).collect())
+    Ok(search_results(&v)?.iter().filter_map(|i| parse_item(i, forced)).collect())
 }
 
-/// Fiche complète d'une œuvre (`/movie/{id}` ou `/tv/{id}`) : le candidat utilisé par le rapprochement, plus ce qu'il
-/// faut pour la reconnaître d'un coup d'œil (résumé, affiche, saisons / épisodes pour une série).
+fn search_results(v: &Value) -> Result<&Vec<Value>, TmdbError> {
+    v.get("results").and_then(Value::as_array).ok_or_else(|| TmdbError::Malformed("champ `results` absent".into()))
+}
+
+/// Fiche d'une œuvre : le candidat utilisé par le rapprochement, plus ce qu'il faut pour la reconnaître d'un coup d'œil.
+/// Complète depuis `/movie/{id}` ou `/tv/{id}` ; une recherche ne donne ni genres nommés, ni saisons, ni épisodes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TmdbDetails {
     pub candidate: Candidate,
     pub overview: String,
     /// Chemin relatif de l'affiche (« /abc.jpg »), tel que renvoyé par TMDB.
     pub poster_path: Option<String>,
+    pub genres: Vec<String>,
     pub seasons: Option<u32>,
     pub episodes: Option<u32>,
+}
+
+fn overview_of(v: &Value) -> String {
+    str_field(v, "overview").map(|s| s.trim().to_string()).unwrap_or_default()
+}
+
+fn poster_of(v: &Value) -> Option<String> {
+    str_field(v, "poster_path").filter(|s| !s.is_empty())
+}
+
+/// Comme `parse_search`, en gardant le résumé et l'affiche de chaque résultat (choix de l'œuvre par l'utilisateur).
+pub fn parse_search_details(body: &str, forced: Option<RemoteMediaType>) -> Result<Vec<TmdbDetails>, TmdbError> {
+    let v: Value = serde_json::from_str(body).map_err(|e| TmdbError::Malformed(e.to_string()))?;
+    let details = |item: &Value| {
+        Some(TmdbDetails {
+            candidate: parse_item(item, forced)?,
+            overview: overview_of(item),
+            poster_path: poster_of(item),
+            genres: Vec::new(),
+            seasons: None,
+            episodes: None,
+        })
+    };
+    Ok(search_results(&v)?.iter().filter_map(details).collect())
 }
 
 /// Parse une fiche `/movie/{id}` ou `/tv/{id}` (type imposé par l'endpoint). Différences avec une recherche :
@@ -207,8 +232,13 @@ pub fn parse_details(body: &str, mt: RemoteMediaType) -> Result<TmdbDetails, Tmd
     let count = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n as u32).filter(|n| *n > 0);
     Ok(TmdbDetails {
         candidate: c,
-        overview: str_field(&v, "overview").map(|s| s.trim().to_string()).unwrap_or_default(),
-        poster_path: str_field(&v, "poster_path").filter(|s| !s.is_empty()),
+        overview: overview_of(&v),
+        poster_path: poster_of(&v),
+        genres: v
+            .get("genres")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|g| str_field(g, "name")).collect())
+            .unwrap_or_default(),
         seasons: if mt == RemoteMediaType::Tv { count("number_of_seasons") } else { None },
         episodes: if mt == RemoteMediaType::Tv { count("number_of_episodes") } else { None },
     })
@@ -346,15 +376,21 @@ impl TmdbClient {
 
     /// Recherche par titre. `kind` connu → endpoint dédié, sinon `/search/multi`.
     pub async fn search(&self, kind: Option<RemoteMediaType>, query: &str) -> Result<Vec<Candidate>, TmdbError> {
+        parse_search(&self.search_body(kind, query).await?, kind)
+    }
+
+    /// Même recherche, avec résumé et affiche.
+    pub async fn search_details(&self, kind: Option<RemoteMediaType>, query: &str) -> Result<Vec<TmdbDetails>, TmdbError> {
+        parse_search_details(&self.search_body(kind, query).await?, kind)
+    }
+
+    async fn search_body(&self, kind: Option<RemoteMediaType>, query: &str) -> Result<String, TmdbError> {
         let path = match kind {
             Some(RemoteMediaType::Movie) => "/search/movie",
             Some(RemoteMediaType::Tv) => "/search/tv",
             None => "/search/multi",
         };
-        let body = self
-            .get(path, &[("query", query), ("language", "fr-FR"), ("include_adult", "false")])
-            .await?;
-        parse_search(&body, kind)
+        self.get(path, &[("query", query), ("language", "fr-FR"), ("include_adult", "false")]).await
     }
 
     /// Fiche d'une œuvre par identifiant TMDB (`/movie/{id}` ou `/tv/{id}`). 404 → `TmdbError::NotFound`.

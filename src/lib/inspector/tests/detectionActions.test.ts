@@ -12,7 +12,7 @@ const shellOpen = vi.hoisted(() => vi.fn());
 vi.mock("#lib/stores/encoder.svelte", () => ({ encoder }));
 vi.mock("@tauri-apps/plugin-shell", () => ({ open: shellOpen }));
 
-import { confirmIdentification, detectNow, openTmdbPage, previewById, refreshMetadata, revertDetection } from "../detectionActions";
+import { confirmIdentification, openTmdbPage, refreshMetadata, revertDetection } from "../detectionActions";
 
 beforeEach(() => {
   encoder.refreshKinds.mockReset();
@@ -22,35 +22,6 @@ beforeEach(() => {
   encoder.setAnimation.mockReset();
   encoder.log.mockReset();
   shellOpen.mockReset();
-});
-
-describe("detectNow (détection forcée, interrupteur coupé)", () => {
-  it("detectNow (détection forcée, interrupteur coupé)", async () => {
-    const resetBeforeTest = () => {
-      encoder.refreshKinds.mockReset();
-      encoder.previewTmdbId.mockReset();
-      encoder.applyTmdbIdentification.mockReset();
-      encoder.setContentKind.mockReset();
-      encoder.setAnimation.mockReset();
-      encoder.log.mockReset();
-      shellOpen.mockReset();
-    };
-    // demande refresh_kind avec force, journalise le nombre de fichiers
-    {
-      resetBeforeTest();
-      encoder.refreshKinds.mockResolvedValue({ sent: 2, error: null });
-      await expect(detectNow(["a", "b"])).resolves.toBe(true);
-      expect(encoder.refreshKinds).toHaveBeenCalledWith(["a", "b"], { force: true });
-      expect(encoder.log).toHaveBeenCalledWith("Détection forcée lancée (2 fichiers) — détection automatique inchangée", "info");
-    }
-    // erreur lisible (ex. pas de clé) : avertissement, retour false
-    {
-      resetBeforeTest();
-      encoder.refreshKinds.mockResolvedValue({ sent: 0, error: "La détection distante est désactivée ou sans clé API (Paramètres › Détection)." });
-      await expect(detectNow(["a"])).resolves.toBe(false);
-      expect(encoder.log).toHaveBeenCalledWith(expect.stringContaining("Détection forcée impossible"), "warn");
-    }
-  });
 });
 
 describe("refreshMetadata (wrapper de refresh_kind via le store)", () => {
@@ -142,36 +113,6 @@ const PREVIEW = {
   original_title: "Bluey", overview: "", poster_url: null, seasons: 3, episodes: 150,
 } as never;
 
-describe("previewById (identification par ID TMDB, étape 1 : aperçu)", () => {
-  it("previewById (identification par ID TMDB, étape 1 : aperçu)", async () => {
-    const resetBeforeTest = () => {
-      encoder.refreshKinds.mockReset();
-      encoder.previewTmdbId.mockReset();
-      encoder.applyTmdbIdentification.mockReset();
-      encoder.setContentKind.mockReset();
-      encoder.setAnimation.mockReset();
-      encoder.log.mockReset();
-      shellOpen.mockReset();
-    };
-    // succès : renvoie l'aperçu sans journal ni modification de fichier
-    {
-      resetBeforeTest();
-      encoder.previewTmdbId.mockResolvedValue({ preview: PREVIEW, error: null });
-      await expect(previewById(82728, "tv")).resolves.toEqual({ ok: true, preview: PREVIEW });
-      expect(encoder.previewTmdbId).toHaveBeenCalledWith(82728, "tv");
-      expect(encoder.applyTmdbIdentification).not.toHaveBeenCalled();
-      expect(encoder.log).not.toHaveBeenCalled();
-    }
-    // erreur lisible : avertissement, message renvoyé tel quel
-    {
-      resetBeforeTest();
-      encoder.previewTmdbId.mockResolvedValue({ preview: null, error: "Aucun(e) série TMDB avec l'identifiant 7." });
-      await expect(previewById(7, "tv")).resolves.toEqual({ ok: false, message: "Aucun(e) série TMDB avec l'identifiant 7." });
-      expect(encoder.log).toHaveBeenCalledWith("Identification par ID TMDB impossible : Aucun(e) série TMDB avec l'identifiant 7.", "warn");
-    }
-  });
-});
-
 describe("confirmIdentification (étape 2 : après confirmation)", () => {
   it("confirmIdentification (étape 2 : après confirmation)", () => {
     const resetBeforeTest = () => {
@@ -189,7 +130,7 @@ describe("confirmIdentification (étape 2 : après confirmation)", () => {
       encoder.applyTmdbIdentification.mockReturnValue({ applied: 2, title: "Bluey (2018)", error: null });
       expect(confirmIdentification(["a", "b"], PREVIEW)).toEqual({ ok: true, message: "Bluey (2018) · 2 fichiers" });
       expect(encoder.applyTmdbIdentification).toHaveBeenCalledWith(["a", "b"], PREVIEW);
-      expect(encoder.log).toHaveBeenCalledWith("Identifié par ID TMDB #82728 · Bluey (2018) (2 fichiers)", "success");
+      expect(encoder.log).toHaveBeenCalledWith("Œuvre validée : Bluey (2018), TMDB #82728 (2 fichiers)", "success");
     }
     // aucun fichier modifiable : avertissement, ok = false
     {

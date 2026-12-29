@@ -64,6 +64,18 @@ pub fn year_ok(year: u16, c: &Candidate) -> bool {
     c.year.is_some_and(|y| y.abs_diff(year) <= YEAR_TOLERANCE)
 }
 
+/// Rang d'un résultat proposé à l'utilisateur : titre et année identiques, titre identique, année proche, puis le reste.
+/// À trier de façon stable : l'ordre de pertinence de la base est gardé à rang égal.
+pub fn choice_rank(title: &str, year: Option<u16>, c: &Candidate) -> u8 {
+    let same_year = year.is_none_or(|y| year_ok(y, c));
+    match (name_equals(&normalize_title(title), c), same_year) {
+        (true, true) => 0,
+        (true, false) => 1,
+        (false, true) => 2,
+        (false, false) => 3,
+    }
+}
+
 fn verdict(c: &Candidate) -> (bool, bool) {
     (c.is_animation(), c.is_japanese())
 }

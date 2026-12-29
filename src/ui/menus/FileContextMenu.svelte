@@ -15,9 +15,10 @@
   import { subtitleSearch } from "#lib/subtitles/searchStore.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
-    detectLabel, detectionSummaryLine, refreshLabel, refreshableFiles,
+    detectionSummaryLine, refreshableFiles,
   } from "#lib/inspector/detectionView";
-  import { detectNow, refreshMetadata } from "#lib/inspector/detectionActions";
+  import { chooseLabel } from "#lib/inspector/workChoice";
+  import { workChooser } from "#lib/inspector/workChooser.svelte";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
@@ -32,7 +33,7 @@
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal, Settings2,
+    FileDown, Search, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal, Settings2,
     Eye, Maximize2, SquareTerminal, PencilLine,
   } from "@lucide/svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
@@ -310,17 +311,15 @@
     onclose();
   }
 
-  // « Actualiser les métadonnées » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
+  // « Choisir l'œuvre » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
   // dont le type peut encore être recalculé (hors file / encodage / terminés) et qui ne sont pas déjà en cours.
   let refreshTargets = $derived.by<AppFile[]>(() =>
     refreshableFiles(batch.targets, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)),
   );
-  // Détection automatique coupée : l'entrée devient « Détecter ce fichier » (détection forcée, ces fichiers seulement,
-  // comme le bouton de l'onglet Détection) au lieu d'être grisée.
-  let forcedDetect = $derived(!detectionSettings.active);
   let refreshDisabledReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
-    if (refreshTargets.length === 0) return "Aucun fichier actualisable (en file, terminé, ou déjà en cours)";
+    if (refreshTargets.length === 0) return "Aucun fichier modifiable (en file, terminé, ou recherche en cours)";
+    if (!detectionSettings.hasKey) return "Il faut une clé API TMDB (Paramètres › Détection)";
     return undefined;
   });
 
@@ -345,10 +344,10 @@
     return undefined;
   });
 
-  function runRefresh() {
-    const paths = refreshTargets.map((f) => f.path);
+  function chooseWork() {
+    const files = refreshTargets;
     onclose();
-    if (paths.length > 0) void (forcedDetect ? detectNow(paths) : refreshMetadata(paths));
+    workChooser.open(files);
   }
 
 
@@ -538,10 +537,10 @@
 
     {#if mediaInfo}
       <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason}
-        title={refreshDisabledReason ?? (forcedDetect ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée" : "Relancer la recherche sur TMDB (ignore le cache)")}
-        onclick={runRefresh}>
-        <RefreshCw class="ico-sm shrink-0" />
-        {forcedDetect ? detectLabel(refreshTargets.length) : refreshLabel(refreshTargets.length)}
+        title={refreshDisabledReason ?? "Chercher sur TMDB ; rien ne change avant votre validation"}
+        onclick={chooseWork}>
+        <Search class="ico-sm shrink-0" />
+        {chooseLabel(refreshTargets.length)}
       </MenuItem>
     {/if}
 

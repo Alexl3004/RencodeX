@@ -551,9 +551,10 @@ function createEncoder() {
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
-    // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
-    refreshKinds:              (paths: string[], opts?: { force?: boolean }) => filesStore.refreshKinds(paths, opts),
+    // Détection distante : « Relancer la détection » (recherche sans cache, non bloquante)
+    refreshKinds:              (paths: string[]) => filesStore.refreshKinds(paths),
     // Détection distante : identification manuelle par identifiant TMDB (série / film)
+    searchTmdb:                (title: string, year: number | null, mediaType: RemoteMediaType | null) => filesStore.searchTmdb(title, year, mediaType),
     previewTmdbId:             (tmdbId: number, mediaType: RemoteMediaType) => filesStore.previewTmdbId(tmdbId, mediaType),
     applyTmdbIdentification:   (paths: string[], preview: TmdbPreview) => filesStore.applyTmdbIdentification(paths, preview),
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),

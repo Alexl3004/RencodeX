@@ -125,16 +125,6 @@ export function refreshableFiles(files: readonly AppFile[], canSet: (f: AppFile)
   return files.filter((f) => canSet(f));
 }
 
-/** Bouton « Détecter » (détection forcée, interrupteur coupé) : « (N) » dès que plusieurs fichiers sont visés. */
-export function detectLabel(count: number): string {
-  return count > 1 ? `Détecter la sélection (${count})` : "Détecter ce fichier";
-}
-
-/** Libellé du bouton / de l'entrée « Actualiser » : « (N) » dès que plusieurs fichiers sont visés. */
-export function refreshLabel(count: number): string {
-  return count > 1 ? `Actualiser les métadonnées (${count})` : "Actualiser les métadonnées";
-}
-
 // ── Suivi de la requête (Inspector › Infos › Détection) ───────────────────────
 
 export type RequestState = "disabled" | "no-title" | "pending" | "unreachable" | "answered" | "idle";
@@ -178,21 +168,4 @@ export function requestView(file: AppFile, active: boolean, pending: boolean): R
   }
   if (!title) return { state: "no-title", statusLabel: "Aucune requête (titre inexploitable)", sent: null, answer: null };
   return { state: "idle", statusLabel: "Pas encore envoyée", sent, answer: null };
-}
-
-/**
- * « Chercher sur TMDB » (aucune œuvre reconnue) : page de recherche TMDB pré-remplie. Texte cherché : le titre extrait
- * du nom (le même que celui envoyé à la base) + l'année ; sinon le nom du fichier sans extension. Rien ne quitte
- * l'application tant que l'utilisateur ne clique pas.
- */
-export function tmdbSearchQuery(file: Pick<AppFile, "cleaned" | "path" | "filename">): string {
-  const title = lookupTitleOf(file);
-  if (title) {
-    const year = yearOfFile(file);
-    return year ? `${title} ${year}` : title;
-  }
-  return file.filename.replace(/\.[^.]+$/, "").replace(/[._]+/g, " ").trim();
-}
-export function tmdbSearchUrl(file: Pick<AppFile, "cleaned" | "path" | "filename">, mediaType: "tv" | "movie"): string {
-  return `https://www.themoviedb.org/search/${mediaType}?query=${encodeURIComponent(tmdbSearchQuery(file))}`;
 }
