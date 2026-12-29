@@ -42,7 +42,7 @@ export class InspectorStore {
   activeTab = $state<InspectorTab>(DEFAULT_INSPECTOR_TAB);
   /**
    * Piste (index de flux) sur laquelle l'onglet Pistes doit se concentrer, posée par un clic sur un
-   * avertissement (onglet Infos). `null` = aucun filtre. B1 ne fait que POSER ce filtre : l'onglet
+   * avertissement (Avancé › Fichier source). `null` = aucun filtre. B1 ne fait que POSER ce filtre : l'onglet
    * Pistes (TrackPanel, tel quel) ne le lit pas encore — branchement prévu en B2.
    */
   trackFilter = $state<number | null>(null);
@@ -86,7 +86,7 @@ export class InspectorStore {
     this.focusedPath = path;
   }
 
-  /** Cible UN fichier et ouvre son onglet Infos (clic sur le titre du fichier en cours, barre de progression). Chemin inconnu : ignoré. */
+  /** Cible UN fichier et ouvre Avancé › Fichier source (clic sur le titre du fichier en cours, barre de progression). Chemin inconnu : ignoré. */
   showFileInfos(path: string) {
     if (!filesStore.files.some((f) => f.path === path)) return;
     inspectorPanel.reveal();

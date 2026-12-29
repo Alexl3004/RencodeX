@@ -290,7 +290,7 @@
   /** Nom réel de la sortie d'un fichier terminé (peut avoir été numéroté), sinon le nom prévu. */
   const frozenName = $derived(single?.result?.output_path?.split(/[\\/]/).pop() || (single ? single.output_name + single.output_ext : ""));
 
-  // ── Type (sélecteur ; même écriture que l'onglet Configuration : setContentKind + setAnimation) ──
+  // ── Type (sélecteur ; setContentKind + setAnimation) ──
   const AUTO = "auto";
   const hasKindOverride = (f: AppFile) => !!f.content_kind_override || typeof f.animation_override === "boolean";
   const autoKindOf = (f: AppFile) => detectProfileKey({ ...f, content_kind_override: null, animation_override: null });
@@ -316,7 +316,7 @@
     if (paths.length > 1) rowFlash.mark(paths);
   }
 
-  // ── Préréglage (sélecteur, nom seulement ; même écriture que l'onglet Configuration) ──
+  // ── Préréglage (sélecteur, nom seulement) ──
   const DEFAULT_PRESET = "";
   const allPresets = $derived(encoder.allEncodePresets());
   // Indication à droite de chaque option : ce que fait le préréglage (« H.265 · CQ 28 · P5 », « copie vidéo »).
@@ -477,7 +477,7 @@
           <Button size="sm" variant="ghost" disabled={!actions.copyPath.path} title={actions.copyPath.title}
             onclick={() => { const p = actions?.copyPath.path; if (p) void copyOutputPath(p); }}>Copier le chemin</Button>
         {/if}
-        <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Infos)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
+        <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Rapport et fichier source)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
       </div>
     </ConfigSection>
     {#if media}<ConfigSection flush>{@render mediaRows()}</ConfigSection>{/if}

@@ -154,7 +154,7 @@
     return key && rest.every((f) => currentWork(f) === key) ? detectionView(first!, true).work?.title ?? null : null;
   });
 
-  // ── Type d'œuvre (même écriture que le Résumé et l'onglet Configuration : setContentKind + setAnimation) ──
+  // ── Type d'œuvre (même écriture que le Résumé : setContentKind + setAnimation) ──
   const AUTO = "auto";
   const kindValue = $derived(
     singleFile && (singleFile.content_kind_override || typeof singleFile.animation_override === "boolean") ? detectProfileKey(singleFile) : AUTO,

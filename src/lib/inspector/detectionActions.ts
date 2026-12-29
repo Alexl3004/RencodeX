@@ -43,7 +43,7 @@ export function confirmIdentification(paths: string[], preview: TmdbPreview): Id
   return { ok: true, message: `${what} · ${n} fichier${n > 1 ? "s" : ""}` };
 }
 
-/** Retire la correction manuelle (type ET animation) : la détection automatique reprend (mêmes actions que l'onglet Configuration). */
+/** Retire la correction manuelle (type ET animation) : la détection automatique reprend (mêmes actions que le Résumé). */
 export function revertDetection(paths: string[]): void {
   encoder.setContentKind(paths, null);
   encoder.setAnimation(paths, null);

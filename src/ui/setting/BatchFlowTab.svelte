@@ -65,11 +65,11 @@
       </SettingRow>
       <SettingRow
         title="Rapport à la fin d'un fichier"
-        description="Ouvre l'onglet Infos dès que le fichier inspecté se termine, s'il est le seul inspecté et que l'inspecteur est sur « Pistes »."
+        description="Ouvre Avancé › Rapport et fichier source dès que le fichier inspecté se termine, s'il est le seul inspecté et que l'inspecteur est sur « Pistes »."
       >
         <Switch
           checked={inspector.autoOpenInfos}
-          label="Ouvrir l'onglet Infos quand le fichier inspecté se termine"
+          label="Ouvrir le rapport quand le fichier inspecté se termine"
           onchange={(v) => inspector.setAutoOpenInfos(v)}
         />
       </SettingRow>

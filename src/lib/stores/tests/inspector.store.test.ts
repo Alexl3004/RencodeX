@@ -493,7 +493,7 @@ describe("inspector.showFileInfos (clic sur le titre du fichier en cours)", () =
       filesStore.files = ["a", "b", "c", "d"].map(file);
       inspector.setFocusedPath(null);
     };
-    // cible ce fichier seul et ouvre l'onglet Infos, même depuis une multi-sélection
+    // cible ce fichier seul et ouvre « Fichier source », même depuis une multi-sélection
     {
       resetBeforeTest();
       filesStore.setEncodeSelection(["a", "b"]);

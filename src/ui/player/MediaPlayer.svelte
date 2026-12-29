@@ -505,7 +505,7 @@
       : !!rootEl?.contains(e.target as Node);
     if (!owns) return;
     e.preventDefault();
-    e.stopImmediatePropagation(); // sinon « C » ouvre aussi l'onglet Chapitre
+    e.stopImmediatePropagation(); // sinon « C » ouvre aussi les chapitres dans l'inspecteur
     if (!e.repeat) holdStart();
   }
   onMount(() => {

@@ -1,76 +1,46 @@
 <!--
-  InfosTab — onglet « Infos » de l'inspecteur (lecture seule).
-  Mono : section « Source » (chemin, ligne vidéo détaillée : ce que le Résumé n'a pas), puis les pistes source
-  sur 2 colonnes (Vidéo + Audio à gauche, Sous-titres à droite), une ligne compacte par piste (langue · codec / détail) ;
-  au-delà de 4 pistes par groupe, « + N autres pistes » déplie. Avertissement cliquable (→ onglet Pistes filtré sur la
-  piste vidéo), « Copier les infos » (texte complet). Durée, taille, codecs, type et préréglage sont dans le Résumé.
-  Sous 480 px d'inspecteur (container query « inspector », posé par InspectorPanel) : 1 colonne partout.
-  Le nom du fichier, son type, sa taille et sa durée sont dans l'en-tête fixe de l'inspecteur (InspectorHeader).
-  Multi (C1, lecture seule) : barre « Résumé de la sélection » + Copier (les totaux sont dans l'en-tête), lignes « distincts »
-  (codec, type, préréglage + tag ; tronquées + infobulle au-delà de 3), ligne d'avertissements cliquable
-  (→ onglet Pistes, mode multi conservé), puis une ligne par fichier (nom, taille, codec, type, statut).
-  Clic sur une ligne → `inspector.focusSingle` (la cible devient ce fichier, l'onglet Infos reste actif).
-  Mono + fichier terminé / en erreur : le rapport de fin (ResultReport) passe EN TÊTE, la fiche du fichier
-  source suit. Le lot reste dans la revue de fin de lot (EndReview) ; ici, vue fichier uniquement.
-  Mono + fichier en cours d'encodage : la progression est affichée par InspectorPanel, au-dessus des sections.
-  La détection du type de contenu (TMDB) a son propre onglet : voir DetectionTab.
-  Aucune cible : fantôme (prop `ghost`), même structure que le mono (source, pistes), valeurs « — ».
-  Toute la logique est dans #lib/inspector/infosModel (pure, testée).
+  InfosTab — rubrique « Fichier source » d'Avancé, lecture seule : ce que contient le fichier et ce que l'app a lu dans son nom.
+  Un fichier : le rapport de fin s'il est encodé (ResultReport), le fichier (chemin, conteneur, durée, vidéo), les morceaux du nom,
+  puis, repliés, les détails techniques des pistes et les étiquettes du conteneur.
+  Plusieurs fichiers : le total, les avertissements, une ligne par fichier (un clic l'ouvre seul).
+  « Copier les infos » : tout le texte. Logique : #lib/inspector/infosModel, infosCards et analysisModel (purs, testés).
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
-  import { Check, Copy, TriangleAlert } from "@lucide/svelte";
-  import { Badge, Button } from "#components/base";
+  import { Check, TriangleAlert } from "@lucide/svelte";
+  import { Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
   import ConfigSection from "./ConfigSection.svelte";
   import ConfigRow from "./ConfigRow.svelte";
+  import DetailsFold from "./DetailsFold.svelte";
+  import FileLines from "./FileLines.svelte";
   import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { computeCopyAlert, NO_COPY_HINT } from "#lib/stores/files/copyHint";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
-  import { filePresetCell } from "#lib/stores/encoding/filePreset";
-  import { presetLabel } from "#lib/stores/encoding/progressView";
   import { codecShortLabel, mediaKindBadge } from "#lib/fileTable/rowSignals";
   import { getStatusLabel, getStatusTone } from "#lib/fileTable/statusView";
   import type { AppFile } from "#lib/stores/types";
   import { presetOriginLabel } from "#lib/stores/encoding/autoPreview";
-  import {
-    INFO_ROW_LABELS,
-    aggregateDistinctRows, aggregateInfos, buildTracks, copyWarningMessage, detailRows,
-    ghostTracks, hiddenTrackCount, moreTracksLabel, visibleTrackLines, warningsText, formatFileInfo, infosToPlainText,
-    type FileInfoView, type InfoContext, type TrackGroup,
-  } from "#lib/inspector/infosModel";
-  import { sourceLines, trackSections } from "#lib/inspector/infosCards";
-
-  // `ghost` : aucune cible → même structure (barre + 8 lignes), valeurs « — », rien d'actif ni d'éditable.
-  let { ghost = false }: { ghost?: boolean } = $props();
-
-  // Structure du fantôme : mêmes cases / groupes que la vue réelle, valeurs « — ».
-  const ghostRows = [
-    { key: "path", label: INFO_ROW_LABELS.path },
-    { key: "video", label: INFO_ROW_LABELS.video },
-  ];
-  const ghostLayout = ghostTracks();
-
-  let globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
+  import { aggregateInfos, copyWarningMessage, formatFileInfo, infosToPlainText, warningsText, type InfoContext } from "#lib/inspector/infosModel";
+  import { sourceLines, trackSections, tracksText } from "#lib/inspector/infosCards";
+  import { containerTags, nameBreakdown, NAME_FIELD_LABELS } from "#lib/inspector/analysisModel";
+  import { presetName } from "#lib/inspector/advancedView.svelte";
 
   function contextFor(file: AppFile): InfoContext {
     const settings = encoder.fileSettings(file);
     const key = detectProfileKey(file);
-    // Même avertissement que la bannière de FileInfoModal (« copie recommandée »), mêmes réglages.
     const alert = appearance.codecAlert.infoBanner
       ? computeCopyAlert(file, appearance.codecAlert, settings.videoCodec)
       : NO_COPY_HINT;
     const warn = alert.codec && alert.suggest && settings.videoMode !== "copy";
-    const presetState = encoder.filePresetState(file);
     const tone = getStatusTone(file.status, encoder.paused, false);
     return {
       kindBadge: mediaKindBadge(key).label,
       kindLabel: PROFILE_LABELS[key],
-      presetLabel: filePresetCell(presetState, globalPresetLabel, null).text,
-      presetTag: presetOriginLabel(file, presetState.kind === "preset", encoder.autoPresetRules, encoder.allEncodePresets(), (f) => detectProfileKey(f as AppFile), encoder.autoFallbackPresetId),
+      presetLabel: presetName(file),
+      presetTag: presetOriginLabel(file, encoder.filePresetState(file).kind === "preset", encoder.autoPresetRules, encoder.allEncodePresets(), (f) => detectProfileKey(f as AppFile), encoder.autoFallbackPresetId),
       warning: warn ? copyWarningMessage(alert.codec as string, settings.videoCodec) : null,
       statusLabel: getStatusLabel(file.status, encoder.paused, false),
       statusTone: tone === "accent" ? "on" : tone,
@@ -78,35 +48,28 @@
     };
   }
 
-  let views = $derived.by<FileInfoView[]>(() => {
+  const files = $derived.by<AppFile[]>(() => {
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
-    const out: FileInfoView[] = [];
-    for (const p of inspector.targets) {
-      const f = byPath.get(p);
-      if (f) out.push(formatFileInfo(f, contextFor(f)));
-    }
-    return out;
+    return inspector.targets.flatMap((p) => byPath.get(p) ?? []);
   });
+  const views = $derived(files.map((f) => formatFileInfo(f, contextFor(f))));
+  const file = $derived(files.length === 1 ? files[0] : null);
+  const view = $derived(views.length === 1 ? views[0] : null);
+  const agg = $derived(views.length > 1 ? aggregateInfos(views) : null);
 
-  let single = $derived(views.length === 1 ? views[0] : null);
-  let singleFile = $derived<AppFile | null>(single ? (encoder.files.find((x) => x.path === single.path) ?? null) : null);
-  // Fichier terminé / en erreur (mono) : le rapport de fin s'affiche au-dessus de la grille.
-  let reportFile = $derived<AppFile | null>(singleFile && resultSummaryKind(singleFile) ? singleFile : null);
-  // Pistes du fichier source (mono) : regroupées par buildTracks (pur, testé).
-  let tracks = $derived(singleFile ? buildTracks(singleFile) : null);
-  // Maquette L2-12 : source en trois lignes, puis une carte par piste (titre, mention, lignes de détail).
-  let srcLines = $derived(singleFile ? sourceLines(singleFile).map((l) => ({ key: l.label, ...l })) : []);
-  let sections = $derived(singleFile ? trackSections(singleFile) : []);
-  const MAX_CARDS = 4;
-  // « + N autres pistes » : état déplié par fichier ET par groupe (changer de fichier ne déplie rien).
-  let expanded = $state<Record<string, boolean>>({});
-  let agg = $derived(views.length > 1 ? aggregateInfos(views) : null);
+  const analysed = $derived(!!file && file.status !== "pending" && file.status !== "analysing");
+  const name = $derived(file && analysed ? nameBreakdown(file.filename, file.cleaned) : null);
+  const missing = $derived(name ? name.rows.filter((r) => !r.value).map((r) => (r.label === r.label.toUpperCase() ? r.label : r.label.toLowerCase())) : []);
+  const cards = $derived(file ? trackSections(file).flatMap((s) => s.cards) : []);
+  /** Pièces jointes (polices des sous-titres ASS…) et flux de données : seulement comptés. */
+  const others = $derived(file ? file.streams.length - cards.length : 0);
+  const tags = $derived(containerTags(file?.format_tags));
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyAll() {
     try {
-      await navigator.clipboard.writeText(infosToPlainText(views));
+      await navigator.clipboard.writeText(infosToPlainText(views) + (file ? tracksText(file) : ""));
       copied = true;
       clearTimeout(copyTimer);
       copyTimer = setTimeout(() => (copied = false), 1200);
@@ -116,220 +79,83 @@
   }
 </script>
 
-{#snippet trackGroup(g: TrackGroup, path: string, isGhost: boolean)}
-  {@const key = `${path}|${g.kind}`}
-  {@const open = !!expanded[key]}
-  {@const hidden = hiddenTrackCount(g)}
-  <div class="tg">
-    <h3 class="tg-h section-title">
-      {g.label}{#if !isGhost && g.lines.length > 0}<span class="tg-n">{g.lines.length}</span>{/if}
-    </h3>
-    {#if g.lines.length === 0}
-      <p class="tg-empty">{g.emptyLabel}</p>
-    {:else}
-      <ul class="tg-list">
-        {#each visibleTrackLines(g, open) as l (l.key)}
-          <li class="tl" class:tl-ghost={isGhost} title={l.title || undefined}>
-            <span class="tl-l">{l.left}</span>
-            {#if l.detail}<span class="tl-d">{l.detail}</span>{/if}
+{#snippet copy()}
+  <Button size="sm" variant="ghost" onclick={copyAll}>
+    {#if copied}<span class="swap-in"><Check class="ico" aria-hidden="true" /> Copié</span>{:else}Copier les infos{/if}
+  </Button>
+{/snippet}
+
+{#if file && view}
+  {#if resultSummaryKind(file)}<ResultReport {file} />{/if}
+  <ConfigSection title="Fichier" actions={copy} flush>
+    {#each sourceLines(file) as l (l.label)}<ConfigRow label={l.label} value={l.value} />{/each}
+    {#if view.warning}
+      <div class="src-warn">
+        <Button variant="warn" size="sm" title="Afficher la piste vidéo dans l'onglet Pistes" onclick={() => inspector.showTracks(view.videoStreamIndex)}>
+          <TriangleAlert class="ico" aria-hidden="true" /> {view.warning}
+        </Button>
+      </div>
+    {/if}
+  </ConfigSection>
+  {#if name}
+    <ConfigSection title="Lu dans le nom" flush>
+      <ol class="nm" aria-label="Morceaux du nom">
+        {#each name.segments as s, i (i)}
+          {#if s.kind !== "sep"}
+            <li class={["nm-b", s.kind === "ignored" && "nm-b--off"]}><span>{s.text}</span><small>{s.kind === "field" ? NAME_FIELD_LABELS[s.field] : "Ignoré"}</small></li>
+          {/if}
+        {/each}
+        <!-- Valeur réécrite par l'analyse : absente telle quelle du nom, elle suit les morceaux. -->
+        {#each name.rows.filter((r) => r.value && !r.located) as r (r.field)}
+          <li class="nm-b" title="Valeur déduite du nom : elle n'y est pas écrite ainsi"><span>{r.value}</span><small>{r.label}, déduit</small></li>
+        {/each}
+      </ol>
+      {#if missing.length > 0}<p class="nm-miss">Non trouvés : {missing.join(", ")}.</p>{/if}
+    </ConfigSection>
+  {/if}
+  {#if cards.length > 0}
+    <DetailsFold title="Détails techniques des pistes" aside={String(cards.length)}>
+      <ul class="tk">
+        {#each cards as c (c.key)}
+          <li>
+            <span class="tk-t">{c.title}{#if c.aside}<small>{c.aside}</small>{/if}</span>
+            {#each c.rows as r (r.label)}<span class="tk-d">{r.label === "Titre" ? `Titre : ${r.value}` : r.value}</span>{/each}
           </li>
         {/each}
       </ul>
-      {#if hidden > 0}
-        <Button
-          size="sm"
-          variant="ghost"
-          class="self-start"
-          aria-expanded={open}
-          title={open ? "Replier la liste" : "Afficher toutes les pistes de ce groupe"}
-          onclick={() => (expanded[key] = !open)}
-        >
-          {open ? "Réduire" : moreTracksLabel(hidden)}
-        </Button>
-      {/if}
-    {/if}
-  </div>
-{/snippet}
-
-{#snippet copyAction(disabled: boolean)}
-  <Button size="sm" variant="ghost" {disabled} onclick={copyAll} title="Copier toutes les informations (texte brut)">
-    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}Copier{/if}
-  </Button>
-{/snippet}
-{#snippet copyOn()}{@render copyAction(false)}{/snippet}
-{#snippet copyOff()}{@render copyAction(true)}{/snippet}
-
-<!-- Source : seulement ce que le Résumé ne montre pas (chemin complet, ligne vidéo détaillée). Durée, taille, conteneur,
-     codecs et débit sont dans le Résumé ; type et préréglage s'y règlent. « Copier » garde tout le texte. -->
-{#snippet source(rows: { key: string; label: string; value?: string }[], actions: Snippet, isGhost: boolean)}
-  <ConfigSection title="Source" {actions} flush>
-    {#each rows as r (r.key)}
-      <ConfigRow label={r.label} value={r.value || "—"} muted={isGhost || !r.value} />
-    {/each}
-  </ConfigSection>
-{/snippet}
-
-{#snippet warningLine(v: FileInfoView)}
-  {#if v.warning}
-    <Button
-      variant="warn"
-      size="sm"
-      class="self-start"
-      title="Afficher la piste vidéo dans l'onglet Pistes"
-      onclick={() => inspector.showTracks(v.videoStreamIndex)}
-    >
-      <TriangleAlert class="ico" /> {v.warning}
-    </Button>
+      {#if others > 0}<p class="nm-miss">{others > 1 ? `Et ${others} pièces jointes ou flux de données` : "Et 1 pièce jointe ou flux de données"} (polices des sous-titres, par exemple).</p>{/if}
+    </DetailsFold>
   {/if}
-{/snippet}
-
-{#if views.length > 0}
-  <div class="flex flex-col">
-    {#if single && tracks}
-      <!-- Encodage en cours : bloc « Encodage en cours » posé par InspectorPanel, hors de l'accordéon. -->
-      {#if reportFile}
-        <ResultReport file={reportFile} />
-      {/if}
-      <!-- 1. Source : chemin, conteneur, durée ; Copier à droite du titre -->
-      {@render source(srcLines, copyOn, false)}
-      <!-- 2. Une section par type de piste, une carte par piste ; au-delà de 4, « + N autres pistes » déplie -->
-      <div class="tsecs">
-      {#each sections as sec (sec.kind)}
-        {@const key = `${single.path}|${sec.kind}`}
-        {@const open = !!expanded[key]}
-        <ConfigSection title={sec.label} aside={String(sec.cards.length)} flush>
-          {#each open ? sec.cards : sec.cards.slice(0, MAX_CARDS) as c (c.key)}
-            <div class="tcard">
-              <div class="tcard-h">
-                <span class="tcard-t" title={c.title}>{c.title}</span>
-                {#if c.aside}<span class="tcard-a">{c.aside}</span>{/if}
-              </div>
-              {#each c.rows as r (r.label)}<ConfigRow label={r.label} value={r.value} />{/each}
-            </div>
-          {/each}
-          {#if sec.cards.length > MAX_CARDS}
-            <div class="tmore">
-              <Button size="sm" variant="ghost" aria-expanded={open} onclick={() => (expanded[key] = !open)}
-                title={open ? "Replier la liste" : "Afficher toutes les pistes de ce groupe"}>
-                {open ? "Réduire" : moreTracksLabel(sec.cards.length - MAX_CARDS)}
-              </Button>
-            </div>
-          {/if}
-          {#if sec.kind === "video" && single.warning}<div class="iwarn">{@render warningLine(single)}</div>{/if}
-        </ConfigSection>
-      {/each}
+  {#if analysed}
+    <DetailsFold title="Étiquettes du fichier" aside={tags.length > 0 ? String(tags.length) : "aucune"}>
+      {#each tags as t (t.key)}<ConfigRow label={t.key} value={t.value} />
+      {:else}<p class="nm-miss">Ce fichier ne contient aucune étiquette.</p>{/each}
+    </DetailsFold>
+  {/if}
+{:else if agg}
+  <ConfigSection title={`${agg.totalSize} au total`} actions={copy} flush>
+    {#if agg.warningCount > 0}
+      <div class="src-warn">
+        <Button variant="warn" size="sm" title="Afficher l'onglet Pistes" onclick={() => inspector.showTracks(null)}>
+          <TriangleAlert class="ico" aria-hidden="true" /> {warningsText(agg)}
+        </Button>
       </div>
-
-    {:else if agg}
-      <ConfigSection title="Sélection" aside={`${views.length} fichiers`} actions={copyOn} flush>
-        {#each aggregateDistinctRows(agg) as r (r.key)}
-          <ConfigRow label={r.label} value={r.value} title={r.title} />
-        {/each}
-        {#if agg.warningCount > 0}
-          <div class="irow"><Button
-            variant="warn"
-            size="sm"
-            class="self-start"
-            title="Afficher l'onglet Pistes"
-            onclick={() => inspector.showTracks(null)}
-          >
-            <TriangleAlert class="ico" /> {warningsText(agg)}
-          </Button></div>
-        {/if}
-      </ConfigSection>
-
-      <ConfigSection title="Fichiers" flush>
-      <div class="flex flex-col gap-1 px-2">
-        {#each views as v (v.path)}
-          <Button
-            variant="ghost"
-            size="sm"
-            class="h-auto w-full flex-col items-stretch gap-0 py-1 text-left"
-            title="Inspecter ce fichier seul"
-            onclick={() => inspector.focusSingle(v.path)}
-          >
-            <span class="truncate text-text text-body" title={v.path}>{v.filename}</span>
-            <span class="flex items-center gap-2 text-meta text-subtext">
-              <span class="shrink-0">{v.size}</span>
-              <span class="shrink-0">{v.codecShort}</span>
-              <Badge tone="muted" title={v.kindLabel}>{v.kindBadge}</Badge>
-              <span class="flex-1"></span>
-              {#if v.warning}
-                <Badge tone="warn" title={v.warning}><TriangleAlert class="ico" /></Badge>
-              {/if}
-              {#if v.statusLabel}<Badge pill tone={v.statusTone}>{v.statusLabel}</Badge>{/if}
-            </span>
-          </Button>
-        {/each}
-      </div>
-      </ConfigSection>
     {/if}
-  </div>
-{:else if ghost}
-  <!-- Même structure que le mono : source · pistes. Rien d'actif. -->
-  <div class="flex flex-col">
-    {@render source(ghostRows, copyOff, true)}
-    <ConfigSection title="Pistes" flush>
-      <div class="itracks">
-        <div class="itracks-col">
-          {#each ghostLayout.main as g (g.kind)}{@render trackGroup(g, "", true)}{/each}
-        </div>
-        <div class="itracks-col">
-          {#each ghostLayout.side as g (g.kind)}{@render trackGroup(g, "", true)}{/each}
-        </div>
-      </div>
-    </ConfigSection>
-  </div>
+    <FileLines lines={views.map((v) => ({ path: v.path, name: v.filename, value: [v.codecShort, v.size].filter(Boolean).join(", "), warning: v.warning }))} />
+  </ConfigSection>
 {/if}
 
 <style>
-  /* Mêmes gabarits que les autres onglets : sections (ConfigSection), lignes à filet fin (ConfigRow). */
-  .irow {
-    display: flex; align-items: baseline; gap: var(--sp-5); min-width: 0;
-    padding: var(--sp-3) var(--sp-5);
-    border-bottom: 1px solid var(--row-line);
-  }
-  .irow:last-child { border-bottom-color: transparent; }
-  /* Pistes : deux colonnes (Vidéo + Audio | Sous-titres) sous le filet de l'aperçu ; une seule sous 480 px d'inspecteur. */
-  .itracks {
-    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--sp-5) var(--sp-6);
-    padding: var(--sp-2) var(--sp-5) var(--sp-2); min-width: 0;
-  }
-  .itracks-col { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
-  @container inspector (max-width: 479px) {
-    .itracks { grid-template-columns: minmax(0, 1fr); }
-  }
-  .tg { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .tg-h {
-    display: flex; align-items: baseline; gap: var(--sp-3); margin: 0;
-  }
-  .tg-n { font-weight: 400; color: var(--color-subtext2); }
-  .tg-empty { margin: 0; font-size: var(--fs-xs); color: var(--color-subtext2); }
-  .tg-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-  /* Une piste = une ligne : langue · codec à gauche, détail à droite. Faute de place le détail passe dessous
-     (jamais de débordement) ; la partie gauche, seule, s'abrège en « … » ; l'infobulle (title) donne tout. */
-  .tl {
-    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--sp-4);
-    padding: var(--sp-2) 0; border-bottom: 1px solid var(--row-line); min-width: 0; user-select: text;
-  }
-  .tl:last-child { border-bottom: 0; }
-  .tl-l {
-    min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-sm); color: var(--color-text);
-  }
-  .tl-d { min-width: 0; max-width: 100%; margin-left: auto; text-align: right; overflow-wrap: anywhere; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .tl-ghost .tl-l { color: var(--color-subtext2); }
-  .iwarn { padding: var(--sp-4) var(--sp-6) 0; }
-  /* Carte de piste (maquette L2-12) : titre 14/600, mention à droite, puis les lignes libellé / valeur. */
-  .tcard { display: flex; flex-direction: column; min-width: 0; }
-  .tcard + .tcard { margin-top: var(--sp-5); }
-  .tcard-h { display: flex; align-items: baseline; gap: var(--sp-4); padding: 0 var(--sp-6) var(--sp-2); min-width: 0; }
-  .tcard-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); user-select: text; }
-  .tcard-a { flex-shrink: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .tmore { padding: var(--sp-3) var(--sp-5) 0; }
-  /* Sections de pistes : un seul filet sous le groupe ; le compteur se cale à droite (maquette). */
-  .tsecs :global(.csec:not(:last-child)) { border-bottom: 0; }
-  .tsecs :global(.caside) { margin-left: auto; }
-  /* « Copier » : lien discret, comme dans la maquette. */
-  :global(.chead .cact .btn) { font-weight: 400; color: var(--color-subtext); }
+  .src-warn { padding: var(--sp-3) var(--sp-6); }
+  .nm { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-5); margin: 0; padding: var(--sp-2) var(--sp-6) var(--sp-3); list-style: none; }
+  .nm-b { min-width: 0; max-width: 100%; font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text); overflow-wrap: anywhere; user-select: text; }
+  .nm-b small { display: block; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .nm-b--off { color: var(--color-subtext); }
+  .nm-miss { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .tk { margin: 0; padding: 0 var(--sp-6); list-style: none; }
+  .tk li { display: flex; flex-direction: column; padding: var(--sp-3) 0; border-top: 1px solid var(--row-line); user-select: text; }
+  .tk li:first-child { border-top: 0; }
+  .tk-t { font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text); }
+  .tk-t small { margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .tk-d { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
 </style>

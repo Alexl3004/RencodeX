@@ -1,5 +1,5 @@
 <!--
-  ResultReport — rapport de fin d'un fichier, affiché dans l'onglet Infos de l'inspecteur (vue FICHIER).
+  ResultReport — rapport de fin d'un fichier, affiché dans Avancé › Fichier source (vue FICHIER).
   Le lot, lui, reste dans la revue de fin de lot (EndReview). Ce composant ne calcule rien : il rend le modèle
   `buildResultReport` (composé des helpers existants : resultSummary, verify, qualityMetric…).
 
@@ -7,7 +7,7 @@
   Actions : ouvrir la destination, copier le chemin, réessayer (échec), « Vérification » (ouvre l'onglet
   Vérification de l'inspecteur : critères détaillés, ré-encodage ciblé, action différée sur la source).
   `compact` (Résumé de l'inspecteur, cycle de vie : Rapport) : synthèse, actions, cause courte d'un échec, sections
-  « Taille et débit » et « Qualité » seulement ; « Rapport complet » (à droite du titre de la première section) ouvre l'onglet Infos (rapport entier).
+  « Taille et débit » et « Qualité » seulement ; « Rapport complet » (à droite du titre de la première section) ouvre Avancé › Fichier source (rapport entier).
 -->
 <script lang="ts">
   import { revealPath } from "#lib/revealPath";
@@ -79,7 +79,7 @@
 <!-- Suite du rapport court : à droite du titre de sa première section (en pied, elle coûtait une ligne au Résumé ;
      dans la rangée d'actions, elle passait seule à la ligne quand l'inspecteur est étroit). -->
 {#snippet fullReport()}
-  <Button size="sm" variant="ghost" title="Ouvrir le rapport complet (onglet Infos)" onclick={() => inspector.setActiveTab("infos")}>
+  <Button size="sm" variant="ghost" title="Ouvrir le rapport complet (Avancé › Rapport et fichier source)" onclick={() => inspector.setActiveTab("infos")}>
     Rapport complet <ChevronRight class="ico" />
   </Button>
 {/snippet}

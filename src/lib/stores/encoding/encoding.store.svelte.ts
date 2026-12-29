@@ -187,7 +187,7 @@ function createEncodingStore() {
 
       const isCopy = copyJobIds.has(p.job_id);
       filesStore.files = applyFileDone(filesStore.files, targetPath, p, isCopy);
-      // Bascule sur l'onglet Infos de l'inspecteur si le fichier est celui qu'on regarde (réglable).
+      // Bascule sur le rapport de fin (Avancé › Fichier source) si le fichier est celui qu'on regarde (réglable).
       inspector.onFileFinished(targetPath);
 
       const line = fileDoneLog(p, isCopy);

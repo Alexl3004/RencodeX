@@ -9,7 +9,7 @@
         caler le début ici, scinder ici, nouveau chapitre ici, renommer, fusionner, supprimer).
     · Colonne : réglage fin du chapitre sélectionné (titre, début saisi, ±1 image, ±100 ms, sur la position), liste
       des chapitres (clic = sélectionner et y aller ; clic droit = menu), ajout à un début saisi, décalage de tous.
-  Brouillon : « Appliquer » écrit sur le fichier par `encoder.setFileChapters` (mêmes règles que l'onglet Chapitre de
+  Brouillon : « Appliquer » écrit sur le fichier par `encoder.setFileChapters` (mêmes règles que les chapitres de
   l'inspecteur) ; « Annuler » l'abandonne ; changer d'onglet le garde. Opérations : helpers purs de
   #lib/stores/encoding/chapterEdits (refus identiques : voisins, début déjà pris, hors du fichier, plafond).
 -->

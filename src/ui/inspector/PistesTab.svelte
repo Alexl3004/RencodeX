@@ -9,7 +9,7 @@
   · Fichier terminé / en erreur : un renvoi vers le résultat, jamais l'édition.
   · Contexte et vues : `pistesContext.ts` ; écritures : `fileTracks.ts` (partagées avec TrackGroups). L'historique est tenu par les
     wrappers `recorded()` du store.
-  · `inspector.trackFilter` (posé par l'avertissement de l'onglet Infos) : une seule piste est affichée, avec un bouton
+  · `inspector.trackFilter` (posé par l'avertissement de « Fichier source ») : une seule piste est affichée, avec un bouton
     « Tout afficher ».
 -->
 <script lang="ts">
@@ -79,7 +79,7 @@
   }
 
   // Filtre, dépliage et aperçu repartent de zéro quand le fichier cible change. Le filtre de piste
-  // posé par l'onglet Infos n'est effacé qu'au CHANGEMENT de cible (pas au 1er affichage de l'onglet).
+  // posé par « Fichier source » n'est effacé qu'au CHANGEMENT de cible (pas au 1er affichage de l'onglet).
   let lastPath: string | null = null;
   $effect(() => {
     const p = path;
@@ -230,9 +230,9 @@
 {:else if file && ctx && views && agg}
   <div>
     {#if resultSummaryKind(file)}
-      <!-- Le rapport de fin vit dans l'onglet Infos (ResultReport) : ici, un simple renvoi. -->
+      <!-- Le rapport de fin vit dans Avancé › Fichier source (ResultReport) : ici, un simple renvoi. -->
       <div class="flex flex-col items-start gap-3 border-b border-border p-4">
-        <Note>{file.status === "error" ? "Cet encodage a échoué" : "Ce fichier est encodé"} : ses pistes ne sont plus modifiables. Le résultat est dans Avancé › Infos.</Note>
+        <Note>{file.status === "error" ? "Cet encodage a échoué" : "Ce fichier est encodé"} : ses pistes ne sont plus modifiables. Le résultat est dans Avancé › Rapport et fichier source.</Note>
         <Button size="sm" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>Voir le résultat</Button>
       </div>
     {:else}

@@ -5,7 +5,7 @@
   import { Ellipsis } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
 
-  export interface MoreItem { label: string; onclick: () => void; disabled?: boolean; title?: string; checked?: boolean }
+  export interface MoreItem { label: string; onclick: () => void; disabled?: boolean; title?: string; checked?: boolean; danger?: boolean }
 
   let { label, items, disabled = false }: { label: string; items: readonly (MoreItem | null)[]; disabled?: boolean } = $props();
 
@@ -24,7 +24,7 @@
   <Menu x={menu.x} y={menu.y} alignEnd {label} onclose={() => (menu = null)}>
     {#each items as it, i (it?.label ?? i)}
       {#if it}
-        <MenuItem checked={it.checked} disabled={it.disabled} title={it.title} onclick={() => { menu = null; it.onclick(); }}>{it.label}</MenuItem>
+        <MenuItem danger={it.danger} checked={it.checked} disabled={it.disabled} title={it.title} onclick={() => { menu = null; it.onclick(); }}>{it.label}</MenuItem>
       {:else}<MenuSeparator />{/if}
     {/each}
   </Menu>

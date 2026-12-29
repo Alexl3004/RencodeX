@@ -1,10 +1,11 @@
-// infosCards.ts — onglet Avancé › Infos (maquette L2-12) : la source en trois lignes (chemin, conteneur, durée) et une
+// infosCards.ts — Avancé › Fichier source : la source en quatre lignes (chemin, conteneur, durée, vidéo) et une
 // carte par piste (titre « AVC (H.264) High@L4.1 », mention « Défaut », lignes Image / Couleur / Format / Titre).
 // Lecture seule, à partir des données ffprobe déjà chargées ; une information absente est simplement omise. Pur.
 
 import type { AppFile, StreamExtra } from "#lib/stores/types";
 import { formatSize } from "#lib/utils";
 import { containerLabel } from "#lib/fileTable/rowModel";
+import { codecShortLabel } from "#lib/fileTable/rowSignals";
 import {
   audioCodecName, channelsLabel, formatBitrate, formatFps, subtitleCodecName, trackLanguageLabel, videoCodecLabel,
 } from "./infosModel";
@@ -27,13 +28,22 @@ export function levelLabel(codec: string | undefined, level: number | null | und
   return Number.isFinite(v) ? (Math.round(v * 10) / 10).toFixed(1) : "";
 }
 
-/** Lignes « Source » : Chemin, Conteneur (format · taille · débit), Durée (· N chapitres). */
+/** « H.264, 1920×1080, 23,976 i/s, 8 bits » ; vide sans piste vidéo. */
+export function videoLine(f: Pick<Src, "streams" | "stream_extras" | "fps" | "hdr_format">): string {
+  const v = (f.streams ?? []).find((s) => s.codec_type === "video");
+  if (!v) return "";
+  const depth = f.stream_extras?.find((e) => e.index === v.index)?.bit_depth;
+  return join([codecShortLabel(f), v.width && v.height ? `${v.width}×${v.height}` : "", formatFps(f.fps).replace(" fps", " i/s"), depth ? `${depth} bits` : "", f.hdr_format], ", ");
+}
+
+/** Lignes du fichier : Chemin, Conteneur (format, taille, débit), Durée (et nombre de chapitres), Vidéo. */
 export function sourceLines(f: Src): InfoLine[] {
   const chapters = f.chapters?.length ?? 0;
   return [
     { label: "Chemin", value: f.path },
-    { label: "Conteneur", value: join([containerLabel(f), f.size_mb > 0 ? formatSize(f.size_mb) : "", formatBitrate(f.bit_rate)]) },
-    { label: "Durée", value: join([f.duration_secs > 0 ? longClock(f.duration_secs) : "", chapters > 0 ? plural(chapters, "chapitre") : ""]) },
+    { label: "Conteneur", value: join([containerLabel(f), f.size_mb > 0 ? formatSize(f.size_mb) : "", formatBitrate(f.bit_rate)], ", ") },
+    { label: "Durée", value: join([f.duration_secs > 0 ? longClock(f.duration_secs) : "", chapters > 0 ? plural(chapters, "chapitre") : ""], ", ") },
+    { label: "Vidéo", value: videoLine(f) },
   ].filter((l) => l.value);
 }
 
@@ -81,4 +91,10 @@ export function trackSections(f: Src): TrackSection[] {
   const section = (kind: TrackSection["kind"], label: string): TrackSection =>
     ({ kind, label, cards: f.streams.filter((s) => s.codec_type === kind).map(card) });
   return [section("video", "Vidéo"), section("audio", "Audio"), section("subtitle", "Sous-titres")].filter((s) => s.cards.length > 0);
+}
+
+/** Pistes en texte brut, à la suite des infos copiées ; vide sans piste. */
+export function tracksText(f: Src): string {
+  const cards = trackSections(f).flatMap((s) => s.cards.map((c) => [`${s.label} : ${c.title}`, c.aside, ...c.rows.map((r) => (r.label === "Titre" ? `« ${r.value} »` : r.value))]));
+  return cards.length ? `\n${cards.map((c) => c.filter(Boolean).join(", ")).join("\n")}` : "";
 }

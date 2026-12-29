@@ -16,17 +16,17 @@ describe("profileRecap", () => {
       const r = Object.fromEntries(profileRecap(base).map((i) => [i.label, i.value]));
       expect(r["Vidéo"]).toContain("CQ 23");
       expect(r["Vitesse"]).toContain("P5");
-      expect(r["AQ"]).toBe("spatiale · force 8");
-      expect(r["Multipass"]).toBe("¼ résolution");
+      expect(r["Quantification"]).toBe("Adaptative spatiale, force 8");
+      expect(r["Passes"]).toBe("Deux, la première au quart de la résolution");
       expect(r["Dolby Vision"]).toBe("Préservé");
       expect(r["Audio"]).toBe("AAC 192k");
       expect(r["Conteneur"]).toBe("MKV");
-      expect(r["Titres pistes"]).toBe("conservés");
+      expect(r["Titres des pistes"]).toBe("Conservés");
     }
     // copie vidéo : pas de réglages d'encodage
     {
       const labels = profileRecap({ ...base, videoMode: "copy" } as EncodeSettings).map((i) => i.label);
-      expect(labels).toEqual(["Vidéo", "Audio", "Conteneur", "Titres pistes"]);
+      expect(labels).toEqual(["Vidéo", "Audio", "Conteneur", "Titres des pistes"]);
     }
   });
 });

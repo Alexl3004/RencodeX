@@ -201,7 +201,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
     return { file, rect: row?.getBoundingClientRect() };
   }
 
-  // i / a / f (E2) : plus de fenêtre — activent l'onglet Infos / Aperçu / Commande de l'inspecteur et y mettent
+  // i / a / f (E2) : plus de fenêtre — activent le fichier source, la sortie ou la commande de l'inspecteur et y mettent
   // le focus. Les onglets affichent eux-mêmes leurs états vides (fichier en analyse, en erreur…).
   function openInfoFocused() {
     if (!focusedRow()) return;

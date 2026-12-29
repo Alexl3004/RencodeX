@@ -1,4 +1,4 @@
-// resultReportModel.ts — modèle de vue du rapport de fin d'un fichier, affiché dans l'onglet Infos.
+// resultReportModel.ts — modèle de vue du rapport de fin d'un fichier, affiché dans Avancé › Fichier source.
 //
 // Aucune nouvelle logique métier : tout est composé à partir des helpers existants
 // (`resultSummary`, `verify`, `qualityMetric`, `errorExplain`, `sizeGuard`). Ce module ne fait que

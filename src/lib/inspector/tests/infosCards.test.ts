@@ -22,10 +22,10 @@ describe("infosCards", () => {
     expect(levelLabel("hevc", 120)).toBe("4.0");
     expect(levelLabel("av1", 8)).toBe("");
   });
-  it("décrit la source en trois lignes", () => {
+  it("décrit la source en quatre lignes", () => {
     const l = sourceLines(file);
-    expect(l.map((x) => x.label)).toEqual(["Chemin", "Conteneur", "Durée"]);
-    expect(l[2].value).toBe("23 min 40 s · 3 chapitres");
+    expect(l.map((x) => x.label)).toEqual(["Chemin", "Conteneur", "Durée", "Vidéo"]);
+    expect(l[2].value).toBe("23 min 40 s, 3 chapitres");
   });
   it("fait une carte par piste", () => {
     const s = trackSections(file);

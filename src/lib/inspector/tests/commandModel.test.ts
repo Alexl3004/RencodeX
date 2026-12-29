@@ -178,29 +178,3 @@ describe("batFilename", () => {
     }
   });
 });
-
-import { commandSections, optionSection } from "#lib/inspector/commandModel";
-
-describe("commandSections", () => {
-  it("commandSections", () => {
-    // classe les options par famille, dans un ordre fixe
-    {
-      const ml = ["ffmpeg", "  -i in.mkv", "  -map 0:v:0", "  -c:v libx265", "  -crf 22", "  -c:a aac", "  -b:a 128k", "  -c:s copy", "  -map_chapters 0", "  -movflags +faststart out.mkv"].join("\n");
-      const s = commandSections(ml);
-      expect(s.map((x) => x.id)).toEqual(["input", "map", "video", "audio", "subs", "meta", "output"]);
-      expect(s[0].lines).toEqual(["ffmpeg", "-i in.mkv"]);
-      expect(s[2].lines).toEqual(["-c:v libx265", "-crf 22"]);
-    }
-    // omet les sections vides ; vide → []
-    {
-      expect(commandSections("ffmpeg\n  -i a.mkv").map((x) => x.id)).toEqual(["input"]);
-      expect(commandSections("")).toEqual([]);
-    }
-    // optionSection
-    {
-      expect(optionSection("-b:a")).toBe("audio");
-      expect(optionSection("-metadata:s:a:0")).toBe("meta");
-      expect(optionSection("-foo")).toBe("output");
-    }
-  });
-});

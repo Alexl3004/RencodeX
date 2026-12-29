@@ -37,7 +37,7 @@
   - Hauteur : `--list-row-h` (repli `--row-h-done`, 56 px × échelle d'affichage), CONSTANTE quelle que soit la largeur :
     quand la ligne se rétrécit, les éléments secondaires disparaissent progressivement (container query « frow ») —
     d'abord la Taille (< 760 px), puis la pastille Sous-titres (< 640 px). Pas de saut de hauteur, pas de remesure.
-    Les valeurs masquées restent dans l'inspecteur (en-tête, onglet Infos, Pistes).
+    Les valeurs masquées restent dans l'inspecteur (en-tête, Avancé › Fichier source, Pistes).
 -->
 <script lang="ts">
   import Loader from "#components/Loader.svelte";

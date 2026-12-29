@@ -1,6 +1,6 @@
 // profileOverrides.ts — passerelle « ProfileKey ↔ corrections utilisateur ».
 //
-// Le sélecteur « Type de média » (onglet Configuration) expose les 5 clés de ProfileKey,
+// Le sélecteur « Type de média » (Résumé) expose les 5 clés de ProfileKey,
 // mais le fichier ne stocke que DEUX champs : `content_kind_override` (movie|series|anime)
 // et `animation_override` (true|false). `detectProfileKey` relit ces deux champs :
 //   anime                 ← content_kind_override = anime (l'animation n'y change rien)

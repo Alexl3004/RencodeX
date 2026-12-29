@@ -21,18 +21,19 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 
 ### Inspecteur
 
-Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **6 entrées d'onglet** alignées à gauche, dans l'ordre Pistes · Sortie · Infos · Détection · Vérification · Avancé (ouvert par défaut sur **Pistes** ; Détection et Vérification, conditionnels, sont en fin de liste pour ne pas décaler les autres) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Chapitre**, **Commande** et **Configuration** sont regroupés sous **Avancé** : un sélecteur sous la barre d'onglets permet de passer de l'un à l'autre, et l'application revient à la dernière section avancée utilisée.
+Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **les onglets** alignés à gauche : Résumé, Pistes, Sortie, Détection, Vérification et Avancé (ouvert par défaut sur **Pistes** ; Détection et Vérification, conditionnels, n'apparaissent que lorsqu'ils servent) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Avancé** revient à la dernière rubrique utilisée.
 
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
-| Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur ; rapport de fin quand le fichier est terminé |
 | Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, choix de l'œuvre parmi les fiches proches. Visible seulement pour un fichier analysé ([détails](detection.md)) |
 | Sortie | `A` | Nom final modifiable sur place, taille prévue, conflit de nom, titre utilisé, dossier et bibliothèque (voir ci-dessous) |
 | Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
-| Avancé › Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
-| Avancé › Commande | `F` | Commande FFmpeg exacte, sans l'exécuter ; export `.bat` |
-| Avancé › Configuration | `S` | Réglages effectifs du fichier et application à la sélection |
+| Avancé › Paramètres d'encodage | `S` | Ce que fait le préréglage du fichier, « Modifier… » ; langues à garder pour plusieurs fichiers |
+| Avancé › Essai d'encodage | — | Taille finale, gain et vitesse estimés sur un extrait (un seul fichier, prêt) |
+| Avancé › Chapitres | `C` | Début et titre modifiables ; couper, fusionner et supprimer dans le « ••• » de chaque ligne |
+| Avancé › Fichier source | `I` | Conteneur, vidéo, morceaux lus dans le nom, détails des pistes, étiquettes ; rapport de fin quand le fichier est terminé |
+| Avancé › Commande FFmpeg | `F` | Commande exacte, sans l'exécuter : copie ou script `.bat` |
 
 Sans fichier sélectionné, l'onglet courant s'affiche en **vue fantôme** : même structure, valeurs « — », contrôles désactivés. `Ctrl+Tab` / `Ctrl+Maj+Tab` passent à l'onglet suivant / précédent quand le focus est dans l'inspecteur.
 
@@ -43,8 +44,8 @@ L'inspecteur mesure **540 px par défaut**. Le séparateur permet de le régler 
 | Largeur de l'inspecteur | Pistes | Autres onglets |
 | ----------------------- | ------ | -------------- |
 | 420 – 520 px | Tableau compact : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé | Une colonne |
-| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Infos : 2 colonnes ; Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
-| au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Détection et Configuration : sections côte à côte |
+| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Rapport de fin : 2 colonnes ; Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
+| au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Une colonne |
 
 Les valeurs des colonnes supplémentaires sont celles de la **source** (elles ne changent pas avec vos corrections) ; « — » indique une information absente. Aucun onglet ne défile horizontalement : un texte trop long est coupé par « … » et son contenu complet s'affiche dans l'infobulle (survol).
 
@@ -151,8 +152,8 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne de vues |
 |                             | `Ctrl+←` / `Ctrl+→`                     | Replier / déplier tous les groupes                               |
 |                             | `Ctrl+Maj+Retour arrière`               | Retirer les fichiers terminés (annulable)                        |
-| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Sortie · Commande                                |
-|                             | `P` · `C` · `S`                         | Onglets Pistes · Chapitre · Configuration                        |
+| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Fichier source, Sortie, Commande FFmpeg                          |
+|                             | `P` · `C` · `S`                         | Pistes, Chapitres, Paramètres d'encodage                         |
 |                             | `T`                                     | Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)  |
 | Sélection clavier (liste de fichiers) | `↑` `↓` / `Maj+↑↓`            | Déplacer le curseur / étendre la sélection (non configurable)    |
 |                             | `R`                                     | Renommer (fenêtre)                                               |
@@ -170,6 +171,8 @@ Les infobulles de la barre de gauche et des boutons de la file, ainsi que le men
 L'en-tête du menu clic droit propose les actions utiles à l'**état** du fichier (encoder / relancer, réessayer, ouvrir la destination, pause, rapport de vérification, erreur FFmpeg…). `Entrée`, `Maj+R` et `O` déclenchent les trois premières depuis le clavier ; leur raccourci est affiché dans le menu et se change dans Paramètres → Raccourcis. (`R` étant déjà « Renommer », « Réessayer » prend `Maj+R`.) Ces touches n'agissent que si l'action existe pour l'état du fichier focalisé : sinon `Entrée` garde son rôle normal, comme quand un bouton a le focus ou qu'une fenêtre modale est ouverte.
 
 En mode sélection (bouton **Sélection**, `Ctrl+clic` ou `Maj+clic`), les fichiers **non prêts** (en échec, annulés, ignorés, terminés) peuvent aussi être cochés. Ils n'entrent jamais dans « Encoder (N) » : ils servent aux actions groupées du menu, avec le compteur dans le libellé — **Encoder / Relancer (N)**, **Réessayer (N)**, **Ouvrir la destination (N)** (un seul explorateur par dossier, 5 fenêtres au plus). Les coches se vident avec « Aucun », en quittant le mode sélection ou au lancement d'un lot.
+
+**Onglet Avancé** : cinq rubriques, une seule ouverte à la fois ; la ligne sous chaque nom dit ce qu'elle contient. Le type et le préréglage se choisissent dans Résumé, le dossier et la bibliothèque dans Sortie. Avec plusieurs fichiers, « Chapitres » et « Fichiers source » montrent une ligne par fichier (clic = ce fichier seul), et « Langues et encodage » permet de garder les mêmes langues partout : rien n'est modifié avant « Appliquer aux N fichiers », annulable juste après.
 
 **Onglet Sortie.** En haut, le nom du fichier final, modifiable sur place, et sa taille prévue. Si le nom est déjà pris, une ligne le dit et propose d'ajouter un numéro, d'ignorer le fichier ou de remplacer l'ancien (réglage valable pour toute la file). Dessous, ce que désigne chaque partie du nom et le nom d'origine.
 
