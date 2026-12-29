@@ -168,8 +168,12 @@ export const countLabel = (n: number): string => `${n === 0 ? "Aucune" : n} sort
 
 // ── Filtres et regroupements ─────────────────────────────────────────────────
 
+/** Tient lieu de plateforme pour les sorties qui n'en ont pas : films en sortie numérique. */
+export const VOD = "VOD";
+export const platformsOf = (r: Pick<Release, "platforms">): readonly string[] => (r.platforms.length > 0 ? r.platforms : [VOD]);
+
 export function matchesFilter(r: Release, { source, platform, mark = null }: ReleaseFilter): boolean {
-  return (source === "all" || r.source === source) && (platform === null || r.platforms.includes(platform))
+  return (source === "all" || r.source === source) && (platform === null || platformsOf(r).includes(platform))
     && (mark === null || r.mark === mark || r.mark === "all");
 }
 
@@ -190,7 +194,7 @@ export function platformCounts(list: readonly Release[], { source, platform, mar
   const counts = new Map<string, number>(platform ? [[platform, 0]] : []);
   for (const r of list) {
     if (!matchesFilter(r, { source, platform: null, mark })) continue;
-    for (const p of r.platforms) counts.set(p, (counts.get(p) ?? 0) + 1);
+    for (const p of platformsOf(r)) counts.set(p, (counts.get(p) ?? 0) + 1);
   }
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "fr"));
 }
@@ -219,6 +223,30 @@ export function searchTitles(entries: readonly Release[], query: string): Follow
     return words.every((w) => title.some((t) => t.startsWith(w))) ? toFollowed(id, list) ?? [] : [];
   });
 }
+
+// ── Titres et plateformes masqués ────────────────────────────────────────────
+
+export interface HiddenReleases {
+  titles: readonly FollowedTitle[];
+  platforms: readonly string[];
+}
+
+export function parseHidden(raw: unknown): HiddenReleases {
+  const { titles, platforms } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    titles: parseFollowed(titles),
+    platforms: Array.isArray(platforms) ? [...new Set(platforms.filter((p): p is string => typeof p === "string" && p !== ""))] : [],
+  };
+}
+
+/** Un titre masqué ne s'affiche plus ; une plateforme masquée cache les sorties qui ne sont sur aucune autre, sauf celles d'un titre suivi. */
+export function isVisible(r: Release, hiddenIds: ReadonlySet<string>, hiddenPlatforms: ReadonlySet<string>, followedIds: ReadonlySet<string>): boolean {
+  if (hiddenIds.has(r.id)) return false;
+  return followedIds.has(r.id) || platformsOf(r).some((p) => !hiddenPlatforms.has(p));
+}
+
+/** « Masquer Netflix », « Masquer les films en VOD ». */
+export const hidePlatformLabel = (name: string): string => `Masquer ${name === VOD ? "les films en VOD" : name}`;
 
 // ── Titres suivis (« Ma liste ») ─────────────────────────────────────────────
 

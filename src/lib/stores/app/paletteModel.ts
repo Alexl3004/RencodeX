@@ -54,7 +54,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "renaming-format-team": "format et groupe qualité format team groupe casse séparateurs saison épisode codec provider année",
   "renaming-exclusions": "exclusions mots exclus groupes tags providers ignorer liste noire",
   "renaming-preview": "aperçu nom généré résultat simulation",
-  "releases": "calendrier sorties streaming anime série film épisode semaine netflix crunchyroll prime disney canal planning date suivre suivis ma liste rechercher titre début fin saison",
+  "releases": "calendrier sorties streaming anime série film épisode semaine netflix crunchyroll prime disney canal planning date suivre suivis ma liste rechercher titre début fin saison masquer masqués plateforme",
   "stats-encoding": "stats dashboard tableau de bord graphiques gain taille",
   "stats-extraction": "sous-titres extraits",
   "stats-history": "historique sessions anciens encodages",

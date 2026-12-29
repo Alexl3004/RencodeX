@@ -5,18 +5,27 @@
     Semaines : les cinq semaines du calendrier, un bouton par semaine. Teinte d'un jour = nombre de sorties (filtres compris) ;
                aujourd'hui est cerné, un point signale un titre suivi, la semaine affichée porte le liseré des sections.
     Ma liste : ouvre la liste des titres suivis à la place de la semaine ; semaine ou filtre y ramènent.
+    Masqués  : titres et plateformes masqués ; l'entrée n'existe que s'il y en a.
     Filtres  : type d'œuvre, débuts ou fins de saison, plateforme (un second clic retire ces deux-là). Chaque compteur tient
-               compte des autres filtres.
+               compte des autres filtres. Clic droit sur une plateforme : la masquer.
     Pied     : date de lecture et sources. ⚠️ La mention JustWatch est exigée par TMDB : ne pas la retirer.
   Entrées `.sp-item` : habillage de la navigation des espaces (SpaceView).
 -->
 <script lang="ts">
-  import { Bookmark } from "@lucide/svelte";
+  import { Bookmark, EyeOff } from "@lucide/svelte";
   import { Button, SearchField } from "#components/base";
+  import { menuPoint } from "#components/menus/menuPoint";
   import { releases } from "#lib/stores/app/releases.svelte";
+  import ReleaseMenu, { type ReleaseMenuTarget } from "./ReleaseMenu.svelte";
   import {
     MARK_FILTERS, SOURCE_FILTERS, countLabel, dayNumber, dayTint, formatDay, formatUpdated, formatWeekday, matchesFilter, platformCounts,
   } from "#lib/stores/app/releasesModel";
+
+  let menu = $state<ReleaseMenuTarget | null>(null);
+  function openMenu(e: MouseEvent, platform: string) {
+    e.preventDefault();
+    menu = { ...menuPoint(e), platform };
+  }
 
   const max = $derived(Math.max(0, ...releases.weeks.flat().map((d) => releases.count(d))));
   const sources = $derived(SOURCE_FILTERS.map((s) => ({
@@ -29,6 +38,7 @@
 
   const week = $derived(releases.shown === "week");
   const list = $derived(releases.shown === "list");
+  const hidden = $derived(releases.shown === "hidden");
   const dayLabel = (day: string) => {
     const mine = releases.followedByDay.get(day)?.length ?? 0;
     return `${formatWeekday(day)} ${formatDay(day)} : ${countLabel(releases.count(day)).toLowerCase()}${mine ? `, ${mine} de ma liste` : ""}`;
@@ -37,11 +47,13 @@
     `Du ${formatDay(days[0]!)} au ${formatDay(days.at(-1)!)}, ${countLabel(days.reduce((n, d) => n + releases.count(d), 0)).toLowerCase()}`;
 </script>
 
-{#snippet filter(label: string, count: number, on: boolean, pick: () => void)}
-  <Button variant="ghost" class="sp-item {on ? 'sp-item--on' : ''}" aria-pressed={on} onclick={pick}>
+{#snippet filter(label: string, count: number, on: boolean, pick: () => void, oncontextmenu?: (e: MouseEvent) => void)}
+  <Button variant="ghost" class="sp-item {on ? 'sp-item--on' : ''}" aria-pressed={on} onclick={pick} {oncontextmenu}>
     <span class="rn-label">{label}</span><span class="rn-count" class:rn-count--on={on}>{count}</span>
   </Button>
 {/snippet}
+
+<ReleaseMenu {menu} onclose={() => (menu = null)} />
 
 <div class="rn-search">
   <SearchField hotkey bind:value={releases.query} placeholder="Rechercher un titre" label="Rechercher un titre dans les sorties" />
@@ -78,6 +90,12 @@
       <Bookmark class="ico-sm" fill={list ? "currentColor" : "none"} aria-hidden="true" />
       <span class="rn-label">Ma liste</span><span class="rn-count" class:rn-count--on={list}>{releases.followed.length}</span>
     </Button>
+    {#if releases.hiddenCount > 0}
+      <Button variant="ghost" class="sp-item {hidden ? 'sp-item--on' : ''}" aria-pressed={hidden} onclick={() => releases.showHidden()}>
+        <EyeOff class="ico-sm" aria-hidden="true" />
+        <span class="rn-label">Masqués</span><span class="rn-count" class:rn-count--on={hidden}>{releases.hiddenCount}</span>
+      </Button>
+    {/if}
   </div>
 
   <div class="rn-group" role="group" aria-label="Type d'œuvre">
@@ -92,7 +110,7 @@
   {#if platforms.length > 0}
     <span class="sp-nav-cap" id="rn-platforms">Plateformes</span>
     <div class="rn-group" role="group" aria-labelledby="rn-platforms">
-      {#each platforms as p (p.name)}{@render filter(p.name, p.count, week && releases.platform === p.name, () => releases.togglePlatform(p.name))}{/each}
+      {#each platforms as p (p.name)}{@render filter(p.name, p.count, week && releases.platform === p.name, () => releases.togglePlatform(p.name), (e) => openMenu(e, p.name))}{/each}
     </div>
   {/if}
 </div>
@@ -135,7 +153,7 @@
     border-radius: 50%; background: var(--color-text);
   }
 
-  .rn-mine { flex: none; padding-bottom: var(--sp-4); margin-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
+  .rn-mine { flex: none; display: flex; flex-direction: column; gap: var(--sp-1); padding-bottom: var(--sp-4); margin-bottom: var(--sp-4); border-bottom: 1px solid var(--color-border); }
 
   .rn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .rn-count { margin-left: auto; font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-subtext2); }

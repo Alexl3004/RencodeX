@@ -4,7 +4,7 @@
   ‹ › et les flèches passent à la sortie voisine. Données : store `releaseSheet`.
 -->
 <script lang="ts">
-  import { Bookmark, ChevronLeft, ChevronRight, ExternalLink, Play } from "@lucide/svelte";
+  import { Bookmark, ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, Play } from "@lucide/svelte";
   import { Button, Modal } from "#components/base";
   import { fadeIn } from "#lib/actions/fadeIn";
   import { openReleasePage, openTrailer } from "#lib/actions/openReleasePage";
@@ -42,6 +42,12 @@
     void releaseKey(r);
     scrollEl?.scrollTo({ top: 0 });
   });
+
+  function toggleHidden() {
+    if (releases.isHidden(r.id)) { releases.showTitle(r.id); return; }
+    releases.hideTitle(r.id);
+    sheet.close(); // « Annuler » est dans la barre de tête, derrière la fiche
+  }
 
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
@@ -88,6 +94,9 @@
             <Button onclick={() => void openTrailer(trailer)}><Play class="ico-sm" aria-hidden="true" />Bande-annonce</Button>
           {/if}
           <Button onclick={() => void openReleasePage(r)}><ExternalLink class="ico-sm" aria-hidden="true" />Voir sur {r.source === "anime" ? "AniList" : "TMDB"}</Button>
+          <Button title={releases.isHidden(r.id) ? undefined : "Ne plus afficher ce titre dans Sorties"} onclick={toggleHidden}>
+            {#if releases.isHidden(r.id)}<Eye class="ico-sm" aria-hidden="true" />Réafficher{:else}<EyeOff class="ico-sm" aria-hidden="true" />Masquer{/if}
+          </Button>
         </div>
       </div>
     </header>

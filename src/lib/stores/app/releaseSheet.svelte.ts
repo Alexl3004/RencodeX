@@ -49,7 +49,7 @@ export class ReleaseSheetStore {
   readonly failed = $derived(this.current !== null && this.#details.get(detailsKey(this.current)) === "failed");
   /** Toutes les sorties de ce titre au calendrier. */
   readonly episodes = $derived.by(() =>
-    this.calendar.all.filter((r) => r.id === this.current?.id).sort((a, b) => a.day.localeCompare(b.day)),
+    this.calendar.period.filter((r) => r.id === this.current?.id).sort((a, b) => a.day.localeCompare(b.day)),
   );
 
   constructor(

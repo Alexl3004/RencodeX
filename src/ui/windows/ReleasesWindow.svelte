@@ -2,21 +2,30 @@
   ReleasesWindow — espace « Sorties » : une semaine de sorties en streaming, une colonne par jour.
   Chaque sortie : affiche (monogramme en repli), étiquette « Début » ou « Fin » de saison, titre, épisode et heure, plateforme ; un clic ouvre sa fiche (ReleaseSheet).
   Marque-page : au survol ou au focus, toujours visible sur un titre suivi, qui garde sa place dans la journée.
-  « Ma liste » et les résultats de la recherche (ReleasesList) prennent la place de la semaine, selon `releases.shown`.
+  Clic droit : fiche, suivi et masquage (ReleaseMenu).
+  « Ma liste », les résultats de la recherche (ReleasesList) et « Masqués » (ReleasesHidden) prennent la place de la semaine, selon `releases.shown`.
   Semaines, filtres et sources : ReleasesNav et ReleasesHead (posés par SpaceView). Données : store `releases`.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { Button, EmptyState } from "#components/base";
   import FollowButton from "#components/releases/FollowButton.svelte";
+  import ReleaseMenu, { type ReleaseMenuTarget } from "#components/releases/ReleaseMenu.svelte";
   import ReleasePoster from "#components/releases/ReleasePoster.svelte";
   import ReleaseSheet from "#components/releases/ReleaseSheet.svelte";
+  import ReleasesHidden from "#components/releases/ReleasesHidden.svelte";
   import ReleasesList from "#components/releases/ReleasesList.svelte";
+  import { menuPoint } from "#components/menus/menuPoint";
   import { releases, RELEASES_RETRY_MS } from "#lib/stores/app/releases.svelte";
   import { releaseSheet } from "#lib/stores/app/releaseSheet.svelte";
   import { formatColumn, formatDay, formatWeekday, fullDetail, markLabel, releaseKey, shortDetail, type Release } from "#lib/stores/app/releasesModel";
 
   let scrollEl = $state<HTMLElement | null>(null);
+  let menu = $state<ReleaseMenuTarget | null>(null);
+  function openMenu(e: MouseEvent, r: Release) {
+    e.preventDefault();
+    menu = { ...menuPoint(e), release: r, view: () => releaseSheet.open(r) };
+  }
 
   // Espace affiché : liste relue si elle date, et « aujourd'hui » qui avance si l'app reste ouverte la nuit.
   onMount(() => {
@@ -35,12 +44,15 @@
 </script>
 
 {#if releaseSheet.current}<ReleaseSheet release={releaseSheet.current} />{/if}
+<ReleaseMenu {menu} onclose={() => (menu = null)} />
 
 {#if releases.loaded && releases.shown === "search"}
   <ReleasesList search />
 {:else if releases.loaded && releases.shown === "list"}
   <ReleasesList />
-{:else if releases.loaded && releases.all.length > 0}
+{:else if releases.loaded && releases.shown === "hidden"}
+  <ReleasesHidden />
+{:else if releases.loaded && releases.period.length > 0}
   <div class="rl" bind:this={scrollEl}>
     <div class="rl-grid">
       {#each releases.days as day (day)}
@@ -51,7 +63,7 @@
           <ul class="rl-list">
             {#each list as r (releaseKey(r))}
               <li class="rl-card" class:rl-card--on={releases.isFollowed(r.id)}>
-                <Button variant="bare" class="rl-item" title={details(r)} onclick={() => releaseSheet.open(r)}>
+                <Button variant="bare" class="rl-item" title={details(r)} onclick={() => releaseSheet.open(r)} oncontextmenu={(e: MouseEvent) => openMenu(e, r)}>
                   <ReleasePoster title={r.title} poster={r.poster} mark={markLabel(r)} />
                   <span class="rl-text">
                     <span class="rl-title">{r.title}</span>

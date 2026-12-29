@@ -1,20 +1,21 @@
-// releases.svelte.ts — état de l'espace « Sorties » : listes lues, copie locale, semaine, filtres et titres suivis.
+// releases.svelte.ts — état de l'espace « Sorties » : listes lues, copie locale, semaine, filtres, titres suivis et masqués.
 //
 // Deux lectures indépendantes, seulement si l'espace est ouvert : séries et films auprès du Worker, au plus une fois par
 // heure ; animes auprès d'AniList, au plus toutes les six heures. Si l'une échoue, ses dernières sorties restent
-// affichées. Les titres suivis restent sur ce PC : rien n'est envoyé.
+// affichées. Les titres suivis et ce qui est masqué restent sur ce PC : rien n'est envoyé.
 // Lecteurs et stockage injectables : testable sans réseau.
 
 import { SvelteDate } from "svelte/reactivity";
 import { fetchAnime } from "./animeReleases";
 import {
-  CURRENT_WEEK, RELEASES_URL, WEEKS, calendarWeeks, dayKey, groupByDay, isComplete, matchesFilter, parseReleases,
-  parseFollowed, searchTitles, searchWords, toFollowed,
-  type FollowedTitle, type MarkFilter, type Release, type ReleaseList, type SourceFilter,
+  CURRENT_WEEK, RELEASES_URL, WEEKS, calendarWeeks, dayKey, groupByDay, isComplete, isVisible, matchesFilter,
+  parseFollowed, parseHidden, parseReleases, searchTitles, searchWords, toFollowed, VOD,
+  type FollowedTitle, type HiddenReleases, type MarkFilter, type Release, type ReleaseList, type SourceFilter,
 } from "./releasesModel";
 
 export const RELEASES_STORAGE_KEY = "rencodex.releases";
 export const FOLLOWED_STORAGE_KEY = "rencodex.releases.followed";
+export const HIDDEN_STORAGE_KEY = "rencodex.releases.hidden";
 export const RELEASES_MAX_AGE_MS = 60 * 60 * 1000;
 /** Une lecture des animes demande une dizaine de requêtes à AniList, qui en accepte 30 par minute. */
 export const ANIME_MAX_AGE_MS = 6 * 60 * 60 * 1000;
@@ -41,11 +42,11 @@ export class ReleasesStore {
   loading = $state(false);
   failed = $state(false);
 
-  /** « list » : Ma liste, à la place de la semaine. */
-  view = $state<"week" | "list">("week");
+  /** « list » : Ma liste, « hidden » : ce qui est masqué, à la place de la semaine. */
+  view = $state<"week" | "list" | "hidden">("week");
   /** Texte cherché : les résultats prennent la place de `view`, qui revient dès qu'il est effacé. */
   query = $state("");
-  readonly shown = $derived<"week" | "list" | "search">(searchWords(this.query).length > 0 ? "search" : this.view);
+  readonly shown = $derived<"week" | "list" | "hidden" | "search">(searchWords(this.query).length > 0 ? "search" : this.view);
   week = $state(CURRENT_WEEK);
   source = $state<SourceFilter>("all");
   platform = $state<string | null>(null);
@@ -54,16 +55,26 @@ export class ReleasesStore {
   followed = $state.raw<FollowedTitle[]>([]);
   readonly #followedIds = $derived(new Set(this.followed.map((t) => t.id)));
 
+  hidden = $state.raw<HiddenReleases>({ titles: [], platforms: [] });
+  readonly #hiddenIds = $derived(new Set(this.hidden.titles.map((t) => t.id)));
+  readonly #hiddenPlatforms = $derived(new Set(this.hidden.platforms));
+  readonly hiddenCount = $derived(this.hidden.titles.length + this.hidden.platforms.length);
+  /** Dernier masquage, annulable jusqu'à l'action suivante. */
+  #undo = $state.raw<{ label: string; query: string; restore: () => void } | null>(null);
+  readonly undoLabel = $derived(this.#undo && this.#undo.query === this.query ? this.#undo.label : null);
+
   readonly today = $derived(dayKey(this.#now.getTime()));
   readonly weeks = $derived(calendarWeeks(this.today));
-  /** Sorties des cinq semaines affichées, sans filtre. */
-  readonly all = $derived.by(() => {
+  /** Sorties des cinq semaines affichées, masquées comprises. */
+  readonly period = $derived.by(() => {
     const first = this.weeks[0]![0]!;
     const last = this.weeks[WEEKS - 1]![6]!;
     return (this.#list?.entries ?? []).filter((r) => r.day >= first && r.day <= last);
   });
-  /** Titres trouvés dans les cinq semaines, sans filtre. */
-  readonly found = $derived(searchTitles(this.all, this.query));
+  /** Les mêmes, sans ce qui est masqué ; aucun filtre. */
+  readonly all = $derived(this.period.filter((r) => isVisible(r, this.#hiddenIds, this.#hiddenPlatforms, this.#followedIds)));
+  /** Titres trouvés dans les cinq semaines, sans filtre, masqués compris. */
+  readonly found = $derived(searchTitles(this.period, this.query));
   readonly byDay = $derived(groupByDay(this.all.filter((r) => matchesFilter(r, this))));
   /** Sorties suivies par jour, sans filtre : points du calendrier. */
   readonly followedByDay = $derived(groupByDay(this.all.filter((r) => this.#followedIds.has(r.id))));
@@ -90,6 +101,11 @@ export class ReleasesStore {
       this.followed = parseFollowed(JSON.parse(this.storage?.getItem(FOLLOWED_STORAGE_KEY) ?? "null"));
     } catch {
       /* idem : aucun titre suivi */
+    }
+    try {
+      this.hidden = parseHidden(JSON.parse(this.storage?.getItem(HIDDEN_STORAGE_KEY) ?? "null"));
+    } catch {
+      /* idem : rien de masqué */
     }
   }
 
@@ -167,14 +183,74 @@ export class ReleasesStore {
 
   /** `known` : titre retiré puis repris, qui n'est peut-être plus au calendrier. */
   toggleFollow(id: string, known?: FollowedTitle): void {
+    this.#undo = null;
     if (this.isFollowed(id)) {
       this.followed = this.followed.filter((t) => t.id !== id);
     } else {
       const title = toFollowed(id, this.#list?.entries ?? [], known);
       if (!title) return;
       this.followed = [...this.followed, title];
+      // Suivre un titre masqué le réaffiche : il ne peut pas être les deux.
+      this.showTitle(id);
     }
     this.#saveFollowed();
+  }
+
+  isHidden(id: string): boolean { return this.#hiddenIds.has(id); }
+
+  /** Masque un titre partout, sauf dans la recherche ; suivi, il sort de Ma liste. */
+  hideTitle(id: string, known?: FollowedTitle): void {
+    const followed = this.followed.find((t) => t.id === id);
+    const title = toFollowed(id, this.#list?.entries ?? [], followed ?? known);
+    if (!title || this.isHidden(id)) return;
+    if (followed) {
+      this.followed = this.followed.filter((t) => t.id !== id);
+      this.#saveFollowed();
+    }
+    this.#setHidden({ ...this.hidden, titles: [...this.hidden.titles, title] });
+    this.#offerUndo(`« ${title.title} » masqué`, () => {
+      this.showTitle(id);
+      if (followed && !this.isFollowed(id)) {
+        this.followed = [...this.followed, followed];
+        this.#saveFollowed();
+      }
+    });
+  }
+  showTitle(id: string): void {
+    if (this.isHidden(id)) this.#setHidden({ ...this.hidden, titles: this.hidden.titles.filter((t) => t.id !== id) });
+  }
+
+  hidePlatform(name: string): void {
+    if (this.#hiddenPlatforms.has(name)) return;
+    const filtered = this.platform === name;
+    if (filtered) this.platform = null;
+    this.#setHidden({ ...this.hidden, platforms: [...this.hidden.platforms, name] });
+    this.#offerUndo(name === VOD ? "Films en VOD masqués" : `${name} masqué`, () => {
+      this.showPlatform(name);
+      if (filtered) this.platform = name;
+    });
+  }
+  showPlatform(name: string): void {
+    this.#setHidden({ ...this.hidden, platforms: this.hidden.platforms.filter((p) => p !== name) });
+  }
+
+  undoHide(): void {
+    const undo = this.#undo;
+    this.#undo = null;
+    undo?.restore();
+  }
+  #offerUndo(label: string, restore: () => void): void { this.#undo = { label, query: this.query, restore }; }
+
+  #setHidden(hidden: HiddenReleases): void {
+    this.hidden = hidden;
+    this.#undo = null;
+    // Plus rien de masqué : la vue n'a plus d'objet, ni d'entrée dans la navigation.
+    if (this.view === "hidden" && this.hiddenCount === 0) this.view = "week";
+    try {
+      this.storage?.setItem(HIDDEN_STORAGE_KEY, JSON.stringify(hidden));
+    } catch {
+      /* stockage plein : le choix reste en mémoire */
+    }
   }
 
   /** Titre, plateformes et dernière date des titres suivis, repris de la liste qui vient d'être lue. */
@@ -193,8 +269,9 @@ export class ReleasesStore {
   }
 
   // Choisir une vue, une semaine ou un filtre efface la recherche.
-  #show(view: "week" | "list"): void { this.view = view; this.query = ""; }
+  #show(view: "week" | "list" | "hidden"): void { this.view = view; this.query = ""; this.#undo = null; }
   showList(): void { this.#show("list"); }
+  showHidden(): void { this.#show("hidden"); }
   showWeek(week: number): void { this.week = Math.min(Math.max(week, 0), WEEKS - 1); this.#show("week"); }
   showSource(source: SourceFilter): void { this.source = source; this.#show("week"); }
   /** Un second clic sur la plateforme choisie retire le filtre. */

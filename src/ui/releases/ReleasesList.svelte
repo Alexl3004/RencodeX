@@ -3,14 +3,17 @@
     Ma liste : les titres suivis. Un titre retiré reste affiché, estompé, jusqu'à ce qu'on quitte la vue : le marque-page
                permet de le reprendre.
     Un clic ouvre la fiche de la prochaine sortie, sinon de la dernière ; hors calendrier, la page AniList ou TMDB.
-    `search` : les titres trouvés par la recherche (`releases.found`), suivis ou non.
+    `search` : les titres trouvés par la recherche (`releases.found`), suivis ou non ; un titre masqué le dit et se réaffiche là.
+    Clic droit sur un titre : ReleaseMenu.
 -->
 <script lang="ts">
   import { Button, EmptyState } from "#components/base";
   import { openReleasePage } from "#lib/actions/openReleasePage";
   import { releases } from "#lib/stores/app/releases.svelte";
   import { releaseSheet } from "#lib/stores/app/releaseSheet.svelte";
-  import { CURRENT_WEEK, SOURCE_LABEL, formatDay, formatWhen, fullDetail, groupFollowed, type FollowedRow, type Release } from "#lib/stores/app/releasesModel";
+  import { CURRENT_WEEK, SOURCE_LABEL, formatDay, formatWhen, fullDetail, groupFollowed, platformsOf, type FollowedRow, type Release } from "#lib/stores/app/releasesModel";
+  import { menuPoint } from "#components/menus/menuPoint";
+  import ReleaseMenu, { type ReleaseMenuTarget } from "./ReleaseMenu.svelte";
   import FollowButton from "./FollowButton.svelte";
   import ReleasePoster from "./ReleasePoster.svelte";
 
@@ -19,14 +22,20 @@
   /** Titres suivis à l'ouverture de la vue. */
   const opened = releases.followed;
   // Version à jour de chaque titre (nouvelle affiche, nouveau nom), sinon celle de l'ouverture s'il vient d'être retiré.
-  const titles = $derived(search ? releases.found : opened.map((t) => releases.followed.find((f) => f.id === t.id) ?? t));
-  const groups = $derived(groupFollowed(titles, releases.all, releases.today, releases.weeks[CURRENT_WEEK]!.at(-1)!, search ? "Déjà sortis" : undefined));
+  const titles = $derived(search ? releases.found : opened.filter((t) => !releases.isHidden(t.id)).map((t) => releases.followed.find((f) => f.id === t.id) ?? t));
+  const groups = $derived(groupFollowed(titles, releases.period, releases.today, releases.weeks[CURRENT_WEEK]!.at(-1)!, search ? "Déjà sortis" : undefined));
 
-  const sheetOf = ({ next, title }: FollowedRow) => next ?? releases.all.filter((r) => r.id === title.id).sort((a, b) => a.day.localeCompare(b.day)).at(-1);
+  const sheetOf = ({ next, title }: FollowedRow) => next ?? releases.period.filter((r) => r.id === title.id).sort((a, b) => a.day.localeCompare(b.day)).at(-1);
   function open(row: FollowedRow) {
     const release = sheetOf(row);
     if (release) releaseSheet.open(release, groups.flatMap((g) => g.rows.flatMap((other) => sheetOf(other) ?? [])));
     else void openReleasePage(row.title);
+  }
+
+  let menu = $state<ReleaseMenuTarget | null>(null);
+  function openMenu(e: MouseEvent, row: FollowedRow) {
+    e.preventDefault();
+    menu = { ...menuPoint(e), release: row.title, view: () => open(row) };
   }
 </script>
 
@@ -34,6 +43,8 @@
   <span class="ml-main" class:ml-main--today={r.day === releases.today}>{formatWhen(r, releases.today)}</span>
   {#if r.source !== "movies"}<span class="ml-sub">{fullDetail(r)}</span>{/if}
 {/snippet}
+
+<ReleaseMenu {menu} onclose={() => (menu = null)} />
 
 {#if groups.length > 0}
   <div class="ml">
@@ -47,7 +58,7 @@
             <li class="ml-cols ml-row" class:ml-row--off={!search && !releases.isFollowed(title.id)}>
               <ReleasePoster title={title.title} poster={title.poster} />
               <div class="ml-cell">
-                <Button variant="bare" class="ml-title" title={title.title} onclick={() => open(row)}>{title.title}</Button>
+                <Button variant="bare" class="ml-title" title={title.title} onclick={() => open(row)} oncontextmenu={(e: MouseEvent) => openMenu(e, row)}>{title.title}</Button>
                 <span class="ml-sub">{SOURCE_LABEL[title.source]}</span>
               </div>
               <div class="ml-cell">
@@ -57,8 +68,12 @@
                 {/if}
               </div>
               <div class="ml-cell">{#if then}{@render when(then)}{/if}</div>
-              <div class="ml-cell"><span class="ml-sub" title={title.platforms.join(", ")}>{title.platforms.join(", ") || "VOD"}</span></div>
-              <FollowButton id={title.id} title={title.title} known={title} />
+              {#if releases.isHidden(title.id)}
+                <Button size="sm" class="ml-hidden" aria-label="{title.title} est masqué, réafficher" onclick={() => releases.showTitle(title.id)}>Masqué, réafficher</Button>
+              {:else}
+                <div class="ml-cell"><span class="ml-sub" title={title.platforms.join(", ")}>{platformsOf(title).join(", ")}</span></div>
+                <FollowButton id={title.id} title={title.title} known={title} />
+              {/if}
             </li>
           {/each}
         </ul>
@@ -96,6 +111,8 @@
   .ml-row:hover { background: var(--row-hover); }
 
   .ml-cell { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.35; }
+  /* À la place de la plateforme et du marque-page. */
+  .ml-row > :global(.btn.ml-hidden) { grid-column: 5 / 7; justify-self: end; }
   .ml-main, .ml-sub, .ml-cell :global(.btn-bare.ml-title) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ml-main { font-size: var(--fs-sm); color: var(--color-text); }
   .ml-main--today { font-weight: 600; }

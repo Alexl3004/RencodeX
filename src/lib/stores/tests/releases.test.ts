@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import tauriConf from "../../../../src-tauri/tauri.conf.json";
-import { ANIME_MAX_AGE_MS, FOLLOWED_STORAGE_KEY, RELEASES_MAX_AGE_MS, RELEASES_RETRY_MS, RELEASES_STORAGE_KEY, ReleasesStore } from "#lib/stores/app/releases.svelte";
+import { ANIME_MAX_AGE_MS, FOLLOWED_STORAGE_KEY, HIDDEN_STORAGE_KEY, RELEASES_MAX_AGE_MS, RELEASES_RETRY_MS, RELEASES_STORAGE_KEY, ReleasesStore } from "#lib/stores/app/releases.svelte";
 import {
   CURRENT_WEEK, RELEASES_URL, calendarWeeks, countLabel, dayKey, dayTint, formatColumn, formatDay, formatUpdated, formatWhen, groupByDay, groupFollowed,
-  fullDetail, markSentence, matchesFilter, parseFollowed, parseReleases, searchTitles, toFollowed,
+  fullDetail, markSentence, matchesFilter, parseFollowed, parseHidden, parseReleases, searchTitles, toFollowed, VOD,
   platformCounts, releaseUrl, shortDetail, type Release,
 } from "#lib/stores/app/releasesModel";
 
@@ -181,6 +181,88 @@ describe("titres suivis", () => {
     expect(formatWhen({ day: today }, today)).toBe("Aujourd'hui");
     expect(formatWhen({ day: "2026-12-30", ts: Date.parse("2026-12-30T14:00:00Z") / 1000 }, today)).toBe("Demain à 15:00");
     expect(formatWhen({ day: "2027-01-01" }, today)).toBe("Vendredi 1er janvier");
+  });
+});
+
+describe("titres et plateformes masqués", () => {
+  const entries = [
+    release({ id: "series:1", title: "Alpha" }),
+    release({ id: "series:2", title: "Bravo", platforms: ["Netflix", "Disney+"] }),
+    release({ id: "series:3", title: "Charlie", platforms: ["Disney+"] }),
+    release({ id: "movies:4", source: "movies", title: "Delta", detail: "Film", platforms: [] }),
+  ];
+  const open = (init: Record<string, string> = {}) => {
+    const storage = memStorage({ [RELEASES_STORAGE_KEY]: JSON.stringify({ updatedAt: NOW, entries }), ...init });
+    return { storage, store: new ReleasesStore(async () => ({}), storage, () => NOW, async () => []) };
+  };
+  const shown = (s: ReleasesStore) => s.all.map((r) => r.title).join(" ");
+
+  it("masque un titre, le retire de Ma liste, et annule les deux", () => {
+    const { store, storage } = open();
+    store.toggleFollow("series:1");
+    store.hideTitle("series:1");
+    expect(shown(store)).toBe("Bravo Charlie Delta");
+    expect(store.followed).toEqual([]);
+    expect(store.undoLabel).toBe("« Alpha » masqué");
+    expect(open(Object.fromEntries(storage.m)).store.isHidden("series:1")).toBe(true);
+
+    store.undoHide();
+    expect(shown(store)).toBe("Alpha Bravo Charlie Delta");
+    expect(store.isFollowed("series:1")).toBe(true);
+    expect(store.undoLabel).toBeNull();
+    expect(JSON.parse(storage.m.get(HIDDEN_STORAGE_KEY)!)).toEqual({ titles: [], platforms: [] });
+  });
+
+  it("masque une plateforme, sauf les sorties disponibles ailleurs et les titres suivis", () => {
+    const { store } = open();
+    store.toggleFollow("series:3");
+    store.togglePlatform("Disney+");
+    store.hidePlatform("Disney+");
+    expect(store.platform).toBeNull();
+    expect(shown(store)).toBe("Alpha Bravo Charlie Delta");
+    store.toggleFollow("series:3");
+    expect(shown(store)).toBe("Alpha Bravo Delta");
+    store.hidePlatform("Netflix");
+    expect(shown(store)).toBe("Delta");
+    store.undoHide();
+    expect(shown(store)).toBe("Alpha Bravo Delta");
+  });
+
+  it("traite les films sans plateforme comme une plateforme « VOD »", () => {
+    const { store } = open();
+    expect(platformCounts(store.all, store)).toContainEqual({ name: VOD, count: 1 });
+    store.togglePlatform(VOD);
+    expect(store.count("2026-12-29")).toBe(1);
+    store.hidePlatform(VOD);
+    expect(shown(store)).toBe("Alpha Bravo Charlie");
+    expect(store.undoLabel).toBe("Films en VOD masqués");
+  });
+
+  it("trouve encore un titre masqué, et le réaffiche quand on le suit", () => {
+    const { store } = open();
+    store.hideTitle("series:1");
+    store.query = "alpha";
+    expect(store.found.map((t) => t.id)).toEqual(["series:1"]);
+    expect(store.undoLabel).toBeNull(); // une recherche est une autre action
+    store.toggleFollow("series:1");
+    expect(store.isHidden("series:1")).toBe(false);
+  });
+
+  it("quitte la vue « Masqués » quand elle se vide", () => {
+    const { store } = open();
+    store.hideTitle("series:1");
+    store.hidePlatform("Disney+");
+    store.showHidden();
+    store.showTitle("series:1");
+    expect(store.shown).toBe("hidden");
+    store.showPlatform("Disney+");
+    expect(store.shown).toBe("week");
+  });
+
+  it("relit un enregistrement abîmé sans échouer", () => {
+    for (const raw of [null, 3, "x", { titles: 1, platforms: {} }]) expect(parseHidden(raw)).toEqual({ titles: [], platforms: [] });
+    expect(parseHidden({ platforms: ["Netflix", "Netflix", 4, ""] }).platforms).toEqual(["Netflix"]);
+    expect(open({ [HIDDEN_STORAGE_KEY]: "{" }).store.hiddenCount).toBe(0);
   });
 });
 
