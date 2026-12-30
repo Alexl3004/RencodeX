@@ -686,6 +686,7 @@ function createEncoder() {
     get aqStrength()           { return prefs.aqStrength; },
     get multipass()            { return prefs.multipass; },
     get container()            { return prefs.container; },
+    get containerDefault()     { return prefs.containerDefault; },
     get titleMode()            { return prefs.titleMode; },
     get encoderTag()           { return prefs.encoderTag; },
     get trackTitleMode()       { return prefs.trackTitleMode; },

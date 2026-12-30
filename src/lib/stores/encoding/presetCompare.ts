@@ -4,7 +4,7 @@
 // Pur (aucune dépendance Svelte / Tauri) → testable seul. Lecture : PresetCompare.
 
 import { langCodesText } from "./allLangs";
-import type { AudioCodecRules, EncodePreset, VideoCodec } from "../types";
+import type { AudioCodecRules, EncodePreset, ContainerFormat, VideoCodec } from "../types";
 import { metadataSummary } from "./outputMetadata";
 import { crfBandLabel, crfScale } from "./crfScale";
 
@@ -99,7 +99,10 @@ export function presetDetailRows(p: EncodePreset): { id: string; label: string; 
 }
 
 /** Lignes de comparaison de `a` et `b`. Les réglages vidéo valent « — » en mode copie. */
-export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
+/** `fallback` : conteneur général de l'utilisateur, donc celui d'un préréglage qui n'en impose pas. */
+export function comparePresets(a: EncodePreset, b: EncodePreset, fallback?: ContainerFormat): CompareRow[] {
+  const container = (p: EncodePreset) =>
+    p.container ? `${p.container.toUpperCase()}, fixé par ce préréglage` : fallback ? `${fallback.toUpperCase()}, votre choix général` : "Inchangé";
   const enc = (p: EncodePreset) => p.videoMode === "encode";
   const onlyEnc = (p: EncodePreset, v: string) => (enc(p) ? v : NONE);
   const aq = (p: EncodePreset) =>
@@ -116,7 +119,7 @@ export function comparePresets(a: EncodePreset, b: EncodePreset): CompareRow[] {
     row("multipass", "Multipass",     onlyEnc(a, MULTIPASS_LABELS[a.multipass] ?? a.multipass), onlyEnc(b, MULTIPASS_LABELS[b.multipass] ?? b.multipass)),
     row("dv",        "Dolby Vision",  dvLabel(a), dvLabel(b)),
     row("audio",     "Audio",         audioSummary(a.audioCodecRules, a.audioBitrate), audioSummary(b.audioCodecRules, b.audioBitrate)),
-    row("container", "Conteneur",     a.container ? a.container.toUpperCase() : "Inchangé", b.container ? b.container.toUpperCase() : "Inchangé"),
+    row("container", "Conteneur",     container(a), container(b)),
     row("metadata",  "Métadonnées",   metadataSummary(a.titleMode, a.encoderTag, a.trackTitleMode, a.chaptersMode, a.metadataMode, a.attachmentsMode), metadataSummary(b.titleMode, b.encoderTag, b.trackTitleMode, b.chaptersMode, b.metadataMode, b.attachmentsMode)),
     row("langs",     "Langues",       langsSummary(a), langsSummary(b)),
     row("naming",    "Nommage",       namingSummary(a), namingSummary(b)),

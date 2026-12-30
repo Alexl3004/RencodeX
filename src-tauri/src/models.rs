@@ -1351,6 +1351,9 @@ pub struct EncodingPrefs {
     pub multipass: String,
     #[serde(default = "default_container")]
     pub container: String,
+    /// Conteneur choisi par l'utilisateur, pour les préréglages qui n'en imposent pas ; absent = `container`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container_default: Option<String>,
     /// Titre du fichier de sortie : "keep" (défaut) | "clear" | "cleaned" (voir `EncodeJob::title_mode`).
     #[serde(default = "default_title_mode")]
     pub title_mode: String,
@@ -1614,6 +1617,7 @@ impl Default for EncodingPrefs {
             aq_strength: default_aq_strength(),
             multipass: default_multipass(),
             container: default_container(),
+            container_default: None,
             title_mode: default_title_mode(),
             encoder_tag: default_encoder_tag(),
             track_title_mode: default_track_title_mode(),

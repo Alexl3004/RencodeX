@@ -58,6 +58,8 @@ export function pushLangTagMapping(mapping: LangTagMapping): void {
 
 /** Forme brute des préférences telles que renvoyées par `load_encoding_prefs`. */
 export type LoadedPrefs = {
+  /** Conteneur choisi pour les préréglages qui n'en imposent pas ; absent = `container`. */
+  container_default?: string | null;
   crf: number;
   preset: string;
   se_format: string;
@@ -188,6 +190,7 @@ export function snapshotPrefs(s: PrefsState) {
     aq_strength:             s.aqStrength,
     multipass:               s.multipass,
     container:               s.container,
+    container_default:       s.containerDefault,
     title_mode:              s.titleMode,
     encoder_tag:             s.encoderTag,
     track_title_mode:        s.trackTitleMode,
@@ -377,6 +380,8 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   )
     s.multipass = p.multipass;
   if (p.container === "mkv" || p.container === "mp4") s.container = p.container;
+  // Absent (config d'avant ce réglage) : le conteneur en vigueur devient le choix général.
+  s.containerDefault = p.container_default === "mkv" || p.container_default === "mp4" ? p.container_default : s.container;
   // Absent (ancienne config) ou inconnu → comportement historique.
   s.titleMode  = sanitizeTitleMode(p.title_mode);
   s.encoderTag = sanitizeEncoderTag(p.encoder_tag);

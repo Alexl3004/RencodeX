@@ -19,6 +19,7 @@
   import { libraryLine } from "#lib/stores/encoding/presetsListModel";
   import { NO_OUTCOME, outcomeLine, outcomeTitle, presetOutcome } from "#lib/stores/encoding/presetOutcome";
   import { stats } from "#lib/stores/app/stats.svelte";
+  import { encoder } from "#lib/stores/encoder.svelte";
 
   let { preset, presets, onsection, onswap }: {
     /** Preset affiché (enregistré, ou brouillon en cours d'édition). */
@@ -51,7 +52,7 @@
   let showSame = $state(false);
 
   const other = $derived(cmpId && cmpId !== preset.id ? (presets.find((p) => p.id === cmpId) ?? null) : null);
-  const rows = $derived(comparePresets(preset, other ?? preset));
+  const rows = $derived(comparePresets(preset, other ?? preset, encoder.containerDefault));
   const byId = $derived(new Map<string, CompareRow>(rows.map((r) => [r.id, r])));
   const diffCount = $derived(other ? rows.filter((r) => r.diff).length : 0);
   const line = $derived(libraryLine(preset));

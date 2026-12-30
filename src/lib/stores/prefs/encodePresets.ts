@@ -50,7 +50,7 @@ const VIDEO_KEYS = [
   "multipass", "preserveDv", "namingTemplates",
 ] as const satisfies readonly (keyof PrefsState)[];
 const GROUP_KEYS = {
-  container: ["container"],
+  container: ["container", "containerDefault"],
   metadata: ["titleMode", "encoderTag", "trackTitleMode", "chaptersMode", "metadataMode", "attachmentsMode"],
   tracks: ["defaultAudioLangs", "defaultSubLangs", "defaultSubLang", "defaultAudio", "defaultSubRules", "autoTracksEnabled", "autoTrackRules"],
 } as const satisfies Record<PresetGroup, readonly (keyof PrefsState)[]>;
@@ -75,7 +75,11 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     const activeId = s.activePresetId;
     const put = (v: Partial<PrefsState>) => Object.assign(s, JSON.parse(JSON.stringify(v)));
     return {
-      restoreGroup: (g: PresetGroup) => { put(groups[g]); io.schedule(); },
+      restoreGroup: (g: PresetGroup) => {
+        put(groups[g]);
+        if (g === "container") s.container = s.containerDefault;
+        io.schedule();
+      },
       restore: (keep: ReadonlySet<PresetGroup> = new Set()) => {
         put(video);
         for (const g of Object.keys(groups) as PresetGroup[]) if (!keep.has(g)) put(groups[g]);
@@ -446,7 +450,9 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
   function settingsFor(presetId?: string | null): EncodeSettings {
     const base = currentSettings();
     if (!presetId) return base;
-    return overlayPreset(base, allEncodePresets().find((p) => p.id === presetId));
+    const p = allEncodePresets().find((p) => p.id === presetId);
+    // Le conteneur imposé par le préréglage global ne déborde pas sur un fichier qui a le sien.
+    return p ? overlayPreset({ ...base, container: s.containerDefault }, p) : base;
   }
 
   /** Réglages effectifs d'un fichier : les siens s'il en a, sinon ceux de son préréglage (ou les globaux). */
@@ -473,7 +479,8 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     if (p.preserveDv !== undefined) s.preserveDv = p.preserveDv;
 
     // ── Champs optionnels : n'appliqués que si le préréglage les embarque ────
-    if (p.container !== undefined) s.container = p.container;
+    // Conteneur imposé par ce préréglage, sinon le choix général de l'utilisateur : celui du préréglage précédent ne reste pas.
+    s.container = p.container ?? s.containerDefault;
     if (p.titleMode  !== undefined) s.titleMode  = p.titleMode;
     if (p.encoderTag !== undefined) s.encoderTag = p.encoderTag;
     if (p.trackTitleMode !== undefined) s.trackTitleMode = p.trackTitleMode;

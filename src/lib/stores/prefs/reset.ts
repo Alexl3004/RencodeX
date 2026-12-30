@@ -76,7 +76,8 @@ export function createResetMethods(
     s.temporalAq         = base.temporalAq;
     s.aqStrength         = base.aqStrength;
     s.multipass          = base.multipass;
-    s.container          = base.container ?? "mkv";
+    s.containerDefault   = "mkv";
+    s.container          = base.container ?? s.containerDefault;
     s.titleMode          = base.titleMode  ?? DEFAULT_TITLE_MODE;
     s.encoderTag         = base.encoderTag ?? DEFAULT_ENCODER_TAG;
     s.trackTitleMode     = base.trackTitleMode ?? DEFAULT_TRACK_TITLE_MODE;

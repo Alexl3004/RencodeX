@@ -99,7 +99,10 @@ export interface PrefsState {
   temporalAq: boolean;
   aqStrength: number;
   multipass: MultipassMode;
+  /** Conteneur en vigueur : celui du préréglage actif s'il en impose un, sinon `containerDefault`. */
   container: ContainerFormat;
+  /** Conteneur choisi par l'utilisateur pour les préréglages qui n'en imposent pas. */
+  containerDefault: ContainerFormat;
   titleMode: TitleMode;
   encoderTag: EncoderTagMode;
   trackTitleMode: TrackTitleMode;
@@ -226,6 +229,7 @@ export function createPrefsState(): PrefsState {
     aqStrength: 8,
     multipass: "disabled",
     container: "mkv",
+    containerDefault: "mkv",
     // Métadonnées de sortie : défauts = comportement historique.
     titleMode: DEFAULT_TITLE_MODE,
     encoderTag: DEFAULT_ENCODER_TAG,

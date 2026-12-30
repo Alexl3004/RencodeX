@@ -156,6 +156,7 @@ function createPrefsStore() {
     get aqStrength() { return s.aqStrength; },
     get multipass() { return s.multipass; },
     get container() { return s.container; },
+    get containerDefault() { return s.containerDefault; },
     get titleMode() { return s.titleMode; },
     get encoderTag() { return s.encoderTag; },
     get trackTitleMode() { return s.trackTitleMode; },
