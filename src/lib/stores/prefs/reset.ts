@@ -1,6 +1,7 @@
 // reset.ts — remises à zéro des réglages (formats de nommage, retour au préréglage par défaut).
 // Reçoit l'état en paramètre (voir prefsState.svelte.ts).
 
+import { ESSENTIAL_OVERRIDES } from "../encoding/verifyLevels";
 import { defaultLangTagMapping } from "../files/langTags";
 import { DEFAULT_SUBTITLE_STYLE } from "../../subtitles/subtitleStyle";
 import { DEFAULT_TAG_ORDER, DEFAULT_TEMPLATES, LANG_ORDER } from "../naming";
@@ -84,10 +85,10 @@ export function createResetMethods(
     s.chaptersMode       = base.chaptersMode   ?? DEFAULT_CHAPTERS_MODE;
     s.metadataMode       = base.metadataMode    ?? DEFAULT_METADATA_MODE;
     s.attachmentsMode    = base.attachmentsMode ?? DEFAULT_ATTACHMENTS_MODE;
-    s.verifyEnabled         = false;
+    s.verifyEnabled         = true;
     s.verifyDurationTolSecs = DEFAULT_VERIFY_TOL_SECS;
     s.verifyDurationTolPct  = DEFAULT_VERIFY_TOL_PCT;
-    s.verifyCheckOverrides  = {};
+    s.verifyCheckOverrides  = { ...ESSENTIAL_OVERRIDES };
     s.sizeGuardMode         = DEFAULT_SIZE_GUARD_MODE;
     s.sourceAction          = DEFAULT_SOURCE_ACTION;
     s.sourceMoveDir         = DEFAULT_SOURCE_MOVE_DIR;

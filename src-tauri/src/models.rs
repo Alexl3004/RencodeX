@@ -1597,6 +1597,15 @@ fn default_audio_langs()       -> Vec<String> { vec!["fre".into(), "eng".into(),
 fn default_sub_langs()         -> Vec<String> { vec!["fre".into()] }
 fn default_keep_unmatched_subs() -> bool { true }
 
+/// Critères ignorés au niveau « Essentielle » (miroir de `ESSENTIAL_OVERRIDES`, verifyLevels.ts ; un test compare les deux).
+const NOT_ESSENTIAL_CHECKS: [&str; 14] = [
+    "video_codec", "video_pixfmt", "video_resolution", "video_fps", "hdr", "dolby_vision", "video_bitrate",
+    "audio_languages", "sub_languages", "audio_default", "sub_default", "track_titles", "title", "chapters",
+];
+fn essential_verify_overrides() -> HashMap<String, String> {
+    NOT_ESSENTIAL_CHECKS.iter().map(|id| ((*id).to_string(), "off".to_string())).collect()
+}
+
 impl Default for EncodingPrefs {
     fn default() -> Self {
         Self {
@@ -1624,10 +1633,13 @@ impl Default for EncodingPrefs {
             chapters_mode: default_chapters_mode(),
             metadata_mode: default_metadata_mode(),
             attachments_mode: default_attachments_mode(),
-            verify_enabled: false,
+            // Nouvelle installation : niveau « Essentielle » (une lecture ffprobe, environ 0,2 s même sur 3 h). Une
+            // config enregistrée garde son choix : champ absent = désactivée, pour ne pas activer d'un coup un
+            // `source_action` resté sans effet.
+            verify_enabled: true,
             verify_duration_tol_secs: default_verify_tol_secs(),
             verify_duration_tol_pct: default_verify_tol_pct(),
-            verify_check_overrides: HashMap::new(),
+            verify_check_overrides: essential_verify_overrides(),
             size_guard_mode: "keep".to_string(),
             size_guard_version: 1,
             source_action: default_source_action(),

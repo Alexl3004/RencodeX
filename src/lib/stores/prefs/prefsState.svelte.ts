@@ -5,6 +5,7 @@
 // modifient `s.xxx` directement : la réactivité Svelte suit les propriétés de cet objet,
 // exactement comme elle suivait les anciennes variables locales du store.
 
+import { ESSENTIAL_OVERRIDES } from "../encoding/verifyLevels";
 import type {
   VideoMode, VideoCodec, OutputExistsPolicy, SizeGuardMode, SourceAction, LibrarySortConfig, QualityMetric,
   QualityThresholdMode, VerifyCheckOverrides,
@@ -238,12 +239,12 @@ export function createPrefsState(): PrefsState {
     metadataMode: DEFAULT_METADATA_MODE,
     attachmentsMode: DEFAULT_ATTACHMENTS_MODE,
 
-    // Désactivée par défaut = comportement historique.
-    verifyEnabled: false,
+    // « Essentielle » par défaut (ALE-162) ; une config enregistrée garde son choix.
+    verifyEnabled: true,
     verifyDurationTolSecs: DEFAULT_VERIFY_TOL_SECS,
     verifyDurationTolPct: DEFAULT_VERIFY_TOL_PCT,
-    // Réglage par critère (ignorer / avertissement / échec). Vide = comportement d'origine.
-    verifyCheckOverrides: {},
+    // Réglage par critère (ignorer / avertissement / échec). Vide = tous les critères (« Complète »).
+    verifyCheckOverrides: { ...ESSENTIAL_OVERRIDES },
     sizeGuardMode: DEFAULT_SIZE_GUARD_MODE,
     sourceAction: DEFAULT_SOURCE_ACTION,
     sourceMoveDir: DEFAULT_SOURCE_MOVE_DIR,
