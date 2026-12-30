@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { tick } from "svelte";
+import { batchSummaryUi } from "./encoding/batchSummaryUi.svelte";
 import { prefs } from "./prefs/prefs.store.svelte";
 import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
@@ -113,6 +115,9 @@ function createEncoder() {
     const appWindow = getCurrentWindow();
     await appWindow.onCloseRequested(async (event) => {
       event.preventDefault();
+      // Nom en cours de saisie : quitter le champ le valide, puis la session l'enregistre.
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      await tick();
       try {
         await prefs.flush();
       } catch (e) {

@@ -322,7 +322,8 @@
     // Un <KeyCapture> écoute : ne rien déclencher
     if (shortcutsStore.capturing) return;
     // Toujours ignorer si un champ de saisie a le focus
-    if (isInputFocused()) return;
+    // (`e.target` : le champ d'où part la touche, même s'il vient de rendre le focus en validant sur Entrée).
+    if (isInputFocused() || isEditableTarget(e.target)) return;
 
     const ctrl  = e.ctrlKey || e.metaKey;
     const pressed = { ctrl, shift: e.shiftKey, alt: e.altKey, key: eventKey(e) };

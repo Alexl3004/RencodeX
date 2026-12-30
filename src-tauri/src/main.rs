@@ -460,7 +460,14 @@ fn main() {
 
                 if !is_encoding {
                     save_window_state_now(window);
-                    window.destroy().ok();
+                    // L'interface enregistre d'abord la saisie, les réglages et la file, puis détruit la fenêtre
+                    // (`onCloseRequested`). Si elle ne répond pas, on ferme quand même.
+                    api.prevent_close();
+                    let window = window.clone();
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+                        window.destroy().ok();
+                    });
                     return;
                 }
 
