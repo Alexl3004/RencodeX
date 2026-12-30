@@ -153,7 +153,7 @@ export const DEFAULTS: ShortcutDef[] = [
   // Actions d'ÉTAT : les mêmes que l'en-tête du menu clic droit, sur le fichier focalisé — ou sur
   // toute la sélection s'il en fait partie. Sans effet quand l'action n'existe pas pour son état.
   // « R » étant déjà « Renommer », « Réessayer » prend Maj+R.
-  { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder / relancer le fichier (ou la sélection)",       binding: { key: "Enter" } },
+  { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder, relancer ou réencoder le fichier (ou la sélection)",       binding: { key: "Enter" } },
   { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
   // Calage des pistes (src/ui/sync) : gérés par les vues de calage (le ShortcutManager les ignore).

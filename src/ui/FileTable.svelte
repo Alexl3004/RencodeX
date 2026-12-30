@@ -48,7 +48,7 @@
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
-  import { planRowClick, FILE_LIST_ATTR } from "#lib/fileTable/selection";
+  import { planRowClick, selectAllOf, FILE_LIST_ATTR } from "#lib/fileTable/selection";
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "#lib/fileTable/fileDrop";
@@ -304,7 +304,9 @@
   const hasExtract = $derived(encoder.showExtractButton && encoder.files.some((f) => f.sub_langs.length > 0));
 
   function selectAllReady() {
-    encoder.setEncodeSelection(encoder.files.filter((f) => f.status === "ready").map((f) => f.path));
+    const all = selectAllOf(filteredFiles);
+    encoder.setEncodeSelection(all.encode);
+    encoder.setStateSelection(all.state);
     if (hasExtract) encoder.setExtractSelection(encoder.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0).map((f) => f.path));
   }
   function clearSelection() {
@@ -594,6 +596,7 @@
       // Clic sur la case de sélection (ligne ou tuile) : même effet que Ctrl+clic (entre en sélection, bascule le fichier).
       ctrlKey: e.ctrlKey || e.metaKey || !!(e.target as Element | null)?.closest?.("[data-sel-box]"),
       anchorPath: lastSelectedPath,
+      onBox: !!(e.target as Element | null)?.closest?.("[data-sel-box]"),
       encodeSelectionMode: encoder.encodeSelectionMode,
       extractSelectionMode: encoder.extractSelectionMode,
       selectedForEncoding: encoder.selectedForEncoding,

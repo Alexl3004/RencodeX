@@ -47,19 +47,19 @@ export interface StateActionCtx {
 }
 
 /** Actions qui savent porter sur plusieurs fichiers (les autres restent propres au fichier visé). */
-export const BATCHABLE_ACTIONS: readonly StateActionId[] = ["encode", "retry", "retry-analysis", "open-output"];
+export const BATCHABLE_ACTIONS: readonly StateActionId[] = ["encode", "retry", "retry-analysis", "open-output", "reencode-same"];
 
 /** Raccourci configurable de chaque action d'état (affiché dans le menu, déclenché au clavier). */
 export const STATE_ACTION_SHORTCUT: Partial<Record<StateActionId, ShortcutId>> = {
   encode: "file-encode",
   retry: "file-retry",
+  "reencode-same": "file-encode",
   "open-output": "file-open-output",
 };
 
-/** Action d'état qu'un raccourci déclenche, ou null. */
-export function stateActionOfShortcut(id: ShortcutId): StateActionId | null {
-  for (const [action, sc] of Object.entries(STATE_ACTION_SHORTCUT)) if (sc === id) return action as StateActionId;
-  return null;
+/** Action que ce raccourci déclenche parmi celles du fichier ou de la sélection : la première possible, dans l'ordre du menu. */
+export function stateActionOfShortcut(id: ShortcutId, actions: readonly StateAction[]): StateAction | null {
+  return actions.find((a) => STATE_ACTION_SHORTCUT[a.id] === id && !a.disabled) ?? null;
 }
 
 const BUSY = "Indisponible pendant un encodage";
@@ -173,6 +173,18 @@ export function batchStateActions(batch: readonly BatchFile[], ctx: StateActionC
       id: "retry", label: `Réessayer (${retry.length})`, disabled: busy,
       hint: "Relance l'encodage de ces fichiers uniquement",
       paths: retry.map((f) => f.path),
+    });
+  }
+
+  // Sources encore là seulement ; aucune : l'action reste visible, avec la raison.
+  const done = having("reencode-same");
+  const again = done.filter((f) => reencodeBlockedReason(f.result, false) === null);
+  if (done.length > 0) {
+    out.push({
+      id: "reencode-same", label: again.length > 1 ? `Réencoder les ${again.length} fichiers` : "Réencoder le fichier terminé",
+      disabled: busy ?? (again.length === 0 ? reencodeBlockedReason(done[0].result, false) ?? undefined : undefined),
+      hint: "Relance les fichiers terminés de la sélection ; les sorties actuelles ne sont remplacées qu'en cas de succès",
+      paths: again.map((f) => f.path),
     });
   }
 

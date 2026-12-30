@@ -31,6 +31,14 @@ export function stateSelectionRange(files: AppFile[], anchorPath: string, target
   return files.slice(from, to + 1).filter(isStateSelectable).map((f) => f.path);
 }
 
+/** « Tout sélectionner » : les lignes données, réparties entre sélection d'encodage (prêts) et sélection « état ». */
+export function selectAllOf(files: readonly AppFile[]): { encode: string[]; state: string[] } {
+  return {
+    encode: files.filter((f) => f.status === "ready").map((f) => f.path),
+    state: files.filter(isStateSelectable).map((f) => f.path),
+  };
+}
+
 /** Union sans doublon (ordre : existant puis ajouts). */
 export function mergeSelection(current: Iterable<string>, add: string[]): string[] {
   return [...new Set([...current, ...add])];
@@ -134,6 +142,8 @@ export interface RowClickInput {
   /** Ctrl ou Cmd. */
   ctrlKey: boolean;
   anchorPath: string | null;
+  /** Clic sur la case de la ligne : elle seule est cochée, le fichier déjà choisi ne la rejoint pas. */
+  onBox?: boolean;
   encodeSelectionMode: boolean;
   extractSelectionMode: boolean;
   selectedForEncoding: ReadonlySet<string>;
@@ -204,6 +214,10 @@ export function planRowClick(i: RowClickInput): RowClickPlan {
     plan.toggleState = stateEligible;
     plan.toggleExtract = i.extractSelectionMode && extractEligible;
     plan.newAnchor = file.path;
+    // Clic puis Ctrl+clic : le premier fichier reste choisi, comme dans l'Explorateur.
+    const first = inSelMode || i.onBox ? undefined : i.files.find((f) => f.path === i.anchorPath && f.path !== file.path);
+    if (first?.status === "ready") plan.setEncodeSelection = [first.path];
+    else if (first && isStateSelectable(first)) plan.setStateSelection = [first.path];
     return plan;
   }
 

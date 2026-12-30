@@ -668,38 +668,42 @@ function createEncodingStore() {
   // ─── Ré-encodage ciblé depuis le rapport de vérification ──────────────────
 
   /**
-   * Relance UN fichier déjà encodé avec d'autres réglages (CQ et/ou préréglage propres à ce
-   * fichier), en remplaçant sa sortie. Les réglages globaux ne sont jamais modifiés.
+   * Relance des fichiers déjà encodés avec d'autres réglages (CQ et/ou préréglage propres à ces
+   * fichiers), en remplaçant leur sortie. Les réglages globaux ne sont jamais modifiés.
    * Renvoie `true` si le lot a démarré. Le refus (lot en cours, source partie…) est écrit dans le journal.
    */
-  async function reencodeFile(
+  async function reencodeMany(
     outputDir: string,
-    path: string,
+    paths: readonly string[],
     opts: { crf?: number; presetId?: string | null },
   ): Promise<boolean> {
     if (encoding) return false;
-    const f = filesStore.files.find((x) => x.path === path);
-    if (!f || !f.result) return false;
-    const blocked = reencodeBlockedReason(f.result, encoding);
-    if (blocked) { log(blocked, "warn"); return false; }
+    const wanted = new Set(paths);
+    const done = filesStore.files.filter((x) => wanted.has(x.path) && x.result);
+    const targets = done.filter((f) => reencodeBlockedReason(f.result, encoding) === null);
+    if (targets.length === 0) {
+      const blocked = done.length > 0 ? reencodeBlockedReason(done[0].result, encoding) : null;
+      if (blocked) log(blocked, "warn");
+      return false;
+    }
 
     const crf = opts.crf === undefined ? undefined : clampCrf(opts.crf);
     if (opts.crf !== undefined && crf === null) { log("CQ invalide.", "warn"); return false; }
 
-    const prev = { ...f };
+    const prev = new Map(targets.map((f) => [f.path, { ...f }] as const));
     const prevSel = { mode: filesStore.encodeSelectionMode, paths: new Set(filesStore.selectedForEncoding) };
 
     filesStore.files = filesStore.files.map((x) =>
-      x.path === path ? prepareReencode(x, { crf, presetId: opts.presetId }) : x,
+      prev.has(x.path) ? prepareReencode(x, { crf, presetId: opts.presetId }) : x,
     );
     // Le nom de sortie dépend du préréglage (codec, conteneur) : on le recalcule avant de lancer.
     if (opts.presetId !== undefined) filesStore.refreshOutputNames();
 
     filesStore.encodeSelectionMode = true;
-    filesStore.selectedForEncoding = new Set([path]);
+    filesStore.selectedForEncoding = new Set(prev.keys());
 
     log(
-      `↻ Ré-encodage — ${f.filename}` +
+      `↻ Ré-encodage — ${targets.length === 1 ? targets[0].filename : `${targets.length} fichiers`}` +
         (crf !== undefined && crf !== null ? ` (CQ ${crf})` : "") +
         (opts.presetId ? " avec un autre préréglage" : ""),
       "info",
@@ -707,8 +711,8 @@ function createEncodingStore() {
     const started = await startEncoding(outputDir, { onExists: "overwrite" });
     if (started) return true;
 
-    // Lot non démarré (espace disque refusé…) : on rétablit le fichier tel qu'il était.
-    filesStore.files = filesStore.files.map((x) => (x.path === path ? prev : x));
+    // Lot non démarré (espace disque refusé…) : on rétablit les fichiers tels qu'ils étaient.
+    filesStore.files = filesStore.files.map((x) => prev.get(x.path) ?? x);
     filesStore.refreshOutputNames();
     filesStore.encodeSelectionMode = prevSel.mode;
     filesStore.selectedForEncoding = prevSel.paths;
@@ -974,7 +978,7 @@ function createEncodingStore() {
     listenEvents,
     startEncoding,
     retryFailed,
-    reencodeFile,
+    reencodeMany,
     encodeOnly,
     encodeMany,
     previewCommand,

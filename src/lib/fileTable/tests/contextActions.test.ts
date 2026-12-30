@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchStateActions, fileStateActions, outsideSelectionEncode, type BatchFile } from "#lib/fileTable/contextActions";
+import { batchStateActions, fileStateActions, outsideSelectionEncode, stateActionOfShortcut, type BatchFile } from "#lib/fileTable/contextActions";
 
 const f = (path: string, status: BatchFile["status"] = "ready"): BatchFile => ({ path, status } as BatchFile);
 const files = [f("a"), f("b"), f("c"), f("d", "done")];
@@ -35,5 +35,25 @@ describe("fileStateActions : Réencoder un fichier terminé", () => {
     expect(ok.find((a) => a.id === "reencode-same")).toMatchObject({ label: "Réencoder ce fichier", disabled: undefined });
     const busy = fileStateActions(done({ path: "D:/out/a.mkv" }), { encoding: true, paused: false, canMoveFirst: false });
     expect(busy.find((a) => a.id === "reencode-same")?.disabled).toBeTruthy();
+  });
+});
+
+describe("Réencoder plusieurs fichiers terminés (ALE-154)", () => {
+  const ctx = { encoding: false, paused: false, canMoveFirst: false };
+  const done = (path: string) => ({ path, status: "done", result: { path: `D:/out/${path}` } }) as unknown as BatchFile;
+  it("porte sur toute la sélection, et Entrée aussi", () => {
+    const batch = [done("a"), done("b")];
+    const actions = fileStateActions(batch[0], { ...ctx, batch });
+    const again = actions.filter((a) => a.id === "reencode-same");
+    expect(again).toHaveLength(1);
+    expect(again[0]).toMatchObject({ label: "Réencoder les 2 fichiers", paths: ["a", "b"] });
+    expect(stateActionOfShortcut("file-encode", actions)?.id).toBe("reencode-same");
+  });
+  it("Entrée encode d'abord les fichiers prêts d'une sélection mixte", () => {
+    const batch = [done("a"), f("b")];
+    expect(stateActionOfShortcut("file-encode", fileStateActions(batch[0], { ...ctx, batch }))).toMatchObject({ id: "encode", paths: ["b"] });
+  });
+  it("Entrée ne fait rien pendant un encodage", () => {
+    expect(stateActionOfShortcut("file-encode", fileStateActions(done("a"), { ...ctx, encoding: true }))).toBeNull();
   });
 });

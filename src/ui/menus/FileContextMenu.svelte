@@ -27,9 +27,9 @@
   import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
   import { revealPath } from "#lib/revealPath";
   import {
-    fileStateActions, batchOf, outsideSelectionEncode, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
+    fileStateActions, batchOf, outsideSelectionEncode, stateActionOfShortcut, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "#lib/fileTable/contextActions";
-  import { runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
+  import { reencode, runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
@@ -148,6 +148,9 @@
       : [],
   );
 
+  /** Fichiers terminés que « Réencoder » relance : ceux de la sélection, sinon le fichier cliqué. */
+  const reencodePaths = $derived(stateActions.find((a) => a.id === "reencode-same")?.paths ?? (menu ? [menu.file.path] : []));
+
   const STATE_ICONS: Record<StateActionId, typeof Play> = {
     encode: Play,
     retry: RotateCcw,
@@ -194,7 +197,6 @@
       case "cancel-all":   void confirmCancelEncoding(); break;
       case "report":
       case "reencode":     onverify(file); break;
-      case "reencode-same": void encoder.reencodeFile(file.path, {}); break;
       case "error-view":   onerror(file, x, y + 8); break;
       case "error-copy":   void copyError(file); break;
       case "copy-output-path": if (file.result?.path) void copyOutputPath(file.result.path); break;
@@ -423,7 +425,7 @@
     {onclose}
     class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
     bind:sub
-    flyLabel={sub === "preset" ? "Préréglage" : sub === "rename" ? "Renommer" : "Sous-titres"}
+    flyLabel={sub === "preset" ? "Préréglage" : sub === "reencode" ? "Réencoder avec un préréglage" : sub === "rename" ? "Renommer" : "Sous-titres"}
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
          Sélection multiple : « N fichiers sélectionnés », puis le poids total. -->
@@ -475,10 +477,16 @@
         <MenuItem danger={a.danger} disabled={!!a.disabled} note={a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>
           <Icon class="ico-sm shrink-0" />
           {a.label}
-          {#if STATE_ACTION_SHORTCUT[a.id]}
+          {#if STATE_ACTION_SHORTCUT[a.id] && stateActionOfShortcut(STATE_ACTION_SHORTCUT[a.id]!, stateActions) === a}
             <ShortcutKbd id={STATE_ACTION_SHORTCUT[a.id]!} />
           {/if}
         </MenuItem>
+        {#if a.id === "reencode-same" && !a.disabled}
+          <MenuItem sub="reencode" expanded={sub === "reencode"} title="Même relance, avec un autre préréglage pour ces fichiers"
+            onclick={() => (sub = "reencode")}>
+            <SlidersHorizontal class="ico-sm shrink-0" /> Réencoder avec un préréglage
+          </MenuItem>
+        {/if}
       {/each}
     {/if}
 
@@ -621,6 +629,10 @@
           <Captions class="ico-sm shrink-0" />
           {subSearchLabel}
         </MenuItem>
+      {:else if sub === "reencode"}
+        {#each presets as p (p.id)}
+          <MenuItem onclick={() => { const paths = reencodePaths; onclose(); void reencode(paths, { presetId: p.id }); }}>{p.label}</MenuItem>
+        {/each}
       {:else if sub === "preset"}
         <MenuItem checked={presetCurrent === ""} onclick={() => { const f = scope; onclose(); onpreset(f, null); }}>Par défaut ({globalLabel})</MenuItem>
         <MenuSeparator />

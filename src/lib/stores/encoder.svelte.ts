@@ -639,7 +639,8 @@ function createEncoder() {
     encodeOnly:               (path: string) => { clearHistory(); selectedDetailPath = null; return encodingStore.encodeOnly(outputDir, path); },
     encodeMany:               (paths: string[]) => { selectedDetailPath = null; return encodingStore.encodeMany(outputDir, paths); },
     /** Ré-encode un fichier déjà encodé avec un autre CQ / préréglage (rapport de vérification). */
-    reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
+    reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeMany(outputDir, [path], opts),
+    reencodeMany:             (paths: string[], opts: { presetId?: string | null }) => encodingStore.reencodeMany(outputDir, paths, opts),
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
     previewJobs:              (paths?: readonly string[]) => encodingStore.previewJobs(outputDir, paths),
     cancelEncoding:           () => encodingStore.cancelEncoding(),
