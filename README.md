@@ -35,6 +35,7 @@ Vous avez des dizaines d'épisodes ou de films à réencoder ? Déposez-les dans
 - **Pendant le lot** : vue « Lot en cours » avec image de la source, gain en direct et heure de fin ; pause, reprise et annulation sans abîmer un fichier existant.
 - **Après le lot** : vérification automatique des sorties, score de qualité VMAF / SSIM, comparaison source / sortie image par image et synthèse du lot.
 - **Studio** : répliques, chapitres, coupes et décalages de l'audio et des sous-titres sur un seul écran.
+- **Calendrier** : films, séries et animes à venir en streaming, sur cinq semaines, avec vos titres suivis.
 - **Confort** : modes sombre, clair et « Système », dix thèmes, raccourcis clavier, notifications Discord et mises à jour intégrées.
 
 La liste complète est dans [docs/fonctionnalites.md](docs/fonctionnalites.md).
@@ -42,7 +43,7 @@ La liste complète est dans [docs/fonctionnalites.md](docs/fonctionnalites.md).
 ## Installation
 
 1. Téléchargez l'installateur (`.msi` ou `-setup.exe`) depuis la [page des versions](https://github.com/Alexl3004/RencodeX/releases/latest).
-2. Lancez-le, puis ouvrez RenCodeX. Au premier lancement, un assistant en trois étapes configure FFmpeg (il peut le télécharger pour vous), le dossier de sortie et le préréglage par défaut.
+2. Lancez-le, puis ouvrez RenCodeX. Au premier lancement, un assistant en six étapes prépare FFmpeg (il peut le télécharger pour vous), teste la carte graphique, puis règle le dossier de sortie, la qualité, les langues et l'apparence.
 
 Les mises à jour suivantes s'installent depuis l'application (Aide › À propos). Elles sont signées et jamais installées pendant un encodage.
 

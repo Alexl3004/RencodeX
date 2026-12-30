@@ -19,7 +19,7 @@ Retour au [README](../README.md) · [Historique des évolutions](../CHANGELOG.md
 | [Presets](utilisateur/presets.md) | Presets intégrés et personnalisés, par fichier, profils par contenu, alertes HEVC / AV1 |
 | [Détection du type de contenu](utilisateur/detection.md) | Base TMDB facultative : clé API, cache, marqueur de source, hors ligne, avant diffusion |
 | [Discord](utilisateur/discord.md) | Préparation du bot, contrôle d'accès, commandes, notifications |
-| [Calendrier des sorties](utilisateur/calendrier.md) | Vue Sorties de l'application et bot Discord dédié, PC éteint compris : message du jour, calendrier sur 5 semaines, installation, sources, limites |
+| [Calendrier des sorties](utilisateur/calendrier.md) | Page Calendrier de l'application et bot Discord dédié, PC éteint compris : message du jour, calendrier sur 5 semaines, installation, sources, limites |
 | [Stockage, configuration et sauvegardes](utilisateur/configuration.md) | Fichiers, `localStorage`, base SQLite, import / export |
 | [Limitations connues](limitations.md) | Ce qui n'est pas géré ou pas vérifié |
 

@@ -2,7 +2,7 @@
 
 # Vérification post-encodage, garde de taille et action sur la source
 
-Menu **Encodage → Vérification des encodages** (`Ctrl+Maj+V`). La page est organisée en étapes, avec des pastilles de synthèse en tête : *Contrôle* et *Mesures optionnelles* d'un côté, *Garde-fou de taille* et *Source* de l'autre. Tout est **désactivé par défaut** : sans réglage, le comportement est celui des versions précédentes (aucun contrôle, source jamais touchée).
+Menu **Encodage → Vérification des encodages** (`Ctrl+Maj+V`). La page est organisée en étapes, avec des pastilles de synthèse en tête : *Contrôle* et *Mesures optionnelles* d'un côté, *Garde-fou de taille* et *Source* de l'autre. Sur une **nouvelle installation**, la vérification est active au niveau *Essentielle* (environ 0,2 s par fichier) ; une configuration existante garde son choix. Le garde-fou de taille garde la vidéo d'origine par défaut. Le score de qualité et l'action sur la source sont **désactivés par défaut** : l'original n'est jamais touché sans votre choix.
 
 ## Contrôle du fichier produit
 
@@ -48,14 +48,14 @@ Un réencodage qui produit un fichier aussi gros (ou plus) que la source consomm
 | `warn` | La sortie est conservée, l'utilisateur est averti |
 | `discard` | La sortie est supprimée |
 
-**Garder l'image d'origine** (`keep`) : le nom, les pistes, l'audio et les sous-titres suivent les réglages ; seule la vidéo n'est pas réencodée. Le codec annoncé dans le nom est corrigé (« H265 10bit » devient « H264 »), sauf si le nom a été choisi à la main ou si la sortie en remplace une existante. La liste et la synthèse affichent « Image d'origine ». L'encodage est gardé, avec un avertissement, quand la copie ne convient pas :
+**Garder la vidéo d'origine** (`keep`) : le nom, les pistes, l'audio et les sous-titres suivent les réglages ; seule la vidéo n'est pas réencodée. Le codec annoncé dans le nom est corrigé (« H265 10bit » devient « H264 »), sauf si le nom a été choisi à la main ou si la sortie en remplace une existante. La liste et la synthèse affichent « Déjà optimisée », avec la raison ; « Réduire quand même » relance le fichier avec une qualité plus basse. L'encodage est gardé, avec un avertissement, quand la copie ne convient pas :
 
 - des passages ont été coupés ;
 - le préréglage demande du H.264 et l'original est dans un autre format ;
 - la sortie est en MP4 et l'original n'est ni en H.264 ni en H.265 ;
 - la copie serait encore plus lourde, ou a échoué.
 
-Les réglages enregistrés avant ce mode sur « Ne rien faire » passent une seule fois à « Garder l'image d'origine » ; une ligne d'Activité le dit.
+Les réglages enregistrés avant ce mode sur « Ne rien faire » passent une seule fois à « Garder la vidéo d'origine » ; une ligne d'Activité le dit.
 
 La **source n'est jamais modifiée** par ce garde-fou. Il ne s'applique pas en mode vidéo *copie* (un remux a une taille voisine de la source) ni quand une des deux tailles est inconnue.
 
@@ -77,7 +77,7 @@ La synthèse du lot propose **Mettre à la Corbeille…** pour les originaux des
 
 ### Choisir le sort de la source fichier par fichier
 
-Le **récapitulatif avant encodage** (voir plus bas) propose, pour chaque fichier du lot, de **conserver**, **déplacer** ou envoyer à la **corbeille** la source, avec un sélecteur « tous » en tête. Ce choix :
+La **revue avant encodage** (voir plus bas) propose, pour chaque fichier du lot, de **conserver**, **déplacer** ou envoyer à la **corbeille** la source, avec un sélecteur « tous » en tête. Ce choix :
 
 - remplace le réglage global ci-dessus **pour ce lot seulement** : aucun réglage enregistré n'est modifié ;
 - reste soumis à la règle de sûreté : la source n'est touchée que si la sortie est vérifiée **OK** (avertissement, échec, annulation → elle reste en place) ;
@@ -87,25 +87,25 @@ Le **récapitulatif avant encodage** (voir plus bas) propose, pour chaque fichie
 
 Distincts de la vérification : une pastille **Contrôles avant encodage** (`PreflightPopover`) signale, avant le lancement, l'espace disque insuffisant et les collisions de noms de sortie (`check_disk_space`, `check_output_collisions`). Elle n'est jamais bloquante et reste silencieuse si tout va bien.
 
-## Récapitulatif avant encodage
+## Revue avant encodage
 
-Au clic sur « Encoder » (après le contrôle d'espace disque), une seule fenêtre réunit tout ce qui précède le lancement :
+« Vérifier et lancer… » ouvre la revue, à la place de la file. Elle réunit tout ce qui précède le lancement ; « Lancer l'encodage » démarre et « Retour à la file » ne lance rien. Un fichier annulé dont les réglages n'ont pas changé, et sans alerte, repart sans revue.
 
 - **en-tête** : nombre de fichiers, taille des sources, taille et durée estimées du lot, et les réglages qui s'appliqueront (vérification, score qualité, garde-fou de taille, politique « si la sortie existe ») ;
 - **contrôles avant encodage** (disque, collisions de noms, HDR → H.264), à titre informatif ;
 - **un tableau fichier par fichier** : position dans la file, codec · CRF · conteneur, **pistes conservées** (« audio 2/3 · sous-titres 1/4 », la liste des pistes retirées dans l'infobulle), **préréglage** appliqué, dossier de sortie, destination du **tri en bibliothèque** et **sort de la source**.
 
-Points d'attention signalés en tête de fenêtre :
+Points d'attention signalés en tête :
 
 - fichier **sans aucune piste audio** en sortie alors que la source en a ;
 - **pistes retirées ET source traitée** si la vérification est OK (la perte serait définitive) ;
 - fichier dont le **préréglage diffère de celui que l'attribution automatique donnerait** (choisi à la main ou absent). L'écart est seulement signalé, jamais corrigé.
 
-La **file** se règle ici : la case de gauche retire un fichier de ce lot (il reste dans la liste, non encodé), les flèches le montent ou le descendent. Si tout est retiré, « Lancer » est désactivé. L'estimation du lot reste calculée sur la file d'origine (une mention le rappelle).
+La **file** se règle ici : la case de gauche retire un fichier de ce lot (il reste dans la liste, non encodé), les flèches le montent ou le descendent. Si tout est retiré, le bouton de lancement est désactivé. Un nom que Windows ne peut pas écrire bloque aussi le lancement. La taille et la durée estimées ne comptent que les fichiers qui seront vraiment encodés.
 
 **Ctrl+clic** sur le dossier de sortie ou sur la destination en bibliothèque d'une ligne ouvre ce dossier dans l'Explorateur (le plus proche dossier existant si la destination n'a pas encore été créée).
 
-Le rangement en bibliothèque n'est décochable ici qu'avec la validation « Avant le lot » (voir [bibliothèque](bibliotheque.md)) ; avec les autres modes, la destination est affichée en lecture seule. « Annuler le lot » ne lance rien et ne modifie rien. Les choix faits ici ne valent que pour le lot (`startRecap.ts`, `startRecapFlow.ts`).
+Le rangement en bibliothèque n'est décochable ici qu'avec la validation « Avant le lot » (voir [bibliothèque](bibliotheque.md)) ; avec les autres modes, la destination est affichée en lecture seule. Les choix faits ici ne valent que pour le lot (`startRecap.ts`, `startRecapFlow.ts`).
 
-- **Réglage** : Paramètres › Notifications › « Récapitulatif avant l'encodage » (activé par défaut). Désactivé, le lot démarre directement ; seul le tableau de tri « avant le lot » reste proposé si ce mode est choisi, et le sort des sources suit les réglages de Vérification.
+- **Réglage** : Encodage › Déroulement du lot › « Revue avant le lot » (activé par défaut). Désactivé, le lot démarre directement ; seul le tableau de tri « avant le lot » reste proposé si ce mode est choisi, et le sort des sources suit les réglages de Vérification.
 - **Pas de second récap** : quand le récapitulatif de lancement a eu lieu, le récapitulatif de fin de lot du tri en bibliothèque (mode « Désactivée ») n'est plus ouvert, sauf si un rangement a échoué. La validation « Avant de déplacer » (en fin de lot) n'est pas un récap et reste inchangée.

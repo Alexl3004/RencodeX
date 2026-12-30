@@ -64,10 +64,12 @@
 | Inspecteur : **Infos · Détection · Nommage · Vérification · Pistes · Avancé** (Chapitre, Commande et Configuration sont regroupés sous « Avancé ») sur le fichier focalisé ou la sélection ; Vérification n'apparaît que pour un fichier terminé, Détection que pour un fichier analysé | ✅ |
 | Inspecteur élargi : 540 px par défaut, de 420 px à 50 % de la fenêtre (largeur mémorisée) ; les onglets adaptent leur mise en page à la largeur de l'**inspecteur** (container query `inspector`) : tableau de pistes avec colonnes Canaux, Débit (> 520 px) et Détails (> 680 px), champs sur 2 colonnes dans Détection, Nommage, Vérification et Configuration | ✅ |
 | Liste de fichiers à **une colonne** (nom + sous-ligne, pastilles Taille / Audio / Sous-titres, zone d'état), **tri** (Nom, Taille, Durée, Statut) et **groupement** repliable (Aucun, Saison, Série, Statut) — [détails](utilisateur/interface.md#tableau-et-barre-du-haut) | ✅ |
-| **Vérification post-encodage** (22 critères, sévérité réglable par critère, export CSV / JSON / HTML) — [détails](utilisateur/verification.md)                  | ✅ (désactivée par défaut) |
+| **Vérification post-encodage** (22 critères, sévérité réglable par critère, export CSV / JSON / HTML) — [détails](utilisateur/verification.md)                  | ✅ (niveau Essentielle par défaut sur une nouvelle installation) |
 | Score de qualité **VMAF / SSIM** avec seuil (avertissement ou échec)                                                                              | ✅ (désactivé par défaut ; VMAF : build FFmpeg avec `libvmaf`) |
 | Contrôle du volume audio de la sortie (piste muette, écrêtage)                                                                                    | ✅ |
-| Garde-fou « sortie ≥ source » (avertir ou supprimer la sortie)                                                                                    | ✅ (désactivé par défaut) |
+| Garde-fou « sortie ≥ source » (garder la vidéo d'origine, avertir ou supprimer la sortie)                                                          | ✅ (vidéo d'origine gardée par défaut) |
+| **Calendrier** des films, séries et animes à venir en streaming, titres suivis — [détails](utilisateur/calendrier.md)                             | ✅ |
+| Type **Vidéo personnelle** (nom gardé, ni TMDB ni bibliothèque) — [détails](utilisateur/detection.md#vidéos-personnelles)                         | ✅ |
 | Action sur la source après vérification OK : déplacer (`_originals`) ou corbeille Windows                                                          | ✅ (désactivée par défaut) |
 | Contrôles avant encodage (espace disque, collisions de noms) en pastille                                                                          | ✅ |
 | Sauvegardes automatiques de la configuration (rotation, sauvegarde avant import / réinitialisation) + réinitialisation                            | ✅ |

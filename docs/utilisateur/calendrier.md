@@ -2,13 +2,13 @@
 
 # Calendrier des sorties
 
-Les animes, séries et films attendus en streaming, dans l'application (vue **Sorties**) et sur Discord.
+Les animes, séries et films attendus en streaming, dans l'application (page **Calendrier**) et sur Discord.
 
 ## Dans l'application
 
-La vue **Sorties** (rail de gauche ou `Ctrl+4`) montre une semaine à la fois, une colonne par jour. Un clic sur une sortie ouvre sa fiche.
+La page **Calendrier** (rail de gauche ou `Ctrl+4`) montre une semaine à la fois, une colonne par jour. Un clic sur une sortie ouvre sa fiche. Paramètres › Apparence › **Page Calendrier** la retire du rail ; elle reste accessible par la recherche (`Ctrl+K`).
 
-- **Fiche** : épisode et résumé, genres, note, distribution ou studio, et les autres épisodes du calendrier. `‹` `›` ou les flèches `←` `→` passent à la sortie voisine ; `Échap`, la croix ou un clic à côté ferment. La bande-annonce et la page AniList ou TMDB s'ouvrent dans le navigateur. Les résumés d'épisodes manquent souvent, surtout avant la diffusion ; ceux des animes sont en anglais et portent sur l'œuvre entière.
+- **Fiche** : épisode et résumé, genres, note, distribution ou studio, et les autres épisodes du calendrier. `‹` `›` ou les flèches `←` `→` passent à la sortie voisine ; `Échap`, la croix ou un clic à côté ferment. La bande-annonce et la page AniList ou TMDB s'ouvrent dans le navigateur. Les résumés d'épisodes manquent souvent, surtout avant la diffusion ; ceux des animes portent sur l'œuvre entière. Le résumé d'un anime est en français quand TMDB en a un et que l'œuvre est reconnue avec certitude, sinon en anglais (AniList).
 - **Semaines** : cinq, des deux passées aux deux à venir. Plus un jour ressort, plus il a de sorties.
 - **Filtres** : type d'œuvre, débuts ou fins de saison, plateforme, tous cumulables. Un second clic retire la plateforme, ou les débuts et fins.
 - **Débuts et fins de saison** : une étiquette sur l'affiche. La fiche d'une fin précise que la saison sera complète : c'est le moment de l'encoder d'un coup. Une saison mise en ligne le même jour n'a pas d'étiquette et figure dans les deux filtres. Une fin peut manquer quand la source ne connaît pas encore le nombre d'épisodes, ce qui est fréquent pour les animes.

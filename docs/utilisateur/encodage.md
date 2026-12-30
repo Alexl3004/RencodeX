@@ -18,14 +18,14 @@
 | Dolby Vision             | `preserve_dv` ajoute `-strict experimental`                                           | désactivé   |
 | Conteneur                | MKV (`matroska`) ou MP4                                                               | MKV         |
 
-Commande générée : seul le premier flux vidéo est conservé (`-map 0:v:0`), métadonnées et **chapitres** copiés (`-map_metadata 0 -map_chapters 0`), progression via `-progress pipe:1 -nostats -stats_period 1`, sortie avec `-y`. `preview_ffmpeg_command` affiche la commande exacte sans l'exécuter (onglet **Commande** de l'inspecteur, touche `F`).
+Commande générée : seul le premier flux vidéo est conservé (`-map 0:v:0`), métadonnées et **chapitres** copiés (`-map_metadata 0 -map_chapters 0`), progression via `-progress pipe:1 -nostats -stats_period 1`, sortie avec `-y`. `preview_ffmpeg_command` affiche la commande exacte sans l'exécuter (inspecteur, **Avancé › Commande FFmpeg**).
 
 ### Garde-fous
 
 - **Collisions** : avant le spawn, un job dont la sortie existe déjà ou dont le nom est déjà visé par un job précédent est rejeté (statut `error`, événement `output-collision`).
 - **Nettoyage** : échec ou skip → fichier partiel supprimé ; annulation → suppression différée (500 ms) après le kill.
 - **Crash** : un marqueur `encoding_in_progress.json` est écrit à chaque fichier. S'il subsiste au démarrage suivant, le fichier partiel est supprimé et l'utilisateur est prévenu.
-- **Vérification** : contrôle optionnel de chaque sortie, score VMAF / SSIM, garde « sortie ≥ source » et rangement de la source : voir [Vérification](verification.md).
+- **Vérification** : contrôle de chaque sortie (activé par défaut sur une nouvelle installation), score VMAF / SSIM, garde « sortie ≥ source » et rangement de la source : voir [Vérification](verification.md).
 - **Veille** : `ES_SYSTEM_REQUIRED` est posé pour toute la durée du lot (l'écran peut s'éteindre).
 - **Pause** : `NtSuspendProcess` / `NtResumeProcess` ; en cas d'annulation pendant une pause, FFmpeg est repris puis tué.
 
@@ -38,6 +38,8 @@ Le pourcentage utilise `out_time`, puis le numéro de frame, puis vitesse × tem
 Avant un lot, `check_disk_space` compare l'espace estimé à l'espace libre de chaque volume de sortie, avec une **marge de 2 Gio**. Résultat « juste » : avertissement dans le journal et dans les contrôles avant encodage ; « insuffisant » : confirmation « Lancer quand même ? ». Une erreur technique ne bloque jamais l'encodage.
 
 `estimate_batch` alimente l'aperçu durée + taille de la barre de statut (infobulle avec le pire cas, +15 % minimum).
+
+La taille déjà **mesurée sur le fichier lui-même**, par un encodage terminé puis par un essai, passe avant ces estimations. Pour une autre qualité (CQ), elle est ajustée à partir de cette mesure.
 
 | Estimation | Sources, par ordre de priorité                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -75,9 +77,9 @@ Règles d'usine : animé → jpn, série → eng, film → eng, puis fre › eng
 
 | Codec source          | Action par défaut                |
 | --------------------- | -------------------------------- |
-| SRT, ASS, SSA, WebVTT | Copie                            |
+| SRT, ASS, SSA, WebVTT | Copie en MKV, `mov_text` en MP4  |
 | `mov_text`            | Conversion → SRT                 |
-| PGS, DVD (VobSub)     | Copie (images, non convertibles) |
+| PGS, DVD (VobSub)     | Copie (images, non convertibles) ; la revue prévient en MP4 |
 
 Cibles de conversion : `srt`, `ass` (MKV uniquement), `mov_text` (MP4 uniquement). Sans règle, le défaut est `mov_text` en MP4 et copie en MKV. Sans sous-titre retenu, la sortie utilise `-sn`.
 

@@ -20,7 +20,7 @@ RencodeX/
 │   └── lang_tag_default_mapping.json
 ├── update-proxy/                 # Cloudflare Worker : relais d'updater pour dépôt privé
 │   ├── worker.js · wrangler.toml · .dev.vars.example
-├── release-calendar/             # Cloudflare Worker : calendrier des sorties, pour Discord (bot dédié, distinct de celui de l'app) et la vue Sorties
+├── release-calendar/             # Cloudflare Worker : calendrier des sorties, pour Discord (bot dédié, distinct de celui de l'app) et la page Calendrier
 │   ├── worker.js                 # Passages planifiés, message du jour, clics signés sur les boutons, `GET /calendar.json`, stockage KV
 │   ├── sources.js · calendar.js  # Lecture TMDB et TVmaze · dates, fusion et rendu (sans réseau)
 │   ├── set-secrets.mjs           # `npm run secrets` : vérifie le bot, envoie les logos, enregistre les secrets, relie les boutons

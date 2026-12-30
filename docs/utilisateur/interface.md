@@ -12,7 +12,7 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Encodage**     | Préréglages ▸ (liste, création, attribution automatique) · Règles audio ▸ (preset audio, débit) · Vérification des encodages ▸ (contrôles, qualité, garde de taille, source) |
 | **Nommage**      | Modèle du nom ▸ · Tags de langue · Format, qualité et team ▸ · Team ▸ · Mots exclus du nom · Aperçu des noms générés ▸                                               |
-| **Sorties**      | [Calendrier des sorties](calendrier.md) en streaming : cinq semaines, filtres par type et par plateforme, titres suivis (dans le rail, hors barre de menus)                                                            |
+| **Calendrier**   | [Calendrier des sorties](calendrier.md) en streaming : cinq semaines, filtres par type et par plateforme, titres suivis (dans le rail, hors barre de menus)                                                            |
 | **Statistiques** | Vue d'ensemble (indicateurs, heatmap d'activité avec détail du jour) · Qualité · Réglages et fichiers — périodes 7 j / 30 j / tout                                                               |
 | **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
 | **Aide**         | À propos ▸ (version, mises à jour) · Visite guidée · Journal des modifications                                                                                       |
@@ -29,11 +29,11 @@ Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et «
 | Sortie | `A` | Nom final modifiable sur place, taille prévue, conflit de nom, titre utilisé, dossier et bibliothèque (voir ci-dessous) |
 | Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Verdict puis points à vérifier ; plusieurs fichiers : ceux à vérifier en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
-| Avancé › Paramètres d'encodage | `S` | Ce que fait le préréglage du fichier, « Modifier… » ; langues à garder pour plusieurs fichiers |
+| Avancé › Paramètres d'encodage | — | Ce que fait le préréglage du fichier, « Modifier… » ; langues à garder pour plusieurs fichiers |
 | Avancé › Essai d'encodage | — | Taille finale, gain et vitesse estimés sur un extrait (un seul fichier, prêt) |
-| Avancé › Chapitres | `C` | Début et titre modifiables ; couper, fusionner et supprimer dans le « ••• » de chaque ligne |
+| Avancé › Chapitres | — | Début et titre modifiables ; couper, fusionner et supprimer dans le « ••• » de chaque ligne |
 | Avancé › Fichier source | `I` | Conteneur, vidéo, morceaux lus dans le nom, détails des pistes, étiquettes ; rapport de fin quand le fichier est terminé |
-| Avancé › Commande FFmpeg | `F` | Commande exacte, sans l'exécuter : copie ou script `.bat` |
+| Avancé › Commande FFmpeg | — | Commande exacte, sans l'exécuter : copie ou script `.bat` |
 
 Sans fichier sélectionné, l'onglet courant s'affiche en **vue fantôme** : même structure, valeurs « — », contrôles désactivés. `Ctrl+Tab` / `Ctrl+Maj+Tab` passent à l'onglet suivant / précédent quand le focus est dans l'inspecteur.
 
@@ -157,14 +157,13 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+Z` / `Ctrl+Maj+Z` (`Ctrl+Y`)      | Annuler / rétablir (suppression, pistes, chapitres, session vidée) |
 |                             | `F2`                                    | Renommer inline le fichier focalisé                              |
 |                             | `Ctrl+A` / `Ctrl+Maj+A`                 | Tout sélectionner / tout désélectionner                          |
-| Encodage                    | `Ctrl+Entrée`                           | Lancer l'encodage                                                |
+| Encodage                    | `Ctrl+Entrée`                           | Ouvrir la revue avant l'encodage, ou lancer si elle est désactivée |
 |                             | `Espace`                                | Pause / reprise (seulement pendant un encodage)                  |
-|                             | `Ctrl+P` / `Ctrl+Maj+P`                 | Préréglage suivant / dossier de sortie suivant (jamais pendant un encodage) |
+|                             | `Ctrl+P`                                | Préréglage suivant (jamais pendant un encodage)                  |
 |                             | `Ctrl+N`                                | Créer un preset (assistant)                                      |
 |                             | `Ctrl+Maj+T` / `Ctrl+Maj+U` / `Ctrl+Maj+V` | Attribution automatique / règles audio / vérification des encodages |
-| Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
-|                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / Aide                                         |
-|                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Sorties |
+| Navigation                  | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Activité / Aide                                     |
+|                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Calendrier |
 |                             | `Ctrl+5`                                | Statistiques                                                     |
 | File d'attente              | `Alt+↑` / `Alt+↓`                       | Monter / descendre le fichier dans la file                       |
 |                             | `F8` / `Maj+F8`                         | Fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement ou en échec) |
