@@ -9,6 +9,7 @@
 import type { AppFile, VerifyReport } from "#lib/stores/types";
 import { PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
 import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
+import { isTruncated, TRUNCATED_HINT } from "#lib/stores/encoding/resultVerdict";
 import { verifyTooltip } from "#lib/stores/encoding/verify";
 import { resolveDetection } from "#lib/stores/files/resolveDetection";
 import { langName } from "#lib/stores/naming";
@@ -38,6 +39,8 @@ export interface StatusSignal {
    * survol (clavier, tactile). Le détail complet est dans `message`.
    */
   label: string;
+  /** Cause probable, montrée sous le nom à la place des informations de la source. */
+  hint?: string;
 }
 
 export interface StatusSignalInput {
@@ -80,10 +83,9 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
     };
   }
   if (i.verify?.status === "failed") {
-    // Rapport réduit au seul critère de durée : contrôle de troncature fait même sans vérification
-    // demandée (sortie bien plus courte que la source annoncée, voir `verify::truncation_report`).
-    const truncated = i.verify.checks.length === 1 && i.verify.checks[0].id === "duration";
-    return { kind: "verifyFailed", tone: "danger", label: truncated ? "Sortie tronquée" : "Vérif. échouée", message: verifyTooltip(i.verify) };
+    // Durée en échec : la source est sans doute un téléchargement incomplet. Contrôlé même sans vérification demandée.
+    const hint = isTruncated({ verify: i.verify }) ? TRUNCATED_HINT : null;
+    return { kind: "verifyFailed", tone: "warn", label: "À vérifier", hint: hint ?? undefined, message: `${hint ? `${hint}\n` : ""}${verifyTooltip(i.verify)}` };
   }
   if (i.presetMissing) {
     return {

@@ -15,6 +15,7 @@
 -->
 <script lang="ts">
   import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, ListX, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { isUsable } from "#lib/stores/encoding/resultVerdict";
   import { sizeGuardTooltip, VIDEO_KEPT_LABEL } from "#lib/stores/encoding/sizeGuard";
   import { gainLabel, gainPercent } from "#lib/stores/encoding/sampleEncode";
   import type { Component } from "svelte";
@@ -46,10 +47,10 @@
   import type { FileResult } from "#lib/stores/types";
 
   const KIND_ICON: Record<BatchRowKind, Component<any>> = {
-    ok: CircleCheck, warning: TriangleAlert, error: CircleAlert, skipped: SkipForward, cancelled: CircleMinus,
+    ok: CircleCheck, warning: TriangleAlert, suspect: TriangleAlert, error: CircleAlert, skipped: SkipForward, cancelled: CircleMinus,
   };
   const KIND_LABEL: Record<BatchRowKind, string> = {
-    ok: "Terminé", warning: "À vérifier", error: "Échec", skipped: "Ignoré", cancelled: "Annulé",
+    ok: "Terminé", warning: "À vérifier", suspect: "À vérifier", error: "Échec", skipped: "Ignoré", cancelled: "Annulé",
   };
   const plural = (n: number, one: string, many = one + "s") => `${n} ${n > 1 ? many : one}`;
 
@@ -77,14 +78,14 @@
   const verifiedOk = $derived(verified.filter((r) => r.verify?.status === "ok").length);
   /** Vitesse moyenne : durée vidéo des fichiers encodés ÷ leur temps d'encodage. */
   const avgSpeed = $derived.by(() => {
-    const done = (summary?.files ?? []).filter((r) => r.status === "ok" && r.encode_secs > 0 && r.duration_secs > 0);
+    const done = (summary?.files ?? []).filter((r) => isUsable(r) && r.encode_secs > 0 && r.duration_secs > 0);
     const enc = done.reduce((s, r) => s + r.encode_secs, 0);
     return enc > 0 ? done.reduce((s, r) => s + r.duration_secs, 0) / enc : null;
   });
   const quality = $derived(summary ? summarizeQuality(summary.files) : null);
   const machineRows = $derived(summary?.machine ? machineSummaryRows(summary.machine) : []);
   const qDigits = $derived(quality?.metric === "ssim" ? 3 : 1);
-  const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "warning") : []);
+  const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "suspect" || r.kind === "warning") : []);
   /** Fichier annulé dont le partiel n'a pas pu être supprimé : signalé avec son chemin, à retirer à la main. */
   const leftovers = $derived(view ? view.rows.flatMap((r) => {
     const c = r.kind === "cancelled" ? encoder.cancelCleanup.get(r.path) : undefined;
@@ -232,7 +233,7 @@
   <header class="rv-head">
     <h2 class="rv-title">{title}</h2>
     <dl class="rv-stats">
-      <div><dt>Fichiers</dt><dd>{view.okCount + view.warningCount} sur {view.total} réussis</dd></div>
+      <div><dt>Fichiers</dt><dd>{view.okCount + view.warningCount} sur {view.total} réussis{view.suspectCount > 0 ? ` · ${view.suspectCount} à vérifier` : ""}</dd></div>
       <div><dt>{view.savedMb < 0 ? "Espace perdu" : "Économisé"}</dt>
         <dd class:rv-ok={view.savedMb > 0} class:rv-warn={view.savedMb < 0}>{formatSize(Math.abs(view.savedMb))}{view.gainPct === null ? "" : ` · ${view.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(view.gainPct), 0)} %`}</dd></div>
       <div><dt>Durée</dt><dd>{view.totalSecs > 0 ? durText(view.totalSecs) : "—"}</dd></div>
@@ -255,7 +256,7 @@
     <div class="rv-settings">
       <div class="rv-group" role="group" aria-labelledby="er-g1">
         <span class="rv-group-title" id="er-g1">Bilan</span>
-        <div class="rv-set"><span>Taille</span><span class="rv-val">{formatSize(summary.total_original_mb)} → {formatSize(summary.total_encoded_mb)}</span></div>
+        <div class="rv-set"><span>Taille</span><span class="rv-val">{summary.total_original_mb > 0 ? `${formatSize(summary.total_original_mb)} → ${formatSize(summary.total_encoded_mb)}` : "—"}</span></div>
         <div class="rv-set"><span>{view.savedMb < 0 ? "Espace perdu" : "Économisé"}</span>
           <span class="rv-val rv-strong" class:rv-ok={view.savedMb > 0} class:rv-warn={view.savedMb < 0}>{formatSize(Math.abs(view.savedMb))}{view.gainPct === null ? "" : ` · ${view.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(view.gainPct), 0)} %`}</span></div>
         {#if verified.length > 0}
@@ -314,7 +315,7 @@
     {#if toTreat.length > 0 || leftovers.length > 0}
       <ul class="rv-alerts" aria-label="À traiter">
         {#each toTreat as r (r.path)}
-          <li class="rv-alert" class:rv-alert--error={r.kind === "error"} class:rv-alert--warn={r.kind === "warning"} title={`${r.name}\n${r.detail}`}>
+          <li class="rv-alert" class:rv-alert--error={r.kind === "error"} class:rv-alert--warn={r.kind !== "error"} title={`${r.name}\n${r.detail}`}>
             {#if r.kind === "error"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else}<TriangleAlert class="ico-sm" aria-hidden="true" />{/if}
             <b>{shortName(r.path, r.name)} · {r.kind === "error" ? "échec" : "à vérifier"}</b><span class="rv-alert-detail">{r.detail}</span>
             {#if r.kind === "error" && canRetry(r.path)}
@@ -355,7 +356,7 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
           <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res && res.original_mb > 0 ? formatSize(res.original_mb) : "—"}</span>
-          <span role="cell" class="c-r" title={res?.size_guard?.video_kept ? sizeGuardTooltip(res.size_guard) : undefined}>{res?.status === "ok" && res.size_guard?.video_kept ? VIDEO_KEPT_LABEL : res && res.status === "ok" && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
+          <span role="cell" class="c-r" title={res?.size_guard?.video_kept ? sizeGuardTooltip(res.size_guard) : undefined}>{res?.status === "ok" && res.size_guard?.video_kept ? VIDEO_KEPT_LABEL : res && isUsable(res) && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
               {@const out = res.output_path}
@@ -446,6 +447,6 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .c-dest :global(.er-dest) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-xs); color: var(--color-subtext); }
   .c-state { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
   .c-state--ok :global(svg) { color: var(--color-success); }
-  .c-state--warning { color: var(--color-warning); }
+  .c-state--warning, .c-state--suspect { color: var(--color-warning); }
   .c-state--error { color: var(--color-danger); }
 </style>

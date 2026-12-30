@@ -9,6 +9,7 @@ import { isPersonal, mediaTypeName, mediaTypeOf } from "#lib/stores/files/person
 import type { AppFile } from "#lib/stores/types";
 import { fileMediaKind, seriesInfo, type StatusCounts, type StatusFilter } from "./sortFilter";
 import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
+import { isSuspect } from "#lib/stores/encoding/resultVerdict";
 import { workTmdbRef } from "./posterModel";
 import { formatSize } from "#lib/utils";
 
@@ -27,6 +28,7 @@ const VIEWS: readonly { key: StatusFilter; label: string; tone: ViewTone }[] = [
   { key: "queued", label: "En file", tone: "neutral" },
   { key: "encoding", label: "En cours", tone: "accent" },
   { key: "done", label: "Terminés", tone: "success" },
+  { key: "check", label: "À vérifier", tone: "warning" },
   { key: "skipped", label: "Ignorés", tone: "warning" },
   { key: "cancelled", label: "Annulés", tone: "warning" },
   { key: "error", label: "Erreurs", tone: "danger" },
@@ -101,7 +103,7 @@ export interface WorkProgress {
 export function workProgress(files: readonly AppFile[], pending: ReadonlySet<string> = new Set()): WorkProgress {
   let done = 0, encoding = 0, errors = 0;
   for (const f of files) {
-    if (f.status === "done") done++;
+    if (f.status === "done") { if (!isSuspect(f.result)) done++; }
     else if (f.status === "encoding" && !pending.has(f.path)) encoding++;
     else if (f.status === "error") errors++;
   }

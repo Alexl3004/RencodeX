@@ -23,6 +23,7 @@
   import { Button, Field, FolderLink, Select } from "#components/base";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { isSuspect, isTruncated, TRUNCATED_HINT } from "#lib/stores/encoding/resultVerdict";
   import { libraryJobFor } from "#lib/stores/encoding/librarySort";
   import type { LibraryPreview } from "#lib/stores/types";
   import { isNameLocked } from "#lib/stores/files/outputName";
@@ -468,6 +469,9 @@
           <Button size="sm" variant="ghost" disabled={!actions.copyPath.path} title={actions.copyPath.title}
             onclick={() => { const p = actions?.copyPath.path; if (p) void copyOutputPath(p); }}>Copier le chemin</Button>
         {/if}
+        {#if isSuspect(result)}
+        <ConfigRow label="À vérifier"><span class="warn">{isTruncated(result) ? `${TRUNCATED_HINT}. Gardez-la tant que vous n'avez pas regardé la nouvelle.` : "La vérification a échoué. Voir l'onglet Vérification."}</span></ConfigRow>
+        {:else}
         <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Rapport et fichier source)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
       </div>
     </ConfigSection>

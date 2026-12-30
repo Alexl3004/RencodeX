@@ -5,7 +5,7 @@ import { filesOfWork, seriesViews, statusViews, workKeyOf, workProgress, workSum
 import { queueViewsShown, QUEUE_VIEWS_MIN_WIDTH } from "#lib/stores/app/queueViews.svelte";
 
 const counts = (over: Partial<StatusCounts> = {}): StatusCounts => ({
-  all: 0, ready: 0, queued: 0, encoding: 0, done: 0, skipped: 0, cancelled: 0, error: 0, ...over,
+  all: 0, ready: 0, queued: 0, encoding: 0, done: 0, skipped: 0, cancelled: 0, check: 0, error: 0, ...over,
 });
 
 describe("statusViews", () => {

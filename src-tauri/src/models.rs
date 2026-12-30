@@ -717,6 +717,20 @@ pub enum FileStatus {
     Cancelled,
 }
 
+impl FileResult {
+    /// Encodé, et contrôle final sans échec : compte dans les réussites, l'espace gagné et les moyennes. Une sortie
+    /// coupée (source incomplète) n'en est pas une. Même règle côté interface : `resultVerdict.ts`.
+    pub fn usable(&self) -> bool {
+        self.status == FileStatus::Ok && !self.suspect()
+    }
+
+    /// Vidéo écrite, mais dont le contrôle a échoué : à vérifier.
+    pub fn suspect(&self) -> bool {
+        self.status == FileStatus::Ok
+            && self.verify.as_ref().is_some_and(|v| v.status == crate::models::VerifyStatus::Failed)
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct FileResult {
     pub job_id: String,

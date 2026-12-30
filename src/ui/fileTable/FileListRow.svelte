@@ -421,7 +421,7 @@
           {#if editParts.length > 0}
             <span class="name-dot" role="img" aria-label={fileEditTitle(editParts)} title={fileEditTitle(editParts)}></span>
           {/if}
-          {#if file.status === "done" && file.result?.verify}
+          {#if file.status === "done" && file.result?.verify && shownSignal?.kind !== "verifyFailed"}
             <span class="name-verify">
               <VerifyBadge report={file.result.verify} compact tabindex={tabStop ? 0 : -1} onopen={() => inspector.showVerification(file.path)} />
             </span>
@@ -439,6 +439,9 @@
       {:else if !editing && failure}
         <!-- Échec : la cause en clair, sans avoir à ouvrir le détail. -->
         <div class="frow-sub" title={`${failure.short}\n${failure.detail}`}>{failure.short}</div>
+      {:else if !editing && shownSignal?.hint}
+        <!-- Vidéo coupée : la cause probable, sans avoir à ouvrir le rapport. -->
+        <div class="frow-sub" title={shownSignal.message}>{shownSignal.hint}</div>
       {:else if !editing && subText}
         <div class={["frow-sub", renamedOut && "frow-sub--src"]} title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
           {#if renamedOut}<span class="sub-src" title="Nom du fichier source">← {sourceName}</span>{/if}

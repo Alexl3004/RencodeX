@@ -697,7 +697,9 @@ pub async fn start_encoding(
 
         // Historique par fichier + réglages : base de l'estimation de taille à
         // réglages identiques. Une erreur SQLite ne doit jamais faire échouer l'encodage.
-        if ok {
+        // Sortie coupée ou incomplète : sa taille ne dit rien du préréglage, elle fausserait les estimations.
+        let usable = ok && verify_report.as_ref().is_none_or(|v| v.status != crate::models::VerifyStatus::Failed);
+        if usable {
             if let Err(e) = crate::db::record_encoded_file_with_quality(
                 &file_name, original_mb, encoded_mb, file_duration, elapsed,
                 job.crf, &job.preset, &job.video_mode, &job.video_codec,
@@ -713,12 +715,12 @@ pub async fn start_encoding(
             file_notices::discord_file_done(&cfg, job, &file_name, ok, cancelled, skipped, original_mb, encoded_mb, elapsed, ffmpeg_stderr.as_deref());
         }
 
-        if ok {
+        if usable {
             // Totaux cumulés de la session, lus par `!status` / `!queue` du bot Discord.
             crate::state::add_done_sizes(original_mb, encoded_mb);
         }
         if notify.native_file(crate::commands::settings::native_notify_prefs().0) {
-            file_notices::native_file_done(&app, &file_name, ok, guard_discarded, cancelled, skipped, original_mb, encoded_mb, video_kept);
+            file_notices::native_file_done(&app, &file_name, ok, ok && !usable, guard_discarded, cancelled, skipped, original_mb, encoded_mb, video_kept);
         }
 
         let result = FileResult {
@@ -748,7 +750,7 @@ pub async fn start_encoding(
     }
 
     // Résumé global
-    let success_count = results.iter().filter(|r| r.status == FileStatus::Ok).count();
+    let success_count = results.iter().filter(|r| r.usable()).count();
     let summary = session::summarize(results, start_all, monitor.finish().await);
     let (total_original, total_encoded) = (summary.total_original_mb, summary.total_encoded_mb);
     let elapsed_secs = start_all.elapsed().as_secs();

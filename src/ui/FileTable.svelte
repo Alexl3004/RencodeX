@@ -251,6 +251,12 @@
     if (d === 0 && prevDoneCount > 0 && filters.status === "done") filters.status = "all";
     prevDoneCount = d;
   });
+  let prevCheckCount = 0; // même règle pour « À vérifier »
+  $effect(() => {
+    const d = statusCounts.check;
+    if (d === 0 && prevCheckCount > 0 && filters.status === "check") filters.status = "all";
+    prevCheckCount = d;
+  });
 
   // Œuvre isolée depuis la colonne Vues (null = toutes) ; retombe sur « toutes » si l'œuvre a quitté la file.
   let workFilter = $derived(tableView.work);

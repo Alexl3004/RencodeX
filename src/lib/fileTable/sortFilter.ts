@@ -2,6 +2,7 @@
 import { isPersonal } from "#lib/stores/files/personalVideo";
 import type { AppFile } from "#lib/stores/types";
 import { CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
+import { isSuspect } from "#lib/stores/encoding/resultVerdict";
 import { sourceVideoInfo, RESOLUTION_BUCKETS } from "#lib/stores/encoding/autoPreset";
 import { PROFILE_KEYS, PROFILE_LABELS, detectProfileKey, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
 /** Clés de tri connues du moteur (les 4 premières sont proposées par le menu « Trier », les autres restent supportées). */
@@ -21,7 +22,7 @@ export function isSortKey(v: unknown): v is SortKey {
 }
 export type SortDir = "asc" | "desc";
 export type StatusFilter =
-  | "all" | "ready" | "queued" | "encoding" | "done" | "skipped" | "cancelled" | "error";
+  | "all" | "ready" | "queued" | "encoding" | "done" | "check" | "skipped" | "cancelled" | "error";
 
 export interface SortState {
   key: SortKey | null;
@@ -61,12 +62,13 @@ export type StatusCounts = Record<StatusFilter, number>;
 export function computeStatusCounts(files: AppFile[], pending: ReadonlySet<string>): StatusCounts {
   const counts: StatusCounts = {
     all: files.length, ready: 0, queued: 0, encoding: 0,
-    done: 0, skipped: 0, cancelled: 0, error: 0,
+    done: 0, check: 0, skipped: 0, cancelled: 0, error: 0,
   };
   for (const f of files) {
     if (f.status === "queued" || (f.status === "ready" && pending.has(f.path))) counts.queued++;
     else if (f.status === "encoding" && !pending.has(f.path)) counts.encoding++;
     else if (f.status === "ready") counts.ready++;
+    else if (f.status === "done" && isSuspect(f.result)) counts.check++;
     else if (f.status === "done") counts.done++;
     else if (f.status === "skipped") counts.skipped++;
     else if (f.status === "cancelled") counts.cancelled++;
@@ -158,6 +160,8 @@ export function filterAndSortFiles(files: AppFile[], opts: FilterOptions): AppFi
     result = result.filter((f) => {
       if (status === "queued") return f.status === "queued" || pending.has(f.path);
       if (status === "encoding") return f.status === "encoding" && !pending.has(f.path);
+      if (status === "check") return f.status === "done" && isSuspect(f.result);
+      if (status === "done") return f.status === "done" && !isSuspect(f.result);
       return f.status === status;
     });
   }

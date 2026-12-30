@@ -51,10 +51,10 @@ describe("pickStatusSignal : mot court affiché à côté de l'icône", () => {
 
 describe("pickStatusSignal : sortie tronquée", () => {
   const chk = (id: VerifyCheck["id"], status: VerifyCheck["status"]): VerifyCheck => ({ id, status, expected: "", actual: "", message: "m" });
-  it("rapport réduit à la durée → « Sortie tronquée » ; rapport complet → « Vérif. échouée »", () => {
+  it("rapport réduit à la durée → « À vérifier », avec la cause probable", () => {
     const truncated = { status: "failed" as const, checks: [chk("duration", "failed")] };
-    expect(pickStatusSignal({ ...base, verify: truncated })).toMatchObject({ kind: "verifyFailed", tone: "danger", label: "Sortie tronquée" });
-    const full = { status: "failed" as const, checks: [chk("probe", "ok"), chk("duration", "failed")] };
-    expect(pickStatusSignal({ ...base, verify: full })?.label).toBe("Vérif. échouée");
+    expect(pickStatusSignal({ ...base, verify: truncated })).toMatchObject({ kind: "verifyFailed", tone: "warn", label: "À vérifier", hint: "La source est peut-être incomplète" });
+    const full = { status: "failed" as const, checks: [chk("audio_tracks", "failed")] };
+    expect(pickStatusSignal({ ...base, verify: full })).toMatchObject({ label: "À vérifier", hint: undefined });
   });
 });

@@ -10,6 +10,7 @@ import type {
   ProgressEvent,
   SubExtractProgress,
 } from "../types";
+import { isSuspect, isUsable } from "./resultVerdict";
 import { BUILTIN_PRESETS } from "../prefs/builtinPresets";
 
 // ── Sélection ────────────────────────────────────────────────────────────────
@@ -79,7 +80,7 @@ export interface BatchGainEstimate {
 
 export function estimateBatchGain(activeFiles: AppFile[]): BatchGainEstimate | null {
   const done = activeFiles.filter(
-    (f) => f.status === "done" && f.result && f.result.original_mb > 0,
+    (f) => f.status === "done" && isUsable(f.result) && f.result!.original_mb > 0,
   );
   if (done.length === 0) return null;
 
@@ -106,6 +107,8 @@ export function estimateBatchGain(activeFiles: AppFile[]): BatchGainEstimate | n
 export interface SummaryView {
   total: number;
   okCount: number;
+  /** Écrits mais à vérifier (`resultVerdict.ts`). */
+  suspect: FileResult[];
   cancelledCount: number;
   skippedCount: number;
   /** Uniquement les vrais échecs (status "error"). */
@@ -116,17 +119,19 @@ export interface SummaryView {
 }
 
 export function summarize(s: EncodeSummary): SummaryView {
-  const okCount = s.files.filter((f) => f.status === "ok").length;
+  const okCount = s.files.filter(isUsable).length;
+  const suspect = s.files.filter(isSuspect);
   const cancelledCount = s.files.filter((f) => f.status === "cancelled").length;
   const skippedCount = s.files.filter((f) => f.status === "skipped").length;
   const failed = s.files.filter((f) => f.status === "error");
   return {
     total: s.files.length,
     okCount,
+    suspect,
     cancelledCount,
     skippedCount,
     failed,
-    wasCancelled: cancelledCount > 0 && okCount === 0,
+    wasCancelled: cancelledCount > 0 && okCount === 0 && suspect.length === 0,
     allOk: s.files.length > 0 && okCount === s.files.length,
   };
 }

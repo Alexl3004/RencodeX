@@ -127,10 +127,12 @@ pub(super) fn discord_file_done(
 /// Notification Windows de fin de fichier (déjà filtrée par les réglages et le choix du lot).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn native_file_done(
-    app: &AppHandle, file_name: &str, ok: bool, guard_discarded: bool, cancelled: bool, skipped: bool,
+    app: &AppHandle, file_name: &str, ok: bool, suspect: bool, guard_discarded: bool, cancelled: bool, skipped: bool,
     original_mb: f64, encoded_mb: f64, video_kept: bool,
 ) {
-    let (title, body) = if ok && video_kept {
+    let (title, body) = if suspect {
+        ("⚠ Vidéo à vérifier", format!("{file_name} — la nouvelle vidéo est peut-être incomplète, gardez l'originale"))
+    } else if ok && video_kept {
         ("✅ Fichier terminé", format!("{file_name} — déjà bien compressé, vidéo d'origine gardée"))
     } else if ok {
         let gain = if original_mb > 0.0 { 100.0 * (original_mb - encoded_mb) / original_mb } else { 0.0 };

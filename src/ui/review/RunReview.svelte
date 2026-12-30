@@ -27,6 +27,7 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { spoilerGuard } from "#lib/stores/app/spoilerGuard.svelte";
+  import { isUsable } from "#lib/stores/encoding/resultVerdict";
   import { fetchDiskReport } from "#lib/stores/encoding/diskSpace";
   import { liveDiskJobs, liveDiskView, type LiveDiskView } from "#lib/encoding/liveDisk";
   import { posters } from "#lib/stores/app/posters.svelte";
@@ -59,7 +60,7 @@
   const savedTotal = $derived(b.outputMb !== null ? files.reduce((s, f) => s + (f.size_mb > 0 ? f.size_mb : 0), 0) - b.outputMb : null);
   /** Vitesse moyenne : durée vidéo des terminés ÷ leur temps d'encodage ; avant le premier terminé, la vitesse actuelle. */
   const avgSpeed = $derived.by(() => {
-    const done = files.filter((f) => f.status === "done" && f.result && f.result.encode_secs > 0 && f.duration_secs > 0);
+    const done = files.filter((f) => f.status === "done" && isUsable(f.result) && f.result!.encode_secs > 0 && f.duration_secs > 0);
     const enc = done.reduce((s, f) => s + f.result!.encode_secs, 0);
     if (enc > 0) return done.reduce((s, f) => s + f.duration_secs, 0) / enc;
     const sp = p?.speed ?? 0;

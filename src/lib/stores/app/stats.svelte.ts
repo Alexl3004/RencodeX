@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSummary, MachineSummary } from "../types";
+import { isUsable } from "../encoding/resultVerdict";
 import type { EncodedFileRow } from "../files/encodedFiles";
 import { appLogFail } from "./appLog";
 import { notice } from "./notice.svelte";
@@ -165,7 +166,7 @@ function createStats() {
   // ── Encodage ─────────────────────────────────────────────────────────────
 
   async function recordSummary(summary: EncodeSummary, videoCodec: EncodeSession["video_codec"] = "hevc") {
-    const okFiles = summary.files.filter(f => f.status === "ok" && f.original_mb > 0);
+    const okFiles = summary.files.filter(f => isUsable(f) && f.original_mb > 0);
 
     totalLaunched += summary.files.length;
 
