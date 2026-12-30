@@ -46,6 +46,20 @@ export const furthest = (a: OnboardingStepId, b: OnboardingStepId): OnboardingSt
 export const isReached = (step: OnboardingStepId, reached: OnboardingStepId): boolean =>
   ALL_STEPS.indexOf(step) <= ALL_STEPS.indexOf(reached);
 
+/**
+ * Quitté avant la fin, à la première ouverture : réglages à garder. Seulement ceux des étapes déjà vues ; les autres
+ * restent ceux d'origine. Des vidéos personnelles n'ont pas d'étape Langues : leur choix (tout garder) vient du type.
+ */
+export function keptChoices(reached: OnboardingStepId, kind: VideoKind): { videos: boolean; preset: boolean; langs: boolean; look: boolean } {
+  const videos = isReached("videos", reached);
+  return {
+    videos,
+    preset: isReached("preset", reached),
+    langs: isReached("languages", reached) || (videos && kind === "personal"),
+    look: isReached("appearance", reached),
+  };
+}
+
 // ─── Vos vidéos ──────────────────────────────────────────────────────────────
 
 /** Nom et format qui découlent du type de vidéos. */

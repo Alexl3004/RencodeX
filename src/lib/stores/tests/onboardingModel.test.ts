@@ -2,11 +2,24 @@ import { describe, expect, it } from "vitest";
 import { ALL_LANGS } from "../encoding/allLangs";
 import { TEMPLATE_PRESETS } from "../app/namingMenuModel";
 import {
-  detectKind, folderTitle, furthest, gpuView, isReached, langsNote, langsToSave, neighbour, readLangs, stepsFor, summarize, toggleLang,
+  detectKind, folderTitle, furthest, gpuView, isReached, keptChoices, langsNote, langsToSave, neighbour, readLangs, stepsFor, summarize, toggleLang,
   type GpuInput, type OnboardingSummaryInput,
 } from "../app/onboardingModel";
 
 const templates = (id: string) => TEMPLATE_PRESETS.find((p) => p.id === id)!.templates;
+
+describe("quitter en cours de route (ALE-150)", () => {
+  it("garde les étapes vues, pas les autres", () => {
+    expect(keptChoices("pc", "library")).toEqual({ videos: false, preset: false, langs: false, look: false });
+    expect(keptChoices("videos", "library")).toEqual({ videos: true, preset: false, langs: false, look: false });
+    expect(keptChoices("preset", "library")).toMatchObject({ preset: true, langs: false });
+    expect(keptChoices("done", "library")).toEqual({ videos: true, preset: true, langs: true, look: true });
+  });
+  it("des vidéos personnelles gardent toutes les langues, sans étape Langues", () => {
+    expect(keptChoices("videos", "personal").langs).toBe(true);
+    expect(keptChoices("pc", "personal").langs).toBe(false);
+  });
+});
 
 describe("étapes", () => {
   it("les vidéos personnelles sautent les langues, dans les deux sens", () => {
