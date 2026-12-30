@@ -236,6 +236,18 @@ fn numbered_path_gives_up_instead_of_returning_the_original() {
 }
 
 #[test]
+#[test]
+fn an_already_numbered_name_continues_its_series() {
+    let has = |list: &'static [&'static str]| move |p: &str| list.contains(&p);
+    // L'original est là : la numérotation continue.
+    let t = has(&["/out/clip.mp4", "/out/clip (1).mp4"]);
+    assert_eq!(numbered_output_path("/out/clip (1).mp4", t).as_deref(), Some("/out/clip (2).mp4"));
+    // Sans original, « (1) » fait partie du nom ; une année n'est jamais un numéro.
+    assert_eq!(numbered_output_path("/out/Partie (1).mp4", has(&["/out/Partie (1).mp4"])).as_deref(), Some("/out/Partie (1) (1).mp4"));
+    let t = has(&["/out/Film.mkv", "/out/Film (2009).mkv"]);
+    assert_eq!(numbered_output_path("/out/Film (2009).mkv", t).as_deref(), Some("/out/Film (2009) (1).mkv"));
+}
+
 fn same_path_ignores_case_and_separator_style() {
     assert!(same_path("D:\\Media\\Film.mkv", "d:/media/film.mkv"));
     assert!(!same_path("D:\\Media\\Film.mkv", "D:\\Media\\Film (1).mkv"));
