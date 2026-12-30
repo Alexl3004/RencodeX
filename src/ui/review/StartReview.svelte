@@ -646,6 +646,8 @@
   function openCtx(e: MouseEvent, key: string) {
     e.preventDefault();
     ctxSub = null;
+    // Lancé depuis une page : elle laisse la place au lot en cours, au lieu de réapparaître.
+    if (encoder.batchRunAuto) void windows.closeAllWindows();
     ctx = { ...menuPoint(e), key };
   }
   /** « ⋯ » : le même menu, sous le bouton. */

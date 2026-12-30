@@ -21,3 +21,20 @@ export async function goToQueue(): Promise<void> {
   renderView.show(false);
   batchSummaryUi.close();
 }
+
+/** Une page, le Studio ou la fiche cachent la file, donc aussi la synthèse et le lot en cours. */
+const queueCovered = (): boolean => !!windows.current || !!syncView.current || !!ficheView.current;
+
+/** Bouton « Synthèse » : ouvre ou ferme la synthèse ; depuis une autre page, revient d'abord à la file. */
+export async function toggleBatchSummary(): Promise<void> {
+  if (!queueCovered() && batchSummaryUi.opened) { batchSummaryUi.close(); return; }
+  await goToQueue();
+  if (!queueCovered()) batchSummaryUi.open();
+}
+
+/** Idem pour « Lot en cours », pendant un encodage. */
+export async function toggleBatchRun(): Promise<void> {
+  if (!queueCovered() && renderView.shown) { renderView.show(false); return; }
+  await goToQueue();
+  if (!queueCovered()) renderView.show(true);
+}

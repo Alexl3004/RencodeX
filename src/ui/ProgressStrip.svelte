@@ -75,6 +75,7 @@
     ChevronUp,
   } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { toggleBatchRun, toggleBatchSummary } from "#lib/stores/app/goToQueue";
   import { fileDragOver } from "#lib/stores/app/fileDragOver.svelte";
   import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
 
@@ -377,7 +378,7 @@
           class="sb-btn sb-btn--state"
           aria-expanded={renderView.shown}
           title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\n${renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"} (fichier en cours, bilan en direct, tableau du lot)`}
-          onclick={() => renderView.show(!renderView.shown)}
+          onclick={() => void toggleBatchRun()}
         >
           <!-- Maquette L1-05 / L1-06 : « 2 sur 5 · 33 % », « En pause · 2 sur 5 · 33 % ». -->
           <!-- Témoin d'activité : respire pendant l'encodage, fixe et neutre en pause (le texte, lui, ne bouge pas). -->
@@ -437,8 +438,8 @@
           view.wasCancelled ? "Lot annulé" : "Lot terminé",
           view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
-          lotSuspect > 0 ? `${lotSuspect} à vérifier : vidéo produite, mais peut-être incomplète` : "",
           view.optimizedCount > 0 ? "Déjà optimisée : réencoder ne l'allégeait pas, la vidéo d'origine est gardée" : "",
+          lotSuspect > 0 ? `${lotSuspect} à vérifier : vidéo produite, mais peut-être incomplète` : "",
         ].filter(Boolean).join(" · ")}
       >{view.wasCancelled ? `${view.okCount} sur ${view.total} · annulé` : lotResultText(view.okCount, view.total, view.optimizedCount, lotSuspect)}{#if lotFailed > 0}{" · "}{lotFailed} erreur{lotFailed > 1 ? "s" : ""}{/if}{#if lotSkipped > 0}{" · "}{lotSkipped} ignoré{lotSkipped > 1 ? "s" : ""}{/if}</span>
       <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
@@ -504,7 +505,7 @@
           variant="ghost"
           size="sm"
           class="sb-btn"
-          onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+          onclick={() => void toggleBatchSummary()}
           aria-expanded={batchSummaryUi.opened}
           title="Bilan du lot précédent (résultats, vérification, qualité, rapport)"
           aria-label="Ouvrir la synthèse du lot précédent"
@@ -530,7 +531,7 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => renderView.show(!renderView.shown)}
+        onclick={() => void toggleBatchRun()}
         aria-expanded={renderView.shown}
         title={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours : fichier en cours, bilan en direct et tableau du lot"}
         aria-label={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"}
@@ -543,7 +544,7 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+        onclick={() => void toggleBatchSummary()}
         aria-expanded={batchSummaryUi.opened}
         title="Revue de fin de lot (résultats, vérification, qualité, rapport)"
         aria-label="Ouvrir la revue de fin de lot"
