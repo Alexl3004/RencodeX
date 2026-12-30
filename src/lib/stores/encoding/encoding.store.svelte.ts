@@ -164,6 +164,7 @@ function createEncodingStore() {
       progress = e.payload;
       // Par job : l'ordre de la file peut changer pendant le lot, le rang ne désigne plus alors le bon fichier.
       const path = jobIdToPath.get(e.payload.job_id ?? "") ?? encodingFilePaths[e.payload.file_index];
+      if (path && path !== currentPath) inspector.followEncoding(path, currentPath === null);
       currentPath = path ?? null;
       filesStore.files = applyProgress(filesStore.files, path);
     });
@@ -187,7 +188,7 @@ function createEncodingStore() {
 
       const isCopy = copyJobIds.has(p.job_id);
       filesStore.files = applyFileDone(filesStore.files, targetPath, p, isCopy);
-      // Bascule sur le rapport de fin (Avancé › Fichier source) si le fichier est celui qu'on regarde (réglable).
+      // Retour au Résumé, qui montre le résultat, si le fichier est celui qu'on regarde (réglable).
       inspector.onFileFinished(targetPath);
 
       const line = fileDoneLog(p, isCopy);

@@ -72,7 +72,27 @@ export class InspectorStore {
 
   setFocusedPath(path: string | null) {
     this.focusedPath = path;
+    this.#followed = null;
   }
+
+  /** Fichier montré parce qu'il était en cours d'encodage ; `null` dès que l'utilisateur en choisit un autre. */
+  #followed: string | null = null;
+
+  /**
+   * L'encodage passe au fichier `path`. Premier fichier du lot : l'inspecteur le montre. Ensuite, il suit le lot tant que
+   * l'utilisateur n'a pas choisi un fichier lui-même. Lot lancé par sélection : le suivi reste dans la sélection, et se voit
+   * quand elle est vidée en fin de lot. Jamais hors d'une autre sélection, ni pendant une saisie.
+   */
+  followEncoding(path: string, first: boolean, busy: BusyReason | null = probeDocument()) {
+    const picked = filesStore.selectedForEncoding;
+    if (busy || (picked.size > 0 ? !picked.has(path) : this.targets.length > 1)) return;
+    if (!first && this.#followed === null) return;
+    this.focusedPath = path;
+    this.#followed = path;
+  }
+
+  /** Demandes de retour au Résumé (fin d'un fichier) : l'inspecteur referme le détail à chaque incrément. */
+  summaryNonce = $state(0);
 
   /**
    * Réduit les cibles à UN fichier (« Éditer ce fichier » de la vue multi de l'onglet Pistes).
@@ -83,7 +103,7 @@ export class InspectorStore {
   focusSingle(path: string) {
     if (!filesStore.files.some((f) => f.path === path)) return;
     filesStore.clearEncodeSelection();
-    this.focusedPath = path;
+    this.setFocusedPath(path);
   }
 
   /** Cible UN fichier et ouvre Avancé › Fichier source (clic sur le titre du fichier en cours, barre de progression). Chemin inconnu : ignoré. */
@@ -163,7 +183,7 @@ export class InspectorStore {
 
   /**
    * Un fichier vient de se terminer (`encode-file-done`, état déjà appliqué dans `filesStore`).
-   * Bascule sur « Infos » si — et seulement si — `decideAutoOpenInfos` l'autorise. Ne déplace JAMAIS
+   * Ramène au Résumé (taille obtenue, actions) si — et seulement si — `decideAutoOpenInfos` l'autorise. Ne déplace JAMAIS
    * le focus clavier (pas de `focusTab`) : seul l'onglet visible change. `busy` est injectable pour
    * les tests ; par défaut, sonde le document.
    */
@@ -178,7 +198,7 @@ export class InspectorStore {
       trackFilter: this.trackFilter,
       busy,
     });
-    if (decision.open) { this.activeTab = "infos"; this.navNonce++; }
+    if (decision.open) this.summaryNonce++;
     return decision;
   }
 

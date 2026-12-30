@@ -78,6 +78,15 @@
     detailOpen = true;
   });
 
+  let seenSummary = inspector.summaryNonce;
+  // Fichier inspecté terminé : son bilan est sur le Résumé.
+  $effect(() => {
+    const n = inspector.summaryNonce;
+    if (n === seenSummary) return;
+    seenSummary = n;
+    detailOpen = false;
+  });
+
   // Bascule de section : fondu seulement si elle vient d'un clic (onglet, lien) ; jamais au clavier (raccourci, Ctrl+Tab,
   // palette), répété trop souvent pour être animé. Instant du dernier appui pointeur dans l'inspecteur (non réactif).
   let pointerAt = 0;

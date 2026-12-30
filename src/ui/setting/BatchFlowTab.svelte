@@ -65,7 +65,7 @@
       </SettingRow>
       <SettingRow
         title="Rapport à la fin d'un fichier"
-        description="Ouvre Avancé › Rapport et fichier source dès que le fichier inspecté se termine, s'il est le seul inspecté et que l'inspecteur est sur « Pistes »."
+        description="Ramène l'inspecteur sur « Résumé » (taille obtenue, actions) dès que le fichier inspecté se termine, s'il est le seul inspecté et que l'inspecteur est sur « Pistes »."
       >
         <Switch
           checked={inspector.autoOpenInfos}
