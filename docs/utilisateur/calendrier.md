@@ -6,7 +6,7 @@ Les animes, séries et films attendus en streaming, dans l'application (vue **So
 
 ## Dans l'application
 
-La vue **Sorties** (rail de gauche ou `Ctrl+5`) montre une semaine à la fois, une colonne par jour. Un clic sur une sortie ouvre sa fiche.
+La vue **Sorties** (rail de gauche ou `Ctrl+4`) montre une semaine à la fois, une colonne par jour. Un clic sur une sortie ouvre sa fiche.
 
 - **Fiche** : épisode et résumé, genres, note, distribution ou studio, et les autres épisodes du calendrier. `‹` `›` ou les flèches `←` `→` passent à la sortie voisine ; `Échap`, la croix ou un clic à côté ferment. La bande-annonce et la page AniList ou TMDB s'ouvrent dans le navigateur. Les résumés d'épisodes manquent souvent, surtout avant la diffusion ; ceux des animes sont en anglais et portent sur l'œuvre entière.
 - **Semaines** : cinq, des deux passées aux deux à venir. Plus un jour ressort, plus il a de sorties.

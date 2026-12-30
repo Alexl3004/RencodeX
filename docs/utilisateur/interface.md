@@ -164,8 +164,8 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+Maj+T` / `Ctrl+Maj+U` / `Ctrl+Maj+V` | Attribution automatique / règles audio / vérification des encodages |
 | Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
 |                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / Aide                                         |
-|                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Statistiques |
-|                             | `Ctrl+5`                                | Sorties                                                          |
+|                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Sorties |
+|                             | `Ctrl+5`                                | Statistiques                                                     |
 | File d'attente              | `Alt+↑` / `Alt+↓`                       | Monter / descendre le fichier dans la file                       |
 |                             | `F8` / `Maj+F8`                         | Fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement ou en échec) |
 |                             | `Ctrl+J`                                | Aller au fichier en cours d'encodage                             |

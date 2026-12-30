@@ -14,6 +14,7 @@
   import { Button } from "#components/base";
   import { slideIndicator } from "#lib/actions/slideIndicator";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { goToQueue } from "#lib/stores/app/goToQueue";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { spaceOf, type SpaceId } from "#lib/stores/app/spacesModel";
   import { spaceMemory } from "#lib/stores/app/spaceMemory.svelte";
@@ -98,7 +99,8 @@
   }
 
   function go(it: RailItem) {
-    if (it.window === null) { void windows.closeAllWindows(); return; }
+    // Depuis une page : retour à la vue laissée (liste, lecteur, lot en cours). Déjà là : retour à la liste.
+    if (it.window === null) { void (windows.current ? windows.closeAllWindows() : goToQueue()); return; }
     // Logs : console flottante, ouverte ou fermée sans quitter l'espace affiché.
     if (it.window === "logs") { void (windows.logsOpen ? windows.requestClose("logs") : windows.open({ id: "logs" })); return; }
     // Espace déjà affiché : on reste sur sa section courante.

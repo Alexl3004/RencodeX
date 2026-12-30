@@ -15,12 +15,13 @@ describe("raccourcis par défaut", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("navigation : Ctrl+1…4 suivent l'ordre de la barre de gauche", () => {
+  it("navigation : Ctrl+1…5 suivent l'ordre de la barre de gauche", () => {
     const key = (id: string) => DEFAULTS.find((d) => d.id === id)?.binding;
     expect(key("goto-queue")).toEqual({ ctrl: true, key: "1" });
     expect(key("goto-presets")).toEqual({ ctrl: true, key: "2" });
     expect(key("goto-renaming")).toEqual({ ctrl: true, key: "3" });
-    expect(key("goto-stats")).toEqual({ ctrl: true, key: "4" });
+    expect(key("goto-releases")).toEqual({ ctrl: true, key: "4" });
+    expect(key("goto-stats")).toEqual({ ctrl: true, key: "5" });
   });
 
   it("agrandir le lecteur : F, avec les actions du fichier (suspendu quand une fenêtre est ouverte)", () => {

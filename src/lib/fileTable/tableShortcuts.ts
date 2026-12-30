@@ -15,7 +15,7 @@ import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
 import type { WorkView } from "#lib/fileTable/queueViewsModel";
 import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
 import { gridStep, isGridKey } from "#lib/fileTable/gridModel";
-import { planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked } from "#lib/fileTable/selection";
+import { mergeSelection, selectionRange, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked } from "#lib/fileTable/selection";
 import { batchOf, fileStateActions, stateActionOfShortcut } from "#lib/fileTable/contextActions";
 import { runStateAction, isRunnable } from "#lib/fileTable/stateRunner";
 import { encodingPath, neighborPath, nextReviewPath } from "#lib/fileTable/queueNav";
@@ -100,6 +100,19 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
     encoder.clearEncodeSelection();
   }
 
+  /** Maj+flèches en cours : ligne de départ, dernière ligne atteinte et cases cochées avant de commencer. */
+  let shiftRun: { anchor: string; last: string; base: string[] } | null = null;
+  /** Étend la sélection de la ligne de départ (comprise) à `targetPath` ; revenir en arrière la réduit. */
+  function extendSelection(files: AppFile[], fromPath: string | null, targetPath: string) {
+    if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+    if (!shiftRun || shiftRun.last !== fromPath) {
+      shiftRun = { anchor: fromPath ?? targetPath, last: targetPath, base: [...encoder.selectedForEncoding] };
+    }
+    shiftRun.last = targetPath;
+    c.lastSelectedPath = shiftRun.anchor;
+    encoder.setEncodeSelection(mergeSelection(shiftRun.base, selectionRange(files, shiftRun.anchor, targetPath)));
+  }
+
   function handleKeyboardNav(e: KeyboardEvent) {
     // Calage ou lecteur agrandi affiché à la place de la liste (masquée) : le clavier est pour la vue, pas pour la liste.
     if (syncView.current || ficheView.current) return;
@@ -152,10 +165,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
       e.preventDefault();
       const nextFile = files[gridStep(focusedIndex, files.length, e.key, c.gridCols())];
       inspector.setFocusedPath(nextFile.path);
-      if (e.shiftKey && nextFile.status === "ready") {
-        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-        encoder.toggleEncodeSelection(nextFile.path);
-      }
+      if (e.shiftKey) extendSelection(files, focusedPath, nextFile.path); else shiftRun = null;
       c.scrollTileIntoView(nextFile.path);
       return;
     }
@@ -167,10 +177,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
       inspector.setFocusedPath(nextFile.path);
 
       // Shift+Flèche → étendre la sélection
-      if (e.shiftKey && nextFile.status === "ready") {
-        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-        encoder.toggleEncodeSelection(nextFile.path);
-      }
+      if (e.shiftKey) extendSelection(files, focusedPath, nextFile.path); else shiftRun = null;
 
       c.scrollToFocused(nextFile.path);
     }
@@ -180,6 +187,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
       // Uniquement hors encodage (ShortcutManager gère pause/resume sinon)
       if (!encoder.encoding) {
         e.preventDefault();
+        shiftRun = null;
         const file = files[focusedIndex];
         if (file && file.status === "ready") {
           if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);

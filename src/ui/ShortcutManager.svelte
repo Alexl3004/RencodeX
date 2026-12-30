@@ -13,6 +13,7 @@
   import { onMount, onDestroy } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { goToQueue } from "#lib/stores/app/goToQueue";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { tour } from "#lib/stores/app/tour.svelte";
   import { openPresetCreator } from "#lib/stores/app/presetsCreate";
@@ -225,11 +226,7 @@
     "open-audio-rules": () => openWindowFor("open-audio-rules"),
     "open-verify":    () => openWindowFor("open-verify"),
     // Vues de la barre de gauche (Ctrl+1…4) : mêmes fenêtres que les entrées de la barre ; Ctrl+1 revient à la file.
-    "goto-queue": () => {
-      if (!windows.anyOpen) return false;
-      if (windows.current) void windows.requestClose(windows.current.id);
-      if (windows.logsOpen) void windows.requestClose("logs");
-    },
+    "goto-queue": () => { void goToQueue(); },
     "goto-presets":  () => openWindowFor("goto-presets"),
     "goto-renaming": () => openWindowFor("goto-renaming"),
     "goto-stats":    () => openWindowFor("goto-stats"),

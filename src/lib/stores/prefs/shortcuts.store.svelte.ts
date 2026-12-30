@@ -123,9 +123,8 @@ export const DEFAULTS: ShortcutDef[] = [
   // Un seul jeu pour les espaces : Ctrl+Maj+E / N / S (« Ouvrir Encodage… ») faisaient exactement la même chose.
   { id: "goto-presets",    group: "Navigation", description: "Aller à l'espace Encodage",                 binding: { ctrl: true, key: "2" } },
   { id: "goto-renaming",   group: "Navigation", description: "Aller au Nommage",                           binding: { ctrl: true, key: "3" } },
-  { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "4" } },
-  // Ajouté après coup : Ctrl+5, pour que Statistiques garde Ctrl+4.
-  { id: "goto-releases",   group: "Navigation", description: "Aller aux Sorties",                          binding: { ctrl: true, key: "5" } },
+  { id: "goto-releases",   group: "Navigation", description: "Aller aux Sorties",                          binding: { ctrl: true, key: "4" } },
+  { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "5" } },
 
   { id: "toggle-views",        group: "File d'attente", description: "Replier / déplier la colonne de vues",            binding: { ctrl: true, key: "b" } },
   { id: "toggle-inspector",    group: "File d'attente", description: "Replier / déplier l'inspecteur", binding: { ctrl: true, key: "i" } },
