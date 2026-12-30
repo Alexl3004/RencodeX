@@ -44,6 +44,7 @@
   import { hasCorrections } from "#lib/stores/files/sameStructure";
   import { normalizeTrackEdits } from "#lib/stores/encoding/trackEdits";
   import type { AppFile } from "#lib/stores/types";
+  import { tracksEditable } from "#lib/stores/encoding/fileEvents";
   import { lockedNote } from "#lib/inspector/liveModel";
   import { applicableFlags, flagDef, flagValue, isExcluded, langCode, langOptions, KIND_LABEL, type PisteCardMode, type TrackFlag } from "#lib/inspector/pisteCardModel";
   import { buildTrackContext, derivePistesViews, trackWarningMessages } from "#lib/inspector/pistesContext";
@@ -60,7 +61,7 @@
   const multi = $derived(inspector.targets.length > 1);
   const path = $derived(inspector.targets[0] ?? null);
   const file = $derived(path ? (encoder.files.find((f) => f.path === path) ?? null) : null);
-  const readonly = $derived(file !== null && file.status !== "ready");
+  const readonly = $derived(file !== null && !tracksEditable(file));
 
   // ── État local ──
   let mode = $state<PisteCardMode>("after");
@@ -239,10 +240,10 @@
   <TrackGroups />
 {:else if file && ctx && views && agg}
   <div>
-    {#if resultSummaryKind(file)}
+    {#if readonly && resultSummaryKind(file)}
       <!-- Le rapport de fin vit dans Avancé › Fichier source (ResultReport) : ici, un simple renvoi. -->
       <div class="flex flex-col items-start gap-3 border-b border-border p-4">
-        <Note>{file.status === "error" ? "Cet encodage a échoué" : "Ce fichier est encodé"} : ses pistes ne sont plus modifiables. Le résultat est dans Avancé › Rapport et fichier source.</Note>
+        <Note>Ce fichier est encodé : ses pistes ne sont plus modifiables. Le résultat est dans Avancé › Rapport et fichier source.</Note>
         <Button size="sm" variant="secondary" onclick={() => inspector.setActiveTab("infos")}>Voir le résultat</Button>
       </div>
     {:else}

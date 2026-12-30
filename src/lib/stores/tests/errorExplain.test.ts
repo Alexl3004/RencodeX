@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { explainError, errorText, summarizeFfmpegError, summarizeFailure } from "../encoding/errorExplain";
+import { shortErrorReason } from "../encoding/errorReason";
+import { tracksEditable } from "../encoding/fileEvents";
 import { classifyResult } from "../encoding/batchSummary";
 import type { FileResult } from "../types";
 
@@ -60,6 +62,24 @@ describe("summarizeFfmpegError", () => {
   });
 });
 
+
+describe("sous-titres refusés par le conteneur (ALE-143)", () => {
+  it("trouve la cause avant « Terminating thread »", () => {
+    const log = [
+      "[mp4 @ 0x1] Could not find tag for codec subrip in stream #2, codec not currently supported in container",
+      "[out#0/mp4 @ 0x2] Could not write header (incorrect codec parameters ?): Invalid argument",
+      "[vf#0:0 @ 0x3] Terminating thread with return code -22 (Invalid argument)",
+    ].join("\n");
+    expect(summarizeFailure(log).short).toMatch(/format de sous-titres/);
+    expect(shortErrorReason(log)).toMatch(/format de sous-titres/);
+  });
+  it("les pistes restent modifiables après un échec d'encodage, pas après une analyse ratée", () => {
+    expect(tracksEditable({ status: "ready" })).toBe(true);
+    expect(tracksEditable({ status: "error", error_msg: "x" })).toBe(true);
+    expect(tracksEditable({ status: "error" })).toBe(false);
+    expect(tracksEditable({ status: "encoding" })).toBe(false);
+  });
+});
 
 describe("explainError : erreurs NVENC", () => {
   it("reconnaît les causes NVENC précises avant la règle GPU générale", () => {

@@ -722,6 +722,26 @@ fn default_subtitle_rule(container: &str) -> StreamSubtitleRule {
     }
 }
 
+/// Sous-titre texte : FFmpeg sait le convertir en `mov_text`, contrairement aux images (PGS, VobSub, DVB).
+fn is_text_subtitle(codec: &str) -> bool {
+    matches!(codec, "subrip" | "srt" | "ass" | "ssa" | "webvtt" | "mov_text" | "text")
+}
+
+/// Règle appliquée à une piste : par index, puis par codec source, puis par défaut. En MP4, un sous-titre texte finit
+/// toujours en `mov_text` quelle que soit la règle : « copier » du SRT, de l'ASS ou du WebVTT y fait échouer FFmpeg.
+fn subtitle_rule(job: &EncodeJob, stream: &StreamInfo) -> StreamSubtitleRule {
+    let codec = stream.codec_name.to_lowercase();
+    if job.container == "mp4" && is_text_subtitle(&codec) {
+        let action = if codec == "mov_text" { "copy" } else { "convert" };
+        return StreamSubtitleRule { action: action.to_string(), target_codec: "mov_text".to_string() };
+    }
+    job.stream_subtitle_rules
+        .get(&stream.index.to_string())
+        .or_else(|| job.stream_subtitle_rules.get(&codec))
+        .cloned()
+        .unwrap_or_else(|| default_subtitle_rule(&job.container))
+}
+
 /// Pistes de sous-titres INTERNES à styler à l'encodage (`EncodeJob::subtitle_style`) : (index du flux, rang parmi
 /// les sous-titres du fichier pour `-map 0:s:N`). Retenues : style actif, sortie MKV, piste SRT incluse dans la sortie
 /// et copiée (ou convertie en ASS) — une conversion demandée vers SRT ou mov_text est respectée.
@@ -729,7 +749,6 @@ pub fn styleable_internal_subs(job: &EncodeJob) -> Vec<(u32, usize)> {
     if !job.subtitle_style.as_ref().is_some_and(|s| s.enabled) || job.container == "mp4" {
         return Vec::new();
     }
-    let default_rule = default_subtitle_rule(&job.container);
     job.streams
         .iter()
         .filter(|s| s.codec_type == "subtitle")
@@ -739,10 +758,7 @@ pub fn styleable_internal_subs(job: &EncodeJob) -> Vec<(u32, usize)> {
             manual_include(job, s).unwrap_or_else(|| job.sub_langs.contains(&effective_lang(&job.sub_overrides, s)))
         })
         .filter(|(_, s)| {
-            let rule = job.stream_subtitle_rules
-                .get(&s.index.to_string())
-                .or_else(|| job.stream_subtitle_rules.get(&s.codec_name.to_lowercase()))
-                .unwrap_or(&default_rule);
+            let rule = subtitle_rule(job, s);
             rule.action == "copy" || rule.target_codec == "ass"
         })
         .map(|(rank, s)| (s.index, rank))
@@ -780,7 +796,6 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
     let mut sub_extra: Vec<ExtraFlags> = Vec::new();
 
     let sub_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "subtitle").collect();
-    let default_rule = default_subtitle_rule(&job.container);
     let ordered_subs = order_streams(sub_streams, &job.sub_order);
 
     for stream in &ordered_subs {
@@ -821,15 +836,7 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
         sub_manual.push(manual_flags(job, stream));
         sub_extra.push(manual_extra_flags(job, stream));
 
-        // Résoudre la règle pour ce stream (par index, puis par codec source, puis défaut)
-        let src_codec = stream.codec_name.to_lowercase();
-        let rule = job.stream_subtitle_rules
-            .get(&stream.index.to_string())
-            .unwrap_or_else(|| {
-                job.stream_subtitle_rules
-                    .get(&src_codec)
-                    .unwrap_or(&default_rule)
-            });
+        let rule = subtitle_rule(job, stream);
 
         if styled.is_some() {
             // ASS généré par RenCodeX (style des sous-titres) : copié tel quel, marqué comme encodé.

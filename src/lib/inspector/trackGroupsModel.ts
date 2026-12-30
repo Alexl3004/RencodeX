@@ -4,6 +4,7 @@
 // fusionnées ligne à ligne (`mergeTracks`) ; ce qui diffère d'un fichier à l'autre après réglage est dit en toutes lettres
 // (« Gardée, sauf dans E05 »). Aucun store ici : les écritures sont dans `fileTracks.ts`.
 
+import { tracksEditable } from "#lib/stores/encoding/fileEvents";
 import { streamSignature } from "#lib/stores/files/sameStructure";
 import type { AppFile } from "#lib/stores/types";
 import { episodeCode, parseSeasonEpisode } from "#lib/subtitles/searchModel";
@@ -36,7 +37,7 @@ export interface TrackGroup<E extends GroupEntry = GroupEntry> {
 export function groupByTracks<E extends GroupEntry>(entries: readonly E[]): TrackGroup<E>[] {
   const groups = new Map<string, TrackGroup<E>>();
   for (const e of entries) {
-    const locked = e.file.status !== "ready";
+    const locked = !tracksEditable(e.file);
     const sig = streamSignature(e.file.streams);
     const source = [...e.views.before.values()].filter((t) => t.kind !== "video").map((t) => `${t.region}${t.isForced ? "!" : ""}`).join(",");
     const key = locked || !sig ? `=${e.file.path}` : `${sig}#${source}`;

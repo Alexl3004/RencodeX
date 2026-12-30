@@ -14,6 +14,7 @@
   import ExternalSubRows from "./ExternalSubRows.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import { tracksEditable } from "#lib/stores/encoding/fileEvents";
   import { langName } from "#lib/stores/naming";
   import { externalSubRows } from "#lib/inspector/externalSubsModel";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -45,7 +46,7 @@
   // ── Verdict + sous-titres du fichier ──
   const externalRows = $derived(externalSubRows(single?.external_subs, langName));
   const embeddedLangs = $derived(single ? [...new Set(single.sub_langs)] : []);
-  const editable = $derived(!!single && single.status === "ready");
+  const editable = $derived(!!single && tracksEditable(single));
   const osUsable = $derived(settings.enabled && settings.configured);
   const quotaValue = $derived(search.quotaExhausted ? "Épuisé" : search.quota?.remaining != null ? String(search.quota.remaining) : "—");
   const quotaItem = $derived<VerdictItem>({

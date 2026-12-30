@@ -3,10 +3,10 @@ import { shortErrorReason, ERROR_REASON_MAX } from "../encoding/errorReason";
 
 describe("shortErrorReason", () => {
   it("shortErrorReason", () => {
-    // garde la dernière ligne non vide
+    // cause connue : son explication
     {
       expect(shortErrorReason("frame=  10\nav_interleaved_write_frame(): No space left on device\n\n")).toBe(
-        "av_interleaved_write_frame(): No space left on device",
+        "Espace disque insuffisant.",
       );
     }
     // gère CRLF, espaces multiples et séquences ANSI

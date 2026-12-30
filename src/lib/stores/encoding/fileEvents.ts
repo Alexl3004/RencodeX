@@ -88,6 +88,11 @@ export function isRetryable(f: Pick<AppFile, "status" | "error_msg" | "skip_reas
   );
 }
 
+/** Pistes modifiables : fichier prêt, ou encodage échoué (pour corriger les pistes avant de réessayer). */
+export function tracksEditable(f: Pick<AppFile, "status" | "error_msg">): boolean {
+  return f.status === "ready" || (f.status === "error" && f.error_msg !== undefined);
+}
+
 /** Remet les fichiers `paths` à « ready » en effaçant erreur et raison d'ignorance. */
 export function resetToReady(files: AppFile[], paths: Set<string>): AppFile[] {
   return files.map((f) =>

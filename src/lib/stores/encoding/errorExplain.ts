@@ -126,10 +126,12 @@ const FFMPEG_SIGNAL =
 
 /** Réglage refusé par la carte : la cause est ici, les erreurs qui suivent n'en sont que la conséquence. */
 const NVENC_REFUSAL = /_nvenc @[^\]]*\].*(not supported|no capable devices found)/i;
+/** Sous-titres refusés par le conteneur : même chose, suivi de « Terminating thread… (Invalid argument) » sans rapport. */
+const SUBTITLE_REFUSAL = /could not find tag for codec \w+ in stream|subtitle encoding currently only possible/i;
 
 /**
  * Extrait de la sortie stderr FFmpeg la ligne la plus parlante : un réglage
- * refusé par la carte (le premier), sinon la dernière qui ressemble à une erreur, sinon la dernière ligne utile. Chaîne vide si
+ * refusé par la carte ou le conteneur (le premier), sinon la dernière qui ressemble à une erreur, sinon la dernière ligne utile. Chaîne vide si
  * rien d'exploitable.
  */
 export function summarizeFfmpegError(raw: string, max = 160): string {
@@ -138,7 +140,7 @@ export function summarizeFfmpegError(raw: string, max = 160): string {
     .map((l) => l.trim())
     .filter((l) => l && !FFMPEG_NOISE.test(l));
   if (lines.length === 0) return "";
-  let line = lines.find((l) => NVENC_REFUSAL.test(l)) ?? [...lines].reverse().find((l) => FFMPEG_SIGNAL.test(l)) ?? lines[lines.length - 1];
+  let line = lines.find((l) => NVENC_REFUSAL.test(l) || SUBTITLE_REFUSAL.test(l)) ?? [...lines].reverse().find((l) => FFMPEG_SIGNAL.test(l)) ?? lines[lines.length - 1];
   line = line.replace(/\s*@\s*0x[0-9a-f]+/gi, "").replace(/\s+/g, " ").trim();
   return line.length > max ? `${line.slice(0, max)}…` : line;
 }

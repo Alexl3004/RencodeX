@@ -6,11 +6,12 @@ import { inspector } from "#lib/stores/app/inspector.store.svelte";
 import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
 import { notice } from "#lib/stores/app/notice.svelte";
 import { encoder } from "#lib/stores/encoder.svelte";
+import { tracksEditable } from "#lib/stores/encoding/fileEvents";
 import { filesStore } from "#lib/stores/files/files.store.svelte";
 import type { ExternalSubtitleTrack } from "#lib/stores/types";
 import { sideSubs } from "./sideSubs.svelte";
 
-const editable = (i: SubFileItem): boolean => filesStore.files.find((f) => f.path === i.video)?.status === "ready";
+const editable = (i: SubFileItem): boolean => filesStore.files.some((f) => f.path === i.video && tracksEditable(f));
 
 /** Ajoute aux vidéos (ou en retire) les sous-titres de ces lignes. Retiré, un sous-titre trouvé à côté garde ses réglages. */
 export function setSubsAdded(rows: readonly SubFileRow[], on: boolean): void {

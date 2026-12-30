@@ -3,6 +3,7 @@
 // sont dans les modules purs (`pistesContext`, `tracksEdits`).
 
 import { encoder } from "#lib/stores/encoder.svelte";
+import { tracksEditable } from "#lib/stores/encoding/fileEvents";
 import { normalizeTrackEdits, setVideoLanguage, setVideoTitle } from "#lib/stores/encoding/trackEdits";
 import { filesStore } from "#lib/stores/files/files.store.svelte";
 import { langName } from "#lib/stores/naming";
@@ -39,14 +40,14 @@ export type FileTracks = ReturnType<typeof fileTracksOf>;
 
 /** Garde ou retire une piste audio ou de sous-titres. Sans effet sur un fichier qui n'est plus modifiable. */
 export function setTrackIncluded(e: FileTracks, t: TrackView, on: boolean): void {
-  if (e.file.status !== "ready" || t.kind === "video") return;
+  if (!tracksEditable(e.file) || t.kind === "video") return;
   const s = e.file.streams.find((x) => x.index === t.index);
   if (!s) return;
   encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(setIncludedEdits(e.ctx, s, on), e.file.streams));
 }
 
 export function setTrackFlag(e: FileTracks, t: TrackView, flag: TrackFlag, value: boolean): void {
-  if (e.file.status !== "ready") return;
+  if (!tracksEditable(e.file)) return;
   const s = e.file.streams.find((x) => x.index === t.index);
   const next = s ? planFlagEdit(e.ctx, e.views.model, s, flag, value) : null;
   if (!next) return;
@@ -56,7 +57,7 @@ export function setTrackFlag(e: FileTracks, t: TrackView, flag: TrackFlag, value
 
 /** Corrige la langue d'une piste (vidéo comprise). */
 export function setTrackLang(e: FileTracks, t: TrackView, lang: string): void {
-  const s = e.file.status === "ready" ? e.file.streams.find((x) => x.index === t.index) : undefined;
+  const s = tracksEditable(e.file) ? e.file.streams.find((x) => x.index === t.index) : undefined;
   if (!s) return;
   const { path, streams } = e.file;
   if (s.codec_type === "video") {
@@ -74,13 +75,13 @@ export function setTrackLang(e: FileTracks, t: TrackView, lang: string): void {
 
 /** Région d'une piste audio ou de sous-titres : `null` = revenir à la région détectée ; "" = imposer « aucune région ». */
 export function setTrackRegion(e: FileTracks, t: TrackView, region: string | null): void {
-  if (e.file.status !== "ready" || t.kind === "video") return;
+  if (!tracksEditable(e.file) || t.kind === "video") return;
   if (region === null) encoder.clearRegionOverride(e.file.path, t.index);
   else encoder.setRegionOverride(e.file.path, t.index, region);
 }
 
 export function setTrackTitle(e: FileTracks, t: TrackView, title: string): void {
-  const s = e.file.status === "ready" ? e.file.streams.find((x) => x.index === t.index) : undefined;
+  const s = tracksEditable(e.file) ? e.file.streams.find((x) => x.index === t.index) : undefined;
   if (!s) return;
   const next = s.codec_type === "video" ? setVideoTitle(e.ctx.edits, s, title.trim(), trackAutoTitle(s, e.ctx)) : setTitleEdits(e.ctx, s, title);
   encoder.setFileTrackEdits(e.file.path, normalizeTrackEdits(next, e.file.streams));

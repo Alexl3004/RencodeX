@@ -290,6 +290,35 @@ mod external_sub_args {
         assert_eq!(value(&j, "-c:s:1").as_deref(), Some("mov_text"));
     }
 
+    /// ALE-143 : la règle « copier » d'un sous-titre texte ne s'applique qu'en MKV ; en MP4 il finit en `mov_text`.
+    #[test]
+    fn internal_text_subtitles_are_converted_for_mp4_only() {
+        let rule = |codec: &str, action: &str, target: &str, container: &str| {
+            let mut j: EncodeJob = serde_json::from_str(include_str!("../../shared/encode_job_contract.json")).expect("fixture EncodeJob");
+            j.external_subs.clear();
+            j.sub_order.clear();
+            j.streams.retain(|s| s.codec_type != "subtitle");
+            let mut sub = j.streams[0].clone();
+            (sub.index, sub.codec_type, sub.codec_name) = (90, "subtitle".into(), codec.into());
+            j.streams.push(sub);
+            j.track_edits = serde_json::from_str(r#"{"90":{"included":true}}"#).unwrap();
+            j.stream_subtitle_rules = serde_json::from_str(&format!(r#"{{"90":{{"action":"{action}","targetCodec":"{target}"}}}}"#)).unwrap();
+            j.container = container.into();
+            value(&j, "-c:s:0").unwrap()
+        };
+        for codec in ["subrip", "ass", "ssa", "webvtt"] {
+            for (action, target) in [("copy", "srt"), ("convert", "srt"), ("convert", "ass")] {
+                assert_eq!(rule(codec, action, target, "mp4"), "mov_text", "{codec} {action} {target}");
+            }
+            assert_eq!(rule(codec, "copy", "srt", "mkv"), "copy", "{codec} en MKV");
+        }
+        assert_eq!(rule("ass", "convert", "srt", "mkv"), "subrip");
+        assert_eq!(rule("mov_text", "convert", "srt", "mp4"), "copy");
+        assert_eq!(rule("mov_text", "convert", "srt", "mkv"), "subrip");
+        // Image : rien à convertir, la revue prévient.
+        assert_eq!(rule("hdmv_pgs_subtitle", "copy", "srt", "mp4"), "copy");
+    }
+
     #[test]
     fn front_keys_are_read() {
         let t: rencodex::models::ExternalSubtitleTrack = serde_json::from_str(

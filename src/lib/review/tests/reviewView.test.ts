@@ -3,7 +3,7 @@ import { commonValue, droppedSubLangs, liveRow, mosaicPick, nameParts, settingsL
 import { formatGain } from "#lib/fileTable/outputEstimate";
 import { formatSize } from "#lib/utils";
 
-const t = (o: Partial<Parameters<typeof trackLines>[0]>) => ({ audioKept: 0, audioTotal: 0, subKept: 0, subTotal: 0, subExternal: 0, dropped: [], ...o });
+const t = (o: Partial<Parameters<typeof trackLines>[0]>) => ({ audioKept: 0, audioTotal: 0, subKept: 0, subTotal: 0, subExternal: 0, subImage: 0, dropped: [], ...o });
 
 describe("reviewView", () => {
   it("décrit les pistes en mots", () => {

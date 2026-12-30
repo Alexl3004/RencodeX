@@ -17,6 +17,7 @@ import type { EncodeJob, OutputExistsPolicy, QualityMetric, SizeGuardMode, Sourc
 import { SOURCE_ACTIONS } from "../types";
 import { baseName, dirName, excludeUnchecked, type ReviewRow } from "./libraryReview";
 import { CUSTOM_LABEL } from "./filePreset";
+import { isImageSubtitle } from "#lib/inspector/playerTracks";
 import { includedIndexes, outputAudioIndexes } from "./trackEdits";
 
 // ─── Lignes ──────────────────────────────────────────────────────────────────
@@ -55,6 +56,8 @@ export interface TrackSummary {
   subTotal: number;
   /** Sous-titres externes (.srt / .ass) ajoutés à la sortie. */
   subExternal: number;
+  /** Sous-titres image gardés (PGS, VobSub…) : impossibles à écrire en MP4. */
+  subImage: number;
   /** Pistes retirées, une étiquette lisible chacune (« audio · eng · ac3 »). */
   dropped: string[];
 }
@@ -68,12 +71,12 @@ export function summarizeTracks(job: TrackJob): TrackSummary {
   // Repli du backend : aucune langue ne correspond → toutes les pistes audio sont gardées.
   const audio = outputAudioIndexes(streams, includedIndexes(streams, "audio", new Set(job.audio_langs ?? []), job.audio_overrides, edits), edits);
   const subs = includedIndexes(streams, "subtitle", new Set(job.sub_langs ?? []), job.sub_overrides, edits);
-  const out: TrackSummary = { audioKept: 0, audioTotal: 0, subKept: 0, subTotal: 0, subExternal: job.external_subs?.length ?? 0, dropped: [] };
+  const out: TrackSummary = { audioKept: 0, audioTotal: 0, subKept: 0, subTotal: 0, subExternal: job.external_subs?.length ?? 0, subImage: 0, dropped: [] };
   for (const st of streams) {
     const isAudio = st.codec_type === "audio";
     if (!isAudio && st.codec_type !== "subtitle") continue;
     const kept = (isAudio ? audio : subs).has(st.index);
-    if (isAudio) { out.audioTotal++; if (kept) out.audioKept++; } else { out.subTotal++; if (kept) out.subKept++; }
+    if (isAudio) { out.audioTotal++; if (kept) out.audioKept++; } else { out.subTotal++; if (kept) { out.subKept++; if (isImageSubtitle(st.codec_name)) out.subImage++; } }
     if (!kept) {
       const lang = (isAudio ? job.audio_overrides : job.sub_overrides)?.[st.index] ?? st.language;
       out.dropped.push([isAudio ? "audio" : "sous-titres", !lang || lang === "und" ? "langue inconnue" : lang, st.codec_name].filter(Boolean).join(" · "));

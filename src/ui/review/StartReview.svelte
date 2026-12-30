@@ -27,6 +27,8 @@
   import { reviewPanel } from "#lib/stores/app/reviewPanel.svelte";
   import { formatApproxDuration } from "#lib/stores/encoding/diskSpace";
   import { langName } from "#lib/stores/naming";
+  import { fileTracksOf, setTrackIncluded } from "#lib/inspector/fileTracks";
+  import { isImageSubtitle } from "#lib/inspector/playerTracks";
   import RowThumb from "#components/fileTable/RowThumb.svelte";
   import MediaThumb from "#components/inspector/MediaThumb.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -206,6 +208,20 @@
     const f = byPath.get(r.key);
     return f !== undefined && encoder.trackSelFor(f, "subs").unmatched !== undefined;
   }).map((r) => r.key));
+  /** Sous-titres image gardés alors que la sortie est un MP4, qui ne sait pas les contenir. */
+  const imageSubs = $derived(rows.filter((r) => r.tracks.subImage > 0 && /\.mp4$/i.test(r.outputName)).map((r) => r.key));
+  const imageSubsToMkv = () => encoder.setFileSettings([...imageSubs], (f) => ({ ...encoder.fileSettings(f), container: "mkv" }));
+  function dropImageSubs() {
+    for (const key of [...imageSubs]) {
+      for (const s of byPath.get(key)?.streams.filter((x) => x.codec_type === "subtitle" && isImageSubtitle(x.codec_name)) ?? []) {
+        // Relu à chaque piste : chaque retrait s'appuie sur le précédent.
+        const f = byPath.get(key);
+        const e = f && fileTracksOf(f);
+        const t = e?.views.after.find((x) => x.index === s.index);
+        if (e && t?.included) setTrackIncluded(e, t, false);
+      }
+    }
+  }
   /** Déjà compacts, mais réencodés quand même : même avis que « Copie conseillée » dans la liste (et mêmes réglages d'alerte). */
   const compact = $derived(rows.filter((r) => {
     const f = byPath.get(r.key);
@@ -354,6 +370,10 @@
     if (lostSubs.length > 0) {
       const n = lostSubs.length;
       out.push({ id: "subs", severity: "warn", keys: lostSubs, title: `${n} ${plural(n, "fichier")} ${many(n, "perd tous ses", "perdent tous leurs")} sous-titres`, detail: "aucun n'est dans vos langues" });
+    }
+    if (imageSubs.length > 0) {
+      const n = imageSubs.length;
+      out.push({ id: "image-subs", severity: "error", keys: imageSubs, title: `${n} ${plural(n, "fichier")} : sous-titres image impossibles en MP4`, detail: `${many(n, "il échouera", "ils échoueront")} ; passez en MKV ou retirez ces sous-titres` });
     }
     if (atRisk > 0) out.push({ id: "risk", severity: "warn", keys: alertKeys.risk, title: `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et original traité`, detail: "elles ne seront plus récupérables" });
     if (presetGaps > 0) out.push({ id: "preset", severity: "warn", keys: alertKeys.preset, title: `${presetGaps} ${plural(presetGaps, "fichier")} sans le préréglage des règles automatiques`, detail: "voir son préréglage" });
@@ -670,6 +690,9 @@
     {#if p.id === "subs"}
       <Button size="sm" variant="secondary" onclick={() => encoder.keepAllSubs(lostSubs)}>Les garder</Button>
       <Button size="sm" variant="ghost" onclick={() => { showAlert("subs", lostSubs.slice(0, 1)); tracksOpen = lostSubs[0]; }}>Choisir…</Button>
+    {:else if p.id === "image-subs"}
+      <Button size="sm" variant="secondary" onclick={imageSubsToMkv}>Passer en MKV</Button>
+      <Button size="sm" variant="ghost" onclick={dropImageSubs}>Retirer ces sous-titres</Button>
     {:else if p.id === "compact"}
       <Button size="sm" variant="secondary" onclick={copyCompact} title="La vidéo garde sa qualité d'origine ; les pistes et le nom suivent toujours vos réglages">Copier sans réencoder</Button>
     {/if}
