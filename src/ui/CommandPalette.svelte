@@ -22,12 +22,13 @@
   import { shortcutsStore, bindingLabel, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import {
-    mergePaletteItems, searchNav, searchToggles, toggleValueLabel, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, disabledReason,
+    mergePaletteItems, rankPaletteItems, searchNav, searchToggles, toggleValueLabel, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, disabledReason,
     type PaletteItem, type ToggleItem, type ToggleValues,
   } from "#lib/stores/app/paletteModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { theme } from "#lib/stores/appearance/theme.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -109,13 +110,19 @@
     else encoder.setNativeNotifyFile(next);
   }
 
+  /** Bascule depuis la palette, qui se ferme aussitôt : un message dit ce qui a changé et permet de revenir. */
+  function flipAndSay(t: ToggleItem) {
+    flip(t);
+    notice.show(`${t.label} : ${toggleValueLabel(!t.on).toLowerCase()}`, { action: { label: "Annuler", run: () => flip({ ...t, on: !t.on }) } });
+  }
+
   /** Actions d'abord, puis réglages, puis destinations « Aller à » (aucune si la requête est vide ou préfixée par `>`). */
   const results = $derived<PaletteItem<Cmd>[]>(
-    mergePaletteItems(
+    rankPaletteItems(parsed.text, mergePaletteItems(
       actions,
       parsed.mode === "actions" ? [] : searchNav(parsed.text),
       parsed.mode === "nav" ? [] : searchToggles(parsed.text, toggleValues),
-    ),
+    ), (c) => c),
   );
 
   const rowId = (it: PaletteItem<Cmd>, i: number) =>
@@ -136,7 +143,7 @@
       saveRecents(recents);
     }
     if (it.kind === "action") window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: it.action.id }));
-    else if (it.kind === "toggle") flip(it.toggle);
+    else if (it.kind === "toggle") flipAndSay(it.toggle);
     else void windows.open({ ...it.entry.target }); // remplace la fenêtre ouverte ; garde consultée par `open`
   }
 

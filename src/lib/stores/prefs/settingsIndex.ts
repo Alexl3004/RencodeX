@@ -187,6 +187,9 @@ export interface SearchableEntry {
  * mots-clés), accents et casse ignorés. Tri : libellé qui commence par un mot
  * > libellé qui le contient > section / mots-clés, puis ordre de l'index.
  */
+/** Mots d'un texte déjà normalisé, sans ponctuation (« (cq) » → « cq »). */
+const words = (s: string): string[] => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
 export function searchEntries<T extends SearchableEntry>(
   query: string,
   index: readonly T[],
@@ -200,9 +203,14 @@ export function searchEntries<T extends SearchableEntry>(
     const label = norm(e.label);
     const hay = `${label} ${norm(e.section)} ${norm(e.keywords ?? "")}`;
     if (!terms.every((t) => hay.includes(t))) return;
+    // Un mot entier passe avant un début de mot, un mot-clé entier avant un simple morceau.
+    const labelWords = words(label);
+    const keyWords = words(norm(e.keywords ?? ""));
     let score = 0;
     for (const t of terms) {
-      if (label.split(/[\s:]+/).some((w) => w.startsWith(t))) score += 3;
+      if (labelWords.includes(t)) score += 4;
+      else if (labelWords.some((w) => w.startsWith(t))) score += 3;
+      else if (keyWords.includes(t)) score += 2.5;
       else if (label.includes(t)) score += 2;
       else score += 1;
     }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   fuzzyScore, fuzzyRank, parsePaletteQuery, pushRecent, sanitizeRecents, searchNav, PALETTE_RECENTS_MAX, disabledReason,
-  searchToggles, mergePaletteItems, toggleValueLabel, PALETTE_TOGGLES, type ToggleValues,
+  searchToggles, mergePaletteItems, rankPaletteItems, toggleValueLabel, PALETTE_TOGGLES, type ToggleValues,
 } from "../app/paletteModel";
 
 describe("fuzzyScore", () => {
@@ -165,5 +165,23 @@ describe("réglages basculables", () => {
       const out = mergePaletteItems(["a1"], [], [t]);
       expect(out.map((i) => i.kind)).toEqual(["action", "toggle"]);
     }
+  });
+});
+
+describe("rankPaletteItems (Entrée lance le premier résultat)", () => {
+  const values = Object.fromEntries(PALETTE_TOGGLES.map((t) => [t.id, false])) as unknown as ToggleValues;
+  const actions = ["Replier / déplier la colonne de vues", "Lancer l'encodage", "Vider la liste"].map((label) => ({ label, hay: label }));
+  const first = (q: string) => {
+    const it = rankPaletteItems(q, mergePaletteItems(fuzzyRank(q, actions, (a) => a.label), searchNav(q), searchToggles(q, values)), (a) => a)[0];
+    return it.kind === "nav" ? it.entry.label : it.kind === "toggle" ? it.toggle.label : it.action.label;
+  };
+  it("met le mot exact devant les correspondances approchées", () => {
+    expect(first("cq")).toBe("Qualité vidéo (CQ)");
+    expect(first("crf")).toBe("Qualité vidéo (CQ)");
+    expect(first("revue")).toBe("Revue avant l'encodage");
+    expect(first("hdr")).toBe("Préserver Dolby Vision");
+  });
+  it("garde les correspondances approchées quand rien d'autre ne correspond", () => {
+    expect(first("vdl")).toBe("Vider la liste");
   });
 });
