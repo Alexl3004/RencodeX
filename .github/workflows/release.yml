@@ -63,7 +63,8 @@ jobs:
         run: echo "tag=v$(jq -r '.version' src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
 
       # Corps de la release = note de version (docs/releases/). Lu aussi par l'app
-      # (Aide › À propos). Sans note, la release part avec un corps vide, comme avant.
+      # (Aide › À propos). Le titre « # RenCodeX X.Y — … » n'est pas repris : GitHub et l'app affichent
+      # déjà la version (il reste dans le fichier, pour CHANGELOG.md). Sans note, la release part avec un corps vide, comme avant.
       - name: Lire la note de version
         id: notes
         shell: bash
@@ -72,7 +73,8 @@ jobs:
           {
             echo "body<<RENCODEX_NOTES_EOF"
             if NOTE=$(node scripts/changelog.mjs path "$VERSION"); then
-              tr -d '\r' < "$NOTE"
+              # Retire le titre de la 1re ligne, puis les lignes vides du début.
+              tr -d '\r' < "$NOTE" | sed '1{/^# /d;}' | sed '/./,$!d'
               echo # au cas où la note ne finit pas par un saut de ligne
             fi
             echo "RENCODEX_NOTES_EOF"
