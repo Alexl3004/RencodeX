@@ -3,6 +3,9 @@ import type { AudioCodecRules, AudioPreset, EncodePreset, SubtitleCodecRules } f
 /** Préréglage d'origine utilisé si l'utilisateur n'a jamais personnalisé le défaut. */
 export const FACTORY_DEFAULT_PRESET_ID = "balanced";
 
+/** Préréglage lisible sur presque tous les appareils (télé, téléphone, envoi). */
+export const COMPATIBLE_PRESET_ID = "compatible";
+
 /** Valeur de `defaultSubLang` : aucune piste de sous-titres marquée « par défaut ». */
 export const DEFAULT_SUB_NONE = "__none__";
 
@@ -53,6 +56,12 @@ export const AUDIO_RULES_REENCODE_ALL: AudioCodecRules = {
   vorbis:      { action: "reencode", targetCodec: "aac" },
   pcm_s16le:   { action: "reencode", targetCodec: "aac" },
   pcm_s24le:   { action: "reencode", targetCodec: "aac" },
+};
+
+/** Tout en AAC, lu par tous les appareils ; une piste déjà en AAC est copiée, sans perte. */
+export const AUDIO_RULES_COMPATIBLE: AudioCodecRules = {
+  ...AUDIO_RULES_REENCODE_ALL,
+  aac: { action: "copy", targetCodec: "aac" },
 };
 
 // ─── Préréglages d'encodage intégrés ─────────────────────────────────────────
@@ -109,6 +118,22 @@ export const BUILTIN_PRESETS: EncodePreset[] = [
     temporalAq:      true,
     aqStrength:      8,
     multipass:       "fullres",
+  },
+  {
+    id:              COMPATIBLE_PRESET_ID,
+    label:           "Compatible partout",
+    crf:             25,             // « Équilibré » sur l'échelle H.264
+    preset:          "p5",
+    videoMode:       "encode",
+    videoCodec:      "h264",         // toujours 8 bits (ffmpeg_args.rs)
+    container:       "mp4",
+    audioCodecRules: AUDIO_RULES_COMPATIBLE,
+    audioBitrate:    192,
+    spatialAq:       false,
+    temporalAq:      false,
+    aqStrength:      8,
+    multipass:       "disabled",
+    description:     "Pour la télé, le téléphone ou l'envoi à un proche : MP4, H.264 8 bits et son AAC, lus presque partout. Fichiers plus gros qu'avec Équilibré.",
   },
   {
     id:              "remux",

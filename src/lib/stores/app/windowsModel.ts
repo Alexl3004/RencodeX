@@ -29,7 +29,7 @@ export const WINDOW_IDS = [
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-home", "settings-appearance", "settings-motion", "settings-notifications", "settings-ffmpeg", "settings-hardware", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
-  "help-about", "help-tour", "help-setup", "help-changelog",
+  "help-about", "help-tour", "help-setup", "help-glossary", "help-changelog",
   "logs",
 ] as const;
 
@@ -211,6 +211,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "help-about":     { title: "Aide › À propos",                    ...HELP },
   "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
   "help-setup":     { title: "Aide › Assistant de configuration",  ...HELP },
+  "help-glossary":  { title: "Aide › Lexique",                      ...HELP },
   "help-changelog": { title: "Aide › Journal des modifications",   ...HELP },
   logs:             { title: "Activité", width: 440, height: 440, minWidth: 340, minHeight: 280 },
 };
@@ -231,7 +232,7 @@ export type WindowContentKey =
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsMotionWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsHardwareWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
-  | "HelpAboutWindow" | "HelpChangelogWindow"
+  | "HelpAboutWindow" | "HelpGlossaryWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
 
 export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
@@ -244,7 +245,7 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-motion": "SettingsMotionWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow", "settings-hardware": "SettingsHardwareWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
-  "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
+  "help-about": "HelpAboutWindow", "help-glossary": "HelpGlossaryWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour", "help-setup": "tour",
   logs: "LogConsole",
 };
@@ -412,6 +413,7 @@ export const MENUS: readonly MenuDef[] = [
       item("À propos", "help-about", "about"),
       item("Visite guidée", "help-tour"),
       item("Assistant de configuration", "help-setup"),
+      item("Lexique", "help-glossary"),
       item("Journal des modifications", "help-changelog"),
     ],
   },

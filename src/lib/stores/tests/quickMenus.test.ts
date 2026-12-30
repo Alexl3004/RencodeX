@@ -31,6 +31,7 @@ describe("barre de menus réduite", () => {
       ["entry", "help-tour", "Visite guidée"],
       ["entry", "help-setup", "Assistant de configuration"],
       ["entry", "settings-shortcuts", "Raccourcis clavier"],
+      ["entry", "help-glossary", "Lexique"],
       ["entry", "help-changelog", "Journal des modifications"],
     ]);
     expect(entries[0].entry.separatorBefore).toBe(true);

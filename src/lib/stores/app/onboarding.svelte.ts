@@ -16,6 +16,7 @@
 // La logique pure est dans `onboardingModel.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { COMPATIBLE_PRESET_ID } from "../prefs/builtinPresets";
 import { personalDefault } from "../files/personalDefault.svelte";
 import { spoilerGuard } from "./spoilerGuard.svelte";
 import { invoke } from "@tauri-apps/api/core";
@@ -155,6 +156,8 @@ function createOnboarding() {
     if (kind !== "current") {
       nameModels.pick(KIND_SETTINGS[kind].templateId);
       encoder.setContainer(KIND_SETTINGS[kind].container);
+      // « Compatible partout » n'a de sens qu'en MP4 : son format passe après celui du type de vidéos.
+      if (keep.preset && presetId === COMPATIBLE_PRESET_ID) encoder.applyPreset(presetId);
       const personal = kind === "personal";
       if (personalDefault.on !== personal) {
         personalDefault.set(personal);
@@ -260,6 +263,7 @@ function createOnboarding() {
     return summarize(
       {
         kind, container: prefs.container, outputDir: outputDir(),
+        presetContainer: presetId === COMPATIBLE_PRESET_ID ? "mp4" : undefined,
         presetLabel: prefs.allEncodePresets().find((p) => p.id === presetId)?.label ?? null,
         langMode, audioLangs, subLangs,
         themeLabel: DARK_COMBOS.find((c) => c.id === comboId)?.label ?? "Personnalisé",

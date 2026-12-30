@@ -76,6 +76,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "help-about": "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update",
   "help-tour": "visite guidée tour découverte bienvenue premier lancement",
   "help-setup": "assistant configuration premier lancement bienvenue ffmpeg langues",
+  "help-glossary": "lexique glossaire définitions vocabulaire mots techniques signification",
   "help-changelog": "changelog nouveautés release notes de version historique des versions",
   // Dock bas : la fenêtre « Logs » porte aussi les anciens noms (journal, console).
   logs: "log journal journaux console événements",

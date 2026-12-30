@@ -132,6 +132,7 @@ export const PRESET_HINTS: Readonly<Record<string, { tagline: string; recommende
   fast:        { tagline: "Le plus rapide ; fichiers un peu plus gros ou moins fins." },
   quality:     { tagline: "Image plus soignée, mais plus lent." },
   archive:     { tagline: "Qualité maximale pour conserver vos films ; très lent." },
+  compatible:  { tagline: "Télé, téléphone, envoi à un proche : lu presque partout ; fichiers plus gros." },
   remux:       { tagline: "Aucun réencodage : change seulement le conteneur et le nom. Instantané, sans perte." },
   remux_audio: { tagline: "Image conservée telle quelle, son converti en AAC (très compatible)." },
 };
@@ -141,7 +142,7 @@ export function presetTagline(id: string, fallback: string): string {
 }
 
 /** Préréglages montrés d'emblée, dans cet ordre ; les autres (copie, préréglages créés) sont sous « Autres préréglages ». */
-export const MAIN_PRESET_IDS: readonly string[] = ["fast", "balanced", "quality", "archive"];
+export const MAIN_PRESET_IDS: readonly string[] = ["fast", "balanced", "quality", "archive", "compatible"];
 
 export function isRecommendedPreset(id: string): boolean {
   return PRESET_HINTS[id]?.recommended === true;
@@ -190,6 +191,8 @@ export function langsNote(audio: readonly string[], subs: readonly string[], kee
 export interface OnboardingSummaryInput {
   kind: VideoKind;
   container: ContainerFormat;
+  /** Format imposé par le préréglage choisi (« Compatible partout » : MP4). */
+  presetContainer?: ContainerFormat;
   outputDir: string;
   presetLabel: string | null;
   langMode: LangMode;
@@ -208,7 +211,7 @@ export interface SummaryRow {
 
 export function summarize(s: OnboardingSummaryInput, nameOf: (code: string) => string = (c) => c): SummaryRow[] {
   const names = (l: readonly string[], empty: string) => (keepsAllLangs(l) ? "toutes" : l.map((c) => nameOf(c).toLowerCase()).join(", ") || empty);
-  const container = s.kind === "current" ? s.container : KIND_SETTINGS[s.kind].container;
+  const container = s.presetContainer ?? (s.kind === "current" ? s.container : KIND_SETTINGS[s.kind].container);
   const rows: SummaryRow[] = [
     { step: "videos", label: "Vos vidéos", value: `${KIND_LABELS[s.kind]} · ${container.toUpperCase()}` },
     { step: "videos", label: "Dossier", value: s.outputDir || "—" },

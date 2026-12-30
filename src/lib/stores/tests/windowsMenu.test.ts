@@ -34,7 +34,7 @@ describe("menuRows", () => {
     // Aide : « À propos ▸ » garde sa place en tête, suivie des entrées simples
     {
       expect(rowsOf("help").map((r) => [r.kind, r.entry.windowId])).toEqual([
-        ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-setup"], ["entry", "help-changelog"],
+        ["submenu", "help-about"], ["entry", "help-tour"], ["entry", "help-setup"], ["entry", "help-glossary"], ["entry", "help-changelog"],
       ]);
     }
     // Paramètres : « Vue d'ensemble » en tête (entrée simple), puis Apparence, Notifications, FFmpeg, Détection, OpenSubtitles, Bot Discord et Sauvegardes sont des sous-menus à la place de leur entrée

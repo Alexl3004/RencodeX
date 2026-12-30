@@ -31,6 +31,7 @@ import SettingsShortcutsWindow from "#components/windows/SettingsShortcutsWindow
 import SettingsDiscordWindow from "#components/windows/SettingsDiscordWindow.svelte";
 import SettingsBackupsWindow from "#components/windows/SettingsBackupsWindow.svelte";
 import HelpAboutWindow from "#components/windows/HelpAboutWindow.svelte";
+import HelpGlossaryWindow from "#components/windows/HelpGlossaryWindow.svelte";
 import HelpChangelogWindow from "#components/windows/HelpChangelogWindow.svelte";
 import LogConsole from "#components/Log/LogConsole.svelte";
 
@@ -42,7 +43,7 @@ export const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any
   StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
   SettingsHomeWindow, SettingsAppearanceWindow, SettingsMotionWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsHardwareWindow, SettingsPathsWindow, SettingsLibraryWindow,
   SettingsDetectionWindow, SettingsOpenSubtitlesWindow, SettingsShortcutsWindow, SettingsDiscordWindow, SettingsBackupsWindow,
-  HelpAboutWindow, HelpChangelogWindow, LogConsole,
+  HelpAboutWindow, HelpGlossaryWindow, HelpChangelogWindow, LogConsole,
 };
 
 
