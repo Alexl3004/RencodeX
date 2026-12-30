@@ -132,8 +132,17 @@
     if (diskSeeded !== r) { diskSeeded = r; return; }
     let stale = false;
     const timer = setTimeout(() => {
-      void r.diskFor!({ libraryKept: kept, excluded: out, outputDir: dir, ownOutput: own })
+      const picked = { libraryKept: kept, excluded: out, outputDir: dir, ownOutput: own };
+      void r.diskFor!(picked)
         .then((items) => { if (!stale && items && startRecapUi.current === r) startRecapUi.setDiskItems(items); })
+        .catch(() => { /* contrôle impossible : le constat affiché reste */ });
+      // Même chose pour les noms et les dossiers : un autre dossier ne contient pas les mêmes fichiers.
+      void r.outputsFor?.(picked, encoder.onOutputExists)
+        .then((res) => {
+          if (stale || !res || startRecapUi.current !== r) return;
+          startRecapUi.setOutputItems(res);
+          startRecapUi.setOutputExistsPolicy(encoder.onOutputExists); // politique changée pendant le contrôle
+        })
         .catch(() => { /* contrôle impossible : le constat affiché reste */ });
     }, 300);
     return () => { stale = true; clearTimeout(timer); };
@@ -149,7 +158,7 @@
     if (checkSeeded.sig === sig) return;
     let stale = false;
     const timer = setTimeout(() => {
-      void r.recheck!(encoder.onOutputExists)
+      void r.recheck!(encoder.onOutputExists, { libraryKept: new Set(libChecked), excluded: new Set(excluded), outputDir: outDir, ownOutput: new Set(ownOutput) })
         .then((res) => {
           if (stale || startRecapUi.current !== r) return;
           checkSeeded = { recap: r, sig };
@@ -654,7 +663,7 @@
 </script>
 
 {#snippet pointRow(p: Point)}
-  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0 && !p.id.startsWith("pf-")} class:pt--full={p.id === "pf-overwrite" || p.id === "pf-blocked"} title={p.tip}>
+  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0 && !p.id.startsWith("pf-")} class:pt--full={["pf-overwrite", "pf-replace_copy", "pf-renamed", "pf-blocked"].includes(p.id)} title={p.tip}>
     {#if p.severity === "error"}<CircleAlert class="ico" aria-hidden="true" />{:else if p.severity === "warn"}<TriangleAlert class="ico" aria-hidden="true" />{:else}<Info class="ico" aria-hidden="true" />{/if}
     <b>{p.title}</b>
     <span class="pt-detail">{p.detail}{#if p.note}<small>{p.note}</small>{/if}</span>

@@ -90,7 +90,7 @@
   const duplicates = $derived(localDuplicates(encoder.files));
   const outputPaths = $derived(new Map(jobs.map((j) => [j.input_path, j.output_path] as const)));
   const issues = $derived(
-    nameIssues(files.map((f) => f.path), { duplicates, collisions, outputPaths, policy: encoder.onOutputExists }),
+    nameIssues(files.map((f) => f.path), { duplicates, collisions, outputPaths, policy: encoder.onOutputExists, queuePaths: encoder.files.map((f) => f.path) }),
   );
   const rows = $derived(renameRows(files, issues));
   const conflict = $derived(conflictView([...issues.values()], files.length));

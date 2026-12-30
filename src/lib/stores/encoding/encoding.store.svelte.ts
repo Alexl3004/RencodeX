@@ -291,6 +291,7 @@ function createEncodingStore() {
         const { job_id, from_name, name, reason } = e.payload;
         log(reason === "video_kept"
           ? `↳ Vidéo d'origine gardée — sortie nommée « ${name} »`
+          : reason === "existing_kept" ? `↳ « ${from_name} » n'a pas pu être remplacé sans risque — sortie écrite sous « ${name} »`
           : `↳ ${from_name} existe déjà — sortie écrite sous « ${name} »`, "info");
         const targetPath = jobIdToPath.get(job_id);
         if (!targetPath) return;
@@ -431,6 +432,7 @@ function createEncodingStore() {
       ] as const));
       const decided = await confirmBatchStart(jobs, {
         sizes, presets: presetsNow(), livePresets: presetsNow, policy: opts?.onExists ?? prefs.onOutputExists,
+        queuePaths: filesStore.files.map((f) => f.path),
         // Pistes et paramètres d'encodage modifiés pendant la revue : relus ici (lignes en direct, puis jobs du lot).
         liveJobs: () => previewJobs(outputDir, batchPaths),
       }, log);
@@ -512,6 +514,8 @@ function createEncodingStore() {
         onExists: opts?.onExists ?? prefs.onOutputExists,
         // Notifications Windows / Discord de ce lot seulement (revue) ; absent = réglages enregistrés.
         notify: extras.notify ?? null,
+        // Toute la file : aucune vidéo d'origine ne peut être remplacée, même hors de ce lot.
+        queuePaths: filesStore.files.map((f) => f.path),
       });
       flushBatchWarnings();
       // Chemin de sortie réel de chaque fichier (posé par `encode-file-done`) : le bilan en a besoin pour son dossier.

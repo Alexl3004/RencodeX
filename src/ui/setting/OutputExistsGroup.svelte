@@ -20,7 +20,7 @@
     {
       id: "overwrite",
       label: "Écraser",
-      desc: "Remplace la sortie existante. Irréversible : l'ancien fichier est perdu.",
+      desc: "Remplace le fichier existant, qui part à la Corbeille. S'il ne peut pas y aller (disque réseau…), la sortie est numérotée.",
     },
   ];
 
@@ -30,7 +30,7 @@
   let current = $derived(EXISTS_OPTIONS.find((o) => o.id === onExists));
   let note = $derived(
     onExists === "overwrite"
-      ? { text: "Un fichier source n'est jamais écrasé, et deux fichiers de la file visant le même nom restent refusés.", warn: true }
+      ? { text: "Une vidéo d'origine de la file n'est jamais remplacée : la sortie est alors numérotée. Deux fichiers de la file visant le même nom restent refusés.", warn: true }
       : onExists === "number"
         ? { text: "Les doublons entre fichiers de la même file sont aussi numérotés.", warn: false }
         : null,

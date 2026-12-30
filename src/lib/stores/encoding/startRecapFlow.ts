@@ -24,6 +24,8 @@ export interface StartRecapContext {
   sizes: ReadonlyMap<string, number>;
   /** Politique « sortie déjà existante » appliquée au lot. */
   policy: OutputExistsPolicy;
+  /** Toute la file, même hors du lot : aucune de ces vidéos ne peut être remplacée par une sortie. */
+  queuePaths?: readonly string[];
   /** Préréglage de chaque fichier (clé = chemin source) ; absent = colonne non renseignée. */
   presets?: ReadonlyMap<string, PresetInfo>;
   /** Même chose d'après l'état actuel (paramètres modifiés pendant la revue). */
@@ -85,8 +87,9 @@ async function libraryRows(jobs: EncodeJob[], log: LogFn): Promise<Map<string, R
 async function safePreflight(
   jobs: EncodeJob[],
   policy: OutputExistsPolicy,
+  queuePaths?: readonly string[],
 ): Promise<{ report: PreflightReport; collisionsFor: (p: OutputExistsPolicy) => PreflightItem[] } | null> {
-  try { return await collectPreflightWithCollisions(jobs, policy); } catch { return null; }
+  try { return await collectPreflightWithCollisions(jobs, policy, queuePaths); } catch { return null; }
 }
 
 async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number>): Promise<BatchEstimateView | null> {
@@ -104,6 +107,13 @@ async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number
   } catch { return null; }
 }
 
+/** Copie des jobs avec les choix en cours de la revue (mêmes règles que la validation). */
+function withChoices(jobs: readonly EncodeJob[], rows: readonly StartRecapRow[], choices: DiskChoices): EncodeJob[] {
+  const copy: EncodeJob[] = JSON.parse(JSON.stringify(jobs));
+  applyStartDecision(copy, rows, { ...choices, sources: new Map() });
+  return copy;
+}
+
 /**
  * Constats d'espace disque pour les choix en cours de la revue : les choix sont appliqués à une COPIE des jobs (mêmes
  * règles que la validation, `applyStartDecision`), puis le contrôle est refait. Les jobs du lot ne sont pas touchés.
@@ -114,8 +124,7 @@ export async function diskItemsFor(
   rows: readonly StartRecapRow[],
   choices: DiskChoices,
 ): Promise<PreflightItem[] | null> {
-  const copy: EncodeJob[] = JSON.parse(JSON.stringify(jobs));
-  applyStartDecision(copy, rows, { ...choices, sources: new Map() });
+  const copy = withChoices(jobs, rows, choices);
   if (copy.length === 0) return [];
   const report = await fetchDiskReport(copy);
   return report ? diskItems(report) : null;
@@ -138,7 +147,7 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
 
   const [library, preflight, estimate] = await Promise.all([
     libraryRows(jobs, log),
-    safePreflight(jobs, ctx.policy),
+    safePreflight(jobs, ctx.policy, ctx.queuePaths),
     safeEstimate(jobs, ctx.sizes),
   ]);
 
@@ -162,12 +171,14 @@ export async function confirmBatchStart(jobs: EncodeJob[], ctx: StartRecapContex
     moveDir: jobs[0].source_move_dir,
     liveTracks: ctx.liveJobs ? () => liveTracksOf(ctx.liveJobs!) : undefined,
     liveEncode: ctx.liveJobs ? () => liveEncodeOf(ctx) : undefined,
-    recheck: async (policy) => {
+    recheck: async (policy, choices) => {
       const now = currentJobs(jobs, ctx);
-      const [p, e, lib] = await Promise.all([safePreflight(now, policy), safeEstimate(now, ctx.sizes), refreshLibrary(now)]);
+      const chosen = choices ? withChoices(now, rows, choices) : now;
+      const [p, e, lib] = await Promise.all([safePreflight(chosen, policy, ctx.queuePaths), safeEstimate(now, ctx.sizes), refreshLibrary(now)]);
       return { items: p?.report.items ?? null, collisionsFor: p?.collisionsFor, estimate: e, library: lib };
     },
     diskFor: (choices) => diskItemsFor(currentJobs(jobs, ctx), rows, choices),
+    outputsFor: (choices, policy) => safePreflight(withChoices(currentJobs(jobs, ctx), rows, choices), policy, ctx.queuePaths),
   });
   // Test de la carte graphique lancé dès l'ouverture : son résultat arrive dans les points d'attention de la revue.
   let decided = false;

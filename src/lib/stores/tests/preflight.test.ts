@@ -29,11 +29,12 @@ describe("collisionOutcome (miroir de effective_collision)", () => {
     {
       expect(collisionOutcome("number", col("a", true, true), true)?.outcome).toBe("renamed");
     }
-    // écraser : l'existant est remplacé, mais doublon du lot et sortie == source restent refusés
+    // écraser : l'existant est remplacé, un doublon du lot reste refusé, une vidéo d'origine est gardée (numéroté)
     {
       expect(collisionOutcome("overwrite", col("a", false, true), false)?.outcome).toBe("overwritten");
       expect(collisionOutcome("overwrite", col("a", true, false), false)).toEqual({ outcome: "blocked", reason: "duplicate" });
-      expect(collisionOutcome("overwrite", col("a", false, true), true)).toEqual({ outcome: "blocked", reason: "source" });
+      expect(collisionOutcome("overwrite", col("a", false, true), true)).toEqual({ outcome: "renamed", reason: "source" });
+      expect(collisionOutcome("overwrite", col("a", true, true), true)).toEqual({ outcome: "renamed", reason: "source" });
     }
   });
 });
@@ -48,8 +49,22 @@ describe("collisionItems (revue : changement de politique)", () => {
     expect(collisionItems(null, jobs, "overwrite")).toEqual([]);
     // Ré-encodage relancé : l'ancienne copie est remplacée même si le lot « ignore » les sorties existantes.
     const again = jobs.map((j) => ({ ...j, replace_output: true }));
-    expect(collisionItems(cols, again, "skip")).toMatchObject([{ id: "overwrite", lines: ["A.mkv"] }]);
+    expect(collisionItems(cols, again, "skip")).toMatchObject([{ id: "replace_copy", lines: ["A.mkv"] }]);
     expect(collisionItems(cols, again, "skip")[0].note).toMatch(/pas l'original/);
+  });
+
+  it("« Écraser » ne remplace jamais une vidéo d'origine de la file, et ne dit plus « pas l'original » sans le savoir", () => {
+    // clip.mkv vise clip.mp4, qui est la source d'un autre fichier du lot, puis d'un fichier hors du lot.
+    const mkv = job("a", "D:\\v\\clip.mkv", "D:\\v\\clip.mp4");
+    const mp4 = job("b", "D:\\v\\clip.mp4", "D:\\v\\clip (1).mp4");
+    const cols = [col("a", false, true)];
+    for (const items of [collisionItems(cols, [mkv, mp4], "overwrite"), collisionItems(cols, [mkv], "overwrite", ["d:/v/CLIP.mp4"])]) {
+      expect(items).toMatchObject([{ id: "renamed", lines: ["clip.mp4"] }]);
+      expect(items[0].note).toMatch(/vidéo d'origine/);
+    }
+    // Fichier inconnu : remplacé, mais annoncé à la Corbeille et sans prétendre que ce n'est pas un original.
+    expect(collisionItems(cols, [mkv], "overwrite")).toMatchObject([{ id: "overwrite", note: expect.stringContaining("Corbeille") }]);
+    expect(collisionItems(cols, [mkv], "overwrite")[0].note).not.toMatch(/original/);
   });
 });
 
@@ -92,12 +107,12 @@ describe("buildPreflight", () => {
       expect(r.level).toBe("info");
       expect(needsAttention(r.level)).toBe(false);
     }
-    // sortie identique à la source : refusée même en mode écraser
+    // sortie identique à la source : numérotée même en mode écraser
     {
       const same = [job("a", "D:/media/A.mkv", "d:\\MEDIA\\a.mkv")];
       const r = buildPreflight({ disk: null, collisions: [col("a", false, true)], jobs: same, policy: "overwrite" });
-      expect(r.items[0]).toMatchObject({ id: "blocked", severity: "error" });
-      expect(r.items[0].lines[0]).toContain("fichier source");
+      expect(r.items[0]).toMatchObject({ id: "renamed", severity: "info" });
+      expect(r.items[0].note).toContain("vidéo d'origine");
     }
     // limite les lignes et compte le reste
     {

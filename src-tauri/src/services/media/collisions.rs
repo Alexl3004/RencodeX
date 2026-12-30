@@ -73,7 +73,7 @@ impl OnExists {
     }
 }
 
-fn normalize_path_for_compare(p: &str) -> String {
+pub(super) fn normalize_path_for_compare(p: &str) -> String {
     p.replace('/', "\\").to_lowercase()
 }
 

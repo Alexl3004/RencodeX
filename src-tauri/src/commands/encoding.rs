@@ -122,8 +122,10 @@ pub async fn start_encoding(
     on_exists: Option<String>,
     // Notifications choisies au récapitulatif pour ce lot (Windows, Discord) ; absentes = réglages enregistrés.
     notify: Option<crate::services::media::BatchNotify>,
+    // Tous les fichiers de la file, même hors de ce lot : aucun ne doit être remplacé par une sortie.
+    queue_paths: Option<Vec<String>>,
 ) -> Result<EncodeSummary, String> {
-    start_encoding_impl(app, jobs, on_exists, notify).await
+    start_encoding_impl(app, jobs, on_exists, notify, queue_paths).await
 }
 
 /// Annule l'encodage en cours et supprime le fichier partiel associé.

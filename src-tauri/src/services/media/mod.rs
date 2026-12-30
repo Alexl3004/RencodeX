@@ -9,6 +9,7 @@
 //! - [`nvenc_caps`]    : options NVENC retirées si la carte les refuse
 //! - `keep_video`      : vidéo d'origine reprise si l'encodage n'allège pas le fichier
 //! - [`collisions`]    : collisions de fichiers de sortie et numérotation
+//! - [`output_guard`]  : mise en place de la sortie, sans jamais remplacer une source de la file
 //!
 //! `start_encoding` (orchestration de la file, progression, notifications) reste ici.
 
@@ -19,6 +20,7 @@ pub mod waveform;
 pub mod preview_stream;
 mod analyze;
 mod collisions;
+mod output_guard;
 #[cfg(target_os = "windows")]
 mod job_object;
 mod batch_notify;
@@ -62,6 +64,8 @@ pub use collisions::{
     OutputCollision, find_collisions, find_path_collisions, OnExists, same_path, numbered_output_path,
     effective_collision, should_delete_partial,
 };
+
+use output_guard::{place_output, Existing, ProtectedFiles};
 
 /// Fichier FFMETADATA temporaire des chapitres édités d'un job, supprimé à la destruction.
 ///
@@ -142,6 +146,7 @@ pub async fn start_encoding(
     jobs: Vec<EncodeJob>,
     on_exists: Option<String>,
     notify: Option<BatchNotify>,
+    queue_paths: Option<Vec<String>>,
 ) -> Result<EncodeSummary, String> {
     let on_exists = OnExists::parse(on_exists.as_deref());
     // Notifications choisies au récapitulatif pour CE lot ; absentes = réglages enregistrés.
@@ -188,6 +193,18 @@ pub async fn start_encoding(
             .map(|c| (c.job_id.clone(), c))
             .collect();
 
+    // Jamais remplacées : les sources de toute la file (pas seulement de ce lot) et les sorties que ce lot a écrites.
+    let mut written = ProtectedFiles::default();
+    let sources = ProtectedFiles::new(
+        jobs.iter()
+            .flat_map(|j| {
+                std::iter::once(j.input_path.as_str())
+                    .chain(j.external_audios.iter().map(|a| a.path.as_str()))
+                    .chain(j.external_subs.iter().map(|s| s.path.as_str()))
+            })
+            .chain(queue_paths.iter().flatten().map(String::as_str)),
+    );
+
     // File d'attente mutable : permet à l'UI de réordonner les fichiers
     // "queued" pendant que le fichier courant encode (drag & drop en cours
     // d'encodage). On dépile en tête plutôt que d'itérer `jobs` directement,
@@ -215,6 +232,12 @@ pub async fn start_encoding(
         // premier « nom (N).ext » libre (disque + sorties déjà attribuées au lot).
         // Si aucun n'est libre, on retombe sur « ignorer » : jamais d'écrasement par surprise.
         let mut policy = if job.replace_output { OnExists::Overwrite } else { on_exists };
+        // « Écraser » ne vise jamais une vidéo source de la file, ni une sortie que ce lot vient d'écrire : numérotée.
+        let duplicate = collisions.get(&job.job_id).is_some_and(|c| c.duplicate);
+        let taken_by_batch = !duplicate && written.contains(&job.output_path);
+        if policy == OnExists::Overwrite && (sources.contains(&job.output_path) || taken_by_batch) {
+            policy = OnExists::Number;
+        }
         if policy == OnExists::Number {
             let wanted = job.output_path.clone();
             let taken = |p: &str| {
@@ -249,7 +272,7 @@ pub async fn start_encoding(
         // via `-y`), on le marque en erreur et on prévient l'UI.
         // (Selon la politique, une sortie existante peut être écrasée ou numérotée :
         // voir `effective_collision`.)
-        let output_is_source = same_path(&job.input_path, &job.output_path);
+        let output_is_source = sources.contains(&job.output_path);
         let collision = effective_collision(policy, collisions.get(&job.job_id), output_is_source);
         let is_duplicate_in_batch = collision.as_ref().is_some_and(|c| c.duplicate);
         let output_already_exists = collision.as_ref().is_some_and(|c| c.already_exists);
@@ -257,7 +280,7 @@ pub async fn start_encoding(
             let reason = if is_duplicate_in_batch {
                 "Plusieurs fichiers de la file produisent le même nom de sortie."
             } else if output_is_source {
-                "La sortie est le fichier source : il ne peut pas être écrasé."
+                "La sortie porte le nom d'une vidéo d'origine de la file : elle ne sera pas écrasée."
             } else {
                 "Le fichier de sortie existe déjà et ne sera pas écrasé."
             };
@@ -537,29 +560,46 @@ pub async fn start_encoding(
         };
         let encode_output = job.output_path.clone();
         let job = kept_job.as_deref().unwrap_or(job);
-        // Le nom annonçait le codec de l'encodage : même correction pour le dossier de sortie prévu et la bibliothèque.
-        let kept_renamed = job.output_path != encode_output;
-        let nominal_output = if kept_renamed {
-            std::path::Path::new(&nominal_output)
-                .with_file_name(filename_of(&job.output_path))
-                .to_string_lossy()
-                .into_owned()
-        } else {
-            nominal_output
-        };
-        let kept_staging = staging.filter(|_| kept_renamed).map(|st| st.with_target(job.output_path.as_str().into()));
-        let staging = kept_staging.as_ref().or(staging);
         let elapsed = file_start.elapsed().as_secs_f64();
         let cancelled = CANCEL.load(Ordering::Relaxed);
         let skipped   = SKIP.load(Ordering::Relaxed);
         let ok = status.map(|s| s.success()).unwrap_or(false) && !cancelled && !skipped;
-        // Succès : le temporaire devient la sortie finale (remplace une sortie existante seulement ici,
-        // politique « Écraser »). Échec du renommage (sortie ouverte dans un lecteur…) : erreur, et le
-        // fichier encodé est gardé sous son nom temporaire plutôt que supprimé.
+        // Succès : le temporaire devient la sortie finale (un fichier existant n'est remplacé qu'ici, politique
+        // « Écraser », et jamais une vidéo source : voir `output_guard`). Échec du renommage (sortie ouverte dans un
+        // lecteur…) : erreur, et le fichier encodé est gardé sous son nom temporaire plutôt que supprimé.
         let mut finalize_error: Option<String> = None;
-        let ok = ok && match std::fs::rename(&part_out, &job.output_path) {
-            Ok(()) => true,
-            Err(e) => {
+        let existing = match policy {
+            OnExists::Overwrite if job.replace_output => Existing::Replace,
+            OnExists::Overwrite => Existing::Recycle,
+            _ => Existing::Keep,
+        };
+        let placed = if ok {
+            let (part, target) = (part_out.clone(), job.output_path.clone());
+            let keep = [sources.clone(), written.clone()];
+            // Corbeille : appel système bloquant, hors runtime async.
+            Some(tokio::task::spawn_blocking(move || {
+                let trash = crate::services::source_action::system_trash;
+                place_output(std::path::Path::new(&part), &target, existing, &[&keep[0], &keep[1]], &trash)
+            })
+            .await
+            .unwrap_or_else(|e| Err(e.to_string())))
+        } else {
+            None
+        };
+        let mut existing_kept = false;
+        let mut placed_job: Option<EncodeJob> = None;
+        let ok = match placed {
+            None => false,
+            Some(Ok(path)) => {
+                let path = path.to_string_lossy().into_owned();
+                written.insert(&path);
+                if path != job.output_path {
+                    existing_kept = true;
+                    placed_job = Some(EncodeJob { output_path: path, ..job.clone() });
+                }
+                true
+            }
+            Some(Err(e)) => {
                 finalize_error = Some(format!(
                     "Encodage terminé, mais impossible de remplacer « {} » ({e}). Le fichier encodé est conservé sous « {} ».",
                     filename_of(&job.output_path),
@@ -569,14 +609,28 @@ pub async fn start_encoding(
                 false
             }
         };
-        if ok && kept_renamed {
+        let job = placed_job.as_ref().unwrap_or(job);
+        // Autre nom que prévu (vidéo d'origine gardée, fichier en place conservé) : même correction pour le dossier de
+        // sortie prévu et la bibliothèque.
+        let renamed = job.output_path != encode_output;
+        let nominal_output = if renamed {
+            std::path::Path::new(&nominal_output)
+                .with_file_name(filename_of(&job.output_path))
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            nominal_output
+        };
+        let renamed_staging = staging.filter(|_| renamed).map(|st| st.with_target(job.output_path.as_str().into()));
+        let staging = renamed_staging.as_ref().or(staging);
+        if ok && renamed {
             let _ = app.emit("output-renamed", serde_json::json!({
                 "job_id":    job.job_id,
                 "from":      encode_output,
                 "from_name": filename_of(&encode_output),
                 "path":      job.output_path,
                 "name":      filename_of(&job.output_path),
-                "reason":    "video_kept",
+                "reason":    if existing_kept { "existing_kept" } else { "video_kept" },
             }));
         }
         // Mémorise la vitesse mesurée pour amorcer le fichier suivant.
