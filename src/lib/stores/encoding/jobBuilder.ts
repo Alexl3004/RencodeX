@@ -129,10 +129,14 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     path: a.path, language: a.language || "und", title: a.title ?? "", codec: a.codec ?? "", offset_ms: a.offset_ms ?? 0,
   }));
 
+  const outputPath = avoidSource(f.path, `${dir}\\${f.output_name}${outExt}`);
+  // Ré-encodage relancé : l'ancienne copie est remplacée, seulement si la sortie est bien ce fichier-là.
+  const samePath = (a: string, b: string) => a.replace(/\//g, "\\").toLowerCase() === b.replace(/\//g, "\\").toLowerCase();
+  const replaces = f.replaces_output !== undefined && samePath(f.replaces_output, outputPath);
   return {
     job_id:             i.jobId,
     input_path:         f.path,
-    output_path:        avoidSource(f.path, `${dir}\\${f.output_name}${outExt}`),
+    output_path:        outputPath,
     audio_langs:        sel.audioLangs,
     sub_langs:          sel.subLangs,
     audio_overrides:    sel.audioOverrides,
@@ -186,6 +190,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     ...i.global,
     // Absents quand vides : le contrat EncodeJob (shared/encode_job_contract.json) reste inchangé.
     ...(cut ? { cuts } : {}),
+    ...(replaces ? { replace_output: true } : {}),
     ...(extAudio.length ? { external_audios: extAudio } : {}),
   };
 }

@@ -46,6 +46,10 @@ describe("collisionItems (revue : changement de politique)", () => {
     expect(collisionItems(cols, jobs, "overwrite")).toMatchObject([{ id: "overwrite", severity: "warn", lines: ["A.mkv"] }]);
     expect(collisionItems(cols, jobs, "skip").map((i) => i.id)).toEqual(["blocked"]);
     expect(collisionItems(null, jobs, "overwrite")).toEqual([]);
+    // Ré-encodage relancé : l'ancienne copie est remplacée même si le lot « ignore » les sorties existantes.
+    const again = jobs.map((j) => ({ ...j, replace_output: true }));
+    expect(collisionItems(cols, again, "skip")).toMatchObject([{ id: "overwrite", lines: ["A.mkv"] }]);
+    expect(collisionItems(cols, again, "skip")[0].note).toMatch(/pas l'original/);
   });
 });
 

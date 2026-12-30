@@ -634,6 +634,10 @@ pub struct EncodeJob {
     /// extrait puis recalé sur les coupes, qui remplace la piste interne (entrée FFmpeg supplémentaire).
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub cut_subs: HashMap<String, String>,
+    /// Ré-encodage : la sortie existante est l'ancienne copie de ce fichier, à remplacer quelle que soit la politique
+    /// du lot. La source et les doublons du lot restent protégés.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub replace_output: bool,
 }
 
 impl EncodeJob {

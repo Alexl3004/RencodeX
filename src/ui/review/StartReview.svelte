@@ -334,7 +334,7 @@
     inert: rows.filter((r) => isInert(r, choices)).map((r) => r.key),
   });
   // ── À vérifier : tout ce qui mérite un regard, le plus grave d'abord ──
-  interface Point { id: string; severity: "error" | "warn" | "info"; keys: readonly string[]; title: string; detail: string; tip?: string }
+  interface Point { id: string; severity: "error" | "warn" | "info"; keys: readonly string[]; title: string; detail: string; tip?: string; note?: string }
   const points = $derived.by<Point[]>(() => {
     const out: Point[] = [];
     const many = (n: number, one: string, more: string) => (n > 1 ? more : one);
@@ -360,7 +360,7 @@
     }
     for (const x of recap?.preflight?.items ?? []) {
       const total = x.lines.length + x.more;
-      out.push({ id: `pf-${x.id}`, severity: x.severity, keys: x.paths ?? [], title: x.title, detail: `${x.lines[0] ?? ""}${total > 1 ? ` (+${total - 1})` : ""}`, tip: x.lines.join("\n") });
+      out.push({ id: `pf-${x.id}`, severity: x.severity, keys: x.paths ?? [], title: x.title, detail: `${x.lines[0] ?? ""}${total > 1 ? ` (+${total - 1})` : ""}`, tip: x.lines.join("\n"), note: x.note });
     }
     const rank = { error: 0, warn: 1, info: 2 };
     return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
@@ -646,10 +646,10 @@
 </script>
 
 {#snippet pointRow(p: Point)}
-  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0} title={p.tip}>
+  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0 && !p.id.startsWith("pf-")} class:pt--full={p.id === "pf-overwrite" || p.id === "pf-blocked"} title={p.tip}>
     {#if p.severity === "error"}<CircleAlert class="ico" aria-hidden="true" />{:else if p.severity === "warn"}<TriangleAlert class="ico" aria-hidden="true" />{:else}<Info class="ico" aria-hidden="true" />{/if}
     <b>{p.title}</b>
-    <span class="pt-detail">{p.detail}</span>
+    <span class="pt-detail">{p.detail}{#if p.note}<small>{p.note}</small>{/if}</span>
     {#if p.id === "subs"}
       <Button size="sm" variant="secondary" onclick={() => encoder.keepAllSubs(lostSubs)}>Les garder</Button>
       <Button size="sm" variant="ghost" onclick={() => { showAlert("subs", lostSubs.slice(0, 1)); tracksOpen = lostSubs[0]; }}>Choisir…</Button>
@@ -952,6 +952,9 @@
   .pt { display: flex; align-items: center; gap: var(--sp-4); min-height: 40px; padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-border); }
   .pt b { flex: none; }
   .pt-detail { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-subtext); }
+  /* Fichier remplacé ou refusé : le nom et la raison se lisent en entier, sans survol. */
+  .pt--full .pt-detail { white-space: normal; overflow-wrap: anywhere; }
+  .pt-detail small { display: block; font-size: var(--fs-xs); }
   .pt > :global(svg) { flex: none; color: var(--color-subtext); }
   .pt--error > :global(svg) { color: var(--color-danger); }
   .pt--warn > :global(svg) { color: var(--color-warning); }

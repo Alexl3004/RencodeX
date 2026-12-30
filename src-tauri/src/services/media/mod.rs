@@ -213,7 +213,7 @@ pub async fn start_encoding(
         // Politique « sortie déjà existante ». En mode « numéroter », on cherche le
         // premier « nom (N).ext » libre (disque + sorties déjà attribuées au lot).
         // Si aucun n'est libre, on retombe sur « ignorer » : jamais d'écrasement par surprise.
-        let mut policy = on_exists;
+        let mut policy = if job.replace_output { OnExists::Overwrite } else { on_exists };
         if policy == OnExists::Number {
             let wanted = job.output_path.clone();
             let taken = |p: &str| {

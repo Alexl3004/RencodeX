@@ -100,6 +100,7 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         cuts: Default::default(),
         external_audios: Default::default(),
         cut_subs: Default::default(),
+        replace_output: false,
     }
 }
 

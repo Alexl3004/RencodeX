@@ -34,6 +34,8 @@ export interface PreflightJob {
   job_id: string;
   input_path: string;
   output_path: string;
+  /** Ancienne copie de ce fichier, à remplacer quelle que soit la politique du lot. */
+  replace_output?: boolean;
   /** Pour l'avertissement HDR + H.264 (absents = pas de contrôle). */
   video_mode?: string;
   video_codec?: string;
@@ -58,6 +60,8 @@ export interface PreflightItem {
   more: number;
   /** Sources concernées (`input_path`), quand le constat vise des fichiers précis : la revue s'en sert pour les montrer. */
   paths?: string[];
+  /** Ce qu'il faut savoir en plus des noms, toujours affiché (pas seulement en infobulle). */
+  note?: string;
 }
 
 export interface PreflightReport {
@@ -257,10 +261,10 @@ export function collisionItems(
       const job = byId.get(c.job_id);
       if (!job) continue;
       const isSource = normalize(job.input_path) === normalize(job.output_path);
-      const r = collisionOutcome(policy, c, isSource);
+      const r = collisionOutcome(job.replace_output ? "overwrite" : policy, c, isSource);
       if (!r) continue;
       const name = fileNameOf(job.output_path);
-      if (r.outcome === "blocked") { blocked.push(`${name} — ${REASON_TEXT[r.reason]}`); blockedPaths.push(job.input_path); }
+      if (r.outcome === "blocked") { blocked.push(`${REASON_TEXT[r.reason]} : ${name}`); blockedPaths.push(job.input_path); }
       else if (r.outcome === "overwritten") { overwritten.push(name); overwrittenPaths.push(job.input_path); }
       else { renamed.push(name); renamedPaths.push(job.input_path); }
     }
@@ -277,8 +281,9 @@ export function collisionItems(
       items.push({
         id: "overwrite",
         severity: "warn",
-        title: `${overwritten.length} ${plural(overwritten.length, "fichier existant sera écrasé", "fichiers existants seront écrasés")}`,
+        title: `${overwritten.length} ${plural(overwritten.length, "ancienne copie sera remplacée", "anciennes copies seront remplacées")}`,
         ...capped(overwritten),
+        note: `Dans le dossier de sortie, pas ${plural(overwritten.length, "l'original", "les originaux")}. Seulement si l'encodage réussit.`,
         paths: overwrittenPaths,
       });
     }

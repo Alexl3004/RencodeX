@@ -484,7 +484,7 @@ function createEncodingStore() {
     // En politique « numéroter », le backend choisit lui-même le premier numéro libre et l'annonce (`output-renamed`).
     const numbering = (opts?.onExists ?? prefs.onOutputExists) === "number";
     for (const j of jobs) {
-      if (numbering) { j.output_path = plainOutput(j.input_path, j.output_path); continue; }
+      if (numbering && !j.replace_output) { j.output_path = plainOutput(j.input_path, j.output_path); continue; }
       const f = targetFiles.find((x) => x.path === j.input_path);
       const name = j.output_path.split(/[\\/]/).pop() ?? "";
       if (f && name.startsWith(`${f.output_name} (1).`)) filesStore.files = applyOutputRenamed(filesStore.files, j.input_path, name);

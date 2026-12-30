@@ -402,6 +402,8 @@ export interface EncodeJob {
   audio_check_enabled: boolean;
   /** Style appliqué aux sous-titres SRT (sortie MKV). Absent = pistes laissées telles quelles. */
   subtitle_style?: import("../subtitles/subtitleStyle").SubtitleStyle;
+  /** La sortie existante est l'ancienne copie de ce fichier : la remplacer quelle que soit la politique du lot. */
+  replace_output?: boolean;
 }
 
 export interface ProgressEvent {
@@ -824,6 +826,11 @@ export interface AppFile {
    * CQ du préréglage / des réglages globaux, uniquement pour ce fichier. Absent = aucun.
    */
   crf_override?: number;
+  /**
+   * Ancienne copie à remplacer (chemin), posée par un ré-encodage et gardée s'il est annulé ou échoue : « Relancer »
+   * reprend le même choix. Sans effet si le fichier sort désormais ailleurs. Effacée une fois le fichier encodé.
+   */
+  replaces_output?: string;
   /**
    * Paramètres d'encodage propres à ce fichier (fenêtre « Paramètres d'encodage ») : copie COMPLÈTE, qui remplace celle du
    * préréglage partout (« Personnalisé »). `preset_id` reste l'origine : règles de pistes, « Revenir au préréglage ».

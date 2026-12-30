@@ -29,7 +29,10 @@ export function applyFileDone(
       p.status === "cancelled" ? "cancelled" :
                                  "error";
     const updated = { ...f, status: newStatus } as AppFile;
-    if (p.status === "ok") updated.result = p as any;
+    if (p.status === "ok") {
+      updated.result = p as any;
+      delete updated.replaces_output;
+    }
     // Garde le message FFmpeg sur la ligne (sinon il faut passer par les logs).
     // Défini même s'il est vide : c'est ce qui rend l'échec « rejouable ».
     updated.error_msg = newStatus === "error" ? String(p.error_msg ?? "") : undefined;
@@ -117,6 +120,7 @@ export function prepareReencode(
 ): AppFile {
   const { result: _r, error_msg: _e, skip_reason: _s, ...rest } = f;
   const next: AppFile = { ...rest, status: "ready" };
+  if (f.result?.output_path) next.replaces_output = f.result.output_path;
   if (opts.crf !== undefined && opts.crf !== null) next.crf_override = opts.crf;
   // Autre préréglage : choix manuel → le fichier sort du pilotage automatique (comme setFilePreset).
   if (opts.presetId !== undefined) {
