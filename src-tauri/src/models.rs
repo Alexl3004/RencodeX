@@ -628,6 +628,10 @@ pub struct EncodeJob {
     /// et l'audio (filtres `select` / `aselect`) ; les sous-titres texte sont recalés par le backend.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cuts: Vec<CutRange>,
+    /// Durée d'une image donnée à l'encodeur pour une vidéo coupée (« 1001/24000 »). Posée par `cuts::prepare`, jamais
+    /// par l'interface.
+    #[serde(skip)]
+    pub cut_tick: Option<String>,
     /// Pistes audio externes ajoutées depuis le Studio, écrites après les pistes audio de la source.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub external_audios: Vec<ExternalAudioTrack>,

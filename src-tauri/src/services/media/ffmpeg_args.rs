@@ -1099,6 +1099,9 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         // Coupe : images retirées jetées, horodatages suivants avancés (précis à l'image près).
         if let Some(f) = super::cuts::video_filter(&job.cuts) {
             args.extend(["-filter:v".into(), f]);
+            // `setpts` efface la cadence : sans elle, NVENC croit à 1000 images par seconde et affame chaque image.
+            let tick = job.cut_tick.clone().unwrap_or_else(|| super::cuts::tick_of_fps(job.fps));
+            args.extend(["-enc_time_base:v".into(), tick]);
         }
 
         let multipass_val = match job.multipass.as_str() {

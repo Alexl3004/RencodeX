@@ -68,6 +68,24 @@ mod video_codec_args {
         assert!(!has(&mkv, "-tag:v") && !has(&mkv, "-movflags"));
     }
 
+    // ── Coupe : cadence rendue à l'encodeur ──────────────────────────────────
+
+    #[test]
+    fn a_cut_video_keeps_its_frame_rate_for_the_encoder() {
+        for base in [job(), h264_job()] {
+            let mut cut = EncodeJob { fps: 23.976, ..sdr(base.clone()) };
+            assert!(!has(&args(&cut), "-enc_time_base:v"), "sans coupe : rien ne change");
+            cut.cuts = serde_json::from_str(r#"[{"start_ms":4000,"end_ms":6000}]"#).unwrap();
+            assert!(has_pair(&args(&cut), "-enc_time_base:v", "1001/24000"));
+            // Cadence relevée sur la source : elle passe avant la moyenne connue du fichier.
+            cut.cut_tick = Some("1/60".into());
+            let a = args(&cut);
+            assert!(has_pair(&a, "-enc_time_base:v", "1/60"));
+            // `-r` ferait tomber des images d'une vidéo à cadence variable.
+            assert!(!has(&a, "-r"));
+        }
+    }
+
     // ── HEVC : strictement inchangé ──────────────────────────────────────────
 
     #[test]

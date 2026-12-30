@@ -77,6 +77,43 @@ pub fn video_filter(cuts: &[CutRange]) -> Option<String> {
     Some(format!("select='not({})',setpts='{}'", inside_expr(&n), shift_expr(&n)))
 }
 
+/// Durée d'une image (« 1001/24000 ») pour une cadence en images par seconde.
+pub fn tick_of_fps(fps: f64) -> String {
+    let fps = if fps.is_finite() && fps > 0.0 { fps } else { 25.0 };
+    let whole = fps.round().max(1.0);
+    if (fps - whole).abs() < 0.001 { return format!("1/{whole}"); }
+    let ntsc = (fps * 1.001).round();
+    if (fps - ntsc / 1.001).abs() < 0.002 { return format!("1001/{}", ntsc * 1000.0); }
+    format!("1000/{}", (fps * 1000.0).round())
+}
+
+/// Durée d'image à donner à l'encodeur, d'après le flux vidéo lu par ffprobe : celle de la grille de la source, comme
+/// sans coupe. Pas `-r`, qui perd ou double des images quand la cadence varie. Téléphone : la grille annoncée est
+/// parfois absurde (300 ou 90000 pour 30 images par seconde), on prend alors 60, ou la cadence moyenne au-delà.
+fn source_tick(video: &serde_json::Value) -> Option<String> {
+    let rate = |k: &str| video[k].as_str().and_then(|s| crate::services::probe::parse_rational(s).map(|v| (s, v)));
+    let grid = rate("r_frame_rate");
+    let avg = rate("avg_frame_rate").map(|(_, v)| v);
+    match (grid, avg) {
+        (Some((_, g)), Some(a)) if g > a * 2.5 => Some(tick_of_fps(a.max(60.0).min(g))),
+        (Some((s, g)), _) if g <= 240.0 => {
+            let (num, den) = s.split_once('/').unwrap_or((s, "1"));
+            Some(format!("{den}/{num}"))
+        }
+        (_, Some(a)) => Some(tick_of_fps(a)),
+        _ => None,
+    }
+}
+
+async fn probe_tick(path: &str) -> Option<String> {
+    let mut cmd = tokio::process::Command::new(crate::utils::ffprobe_path());
+    cmd.args(["-v", "error", "-print_format", "json", "-show_streams", "-select_streams", "v", path]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let json: serde_json::Value = serde_json::from_slice(&cmd.output().await.ok()?.stdout).ok()?;
+    source_tick(crate::services::probe::main_video_stream(&json)?)
+}
+
 /// Filtre audio de la coupe (`-filter:a:N`), ou `None` sans coupe.
 pub fn audio_filter(cuts: &[CutRange]) -> Option<String> {
     let n = normalized(cuts);
@@ -236,7 +273,7 @@ fn read_text(path: &str) -> Result<String, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Recale les sous-titres d'un job coupé. `None` = aucune coupe (job inchangé). À appeler APRÈS le style des
+/// Recale les sous-titres d'un job coupé et relève la cadence de sa source. `None` = aucune coupe (job inchangé). À appeler APRÈS le style des
 /// sous-titres (`ass_style::prepare`) : un ASS stylé est recalé à son tour. Le décalage de chaque piste est intégré
 /// au recalage (puis remis à 0) pour couper au bon endroit.
 pub async fn prepare(job: &EncodeJob) -> (CutFiles, Option<EncodeJob>, Vec<String>) {
@@ -244,17 +281,18 @@ pub async fn prepare(job: &EncodeJob) -> (CutFiles, Option<EncodeJob>, Vec<Strin
     if normalized(&job.cuts).is_empty() {
         return (CutFiles(None), None, warnings);
     }
+    let mut out = job.clone();
+    out.cut_tick = probe_tick(&job.input_path).await;
     let internal = crate::services::media::included_internal_subs(job);
     if internal.is_empty() && job.external_subs.is_empty() {
-        return (CutFiles(None), None, warnings);
+        return (CutFiles(None), Some(out), warnings);
     }
     let dir = job_dir(job);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         warnings.push(format!("Coupe : sous-titres non recalés (dossier temporaire : {e})."));
-        return (CutFiles(None), None, warnings);
+        return (CutFiles(None), Some(out), warnings);
     }
     let guard = CutFiles(Some(dir.clone()));
-    let mut out = job.clone();
 
     for (index, rank, codec) in internal {
         let key = index.to_string();
@@ -351,6 +389,21 @@ mod tests {
             audio_filter(&[c(1_500, 2_250), c(10_000, 11_000)]).unwrap(),
             "aselect='not(gte(t,1.500)*lt(t,2.250)+gte(t,10.000)*lt(t,11.000))',asetpts='PTS-(gte(T,2.250)*0.750+gte(T,11.000)*1.000)/TB'"
         );
+    }
+
+    #[test]
+    fn encoder_tick_follows_the_source_grid() {
+        let tick = |r: &str, avg: &str| source_tick(&serde_json::json!({ "r_frame_rate": r, "avg_frame_rate": avg }));
+        assert_eq!(tick("30/1", "30/1").as_deref(), Some("1/30"));
+        assert_eq!(tick("24000/1001", "24000/1001").as_deref(), Some("1001/24000"));
+        // Cadence variable : la grille de la source, pas la moyenne (qui ferait tomber des images).
+        assert_eq!(tick("60/1", "39/1").as_deref(), Some("1/60"));
+        assert_eq!(tick("90000/1", "30/1").as_deref(), Some("1/60"));
+        assert_eq!(tick("300/1", "108000/3593").as_deref(), Some("1/60"));
+        assert_eq!(tick("0/0", "25/1").as_deref(), Some("1/25"));
+        assert_eq!(tick("0/0", "0/0"), None);
+        // Sans ffprobe (aperçu de la commande) : la cadence connue du fichier.
+        assert_eq!([23.976, 29.97, 25.0, 60.0].map(tick_of_fps), ["1001/24000", "1001/30000", "1/25", "1/60"]);
     }
 
     #[test]
