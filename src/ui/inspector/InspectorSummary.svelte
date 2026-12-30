@@ -452,7 +452,7 @@
       {#if result.original_mb > 0 && result.encoded_mb > 0}
         <ConfigRow label="Gain"><span class={sizes.heavier ? "warn" : "good"}>{sizes.delta}</span>{#if sizes.heavier}{" "}<span class="dim">plus lourd que la source</span>{/if}</ConfigRow>
       {/if}
-      {#if (result.encode_secs ?? 0) > 0}<ConfigRow label="Encodé en" value={longClock(result.encode_secs ?? 0)} />{/if}
+      {#if (result.encode_secs ?? 0) > 0}<ConfigRow label="Encodé en" value={(result.encode_secs ?? 0) < 1 ? "moins d'une seconde" : longClock(result.encode_secs ?? 0)} />{/if}
       <ConfigRow label="Vérification">
         {#if result.verify}
           <span class={result.verify.status === "ok" ? "good" : result.verify.status === "warning" ? "warn" : "bad"}>{verifyHeadline(result.verify)}</span>

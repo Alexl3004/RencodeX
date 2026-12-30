@@ -35,6 +35,11 @@ const RULES: { test: RegExp; message: string; hint: string }[] = [
     hint: DEFAULT_HINT },
 ];
 
+/** Fichier introuvable : rien à dire de son contenu. */
+const MISSING = RULES[2];
+/** L'app n'a fait que le lire. */
+const UNTOUCHED = "RenCodeX ne l'a pas modifié.";
+
 /** Le fichier n'a pas pu être lu (à distinguer d'un encodage raté, qui a toujours un `error_msg`). */
 export function isUnreadable(f: Pick<AppFile, "status" | "error_msg">): boolean {
   return f.status === "error" && f.error_msg === undefined;
@@ -48,7 +53,8 @@ export function explainAnalysisError(raw: unknown, path = ""): AnalysisProblem {
   const text = errorText(raw ?? "");
   const cause = path ? text.split(path).join("") : text;
   const rule = RULES.find((r) => r.test.test(cause));
-  return { message: rule?.message ?? "Ce fichier n'a pas pu être lu.", hint: rule?.hint ?? DEFAULT_HINT, raw: text };
+  const hint = rule?.hint ?? DEFAULT_HINT;
+  return { message: rule?.message ?? "Ce fichier n'a pas pu être lu.", hint: rule === MISSING ? hint : `${hint} ${UNTOUCHED}`, raw: text };
 }
 
 /** Raison courte et détail d'un fichier en erreur, quelle qu'en soit l'origine ; null hors erreur. */

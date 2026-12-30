@@ -559,7 +559,7 @@
     showRemovedHint(n);
   }
 
-  // Retour d'action non bloquant : « N fichiers retirés · Annuler » (8 s). S'appuie sur l'historique existant (Ctrl+Z).
+  // Retour d'action non bloquant : « N fichiers retirés · Annuler » (15 s). S'appuie sur l'historique existant (Ctrl+Z).
   function showRemovedHint(n: number) {
     notice.show(`${n} fichier${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, {
       action: { label: "Annuler", run: () => encoder.undoLastDelete() },

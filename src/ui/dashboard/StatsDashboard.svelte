@@ -85,7 +85,7 @@
     { label: "Gain moyen", value: fmtPct(s.avgGain), num: s.avgGain !== null ? { value: s.avgGain, decimals: 1, suffix: " %" } : undefined, note: s.medianGain !== null ? `méd. ${fmtPct(s.medianGain)}` : undefined, ...delta(s.avgGain, pc(prev, (x) => x.avgGain), "up", "pt"), spark: week((x) => x.avgGain) },
     { label: "Durée totale", value: s.totalSecs ? formatTime(s.totalSecs) : "—", ...delta(s.totalSecs, pc(prev, (x) => x.totalSecs), "none"), spark: week((x) => x.totalSecs) },
     { label: "Temps moyen / fichier", value: s.avgSecs !== null ? formatTime(s.avgSecs) : "—", ...delta(s.avgSecs, pc(prev, (x) => x.avgSecs), "down"), spark: week((x) => x.avgSecs) },
-    { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `×${frNum(s.avgSpeed, 1)}` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },
+    { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `${frNum(s.avgSpeed, 1)}×` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },
     { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "non mesuré", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${plural(s.vmafCount, "noté")}` : undefined, ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
     { label: "Taille moyenne", value: s.files ? formatSize(avgIn(s), 0) : "—", note: s.files ? `→ ${formatSize(avgOut(s), 0)}` : undefined, ...delta(avgIn(s) || null, pc(prev, (x) => avgIn(x) || null), "none"), spark: week((x) => avgIn(x)) },
   ]);
@@ -228,7 +228,7 @@
         <StatPanel title="Activité" sub="Go économisés par jour · cliquez un jour pour son détail">
           <ActivityHeatmap model={heat} selected={selDay} onselect={(d, a) => { selDay = d; dayAnchor = a; }} />
         </StatPanel>
-        <StatPanel fill title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours (≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go) · cliquez un jour pour son détail">
+        <StatPanel fill title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours (≈ +{formatSize(cum.paceGbPerDay * cum.horizonDays * 1024)}) · cliquez un jour pour son détail">
           <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} {now} height={Math.max(140, cumH)} onselect={(d, a) => { selDay = d === null ? null : dayKeyAt(now, d); dayAnchor = a; }} /></div></div>
         </StatPanel>
         <TempPanel />
@@ -371,12 +371,12 @@
                       <td class="dt-text">{g.codec === "hevc" ? "H.265" : "H.264"} · CQ {g.crf} · {g.preset}</td>
                       <td class="dt-r">{g.files}</td>
                       <td><BarCell pct={(g.avgGain / 80) * 100} label="{frNum(g.avgGain, 1)} %" /></td>
-                      <td>{#if g.avgSpeed !== null}<BarCell tone="accent2" pct={(g.avgSpeed / maxSpeed) * 100} label="×{frNum(g.avgSpeed, 1)}" />{:else}—{/if}</td>
+                      <td>{#if g.avgSpeed !== null}<BarCell tone="accent2" pct={(g.avgSpeed / maxSpeed) * 100} label="{frNum(g.avgSpeed, 1)}×" />{:else}—{/if}</td>
                       <td class="dt-r">{formatSize(g.avgOriginalMb, 0)}</td>
                       <td class="dt-r">{formatSize(g.avgEncodedMb, 0)}</td>
                       <td class="dt-r">{formatSize(g.savedMb, 0)}</td>
                       {#if groupsVmaf}<td class="dt-r">{g.avgVmaf !== null ? frNum(g.avgVmaf, 1) : "—"}</td>{/if}
-                      <td class="dt-r">{g.avgSecs !== null ? `${Math.round(g.avgSecs / 60)} min` : "—"}</td>
+                      <td class="dt-r">{g.avgSecs !== null ? g.avgSecs < 60 ? `${Math.max(1, Math.round(g.avgSecs))} s` : `${Math.round(g.avgSecs / 60)} min` : "—"}</td>
                     </tr>
                   {/each}
                 </tbody>

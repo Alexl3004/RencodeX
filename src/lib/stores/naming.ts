@@ -177,15 +177,16 @@ function pad2(n: number): string {
   return n.toString().padStart(2, "0");
 }
 
+/** Durée exacte (« 3 s », « 1 min 05 s », « 1 h 02 min 05 s ») : même arrondi et même écriture que les bilans (`durText`). */
 export function formatDuration(secs: number): string {
   if (!secs || secs <= 0) return "";
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = Math.floor(secs % 60);
-  if (h > 0)
-    return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
-  if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
-  return `${s}s`;
+  const t = Math.round(secs);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  if (h > 0) return `${h} h ${pad2(m)} min ${pad2(s)} s`;
+  if (m > 0) return `${m} min ${pad2(s)} s`;
+  return `${s} s`;
 }
 
 /** Taille sans décimale sous 1 Go (« 709 Mo », « 2,03 Go ») : même formateur que `formatSize`. */

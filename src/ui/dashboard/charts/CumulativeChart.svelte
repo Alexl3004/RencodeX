@@ -34,6 +34,8 @@
   });
   const y = $derived((gb: number) => height - B - (gb / top) * (height - B - T));
   const ticks = $derived([0, 1, 2, 3, 4].map((i) => (top / 4) * i));
+  /** Assez de décimales pour que deux graduations ne s'écrivent jamais pareil. */
+  const tickDigits = $derived(Number.isInteger(top / 4) ? 0 : Number.isInteger((top / 4) * 10) ? 1 : 2);
   const line = $derived(model.points.map((p, i) => `${i ? "L" : "M"}${x(p.day).toFixed(1)},${y(p.gb).toFixed(1)}`).join(" "));
   const area = $derived(`${line} L${x(0).toFixed(1)},${y(0)} L${x(first).toFixed(1)},${y(0)}Z`);
   const band = $derived(`M${x(0).toFixed(1)},${y(model.totalGb).toFixed(1)} L${x(model.horizonDays).toFixed(1)},${y(model.projectedHighGb).toFixed(1)} L${x(model.horizonDays).toFixed(1)},${y(model.projectedLowGb).toFixed(1)}Z`);
@@ -74,7 +76,7 @@
     <svg bind:this={svg} width={w} {height} viewBox="0 0 {w} {height}" role="img" aria-label="{num(model.totalGb)} économisés, projection {num(model.projectedGb)} dans {model.horizonDays} jours">
       {#each ticks as t (t)}
         <line class="grid" x1={L} x2={w - R} y1={y(t)} y2={y(t)} />
-        <text class="lbl" x={L - 6} y={y(t) + 4} text-anchor="end">{Math.round(t)}</text>
+        <text class="lbl" x={L - 6} y={y(t) + 4} text-anchor="end">{frNum(t, tickDigits)}</text>
       {/each}
       <g class={{ "chart-reveal": intro }}>
         <path class="area" d={area} />

@@ -148,6 +148,8 @@
     extractSelected: encoder.selectedForExtraction,
   });
   let activeFiles = $derived(selectActiveFiles(encoder.files, sel));
+  /** Bilan : seulement les fichiers du lot (un fichier illisible resté dans la liste ne le met pas en rouge). */
+  let summaryFiles = $derived.by(() => { const lot = new Set(s?.files.map((r) => r.path)); return encoder.files.filter((f) => lot.has(f.path)); });
   let selectionActive = $derived(isSelectionActive(sel));
   let agg = $derived(aggregateFiles(activeFiles));
   // Au repos, une barre où tout est « en attente » n'est qu'une piste vide sur toute la largeur : on ne l'affiche
@@ -476,7 +478,7 @@
     <BatchTimeline variant="strip" onpick={(path) => inspector.showFileInfos(path)}
       oncontext={(e, path) => window.dispatchEvent(new CustomEvent("queue:file-menu", { detail: { x: e.clientX, y: e.clientY, path } }))} />
   {:else if activeFiles.length > 0}
-    <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
+    <BatchSegments files={mode === "summary" ? summaryFiles : activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
   {/if}
 
   </div>

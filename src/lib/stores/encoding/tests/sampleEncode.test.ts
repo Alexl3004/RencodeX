@@ -38,8 +38,8 @@ describe("sampleEncode", () => {
     expect(s.full).toBe("≈ 1,88\u00a0Go");
     expect(s.gain).toBe("−77\u00a0%");
     expect(s.bigger).toBe(false);
-    expect(s.speed).toBe("×4,2 temps réel · 7\u00a0s");
-    expect(s.speedShort).toBe("×4,2");
+    expect(s.speed).toBe("4,2× temps réel · 7\u00a0s");
+    expect(s.speedShort).toBe("4,2×");
   });
 
   it("signale un fichier plus gros que la source", () => {

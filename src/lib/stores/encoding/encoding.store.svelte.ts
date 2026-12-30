@@ -222,7 +222,7 @@ function createEncodingStore() {
         // Remettre les fichiers bloqués en "ready" pour qu'un nouveau batch
         // puisse être lancé — ce chemin était absent du handler Discord.
         filesStore.files = settlePending(filesStore.files, "ready");
-        log("Encodage annulé depuis Discord", "warn");
+        log("Encodage annulé depuis Discord", "info");
     });
 
     // BUG-06 : ces événements étaient émis côté Rust (services/media.rs) mais
@@ -738,7 +738,7 @@ function createEncodingStore() {
     encoding = false;
     // Marquer les fichiers encore en attente / en cours comme "cancelled" (pas "error")
     filesStore.files = settlePending(filesStore.files, "cancelled");
-    log("Encodage annulé par l'utilisateur", "warn");
+    log("Encodage annulé par l'utilisateur", "info");
   }
 
   async function pauseEncoding() {
@@ -775,7 +775,7 @@ function createEncodingStore() {
     if (!extractingSubs) return;
     cancelExtraction = true;
     await invoke("cancel_subtitle_extraction");   // kill FFmpeg immédiatement
-    log("Annulation de l'extraction demandée…", "warn");
+    log("Annulation de l'extraction demandée…", "info");
   }
 
   async function startSubtitleExtraction(outputDir: string) {
@@ -825,7 +825,7 @@ function createEncodingStore() {
               ? { ...f, sub_extract_status: "none" }
               : f,
           );
-          log("Extraction annulée par l'utilisateur", "warn");
+          log("Extraction annulée par l'utilisateur", "info");
           break;
         }
 

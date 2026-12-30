@@ -38,6 +38,7 @@ export interface TourStepDef {
 const PLACES = [
   ["Encodage", "qualité, son, sous-titres, dossiers"],
   ["Nommage", "le nom des vidéos terminées"],
+  ["Sorties", "le calendrier des films et séries à venir"],
   ["Statistiques", "l'espace gagné et l'historique"],
   ["Activité", "ce que fait l'app, et les erreurs"],
   ["Aide", "dont cette visite, à revoir quand vous voulez"],

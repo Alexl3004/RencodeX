@@ -59,11 +59,12 @@
   }
 
   // ── Bibliothèque (fichier seul) ──
-  const LIB_OPTIONS: { value: LibraryFileMode; label: string }[] = [
-    { value: "auto", label: "Automatique" },
+  // Le rangement général peut être coupé : « Automatique » seul laisserait croire que le fichier sera rangé.
+  const LIB_OPTIONS = $derived<{ value: LibraryFileMode; label: string }[]>([
+    { value: "auto", label: encoder.librarySort.enabled ? "Automatique" : "Selon les réglages (désactivé)" },
     { value: "off", label: "Ne pas ranger" },
     { value: "custom", label: "Dossier choisi" },
-  ];
+  ]);
   const libMode = $derived<LibraryFileMode>(file ? fileLibraryMode(file) : "auto");
   const libDir = $derived(file ? cleanLibraryDir(file.library_dir) : null);
   const libLocked = $derived(!file || encoder.encoding || !encoder.canSetFileLibrary(file));

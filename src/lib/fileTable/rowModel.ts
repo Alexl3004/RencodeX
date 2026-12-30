@@ -145,9 +145,10 @@ export function sublineSplit(file: SublineInput, kind: ProfileKey, opts: Subline
  * `chips` / `more` viennent de `langChips()` : avec `capacity = 1`, `chips[0]` est la première langue
  * active (les actives passent avant les exclues) et `more` le reste.
  */
-export function langSummaryLabel(b: Pick<LangChips, "chips" | "more" | "empty">): string {
+export function langSummaryLabel(b: Pick<LangChips, "chips" | "more" | "empty" | "kept">): string {
   if (b.empty || b.chips.length === 0) return "—";
-  const rest = b.chips.length - 1 + b.more;
+  // Une langue retirée de la sortie ne compte plus ; si tout est retiré, on montre ce que contient la source.
+  const rest = b.kept ? b.kept - 1 : b.chips.length - 1 + b.more;
   const first = b.chips[0].code === "und" ? "inconnue" : b.chips[0].code;
   return rest > 0 ? `${first} +${rest}` : first;
 }

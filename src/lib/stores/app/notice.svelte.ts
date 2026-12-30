@@ -23,7 +23,7 @@ export interface NoticeOptions {
 }
 
 export const NOTICE_MS = 4000;
-export const NOTICE_ACTION_MS = 8000;
+export const NOTICE_ACTION_MS = 15000;
 /** Temps minimal restant à la reprise : on laisse le temps de relire / d'annuler après avoir quitté le message. */
 export const NOTICE_RESUME_MIN_MS = 2000;
 

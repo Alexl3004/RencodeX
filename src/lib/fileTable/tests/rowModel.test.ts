@@ -151,7 +151,7 @@ describe("langSummaryLabel", () => {
     }
     // les langues actives passent avant les exclues
     {
-      expect(langSummaryLabel(langChips(["fre", "eng", "jpn"], { excluded: ["fre"], capacity: 1 }))).toBe("eng +2");
+      expect(langSummaryLabel(langChips(["fre", "eng", "jpn"], { excluded: ["fre"], capacity: 1 }))).toBe("eng +1");
     }
     // une seule langue : pas de « +0 »
     {

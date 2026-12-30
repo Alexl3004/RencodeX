@@ -5,7 +5,7 @@
 // un CQ plus bas (de l'ordre de 3 points) : on décale donc les tranches et la borne basse du
 // curseur, sans toucher à la valeur enregistrée dans les préréglages.
 //
-// Libellés alignés sur les préréglages intégrés (Archive 20, Haute qualité 24, Équilibré 28, Rapide 30 → Compact) :
+// Libellés alignés sur les préréglages intégrés (Archive 20, Haute qualité 24, Équilibré 28, Rapide 30 → Fichiers légers) :
 // le curseur ne dit plus « Web / Mobile » pour la valeur du préréglage « Équilibré ».
 
 import type { VideoCodec } from "../types";
@@ -36,7 +36,7 @@ const HEVC_SCALE: CrfScale = {
     { from: 21, to: 23, label: "Très haute qualité", effect: "très haute qualité" },
     { from: 24, to: 26, label: "Haute qualité", effect: "haute qualité" },
     { from: 27, to: 29, label: "Équilibré", effect: "bonne qualité" },
-    { from: 30, to: 35, label: "Compact", effect: "fichiers légers" },
+    { from: 30, to: 35, label: "Fichiers légers", effect: "fichiers légers" },
   ],
 };
 
@@ -48,7 +48,7 @@ const H264_SCALE: CrfScale = {
     { from: 18, to: 20, label: "Très haute qualité", effect: "très haute qualité" },
     { from: 21, to: 23, label: "Haute qualité", effect: "haute qualité" },
     { from: 24, to: 26, label: "Équilibré", effect: "bonne qualité" },
-    { from: 27, to: 35, label: "Compact", effect: "fichiers légers" },
+    { from: 27, to: 35, label: "Fichiers légers", effect: "fichiers légers" },
   ],
 };
 

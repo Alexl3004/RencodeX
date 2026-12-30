@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppFile } from "../../types";
 import { assignPersonal, isPersonal, looksPersonal, wrongCodecInName } from "../personalVideo";
+import { keepVff } from "../outputName";
 
 const f = (filename: string, extra: Partial<AppFile> = {}) => ({ path: `C:\\v\\${filename}`, filename, ...extra }) as AppFile;
 
@@ -38,5 +39,13 @@ describe("wrongCodecInName", () => {
     expect(wrongCodecInName("film x265", "hevc", "encode")).toBeNull();
     expect(wrongCodecInName("20180117_212240", "hevc", "encode")).toBeNull();
     expect(wrongCodecInName("vacances x264", "hevc", "copy")).toBeNull();
+  });
+});
+
+describe("keepVff", () => {
+  it("garde VFF quand la source le dit, sans toucher aux autres tags", () => {
+    expect(keepVff("VF", "Le.Passeur.2021.VFF.1080p.mkv")).toBe("VFF");
+    expect(keepVff("VF", "Le.Passeur.2021.FRENCH.1080p.mkv")).toBe("VF");
+    expect(keepVff("MULTI", "Le.Passeur.2021.VFF.1080p.mkv")).toBe("MULTI");
   });
 });

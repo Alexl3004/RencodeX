@@ -84,8 +84,8 @@ describe("encodeStats", () => {
     // computes encode time and realtime speed
     {
       const s = encodeStats({ duration_secs: 0, result: result({ duration_secs: 3600, encode_secs: 1800 }) });
-      expect(s.encodeTime).toBe("30m 00s");
-      expect(s.mediaDuration).toBe("1h 00m 00s");
+      expect(s.encodeTime).toBe("30 min 00 s");
+      expect(s.mediaDuration).toBe("1 h 00 min 00 s");
       expect(s.speed).toBe("2,0× temps réel");
     }
     // drops decimals for fast encodes and tolerates missing data

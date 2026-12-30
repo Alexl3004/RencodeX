@@ -246,6 +246,8 @@ export interface LangChips {
   title: string;
   /** Aucune langue (colonne vide : tiret). */
   empty: boolean;
+  /** Langues gardées (sans celles retirées de la sortie). */
+  kept?: number;
 }
 
 /**
@@ -284,5 +286,6 @@ export function langChips(
     more: ordered.length - shown.length,
     title,
     empty: langs.length === 0,
+    kept: langs.filter((l) => !excl.has(l)).length,
   };
 }

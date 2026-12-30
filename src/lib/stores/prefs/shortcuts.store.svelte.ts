@@ -117,7 +117,7 @@ export const DEFAULTS: ShortcutDef[] = [
   // Navigation : une seule fenêtre d'outil à la fois (voir windowsModel.ts). Ctrl+1…6 et Ctrl+B n'existent plus.
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
   { id: "open-help",       group: "Navigation", description: "Ouvrir l'Aide",                              binding: { key: "F1" } },
-  { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
+  { id: "goto-logs",       group: "Navigation", description: "Ouvrir Activité (journal)",                 binding: { ctrl: true, key: "l" } },
   // Vues de la barre de gauche, dans son ordre (Ctrl+chiffre, comme les onglets d'un navigateur).
   { id: "goto-queue",      group: "Navigation", description: "Aller à la File d'attente (ferme la vue ouverte)", binding: { ctrl: true, key: "1" } },
   // Un seul jeu pour les espaces : Ctrl+Maj+E / N / S (« Ouvrir Encodage… ») faisaient exactement la même chose.
