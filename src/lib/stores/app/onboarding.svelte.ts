@@ -16,6 +16,8 @@
 // La logique pure est dans `onboardingModel.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { personalDefault } from "../files/personalDefault.svelte";
+import { spoilerGuard } from "./spoilerGuard.svelte";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { encoder } from "#lib/stores/encoder.svelte";
@@ -153,6 +155,11 @@ function createOnboarding() {
     if (kind !== "current") {
       nameModels.pick(KIND_SETTINGS[kind].templateId);
       encoder.setContainer(KIND_SETTINGS[kind].container);
+      const personal = kind === "personal";
+      if (personalDefault.on !== personal) {
+        personalDefault.set(personal);
+        spoilerGuard.setAll(!personal); // rien à cacher dans ses propres vidéos ; l'image floue les faisait croire abîmées
+      }
     }
     void saveOutputDir();
   }

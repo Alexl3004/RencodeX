@@ -3,9 +3,10 @@
 // Ce n'est pas un `MediaKind` : les règles de préréglage, d'audio et de rangement ne connaissent que film / série / animé.
 // Une vidéo personnelle garde son nom d'origine, n'est pas cherchée sur TMDB et n'est pas rangée avec les films.
 // Reconnaissance prudente : au moindre signe d'une vraie œuvre (tags de version, épisode, fiche TMDB), on ne dit rien.
-// Pur (aucune dépendance Svelte / Tauri).
+// Pur, sauf le choix « Vidéos personnelles » de l'assistant (`personalDefault`).
 
 import type { AppFile } from "../types";
+import { personalDefault } from "./personalDefault.svelte";
 import { PROFILE_LABELS, detectProfileKey, isProfileKey, PROFILE_KEYS, type ProfileKey } from "../encoding/contentProfiles";
 
 export const PERSONAL = "personal";
@@ -18,7 +19,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 
 /** Noms donnés par les téléphones, caméras et messageries : « 20180117_212240 », « VID_2024… », « GOPR0123 ». */
 const DEVICE_NAME = /^(?:(?:vid|img|mvi|mov|pxl|dscn?|dscf|gopr|gh|gx|dji|wp|video)[ _-]?\d{3,}|\d{8}[ _-]\d{6}|\d{4}-\d{2}-\d{2}[ _.-]\d{2}|whatsapp video)/;
-const FAMILY_NAME = /^(?:(?:nos|mes|les|notre|mon)[ _.-]+)?(?:vacances|anniversaire|mariage|bapteme|noel|week-?end|voyage|kermesse|naissance)\b/;
+const FAMILY_NAME = /^(?:(?:nos|mes|les|notre|mon)[ _.-]+)?(?:vacances|anniversaire|mariage|bapteme|noel|week-?end|voyage|kermesse|naissance)(?![a-z])/;
 const RELEASE_TAG = /(?:^|[ _.\-[(])(?:\d{3,4}[pi]|4k|[xh]\.?26[45]|hevc|avc|blu-?ray|b[dr]rip|web(?:-?dl|rip)?|hdtv|dvdrip|remux|multi|vostfr|vf[fqi]?|truefrench|s\d{1,2}e\d{1,3})(?=$|[ _.\-\])])/;
 const CAMERA_EXT = /\.(?:mp4|mov|m4v|avi|3gp|mts|m2ts|mpg|mpeg|wmv)$/;
 
@@ -29,7 +30,7 @@ export function looksPersonal(f: PersonalInput): boolean {
   const name = fold(f.filename ?? "");
   const confidence = f.remote_kind?.confidence;
   if (confidence === "exact" || confidence === "close" || RELEASE_TAG.test(name)) return false;
-  return DEVICE_NAME.test(name) || (CAMERA_EXT.test(name) && FAMILY_NAME.test(name));
+  return DEVICE_NAME.test(name) || (CAMERA_EXT.test(name) && (personalDefault.on || FAMILY_NAME.test(name)));
 }
 
 /** Vidéo personnelle : choix de l'utilisateur, sinon reconnue au nom si aucun autre type n'a été imposé. */
