@@ -33,6 +33,7 @@
   import { retryCounts, retryTitle } from "#lib/encoding/retryLabel";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { isStrayClick } from "#lib/ui/clickGuard";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { formatTime, formatSize } from "#lib/utils";
@@ -127,6 +128,11 @@
     : encoder.summary && encoder.files.length > 0 && !encoder.files.some((f) => f.status === "ready") ? "summary"
     : "idle",
   );
+
+  // Revue, « Lancer » puis « Pause » se succèdent au même endroit : la fin d'un double-clic ne doit pas toucher le suivant.
+  let shownAt = 0;
+  $effect(() => { void mode; shownAt = performance.now(); });
+  const deliberate = (run: () => void) => () => { if (!isStrayClick(shownAt, performance.now())) run(); };
 
   let p = $derived(encoder.progress);
   let sp = $derived(encoder.subExtractProgress);
@@ -299,13 +305,13 @@
            le bandeau de la revue (et Échap). -->
       {@const l = startRecapUi.launcher}
       <Button variant="primary" size="lg" disabled={!l || l.disabled} title={withShortcut("Lancer l'encodage", "start-encoding")}
-        onclick={() => l?.run()}>
+        onclick={deliberate(() => l?.run())}>
         <Play class="ico" fill="currentColor" stroke="none" /><span>{l?.label ?? "Lancer"}</span>
       </Button>
     {:else if encoder.encoding}
       <Button variant={encoder.paused ? "primary" : "secondary"} size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}
         title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
-        onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
+        onclick={deliberate(() => void (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding()))}>
         {#if encoder.paused}<Play class="ico" /><span>Reprendre</span>{:else}<Pause class="ico" /><span>Pause</span>{/if}
       </Button>
       <Button variant="ghost" size="lg" title="Annuler l'encodage" onclick={() => void confirmCancelEncoding()}>
