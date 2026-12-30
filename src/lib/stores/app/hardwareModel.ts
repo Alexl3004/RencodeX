@@ -12,6 +12,8 @@ export interface HardwareInfo {
   cpu_cores: number | null;
   cpu_threads: number | null;
   gpus: { name: string; nvidia: boolean; vram_mb: number | null; driver: string | null }[];
+  /** Carte dont les relevés (température, charge) sont affichés ; `null` sans carte NVIDIA lisible. */
+  measured_gpu: string | null;
   ram_installed_mb: number | null;
   ram_usable_mb: number | null;
   volumes: { name: string; label: string | null; free_bytes: number | null; total_bytes: number | null }[];

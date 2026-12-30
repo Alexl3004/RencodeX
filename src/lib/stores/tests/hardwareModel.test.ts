@@ -8,12 +8,13 @@ const PC: HardwareInfo = {
     { name: "NVIDIA GeForce GTX 1650 Ti", nvidia: true, vram_mb: 4096, driver: "616.92" },
     { name: "AMD Radeon Graphics", nvidia: false, vram_mb: 495, driver: null },
   ],
+  measured_gpu: "NVIDIA GeForce GTX 1650 Ti",
   ram_installed_mb: 16384, ram_usable_mb: 15741,
   volumes: [{ name: "C:", label: "Windows", free_bytes: 250 * GB, total_bytes: 1000 * GB }],
   os_name: "Windows 11 Famille", os_version: "26H2", os_build: "26300.10251",
 };
 const EMPTY: HardwareInfo = {
-  cpu_name: null, cpu_cores: null, cpu_threads: null, gpus: [], ram_installed_mb: null, ram_usable_mb: null,
+  cpu_name: null, cpu_cores: null, cpu_threads: null, gpus: [], measured_gpu: null, ram_installed_mb: null, ram_usable_mb: null,
   volumes: [], os_name: null, os_version: null, os_build: null,
 };
 const flat = (s: string) => s.replaceAll("\u00a0", " ");

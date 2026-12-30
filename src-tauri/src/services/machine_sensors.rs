@@ -218,6 +218,8 @@ pub struct NvidiaInfo {
     pub driver: Option<String>,
     /// Nom et mémoire vidéo (Mo) de chaque carte.
     pub cards: Vec<(String, Option<u64>)>,
+    /// Nom de la carte mesurée par `MachineSample` : la première du pilote (indice 0).
+    pub measured: Option<String>,
 }
 
 /// `None` sans pilote NVIDIA. Session à part : NVML compte ses ouvertures, le relevé en cours n'est pas touché.
@@ -241,17 +243,21 @@ pub fn nvidia_info() -> Option<NvidiaInfo> {
             count = 0;
         }
         let mut cards = Vec::new();
+        let mut measured = None;
         for i in 0..count {
             let mut device = std::ptr::null_mut();
             if (session.api.device)(i, &mut device) != 0 {
                 continue;
             }
             let Some(name) = text(&|p, n| name_fn(device, p, n)) else { continue };
+            if i == 0 {
+                measured = Some(name.clone());
+            }
             let mut mem = NvmlMemory::default();
             let vram = ((session.api.memory)(device, &mut mem) == 0 && mem.total > 0).then_some(to_mb(mem.total));
             cards.push((name, vram));
         }
-        Some(NvidiaInfo { driver: text(&|p, n| driver_fn(p, n)), cards })
+        Some(NvidiaInfo { driver: text(&|p, n| driver_fn(p, n)), cards, measured })
     }
 }
 

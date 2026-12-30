@@ -15,7 +15,7 @@
   barre du bas (`renderView`). Ne calcule rien de métier : mêmes modèles que l'ancien panneau (renderModel, batchRun).
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { CircleAlert, Ellipsis, ImageOff, Pause, Play, TriangleAlert, X } from "@lucide/svelte";
   import { Button, Menu, MenuItem, MenuSeparator, Select } from "#components/base";
@@ -41,6 +41,7 @@
   import { computeTotalPercent, isSpeedKnown } from "#lib/stores/encoding/progressView";
   import { bilan, doneRatio, durText, encodedSoFar, fileLabel } from "#lib/encoding/renderModel";
   import { MACHINE_POLL_MS, machineRows, type MachineSample } from "#lib/encoding/machineView";
+  import type { HardwareInfo } from "#lib/stores/app/hardwareModel";
   import { pushSample, type Series } from "#lib/encoding/liveSeries";
   import { clock } from "#lib/encoding/batchTimeline";
   import { formatSize, frNum } from "#lib/utils";
@@ -107,7 +108,10 @@
   }
   /** Vitesse du moment : nulle en pause, inconnue (`null`) tant que l'encodeur n'a rien mesuré. */
   const liveSpeed = $derived(encoder.paused ? 0 : isSpeedKnown(p) ? p!.speed : null);
-  const machineLines = $derived(machineRows(machine));
+  // Modèles du processeur et de la carte mesurée ; illisibles : titres génériques.
+  let hardware = $state.raw<HardwareInfo | null>(null);
+  onMount(() => { void invoke<HardwareInfo>("read_hardware_info").then((h) => { hardware = h; }).catch(() => { /* titres génériques */ }); });
+  const machineLines = $derived(machineRows(machine, hardware));
   $effect(() => {
     let alive = true;
     let busy = false;
@@ -407,6 +411,7 @@
   .rr-sec-body { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); }
   .rr-chart { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: var(--sp-5); }
   .rr-chart > div { display: flex; flex-direction: column; min-width: 0; }
+  .rr-chart > div > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rr-chart > div > span { font-size: var(--fs-xs); }
   .rr-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-width: 0; white-space: nowrap; }
   .rr-disk { display: flex; flex-direction: column; gap: var(--sp-3); }
