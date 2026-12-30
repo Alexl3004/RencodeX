@@ -1,6 +1,7 @@
 <!--
   HelpTip — icône « ? » qui affiche une bulle d'aide AU SURVOL (après 300 ms, pour ne pas clignoter en traversant la
-  page) et au FOCUS clavier. La bulle reste ouverte tant que la souris est sur l'icône ou sur la bulle ; Échap la ferme.
+  page) et au FOCUS clavier. La bulle reste ouverte tant que la souris est sur l'icône ou sur la bulle ; Échap la ferme,
+  elle seule : la modale qui la contient reste ouverte.
   Rendue dans un Portal en position fixe : jamais coupée par un panneau qui défile. Placée sous l'icône, au-dessus si la
   place manque, bornée à la fenêtre.
   `title=""` sur l'icône : l'infobulle globale (GlobalTooltip, qui lit l'aria-label des boutons sans texte) ne
@@ -64,6 +65,7 @@
 
   function onKey(e: KeyboardEvent) {
     if (e.key === "Escape" && open) {
+      e.preventDefault();
       e.stopPropagation();
       clearTimeout(openTimer);
       open = false;
@@ -71,6 +73,9 @@
     }
   }
 </script>
+
+<!-- En capture : Échap ferme la bulle avant la modale, même ouverte au survol (focus ailleurs). -->
+<svelte:window onkeydowncapture={onKey} />
 
 <span class="helptip-anchor" bind:this={anchor}>
   <Button
@@ -85,7 +90,6 @@
     onfocus={() => show(0)}
     onblur={() => hide(0)}
     onclick={() => show(0)}
-    onkeydown={onKey}
   ><CircleHelp class="helptip-ico" aria-hidden="true" /></Button>
 </span>
 
@@ -122,10 +126,10 @@
 
   /* Bulle (Portal : hors du scope, d'où :global). Même surface que les volets (Flyout). */
   :global(.helptip) {
-    position: fixed; z-index: 70;
+    position: fixed; z-index: var(--z-popup);
     display: flex; flex-direction: column; gap: var(--sp-3);
     width: var(--helptip-w); max-width: calc(100vw - 2 * var(--sp-5));
-    padding: var(--sp-4) var(--sp-5); border-radius: var(--r-card); border: 1px solid var(--color-border);
+    padding: var(--sp-4) var(--sp-5); border-radius: var(--r-card); border: 1px solid var(--color-border2);
     background: var(--color-layer-3); box-shadow: var(--sh-popover);
     font-family: var(--font-ui), sans-serif;
     visibility: hidden;

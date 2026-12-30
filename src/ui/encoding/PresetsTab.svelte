@@ -732,7 +732,7 @@
 {#snippet grpAq()}
       <!-- Quantification adaptative -->
       <SettingGroup title="Quantification adaptative (AQ)">
-        <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Zones complexes.">
+        <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Zones unies et sombres.">
           <Switch checked={encoder.spatialAq} label="AQ spatiale" onchange={(v) => encoder.setSpatialAq(v)} />
         </SettingRow>
         <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq}

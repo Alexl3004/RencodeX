@@ -22,6 +22,8 @@
     ATTACHMENTS_OPTIONS, CHAPTERS_OPTIONS, ENCODER_OPTIONS, METADATA_OPTIONS, TITLE_OPTIONS, TRACK_TITLE_OPTIONS,
   } from "#lib/stores/encoding/outputMetadata";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
+  import { PRESET_HELP } from "#lib/ui/presetHelp";
+  import { OUTPUT_HELP } from "#lib/ui/settingsHelp";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import type { AppFile, AudioCodec, ContainerFormat, MultipassMode, VideoCodec, VideoMode } from "#lib/stores/types";
 
@@ -126,44 +128,44 @@
         {#if scope.cut}
           <div class="fs-note"><Note>Des passages sont coupés dans le Studio : la vidéo et l'audio sont réencodés, même avec « Copier ».</Note></div>
         {/if}
-        <SettingRow title="Vidéo" description={d.videoMode === "copy" ? "Reprise telle quelle, sans perte." : "Réencodée par la carte graphique (NVENC)."}>
+        <SettingRow title="Vidéo" help={PRESET_HELP.videoMode} description={d.videoMode === "copy" ? "Reprise telle quelle, sans perte." : "Réencodée par la carte graphique (NVENC)."}>
           <Segmented options={MODES} value={d.videoMode} onchange={(v) => patch({ videoMode: v })} label="Vidéo" />
         </SettingRow>
         {#if encodesVideo(d, scope)}
-          <SettingRow title="Codec" description={d.videoCodec === "h264" ? "Lu partout, plus lourd. Sortie 8 bits, sans HDR." : "Plus léger à qualité égale. 10 bits, HDR possible."}>
+          <SettingRow title="Codec" help={PRESET_HELP.codec} description={d.videoCodec === "h264" ? "Lu partout, plus lourd. Sortie 8 bits, sans HDR." : "Plus léger à qualité égale. 10 bits, HDR possible."}>
             <Segmented options={CODECS} value={d.videoCodec} onchange={(v) => patch({ videoCodec: v })} label="Codec vidéo" />
           </SettingRow>
-          <SettingRow title="Qualité (CQ)" description="{scale.bands[crfBandIndex(d.crf, d.videoCodec)].label}. Plus bas : meilleure image, fichier plus lourd.">
+          <SettingRow title="Qualité (CQ)" help={PRESET_HELP.cq} description="{scale.bands[crfBandIndex(d.crf, d.videoCodec)].label}. Plus bas : meilleure image, fichier plus lourd.">
             <span class="fs-slider">
               <input type="range" min={Math.min(scale.min, d.crf)} max={Math.max(scale.max, d.crf)} step="1" value={d.crf} aria-label="Qualité (CQ)"
                 oninput={(e) => patch({ crf: e.currentTarget.valueAsNumber })} />
               <output>{d.crf}</output>
             </span>
           </SettingRow>
-          <SettingRow title="Vitesse" description="Plus lent : image plus fine à taille égale.">
+          <SettingRow title="Vitesse" help={PRESET_HELP.speed} description="Plus lent : image plus fine à taille égale.">
             <Select class="w-48" options={SPEEDS} value={d.preset} onchange={(v) => patch({ preset: v })} aria-label="Vitesse d'encodage" />
           </SettingRow>
           {#if scope.dolbyVision && d.videoCodec !== "h264"}
-            <SettingRow title="Préserver Dolby Vision" description="À désactiver si l'encodage échoue : certains pilotes ne le gèrent pas.">
+            <SettingRow title="Préserver Dolby Vision" help={PRESET_HELP.dolbyVision} description="À désactiver si l'encodage échoue : certains pilotes ne le gèrent pas.">
               <Switch checked={d.preserveDv} onchange={(v) => patch({ preserveDv: v })} label="Préserver Dolby Vision" />
             </SettingRow>
           {/if}
           <DetailsFold title="Options avancées">
-            <SettingRow title="AQ spatiale" description="Plus de débit pour les zones complexes de l'image.">
+            <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Plus de débit pour les zones unies et sombres.">
               <Switch checked={d.spatialAq} onchange={(v) => patch({ spatialAq: v })} label="AQ spatiale" />
             </SettingRow>
-            <SettingRow title="AQ temporelle" description={aqWarning ?? "Plus de débit pour ce qui reste à l'écran."} descriptionTone={aqWarning ? "warn" : "default"}>
+            <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq} description={aqWarning ?? "Plus de débit pour ce qui reste à l'écran."} descriptionTone={aqWarning ? "warn" : "default"}>
               <Switch checked={d.temporalAq} onchange={(v) => patch({ temporalAq: v })} label="AQ temporelle" />
             </SettingRow>
             {#if d.spatialAq || d.temporalAq}
-              <SettingRow title="Force de l'AQ" description="De 1 (doux) à 15 (fort).">
+              <SettingRow title="Force de l'AQ" help={PRESET_HELP.aqStrength} description="De 1 (doux) à 15 (fort).">
                 <span class="fs-slider">
                   <input type="range" min="1" max="15" step="1" value={d.aqStrength} aria-label="Force de l'AQ" oninput={(e) => patch({ aqStrength: e.currentTarget.valueAsNumber })} />
                   <output>{d.aqStrength}</output>
                 </span>
               </SettingRow>
             {/if}
-            <SettingRow title="Multipass" description="Analyse l'image avant de l'encoder : débit mieux réparti, plus lent.">
+            <SettingRow title="Multipass" help={PRESET_HELP.multipass} description="Analyse l'image avant de l'encoder : débit mieux réparti, plus lent.">
               <Select class="w-48" options={PASSES} value={d.multipass} onchange={(v) => patch({ multipass: v })} aria-label="Multipass" />
             </SettingRow>
           </DetailsFold>
@@ -181,12 +183,12 @@
           </SettingRow>
         {/each}
         {#if encodesAudio(d, scope)}
-          <SettingRow title="Débit audio" description="Pour chaque piste réencodée.">
+          <SettingRow title="Débit audio" help={PRESET_HELP.audioBitrate} description="Pour chaque piste réencodée.">
             <Select class="w-48" options={BITRATES} value={d.audioBitrate} onchange={(v) => patch({ audioBitrate: v })} aria-label="Débit audio" />
           </SettingRow>
         {/if}
       {:else}
-        <SettingRow title="Conteneur" description={d.container === "mp4" ? "Le plus compatible. Sous-titres convertis en texte simple." : "Garde tout : pistes, sous-titres ASS, polices."}>
+        <SettingRow title="Conteneur" help={OUTPUT_HELP.container} description={d.container === "mp4" ? "Le plus compatible. Sous-titres convertis en texte simple." : "Garde tout : pistes, sous-titres ASS, polices."}>
           <Segmented options={CONTAINERS} value={d.container} onchange={(v) => patch({ container: v })} label="Conteneur" />
         </SettingRow>
         {@render choice("Titre du fichier", TITLE_OPTIONS, d.titleMode, (v) => patch({ titleMode: v }))}
