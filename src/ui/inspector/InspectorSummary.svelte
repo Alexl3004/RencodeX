@@ -61,6 +61,7 @@
   import { CUSTOM_LABEL, CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { presetLabel } from "#lib/stores/encoding/progressView";
@@ -317,7 +318,9 @@
   const kindEditable = $derived(files.filter((f) => encoder.canSetContentKind(f)));
   const kindValues = $derived(files.map((f) => (isTypeForced(f) ? mediaTypeOf(f) : AUTO)));
   const kindValue = $derived(new Set(kindValues).size === 1 ? kindValues[0] : null);
-  const kindLocked = $derived(encoder.encoding || kindEditable.length === 0);
+  /** Lot en cours ; pendant la revue rien n'est lancé : type et préréglage s'y changent encore. */
+  const running = $derived(encoder.encoding && !startRecapUi.current);
+  const kindLocked = $derived(running || kindEditable.length === 0);
   const autoLabel = $derived(single ? mediaTypeName(autoMediaTypeOf(single)) : "détecté");
   function onKind(v: string | null) {
     if (kindLocked || v === null) return;
@@ -337,7 +340,7 @@
   const presetIds = $derived(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : st.kind === "custom" ? CUSTOM_PRESET : DEFAULT_PRESET; }));
   const presetValue = $derived(new Set(presetIds).size === 1 ? presetIds[0] : null);
   const settingsReason = $derived(fileSettingsUi.blockedReason(files));
-  const presetLocked = $derived(encoder.encoding || presetEditable.length === 0);
+  const presetLocked = $derived(running || presetEditable.length === 0);
   function onPreset(v: string | null) {
     if (presetLocked || v === null) return;
     const id = v === DEFAULT_PRESET ? null : v;
@@ -352,7 +355,7 @@
   <Select
     class="sum-select"
     aria-label="Type de média"
-    title={kindLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours, terminé ou pas encore analysé") : undefined}
+    title={kindLocked ? (running ? "Indisponible pendant un encodage" : "Fichier en file, en cours, terminé ou pas encore analysé") : undefined}
     value={kindValue}
     placeholder="Mixte"
     disabled={kindLocked}
@@ -366,7 +369,7 @@
   <Select
     class="sum-select"
     aria-label="Préréglage"
-    title={presetLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours ou terminé") : undefined}
+    title={presetLocked ? (running ? "Indisponible pendant un encodage" : "Fichier en file, en cours ou terminé") : undefined}
     value={presetValue}
     placeholder={presetValue === CUSTOM_PRESET ? CUSTOM_LABEL : "Mixte"}
     disabled={presetLocked}

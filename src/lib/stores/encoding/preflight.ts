@@ -321,6 +321,11 @@ export function collisionItems(
   return items;
 }
 
+/** Sources que le lot n'encodera pas : sortie refusée (« Ignorer », nom en double) ou dossier inutilisable. */
+export function notEncodedPaths(items: readonly PreflightItem[]): ReadonlySet<string> {
+  return new Set(items.filter((i) => i.id === "blocked" || i.id === "output_dir").flatMap((i) => i.paths ?? []));
+}
+
 /** Nombre de constats qui demandent l'attention (warn / error) : pour le compteur de la pastille. */
 export function attentionCount(r: PreflightReport): number {
   return r.items.filter((i) => needsAttention(i.severity)).length;

@@ -1,7 +1,7 @@
 <!--
   Tableau « fichier → destination » du tri en bibliothèque. Trois usages (voir libraryReview.ts) :
     · « before » : avant le lot. Cases cochées = rangés ; décochées = restent dans le dossier de sortie (ce lot).
-                   « Lancer l'encodage » démarre, « Annuler le lot » ne lance rien.
+                   « Lancer l'encodage » démarre, « Retour à la file » ne lance rien.
     · « after »  : fin de lot, avant de déplacer. « Ranger la sélection » déplace les lignes cochées ; les autres
                    restent dans le dossier de sortie.
     · « recap »  : fin de lot, validation désactivée. Lecture seule : ce qui a été rangé, laissé en place ou en échec.
@@ -179,7 +179,7 @@
       <span class="spacer"></span>
       <Button size="md" variant="primary" onclick={cancel}>Fermer</Button>
     {:else if phase === "before"}
-      <Button size="md" variant="ghost" onclick={cancel}>Annuler le lot</Button>
+      <Button size="md" variant="ghost" onclick={cancel}>Retour à la file</Button>
       <Button size="md" variant="primary" onclick={confirm}>
         Lancer l'encodage{nChecked > 0 ? ` · ${nChecked} ${plural(nChecked, "rangé")}` : " · aucun rangé"}
       </Button>
