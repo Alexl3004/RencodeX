@@ -30,7 +30,7 @@ export const SETTING_DEFAULTS: Readonly<SettingsSnapshot> = {
   uiScale: 100,
   onOutputExists: "skip",
   librarySortEnabled: false,
-  verifyEnabled: false,
+  verifyEnabled: true,
   sourceAction: "keep",
   startRecapAuto: true,
   batchRunAuto: true,
