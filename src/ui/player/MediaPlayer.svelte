@@ -404,12 +404,13 @@
   }
   /** Image pleine définition (PNG sans perte) de `path` à `ts` (« HH:MM:SS.mmm »), en cache ; `null` = échec. */
   function stillAt(path: string, ts: string): Promise<string | null> {
-    const k = `${path}|${ts}`;
+    const played = playPath; // `ts` est une position dans le fichier lu
+    const k = `${path}|${played}|${ts}`;
     const cached = stills.get(k);
     if (cached !== undefined) return Promise.resolve(cached);
     const pending = stillsPending.get(k);
     if (pending) return pending;
-    const p = invoke<string>("generate_thumbnail", { path, timestamp: ts, full: true })
+    const p = invoke<string>("generate_thumbnail", { path, timestamp: ts, full: true, played })
       .then((src): string | null => src, () => null)
       .then((src) => {
         stillsPending.delete(k);
