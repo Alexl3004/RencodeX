@@ -8,6 +8,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeJob, LibraryPreview, OutputExistsPolicy, VideoCodec } from "../types";
 import type { LogFn } from "./diskSpace";
+import { measuredSizes } from "./measuredSizes.svelte";
+import { jobSettings } from "#lib/fileTable/outputEstimate";
 import { describeBatchEstimate, estimateBatch, fetchDiskReport, type BatchEstimateView } from "./diskSpace";
 import { baseName, beforeRows, dirName, type ReviewRow } from "./libraryReview";
 import { collectPreflightWithCollisions } from "./preflightCheck";
@@ -102,6 +104,7 @@ async function safeEstimate(jobs: EncodeJob[], sizes: ReadonlyMap<string, number
       video_codec: j.video_codec,
       duration_secs: j.duration_secs,
       source_compact: j.source_compact === true,
+      measured_mb: measuredSizes.find(j.input_path, sizes.get(j.input_path) ?? 0, jobSettings(j))?.outMb ?? null,
     })));
     return est ? describeBatchEstimate(est) : null;
   } catch { return null; }

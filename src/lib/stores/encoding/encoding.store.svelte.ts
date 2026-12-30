@@ -33,6 +33,9 @@ import { encoderTest } from "../app/encoderTest.svelte";
 import { clampCrf, reencodeBlockedReason } from "./reencode";
 import { canEncodeOnly } from "#lib/fileTable/contextActions";
 import { buildEncodeJob, newJobId } from "./jobBuilder";
+import { measuredSizes } from "./measuredSizes.svelte";
+import { isSuspect } from "./resultVerdict";
+import { jobSettings, type EstimateSettings } from "#lib/fileTable/outputEstimate";
 import { fileDoneLog, summarizeBatch, type FileDonePayload } from "./batchOutcome";
 import {
   applyProgress,
@@ -130,6 +133,8 @@ function createEncodingStore() {
   // job_id des jobs en « copie vidéo » du lot courant : un gain proche de 0 % y est
   // normal (remux, pas de réencodage) et ne doit pas passer pour un bug.
   let copyJobIds = new Set<string>();
+  /** Réglages réels de chaque job du lot : la taille obtenue sert ensuite d'estimation pour ce fichier. */
+  let jobEstimateSettings = new Map<string, EstimateSettings>();
 
   let _unlisten: UnlistenFn[] = [];
 
@@ -187,6 +192,11 @@ function createEncodingStore() {
       }
 
       const isCopy = copyJobIds.has(p.job_id);
+      const used = jobEstimateSettings.get(p.job_id);
+      if (used && p.status !== "error" && p.status !== "cancelled" && !isSuspect(p)) {
+        // Sortie jugée trop lourde (vidéo d'origine gardée ou sortie supprimée) : c'est la taille de l'encodage qui compte.
+        measuredSizes.record(targetPath, p.original_mb, used, p.size_guard?.encoded_mb ?? p.encoded_mb, "encode");
+      }
       filesStore.files = applyFileDone(filesStore.files, targetPath, p, isCopy);
       // Retour au Résumé, qui montre le résultat, si le fichier est celui qu'on regarde (réglable).
       inspector.onFileFinished(targetPath);
@@ -451,6 +461,7 @@ function createEncodingStore() {
       encoding = false;
       return false;
     }
+    jobEstimateSettings = new Map(jobs.map((j) => [j.job_id, jobSettings(j)] as const));
 
     // ── Espace disque : estimation d'après l'historique (sessions SQLite) ──
     // Avant tout changement de statut : si l'utilisateur renonce, la liste de fichiers reste exactement dans l'état

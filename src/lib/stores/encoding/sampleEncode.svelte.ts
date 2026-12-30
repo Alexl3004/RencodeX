@@ -9,7 +9,11 @@ import { encoder } from "#lib/stores/encoder.svelte";
 import { revealPath } from "#lib/revealPath";
 import { essaiPlayerKey, mediaPlayer } from "#lib/stores/app/mediaPlayer.svelte";
 import { syncView } from "#lib/stores/app/syncView.svelte";
+import { jobSettings } from "#lib/fileTable/outputEstimate";
+import { measuredSizes } from "./measuredSizes.svelte";
 import { modeStarts, type SampleEncodeResult, type SampleMode } from "./sampleEncode";
+
+const MB = 1_048_576;
 
 export type SampleState =
   | { path: string; status: "running"; pct: number }
@@ -42,6 +46,7 @@ function createSampleEncode() {
       const starts = modeStarts(mode, job.duration_secs);
       const result = await invoke<SampleEncodeResult>("sample_encode", { job, starts });
       state = { path, status: "done", result };
+      measuredSizes.record(path, result.sourceBytes / MB, jobSettings(job), result.estimatedBytes / MB, "sample");
     } catch (e) {
       const message = String(e);
       // Annulé par l'utilisateur : on revient simplement à l'état initial.

@@ -240,8 +240,14 @@
     const f = byPath.get(r.key);
     if (!f) return false;
     const s = encoder.fileSettings(f);
-    return s.videoMode !== "copy" && computeCopyAlert(f, appearance.codecAlert, s.videoCodec).suggest;
+    return !heavier.includes(r.key) && s.videoMode !== "copy" && computeCopyAlert(f, appearance.codecAlert, s.videoCodec).suggest;
   }).map((r) => r.key));
+  /** Taille MESURÉE (essai ou encodage déjà fait) au-dessus de l'original : lancer ne servirait à rien. */
+  const heavier = $derived(rows.filter((r) => {
+    const e = estimates.get(r.key);
+    return e?.kind === "encode" && !!e.measured && e.gainPct >= 0;
+  }).map((r) => r.key));
+  const removeHeavier = () => { excluded = new Set([...excluded, ...heavier]); };
   const copyCompact = () => encoder.setFileSettings([...compact], (f) => ({ ...encoder.fileSettings(f), videoMode: "copy" }));
   const atRisk = $derived(rows.filter((r) => tracksAtRisk(r, choices)).length);
   const presetGaps = $derived(rows.filter((r) => r.preset?.mismatch).length);
@@ -395,6 +401,11 @@
     if (atRisk > 0) out.push({ id: "risk", severity: "warn", keys: alertKeys.risk, title: `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et original traité`, detail: "elles ne seront plus récupérables" });
     if (presetGaps > 0) out.push({ id: "preset", severity: "warn", keys: alertKeys.preset, title: `${presetGaps} ${plural(presetGaps, "fichier")} sans le préréglage des règles automatiques`, detail: "voir son préréglage" });
     if (counts.inert > 0) out.push({ id: "inert", severity: "warn", keys: alertKeys.inert, title: `${counts.inert} ${many(counts.inert, "original ne sera pas traité", "originaux ne seront pas traités")}`, detail: "vérification désactivée ; choisissez un sort pour l'activer" });
+    if (heavier.length > 0) {
+      const n = heavier.length;
+      out.push({ id: "heavier", severity: "warn", keys: heavier, title: `${n} ${plural(n, "vidéo")} ${many(n, "serait plus lourde", "seraient plus lourdes")} que l'original`, detail: "mesuré sur ce fichier avec ce préréglage",
+        tip: heavier.map((k) => estimateTitle(estimates.get(k)!)).join("\n\n") });
+    }
     if (compact.length > 0) {
       const n = compact.length;
       out.push({ id: "compact", severity: "info", keys: compact, title: `${n} ${plural(n, "vidéo")} déjà ${plural(n, "compacte")}`, detail: `${many(n, "la", "les")} réencoder ferait perdre un peu de qualité`,
@@ -717,6 +728,10 @@
     {:else if p.id === "image-subs"}
       <Button size="sm" variant="secondary" onclick={imageSubsToMkv}>Passer en MKV</Button>
       <Button size="sm" variant="ghost" onclick={dropImageSubs}>Retirer ces sous-titres</Button>
+    {:else if p.id === "heavier"}
+      <Select size="md" class="rv-preset" options={presetOptions} value={undefined as unknown as string} placeholder="Changer de préréglage…"
+        onchange={(id) => { for (const r of rows.filter((x) => heavier.includes(x.key))) setPreset(r, id); }} aria-label="Changer le préréglage de ces vidéos" />
+      <Button size="sm" variant="secondary" onclick={removeHeavier}>Retirer du lot</Button>
     {:else if p.id === "compact"}
       <Button size="sm" variant="secondary" onclick={copyCompact} title="La vidéo garde sa qualité d'origine ; les pistes et le nom suivent toujours vos réglages">Copier sans réencoder</Button>
     {/if}

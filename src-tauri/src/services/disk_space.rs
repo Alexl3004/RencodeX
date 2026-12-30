@@ -138,6 +138,21 @@ pub struct EstimateJob {
     /// Source déjà compacte (HEVC / AV1 à faible débit) : voir `low_gain_ratio`.
     #[serde(default)]
     pub source_compact: bool,
+    /// Taille de sortie mesurée sur CE fichier avec ces réglages (essai ou encodage déjà fait), en Mo.
+    #[serde(default)]
+    pub measured_mb: Option<f64>,
+}
+
+impl EstimateJob {
+    /// Ratio mesuré sur ce fichier : il remplace la moyenne de l'historique.
+    pub fn measured_ratio(&self) -> Option<RatioEstimate> {
+        let out = self.measured_mb.filter(|m| m.is_finite() && *m > 0.0)?;
+        if self.video_mode == "copy" || !self.size_mb.is_finite() || self.size_mb <= 0.0 {
+            return None;
+        }
+        let r = out / self.size_mb;
+        Some(RatioEstimate { expected: r, pessimistic: r, sessions_used: 0, files_used: 1, exact_settings: true, from_defaults: false, low_gain: false })
+    }
 }
 
 /// Codec servant de clé à l'historique : "h264" reste "h264", tout le reste (vide, absent,

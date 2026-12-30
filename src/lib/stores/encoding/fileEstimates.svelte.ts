@@ -11,6 +11,7 @@ import { startRecapUi } from "./startRecapUi.svelte";
 import { estimateBatch, type RatioEstimate } from "./diskSpace";
 import { distinctEstimateJobs, estimateKey, fileEstimate, type EstimateTarget, type FileEstimate } from "#lib/fileTable/outputEstimate";
 import { isCompactSource } from "#lib/stores/files/copyHint";
+import { measuredSizes } from "./measuredSizes.svelte";
 import type { AppFile } from "#lib/stores/types";
 
 const targetOf = (f: AppFile): EstimateTarget => ({ settings: encoder.fileSettings(f), compact: isCompactSource(f) });
@@ -47,7 +48,7 @@ function createFileEstimates() {
   function forFile(file: AppFile): FileEstimate | null {
     if (file.status !== "ready") return null;
     const t = targetOf(file);
-    return fileEstimate(file.size_mb, t.settings, ratios[estimateKey(t)]);
+    return fileEstimate(file.size_mb, t.settings, ratios[estimateKey(t)], measuredSizes.find(file.path, file.size_mb, t.settings));
   }
 
   return { start, forFile };

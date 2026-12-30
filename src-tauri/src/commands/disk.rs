@@ -196,7 +196,12 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
 /// Pas d'accès disque : l'interface envoie tailles et durées qu'elle connaît déjà.
 #[tauri::command]
 pub async fn estimate_batch(jobs: Vec<EstimateJob>) -> Result<BatchEstimate, String> {
-    let BatchHistory { per_job, fallback, time } = compute_estimates(&jobs).await;
+    let BatchHistory { mut per_job, fallback, time } = compute_estimates(&jobs).await;
+    for (ratio, job) in per_job.iter_mut().zip(&jobs) {
+        if let Some(measured) = job.measured_ratio() {
+            *ratio = Some(measured);
+        }
+    }
     let low_gain_jobs = per_job.iter().flatten().filter(|r| r.low_gain).count();
     let parts: Vec<(RatioEstimate, f64)> = per_job
         .into_iter()
@@ -232,6 +237,7 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
             video_codec: j.video_codec.clone(),
             duration_secs: j.duration_secs,
             source_compact: j.source_compact,
+            measured_mb: None,
         })
         .collect();
     let BatchHistory { per_job, fallback, time } = compute_estimates(&est_jobs).await;

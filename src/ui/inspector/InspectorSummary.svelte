@@ -48,7 +48,7 @@
   import { keptText, roughClock, sizeTotal, videoCounts, videoText } from "#lib/inspector/summaryText";
   import { clock } from "#lib/encoding/batchTimeline";
   import { doneRatio, encodedSoFar } from "#lib/encoding/renderModel";
-  import { LOW_GAIN_LABEL } from "#lib/fileTable/outputEstimate";
+  import { LOW_GAIN_LABEL, estimateNote } from "#lib/fileTable/outputEstimate";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { formatQualityShort } from "#lib/stores/encoding/qualityMetric";
@@ -505,6 +505,7 @@
           <span class="big">{single.size_mb > 0 ? formatSize(single.size_mb) : "—"}</span>
           <span class="dim">{estimate?.kind === "copy" ? "quasi inchangée" : estimate?.kind === "lowGain" ? LOW_GAIN_LABEL : "aujourd'hui"}</span>
         {/if}
+        {#if estimateNote(estimate)}<span class="size-note dim">{estimateNote(estimate)}</span>{/if}
       </ConfigRow>
       {@render mediaRows()}
       {#if eta !== undefined && encoder.encoding && !encoder.paused}<ConfigRow label="Départ prévu" value="vers {clock(eta)}" />{/if}
@@ -570,6 +571,7 @@
   .warn { color: var(--color-warning); }
   .bad { color: var(--color-danger); }
   .one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+  .size-note { display: block; font-size: var(--fs-xs); }
   .note { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   /* Point à vérifier : une phrase sur toute la largeur ; cliquable quand il porte sur une piste. */
   .alert, .sum :global(.btn-bare.alert) { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.5; text-align: left; white-space: normal; color: var(--color-warning); }

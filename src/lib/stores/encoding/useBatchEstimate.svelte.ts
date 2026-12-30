@@ -12,6 +12,7 @@ import {
   type EstimateJobInput,
 } from "#lib/stores/encoding/diskSpace";
 import { isCompactSource } from "#lib/stores/files/copyHint";
+import { measuredSizes } from "./measuredSizes.svelte";
 import type { AppFile } from "#lib/stores/types";
 
 export function useBatchEstimate(getFiles: () => AppFile[]) {
@@ -29,6 +30,7 @@ export function useBatchEstimate(getFiles: () => AppFile[]) {
           video_codec: s.videoCodec,
           duration_secs: f.duration_secs,
           source_compact: isCompactSource(f),
+          measured_mb: measuredSizes.find(f.path, f.size_mb, s)?.outMb ?? null,
         };
       }),
   );

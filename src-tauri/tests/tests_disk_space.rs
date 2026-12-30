@@ -130,6 +130,20 @@ mod batch_preview {
 
     const MB: f64 = 1_048_576.0;
 
+    #[test]
+    fn measured_size_beats_the_average() {
+        // ALE-148 : l'essai annonce +6 %, l'aperçu du lot aussi (et non la moyenne de l'historique).
+        let mut j = job(200.0, "encode");
+        assert!(j.measured_ratio().is_none());
+        j.measured_mb = Some(212.0);
+        let r = j.measured_ratio().expect("mesure");
+        assert!((r.expected - 1.06).abs() < 1e-9 && !r.from_defaults && !r.low_gain);
+        let (_, expected, _) = size_totals(&[j.clone()], Some(&r));
+        assert_eq!(expected, Some((212.0_f64 * 1_048_576.0) as u64));
+        j.video_mode = "copy".into();
+        assert!(j.measured_ratio().is_none());
+    }
+
     fn job(size_mb: f64, mode: &str) -> EstimateJob {
         EstimateJob { size_mb, video_mode: mode.to_string(), ..Default::default() }
     }

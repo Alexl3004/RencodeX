@@ -59,7 +59,7 @@ describe("libellés", () => {
   });
   it("base de calcul selon l'historique", () => {
     expect(estimateBasis(ratio(0.5))).toBe("moyenne de 12 fichiers encodés avec les mêmes réglages");
-    expect(estimateBasis(ratio(0.5, { exact_settings: false, files_used: 1 }))).toBe("moyenne de 1 fichier encodé avec ce codec (réglages différents)");
+    expect(estimateBasis(ratio(0.5, { exact_settings: false, files_used: 1 }))).toBe("ordre de grandeur, d'après un seul fichier encodé avec ce codec (réglages différents)");
     expect(estimateBasis(ratio(0.5, { from_defaults: true }))).toMatch(/^valeur indicative/);
   });
   it("taille courte et infobulle", () => {
