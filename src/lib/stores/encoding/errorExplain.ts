@@ -155,6 +155,9 @@ export interface FailureSummary {
 /** Message de l'app (pas de FFmpeg, non lancé) : dossier de sortie refusé avant l'encodage (`output_dir.rs`). */
 const OUTPUT_DIR_MESSAGE = /^Dossier de sortie « /;
 
+/** Même chose pour un nom de sortie refusé. */
+const OUTPUT_NAME_MESSAGE = /^Nom de sortie « /;
+
 /** Résumé d'un échec d'encodage à partir du stderr FFmpeg (ou d'un message d'app). */
 export function summarizeFailure(raw?: string | null): FailureSummary {
   const text = (raw ?? "").trim();
@@ -163,6 +166,9 @@ export function summarizeFailure(raw?: string | null): FailureSummary {
       short: "Dossier de sortie inutilisable",
       detail: `${text}\n→ Choisissez un autre dossier de sortie (« Changer… » dans la revue avant encodage).`,
     };
+  }
+  if (OUTPUT_NAME_MESSAGE.test(text)) {
+    return { short: "Nom de sortie impossible", detail: `${text}\n→ Corrigez le nom dans la fiche du fichier, puis réessayez.` };
   }
   const line = summarizeFfmpegError(raw ?? "");
   if (!line) {

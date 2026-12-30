@@ -58,6 +58,7 @@
   import { CUSTOM_LABEL, CUSTOM_PRESET, presetSelectOptions } from "#lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { cleanDir } from "#lib/stores/files/outputDir";
+  import { fixOutputName, outputNameProblem } from "#lib/stores/files/outputNameCheck";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { isUnreadable, unreadableNotice } from "#lib/stores/encoding/analysisError";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -208,6 +209,18 @@
     const f = byPath.get(r.key);
     return f !== undefined && encoder.trackSelFor(f, "subs").unmatched !== undefined;
   }).map((r) => r.key));
+  /** Noms de sortie impossibles sous Windows : le lot ne part pas tant qu'il en reste. */
+  const nameCtxOf = (r: { key: string; outputDir: string }) => ({ ext: extOf(r.key), dir: ownOutput.has(r.key) ? r.outputDir : (outDir ?? r.outputDir) });
+  const badNames = $derived(rows.flatMap((r) => {
+    const problem = outputNameProblem(byPath.get(r.key)?.output_name ?? "x", nameCtxOf(r));
+    return problem ? [{ row: r, problem }] : [];
+  }));
+  function fixNames() {
+    for (const { row } of [...badNames]) {
+      const next = fixOutputName(byPath.get(row.key)?.output_name ?? "", nameCtxOf(row));
+      if (next) encoder.renameFile(row.key, next);
+    }
+  }
   /** Sous-titres image gardés alors que la sortie est un MP4, qui ne sait pas les contenir. */
   const imageSubs = $derived(rows.filter((r) => r.tracks.subImage > 0 && /\.mp4$/i.test(r.outputName)).map((r) => r.key));
   const imageSubsToMkv = () => encoder.setFileSettings([...imageSubs], (f) => ({ ...encoder.fileSettings(f), container: "mkv" }));
@@ -370,6 +383,10 @@
     if (lostSubs.length > 0) {
       const n = lostSubs.length;
       out.push({ id: "subs", severity: "warn", keys: lostSubs, title: `${n} ${plural(n, "fichier")} ${many(n, "perd tous ses", "perdent tous leurs")} sous-titres`, detail: "aucun n'est dans vos langues" });
+    }
+    if (badNames.length > 0) {
+      const n = badNames.length;
+      out.push({ id: "names", severity: "error", keys: badNames.map((b) => b.row.key), title: `${n} ${plural(n, "nom")} de sortie impossible${n > 1 ? "s" : ""}`, detail: `${fileOf(badNames[0].row.key)?.output_name ?? ""} : ${badNames[0].problem}` });
     }
     if (imageSubs.length > 0) {
       const n = imageSubs.length;
@@ -586,6 +603,11 @@
   function confirm() {
     commitName();
     if (rows.length === 0) return;
+    if (badNames.length > 0) {
+      showAlert("names", badNames.map((b) => b.row.key));
+      notice.show(`Lot non lancé : ${badNames[0].problem} Corrigez le nom dans « À vérifier ».`);
+      return;
+    }
     // Comme les autres choix de « Ce lot seulement » : appliqué au lancement seulement (« Annuler le lot » ne change rien).
     if (endChoice !== undefined && endChoice !== endAction.action) {
       void endAction.set(endChoice).catch((e) => notice.show(`Action de fin de lot non programmée : ${e}`));
@@ -683,13 +705,15 @@
 </script>
 
 {#snippet pointRow(p: Point)}
-  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0 && !p.id.startsWith("pf-")} class:pt--full={["pf-overwrite", "pf-replace_copy", "pf-renamed", "pf-blocked"].includes(p.id)} title={p.tip}>
+  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0 && !p.id.startsWith("pf-")} class:pt--full={["pf-overwrite", "pf-replace_copy", "pf-renamed", "pf-blocked", "names"].includes(p.id)} title={p.tip}>
     {#if p.severity === "error"}<CircleAlert class="ico" aria-hidden="true" />{:else if p.severity === "warn"}<TriangleAlert class="ico" aria-hidden="true" />{:else}<Info class="ico" aria-hidden="true" />{/if}
     <b>{p.title}</b>
     <span class="pt-detail">{p.detail}{#if p.note}<small>{p.note}</small>{/if}</span>
     {#if p.id === "subs"}
       <Button size="sm" variant="secondary" onclick={() => encoder.keepAllSubs(lostSubs)}>Les garder</Button>
       <Button size="sm" variant="ghost" onclick={() => { showAlert("subs", lostSubs.slice(0, 1)); tracksOpen = lostSubs[0]; }}>Choisir…</Button>
+    {:else if p.id === "names"}
+      <Button size="sm" variant="secondary" onclick={fixNames}>{badNames.length > 1 ? "Corriger les noms" : "Corriger le nom"}</Button>
     {:else if p.id === "image-subs"}
       <Button size="sm" variant="secondary" onclick={imageSubsToMkv}>Passer en MKV</Button>
       <Button size="sm" variant="ghost" onclick={dropImageSubs}>Retirer ces sous-titres</Button>

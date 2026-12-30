@@ -45,7 +45,7 @@ describe("liveRow", () => {
 describe("typedName", () => {
   it("retire l'extension, les sauts de ligne et les caractères interdits", () => {
     expect(typedName("  Dune\r\n2021.MKV ", ".mkv")).toBe("Dune 2021");
-    expect(typedName('a/b\\c:"d"?*', ".mkv")).toBe("abcd");
+    expect(typedName('a/b\\c:"d"?*', ".mkv")).toBe("a-b-c - 'd'");
     expect(typedName("Fin...", ".mkv")).toBe("Fin");
     expect(typedName(" .mkv", ".mkv")).toBe("");
     expect(typedName("Dr. House", ".mkv")).toBe("Dr. House");
