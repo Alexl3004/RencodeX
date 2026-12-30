@@ -624,8 +624,9 @@
   /* Une seule ligne, coupée au milieu : début du chemin en « … », dernier dossier toujours visible (« D:\Anime\…\S01 »).
      Chemin complet au survol ; la copie (sélection) reste entière, les deux morceaux se suivent sans espace. */
   .dest :global(.dest-link) { display: flex; min-width: 0; white-space: nowrap; color: var(--color-text); user-select: text; outline: none; }
-  .dest-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .dest-tail { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+  /* Le début rétrécit bien avant le dernier dossier : celui-ci n'est coupé que s'il ne tient pas seul. */
+  .dest-head { flex: 0 1000 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+  .dest-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .dest :global(.dest-link:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
 
   /* Valeur longue d'un fichier terminé (nom de sortie) : une ligne, le nom entier en infobulle. */

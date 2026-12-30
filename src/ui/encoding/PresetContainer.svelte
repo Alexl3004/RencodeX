@@ -52,15 +52,13 @@
     format: string;
     name: string;
     badge: string;
-    recommended?: boolean;
     features: string[];
   }[] = [
     {
       id: "mkv",
       format: "MKV",
       name: "Matroska",
-      badge: "Recommandé",
-      recommended: true,
+      badge: "Garde tout",
       features: ["Sous-titres ASS natifs", "Chapitres et métadonnées", "Flux multiples"],
     },
     {
@@ -147,7 +145,7 @@
             <span class="format-top">
               <span class="format-name">{c.format}</span>
               <span class="format-sub">{c.name}</span>
-              <Badge tone={c.recommended ? "success" : "muted"}>{c.badge}</Badge>
+              <Badge tone="muted">{c.badge}</Badge>
             </span>
             <ul class="format-features">
               {#each c.features as f (f)}

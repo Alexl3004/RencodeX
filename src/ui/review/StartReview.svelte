@@ -816,7 +816,7 @@
       <div class="rv-set"><span>Score qualité</span><Select size="md" class="rv-select" options={QUALITY} value={settings.quality ?? encoder.qualityMetric} onchange={setQuality} aria-label="Score qualité" /></div>
       <div class="rv-set"><span>Si la sortie est plus lourde</span><Select size="md" class="rv-select" options={GUARD} value={settings.sizeGuard ?? encoder.sizeGuardMode} onchange={setGuard} aria-label="Si la sortie est plus lourde que l'original" /></div>
       <div class="rv-set"><span>Si la sortie existe</span><Select size="md" class="rv-select" options={EXISTS} value={encoder.onOutputExists} onchange={setExists} aria-label="Si la sortie existe" /></div>
-      {#if encoder.onOutputExists === "overwrite"}<p class="rv-hint">Une vidéo du même nom déjà présente dans le dossier est remplacée, sans retour possible.</p>{/if}
+      {#if encoder.onOutputExists === "overwrite"}<p class="rv-hint">Une vidéo du même nom déjà présente dans le dossier est mise à la Corbeille, puis remplacée.</p>{/if}
     </div>
   </section>
 {/snippet}
