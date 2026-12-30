@@ -167,9 +167,9 @@
           {/if}
         {:else if sub === "output"}
           {#if sub2 === "output-default"}
-            <MenuItem checked={!E.defaultDir} onclick={() => void cfg.setDefaultOutputPreset(null)}><span class="preset-label">Téléchargements</span></MenuItem>
+            <MenuItem checked={!E.defaultDir} onclick={() => void cfg.useOutputDir(null)}><span class="preset-label">Téléchargements</span></MenuItem>
             {#each E.defaultChoices as dir (dir)}
-              <MenuItem checked={dir === E.defaultDir} title={dir} onclick={() => void cfg.setDefaultOutputPreset(dir)}><span class="preset-label">{E.shortPath(dir)}</span></MenuItem>
+              <MenuItem checked={dir === E.defaultDir} title={dir} onclick={() => void cfg.useOutputDir(dir)}><span class="preset-label">{E.shortPath(dir)}</span></MenuItem>
             {/each}
           {:else if sub2 === "output-exists"}
             {#each E.EXISTS_OPTIONS as o (o.id)}

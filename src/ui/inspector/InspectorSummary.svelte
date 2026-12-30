@@ -53,7 +53,9 @@
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { formatQualityShort } from "#lib/stores/encoding/qualityMetric";
   import { sizeSummary } from "#lib/stores/encoding/resultSummary";
+  import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { CUSTOM_LABEL, CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
@@ -170,7 +172,23 @@
       .catch(() => {});
     return () => { stale = true; };
   });
-  /** Double-clic : ouvrir le dossier, en le créant d'abord s'il n'existe pas encore (comme la revue avant encodage). */
+  /** Menu du chemin : changer le dossier, tant que la sortie n'est ni faite ni rangée ailleurs par la bibliothèque. */
+  const destItems = $derived.by(() => {
+    const f = single;
+    if (!f || libraryDir || encoder.encoding || !encoder.canSetFileOutputDir(f)) return [];
+    return [
+      { label: "Changer pour ce fichier…", onclick: () => void pickFileDir(f) },
+      { label: "Changer pour toutes les prochaines vidéos…", onclick: () => void settingsConfig.pickOutputDir() },
+    ];
+  });
+  async function pickFileDir(f: AppFile) {
+    const dir = await openDialog({ directory: true, title: "Dossier de cette vidéo", defaultPath: dest || undefined });
+    if (typeof dir !== "string" || !dir) return;
+    encoder.recordHistory(`Dossier de sortie de « ${f.filename} »`);
+    encoder.setFileOutputDir([f.path], dir);
+    encoder.log(`Dossier de sortie de « ${f.filename} » : ${dir}`, "success");
+  }
+  /** Ouvrir le dossier, en le créant d'abord s'il n'existe pas encore (comme la revue avant encodage). */
   async function openDest() {
     if (!dest) return;
     if (destExists === false) {
@@ -371,8 +389,8 @@
     {:else}
       <span class="dir dir--ok" role="img" aria-label={destExists ? "Dossier existant" : "Dossier"} title={destExists ? "Le dossier existe déjà" : undefined}><Folder class="ico-sm" /></span>
     {/if}
-    <span class="dest-path" role="presentation" ondblclick={() => void openDest()}>
-      <FolderLink class="dest-link" path={dest} title={destExists === false ? `${dest}\nSera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}\nDouble-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\"), dest.lastIndexOf("/"))}<span class="dest-head">{cut > 0 ? dest.slice(0, cut) : dest}</span>{#if cut > 0}<span class="dest-tail">{dest.slice(cut)}</span>{/if}</FolderLink>
+    <span class="dest-path">
+      <FolderLink class="dest-link" path={dest} items={destItems} onopen={() => void openDest()} title={destExists === false ? `${dest}\nSera créé au lancement` : dest}>{@const cut = Math.max(dest.lastIndexOf("\\"), dest.lastIndexOf("/"))}<span class="dest-head">{cut > 0 ? dest.slice(0, cut) : dest}</span>{#if cut > 0}<span class="dest-tail">{dest.slice(cut)}</span>{/if}</FolderLink>
     </span>
   </span>
 {/snippet}
@@ -451,7 +469,11 @@
     <ConfigSection flush>
       <ConfigRow label="Taille"><span class="big">{sizes.after || "—"}</span> <span class="dim">au lieu de {sizes.before}</span></ConfigRow>
       {#if result.original_mb > 0 && result.encoded_mb > 0}
+        {#if isSuspect(result)}
+        <ConfigRow label="À vérifier"><span class="warn">{isTruncated(result) ? `${TRUNCATED_HINT}. Gardez-la tant que vous n'avez pas regardé la nouvelle.` : "La vérification a échoué. Voir l'onglet Vérification."}</span></ConfigRow>
+        {:else}
         <ConfigRow label="Gain"><span class={sizes.heavier ? "warn" : "good"}>{sizes.delta}</span>{#if sizes.heavier}{" "}<span class="dim">plus lourd que la source</span>{/if}</ConfigRow>
+        {/if}
       {/if}
       {#if (result.encode_secs ?? 0) > 0}<ConfigRow label="Encodé en" value={(result.encode_secs ?? 0) < 1 ? "moins d'une seconde" : longClock(result.encode_secs ?? 0)} />{/if}
       <ConfigRow label="Vérification">
@@ -469,9 +491,6 @@
           <Button size="sm" variant="ghost" disabled={!actions.copyPath.path} title={actions.copyPath.title}
             onclick={() => { const p = actions?.copyPath.path; if (p) void copyOutputPath(p); }}>Copier le chemin</Button>
         {/if}
-        {#if isSuspect(result)}
-        <ConfigRow label="À vérifier"><span class="warn">{isTruncated(result) ? `${TRUNCATED_HINT}. Gardez-la tant que vous n'avez pas regardé la nouvelle.` : "La vérification a échoué. Voir l'onglet Vérification."}</span></ConfigRow>
-        {:else}
         <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Rapport et fichier source)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
       </div>
     </ConfigSection>

@@ -8,22 +8,21 @@
   let {
     presets,
     defaultPath,
-    onAdd,
     onRemove,
-    onSetDefault,
+    onUse,
     boxed = false,
   }: {
     presets: string[];
     defaultPath: string;
-    onAdd: (path: string) => Promise<void>;
     onRemove: (path: string) => Promise<void>;
-    onSetDefault: (path: string | null) => Promise<void>;
+    /** Dossier des prochaines vidéos, tout de suite et aux prochains démarrages ; `null` = Téléchargements. */
+    onUse: (path: string | null) => Promise<void>;
     /** Direction B : le groupe tient dans une carte ; les chemins y sont des lignes à plat séparées par des filets. */
     boxed?: boolean;
   } = $props();
 
   let newPreset = $state("");
-  // Dossier de la session en cours (choisi dans l'inspecteur, la revue ou le menu) : distinct du « Défaut » du démarrage.
+  // Dossier où iront les prochaines vidéos. Il peut différer du dossier de cette page après un choix dans le menu Encodage.
   let sessionDir = $derived(encoder.outputDir);
 
   /** Chemin affiché en `direction: rtl` (ellipse au début, le dossier final reste lisible) : encadré de marques
@@ -33,16 +32,14 @@
 
   async function addPreset() {
     const p = newPreset.trim();
-    if (!p || presets.includes(p)) return;
+    if (!p) return;
     newPreset = "";
-    await onAdd(p);
+    await onUse(p);
   }
 
   async function browsePreset() {
-    const dir = await openDialog({ directory: true });
-    if (dir && typeof dir === "string") {
-      newPreset = dir;
-    }
+    const dir = await openDialog({ directory: true, defaultPath: sessionDir || undefined });
+    if (dir && typeof dir === "string") await onUse(dir);
   }
 
   async function handleKeydown(e: KeyboardEvent) {
@@ -53,44 +50,43 @@
   }
 </script>
 
-<!-- Maquette L4-05 : « Dossiers de sortie » ; champ + Parcourir + Ajouter ; une carte par chemin (dossier, « Défaut » ou
-     « Définir par défaut », corbeille). Trois notions, un seul vocabulaire : dossiers prédéfinis (la liste), Défaut (le
-     dossier pris à chaque démarrage), dossier de la session (celui du lot en cours, changeable sans toucher au défaut). -->
-  <SettingGroup {boxed} title="Dossiers de sortie" description="Les dossiers prédéfinis sont proposés dans l'inspecteur, la revue et le menu Encodage. « Défaut » est le dossier pris à chaque démarrage ; en changer pendant la session ne le modifie pas.">
+<!-- Une seule notion : le dossier où iront les prochaines vidéos. Le choisir ici (Parcourir, Ajouter, Utiliser) vaut tout
+     de suite et aux prochains démarrages. La liste garde les dossiers déjà choisis, pour y revenir en un clic. -->
+  <SettingGroup {boxed} title="Dossiers de sortie" description="Le dossier choisi sert tout de suite et aux prochains démarrages. Les autres restent dans la liste, proposés aussi dans la revue et le menu Encodage.">
     {#snippet toolbar()}
     <div class="add-row">
       <Field
         bind:value={newPreset}
         onkeydown={handleKeydown}
-        placeholder="Nouveau dossier prédéfini…"
+        placeholder="Chemin d'un dossier…"
         class="add-input"
-        aria-label="Nouveau dossier prédéfini"
+        aria-label="Chemin d'un dossier de sortie"
       />
-      <Button variant="secondary" onclick={browsePreset} title="Choisir un dossier">Parcourir</Button>
-      <Button variant="primary" onclick={addPreset} disabled={!newPreset.trim()} title="Ajouter ce dossier">Ajouter</Button>
+      <Button variant={newPreset.trim() ? "secondary" : "primary"} onclick={browsePreset} title="Choisir un dossier et l'utiliser">Parcourir</Button>
+      <Button variant={newPreset.trim() ? "primary" : "secondary"} onclick={addPreset} disabled={!newPreset.trim()} title="Utiliser le dossier saisi">Ajouter</Button>
     </div>
     {/snippet}
     <div class="session-row">
-      <span class="session-cap">Session en cours</span>
+      <span class="session-cap">Vos prochaines vidéos iront dans</span>
       <span class="session-path" title={sessionDir}>{ltr(sessionDir || "—")}</span>
       {#if defaultPath && sessionDir && sessionDir !== defaultPath}
-        <Button variant="ghost" size="sm" class="session-reset" onclick={() => void encoder.resetOutputDirToDefault()}
-          title="Reprendre le dossier « Défaut » pour la session en cours">Revenir au défaut</Button>
+        <Button variant="ghost" size="sm" class="session-reset" onclick={() => void onUse(sessionDir)}
+          title="Dossier choisi jusqu'à la fermeture de l'application. Cliquer pour le garder aux prochains démarrages.">Garder ce dossier</Button>
       {/if}
     </div>
     {#if presets.length > 0}
-      <ul class="preset-list" class:preset-list--flat={boxed} aria-label="Dossiers prédéfinis" use:listAnimate>
+      <ul class="preset-list" class:preset-list--flat={boxed} aria-label="Dossiers déjà choisis" use:listAnimate>
         {#each [...new Set(presets)] as preset (preset)}
-          {@const isDefault = preset === defaultPath}
+          {@const isDefault = preset === defaultPath && preset === sessionDir}
           <li class="preset-row">
             <Folder class="ico preset-ico" aria-hidden="true" />
             <!-- rtl : la fin du chemin reste visible (le dossier) ; les marques LRM gardent la ponctuation à sa place. -->
             <span class="preset-path" title={preset}>{ltr(preset)}</span>
             {#if isDefault}
-              <Button variant="ghost" size="sm" class="default-pill" onclick={() => onSetDefault(null)} aria-pressed="true"
-                title="Dossier par défaut, utilisé au démarrage (repli sur Téléchargements s'il a disparu). Cliquer pour le retirer.">Défaut</Button>
+              <Button variant="ghost" size="sm" class="default-pill" onclick={() => onUse(null)} aria-pressed="true"
+                title="Vos prochaines vidéos iront ici. Cliquer pour revenir à Téléchargements.">Utilisé</Button>
             {:else}
-              <Button variant="ghost" size="sm" class="set-default" onclick={() => onSetDefault(preset)} title="Définir comme dossier de sortie par défaut">Définir par défaut</Button>
+              <Button variant="ghost" size="sm" class="set-default" onclick={() => onUse(preset)} title="Envoyer les prochaines vidéos dans ce dossier">Utiliser</Button>
             {/if}
             <Button variant="ghost" size="sm" class="preset-remove" onclick={() => onRemove(preset)} aria-label="Retirer ce dossier de la liste" title="Retirer ce dossier de la liste (le dossier n'est pas supprimé)">
               <Trash2 class="ico" aria-hidden="true" />
@@ -99,7 +95,7 @@
         {/each}
       </ul>
     {:else}
-      <EmptyState title="Aucun dossier prédéfini" description="Saisissez un dossier ci-dessus ou choisissez-le avec « Parcourir », puis « Ajouter » : il sera proposé dans l'inspecteur, la revue et le menu Encodage." />
+      <EmptyState title="Aucun autre dossier" description="Choisissez un dossier avec « Parcourir » : vos prochaines vidéos y iront tout de suite." />
     {/if}
   </SettingGroup>
 

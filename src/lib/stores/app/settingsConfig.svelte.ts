@@ -349,27 +349,35 @@ class SettingsConfig {
     await this.persistPresets([...this.form.output_dir_presets, path]);
   };
 
+  /**
+   * Dossier où iront les prochaines vidéos : pris tout de suite, gardé au prochain démarrage et ajouté à la liste.
+   * `null` = Téléchargements. Un seul geste : avant, « Parcourir » ne faisait que remplir un champ et « Définir par
+   * défaut » laissait la session sur l'ancien dossier.
+   */
+  useOutputDir = async (path: string | null): Promise<void> => {
+    const dir = path?.trim() ?? "";
+    const list = this.form.output_dir_presets;
+    await this.persistPresets(dir && !list.includes(dir) ? [...list, dir] : list, dir);
+    if (dir) encoder.outputDir = dir;
+    else { await encoder.setDefaultOutputDir(null); await encoder.resetOutputDirToDefault(); }
+    encoder.log(`Vos prochaines vidéos iront dans : ${encoder.outputDir}`, "info");
+  };
+
+  /** « Changer… » : choix du dossier dans une fenêtre Windows, puis `useOutputDir`. */
+  pickOutputDir = async (): Promise<void> => {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const dir = await open({ directory: true, title: "Dossier des prochaines vidéos", defaultPath: encoder.outputDir || undefined });
+    if (typeof dir !== "string" || !dir) return;
+    await this.load();   // appelé hors de Paramètres : sans relire la config, l'enregistrement écraserait le reste
+    await this.useOutputDir(dir);
+  };
+
   removePreset = async (path: string): Promise<void> => {
     // Si on supprime le chemin actuellement défini comme dossier par défaut,
     // on efface aussi ce défaut — sinon la config pointerait vers un chemin
     // qui n'est même plus dans la liste des préréglages.
     const nextDefault = this.form.default_output_dir === path ? "" : undefined;
     await this.persistPresets(this.form.output_dir_presets.filter((p) => p !== path), nextDefault);
-  };
-
-  setDefaultOutputPreset = async (path: string | null): Promise<void> => {
-    const value = path ?? "";
-    this.form.default_output_dir = value;
-    try {
-      await invoke("save_config", { config: this.buildConfigPayload(undefined, value) });
-      window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
-      encoder.log(
-        value ? `Dossier de sortie par défaut : ${value}` : "Dossier de sortie par défaut réinitialisé (Téléchargements)",
-        "info",
-      );
-    } catch (e) {
-      encoder.log(`Erreur sauvegarde du dossier par défaut : ${e}`, "error");
-    }
   };
 }
 

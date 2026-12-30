@@ -18,6 +18,7 @@
   import { PanelLeftClose, Folder } from "@lucide/svelte";
   import { Button, FolderLink } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { tableView } from "#lib/fileTable/tableView.store.svelte";
   import { computePendingPaths, computeStatusCounts, type StatusFilter } from "#lib/fileTable/sortFilter";
   import {
@@ -223,7 +224,7 @@
     <span class="v-foot-path">
       <Folder class="ico-sm" aria-hidden="true" />
       {#if encoder.outputDir}
-        <FolderLink path={encoder.outputDir} class="v-foot-link">{encoder.outputDir}</FolderLink>
+        <FolderLink path={encoder.outputDir} class="v-foot-link" items={[{ label: "Changer…", onclick: () => void settingsConfig.pickOutputDir() }]}>{encoder.outputDir}</FolderLink>
       {:else}
         <span class="v-foot-link">À côté de chaque source</span>
       {/if}
