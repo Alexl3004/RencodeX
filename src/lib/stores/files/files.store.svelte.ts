@@ -371,7 +371,7 @@ function createFilesStore() {
 
   type AnalysisOutcome =
     | { ok: true; analysis: FileAnalysis; cleaned: CleanedName }
-    | { ok: false; error: string };
+    | { ok: false; error: string; sizeMb: number };
 
   /** Construit la ligne « prête » d'un fichier analysé (nom de sortie, préréglage auto, HDR…). */
   function _buildAnalysedFile(path: string, analysis: FileAnalysis, cleaned: CleanedName): AppFile {
@@ -441,11 +441,11 @@ function createFilesStore() {
   }
 
   /** Ligne affichée pour un fichier dont l'analyse a échoué. */
-  function _buildFailedFile(path: string, error: string): AppFile {
+  function _buildFailedFile(path: string, error: string, sizeMb: number): AppFile {
     return {
       path,
       filename: baseName(path),
-      size_mb: 0,
+      size_mb: sizeMb,
       duration_secs: 0,
       fps: 25,
       audio_langs: [],
@@ -454,7 +454,7 @@ function createFilesStore() {
       status: "error",
       analysis_error: error,
       output_name: baseName(path).replace(/\.[^.]+$/, ""),
-      output_ext: ".mkv",
+      output_ext: /\.[^.]+$/.exec(baseName(path))?.[0] ?? "", // rien ne sera produit : la liste montre le nom d'origine
       sub_extract_status: "none",
       external_subs: [],
     };
@@ -500,7 +500,8 @@ function createFilesStore() {
     } catch (e) {
       const error = errorText(e);
       _log(`Fichier illisible : ${name} — ${explainAnalysisError(error, path).message} (${error})`, "error");
-      return { ok: false, error };
+      const sizeMb = await invoke<number | null>("file_size_mb", { path }).catch(() => null);
+      return { ok: false, error, sizeMb: typeof sizeMb === "number" ? sizeMb : 0 };
     }
   }
 
@@ -554,7 +555,7 @@ function createFilesStore() {
       if (present.has(path)) continue;
       const out = outcomes.get(path);
       if (!out) continue;
-      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path, out.error));
+      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path, out.error, out.sizeMb));
     }
 
     valid.forEach((p) => analysisPaths.delete(p));
@@ -588,7 +589,7 @@ function createFilesStore() {
     files = files.map((f) => {
       const out = targeted.has(f.path) && f.status === "analysing" ? outcomes.get(f.path) : undefined;
       if (!out) return f;
-      return out.ok ? _buildAnalysedFile(f.path, out.analysis, out.cleaned) : _buildFailedFile(f.path, out.error);
+      return out.ok ? _buildAnalysedFile(f.path, out.analysis, out.cleaned) : _buildFailedFile(f.path, out.error, out.sizeMb);
     });
     rebuildLangs();
     if (epoch === analysisEpoch) void _startKindLookup();
@@ -1261,7 +1262,7 @@ function createFilesStore() {
   /** Range une session relue (voir sessionPersist) : fichiers à la suite, overrides des fichiers disparus écartés. */
   function _applyRestored(data: SavedSession, restored: AppFile[], keep: Set<string>) {
     // Extension relue des réglages : les anciennes sessions l'enregistraient toujours en .mkv.
-    files               = [...files, ...restored.map((f) => isNameLocked(f) ? f : { ...f, output_ext: _extFor(f) })];
+    files               = [...files, ...restored.map((f) => isNameLocked(f) || isUnreadable(f) ? f : { ...f, output_ext: _extFor(f) })];
     selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
     selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
     // Nettoyage des overrides orphelins (fichiers disparus)

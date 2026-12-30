@@ -658,6 +658,14 @@ pub async fn check_paths_exist(paths: Vec<String>) -> Vec<String> {
     .unwrap_or_default()
 }
 
+/// Taille d'un fichier en Mo ; `None` s'il est introuvable. Pour une vidéo illisible, dont l'analyse ne donne rien.
+#[tauri::command]
+pub async fn file_size_mb(path: String) -> Option<f64> {
+    let meta = tokio::fs::metadata(&path).await.ok()?;
+    #[allow(clippy::cast_precision_loss)]
+    meta.is_file().then(|| meta.len() as f64 / 1_048_576.0)
+}
+
 /// À appeler au démarrage : si l'app s'est arrêtée brutalement pendant un
 /// encodage, supprime le fichier de sortie partiel et le signale au front.
 #[tauri::command]
