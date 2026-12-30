@@ -29,3 +29,10 @@ export function refusedNotice(refused: readonly string[]): string {
   const many = refused.length > 1;
   return `${refused.length} vidéo${many ? "s" : ""} ignorée${many ? "s" : ""} : format${formats.length > 1 ? "s" : ""} ${formats.join(", ")} non pris en charge`;
 }
+
+/** « Déjà dans la liste : film.mkv » ; « 2 fichiers ajoutés, 1 déjà dans la liste ». Vide s'il n'y a aucun doublon. */
+export function duplicateNotice(names: readonly string[], added: number): string {
+  if (names.length === 0) return "";
+  if (added > 0) return `${added} fichier${added > 1 ? "s ajoutés" : " ajouté"}, ${names.length} déjà dans la liste`;
+  return names.length === 1 ? `Déjà dans la liste : ${names[0]}` : `${names.length} fichiers déjà dans la liste`;
+}

@@ -25,6 +25,15 @@ class RowFlashStore {
     });
   }
 
+  /** Ligne à faire défiler en vue (FileTable la lit puis la vide). */
+  revealPath = $state<string | null>(null);
+
+  /** Montre des fichiers de la file : le premier devient visible, tous sont mis en évidence. */
+  reveal(paths: readonly string[]) {
+    this.revealPath = paths[0] ?? null;
+    this.mark(paths);
+  }
+
   has(path: string): boolean {
     return this.paths.has(path);
   }

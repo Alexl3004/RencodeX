@@ -678,6 +678,14 @@
     if (target !== null) scrollEl.scrollTo({ top: target, behavior: scrollBehavior() });
   }
 
+  // Fichier à montrer (ajout d'un fichier déjà présent) : focalisé et amené en vue.
+  $effect(() => {
+    const path = rowFlash.revealPath;
+    if (!path) return;
+    rowFlash.revealPath = null;
+    untrack(() => { inspector.setFocusedPath(path); scrollToFocused(path); });
+  });
+
   // L'inspecteur montre toujours un fichier tant que la file en contient : sans fichier focalisé (ou s'il a disparu
   // de la file), le premier fichier visible le devient. Pas d'état « aucun fichier sélectionné » avec une file pleine.
   $effect(() => {

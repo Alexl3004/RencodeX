@@ -13,6 +13,9 @@ import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
+import { notice } from "./app/notice.svelte";
+import { rowFlash } from "./app/rowFlash.svelte";
+import { duplicateNotice, refusedNotice, refusedVideos } from "../fileTable/videoFormats";
 import { setAppLogSink } from "./app/appLog";
 import { donePaths, clearDoneMessage } from "../fileTable/doneFiles";
 import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
@@ -489,7 +492,16 @@ function createEncoder() {
     get selectedForState()      { return filesStore.selectedForState; },
     addFiles:                  async (paths: string[]) => {
       clearHistory();
+      const before = new Set(filesStore.files.map((f) => f.path));
+      const known = [...new Set(paths)].filter((p) => before.has(p));
       await filesStore.addFiles(paths);
+      if (known.length > 0) {
+        const added = filesStore.files.filter((f) => !before.has(f.path)).length;
+        const text = duplicateNotice(known.map((p) => p.split(/[\\/]/).pop() ?? p), added);
+        notice.show([refusedNotice(refusedVideos(paths)), text].filter(Boolean).join(" · "));
+        encodingStore.log(text, "info");
+        if (added === 0) rowFlash.reveal(known);
+      }
       // En arrière-plan : l'ajout n'attend pas la lecture des dossiers. Import différé : sideActions lit ce store.
       void import("#lib/subtitles/sideActions").then((m) => m.announceSideSubs(paths));
     },
