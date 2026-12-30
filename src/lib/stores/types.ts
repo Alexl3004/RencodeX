@@ -849,6 +849,11 @@ export interface AppFile {
    */
   animation_override?: boolean | null;
   /**
+   * « Vidéo personnelle » choisie (true) ou écartée (false) par l'utilisateur. Absent / null = reconnue au nom du fichier
+   * (voir personalVideo.ts). Une vidéo personnelle garde son nom d'origine. Persisté avec la session.
+   */
+  personal?: boolean | null;
+  /**
    * Verdict de la base de métadonnées (phase 2), posé quand la recherche aboutit. Absent = pas
    * (encore) de verdict : l'heuristique décide. Stocké ici, jamais recalculé : les détecteurs
    * synchrones le lisent via `KindInput.remote`.

@@ -1,4 +1,5 @@
 // Tri / filtre / compteurs du tableau de fichiers — logique pure, sans UI ni store.
+import { isPersonal } from "#lib/stores/files/personalVideo";
 import type { AppFile } from "#lib/stores/types";
 import { CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
 import { sourceVideoInfo, RESOLUTION_BUCKETS } from "#lib/stores/encoding/autoPreset";
@@ -380,7 +381,7 @@ export function groupFiles(
   // Sans métadonnées de série : chaque FILM est une œuvre, titrée comme une série (« Titre · Film · 2024 »), dans
   // l'ordre de première apparition ; plusieurs fichiers d'un même film (même titre normalisé) restent ensemble.
   // Le reste (ni série ni film) va en dernier, dans « Sans série ».
-  const isMovie = (f: AppFile) => { const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
+  const isMovie = (f: AppFile) => { if (isPersonal(f)) return false; const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
   const movies = new Map<string, { title: string; year: string; files: AppFile[] }>();
   const others: AppFile[] = [];
   for (const f of loose) {
@@ -395,6 +396,9 @@ export function groupFiles(
   for (const [norm, m] of movies) {
     groups.push(makeGroup(`${groupBy}:movie:${norm}`, [m.title, dominantKindLabel(m.files), m.year].filter(Boolean), m.files));
   }
-  if (others.length > 0) groups.push(makeGroup(`${groupBy}:__none__`, [NO_SERIES_LABEL], others));
+  const personal = others.filter((f) => isPersonal(f));
+  const rest = others.filter((f) => !isPersonal(f));
+  if (personal.length > 0) groups.push(makeGroup(`${groupBy}:__personal__`, ["Vidéos personnelles"], personal));
+  if (rest.length > 0) groups.push(makeGroup(`${groupBy}:__none__`, [NO_SERIES_LABEL], rest));
   return groups;
 }

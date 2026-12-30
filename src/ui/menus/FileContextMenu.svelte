@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTypeForced, mediaTypeLabel } from "#lib/stores/files/personalVideo";
   import Loader from "#components/Loader.svelte";
   import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
@@ -243,9 +244,9 @@
     ].join("\n");
     return {
       kind,
-      label: PROFILE_LABELS[profile],
+      label: mediaTypeLabel(f),
       tip,
-      forced: forced || animForced,
+      forced: isTypeForced(f),
       // « Détecté : Animé · base TMDB » / « … · heuristique » / « override manuel » / « Détection : indisponible ».
       summary: detectionSummaryLine(f, detectionSettings.active),
     };

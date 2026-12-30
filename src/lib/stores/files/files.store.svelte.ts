@@ -1,3 +1,4 @@
+import { assignPersonal, isPersonal } from "./personalVideo";
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSettings } from "../encoding/filePreset";
 import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, NamingTemplate, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
@@ -34,7 +35,7 @@ import { explainAnalysisError, isUnreadable } from "../encoding/analysisError";
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { errorText } from "../encoding/errorExplain";
 import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOrigin, type TrackRuleSelection } from "../encoding/autoTracks";
-import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, sortedLangs } from "../naming";
+import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, originalNameOf, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
 import { applyTrackInclusion, computeFileOutputName, isNameLocked, outputExtOf } from "./outputName";
@@ -211,6 +212,7 @@ function createFilesStore() {
 
   /** Nom de sortie d'un fichier d'après son `cleaned` et les réglages courants. */
   function _nameFor(f: AppFile): string {
+    if (isPersonal(f)) return originalNameOf(f.filename); // vidéo personnelle : son nom ne change pas
     return computeFileOutputName(prefs, _nameInput(f));
   }
 
@@ -221,6 +223,7 @@ function createFilesStore() {
 
   /** Nom que donneraient ces modèles à `f`, calculé comme celui de la file (ne modifie rien). */
   function nameWithTemplates(f: AppFile, templates: NamingTemplate): string {
+    if (isPersonal(f)) return _nameFor(f);
     return f.cleaned ? computeFileOutputName(prefs, _nameInput(f), templates) : f.output_name;
   }
 
@@ -391,7 +394,7 @@ function createFilesStore() {
     const wantedAudio = expandAllLangs(trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(), presentLangsOf(analysis.streams, "audio", audioOverrides[path]));
     const wantedSubs = expandAllLangs(trackRule?.subs ? new Set(trackRule.subs) : getSelSubs(), presentLangsOf(analysis.streams, "subtitle", subOverrides[path]));
     const outExt = outputExtOf(prefs.settingsFor(autoPresetId ?? undefined).container);
-    const outName = computeFileOutputName(prefs, {
+    const outName = isPersonal(analysis) ? originalNameOf(analysis.filename) : computeFileOutputName(prefs, {
       filename:        analysis.filename,
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
@@ -819,6 +822,14 @@ function createFilesStore() {
     files = r.files;
     if (r.changed > 0) refreshOutputNames();
     return { changed: r.changed, presetChanged: r.presetChanged };
+  }
+
+  /** « Vidéo personnelle » : choisie (true), écartée (false) ou reconnue au nom (null). Retourne le nombre de fichiers modifiés. */
+  function setPersonal(paths: string[], value: boolean | null): number {
+    const r = assignPersonal(files, paths, value, canSetContentKind);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
   }
 
   /**
@@ -1411,6 +1422,7 @@ function createFilesStore() {
     setFileLibraryType,
     canSetContentKind,
     setContentKind,
+    setPersonal,
     setAnimation,
     reapplyAutoPresets,
     releaseFilePresets,

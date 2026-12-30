@@ -5,6 +5,7 @@
 //    (un film = une œuvre), triés par titre.
 //  - Par œuvre : son avancement (compteur « terminés / total », pastille d'état) et le résumé de son infobulle.
 
+import { isPersonal, mediaTypeName, mediaTypeOf } from "#lib/stores/files/personalVideo";
 import type { AppFile } from "#lib/stores/types";
 import { fileMediaKind, seriesInfo, type StatusCounts, type StatusFilter } from "./sortFilter";
 import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -61,7 +62,7 @@ export type WorkView =
   | { kind: "series"; key: string; norm: string; title: string; count: number }
   | { kind: "movie"; key: string; path: string; title: string; count: 1 };
 
-const isMovieFile = (f: AppFile) => { const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
+const isMovieFile = (f: AppFile) => { if (isPersonal(f)) return false; const k = fileMediaKind(f); return k === "movie" || k === "animation_movie"; };
 
 /** Séries (ordre d'apparition) puis films sans série (par titre). */
 export function workViews(files: readonly AppFile[]): WorkView[] {
@@ -129,8 +130,8 @@ export function workSummary(w: WorkView, files: readonly AppFile[], pending: Rea
   const remote = ref
     ? files.find((f) => f.remote_kind?.provider_id === ref.id && f.remote_kind?.media_type === ref.mediaType)?.remote_kind ?? null
     : null;
-  const kinds = new Set(files.map((f) => detectProfileKey(f)));
-  const kind = kinds.size === 1 ? PROFILE_LABELS[[...kinds][0]] : kinds.size > 1 ? "Types mixtes" : "";
+  const kinds = new Set(files.map((f) => mediaTypeOf(f)));
+  const kind = kinds.size === 1 ? mediaTypeName([...kinds][0]) : kinds.size > 1 ? "Types mixtes" : "";
   const year = remote?.year ? String(remote.year) : (files.find((f) => f.cleaned?.year)?.cleaned?.year ?? "");
   const meta = [kind, year, remote ? "TMDB" : "Non identifié"].filter(Boolean).join(" · ");
 

@@ -6,6 +6,7 @@
   « Copier les infos » : tout le texte. Logique : #lib/inspector/infosModel, infosCards et analysisModel (purs, testés).
 -->
 <script lang="ts">
+  import { isPersonal, mediaTypeLabel } from "#lib/stores/files/personalVideo";
   import { Check, TriangleAlert } from "@lucide/svelte";
   import { Button } from "#components/base";
   import ResultReport from "./ResultReport.svelte";
@@ -37,8 +38,8 @@
     const warn = alert.codec && alert.suggest && settings.videoMode !== "copy";
     const tone = getStatusTone(file.status, encoder.paused, false);
     return {
-      kindBadge: mediaKindBadge(key).label,
-      kindLabel: PROFILE_LABELS[key],
+      kindBadge: isPersonal(file) ? "Perso" : mediaKindBadge(key).label,
+      kindLabel: mediaTypeLabel(file),
       presetLabel: presetName(file),
       presetTag: presetOriginLabel(file, encoder.filePresetState(file).kind === "preset", encoder.autoPresetRules, encoder.allEncodePresets(), (f) => detectProfileKey(f as AppFile), encoder.autoFallbackPresetId),
       warning: warn ? copyWarningMessage(alert.codec as string, settings.videoCodec) : null,

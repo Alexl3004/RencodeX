@@ -2,6 +2,7 @@
 // Partagé par l'onglet Nom de sortie (ApercuTab) et le bandeau « À vérifier » de la fiche détaillée : mêmes règles,
 // mêmes textes. Les alertes du lot (disque, collisions) restent dans ApercuTab.
 
+import { wrongCodecInName } from "#lib/stores/files/personalVideo";
 import type { AppFile } from "#lib/stores/types";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { appearance } from "#lib/stores/appearance/appearance.svelte";
@@ -36,6 +37,8 @@ export function fileAlerts(f: AppFile): ApercuAlert[] {
       trackIndex: f.streams.find((s) => s.codec_type === "video")?.index ?? null,
     });
   }
+  const codecText = wrongCodecInName(f.output_name, settings.videoCodec, settings.videoMode);
+  if (codecText) out.push({ id: "name-codec", tone: "warn", text: codecText });
   try {
     const { model } = derivePistesViews(buildTrackContext(f, trackEnvOf(f)));
     for (const w of [...model.warnings.audio, ...model.warnings.subtitle]) {

@@ -10,6 +10,7 @@
   Logique : #lib/inspector/detectionTabModel, detectionView, workChoice et workChooser (testées).
 -->
 <script lang="ts">
+  import { AUTO_TYPE, autoMediaTypeOf, isMediaTypeId, isPersonal, isTypeForced, mediaTypeName, mediaTypeOf, mediaTypeOptions } from "#lib/stores/files/personalVideo";
   import { Button, EmptyState, Select } from "#components/base";
   import WorkPoster from "#components/WorkPoster.svelte";
   import { detectProfileKey, isProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
@@ -110,24 +111,15 @@
   ]);
 
   // ── Type d'œuvre (même écriture que le Résumé : setContentKind + setAnimation) ──
-  const AUTO = "auto";
+  const AUTO = AUTO_TYPE;
   const kindValue = $derived(
-    singleFile && (singleFile.content_kind_override || typeof singleFile.animation_override === "boolean") ? detectProfileKey(singleFile) : AUTO,
+    singleFile && isTypeForced(singleFile) ? mediaTypeOf(singleFile) : AUTO,
   );
-  const autoLabel = $derived(singleFile ? PROFILE_LABELS[detectProfileKey({ ...singleFile, content_kind_override: null, animation_override: null })] : "");
+  const autoLabel = $derived(singleFile ? mediaTypeName(autoMediaTypeOf(singleFile)) : "");
   function onKind(v: string | null) {
     if (!singleFile || !singleEditable || v === null) return;
     const paths = [singleFile.path];
-    if (v === AUTO) {
-      encoder.setContentKind(paths, null);
-      encoder.setAnimation(paths, null);
-      encoder.log("Détection automatique du type rétablie", "success");
-    } else if (isProfileKey(v)) {
-      const o = overridesFromProfileKey(v);
-      encoder.setContentKind(paths, o.content_kind_override);
-      encoder.setAnimation(paths, o.animation_override);
-      encoder.log(`Type de média « ${PROFILE_LABELS[v]} » appliqué`, "success");
-    }
+    if (v === AUTO || isMediaTypeId(v)) encoder.setMediaType(paths, v);
   }
 </script>
 
@@ -169,10 +161,10 @@
         <ConfigRow label="Type" control>
           <Select size="md" class="w-full" aria-label="Type d'œuvre" value={kindValue} disabled={!singleEditable} onchange={onKind}
             title={singleEditable ? undefined : "Indisponible : fichier en file, en cours d'encodage ou terminé"}
-            options={[{ value: AUTO, label: `Automatique (${autoLabel})` }, ...profileSelectOptions()]} />
+            options={[{ value: AUTO, label: `Automatique (${autoLabel})` }, ...mediaTypeOptions()]} />
         </ConfigRow>
         <ConfigRow label="">
-          <span class="dwhy">{kindReason(det)}{#if det.overridden}
+          <span class="dwhy">{isPersonal(sf) ? "Garde son nom d'origine, sans recherche sur TMDB ni rangement avec les films." : kindReason(det)}{#if det.overridden}
             <Button size="sm" variant="ghost" disabled={!singleEditable} title="Retirer le choix manuel du type" onclick={() => revertDetection([sf.path])}>Revenir à la détection</Button>{/if}</span>
         </ConfigRow>
       </div>

@@ -3,6 +3,7 @@
 // (modèle, saison, assainissement Windows) n'existe que côté Rust ; le front l'interroge via la commande
 // `preview_library_path`, ce qui garantit que l'aperçu et le rangement réel ne divergent jamais.
 
+import { isPersonal } from "../files/personalVideo";
 import type {
   AppFile, LibraryAttachmentField, LibraryAttachmentOp, LibraryAttachmentRule, LibraryCustomType, LibraryCustomTypeId,
   LibraryExistsPolicy, LibraryFileMode, LibraryProfile, LibraryRule, LibrarySortConfig,
@@ -596,8 +597,10 @@ export function libraryJobFor(
 export const canSetFileLibrary = canSetFilePreset;
 
 /** Mode effectif d'un fichier (absent = « auto »). */
-export function fileLibraryMode(f: Pick<AppFile, "library_mode">): LibraryFileMode {
-  return isLibraryFileMode(f.library_mode) ? f.library_mode : "auto";
+export function fileLibraryMode(f: Pick<AppFile, "library_mode"> & Partial<AppFile>): LibraryFileMode {
+  if (isLibraryFileMode(f.library_mode)) return f.library_mode;
+  // Vidéo personnelle : jamais rangée avec les films, sauf type de bibliothèque choisi à la main.
+  return f.filename && !f.library_type && isPersonal(f as AppFile) ? "off" : "auto";
 }
 
 /**

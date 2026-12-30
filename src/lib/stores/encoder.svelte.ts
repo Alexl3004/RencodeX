@@ -13,6 +13,8 @@ import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
+import { AUTO_TYPE, PERSONAL, mediaTypeName, type MediaTypeId } from "./files/personalVideo";
+import { AUTO_OVERRIDES, overridesFromProfileKey } from "../inspector/profileOverrides";
 import { notice } from "./app/notice.svelte";
 import { rowFlash } from "./app/rowFlash.svelte";
 import { duplicateNotice, refusedNotice, refusedVideos } from "../fileTable/videoFormats";
@@ -568,6 +570,15 @@ function createEncoder() {
     // Type de contenu (film / série / animé) : correction manuelle de la détection
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
+    /** Type choisi dans un sélecteur « Type » : « auto », « personal » ou un profil. */
+    setMediaType:              (paths: string[], type: MediaTypeId | typeof AUTO_TYPE) => {
+      const o = type === AUTO_TYPE || type === PERSONAL ? AUTO_OVERRIDES : overridesFromProfileKey(type);
+      filesStore.setPersonal(paths, type === AUTO_TYPE ? null : type === PERSONAL);
+      filesStore.setContentKind(paths, o.content_kind_override);
+      filesStore.setAnimation(paths, o.animation_override);
+      const n = paths.length;
+      encodingStore.log(type === AUTO_TYPE ? "Détection automatique du type rétablie" : `Type « ${mediaTypeName(type)} » appliqué${n > 1 ? ` à ${n} fichiers` : ""}`, "success");
+    },
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
     // Détection distante : « Relancer la détection » (recherche sans cache, non bloquante)
     refreshKinds:              (paths: string[]) => filesStore.refreshKinds(paths),

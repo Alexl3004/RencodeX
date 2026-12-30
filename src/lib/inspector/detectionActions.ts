@@ -45,9 +45,7 @@ export function confirmIdentification(paths: string[], preview: TmdbPreview): Id
 
 /** Retire la correction manuelle (type ET animation) : la détection automatique reprend (mêmes actions que le Résumé). */
 export function revertDetection(paths: string[]): void {
-  encoder.setContentKind(paths, null);
-  encoder.setAnimation(paths, null);
-  encoder.log("Détection automatique du type rétablie", "success");
+  encoder.setMediaType(paths, "auto");
 }
 
 /** Ouvre une fiche TMDB dans le navigateur par défaut (`shell:allow-open`). Toute autre adresse est refusée. */

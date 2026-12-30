@@ -6,6 +6,7 @@ const encoder = vi.hoisted(() => ({
   applyTmdbIdentification: vi.fn(),
   setContentKind: vi.fn(),
   setAnimation: vi.fn(),
+  setMediaType: vi.fn(),
   log: vi.fn(),
 }));
 const shellOpen = vi.hoisted(() => vi.fn());
@@ -64,11 +65,9 @@ describe("refreshMetadata (wrapper de refresh_kind via le store)", () => {
 });
 
 describe("revertDetection", () => {
-  it("retire l'override du type ET de l'animation", () => {
+  it("rend le type à la détection automatique", () => {
     revertDetection(["a"]);
-    expect(encoder.setContentKind).toHaveBeenCalledWith(["a"], null);
-    expect(encoder.setAnimation).toHaveBeenCalledWith(["a"], null);
-    expect(encoder.log).toHaveBeenCalledWith("Détection automatique du type rétablie", "success");
+    expect(encoder.setMediaType).toHaveBeenCalledWith(["a"], "auto");
   });
 });
 

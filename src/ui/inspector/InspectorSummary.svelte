@@ -17,6 +17,7 @@
   `fiche` : case Sortie de la fiche détaillée (sections compactes de `summarySections`, blocs du nom, source du titre).
 -->
 <script lang="ts">
+  import { AUTO_TYPE, autoMediaTypeOf, isMediaTypeId, isTypeForced, mediaTypeLabel, mediaTypeName, mediaTypeOf, mediaTypeOptions } from "#lib/stores/files/personalVideo";
   import { invoke } from "@tauri-apps/api/core";
   import { Folder, FolderPlus, Settings2 } from "@lucide/svelte";
   import { Button, Field, FolderLink, Select } from "#components/base";
@@ -107,7 +108,7 @@
   /** Vues des pistes de la sortie : même contexte que l'onglet Pistes. */
   const trackViews = outputTrackViews;
 
-  const kindOf = (f: AppFile): string => PROFILE_LABELS[detectProfileKey(f)];
+  const kindOf = (f: AppFile): string => mediaTypeLabel(f);
   const CONFIDENCE: Record<string, string> = { exact: "fiche exacte", close: "fiche proche", ambiguous: "fiche ambiguë" };
   /** Origine du type détecté : base TMDB (et fiabilité), correction manuelle, ou estimation d'après le nom et les pistes. */
   function detectionOf(f: AppFile): string {
@@ -290,28 +291,18 @@
   /** Nom réel de la sortie d'un fichier terminé (peut avoir été numéroté), sinon le nom prévu. */
   const frozenName = $derived(single?.result?.output_path?.split(/[\\/]/).pop() || (single ? single.output_name + single.output_ext : ""));
 
-  // ── Type (sélecteur ; setContentKind + setAnimation) ──
-  const AUTO = "auto";
-  const hasKindOverride = (f: AppFile) => !!f.content_kind_override || typeof f.animation_override === "boolean";
-  const autoKindOf = (f: AppFile) => detectProfileKey({ ...f, content_kind_override: null, animation_override: null });
+  // ── Type (sélecteur ; setMediaType) ──
+  const AUTO = AUTO_TYPE;
   const kindEditable = $derived(files.filter((f) => encoder.canSetContentKind(f)));
-  const kindValues = $derived(files.map((f) => (hasKindOverride(f) ? detectProfileKey(f) : AUTO)));
+  const kindValues = $derived(files.map((f) => (isTypeForced(f) ? mediaTypeOf(f) : AUTO)));
   const kindValue = $derived(new Set(kindValues).size === 1 ? kindValues[0] : null);
   const kindLocked = $derived(encoder.encoding || kindEditable.length === 0);
-  const autoLabel = $derived(single ? PROFILE_LABELS[autoKindOf(single)] : "détecté");
+  const autoLabel = $derived(single ? mediaTypeName(autoMediaTypeOf(single)) : "détecté");
   function onKind(v: string | null) {
     if (kindLocked || v === null) return;
     const paths = kindEditable.map((f) => f.path);
-    if (v === AUTO) {
-      encoder.setContentKind(paths, null);
-      encoder.setAnimation(paths, null);
-      encoder.log("Détection automatique du type rétablie", "success");
-    } else if (isProfileKey(v)) {
-      const o = overridesFromProfileKey(v);
-      encoder.setContentKind(paths, o.content_kind_override);
-      encoder.setAnimation(paths, o.animation_override);
-      encoder.log(`Type de média « ${PROFILE_LABELS[v]} » appliqué`, "success");
-    } else return;
+    if (v !== AUTO && !isMediaTypeId(v)) return;
+    encoder.setMediaType(paths, v);
     // Sélection multiple : les lignes touchées s'éclairent un instant dans la file.
     if (paths.length > 1) rowFlash.mark(paths);
   }
@@ -345,7 +336,7 @@
     placeholder="Mixte"
     disabled={kindLocked}
     onchange={onKind}
-    options={[{ value: AUTO, label: `Auto (${autoLabel})` }, ...profileSelectOptions()]}
+    options={[{ value: AUTO, label: `Auto (${autoLabel})` }, ...mediaTypeOptions()]}
   />
 {/snippet}
 

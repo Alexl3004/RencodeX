@@ -4,6 +4,7 @@
 // (type, source, confiance, raisons) et de `detectProfileKey` (libellé « Film d'animation »…). `active` (détection
 // distante activée + clé présente) arrive en paramètre : il vient de Paramètres › Détection.
 
+import { mediaTypeLabel } from "#lib/stores/files/personalVideo";
 import type { AppFile, DetectionSource, RemoteConfidence, RemoteKindResult } from "#lib/stores/types";
 import { resolveDetection } from "#lib/stores/files/resolveDetection";
 import { lookupTitleOf } from "#lib/stores/files/remoteLookup";
@@ -83,7 +84,7 @@ export function detectionView(file: AppFile, active: boolean): DetectionView {
   const stored = file.remote_kind && file.remote_state !== "unreachable" ? file.remote_kind : null;
   const showWork = !!stored && (stored.confidence === "exact" || stored.confidence === "close");
   return {
-    typeLabel: PROFILE_LABELS[detectProfileKey(file)],
+    typeLabel: mediaTypeLabel(file),
     source: d.source,
     sourceLabel: DETECTION_SOURCE_LABELS[d.source],
     confidenceLabel: d.confidence ? DETECTION_CONFIDENCE_LABELS[d.confidence] : null,
@@ -92,7 +93,7 @@ export function detectionView(file: AppFile, active: boolean): DetectionView {
     reasons: d.reasons,
     disabled: !active,
     unreachable: active && file.remote_state === "unreachable",
-    overridden: d.source === "override",
+    overridden: d.source === "override" || typeof file.personal === "boolean",
   };
 }
 
