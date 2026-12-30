@@ -22,6 +22,8 @@ import { librarySortFeedback } from "./librarySort";
 import { finishLibraryBatch, reviewBeforeBatch } from "./libraryReviewFlow";
 import { confirmBatchStart, type StartExtras } from "./startRecapFlow";
 import { describePreset } from "./startRecap";
+import { ReviewedJobs } from "./reviewedJobs";
+import { collectPreflight } from "./preflightCheck";
 import { detectProfileKey } from "./contentProfiles";
 import { patchSummary, patchResult, withOutputPaths } from "./libraryReview";
 import { clearLastBatch, loadLastBatch } from "./lastBatch";
@@ -386,8 +388,11 @@ function createEncodingStore() {
     return invoke("preview_ffmpeg_command", { job: buildJob(f, newJobId(), outputDir) });
   }
 
+  /** Ce qui a été validé à la dernière revue : relancer un fichier annulé ne la redemande pas. */
+  const reviewed = new ReviewedJobs();
+
   /** Renvoie `true` si un lot a réellement démarré, `false` sinon. */
-  async function startEncoding(outputDir: string, opts?: { onExists?: OutputExistsPolicy }): Promise<boolean> {
+  async function startEncoding(outputDir: string, opts?: { onExists?: OutputExistsPolicy; relaunch?: boolean }): Promise<boolean> {
     const files = filesStore.files;
     if (!files.length || encoding) return false;
     encoding = true;
@@ -430,7 +435,15 @@ function createEncodingStore() {
     // Réglage désactivé : on retrouve le comportement d'origine (seul le tableau de tri « avant le lot » peut s'ouvrir).
     // Notifications et synthèse choisies à la revue pour CE lot (absentes = réglages enregistrés).
     let extras: StartExtras = {};
-    if (startRecapShown) {
+    const policy = opts?.onExists ?? prefs.onOutputExists;
+    const queuePaths = filesStore.files.map((f) => f.path);
+    // Fichiers annulés relancés tels quels : déjà validés à la revue, ils repartent sans elle si rien ne mérite attention.
+    const again = startRecapShown && opts?.relaunch ? reviewed.find(jobs, policy) : null;
+    if (again && (await collectPreflight(again.jobs, policy, queuePaths).catch(() => null))?.level === "ok") {
+      jobs.splice(0, jobs.length, ...again.jobs);
+      extras = again.extras;
+      log("Relance sans nouvelle revue : rien n'a changé depuis la précédente", "info");
+    } else if (startRecapShown) {
       const sizes = new Map(targetFiles.map((f) => [f.path, f.size_mb] as const));
       // Préréglage de chaque fichier + celui que l'attribution automatique donnerait aujourd'hui (écart signalé).
       const labelOf = (id: string) => prefs.allEncodePresets().find((p) => p.id === id)?.label;
@@ -441,8 +454,7 @@ function createEncodingStore() {
         describePreset(f, f.streams?.length ? prefs.autoPresetFor(f.streams, detectProfileKey(f)) : null, labelOf),
       ] as const));
       const decided = await confirmBatchStart(jobs, {
-        sizes, presets: presetsNow(), livePresets: presetsNow, policy: opts?.onExists ?? prefs.onOutputExists,
-        queuePaths: filesStore.files.map((f) => f.path),
+        sizes, presets: presetsNow(), livePresets: presetsNow, policy, queuePaths,
         // Pistes et paramètres d'encodage modifiés pendant la revue : relus ici (lignes en direct, puis jobs du lot).
         liveJobs: () => previewJobs(outputDir, batchPaths),
       }, log);
@@ -451,6 +463,7 @@ function createEncodingStore() {
         return false;
       }
       extras = decided;
+      reviewed.remember(previewJobs(outputDir, batchPaths), jobs, policy, extras);
       // Le récap a pu réordonner la file ou retirer des fichiers (en place dans `jobs`) : tout ce qui suit suit `jobs`.
       const byPath = new Map(targetFiles.map((f) => [f.path, f] as const));
       targetFiles = jobs.flatMap((j) => byPath.get(j.input_path) ?? []);
@@ -651,7 +664,7 @@ function createEncodingStore() {
         : `▶ ${allReady ? "Encodage" : "Relance"} de ${targets.length} fichiers sélectionnés`,
       "info",
     );
-    const started = await startEncoding(outputDir);
+    const started = await startEncoding(outputDir, { relaunch: targets.every((f) => f.status === "cancelled") });
     if (started) return true;
 
     filesStore.files = filesStore.files.map((x) => prev.get(x.path) ?? x);

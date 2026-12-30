@@ -189,7 +189,7 @@
       </MenuItem>
     {:else}
       <MenuItem disabled={!hasFiles || encoder.extractingSubs} onclick={() => run("start-encoding")}>
-        <Play class="ico-sm shrink-0" /> Lancer l'encodage <ShortcutKbd id="start-encoding" />
+        <Play class="ico-sm shrink-0" /> {encoder.startRecapAuto ? "Vérifier et lancer…" : "Lancer l'encodage"} <ShortcutKbd id="start-encoding" />
       </MenuItem>
     {/if}
     <MenuItem disabled={encoder.encoding || (!hasFiles && !encoder.extractingSubs)} onclick={() => run("extract-subs")}>

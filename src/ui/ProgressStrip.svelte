@@ -351,10 +351,11 @@
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
-        title={canEncode ? `${withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding")}\n${destLine}` : (blockReason ?? "Aucun fichier prêt à encoder")}
+        title={canEncode ? `${withShortcut(encoder.startRecapAuto ? `Ouvre la revue (${encodeTargetCount} fichier${encodeTargetCount > 1 ? "s" : ""}) ; rien n'est encodé avant votre accord` : `Lancer (${encodeTargetCount})`, "start-encoding")}\n${destLine}` : (blockReason ?? "Aucun fichier prêt à encoder")}
         onclick={() => encoder.startEncoding()}>
         <Play class="ico" fill="currentColor" stroke="none" />
-        <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} instant /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
+        <!-- La revue s'ouvre d'abord : le bouton l'annonce ; celui de la revue, au même endroit, lance vraiment. -->
+        <span>{#if encoder.startRecapAuto}Vérifier et lancer…{:else}Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} instant /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}{/if}</span>
       </Button>
     {/if}
   </div>

@@ -477,7 +477,7 @@
         </MenuItem>
         <MenuSeparator />
         <MenuItem disabled={encoder.encoding} hint={shortcutLabel("start-encoding") ?? undefined} onclick={() => { void hide(false); runShortcut("start-encoding"); }}>
-          <Play class="ico-sm shrink-0" aria-hidden="true" />Lancer l'encodage
+          <Play class="ico-sm shrink-0" aria-hidden="true" />{encoder.startRecapAuto ? "Vérifier et lancer…" : "Lancer l'encodage"}
         </MenuItem>
         <MenuItem disabled={!encoder.encoding} hint={shortcutLabel("pause-resume") ?? undefined} onclick={() => { void hide(false); runShortcut("pause-resume"); }}>
           <Pause class="ico-sm shrink-0" aria-hidden="true" />{encoder.paused ? "Reprendre" : "Mettre en pause"}

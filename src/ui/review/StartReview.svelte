@@ -629,7 +629,7 @@
   }
 
   // ── Lancement ─────────────────────────────────────────────────────────────
-  const startLabel = $derived(runRows.length === 0 ? "Aucun fichier à lancer" : `Lancer ${runRows.length} ${plural(runRows.length, "fichier")}`);
+  const startLabel = $derived(runRows.length === 0 ? "Aucun fichier à lancer" : `Lancer l'encodage${runRows.length < rows.length ? ` · ${runRows.length} ${plural(runRows.length, "fichier")}` : ""}`);
   function confirm() {
     commitName();
     if (runRows.length === 0) return;
