@@ -8,11 +8,12 @@
      Les titres de groupe et de ligne servent d'ancres à la recherche (settingsIndex.ts). -->
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
-  import { Button, Segmented, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats } from "#components/base";
+  import { Button, Segmented, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch } from "#components/base";
   import type { StatItem } from "#components/base/SettingStats.svelte";
   import { THEME_MODES, theme } from "#lib/stores/appearance/theme.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { calendarPage } from "#lib/stores/app/calendarPage.svelte";
   import ThemePicker from "./ThemePicker.svelte";
   import AppearanceSizeGroup from "./AppearanceSizeGroup.svelte";
   import AppearanceStatusGroup from "./AppearanceStatusGroup.svelte";
@@ -72,6 +73,14 @@
   <AppearanceSizeGroup />
 {/snippet}
 
+{#snippet tabRail()}
+  <SettingGroup boxed wide title="Barre de gauche">
+    <SettingRow title="Page Calendrier" description="Les films, séries et animés à venir. Masquée, elle reste accessible par la recherche.">
+      <Switch checked={calendarPage.shown} onchange={(v) => calendarPage.set(v)} label="Afficher la page Calendrier" />
+    </SettingRow>
+  </SettingGroup>
+{/snippet}
+
 {#snippet tabReset()}
   <!-- Remise à zéro : par parties, ou totale (redémarre l'application) -->
   <SettingGroup boxed wide title="Réinitialisation" tone="danger">
@@ -124,6 +133,7 @@
     {@render tabTheme()}
     {@render tabInterface()}
     <AppearanceQueueGroup />
+    {@render tabRail()}
     {@render tabReset()}
   </SettingGrid>
 </SettingPage>

@@ -30,7 +30,7 @@ export interface SizeGuardOption {
 }
 
 export const SIZE_GUARD_OPTIONS: readonly SizeGuardOption[] = [
-  { id: "keep",    label: "Garder l'image d'origine", desc: "La vidéo d'origine est copiée sans perte à la place. Le nom, l'audio et les sous-titres suivent vos réglages." },
+  { id: "keep",    label: "Garder la vidéo d'origine", desc: "La vidéo d'origine est copiée sans perte à la place. Le nom, l'audio et les sous-titres suivent vos réglages." },
   { id: "warn",    label: "Avertir",             desc: "Il est gardé et signalé. Ne concerne que les vidéos réencodées." },
   { id: "discard", label: "Supprimer la sortie", desc: "Il est supprimé et marqué « ignoré ». L'original n'est jamais touché." },
   { id: "off",     label: "Ne rien faire",       desc: "Rien n'est signalé. Ne concerne que les vidéos réencodées." },

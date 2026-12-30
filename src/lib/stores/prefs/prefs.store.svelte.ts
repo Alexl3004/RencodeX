@@ -100,7 +100,7 @@ function createPrefsStore() {
 
       // Nouveau comportement par défaut du garde-fou taille : dit une fois, puis enregistré.
       if (needsSizeGuardUpgrade(p)) {
-        appLog("Nouveau : si un encodage donne un fichier plus lourd, l'image d'origine est gardée sans perte. Réglable dans Encodage › Vérification des encodages.");
+        appLog("Nouveau : si un encodage donne un fichier plus lourd, la vidéo d'origine est gardée sans perte. Réglable dans Encodage › Vérification des encodages.");
         await flush();
       }
     } catch (e) {

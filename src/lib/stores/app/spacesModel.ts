@@ -49,7 +49,7 @@ const SOURCES: readonly { id: SpaceId; label: string; menus: readonly string[]; 
   // Identifiant historique « presets » (mémoire des sections, raccourci « goto-presets ») ; libellé = celui du menu.
   { id: "presets", label: "Encodage", menus: ["encoding"], groups: ENCODING_GROUPS },
   { id: "naming", label: "Nommage", menus: ["renaming"] },
-  { id: "releases", label: "Sorties", menus: ["releases"] },
+  { id: "releases", label: "Calendrier", menus: ["releases"] },
   { id: "stats", label: "Statistiques", menus: ["stats"] },
   { id: "settings", label: "Paramètres", menus: ["settings"], groups: SETTINGS_GROUPS },
   { id: "help", label: "Aide", menus: ["help"] },

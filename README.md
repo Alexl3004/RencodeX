@@ -61,7 +61,7 @@ RenCodeX fonctionne hors ligne. Les services qui utilisent vos clés sont facult
 
 - **TMDB** (détection du type de contenu) : seuls le titre normalisé et l'année sont envoyés, jamais un chemin ni un nom de fichier complet.
 - **OpenSubtitles** et **Discord** : uniquement si vous les configurez avec vos propres clés.
-- **Sorties** : ouvrir cette vue lit un calendrier public, les animes d'AniList et les affiches (AniList, TMDB) ; ouvrir une fiche demande les détails de ce titre. Rien n'est lu tant que la vue n'est pas ouverte, et rien sur vos fichiers n'est envoyé.
+- **Calendrier** : ouvrir cette vue lit un calendrier public, les animes d'AniList et les affiches (AniList, TMDB) ; ouvrir une fiche demande les détails de ce titre. Rien n'est lu tant que la vue n'est pas ouverte, et rien sur vos fichiers n'est envoyé.
 
 Les clés sont chiffrées avec Windows (DPAPI) et ne sont jamais exportées. Détails : [docs/utilisateur/detection.md](docs/utilisateur/detection.md).
 

@@ -94,7 +94,7 @@
             <Button onclick={() => void openTrailer(trailer)}><Play class="ico-sm" aria-hidden="true" />Bande-annonce</Button>
           {/if}
           <Button onclick={() => void openReleasePage(r)}><ExternalLink class="ico-sm" aria-hidden="true" />Voir sur {r.source === "anime" ? "AniList" : "TMDB"}</Button>
-          <Button title={releases.isHidden(r.id) ? undefined : "Ne plus afficher ce titre dans Sorties"} onclick={toggleHidden}>
+          <Button title={releases.isHidden(r.id) ? undefined : "Ne plus afficher ce titre dans le Calendrier"} onclick={toggleHidden}>
             {#if releases.isHidden(r.id)}<Eye class="ico-sm" aria-hidden="true" />Réafficher{:else}<EyeOff class="ico-sm" aria-hidden="true" />Masquer{/if}
           </Button>
         </div>

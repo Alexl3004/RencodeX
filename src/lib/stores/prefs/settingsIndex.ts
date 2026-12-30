@@ -66,6 +66,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Arrondi des coins",       section: AP_SIZE, keywords: "interface rayon radius carré arrondi bordures style" },
   { window: "settings-appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
   { window: "settings-appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },
+  { window: "settings-appearance", label: "Page Calendrier",         section: "Barre de gauche", keywords: "sorties calendrier masquer cacher afficher rail icône films séries" },
 
   // ── Animations (page à part depuis la sortie d'Apparence ; tout est déplié) ─────────────────────
   // Mot-clé « apparence » conservé : la recherche d'avant le déplacement marche toujours.

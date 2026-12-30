@@ -190,7 +190,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "renaming-format-team": { title: "Nommage › Nom de sortie", ...TOOL },  // alias : ouvre « renaming-template »
   "renaming-exclusions":  { title: "Nommage › Mots exclus",       ...TOOL },
   "renaming-preview":     { title: "Nommage › Banc d'essai",           ...TOOL },
-  "releases":             { title: "Sorties", ...TOOL },
+  "releases":             { title: "Calendrier", ...TOOL },
   "stats-encoding":       { title: "Statistiques › Encodage",    ...TOOL },
   "stats-extraction":     { title: "Statistiques › Extraction",  ...TOOL },
   "stats-history":        { title: "Statistiques › Historique des encodages",  ...TOOL },
@@ -380,7 +380,7 @@ export const MENUS: readonly MenuDef[] = [
     ],
   },
   // Calendrier des sorties en streaming : une seule section, avec sa propre colonne (semaines et filtres).
-  { id: "releases", label: "Sorties", entries: [item("Sorties", "releases")] },
+  { id: "releases", label: "Calendrier", entries: [item("Calendrier", "releases")] },
   {
     id: "stats", label: "Statistiques",
     entries: [
