@@ -25,6 +25,7 @@
   const drop = (url: string) => (broken = [...broken, url]);
 
   const d = $derived(sheet.details);
+  const english = $derived(d?.overviewFrom === "anilist");
   const banner = $derived(usable(d?.banner));
   const still = $derived(usable(d?.episode?.still));
   const pending = $derived(!d && !sheet.failed);
@@ -119,8 +120,8 @@
         <section>
           {#if d}
             <h3>{ABOUT[r.source]}</h3>
-            {#if r.source === "anime" && d.overview}<p class="rs-meta">Résumé en anglais, fourni par AniList</p>{/if}
-            {#if d.overview}<p class="rs-text" lang={r.source === "anime" ? "en" : undefined}>{d.overview}</p>{:else}<p class="rs-none">Pas de résumé pour ce titre.</p>{/if}
+            {#if r.source === "anime" && d.overview}<p class="rs-meta">{english ? "Résumé en anglais, fourni par AniList" : "Résumé fourni par TMDB"}</p>{/if}
+            {#if d.overview}<p class="rs-text" lang={english ? "en" : undefined}>{d.overview}</p>{:else}<p class="rs-none">Pas de résumé pour ce titre.</p>{/if}
           {:else if sheet.failed}
             <h3>Fiche indisponible</h3>
             <p class="rs-none">Vérifiez la connexion à Internet, puis réessayez.</p>

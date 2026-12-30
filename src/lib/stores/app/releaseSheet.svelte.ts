@@ -6,7 +6,8 @@
 import { SvelteMap } from "svelte/reactivity";
 import { releases, type ReleasesStore } from "./releases.svelte";
 import { releaseKey, type Release } from "./releasesModel";
-import { ANILIST_QUERY, ANILIST_URL, detailsKey, detailsUrl, parseAnilistDetails, parseWorkerDetails, type ReleaseDetails } from "./releaseSheetModel";
+import { frenchOverview } from "./frenchOverview";
+import { ANILIST_QUERY, ANILIST_URL, anilistWork, detailsKey, detailsUrl, parseAnilistDetails, parseWorkerDetails, type ReleaseDetails } from "./releaseSheetModel";
 
 const TIMEOUT_MS = 15_000;
 /** Feuilleter vite avec ‹ › ne doit pas interroger AniList à chaque fiche survolée (30 à 90 lectures par minute). */
@@ -25,7 +26,11 @@ const httpFetcher: DetailsFetcher = async (release) => {
     : await fetch(detailsUrl(release), options);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body: unknown = await res.json();
-  return anime ? parseAnilistDetails(body) : parseWorkerDetails(body);
+  if (!anime) return parseWorkerDetails(body);
+  const details = parseAnilistDetails(body);
+  const work = anilistWork(body);
+  const french = details && work && await frenchOverview(work);
+  return french ? { ...details, overview: french, overviewFrom: "tmdb" } : details;
 };
 
 export class ReleaseSheetStore {

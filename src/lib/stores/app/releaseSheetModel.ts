@@ -1,20 +1,24 @@
 // releaseSheetModel.ts — fiche d'une sortie (résumé, épisode, distribution…), logique pure.
 //
 // Séries et films : le Worker `release-calendar/` interroge TMDB, dont la clé reste chez lui.
-// Animes : AniList est lu directement, sans clé. Seul l'identifiant public de l'œuvre est envoyé.
+// Animes : AniList est lu directement, sans clé. Seul l'identifiant public de l'œuvre est envoyé. Son résumé, en anglais,
+// cède la place à celui de TMDB quand l'œuvre y est retrouvée (frenchOverview.ts).
 
+import type { AnimeWork } from "./frenchOverview";
 import { RELEASES_URL, type Release } from "./releasesModel";
 
 /** Autorisée dans la CSP (tauri.conf.json, connect-src), comme `RELEASES_URL`. */
 export const ANILIST_URL = "https://graphql.anilist.co";
 
 export const ANILIST_QUERY = `query ($id: Int) { Media(id: $id, type: ANIME) {
-  description(asHtml: false) genres averageScore seasonYear startDate { year } episodes duration status title { romaji }
+  description(asHtml: false) genres averageScore seasonYear startDate { year } episodes duration status format title { romaji native }
   bannerImage coverImage { large } trailer { id site } studios(isMain: true) { nodes { name } }
 } }`;
 
 export interface ReleaseDetails {
   overview: string;
+  /** D'où vient le résumé : celui d'AniList est en anglais, celui de TMDB en français. */
+  overviewFrom: "anilist" | "tmdb";
   year: string;
   seasons: number | null;
   episodes: number | null;
@@ -86,7 +90,7 @@ export function parseWorkerDetails(raw: unknown): ReleaseDetails | null {
   if (typeof r.overview !== "string") return null;
   const episode = r.episode ? object(r.episode) : null;
   return {
-    overview: text(r.overview), year: text(r.year), seasons: positive(r.seasons), episodes: null, minutes: positive(r.minutes), score: positive(r.score),
+    overview: text(r.overview), overviewFrom: "tmdb", year: text(r.year), seasons: positive(r.seasons), episodes: null, minutes: positive(r.minutes), score: positive(r.score),
     genres: genres(r.genres), by: texts(r.by), cast: texts(r.cast), status: text(r.status), original: "",
     trailer: youtubeId(r.trailer), banner: image(r.banner, TMDB_IMAGES), poster: image(r.poster, TMDB_IMAGES),
     episode: episode && { name: text(episode.name), overview: text(episode.overview), still: image(episode.still, TMDB_IMAGES) },
@@ -102,7 +106,7 @@ export function parseAnilistDetails(raw: unknown): ReleaseDetails | null {
   const trailer = object(m.trailer);
   const nodes = object(m.studios).nodes;
   return {
-    overview: plainText(text(m.description)),
+    overview: plainText(text(m.description)), overviewFrom: "anilist",
     year: String(positive(m.seasonYear) ?? positive(object(m.startDate).year) ?? ""),
     seasons: null, episodes: positive(m.episodes), minutes: positive(m.duration), score: score && score / 10,
     genres: genres(m.genres), by: Array.isArray(nodes) ? texts(nodes.map((n) => object(n).name)) : [], cast: [],
@@ -110,6 +114,13 @@ export function parseAnilistDetails(raw: unknown): ReleaseDetails | null {
     trailer: trailer.site === "youtube" ? youtubeId(trailer.id) : null,
     banner: image(m.bannerImage, ANILIST_IMAGES), poster: image(object(m.coverImage).large, ANILIST_IMAGES), episode: null,
   };
+}
+
+/** De quoi retrouver l'œuvre chez TMDB, d'après la même réponse. `null` : pas de titre d'origine. */
+export function anilistWork(raw: unknown): AnimeWork | null {
+  const m = object(object(object(raw).data).Media);
+  const native = text(object(m.title).native);
+  return native ? { native, year: positive(object(m.startDate).year) ?? positive(m.seasonYear), movie: m.format === "MOVIE" } : null;
 }
 
 // ── Affichage ────────────────────────────────────────────────────────────────
