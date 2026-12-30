@@ -6,6 +6,7 @@ import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, computeVideoCodecTag, templateHasVar, withTmdbIdVar } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
+import type { PresetGroup } from "./prefs/encodePresets";
 import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, LibraryCustomTypeId, RemoteMediaType } from "./types";
 import type { EncodeSettings } from "./encoding/filePreset";
 import type { TmdbPreview } from "./files/remoteKind";
@@ -731,6 +732,13 @@ function createEncoder() {
     // Prefs — écriture
     applyPreset:             (id: string) => { prefs.applyPreset(id); filesStore.refreshOutputNames(); },
     markCustom:              () => prefs.markCustom(),
+    snapshotGlobals:         () => {
+      const snap = prefs.snapshotGlobals();
+      return {
+        restoreGroup: (g: PresetGroup) => { snap.restoreGroup(g); filesStore.refreshOutputNames(); },
+        restore: (keep?: ReadonlySet<PresetGroup>) => { snap.restore(keep); filesStore.refreshOutputNames(); },
+      };
+    },
     allEncodePresets:        () => prefs.allEncodePresets(),
     effectiveBuiltinPresets: () => prefs.effectiveBuiltinPresets(),
     saveEncodePreset:        (label: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>

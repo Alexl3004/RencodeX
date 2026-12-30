@@ -43,12 +43,48 @@ export interface EncodeConfigImport {
   defaultPresetId?: unknown;
 }
 
+/** Groupes facultatifs d'un préréglage : mémorisés avec lui, ou communs à tous. */
+export type PresetGroup = "container" | "metadata" | "tracks";
+const VIDEO_KEYS = [
+  "crf", "preset", "videoMode", "videoCodec", "audioCodecRules", "audioBitrate", "spatialAq", "temporalAq", "aqStrength",
+  "multipass", "preserveDv", "namingTemplates",
+] as const satisfies readonly (keyof PrefsState)[];
+const GROUP_KEYS = {
+  container: ["container"],
+  metadata: ["titleMode", "encoderTag", "trackTitleMode", "chaptersMode", "metadataMode", "attachmentsMode"],
+  tracks: ["defaultAudioLangs", "defaultSubLangs", "defaultSubLang", "defaultAudio", "defaultSubRules", "autoTracksEnabled", "autoTrackRules"],
+} as const satisfies Record<PresetGroup, readonly (keyof PrefsState)[]>;
+
 export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => void }) {
   // ─── Préréglage actif ─────────────────────────────────────────────────────
 
   function markCustom() {
     s.activePresetId = null;
     persistActivePresetId("custom");
+  }
+
+  /**
+   * Photo des réglages globaux, prise à l'ouverture de l'éditeur de préréglage (il travaille dessus en direct). La fonction
+   * rendue les remet, sauf les groupes de `keep` : ceux que l'utilisateur a voulu communs à tous les préréglages.
+   */
+  function snapshotGlobals() {
+    const copy = (keys: readonly (keyof PrefsState)[]) =>
+      JSON.parse(JSON.stringify(Object.fromEntries(keys.map((k) => [k, s[k]])))) as Partial<PrefsState>;
+    const video = copy(VIDEO_KEYS);
+    const groups = { container: copy(GROUP_KEYS.container), metadata: copy(GROUP_KEYS.metadata), tracks: copy(GROUP_KEYS.tracks) };
+    const activeId = s.activePresetId;
+    const put = (v: Partial<PrefsState>) => Object.assign(s, JSON.parse(JSON.stringify(v)));
+    return {
+      restoreGroup: (g: PresetGroup) => { put(groups[g]); io.schedule(); },
+      restore: (keep: ReadonlySet<PresetGroup> = new Set()) => {
+        put(video);
+        for (const g of Object.keys(groups) as PresetGroup[]) if (!keep.has(g)) put(groups[g]);
+        // Le préréglage actif a pu être modifié : ses nouvelles valeurs s'appliquent.
+        if (activeId && allEncodePresets().some((p) => p.id === activeId)) applyPreset(activeId);
+        else markCustom();
+        io.schedule();
+      },
+    };
   }
 
   /** Préréglages intégrés effectifs : masqués retirés, patchs de modification appliqués. */
@@ -495,6 +531,7 @@ export function createEncodePresetMethods(s: PrefsState, io: { schedule: () => v
     fileSettings,
     trackRulesFor,
     applyPreset,
+    snapshotGlobals,
     autoPresetFor,
   };
 }

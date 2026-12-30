@@ -21,9 +21,10 @@
   import { Badge, Button, Note, Segmented, SettingGroup, SettingRow, Switch } from "#components/base";
 
   let {
-    includeContainer = $bindable(false),
-    includeMetadata = $bindable(false),
+    includeContainer = false,
+    includeMetadata = false,
     part = "all",
+    oninclude,
   }: {
     /** « format » : Format de sortie seul ; « metadata » : Métadonnées seules ; « all » : les deux (éditeur : une section chacun). */
     part?: "all" | "format" | "metadata";
@@ -31,6 +32,8 @@
     includeContainer?: boolean;
     /** Mémoriser les métadonnées de sortie avec le préréglage. */
     includeMetadata?: boolean;
+    /** « Mémoriser » actionné à la main. */
+    oninclude?: (group: "container" | "metadata", on: boolean) => void;
   } = $props();
 
   let container = $derived(encoder.container);
@@ -162,8 +165,8 @@
         {/if}
       {/snippet}
     </SettingRow>
-    <SettingRow title="Mémoriser avec ce préréglage" description={includeContainer ? "Appliqué à chaque activation du préréglage." : "Le préréglage ne touche pas au conteneur."}>
-      <Switch checked={includeContainer} label="Mémoriser le conteneur de sortie" onchange={(v) => (includeContainer = v)} />
+    <SettingRow title="Mémoriser avec ce préréglage" description={includeContainer ? "Appliqué à chaque activation du préréglage." : "Conteneur commun aux préréglages qui n'ont pas le leur."}>
+      <Switch checked={includeContainer} label="Mémoriser le conteneur de sortie" onchange={(v) => oninclude?.("container", v)} />
     </SettingRow>
   </SettingGroup>
 {/if}
@@ -176,8 +179,8 @@
     {@render field("Chapitres", "Marqueurs de navigation du fichier source.", CHAPTERS_OPTIONS, chaptersMode, (id) => encoder.setChaptersMode(id as ChaptersMode), chaptersNote)}
     {@render field("Tags globaux", "Titre, date de création, commentaire… Pistes non touchées.", METADATA_OPTIONS, metadataMode, (id) => encoder.setMetadataMode(id as MetadataMode), metadataNote)}
     {@render field("Pièces jointes", "Polices des sous-titres ASS, jaquette. Sans polices, ASS dégradé.", ATTACHMENTS_OPTIONS, attachmentsMode, (id) => encoder.setAttachmentsMode(id as AttachmentsMode), attachmentsNote)}
-    <SettingRow title="Mémoriser avec ce préréglage" description={includeMetadata ? "Appliquées à chaque activation du préréglage." : "Le préréglage ne touche pas aux métadonnées."}>
-      <Switch checked={includeMetadata} label="Mémoriser les métadonnées de sortie" onchange={(v) => (includeMetadata = v)} />
+    <SettingRow title="Mémoriser avec ce préréglage" description={includeMetadata ? "Appliquées à chaque activation du préréglage." : "Métadonnées communes aux préréglages qui n'ont pas les leurs."}>
+      <Switch checked={includeMetadata} label="Mémoriser les métadonnées de sortie" onchange={(v) => oninclude?.("metadata", v)} />
     </SettingRow>
   </SettingGroup>
 {/if}
