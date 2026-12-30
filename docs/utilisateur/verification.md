@@ -61,6 +61,10 @@ Une fois la sortie vérifiée, l'original peut être rangé automatiquement (`so
 
 Règle de sûreté : l'action n'a lieu **que si la vérification est activée et que son rapport est « OK »**. Vérification désactivée, absente, en avertissement ou en échec → la source reste en place. Un score de qualité sous le seuil (mode `warn` ou `fail`) protège donc aussi l'original. Source et sortie identiques, sortie absente ou vide → rien. Un échec de l'action (fichier verrouillé, droits, disque plein…) n'invalide pas l'encodage : la source reste intacte et un message prévient. `apply_source_action` permet aussi de l'appliquer après coup sur un fichier déjà vérifié.
 
+### Libérer la place en fin de lot
+
+La synthèse du lot propose **Mettre à la Corbeille…** pour les originaux des fichiers réussis. Rien ne part sans confirmation, et la fenêtre liste les fichiers concernés. Un fichier encodé sans vérification est contrôlé juste avant (même durée que l'original, dernières secondes lisibles). Au moindre doute, l'original reste à sa place et Activité dit pourquoi. Un fichier trop gros pour la Corbeille reste aussi à sa place.
+
 ### Choisir le sort de la source fichier par fichier
 
 Le **récapitulatif avant encodage** (voir plus bas) propose, pour chaque fichier du lot, de **conserver**, **déplacer** ou envoyer à la **corbeille** la source, avec un sélecteur « tous » en tête. Ce choix :

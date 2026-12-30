@@ -103,6 +103,10 @@ Aucun symbole = type déduit du nom et des pistes (cas normal).
 - **Clic droit › Type de contenu** : choisir Film, Série, Animé, ou forcer animation / prise de vue réelle. Le préréglage automatique est recalculé ; un préréglage choisi à la main n'est jamais touché.
 - **Inspecteur › Détection › Revenir à la détection** (ou la même entrée du menu) : retire la correction manuelle (type et animation) et rend la main à la base puis à l'heuristique.
 
+## Vidéos personnelles
+
+Une vidéo de téléphone ou d'appareil photo (`20180117_212240.mp4`, `vacances été 2024.mp4`…) reçoit le type **Vidéo personnelle** : elle garde son nom d'origine, n'est pas cherchée sur TMDB et n'est pas rangée dans la bibliothèque. Le type se change par fichier dans l'inspecteur ou au clic droit ; « Auto » rétablit la détection.
+
 ## Choisir l'œuvre
 
 Rien n'est associé à vos fichiers sans votre validation. La fenêtre **Choisir l'œuvre** s'ouvre depuis Inspector › **Détection** (**Vérifier ou changer…** ou **Choisir l'œuvre…**) ou par un clic droit sur un fichier.
