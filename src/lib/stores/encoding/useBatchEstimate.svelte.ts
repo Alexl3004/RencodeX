@@ -12,6 +12,7 @@ import {
   type EstimateJobInput,
 } from "#lib/stores/encoding/diskSpace";
 import { isCompactSource } from "#lib/stores/files/copyHint";
+import { effectiveSettings } from "./fileEstimates.svelte";
 import { measuredSizes } from "./measuredSizes.svelte";
 import type { AppFile } from "#lib/stores/types";
 
@@ -21,7 +22,7 @@ export function useBatchEstimate(getFiles: () => AppFile[]) {
       .filter((f) => f.status === "ready")
       .map((f) => {
         // Réglages effectifs de chaque fichier (préréglage propre ou global)
-        const s = encoder.fileSettings(f);
+        const s = effectiveSettings(f);
         return {
           size_mb: f.size_mb,
           video_mode: s.videoMode,

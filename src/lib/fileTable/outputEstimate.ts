@@ -73,12 +73,14 @@ export type FileEstimate =
 
 const MEASURE_BASIS: Record<MeasureSource, string> = {
   encode: "taille obtenue au dernier encodage de ce fichier avec ces réglages",
+  near: "ordre de grandeur, d'après ce fichier déjà mesuré à un autre niveau de qualité",
   sample: "essai fait sur un extrait de ce fichier avec ces réglages",
 };
 
 /** Une ligne sous la taille prévue : d'où vient le chiffre quand ce n'est pas une vraie moyenne. */
 export function estimateNote(e: FileEstimate | null | undefined): string {
   if (e?.kind !== "encode") return "";
+  if (e.measured === "near") return "Ordre de grandeur, d'après ce fichier à une autre qualité.";
   if (e.measured) return e.measured === "encode" ? "Mesurée au dernier encodage de ce fichier." : "Mesurée par l'essai, sur un extrait.";
   return e.rough ? "Ordre de grandeur : trop peu de vidéos comparables déjà encodées." : "";
 }
@@ -102,7 +104,7 @@ export function fileEstimate(sourceMb: number, s: EstimateSettings, ratio: Ratio
   if (!(sourceMb > 0)) return null;
   if (s.videoMode === "copy") return { kind: "copy", sourceMb };
   if (measure) {
-    return { kind: "encode", sourceMb, expectedMb: measure.outMb, gainPct: (measure.outMb / sourceMb - 1) * 100, basis: MEASURE_BASIS[measure.from], measured: measure.from, rough: false };
+    return { kind: "encode", sourceMb, expectedMb: measure.outMb, gainPct: (measure.outMb / sourceMb - 1) * 100, basis: MEASURE_BASIS[measure.from], measured: measure.from, rough: measure.from === "near" };
   }
   if (!ratio || !(ratio.expected > 0)) return null;
   if (ratio.low_gain) return { kind: "lowGain", sourceMb };

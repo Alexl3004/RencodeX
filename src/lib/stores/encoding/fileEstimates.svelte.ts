@@ -12,9 +12,15 @@ import { estimateBatch, type RatioEstimate } from "./diskSpace";
 import { distinctEstimateJobs, estimateKey, fileEstimate, type EstimateTarget, type FileEstimate } from "#lib/fileTable/outputEstimate";
 import { isCompactSource } from "#lib/stores/files/copyHint";
 import { measuredSizes } from "./measuredSizes.svelte";
+import type { EncodeSettings } from "#lib/stores/encoding/filePreset";
 import type { AppFile } from "#lib/stores/types";
 
-const targetOf = (f: AppFile): EstimateTarget => ({ settings: encoder.fileSettings(f), compact: isCompactSource(f) });
+/** Réglages réellement appliqués au fichier, CQ propre d'un réencodage compris (comme `buildJob`). */
+export function effectiveSettings(f: AppFile): EncodeSettings {
+  const s = encoder.fileSettings(f);
+  return f.crf_override === undefined ? s : { ...s, crf: f.crf_override };
+}
+const targetOf = (f: AppFile): EstimateTarget => ({ settings: effectiveSettings(f), compact: isCompactSource(f) });
 
 function createFileEstimates() {
   /** Ratio par clé de réglages (`estimateKey`) ; absent = pas encore calculé ou pas d'estimation possible. */

@@ -21,3 +21,7 @@ export function isTruncated(r: Judged | null | undefined): boolean {
 }
 
 export const TRUNCATED_HINT = "La source est peut-être incomplète";
+
+/** Réencoder n'allégeait pas la vidéo : l'originale est gardée, sans perte. Ni un échec, ni un gain (ALE-147). */
+export const isOptimized = (r: Pick<FileResult, "status" | "verify" | "size_guard"> | null | undefined): boolean =>
+  !!r && r.status === "ok" && !!r.size_guard?.video_kept && !isSuspect(r);

@@ -23,7 +23,9 @@
   import { Button, Field, FolderLink, Select } from "#components/base";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
-  import { isSuspect, isTruncated, TRUNCATED_HINT } from "#lib/stores/encoding/resultVerdict";
+  import { isOptimized, isSuspect, isTruncated, TRUNCATED_HINT } from "#lib/stores/encoding/resultVerdict";
+  import { VIDEO_KEPT_LABEL, videoKeptReason } from "#lib/stores/encoding/sizeGuard";
+  import { lighterCrf, reencodeBlockedReason } from "#lib/stores/encoding/reencode";
   import { libraryJobFor } from "#lib/stores/encoding/librarySort";
   import type { LibraryPreview } from "#lib/stores/types";
   import { isNameLocked } from "#lib/stores/files/outputName";
@@ -458,7 +460,11 @@
       </ConfigRow>
       <ConfigRow label="Vitesse">{#if live?.speedKnown}<Num value={live.speed} decimals={1} suffix="×" locales="fr-FR" />{:else}<span class="dim">Mesure en cours</span>{/if}</ConfigRow>
       {#if written?.doneMb != null}
-        <ConfigRow label="Écrit">{formatSize(written.doneMb, 0)}{#if written.totalMb != null}{" "}<span class="dim">sur ≈ {formatSize(written.totalMb, 0)}</span>{/if}</ConfigRow>
+        <ConfigRow label="Écrit">{formatSize(written.doneMb, 0)}{#if written.totalMb != null}{" "}<span class="dim">sur ≈ {formatSize(written.totalMb, 0)}</span>{/if}
+          {#if written.totalMb != null && encoder.sizeGuardMode === "keep" && written.totalMb >= single.size_mb && encoder.fileSettings(single).videoMode !== "copy"}
+            <span class="size-note dim">Plus lourd que l'original : la vidéo d'origine sera sans doute gardée.</span>
+          {/if}
+        </ConfigRow>
       {/if}
       {#if live?.position}
         <ConfigRow label="Lot">{live.position.replace(" / ", " sur ")}{#if live.remainingTotal != null}{" "}<span class="dim">{roughClock(live.remainingTotal)} restantes</span>{/if}</ConfigRow>
@@ -471,6 +477,8 @@
       {#if result.original_mb > 0 && result.encoded_mb > 0}
         {#if isSuspect(result)}
         <ConfigRow label="À vérifier"><span class="warn">{isTruncated(result) ? `${TRUNCATED_HINT}. Gardez-la tant que vous n'avez pas regardé la nouvelle.` : "La vérification a échoué. Voir l'onglet Vérification."}</span></ConfigRow>
+        {:else if isOptimized(result)}
+        <ConfigRow label="Gain">{VIDEO_KEPT_LABEL}<span class="size-note dim">{videoKeptReason(result.size_guard!)}.</span></ConfigRow>
         {:else}
         <ConfigRow label="Gain"><span class={sizes.heavier ? "warn" : "good"}>{sizes.delta}</span>{#if sizes.heavier}{" "}<span class="dim">plus lourd que la source</span>{/if}</ConfigRow>
         {/if}
@@ -490,6 +498,10 @@
         {#if actions?.copyPath.visible}
           <Button size="sm" variant="ghost" disabled={!actions.copyPath.path} title={actions.copyPath.title}
             onclick={() => { const p = actions?.copyPath.path; if (p) void copyOutputPath(p); }}>Copier le chemin</Button>
+        {/if}
+        {#if single && isOptimized(result) && !reencodeBlockedReason(result, encoder.encoding)}
+          <Button size="sm" variant="ghost" title={`Relance ce fichier avec une qualité plus basse (CQ ${lighterCrf(encoder.fileSettings(single).crf)}), après la revue`}
+            onclick={() => { if (single) void encoder.reencodeFile(single.path, { crf: lighterCrf(encoder.fileSettings(single).crf) }); }}>Réduire quand même (qualité plus basse)</Button>
         {/if}
         <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Rapport et fichier source)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
       </div>

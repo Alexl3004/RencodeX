@@ -50,7 +50,11 @@ export function sizeGuardSkipReason(hit: SizeGuardHit): string {
 }
 
 /** Résultat court d'un fichier dont la vidéo d'origine est gardée. */
-export const VIDEO_KEPT_LABEL = "Image d'origine";
+export const VIDEO_KEPT_LABEL = "Déjà optimisée";
+
+/** Pourquoi la taille n'a pas changé : phrase affichée dans la ligne et dans le Résumé. */
+export const videoKeptReason = (hit: SizeGuardHit): string =>
+  `Vidéo d'origine gardée, sans perte : réencodée, elle passait de ${fmtMb(hit.original_mb)} à ${fmtMb(hit.encoded_mb)}`;
 
 /** Explication du garde-fou au survol. */
 export function sizeGuardTooltip(hit: SizeGuardHit): string {

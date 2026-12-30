@@ -35,7 +35,7 @@
   import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
   import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
   import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
-  import { outputName } from "#lib/stores/encoding/progressView";
+  import { lotResultText, outputName } from "#lib/stores/encoding/progressView";
   import { dirOf, durText, outputFolder } from "#lib/encoding/renderModel";
   import { tailPath } from "#lib/review/reviewView";
   import { clock } from "#lib/encoding/batchTimeline";
@@ -47,10 +47,10 @@
   import type { FileResult } from "#lib/stores/types";
 
   const KIND_ICON: Record<BatchRowKind, Component<any>> = {
-    ok: CircleCheck, warning: TriangleAlert, suspect: TriangleAlert, error: CircleAlert, skipped: SkipForward, cancelled: CircleMinus,
+    ok: CircleCheck, optimized: CircleMinus, warning: TriangleAlert, suspect: TriangleAlert, error: CircleAlert, skipped: SkipForward, cancelled: CircleMinus,
   };
   const KIND_LABEL: Record<BatchRowKind, string> = {
-    ok: "Terminé", warning: "À vérifier", suspect: "À vérifier", error: "Échec", skipped: "Ignoré", cancelled: "Annulé",
+    ok: "Terminé", optimized: VIDEO_KEPT_LABEL, warning: "À vérifier", suspect: "À vérifier", error: "Échec", skipped: "Ignoré", cancelled: "Annulé",
   };
   const plural = (n: number, one: string, many = one + "s") => `${n} ${n > 1 ? many : one}`;
 
@@ -233,7 +233,7 @@
   <header class="rv-head">
     <h2 class="rv-title">{title}</h2>
     <dl class="rv-stats">
-      <div><dt>Fichiers</dt><dd>{view.okCount + view.warningCount} sur {view.total} réussis{view.suspectCount > 0 ? ` · ${view.suspectCount} à vérifier` : ""}</dd></div>
+      <div><dt>Fichiers</dt><dd>{lotResultText(view.okCount + view.warningCount, view.total, view.optimizedCount, view.suspectCount)}</dd></div>
       <div><dt>{view.savedMb < 0 ? "Espace perdu" : "Économisé"}</dt>
         <dd class:rv-ok={view.savedMb > 0} class:rv-warn={view.savedMb < 0}>{formatSize(Math.abs(view.savedMb))}{view.gainPct === null ? "" : ` · ${view.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(view.gainPct), 0)} %`}</dd></div>
       <div><dt>Durée</dt><dd>{view.totalSecs > 0 ? durText(view.totalSecs) : "—"}</dd></div>
@@ -263,7 +263,7 @@
           <div class="rv-set"><span>Vérification</span><span class="rv-val" class:rv-warn={verifiedOk < verified.length}>{verifiedOk} sur {verified.length} conforme{verifiedOk > 1 ? "s" : ""}</span></div>
         {/if}
         {#if videoKept > 0}
-          <div class="rv-set" title="Le réencodage n'allégeait pas ces fichiers : leur vidéo est copiée sans perte."><span>Déjà bien compressés</span><span class="rv-val">{plural(videoKept, "image d'origine gardée", "images d'origine gardées")}</span></div>
+          <div class="rv-set" title="Le réencodage n'allégeait pas ces fichiers : leur vidéo est copiée sans perte."><span>Déjà optimisées</span><span class="rv-val">{plural(videoKept, "vidéo d'origine gardée", "vidéos d'origine gardées")}</span></div>
         {/if}
         <div class="rv-set"><span>Vitesse moyenne</span><span class="rv-val">{avgSpeed === null ? "—" : `${frNum(avgSpeed, 1)}×`}</span></div>
         {#if quality}
@@ -356,7 +356,7 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
           <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res && res.original_mb > 0 ? formatSize(res.original_mb) : "—"}</span>
-          <span role="cell" class="c-r" title={res?.size_guard?.video_kept ? sizeGuardTooltip(res.size_guard) : undefined}>{res?.status === "ok" && res.size_guard?.video_kept ? VIDEO_KEPT_LABEL : res && isUsable(res) && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
+          <span role="cell" class="c-r" title={res?.size_guard?.video_kept ? sizeGuardTooltip(res.size_guard) : undefined}>{res?.status === "ok" && res.size_guard?.video_kept ? "—" : res && isUsable(res) && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
               {@const out = res.output_path}

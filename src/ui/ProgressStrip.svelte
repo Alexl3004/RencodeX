@@ -49,6 +49,7 @@
     computeExtractPercent,
     computeTotalPercent,
     estimateBatchGain,
+    lotResultText,
     findByProgressName,
     isSelectionActive,
     isSpeedKnown,
@@ -266,7 +267,7 @@
     if (mode === "summary" && view) {
       return view.wasCancelled
         ? "Encodage annulé"
-        : `Encodage terminé, ${view.okCount} sur ${view.total} réussis${lotSuspect > 0 ? `, ${lotSuspect} à vérifier` : ""}`;
+        : `Encodage terminé, ${lotResultText(view.okCount, view.total, view.optimizedCount, lotSuspect)}`;
     }
     return "";
   });
@@ -437,8 +438,9 @@
           view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
           lotSuspect > 0 ? `${lotSuspect} à vérifier : vidéo produite, mais peut-être incomplète` : "",
+          view.optimizedCount > 0 ? "Déjà optimisée : réencoder ne l'allégeait pas, la vidéo d'origine est gardée" : "",
         ].filter(Boolean).join(" · ")}
-      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if lotSuspect > 0}{" · "}{lotSuspect} à vérifier{/if}{#if lotFailed > 0}{" · "}{lotFailed} erreur{lotFailed > 1 ? "s" : ""}{/if}{#if lotSkipped > 0}{" · "}{lotSkipped} ignoré{lotSkipped > 1 ? "s" : ""}{/if}</span>
+      >{view.wasCancelled ? `${view.okCount} sur ${view.total} · annulé` : lotResultText(view.okCount, view.total, view.optimizedCount, lotSuspect)}{#if lotFailed > 0}{" · "}{lotFailed} erreur{lotFailed > 1 ? "s" : ""}{/if}{#if lotSkipped > 0}{" · "}{lotSkipped} ignoré{lotSkipped > 1 ? "s" : ""}{/if}</span>
       <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
       <span class="item item-sub" title={s.total_original_mb > 0 ? "Réduction de taille (source → sortie)" : undefined}>
         {#if s.total_original_mb > 0}{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{/if}{#if batchRun.endedAt}<span class="opt-wide">{s.total_original_mb > 0 ? " · terminé à " : "Terminé à "}{clock(batchRun.endedAt)}</span>{/if}

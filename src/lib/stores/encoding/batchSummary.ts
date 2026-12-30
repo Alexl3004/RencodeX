@@ -4,7 +4,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { EncodeSummary, FileResult } from "../types";
 import { summarizeFailure } from "./errorExplain";
-import { isTruncated, isUsable, TRUNCATED_HINT } from "./resultVerdict";
+import { isOptimized, isTruncated, isUsable, TRUNCATED_HINT } from "./resultVerdict";
+import { videoKeptReason } from "./sizeGuard";
 import { VERIFY_CHECK_LABEL } from "./verify";
 
 /**
@@ -12,10 +13,11 @@ import { VERIFY_CHECK_LABEL } from "./verify";
  * - ok       : encodé, vérification OK (ou désactivée)
  * - warning  : encodé, vérification avec avertissement(s)
  * - suspect  : fichier produit mais vérification en échec (coupé, piste manquante…) : ni réussi, ni gain
+ * - optimized : réencoder n'allégeait pas la vidéo, l'originale est gardée (compté à part)
  * - error    : échec d'encodage
  * - skipped / cancelled : non encodés (garde-fou taille, sortie existante, annulation)
  */
-export type BatchRowKind = "ok" | "warning" | "suspect" | "error" | "skipped" | "cancelled";
+export type BatchRowKind = "ok" | "optimized" | "warning" | "suspect" | "error" | "skipped" | "cancelled";
 
 export interface BatchRow {
   path: string;
@@ -34,6 +36,7 @@ export interface BatchSummaryView {
   okCount: number;
   warningCount: number;
   suspectCount: number;
+  optimizedCount: number;
   errorCount: number;
   skippedCount: number;
   cancelledCount: number;
@@ -46,7 +49,7 @@ export interface BatchSummaryView {
   rows: BatchRow[];
 }
 
-const ORDER: Record<BatchRowKind, number> = { error: 0, suspect: 1, warning: 2, skipped: 3, cancelled: 4, ok: 5 };
+const ORDER: Record<BatchRowKind, number> = { error: 0, suspect: 1, warning: 2, skipped: 3, cancelled: 4, optimized: 5, ok: 6 };
 
 /** Première ligne d'un message d'erreur (les sorties FFmpeg font souvent plusieurs lignes). */
 export function firstLine(msg: string | undefined | null): string {
@@ -71,6 +74,7 @@ export function classifyResult(r: FileResult): { kind: BatchRowKind; detail: str
         const labels = checkLabels(r, "failed");
         return { kind: "suspect", detail: labels ? `Vérification échouée : ${labels}` : "Vérification échouée" };
       }
+      if (isOptimized(r)) return { kind: "optimized", detail: videoKeptReason(r.size_guard!) };
       return { kind: "ok", detail: "" };
     }
     case "error":
@@ -113,6 +117,7 @@ export function buildBatchSummary(
     okCount: count("ok"),
     warningCount: count("warning"),
     suspectCount: count("suspect"),
+    optimizedCount: count("optimized"),
     errorCount: count("error"),
     skippedCount: count("skipped"),
     cancelledCount: count("cancelled"),

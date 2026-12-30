@@ -12,7 +12,9 @@ describe("tailles mesurées (ALE-148)", () => {
     expect(e).toMatchObject({ kind: "encode", expectedMb: 212, measured: "sample" });
     expect(e?.kind === "encode" && Math.round(e.gainPct)).toBe(6);
     expect(findMeasure(list, "b.mkv", 200, s)).toBeNull();
-    expect(findMeasure(list, "a.mkv", 200, { ...s, crf: 30 })).toBeNull();
+    // Autre CQ : déduit de CE fichier (213 → ≈ 168), pas de la moyenne.
+    expect(findMeasure(list, "a.mkv", 200, { ...s, crf: 30 })).toMatchObject({ from: "near", outMb: expect.closeTo(168.3, 0) });
+    expect(findMeasure(list, "a.mkv", 200, { ...s, videoCodec: "h264" })).toBeNull();
     expect(findMeasure(list, "a.mkv", 150, s)).toBeNull(); // source remplacée depuis
   });
   it("l'encodage complet gagne sur l'essai, dans les deux ordres", () => {

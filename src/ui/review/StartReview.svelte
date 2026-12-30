@@ -403,7 +403,7 @@
     if (counts.inert > 0) out.push({ id: "inert", severity: "warn", keys: alertKeys.inert, title: `${counts.inert} ${many(counts.inert, "original ne sera pas traité", "originaux ne seront pas traités")}`, detail: "vérification désactivée ; choisissez un sort pour l'activer" });
     if (heavier.length > 0) {
       const n = heavier.length;
-      out.push({ id: "heavier", severity: "warn", keys: heavier, title: `${n} ${plural(n, "vidéo")} ${many(n, "serait plus lourde", "seraient plus lourdes")} que l'original`, detail: "mesuré sur ce fichier avec ce préréglage",
+      out.push({ id: "heavier", severity: "warn", keys: heavier, title: `${n} ${plural(n, "vidéo")} ${many(n, "serait plus lourde", "seraient plus lourdes")} que l'original`, detail: "d'après une mesure faite sur ce fichier",
         tip: heavier.map((k) => estimateTitle(estimates.get(k)!)).join("\n\n") });
     }
     if (compact.length > 0) {
