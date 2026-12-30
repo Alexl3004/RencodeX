@@ -475,11 +475,14 @@ fn main() {
                     window
                         .app_handle()
                         .dialog()
-                        .message("Un encodage est en cours.\n\nFermer l'application va arrêter FFmpeg et supprimer le fichier en cours de traitement.")
-                        .title("Fermeture — encodage actif")
+                        .message(
+                            "Un encodage est en cours. Si vous fermez, il s'arrête et la copie incomplète est supprimée.\n\n\
+                             Vos vidéos d'origine ne sont pas touchées. Vous retrouverez votre liste au prochain démarrage.",
+                        )
+                        .title("Fermer pendant l'encodage ?")
                         .buttons(MessageDialogButtons::OkCancelCustom(
                             "Fermer quand même".to_string(),
-                            "Annuler".to_string(),
+                            "Continuer l'encodage".to_string(),
                         ))
                         .show(move |confirmed| {
                             let _ = tx.send(confirmed);
