@@ -10,6 +10,7 @@
 // (sourceInfo) : aucune règle n'est dupliquée ici, seulement de l'assemblage.
 
 import type { AppFile, CleanedName } from "#lib/stores/types";
+import { contradictedResolution } from "#lib/stores/naming";
 import { nameBreakdown } from "#lib/inspector/analysisModel";
 import { sourceInfo } from "#lib/stores/encoding/autoPreset";
 import type { ProfileKey } from "#lib/stores/encoding/contentProfiles";
@@ -112,7 +113,7 @@ export function sublineParts(file: SublineInput, kind: ProfileKey, opts: Subline
   return [
     on("kind") ? mediaKindBadge(kind).label : "",
     opts.omitEpisode || !on("episode") ? "" : file.cleaned?.season_episode,
-    on("resolution") ? file.cleaned?.resolution : "",
+    on("resolution") ? contradictedResolution(file.cleaned?.resolution ?? "", file.streams ?? []) || file.cleaned?.resolution : "",
     on("codec") && codec !== "—" ? codec : "",
     on("duration") && file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
     on("container") ? containerLabel(file) : "",

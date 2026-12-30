@@ -2,6 +2,7 @@
 // Partagé par l'onglet Nom de sortie (ApercuTab) et le bandeau « À vérifier » de la fiche détaillée : mêmes règles,
 // mêmes textes. Les alertes du lot (disque, collisions) restent dans ApercuTab.
 
+import { contradictedResolution } from "#lib/stores/naming";
 import { wrongCodecInName } from "#lib/stores/files/personalVideo";
 import type { AppFile } from "#lib/stores/types";
 import { encoder } from "#lib/stores/encoder.svelte";
@@ -39,6 +40,9 @@ export function fileAlerts(f: AppFile): ApercuAlert[] {
   }
   const codecText = wrongCodecInName(f.output_name, settings.videoCodec, settings.videoMode);
   if (codecText) out.push({ id: "name-codec", tone: "warn", text: codecText });
+  // Nom gardé ou tapé à la main : il n'est pas corrigé, on prévient.
+  const real = contradictedResolution(f.output_name, f.streams);
+  if (real) out.push({ id: "name-resolution", tone: "warn", text: `Le nom annonce une autre résolution, mais la vidéo est en ${real}` });
   try {
     const { model } = derivePistesViews(buildTrackContext(f, trackEnvOf(f)));
     for (const w of [...model.warnings.audio, ...model.warnings.subtitle]) {

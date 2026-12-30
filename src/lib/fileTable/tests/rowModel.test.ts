@@ -96,7 +96,8 @@ describe("sublineText / sublineParts", () => {
     // film : pas de SxxExx, le reste est conservé dans l'ordre
     {
       const f = episode({ cleaned: { season_episode: "", resolution: "2160p" } as SublineInput["cleaned"] });
-      expect(sublineText(f, "movie")).toBe("Film · 2160p · HEVC · 42m\u00a010s · MKV · E-AC3");
+      // La vidéo mesurée (1920×1080) dément le nom (ALE-156).
+      expect(sublineText(f, "movie")).toBe("Film · 1080p · HEVC · 42m\u00a010s · MKV · E-AC3");
     }
     // fichier non analysé : segments inconnus omis (pas de « — »)
     {

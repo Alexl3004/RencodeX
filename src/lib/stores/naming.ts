@@ -437,11 +437,34 @@ export function hasQualityHint(text: string): boolean {
   return /(?<![a-z0-9])(?:\d{3,4}[pi]|[248]k|uhd|fhd|qhd)(?![a-z0-9])/i.test(text);
 }
 
+/** Hauteur annoncée par un texte (« 1080p », « 4K », « UHD »…) ; `null` s'il n'en annonce aucune. */
+function namedHeight(text: string): number | null {
+  const m = /(?<![a-z0-9])(?:(\d{3,4})[pi]|(8k)|(4k|uhd)|(2k|qhd)|(fhd))(?![a-z0-9])/i.exec(text);
+  if (!m) return null;
+  return m[1] ? Number(m[1]) : m[2] ? 4320 : m[3] ? 2160 : m[4] ? 1440 : 1080;
+}
+
 /**
- * Nom nettoyé dont la résolution est complétée par la définition détectée, quand ni le nom source
+ * Définition mesurée quand le texte en annonce une autre ; vide s'ils s'accordent ou dans le doute. Mêmes seuils que
+ * `definitionLabel` : 1920×800 reste du 1080p. Sous le 720p et en 1440p, le nom est plus précis que la mesure : on le garde.
+ */
+export function contradictedResolution(text: string, streams: readonly StreamInfo[]): string {
+  const said = namedHeight(text);
+  const real = definitionOfStreams(streams);
+  const measured = parseInt(real, 10);
+  if (said === null || !real || said === measured || (said < 720 && measured < 720)) return "";
+  const width = streams.find((s) => s.codec_type === "video")?.width ?? 0;
+  if ((said === 1440 && width >= 2400) || (said === 4320 && width >= 7000)) return "";
+  return real;
+}
+
+/**
+ * Nom nettoyé dont la résolution est corrigée si la vidéo dit le contraire (ALE-156), et complétée par la définition détectée, quand ni le nom source
  * (résolution extraite) ni le titre ne donnent déjà de qualité. Même objet rendu sinon.
  */
 export function withDetectedResolution(cleaned: CleanedName, streams: readonly StreamInfo[]): CleanedName {
+  const real = contradictedResolution(cleaned.resolution, streams);
+  if (real) return { ...cleaned, resolution: real };
   if (cleaned.resolution.trim() || hasQualityHint(cleaned.title)) return cleaned;
   const resolution = definitionOfStreams(streams);
   return resolution ? { ...cleaned, resolution } : cleaned;
