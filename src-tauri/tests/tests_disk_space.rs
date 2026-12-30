@@ -488,3 +488,34 @@ mod compact_sources {
         assert_eq!(level(14 * GB), DiskLevel::Ok);
     }
 }
+
+mod ratio_at_crf {
+    use rencodex::services::disk_space::{estimate_ratio_at_crf, FileSample};
+
+    fn f(original_mb: f64, encoded_mb: f64, crf: u32) -> (FileSample, u32) {
+        (FileSample { original_mb, encoded_mb }, crf)
+    }
+
+    #[test]
+    fn a_higher_crf_always_announces_a_smaller_file() {
+        // Contenus très différents selon le CRF : avant, CQ 30 pouvait annoncer plus que CQ 28.
+        let history = [f(100.0, 20.0, 28), f(100.0, 25.0, 28), f(100.0, 22.0, 28), f(900.0, 600.0, 30)];
+        let sizes: Vec<f64> = (18..=36).map(|c| estimate_ratio_at_crf(&history, c, 0).unwrap().expected).collect();
+        assert!(sizes.windows(2).all(|w| w[1] < w[0]), "{sizes:?}");
+    }
+
+    #[test]
+    fn same_settings_give_the_measured_ratio() {
+        let history = [f(100.0, 40.0, 28), f(300.0, 120.0, 28), f(200.0, 80.0, 28)];
+        let r = estimate_ratio_at_crf(&history, 28, 3).unwrap();
+        assert!((r.expected - 0.4).abs() < 1e-9 && r.exact_settings);
+        assert!((r.pessimistic - 0.46).abs() < 1e-9);
+    }
+
+    #[test]
+    fn few_measures_widen_the_worst_case() {
+        let r = estimate_ratio_at_crf(&[f(100.0, 25.0, 28)], 28, 1).unwrap();
+        assert!((r.pessimistic - 0.4).abs() < 1e-9 && !r.exact_settings);
+        assert!(estimate_ratio_at_crf(&[], 28, 0).is_none());
+    }
+}

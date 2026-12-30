@@ -30,6 +30,7 @@
     type BatchEstimate, type DiskCheckReport, type EstimateJobInput,
   } from "#lib/stores/encoding/diskSpace";
   import { fetchCollisions } from "#lib/stores/encoding/preflightCheck";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { buildPreflight, type OutputCollisionReport } from "#lib/stores/encoding/preflight";
   import { fileAlerts } from "#lib/inspector/fileAlerts";
   import { isCompactSource } from "#lib/stores/files/copyHint";
@@ -56,7 +57,7 @@
   let seq = 0;
 
   $effect(() => {
-    const busy = encoder.encoding;
+    const busy = encoder.encoding && !startRecapUi.current; // pendant la revue, rien n'est encore lancé
     const paths = readyFiles.map((f) => f.path);
     const mine = ++seq;
     let built: EncodeJob[] = [];

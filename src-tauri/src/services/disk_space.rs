@@ -425,6 +425,30 @@ pub fn estimate_ratio_same_settings(samples: &[FileSample]) -> Option<RatioEstim
     summarize(pts, 0, files_used, true)
 }
 
+/// Estimation pour un CRF donné à partir de tous les fichiers du même codec, chacun ramené à ce CRF.
+///
+/// Une seule réserve de mesures pour tous les CRF, pondérée par la seule taille source : l'estimation baisse donc
+/// toujours quand le CRF monte (deux échantillons différents pour deux CRF voisins pouvaient dire l'inverse).
+/// `same_settings` : combien de ces fichiers ont exactement les réglages demandés. Sous `MIN_SAME_SETTINGS_FILES`, rien ne
+/// cadre vraiment l'estimation : pire cas plus large.
+pub fn estimate_ratio_at_crf(samples: &[(FileSample, u32)], crf: u32, same_settings: usize) -> Option<RatioEstimate> {
+    let pts: Vec<(f64, f64)> = samples
+        .iter()
+        .filter(|(f, _)| f.original_mb.is_finite() && f.original_mb > 0.0 && f.encoded_mb.is_finite() && f.encoded_mb > 0.0)
+        .map(|(f, at)| {
+            let scale = if crf == 0 || *at == 0 { 1.0 } else { 2f64.powf((f64::from(*at) - f64::from(crf)) / DEFAULT_CRF_HALVING) };
+            ((f.encoded_mb / f.original_mb * scale).clamp(MIN_RATIO, MAX_RATIO), f.original_mb)
+        })
+        .collect();
+    let files_used = pts.len() as u32;
+    let exact = same_settings == pts.len() && same_settings >= MIN_SAME_SETTINGS_FILES;
+    let mut r = summarize(pts, 0, files_used, exact)?;
+    if same_settings < MIN_SAME_SETTINGS_FILES {
+        r.pessimistic = (r.expected * DEFAULT_PESSIMISTIC_FACTOR).min(1.0).max(r.pessimistic);
+    }
+    Some(r)
+}
+
 /// Ratio global d'un lot dont les fichiers n'ont pas tous les mêmes réglages.
 ///
 /// `parts` = (ratio du job, octets source). La moyenne est pondérée par la taille : appliquée au
