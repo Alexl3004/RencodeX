@@ -75,7 +75,7 @@ pub(super) struct ProgressCtx<'a> {
     pub file_name: &'a str,
     pub file_duration: f64,
     pub file_fps: f64,
-    pub file_start: Instant,
+    pub file_start: crate::state::WorkClock,
     pub discord_on: bool,
 }
 

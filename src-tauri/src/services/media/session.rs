@@ -56,7 +56,7 @@ pub(super) fn end() {
 
 /// Totaux du lot. Seuls les fichiers réussis comptent : une erreur, une annulation ou un saut n'a pas de
 /// sortie, et une sortie supprimée par le garde-fou taille ne doit pas gonfler le gain.
-pub(super) fn summarize(results: Vec<FileResult>, start_all: Instant, machine: MachineSummary) -> EncodeSummary {
+pub(super) fn summarize(results: Vec<FileResult>, start_all: crate::state::WorkClock, machine: MachineSummary) -> EncodeSummary {
     let counted = |r: &&FileResult| r.status == FileStatus::Ok && !r.size_guard.as_ref().is_some_and(|h| h.discarded);
     // `fold` depuis 0.0 et non `sum()` : la somme vide d'un f64 vaut -0.0 (affiché « -0,0 Mo »).
     let total_original: f64 = results.iter().filter(counted).fold(0.0, |a, r| a + r.original_mb);

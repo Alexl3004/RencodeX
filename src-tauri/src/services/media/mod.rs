@@ -89,7 +89,6 @@ impl Drop for ChaptersFile {
 }
 
 use std::process::Stdio;
-use std::time::Instant;
 
 use tokio::process::Command;
 use tauri::{AppHandle, Emitter};
@@ -98,7 +97,7 @@ use crate::services::eta::RateEstimator;
 
 use crate::models::{EncodeJob, FileResult, FileStatus, EncodeSummary};
 use std::sync::atomic::Ordering;
-use crate::state::{CANCEL, SKIP, CHILD_PID, FILE_INDEX, lock_meta};
+use crate::state::{WorkClock, CANCEL, SKIP, CHILD_PID, FILE_INDEX, lock_meta};
 use crate::utils::{filename_of, delete_partial_output, ffmpeg_path, resolve_config};
 use crate::services::notify::{
     discord_notify,
@@ -157,7 +156,7 @@ pub async fn start_encoding(
 
     let ffmpeg = ffmpeg_path();
     let total = jobs.len();
-    let start_all = Instant::now();
+    let start_all = WorkClock::start();
     let mut results: Vec<FileResult> = Vec::new();
 
     // Charger la configuration avec resolve_config pour prendre en compte les variables d'environnement
@@ -331,7 +330,7 @@ pub async fn start_encoding(
         // à true si l'utilisateur demande à passer ce fichier spécifiquement.
         SKIP.store(false, Ordering::Relaxed);
 
-        let file_start = Instant::now();
+        let file_start = WorkClock::start();
         let original_mb = std::fs::metadata(&job.input_path)
             .map(|m| m.len() as f64 / 1_048_576.0).unwrap_or(0.0);
 

@@ -343,7 +343,7 @@ pub fn snapshot() -> EncoderSnapshot {
     // Un seul lock court sur les métadonnées stables.
     let meta = lock_meta();
     let elapsed_secs = meta.start_time
-        .map(|t: std::time::Instant| t.elapsed().as_secs())
+        .map(|t: Instant| t.elapsed().as_secs())
         .unwrap_or(0);
     EncoderSnapshot {
         encoding, cancel, skip, pause, child_pid,
@@ -369,6 +369,7 @@ pub fn reset_encoder_state() {
     CANCEL.store(false, Ordering::Relaxed);
     SKIP.store(false, Ordering::Relaxed);
     PAUSE.store(false, Ordering::Relaxed);
+    pause_clock_stop();
     CHILD_PID.store(NO_PID, Ordering::Relaxed);
     store_f64(&PERCENT, 0.0);
     store_f64(&SPEED, 0.0);
@@ -408,8 +409,46 @@ pub fn pause_ffmpeg_process() -> bool {
     if ok {
         // Release : les lectures ultérieures de PAUSE verront true.
         PAUSE.store(true, Ordering::Release);
+        pause_clock_start();
     }
     ok
+}
+
+/// Temps passé en pause depuis le lancement de l'app : total des pauses finies, et début de celle en cours.
+static PAUSED: Mutex<(std::time::Duration, Option<Instant>)> = Mutex::new((std::time::Duration::ZERO, None));
+
+fn pause_clock_start() {
+    let mut p = PAUSED.lock().unwrap_or_else(|e| e.into_inner());
+    p.1.get_or_insert_with(Instant::now);
+}
+
+fn pause_clock_stop() {
+    let mut p = PAUSED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(since) = p.1.take() {
+        p.0 += since.elapsed();
+    }
+}
+
+fn paused_total() -> std::time::Duration {
+    let p = PAUSED.lock().unwrap_or_else(|e| e.into_inner());
+    p.0 + p.1.map_or(std::time::Duration::ZERO, |since| since.elapsed())
+}
+
+/// Chronomètre du travail réel : le temps passé en pause n'est pas compté.
+#[derive(Clone, Copy)]
+pub struct WorkClock {
+    start: Instant,
+    paused: std::time::Duration,
+}
+
+impl WorkClock {
+    pub fn start() -> Self {
+        Self { start: Instant::now(), paused: paused_total() }
+    }
+
+    pub fn elapsed(&self) -> std::time::Duration {
+        self.start.elapsed().saturating_sub(paused_total().saturating_sub(self.paused))
+    }
 }
 
 /// Reprend le process FFmpeg précédemment suspendu.
@@ -426,6 +465,7 @@ pub fn resume_ffmpeg_process() -> bool {
     let ok = resume_process(pid);
     if ok {
         PAUSE.store(false, Ordering::Release);
+        pause_clock_stop();
     }
     ok
 }
@@ -456,6 +496,7 @@ pub fn kill_ffmpeg_process() -> Option<String> {
             resume_process(pid); // no-op si le process est déjà mort
         }
         PAUSE.store(false, Ordering::Release);
+        pause_clock_stop();
     }
 
     CANCEL.store(true, Ordering::Release);
@@ -684,6 +725,7 @@ pub fn skip_ffmpeg_process() -> bool {
     // le fichier suivant démarrerait avec PAUSE=true (état fantôme), provoquant
     // un affichage UI incohérent et des commandes pause/resume erratiques.
     PAUSE.store(false, Ordering::Release);
+    pause_clock_stop();
     SKIP.store(true, Ordering::Release);
 
     true
@@ -699,4 +741,23 @@ static BOT_TOKEN: OnceLock<Mutex<Option<CancellationToken>>> = OnceLock::new();
 
 pub fn bot_token_slot() -> &'static Mutex<Option<CancellationToken>> {
     BOT_TOKEN.get_or_init(|| Mutex::new(None))
+}
+
+#[cfg(test)]
+mod work_clock_tests {
+    use super::*;
+    use std::{thread::sleep, time::Duration};
+
+    #[test]
+    fn a_pause_is_not_counted_even_while_it_lasts() {
+        let clock = WorkClock::start();
+        sleep(Duration::from_millis(40));
+        pause_clock_start();
+        sleep(Duration::from_millis(300));
+        assert!(clock.elapsed() < Duration::from_millis(200), "{:?}", clock.elapsed());
+        pause_clock_stop();
+        sleep(Duration::from_millis(20));
+        let worked = clock.elapsed();
+        assert!(worked >= Duration::from_millis(60) && worked < Duration::from_millis(250), "{worked:?}");
+    }
 }
