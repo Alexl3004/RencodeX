@@ -164,6 +164,20 @@ pub async fn test_encoder(path: Option<String>, codec: Option<String>) -> Result
     })
 }
 
+/// La carte gère-t-elle l'AQ temporelle en « hevc » ou « h264 » ? `null` : inconnu (encodage en cours, FFmpeg absent…).
+#[tauri::command]
+pub async fn test_temporal_aq(codec: String, refresh: Option<bool>) -> Option<bool> {
+    if crate::state::ENCODING.load(Ordering::Acquire) {
+        return None;
+    }
+    let codec = if normalize_codec(Some(&codec)) == "h264" { "h264" } else { "hevc" };
+    // « Refaire les essais » : le pilote a pu changer depuis.
+    if refresh.unwrap_or(false) {
+        crate::services::media::nvenc_caps::forget().await;
+    }
+    crate::services::media::nvenc_caps::temporal_aq(&crate::utils::ffmpeg_path(), codec).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

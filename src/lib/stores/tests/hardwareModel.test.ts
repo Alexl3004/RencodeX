@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { encoderState, hardwareReport, hardwareRows, memorySize, volumeRows, type HardwareInfo } from "#lib/stores/app/hardwareModel";
+import { encoderState, hardwareReport, hardwareRows, memorySize, temporalAqNote, temporalAqWarning, volumeRows, type HardwareInfo } from "#lib/stores/app/hardwareModel";
 
 const GB = 1024 ** 3;
 const PC: HardwareInfo = {
@@ -82,4 +82,14 @@ it("texte copié : une ligne par information", () => {
   expect(text[0]).toBe("Processeur : AMD Ryzen 5 4600H · 6 cœurs · 12 threads");
   expect(text[5]).toBe("Encodeur H.265 (NVENC) : Utilisable");
   expect(text[6]).toMatch(/^Disque Windows \(C:\) : /);
+});
+
+it("AQ temporelle : rien tant que la réponse est inconnue, mise en garde seulement si la carte la refuse", () => {
+  expect(temporalAqNote(null)).toBe("");
+  expect(temporalAqNote(true)).toBe("AQ temporelle : prise en charge");
+  expect(temporalAqNote(false)).toBe("AQ temporelle : non prise en charge");
+  expect(temporalAqWarning(null, "hevc")).toBeUndefined();
+  expect(temporalAqWarning(true, "hevc")).toBeUndefined();
+  expect(temporalAqWarning(false, "hevc")).toMatch(/H\.265/);
+  expect(temporalAqWarning(false, "h264")).toMatch(/H\.264/);
 });

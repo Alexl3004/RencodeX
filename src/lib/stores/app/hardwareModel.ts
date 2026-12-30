@@ -3,6 +3,7 @@
 
 import { frNum, plural } from "#lib/utils";
 import { formatBytes } from "#lib/stores/encoding/diskSpace";
+import type { VideoCodec } from "../types";
 import type { EncoderTestResult } from "./encoderTest.svelte";
 
 /** Miroir de `HardwareInfo` (services/hardware_info.rs). */
@@ -105,6 +106,16 @@ export function encoderState(
   if (result) return { tone: "error", value: "Ne fonctionne pas", note: result.hint ?? result.detail.trim().split("\n")[0] ?? "" };
   if (error) return { tone: "off", value: UNAVAILABLE, note: error };
   return { tone: "off", value: encodingRunning ? "Test après l'encodage en cours" : "Non testé", note: "" };
+}
+
+/** « AQ temporelle : … » sous un encodeur utilisable ; vide tant que la réponse n'est pas connue. */
+export function temporalAqNote(supported: boolean | null | undefined): string {
+  return supported == null ? "" : `AQ temporelle : ${supported ? "prise en charge" : "non prise en charge"}`;
+}
+
+/** Mise en garde sous l'interrupteur « AQ temporelle » ; `undefined` si l'option servira (ou dans le doute). */
+export function temporalAqWarning(supported: boolean | null, codec: VideoCodec): string | undefined {
+  return supported === false ? `Votre carte ne la gère pas en ${codec === "h264" ? "H.264" : "H.265"} : elle sera ignorée.` : undefined;
 }
 
 /** Texte copié : une information par ligne. */

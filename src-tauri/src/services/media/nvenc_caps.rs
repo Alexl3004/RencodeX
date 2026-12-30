@@ -47,29 +47,29 @@ fn read_probe(success: bool, stderr: &str) -> Option<bool> {
     }
 }
 
-/// `false` seulement si la carte refuse l'AQ temporelle pour ce codec. Dans le doute, `true` : le réglage choisi
-/// est gardé et l'encodage donnera la vraie cause.
-async fn temporal_aq_supported(ffmpeg: &Path, codec: &'static str) -> bool {
+/// La carte gère-t-elle l'AQ temporelle pour ce codec ? `None` : réponse impossible (pilote, FFmpeg, session occupée…).
+pub async fn temporal_aq(ffmpeg: &Path, codec: &'static str) -> Option<bool> {
     let key = (ffmpeg.to_string_lossy().to_string(), codec);
     // Verrou gardé pendant l'essai : deux demandes simultanées ne lancent qu'un seul FFmpeg.
     let mut cache = TEMPORAL_AQ.lock().await;
     if let Some(known) = cache.as_ref().and_then(|c| c.get(&key)) {
-        return *known;
+        return Some(*known);
     }
     let mut cmd = tokio::process::Command::new(ffmpeg);
     cmd.args(probe_args(codec)).kill_on_drop(true);
     #[cfg(target_os = "windows")]
     cmd.creation_flags(0x0800_0000);
     let Ok(Ok(out)) = tokio::time::timeout(TIMEOUT, cmd.output()).await else {
-        return true;
+        return None;
     };
-    match read_probe(out.status.success(), &String::from_utf8_lossy(&out.stderr)) {
-        Some(answer) => {
-            cache.get_or_insert_with(HashMap::new).insert(key, answer);
-            answer
-        }
-        None => true,
-    }
+    let answer = read_probe(out.status.success(), &String::from_utf8_lossy(&out.stderr))?;
+    cache.get_or_insert_with(HashMap::new).insert(key, answer);
+    Some(answer)
+}
+
+/// Oublie les réponses gardées : le prochain appel refait l'essai.
+pub async fn forget() {
+    *TEMPORAL_AQ.lock().await = None;
 }
 
 /// Copie du job sans l'AQ temporelle, avec l'avertissement à afficher, si la carte la refuse. `None` : rien à changer.
@@ -78,7 +78,8 @@ pub async fn prepare(ffmpeg: &Path, job: &EncodeJob) -> Option<(EncodeJob, Strin
         return None;
     }
     let codec = codec_of(job);
-    if temporal_aq_supported(ffmpeg, codec).await {
+    // Dans le doute, le réglage choisi est gardé : l'encodage donnera la vraie cause.
+    if temporal_aq(ffmpeg, codec).await != Some(false) {
         return None;
     }
     let label = if codec == "h264" { "H.264" } else { "H.265" };

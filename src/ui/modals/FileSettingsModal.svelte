@@ -9,6 +9,8 @@
   import { Button, Modal, Note, Segmented, Select, SettingRow, Switch, Tabs } from "#components/base";
   import DetailsFold from "#components/inspector/DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { encoderTest } from "#lib/stores/app/encoderTest.svelte";
+  import { temporalAqWarning } from "#lib/stores/app/hardwareModel";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { applyDraft, encodesAudio, encodesVideo, sameShown, settingsScope } from "#lib/stores/encoding/fileSettingsModel";
   import { applyAction, applyTarget, getRule, rowView, targetOptions, type AudioRule, type RuleAction } from "#lib/stores/encoding/audioCodecTable";
@@ -37,6 +39,7 @@
   // ── Brouillon : posé à l'ouverture, écrit sur les fichiers par « Appliquer » seulement ──
   let draft = $state<EncodeSettings | null>(null);
   let tab = $state("video");
+  $effect(() => { if (draft && draft.videoMode !== "copy" && !encoder.encoding) void encoderTest.checkTemporalAq(draft.videoCodec); });
   let seeded: string[] | null = null;
   $effect.pre(() => {
     const p = fileSettingsUi.paths;
@@ -104,6 +107,7 @@
 {#if fileSettingsUi.paths && draft && files.length > 0}
   {@const d = draft}
   {@const scale = crfScale(d.videoCodec)}
+  {@const aqWarning = temporalAqWarning(encoderTest.temporalAq[d.videoCodec], d.videoCodec)}
   <Modal title="Paramètres d'encodage" subtitle={label} icon={Settings2} size="lg" flush closeOnBackdrop={false} onclose={() => fileSettingsUi.close()}>
     <div class="fs-tabs"><Tabs tabs={TABS} activeId={tab} onChange={(id) => (tab = id)} label="Paramètres d'encodage" idPrefix="file-settings" /></div>
     <div class="fs-panel" role="tabpanel" id={panelDomId("file-settings", tab)} aria-labelledby={tabDomId("file-settings", tab)}>
@@ -140,7 +144,7 @@
             <SettingRow title="AQ spatiale" description="Plus de débit pour les zones complexes de l'image.">
               <Switch checked={d.spatialAq} onchange={(v) => patch({ spatialAq: v })} label="AQ spatiale" />
             </SettingRow>
-            <SettingRow title="AQ temporelle" description="Plus de débit pour ce qui reste à l'écran.">
+            <SettingRow title="AQ temporelle" description={aqWarning ?? "Plus de débit pour ce qui reste à l'écran."} descriptionTone={aqWarning ? "warn" : "default"}>
               <Switch checked={d.temporalAq} onchange={(v) => patch({ temporalAq: v })} label="AQ temporelle" />
             </SettingRow>
             {#if d.spatialAq || d.temporalAq}

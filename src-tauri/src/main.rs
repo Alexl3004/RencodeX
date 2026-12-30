@@ -247,6 +247,7 @@ fn main() {
             // encoding
             commands::encoding::check_ffmpeg,
             commands::encoder_test::test_encoder,
+            commands::encoder_test::test_temporal_aq,
             commands::sample_encode::sample_encode,
             commands::sample_encode::cancel_sample_encode,
             commands::sample_encode::open_sample_encode,

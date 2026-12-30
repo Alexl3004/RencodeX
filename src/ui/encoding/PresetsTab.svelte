@@ -14,6 +14,8 @@
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { REVEAL_TAB_EVENT } from "#lib/ui/tabsModel";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { encoderTest } from "#lib/stores/app/encoderTest.svelte";
+  import { temporalAqWarning } from "#lib/stores/app/hardwareModel";
   import { revealElement } from "#lib/searchHighlight";
   import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -124,6 +126,9 @@
 
   // Dolby Vision : détection dans les fichiers chargés (information, ne bloque rien)
   /** Réencodage en H.264 (NVENC 8 bits) : ni HDR ni Dolby Vision en sortie. */
+  // La carte peut refuser l'AQ temporelle pour ce codec : le dire à côté de l'interrupteur.
+  $effect(() => { if (encoder.videoMode !== "copy" && !encoder.encoding) void encoderTest.checkTemporalAq(encoder.videoCodec); });
+  let aqWarning = $derived(temporalAqWarning(encoderTest.temporalAq[encoder.videoCodec], encoder.videoCodec));
   let isH264 = $derived(encoder.videoMode !== "copy" && encoder.videoCodec === "h264");
 
   let hasDvFiles = $derived(
@@ -696,7 +701,8 @@
         <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Zones complexes.">
           <Switch checked={encoder.spatialAq} label="AQ spatiale" onchange={(v) => encoder.setSpatialAq(v)} />
         </SettingRow>
-        <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq} description="Cohérence entre frames.">
+        <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq}
+          description={aqWarning ?? "Cohérence entre frames."} descriptionTone={aqWarning ? "warn" : "default"}>
           <Switch checked={encoder.temporalAq} label="AQ temporelle" onchange={(v) => encoder.setTemporalAq(v)} />
         </SettingRow>
         {#if encoder.spatialAq || encoder.temporalAq}
