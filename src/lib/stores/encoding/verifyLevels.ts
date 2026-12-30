@@ -139,6 +139,7 @@ const LEVEL_WORD: Record<Exclude<VerifyLevelId, "none">, string> = { essential: 
 export function verifyHeadlineOf(i: VerifyHeadlineInput): { after: string; problem: string } {
   const quality = i.quality !== "none";
   const size = i.sizeGuard === "discard" ? " Un résultat plus lourd que l'original est supprimé."
+    : i.sizeGuard === "keep" ? " Un résultat plus lourd que l'original est remplacé par la vidéo d'origine."
     : i.sizeGuard === "warn" ? " Un résultat plus lourd que l'original est signalé." : "";
   if (i.level === "none") {
     const what = quality && i.audioCheck ? "Seuls la qualité et le volume du son sont contrôlés."

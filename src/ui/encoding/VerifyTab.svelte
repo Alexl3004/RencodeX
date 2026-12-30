@@ -45,7 +45,7 @@
   let sizeGuard = $derived(encoder.sizeGuardMode);
   let sizeGuardDesc = $derived(SIZE_GUARD_OPTIONS.find((o) => o.id === sizeGuard)?.desc ?? "");
   /** La ligne parle du nouveau fichier, pas de « la sortie ». */
-  const sizeOptions = fromSegments(SIZE_GUARD_OPTIONS.map((o) => (o.id === "discard" ? { ...o, label: "Le supprimer" } : o)));
+  const sizeOptions = fromSegments(SIZE_GUARD_OPTIONS.map((o) => (o.id === "discard" ? { ...o, label: "Le supprimer" } : o.id === "keep" ? { ...o, label: "Image d'origine" } : o)));
 
   let quality = $derived(encoder.qualityMetric);
   let qualityDesc = $derived(QUALITY_OPTIONS.find((o) => o.id === quality)?.desc ?? "");

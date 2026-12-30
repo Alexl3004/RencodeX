@@ -42,7 +42,7 @@ export function applyFileDone(
       p.status === "skipped" && p.size_guard?.discarded
         ? sizeGuardSkipReason(p.size_guard as any)
         : undefined;
-    updated.video_copy = p.status === "ok" && isCopy ? true : undefined;
+    updated.video_copy = p.status === "ok" && (isCopy || p.size_guard?.video_kept) ? true : undefined;
     return updated;
   });
 }

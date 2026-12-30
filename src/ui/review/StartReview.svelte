@@ -311,7 +311,8 @@
     { value: "none", label: "Aucun" }, { value: "vmaf", label: "VMAF" }, { value: "ssim", label: "SSIM" },
   ];
   const GUARD: SelectOption<SizeGuardMode>[] = [
-    { value: "off", label: "Ne rien faire" }, { value: "warn", label: "Avertir" }, { value: "discard", label: "Supprimer la sortie" },
+    { value: "keep", label: "Image d'origine" }, { value: "warn", label: "Avertir" },
+    { value: "discard", label: "Supprimer la sortie" }, { value: "off", label: "Ne rien faire" },
   ];
   const EXISTS: SelectOption<OutputExistsPolicy>[] = [
     { value: "number", label: "Numéroter" }, { value: "skip", label: "Ignorer" }, { value: "overwrite", label: "Écraser" },

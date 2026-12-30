@@ -236,7 +236,8 @@ function createEncodingStore() {
         const msg = e.payload.message;
         const n = (batchWarnings.get(msg) ?? 0) + 1;
         batchWarnings.set(msg, n);
-        if (n === 1) log(`${fileNameOf(e.payload.file)} : ${msg}`, "warn");
+        const name = fileNameOf(e.payload.file);
+        if (n === 1) log(msg.startsWith(`${name} : `) ? msg : `${name} : ${msg}`, "warn");
       },
     );
 
@@ -284,11 +285,13 @@ function createEncodingStore() {
     );
 
     // Sortie déjà existante en mode « numéroter » : le fichier est écrit sous un autre nom.
-    const u10 = await listen<{ job_id: string; from_name: string; name: string; path: string }>(
+    const u10 = await listen<{ job_id: string; from_name: string; name: string; path: string; reason?: string }>(
       "output-renamed",
       (e) => {
-        const { job_id, from_name, name } = e.payload;
-        log(`↳ ${from_name} existe déjà — sortie écrite sous « ${name} »`, "info");
+        const { job_id, from_name, name, reason } = e.payload;
+        log(reason === "video_kept"
+          ? `↳ Vidéo d'origine gardée — sortie nommée « ${name} »`
+          : `↳ ${from_name} existe déjà — sortie écrite sous « ${name} »`, "info");
         const targetPath = jobIdToPath.get(job_id);
         if (!targetPath) return;
         filesStore.files = applyOutputRenamed(filesStore.files, targetPath, name);
@@ -312,6 +315,7 @@ function createEncodingStore() {
       subtitleCodecRules: prefs.subtitleCodecRules,
       // Tri du fichier encodé en bibliothèque : réglage global (hors préréglages), désactivé par défaut.
       libraryConfig: $state.snapshot(prefs.librarySort),
+      copyName: filesStore.copyNameFor(f),
       selections: {
         audioLangs:     [...(filesStore.audioSelFor(f))],
         subLangs:       [...(filesStore.subSelFor(f))],
@@ -326,7 +330,7 @@ function createEncodingStore() {
         verify_duration_tol_secs: prefs.verifyDurationTolSecs,
         verify_duration_tol_pct:  prefs.verifyDurationTolPct,
         verify_check_overrides:   $state.snapshot(prefs.verifyCheckOverrides),
-        // Garde-fou « sortie ≥ source » : réglage global (hors préréglages), "off" par défaut.
+        // Garde-fou « sortie ≥ source » : réglage global (hors préréglages), "keep" par défaut.
         size_guard_mode:          prefs.sizeGuardMode,
         // Action sur la source après vérification OK : réglage global, "keep" par défaut. Le dossier est
         // rogné ici (pas à la saisie) ; vide = Rust retombe sur « _originals ».

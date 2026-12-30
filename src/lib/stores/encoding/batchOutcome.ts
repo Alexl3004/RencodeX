@@ -42,8 +42,9 @@ export function fileDoneLog(
     const dur = formatDuration(p.duration_secs);
     // Copie vidéo : on le dit, et on n'affiche le gain que s'il est réel
     // (pistes audio/sous-titres retirées…) plutôt qu'un « gain 0.0% » trompeur.
-    const gainTxt = isCopy
-      ? " — copie vidéo, pas de réencodage" +
+    const kept = p.size_guard?.video_kept;
+    const gainTxt = isCopy || kept
+      ? (kept ? " — déjà bien compressée, vidéo d'origine gardée" : " — copie vidéo, pas de réencodage") +
         (gain && Math.abs(Number(gain)) >= 0.05 ? `, gain ${frPercent(gain)}` : "")
       : gain ? ` — gain ${frPercent(gain)}` : "";
     return {

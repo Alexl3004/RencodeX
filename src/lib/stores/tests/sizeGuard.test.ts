@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  DEFAULT_SIZE_GUARD_MODE, SIZE_GUARD_OPTIONS, isSizeGuardMode, sanitizeSizeGuardMode,
+  DEFAULT_SIZE_GUARD_MODE, needsSizeGuardUpgrade, SIZE_GUARD_OPTIONS, isSizeGuardMode, sanitizeSizeGuardMode,
   sizeDeltaText, sizeGuardSizes, sizeGuardSkipReason, sizeGuardTooltip,
 } from "../encoding/sizeGuard";
 import { SIZE_GUARD_MODES } from "../types";
@@ -9,11 +9,18 @@ const hit = { discarded: true, original_mb: 100, encoded_mb: 120 };
 
 describe("mode du garde-fou", () => {
   it("mode du garde-fou", () => {
-    // le défaut est « off » (comportement historique)
+    // le défaut garde la vidéo d'origine
     {
-      expect(DEFAULT_SIZE_GUARD_MODE).toBe("off");
+      expect(DEFAULT_SIZE_GUARD_MODE).toBe("keep");
     }
-    // accepte les trois modes, rejette le reste
+    // ancien « off » : mis à jour une fois ; un choix explicite ou déjà mis à jour n'est pas touché
+    {
+      expect(needsSizeGuardUpgrade({})).toBe(true);
+      expect(needsSizeGuardUpgrade({ size_guard_mode: "off" })).toBe(true);
+      expect(needsSizeGuardUpgrade({ size_guard_mode: "warn" })).toBe(false);
+      expect(needsSizeGuardUpgrade({ size_guard_mode: "off", size_guard_version: 1 })).toBe(false);
+    }
+    // accepte les quatre modes, rejette le reste
     {
       for (const m of SIZE_GUARD_MODES) expect(isSizeGuardMode(m)).toBe(true);
       expect(isSizeGuardMode("delete")).toBe(false);
@@ -21,12 +28,13 @@ describe("mode du garde-fou", () => {
       expect(isSizeGuardMode(undefined)).toBe(false);
       expect(isSizeGuardMode(1)).toBe(false);
     }
-    // sanitize : inconnu / absent → off
+    // sanitize : inconnu / absent → défaut
     {
       expect(sanitizeSizeGuardMode("warn")).toBe("warn");
       expect(sanitizeSizeGuardMode("discard")).toBe("discard");
-      expect(sanitizeSizeGuardMode("nope")).toBe("off");
-      expect(sanitizeSizeGuardMode(undefined)).toBe("off");
+      expect(sanitizeSizeGuardMode("off")).toBe("off");
+      expect(sanitizeSizeGuardMode("nope")).toBe("keep");
+      expect(sanitizeSizeGuardMode(undefined)).toBe("keep");
     }
     // une option par mode, dans le même ordre
     {
@@ -47,6 +55,7 @@ describe("messages", () => {
       expect(sizeGuardSkipReason(hit)).toContain("Sortie plus lourde que la source");
       expect(sizeGuardSkipReason(hit)).toContain("source conservée");
       expect(sizeGuardTooltip({ ...hit, discarded: false })).toContain("+20,0 %");
+      expect(sizeGuardTooltip({ ...hit, discarded: false, video_kept: true })).toContain("vidéo d'origine gardée");
     }
   });
 });

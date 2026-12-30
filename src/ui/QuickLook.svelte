@@ -29,7 +29,7 @@
   import { codecShortLabel, mediaKindBadge } from "#lib/fileTable/rowSignals";
   import { containerLabel, resolutionCell } from "#lib/fileTable/rowModel";
   import { detectProfileKey } from "#lib/stores/encoding/contentProfiles";
-  import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
+  import { sizeDeltaText, VIDEO_KEPT_LABEL } from "#lib/stores/encoding/sizeGuard";
   import { fileFailure } from "#lib/stores/encoding/analysisError";
   import { filePresetCell, presetCodecBadge } from "#lib/stores/encoding/filePreset";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -139,7 +139,7 @@
     if (!f) return null;
     if (f.status === "done" && f.result) {
       const g = sizeDeltaText(f.result.original_mb, f.result.encoded_mb);
-      return { from: formatSize(f.result.original_mb), to: formatSize(f.result.encoded_mb), gain: g === "—" ? "" : g };
+      return { from: formatSize(f.result.original_mb), to: formatSize(f.result.encoded_mb), gain: g === "—" ? "" : g, note: f.result.size_guard?.video_kept ? VIDEO_KEPT_LABEL.toLowerCase() : undefined };
     }
     if (estimate?.kind === "copy") return { from: formatSize(estimate.sourceMb), to: "", gain: "", note: "quasi inchangée (copie)" };
     if (estimate?.kind === "lowGain") return { from: formatSize(estimate.sourceMb), to: "", gain: "", note: LOW_GAIN_LABEL };

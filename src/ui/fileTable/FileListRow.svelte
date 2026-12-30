@@ -65,7 +65,7 @@
   import { doneRatio, encodedSoFar } from "#lib/encoding/renderModel";
   import VerifyBadge from "#components/verify/VerifyBadge.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
+  import { sizeDeltaText, sizeGuardTooltip, VIDEO_KEPT_LABEL } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import RowThumb from "./RowThumb.svelte";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
@@ -196,7 +196,7 @@
     const q = formatQualityScoreExact(r.quality_metric, r.quality_score);
     if (q) lines.push(`Qualité (sortie comparée à la source) — ${q}`);
     if (r.size_guard) lines.push(sizeGuardTooltip(r.size_guard));
-    if (file.video_copy) lines.push("Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal.");
+    if (file.video_copy && !r.size_guard?.video_kept) lines.push("Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal.");
     return lines.join("\n");
   });
   // Infobulle d'un fichier ignoré : raison + que faire.
@@ -530,9 +530,10 @@
             {@render stateText(shownSignal.label, shownSignal.tone === "danger" ? "err" : "warn", shownSignal.kind === "copyWarning" && copyWarn ? "déjà compacte" : "", "", true)}
           </span>
         {:else if file.status === "done" && file.result}
-          {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
+          {@const kept = file.result.size_guard?.video_kept}
+          {@const gain = kept ? VIDEO_KEPT_LABEL.toLowerCase() : sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
           <!-- « Terminé » en vert, puis le gain obtenu ; temps d'encodage dans l'infobulle. -->
-          <span class={["st", justDone && "anim-done-in"]} title={doneTip}>{@render stateText(statusLabel, "ok", gain !== "—" ? gain : "", "gain")}</span>
+          <span class={["st", justDone && "anim-done-in"]} title={doneTip}>{@render stateText(statusLabel, "ok", gain !== "—" ? gain : "", kept ? "" : "gain")}</span>
         {:else if file.status === "ready" && !isPending}
           <!-- État nominal, en texte normal : un état courant en masse ne doit pas crier. Puis le gain attendu. -->
           <span class="st" title={estimateTip || undefined}>

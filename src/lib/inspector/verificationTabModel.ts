@@ -72,7 +72,7 @@ export function resultFacts(r: FileResult, mediaSecs: number): Fact[] {
   out.push({
     value: formatSize(r.encoded_mb),
     label: pct === null ? "Taille finale" : pct > 0 ? `${pct} % de moins` : pct < 0 ? `${-pct} % de plus` : "Même taille",
-    warn: !!r.size_guard || (pct !== null && pct < 0),
+    warn: (!!r.size_guard && !r.size_guard.video_kept) || (pct !== null && pct < 0),
     title: `Avant : ${formatSize(r.original_mb)}`,
   });
   if (r.quality_metric && r.quality_score !== undefined) {

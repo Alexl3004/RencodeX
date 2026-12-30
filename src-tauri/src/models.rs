@@ -577,7 +577,8 @@ pub struct EncodeJob {
     #[serde(default)]
     pub verify_check_overrides: HashMap<String, String>,
     /// Garde-fou « sortie ≥ source » : `"off"` (défaut = comportement historique) | `"warn"`
-    /// (garde la sortie, avertit) | `"discard"` (supprime la sortie, la source n'est jamais touchée).
+    /// (garde la sortie, avertit) | `"discard"` (supprime la sortie, la source n'est jamais touchée)
+    /// | `"keep"` (copie sans perte de la vidéo d'origine à la place de l'encodage).
     /// Ne s'applique qu'au réencodage vidéo (voir `services::size_guard`).
     #[serde(default = "default_size_guard_mode")]
     pub size_guard_mode: String,
@@ -638,6 +639,10 @@ pub struct EncodeJob {
     /// du lot. La source et les doublons du lot restent protégés.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub replace_output: bool,
+    /// Nom de sortie (sans extension) si la vidéo d'origine est gardée : le codec annoncé n'est plus celui de
+    /// l'encodage. `None` = même nom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy_output_name: Option<String>,
 }
 
 impl EncodeJob {
@@ -766,6 +771,10 @@ pub struct SourceActionResult {
 pub struct SizeGuardHit {
     /// `true` = sortie supprimée (mode `discard`) ; `false` = conservée avec avertissement (`warn`).
     pub discarded: bool,
+    /// Mode `keep` : la sortie contient la vidéo d'origine, copiée sans perte. `encoded_mb` reste la taille de
+    /// l'encodage abandonné ; celle du fichier obtenu est dans `FileResult::encoded_mb`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub video_kept: bool,
     pub original_mb: f64,
     pub encoded_mb: f64,
 }
@@ -1358,9 +1367,12 @@ pub struct EncodingPrefs {
     /// Réglage par critère de vérification (voir `EncodeJob::verify_check_overrides`).
     #[serde(default)]
     pub verify_check_overrides: HashMap<String, String>,
-    /// Garde-fou taille de sortie : "off" (défaut) | "warn" | "discard" (voir `EncodeJob::size_guard_mode`).
+    /// Garde-fou taille de sortie : "keep" (défaut) | "off" | "warn" | "discard" (voir `EncodeJob::size_guard_mode`).
     #[serde(default = "default_size_guard_mode")]
     pub size_guard_mode: String,
+    /// 0 = réglages enregistrés quand le défaut était "off" : l'interface le passe une fois à "keep".
+    #[serde(default)]
+    pub size_guard_version: u32,
     /// Action sur la source après vérification OK : "keep" (défaut) | "move" | "trash"
     /// (voir `EncodeJob::source_action`).
     #[serde(default = "default_source_action")]
@@ -1598,7 +1610,8 @@ impl Default for EncodingPrefs {
             verify_duration_tol_secs: default_verify_tol_secs(),
             verify_duration_tol_pct: default_verify_tol_pct(),
             verify_check_overrides: HashMap::new(),
-            size_guard_mode: default_size_guard_mode(),
+            size_guard_mode: "keep".to_string(),
+            size_guard_version: 1,
             source_action: default_source_action(),
             source_move_dir: default_source_move_dir(),
             library_sort: Default::default(),

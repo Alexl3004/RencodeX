@@ -83,6 +83,7 @@ fn job(id: &str, input: &str, output: &str) -> EncodeJob {
         external_audios: Default::default(),
         cut_subs: Default::default(),
         replace_output: false,
+        copy_output_name: None,
     }
 }
 

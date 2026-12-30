@@ -111,6 +111,8 @@ export interface JobInput {
   global: GlobalJobSettings;
   /** Réglages du tri en bibliothèque (Paramètres › Bibliothèque). Absent = désactivé (comportement historique). */
   libraryConfig?: LibrarySortConfig;
+  /** Nom de sortie si la vidéo d'origine est gardée (garde-fou taille). Absent = même nom. */
+  copyName?: string;
 }
 
 export function buildEncodeJob(i: JobInput): EncodeJob {
@@ -191,6 +193,7 @@ export function buildEncodeJob(i: JobInput): EncodeJob {
     // Absents quand vides : le contrat EncodeJob (shared/encode_job_contract.json) reste inchangé.
     ...(cut ? { cuts } : {}),
     ...(replaces ? { replace_output: true } : {}),
+    ...(i.copyName && i.global.size_guard_mode === "keep" ? { copy_output_name: i.copyName } : {}),
     ...(extAudio.length ? { external_audios: extAudio } : {}),
   };
 }

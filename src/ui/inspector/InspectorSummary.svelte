@@ -233,7 +233,7 @@
   );
 
   // ── Ce que vous obtenez ──
-  const targetOf = (f: AppFile) => presetCodecBadge(encoder.fileSettings(f));
+  const targetOf = (f: AppFile) => f.result?.size_guard?.video_kept ? null : presetCodecBadge(encoder.fileSettings(f));
   const estimate = $derived(single ? fileEstimates.forFile(single) : null);
   const eta = $derived(single ? batchRun.eta.get(single.path) : undefined);
   const views = $derived(single && analysed(single) && single.streams.length > 0 ? trackViews(single) : null);

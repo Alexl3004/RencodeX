@@ -216,6 +216,14 @@ function createFilesStore() {
     return computeFileOutputName(prefs, _nameInput(f));
   }
 
+  /** Nom de sortie si la vidéo est copiée au lieu d'être réencodée (codec et 10 bits du nom). `undefined` : même nom,
+   *  ou nom choisi à la main. */
+  function copyNameFor(f: AppFile): string | undefined {
+    if (isPersonal(f) || !f.cleaned || _nameFor(f) !== f.output_name) return undefined;
+    const name = computeFileOutputName(prefs, { ..._nameInput(f), settings: { ...prefs.fileSettings(f), videoMode: "copy" } });
+    return name && name !== f.output_name ? name : undefined;
+  }
+
   /** Nom de sortie que recevrait `f` avec ce `cleaned` (mêmes règles que le tableau ; ne modifie rien). */
   function previewNameFor(f: AppFile, cleaned: CleanedName): string {
     return _nameFor({ ...f, cleaned });
@@ -1405,6 +1413,7 @@ function createFilesStore() {
     applySnapshot,
     refreshOutputNames,
     previewNameFor,
+    copyNameFor,
     trialNameFor,
     nameWithTemplates,
     recomputeNames,

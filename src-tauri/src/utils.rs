@@ -77,6 +77,12 @@ pub fn write_marker_at(marker: &Path, output_path: &str) {
     let _ = std::fs::write(marker, body);
 }
 
+/// Comme `write_marker_at`, avec un second temporaire écrit à côté du premier (copie de la vidéo d'origine).
+pub fn write_marker_with(marker: &Path, output_path: &str, extra_path: &str) {
+    let body = serde_json::json!({ "output_path": output_path, "extra_path": extra_path }).to_string();
+    let _ = std::fs::write(marker, body);
+}
+
 /// Suffixe du fichier temporaire écrit par FFmpeg pendant l'encodage.
 pub const PART_SUFFIX: &str = ".part";
 
@@ -98,8 +104,11 @@ pub fn recover_from_marker(marker: &Path) -> Option<CrashRecovery> {
     let raw = std::fs::read_to_string(marker).ok()?;
     // Le marqueur est consommé quoi qu'il arrive : jamais de double traitement.
     let _ = std::fs::remove_file(marker);
-    let out = serde_json::from_str::<serde_json::Value>(&raw)
-        .ok()?
+    let body = serde_json::from_str::<serde_json::Value>(&raw).ok()?;
+    if let Some(extra) = body.get("extra_path").and_then(|v| v.as_str()).filter(|p| p.ends_with(PART_SUFFIX)) {
+        delete_partial_output(extra);
+    }
+    let out = body
         .get("output_path")?
         .as_str()?
         .to_string();
@@ -112,6 +121,10 @@ pub fn recover_from_marker(marker: &Path) -> Option<CrashRecovery> {
 
 pub fn write_encode_marker(output_path: &str) {
     write_marker_at(&encode_marker_path(), output_path);
+}
+
+pub fn write_encode_marker_with(output_path: &str, extra_path: &str) {
+    write_marker_with(&encode_marker_path(), output_path, extra_path);
 }
 
 pub fn clear_encode_marker() {

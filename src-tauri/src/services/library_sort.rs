@@ -1165,6 +1165,11 @@ pub struct Staging {
 }
 
 impl Staging {
+    /// Même place dans la bibliothèque, sous un autre nom de fichier.
+    pub fn with_target(&self, target: PathBuf) -> Self {
+        Self { target, ..self.clone() }
+    }
+
     /// Retire les dossiers créés par `stage` qui sont restés vides (échec, annulation, retour au dossier
     /// de sortie). Un dossier qui existait avant n'est jamais touché ; un dossier non vide arrête tout.
     pub fn prune_empty_dirs(&self) {

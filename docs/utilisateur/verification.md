@@ -43,9 +43,19 @@ Un réencodage qui produit un fichier aussi gros (ou plus) que la source consomm
 
 | Mode | Effet |
 | ---- | ----- |
-| `off` (défaut) | Rien |
+| `keep` (défaut) | La vidéo d'origine est copiée sans perte à la place de l'encodage |
+| `off` | Rien |
 | `warn` | La sortie est conservée, l'utilisateur est averti |
 | `discard` | La sortie est supprimée |
+
+**Garder l'image d'origine** (`keep`) : le nom, les pistes, l'audio et les sous-titres suivent les réglages ; seule la vidéo n'est pas réencodée. Le codec annoncé dans le nom est corrigé (« H265 10bit » devient « H264 »), sauf si le nom a été choisi à la main ou si la sortie en remplace une existante. La liste et la synthèse affichent « Image d'origine ». L'encodage est gardé, avec un avertissement, quand la copie ne convient pas :
+
+- des passages ont été coupés ;
+- le préréglage demande du H.264 et l'original est dans un autre format ;
+- la sortie est en MP4 et l'original n'est ni en H.264 ni en H.265 ;
+- la copie serait encore plus lourde, ou a échoué.
+
+Les réglages enregistrés avant ce mode sur « Ne rien faire » passent une seule fois à « Garder l'image d'origine » ; une ligne d'Activité le dit.
 
 La **source n'est jamais modifiée** par ce garde-fou. Il ne s'applique pas en mode vidéo *copie* (un remux a une taille voisine de la source) ni quand une des deux tailles est inconnue.
 

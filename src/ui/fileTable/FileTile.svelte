@@ -25,7 +25,7 @@
   import { getStatusLabel } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
-  import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
+  import { sizeDeltaText, sizeGuardTooltip, VIDEO_KEPT_LABEL } from "#lib/stores/encoding/sizeGuard";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { pickStatusSignal, signalReplacesStatusText } from "#lib/fileTable/rowSignals";
   import { getCodecBadge, getCopyWarning } from "#lib/fileTable/statusView";
@@ -136,6 +136,8 @@
     if (shownSignal) return { tone: shownSignal.tone === "danger" ? "danger" : "warn", text: shownSignal.label, title: shownSignal.message };
     if (file.status === "error") return { tone: "danger", text: "Erreur" };
     if (file.status === "done" && file.result) {
+      const hit = file.result.size_guard;
+      if (hit?.video_kept) return { tone: "success", text: `Terminé · ${VIDEO_KEPT_LABEL.toLowerCase()}`, title: sizeGuardTooltip(hit) };
       const g = sizeDeltaText(file.result.original_mb, file.result.encoded_mb);
       return { tone: "success", text: g === "—" ? "Terminé" : `${g} · terminé` };
     }

@@ -50,7 +50,10 @@ fn output_has_data(job: &EncodeJob) -> bool {
 /// Garde-fou « sortie ≥ source » (désactivé par défaut), pour un fichier réussi. Placé AVANT la vérification : une
 /// sortie supprimée n'a plus rien à vérifier. Seule la SORTIE peut être supprimée, jamais la source (et jamais si les
 /// deux chemins désignent le même fichier). `hit.discarded` = la sortie a bien été supprimée.
-pub(super) fn apply_size_guard(app: &dyn Events, job: &EncodeJob, file_name: &str, original_mb: f64, encoded_mb: f64) -> Option<SizeGuardHit> {
+/// `not_kept` : mode `keep`, raison pour laquelle la vidéo d'origine n'a pas pu être reprise.
+pub(super) fn apply_size_guard(
+    app: &dyn Events, job: &EncodeJob, file_name: &str, original_mb: f64, encoded_mb: f64, not_kept: Option<&str>,
+) -> Option<SizeGuardHit> {
     let mut size_hit = crate::services::size_guard::evaluate(&job.size_guard_mode, &job.video_mode, original_mb, encoded_mb);
     if let Some(hit) = size_hit.as_mut() {
         let mut warn_msg: Option<String> = None;
@@ -70,7 +73,12 @@ pub(super) fn apply_size_guard(app: &dyn Events, job: &EncodeJob, file_name: &st
                 ));
             }
         } else {
-            warn_msg = Some(crate::services::size_guard::message(file_name, hit));
+            let mut m = crate::services::size_guard::message(file_name, hit);
+            if let Some(reason) = not_kept {
+                m.push_str(" Encodage gardé : ");
+                m.push_str(reason);
+            }
+            warn_msg = Some(m);
         }
         if let Some(message) = warn_msg {
             warn(app, job, message);

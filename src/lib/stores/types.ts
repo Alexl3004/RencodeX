@@ -384,7 +384,7 @@ export interface EncodeJob {
   verify_duration_tol_pct: number;
   /** Réglage par critère de vérification (id -> off | warning | failed). Absent = comportement d'origine. */
   verify_check_overrides: VerifyCheckOverrides;
-  /** Garde-fou « sortie ≥ source ». `"off"` (défaut) = comportement historique. */
+  /** Garde-fou « sortie ≥ source ». `"keep"` (défaut) = la vidéo d'origine est gardée. */
   size_guard_mode: SizeGuardMode;
   /** Action sur la SOURCE une fois la sortie vérifiée OK. `"keep"` (défaut) = comportement historique. */
   source_action: SourceAction;
@@ -404,6 +404,8 @@ export interface EncodeJob {
   subtitle_style?: import("../subtitles/subtitleStyle").SubtitleStyle;
   /** La sortie existante est l'ancienne copie de ce fichier : la remplacer quelle que soit la politique du lot. */
   replace_output?: boolean;
+  /** Nom de sortie (sans extension) si la vidéo d'origine est gardée : le codec du nom change. Absent = même nom. */
+  copy_output_name?: string;
 }
 
 export interface ProgressEvent {
@@ -475,14 +477,17 @@ export interface VerifyReport {
 // ─── Garde-fou taille de sortie ──────────────────────────────────────────────
 
 /** off = rien · warn = garde la sortie et avertit · discard = supprime la sortie (jamais la source). */
-export type SizeGuardMode = "off" | "warn" | "discard";
-export const SIZE_GUARD_MODES: readonly SizeGuardMode[] = ["off", "warn", "discard"];
+export type SizeGuardMode = "keep" | "warn" | "discard" | "off";
+export const SIZE_GUARD_MODES: readonly SizeGuardMode[] = ["keep", "warn", "discard", "off"];
 
 /** Le garde-fou s'est déclenché pour un fichier (miroir de `SizeGuardHit` côté Rust). */
 export interface SizeGuardHit {
   /** true = sortie supprimée (fichier « ignoré ») ; false = sortie conservée avec avertissement. */
   discarded: boolean;
+  /** true = la sortie contient la vidéo d'origine, copiée sans perte à la place de l'encodage. */
+  video_kept?: boolean;
   original_mb: number;
+  /** Taille de l'encodage, même s'il a été abandonné (`video_kept`). */
   encoded_mb: number;
 }
 

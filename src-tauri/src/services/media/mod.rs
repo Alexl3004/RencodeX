@@ -7,6 +7,7 @@
 //! - [`ffmpeg_args`]   : construction de la ligne de commande FFmpeg
 //! - [`metadata_args`] : titres, tags globaux, chapitres, pièces jointes, mention « encodeur »
 //! - [`nvenc_caps`]    : options NVENC retirées si la carte les refuse
+//! - `keep_video`      : vidéo d'origine reprise si l'encodage n'allège pas le fichier
 //! - [`collisions`]    : collisions de fichiers de sortie et numérotation
 //!
 //! `start_encoding` (orchestration de la file, progression, notifications) reste ici.
@@ -26,6 +27,7 @@ mod ffmpeg_args;
 pub mod cuts;
 mod metadata_args;
 pub mod nvenc_caps;
+mod keep_video;
 mod post_encode;
 mod file_notices;
 mod progress;
@@ -514,6 +516,39 @@ pub async fn start_encoding(
         let status = child.wait().await;
         // Attendre que la lecture de stderr soit finie avant d'utiliser le tampon.
         let ffmpeg_stderr: Option<String> = stderr_tail.finish().await;
+        // Encodage pas plus léger que la source : la vidéo d'origine est copiée à la place (mode « keep »). Avant le
+        // renommage, donc avant de toucher à une sortie existante.
+        let keep = if status.as_ref().is_ok_and(|s| s.success()) {
+            keep_video::run(ffmpeg.as_ref(), job, &part_out, original_mb).await
+        } else {
+            keep_video::Outcome::NotNeeded
+        };
+        let (kept_job, kept_hit, not_kept) = match keep {
+            keep_video::Outcome::Kept(mut j, hit) => {
+                let renamed = j.copy_output_name.as_deref()
+                    .and_then(|n| keep_video::renamed_output(&j.output_path, n, |p| std::path::Path::new(p).exists()));
+                if let Some(path) = renamed {
+                    j.output_path = path;
+                }
+                (Some(j), Some(hit), None)
+            }
+            keep_video::Outcome::Refused(reason) => (None, None, Some(reason)),
+            keep_video::Outcome::NotNeeded => (None, None, None),
+        };
+        let encode_output = job.output_path.clone();
+        let job = kept_job.as_deref().unwrap_or(job);
+        // Le nom annonçait le codec de l'encodage : même correction pour le dossier de sortie prévu et la bibliothèque.
+        let kept_renamed = job.output_path != encode_output;
+        let nominal_output = if kept_renamed {
+            std::path::Path::new(&nominal_output)
+                .with_file_name(filename_of(&job.output_path))
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            nominal_output
+        };
+        let kept_staging = staging.filter(|_| kept_renamed).map(|st| st.with_target(job.output_path.as_str().into()));
+        let staging = kept_staging.as_ref().or(staging);
         let elapsed = file_start.elapsed().as_secs_f64();
         let cancelled = CANCEL.load(Ordering::Relaxed);
         let skipped   = SKIP.load(Ordering::Relaxed);
@@ -534,6 +569,16 @@ pub async fn start_encoding(
                 false
             }
         };
+        if ok && kept_renamed {
+            let _ = app.emit("output-renamed", serde_json::json!({
+                "job_id":    job.job_id,
+                "from":      encode_output,
+                "from_name": filename_of(&encode_output),
+                "path":      job.output_path,
+                "name":      filename_of(&job.output_path),
+                "reason":    "video_kept",
+            }));
+        }
         // Mémorise la vitesse mesurée pour amorcer le fichier suivant.
         if ok {
             if let Some(r) = rate_est.measured_rate() { prior_rate = Some(r); }
@@ -577,7 +622,12 @@ pub async fn start_encoding(
         } else { 0.0 };
 
         // Étapes après FFmpeg (voir `post_encode`) : garde-fou taille, contrôles, action sur la source, rangement.
-        let size_hit = if ok { post_encode::apply_size_guard(&app, job, &file_name, original_mb, encoded_mb) } else { None };
+        let size_hit = match kept_hit {
+            _ if !ok => None,
+            Some(hit) => Some(hit),
+            None => post_encode::apply_size_guard(&app, job, &file_name, original_mb, encoded_mb, not_kept),
+        };
+        let video_kept = size_hit.as_ref().is_some_and(|h| h.video_kept);
         let guard_discarded = size_hit.as_ref().is_some_and(|h| h.discarded);
         // Une sortie supprimée n'est ni un succès ni une erreur : le fichier est « ignoré »,
         // sans historique, sans notification d'échec, et ne compte pas dans les totaux.
@@ -614,7 +664,7 @@ pub async fn start_encoding(
             crate::state::add_done_sizes(original_mb, encoded_mb);
         }
         if notify.native_file(crate::commands::settings::native_notify_prefs().0) {
-            file_notices::native_file_done(&app, &file_name, ok, guard_discarded, cancelled, skipped, original_mb, encoded_mb);
+            file_notices::native_file_done(&app, &file_name, ok, guard_discarded, cancelled, skipped, original_mb, encoded_mb, video_kept);
         }
 
         let result = FileResult {

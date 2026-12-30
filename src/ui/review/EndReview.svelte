@@ -15,6 +15,7 @@
 -->
 <script lang="ts">
   import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, ListX, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { sizeGuardTooltip, VIDEO_KEPT_LABEL } from "#lib/stores/encoding/sizeGuard";
   import { gainLabel, gainPercent } from "#lib/stores/encoding/sampleEncode";
   import type { Component } from "svelte";
   import { Button } from "#components/base";
@@ -97,6 +98,7 @@
     .filter((p) => encoder.files.some((f) => f.path === p && f.status === "cancelled")));
   const originals = $derived(view && view.cancelledCount > 0 ? originalsNote(summary?.files ?? []) : "");
   const doneCount = $derived(encoder.files.filter((f) => f.status === "done").length);
+  const videoKept = $derived((summary?.files ?? []).filter((r) => r.status === "ok" && r.size_guard?.video_kept).length);
   const canRetry = (path: string) => {
     const f = encoder.files.find((x) => x.path === path);
     return !!f && isRetryable(f);
@@ -259,6 +261,9 @@
         {#if verified.length > 0}
           <div class="rv-set"><span>Vérification</span><span class="rv-val" class:rv-warn={verifiedOk < verified.length}>{verifiedOk} sur {verified.length} conforme{verifiedOk > 1 ? "s" : ""}</span></div>
         {/if}
+        {#if videoKept > 0}
+          <div class="rv-set" title="Le réencodage n'allégeait pas ces fichiers : leur vidéo est copiée sans perte."><span>Déjà bien compressés</span><span class="rv-val">{plural(videoKept, "image d'origine gardée", "images d'origine gardées")}</span></div>
+        {/if}
         <div class="rv-set"><span>Vitesse moyenne</span><span class="rv-val">{avgSpeed === null ? "—" : `${frNum(avgSpeed, 1)}×`}</span></div>
         {#if quality}
           <div class="rv-set" title={`${plural(quality.count, "fichier noté", "fichiers notés")} · min ${frNum(quality.min, qDigits)} · max ${frNum(quality.max, qDigits)}`}>
@@ -331,7 +336,7 @@ ${l.partPath}`}>
     {/if}
 
     <span class="rv-common-title">Le lot, fichier par fichier</span>
-    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} style:--rv-cols="minmax(0, 3fr) 140px 90px 150px 70px minmax(0, 2fr)">
+    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} style:--rv-cols="minmax(0, 3fr) 140px 90px 150px 96px minmax(0, 2fr)">
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader">Fichier</span><span role="columnheader">État</span>
         <span role="columnheader" class="c-r">Durée</span><span role="columnheader" class="c-r">Taille</span><span role="columnheader" class="c-r">Gain</span>
@@ -350,7 +355,7 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
           <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res && res.original_mb > 0 ? formatSize(res.original_mb) : "—"}</span>
-          <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
+          <span role="cell" class="c-r" title={res?.size_guard?.video_kept ? sizeGuardTooltip(res.size_guard) : undefined}>{res?.status === "ok" && res.size_guard?.video_kept ? VIDEO_KEPT_LABEL : res && res.status === "ok" && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
               {@const out = res.output_path}
