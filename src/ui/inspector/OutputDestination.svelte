@@ -16,6 +16,7 @@
   import { profileLabel, resolveLibraryType } from "#lib/stores/encoding/contentProfiles";
   import { cleanLibraryDir, fileLibraryMode, libraryJobFor } from "#lib/stores/encoding/librarySort";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { cleanDir, effectiveOutputDir } from "#lib/stores/files/outputDir";
   import { filesLabel } from "#lib/stores/files/sessionHistory";
   import type { AppFile, LibraryCustomTypeId, LibraryFileMode, LibraryPreview } from "#lib/stores/types";
@@ -140,8 +141,12 @@
 
   const lockText = $derived(
     !dirLocked && (!file || !libLocked) ? ""
-    : file ? (lockedNote(file.status) ?? "Encodage en cours : la destination n'est plus modifiable.")
-    : "Encodage en cours ou terminé : la destination n'est plus modifiable.",
+    : startRecapUi.current ? (file ? "Pendant la revue, la destination se change dans la revue : menu « … » de la ligne du fichier." : "Pendant la revue, la destination se change dans la revue.")
+    : !file ? "Encodage en cours ou terminé : la destination n'est plus modifiable."
+    : lockedNote(file.status) ?? (
+      file.status === "done" ? "Fichier terminé : sa destination ne change plus."
+      : encoder.encoding ? "Un autre encodage est en cours : la destination sera modifiable à la fin du lot."
+      : "La destination se choisit quand le fichier est prêt à encoder."),
   );
 </script>
 
