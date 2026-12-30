@@ -14,14 +14,18 @@
   (`batchSummaryUi`). Ne calcule rien de métier : mêmes modèles que l'ancienne synthèse (buildBatchSummary, export…).
 -->
 <script lang="ts">
-  import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, ListX, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
   import { gainLabel, gainPercent } from "#lib/stores/encoding/sampleEncode";
   import type { Component } from "svelte";
   import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
-  import { originalsNote } from "#lib/stores/encoding/sourceAction";
+  import { originalsNote, trashableOriginals } from "#lib/stores/encoding/sourceAction";
+  import { applySourceActionLater } from "#lib/stores/encoding/sourceActionLater";
+  import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -130,6 +134,27 @@
     if (paths.length === 0) return;
     encoder.removeFiles(paths);
     encoder.log(`${paths.length} ${paths.length > 1 ? "fichiers terminés retirés" : "fichier terminé retiré"} de la liste`, "info");
+  }
+  /** Originaux que l'on peut mettre à la Corbeille : seulement si leur nouvelle vidéo est vérifiée. Jamais fait sans demander. */
+  const trashable = $derived(trashableOriginals(encoder.files, new Set((summary?.files ?? []).map((r) => r.path))));
+  let trashing = $state(false);
+  async function trashOriginals() {
+    if (trashing || encoder.encoding) return;
+    trashing = true;
+    try {
+      // État réel du disque au moment de demander : sans sortie, l'original n'est pas proposé.
+      const here = new Set(await invoke<string[]>("check_paths_exist", { paths: trashable.flatMap((f) => [f.path, f.result!.output_path!]) }));
+      const list = trashable.filter((f) => here.has(f.path) && here.has(f.result!.output_path!));
+      if (list.length === 0) { notice.show("Aucun original à mettre à la Corbeille : fichiers ou nouvelles vidéos introuvables"); return; }
+      const freed = formatSize(list.reduce((s, f) => s + f.size_mb, 0));
+      const ok = await clearConfirm.ask("originals", list.length, `${freed} seront libérés une fois la Corbeille vidée. Un fichier trop gros pour elle reste à sa place.`,
+        { items: list.map((f) => `${f.filename} · ${formatSize(f.size_mb)}`) });
+      if (!ok) return;
+      let done = 0;
+      for (const f of list) if ((await applySourceActionLater(f.path, "trash", "", true))?.outcome === "trashed") done++;
+      const kept = list.length - done;
+      notice.show(`${plural(done, "original mis", "originaux mis")} à la Corbeille${kept > 0 ? ` · ${kept} resté${kept > 1 ? "s" : ""} en place (voir Activité)` : ""}`);
+    } finally { trashing = false; }
   }
   function openReport(path: string) {
     inspector.showVerification(path);
@@ -250,9 +275,15 @@
               <RotateCcw class="ico" aria-hidden="true" />{`Réessayer (${retryNoun(retryC)})`}
             </Button></div>
         {/if}
+        {#if trashable.length > 0}
+          <div class="rv-set"><span>{plural(trashable.length, "original", "originaux")}</span>
+            <Button size="md" disabled={trashing || encoder.encoding} onclick={() => void trashOriginals()} title="Demande confirmation, avec la liste des fichiers">
+              <Trash2 class="ico" aria-hidden="true" />Mettre à la Corbeille…
+            </Button></div>
+        {/if}
         <div class="rv-set"><span>Fichiers terminés</span>
-          <Button size="md" disabled={doneCount === 0} onclick={clearDone} title="Retire de la file les fichiers terminés">
-            <Trash2 class="ico" aria-hidden="true" />Retirer de la file
+          <Button size="md" disabled={doneCount === 0} onclick={clearDone} title="Retire de la file les fichiers terminés. Rien n'est supprimé sur le disque.">
+            <ListX class="ico" aria-hidden="true" />Retirer de la file
           </Button></div>
         {#if exportable}
           <div class="rv-set"><span>Rapport de vérification</span>

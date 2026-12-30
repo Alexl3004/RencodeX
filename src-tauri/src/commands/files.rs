@@ -666,11 +666,40 @@ pub async fn recover_from_crash() -> Option<crate::utils::CrashRecovery> {
         .await
         .unwrap_or(None)
 }
+/// Écart de durée toléré entre la source et la sortie (secondes) : arrondis des conteneurs, dernière image ou son plus court.
+const QUICK_CHECK_TOLERANCE: f64 = 2.0;
+
+/// Les deux durées sont connues et concordent.
+fn durations_match(source: f64, output: f64) -> bool {
+    source > 0.0 && output > 0.0 && (source - output).abs() <= QUICK_CHECK_TOLERANCE
+}
+
+/// Contrôle rapide d'une sortie encodée sans vérification, avant de toucher à l'original : même durée que la source, et
+/// dernières secondes de la vidéo décodées sans erreur (un fichier tronqué ou abîmé échoue ici).
+async fn quick_check_output(source: &str, output: &str) -> Result<(), String> {
+    let refuse = |why: &str| format!("Original conservé : {why}.");
+    let (a, b) = tokio::join!(probe_for_playback(source.into()), probe_for_playback(output.into()));
+    let (a, b) = (a.map_err(|_| refuse("il est illisible"))?, b.map_err(|_| refuse("la nouvelle vidéo est illisible"))?);
+    if !durations_match(a.duration, b.duration) {
+        return Err(refuse("la nouvelle vidéo n'a pas la même durée"));
+    }
+    let cfg = resolve_config(load_config());
+    let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
+    cmd.args(["-nostdin", "-v", "error", "-sseof", "-5", "-i", output, "-map", "0:v:0", "-frames:v", "300", "-f", "null", "-"]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let done = cmd.output().await.map_err(|e| format!("ffmpeg introuvable : {e}"))?;
+    if !done.status.success() || !done.stderr.is_empty() {
+        return Err(refuse("la fin de la nouvelle vidéo ne se lit pas correctement"));
+    }
+    Ok(())
+}
+
 /// Applique APRÈS COUP l'action « déplacer » / « corbeille » sur la source d'un fichier déjà
 /// encodé, depuis le rapport de vérification (aucun réencodage).
 ///
-/// `verify_status` : statut du rapport affiché (`"ok"` | `"warning"` | `"failed"`). Le service
-/// refuse tout sauf `"ok"` : la source n'est jamais touchée sur la foi d'un fichier non contrôlé.
+/// `verify_status` : statut du rapport affiché (`"ok"` | `"warning"` | `"failed"`), ou `"none"` si le fichier a été encodé
+/// sans vérification (un contrôle rapide est alors fait ici). Le service refuse tout sauf `"ok"` : la source n'est jamais touchée sur la foi d'un fichier non contrôlé.
 #[tauri::command]
 pub async fn apply_source_action(
     source_path: String,
@@ -686,6 +715,11 @@ pub async fn apply_source_action(
         "ok" => Some(VerifyStatus::Ok),
         "warning" => Some(VerifyStatus::Warning),
         "failed" => Some(VerifyStatus::Failed),
+        // Encodé sans vérification : contrôle rapide maintenant, sinon rien ne prouve que la sortie est bonne.
+        "none" => {
+            quick_check_output(&source_path, &output_path).await?;
+            Some(VerifyStatus::Ok)
+        }
         _ => None,
     };
     tauri::async_runtime::spawn_blocking(move || {
@@ -909,6 +943,13 @@ mod thumbnail_args_tests {
         let a = transport_still_args(12.5, "in.ts", "out.png");
         assert_eq!(a[..7], ["-copyts", "-seek_timestamp", "1", "-ss", "7.500000", "-i", "in.ts"]);
         assert!(a.contains(&"select=gte(t\\,12.500000)".to_string()));
+    }
+
+    #[test]
+    fn durees_comparees_avant_de_toucher_a_l_original() {
+        assert!(super::durations_match(120.0, 121.5));
+        assert!(!super::durations_match(120.0, 90.0));
+        assert!(!super::durations_match(0.0, 0.0));
     }
 
     #[test]
