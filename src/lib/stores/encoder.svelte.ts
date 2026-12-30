@@ -19,7 +19,7 @@ import { AUTO_TYPE, PERSONAL, mediaTypeName, type MediaTypeId } from "./files/pe
 import { AUTO_OVERRIDES, overridesFromProfileKey } from "../inspector/profileOverrides";
 import { notice } from "./app/notice.svelte";
 import { rowFlash } from "./app/rowFlash.svelte";
-import { duplicateNotice, refusedNotice, refusedVideos } from "../fileTable/videoFormats";
+import { duplicateNotice, ignoredNotice } from "../fileTable/videoFormats";
 import { setAppLogSink } from "./app/appLog";
 import { donePaths, clearDoneMessage } from "../fileTable/doneFiles";
 import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
@@ -507,7 +507,7 @@ function createEncoder() {
       if (known.length > 0) {
         const added = filesStore.files.filter((f) => !before.has(f.path)).length;
         const text = duplicateNotice(known.map((p) => p.split(/[\\/]/).pop() ?? p), added);
-        notice.show([refusedNotice(refusedVideos(paths)), text].filter(Boolean).join(" · "));
+        notice.show([ignoredNotice(paths), text].filter(Boolean).join(" · "));
         encodingStore.log(text, "info");
         if (added === 0) rowFlash.reveal(known);
       }

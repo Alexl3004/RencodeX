@@ -7,7 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { encoder } from "#lib/stores/encoder.svelte";
 import { notice } from "#lib/stores/app/notice.svelte";
-import { extensionOf, KNOWN_VIDEO_EXTENSIONS } from "./videoFormats";
+import { extensionOf, KNOWN_VIDEO_EXTENSIONS, notVideoNotice } from "./videoFormats";
 
 const DROP_EVENTS = [
   "tauri://drag-drop", // Tauri v2 (nom canonique)
@@ -28,8 +28,10 @@ export function handleDroppedPaths(paths: string[]): void {
   invoke<string[]>("expand_dropped_paths", { paths, extensions: KNOWN_VIDEO_EXTENSIONS })
     .then((expanded) => {
       if (!expanded.some((p) => KNOWN_VIDEO_EXTENSIONS.includes(extensionOf(p)))) {
-        encoder.log("Aucun fichier vidéo dans les éléments déposés", "warn");
-        notice.show("Aucune vidéo dans les éléments déposés");
+        // Dossier sans vidéo : rien à nommer.
+        const text = notVideoNotice(expanded) || "Aucune vidéo dans les éléments déposés";
+        encoder.log(text, "warn");
+        notice.show(text);
         return;
       }
       return encoder.addFiles(expanded);

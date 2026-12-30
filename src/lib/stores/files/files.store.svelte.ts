@@ -28,7 +28,7 @@ export interface SimilarOptions {
   /** Comment replacer les chapitres sur des durées différentes (défaut : proportionnel). */
   chapterMode?: ChapterCopyMode;
 }
-import { isSupportedVideo, refusedNotice, refusedVideos } from "#lib/fileTable/videoFormats";
+import { ignoredNotice, isSupportedVideo } from "#lib/fileTable/videoFormats";
 import { notice } from "../app/notice.svelte";
 import { unmatchedAudioLogs } from "./unmatchedAudio";
 import { explainAnalysisError, isUnreadable } from "../encoding/analysisError";
@@ -506,9 +506,9 @@ function createFilesStore() {
   }
 
   async function addFiles(paths: string[]) {
-    const refused = refusedVideos(paths);
-    if (refused.length > 0) {
-      const text = refusedNotice(refused);
+    const text = ignoredNotice(paths);
+    if (text) {
+      const refused = paths.filter((p) => !isSupportedVideo(p));
       notice.show(text);
       _log(`${text} (${refused.slice(0, 5).map(baseName).join(", ")}${refused.length > 5 ? "…" : ""})`, "warn");
     }

@@ -58,7 +58,7 @@ describe("formats refusés", () => {
 
   it("le dit à l'écran quand on les ajoute", async () => {
     await filesStore.addFiles(["C:\\v\\x.vob", "C:\\v\\notes.txt"]);
-    expect(notice.current?.text).toBe("1 vidéo ignorée : format .vob non pris en charge");
+    expect(notice.current?.text).toBe("1 vidéo ignorée : format .vob non pris en charge · 1 fichier ignoré : notes.txt n'est pas une vidéo.");
     expect(filesStore.files).toHaveLength(0);
   });
 });
