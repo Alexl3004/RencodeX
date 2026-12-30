@@ -141,6 +141,12 @@ fn early_result(job: &EncodeJob, status: FileStatus, original_mb: f64, error_msg
     }
 }
 
+/// Fin d'un fichier qui n'a pas pu être encodé : annoncée à l'interface comme les autres, puis ajoutée au bilan.
+fn finish_early(app: &AppHandle, results: &mut Vec<FileResult>, result: FileResult, output_path: &str) {
+    session::emit_file_done(app, results.len(), &result, output_path);
+    results.push(result);
+}
+
 pub async fn start_encoding(
     app: AppHandle,
     jobs: Vec<EncodeJob>,
@@ -212,7 +218,6 @@ pub async fn start_encoding(
     // pendant le traitement d'un fichier soient bien pris en compte pour les
     // suivants.
     crate::state::set_pending_queue(jobs.clone());
-    let mut idx = 0usize;
     // Vitesse finale du dernier fichier réussi : sert d'estimation de départ au
     // fichier suivant (voir services::eta).
     let mut prior_rate: Option<f64> = None;
@@ -220,11 +225,12 @@ pub async fn start_encoding(
     // doublons entre jobs du même lot, pas seulement ceux déjà présents sur le disque.
     let mut claimed: std::collections::HashSet<String> = std::collections::HashSet::new();
     while let Some(mut job) = crate::state::pop_next_job() {
+        // Rang du fichier : un résultat par fichier déjà traité, quelle que soit la façon dont il s'est terminé.
+        let idx = results.len();
         // Relit la config à chaque fichier (réglages Discord modifiables à chaud).
         cfg = resolve_config(load_config());
         if CANCEL.load(Ordering::Relaxed) {
             results.push(early_result(&job, FileStatus::Cancelled, 0.0, None));
-            idx += 1;
             continue;
         }
 
@@ -297,7 +303,6 @@ pub async fn start_encoding(
             // Un doublon dans le lot reste une erreur : c'est un problème de configuration.
             let only_exists = output_already_exists && !is_duplicate_in_batch;
             results.push(early_result(job, if only_exists { FileStatus::Skipped } else { FileStatus::Error }, 0.0, if only_exists { None } else { Some(reason.to_string()) }));
-            idx += 1;
             continue;
         }
 
@@ -322,7 +327,6 @@ pub async fn start_encoding(
                 "encode_secs": 0.0,
                 "error_msg":   msg,
             }));
-            idx += 1;
             continue;
         }
 
@@ -383,9 +387,8 @@ pub async fn start_encoding(
         let _chapters_file = match ChaptersFile::create(job) {
             Ok(f) => f,
             Err(e) => {
-                results.push(early_result(job, FileStatus::Error, original_mb, Some(e)));
+                finish_early(&app, &mut results, early_result(job, FileStatus::Error, original_mb, Some(e)), &nominal_output);
                 crate::utils::clear_encode_marker();
-                idx += 1;
                 continue;
             }
         };
@@ -460,7 +463,7 @@ pub async fn start_encoding(
         let mut child = match ffmpeg_cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                results.push(early_result(job, FileStatus::Error, original_mb, Some(e.to_string())));
+                finish_early(&app, &mut results, early_result(job, FileStatus::Error, original_mb, Some(format!("FFmpeg n'a pas pu démarrer : {e}"))), &nominal_output);
                 crate::utils::clear_encode_marker();
                 continue;
             }
@@ -496,7 +499,7 @@ pub async fn start_encoding(
             CHILD_PID.store(u32::MAX, Ordering::Release);
             let _ = std::fs::remove_file(&part_out);
             crate::utils::clear_encode_marker();
-            results.push(early_result(job, FileStatus::Skipped, original_mb, None));
+            finish_early(&app, &mut results, early_result(job, FileStatus::Skipped, original_mb, None), &nominal_output);
             continue;
         }
 
@@ -508,7 +511,7 @@ pub async fn start_encoding(
                 // mais on évite de paniquer : on tue le process et on remonte l'erreur.
                 let _ = child.kill().await;
                 CHILD_PID.store(u32::MAX, Ordering::Release);
-                results.push(early_result(job, FileStatus::Error, original_mb, Some("Impossible de lire la sortie de ffmpeg (stdout indisponible)".to_string())));
+                finish_early(&app, &mut results, early_result(job, FileStatus::Error, original_mb, Some("Impossible de lire la sortie de ffmpeg (stdout indisponible)".to_string())), &nominal_output);
                 continue;
             }
         };
@@ -746,7 +749,6 @@ pub async fn start_encoding(
         crate::state::release_current_output();
         // Échec / annulation / skip : le nettoyage du partiel est déjà fait
         crate::utils::clear_encode_marker();
-        idx += 1;
     }
 
     // Résumé global
