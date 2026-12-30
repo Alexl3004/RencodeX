@@ -6,6 +6,7 @@
 //! - [`analyze`]       : ffprobe → `FileAnalysis` (pistes, HDR / Dolby Vision, chapitres)
 //! - [`ffmpeg_args`]   : construction de la ligne de commande FFmpeg
 //! - [`metadata_args`] : titres, tags globaux, chapitres, pièces jointes, mention « encodeur »
+//! - [`nvenc_caps`]    : options NVENC retirées si la carte les refuse
 //! - [`collisions`]    : collisions de fichiers de sortie et numérotation
 //!
 //! `start_encoding` (orchestration de la file, progression, notifications) reste ici.
@@ -24,6 +25,7 @@ pub use batch_notify::BatchNotify;
 mod ffmpeg_args;
 pub mod cuts;
 mod metadata_args;
+pub mod nvenc_caps;
 mod post_encode;
 mod file_notices;
 mod progress;
@@ -398,6 +400,17 @@ pub async fn start_encoding(
             }));
         }
         let job = utf8_job.as_ref().unwrap_or(job);
+
+        // AQ temporelle refusée par la carte : retirée, sinon FFmpeg n'ouvre pas l'encodeur.
+        let caps_job = nvenc_caps::prepare(ffmpeg.as_ref(), job).await;
+        if let Some((_, message)) = &caps_job {
+            let _ = app.emit("encode-warning", serde_json::json!({
+                "job_id":  job.job_id,
+                "file":    job.input_path,
+                "message": message,
+            }));
+        }
+        let job = caps_job.as_ref().map_or(job, |(j, _)| j);
 
         // Build FFmpeg args (logique partagée avec l'aperçu de commande), sortie vers le temporaire.
         let ff_job = EncodeJob { output_path: part_out.clone(), ..job.clone() };

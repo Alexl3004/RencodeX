@@ -3,6 +3,7 @@
 // Alimente la revue de fin de lot (EndReview) ; testée seule (voir tests/batchSummary.test.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { EncodeSummary, FileResult } from "../types";
+import { summarizeFailure } from "./errorExplain";
 import { VERIFY_CHECK_LABEL } from "./verify";
 
 /**
@@ -69,7 +70,7 @@ export function classifyResult(r: FileResult): { kind: BatchRowKind; detail: str
       return { kind: "ok", detail: "" };
     }
     case "error":
-      return { kind: "error", detail: firstLine(r.error_msg) || "Erreur d'encodage" };
+      return { kind: "error", detail: r.error_msg ? summarizeFailure(r.error_msg).short : "Erreur d'encodage" };
     case "skipped":
       return { kind: "skipped", detail: firstLine(r.error_msg) };
     default:

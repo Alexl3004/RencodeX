@@ -5,6 +5,7 @@
 - **Windows 10/11 x64 uniquement** ; GPU NVIDIA requis pour l'encodage. L'effet Mica de la fenêtre dépend de Windows 11 ⚠️ (rendu sous Windows 10 non vérifié).
 - Si Windows refuse de chiffrer (DPAPI), les clés et jetons ne sont **pas enregistrés** (jamais écrits en clair) : l'app le signale et il faut les saisir à nouveau.
 - Une config copiée sur une autre machine ou un autre utilisateur ne permet pas de relire le token (champ vide).
+- **AQ temporelle** : certaines cartes ne la gèrent pas, parfois pour un seul codec (GTX 1650 Ti : H.264 oui, H.265 non). L'app l'essaie une fois par session ; si la carte la refuse, « Haute qualité » et « Archive » encodent sans elle et le journal le signale.
 - Seul le **premier flux vidéo** est conservé (`-map 0:v:0`).
 - Le tag `bitdepth` est fixe : `10bit` en mode encodage, vide en mode copie.
 - En repli audio (« toutes les pistes »), le flag « audio par défaut » n'est pas posé.

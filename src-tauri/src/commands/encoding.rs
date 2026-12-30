@@ -97,14 +97,19 @@ pub fn clean_filename(
 
 /// Aperçu de la commande FFmpeg qui serait lancée pour ce job (rien n'est exécuté).
 #[tauri::command]
-pub fn preview_ffmpeg_command(job: EncodeJob) -> serde_json::Value {
+pub async fn preview_ffmpeg_command(job: EncodeJob) -> serde_json::Value {
     let program = crate::utils::ffmpeg_path();
+    // La commande affichée est celle qui sera lancée : sans l'AQ temporelle si la carte la refuse.
+    let (job, caps_warning) = match crate::services::media::nvenc_caps::prepare(&program, &job).await {
+        Some((adapted, message)) => (adapted, Some(message)),
+        None => (job, None),
+    };
     let program = program.to_string_lossy().to_string();
     let (args, warning) = build_ffmpeg_args(&job);
     serde_json::json!({
         "command":   format_command_line(&program, &args),
         "multiline": format_command_multiline(&program, &args),
-        "warning":   warning,
+        "warning":   warning.or(caps_warning),
     })
 }
 

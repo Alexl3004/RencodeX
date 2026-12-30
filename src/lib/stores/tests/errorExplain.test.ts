@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { explainError, errorText, summarizeFfmpegError, summarizeFailure } from "../encoding/errorExplain";
+import { classifyResult } from "../encoding/batchSummary";
+import type { FileResult } from "../types";
 
 describe("errorText", () => {
   it("gère string, Error, objet et valeurs vides", () => {
@@ -78,6 +80,38 @@ describe("explainError : erreurs NVENC", () => {
     expect(x.message).toMatch(/NVENC/);
     expect(x.hint).not.toMatch(/CPU|logiciel/);
     expect(x.hint).toMatch(/Paramètres › FFmpeg/);
+  });
+});
+
+describe("réglage refusé par la carte graphique", () => {
+  // Vraie sortie de FFmpeg sur une GTX 1650 Ti (préréglage « Haute qualité »).
+  const REFUSED = [
+    "ffmpeg version 7.0.2-full_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers",
+    "[hevc_nvenc @ 00000220ff972000] Temporal AQ not supported",
+    "[hevc_nvenc @ 00000220ff972000] No capable devices found",
+    "[vost#0:0/hevc_nvenc @ 00000220ffeb2900] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.",
+    "[vost#0:0/hevc_nvenc @ 00000220ffeb2900] Task finished with error code: -22 (Invalid argument)",
+    "Conversion failed!",
+  ].join("\n");
+
+  it("nomme l'option en cause au lieu d'accuser le pilote", () => {
+    const s = summarizeFailure(REFUSED);
+    expect(s.short).toMatch(/AQ temporelle/);
+    expect(s.detail).toMatch(/Équilibré/);
+    expect(s.detail).not.toMatch(/pilote/);
+    expect(summarizeFailure(REFUSED.replaceAll("hevc_nvenc", "h264_nvenc")).short).toMatch(/AQ temporelle/);
+  });
+
+  it("autre option refusée : parle du préréglage, pas du pilote", () => {
+    const s = summarizeFailure("[hevc_nvenc @ 0x1] No capable devices found\nConversion failed!");
+    expect(s.short).toMatch(/préréglage/);
+    expect(s.detail).not.toMatch(/pilote/);
+  });
+
+  it("la synthèse du lot donne la cause, pas la version de FFmpeg", () => {
+    const r = classifyResult({ status: "error", error_msg: REFUSED } as FileResult);
+    expect(r.kind).toBe("error");
+    expect(r.detail).toMatch(/AQ temporelle/);
   });
 });
 
