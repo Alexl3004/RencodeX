@@ -35,6 +35,8 @@
   import { computeCopyAlert } from "#lib/stores/files/copyHint";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { REVIEW_BLOCKS_NAV } from "#lib/stores/app/goToQueue";
+  import { windows } from "#lib/stores/app/windows.svelte";
   import { shortcutsStore, bindingEquals, eventKey } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
@@ -569,6 +571,11 @@
     startRecapUi.setLauncher(recap ? { label: startLabel, disabled: rows.length === 0, run: confirm } : null);
   });
   $effect(() => () => startRecapUi.setLauncher(null));
+  // La revue occupe la zone centrale : une page ouverte maintenant resterait cachée derrière. On le dit au lieu de l'ouvrir.
+  $effect(() => {
+    windows.setBlocked(() => notice.show(REVIEW_BLOCKS_NAV));
+    return () => windows.setBlocked(null);
+  });
 
   // ── Menu contextuel d'une ligne (clic droit, Maj+F10 / touche Menu) ──────────────────────────────────────────
   let ctx = $state<{ x: number; y: number; key: string; end?: boolean } | null>(null);

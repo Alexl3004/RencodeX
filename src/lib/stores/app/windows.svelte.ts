@@ -51,6 +51,8 @@ function createWindows() {
   const guards = createGuardRegistry();
   /** Console Logs ouverte (flottante, indépendante de `state.current`). */
   let logsOpen = $state(false);
+  /** Navigation suspendue (revue avant encodage) : appelée à la place de toute ouverture, pour dire pourquoi. */
+  let blocked: (() => void) | null = null;
   /** Une confirmation est en cours : toute autre demande qui en exigerait une est refusée (pas de double invite). */
   let confirming = false;
 
@@ -72,6 +74,7 @@ function createWindows() {
   async function open(req: WindowRequest): Promise<boolean> {
     if (!isWindowId(req.id)) return false;
     if (req.id === LOGS) { logsOpen = true; return true; }
+    if (blocked) { blocked(); return false; }
     // Fenêtre-alias (« Créer / modifier un préréglage ») : on ouvre sa cible ; l'éditeur y est demandé une fois ouverte.
     const target = WINDOW_ALIASES[req.id];
     if (target && target !== "encoding-presets") return open({ ...req, id: target });
@@ -148,6 +151,8 @@ function createWindows() {
   function unregisterGuard(id: WindowId, fn?: CloseGuard): void { guards.unregister(id, fn); }
 
   return {
+    /** Suspend l'ouverture des pages (sauf Logs) : `say` explique pourquoi ; `null` la rétablit. */
+    setBlocked(say: (() => void) | null): void { blocked = say; },
     get current() { return state.current; },
     get seq() { return state.seq; },
     get anyOpen() { return logsOpen || anyOpen(state); },
