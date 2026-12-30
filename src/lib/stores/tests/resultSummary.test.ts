@@ -103,13 +103,14 @@ describe("bitrates", () => {
     // averages size over duration in Mb/s
     {
       expect(avgBitrate(450, 3600)).toBe("1,0 Mb/s");
+      expect(avgBitrate(349.4, 240)).toMatch(/^12,2/);   // 366 392 164 octets en 4 min : 12,21 Mb/s selon ffprobe
       expect(avgBitrate(0, 3600)).toBe("—");
       expect(avgBitrate(450, 0)).toBe("—");
     }
     // gives before/after and an empty after without output size
     {
       const b = bitrateSummary({ size_mb: 900, duration_secs: 3600, result: result({ original_mb: 900, encoded_mb: 450, duration_secs: 3600 }) });
-      expect(b).toEqual({ before: "2,0 Mb/s", after: "1,0 Mb/s" });
+      expect(b).toEqual({ before: "2,1 Mb/s", after: "1,0 Mb/s" });
       expect(bitrateSummary({ size_mb: 900, duration_secs: 3600 }).after).toBe("");
     }
   });
