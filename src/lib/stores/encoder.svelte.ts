@@ -77,6 +77,9 @@ function createEncoder() {
           ? `Encodage interrompu lors de la dernière session — fichier partiel supprimé : « ${rec.name} »`
           : `Encodage interrompu lors de la dernière session — impossible de supprimer le fichier partiel « ${rec.path} », supprimez-le manuellement`;
         encodingStore.log(`${msg}`, "warn");
+        notice.show(rec.deleted
+          ? `Le dernier encodage a été interrompu : « ${rec.name.replace(/\.part$/, "")} » n'est pas terminé. L'original n'a pas été touché : relancez-le.`
+          : `Le dernier encodage a été interrompu. Un fichier inachevé est resté : ${rec.path}`, { ms: 20_000, tone: "warn" });
       }
     } catch (e) {
       encodingStore.log(`Vérification post-crash impossible : ${e}`, "warn");

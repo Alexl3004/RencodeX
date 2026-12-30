@@ -95,12 +95,13 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
       message: i.presetMissingMessage ?? "Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.",
     };
   }
-  if (i.copyWarn || i.codecBadge) {
+  // Encoder en H.264 est un choix, pas une anomalie : seule la perte du HDR se signale.
+  const hdrLost = i.codecBadge?.hdrWarn;
+  if (i.copyWarn || hdrLost) {
     const lines = i.copyWarn
       ? [i.copyWarn.title]
-      : [i.codecBadge!.title, ...(i.codecBadge!.hdrWarn ? [i.codecBadge!.hdrWarn.title] : [])];
-    // Alerte copie → « Copie conseillée » ; sinon H.264 (ou HDR perdu à l'encodage).
-    const label = i.copyWarn ? "Copie conseillée" : i.codecBadge!.hdrWarn ? "HDR perdu" : "H.264";
+      : [i.codecBadge!.title, hdrLost!.title];
+    const label = i.copyWarn ? "Copie conseillée" : "HDR perdu";
     return { kind: "copyWarning", tone: "warn", label, message: lines.join("\n") };
   }
   const q = qualityCheckMessage(i.verify);

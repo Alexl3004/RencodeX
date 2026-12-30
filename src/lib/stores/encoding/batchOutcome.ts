@@ -104,7 +104,7 @@ export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchO
   const dur = formatDuration(summary.total_secs);
 
   const logMsg =
-    `── Encodage terminé — ${ok}/${jobCount} réussi${plural(ok)}` +
+    `── ${cancelled > 0 ? "Encodage annulé" : "Encodage terminé"} — ${ok}/${jobCount} réussi${plural(ok)}` +
     (suspect   > 0 ? `, ${suspect} à vérifier`                       : "") +
     (errors    > 0 ? `, ${errors} erreur${plural(errors)}`          : "") +
     (cancelled > 0 ? `, ${cancelled} annulé${plural(cancelled)}`    : "") +
@@ -113,7 +113,7 @@ export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchO
     (dur  ? ` — durée ${dur}` : "") +
     ` ──`;
   const logLevel: Level =
-    errors > 0 && ok === 0 ? "error" : suspect > 0 || (ok === 0 && skipped > 0) ? "warn" : "success";
+    errors > 0 && ok === 0 ? "error" : suspect > 0 || (ok === 0 && skipped > 0) ? "warn" : cancelled > 0 ? "info" : "success";
 
   return { ok, suspect, errors, cancelled, skipped, gain, savedMb, dur, logMsg, logLevel };
 }

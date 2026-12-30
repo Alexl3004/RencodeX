@@ -76,6 +76,7 @@ describe("batchOutcome", () => {
       expect(good.logMsg).toContain("2/2 réussis");
       expect(good.gain).toBe("50.0");
       expect(summarizeBatch(mk(["skipped"]), 1).logLevel).toBe("warn");
+      expect(summarizeBatch(mk(["cancelled"]), 1)).toMatchObject({ logLevel: "info", logMsg: expect.stringContaining("Encodage annulé") });
     }
   });
 });

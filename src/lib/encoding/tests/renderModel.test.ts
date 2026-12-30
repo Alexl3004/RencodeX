@@ -28,6 +28,7 @@ describe("renderModel", () => {
   it("libellés d'état et de temps", () => {
     expect(rowState(block({ state: "done" }), done("a", 1, 1, "ok"), false).text).toBe("Terminé · vérifié");
     expect(rowState(block({ state: "run", progress: 0.46 }), wait("a", 1), true)).toEqual({ text: "En pause · 46 %", tone: "warn" });
+    expect(rowState(block({ state: "cancelled" }), wait("a", 1), false)).toEqual({ text: "Annulé", tone: "muted" }); // voulu : pas un échec
     const at = new Date(2026, 10, 18, 23, 16).getTime();
     expect(rowState(block({ startMs: at }), wait("a", 1), false).text).toBe("vers 23:16");
     expect(rowTime(block({ startMs: at, endMs: at + 235_000 }), wait("a", 1))).toBe("≈ 3 min 55");

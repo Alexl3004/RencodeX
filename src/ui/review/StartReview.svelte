@@ -796,6 +796,7 @@
         <Select size="md" class={`rv-select rv-src--${bulkValue || "mixed"}`} options={SOURCE_SELECT} value={bulkValue as SourceAction}
           placeholder="Au cas par cas" onchange={setSourceAll} aria-label="Sort de tous les fichiers d'origine" title="Appliquer le même sort à tous les fichiers d'origine du lot" />
       </div>
+      {#if bulkValue === "trash"}<p class="rv-hint">Chaque original part à la Corbeille Windows une fois sa nouvelle vidéo vérifiée. Vider la Corbeille le supprime pour de bon.</p>{/if}
       <div class="rv-set"><span>À la fin du lot</span><Select size="md" class="rv-select" options={END_OPTIONS} value={endOn} onchange={(v) => (endChoice = v)} aria-label="Action à la fin du lot" /></div>
       {#if libEditable.length > 0}
         <label class="rv-set"><span>Ranger en bibliothèque <span class="dim rv-n">{libKept} / {libEditable.length}</span></span>
@@ -815,6 +816,7 @@
       <div class="rv-set"><span>Score qualité</span><Select size="md" class="rv-select" options={QUALITY} value={settings.quality ?? encoder.qualityMetric} onchange={setQuality} aria-label="Score qualité" /></div>
       <div class="rv-set"><span>Si la sortie est plus lourde</span><Select size="md" class="rv-select" options={GUARD} value={settings.sizeGuard ?? encoder.sizeGuardMode} onchange={setGuard} aria-label="Si la sortie est plus lourde que l'original" /></div>
       <div class="rv-set"><span>Si la sortie existe</span><Select size="md" class="rv-select" options={EXISTS} value={encoder.onOutputExists} onchange={setExists} aria-label="Si la sortie existe" /></div>
+      {#if encoder.onOutputExists === "overwrite"}<p class="rv-hint">Une vidéo du même nom déjà présente dans le dossier est remplacée, sans retour possible.</p>{/if}
     </div>
   </section>
 {/snippet}

@@ -15,11 +15,16 @@ function createTips() {
   let on = $state(saved.on);
   let seen = $state<TipId[]>(saved.seen);
 
+  /** Hauteur du bandeau affiché : les messages (NoticeBar) se posent au-dessus. */
+  let height = $state(0);
+
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify({ on, seen })); } catch { /* stockage indisponible : vaut pour la session */ }
   }
 
   return {
+    get height() { return height; },
+    set height(v: number) { height = v; },
     get on() { return on; },
     get seen(): readonly TipId[] { return seen; },
     /** Allume les conseils et les remet tous à voir. */

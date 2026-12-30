@@ -114,7 +114,7 @@
     return { path: s.result.path, passes: passes.map((p) => ({ startMs: Math.round(p.startSecs * 1000), clipMs: Math.round(p.clipSecs * 1000) })) };
   });
   const source = $derived<PlayerSource>(
-    choice.source === "output" && outPath ? "output" : choice.source === "sample" && sampleWin ? "sample" : "source",
+    outPath && (choice.source === "output" || (!choice.source && !essai)) ? "output" : choice.source === "sample" && sampleWin ? "sample" : "source",
   );
   const playPath = $derived(source === "output" && outPath ? outPath : source === "sample" && sampleWin ? sampleWin.path : file.path);
   /** Choix « Source | Sortie » ou « Source | Extrait » : seulement s'il y a un second fichier à lire. */
@@ -123,6 +123,11 @@
     : sampleWin ? [{ id: "source", label: "Source" }, { id: "sample", label: "Extrait" }]
     : [],
   );
+
+  // Sortie proposée d'office mais illisible (déplacée, supprimée depuis) : retour à la source.
+  $effect(() => {
+    if (video.status === "error" && source === "output" && !choice.source) untrack(() => mediaPlayer.setChoice(key, { source: "source" }));
+  });
 
   let opened = $state(false);
   let playing = $state(false);

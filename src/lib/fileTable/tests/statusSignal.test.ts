@@ -26,7 +26,7 @@ describe("pickStatusSignal : mot court affiché à côté de l'icône", () => {
     }
     // H.264 puis HDR perdu
     {
-      expect(pickStatusSignal({ ...base, codecBadge: { title: "H.264", hdrWarn: null } })?.label).toBe("H.264");
+      expect(pickStatusSignal({ ...base, codecBadge: { title: "H.264", hdrWarn: null } })).toBeNull(); // un choix, pas une alerte
       expect(pickStatusSignal({ ...base, codecBadge: { title: "H.264", hdrWarn: { title: "HDR perdu" } } })?.label).toBe("HDR perdu");
     }
     // piste

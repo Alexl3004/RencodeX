@@ -89,7 +89,7 @@
     return t.blocks.flatMap((b) => {
       const f = byPath.get(b.path);
       if (!f || b.state === "run") return []; // le fichier en cours a sa carte
-      const muted = b.state === "next" || b.state === "skipped";
+      const muted = b.state === "next" || b.state === "cancelled" || b.state === "skipped";
       const gain = b.state === "done" ? (b.gain ?? "—") : b.state === "next" ? estGain : "—";
       return [{
         b, f, muted, gain,

@@ -152,7 +152,7 @@
   });
   /**
    * Liseré gauche : comme la teinte de la ligne de liste. Erreur et autres signaux : toujours ; alerte codec (copie
-   * conseillée, H.264, HDR perdu) : seulement si le réglage d'alerte demande la teinte (« badge seulement » = aucun liseré).
+   * conseillée, HDR perdu) : seulement si le réglage d'alerte demande la teinte (« badge seulement » = aucun liseré).
    */
   const edge = $derived.by((): "danger" | "warn" | null => {
     if (shownSignal) {

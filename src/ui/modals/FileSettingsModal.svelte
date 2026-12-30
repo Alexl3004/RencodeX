@@ -60,6 +60,14 @@
     if (draft) patch({ audioCodecRules: { ...draft.audioCodecRules, [id]: next(getRule(draft.audioCodecRules, id)) } });
   }
 
+  /** Échap ou la croix avec des choix non appliqués : la fenêtre le dit et reste ouverte (une seconde fois : retour aux réglages). */
+  let leaving = $state(false);
+  function requestClose() {
+    if (changed) leaving = !leaving;
+    else fileSettingsUi.close();
+  }
+  $effect(() => { if (!changed || !fileSettingsUi.paths) leaving = false; });
+
   const label = $derived(files.length === 1 ? files[0].filename : `${files.length} fichiers`);
   function apply() {
     if (!draft || !changed) return;
@@ -108,7 +116,7 @@
   {@const d = draft}
   {@const scale = crfScale(d.videoCodec)}
   {@const aqWarning = temporalAqWarning(encoderTest.temporalAq[d.videoCodec], d.videoCodec)}
-  <Modal title="Paramètres d'encodage" subtitle={label} icon={Settings2} size="lg" flush closeOnBackdrop={false} onclose={() => fileSettingsUi.close()}>
+  <Modal title="Paramètres d'encodage" subtitle={label} icon={Settings2} size="lg" flush closeOnBackdrop={false} onclose={requestClose}>
     <div class="fs-tabs"><Tabs tabs={TABS} activeId={tab} onChange={(id) => (tab = id)} label="Paramètres d'encodage" idPrefix="file-settings" /></div>
     <div class="fs-panel" role="tabpanel" id={panelDomId("file-settings", tab)} aria-labelledby={tabDomId("file-settings", tab)}>
       {#if mixed}
@@ -191,11 +199,13 @@
     </div>
 
     {#snippet footer()}
-      {#if customised.length > 0}
+      {#if leaving}
+        <span role="alert">Vos choix ne sont pas appliqués.</span>
+      {:else if customised.length > 0}
         <Button size="md" variant="ghost" onclick={revert} title="Retire ces paramètres et reprend {originLabel}">Revenir au préréglage</Button>
       {/if}
       <div class="ml-auto flex items-center gap-2">
-        <Button size="md" variant="ghost" onclick={() => fileSettingsUi.close()}>Annuler</Button>
+        <Button size="md" variant="ghost" onclick={() => fileSettingsUi.close()}>{leaving ? "Fermer sans appliquer" : "Annuler"}</Button>
         <Button size="md" variant="primary" disabled={!changed} title={changed ? undefined : "Aucun changement à appliquer"} onclick={apply}>Appliquer</Button>
       </div>
     {/snippet}

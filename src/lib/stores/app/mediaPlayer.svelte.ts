@@ -12,7 +12,8 @@ export type PlayerSource = "source" | "output" | "sample";
 export interface PlayerChoice {
   audio: number;
   sub: SubChoice;
-  source: PlayerSource;
+  /** Absent = pas choisi : la sortie dès qu'elle existe, sinon la source. */
+  source?: PlayerSource;
 }
 
 export interface PlayerHandoff {
@@ -24,7 +25,7 @@ export interface PlayerHandoff {
 /** Clé des choix et du relais du lecteur de l'essai d'encodage : séparée de celle de l'aperçu (chemin source). */
 export const essaiPlayerKey = (path: string) => `${path}#essai`;
 
-const DEFAULT_CHOICE: PlayerChoice = { audio: 0, sub: "none", source: "source" };
+const DEFAULT_CHOICE: PlayerChoice = { audio: 0, sub: "none" };
 
 class MediaPlayerStore {
   /** Choix par fichier (chemin source) : la mini et l'agrandie lisent et écrivent les mêmes. */

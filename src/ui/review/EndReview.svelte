@@ -239,7 +239,7 @@
       <div><dt>Durée</dt><dd>{view.totalSecs > 0 ? durText(view.totalSecs) : "—"}</dd></div>
       {#if batchRun.endedAt !== null}<div><dt>Terminé à</dt><dd>{clock(batchRun.endedAt)}</dd></div>{/if}
     </dl>
-    <span class="rv-gap"></span>
+    <div class="rv-actions">
     <Button size="md" onclick={close} title="Revenir à la file (Échap)">Retour à la file</Button>
     {#if cancelledPaths.length > 0}
       <Button size="md" variant="primary" disabled={encoder.encoding} onclick={relaunchCancelled} title="Reprendre le lot avec les fichiers annulés">
@@ -250,6 +250,7 @@
       title={folder ? `${folder.dir}${folder.multiple ? " (plusieurs dossiers)" : ""}` : "Aucun fichier produit"}>
       <FolderOpen class="ico" aria-hidden="true" />Ouvrir le dossier
     </Button>
+    </div>
   </header>
 
   <div class="rv-scroll">
@@ -292,7 +293,7 @@
             <ListX class="ico" aria-hidden="true" />Retirer de la file
           </Button></div>
         {#if exportable}
-          <div class="rv-set"><span>Rapport de vérification</span>
+          <div class="rv-set rv-set--wrap"><span>Rapport de vérification</span>
             <span class="rv-export" role="group" aria-label="Exporter le rapport de vérification du lot">
               {#each VERIFY_EXPORT_FORMATS as f}
                 <Button size="md" onclick={() => exportReport(f)} disabled={exporting !== null} title={`Exporter en ${VERIFY_EXPORT_MIME_LABEL[f]}`}>
@@ -337,7 +338,7 @@ ${l.partPath}`}>
     {/if}
 
     <span class="rv-common-title">Le lot, fichier par fichier</span>
-    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} style:--rv-cols="minmax(0, 3fr) 140px 90px 150px 96px minmax(0, 2fr)">
+    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl}>
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader">Fichier</span><span role="columnheader">État</span>
         <span role="columnheader" class="c-r">Durée</span><span role="columnheader" class="c-r">Taille</span><span role="columnheader" class="c-r">Gain</span>
@@ -379,16 +380,16 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   /* Même grammaire que la revue avant encodage (StartReview) : bandeau, groupes en carte, points d'attention, tableau. */
   .rv { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
   .rv-head {
-    flex: none; display: flex; align-items: center; gap: var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
   .rv-note { margin: 0; font-size: var(--fs-body-lg); line-height: 1.4; color: var(--color-text); }
   .rv-title { margin: 0 var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .rv-stats { display: flex; gap: var(--sp-7); margin: 0; min-width: 0; overflow: hidden; }
+  .rv-stats { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-7); margin: 0; }
   .rv-stats div { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
   .rv-stats dt { font-size: var(--fs-xs); color: var(--color-subtext); }
   .rv-stats dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .rv-gap { flex: 1 1 auto; }
+  .rv-actions { flex: none; display: flex; gap: var(--sp-6); margin-left: auto; }
   .rv-ok { color: var(--color-success) !important; }
   .rv-warn { color: var(--color-warning) !important; }
 
@@ -406,6 +407,7 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   }
   .rv-group-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); padding-bottom: var(--sp-2); }
   .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); font-size: var(--fs-body-lg); color: var(--color-text); }
+  .rv-set--wrap { flex-wrap: wrap; }
   .rv-set > span:first-child { flex: none; white-space: nowrap; }
   .rv-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text); }
   .rv-strong { font-weight: 600; }
@@ -427,7 +429,12 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
 
   .rv-common-title { padding: var(--sp-6) var(--sp-7) var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .rv-table { display: flex; flex-direction: column; min-width: 780px; margin: 0 var(--sp-7) var(--sp-6); }
+  .rv-table {
+    --rv-cols: minmax(0, 3fr) 140px 90px 150px 96px minmax(0, 2fr);
+    display: flex; flex-direction: column; min-width: 600px; margin: 0 var(--sp-7) var(--sp-6);
+  }
+  /* À côté de l'inspecteur, sur une fenêtre de 1366 px : colonnes resserrées plutôt qu'un défilement horizontal. */
+  @container (max-width: 880px) { .rv-table { --rv-cols: minmax(0, 3fr) 120px 72px 128px 56px minmax(0, 2fr); } }
   .rv-row {
     display: grid; grid-template-columns: var(--rv-cols); align-items: center; gap: var(--sp-5); min-height: 40px;
     padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);

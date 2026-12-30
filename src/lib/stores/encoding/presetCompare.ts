@@ -37,7 +37,7 @@ export function audioSummary(rules: AudioCodecRules | undefined, bitrate: number
     const codec = targets.size === 1 ? [...targets][0].toUpperCase() : "réencodé";
     return bitrate ? `Audio ${codec} ${bitrate}k` : `Audio ${codec}`;
   }
-  return "Audio copié et réencodé";
+  return "Audio copié si possible"; // copié ou réencodé selon le format de la piste
 }
 
 /**

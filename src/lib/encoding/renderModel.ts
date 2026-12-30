@@ -111,6 +111,7 @@ export function rowState(b: TimelineBlock, f: RFile, paused: boolean): { text: s
   }
   if (b.state === "run") return { text: `${paused ? "En pause" : "En cours"} · ${Math.round(b.progress * 100)} %`, tone: paused ? "warn" : "run" };
   if (b.state === "error") return { text: "Échec", tone: "err" };
+  if (b.state === "cancelled") return { text: "Annulé", tone: "muted" };
   if (b.state === "skipped") return { text: "Ignoré", tone: "muted" };
   return { text: b.startMs !== null ? `vers ${clock(b.startMs)}` : "En attente", tone: "muted" };
 }

@@ -129,7 +129,7 @@ export function folderTitle(path: string, downloads: string | null): string {
 /** Descriptions sans jargon des préréglages intégrés (les autres gardent leur description). */
 export const PRESET_HINTS: Readonly<Record<string, { tagline: string; recommended?: boolean }>> = {
   balanced:    { tagline: "Le bon compromis entre qualité, taille du fichier et vitesse.", recommended: true },
-  fast:        { tagline: "Le plus rapide ; fichiers un peu plus gros ou moins fins." },
+  fast:        { tagline: "Le plus rapide ; fichiers légers, image un peu moins fine." },
   quality:     { tagline: "Image plus soignée, mais plus lent." },
   archive:     { tagline: "Qualité maximale pour conserver vos films ; très lent." },
   compatible:  { tagline: "Télé, téléphone, envoi à un proche : lu presque partout ; fichiers plus gros." },
