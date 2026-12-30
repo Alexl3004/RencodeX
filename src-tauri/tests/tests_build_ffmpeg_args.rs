@@ -50,6 +50,24 @@ mod video_codec_args {
         a.windows(2).any(|w| w[0] == flag && w[1] == val)
     }
 
+    // ── MP4 : étiquette Apple et démarrage rapide ────────────────────────────
+
+    #[test]
+    fn mp4_hevc_is_tagged_hvc1_with_the_index_first() {
+        let mp4 = |j: EncodeJob| args(&EncodeJob { container: "mp4".into(), ..sdr(j) });
+        let encoded = mp4(job());
+        assert!(has_pair(&encoded, "-tag:v", "hvc1") && has_pair(&encoded, "-movflags", "+faststart"));
+        // H.264 : pas d'étiquette, l'index reste au début.
+        let h264 = mp4(h264_job());
+        assert!(!has(&h264, "-tag:v") && has_pair(&h264, "-movflags", "+faststart"));
+        // Copie : selon le codec de la source.
+        let copied = mp4(EncodeJob { video_mode: "copy".into(), ..job() });
+        assert!(has_pair(&copied, "-tag:v", "hvc1"), "{copied:?}");
+        // MKV : rien ne change.
+        let mkv = args(&EncodeJob { container: "mkv".into(), ..sdr(job()) });
+        assert!(!has(&mkv, "-tag:v") && !has(&mkv, "-movflags"));
+    }
+
     // ── HEVC : strictement inchangé ──────────────────────────────────────────
 
     #[test]

@@ -997,6 +997,16 @@ fn is_h264(job: &EncodeJob) -> bool {
     job.video_codec.trim().eq_ignore_ascii_case("h264")
 }
 
+/// La vidéo de sortie est-elle du HEVC à étiqueter « hvc1 » ? Une copie Dolby Vision garde l'étiquette de la source
+/// (« dvh1 » le cas échéant).
+fn writes_hvc1(job: &EncodeJob) -> bool {
+    if !job.video_copied() {
+        return !is_h264(job);
+    }
+    let hevc = job.streams.iter().find(|s| s.codec_type == "video").is_some_and(|s| s.codec_name == "hevc");
+    hevc && !job.hdr_tag.contains("DV")
+}
+
 /// Codec vidéo : copie ou réencodage NVENC (`hevc_nvenc` main10 / `h264_nvenc` high 8 bits).
 fn build_video_section(job: &EncodeJob) -> VideoSection {
     let mut args: Vec<String> = Vec::new();
@@ -1092,6 +1102,11 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         args.extend(["-multipass".into(), multipass_val.into()]);
     }
 
+    // MP4 en HEVC : FFmpeg écrit « hev1 » par défaut, que les lecteurs Apple refusent.
+    if job.container == "mp4" && writes_hvc1(job) {
+        args.extend(["-tag:v".into(), "hvc1".into()]);
+    }
+
     // Titre et langue de la piste vidéo corrigés à la main (copie comme ré-encodage).
     args.extend(video_tag_args(job));
 
@@ -1121,6 +1136,10 @@ fn output_args(job: &EncodeJob, chapters_input: usize) -> Vec<String> {
         args.extend(title_args);
     }
     args.extend(encoder_format_args(&job.encoder_tag));
+    // MP4 : index au début du fichier, pour lire sans attendre la fin du téléchargement.
+    if job.container == "mp4" {
+        args.extend(["-movflags".into(), "+faststart".into()]);
+    }
     args.extend([
         "-f".into(), container_fmt.into(),
         "-progress".into(), "pipe:1".into(),
