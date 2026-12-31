@@ -663,7 +663,7 @@ pub async fn check_paths_exist(paths: Vec<String>) -> Vec<String> {
 pub async fn file_size_mb(path: String) -> Option<f64> {
     let meta = tokio::fs::metadata(&path).await.ok()?;
     #[allow(clippy::cast_precision_loss)]
-    meta.is_file().then(|| meta.len() as f64 / 1_048_576.0)
+    meta.is_file().then_some(meta.len() as f64 / 1_048_576.0)
 }
 
 /// À appeler au démarrage : si l'app s'est arrêtée brutalement pendant un
