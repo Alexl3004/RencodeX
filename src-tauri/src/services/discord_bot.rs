@@ -136,6 +136,19 @@ fn read_access() -> Result<Option<Access>, String> {
     serde_json::from_str::<Access>(&data).map(Some).map_err(|e| e.to_string())
 }
 
+/// Fonction « Encodage » coupée dans les réglages : relu à chaque fois, sans redémarrage ni déchiffrement du token.
+fn encoding_off() -> bool {
+    #[derive(serde::Deserialize)]
+    struct Switch {
+        #[serde(default)]
+        discord_encoding_off: bool,
+    }
+    std::fs::read_to_string(crate::utils::config_path())
+        .ok()
+        .and_then(|s| serde_json::from_str::<Switch>(&s).ok())
+        .is_some_and(|s| s.discord_encoding_off)
+}
+
 pub fn is_user_allowed(user_id: u64) -> bool {
     match read_access() {
         Ok(None) => true,
@@ -612,6 +625,10 @@ async fn run_live_panel(
             _ = live.wake.notified() => {}
             _ = tokio::time::sleep(PANEL_POLL) => {}
         }
+        // Fonction « Encodage » coupée : le panneau garde son dernier état, aucun message ne part.
+        if encoding_off() {
+            continue;
+        }
         let snap = snapshot();
         if disk_watch.update(&snap, Instant::now(), DiskInfo::read) {
             if let Some(disk) = &disk_watch.disk {
@@ -764,6 +781,13 @@ impl Session {
             respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource,
                 ephemeral(reply::feedback(Tone::Warning, "⏱️ Trop de commandes",
                     Some(&format!("Limite : {RATE_LIMIT_MAX} commandes / {RATE_LIMIT_WINDOW_SECS} s."))))).await;
+            return;
+        }
+
+        if encoding_off() {
+            respond(http, app_id, interaction, InteractionResponseType::ChannelMessageWithSource,
+                ephemeral(reply::feedback(Tone::Neutral, "Encodage désactivé",
+                    Some("Réactivez-le dans RenCodeX : Paramètres › Bot Discord.")))).await;
             return;
         }
 

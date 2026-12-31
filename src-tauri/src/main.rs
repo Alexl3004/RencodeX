@@ -365,6 +365,7 @@ fn main() {
             commands::changelog::fetch_all_release_notes,
 
             // discord
+            commands::discord::get_discord_history,
             commands::discord::send_discord_notification,
             // action de fin de file
             commands::end_action::get_end_action,
@@ -379,6 +380,7 @@ fn main() {
             commands::discord::send_discord_stats_notification,
             commands::discord::get_discord_user_names,
             commands::discord::get_discord_channel_names,
+            commands::discord::get_discord_guild_names,
             commands::discord::test_discord_token,
             commands::discord::test_discord_channel,
             commands::discord::test_discord_panel,

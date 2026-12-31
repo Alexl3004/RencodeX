@@ -269,6 +269,8 @@ export function createBotConfigForm(
     get credsDirty()  { return credsDirty; },
     get accessDirty() { return accessDirty; },
     get dirty()    { return credsDirty || accessDirty; },
+    /** Cherche le nom d'autres salons (calendrier, historique). */
+    lookupChannels: resolveChannels,
     refreshChannels,
     reset,
     addId,

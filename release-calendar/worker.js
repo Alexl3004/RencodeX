@@ -16,9 +16,9 @@
 //
 // Secrets (posés par `npm run secrets`) : DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, TMDB_API_KEY ;
 // CALENDAR_KEY (posé par `npm run lier`) : sans lui, l'envoi des animes est refusé et le reste fonctionne.
-// Stockage KV CALENDAR : entries (séries et films), app-anime (animes reçus), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), control (pause), status (dernier passage), emojis (logos), title:… (fiches, 24 h).
+// Stockage KV CALENDAR : entries (séries et films), app-anime (animes reçus), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), control (pause), settings (salon, heure, sources), history (derniers envois), status (dernier passage), emojis (logos), title:… (fiches, 24 h).
 
-import { FILTERS, calendarDays, dayKey, mergeEntries, parseAnime, renderDaily, renderPage } from "./calendar.js";
+import { FILTERS, SOURCES, addDays, calendarDays, dayKey, mergeEntries, parisHour, parseAnime, renderDaily, renderPage } from "./calendar.js";
 export { Relay } from "./relay.js";
 import { readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
 
@@ -61,8 +61,8 @@ function discordError({ status, json }) {
 const NOT_EDITABLE = [10008, 50005];
 
 /** Modifie le message du jour, ou l'envoie s'il n'existe pas (ou plus). Renvoie son identifiant. */
-async function publish(env, messageId, payload) {
-  const path = `/channels/${channelId(env.DISCORD_CHANNEL_ID)}/messages`;
+async function publish(env, channel, messageId, payload) {
+  const path = `/channels/${channel}/messages`;
   if (messageId) {
     const edited = await discord(env.DISCORD_BOT_TOKEN, "PATCH", `${path}/${messageId}`, payload);
     if (edited.ok) return messageId;
@@ -77,6 +77,50 @@ async function publish(env, messageId, payload) {
 
 const load = async (env, key, fallback) => (await env.CALENDAR.get(key, "json")) ?? fallback;
 const save = (env, key, value) => env.CALENDAR.put(key, JSON.stringify(value));
+
+// ── Réglages faits dans l'application ───────────────────────────────────────
+
+const DEFAULTS = { hour: 0, sources: Object.fromEntries(Object.keys(SOURCES).map((s) => [s, true])) };
+
+/**
+ * `channel` : salon à utiliser. Celui choisi dans l'application remplace le secret, jusqu'à ce que le secret change
+ * (`npm run secrets` ou `npm run fusionner` relancé avec un autre salon) : le dernier choix gagne.
+ */
+async function loadSettings(env) {
+  const secret = channelId(env.DISCORD_CHANNEL_ID);
+  const saved = await load(env, "settings", {});
+  return {
+    ...DEFAULTS, ...saved, sources: { ...DEFAULTS.sources, ...saved.sources },
+    channel: saved.channel && saved.secret === secret ? saved.channel : secret, secret,
+  };
+}
+
+/** Réglages reçus, champ par champ, appliqués aux actuels. Lève une erreur lisible si une valeur est refusée. */
+function mergeSettings(current, raw) {
+  const next = { ...current, sources: { ...current.sources } };
+  if (raw.channel !== undefined) {
+    if (typeof raw.channel !== "string" || !/^\d{17,20}$/.test(raw.channel)) throw new Error("salon invalide");
+    next.channel = raw.channel;
+  }
+  if (raw.hour !== undefined) {
+    if (!Number.isInteger(raw.hour) || raw.hour < 0 || raw.hour > 23) throw new Error("heure invalide");
+    next.hour = raw.hour;
+  }
+  for (const source of Object.keys(SOURCES)) if (typeof raw.sources?.[source] === "boolean") next.sources[source] = raw.sources[source];
+  return next;
+}
+
+/** Jour du message : le nouveau jour n'est affiché qu'à partir de l'heure choisie. */
+function shownDay(settings, daily, now) {
+  const today = dayKey(now);
+  return daily.day && daily.day < today && parisHour(now) < settings.hour ? addDays(today, -1) : today;
+}
+
+const HISTORY_MAX = 20;
+/** Derniers envois, pour la page Bot Discord. */
+async function remember(env, sent) {
+  await save(env, "history", [sent, ...(await load(env, "history", []))].slice(0, HISTORY_MAX));
+}
 
 /** Logos envoyés par `npm run secrets`, sous la forme { nom : identifiant }. */
 async function refreshEmojis(env) {
@@ -93,6 +137,8 @@ async function refreshEmojis(env) {
  * les animes lus par l'ancienne version : ils servent jusque-là.
  */
 const withAnime = (entries, anime) => (anime ? [...entries.filter((e) => e.source !== "anime"), ...anime] : entries);
+
+const allEntries = async (env) => withAnime(...(await Promise.all([load(env, "entries", []), load(env, "app-anime", null)])));
 
 /** Une étape par passage (:05, :20, :35, :50), pour rester sous les 50 requêtes et le temps de calcul gratuits. */
 const STEPS = [
@@ -122,7 +168,7 @@ export const stepAt = (time) => STEPS[Math.floor(new Date(time).getUTCMinutes() 
 /** `step` : étape demandée depuis l'application ; sinon celle de l'heure. */
 export async function run(env, time, step = stepAt(time)) {
   for (const name of SECRETS) if (!env[name]?.trim()) throw new Error(`Secret manquant : ${name}`);
-  channelId(env.DISCORD_CHANNEL_ID); // refusé tout de suite, avant de lire les sources
+  const settings = await loadSettings(env); // salon refusé tout de suite, avant de lire les sources
   const now = new Date(time).getTime();
   const today = dayKey(now);
   const days = calendarDays(today);
@@ -144,7 +190,7 @@ export async function run(env, time, step = stepAt(time)) {
 
   let publishError = null;
   try {
-    if (!(await load(env, "control", {})).paused) await publishDaily(env, withAnime(entries, anime), today, now);
+    if (!(await load(env, "control", {})).paused) await publishDaily(env, settings, withAnime(entries, anime), now);
   } catch (e) {
     publishError = e;
   }
@@ -155,19 +201,26 @@ export async function run(env, time, step = stepAt(time)) {
 }
 
 /** Envoie ou modifie le message du jour si son contenu a changé. `anew` : nouveau message, l'ancien est supprimé. */
-async function publishDaily(env, entries, today, now, anew = false) {
+async function publishDaily(env, settings, entries, now, anew = false) {
   // Rien de lu depuis l'installation : on attend un passage réussi plutôt que d'annoncer « aucune sortie ».
   if (!entries.length) return;
   const daily = await load(env, "daily", {});
-  const payload = renderDaily(entries, today, await load(env, "emojis", {}));
+  const day = shownDay(settings, daily, now);
+  const shown = entries.filter((e) => settings.sources[e.source]);
+  const payload = renderDaily(shown, day, await load(env, "emojis", {}));
   const rendered = JSON.stringify(payload);
   if (!anew && rendered === daily.rendered) return;
-  const messageId = await publish(env, anew ? null : daily.messageId, payload);
-  await save(env, "daily", { messageId, rendered, at: now });
+  const messageId = await publish(env, settings.channel, anew ? null : daily.messageId, payload);
+  await save(env, "daily", { messageId, rendered, at: now, day, channel: settings.channel });
+  // Une simple mise à jour dans la journée n'est pas un nouvel envoi.
+  if (messageId !== daily.messageId || day !== daily.day) {
+    const count = shown.filter((e) => e.day === day).length;
+    await remember(env, { at: now, kind: "daily", text: count ? `${count} sortie${count > 1 ? "s" : ""}` : "Aucune sortie", channel: settings.channel });
+  }
   console.log(`Message du jour ${messageId === daily.messageId ? "mis à jour" : "envoyé"} (${entries.length} sorties au calendrier)`);
   if (anew && daily.messageId) {
     // Écrit par un ancien bot, ou déjà supprimé : il reste tel quel, sans bloquer le nouveau.
-    await discord(env.DISCORD_BOT_TOKEN, "DELETE", `/channels/${channelId(env.DISCORD_CHANNEL_ID)}/messages/${daily.messageId}`);
+    await discord(env.DISCORD_BOT_TOKEN, "DELETE", `/channels/${daily.channel ?? settings.channel}/messages/${daily.messageId}`);
   }
 }
 
@@ -235,23 +288,37 @@ function botId(token) {
 }
 
 async function controlState(env, known = {}) {
-  const [control, status, daily, updated, connected] = await Promise.all([
-    known.control ?? load(env, "control", {}), load(env, "status", {}), load(env, "daily", {}), load(env, "updated", null),
+  const now = Date.now();
+  const [settings, history, entries, anime, control, status, daily, updated, animeAt, connected] = await Promise.all([
+    loadSettings(env), load(env, "history", []), load(env, "entries", []), load(env, "app-anime", null),
+    known.control ?? load(env, "control", {}), load(env, "status", {}), load(env, "daily", {}), load(env, "updated", null), load(env, "app-anime-at", null),
     env.RELAY ? relay(env).fetch("https://relay/status").then((r) => r.json()).then((s) => s.connected).catch(() => false) : false,
   ]);
+  const day = shownDay(settings, daily, now);
   return {
+    // Sorties du jour, toutes sources : l'application montre l'aperçu du message, réglages non enregistrés compris.
+    day, today: withAnime(entries, anime).filter((e) => e.day === day).map(({ id, source, title, detail, platforms, pop, ts }) => ({ id, source, title, detail, platforms, pop, ts })),
+    settings: { channel: settings.channel, hour: settings.hour, sources: settings.sources }, history,
     paused: !!control.paused, passAt: status.at ?? null, error: status.error ?? null,
-    publishedAt: daily.at ?? null, updatedAt: updated, botId: botId(env.DISCORD_BOT_TOKEN), relay: connected,
+    publishedAt: daily.at ?? null, updatedAt: updated, animeAt, botId: botId(env.DISCORD_BOT_TOKEN), relay: connected,
   };
+}
+
+/** Message d'essai dans `channel` : il montre que le bot peut y écrire. */
+async function sendTest(env, channel) {
+  const sent = await discord(env.DISCORD_BOT_TOKEN, "POST", `/channels/${channel}/messages`, {
+    embeds: [{ color: 0x95a5a6, title: "Test du calendrier", description: "Le bot peut écrire ici. Le message du jour sera publié dans ce salon." }],
+    allowed_mentions: { parse: [] },
+  });
+  if (!sent.ok) throw discordError(sent);
 }
 
 /** `refresh` lit UNE source (`step` 0 à 3), comme un passage planifié : les lire toutes dépasserait la limite gratuite. */
 async function control(request, env) {
   if (!(await hasKey(request, env.CALENDAR_KEY))) return Response.json({ error: "clé refusée" }, { status: 401 });
   if (request.method === "GET") return Response.json(await controlState(env));
-  const { action, step } = await request.json().catch(() => ({}));
+  const { action, step, settings: wanted, paused, channel } = await request.json().catch(() => ({}));
   const now = Date.now();
-  const today = dayKey(now);
   let known;
   try {
     if (action === "pause" || action === "resume") {
@@ -259,12 +326,21 @@ async function control(request, env) {
       await save(env, "control", known.control);
     } else if (action === "refresh" && STEPS[step]) {
       await run(env, now, STEPS[step]);
+    } else if (action === "test") {
+      await sendTest(env, mergeSettings(await loadSettings(env), { channel }).channel);
+    } else if (action === "settings") {
+      const current = await loadSettings(env);
+      const next = mergeSettings(current, wanted ?? {});
+      known = { control: { paused: typeof paused === "boolean" ? paused : !!(await load(env, "control", {})).paused } };
+      // Publié avant d'être enregistré : un salon où le bot ne peut pas écrire est refusé, l'ancien reste en service.
+      if (!known.control.paused) await publishDaily(env, next, await allEntries(env), now, next.channel !== current.channel);
+      await save(env, "settings", next);
+      await save(env, "control", known.control);
     } else if (action !== "republish") {
       return Response.json({ error: "action inconnue" }, { status: 400 });
     }
     if (action === "resume" || action === "republish") {
-      const [entries, anime] = await Promise.all([load(env, "entries", []), load(env, "app-anime", null)]);
-      await publishDaily(env, withAnime(entries, anime), today, now, action === "republish");
+      await publishDaily(env, await loadSettings(env), await allEntries(env), now, action === "republish");
     }
   } catch (e) {
     return Response.json({ error: e.message }, { status: 502 });
@@ -345,6 +421,7 @@ async function receiveAnime(request, env) {
   }
   if (!anime) return Response.json({ error: "liste invalide" }, { status: 400 });
   await save(env, "app-anime", anime);
+  await save(env, "app-anime-at", Date.now());
   return Response.json({ received: anime.length });
 }
 

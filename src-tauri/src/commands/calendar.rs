@@ -74,6 +74,14 @@ pub struct CalendarAction {
     action: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     step: Option<u8>,
+    /// Réglages (`settings`) et pause, relus par le Worker champ par champ.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    settings: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paused: Option<bool>,
+    /// Salon à essayer (`test`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    channel: Option<String>,
 }
 
 /// État du calendrier Discord, après `request` s'il y en a une. `sameBot` : le calendrier utilise le bot de l'app.

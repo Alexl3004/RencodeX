@@ -187,7 +187,7 @@
   let discordReady = $state(false);
   onMount(() => {
     void invoke<Record<string, unknown>>("load_config")
-      .then((c) => { discordReady = !!(c.discord_enabled ?? c.discordEnabled); })
+      .then((c) => { discordReady = !!(c.discord_enabled ?? c.discordEnabled) && !c.discord_encoding_off; })
       .catch(() => { discordReady = false; });
   });
 

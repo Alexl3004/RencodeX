@@ -387,7 +387,11 @@ describe("contrôle depuis l'application", () => {
     env.DISCORD_BOT_TOKEN = `${btoa("123456789012345678")}.abc.secret`;
     await run(env, MONDAY);
     const { body } = await call();
-    expect(body).toEqual({ paused: false, passAt: MONDAY, error: null, publishedAt: MONDAY, updatedAt: null, botId: "123456789012345678", relay: false });
+    expect(body).toMatchObject({ paused: false, passAt: MONDAY, error: null, publishedAt: MONDAY, updatedAt: null, botId: "123456789012345678", relay: false });
+    expect(body).toMatchObject({ day: "2026-12-28", settings: { channel: CHANNEL, hour: 0, sources: { anime: true, series: true, movies: true } } });
+    expect(body.today.map((e) => e.title)).toEqual(["Anime"]);
+    expect(body.history).toEqual([{ at: MONDAY, kind: "daily", text: "1 sortie", channel: CHANNEL }]);
+    expect(JSON.stringify(body)).not.toContain("secret");
   });
 
   it("en pause, continue de lire sans publier ; reprend tout de suite", async () => {
@@ -409,6 +413,60 @@ describe("contrôle depuis l'application", () => {
     expect((await call({ action: "republish" })).status).toBe(200);
     expect(net.calls.map((c) => `${c.method} ${c.path.split("/messages")[1]}`)).toEqual(["POST ", "PATCH /m1", "POST ", "DELETE /m1"]);
     expect((await env.CALENDAR.get("daily", "json")).messageId).toBe("m3");
+  });
+
+  it("change le salon sans laisser de double, et garde l'ancien si le bot ne peut pas écrire dans le nouveau", async () => {
+    const OTHER = "333333333333333333";
+    const net = fakeNetwork();
+    await receive();
+    await run(env, MONDAY);
+    net.onDiscord = (c) => (c.path.includes(OTHER) ? json({ message: "Missing Access" }, 403) : null);
+    expect((await call({ action: "settings", settings: { channel: OTHER } })).body.error).toContain("droits");
+    expect((await call()).body.settings.channel).toBe(CHANNEL);
+    net.onDiscord = undefined;
+    net.calls.length = 0;
+    expect((await call({ action: "settings", settings: { channel: OTHER } })).body.settings.channel).toBe(OTHER);
+    expect(net.calls.map((c) => `${c.method} ${c.path.split("/channels/")[1]}`)).toEqual([`POST ${OTHER}/messages`, `DELETE ${CHANNEL}/messages/m1`]);
+    // Secret changé depuis : le dernier choix gagne.
+    env.DISCORD_CHANNEL_ID = "444444444444444444";
+    expect((await call()).body.settings.channel).toBe("444444444444444444");
+  });
+
+  it("n'annonce que les sources choisies, sans rien retirer des boutons", async () => {
+    const net = fakeNetwork();
+    await receive();
+    await run(env, MONDAY + QUARTER);
+    expect((await call({ action: "settings", settings: { sources: { anime: false } } })).body.settings.sources).toEqual({ anime: false, series: true, movies: true });
+    const text = net.calls.at(-1).body.embeds[0].description;
+    expect(text).toContain("Série");
+    expect(text).not.toContain("Anime**");
+    const page = await handleInteraction({ type: 3, data: { custom_id: "open" } }, env, MONDAY);
+    expect(page.data.embeds[0].description).toContain("Anime");
+  });
+
+  it("passe au nouveau jour à l'heure choisie (heure de Paris)", async () => {
+    fakeNetwork();
+    await receive([anime, { ...anime, day: "2026-12-29", detail: "Épisode 4" }]);
+    await run(env, MONDAY);
+    await call({ action: "settings", settings: { hour: 18 } });
+    const day = async () => (await env.CALENDAR.get("daily", "json")).day;
+    expect(await day()).toBe("2026-12-28");
+    await run(env, Date.parse("2026-12-29T16:50:00Z")); // 17:50 à Paris
+    expect(await day()).toBe("2026-12-28");
+    await run(env, Date.parse("2026-12-29T17:05:00Z"));
+    expect(await day()).toBe("2026-12-29");
+    expect((await call()).body.history.map((h) => h.at)).toEqual([Date.parse("2026-12-29T17:05:00Z"), MONDAY]);
+  });
+
+  it("met en pause avec les réglages, teste un salon, et refuse une valeur invalide", async () => {
+    const net = fakeNetwork();
+    await receive();
+    expect((await call({ action: "settings", paused: true, settings: { hour: 7 } })).body).toMatchObject({ paused: true, settings: { hour: 7 } });
+    expect(net.calls).toHaveLength(0);
+    expect((await call({ action: "test", channel: CHANNEL })).status).toBe(200);
+    expect(net.calls[0].body.embeds[0].title).toBe("Test du calendrier");
+    for (const settings of [{ hour: 24 }, { hour: "7" }, { channel: "abc" }]) expect((await call({ action: "settings", settings })).status).toBe(502);
+    expect((await call()).body.settings.hour).toBe(7);
   });
 
   it("dit pourquoi une action a échoué, et garde l'erreur du dernier passage", async () => {

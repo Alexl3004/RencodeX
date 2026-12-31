@@ -791,7 +791,7 @@ pub async fn start_encoding(
     cfg = resolve_config(load_config());
 
     if discord_on
-        && cfg.discord_enabled
+        && cfg.discord_messages_on()
         && cfg.discord_notify_summary
         && !cfg.discord_bot_token.is_empty()
         && !cfg.discord_log_channel_id.is_empty()

@@ -1,48 +1,116 @@
 <!--
-  BotCalendar.svelte — outil « Calendrier des sorties » de la page Bot Discord : état du calendrier que le Worker publie sur
-  Discord, et ses commandes (actualiser, republier, mettre en pause). Les lignes sont toujours là : rien ne bouge.
+  BotCalendar.svelte — onglet « Calendrier » : ce que le Worker publie sur Discord (salon, heure, sources), et l'aperçu du
+  message du jour avec ses commandes. Les réglages partent à l'enregistrement de la page.
 -->
 <script lang="ts">
-  import { Button } from "#components/base";
-  import type { CalendarControl } from "./calendarControl.svelte";
+  import { Button, Field, Select, Switch } from "#components/base";
+  import BotPanel from "./BotPanel.svelte";
+  import BotRow from "./BotRow.svelte";
+  import { channelIdFrom, isSnowflake } from "./botHelpers";
+  import { shortTime } from "./botHistory";
+  import { HOUR_OPTIONS, shownEntries, type CalendarControl, type CalendarSourceId } from "./calendarControl.svelte";
+  import type { BotConfigForm } from "./botConfigForm.svelte";
 
-  let { calendar }: { calendar: CalendarControl } = $props();
+  let { calendar, form, botName, now }: { calendar: CalendarControl; form: BotConfigForm; botName: string; now: number } = $props();
 
+  const SOURCES: { id: CalendarSourceId; label: string; detail: string }[] = [
+    { id: "anime", label: "Animes", detail: "AniList, envoyés par ce PC" },
+    { id: "series", label: "Séries", detail: "TMDB" },
+    { id: "movies", label: "Films", detail: "TMDB" },
+  ];
   const s = $derived(calendar.state);
-  const FORMAT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-  const when = (ms: number | null | undefined) => (ms ? FORMAT.format(ms) : "—");
+  const draft = $derived(calendar.draft);
+  const off = $derived(!draft || calendar.busy !== null);
+  const name = $derived(draft ? form.channelName(draft.channel) : undefined);
+  const entries = $derived(shownEntries(s, draft?.sources));
+  const LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const TIME = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const intro = $derived(entries.length === 0 ? "Aucune sortie annoncée aujourd'hui." : entries.length === 1 ? "1 sortie au programme aujourd'hui." : `${entries.length} sorties au programme aujourd'hui.`);
   const problem = $derived(calendar.failure ?? s?.error ?? null);
-  const off = $derived(!s || calendar.busy !== null);
+  const note = $derived(
+    calendar.outdated ? "Le calendrier en ligne doit être mis à jour pour utiliser ces réglages."
+    : problem ? problem
+    : calendar.tested ? "Message d'essai envoyé."
+    : draft && !isSnowflake(draft.channel) ? "Ce n'est pas un salon. Copiez son lien depuis Discord."
+    : "Le bot doit pouvoir y écrire.");
 </script>
 
-<div class="cal-head">
-  <p>Le message du jour est publié en ligne, même PC éteint. Les animes viennent de cette application.</p>
-  <Button variant="secondary" onclick={calendar.refresh} busy={calendar.busy === "refresh"} disabled={off && calendar.busy !== "refresh"}
-    title="Relit les séries et les films, puis met à jour le message du jour">Actualiser</Button>
-  <Button variant="secondary" onclick={calendar.republish} busy={calendar.busy === "republish"} disabled={off && calendar.busy !== "republish"}
-    title="Envoie un nouveau message du jour et supprime l'ancien">Republier</Button>
-  <Button variant="ghost" onclick={calendar.togglePause} busy={calendar.busy === "pause" || calendar.busy === "resume"}
-    disabled={off && calendar.busy !== "pause" && calendar.busy !== "resume"}
-    title={s?.paused ? "Publie de nouveau le message du jour" : "Le dernier message reste sur Discord, sans être mis à jour"}>{s?.paused ? "Reprendre" : "Mettre en pause"}</Button>
+<div class="cal">
+  <BotPanel title="Message du jour">
+    {#snippet actions()}
+      <Switch checked={!!draft && !draft.paused} disabled={!draft} onchange={(on) => { if (calendar.draft) calendar.draft.paused = !on; }} label="Calendrier sur Discord" />
+    {/snippet}
+    <div class="cal-field">
+      <label for="cal-channel">Salon{#if name}<span>#{name}</span>{/if}</label>
+      <div class="cal-line">
+        <Field id="cal-channel" mono disabled={!draft} placeholder="Lien ou identifiant du salon" autocomplete="off"
+          bind:value={() => draft?.channel ?? "", (v) => { if (calendar.draft) { calendar.draft.channel = channelIdFrom(String(v)); calendar.tested = false; } }} />
+        <Button variant="secondary" onclick={calendar.test} busy={calendar.busy === "test"} disabled={(off && calendar.busy !== "test") || !isSnowflake(draft?.channel ?? "")}
+          aria-label="Tester le salon du calendrier">Tester</Button>
+      </div>
+      <small class={[problem || (draft && !isSnowflake(draft.channel)) ? "ko" : calendar.outdated ? "warn" : calendar.tested && "ok"]} role="status">{note}</small>
+    </div>
+    <BotRow label="Heure d'envoi" detail="Puis tenu à jour toute la journée">
+      <span class="cal-hour"><Select options={HOUR_OPTIONS} value={draft?.hour ?? 0} disabled={!draft} onchange={(hour) => { if (calendar.draft) calendar.draft.hour = hour; }} aria-label="Heure d'envoi du message du jour" /></span>
+    </BotRow>
+    {#each SOURCES as source (source.id)}
+      <BotRow label={source.label} detail={source.detail}>
+        <Switch checked={draft?.sources[source.id] ?? true} disabled={!draft} onchange={(on) => { if (calendar.draft) calendar.draft.sources[source.id] = on; }} label={source.label} />
+      </BotRow>
+    {/each}
+  </BotPanel>
+
+  <BotPanel title="Aperçu">
+    {#snippet actions()}<small>{s?.publishedAt ? `Mis à jour à ${shortTime(s.publishedAt, now)}` : ""}</small>{/snippet}
+    <div class="cal-msg">
+      {#if s?.today && s.day}
+        <b>{botName}</b>
+        <div class="cal-embed">
+          <p><b>{LONG.format(Date.parse(s.day))}</b></p>
+          <p>{intro}</p>
+          {#each entries as e (`${e.id}-${e.detail}`)}
+            <p><b>{e.title}</b><br /><small>{[e.detail + (e.ts ? ` à ${TIME.format(e.ts * 1000)}` : ""), e.platforms.join(", ")].filter(Boolean).join(", ")}</small></p>
+          {/each}
+        </div>
+        <span class="cal-more" aria-hidden="true">Voir 5 semaines</span>
+      {:else}
+        <small>{calendar.busy === "load" ? "Lecture du calendrier…" : "Aperçu indisponible."}</small>
+      {/if}
+    </div>
+    <div class="cal-acts">
+      <Button variant="secondary" onclick={calendar.refresh} busy={calendar.busy === "refresh"} disabled={!s || (calendar.busy !== null && calendar.busy !== "refresh")}
+        title="Relit les séries et les films, puis met à jour le message du jour">Actualiser</Button>
+      <Button variant="secondary" onclick={calendar.republish} busy={calendar.busy === "republish"} disabled={!s || (calendar.busy !== null && calendar.busy !== "republish")}
+        title="Envoie un nouveau message du jour et supprime l'ancien">Republier</Button>
+      <Button variant="secondary" onclick={calendar.test} busy={calendar.busy === "test"} disabled={(off && calendar.busy !== "test") || !isSnowflake(draft?.channel ?? "")}
+        title="Envoie un court message d'essai dans le salon">Envoyer un test</Button>
+      {#if calendar.failure && !s}<Button variant="secondary" onclick={calendar.load} busy={calendar.busy === "load"}>Réessayer</Button>{/if}
+    </div>
+  </BotPanel>
 </div>
 
-<dl class="cal-rows">
-  <dt>Publication</dt><dd class:warn={s?.paused}>{!s ? "—" : s.paused ? "En pause" : "Active"}</dd>
-  <dt>Message du jour modifié</dt><dd>{when(s?.publishedAt)}</dd>
-  <dt>Séries et films lus</dt><dd>{when(s?.updatedAt)}</dd>
-  <dt>Bot utilisé</dt><dd>{!s ? "—" : s.sameBot ? "Celui de l'application" : "Un bot séparé"}</dd>
-  <dt>Relais</dt><dd title="Transmet les commandes d'encodage à l'application quand un seul bot sert à tout">{!s ? "—" : s.relay ? "Connecté" : "Non connecté : démarrez le bot de l'application"}</dd>
-  <dt>Dernier problème</dt><dd class:error={!!problem} role="status">{problem ?? "Aucun"}</dd>
-</dl>
-{#if calendar.failure && !s}<div><Button variant="secondary" onclick={calendar.load} busy={calendar.busy === "load"}>Réessayer</Button></div>{/if}
-
 <style>
-  .cal-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
-  .cal-head p { flex: 1 1 260px; min-width: 0; margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
-  .cal-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 0; font-size: var(--fs-body); }
-  .cal-rows dt, .cal-rows dd { margin: 0; padding: var(--sp-4) 0; border-top: 1px solid var(--color-border); }
-  .cal-rows dt { padding-right: var(--sp-7); color: var(--color-subtext); }
-  .cal-rows dd { color: var(--color-text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .cal-rows .warn { color: var(--color-warning); }
-  .cal-rows .error { color: var(--color-danger); }
+  .cal { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); }
+  .cal-field { padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); display: grid; gap: var(--sp-3); }
+  .cal-field label { font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
+  .cal-field label span { margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
+  .cal-hour { flex: none; width: calc(var(--ctl-h-lg) * 2.5); }
+  .cal-line { display: flex; gap: var(--sp-4); }
+  .cal-line :global(.ctl-input) { flex: 1 1 0; min-width: 0; }
+  small { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); overflow-wrap: anywhere; }
+  small.ok { color: var(--color-success); }
+  small.warn { color: var(--color-warning); }
+  small.ko { color: var(--color-danger); }
+  .cal-msg {
+    flex: 1 1 calc(var(--ctl-h-lg) * 5); min-height: calc(var(--ctl-h-lg) * 5); overflow-y: auto; padding: var(--sp-6);
+    border-radius: var(--r-card); background: var(--color-layer-0); font-size: var(--fs-sm); line-height: 1.42; color: var(--color-text);
+  }
+  .cal-embed { margin-top: var(--sp-4); padding: var(--sp-5) var(--sp-6); border: 1px solid var(--color-border); border-left: 3px solid var(--color-control-stroke); border-radius: var(--r-ctl); background: var(--color-layer-3); }
+  .cal-embed p { margin: 0 0 var(--sp-4); }
+  .cal-embed p:last-child { margin: 0; }
+  .cal-more { display: inline-block; margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-5); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); font-weight: 500; }
+  .cal-acts { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-5); }
+  @container win (max-width: 660px) {
+    .cal { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

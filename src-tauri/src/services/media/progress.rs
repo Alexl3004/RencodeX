@@ -189,7 +189,7 @@ pub(super) async fn follow<R: AsyncRead + Unpin>(stdout: R, ctx: &ProgressCtx<'_
         let progress_interval = cfg.discord_progress_interval.max(10);
 
         if ctx.discord_on
-            && cfg.discord_enabled
+            && cfg.discord_messages_on()
             && cfg.discord_notify_progress
             && !cfg.discord_bot_token.is_empty()
             && !cfg.discord_log_channel_id.is_empty()

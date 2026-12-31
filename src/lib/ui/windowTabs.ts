@@ -4,7 +4,7 @@
 // Source unique des identifiants et libellés : les composants de section les lisent ici, les tests les figent.
 //
 // Règle de décision (voir CONTEXT.md) : fenêtre > 800 px mesurés → onglets internes ; < 700 px → aucun onglet.
-// `settings-discord` n'est PAS dans cette table : ses deux vues (Connexion / Notifications) restent pilotées par
+// `settings-discord` n'est PAS dans cette table : ses vues (`DISCORD_TABS`) restent pilotées par
 // `WindowRequest.sub` (contrat du lot 1/3) et la garde « modifications du bot non sauvegardées ».
 
 export interface TabDef { id: string; label: string }
@@ -37,8 +37,10 @@ export const SHORTCUTS_FILTER_TAB = { id: "results", label: "Résultats filtrés
 
 /** Onglets de Paramètres › Bot Discord (valeurs de `NAV_ALLOWED.settingsDiscord`). */
 export const DISCORD_TABS = [
-  { id: "bot", label: "Connexion" },
-  { id: "notifs", label: "Notifications" },
+  { id: "overview", label: "Vue d'ensemble" },
+  { id: "encoding", label: "Encodage" },
+  { id: "calendar", label: "Calendrier" },
+  { id: "settings", label: "Réglages" },
 ] as const satisfies readonly TabDef[];
 
 /** Vues de Paramètres › Notifications (valeurs de `NAV_ALLOWED.settingsNotifications`). */

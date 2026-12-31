@@ -71,10 +71,17 @@ pub async fn send_message_checked(token: &str, channel_id: &str, payload: &serde
 
 /// Envoi « au mieux » des notifications automatiques : un échec est journalisé (au lieu
 /// d'être avalé en silence) mais ne remonte pas — il ne doit jamais interrompre un encodage.
-async fn send_discord_message(token: &str, channel_id: &str, payload: &serde_json::Value) {
-    if let Err(e) = send_message_checked(token, channel_id, payload).await {
+/// `kind` et `text` alimentent l'historique de la page Bot Discord.
+async fn send_discord_message(token: &str, channel_id: &str, payload: &serde_json::Value, kind: &str, text: String) {
+    let error = send_message_checked(token, channel_id, payload).await.err();
+    if let Some(e) = &error {
         eprintln!("[Discord] Notification non envoyée : {e}");
     }
+    super::discord_history::record(kind, text, channel_id, error);
+}
+
+fn files_label(n: usize) -> String {
+    format!("{n} fichier{}", if n > 1 { "s" } else { "" })
 }
 
 fn configured(token: &str, channel_id: &str) -> bool {
@@ -85,7 +92,7 @@ fn configured(token: &str, channel_id: &str) -> bool {
 pub async fn discord_notify(token: &str, channel_id: &str, summary: &EncodeSummary, enabled_fields: &[String], custom_note: &str, mention: &Mention) {
     if !configured(token, channel_id) { return; }
     let payload = with_mention(build_summary(summary, enabled_fields, custom_note), mention);
-    send_discord_message(token, channel_id, &payload).await;
+    send_discord_message(token, channel_id, &payload, "summary", files_label(summary.files.len())).await;
 }
 
 /// Démarrage d'un lot. Champs : `files`, `size`, `crf`, `preset`, `audio`, `codec`.
@@ -95,14 +102,14 @@ pub async fn discord_notify(token: &str, channel_id: &str, summary: &EncodeSumma
 pub async fn discord_notify_start(token: &str, channel_id: &str, total_files: usize, total_size_mb: f64, crf: u32, preset: &str, audio_label: &str, video_codec: &str, enabled_fields: &[String], custom_note: &str) {
     if !configured(token, channel_id) { return; }
     let info = StartInfo { total_files, total_size_mb, crf, preset, audio_label, video_codec };
-    send_discord_message(token, channel_id, &build_start(&info, enabled_fields, custom_note)).await;
+    send_discord_message(token, channel_id, &build_start(&info, enabled_fields, custom_note), "start", files_label(total_files)).await;
 }
 
 /// Échec d'un fichier. Champs : `file`, `error`.
 pub async fn discord_notify_error(token: &str, channel_id: &str, file_name: &str, error_msg: &str, enabled_fields: &[String], custom_note: &str, mention: &Mention) {
     if !configured(token, channel_id) { return; }
     let payload = with_mention(build_error(file_name, error_msg, enabled_fields, custom_note), mention);
-    send_discord_message(token, channel_id, &payload).await;
+    send_discord_message(token, channel_id, &payload, "error", file_name.to_string()).await;
 }
 
 /// Fin d'un fichier. Champs : `file`, `size`, `gain`, `duration`, `crf`, `preset`, `codec`.
@@ -123,7 +130,7 @@ pub async fn discord_notify_file_done(
 ) {
     if !configured(token, channel_id) { return; }
     let info = FileDoneInfo { file_name, original_mb, encoded_mb, duration_secs, crf, preset, video_codec };
-    send_discord_message(token, channel_id, &build_file_done(&info, enabled_fields, custom_note)).await;
+    send_discord_message(token, channel_id, &build_file_done(&info, enabled_fields, custom_note), "file_done", file_name.to_string()).await;
 }
 
 /// Statistiques cumulées (non filtrées par champs).
@@ -137,7 +144,7 @@ pub async fn discord_notify_stats(
 ) {
     if !configured(token, channel_id) { return; }
     let payload = build_stats(total_files, total_original_mb, total_encoded_mb, total_duration_secs);
-    send_discord_message(token, channel_id, &payload).await;
+    send_discord_message(token, channel_id, &payload, "stats", files_label(total_files)).await;
 }
 
 /// Progression périodique. Champs : `file`, `bar`, `speed`, `remaining`, `started`.
@@ -156,5 +163,5 @@ pub async fn discord_notify_progress(
 ) {
     if !configured(token, channel_id) { return; }
     let info = ProgressInfo { file_name, file_index, file_total, percent, speed, remaining_secs, elapsed_secs };
-    send_discord_message(token, channel_id, &build_progress(&info, enabled_fields, custom_note)).await;
+    send_discord_message(token, channel_id, &build_progress(&info, enabled_fields, custom_note), "progress", file_name.to_string()).await;
 }

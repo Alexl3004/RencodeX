@@ -8,16 +8,16 @@
 
 import type { WindowId } from "../app/windowsModel";
 
-export type DiscordSubTab = "bot" | "notifs";
+export type DiscordSubTab = "overview" | "encoding" | "calendar" | "settings";
 export type NotificationsSubTab = "app" | "windows" | "codec";
 
 export interface SettingsEntry {
   /** Fenêtre de section qui porte ce réglage (`settings-paths` pour Chemins, etc.). */
   window:    WindowId;
-  /** Vue de la fenêtre (Discord : Connexion / Notifications ; Notifications : Application / Windows / Alertes codec). */
+  /** Vue de la fenêtre (Discord : Vue d'ensemble / Encodage / Calendrier / Réglages ; Notifications : Application / Windows / Alertes codec). */
   sub?:      DiscordSubTab | NotificationsSubTab;
   label:     string;
-  /** Fil d'Ariane affiché sous le libellé : « Discord › Notifications ». */
+  /** Fil d'Ariane affiché sous le libellé : « Bot Discord › Encodage ». */
   section:   string;
   /** Mots-clés supplémentaires (synonymes, termes anglais…). */
   keywords?: string;
@@ -35,8 +35,9 @@ const BATCH = "Déroulement du lot";
 const N_WIN = "Notifications › Windows";
 const N_APP = "Notifications › Application";
 const N_COD = "Notifications › Alertes codec";
-const D_BOT = "Bot Discord › Connexion";
-const D_NOT = "Bot Discord › Notifications";
+const D_VUE = "Bot Discord › Vue d'ensemble";
+const D_REG = "Bot Discord › Réglages";
+const D_ENC = "Bot Discord › Encodage";
 
 const SETTINGS_RAW: SettingsEntry[] = [
   // ── Apparence (ex-Interface) ───────────────────────────────────────────
@@ -136,27 +137,27 @@ const SETTINGS_RAW: SettingsEntry[] = [
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
 
-  // ── Discord › Connexion ────────────────────────────────────────────────
-  { window: "settings-discord", sub: "bot", label: "Bot Discord",              section: D_BOT, keywords: "statut connexion arrêté démarrer contrôle" },
-  { window: "settings-discord", sub: "bot", label: "Connecter le bot",         section: D_BOT, keywords: "identifiants credentials connexion inviter serveur" },
-  { window: "settings-discord", sub: "bot", label: "Token du bot",             section: D_BOT, keywords: "jeton secret clé api variable environnement env RENCODEX_DISCORD_TOKEN" },
-  { window: "settings-discord", sub: "bot", label: "Salon de commandes",       section: D_BOT, keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
-  { window: "settings-discord", sub: "bot", label: "Salon des messages",       section: D_BOT, keywords: "channel canal id logs journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
-  { window: "settings-discord", sub: "bot", label: "Contrôle encodage",        section: D_BOT, keywords: "pause reprendre annuler skip boutons" },
-  { window: "settings-discord", sub: "bot", label: "Commandes à taper dans Discord", section: D_BOT, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
-  { window: "settings-discord", sub: "bot", label: "Journal du bot",           section: D_BOT, keywords: "événements log" },
-  { window: "settings-discord", sub: "bot", label: "Choisir qui peut piloter le bot", section: D_BOT, anchor: "Choisir qui peut le piloter", keywords: "accès restreindre liste blanche utilisateurs autorisés" },
-  { window: "settings-discord", sub: "bot", label: "Vérifier toute la configuration du bot", section: D_BOT, anchor: "Vérifier toute la configuration", keywords: "diagnostic tester token salons panneau accès" },
+  // ── Bot Discord ────────────────────────────────────────────────────────
+  { window: "settings-discord", sub: "overview", label: "Bot Discord",              section: D_VUE, anchor: "Encodage", keywords: "statut connexion arrêté démarrer contrôle" },
+  { window: "settings-discord", sub: "settings", label: "Connecter le bot",         section: D_REG, anchor: "Connexion", keywords: "identifiants credentials connexion inviter serveur" },
+  { window: "settings-discord", sub: "settings", label: "Token du bot",             section: D_REG, keywords: "jeton secret clé api variable environnement env RENCODEX_DISCORD_TOKEN" },
+  { window: "settings-discord", sub: "encoding", label: "Salon de commandes",       section: D_ENC, anchor: "Salon des commandes", keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
+  { window: "settings-discord", sub: "encoding", label: "Salon des messages",       section: D_ENC, keywords: "channel canal id logs journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
+  { window: "settings-discord", sub: "overview", label: "Contrôle encodage",        section: D_VUE, anchor: "Encodage", keywords: "pause reprendre annuler skip boutons" },
+  { window: "settings-discord", sub: "encoding", label: "Commandes à taper dans Discord", section: D_ENC, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
+  { window: "settings-discord", sub: "settings", label: "Journal du bot",           section: D_REG, anchor: "Journal", keywords: "événements log" },
+  { window: "settings-discord", sub: "settings", label: "Choisir qui peut piloter le bot", section: D_REG, anchor: "Qui peut piloter", keywords: "accès restreindre liste blanche utilisateurs autorisés" },
+  { window: "settings-discord", sub: "settings", label: "Vérifier toute la configuration du bot", section: D_REG, anchor: "Vérifier la configuration", keywords: "diagnostic tester token salons panneau accès" },
 
-  // ── Discord › Notifications ────────────────────────────────────────────
-  { window: "settings-discord", sub: "notifs", label: "Messages du bot Discord",  section: D_NOT, anchor: "Choisir ses messages", keywords: "notifications alertes embed" },
-  { window: "settings-discord", sub: "notifs", label: "Message : début du lot",   section: D_NOT, anchor: "Début du lot", keywords: "notification démarrage encodage lancement" },
-  { window: "settings-discord", sub: "notifs", label: "Message : fichier terminé", section: D_NOT, anchor: "Fichier terminé", keywords: "notification après chaque fichier" },
-  { window: "settings-discord", sub: "notifs", label: "Message : avancement",     section: D_NOT, anchor: "Avancement",  keywords: "notification progression mise à jour périodique intervalle" },
-  { window: "settings-discord", sub: "notifs", label: "Message : fin du lot",     section: D_NOT, anchor: "Fin du lot",  keywords: "notification résumé bilan de session global" },
-  { window: "settings-discord", sub: "notifs", label: "Message : erreur",         section: D_NOT, anchor: "Erreur",      keywords: "notification échec" },
-  { window: "settings-discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, anchor: "Contenu", keywords: "variables embed champs note message" },
-  { window: "settings-discord", sub: "notifs", label: "Envoyer un exemple de message", section: D_NOT, anchor: "Envoyer un exemple", keywords: "test envoi" },
+  // ── Bot Discord › Encodage ────────────────────────────────────────────
+  { window: "settings-discord", sub: "encoding", label: "Messages du bot Discord",  section: D_ENC, anchor: "Messages", keywords: "notifications alertes embed" },
+  { window: "settings-discord", sub: "encoding", label: "Message : début du lot",   section: D_ENC, anchor: "Début du lot", keywords: "notification démarrage encodage lancement" },
+  { window: "settings-discord", sub: "encoding", label: "Message : fichier terminé", section: D_ENC, anchor: "Fichier terminé", keywords: "notification après chaque fichier" },
+  { window: "settings-discord", sub: "encoding", label: "Message : avancement",     section: D_ENC, anchor: "Avancement",  keywords: "notification progression mise à jour périodique intervalle" },
+  { window: "settings-discord", sub: "encoding", label: "Message : fin du lot",     section: D_ENC, anchor: "Fin du lot",  keywords: "notification résumé bilan de session global" },
+  { window: "settings-discord", sub: "encoding", label: "Message : erreur",         section: D_ENC, anchor: "Erreur",      keywords: "notification échec" },
+  { window: "settings-discord", sub: "encoding", label: "Champs et notes personnalisées", section: D_ENC, anchor: "Contenu du message", keywords: "variables embed champs note message" },
+  { window: "settings-discord", sub: "encoding", label: "Envoyer un exemple de message", section: D_ENC, anchor: "Envoyer un exemple", keywords: "test envoi" },
 
   // ── Export et import (portés par la fenêtre Sauvegardes et par Sauvegardes ▸ du menu) ──
   { window: "settings-backups", label: "Exporter la configuration",  section: "Sauvegardes", anchor: "Exporter la configuration", keywords: "sauvegarde backup json fichier chemins locaux" },

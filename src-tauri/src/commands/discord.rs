@@ -39,6 +39,12 @@ fn note_for(cfg: &AppConfig, notif_type: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Derniers messages d'encodage, le plus récent en tête.
+#[tauri::command]
+pub fn get_discord_history() -> Vec<crate::services::discord_history::Sent> {
+    crate::services::discord_history::list()
+}
+
 #[tauri::command]
 pub async fn send_discord_notification(
     bot_token: String,
@@ -227,6 +233,14 @@ pub async fn get_discord_channel_names(
         }
     }
     Ok(out)
+}
+
+/// Serveurs où le bot est présent (token enregistré).
+#[tauri::command]
+pub async fn get_discord_guild_names() -> Result<Vec<String>, String> {
+    let http = twilight_http::Client::new(format!("Bot {}", test_token(String::new())?));
+    let guilds = http.current_user_guilds().await.map_err(|e| e.to_string())?.model().await.map_err(|e| e.to_string())?;
+    Ok(guilds.into_iter().map(|g| g.name).collect())
 }
 
 // ── Tests de diagnostic depuis l'onglet Bot ───────────────────────────────────

@@ -864,6 +864,9 @@ pub struct AppConfig {
     /// Clés : "summary", "start", "file_done", "error", "progress".
     #[serde(default)]
     pub discord_custom_notes: HashMap<String, String>,
+    /// Fonction « Encodage » du bot coupée : ni message, ni commande, ni panneau à jour. Le bot reste connecté.
+    #[serde(default)]
+    pub discord_encoding_off: bool,
     /// true = l'utilisateur a arrêté le bot manuellement ; ne pas redémarrer au prochain lancement.
     #[serde(default)]
     pub discord_bot_stopped: bool,
@@ -964,6 +967,11 @@ impl AppConfig {
             }
             None => existing.and_then(|c| c.detection.clone()),
         }
+    }
+
+    /// Les messages d'encodage partent-ils sur Discord ?
+    pub fn discord_messages_on(&self) -> bool {
+        self.discord_enabled && !self.discord_encoding_off
     }
 
     /// La config (en mémoire) porte-t-elle au moins un secret à protéger ?
@@ -1292,6 +1300,7 @@ impl Default for AppConfig {
             output_dir_history: Vec::new(),
             default_output_dir: String::new(),
             discord_custom_notes: HashMap::new(),
+            discord_encoding_off: false,
             discord_bot_stopped: false,
             discord_mention_user_id: String::new(),
             discord_mention_role_id: String::new(),

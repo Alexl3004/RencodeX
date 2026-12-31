@@ -7,6 +7,7 @@ pub mod notify;
 pub mod discord_embed;
 pub mod discord_bot;
 pub mod discord_panel;
+pub mod discord_history;
 pub mod discord_relay;
 pub mod discord_reply;
 pub mod end_action;

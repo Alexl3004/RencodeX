@@ -21,16 +21,18 @@ Les séries et les films viennent de `GET /calendar.json`, adresse publique en l
 
 ## Sur Discord
 
-Un bot Discord dédié annonce les sorties **même quand le PC est éteint**. Il est hébergé gratuitement chez Cloudflare (dossier `release-calendar/`), séparément de l'application.
+Le bot Discord annonce les sorties **même quand le PC est éteint**. Le calendrier est publié depuis Cloudflare, gratuitement (dossier `release-calendar/`), séparément de l'application.
 
-- **Message du jour** : un seul message, modifié chaque nuit à 00:05 (heure de Paris) puis quand une date change. Il montre au plus 10 sorties ; le reste devient « + N autres ». Une modification n'envoie pas de notification.
+- **Message du jour** : un seul message, modifié chaque jour à l'heure choisie (00:05 par défaut, heure de Paris) puis quand une date change. Il montre au plus 10 sorties ; le reste devient « + N autres ». Une modification n'envoie pas de notification.
 - **Voir 5 semaines** : ouvre un calendrier visible seulement par la personne qui clique, des deux semaines passées aux deux semaines à venir. Navigation par jour et par semaine, filtres Tout, Animes, Séries et Films.
 
 Discord et l'application partagent le même calendrier des animes. AniList refuse les adresses partagées de Cloudflare : c'est donc l'application du PC **relié** (étape 5) qui les lit et les envoie au Worker, au démarrage puis à chaque nouvelle lecture, toutes les six heures environ. Le message du jour suit dans le quart d'heure. Si un envoi échoue, le Worker garde le calendrier précédent et l'application réessaie toutes les 10 minutes. Application fermée, il utilise le dernier reçu.
 
-## Pourquoi un deuxième bot
+Le salon, l'heure et les sources se règlent dans **Paramètres › Bot Discord › Calendrier** (PC relié) : voir [Discord](discord.md#calendrier-des-sorties).
 
-Discord envoie les clics d'un bot à un seul endroit. Pour le bot de RenCodeX, c'est l'application : ses boutons ne répondent pas quand elle est fermée. ⚠️ Ne pas relier le bot de RenCodeX à ce Worker : ses commandes (`/status`, `/pause`, panneau) cesseraient de fonctionner. `npm run secrets` le refuse.
+## Un seul bot ou deux
+
+Discord envoie les clics d'un bot à un seul endroit. Avec `npm run fusionner`, le bot de RenCodeX sert à tout : Discord s'adresse au Worker, qui transmet les commandes d'encodage à l'application (voir [Discord](discord.md#calendrier-des-sorties)). Sinon, un deuxième bot s'installe avec `npm run secrets` : il faut alors un bot séparé, et la commande refuse celui de l'application.
 
 ## Installation
 

@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import { CircleCheck, CircleX } from "@lucide/svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
-  import { tidyResult } from "./botSteps";
+  import { tidyResult } from "./botHelpers";
 
   let { diag, key, children }: { diag: BotDiagnostic; key: string; children?: Snippet } = $props();
   const ok = $derived(diag.results[key]);

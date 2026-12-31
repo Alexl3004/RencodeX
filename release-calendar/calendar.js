@@ -43,6 +43,10 @@ const frenchDate = (format, day) => format.format(new Date(day)).replace(/(^| )1
 /** Jour à Paris d'un instant (Date ou millisecondes) : « 2026-12-28 ». */
 export const dayKey = (instant) => dayKeyFormat.format(instant);
 
+const hourFormat = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", hourCycle: "h23" });
+/** Heure à Paris d'un instant (0 à 23). */
+export const parisHour = (instant) => Number(hourFormat.format(instant));
+
 export function addDays(day, n) {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

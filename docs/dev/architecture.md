@@ -61,6 +61,7 @@ RencodeX/
 │       │   ├── power.rs          # Blocage de la mise en veille pendant un lot
 │       │   ├── notify.rs         # Envoi HTTP des embeds Discord (retry 429)
 │       │   ├── discord_embed.rs  # Construction des embeds
+│       │   ├── discord_history.rs # Derniers messages d\'encodage envoyés ou refusés (page Bot Discord)
 │       │   ├── discord_relay.rs  # Réception des commandes par le relais du Worker (bot unique, PC relié)
 │       │   ├── discord_bot.rs    # Bot Twilight : commandes, panneau, whitelist, rate limit
 │       │   └── discord_fields.rs # Catalogue des champs d'embed

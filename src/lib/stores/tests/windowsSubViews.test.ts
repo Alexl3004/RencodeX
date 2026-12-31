@@ -8,11 +8,11 @@ describe("sous-vues des fenêtres", () => {
   it("sous-vues des fenêtres", () => {
     // Discord et Notifications acceptent leurs vues, rien d'autre
     {
-      expect(resolveSub("settings-discord", "notifs")).toBe("notifs");
+      expect(resolveSub("settings-discord", "encoding")).toBe("encoding");
       expect(resolveSub("settings-notifications", "windows")).toBe("windows");
       expect(resolveSub("settings-notifications", "codec")).toBe("codec");
       // Une vue d'une autre fenêtre n'est pas valide ici.
-      expect(resolveSub("settings-notifications", "bot")).toBeUndefined();
+      expect(resolveSub("settings-notifications", "encoding")).toBeUndefined();
       expect(resolveSub("settings-discord", "windows")).toBeUndefined();
       expect(resolveSub("settings-notifications", "inconnue")).toBeUndefined();
       expect(resolveSub("settings-notifications", undefined)).toBeUndefined();
@@ -38,8 +38,8 @@ describe("sous-vues des fenêtres", () => {
     {
       expect(NAV_DEFAULTS.settingsNotifications).toBe("app");
       expect(restoreNav(JSON.stringify({ settingsNotifications: "codec" })).settingsNotifications).toBe("codec");
-      expect(restoreNav(JSON.stringify({ settingsNotifications: "bot" })).settingsNotifications).toBe("app");
-      expect(restoreNav(JSON.stringify({ settingsDiscord: "notifs" })).settingsNotifications).toBe("app");
+      expect(restoreNav(JSON.stringify({ settingsNotifications: "encoding" })).settingsNotifications).toBe("app");
+      expect(restoreNav(JSON.stringify({ settingsDiscord: "encoding" })).settingsNotifications).toBe("app");
     }
     // chaque entrée de l'index de recherche qui précise une vue vise une vue valide de sa fenêtre
     {

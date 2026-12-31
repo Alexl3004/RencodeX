@@ -494,7 +494,7 @@ export function readExportedSections(parsed: Record<string, any>): Set<SectionId
 const APP_CONFIG_FIELDS: Partial<Record<SectionId, readonly string[]>> = {
   paths: ["ffmpeg_path", "output_dir_presets", "output_dir_history", "default_output_dir"],
   discord: [
-    "discord_log_channel_id", "discord_cmd_channel_id", "discord_enabled", "discord_notify_start",
+    "discord_log_channel_id", "discord_cmd_channel_id", "discord_enabled", "discord_encoding_off", "discord_notify_start",
     "discord_notify_file_done", "discord_notify_summary", "discord_notify_error",
     "discord_notify_progress", "discord_progress_interval", "discord_fields",
     "discord_custom_notes", "allowed_user_ids", "restrict_access",

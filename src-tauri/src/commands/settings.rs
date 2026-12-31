@@ -430,6 +430,7 @@ fn merge_app_config(
         cfg.discord_log_channel_id = imported.discord_log_channel_id.clone();
         cfg.discord_cmd_channel_id = imported.discord_cmd_channel_id.clone();
         cfg.discord_enabled = imported.discord_enabled;
+        cfg.discord_encoding_off = imported.discord_encoding_off;
         cfg.discord_notify_start = imported.discord_notify_start;
         cfg.discord_notify_file_done = imported.discord_notify_file_done;
         cfg.discord_notify_summary = imported.discord_notify_summary;
