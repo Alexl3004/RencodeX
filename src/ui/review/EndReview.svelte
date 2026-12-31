@@ -9,7 +9,8 @@
     · À traiter : un point par échec ou avertissement, avec son action (Réessayer / Voir le rapport) ;
     · le lot, fichier par fichier (problèmes d'abord), avec la destination réelle de chaque sortie (Ctrl+clic : l'Explorateur
       sur le fichier, comme dans « Lot en cours ») ; un clic sur un nom montre le fichier dans l'inspecteur,
-      ↑ ↓ Début Fin parcourent le tableau, Entrée ou double-clic reviennent à la file sur le fichier.
+      ↑ ↓ Début Fin parcourent le tableau, Entrée ou double-clic reviennent à la file sur le fichier ; clic droit / Maj+F10 :
+      menu du fichier (celui de la file) ; icône de dossier en bout de ligne, au survol et au clavier.
   Ouverte par le store d'encodage en fin de lot (réglage « Synthèse de fin ») ou par « Synthèse » dans la barre du bas
   (`batchSummaryUi`). Ne calcule rien de métier : mêmes modèles que l'ancienne synthèse (buildBatchSummary, export…).
 -->
@@ -170,6 +171,14 @@
   function onDestClick(e: MouseEvent, path: string, output: string) {
     if (isOpenClick(e)) { void revealPath(output); return; }
     focus(path);
+  }
+  /** Clic droit / Maj+F10 : le menu du fichier, comme dans la file. Fichier retiré de la file : pas de menu à lui. */
+  function onTableCtx(e: MouseEvent) {
+    const path = (e.target as Element | null)?.closest<HTMLElement>("[data-er-row]")?.dataset.erRow;
+    if (!path || !encoder.files.some((f) => f.path === path)) return;
+    e.preventDefault();
+    focus(path);
+    window.dispatchEvent(new CustomEvent("queue:file-menu", { detail: { x: e.clientX, y: e.clientY, path } }));
   }
   /** Entrée : retour à la file, sur ce fichier. */
   function showInQueue(path: string) {
@@ -340,7 +349,7 @@ ${l.partPath}`}>
     {/if}
 
     <span class="rv-common-title">Le lot, fichier par fichier</span>
-    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl}>
+    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} oncontextmenu={onTableCtx}>
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader">Fichier</span><span role="columnheader">État</span>
         <span role="columnheader" class="c-r">Durée</span><span role="columnheader" class="c-r">Taille</span><span role="columnheader" class="c-r">Gain</span>
@@ -349,7 +358,7 @@ ${l.partPath}`}>
       {#each view.rows as r (r.path)}
         {@const res = byPath.get(r.path)}
         {@const Icon = KIND_ICON[r.kind]}
-        <div class="rv-row" class:rv-row--focus={inspector.focusedPath === r.path} role="row">
+        <div class="rv-row" class:rv-row--focus={inspector.focusedPath === r.path} role="row" data-er-row={r.path}>
           <span role="cell" class="c-name">
             <Button variant="bare" class="er-name" data-er-path={r.path} tabindex={tabRow === r.path ? 0 : -1}
               onclick={() => focus(r.path)} ondblclick={() => showInQueue(r.path)} onkeydown={(e) => onRowKey(e, r.path)}
@@ -363,9 +372,11 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
               {@const out = res.output_path}
-              <Button variant="bare" class="er-dest" tabindex={-1} onclick={(e: MouseEvent) => onDestClick(e, r.path, out)}
+              <span class="er-out"><Button variant="bare" class="er-dest" tabindex={-1} onclick={(e: MouseEvent) => onDestClick(e, r.path, out)}
                 title={`${dirOf(out)}
 ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
+              <Button variant="ghost" size="sm" class="er-open" tabindex={tabRow === r.path ? 0 : -1} aria-label={`Ouvrir le dossier de « ${r.name} »`}
+                title="Afficher le fichier encodé dans l'Explorateur" onclick={() => void revealPath(out)}><FolderOpen class="ico-sm" aria-hidden="true" /></Button></span>
             {:else if r.kind === "cancelled" && encoder.cancelCleanup.has(r.path)}
               {@const c = encoder.cancelCleanup.get(r.path)!}
               <span class="er-note" class:er-note--warn={!c.deleted} title={c.partPath}>{cleanupNote(c)}</span>
@@ -450,6 +461,11 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .c-name :global(.er-name:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
   /* Destination : fin du chemin, chemin complet en infobulle (même lecture que « Lot en cours »). */
   .c-dest { min-width: 0; }
+  /* Icône de dossier : place toujours réservée (rien ne bouge), visible au survol de la ligne ou au clavier. */
+  .er-out { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-width: 0; }
+  .er-out :global(.er-dest) { min-width: 0; }
+  .er-out :global(.btn.er-open) { flex: none; opacity: 0; }
+  .rv-row:hover .er-out :global(.btn.er-open), .rv-row:focus-within .er-out :global(.btn.er-open) { opacity: 1; }
   /* Fichier annulé : ce que le nettoyage a fait (texte secondaire, avertissement si le partiel est resté). */
   .er-note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
   .er-note--warn { color: var(--color-warning); }

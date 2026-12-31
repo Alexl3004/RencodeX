@@ -32,7 +32,7 @@
   import { fetchDiskReport } from "#lib/stores/encoding/diskSpace";
   import { liveDiskJobs, liveDiskView, type LiveDiskView } from "#lib/encoding/liveDisk";
   import { posters } from "#lib/stores/app/posters.svelte";
-  import { shortcutsStore } from "#lib/stores/prefs/shortcuts.store.svelte";
+  import { shortcutsStore, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { workTmdbRef } from "#lib/fileTable/posterModel";
   import { toTimestamp } from "#lib/inspector/previewModel";
   import { toJpegDataUri } from "#lib/stores/app/thumbnails.svelte";
@@ -254,7 +254,7 @@
                 {:else}<span class="rr-work rr-dim">{batchRun.timeline && p ? "Passage au fichier suivant…" : "Démarrage du lot…"}</span>{/if}
               </span>
               <span class="rr-actions">
-                <Button size="md" class="rr-act" aria-label={encoder.paused ? "Reprendre" : "Pause"} title={encoder.paused ? "Reprendre l'encodage" : "Mettre en pause"}
+                <Button size="md" class="rr-act" aria-label={encoder.paused ? "Reprendre" : "Pause"} title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
                   onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
                   {#if encoder.paused}<Play class="ico" aria-hidden="true" />{:else}<Pause class="ico" aria-hidden="true" />{/if}
                 </Button>

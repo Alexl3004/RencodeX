@@ -10,7 +10,8 @@
     · contrôles : vérification et score qualité des terminés ;
     · destination : dossier réel (terminé), sinon prévu, en atténué (bibliothèque d'après le tri, sinon sortie) ;
       Ctrl+clic l'ouvre dans l'Explorateur (fichier sélectionné s'il est terminé) ;
-  Gardés : clic = sélection, double-clic / Entrée = le fichier dans la file, clic droit / Maj+F10 = menu du fichier,
+  Clic ou ↑ ↓ : le fichier dans l'inspecteur, comme dans les revues avant et après le lot.
+  Gardés : double-clic / Entrée = le fichier dans la file, clic droit / Maj+F10 = menu du fichier,
   ↑ ↓ Début Fin. Le bandeau, l'aperçu, le bilan et les actions sont ceux de RunReview. Lecture seule.
 -->
 <script lang="ts">
@@ -124,12 +125,17 @@
       void revealPath(l.dest.exact && l.f.result?.output_path ? l.f.result.output_path : l.dest.dir);
       return;
     }
-    selected = l.b.path;
+    pick(l.b.path);
   }
 
   // ── Tableau : sélection, clavier, menus ──
   let selected = $state<string | null>(null);
   let listEl = $state<HTMLDivElement | null>(null);
+  /** Ligne choisie (clic, flèches) : l'inspecteur la montre, même si le lot a été lancé depuis une sélection. */
+  function pick(path: string) {
+    selected = path;
+    inspector.focusSingle(path);
+  }
   function revealInQueue(path: string) {
     inspector.setFocusedPath(path);
     renderView.show(false);
@@ -150,8 +156,9 @@
     if (next < 0) return;
     e.preventDefault();
     e.stopPropagation();
-    selected = lines[next].b.path;
-    listEl?.querySelector<HTMLElement>(`[data-rd-path="${CSS.escape(selected)}"]`)?.focus();
+    const target = lines[next].b.path;
+    pick(target);
+    listEl?.querySelector<HTMLElement>(`[data-rd-path="${CSS.escape(target)}"]`)?.focus();
   }
   /** Ligne atteinte par Tab : la sélection, sinon la première (la ligne sélectionnée peut être passée « en cours »). */
   const tabRow = $derived(lines.some((l) => l.b.path === selected) ? selected : (lines[0]?.b.path ?? null));
@@ -178,7 +185,7 @@
             data-rd-path={b.path} tabindex={tabRow === b.path ? 0 : -1} aria-selected={selected === b.path}
             onclick={(e: MouseEvent) => onRowClick(e, l)} ondblclick={() => revealInQueue(b.path)}
             oncontextmenu={(e) => openMenu(e, b.path)} onkeydown={(e) => onRowKey(e, b.path)} onfocus={() => (selected = b.path)}
-            title={`${l.f.output_name}${l.f.output_ext}\nDouble-clic ou Entrée : afficher dans la file`}>
+            title={`${l.f.output_name}${l.f.output_ext}\nClic : montrer dans l'inspecteur · Double-clic ou Entrée : afficher dans la file`}>
             <span class="c-name"><span class="c-work">{l.label.work}</span>{#if l.label.episode}<span class="c-ep">&nbsp;· {l.label.episode}</span>{/if}</span>
             <!-- État (maquette) : « Terminé » en vert, « En attente » atténué ; les résultats de
                  vérification à voir et les échecs gardent leur libellé. -->
