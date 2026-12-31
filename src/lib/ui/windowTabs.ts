@@ -51,6 +51,21 @@ export const DETECTION_TABS = [
 ] as const satisfies readonly TabDef[];
 export type DetectionTabId = (typeof DETECTION_TABS)[number]["id"];
 
+/** Onglets d'Encodage › Rangement. */
+export const LIBRARY_TABS = [
+  { id: "overview", label: "Vue d'ensemble" },
+  { id: "types", label: "Types de contenu" },
+  { id: "cases", label: "Cas particuliers" },
+] as const satisfies readonly TabDef[];
+export type LibraryTabId = (typeof LIBRARY_TABS)[number]["id"];
+
+/** Onglets affichés dans Paramètres › Notifications : les vues « windows » et « codec » partagent le second. */
+export const NOTIFICATIONS_PAGES = [
+  { id: "app", label: "Dans l'application" },
+  { id: "windows", label: "Windows et codecs" },
+] as const satisfies readonly TabDef[];
+export type NotificationsPageId = (typeof NOTIFICATIONS_PAGES)[number]["id"];
+
 /** Vues de Paramètres › Notifications (valeurs de `NAV_ALLOWED.settingsNotifications`). */
 export const NOTIFICATIONS_TABS = [
   { id: "app", label: "Application" },

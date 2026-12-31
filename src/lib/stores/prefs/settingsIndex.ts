@@ -82,16 +82,16 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-motion",     label: "Animation des listes et du tableau", section: ANIM, anchor: "Tableau de fichiers", keywords: "animations apparence listes tableau fichiers fondu glissement durée ajout retrait" },
   { window: "settings-motion",     label: "Barres de progression",            section: ANIM, keywords: "animations apparence largeur fluide instantanée encodage cpu mises à jour pourcentage" },
 
-  { window: "settings-notifications", sub: "app", label: "Messages dans l'application : activer ou couper", section: N_APP, anchor: "Messages dans l'application", keywords: "toast notification interne bulle message flottant confirmation annuler couper désactiver" },
-  { window: "settings-notifications", sub: "app", label: "Messages dans l'application : durée", section: N_APP, anchor: "Messages dans l'application", keywords: "toast durée secondes délai disparition rester affiché fermeture pause survol" },
-  { window: "settings-notifications", sub: "app", label: "Messages dans l'application : position et apparence", section: N_APP, anchor: "Messages dans l'application", keywords: "toast position coin haut bas droite gauche centre largeur coche croix fermer tester exemple" },
-  { window: "settings-notifications", sub: "windows", label: "Notification Windows : fin de lot", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau résumé lot terminé gain économisé annulation désactiver couper" },
-  { window: "settings-notifications", sub: "windows", label: "Notification Windows : chaque fichier", section: N_WIN, anchor: "Notifications Windows", keywords: "toast centre de notifications windows système bureau fichier terminé échec ignoré annulé désactiver couper" },
+  { window: "settings-notifications", sub: "app", label: "Messages dans l'application : activer ou couper", section: N_APP, anchor: "Messages d'information", keywords: "toast notification interne bulle message flottant confirmation annuler couper désactiver" },
+  { window: "settings-notifications", sub: "app", label: "Messages dans l'application : durée", section: N_APP, anchor: "Message simple", keywords: "toast durée secondes délai disparition rester affiché fermeture pause survol" },
+  { window: "settings-notifications", sub: "app", label: "Messages dans l'application : position et apparence", section: N_APP, anchor: "Position", keywords: "toast position coin haut bas droite gauche centre largeur coche croix fermer tester exemple" },
+  { window: "settings-notifications", sub: "windows", label: "Notification Windows : fin de lot", section: N_WIN, anchor: "À la fin d'un lot", keywords: "toast centre de notifications windows système bureau résumé lot terminé gain économisé annulation désactiver couper" },
+  { window: "settings-notifications", sub: "windows", label: "Notification Windows : chaque fichier", section: N_WIN, anchor: "Pour chaque fichier", keywords: "toast centre de notifications windows système bureau fichier terminé échec ignoré annulé désactiver couper" },
   { window: "encoding-batch", label: "Revue avant le lot", section: BATCH, anchor: "Revue avant le lot", keywords: "récapitulatif avant encodage lancement estimation contrôles tri sources démarrage lot fenêtre automatique" },
   { window: "encoding-batch", label: "Lot en cours au lancement", section: BATCH, anchor: "Lot en cours au lancement", keywords: "progression avancement rendu encodage en cours tableau du lot bilan en direct aperçu afficher automatique" },
   { window: "encoding-batch", label: "Synthèse de fin de lot : ouverture automatique", section: BATCH, anchor: "Synthèse à la fin d'un lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
   { window: "encoding-batch", label: "Rapport de fin de fichier : l'ouvrir automatiquement", section: BATCH, anchor: "Rapport à la fin d'un fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
-  { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N_COD, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
+  { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N_COD, anchor: "Alerter pour", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : quand alerter",   section: N_COD, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1 h264 h.264 réencodage" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N_COD, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : tableau et fenêtre d'infos", section: N_COD, anchor: "Dans le tableau de fichiers", keywords: "teinte badge ligne bandeau infos pastille hevc av1 passer en copie h264 h.264 réencoder" },
@@ -109,16 +109,16 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-paths", label: "Si la sortie existe déjà", section: "Sortie", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
 
   // ── Rangement (Encodage) ───────────────────────────────────────────────────────
-  { window: "settings-library", label: "Tri automatique en bibliothèque", section: "Rangement", anchor: "Activation", keywords: "ranger classer trier fichiers encodés série saison film animé dossier plex jellyfin emby médiathèque activer" },
-  { window: "settings-library", label: "Racine de la bibliothèque", section: "Rangement", anchor: "Activation", keywords: "dossier principal destination chemin racine disque" },
-  { window: "settings-library", label: "Organisation des dossiers (schéma)", section: "Rangement", anchor: "Types de contenu", keywords: "schéma carte par catégorie sans saisons directement par titre arborescence structure dossiers films séries plex jellyfin" },
-  { window: "settings-library", label: "Règles par type de contenu", section: "Rangement", anchor: "Types de contenu", keywords: "film série animé animation modèle dossier titre année saison jeton {title} {year} {season} racine propre" },
-  { window: "settings-library", label: "Si la saison est introuvable", section: "Rangement", anchor: "Cas particuliers", keywords: "épisode absolu sans saison omettre saison 1 ne pas trier one piece" },
-  { window: "settings-library", label: "Si le fichier existe déjà (bibliothèque)", section: "Rangement", anchor: "Cas particuliers", keywords: "doublon numéroter écraser ignorer existant" },
-  { window: "settings-library", label: "Trier seulement si la vérification est OK", section: "Rangement", anchor: "Cas particuliers", keywords: "vérification avertissement échec sécurité" },
+  { window: "settings-library", label: "Tri automatique en bibliothèque", section: "Rangement", anchor: "Rangement automatique", keywords: "ranger classer trier fichiers encodés série saison film animé dossier plex jellyfin emby médiathèque activer" },
+  { window: "settings-library", label: "Racine de la bibliothèque", section: "Rangement", anchor: "Racine commune", keywords: "dossier principal destination chemin racine disque" },
+  { window: "settings-library", label: "Organisation des dossiers (schéma)", section: "Rangement", anchor: "Créer un type", keywords: "schéma carte par catégorie sans saisons directement par titre arborescence structure dossiers films séries plex jellyfin" },
+  { window: "settings-library", label: "Règles par type de contenu", section: "Rangement", anchor: "Créer un type", keywords: "film série animé animation modèle dossier titre année saison jeton {title} {year} {season} racine propre" },
+  { window: "settings-library", label: "Si la saison est introuvable", section: "Rangement", anchor: "Si la saison est introuvable", keywords: "épisode absolu sans saison omettre saison 1 ne pas trier one piece" },
+  { window: "settings-library", label: "Si le fichier existe déjà (bibliothèque)", section: "Rangement", anchor: "Si le fichier existe déjà", keywords: "doublon numéroter écraser ignorer existant" },
+  { window: "settings-library", label: "Trier seulement si la vérification est OK", section: "Rangement", anchor: "Trier seulement si", keywords: "vérification avertissement échec sécurité" },
   { window: "settings-library", label: "Réutiliser un dossier de titre existant", section: "Rangement", anchor: "Réutiliser un dossier", keywords: "fusionner variantes doublon dossier casse accents année dark série même dossier" },
   { window: "settings-library", label: "Valider les déplacements avant le tri", section: "Rangement", anchor: "Valider les déplacements", keywords: "aperçu tableau fichier destination confirmer cases décocher récapitulatif avant lot avant de déplacer désactiver" },
-  { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Rangement", anchor: "Cas particuliers", keywords: "tmdb nom du fichier titre officiel année" },
+  { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Rangement", anchor: "Source du titre", keywords: "tmdb nom du fichier titre officiel année" },
 
   // ── Détection ──────────────────────────────────────────────────────────
   { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Reconnaissance des titres", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
@@ -166,7 +166,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   // ── Sauvegardes ────────────────────────────────────────
   { window: "settings-backups", label: "Sauvegarde automatique",    section: "Sauvegardes", keywords: "backup périodique activer désactiver" },
   { window: "settings-backups", label: "Fréquence",                 section: "Sauvegardes", keywords: "heures jours semaine intervalle backup" },
-  { window: "settings-backups", label: "Sauvegarder maintenant",    section: "Sauvegardes", keywords: "créer backup manuelle dossier ouvrir" },
+  { window: "settings-backups", label: "Sauvegarder maintenant",    section: "Sauvegardes", anchor: "Sauvegardes disponibles", keywords: "créer backup manuelle dossier ouvrir" },
   { window: "settings-backups", label: "Sauvegardes disponibles",   section: "Sauvegardes", keywords: "restaurer supprimer liste date taille raison" },
 ];
 

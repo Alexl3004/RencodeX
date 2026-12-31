@@ -1,15 +1,23 @@
 <!--
-  LibraryTab — Encodage › Rangement : tri automatique du fichier ENCODÉ.
-  Même principe que la liste des préréglages : la liste des TYPES DE CONTENU (intégrés + personnalisés). Double-clic (ou Entrée,
-  ou « Modifier » du menu contextuel) = configuration de ce type (LibraryTypeEditor : dossier de rangement, schéma, règles).
-  Chaque type est indépendant des autres ; seuls quelques réglages communs (cas particuliers, contrôle) sont sous la liste.
+  LibraryTab — Encodage › Rangement : tri automatique du fichier ENCODÉ. État en tête, puis trois onglets :
+  vue d'ensemble (interrupteur, racine commune, destinations, profil), types de contenu, cas particuliers.
+  Types : double-clic, Entrée ou « Régler » = configuration de ce type (LibraryTypeEditor, à la place de la page).
+  Chaque type est indépendant des autres. Tout s'applique tout de suite.
 -->
 <script lang="ts">
   import { LIBRARY_HELP } from "#lib/ui/settingsHelp";
   import { ask } from "@tauri-apps/plugin-dialog";
-  import { ChevronDown, ChevronUp, Download, Ellipsis, FolderOpen, FolderTree, Pencil, Plus, Power, RotateCcw, Trash2, Upload } from "@lucide/svelte";
-  import { Badge, Button, Field, HelpTip, Menu, MenuItem, MenuSeparator, Note, SettingGrid, SettingGroup, SettingPage, SettingRow, SettingStats, Switch, Select } from "#components/base";
-  import type { StatItem } from "#components/base/SettingStats.svelte";
+  import { ChevronDown, ChevronUp, Download, FolderTree, Pencil, Plus, Power, Trash2, Upload } from "@lucide/svelte";
+  import { untrack } from "svelte";
+  import { Badge, Button, Field, HelpTip, Menu, MenuItem, MenuSeparator, Select, Switch } from "#components/base";
+  import WindowBody from "#components/windows/WindowBody.svelte";
+  import ServiceHeader from "./service/ServiceHeader.svelte";
+  import ServicePage from "./service/ServicePage.svelte";
+  import ServicePanel from "./service/ServicePanel.svelte";
+  import ServiceRow from "./service/ServiceRow.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { LIBRARY_TABS, type LibraryTabId } from "#lib/ui/windowTabs";
+  import { libraryTab } from "#lib/ui/settingCells";
   import { fromSegments } from "#lib/ui/selectModel";
   import { encoder } from "#lib/stores/encoder.svelte";
   import type { LibraryExistsPolicy, LibraryReviewMode, LibraryTypeRef, NoSeasonPolicy, TitleSource } from "#lib/stores/types";
@@ -37,17 +45,16 @@
   let cfg = $derived(encoder.librarySort);
   let entries = $derived(libraryTypeEntries(cfg));
   let rootMsg = $derived(cfg.root.trim() ? rootProblem(cfg) : null);
-  // Direction B : chiffres clés en tête de page (le profil actif est lu plus bas, d'où la fonction).
-  const statsOf = (profileName: string): StatItem[] => {
-    const on = entries.filter((e) => e.rule.enabled).length;
-    const root = cfg.root.trim();
-    return [
-      { label: "Profil actif", value: profileName, detail: "Configuration de cette page", tone: "ok" },
-      { label: "Tri automatique", value: cfg.enabled ? "Activé" : "Désactivé", detail: cfg.enabled ? "Après chaque encodage" : "Les fichiers restent en sortie", tone: cfg.enabled ? "ok" : "off" },
-      { label: "Racine commune", value: root ? (root.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || root) : "Non définie", detail: rootMsg ?? (root || "Types avec leur propre dossier seulement"), tone: rootMsg ? "warn" : root ? "ok" : "off", mono: !!root && !rootMsg },
-      { label: "Types rangés", value: `${on} / ${entries.length}`, detail: "Types de contenu actifs", tone: on ? "ok" : "off" },
-    ];
-  };
+  const sorted = $derived(entries.filter((e) => e.rule.enabled));
+  const folders = $derived(new Set(sorted.map((e) => folderOf(e).path).filter(Boolean)).size);
+
+  let tab = $state<LibraryTabId>("overview");
+  // Réglage choisi dans la palette, la recherche ou le menu : ouvre l'onglet qui le contient.
+  $effect(() => {
+    const p = windows.pendingAnchor;
+    const wanted = p?.id === "settings-library" ? libraryTab(p.anchor) : null;
+    if (wanted) untrack(() => { tab = wanted; editing = null; });
+  });
 
   /** Type en cours de configuration (`null` = la liste). */
   let editing = $state<LibraryTypeRef | null>(null);
@@ -133,6 +140,7 @@
   let active = $derived(activeLibraryProfile(profiles));
   let switchBlocked = $derived(profileSwitchBlocked());
   let profileOptions = $derived(fromSegments(profiles.items.map((i) => ({ id: i.id, label: i.name }))));
+  /** Menu de « Créer… » : copie du profil actif, ou profil vide. */
   let profileMenu = $state<{ x: number; y: number } | null>(null);
 
   /** Formulaire en ligne : nouveau profil (copie de l'actif ou vide) ou renommage de l'actif. */
@@ -204,7 +212,6 @@
   };
 
   async function startProfilesImport() {
-    profileMenu = null;
     const file = await readLibraryProfilesFromDisk();
     if (file) pick = { kind: "import-profiles", file };
   }
@@ -227,71 +234,126 @@
 
 {#if editing}
   <!-- Éditeur d'un type : page qui défile seule (la fenêtre est une page « desktop » sans défilement). -->
-  <div class="lib-editor">
-    {#key editing}
-      <LibraryTypeEditor typeRef={editing} onclose={() => (editing = null)} />
-    {/key}
-  </div>
+  <WindowBody dense fit>
+    <div class="lib-editor">
+      {#key editing}
+        <LibraryTypeEditor typeRef={editing} onclose={() => (editing = null)} />
+      {/key}
+    </div>
+  </WindowBody>
 {:else}
-  <!-- Page à navigation : une section à la fois (activation, types, cas particuliers, contrôle, réinitialisation). -->
-  <SettingPage title="Rangement" nav heading description="Ranger chaque fichier encodé dans votre bibliothèque, selon son type, son titre et sa saison.">
-    <SettingStats items={statsOf(active.name)} label="Rangement" />
-    <!-- Direction B : Activation | Profil, Racine, Types (pleine largeur), Cas particuliers | Contrôle, Réinitialiser (pleine largeur).
-         Les cartes côte à côte ont à peu près la même hauteur : pas de grand vide sous la plus courte. -->
-    <SettingGrid>
-    <SettingGroup boxed title="Activation" description="Le fichier encodé est rangé dans votre bibliothèque selon son type, son titre et sa saison. Désactivé : il reste dans le dossier de sortie.">
-      <SettingRow title="Trier automatiquement les fichiers encodés" description="Seul le dossier change : le nom du fichier vient du Nommage.">
-        <Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />
-      </SettingRow>
-    </SettingGroup>
+  <ServicePage label="Rangement" tabs={LIBRARY_TABS} {tab} ontab={(id) => (tab = id)} idPrefix="library">
+    {#snippet header()}
+      <ServiceHeader
+        title={cfg.enabled ? "Le rangement est activé" : "Le rangement est désactivé"}
+        detail={cfg.enabled ? `Profil ${active.name} · ${sorted.length} type${sorted.length > 1 ? "s" : ""} sur ${entries.length} rangé${sorted.length > 1 ? "s" : ""}` : "Les fichiers encodés restent dans le dossier de sortie"}
+        color="var(--color-{!cfg.enabled ? 'subtext' : missingRoots.length ? 'warning' : 'success'})"
+        alert={cfg.enabled && missingRoots.length > 0
+          ? { title: `${missingRoots.length > 1 ? "Dossiers introuvables" : "Dossier introuvable"} : ${missingRoots.join(", ")}.`, text: "Disque débranché ? Les fichiers concernés ne pourront pas être rangés.", tone: "warning" }
+          : null}
+      >
+        {#snippet mark()}<FolderTree class="ico" />{/snippet}
+        {#snippet alertActions()}<Button variant="secondary" size="sm" onclick={() => (tab = "types")}>Voir les types</Button>{/snippet}
+      </ServiceHeader>
+    {/snippet}
 
-    <SettingGroup boxed title="Profil" description="Toute la configuration de cette page. Changez de profil selon les disques branchés : la configuration de l'autre profil est gardée telle quelle.">
-      <SettingRow title="Profil actif" description={switchBlocked ?? undefined}>
-        <div class="path">
-          <Select size="sm" class="w-48" options={profileOptions} value={active.id} disabled={!!switchBlocked} aria-label="Profil de rangement actif"
-            onchange={(id) => pickProfile(id as string)} />
-          <Button variant="secondary" size="sm" aria-label="Actions sur les profils" title="Nouveau, renommer, exporter…"
-            onclick={(ev: MouseEvent) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); profileMenu = { x: r.left, y: r.bottom + 4 }; }}>
-            <Ellipsis class="ico" />
-          </Button>
-        </div>
-      </SettingRow>
-      {#if profileForm}
-        <div class="create">
-          <Field size="sm" class="w-full" value={profileForm.name} spellcheck="false" maxlength={LIBRARY_PROFILE_NAME_MAX}
-            placeholder={profileForm.mode === "rename" ? "Nom du profil" : "Nom du profil, ex. Disques externes"}
-            invalid={!!profileFormProblem} aria-label={profileForm.mode === "rename" ? "Nouveau nom du profil" : "Nom du nouveau profil"}
-            oninput={(e) => { if (profileForm) profileForm.name = (e.target as HTMLInputElement).value; }}
-            onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter") submitProfileForm(); if (e.key === "Escape") profileForm = null; }} />
-          {#if profileFormProblem}<Note tone="warn">{profileFormProblem}</Note>{/if}
-          <div class="actions">
-            <Button variant="primary" size="sm" disabled={!profileForm.name.trim() || !!profileFormProblem} onclick={submitProfileForm}>
-              {profileForm.mode === "rename" ? "Renommer" : profileForm.mode === "copy" ? `Créer (copie de « ${active.name} »)` : "Créer un profil vide"}
-            </Button>
-            <Button variant="ghost" size="sm" onclick={() => (profileForm = null)}>Annuler</Button>
+    {#if tab === "overview"}
+      <div class="grid grid--overview">
+        <ServicePanel title="Rangement automatique" note="Chaque fichier encodé rejoint votre bibliothèque selon son type, son titre et sa saison">
+          {#snippet actions()}<Switch checked={cfg.enabled} label="Trier automatiquement les fichiers encodés" onchange={(v) => encoder.patchLibrarySort({ enabled: v })} />{/snippet}
+          <dl class="figures">
+            <div><dt>type{sorted.length > 1 ? "s" : ""} rangé{sorted.length > 1 ? "s" : ""}</dt><dd>{sorted.length} sur {entries.length}</dd></div>
+            <div><dt>dossier{folders > 1 ? "s" : ""} utilisé{folders > 1 ? "s" : ""}</dt><dd>{folders}</dd></div>
+            <div><dt>type{cfg.custom_types.length > 1 ? "s" : ""} personnalisé{cfg.custom_types.length > 1 ? "s" : ""}</dt><dd>{cfg.custom_types.length}</dd></div>
+          </dl>
+          <p class="hint">Seul le dossier change. Le nom du fichier vient du Nommage.</p>
+        </ServicePanel>
+
+        <ServicePanel title="Racine commune">
+          {#snippet actions()}<HelpTip title="Racine commune" text={LIBRARY_HELP.root} />{/snippet}
+          <div class="root">
+            <label for="library-root">Dossier de la bibliothèque</label>
+            <div class="path">
+              <Field id="library-root" mono value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
+                oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
+              <Button variant="secondary" onclick={browseRoot}>Parcourir</Button>
+            </div>
+            <p class={["hint", rootMsg && "warn"]} aria-live="polite">{rootMsg ?? "Pour les types qui n'ont pas leur propre dossier."}</p>
           </div>
-        </div>
-      {/if}
-      {#if cfg.enabled && missingRoots.length > 0}
-        <Note tone="warn">
-          {missingRoots.length > 1 ? "Dossiers introuvables" : "Dossier introuvable"} : {missingRoots.join(", ")}. Disque débranché ? Les fichiers concernés ne pourront pas être rangés.
-        </Note>
-      {/if}
-    </SettingGroup>
+        </ServicePanel>
 
-    <!-- Maquette L4-07 : « Racine commune » en groupe à part, champ large et « Parcourir ». -->
-    <SettingGroup boxed wide title="Racine commune" description="Utilisée par les types qui n'ont pas leur propre dossier.">
-      <div class="path">
-        <Field size="md" mono class="flex-1 min-w-0" value={cfg.root} placeholder="D:\Médias" spellcheck="false" invalid={rootMsg !== null}
-          aria-label="Racine commune de la bibliothèque" oninput={(e) => encoder.patchLibrarySort({ root: (e.target as HTMLInputElement).value })} />
-        <Button variant="secondary" size="md" onclick={browseRoot}><FolderOpen class="ico" aria-hidden="true" />Parcourir</Button>
-        <HelpTip title="Racine commune" text={LIBRARY_HELP.root} />
+        <ServicePanel title="Où vont vos fichiers">
+          {#snippet actions()}<Button variant="ghost" onclick={() => (tab = "types")}>Régler les types</Button>{/snippet}
+          {#each entries as e (e.ref)}
+            {@const f = folderOf(e)}
+            <ServiceRow label={e.label} detail={e.rule.enabled ? layoutLabel(e.ref) : "Reste dans le dossier de sortie"}>
+              {#if !e.rule.enabled}<span class="dest">Non rangé</span>
+              {:else if f.path}<span class="dest mono" title={f.path}>{f.path}</span>
+              {:else}<span class={["dest", cfg.enabled && "warn"]}>Aucun dossier</span>{/if}
+            </ServiceRow>
+          {/each}
+        </ServicePanel>
+
+        <ServicePanel title="Profil">
+          <ServiceRow label="Profil actif" detail={switchBlocked ?? "Garde toute la configuration de cette page"} wrap>
+            <Select class="w-48" options={profileOptions} value={active.id} disabled={!!switchBlocked} aria-label="Profil de rangement actif" onchange={(id) => pickProfile(id as string)} />
+          </ServiceRow>
+          {#if profileForm}
+            <div class="form">
+              <Field class="w-full" value={profileForm.name} spellcheck="false" maxlength={LIBRARY_PROFILE_NAME_MAX}
+                placeholder={profileForm.mode === "rename" ? "Nom du profil" : "Nom du profil, ex. Disques externes"}
+                invalid={!!profileFormProblem} aria-label={profileForm.mode === "rename" ? "Nouveau nom du profil" : "Nom du nouveau profil"}
+                oninput={(e) => { if (profileForm) profileForm.name = (e.target as HTMLInputElement).value; }}
+                onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter") submitProfileForm(); if (e.key === "Escape") profileForm = null; }} />
+              <div class="acts">
+                <Button variant="primary" disabled={!profileForm.name.trim() || !!profileFormProblem} onclick={submitProfileForm}>
+                  {profileForm.mode === "rename" ? "Renommer" : profileForm.mode === "copy" ? "Créer la copie" : "Créer un profil vide"}
+                </Button>
+                <Button variant="ghost" onclick={() => (profileForm = null)}>Annuler</Button>
+              </div>
+              <p class={["hint", profileFormProblem && "warn"]} aria-live="polite">{profileFormProblem ?? (profileForm.mode === "copy" ? `Copie de « ${active.name} »` : "")}</p>
+            </div>
+          {:else}
+            <ServiceRow label="Nouveau profil" detail={profiles.items.length >= LIBRARY_PROFILES_MAX ? `${LIBRARY_PROFILES_MAX} profils au plus` : "Copie de l'actif, ou vide"}>
+              <Button variant="secondary" aria-haspopup="menu" disabled={profiles.items.length >= LIBRARY_PROFILES_MAX}
+                onclick={(ev: MouseEvent) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); profileMenu = { x: r.left, y: r.bottom + 4 }; }}>Créer…</Button>
+            </ServiceRow>
+            <ServiceRow label="Renommer « {active.name} »"><Button variant="secondary" aria-label="Renommer le profil actif" onclick={() => openProfileForm("rename")}>Renommer…</Button></ServiceRow>
+          {/if}
+          <ServiceRow label="Partager des profils" detail="Fichier à échanger entre PC">
+            <Button variant="secondary" aria-label="Importer des profils" onclick={() => void startProfilesImport()}>Importer…</Button>
+            <Button variant="secondary" aria-label="Exporter des profils" onclick={() => (pick = { kind: "export-profiles" })}>Exporter…</Button>
+          </ServiceRow>
+          <div class="end">
+            <Button variant="danger" class="lib-danger" disabled={profiles.items.length <= 1 || !!switchBlocked} title={profiles.items.length <= 1 ? "Dernier profil" : (switchBlocked ?? undefined)}
+              onclick={() => void deleteLibraryProfile(active.id)}>Supprimer « {active.name} »…</Button>
+          </div>
+        </ServicePanel>
       </div>
-      {#if rootMsg}<Note tone="warn">{rootMsg}</Note>{/if}
-    </SettingGroup>
 
-    <SettingGroup boxed wide title="Types de contenu" description="Double-clic sur un type pour configurer son dossier de rangement. Chaque type est indépendant.">
-      <div class="table-wrap">
+    {:else if tab === "types"}
+      <section class="card" aria-label="Types de contenu">
+        {#if creating}
+          <div class="bar">
+            <Field class="w-64" value={newName} placeholder="Nom du type, ex. Documentaire" spellcheck="false" maxlength={40}
+              invalid={!!newProblem || !!newError} aria-label="Nom du nouveau type"
+              oninput={(e) => { newName = (e.target as HTMLInputElement).value; newError = null; }}
+              onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && newName.trim() && !newProblem) submitCreate(); if (e.key === "Escape") creating = false; }} />
+            <Select class="w-48" options={fromSegments(LIBRARY_LAYOUTS.map((l) => ({ id: l.id, label: l.label })))} value={newLayout} aria-label="Schéma de départ"
+              onchange={(id) => (newLayout = id as LibraryLayoutId)} />
+            <Button variant="primary" disabled={!newName.trim() || !!newProblem} onclick={submitCreate}>Créer et configurer</Button>
+            <Button variant="ghost" onclick={() => (creating = false)}>Annuler</Button>
+            <span class="bar-text warn" aria-live="polite">{newProblem ?? newError ?? ""}</span>
+          </div>
+        {:else}
+          <div class="bar">
+            <span class="bar-text">Double-clic ou « Régler » pour choisir le dossier et le schéma d'un type. Chaque type est indépendant.</span>
+            <Button variant="primary" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX} onclick={() => { creating = true; newName = ""; newError = null; }}>Créer un type…</Button>
+            <Button variant="secondary" aria-label="Importer des types" onclick={() => void startTypesImport()}>Importer…</Button>
+            <Button variant="secondary" aria-label="Exporter des types" onclick={() => (pick = { kind: "export-types" })}>Exporter…</Button>
+          </div>
+        {/if}
+        <div class="table-wrap">
         <table class="pl-table">
           <caption class="sr-only">Types de contenu. Entrée : configurer. Touche Menu : actions.</caption>
           <thead>
@@ -301,6 +363,7 @@
               <th scope="col">Rangement</th>
               <th scope="col">Dossier</th>
               <th scope="col" class="c-num">Règles</th>
+              <th scope="col" class="c-act"><span class="sr-only">Configurer</span></th>
             </tr>
           </thead>
           <tbody>
@@ -333,70 +396,47 @@
                   {:else}<span class="pathv">{f.path}</span>{#if f.own}<span class="own">propre</span>{/if}{/if}
                 </td>
                 <td class="c-num">{#if e.builtin}{NONE}{:else if rulesOf(e)}{rulesOf(e)}{:else}<span class="muted">manuel</span>{/if}</td>
+                <td class="c-act"><Button variant="ghost" size="sm" aria-label="Régler {e.label}" onclick={() => edit(e)}>Régler</Button></td>
               </tr>
             {/each}
           </tbody>
         </table>
-      </div>
-
-      {#if creating}
-        <div class="create">
-          <Field size="sm" class="w-full" value={newName} placeholder="Nom du type, ex. Documentaire" spellcheck="false" maxlength={40}
-            invalid={!!newProblem || !!newError} aria-label="Nom du nouveau type"
-            oninput={(e) => { newName = (e.target as HTMLInputElement).value; newError = null; }}
-            onkeydown={(e: KeyboardEvent) => { if (e.key === "Enter" && newName.trim() && !newProblem) submitCreate(); if (e.key === "Escape") creating = false; }} />
-          {#if newProblem || newError}<Note tone="warn">{newProblem ?? newError}</Note>{/if}
-          <Select size="sm" class="w-48" options={fromSegments(LIBRARY_LAYOUTS.map((l) => ({ id: l.id, label: l.label })))} value={newLayout} aria-label="Schéma de départ"
-            onchange={(id) => (newLayout = id as LibraryLayoutId)} />
-          <div class="actions">
-            <Button variant="primary" size="sm" disabled={!newName.trim() || !!newProblem} onclick={submitCreate}><Plus class="ico" /> Créer et configurer</Button>
-            <Button variant="ghost" size="sm" onclick={() => (creating = false)}>Annuler</Button>
-          </div>
         </div>
-      {:else}
-        <div class="actions">
-          <Button variant="primary" size="md" disabled={cfg.custom_types.length >= LIBRARY_CUSTOM_TYPES_MAX}
-            onclick={() => { creating = true; newName = ""; newError = null; }}><Plus class="ico" /> Créer un type…</Button>
-          <Button variant="secondary" size="md" onclick={() => void startTypesImport()}><Download class="ico" /> Importer…</Button>
-          <Button variant="secondary" size="md" onclick={() => (pick = { kind: "export-types" })}><Upload class="ico" /> Exporter…</Button>
-          <Button variant="secondary" size="md" disabled={!selected} onclick={() => { const e = entries.find((x) => x.ref === selected); if (e) edit(e); }}>
-            <Pencil class="ico" /> Configurer
-          </Button>
-        </div>
-      {/if}
-    </SettingGroup>
+      </section>
 
-        <SettingGroup boxed title="Cas particuliers">
+    {:else}
+      <div class="grid grid--cases">
+        <ServicePanel title="Cas particuliers">
           {#if asksAboutSeason(cfg)}
-            <SettingRow title="Si la saison est introuvable" help={LIBRARY_HELP.noSeason} description="Épisode numéroté sans saison, par exemple « One Piece 1180 ».">
-              <Select size="sm" class="w-48" options={fromSegments(NO_SEASON_OPTIONS)} value={cfg.no_season} aria-label="Saison introuvable" onchange={(id) => encoder.patchLibrarySort({ no_season: id as NoSeasonPolicy })} />
-            </SettingRow>
+            <ServiceRow label="Si la saison est introuvable" help={LIBRARY_HELP.noSeason} detail="Épisode numéroté sans saison, comme « One Piece 1180 »" wrap>
+              <Select class="w-48" options={fromSegments(NO_SEASON_OPTIONS)} value={cfg.no_season} aria-label="Saison introuvable" onchange={(id) => encoder.patchLibrarySort({ no_season: id as NoSeasonPolicy })} />
+            </ServiceRow>
           {/if}
-          <SettingRow title="Si le fichier existe déjà" help={LIBRARY_HELP.ifExists}>
-            <Select size="sm" class="w-48" options={fromSegments(EXISTS_OPTIONS)} value={cfg.if_exists} aria-label="Fichier déjà présent" onchange={(id) => encoder.patchLibrarySort({ if_exists: id as LibraryExistsPolicy })} />
-          </SettingRow>
-          <SettingRow title="Source du titre" help={LIBRARY_HELP.titleSource} description="D'où vient le nom du dossier du film ou de la série.">
-            <Select size="sm" class="w-48" options={fromSegments(TITLE_SOURCE_CHOICES)} value={cfg.title_source} aria-label="Source du titre" onchange={(id) => encoder.patchLibrarySort({ title_source: id as TitleSource })} />
-          </SettingRow>
-        </SettingGroup>
-        <SettingGroup boxed title="Contrôle avant déplacement">
-          <SettingRow title="Valider les déplacements" help={LIBRARY_HELP.review}>
-            <Select size="sm" class="w-48" options={fromSegments(REVIEW_OPTIONS)} value={cfg.review} aria-label="Validation des déplacements" onchange={(id) => encoder.patchLibrarySort({ review: id as LibraryReviewMode })} />
-          </SettingRow>
-          <SettingRow title="Réutiliser un dossier de titre déjà présent" help={LIBRARY_HELP.mergeVariants} description="« dark », « Dark » et « Dark (2017) » vont dans le même dossier s'il existe.">
+          <ServiceRow label="Si le fichier existe déjà" help={LIBRARY_HELP.ifExists} detail="Dans le dossier de rangement" wrap>
+            <Select class="w-48" options={fromSegments(EXISTS_OPTIONS)} value={cfg.if_exists} aria-label="Fichier déjà présent" onchange={(id) => encoder.patchLibrarySort({ if_exists: id as LibraryExistsPolicy })} />
+          </ServiceRow>
+          <ServiceRow label="Source du titre" help={LIBRARY_HELP.titleSource} detail="D'où vient le nom du dossier du film ou de la série" wrap>
+            <Select class="w-48" options={fromSegments(TITLE_SOURCE_CHOICES)} value={cfg.title_source} aria-label="Source du titre" onchange={(id) => encoder.patchLibrarySort({ title_source: id as TitleSource })} />
+          </ServiceRow>
+        </ServicePanel>
+        <ServicePanel title="Contrôle avant déplacement">
+          <ServiceRow label="Valider les déplacements" help={LIBRARY_HELP.review} detail="Un tableau montre où ira chaque fichier" wrap>
+            <Select class="w-48" options={fromSegments(REVIEW_OPTIONS)} value={cfg.review} aria-label="Validation des déplacements" onchange={(id) => encoder.patchLibrarySort({ review: id as LibraryReviewMode })} />
+          </ServiceRow>
+          <ServiceRow label="Réutiliser un dossier de titre déjà présent" help={LIBRARY_HELP.mergeVariants} detail="« dark », « Dark » et « Dark (2017) » vont dans le même dossier s'il existe" wrap>
             <Switch checked={cfg.merge_variants} label="Réutiliser un dossier de titre déjà présent" onchange={(v) => encoder.patchLibrarySort({ merge_variants: v })} />
-          </SettingRow>
-          <SettingRow title="Trier seulement si la vérification est OK" help={LIBRARY_HELP.onlyIfVerified} description="Un échec de vérification bloque toujours le tri ; l'avertissement le bloque aussi si coché.">
+          </ServiceRow>
+          <ServiceRow label="Trier seulement si la vérification est OK" help={LIBRARY_HELP.onlyIfVerified} detail="Un échec bloque toujours le tri. Activé, un avertissement le bloque aussi." wrap>
             <Switch checked={cfg.only_if_verified} label="Trier seulement si la vérification est OK" onchange={(v) => encoder.patchLibrarySort({ only_if_verified: v })} />
-          </SettingRow>
-        </SettingGroup>
-        <SettingGroup boxed wide title="Réinitialiser">
-          <SettingRow title="Rétablir les réglages par défaut de la bibliothèque" description="Tri désactivé, racines vides, types personnalisés supprimés.">
-            <Button variant="secondary" size="sm" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}><RotateCcw class="ico" /> Réinitialiser</Button>
-          </SettingRow>
-        </SettingGroup>
-    </SettingGrid>
-  </SettingPage>
+          </ServiceRow>
+        </ServicePanel>
+        <section class="card reset">
+          <span>Rétablir les réglages par défaut<small>Désactive le rangement, vide les dossiers et supprime les types personnalisés</small></span>
+          <Button variant="danger" class="lib-danger" disabled={isDefaultLibrarySortConfig(cfg)} onclick={resetAll}>Réinitialiser…</Button>
+        </section>
+      </div>
+    {/if}
+  </ServicePage>
 {/if}
 
 {#if menu}
@@ -417,16 +457,9 @@
 {/if}
 
 {#if profileMenu}
-  <Menu x={profileMenu.x} y={profileMenu.y} label="Actions sur les profils" onclose={() => (profileMenu = null)}>
-    <MenuItem disabled={profiles.items.length >= LIBRARY_PROFILES_MAX} onclick={() => openProfileForm("copy")}><Plus class="ico-sm" /> Nouveau profil (copie de l'actif)…</MenuItem>
-    <MenuItem disabled={profiles.items.length >= LIBRARY_PROFILES_MAX} onclick={() => openProfileForm("empty")}><FolderTree class="ico-sm" /> Nouveau profil vide…</MenuItem>
-    <MenuItem onclick={() => openProfileForm("rename")}><Pencil class="ico-sm" /> Renommer « {active.name} »…</MenuItem>
-    <MenuSeparator />
-    <MenuItem onclick={() => { profileMenu = null; pick = { kind: "export-profiles" }; }}><Upload class="ico-sm" /> Exporter des profils…</MenuItem>
-    <MenuItem onclick={() => void startProfilesImport()}><Download class="ico-sm" /> Importer des profils…</MenuItem>
-    <MenuSeparator />
-    <MenuItem danger disabled={profiles.items.length <= 1 || !!switchBlocked} note={profiles.items.length <= 1 ? "Dernier profil" : (switchBlocked ?? undefined)}
-      onclick={() => { profileMenu = null; void deleteLibraryProfile(active.id); }}><Trash2 class="ico-sm" /> Supprimer « {active.name} »…</MenuItem>
+  <Menu x={profileMenu.x} y={profileMenu.y} label="Nouveau profil" onclose={() => (profileMenu = null)}>
+    <MenuItem onclick={() => openProfileForm("copy")}><Plus class="ico-sm" /> Nouveau profil (copie de l'actif)…</MenuItem>
+    <MenuItem onclick={() => openProfileForm("empty")}><FolderTree class="ico-sm" /> Nouveau profil vide…</MenuItem>
   </Menu>
 {/if}
 
@@ -444,19 +477,36 @@
 
 <style>
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .path { display: flex; align-items: center; gap: var(--sp-4); }
-  .path :global(.btn) { gap: var(--sp-3); }
-  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-4); }
-  .actions :global(.btn) { gap: var(--sp-3); }
-  .create { display: flex; flex-direction: column; gap: var(--sp-4); margin-top: var(--sp-4); }
+  .grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); }
+  .grid--overview { grid-template-rows: auto 1fr; }
+  .grid--cases { grid-template-rows: 1fr auto; }
+  .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); margin: var(--sp-4) 0 0; padding-top: var(--sp-5); border-top: 1px solid var(--color-border); }
+  .figures div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }
+  .figures dt { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .figures dd { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; color: var(--color-text); }
+  .hint { margin: 0; min-height: 1.42em; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .figures + .hint { margin-top: var(--sp-5); }
+  .hint.warn, .dest.warn, .bar-text.warn { color: var(--color-warning); }
+  .root, .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); font-size: var(--fs-body-lg); color: var(--color-text); }
+  .path { display: flex; gap: var(--sp-4); }
+  .path :global(.ctl-input) { flex: 1 1 0; min-width: 0; }
+  .acts { display: flex; gap: var(--sp-3); }
+  .dest { flex: 0 1 auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .end { display: flex; margin-top: var(--sp-4); }
+  /* Texte rouge à même la carte : lisible sur tous les thèmes clairs. */
+  .end :global(.btn.lib-danger:not(:hover, :active)), .reset :global(.btn.lib-danger:not(:hover, :active)) { background-color: transparent; border-color: var(--color-border2); }
+  .card { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; padding: var(--sp-6) var(--sp-7); background: var(--color-layer-2); border: 1px solid var(--color-border); border-radius: var(--r-card); }
+  .reset { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: var(--sp-5); padding-block: var(--sp-5); font-size: var(--fs-body-lg); color: var(--color-text); }
+  .reset span { flex: 1 1 0; min-width: 0; }
+  .reset small { display: block; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); min-height: var(--ctl-h-md); margin-bottom: var(--sp-5); }
+  .bar-text { flex: 1 1 calc(var(--ctl-h-lg) * 6); min-width: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
   .muted { color: var(--color-subtext2); }
 
-  /* Maquette L4-07 : tableau des types en carte (couche 1), en-tête léger, lignes de 40 px. */
-  /* Dans sa carte : tableau bord à bord, sans second cadre. */
-  .table-wrap { max-height: var(--win-rows-max, 360px); overflow: auto; margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-4)); }
-  .pl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+  .table-wrap { flex: 1 1 0; min-height: calc(var(--ctl-h-lg) * 7); overflow: auto; }
+  .pl-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-xs); }
   .pl-table th, .pl-table td { height: var(--ctl-h-lg); padding: 0 var(--sp-5); text-align: left; white-space: nowrap; border-top: 1px solid var(--row-line); vertical-align: middle; }
-  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; border-bottom: 1px solid var(--color-border); background: var(--color-layer-1); color: var(--color-subtext); font-weight: 400; }
+  .pl-table thead th { position: sticky; top: 0; z-index: 1; border-top: none; border-bottom: 1px solid var(--color-border); background: var(--color-layer-2); color: var(--color-subtext); font-weight: 400; }
   .pl-table tbody tr { color: var(--color-subtext); cursor: default; }
   .pl-table tbody tr:first-child td { border-top: none; }
   .pl-table tbody tr:hover { background: var(--row-hover); }
@@ -465,6 +515,7 @@
   .row-active .name { font-weight: 600; }
   .row-off .name { opacity: 0.6; }
   .pl-table .c-on { width: 3.5rem; padding-right: 0; }
+  .pl-table .c-act { width: calc(var(--ctl-h-lg) * 2); text-align: right; }
   .c-num { text-align: right; font-variant-numeric: tabular-nums; }
   .name { font-size: var(--fs-body-lg); color: var(--color-text); }
   .pathv { color: var(--color-text); }
@@ -472,4 +523,9 @@
   .c-path { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
 
   .lib-editor { height: 100%; min-height: 0; overflow-y: auto; }
+  @container win (max-width: 660px) {
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .figures { gap: var(--sp-4); }
+    .bar-text { flex-basis: 100%; }
+  }
 </style>

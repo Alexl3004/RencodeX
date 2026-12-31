@@ -2,7 +2,6 @@
      Pas de bouton « Sauvegarder » : un chemin valide s'applique tout de suite (comme les autres pages). -->
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import WindowBody from "./WindowBody.svelte";
   import FfmpegTab from "#components/setting/FfmpegTab.svelte";
   import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 
@@ -25,16 +24,14 @@
   });
 </script>
 
-<WindowBody dense fit>
-  <FfmpegTab
-    bind:ffmpegPath={cfg.form.ffmpeg_path}
-    envOverride={cfg.envSource.ffmpeg}
-    ffmpegCheck={cfg.ffmpegCheck}
-    ffmpegChecking={cfg.ffmpegChecking}
-    onInput={(path) => cfg.scheduleFfmpegCheck(path)}
-    onBrowse={(path) => {
-      cfg.form.ffmpeg_path = path;
-      cfg.runFfmpegCheck(path);
-    }}
-  />
-</WindowBody>
+<FfmpegTab
+  bind:ffmpegPath={cfg.form.ffmpeg_path}
+  envOverride={cfg.envSource.ffmpeg}
+  ffmpegCheck={cfg.ffmpegCheck}
+  ffmpegChecking={cfg.ffmpegChecking}
+  onInput={(path) => cfg.scheduleFfmpegCheck(path)}
+  onBrowse={(path) => {
+    cfg.form.ffmpeg_path = path;
+    cfg.runFfmpegCheck(path);
+  }}
+/>

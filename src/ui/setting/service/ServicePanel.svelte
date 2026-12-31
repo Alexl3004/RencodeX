@@ -29,5 +29,7 @@
   .svp-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-height: var(--ctl-h-md); margin-bottom: var(--sp-4); }
   h2 { flex: 1 0 auto; max-width: 100%; margin: 0; font-size: var(--fs-subtitle); font-weight: 600; line-height: 1.3; color: var(--color-text); }
   .svp-acts { flex: none; display: flex; align-items: center; gap: var(--sp-2); max-width: 100%; margin-left: auto; }
+  /* La phrase ne touche pas le filet de la première ligne. */
+  p + :global(.svr) { margin-top: var(--sp-4); }
   p { margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
 </style>

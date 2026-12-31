@@ -1,7 +1,12 @@
 import { expect, it } from "vitest";
-import { audioCell } from "../../ui/settingCells";
+import { audioCell, libraryTab, notificationsPage } from "../../ui/settingCells";
 import detectionPage from "../../../ui/setting/detection/DetectionOverview.svelte?raw";
 import openSubtitlesPage from "../../../ui/setting/OpenSubtitlesTab.svelte?raw";
+import ffmpegPage from "../../../ui/setting/FfmpegTab.svelte?raw";
+import backupsPage from "../../../ui/setting/BackupsPanel.svelte?raw";
+import libraryPage from "../../../ui/setting/LibraryTab.svelte?raw";
+import appMessages from "../../../ui/setting/notifications/AppMessages.svelte?raw";
+import systemAlerts from "../../../ui/setting/notifications/SystemAlerts.svelte?raw";
 import { SETTINGS_INDEX, norm } from "../prefs/settingsIndex";
 import { DETECTION_KEY_ANCHOR } from "../app/detectionMenuModel";
 import { OS_CREDENTIALS_ANCHOR, OS_LANGUAGES_ANCHOR } from "../app/opensubtitlesMenuModel";
@@ -16,4 +21,19 @@ it("Détection et OpenSubtitles : la recherche et les menus visent un texte affi
 it("Règles audio : le profil et le débit sont hors des cases", () => {
   expect(["Profil", "Débit des pistes converties", "Format d'origine", "Effet sur vos fichiers"].map(audioCell)).toEqual([null, null, "rules", "effect"]);
   expect(audioCell(undefined)).toBeNull();
+});
+it("FFmpeg, Sauvegardes, Rangement et Notifications : chaque réglage cherché existe, dans le bon onglet", () => {
+  const of = (win: string) => SETTINGS_INDEX.filter((e) => e.window === win).map((e) => ({ sub: e.sub, anchor: e.anchor ?? e.label }));
+  const has = (page: string, anchor: string) => expect(norm(page), anchor).toMatch(new RegExp(`[">]\\s*${norm(anchor)}`));
+  for (const { anchor } of of("settings-ffmpeg")) has(ffmpegPage, anchor);
+  for (const { anchor } of of("settings-backups")) has(backupsPage, anchor);
+  const library = of("settings-library");
+  expect(library).toHaveLength(10);
+  for (const { anchor } of library) { has(libraryPage, anchor); expect(libraryTab(anchor), anchor).not.toBeNull(); }
+  const notifications = of("settings-notifications");
+  expect(notifications).toHaveLength(9);
+  for (const { sub, anchor } of notifications) {
+    has(sub === "app" ? appMessages : systemAlerts, anchor);
+    expect(notificationsPage(anchor), anchor).toBe(sub === "app" ? "app" : "windows");
+  }
 });

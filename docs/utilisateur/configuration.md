@@ -55,7 +55,7 @@ DDL appliqué au démarrage depuis quatre scripts, dans l'ordre : `m20240101_000
 
 ## Sauvegardes automatiques
 
-Paramètres → **Sauvegardes** (ou sous-menu *Sauvegardes ▸* du menu Paramètres : sauvegarder maintenant, exporter, importer). Chaque sauvegarde est un JSON au même format que l'export manuel (le token Discord n'y figure jamais), nommé `rencodex-backup-AAAAMMJJ-HHMMSS-<raison>.json` dans `%APPDATA%\RenCodeX\backups\`.
+Paramètres → **Sauvegardes** (ou sous-menu *Sauvegardes ▸* du menu Paramètres : sauvegarder maintenant, exporter, importer). L'en-tête donne la dernière sauvegarde et le bouton « Sauvegarder maintenant ». Chaque sauvegarde est un JSON au même format que l'export manuel (le token Discord n'y figure jamais), nommé `rencodex-backup-AAAAMMJJ-HHMMSS-<raison>.json` dans `%APPDATA%\RenCodeX\backups\`.
 
 | Raison | Quand |
 | ------ | ----- |
