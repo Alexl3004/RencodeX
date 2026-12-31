@@ -161,7 +161,7 @@ describe("buildOverview — grille 3 colonnes", () => {
       const items = buildOverview(formatFileInfo(f, CTX), buildTracks(f));
       expect(items.map((i) => i.label)).toEqual(["Durée", "Taille", "Conteneur", "Vidéo", "Audio", "Débit"]);
       expect(items.map((i) => i.value)).toEqual([
-        "2h 03m 04s", "2,00 Go", "Matroska", "HEVC (H.265) · 1920×1080", "AC3, AAC", "3,52 Mb/s",
+        "2 h 03 min 04 s", "2,00 Go", "Matroska", "HEVC (H.265) · 1920×1080", "AC3, AAC", "3,52 Mb/s",
       ]);
     }
     // infobulle : fps dans la case Vidéo, nombre de pistes dans la case Audio

@@ -63,7 +63,9 @@ export const OUTPUT_HELP = {
   container:
     "Le « boîtier » du fichier : il contient la vidéo, l'audio, les sous-titres et les chapitres.\n\n" +
     "MKV garde tout : plusieurs pistes audio et sous-titres, ASS avec leurs styles, polices jointes. MP4 est lu " +
-    "partout (TV, téléphones, navigateurs) mais n'accepte que des sous-titres simples, sans style.",
+    "partout (TV, téléphones, navigateurs) mais n'accepte que des sous-titres simples, sans style, et pas ceux en image des " +
+    "Blu-ray (PGS).\n\n" +
+    "Pour une TV ou un téléphone, prenez MP4. Pour une médiathèque sur PC, prenez MKV.",
 
   subFormat:
     "Format des fichiers de sous-titres écrits à côté de la vidéo lors d'une extraction.\n\n" +

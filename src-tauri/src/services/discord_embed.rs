@@ -513,7 +513,8 @@ pub fn build_summary(summary: &EncodeSummary, enabled: &[String], note: &str) ->
     let on = Enabled(enabled);
 
     let total     = summary.files.len();
-    let success   = summary.files.iter().filter(|f| f.status == FileStatus::Ok).count();
+    let success   = summary.files.iter().filter(|f| f.usable()).count();
+    let suspect   = summary.files.iter().filter(|f| f.suspect()).count();
     let cancelled = summary.files.iter().filter(|f| f.status == FileStatus::Cancelled).count();
     let errors    = summary.files.iter().filter(|f| f.status == FileStatus::Error).count();
 
@@ -522,7 +523,7 @@ pub fn build_summary(summary: &EncodeSummary, enabled: &[String], note: &str) ->
     let saved = fmt_size(saved_mb);
     let duration = fmt_duration_f(summary.total_secs);
 
-    let state = outcome(success, errors, cancelled);
+    let state = if suspect > 0 && errors == 0 { Outcome::Partial } else { outcome(success, errors, cancelled) };
     let (title, color, content) = match state {
         Outcome::Failed      => ("❌ Encodage échoué", color::DANGER,
             Some("❌ Aucun fichier n'a pu être encodé. Vérifiez votre configuration.")),

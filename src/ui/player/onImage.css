@@ -1,0 +1,14 @@
+/* Commandes posées sur l'image : l'image et son voile restent sombres dans les deux modes, donc textes, voiles et boutons
+   prennent leur version « sur l'image » (toujours claire). À poser sur la barre ; les menus, montés ailleurs, gardent le thème. */
+.on-image {
+  --color-text: var(--player-fg);
+  --color-subtext: var(--player-fg-muted);
+  --color-subtext2: var(--player-fg-muted);
+  --color-text-disabled: var(--player-fg-muted);
+  --hover-veil: var(--player-hover);
+  --pressed-veil: var(--player-press);
+  --color-border: var(--player-track);
+  --color-border2: var(--player-track);
+  --color-layer-3: var(--player-hover);
+  color: var(--color-text);
+}

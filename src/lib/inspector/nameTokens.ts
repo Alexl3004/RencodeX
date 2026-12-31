@@ -11,13 +11,17 @@ export interface NameToken {
   origin: TokenOrigin;
   /** Texte réel du bloc (infobulle). */
   text: string;
+  /** Ce que le bloc désigne (« Année », « Langues »…). */
+  role: string;
 }
 
 const SE_RE = /^S\d{1,2}E\d{1,4}(?:-?E\d{1,4})?$/i;
 const RES_RE = /^(?:\d{3,4}[pi]|4K|UHD|2160P)$/i;
 const CODEC_RE = /^(?:[HX]\.?26[45]|HEVC|AVC|AV1|VP9)$/i;
 const BITS_RE = /^\d{1,2}[- ]?bits?$/i;
-const AUDIO_RE = /^(?:AAC|AC3|E-?AC3|DDP?(?:\d\.\d)?|DTS(?:-HD)?|FLAC|OPUS|MP3|TRUEHD|ATMOS)$/i;
+const AUDIO = "(?:AAC|AC3|E-?AC3|DDP?(?:\\d\\.\\d)?|DTS(?:-HD)?|FLAC|OPUS|MP3|TRUEHD|ATMOS)";
+/** Un codec, ou plusieurs à la suite (« AAC-EAC3 »). */
+const AUDIO_RE = new RegExp(`^${AUDIO}(?:[-+]${AUDIO})*$`, "i");
 const LANG_RE = /^(?:VOSTFR|VOSTA|VOST|VOSTEN|VF[FQI2]?|VFQ|VO|MULTI|MULTi|DUAL|TRUEFRENCH|FRENCH|SUBFRENCH|VQ)$/i;
 const SUFFIX_RE = /^\(\d+\)$/;
 const YEAR_RE = /^[([]?(?:19|20)\d{2}[)\]]?$/;
@@ -35,7 +39,7 @@ export function nameTokens(name: string, opts: { seasonEpisode?: string; titleFr
   let end = parts.findIndex((p) => (opts.seasonEpisode && p.toUpperCase() === opts.seasonEpisode.toUpperCase()) || known(p));
   if (end < 0) end = parts.length;
   const out: NameToken[] = [];
-  if (end > 0) out.push({ label: "Titre", origin: opts.titleFromTmdb ? "TMDB" : "nom", text: parts.slice(0, end).join(sep) });
+  if (end > 0) out.push({ label: "Titre", origin: opts.titleFromTmdb ? "TMDB" : "nom", text: parts.slice(0, end).join(sep), role: opts.titleFromTmdb ? "Titre, de TMDB" : "Titre, du fichier" });
   for (const p of parts.slice(end)) {
     const origin: TokenOrigin =
       SE_RE.test(p) ? "nom"
@@ -45,7 +49,17 @@ export function nameTokens(name: string, opts: { seasonEpisode?: string; titleFr
       : AUDIO_RE.test(p) || LANG_RE.test(p) ? "pistes"
       : SUFFIX_RE.test(p) ? "suffixe"
       : "nom";
-    out.push({ label: p, origin, text: p });
+    const role =
+      SE_RE.test(p) ? "Épisode"
+      : YEAR_RE.test(p) ? "Année"
+      : RES_RE.test(p) ? "Résolution"
+      : CODEC_RE.test(p) ? "Codec"
+      : BITS_RE.test(p) ? "Couleurs"
+      : LANG_RE.test(p) ? "Langues"
+      : AUDIO_RE.test(p) ? "Audio"
+      : SUFFIX_RE.test(p) ? "Numéro ajouté"
+      : "Du fichier";
+    out.push({ label: p, origin, text: p, role });
   }
   return out;
 }

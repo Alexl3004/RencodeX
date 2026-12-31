@@ -8,13 +8,17 @@
 //  - nom et format     → `nameModels.pick` et `encoder.setContainer` ;
 //  - préréglage        → `prefs.setDefaultPreset` + `encoder.applyPreset` ;
 //  - langues           → `prefs.setDefaultAudioLangs` / `prefs.setDefaultSubLangs` ;
-//  - apparence         → `theme` (aperçu en direct, annulé si l'on ferme sans terminer).
+//  - apparence         → `theme` (aperçu en direct).
 //
-// Rien n'est enregistré avant la fin, sauf l'installation de FFmpeg (action explicite) : fermer ne change rien.
+// Première ouverture : quitter en cours de route garde les étapes déjà faites (« Terminer maintenant »). Rouvert depuis
+// Aide : rien n'est enregistré avant la fin, sauf l'installation de FFmpeg (action explicite).
 // Il s'ouvre une seule fois, sur une installation vierge ; il se rouvre depuis Aide › Assistant de configuration.
 // La logique pure est dans `onboardingModel.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { COMPATIBLE_PRESET_ID } from "../prefs/builtinPresets";
+import { personalDefault } from "../files/personalDefault.svelte";
+import { spoilerGuard } from "./spoilerGuard.svelte";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { encoder } from "#lib/stores/encoder.svelte";
@@ -30,7 +34,7 @@ import { tips } from "./tips.svelte";
 import { tour } from "./tour.svelte";
 import {
   DEFAULT_AUDIO_LANGS, DEFAULT_SUB_LANGS, KIND_SETTINGS, STEP_LABELS,
-  detectKind, folderTitle, furthest, gpuView, isReached, langsToSave, neighbour, readLangs, stepsFor, summarize, toggleLang,
+  detectKind, folderTitle, furthest, gpuView, isReached, keptChoices, langsToSave, neighbour, readLangs, stepsFor, summarize, toggleLang,
   type GpuCodecState, type GpuView, type LangMode, type OnboardingStepId, type SummaryRow, type VideoKind,
 } from "./onboardingModel";
 
@@ -135,26 +139,37 @@ function createOnboarding() {
     }
   }
 
-  function apply() {
+  type Kept = ReturnType<typeof keptChoices>;
+  function apply(keep: Kept = { videos: true, preset: true, langs: true, look: true }) {
     // Le préréglage d'abord : s'il embarque un nom, un format ou des langues, les choix faits ici passent après.
     // Rouvert sans en changer : ne pas le réappliquer, il effacerait des réglages modifiés depuis.
-    if (presetId && (!reopened || presetId !== initialPresetId)) {
+    if (keep.preset && presetId && (!reopened || presetId !== initialPresetId)) {
       prefs.setDefaultPreset(presetId);
       encoder.applyPreset(presetId);
     }
     const langs = langsToSave(kind, langMode, audioLangs, subLangs);
-    prefs.setDefaultAudioLangs(langs.audio);
-    prefs.setDefaultSubLangs(langs.subs);
+    if (keep.langs) {
+      prefs.setDefaultAudioLangs(langs.audio);
+      prefs.setDefaultSubLangs(langs.subs);
+    }
+    if (!keep.videos) return;
     if (kind !== "current") {
       nameModels.pick(KIND_SETTINGS[kind].templateId);
       encoder.setContainer(KIND_SETTINGS[kind].container);
+      // « Compatible partout » n'a de sens qu'en MP4 : son format passe après celui du type de vidéos.
+      if (keep.preset && presetId === COMPATIBLE_PRESET_ID) encoder.applyPreset(presetId);
+      const personal = kind === "personal";
+      if (personalDefault.on !== personal) {
+        personalDefault.set(personal);
+        spoilerGuard.setAll(!personal); // rien à cacher dans ses propres vidéos ; l'image floue les faisait croire abîmées
+      }
     }
     void saveOutputDir();
   }
 
-  function close(applyChoices: boolean) {
-    if (applyChoices) apply();
-    else if (initialTheme) {
+  function close(applyChoices: boolean, keep?: Kept) {
+    if (applyChoices) apply(keep);
+    if ((!applyChoices || keep?.look === false) && initialTheme) {
       theme.applyCombo(initialTheme.combo); // annule l'aperçu d'apparence
       theme.setMode(initialTheme.mode);
     }
@@ -163,8 +178,17 @@ function createOnboarding() {
     if (!reopened) tips.arm(); // nouvel utilisateur : les conseils l'attendent sur chaque écran, même s'il passe la visite
   }
 
-  /** « Passer l'assistant » : ferme sans rien appliquer ; il ne se rouvre plus tout seul. */
-  const skip = () => close(false);
+  /** Première ouverture, au moins une étape de choix vue : quitter garde ces choix. */
+  const keepsChoices = () => !reopened && isReached("videos", reached);
+  /**
+   * Quitte l'assistant (bouton, croix, Échap) ; il ne se rouvre plus tout seul. « Passer l'assistant » et « Fermer sans
+   * rien changer » n'appliquent rien ; « Terminer maintenant » garde les étapes déjà faites.
+   */
+  function skip() {
+    if (!keepsChoices()) { close(false); return; }
+    close(true, keptChoices(reached, kind));
+    notice.show("Vos choix sont enregistrés. Le reste garde les réglages d'origine.");
+  }
   function finish() {
     close(true);
     notice.show("Réglages enregistrés");
@@ -239,6 +263,7 @@ function createOnboarding() {
     return summarize(
       {
         kind, container: prefs.container, outputDir: outputDir(),
+        presetContainer: presetId === COMPATIBLE_PRESET_ID ? "mp4" : undefined,
         presetLabel: prefs.allEncodePresets().find((p) => p.id === presetId)?.label ?? null,
         langMode, audioLangs, subLangs,
         themeLabel: DARK_COMBOS.find((c) => c.id === comboId)?.label ?? "Personnalisé",
@@ -251,6 +276,7 @@ function createOnboarding() {
   return {
     get visible()     { return visible; },
     get reopened()    { return reopened; },
+    get keepsChoices() { return keepsChoices(); },
     get step()        { return step; },
     get steps()       { return stepsFor(kind).map((id) => ({ id, label: STEP_LABELS[id], reached: isReached(id, reached) })); },
     get kind()        { return kind; },

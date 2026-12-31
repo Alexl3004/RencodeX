@@ -12,6 +12,7 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Encodage**     | Préréglages ▸ (liste, création, attribution automatique) · Règles audio ▸ (preset audio, débit) · Vérification des encodages ▸ (contrôles, qualité, garde de taille, source) |
 | **Nommage**      | Modèle du nom ▸ · Tags de langue · Format, qualité et team ▸ · Team ▸ · Mots exclus du nom · Aperçu des noms générés ▸                                               |
+| **Calendrier**   | [Calendrier des sorties](calendrier.md) en streaming : cinq semaines, filtres par type et par plateforme, titres suivis (dans le rail, hors barre de menus)                                                            |
 | **Statistiques** | Vue d'ensemble (indicateurs, heatmap d'activité avec détail du jour) · Qualité · Réglages et fichiers — périodes 7 j / 30 j / tout                                                               |
 | **Paramètres**   | Apparence (sous-menu Affichage ▸) · Notifications ▸ (Application, Windows, Alertes codec, Alerte dans le tableau) · FFmpeg · Dossiers et chemins · Détection ▸ · OpenSubtitles ▸ (activation, identifiants, quota, langues) · Raccourcis · Bot Discord ▸ (Connexion, Notifications) · Sauvegardes ▸ (sauvegarde, export, import) |
 | **Aide**         | À propos ▸ (version, mises à jour) · Visite guidée · Journal des modifications                                                                                       |
@@ -20,18 +21,19 @@ La **barre de menus** mène directement à chaque section. Plusieurs entrées so
 
 ### Inspecteur
 
-Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **6 entrées d'onglet** alignées à gauche, dans l'ordre Pistes · Nom de sortie · Infos · Détection · Vérification · Avancé (ouvert par défaut sur **Pistes** ; Détection et Vérification, conditionnels, sont en fin de liste pour ne pas décaler les autres) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Chapitre**, **Commande** et **Configuration** sont regroupés sous **Avancé** : un sélecteur sous la barre d'onglets permet de passer de l'un à l'autre, et l'application revient à la dernière section avancée utilisée.
+Le panneau d'inspection affiche, sous un **en-tête fixe** (nom du fichier et « type · taille · durée · préréglage », avec pour un fichier unique sa **pastille de statut** et les boutons **Copier le chemin** / **Ouvrir le dossier** ; ou « N fichiers sélectionnés » et totaux), **les onglets** alignés à gauche : Résumé, Pistes, Sortie, Détection, Vérification et Avancé (ouvert par défaut sur **Pistes** ; Détection et Vérification, conditionnels, n'apparaissent que lorsqu'ils servent) pour le fichier focalisé, ou pour l'ensemble de la sélection quand il y en a une. **Avancé** revient à la dernière rubrique utilisée.
 
 | Onglet | Touche | Contenu |
 | ------ | ------ | ------- |
-| Infos | `I` | Détails de la source : pistes, HDR / Dolby Vision, conteneur ; rapport de fin quand le fichier est terminé |
-| Détection | — | Type d'œuvre reconnu, source et confiance, fiche TMDB, identification par ID ou lien TMDB. Visible seulement pour un fichier analysé ([détails](detection.md)) |
-| Nom de sortie (ex-Aperçu, ex-Nommage) | `A` | Nom de sortie, titre / ID TMDB, taille estimée |
-| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Sélection multiple : statut du lot, fichiers en anomalie en tête (clic = ce fichier seul), « Copier les rapports » |
+| Détection | — | Œuvre reconnue et type, modifiables ; une ligne par œuvre pour plusieurs fichiers. Visible seulement pour un fichier analysé ([détails](detection.md)) |
+| Sortie | `A` | Nom final modifiable sur place, taille prévue, conflit de nom, titre utilisé, dossier et bibliothèque (voir ci-dessous) |
+| Vérification | — | Rapport de vérification du fichier encodé ([détails](verification.md)). Visible seulement pour un fichier terminé. Verdict puis points à vérifier ; plusieurs fichiers : ceux à vérifier en tête (clic = ce fichier seul), « Copier les rapports » |
 | Pistes | `P` | Édition des pistes (voir ci-dessous) |
-| Avancé › Chapitre | `C` | Éditeur de chapitres, import / export texte (`Maj+I` / `Maj+E`) |
-| Avancé › Commande | `F` | Commande FFmpeg exacte, sans l'exécuter ; export `.bat` |
-| Avancé › Configuration | `S` | Réglages effectifs du fichier et application à la sélection |
+| Avancé › Paramètres d'encodage | — | Ce que fait le préréglage du fichier, « Modifier… » ; langues à garder pour plusieurs fichiers |
+| Avancé › Essai d'encodage | — | Taille finale, gain et vitesse estimés sur un extrait (un seul fichier, prêt) |
+| Avancé › Chapitres | — | Début et titre modifiables ; couper, fusionner et supprimer dans le « ••• » de chaque ligne |
+| Avancé › Fichier source | `I` | Conteneur, vidéo, morceaux lus dans le nom, détails des pistes, étiquettes ; rapport de fin quand le fichier est terminé |
+| Avancé › Commande FFmpeg | — | Commande exacte, sans l'exécuter : copie ou script `.bat` |
 
 Sans fichier sélectionné, l'onglet courant s'affiche en **vue fantôme** : même structure, valeurs « — », contrôles désactivés. `Ctrl+Tab` / `Ctrl+Maj+Tab` passent à l'onglet suivant / précédent quand le focus est dans l'inspecteur.
 
@@ -42,8 +44,8 @@ L'inspecteur mesure **540 px par défaut**. Le séparateur permet de le régler 
 | Largeur de l'inspecteur | Pistes | Autres onglets |
 | ----------------------- | ------ | -------------- |
 | 420 – 520 px | Tableau compact : Copier · Type · Codec · Langue · Nom · ID · Défaut · Forcé | Une colonne |
-| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Infos : 2 colonnes ; Nom de sortie (lot, tailles), Vérification (ré-encodage ciblé) : champs sur 2 colonnes |
-| au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Détection et Configuration : sections côte à côte |
+| au-delà de 520 px | + colonnes **Canaux** (vidéo : résolution) et **Débit**, entre le codec et la langue | Rapport de fin : 2 colonnes |
+| au-delà de 680 px | + colonne **Détails** après le nom (fréquence d'échantillonnage / profil audio, profondeur de bits / profil vidéo) | Une colonne |
 
 Les valeurs des colonnes supplémentaires sont celles de la **source** (elles ne changent pas avec vos corrections) ; « — » indique une information absente. Aucun onglet ne défile horizontalement : un texte trop long est coupé par « … » et son contenu complet s'affiche dans l'infobulle (survol).
 
@@ -58,18 +60,38 @@ La liste offre aussi filtre, surlignage de recherche, sélection (clic, Maj, Ctr
 
 ### Lecteur de l'inspecteur et comparaison source / sortie
 
-En haut de l'inspecteur, le **mini-lecteur** montre une image fixe du fichier tant qu'on n'a pas lancé la lecture (parcourir la liste ne charge aucune vidéo). **Agrandir** l'ouvre à la place de la liste ; il reprend la même position. Agrandi, il accepte les touches du Studio : `Espace`, `←` `→` (5 s), `Maj` + `←` `→` (une image), `J` `K` `L`, `Début` / `Fin`. Le clic droit sur l'image propose lecture, position, boucle de 5 s, copie du temps et ouverture dans le Studio.
+En haut de l'inspecteur, le **mini-lecteur** montre une image fixe du fichier tant qu'on n'a pas lancé la lecture (parcourir la liste ne charge aucune vidéo). **Agrandir** (ou `F`) l'ouvre à la place de la liste ; il reprend la même position. Le clic droit sur l'image propose lecture, position, boucle de 5 s, copie du temps et ouverture dans le Studio.
+
+**Lecteur agrandi.** L'image occupe toute la zone et les commandes sont posées dessus ; pendant la lecture, elles s'effacent (avec le curseur) après 2,5 s sans bouger la souris.
+
+- **Barre de lecture** : un segment par chapitre. Au survol : vignette, chapitre et temps de l'endroit visé.
+- **‹ 3 / 12 ›** en haut : fichier précédent ou suivant de la liste ; la lecture continue si elle tournait.
+- **Plein écran** : bouton en haut à droite ou `F`, une fois le lecteur agrandi (touche modifiable dans Paramètres › Raccourcis). `Échap` en sort, puis ramène à la file.
+- **Audio, sous-titre et volume** : en bas à droite, toujours à la même place.
+- **Touches** : `Espace`, `←` `→` (5 s), `Maj` + `←` `→` (une image), `J` `K` `L`, `Début` / `Fin` ; le bouton « ? » les rappelle.
 
 Pour un **fichier terminé**, le lecteur sert à juger le résultat :
 
-- **Source | Sortie** choisit la version lue. La pastille en haut à droite rappelle la version affichée, sa taille et le gain (« Sortie · 144 Mo · −20 % »).
-- **Maintenir pour voir l'autre version** : maintenir le bouton ⇄ ou la touche `C` (lecteur sélectionné) met la lecture en pause et montre l'autre version **à la même image, sur place** ; relâcher revient. Pendant le maintien, un grand libellé **SOURCE** ou **SORTIE** s'affiche en haut à gauche et un cadre clair entoure l'image. Les deux versions sont alors des **images pleine définition sans perte** tirées des vrais fichiers au même instant : la comparaison montre l'encodage lui-même, pas l'aperçu du lecteur (recompressé pour une sortie HEVC que la WebView ne lit pas). Relâché, l'image de la version lue reste affichée jusqu'à la reprise de la lecture ou un déplacement. La première comparaison à une position prend environ une demi-seconde ; les suivantes au même endroit sont immédiates.
+- **Comparer** (lecteur agrandi, bouton ou `C`) : un rideau sépare la source, à gauche, de la sortie, à droite ; glisser la limite, ou `←` `→` quand elle est sélectionnée. La lecture se met en pause ; la reprendre retire le rideau, la pause suivante le ramène.
+- **Source | Sortie** choisit la version lue ; dans le lecteur agrandi, cliquer sur la pastille en haut à droite. La pastille en haut à droite rappelle la version affichée, sa taille et le gain (« Sortie · 144 Mo · −20 % »).
+- **Maintenir pour voir l'autre version** : maintenir le bouton ⇄ (mini-lecteur) ou la touche `C` (lecteur sélectionné) met la lecture en pause et montre l'autre version **à la même image, sur place** ; relâcher revient. Pendant le maintien, un grand libellé **SOURCE** ou **SORTIE** s'affiche en haut à gauche et un cadre clair entoure l'image. Les deux versions sont alors des **images pleine définition sans perte** tirées des vrais fichiers au même instant : la comparaison montre l'encodage lui-même, pas l'aperçu du lecteur (recompressé pour une sortie HEVC que la WebView ne lit pas). Relâché, l'image de la version lue reste affichée jusqu'à la reprise de la lecture ou un déplacement. La première comparaison à une position prend environ une demi-seconde ; les suivantes au même endroit sont immédiates.
 - **Loupe** (bouton loupe) : un disque grossit, sous le pointeur, la version affichée — maintenue ou non. **Molette** : zoom ×2, ×3, ×4, ×6 ou ×8 ; **`Maj` + molette** : taille (petite, moyenne, grande) ; **clic droit sur le bouton** : les mêmes réglages en menu. Un rappel (« ×4 · Grande ») s'affiche un instant sous la loupe. Ces réglages sont communs au mini-lecteur et au lecteur agrandi et retenus d'un lancement à l'autre.
 
-- **Mesure de la scène** : au maintien, l'application mesure aussi la qualité de la sortie face à la source sur **10 s autour de l'image comparée** (VMAF, ou SSIM si ce FFmpeg n'inclut pas libvmaf). Le résultat s'affiche sous le grand libellé, avec une lecture simple : « VMAF 92.7 sur la scène · très proche ». Repères : VMAF 95 et plus, différence imperceptible ; 90 à 95, très proche ; 80 à 90, différences visibles de près ; en dessous, différences visibles. Il reste affiché tant qu'on ne relance pas la lecture ni ne change de position ; **clic droit sur l'image › Mesurer la qualité de cette scène** le relance. La mesure prend une à quelques secondes, ne gêne pas un encodage en cours et n'est enregistrée nulle part (ni historique, ni statistiques).
+- **Mesure de la scène** : au maintien ou en ouvrant le rideau, l'application mesure aussi la qualité de la sortie face à la source sur **10 s autour de l'image comparée** (VMAF, ou SSIM si ce FFmpeg n'inclut pas libvmaf). Le résultat s'affiche sous le grand libellé, avec une lecture simple : « VMAF 92.7 sur la scène · très proche ». Repères : VMAF 95 et plus, différence imperceptible ; 90 à 95, très proche ; 80 à 90, différences visibles de près ; en dessous, différences visibles. Il reste affiché tant qu'on ne relance pas la lecture ni ne change de position ; **clic droit sur l'image › Mesurer la qualité de cette scène** le relance. La mesure prend une à quelques secondes, ne gêne pas un encodage en cours et n'est enregistrée nulle part (ni historique, ni statistiques).
 - **Score du fichier entier** : s'il a été calculé à l'encodage (option score de qualité de la [vérification](verification.md), désactivée par défaut), il s'ajoute à la pastille de la sortie (« Sortie · 144 Mo · −20 % · VMAF 95.1 ») ; son infobulle en donne la lecture.
 
 Lisser le grain ou les défauts d'une source déjà très compressée peut donner une sortie qui *paraît* plus propre : un réencodage ne crée pas de détail, et la mesure le confirme (un score sous le maximum).
+
+### Studio
+
+`T`, « Ouvrir le Studio » au clic droit sur un fichier, « Caler… » dans l'onglet Pistes ou « Prévisualiser et caler… » dans la recherche de sous-titres ouvrent le **Studio** à la place de la liste. Tout se règle sur un seul écran.
+
+- **À droite, la liste** suit l'ordre de la vidéo : les chapitres en titres, leurs répliques dessous, les passages retirés en rouge. Les répliques d'un passage retiré sont barrées. Au-dessus : recherche, remplacement, masquage des répliques, nettoyage et style.
+- **Sous la liste, la zone de réglage** règle ce que vous choisissez dans la liste ou sur la frise : début, fin, texte ou titre. Les flèches ‹ › déplacent d'une image, ou de 100 ms avec `Maj` ; « Ici » prend l'image affichée.
+- **Sous la vidéo**, quatre boutons ajoutent à l'image affichée : réplique (`N`), chapitre (`M`), début (`I`) et fin (`O`) d'un passage à retirer.
+- **En bas, la frise** montre l'audio, les sous-titres, les chapitres et les coupes. Tirez un bord pour le déplacer ; `Maj` + glisser retire un passage. À gauche de chaque piste : son choix et son décalage. « Caler » ouvre les repères image et son (audio), les deux points et la cadence (sous-titres). « Régler » agit sur tous les chapitres ou toutes les coupes. **+ Piste** ajoute un sous-titre ou une piste audio.
+
+`Ctrl+Z` et `Ctrl+Y` annulent et rétablissent toutes les modifications, dans l'ordre où elles ont été faites. **Appliquer** les écrit toutes d'un coup. Si des répliques ont changé, il demande d'abord où enregistrer le nouveau sous-titre : le fichier d'origine n'est jamais modifié. **Annuler** abandonne tout. Le bouton clavier, en haut, liste les raccourcis.
 
 ### Aperçus et anti-spoil
 
@@ -135,22 +157,22 @@ Tous sont **configurables** (Paramètres → Raccourcis, détection de conflits,
 |                             | `Ctrl+Z` / `Ctrl+Maj+Z` (`Ctrl+Y`)      | Annuler / rétablir (suppression, pistes, chapitres, session vidée) |
 |                             | `F2`                                    | Renommer inline le fichier focalisé                              |
 |                             | `Ctrl+A` / `Ctrl+Maj+A`                 | Tout sélectionner / tout désélectionner                          |
-| Encodage                    | `Ctrl+Entrée`                           | Lancer l'encodage                                                |
+| Encodage                    | `Ctrl+Entrée`                           | Ouvrir la revue avant l'encodage, ou lancer si elle est désactivée |
 |                             | `Espace`                                | Pause / reprise (seulement pendant un encodage)                  |
-|                             | `Ctrl+P` / `Ctrl+Maj+P`                 | Préréglage suivant / dossier de sortie suivant (jamais pendant un encodage) |
+|                             | `Ctrl+P`                                | Préréglage suivant (jamais pendant un encodage)                  |
 |                             | `Ctrl+N`                                | Créer un preset (assistant)                                      |
 |                             | `Ctrl+Maj+T` / `Ctrl+Maj+U` / `Ctrl+Maj+V` | Attribution automatique / règles audio / vérification des encodages |
-| Navigation                  | `Ctrl+Maj+E` / `Ctrl+Maj+N` / `Ctrl+Maj+S` | Ouvrir Encodage / Nommage / Statistiques                      |
-|                             | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Logs / Aide                                         |
-|                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Statistiques |
+| Navigation                  | `Ctrl+,` / `Ctrl+L` / `F1`              | Paramètres / Activité / Aide                                     |
+|                             | `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | File d'attente (ferme la vue ouverte) · Préréglages · Nommage · Calendrier |
+|                             | `Ctrl+5`                                | Statistiques                                                     |
 | File d'attente              | `Alt+↑` / `Alt+↓`                       | Monter / descendre le fichier dans la file                       |
 |                             | `F8` / `Maj+F8`                         | Fichier suivant / précédent à revoir (erreur, ignoré, vérification en avertissement ou en échec) |
 |                             | `Ctrl+J`                                | Aller au fichier en cours d'encodage                             |
 |                             | `Ctrl+G` / `Ctrl+B`                     | Basculer liste / vignettes · replier / déplier la colonne de vues |
 |                             | `Ctrl+←` / `Ctrl+→`                     | Replier / déplier tous les groupes                               |
 |                             | `Ctrl+Maj+Retour arrière`               | Retirer les fichiers terminés (annulable)                        |
-| Inspecteur (fichier focalisé) | `I` · `A` · `F`                       | Onglets Infos · Nom de sortie · Commande                                |
-|                             | `P` · `C` · `S`                         | Onglets Pistes · Chapitre · Configuration                        |
+| Inspecteur (fichier focalisé) | `I` · `A` · `P`                       | Avancé, Sortie, Pistes                                           |
+|                             | `F`                                     | Agrandir le lecteur ; déjà agrandi : plein écran                 |
 |                             | `T`                                     | Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)  |
 | Sélection clavier (liste de fichiers) | `↑` `↓` / `Maj+↑↓`            | Déplacer le curseur / étendre la sélection (non configurable)    |
 |                             | `R`                                     | Renommer (fenêtre)                                               |
@@ -169,6 +191,35 @@ L'en-tête du menu clic droit propose les actions utiles à l'**état** du fichi
 
 En mode sélection (bouton **Sélection**, `Ctrl+clic` ou `Maj+clic`), les fichiers **non prêts** (en échec, annulés, ignorés, terminés) peuvent aussi être cochés. Ils n'entrent jamais dans « Encoder (N) » : ils servent aux actions groupées du menu, avec le compteur dans le libellé — **Encoder / Relancer (N)**, **Réessayer (N)**, **Ouvrir la destination (N)** (un seul explorateur par dossier, 5 fenêtres au plus). Les coches se vident avec « Aucun », en quittant le mode sélection ou au lancement d'un lot.
 
-**Onglet Pistes.** L'onglet liste **toutes** les pistes du fichier (touche `P`), façon MKVToolNix : une case « inclure » par piste, puis ordre, titre (double-clic pour le modifier ; Entrée valide, Échap annule), drapeaux Défaut / Forcé, et sous-titres externes avec décalage (listés **sous le tableau** : langue, titre, fichier, décalage ; bouton ✕ pour les retirer tant que le fichier n'est pas encodé ; comptés dans « Sous-titres » du bandeau). Les modifications sont appliquées **directement** (pas de bouton « Appliquer ») et sur toute la sélection quand il y en a une. Une case cochée à la main (`TrackEdit.included`) l'emporte sur la règle de langue ; revenir à ce que la règle donnerait retire la correction, et « Auto » rend toutes les cases d'un type à la règle de langue. Décocher volontairement toutes les pistes audio donne une sortie sans audio (le repli « toutes les pistes » ne s'applique que si rien n'a été décidé à la main). Le titre affiché pour chaque piste est celui que la **sortie** aura (mode des titres du profil appliqué) ; la ligne vidéo résume le profil effectif du fichier (préréglage, CRF, vitesse, AQ, multipass, audio, conteneur…). **Attributs de piste** : le détail d'une piste audio ou de sous-titres propose, en plus de Défaut / Forcé, les drapeaux MKVToolNix **sourds et malentendants** (sous-titres), **audiodescription** (audio), **commentaire** et **langue originale** (audio et sous-titres), aussi réglables sur une sélection multiple. Ils sont écrits via `-disposition` (`hearing_impaired`, `visual_impaired`, `comment`, `original`, dans la même valeur que défaut / forcé) : plus besoin de passer par le titre pour marquer un SDH. Sans correction, le drapeau de la source est conservé ; revenir à la valeur de la source retire la correction. Le MP4 ne conserve pas toujours ces drapeaux (le contrôle de fin d'encodage ne fait alors que prévenir) : préférer le MKV. Le titre affiché pour chaque piste est celui que la **sortie** aura (mode des titres du profil appliqué) ; la ligne vidéo résume le profil effectif du fichier (préréglage, CRF, vitesse, AQ, multipass, audio, conteneur…). **Ordre de sortie** : les pistes audio et les sous-titres se réordonnent (chaque type dans son groupe ; la vidéo ne bouge pas) en glissant la **poignée ⋮⋮** de la colonne N° (un trait d'insertion marque la destination) ou au clavier avec `Alt+↑` / `Alt+↓` sur la ligne. La liste affiche l'ordre de la sortie ; revenir à l'ordre d'origine retire la correction. Le réordonnancement est proposé sur la liste complète, en mode Sortie ou Différences (pas en Source, ni avec un filtre actif ou une seule piste affichée).
+**Onglet Avancé** : cinq rubriques, une seule ouverte à la fois ; la ligne sous chaque nom dit ce qu'elle contient. Le type et le préréglage se choisissent dans Résumé, le dossier et la bibliothèque dans Sortie. Avec plusieurs fichiers, « Chapitres » et « Fichiers source » montrent une ligne par fichier (clic = ce fichier seul), et « Langues et encodage » permet de garder les mêmes langues partout : rien n'est modifié avant « Appliquer aux N fichiers », annulable juste après.
+
+**Onglet Sortie.** En haut, le nom du fichier final, modifiable sur place, et sa taille prévue. Si le nom est déjà pris, une ligne le dit et propose d'ajouter un numéro, d'ignorer le fichier ou de remplacer l'ancien (réglage valable pour toute la file). Dessous, ce que désigne chaque partie du nom et le nom d'origine.
+
+- **Titre utilisé** : celui du nom de fichier, celui de TMDB si la correspondance est exacte, ou celui de TMDB même approchant. Sous chaque choix, le titre que vous obtiendriez. Ces choix, comme l'identifiant TMDB, valent pour tous les fichiers de la file.
+- **Destination** : le dossier de sortie, et le [rangement en bibliothèque](bibliotheque.md) d'un fichier seul.
+- **Plusieurs fichiers** : un nom par ligne, où seul l'épisode ressort ; « Voir les noms d'origine » les ajoute dessous, et un clic ouvre le fichier seul. Le dossier choisi s'applique aussitôt à tous ; `Ctrl+Z` le défait.
+- **Menu « ••• »** : copier les noms avant et après, renommer dans une fenêtre, ouvrir les paramètres de nommage.
+
+**Onglet Pistes (un seul fichier).** L'onglet (touche `P`) dit d'abord ce que le fichier final contiendra : « 3 pistes audio, 2 sous-titres », le nombre de pistes retirées, puis les alertes éventuelles (aucune piste par défaut, langue demandée absente…). La liste suit, une ligne par piste : à gauche la langue et ses rôles en toutes lettres (« Par défaut », « Forcés », « Ajouté »), à droite le format de sortie, avec « depuis FLAC » quand la piste est convertie. Le titre n'est écrit que s'il apprend quelque chose : « English Dub » oui, « Japonais AAC 2.0 » non.
+
+- **Garder ou retirer** : la case de la ligne. Une piste retirée reste à sa place dans la liste, décochée et estompée. Une case cochée à la main (`TrackEdit.included`) l'emporte sur la règle de langue ; revenir à ce que la règle donnerait retire la correction. Décocher toutes les pistes audio donne une sortie sans audio.
+- **Régler une piste** : un clic sur la ligne (ou `Entrée`) ouvre langue, titre, « Par défaut », « Forcés » et décalage. « Plus de réglages » ajoute la région, la langue originale, le commentaire, et sourds et malentendants (sous-titres) ou audiodescription (audio). La vidéo a sa langue et son titre. Le titre proposé est celui que la **sortie** aura ; `F2` ou un double-clic y mène directement (Entrée valide, Échap annule).
+- **Par défaut et forcée** : l'étoile et le drapeau, à droite de chaque piste, se basculent d'un clic (plein = actif ; barré = posé sur une piste retirée, sans effet).
+- **Ordre de sortie** : glissez la poignée ⋮⋮ qui apparaît au survol, ou `Alt+↑` / `Alt+↓` sur la ligne, au sein d'un même type. Indisponible sur la source, avec un filtre actif ou une seule piste affichée.
+- **Sous-titres** : « Rechercher… » (OpenSubtitles) et « Ajouter… » (fichier .srt ou .ass) sont sur le titre du groupe. Un fichier ajouté a la même ligne que les autres pistes ; un clic ouvre sa langue, son titre, « Caler… » et « Retirer ».
+- **Trouvés à côté de la vidéo** : les `.srt`, `.ass` et `.ssa` posés dans le dossier de la vidéo, ou dans un sous-dossier `Subs` ou `Subtitles`, sont listés à la suite, décochés. Cochez pour ajouter, décochez pour retirer. La langue et « Forcés » viennent du nom (`Film.fr.forced.srt`). Le nom peut différer de celui de la vidéo : le même titre et le même épisode suffisent (`[KH] Show - 01 - Titre.mkv` et `Show_E01.fre.ass`), ou le même titre et la même année pour un film. Si seul le numéro d'épisode correspond, ou si la vidéo est seule dans son dossier, le sous-titre est proposé avec la mention « à vérifier ». À l'ajout de vidéos, un message propose de les voir.
+- **Menu « ••• »** : caler une piste, appliquer les corrections aux fichiers semblables, voir le fichier source ou les différences, filtrer.
+
+Les modifications sont appliquées **directement**.
+
+**Onglet Pistes (plusieurs fichiers).** Les fichiers qui ont exactement les mêmes pistes (type, format, langue, région, sous-titres forcés dans la source) forment un groupe, présenté comme un seul fichier : une saison se lit et se règle en une liste. L'en-tête le dit : « 10 fichiers sur 12 ont les mêmes pistes ».
+
+- **Régler le groupe** : la case, l'étoile, le drapeau, la langue et le titre s'appliquent à tous ses fichiers. `Ctrl+Z` défait le tout en une fois. Le décalage et l'ordre des pistes se règlent fichier par fichier.
+- **Fichier réglé autrement** : la ligne le nomme (« Gardée, sauf dans E05 »), et la case ou l'étoile est à moitié posée ; un clic met tous les fichiers d'accord. « Voir les fichiers » liste ceux du groupe avec leurs écarts ; un clic sur l'un d'eux l'affiche seul.
+- **Fichiers à part** : le plus grand groupe est ouvert ; un fichier aux pistes différentes est replié en dessous, avec ses langues et ses alertes. Un fichier en file, encodé ou en échec est listé à la fin, sans réglage.
+- **Sous-titres** : « Rechercher… » porte sur les fichiers du groupe ; le menu « ••• » cherche pour toute la sélection. « Ajouter… » demande un seul fichier.
+- **Trouvés à côté des vidéos** : une case ajoute à chaque fichier le sien. La ligne nomme les épisodes qui n'en ont pas : « Trouvé pour 11 fichiers, pas pour E07 ».
+
+Les attributs (malentendants, audiodescription, commentaire, langue originale) sont écrits via `-disposition` (`hearing_impaired`, `visual_impaired`, `comment`, `original`, dans la même valeur que défaut / forcé). Sans correction, le drapeau de la source est conservé ; revenir à la valeur de la source retire la correction. Le MP4 ne conserve pas toujours ces drapeaux (le contrôle de fin d'encodage ne fait alors que prévenir) : préférer le MKV.
 
 **Codec cité dans le titre.** Quand une piste est ré-encodée (audio) ou convertie (sous-titres), le codec que son titre cite est mis à jour : « JP FLAC 2.0 » devient « JP AAC 2.0 », « FR ASS » devient « FR SRT ». Cela ne s'applique qu'aux titres reportés de la source (modes « conservés » ou « normalisés » avec langue inconnue) ; un titre corrigé à la main n'est jamais retouché (`refresh_codec_in_title` côté Rust, miroir dans `trackTitles.ts`).

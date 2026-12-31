@@ -59,7 +59,7 @@ describe("withDetectedResolution", () => {
 
   it("ne touche à rien si le nom source donne déjà une qualité", () => {
     const c = cleaned({ resolution: "720p" });
-    expect(withDetectedResolution(c, [video(640, 480)])).toBe(c);
+    expect(withDetectedResolution(c, [video(1280, 720)])).toBe(c);
     const t = cleaned({ title: "Candy 4K" });
     expect(withDetectedResolution(t, [video(3840, 2160)])).toBe(t);
   });
@@ -80,10 +80,15 @@ describe("computeFileOutputName : définition détectée", () => {
   });
 
   it("ne duplique pas une qualité déjà présente dans le nom source", () => {
-    const name = computeFileOutputName(prefs, { ...base, cleaned: cleaned({ resolution: "1080p" }), streams: [video(640, 480), audio] });
+    const name = computeFileOutputName(prefs, { ...base, cleaned: cleaned({ resolution: "1080p" }), streams: [video(1920, 1080), audio] });
     expect(count(name, /\d{3,4}p/gi)).toBe(1);
     expect(name).toMatch(/1080p/i);
-    expect(name).not.toMatch(/480p/i);
+  });
+
+  it("corrige une qualité démentie par la vidéo, sans la doubler (ALE-156)", () => {
+    const name = computeFileOutputName(prefs, { ...base, cleaned: cleaned({ resolution: "1080p" }), streams: [video(640, 480), audio] });
+    expect(name).toMatch(/480p/i);
+    expect(name).not.toMatch(/1080p/i);
   });
 
   it("rien si le gabarit n'a pas de bloc « Résolution »", () => {
@@ -103,6 +108,6 @@ describe("applySeFormat (aperçus) : même repli que le nom de sortie", () => {
   });
 
   it("pas de doublon si le nom source donne déjà la qualité", () => {
-    expect(applySeFormat(file(cleaned({ resolution: "720p" })), "S01E01")).not.toMatch(/480P/);
+    expect(applySeFormat(file(cleaned({ resolution: "480p" })), "S01E01").match(/480P/g)).toHaveLength(1);
   });
 });

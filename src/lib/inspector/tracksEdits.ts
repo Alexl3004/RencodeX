@@ -305,13 +305,3 @@ export function moveTrackEdits(
   if (sameOrder(next, current)) return null;
   return kind === "audio" ? { ...ctx.edits, audio_order: next } : { ...ctx.edits, sub_order: next };
 }
-
-/** Équivalent clavier (Alt+↑ / Alt+↓) : monte (`-1`) ou descend (`+1`) la piste d'un cran dans son type. `null` en butée. */
-export function stepTrackEdits(ctx: TrackContext, index: number, delta: -1 | 1): FileTrackEdits | null {
-  const s = ctx.streams.find((x) => x.index === index);
-  if (!s || (s.codec_type !== "audio" && s.codec_type !== "subtitle")) return null;
-  const kind: TrackKind = s.codec_type;
-  const current = orderedIndexes(ctx.streams, kind, kind === "audio" ? ctx.edits.audio_order : ctx.edits.sub_order);
-  const neighbour = current[current.indexOf(index) + delta];
-  return neighbour === undefined ? null : moveTrackEdits(ctx, index, neighbour, delta < 0 ? "before" : "after");
-}

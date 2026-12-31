@@ -25,7 +25,7 @@
 -->
 <script lang="ts">
   import { tick, type Component } from "svelte";
-  import { RotateCcw, SlidersHorizontal, Tags, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info, File as FileIcon } from "@lucide/svelte";
+  import { RotateCcw, SlidersHorizontal, Tags, CalendarDays, ChartColumnDecreasing, Settings as SettingsIcon, Terminal, Info, File as FileIcon } from "@lucide/svelte";
   import { Modal, Button } from "#components/base";
   import { windowSizes } from "#lib/stores/app/windowSizes.svelte";
   import { clampOverride, type Size } from "#lib/ui/windowSizing";
@@ -41,6 +41,7 @@
     file: FileIcon,
     encoding: SlidersHorizontal,
     renaming: Tags,
+    releases: CalendarDays,
     stats: ChartColumnDecreasing,
     settings: SettingsIcon,
     help: Info,

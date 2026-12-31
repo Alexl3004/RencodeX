@@ -325,13 +325,88 @@ pub fn apply_later(
     }
 }
 
-/// Corbeille du système (Windows : Corbeille ; l'API `trash` gère aussi les autres plateformes).
-///
-/// ATTENTION, limite de Windows et non de ce code : un fichier plus gros que la capacité de la
-/// corbeille du disque, ou sur un disque sans corbeille (réseau, amovible), peut être supprimé
-/// définitivement par le système sans passer par elle. L'interface le mentionne.
+/// Corbeille de Windows. Un fichier que la corbeille ne peut pas garder (trop gros pour elle, disque réseau ou amovible,
+/// corbeille désactivée) serait supprimé définitivement par le système : dans ce cas on refuse, et il reste en place.
 pub fn system_trash(path: &Path) -> Result<(), String> {
+    let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+    bin_accepts(size, recycle_bin_of(path))?;
     trash::delete(path).map_err(|e| e.to_string())
+}
+
+/// Corbeille d'un disque : capacité en octets ; `None` = pas de corbeille, ou désactivée.
+fn bin_accepts(size: u64, capacity: Option<u64>) -> Result<(), String> {
+    match capacity {
+        None => Err("ce disque n'a pas de corbeille, le fichier aurait été supprimé définitivement".into()),
+        Some(max) if size >= max => Err("fichier trop gros pour la corbeille, il aurait été supprimé définitivement".into()),
+        Some(_) => Ok(()),
+    }
+}
+
+#[cfg(windows)]
+fn recycle_bin_of(path: &Path) -> Option<u64> {
+    use std::path::{Component, Prefix};
+    use windows::core::{HSTRING, PCWSTR};
+    use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeNameForVolumeMountPointW};
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    const DRIVE_FIXED: u32 = 3;
+
+    let letter = match path.components().next()? {
+        Component::Prefix(p) => match p.kind() {
+            Prefix::Disk(l) | Prefix::VerbatimDisk(l) => char::from(l),
+            _ => return None, // partage réseau
+        },
+        _ => return None,
+    };
+    let root = format!("{letter}:\\");
+    let wide = HSTRING::from(&root);
+    let mut name = [0u16; 64];
+    // SAFETY : chemin terminé par un zéro ; tampon de sortie plus long que les 50 caractères d'un nom de volume.
+    unsafe {
+        if GetDriveTypeW(PCWSTR(wide.as_ptr())) != DRIVE_FIXED {
+            return None;
+        }
+        GetVolumeNameForVolumeMountPointW(&wide, &mut name).ok()?;
+    }
+    let volume = String::from_utf16_lossy(&name);
+    let guid = volume.split_once('{')?.1.split_once('}')?.0;
+    let key = HSTRING::from(format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{{{guid}}}"));
+    let read = |value: &str| {
+        let (mut data, mut len) = (0u32, 4u32);
+        // SAFETY : tampon de quatre octets, annoncé comme tel.
+        let err = unsafe {
+            RegGetValueW(HKEY_CURRENT_USER, &key, &HSTRING::from(value), RRF_RT_REG_DWORD, None, Some((&raw mut data).cast()), Some(&mut len))
+        };
+        err.is_ok().then_some(data)
+    };
+    if read("NukeOnDelete") == Some(1) {
+        return None;
+    }
+    // Corbeille jamais réglée sur ce disque : Windows réserve au moins 5 % de sa taille.
+    read("MaxCapacity").map(|mb| u64::from(mb) * 1024 * 1024).or_else(|| fs4::total_space(&root).ok().map(|t| t / 20))
+}
+
+#[cfg(not(windows))]
+fn recycle_bin_of(_: &Path) -> Option<u64> {
+    Some(u64::MAX)
+}
+
+#[cfg(test)]
+mod recycle_bin_tests {
+    use super::*;
+
+    #[test]
+    fn refuse_ce_que_la_corbeille_ne_garderait_pas() {
+        assert!(bin_accepts(10, Some(100)).is_ok());
+        assert!(bin_accepts(100, Some(100)).is_err());
+        assert!(bin_accepts(1, None).is_err());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn un_partage_reseau_n_a_pas_de_corbeille() {
+        assert_eq!(recycle_bin_of(Path::new(r"\\serveur\films\a.mkv")), None);
+        assert!(recycle_bin_of(&std::env::temp_dir()).is_some());
+    }
 }
 
 #[cfg(test)]

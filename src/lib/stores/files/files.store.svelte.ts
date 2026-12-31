@@ -1,3 +1,4 @@
+import { assignPersonal, isPersonal } from "./personalVideo";
 import { invoke } from "@tauri-apps/api/core";
 import type { EncodeSettings } from "../encoding/filePreset";
 import type { AppFile, FileAnalysis, CleanedName, ChapterInfo, CutRange, ExternalAudioTrack, ExternalSubtitleTrack, MediaKind, NamingTemplate, LibraryFileMode, LibraryCustomTypeId, FileTrackEdits } from "../types";
@@ -27,14 +28,14 @@ export interface SimilarOptions {
   /** Comment replacer les chapitres sur des durées différentes (défaut : proportionnel). */
   chapterMode?: ChapterCopyMode;
 }
-import { isSupportedVideo, refusedNotice, refusedVideos } from "#lib/fileTable/videoFormats";
+import { ignoredNotice, isSupportedVideo } from "#lib/fileTable/videoFormats";
 import { notice } from "../app/notice.svelte";
 import { unmatchedAudioLogs } from "./unmatchedAudio";
 import { explainAnalysisError, isUnreadable } from "../encoding/analysisError";
 import { detectProfileKey } from "../encoding/contentProfiles";
 import { errorText } from "../encoding/errorExplain";
 import { resolveTrackSelection, trackRuleSelection, type TrackKind, type TrackOrigin, type TrackRuleSelection } from "../encoding/autoTracks";
-import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, sortedLangs } from "../naming";
+import { detectMediaKind, formatDuration, formatMb, isAnimeFile, langName, originalNameOf, sortedLangs } from "../naming";
 import { prefs } from "../prefs/prefs.store.svelte";
 import { analysisConcurrency, runWithConcurrency } from "./concurrency";
 import { applyTrackInclusion, computeFileOutputName, isNameLocked, outputExtOf } from "./outputName";
@@ -211,7 +212,16 @@ function createFilesStore() {
 
   /** Nom de sortie d'un fichier d'après son `cleaned` et les réglages courants. */
   function _nameFor(f: AppFile): string {
+    if (isPersonal(f)) return originalNameOf(f.filename); // vidéo personnelle : son nom ne change pas
     return computeFileOutputName(prefs, _nameInput(f));
+  }
+
+  /** Nom de sortie si la vidéo est copiée au lieu d'être réencodée (codec et 10 bits du nom). `undefined` : même nom,
+   *  ou nom choisi à la main. */
+  function copyNameFor(f: AppFile): string | undefined {
+    if (isPersonal(f) || !f.cleaned || _nameFor(f) !== f.output_name) return undefined;
+    const name = computeFileOutputName(prefs, { ..._nameInput(f), settings: { ...prefs.fileSettings(f), videoMode: "copy" } });
+    return name && name !== f.output_name ? name : undefined;
   }
 
   /** Nom de sortie que recevrait `f` avec ce `cleaned` (mêmes règles que le tableau ; ne modifie rien). */
@@ -221,6 +231,7 @@ function createFilesStore() {
 
   /** Nom que donneraient ces modèles à `f`, calculé comme celui de la file (ne modifie rien). */
   function nameWithTemplates(f: AppFile, templates: NamingTemplate): string {
+    if (isPersonal(f)) return _nameFor(f);
     return f.cleaned ? computeFileOutputName(prefs, _nameInput(f), templates) : f.output_name;
   }
 
@@ -326,6 +337,7 @@ function createFilesStore() {
     isKindPending,
     isKindRefreshing,
     refreshKinds,
+    searchTmdb,
     previewTmdbId,
     applyTmdbIdentification,
     listenKindLookup,
@@ -359,7 +371,7 @@ function createFilesStore() {
 
   type AnalysisOutcome =
     | { ok: true; analysis: FileAnalysis; cleaned: CleanedName }
-    | { ok: false; error: string };
+    | { ok: false; error: string; sizeMb: number };
 
   /** Construit la ligne « prête » d'un fichier analysé (nom de sortie, préréglage auto, HDR…). */
   function _buildAnalysedFile(path: string, analysis: FileAnalysis, cleaned: CleanedName): AppFile {
@@ -390,7 +402,7 @@ function createFilesStore() {
     const wantedAudio = expandAllLangs(trackRule?.audio ? new Set(trackRule.audio) : getSelAudio(), presentLangsOf(analysis.streams, "audio", audioOverrides[path]));
     const wantedSubs = expandAllLangs(trackRule?.subs ? new Set(trackRule.subs) : getSelSubs(), presentLangsOf(analysis.streams, "subtitle", subOverrides[path]));
     const outExt = outputExtOf(prefs.settingsFor(autoPresetId ?? undefined).container);
-    const outName = computeFileOutputName(prefs, {
+    const outName = isPersonal(analysis) ? originalNameOf(analysis.filename) : computeFileOutputName(prefs, {
       filename:        analysis.filename,
       cleaned:         cleanedWithHdr,
       streams:         analysis.streams,
@@ -429,11 +441,11 @@ function createFilesStore() {
   }
 
   /** Ligne affichée pour un fichier dont l'analyse a échoué. */
-  function _buildFailedFile(path: string, error: string): AppFile {
+  function _buildFailedFile(path: string, error: string, sizeMb: number): AppFile {
     return {
       path,
       filename: baseName(path),
-      size_mb: 0,
+      size_mb: sizeMb,
       duration_secs: 0,
       fps: 25,
       audio_langs: [],
@@ -442,7 +454,7 @@ function createFilesStore() {
       status: "error",
       analysis_error: error,
       output_name: baseName(path).replace(/\.[^.]+$/, ""),
-      output_ext: ".mkv",
+      output_ext: /\.[^.]+$/.exec(baseName(path))?.[0] ?? "", // rien ne sera produit : la liste montre le nom d'origine
       sub_extract_status: "none",
       external_subs: [],
     };
@@ -488,14 +500,15 @@ function createFilesStore() {
     } catch (e) {
       const error = errorText(e);
       _log(`Fichier illisible : ${name} — ${explainAnalysisError(error, path).message} (${error})`, "error");
-      return { ok: false, error };
+      const sizeMb = await invoke<number | null>("file_size_mb", { path }).catch(() => null);
+      return { ok: false, error, sizeMb: typeof sizeMb === "number" ? sizeMb : 0 };
     }
   }
 
   async function addFiles(paths: string[]) {
-    const refused = refusedVideos(paths);
-    if (refused.length > 0) {
-      const text = refusedNotice(refused);
+    const text = ignoredNotice(paths);
+    if (text) {
+      const refused = paths.filter((p) => !isSupportedVideo(p));
       notice.show(text);
       _log(`${text} (${refused.slice(0, 5).map(baseName).join(", ")}${refused.length > 5 ? "…" : ""})`, "warn");
     }
@@ -542,7 +555,7 @@ function createFilesStore() {
       if (present.has(path)) continue;
       const out = outcomes.get(path);
       if (!out) continue;
-      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path, out.error));
+      added.push(out.ok ? _buildAnalysedFile(path, out.analysis, out.cleaned) : _buildFailedFile(path, out.error, out.sizeMb));
     }
 
     valid.forEach((p) => analysisPaths.delete(p));
@@ -576,7 +589,7 @@ function createFilesStore() {
     files = files.map((f) => {
       const out = targeted.has(f.path) && f.status === "analysing" ? outcomes.get(f.path) : undefined;
       if (!out) return f;
-      return out.ok ? _buildAnalysedFile(f.path, out.analysis, out.cleaned) : _buildFailedFile(f.path, out.error);
+      return out.ok ? _buildAnalysedFile(f.path, out.analysis, out.cleaned) : _buildFailedFile(f.path, out.error, out.sizeMb);
     });
     rebuildLangs();
     if (epoch === analysisEpoch) void _startKindLookup();
@@ -818,6 +831,14 @@ function createFilesStore() {
     files = r.files;
     if (r.changed > 0) refreshOutputNames();
     return { changed: r.changed, presetChanged: r.presetChanged };
+  }
+
+  /** « Vidéo personnelle » : choisie (true), écartée (false) ou reconnue au nom (null). Retourne le nombre de fichiers modifiés. */
+  function setPersonal(paths: string[], value: boolean | null): number {
+    const r = assignPersonal(files, paths, value, canSetContentKind);
+    files = r.files;
+    if (r.changed > 0) refreshOutputNames();
+    return r.changed;
   }
 
   /**
@@ -1167,6 +1188,19 @@ function createFilesStore() {
     files = patchExternalSub(files, filePath, trackPath, { offset_ms: normalizeOffsetMs(offsetMs) });
   }
 
+  /** Règle une piste externe. « Par défaut » est exclusif : les autres pistes externes du fichier le perdent. */
+  function updateExternalSub(filePath: string, trackPath: string, patch: Partial<Omit<ExternalSubtitleTrack, "path">>) {
+    if (patch.default) clearExternalSubDefaults(filePath);
+    files = patchExternalSub(files, filePath, trackPath, patch);
+    if (patch.language !== undefined) refreshOutputNames();
+  }
+
+  /** Une autre piste devient « par défaut » : aucune piste externe ne le reste. */
+  function clearExternalSubDefaults(filePath: string) {
+    if (!files.find((f) => f.path === filePath)?.external_subs.some((s) => s.default)) return;
+    files = mapFile(files, filePath, (f) => ({ ...f, external_subs: f.external_subs.map((s) => (s.default ? { ...s, default: undefined } : s)) }));
+  }
+
   // ─── Studio : coupes et pistes audio externes ─────────────────────────────
 
   /** Passages retirés du fichier (déjà normalisés par l'écran Couper) ; vide = fichier entier. */
@@ -1228,7 +1262,7 @@ function createFilesStore() {
   /** Range une session relue (voir sessionPersist) : fichiers à la suite, overrides des fichiers disparus écartés. */
   function _applyRestored(data: SavedSession, restored: AppFile[], keep: Set<string>) {
     // Extension relue des réglages : les anciennes sessions l'enregistraient toujours en .mkv.
-    files               = [...files, ...restored.map((f) => isNameLocked(f) ? f : { ...f, output_ext: _extFor(f) })];
+    files               = [...files, ...restored.map((f) => isNameLocked(f) || isUnreadable(f) ? f : { ...f, output_ext: _extFor(f) })];
     selAudioOverride    = data.selAudioOverride ? new Set(data.selAudioOverride) : null;
     selSubsOverride     = data.selSubsOverride  ? new Set(data.selSubsOverride)  : null;
     // Nettoyage des overrides orphelins (fichiers disparus)
@@ -1380,6 +1414,7 @@ function createFilesStore() {
     applySnapshot,
     refreshOutputNames,
     previewNameFor,
+    copyNameFor,
     trialNameFor,
     nameWithTemplates,
     recomputeNames,
@@ -1397,6 +1432,7 @@ function createFilesStore() {
     setFileLibraryType,
     canSetContentKind,
     setContentKind,
+    setPersonal,
     setAnimation,
     reapplyAutoPresets,
     releaseFilePresets,
@@ -1422,6 +1458,7 @@ function createFilesStore() {
     renameFile,
     listenKindLookup,
     refreshKinds,
+    searchTmdb,
     previewTmdbId,
     applyTmdbIdentification,
     isKindRefreshing,
@@ -1443,6 +1480,8 @@ function createFilesStore() {
     clearStateSelection,
     addExternalSub,
     updateExternalSubLang,
+    updateExternalSub,
+    clearExternalSubDefaults,
     updateExternalSubTitle,
     updateExternalSubOffset,
     removeExternalSub,

@@ -32,7 +32,7 @@ Variables : `{title}` `{year}` `{tmdbid}` `{se}` `{edition}` `{audio}` `{resolut
 
 ## Titre et ID depuis TMDB
 
-Réglable dans l'onglet **Nommage** de l'inspecteur (juste après Infos), bloc **Titre & ID TMDB**. Réglages globaux, appliqués à tous les fichiers ; le nom est recalculé dès qu'un verdict TMDB arrive (sauf nom édité à la main).
+Réglable dans l'onglet **Sortie** de l'inspecteur, « Titre utilisé ». Réglages globaux, appliqués à tous les fichiers ; le nom est recalculé dès qu'un verdict TMDB arrive (sauf nom édité à la main).
 
 | Réglage | Effet |
 | ------- | ----- |

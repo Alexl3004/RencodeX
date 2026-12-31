@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  DETECTION_AMBIGUOUS_TEXT, detectionMixSummary, detectionSummaryLine, detectionView, refreshLabel,
-  refreshableFiles, detectLabel, requestView, tmdbUrl,
+  DETECTION_AMBIGUOUS_TEXT, detectionSummaryLine, detectionView,
+  refreshableFiles, requestView, tmdbUrl,
 } from "../detectionView";
 import type { AppFile, RemoteKindResult } from "#lib/stores/types";
 
@@ -160,24 +160,6 @@ describe("outils", () => {
       expect(tmdbUrl({ provider_id: 1.5, media_type: "tv" })).toBeNull();
       expect(tmdbUrl({ provider_id: 5, media_type: null })).toBeNull();
     }
-    // detectionMixSummary : sources mixtes, vide → null
-    {
-      expect(detectionMixSummary([], true)).toBeNull();
-      const files = [
-        bluey({ path: "a", remote_kind: remote(), remote_state: "resolved" }),
-        bluey({ path: "b", remote_kind: remote(), remote_state: "resolved" }),
-        show({ path: "c" }),
-        show({ path: "d", content_kind_override: "movie" }),
-        show({ path: "e", content_kind_override: "movie" }),
-      ];
-      expect(detectionMixSummary(files, true)).toBe("2 base TMDB · 1 heuristique · 2 forcés manuellement");
-    }
-    // refreshLabel : « (N) » dès 2 fichiers
-    {
-      expect(refreshLabel(0)).toBe("Actualiser les métadonnées");
-      expect(refreshLabel(1)).toBe("Actualiser les métadonnées");
-      expect(refreshLabel(3)).toBe("Actualiser les métadonnées (3)");
-    }
     // refreshableFiles : applique la règle du store (prêts uniquement)
     {
       const files = [bluey({ path: "a" }), bluey({ path: "b", status: "queued" })];
@@ -202,12 +184,12 @@ describe("requestView (suivi de la requête TMDB)", () => {
     // en vol : « en attente », titre + année envoyés, jamais le chemin
     {
       const r = requestView(mk(), true, true);
-      expect(r).toMatchObject({ state: "pending", sent: "« Bluey » · 2018", answer: null });
+      expect(r).toMatchObject({ state: "pending", sent: "« Bluey » (2018)", answer: null });
       expect(JSON.stringify(r)).not.toContain("C:\\");
     }
     // réponse : confiance, origine (TMDB / cache / périmé) et heure
     {
-      expect(requestView(mk({ remote_kind: remote(), remote_state: "resolved" }), true, false).answer).toMatch(/^Exacte · depuis TMDB · à /);
+      expect(requestView(mk({ remote_kind: remote(), remote_state: "resolved" }), true, false).answer).toMatch(/^Exacte, depuis TMDB, à /);
       expect(requestView(mk({ remote_kind: remote({ from_cache: true }), remote_state: "resolved" }), true, false).answer).toContain("depuis le cache");
       expect(requestView(mk({ remote_kind: remote({ stale: true, from_cache: true }), remote_state: "resolved" }), true, false).answer).toContain("périmé");
       expect(requestView(mk({ remote_kind: remote({ confidence: "none" }), remote_state: "resolved" }), true, false).answer).toContain("Aucun résultat");
@@ -232,11 +214,6 @@ describe("détection forcée (interrupteur coupé)", () => {
     origin_country: ["AU"], confidence: "exact", from_cache: false, fetched_at: "2026-10-25T09:30:00Z", stale: false,
   } as any;
   it("détection forcée (interrupteur coupé)", () => {
-    // libellé du bouton : un fichier / la sélection
-    {
-      expect(detectLabel(1)).toBe("Détecter ce fichier");
-      expect(detectLabel(4)).toBe("Détecter la sélection (4)");
-    }
     // requête en vol sur détection coupée : « en attente » (et non « désactivée »)
     {
       expect(requestView(mk(), false, true).state).toBe("pending");
@@ -245,25 +222,11 @@ describe("détection forcée (interrupteur coupé)", () => {
     {
       const r = requestView(mk({ remote_kind: verdict, remote_state: "resolved" }), false, false);
       expect(r).toMatchObject({ state: "answered", statusLabel: "Réponse reçue (détection forcée)" });
-      expect(r.answer).toMatch(/^Exacte · depuis TMDB/);
+      expect(r.answer).toMatch(/^Exacte, depuis TMDB/);
     }
     // le type suit le verdict forcé (base exacte) même détection coupée
     {
       expect(detectionView(mk({ remote_kind: verdict, remote_state: "resolved" }), false)).toMatchObject({ source: "remote", typeLabel: "Série d'animation" });
     }
-  });
-});
-
-describe("tmdbSearchUrl", () => {
-  it("cherche le titre extrait et l'année, dans le bon type", async () => {
-    const { tmdbSearchQuery, tmdbSearchUrl } = await import("../detectionView");
-    const f = show({ cleaned: { title: "Show", season_episode: "S01E03", year: "2019" } as any });
-    expect(tmdbSearchQuery(f)).toBe("Show 2019");
-    expect(tmdbSearchUrl(f, "tv")).toBe("https://www.themoviedb.org/search/tv?query=Show%202019");
-  });
-  it("sans titre exploitable : le nom du fichier sans extension", async () => {
-    const { tmdbSearchQuery } = await import("../detectionView");
-    const f = show({ path: "X.mkv", filename: "Some_Movie.2020.1080p.mkv", cleaned: { title: "", year: "" } as any });
-    expect(tmdbSearchQuery(f)).toBe("Some Movie 2020 1080p");
   });
 });

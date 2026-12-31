@@ -48,7 +48,7 @@ export const DEFAULT_NOTICE_PREFS: NoticePrefs = {
   info: true,
   withAction: true,
   ms: 4000,
-  actionMs: 8000,
+  actionMs: 15000,
   sticky: false,
   pauseOnHover: true,
   position: "bottom-left",

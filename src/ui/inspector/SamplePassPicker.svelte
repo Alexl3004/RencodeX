@@ -1,5 +1,5 @@
 <!--
-  SamplePassPicker — flèche ▾ à côté de « Lancer l'essai » : volet « Passages testés » de l'essai d'encodage.
+  SamplePassPicker — bouton « Durée : 30 s » de l'essai d'encodage, et son volet « Passages testés ».
   · Milieu (défaut) : 30 s au milieu du fichier ;
   · 3 répartis : 3 × 10 s à 25 %, 50 % et 75 % du fichier, estimation plus représentative ;
   · Choisis : 1 à 3 positions saisies (« 5:00 », « 1:02:03 ») ou prises à la position de l'aperçu de l'inspecteur.
@@ -7,10 +7,10 @@
   Le choix est retenu pour la session (`sampleEncode.mode`) et pris en compte au prochain lancement.
 -->
 <script lang="ts">
-  import { ChevronDown, Crosshair, Plus, X } from "@lucide/svelte";
+  import { Crosshair, Plus, X } from "@lucide/svelte";
   import { Button, Field, Flyout, Segmented } from "#components/base";
   import { sampleEncode } from "#lib/stores/encoding/sampleEncode.svelte";
-  import { clock, MAX_SAMPLE_PASSES, parseClock, type SampleMode } from "#lib/stores/encoding/sampleEncode";
+  import { clock, MAX_SAMPLE_PASSES, modeLabel, parseClock, type SampleMode } from "#lib/stores/encoding/sampleEncode";
   import { mediaPlayer } from "#lib/stores/app/mediaPlayer.svelte";
 
   let { path, durationSecs, disabled = false }: {
@@ -75,8 +75,8 @@
   );
 </script>
 
-<Flyout label="Passages testés" variant="default" triggerClass="spp-trigger" placement="bottom-end" width={300} {disabled} bind:open>
-  {#snippet trigger()}<ChevronDown class="ico-sm" aria-hidden="true" />{/snippet}
+<Flyout label="Passages testés" variant="ghost" size="md" placement="bottom-end" width={300} {disabled} bind:open>
+  {#snippet trigger()}Durée : {modeLabel(sampleEncode.mode)}{/snippet}
   <div class="spp">
     <p class="spp-title">Passages testés</p>
     <Segmented compact label="Passages testés" value={kind} onchange={pickKind}
@@ -110,7 +110,6 @@
 </Flyout>
 
 <style>
-  :global(.btn.spp-trigger) { width: var(--ctl-h-sm); padding: 0; }
   .spp { display: flex; flex-direction: column; gap: var(--sp-4); }
   .spp-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .spp-hint { margin: 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-subtext); }

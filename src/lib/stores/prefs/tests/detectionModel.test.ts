@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   DETECTION_DEFAULTS, TMDB_ATTRIBUTION_EN, TMDB_ATTRIBUTION_FR, activationStatus, formatCacheSize, formatEntries,
-  formatTtl, isDetectionActive, parseDetection, withDetection,
+  isDetectionActive, parseDetection, withDetection,
 } from "../detectionModel";
 
 const NB = "\u00A0";
@@ -63,14 +63,9 @@ describe("formats du groupe Cache", () => {
       expect(formatEntries(1)).toBe(`1${NB}entrée`);
       expect(formatEntries(1234)).toBe(`1${NB}234${NB}entrées`);
     }
-    // TTL : durées trouvé / introuvable
-    {
-      expect(formatTtl({ ttl_found_days: 90, ttl_miss_days: 7 })).toBe(`90${NB}jours si trouvé · 7${NB}jours sinon`);
-      expect(formatTtl({ ttl_found_days: 1, ttl_miss_days: 1 })).toBe(`1${NB}jour si trouvé · 1${NB}jour sinon`);
-    }
     // aucune valeur volatile « dernière purge » n'est exposée
     {
-      expect(Object.keys({ formatCacheSize, formatEntries, formatTtl }).join()).not.toMatch(/purge/i);
+      expect(Object.keys({ formatCacheSize, formatEntries }).join()).not.toMatch(/purge/i);
     }
   });
 });

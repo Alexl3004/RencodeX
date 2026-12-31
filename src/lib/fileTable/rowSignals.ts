@@ -9,6 +9,7 @@
 import type { AppFile, VerifyReport } from "#lib/stores/types";
 import { PROFILE_LABELS, type ProfileKey } from "#lib/stores/encoding/contentProfiles";
 import { sourceVideoInfo } from "#lib/stores/encoding/autoPreset";
+import { isTruncated, TRUNCATED_HINT } from "#lib/stores/encoding/resultVerdict";
 import { verifyTooltip } from "#lib/stores/encoding/verify";
 import { resolveDetection } from "#lib/stores/files/resolveDetection";
 import { langName } from "#lib/stores/naming";
@@ -38,6 +39,8 @@ export interface StatusSignal {
    * survol (clavier, tactile). Le détail complet est dans `message`.
    */
   label: string;
+  /** Cause probable, montrée sous le nom à la place des informations de la source. */
+  hint?: string;
 }
 
 export interface StatusSignalInput {
@@ -80,10 +83,9 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
     };
   }
   if (i.verify?.status === "failed") {
-    // Rapport réduit au seul critère de durée : contrôle de troncature fait même sans vérification
-    // demandée (sortie bien plus courte que la source annoncée, voir `verify::truncation_report`).
-    const truncated = i.verify.checks.length === 1 && i.verify.checks[0].id === "duration";
-    return { kind: "verifyFailed", tone: "danger", label: truncated ? "Sortie tronquée" : "Vérif. échouée", message: verifyTooltip(i.verify) };
+    // Durée en échec : la source est sans doute un téléchargement incomplet. Contrôlé même sans vérification demandée.
+    const hint = isTruncated({ verify: i.verify }) ? TRUNCATED_HINT : null;
+    return { kind: "verifyFailed", tone: "warn", label: "À vérifier", hint: hint ?? undefined, message: `${hint ? `${hint}\n` : ""}${verifyTooltip(i.verify)}` };
   }
   if (i.presetMissing) {
     return {
@@ -93,12 +95,13 @@ export function pickStatusSignal(i: StatusSignalInput): StatusSignal | null {
       message: i.presetMissingMessage ?? "Le préréglage choisi pour ce fichier n'existe plus : les réglages globaux s'appliquent.",
     };
   }
-  if (i.copyWarn || i.codecBadge) {
+  // Encoder en H.264 est un choix, pas une anomalie : seule la perte du HDR se signale.
+  const hdrLost = i.codecBadge?.hdrWarn;
+  if (i.copyWarn || hdrLost) {
     const lines = i.copyWarn
       ? [i.copyWarn.title]
-      : [i.codecBadge!.title, ...(i.codecBadge!.hdrWarn ? [i.codecBadge!.hdrWarn.title] : [])];
-    // Alerte copie → « Copie conseillée » ; sinon H.264 (ou HDR perdu à l'encodage).
-    const label = i.copyWarn ? "Copie conseillée" : i.codecBadge!.hdrWarn ? "HDR perdu" : "H.264";
+      : [i.codecBadge!.title, hdrLost!.title];
+    const label = i.copyWarn ? "Copie conseillée" : "HDR perdu";
     return { kind: "copyWarning", tone: "warn", label, message: lines.join("\n") };
   }
   const q = qualityCheckMessage(i.verify);
@@ -246,6 +249,8 @@ export interface LangChips {
   title: string;
   /** Aucune langue (colonne vide : tiret). */
   empty: boolean;
+  /** Langues gardées (sans celles retirées de la sortie). */
+  kept?: number;
 }
 
 /**
@@ -284,5 +289,6 @@ export function langChips(
     more: ordered.length - shown.length,
     title,
     empty: langs.length === 0,
+    kept: langs.filter((l) => !excl.has(l)).length,
   };
 }

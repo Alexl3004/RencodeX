@@ -1,6 +1,6 @@
 {
   "extends": "$app/tsconfig",
-  "exclude": ["build", "scripts", "update-proxy", "src-tauri", "node_modules", ".svelte-kit"],
+  "exclude": ["build", "scripts", "update-proxy", "release-calendar", "src-tauri", "node_modules", ".svelte-kit"],
   "compilerOptions": {
     "paths": {
       "#components/base": ["./src/ui/base/index.ts"],

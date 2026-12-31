@@ -1,18 +1,16 @@
 <!--
-  ExternalSubRows — sous-titres externes d'un fichier, sous le tableau des pistes (onglet Pistes).
+  ExternalSubRows — sous-titres externes d'un fichier, en liste courte (revue avant encodage, onglet Sous-titres). L'onglet Pistes
+  les montre avec les autres pistes : SubtitleFileLines.
   Ils ne sont pas des flux de la source (`AppFile.external_subs`) : sans cette liste, un sous-titre ajouté depuis la
-  recherche OpenSubtitles ou « Ajouter un sous-titre… » restait invisible dans Pistes. `onRemove` / `onSync` absents =
+  recherche OpenSubtitles ou « Ajouter un sous-titre… » restait invisible. `onRemove` / `onSync` absents =
   lecture seule (fichier terminé / vue multi). `onSync` ouvre le calage du sous-titre (texte et minutage sur la vidéo).
 -->
 <script lang="ts">
-  import { AudioWaveform, Copy, FileText, FolderSearch, X } from "@lucide/svelte";
-  import { Button, Menu, MenuItem, MenuSeparator } from "#components/base";
+  import { FileText, X } from "@lucide/svelte";
+  import { Button } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
-  import "#components/menus/fileContext/fileContextMenu.css";
   import type { ExternalSubRow } from "#lib/inspector/externalSubsModel";
-  import { revealPath } from "#lib/revealPath";
-  import { appLog } from "#lib/stores/app/appLog";
-  import { notice } from "#lib/stores/app/notice.svelte";
+  import ExternalSubMenu from "./ExternalSubMenu.svelte";
 
   let { rows, onRemove, onSync, label = "Externes ajoutés" }: {
     rows: readonly ExternalSubRow[];
@@ -27,22 +25,6 @@
     e.preventDefault();
     ctx = { ...menuPoint(e), row };
   }
-  /** Lit la ligne visée AVANT de fermer le menu. */
-  function ctxAct(fn: (r: ExternalSubRow) => void) {
-    if (!ctx) return;
-    const r = ctx.row;
-    ctx = null;
-    fn(r);
-  }
-  async function copyPath(r: ExternalSubRow) {
-    try {
-      await navigator.clipboard.writeText(r.path);
-      notice.show("Chemin copié");
-    } catch {
-      appLog("Impossible d'accéder au presse-papiers", "warn");
-      notice.show("Copie impossible : presse-papiers indisponible");
-    }
-  }
 </script>
 
 {#if rows.length > 0}
@@ -55,7 +37,7 @@
         <li class="ext-row" oncontextmenu={(e) => openCtx(e, r)}>
           <FileText class="ico ext-ico" aria-hidden="true" />
           <span class="ext-lang">{r.lang}</span>
-          <span class="ext-name" title={r.path}>{[r.codec, r.title || r.fileName, r.offset ? `décalage ${r.offset}` : ""].filter(Boolean).join(" · ")}</span>
+          <span class="ext-name" title={r.path}>{[r.codec, r.title || r.fileName, r.isDefault ? "par défaut" : "", r.isForced ? "forcés" : "", r.offset ? `décalage ${r.offset}` : ""].filter(Boolean).join(" · ")}</span>
           {#if onSync}
             <Button size="sm" variant="ghost" class="shrink-0" aria-label={`Caler ${r.fileName}`} title="Voir le sous-titre avec la vidéo et régler son décalage" onclick={() => onSync(r.path)}>Caler…</Button>
           {/if}
@@ -72,23 +54,8 @@
 
 {#if ctx}
   {@const r = ctx.row}
-  <Menu x={ctx.x} y={ctx.y} label="Sous-titre externe {r.fileName}" class="ctx-menu" onclose={() => (ctx = null)}>
-    <div class="ctx-filename"><span class="truncate" title={r.path}>{r.title || r.fileName}</span></div>
-    <div class="ctx-detect-info">{[r.codec, r.lang, r.offset].filter(Boolean).join(" · ")}</div>
-    <MenuSeparator />
-    {#if onSync}
-      <MenuItem onclick={() => ctxAct((x) => onSync?.(x.path))}><AudioWaveform class="ico-sm shrink-0" /> Caler…</MenuItem>
-      <MenuSeparator />
-    {/if}
-    <MenuItem onclick={() => ctxAct((x) => void revealPath(x.path))}><FolderSearch class="ico-sm shrink-0" /> Ouvrir dans l'Explorateur</MenuItem>
-    <MenuItem onclick={() => ctxAct((x) => void copyPath(x))}><Copy class="ico-sm shrink-0" /> Copier le chemin</MenuItem>
-    {#if onRemove}
-      <MenuSeparator />
-      <MenuItem danger title="Retire ce sous-titre du fichier (le fichier .srt / .ass reste sur le disque)" onclick={() => ctxAct((x) => onRemove?.(x.path))}>
-        <X class="ico-sm shrink-0" /> Retirer
-      </MenuItem>
-    {/if}
-  </Menu>
+  <ExternalSubMenu x={ctx.x} y={ctx.y} path={r.path} name={r.title || r.fileName} info={[r.codec, r.lang, r.offset].filter(Boolean).join(" · ")}
+    onSync={onSync ? () => onSync(r.path) : undefined} onRemove={onRemove ? () => onRemove(r.path) : undefined} onclose={() => (ctx = null)} />
 {/if}
 
 <style>

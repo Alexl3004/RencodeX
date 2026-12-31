@@ -46,7 +46,7 @@ export function tipFor(id: TipId, c: TipContext): Tip {
     };
   }
   if (id === "review") {
-    return { title: "Rien n'est encore lancé", text: "Décochez ce que vous ne voulez pas traiter. L'encodage commence quand vous cliquez sur «\u00a0Lancer\u00a0», en bas." };
+    return { title: "Rien n'est encore lancé", text: "Décochez ce que vous ne voulez pas traiter. L'encodage commence quand vous cliquez sur «\u00a0Lancer l'encodage\u00a0», en bas." };
   }
   if (id === "run") {
     return {

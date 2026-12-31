@@ -123,7 +123,7 @@ export const BLOCKS: readonly BlockDef[] = [
   tag("audio", "VF, VOSTFR, MULTI… calculé depuis les pistes audio et sous-titres conservées.", [], {
     link: { label: "Tags de langue", window: "renaming-langtags" },
   }),
-  tag("resolution", "Tirée du nom source ; s'il n'en donne pas, la définition détectée de la vidéo la remplace.", [
+  tag("resolution", "Tirée du nom source ; s'il n'en donne pas, ou s'il se trompe, la définition mesurée de la vidéo la remplace.", [
     seg("resolutionCase", "Écriture", RES_CHOICES),
   ]),
   tag("provider", "Plateforme d'origine (AMZN, NF, CR…), tirée du nom source.", [

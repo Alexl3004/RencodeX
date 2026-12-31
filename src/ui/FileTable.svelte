@@ -48,7 +48,7 @@
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
-  import { planRowClick, FILE_LIST_ATTR } from "#lib/fileTable/selection";
+  import { planRowClick, selectAllOf, FILE_LIST_ATTR } from "#lib/fileTable/selection";
   import { moveTarget, type MoveWhere } from "#lib/fileTable/queueOrder";
   import { RowDragController } from "#lib/fileTable/rowDrag.svelte";
   import { startFileDropListener } from "#lib/fileTable/fileDrop";
@@ -251,6 +251,12 @@
     if (d === 0 && prevDoneCount > 0 && filters.status === "done") filters.status = "all";
     prevDoneCount = d;
   });
+  let prevCheckCount = 0; // même règle pour « À vérifier »
+  $effect(() => {
+    const d = statusCounts.check;
+    if (d === 0 && prevCheckCount > 0 && filters.status === "check") filters.status = "all";
+    prevCheckCount = d;
+  });
 
   // Œuvre isolée depuis la colonne Vues (null = toutes) ; retombe sur « toutes » si l'œuvre a quitté la file.
   let workFilter = $derived(tableView.work);
@@ -298,7 +304,9 @@
   const hasExtract = $derived(encoder.showExtractButton && encoder.files.some((f) => f.sub_langs.length > 0));
 
   function selectAllReady() {
-    encoder.setEncodeSelection(encoder.files.filter((f) => f.status === "ready").map((f) => f.path));
+    const all = selectAllOf(filteredFiles);
+    encoder.setEncodeSelection(all.encode);
+    encoder.setStateSelection(all.state);
     if (hasExtract) encoder.setExtractSelection(encoder.files.filter((f) => f.status === "ready" && f.sub_langs.length > 0).map((f) => f.path));
   }
   function clearSelection() {
@@ -559,7 +567,7 @@
     showRemovedHint(n);
   }
 
-  // Retour d'action non bloquant : « N fichiers retirés · Annuler » (8 s). S'appuie sur l'historique existant (Ctrl+Z).
+  // Retour d'action non bloquant : « N fichiers retirés · Annuler » (15 s). S'appuie sur l'historique existant (Ctrl+Z).
   function showRemovedHint(n: number) {
     notice.show(`${n} fichier${n > 1 ? "s" : ""} retiré${n > 1 ? "s" : ""} de la liste`, {
       action: { label: "Annuler", run: () => encoder.undoLastDelete() },
@@ -588,6 +596,7 @@
       // Clic sur la case de sélection (ligne ou tuile) : même effet que Ctrl+clic (entre en sélection, bascule le fichier).
       ctrlKey: e.ctrlKey || e.metaKey || !!(e.target as Element | null)?.closest?.("[data-sel-box]"),
       anchorPath: lastSelectedPath,
+      onBox: !!(e.target as Element | null)?.closest?.("[data-sel-box]"),
       encodeSelectionMode: encoder.encodeSelectionMode,
       extractSelectionMode: encoder.extractSelectionMode,
       selectedForEncoding: encoder.selectedForEncoding,
@@ -677,6 +686,14 @@
     });
     if (target !== null) scrollEl.scrollTo({ top: target, behavior: scrollBehavior() });
   }
+
+  // Fichier à montrer (ajout d'un fichier déjà présent) : focalisé et amené en vue.
+  $effect(() => {
+    const path = rowFlash.revealPath;
+    if (!path) return;
+    rowFlash.revealPath = null;
+    untrack(() => { inspector.setFocusedPath(path); scrollToFocused(path); });
+  });
 
   // L'inspecteur montre toujours un fichier tant que la file en contient : sans fichier focalisé (ou s'il a disparu
   // de la file), le premier fichier visible le devient. Pas d'état « aucun fichier sélectionné » avec une file pleine.

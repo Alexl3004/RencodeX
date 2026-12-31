@@ -17,11 +17,15 @@
   `fiche` : case Sortie de la fiche détaillée (sections compactes de `summarySections`, blocs du nom, source du titre).
 -->
 <script lang="ts">
+  import { AUTO_TYPE, autoMediaTypeOf, isMediaTypeId, isTypeForced, mediaTypeLabel, mediaTypeName, mediaTypeOf, mediaTypeOptions } from "#lib/stores/files/personalVideo";
   import { invoke } from "@tauri-apps/api/core";
   import { Folder, FolderPlus, Settings2 } from "@lucide/svelte";
   import { Button, Field, FolderLink, Select } from "#components/base";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { isOptimized, isSuspect, isTruncated, TRUNCATED_HINT } from "#lib/stores/encoding/resultVerdict";
+  import { VIDEO_KEPT_LABEL, videoKeptReason } from "#lib/stores/encoding/sizeGuard";
+  import { lighterCrf, reencodeBlockedReason } from "#lib/stores/encoding/reencode";
   import { libraryJobFor } from "#lib/stores/encoding/librarySort";
   import type { LibraryPreview } from "#lib/stores/types";
   import { isNameLocked } from "#lib/stores/files/outputName";
@@ -46,15 +50,18 @@
   import { keptText, roughClock, sizeTotal, videoCounts, videoText } from "#lib/inspector/summaryText";
   import { clock } from "#lib/encoding/batchTimeline";
   import { doneRatio, encodedSoFar } from "#lib/encoding/renderModel";
-  import { LOW_GAIN_LABEL } from "#lib/fileTable/outputEstimate";
+  import { LOW_GAIN_LABEL, estimateNote } from "#lib/fileTable/outputEstimate";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
   import { formatQualityShort } from "#lib/stores/encoding/qualityMetric";
   import { sizeSummary } from "#lib/stores/encoding/resultSummary";
+  import { open as openDialog } from "@tauri-apps/plugin-dialog";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { settingsConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { CUSTOM_LABEL, CUSTOM_PRESET } from "#lib/stores/encoding/filePreset";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
+  import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { activeLangs, effectiveLangs } from "#lib/fileTable/langs";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { presetLabel } from "#lib/stores/encoding/progressView";
@@ -107,7 +114,7 @@
   /** Vues des pistes de la sortie : même contexte que l'onglet Pistes. */
   const trackViews = outputTrackViews;
 
-  const kindOf = (f: AppFile): string => PROFILE_LABELS[detectProfileKey(f)];
+  const kindOf = (f: AppFile): string => mediaTypeLabel(f);
   const CONFIDENCE: Record<string, string> = { exact: "fiche exacte", close: "fiche proche", ambiguous: "fiche ambiguë" };
   /** Origine du type détecté : base TMDB (et fiabilité), correction manuelle, ou estimation d'après le nom et les pistes. */
   function detectionOf(f: AppFile): string {
@@ -129,7 +136,7 @@
   /** Origine déjà lisible dans le bloc d'infos (ligne « TMDB · … · fiche exacte ») : pas de ligne Origine en double. */
   const originInInfo = (f: AppFile) => !!info?.tmdb && detectionMarker(f)?.icon === "confirmed";
 
-  // ── Destination : tri en bibliothèque (aperçu Rust, même appel que l'onglet Configuration) ──
+  // ── Destination : tri en bibliothèque (aperçu Rust, même appel que l'onglet Sortie) ──
   let libPreview = $state<LibraryPreview | null>(null);
   let libSeq = 0;
   $effect(() => {
@@ -168,7 +175,23 @@
       .catch(() => {});
     return () => { stale = true; };
   });
-  /** Double-clic : ouvrir le dossier, en le créant d'abord s'il n'existe pas encore (comme la revue avant encodage). */
+  /** Menu du chemin : changer le dossier, tant que la sortie n'est ni faite ni rangée ailleurs par la bibliothèque. */
+  const destItems = $derived.by(() => {
+    const f = single;
+    if (!f || libraryDir || encoder.encoding || !encoder.canSetFileOutputDir(f)) return [];
+    return [
+      { label: "Changer pour ce fichier…", onclick: () => void pickFileDir(f) },
+      { label: "Changer pour toutes les prochaines vidéos…", onclick: () => void settingsConfig.pickOutputDir() },
+    ];
+  });
+  async function pickFileDir(f: AppFile) {
+    const dir = await openDialog({ directory: true, title: "Dossier de cette vidéo", defaultPath: dest || undefined });
+    if (typeof dir !== "string" || !dir) return;
+    encoder.recordHistory(`Dossier de sortie de « ${f.filename} »`);
+    encoder.setFileOutputDir([f.path], dir);
+    encoder.log(`Dossier de sortie de « ${f.filename} » : ${dir}`, "success");
+  }
+  /** Ouvrir le dossier, en le créant d'abord s'il n'existe pas encore (comme la revue avant encodage). */
   async function openDest() {
     if (!dest) return;
     if (destExists === false) {
@@ -232,7 +255,7 @@
   );
 
   // ── Ce que vous obtenez ──
-  const targetOf = (f: AppFile) => presetCodecBadge(encoder.fileSettings(f));
+  const targetOf = (f: AppFile) => f.result?.size_guard?.video_kept ? null : presetCodecBadge(encoder.fileSettings(f));
   const estimate = $derived(single ? fileEstimates.forFile(single) : null);
   const eta = $derived(single ? batchRun.eta.get(single.path) : undefined);
   const views = $derived(single && analysed(single) && single.streams.length > 0 ? trackViews(single) : null);
@@ -290,33 +313,25 @@
   /** Nom réel de la sortie d'un fichier terminé (peut avoir été numéroté), sinon le nom prévu. */
   const frozenName = $derived(single?.result?.output_path?.split(/[\\/]/).pop() || (single ? single.output_name + single.output_ext : ""));
 
-  // ── Type (sélecteur ; même écriture que l'onglet Configuration : setContentKind + setAnimation) ──
-  const AUTO = "auto";
-  const hasKindOverride = (f: AppFile) => !!f.content_kind_override || typeof f.animation_override === "boolean";
-  const autoKindOf = (f: AppFile) => detectProfileKey({ ...f, content_kind_override: null, animation_override: null });
+  // ── Type (sélecteur ; setMediaType) ──
+  const AUTO = AUTO_TYPE;
   const kindEditable = $derived(files.filter((f) => encoder.canSetContentKind(f)));
-  const kindValues = $derived(files.map((f) => (hasKindOverride(f) ? detectProfileKey(f) : AUTO)));
+  const kindValues = $derived(files.map((f) => (isTypeForced(f) ? mediaTypeOf(f) : AUTO)));
   const kindValue = $derived(new Set(kindValues).size === 1 ? kindValues[0] : null);
-  const kindLocked = $derived(encoder.encoding || kindEditable.length === 0);
-  const autoLabel = $derived(single ? PROFILE_LABELS[autoKindOf(single)] : "détecté");
+  /** Lot en cours ; pendant la revue rien n'est lancé : type et préréglage s'y changent encore. */
+  const running = $derived(encoder.encoding && !startRecapUi.current);
+  const kindLocked = $derived(running || kindEditable.length === 0);
+  const autoLabel = $derived(single ? mediaTypeName(autoMediaTypeOf(single)) : "détecté");
   function onKind(v: string | null) {
     if (kindLocked || v === null) return;
     const paths = kindEditable.map((f) => f.path);
-    if (v === AUTO) {
-      encoder.setContentKind(paths, null);
-      encoder.setAnimation(paths, null);
-      encoder.log("Détection automatique du type rétablie", "success");
-    } else if (isProfileKey(v)) {
-      const o = overridesFromProfileKey(v);
-      encoder.setContentKind(paths, o.content_kind_override);
-      encoder.setAnimation(paths, o.animation_override);
-      encoder.log(`Type de média « ${PROFILE_LABELS[v]} » appliqué`, "success");
-    } else return;
+    if (v !== AUTO && !isMediaTypeId(v)) return;
+    encoder.setMediaType(paths, v);
     // Sélection multiple : les lignes touchées s'éclairent un instant dans la file.
     if (paths.length > 1) rowFlash.mark(paths);
   }
 
-  // ── Préréglage (sélecteur, nom seulement ; même écriture que l'onglet Configuration) ──
+  // ── Préréglage (sélecteur, nom seulement) ──
   const DEFAULT_PRESET = "";
   const allPresets = $derived(encoder.allEncodePresets());
   // Indication à droite de chaque option : ce que fait le préréglage (« H.265 · CQ 28 · P5 », « copie vidéo »).
@@ -325,7 +340,7 @@
   const presetIds = $derived(files.map((f) => { const st = encoder.filePresetState(f); return st.kind === "preset" ? st.preset.id : st.kind === "custom" ? CUSTOM_PRESET : DEFAULT_PRESET; }));
   const presetValue = $derived(new Set(presetIds).size === 1 ? presetIds[0] : null);
   const settingsReason = $derived(fileSettingsUi.blockedReason(files));
-  const presetLocked = $derived(encoder.encoding || presetEditable.length === 0);
+  const presetLocked = $derived(running || presetEditable.length === 0);
   function onPreset(v: string | null) {
     if (presetLocked || v === null) return;
     const id = v === DEFAULT_PRESET ? null : v;
@@ -340,12 +355,12 @@
   <Select
     class="sum-select"
     aria-label="Type de média"
-    title={kindLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours, terminé ou pas encore analysé") : undefined}
+    title={kindLocked ? (running ? "Indisponible pendant un encodage" : "Fichier en file, en cours, terminé ou pas encore analysé") : undefined}
     value={kindValue}
     placeholder="Mixte"
     disabled={kindLocked}
     onchange={onKind}
-    options={[{ value: AUTO, label: `Auto (${autoLabel})` }, ...profileSelectOptions()]}
+    options={[{ value: AUTO, label: `Auto (${autoLabel})` }, ...mediaTypeOptions()]}
   />
 {/snippet}
 
@@ -354,7 +369,7 @@
   <Select
     class="sum-select"
     aria-label="Préréglage"
-    title={presetLocked ? (encoder.encoding ? "Indisponible pendant un encodage" : "Fichier en file, en cours ou terminé") : undefined}
+    title={presetLocked ? (running ? "Indisponible pendant un encodage" : "Fichier en file, en cours ou terminé") : undefined}
     value={presetValue}
     placeholder={presetValue === CUSTOM_PRESET ? CUSTOM_LABEL : "Mixte"}
     disabled={presetLocked}
@@ -379,8 +394,8 @@
     {:else}
       <span class="dir dir--ok" role="img" aria-label={destExists ? "Dossier existant" : "Dossier"} title={destExists ? "Le dossier existe déjà" : undefined}><Folder class="ico-sm" /></span>
     {/if}
-    <span class="dest-path" role="presentation" ondblclick={() => void openDest()}>
-      <FolderLink class="dest-link" path={dest} title={destExists === false ? `${dest}\nSera créé au lancement — double-clic pour le créer maintenant et l'ouvrir` : `${dest}\nDouble-clic pour ouvrir le dossier`}>{@const cut = Math.max(dest.lastIndexOf("\\"), dest.lastIndexOf("/"))}<span class="dest-head">{cut > 0 ? dest.slice(0, cut) : dest}</span>{#if cut > 0}<span class="dest-tail">{dest.slice(cut)}</span>{/if}</FolderLink>
+    <span class="dest-path">
+      <FolderLink class="dest-link" path={dest} items={destItems} onopen={() => void openDest()} title={destExists === false ? `${dest}\nSera créé au lancement` : dest}>{@const cut = Math.max(dest.lastIndexOf("\\"), dest.lastIndexOf("/"))}<span class="dest-head">{cut > 0 ? dest.slice(0, cut) : dest}</span>{#if cut > 0}<span class="dest-tail">{dest.slice(cut)}</span>{/if}</FolderLink>
     </span>
   </span>
 {/snippet}
@@ -448,7 +463,11 @@
       </ConfigRow>
       <ConfigRow label="Vitesse">{#if live?.speedKnown}<Num value={live.speed} decimals={1} suffix="×" locales="fr-FR" />{:else}<span class="dim">Mesure en cours</span>{/if}</ConfigRow>
       {#if written?.doneMb != null}
-        <ConfigRow label="Écrit">{formatSize(written.doneMb, 0)}{#if written.totalMb != null}{" "}<span class="dim">sur ≈ {formatSize(written.totalMb, 0)}</span>{/if}</ConfigRow>
+        <ConfigRow label="Écrit">{formatSize(written.doneMb, 0)}{#if written.totalMb != null}{" "}<span class="dim">sur ≈ {formatSize(written.totalMb, 0)}</span>{/if}
+          {#if written.totalMb != null && encoder.sizeGuardMode === "keep" && written.totalMb >= single.size_mb && encoder.fileSettings(single).videoMode !== "copy"}
+            <span class="size-note dim">Plus lourd que l'original : la vidéo d'origine sera sans doute gardée.</span>
+          {/if}
+        </ConfigRow>
       {/if}
       {#if live?.position}
         <ConfigRow label="Lot">{live.position.replace(" / ", " sur ")}{#if live.remainingTotal != null}{" "}<span class="dim">{roughClock(live.remainingTotal)} restantes</span>{/if}</ConfigRow>
@@ -459,9 +478,15 @@
     <ConfigSection flush>
       <ConfigRow label="Taille"><span class="big">{sizes.after || "—"}</span> <span class="dim">au lieu de {sizes.before}</span></ConfigRow>
       {#if result.original_mb > 0 && result.encoded_mb > 0}
+        {#if isSuspect(result)}
+        <ConfigRow label="À vérifier"><span class="warn">{isTruncated(result) ? `${TRUNCATED_HINT}. Gardez-la tant que vous n'avez pas regardé la nouvelle.` : "La vérification a échoué. Voir l'onglet Vérification."}</span></ConfigRow>
+        {:else if isOptimized(result)}
+        <ConfigRow label="Gain">{VIDEO_KEPT_LABEL}<span class="size-note dim">{videoKeptReason(result.size_guard!)}.</span></ConfigRow>
+        {:else}
         <ConfigRow label="Gain"><span class={sizes.heavier ? "warn" : "good"}>{sizes.delta}</span>{#if sizes.heavier}{" "}<span class="dim">plus lourd que la source</span>{/if}</ConfigRow>
+        {/if}
       {/if}
-      {#if (result.encode_secs ?? 0) > 0}<ConfigRow label="Encodé en" value={longClock(result.encode_secs ?? 0)} />{/if}
+      {#if (result.encode_secs ?? 0) > 0}<ConfigRow label="Encodé en" value={(result.encode_secs ?? 0) < 1 ? "moins d'une seconde" : longClock(result.encode_secs ?? 0)} />{/if}
       <ConfigRow label="Vérification">
         {#if result.verify}
           <span class={result.verify.status === "ok" ? "good" : result.verify.status === "warning" ? "warn" : "bad"}>{verifyHeadline(result.verify)}</span>
@@ -477,7 +502,11 @@
           <Button size="sm" variant="ghost" disabled={!actions.copyPath.path} title={actions.copyPath.title}
             onclick={() => { const p = actions?.copyPath.path; if (p) void copyOutputPath(p); }}>Copier le chemin</Button>
         {/if}
-        <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Infos)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
+        {#if single && isOptimized(result) && !reencodeBlockedReason(result, encoder.encoding)}
+          <Button size="sm" variant="ghost" title={`Relance ce fichier avec une qualité plus basse (CQ ${lighterCrf(encoder.fileSettings(single).crf)}), après la revue`}
+            onclick={() => { if (single) void encoder.reencodeFile(single.path, { crf: lighterCrf(encoder.fileSettings(single).crf) }); }}>Réduire quand même (qualité plus basse)</Button>
+        {/if}
+        <Button size="sm" variant="ghost" title="Débits, durées et sort de la source (Avancé › Rapport et fichier source)" onclick={() => inspector.setActiveTab("infos")}>Rapport complet</Button>
       </div>
     </ConfigSection>
     {#if media}<ConfigSection flush>{@render mediaRows()}</ConfigSection>{/if}
@@ -491,6 +520,7 @@
           <span class="big">{single.size_mb > 0 ? formatSize(single.size_mb) : "—"}</span>
           <span class="dim">{estimate?.kind === "copy" ? "quasi inchangée" : estimate?.kind === "lowGain" ? LOW_GAIN_LABEL : "aujourd'hui"}</span>
         {/if}
+        {#if estimateNote(estimate)}<span class="size-note dim">{estimateNote(estimate)}</span>{/if}
       </ConfigRow>
       {@render mediaRows()}
       {#if eta !== undefined && encoder.encoding && !encoder.paused}<ConfigRow label="Départ prévu" value="vers {clock(eta)}" />{/if}
@@ -556,6 +586,7 @@
   .warn { color: var(--color-warning); }
   .bad { color: var(--color-danger); }
   .one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+  .size-note { display: block; font-size: var(--fs-xs); }
   .note { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
   /* Point à vérifier : une phrase sur toute la largeur ; cliquable quand il porte sur une piste. */
   .alert, .sum :global(.btn-bare.alert) { margin: 0; padding: var(--sp-2) var(--sp-6); font-size: var(--fs-xs); line-height: 1.5; text-align: left; white-space: normal; color: var(--color-warning); }
@@ -593,8 +624,9 @@
   /* Une seule ligne, coupée au milieu : début du chemin en « … », dernier dossier toujours visible (« D:\Anime\…\S01 »).
      Chemin complet au survol ; la copie (sélection) reste entière, les deux morceaux se suivent sans espace. */
   .dest :global(.dest-link) { display: flex; min-width: 0; white-space: nowrap; color: var(--color-text); user-select: text; outline: none; }
-  .dest-head { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .dest-tail { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+  /* Le début rétrécit bien avant le dernier dossier : celui-ci n'est coupé que s'il ne tient pas seul. */
+  .dest-head { flex: 0 1000 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+  .dest-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .dest :global(.dest-link:focus-visible) { box-shadow: var(--sh-focus-ring); border-radius: var(--r-ctl); }
 
   /* Valeur longue d'un fichier terminé (nom de sortie) : une ligne, le nom entier en infobulle. */

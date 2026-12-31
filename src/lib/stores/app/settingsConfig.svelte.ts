@@ -121,6 +121,8 @@ class SettingsConfig {
   testing = $state(false);
   testResult = $state<"ok" | "error" | null>(null);
   testMessage = $state<string | null>(null);
+  /** Le dernier test global a échoué (le message reste affiché après `testResult`). */
+  testFailed = $state(false);
 
   ffmpegCheck = $state<FfmpegCheckResult | null>(null);
   ffmpegChecking = $state(false);
@@ -280,8 +282,8 @@ class SettingsConfig {
 
   // ── Test Discord ───────────────────────────────────────────────────────────
 
-  /** Envoie un exemple de chaque type de notification activé, avec la configuration affichée. */
-  testDiscord = async (): Promise<void> => {
+  /** Envoie un exemple de chaque type de notification activé, avec les valeurs affichées (`creds` : même non enregistrées). */
+  testDiscord = async (creds: { token: string; logChannel: string }): Promise<void> => {
     this.testing = true;
     this.testResult = null;
     this.testMessage = null;
@@ -291,8 +293,8 @@ class SettingsConfig {
     try {
       for (const notifType of types) {
         await invoke("send_discord_test_notification", {
-          botToken: form.discord_bot_token,
-          logChannelId: form.discord_log_channel_id,
+          botToken: creds.token,
+          logChannelId: creds.logChannel,
           notifType,
           fields: form.discord_fields[notifType] ?? [],
           note: form.discord_custom_notes[notifType] ?? "",
@@ -300,10 +302,12 @@ class SettingsConfig {
         sent++;
       }
       this.testResult = "ok";
-      this.testMessage = `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""} dans le salon de logs.`;
+      this.testFailed = false;
+      this.testMessage = `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""} dans le salon des messages.`;
       encoder.log(`Test Discord : ${this.testMessage}`, "success");
     } catch (e) {
       this.testResult = "error";
+      this.testFailed = true;
       this.testMessage = sent > 0 ? `${sent} exemple${sent > 1 ? "s" : ""} envoyé${sent > 1 ? "s" : ""}, puis : ${e}` : String(e);
       encoder.log(`Erreur Discord : ${e}`, "error");
     } finally {
@@ -345,27 +349,35 @@ class SettingsConfig {
     await this.persistPresets([...this.form.output_dir_presets, path]);
   };
 
+  /**
+   * Dossier où iront les prochaines vidéos : pris tout de suite, gardé au prochain démarrage et ajouté à la liste.
+   * `null` = Téléchargements. Un seul geste : avant, « Parcourir » ne faisait que remplir un champ et « Définir par
+   * défaut » laissait la session sur l'ancien dossier.
+   */
+  useOutputDir = async (path: string | null): Promise<void> => {
+    const dir = path?.trim() ?? "";
+    const list = this.form.output_dir_presets;
+    await this.persistPresets(dir && !list.includes(dir) ? [...list, dir] : list, dir);
+    if (dir) encoder.outputDir = dir;
+    else { await encoder.setDefaultOutputDir(null); await encoder.resetOutputDirToDefault(); }
+    encoder.log(`Vos prochaines vidéos iront dans : ${encoder.outputDir}`, "info");
+  };
+
+  /** « Changer… » : choix du dossier dans une fenêtre Windows, puis `useOutputDir`. */
+  pickOutputDir = async (): Promise<void> => {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const dir = await open({ directory: true, title: "Dossier des prochaines vidéos", defaultPath: encoder.outputDir || undefined });
+    if (typeof dir !== "string" || !dir) return;
+    await this.load();   // appelé hors de Paramètres : sans relire la config, l'enregistrement écraserait le reste
+    await this.useOutputDir(dir);
+  };
+
   removePreset = async (path: string): Promise<void> => {
     // Si on supprime le chemin actuellement défini comme dossier par défaut,
     // on efface aussi ce défaut — sinon la config pointerait vers un chemin
     // qui n'est même plus dans la liste des préréglages.
     const nextDefault = this.form.default_output_dir === path ? "" : undefined;
     await this.persistPresets(this.form.output_dir_presets.filter((p) => p !== path), nextDefault);
-  };
-
-  setDefaultOutputPreset = async (path: string | null): Promise<void> => {
-    const value = path ?? "";
-    this.form.default_output_dir = value;
-    try {
-      await invoke("save_config", { config: this.buildConfigPayload(undefined, value) });
-      window.dispatchEvent(new CustomEvent("rencodex:config-saved"));
-      encoder.log(
-        value ? `Dossier de sortie par défaut : ${value}` : "Dossier de sortie par défaut réinitialisé (Téléchargements)",
-        "info",
-      );
-    } catch (e) {
-      encoder.log(`Erreur sauvegarde du dossier par défaut : ${e}`, "error");
-    }
   };
 }
 

@@ -98,8 +98,11 @@ fn job(id: &str, input: &str, duration: f64) -> EncodeJob {
         subtitle_style: None,
         styled_subs: Default::default(),
         cuts: Default::default(),
+        cut_tick: None,
         external_audios: Default::default(),
         cut_subs: Default::default(),
+        replace_output: false,
+        copy_output_name: None,
     }
 }
 

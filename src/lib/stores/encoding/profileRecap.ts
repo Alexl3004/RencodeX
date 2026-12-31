@@ -11,36 +11,35 @@ export interface RecapItem {
   value: string;
 }
 
-/** Libellés des lignes (source unique : récap réel ET fantôme sans cible). */
+/** Libellés des lignes. */
 export const RECAP_LABELS = {
-  video: "Vidéo", speed: "Vitesse", aq: "AQ", multipass: "Multipass", dv: "Dolby Vision",
-  audio: "Audio", container: "Conteneur", trackTitles: "Titres pistes",
+  video: "Vidéo", speed: "Vitesse", aq: "Quantification", multipass: "Passes", dv: "Dolby Vision",
+  audio: "Audio", container: "Conteneur", trackTitles: "Titres des pistes",
 } as const;
 
-/** Libellés du récap complet (mode encodage vidéo), dans l'ordre d'affichage : repris par le fantôme. */
-export const RECAP_GHOST_LABELS: readonly string[] = [
-  RECAP_LABELS.video, RECAP_LABELS.speed, RECAP_LABELS.aq, RECAP_LABELS.multipass, RECAP_LABELS.dv,
-  RECAP_LABELS.audio, RECAP_LABELS.container, RECAP_LABELS.trackTitles,
-];
+const PASSES: Record<string, string> = {
+  disabled: "Une seule", qres: "Deux, la première au quart de la résolution", fullres: "Deux, en pleine résolution",
+};
 
 /** Lignes « libellé : valeur » du profil. Les réglages vidéo n'apparaissent pas en mode copie. */
 export function profileRecap(s: EncodeSettings): RecapItem[] {
   const out: RecapItem[] = [];
   if (s.videoMode === "copy") {
-    out.push({ label: RECAP_LABELS.video, value: "Copie (remux)" });
+    out.push({ label: RECAP_LABELS.video, value: "Copiée sans réencodage" });
   } else {
     const h264 = s.videoCodec === "h264";
-    out.push({ label: RECAP_LABELS.video, value: `${h264 ? "H.264" : "HEVC"} NVENC · CQ ${s.crf} (${crfBand(s.crf, s.videoCodec)})` });
-    out.push({ label: RECAP_LABELS.speed, value: `${s.preset.toUpperCase()} · ${SPEED_LABELS[s.preset] ?? s.preset}` });
-    const aq = [s.spatialAq && "spatiale", s.temporalAq && "temporelle"].filter(Boolean).join(" + ");
-    out.push({ label: RECAP_LABELS.aq, value: aq ? `${aq} · force ${s.aqStrength}` : "Désactivée" });
-    out.push({ label: RECAP_LABELS.multipass, value: MULTIPASS_LABELS[s.multipass] ?? s.multipass });
+    out.push({ label: RECAP_LABELS.video, value: `${h264 ? "H.264" : "H.265"} NVENC, qualité CQ ${s.crf} (${crfBand(s.crf, s.videoCodec)})` });
+    out.push({ label: RECAP_LABELS.speed, value: `${s.preset.toUpperCase()}, ${(SPEED_LABELS[s.preset] ?? s.preset).toLowerCase()}` });
+    const aq = [s.spatialAq && "spatiale", s.temporalAq && "temporelle"].filter(Boolean).join(" et ");
+    out.push({ label: RECAP_LABELS.aq, value: aq ? `Adaptative ${aq}, force ${s.aqStrength}` : "Adaptative désactivée" });
+    out.push({ label: RECAP_LABELS.multipass, value: PASSES[s.multipass] ?? s.multipass });
     // H.264 : sortie SDR 8 bits, la préservation Dolby Vision est sans objet.
     out.push({ label: RECAP_LABELS.dv, value: h264 ? "Non applicable (H.264)" : s.preserveDv ? "Préservé" : "Non préservé" });
   }
   out.push({ label: RECAP_LABELS.audio, value: audioSummary(s.audioCodecRules, s.audioBitrate).replace(/^Audio /, "") });
   out.push({ label: RECAP_LABELS.container, value: s.container.toUpperCase() });
-  out.push({ label: RECAP_LABELS.trackTitles, value: trackTitleModeLabel(s.trackTitleMode).replace(/^Titres pistes /, "") });
+  const titles = trackTitleModeLabel(s.trackTitleMode).replace(/^Titres pistes /, "");
+  out.push({ label: RECAP_LABELS.trackTitles, value: titles.charAt(0).toUpperCase() + titles.slice(1) });
   return out;
 }
 

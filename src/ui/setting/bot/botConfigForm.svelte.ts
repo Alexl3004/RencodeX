@@ -36,10 +36,13 @@ export function createBotConfigForm(
   let ids      = $state<string[]>([]);
   let restrict = $state(false);
   let saving   = $state(false);
+  let saveError = $state<string | null>(null);
 
   // ── Accès (liste blanche) ─────────────────────────────────────────────────
   let newId       = $state("");
   let accessError = $state<string | null>(null);
+  /** « Seulement certaines personnes » choisi alors que la liste est vide : la restriction s'activera au premier ajout. */
+  let limitWanted = $state(false);
   /** Pseudos résolus via l'API Discord, indexés par ID (chaîne). */
   let userNames   = $state<Record<string, string>>({});
 
@@ -77,6 +80,12 @@ export function createBotConfigForm(
     }
   }
 
+  /** Redemande les noms encore inconnus ou introuvables (token enregistré, bot invité, droits corrigés entre-temps). */
+  async function refreshChannels() {
+    channelNames = Object.fromEntries(Object.entries(channelNames).filter(([, name]) => name !== null));
+    await resolveChannels([cmd.trim(), logCh.trim()]);
+  }
+
   // Attend une courte pause de frappe avant d'interroger Discord.
   $effect(() => {
     const wanted = [cmd.trim(), logCh.trim()];
@@ -95,6 +104,7 @@ export function createBotConfigForm(
       return;
     }
     ids = [...ids, id];
+    if (limitWanted) { restrict = true; limitWanted = false; }
     newId = "";
     accessError = null;
   }
@@ -160,8 +170,9 @@ export function createBotConfigForm(
     });
   });
 
+  const tokenDirty = $derived(token !== props().discordBotToken);
   const credsDirty = $derived(
-    token !== props().discordBotToken ||
+    tokenDirty ||
     cmd   !== props().discordCmdChannelId ||
     logCh !== props().discordLogChannelId,
   );
@@ -178,18 +189,34 @@ export function createBotConfigForm(
     if (editingId === id) cancelEdit();
     ids = ids.filter((x) => x !== id);
     // Garde-fou : liste vide ⇒ restriction désactivée (sinon bot inutilisable).
-    if (ids.length === 0) restrict = false;
+    if (ids.length === 0 && restrict) { restrict = false; limitWanted = true; }
   }
 
-  function toggleRestrict() {
-    if (ids.length === 0) return;
-    restrict = !restrict;
+  /** Accès limité à la liste (`true`) ou ouvert à tout le salon. Liste vide : effectif au premier ajout. */
+  function setLimited(limited: boolean) {
+    restrict = limited && ids.length > 0;
+    limitWanted = limited && ids.length === 0;
+  }
+
+  /** Abandonne les modifications : tout revient à la configuration enregistrée. */
+  function reset() {
+    const p = props();
+    token = p.discordBotToken;
+    cmd = p.discordCmdChannelId;
+    logCh = p.discordLogChannelId;
+    ids = [...p.allowedUserIds];
+    restrict = p.restrictAccess && p.allowedUserIds.length > 0;
+    limitWanted = false;
+    newId = "";
+    saveError = null;
+    cancelEdit();
   }
 
   /** Renvoie true si la configuration a bien été écrite. */
   async function save(): Promise<boolean> {
     if (saving) return false;
     saving = true;
+    saveError = null;
     try {
       // Garde-fou : liste vide ⇒ restriction désactivée.
       const r = restrict && ids.length > 0;
@@ -205,8 +232,10 @@ export function createBotConfigForm(
       restrict = r;
       onSaved(token, cmd, logCh, [...ids], r);
       log.add("Configuration sauvegardée.", "success");
+      void refreshChannels();
       return true;
     } catch (e) {
+      saveError = String(e);
       log.add(`Erreur sauvegarde : ${e}`, "error");
       return false;
     } finally {
@@ -220,6 +249,10 @@ export function createBotConfigForm(
     get logCh()    { return logCh; },    set logCh(v: string)    { logCh = v; },
     get ids()      { return ids; },      set ids(v: string[])    { ids = v; },
     get restrict() { return restrict; },
+    /** Choix affiché : accès limité, même si la liste est encore vide. */
+    get limited()  { return restrict || limitWanted; },
+    setLimited,
+    get saveError() { return saveError; },
     get saving()   { return saving; },
     get newId()    { return newId; },    set newId(v: string)    { newId = v; },
     get accessError() { return accessError; },
@@ -232,10 +265,14 @@ export function createBotConfigForm(
     startEdit,
     cancelEdit,
     commitEdit,
+    get tokenDirty()  { return tokenDirty; },
+    get credsDirty()  { return credsDirty; },
+    get accessDirty() { return accessDirty; },
     get dirty()    { return credsDirty || accessDirty; },
+    refreshChannels,
+    reset,
     addId,
     removeId,
-    toggleRestrict,
     save,
   };
 }

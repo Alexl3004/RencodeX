@@ -91,6 +91,25 @@ describe("destination et nom modifiés pendant la revue", () => {
   });
 });
 
+describe("dossier de sortie changé pendant la revue", () => {
+  it("les noms sont revérifiés dans le dossier choisi, contre toutes les vidéos de la file", async () => {
+    const jobs = [job("clip")];
+    jobs[0].output_path = "D:\\out\\clip.mp4";
+    jobs[0].library_sort.file_mode = "off";
+    backend({ check_output_collisions: (a: any) => a.jobs
+      .filter((j: any) => j.output_path === "D:\\in\\clip.mp4")
+      .map((j: any) => ({ job_id: j.job_id, duplicate: false, already_exists: true })) });
+    const p = confirmBatchStart(jobs, { ...ctx(jobs), policy: "overwrite", queuePaths: ["D:\\in\\clip.mkv", "D:\\in\\clip.mp4"] }, log);
+    await vi.waitFor(() => expect(startRecapUi.current).not.toBeNull());
+    const ui = startRecapUi.current!;
+    expect(ui.preflight?.items).toEqual([]);
+    startRecapUi.setOutputItems((await ui.outputsFor!({ libraryKept: new Set(), outputDir: "D:\\in" }, "overwrite"))!);
+    expect(startRecapUi.current!.preflight?.items).toMatchObject([{ id: "renamed", lines: ["clip.mp4"] }]);
+    ui.settle(null);
+    await p;
+  });
+});
+
 describe("confirmBatchStart", () => {
   it("confirmBatchStart", async () => {
     const resetBeforeTest = () => {

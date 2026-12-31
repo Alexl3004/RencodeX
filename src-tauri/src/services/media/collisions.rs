@@ -73,7 +73,7 @@ impl OnExists {
     }
 }
 
-fn normalize_path_for_compare(p: &str) -> String {
+pub(super) fn normalize_path_for_compare(p: &str) -> String {
     p.replace('/', "\\").to_lowercase()
 }
 
@@ -83,6 +83,9 @@ pub fn same_path(a: &str, b: &str) -> bool {
 }
 
 /// Premier chemin libre de la forme `dossier/nom (N).ext` (N à partir de 1).
+///
+/// Un nom déjà numéroté dont l'original est présent garde la même série : à côté de « clip », « clip (1) » donne
+/// « clip (2) », pas « clip (1) (1) ». Seul, « Partie (1) » est un vrai nom : on n'y touche pas.
 ///
 /// Fonction pure : `taken` est injecté. Le séparateur d'origine est conservé.
 /// `None` si aucun numéro n'est libre (jamais en pratique) : l'appelant ne doit
@@ -94,9 +97,19 @@ pub fn numbered_output_path(path: &str, taken: impl Fn(&str) -> bool) -> Option<
         Some(i) if i > 0 => file.split_at(i),
         _ => (file, ""),
     };
-    (1..10_000u32)
+    let (stem, first) = numbered_stem(stem)
+        .filter(|(plain, _)| taken(&format!("{dir}{plain}{ext}")))
+        .map_or((stem, 1), |(plain, n)| (plain, n + 1));
+    (first..10_000u32)
         .map(|n| format!("{dir}{stem} ({n}){ext}"))
         .find(|candidate| !taken(candidate))
+}
+
+/// « clip (2) » → (« clip », 2). Trois chiffres au plus : « Film (2009) » porte une année.
+fn numbered_stem(stem: &str) -> Option<(&str, u32)> {
+    let (plain, n) = stem.strip_suffix(')')?.rsplit_once(" (")?;
+    let digits = (1..=3).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit());
+    (digits && !plain.is_empty()).then(|| n.parse().ok().map(|n| (plain, n))).flatten()
 }
 
 /// Collision réellement bloquante pour un job, selon la politique choisie.

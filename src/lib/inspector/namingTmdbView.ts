@@ -22,7 +22,7 @@ export const NOTE_DISABLED = "Détection distante désactivée : le titre du fic
 export const NOTE_NO_ANSWER = "Pas encore de réponse TMDB pour ce fichier : titre du fichier conservé.";
 export const NOTE_UNREACHABLE = "TMDB injoignable : titre du fichier conservé.";
 export const NOTE_AMBIGUOUS = "Correspondance ambiguë ou introuvable : titre du fichier conservé.";
-export const NOTE_CLOSE = "Correspondance proche seulement : choisissez « TMDB proche » pour l'accepter.";
+export const NOTE_CLOSE = "Correspondance proche seulement : choisissez « même approchant » pour l'accepter.";
 
 export function namingSourceView(file: AppFile, source: TitleSource, active: boolean): NamingSourceView {
   if (source === "file") {
@@ -39,10 +39,4 @@ export function namingSourceView(file: AppFile, source: TitleSource, active: boo
   else if (file.remote_kind?.confidence === "close") note = NOTE_CLOSE;
   else if (file.remote_kind) note = NOTE_AMBIGUOUS;
   return { state: "unused", title: null, idLabel: null, note };
-}
-
-/** Nombre de fichiers dont le titre vient de TMDB (sélection multiple). */
-export function countTmdbTitles(files: readonly AppFile[], source: TitleSource, active: boolean): number {
-  if (source === "file" || !active) return 0;
-  return files.filter((f) => namingSourceView(f, source, active).state === "used").length;
 }

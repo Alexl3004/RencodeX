@@ -11,7 +11,7 @@ type RFile = Pick<AppFile, "path" | "status" | "size_mb"> & {
 };
 
 function okResults(files: readonly RFile[]) {
-  return files.filter((f) => f.status === "done" && f.result && f.result.original_mb > 0 && f.result.encoded_mb > 0).map((f) => f.result!);
+  return files.filter((f) => f.status === "done" && f.result && f.result.verify?.status !== "failed" && f.result.original_mb > 0 && f.result.encoded_mb > 0).map((f) => f.result!);
 }
 
 /** Taux sortie / source moyen des fichiers terminés (0–n) ; `null` sans fichier terminé. */
@@ -111,6 +111,7 @@ export function rowState(b: TimelineBlock, f: RFile, paused: boolean): { text: s
   }
   if (b.state === "run") return { text: `${paused ? "En pause" : "En cours"} · ${Math.round(b.progress * 100)} %`, tone: paused ? "warn" : "run" };
   if (b.state === "error") return { text: "Échec", tone: "err" };
+  if (b.state === "cancelled") return { text: "Annulé", tone: "muted" };
   if (b.state === "skipped") return { text: "Ignoré", tone: "muted" };
   return { text: b.startMs !== null ? `vers ${clock(b.startMs)}` : "En attente", tone: "muted" };
 }

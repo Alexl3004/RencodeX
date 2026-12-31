@@ -11,7 +11,7 @@ export type FacetKey = "codec" | "resolution" | "preset";
 
 export const STATUS_FILTER_LABELS: Record<string, string> = {
   ready: "Prêt", queued: "En file", encoding: "En cours", done: "Terminé",
-  skipped: "Ignoré", cancelled: "Annulé", error: "Erreur",
+  check: "À vérifier", skipped: "Ignoré", cancelled: "Annulé", error: "Erreur",
 };
 export const codecLabel = (c: string) => CODEC_LABELS[c as keyof typeof CODEC_LABELS] ?? c.toUpperCase();
 export const resolutionLabel = (r: string) => RESOLUTION_LABELS[r as keyof typeof RESOLUTION_LABELS] ?? r;

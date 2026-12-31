@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isTypeForced, mediaTypeLabel } from "#lib/stores/files/personalVideo";
   import Loader from "#components/Loader.svelte";
   import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
   import ShortcutKbd from "#components/ShortcutKbd.svelte";
@@ -12,12 +13,12 @@
   import { resolveDetection } from "#lib/stores/files/resolveDetection";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
   import { openSubtitlesSettings } from "#lib/stores/prefs/opensubtitlesSettings.svelte";
-  import { subtitleSearch } from "#lib/subtitles/searchStore.svelte";
-  import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { subtitleFinder } from "#lib/subtitles/subtitleFinder.svelte";
   import {
-    detectLabel, detectionSummaryLine, refreshLabel, refreshableFiles,
+    detectionSummaryLine, refreshableFiles,
   } from "#lib/inspector/detectionView";
-  import { detectNow, refreshMetadata } from "#lib/inspector/detectionActions";
+  import { chooseLabel } from "#lib/inspector/workChoice";
+  import { workChooser } from "#lib/inspector/workChooser.svelte";
   import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { MEDIA_KIND_LABELS } from "#lib/stores/encoding/defaultAudio";
   import { summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
@@ -26,22 +27,20 @@
   import { renameOnly } from "#lib/stores/app/renameOnly.svelte";
   import { revealPath } from "#lib/revealPath";
   import {
-    fileStateActions, batchOf, outsideSelectionEncode, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
+    fileStateActions, batchOf, outsideSelectionEncode, stateActionOfShortcut, STATE_ACTION_SHORTCUT, type StateAction, type StateActionId,
   } from "#lib/fileTable/contextActions";
-  import { runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
+  import { reencode, runStateAction as runBatchable, isRunnable } from "#lib/fileTable/stateRunner";
   import {
     Pencil, RotateCcw, Trash2, CircleX, Copy, ArrowUpToLine,
     ArrowDownToLine, ShieldCheck, Play, Pause, SkipForward, OctagonX, FolderOpen, FilePlus2,
-    FileDown, RefreshCw, Captions, Clapperboard, Volume2, Scissors, ListVideo, Undo2, ListChecks, SlidersHorizontal, Settings2,
+    FileDown, Search, Captions, Clapperboard, Undo2, ListChecks, SlidersHorizontal, Settings2,
     Eye, Maximize2, SquareTerminal, PencilLine,
   } from "@lucide/svelte";
   import { quickLook } from "#lib/stores/app/quickLook.svelte";
   import { ficheView } from "#lib/stores/app/ficheView.svelte";
   import { formatSize } from "#lib/utils";
-  import { syncEntries } from "#lib/inspector/syncEntries";
   import { openStudio, studioUnavailableReason } from "#lib/sync/openStudio";
-  import type { StudioTab } from "#lib/sync/studioModel";
-  import { langName } from "#lib/stores/naming";
+  import { addSubtitleFile } from "#lib/sync/addSubtitleFile";
 
   import "./fileContext/fileContextMenu.css";
   import { extractSE } from "./fileContext/contextHelpers";
@@ -149,6 +148,9 @@
       : [],
   );
 
+  /** Fichiers terminés que « Réencoder » relance : ceux de la sélection, sinon le fichier cliqué. */
+  const reencodePaths = $derived(stateActions.find((a) => a.id === "reencode-same")?.paths ?? (menu ? [menu.file.path] : []));
+
   const STATE_ICONS: Record<StateActionId, typeof Play> = {
     encode: Play,
     retry: RotateCcw,
@@ -195,7 +197,6 @@
       case "cancel-all":   void confirmCancelEncoding(); break;
       case "report":
       case "reencode":     onverify(file); break;
-      case "reencode-same": void encoder.reencodeFile(file.path, {}); break;
       case "error-view":   onerror(file, x, y + 8); break;
       case "error-copy":   void copyError(file); break;
       case "copy-output-path": if (file.result?.path) void copyOutputPath(file.result.path); break;
@@ -245,9 +246,9 @@
     ].join("\n");
     return {
       kind,
-      label: PROFILE_LABELS[profile],
+      label: mediaTypeLabel(f),
       tip,
-      forced: forced || animForced,
+      forced: isTypeForced(f),
       // « Détecté : Animé · base TMDB » / « … · heuristique » / « override manuel » / « Détection : indisponible ».
       summary: detectionSummaryLine(f, detectionSettings.active),
     };
@@ -288,13 +289,11 @@
     subSearchTargets.length > 1 ? `Rechercher des sous-titres (${subSearchTargets.length})…` : "Rechercher des sous-titres…",
   );
 
-  /** Ouvre l'onglet Sous-titres puis lance une recherche par fichier (en séquence). Un seul fichier : il devient la cible de l'inspecteur. */
+  /** Ouvre la fenêtre « Rechercher des sous-titres » sur les fichiers visés. */
   function searchSubs() {
     const targets = subSearchTargets;
     if (targets.length === 0 || !openSubtitlesSettings.active) return;
-    if (targets.length === 1) inspector.focusSingle(targets[0].path);
-    inspector.setActiveTab("soustitres");
-    void subtitleSearch.startSearches(targets);
+    subtitleFinder.open(targets);
     onclose();
   }
   let isBatchMode = $derived(batch.isBatchMode);
@@ -310,34 +309,39 @@
     onclose();
   }
 
-  // « Actualiser les métadonnées » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
+  // « Choisir l'œuvre » : fichiers visés (sélection multiple si le fichier cliqué en fait partie)
   // dont le type peut encore être recalculé (hors file / encodage / terminés) et qui ne sont pas déjà en cours.
   let refreshTargets = $derived.by<AppFile[]>(() =>
     refreshableFiles(batch.targets, encoder.canSetContentKind).filter((f) => !encoder.isKindRefreshing(f.path)),
   );
-  // Détection automatique coupée : l'entrée devient « Détecter ce fichier » (détection forcée, ces fichiers seulement,
-  // comme le bouton de l'onglet Détection) au lieu d'être grisée.
-  let forcedDetect = $derived(!detectionSettings.active);
   let refreshDisabledReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
-    if (refreshTargets.length === 0) return "Aucun fichier actualisable (en file, terminé, ou déjà en cours)";
+    if (refreshTargets.length === 0) return "Aucun fichier modifiable (en file, terminé, ou recherche en cours)";
+    if (!detectionSettings.hasKey) return "Il faut une clé API TMDB (Paramètres › Détection)";
     return undefined;
   });
 
-  // ── Ouvrir le Studio (sous-menu) : caler l'audio, caler les sous-titres, ajouter un sous-titre — en place ──
+  // ── Sous-menu ouvert (Renommer, Sous-titres, Préréglage) ──
   let sub = $state<string | null>(null);
   // Nouveau menu (autre fichier, autre clic) : sous-menu refermé.
   $effect(() => { void menu; sub = null; });
-  const syncList = $derived(menu ? syncEntries(menu.file, encoder.trackEdits[menu.file.path], langName) : []);
+
+  // ── Ouvrir le Studio : une seule entrée, tout s'y règle sur le même écran ──
   const studioReason = $derived.by<string | null>(() => {
     if (!menu) return null;
     if (isBatchMode) return "Un seul fichier à la fois";
     return studioUnavailableReason(menu.file, encoder.encoding);
   });
-  function openStudioOn(tab: StudioTab) {
+  function toStudio() {
     const f = menu?.file;
     onclose();
-    if (f) openStudio(f, tab);
+    if (f) openStudio(f);
+  }
+  /** Fichier .srt / .ass choisi sur le PC, puis aperçu dans le Studio : rien n'est ajouté avant « Appliquer ». */
+  function addSubtitle() {
+    const f = menu?.file;
+    onclose();
+    if (f) void addSubtitleFile(f.path);
   }
   let deleteReason = $derived.by<string | undefined>(() => {
     if (encoder.encoding) return "Indisponible pendant un encodage";
@@ -345,10 +349,10 @@
     return undefined;
   });
 
-  function runRefresh() {
-    const paths = refreshTargets.map((f) => f.path);
+  function chooseWork() {
+    const files = refreshTargets;
     onclose();
-    if (paths.length > 0) void (forcedDetect ? detectNow(paths) : refreshMetadata(paths));
+    workChooser.open(files);
   }
 
 
@@ -421,7 +425,7 @@
     {onclose}
     class={multi ? "ctx-menu ctx-menu--wide" : "ctx-menu"}
     bind:sub
-    flyLabel={sub === "preset" ? "Préréglage" : sub === "rename" ? "Renommer" : sub === "subs" ? "Sous-titres" : "Ouvrir le Studio"}
+    flyLabel={sub === "preset" ? "Préréglage" : sub === "reencode" ? "Réencoder avec un préréglage" : sub === "rename" ? "Renommer" : "Sous-titres"}
   >
     <!-- En-tête : nom du fichier (+ « modifié »), puis une sous-ligne « S/E · type · source de détection ».
          Sélection multiple : « N fichiers sélectionnés », puis le poids total. -->
@@ -473,10 +477,16 @@
         <MenuItem danger={a.danger} disabled={!!a.disabled} note={a.disabled} title={a.disabled ?? a.hint} onclick={() => runStateAction(a)}>
           <Icon class="ico-sm shrink-0" />
           {a.label}
-          {#if STATE_ACTION_SHORTCUT[a.id]}
+          {#if STATE_ACTION_SHORTCUT[a.id] && stateActionOfShortcut(STATE_ACTION_SHORTCUT[a.id]!, stateActions) === a}
             <ShortcutKbd id={STATE_ACTION_SHORTCUT[a.id]!} />
           {/if}
         </MenuItem>
+        {#if a.id === "reencode-same" && !a.disabled}
+          <MenuItem sub="reencode" expanded={sub === "reencode"} title="Même relance, avec un autre préréglage pour ces fichiers"
+            onclick={() => (sub = "reencode")}>
+            <SlidersHorizontal class="ico-sm shrink-0" /> Réencoder avec un préréglage
+          </MenuItem>
+        {/if}
       {/each}
     {/if}
 
@@ -502,8 +512,8 @@
       </MenuItem>
     {/if}
 
-    <!-- Un fichier : « Renommer ▸ » (sortie, source) et « Sous-titres ▸ » (extraire, rechercher) regroupent les actions
-         voisines, sur le modèle de « Ouvrir le Studio ▸ ». Sélection multiple : les seules actions possibles restent à plat. -->
+    <!-- Un fichier : « Renommer ▸ » (sortie, source) et « Sous-titres ▸ » (ajouter, extraire, rechercher) regroupent les actions
+         voisines. Sélection multiple : les seules actions possibles restent à plat. -->
     {#if !multi}
       <MenuItem sub="rename" expanded={sub === "rename"} onclick={() => (sub = "rename")}>
         <Pencil class="ico-sm shrink-0" />
@@ -521,27 +531,26 @@
     {#if !multi}
 
     <MenuItem
-      sub="studio"
-      expanded={sub === "studio"}
       disabled={!!studioReason}
       note={studioReason ?? undefined}
-      title={studioReason ?? "Caler l'audio et les sous-titres, ajouter un sous-titre : tout au même endroit"}
-      onclick={() => (sub = "studio")}
+      title={studioReason ?? "Audio, sous-titres, chapitres et coupes sur un seul écran"}
+      onclick={toStudio}
     >
       <Clapperboard class="ico-sm shrink-0" />
       Ouvrir le Studio
       {#if menu.file.external_subs?.length > 0}
         <span class="ctx-ext-sub-count" title="Sous-titres externes ajoutés">{menu.file.external_subs.length}</span>
       {/if}
+      <ShortcutKbd id="open-studio" />
     </MenuItem>
     {/if}
 
     {#if mediaInfo}
       <MenuItem disabled={!!refreshDisabledReason} note={refreshDisabledReason}
-        title={refreshDisabledReason ?? (forcedDetect ? "Interroger TMDB pour ce fichier seulement, même si la détection automatique est désactivée" : "Relancer la recherche sur TMDB (ignore le cache)")}
-        onclick={runRefresh}>
-        <RefreshCw class="ico-sm shrink-0" />
-        {forcedDetect ? detectLabel(refreshTargets.length) : refreshLabel(refreshTargets.length)}
+        title={refreshDisabledReason ?? "Chercher sur TMDB ; rien ne change avant votre validation"}
+        onclick={chooseWork}>
+        <Search class="ico-sm shrink-0" />
+        {chooseLabel(refreshTargets.length)}
       </MenuItem>
     {/if}
 
@@ -601,6 +610,15 @@
         </MenuItem>
         {@render renameSourceItem()}
       {:else if sub === "subs"}
+        <MenuItem
+          disabled={!!studioReason}
+          note={studioReason ?? undefined}
+          title={studioReason ?? "Choisir un fichier .srt ou .ass, avec aperçu sur la vidéo avant de l'ajouter"}
+          onclick={addSubtitle}
+        >
+          <FilePlus2 class="ico-sm shrink-0" />
+          Ajouter un sous-titre…
+        </MenuItem>
         {@render extractItem()}
         <MenuItem
           disabled={!!subSearchReason || subSearchTargets.length === 0}
@@ -611,27 +629,16 @@
           <Captions class="ico-sm shrink-0" />
           {subSearchLabel}
         </MenuItem>
+      {:else if sub === "reencode"}
+        {#each presets as p (p.id)}
+          <MenuItem onclick={() => { const paths = reencodePaths; onclose(); void reencode(paths, { presetId: p.id }); }}>{p.label}</MenuItem>
+        {/each}
       {:else if sub === "preset"}
         <MenuItem checked={presetCurrent === ""} onclick={() => { const f = scope; onclose(); onpreset(f, null); }}>Par défaut ({globalLabel})</MenuItem>
         <MenuSeparator />
         {#each presets as p (p.id)}
           <MenuItem checked={presetCurrent === p.id} onclick={() => { const f = scope; onclose(); onpreset(f, p.id); }}>{p.label}</MenuItem>
         {/each}
-      {:else}
-        {@const nAudio = syncList.filter((e) => e.kind === "audio").length}
-        {@const nSub = syncList.filter((e) => e.kind === "subtitle").length}
-        {@const nCuts = menu?.file.cuts?.length ?? 0}
-        {@const nChap = menu ? (menu.file.custom_chapters ?? menu.file.chapters ?? []).length : 0}
-        <MenuItem disabled={nAudio === 0} note={nAudio === 0 ? "Aucune piste audio" : undefined} value={nAudio > 1 ? `${nAudio} pistes` : undefined}
-          onclick={() => openStudioOn("audio")}><Volume2 class="ico-sm shrink-0" /> Caler l'audio</MenuItem>
-        <MenuItem disabled={nSub === 0} note={nSub === 0 ? "Aucun sous-titre" : undefined} value={nSub > 1 ? `${nSub} pistes` : undefined}
-          onclick={() => openStudioOn("subtitle")}><Captions class="ico-sm shrink-0" /> Caler les sous-titres</MenuItem>
-        <MenuItem value={nChap > 0 ? `${nChap} chapitre${nChap > 1 ? "s" : ""}` : undefined}
-          onclick={() => openStudioOn("chapters")}><ListVideo class="ico-sm shrink-0" /> Éditer les chapitres</MenuItem>
-        <MenuItem value={nCuts > 0 ? `${nCuts} passage${nCuts > 1 ? "s" : ""}` : undefined}
-          onclick={() => openStudioOn("cut")}><Scissors class="ico-sm shrink-0" /> Couper des passages</MenuItem>
-        <MenuSeparator />
-        <MenuItem onclick={() => openStudioOn("add")}><FilePlus2 class="ico-sm shrink-0" /> Ajouter un sous-titre ou un audio</MenuItem>
       {/if}
     {/snippet}
   </Menu>

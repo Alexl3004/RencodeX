@@ -11,16 +11,16 @@ export type InspectorTab = (typeof INSPECTOR_TABS)[number];
 export const DEFAULT_INSPECTOR_TAB: InspectorTab = "pistes";
 
 export const INSPECTOR_TAB_LABELS: Record<InspectorTab, string> = {
-  infos: "Infos",
-  analyse: "Analyse",
+  infos: "Fichier source",
+  analyse: "Fichier source", // réuni avec « infos » ; id gardé pour les préférences enregistrées
   detection: "Détection",
   soustitres: "Sous-titres",
-  apercu: "Nom de sortie", // id historique « apercu » conservé (préférences, raccourcis) ; affiché « Nom de sortie » (« Nommage » = le menu)
+  apercu: "Sortie", // id historique « apercu » conservé (préférences, raccourcis)
   verification: "Vérification",
   pistes: "Pistes",
-  chapitre: "Chapitre",
-  commande: "Commande",
-  configuration: "Configuration",
+  chapitre: "Chapitres",
+  commande: "Commande FFmpeg",
+  configuration: "Paramètres d'encodage",
 };
 
 /**

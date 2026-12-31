@@ -32,6 +32,7 @@ const PD = `${P} › Pistes par défaut`;
 const ENCODING_RAW: EncodingEntry[] = [
   // ── Profil › Préréglages ───────────────────────────────────────────────
   { window: "encoding-presets", label: "Bibliothèque des préréglages", section: P, keywords: "presets préréglages personnels intégrés modifiés liste bibliothèque défaut utiliser" },
+  { window: "encoding-presets", label: "Préréglage « Compatible partout » (télé, téléphone)", section: P, keywords: "télé télévision tv téléphone mobile tablette iphone android envoyer envoi partager proche clé usb compatible compatibilité lisible mp4 h264" },
   { window: "encoding-presets", label: "Récap du préréglage",        section: P, anchor: "Récap", keywords: "presets préréglages récapitulatif résumé tous les réglages fiche vue d'ensemble" },
   { window: "encoding-presets", label: "Comparer deux préréglages",  section: P, anchor: "Comparer avec", keywords: "presets préréglages comparer comparaison différences côte à côte" },
   { window: "encoding-preset-editor", editor: true, label: "Créer un préréglage",    section: P, anchor: "Nouveau préréglage", keywords: "nouveau dupliquer supprimer éditeur nom" },
@@ -51,9 +52,9 @@ const ENCODING_RAW: EncodingEntry[] = [
   { window: "encoding-auto-assign", label: "Règles d'attribution", section: "Attribution automatique", anchor: "Règles · par priorité", keywords: "attribution automatique règles preset type contenu film série animé animation profils résolution codec vidéo audio source sinon fichiers pris détecté" },
 
   // ── Profil › Audio ─────────────────────────────────────────────────────
-  { window: "encoding-audio", label: "Profils audio",           section: "Règles audio", anchor: "Règles par codec source", keywords: "profil préréglages audio intelligent tout copier tout réencoder enregistrer renommer supprimer" },
-  { window: "encoding-audio", label: "Règles par codec source",  section: "Règles audio", anchor: "Codec source", keywords: "codec aac ac3 eac3 dts truehd flac opus copie réencoder piste" },
-  { window: "encoding-audio", label: "Débit de réencodage",     section: "Règles audio", anchor: "Débit de réencodage", keywords: "bitrate kbps canaux" },
+  { window: "encoding-audio", label: "Profils audio",           section: "Règles audio", anchor: "Profil", keywords: "profil préréglages audio intelligent tout copier tout réencoder enregistrer renommer supprimer" },
+  { window: "encoding-audio", label: "Règles par format d'origine", section: "Règles audio", anchor: "Format d'origine", keywords: "codec source convertir aac ac3 eac3 dts truehd flac opus copie réencoder piste" },
+  { window: "encoding-audio", label: "Débit des pistes converties", section: "Règles audio", anchor: "Débit des pistes converties", keywords: "réencodage bitrate kbps canaux" },
   { window: "encoding-audio", label: "Effet sur vos fichiers (pistes audio)", section: "Règles audio", anchor: "Effet sur vos fichiers", keywords: "pistes audio fichiers copiée réencodée aperçu langues" },
 
   // ── Profil › Préréglages › Conteneur (ex-onglet Conteneur) ─────────────

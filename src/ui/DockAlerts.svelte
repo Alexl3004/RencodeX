@@ -36,13 +36,14 @@
       try { jobs = encoder.previewJobs(); } catch { jobs = []; } // un aperçu ne doit jamais casser l'écran
     }
     const policy = encoder.onOutputExists;
+    const queuePaths = encoder.files.map((f) => f.path);
     const seq = ++preflightSeq;
     if (jobs.length === 0) {
       preflight = null;
       return;
     }
     const timer = setTimeout(async () => {
-      const report = await collectPreflight(jobs, policy);
+      const report = await collectPreflight(jobs, policy, queuePaths);
       if (seq === preflightSeq) preflight = report;
     }, 500);
     return () => clearTimeout(timer);

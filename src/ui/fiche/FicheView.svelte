@@ -23,7 +23,7 @@
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { syncView, type SyncRequest } from "#lib/stores/app/syncView.svelte";
-  import { INSPECTOR_TAB_LABELS, ADVANCED_TABS, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
+  import { INSPECTOR_TAB_LABELS, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
   import { infoBlock, longClock } from "#lib/inspector/inspectorSummary";
   import { fileAlerts } from "#lib/inspector/fileAlerts";
@@ -53,11 +53,10 @@
   import SubtitlesTab from "#components/inspector/SubtitlesTab.svelte";
   import DetectionTab from "#components/inspector/DetectionTab.svelte";
   import VerificationTab from "#components/inspector/VerificationTab.svelte";
-  import InfosTab from "#components/inspector/InfosTab.svelte";
-  import AnalyseTab from "#components/inspector/AnalyseTab.svelte";
-  import ChapitreTab from "#components/inspector/ChapitreTab.svelte";
-  import CommandeTab from "#components/inspector/CommandeTab.svelte";
-  import ConfigurationTab from "#components/inspector/ConfigurationTab.svelte";
+  import ApercuTab from "#components/inspector/ApercuTab.svelte";
+  import AdvancedRubric from "#components/inspector/AdvancedRubric.svelte";
+  import type { RubricId } from "#lib/inspector/advancedRubrics";
+  import { rubricRows } from "#lib/inspector/advancedView.svelte";
 
   const file = $derived(ficheView.current ? (encoder.files.find((f) => f.path === ficheView.current) ?? null) : null);
   // Fichier retiré de la liste pendant que la fiche est ouverte : retour à la file.
@@ -164,27 +163,13 @@
   }
 
   // ── Avancé : panneau flottant ──
-  type AdvId = "detection" | "verification" | "soustitres" | (typeof ADVANCED_TABS)[number];
-  const HINT: Partial<Record<AdvId, string>> = {
-    verification: "contrôle de la sortie après encodage",
-    infos: "conteneur, flux et métadonnées",
-    analyse: "débit, images clés, niveaux audio",
-    commande: "commande ffmpeg générée pour ce fichier",
-    configuration: "réglages d'encodage appliqués à ce fichier",
-  };
-  const advRows = $derived.by(() => {
-    const ids: AdvId[] = [];
-    if (visible.includes("detection")) ids.push("detection");
-    if (visible.includes("verification")) ids.push("verification");
-    for (const t of ADVANCED_TABS) if (visible.includes(t)) ids.push(t);
-    return ids.map((id) => ({
-      id,
-      label: INSPECTOR_TAB_LABELS[id],
-      hint: id === "detection" ? (headSub || "type et titre détectés")
-        : id === "chapitre" ? (chapterCount === 0 ? "aucun chapitre" : `${chapterCount} chapitre${chapterCount > 1 ? "s" : ""}`)
-        : (HINT[id] ?? ""),
-    }));
-  });
+  type AdvId = "detection" | "verification" | "apercu" | "soustitres" | RubricId;
+  const advRows = $derived.by<{ id: AdvId; label: string; hint: string }[]>(() => [
+    ...(visible.includes("detection") ? [{ id: "detection" as const, label: INSPECTOR_TAB_LABELS.detection, hint: headSub || "type et titre détectés" }] : []),
+    ...(visible.includes("verification") ? [{ id: "verification" as const, label: INSPECTOR_TAB_LABELS.verification, hint: "contrôle de la sortie après encodage" }] : []),
+    ...(visible.includes("apercu") ? [{ id: "apercu" as const, label: INSPECTOR_TAB_LABELS.apercu, hint: "nom, titre, dossier et bibliothèque" }] : []),
+    ...(file ? rubricRows([file]) : []).map((r) => ({ id: r.id, label: r.label, hint: r.summary })),
+  ]);
   let panel = $state<AdvId | null>(null);
   // Focus clavier du panneau : il entre sur le titre à l'ouverture et revient au bouton d'origine à la fermeture.
   let panelTitleEl = $state<HTMLElement | null>(null);
@@ -205,7 +190,7 @@
   $effect(() => { if (panel && panelTitleEl) panelTitleEl.focus({ preventScroll: true }); });
   // Changement de fichier : le panneau se referme (le bouton d'origine appartenait à l'ancienne fiche : pas de retour).
   $effect(() => { void ficheView.current; panel = null; opener = null; });
-  const panelTitle = $derived(panel === "soustitres" ? "Chercher un sous-titre" : panel ? INSPECTOR_TAB_LABELS[panel] : "");
+  const panelTitle = $derived(panel === "soustitres" ? "Chercher un sous-titre" : (advRows.find((r) => r.id === panel)?.label ?? ""));
   const empty = (t: InspectorTab) => inspectorEmpty(t, 1, file);
 
   // Échap : ferme le panneau, sinon retour à la file (sauf dans un champ, un menu ou une modale).
@@ -317,7 +302,7 @@
           {:else if empty("pistes") === "no-tracks"}
             <EmptyState title="Aucune piste détectée" description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le téléchargement est complet." />
           {:else}
-            <PistesTab />
+            <PistesTab search={false} />
           {/if}
         </div>
       </div>
@@ -359,11 +344,8 @@
             {#if panel === "soustitres"}<SubtitlesTab />
             {:else if panel === "detection"}<DetectionTab />
             {:else if panel === "verification"}<VerificationTab />
-            {:else if panel === "infos"}<InfosTab />
-            {:else if panel === "analyse"}<AnalyseTab />
-            {:else if panel === "chapitre"}<ChapitreTab />
-            {:else if panel === "commande"}<CommandeTab />
-            {:else if panel === "configuration"}<ConfigurationTab />
+            {:else if panel === "apercu"}<ApercuTab />
+            {:else if panel}<AdvancedRubric id={panel} />
             {/if}
           {/key}
         </div>
@@ -450,7 +432,7 @@
   .fv-side-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .fv-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
   .fiche :global(.btn.fv-row) {
-    display: grid; grid-template-columns: 7rem minmax(0, 1fr) var(--ctl-h-sm); align-items: center; gap: 0; width: 100%;
+    display: grid; grid-template-columns: 10rem minmax(0, 1fr) var(--ctl-h-sm); align-items: center; gap: 0; width: 100%;
     height: var(--fiche-row-h); min-height: 0; padding: 0 var(--sp-3) 0 var(--sp-6); border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0;
     font-weight: 400; text-align: left;
   }

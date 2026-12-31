@@ -13,7 +13,7 @@ describe("fileTechLine", () => {
         duration_secs: 23 * 60 + 45,
         streams: [stream({ height: 720 }), stream({ index: 1, codec_type: "audio", codec_name: "aac" })] as never,
       });
-      expect(line).toBe("MKV · H.264 720p · 23m 45s");
+      expect(line).toBe("MKV · H.264 720p · 23 min 45 s");
     }
     // replie sur l'extension quand le conteneur est inconnu
     {
@@ -28,7 +28,7 @@ describe("fileTechLine", () => {
     // omet ce qui est inconnu
     {
       const line = fileTechLine({ filename: "a.mkv", container: "matroska", streams: [stream({ codec_name: "hevc" })] as never, duration_secs: 3725 });
-      expect(line).toBe("MKV · HEVC · 1h 02m 05s");
+      expect(line).toBe("MKV · HEVC · 1 h 02 min 05 s");
     }
   });
 });

@@ -26,7 +26,7 @@ import {
   sanitizeCheckOverrides,
   sanitizeTolerance,
 } from "../encoding/verify";
-import { sanitizeSizeGuardMode } from "../encoding/sizeGuard";
+import { DEFAULT_SIZE_GUARD_MODE, needsSizeGuardUpgrade, sanitizeSizeGuardMode, SIZE_GUARD_VERSION } from "../encoding/sizeGuard";
 import {
   sanitizeQualityMetric,
   sanitizeQualityThreshold,
@@ -58,6 +58,8 @@ export function pushLangTagMapping(mapping: LangTagMapping): void {
 
 /** Forme brute des préférences telles que renvoyées par `load_encoding_prefs`. */
 export type LoadedPrefs = {
+  /** Conteneur choisi pour les préréglages qui n'en imposent pas ; absent = `container`. */
+  container_default?: string | null;
   crf: number;
   preset: string;
   se_format: string;
@@ -86,6 +88,7 @@ export type LoadedPrefs = {
   verify_duration_tol_pct?: number;
   verify_check_overrides?: unknown;
   size_guard_mode?: string;
+  size_guard_version?: number;
   source_action?: string;
   source_move_dir?: string;
   library_sort?: unknown;
@@ -187,6 +190,7 @@ export function snapshotPrefs(s: PrefsState) {
     aq_strength:             s.aqStrength,
     multipass:               s.multipass,
     container:               s.container,
+    container_default:       s.containerDefault,
     title_mode:              s.titleMode,
     encoder_tag:             s.encoderTag,
     track_title_mode:        s.trackTitleMode,
@@ -198,6 +202,7 @@ export function snapshotPrefs(s: PrefsState) {
     verify_duration_tol_pct:  s.verifyDurationTolPct,
     verify_check_overrides:  $state.snapshot(s.verifyCheckOverrides),
     size_guard_mode:         s.sizeGuardMode,
+    size_guard_version:      SIZE_GUARD_VERSION,
     source_action:           s.sourceAction,
     source_move_dir:         s.sourceMoveDir,
     library_sort:            cloneLibrarySortConfig($state.snapshot(s.librarySort) as LibrarySortConfig),
@@ -375,6 +380,8 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   )
     s.multipass = p.multipass;
   if (p.container === "mkv" || p.container === "mp4") s.container = p.container;
+  // Absent (config d'avant ce réglage) : le conteneur en vigueur devient le choix général.
+  s.containerDefault = p.container_default === "mkv" || p.container_default === "mp4" ? p.container_default : s.container;
   // Absent (ancienne config) ou inconnu → comportement historique.
   s.titleMode  = sanitizeTitleMode(p.title_mode);
   s.encoderTag = sanitizeEncoderTag(p.encoder_tag);
@@ -386,7 +393,7 @@ export function applyLoadedPrefs(s: PrefsState, p: LoadedPrefs): void {
   s.verifyDurationTolSecs = sanitizeTolerance(p.verify_duration_tol_secs, DEFAULT_VERIFY_TOL_SECS);
   s.verifyDurationTolPct  = sanitizeTolerance(p.verify_duration_tol_pct, DEFAULT_VERIFY_TOL_PCT);
   s.verifyCheckOverrides  = sanitizeCheckOverrides(p.verify_check_overrides);
-  s.sizeGuardMode         = sanitizeSizeGuardMode(p.size_guard_mode);
+  s.sizeGuardMode         = needsSizeGuardUpgrade(p) ? DEFAULT_SIZE_GUARD_MODE : sanitizeSizeGuardMode(p.size_guard_mode);
   s.sourceAction          = sanitizeSourceAction(p.source_action);
   s.sourceMoveDir         = sanitizeSourceMoveDir(p.source_move_dir);
   s.librarySort           = sanitizeLibrarySortConfig(p.library_sort);

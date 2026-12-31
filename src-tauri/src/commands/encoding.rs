@@ -97,14 +97,19 @@ pub fn clean_filename(
 
 /// Aperçu de la commande FFmpeg qui serait lancée pour ce job (rien n'est exécuté).
 #[tauri::command]
-pub fn preview_ffmpeg_command(job: EncodeJob) -> serde_json::Value {
+pub async fn preview_ffmpeg_command(job: EncodeJob) -> serde_json::Value {
     let program = crate::utils::ffmpeg_path();
+    // La commande affichée est celle qui sera lancée : sans l'AQ temporelle si la carte la refuse.
+    let (job, caps_warning) = match crate::services::media::nvenc_caps::prepare(&program, &job).await {
+        Some((adapted, message)) => (adapted, Some(message)),
+        None => (job, None),
+    };
     let program = program.to_string_lossy().to_string();
     let (args, warning) = build_ffmpeg_args(&job);
     serde_json::json!({
         "command":   format_command_line(&program, &args),
         "multiline": format_command_multiline(&program, &args),
-        "warning":   warning,
+        "warning":   warning.or(caps_warning),
     })
 }
 
@@ -117,8 +122,10 @@ pub async fn start_encoding(
     on_exists: Option<String>,
     // Notifications choisies au récapitulatif pour ce lot (Windows, Discord) ; absentes = réglages enregistrés.
     notify: Option<crate::services::media::BatchNotify>,
+    // Tous les fichiers de la file, même hors de ce lot : aucun ne doit être remplacé par une sortie.
+    queue_paths: Option<Vec<String>>,
 ) -> Result<EncodeSummary, String> {
-    start_encoding_impl(app, jobs, on_exists, notify).await
+    start_encoding_impl(app, jobs, on_exists, notify, queue_paths).await
 }
 
 /// Annule l'encodage en cours et supprime le fichier partiel associé.

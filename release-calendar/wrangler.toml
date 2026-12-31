@@ -1,0 +1,18 @@
+name = "rencodex-release-calendar"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true   # adresse où Discord envoie les clics ; tout appel non signé par Discord est refusé
+preview_urls = false
+
+# Une étape par passage (voir `STEPS`) : :05 animes, :20 séries, :35 films, :50 épisodes à venir.
+[triggers]
+crons = ["5,20,35,50 * * * *"]
+
+# Sans `id` : le premier `wrangler deploy` crée l'espace de stockage, les suivants le retrouvent par le nom du Worker.
+[[kv_namespaces]]
+binding = "CALENDAR"
+
+[observability]
+enabled = true
+
+# Secrets (jamais ici) : `npm run secrets`, puis `wrangler secret put TMDB_API_KEY`.

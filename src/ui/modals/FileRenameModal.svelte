@@ -4,6 +4,8 @@
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { effectiveOutputDir } from "#lib/stores/files/outputDir";
+  import { fixOutputName, outputNameProblem } from "#lib/stores/files/outputNameCheck";
   import type { AppFile, CleanedName } from "#lib/stores/types";
   import { CircleCheck, Pencil } from "@lucide/svelte";
 
@@ -51,8 +53,13 @@
       });
   });
 
+  const nameCtx = $derived({ ext: file.output_ext ?? "", dir: effectiveOutputDir(file, encoder.outputDir) });
+  const problem = $derived(editValue.trim() ? outputNameProblem(editValue.trim(), nameCtx) : null);
+  const fixed = $derived(problem ? fixOutputName(editValue, nameCtx) : "");
+
   function confirm() {
     const v = editValue.trim();
+    if (problem) return;
     if (v) onrename(v);
     onclose();
   }
@@ -110,9 +117,14 @@
     <div class="rn-new">
       <span class="rn-label">Nouveau nom</span>
       <span class="rn-field">
-        <Field class="w-full" bind:value={editValue} placeholder="Nom du fichier de sortie…" bind:el={nameEl} aria-label="Nouveau nom" />
+        <Field class="w-full" bind:value={editValue} placeholder="Nom du fichier de sortie…" bind:el={nameEl} invalid={problem !== null} aria-label="Nouveau nom" />
         <span class="rn-ext" aria-hidden="true">{file.output_ext}</span>
       </span>
+      {#if problem}
+        <span class="rn-err" role="alert">{problem}
+          {#if fixed}<Button size="sm" variant="secondary" onclick={() => { editValue = fixed; nameEl?.focus(); }}>Utiliser « {fixed} »</Button>{/if}
+        </span>
+      {/if}
       <span class="rn-note">Le modèle de nom ne s'applique plus à ce fichier tant que ce nom est forcé.</span>
     </div>
   </div>
@@ -120,7 +132,7 @@
   {#snippet footer()}
     <div class="ml-auto flex items-center gap-2">
       <Button size="md" variant="ghost" onclick={onclose}>Annuler</Button>
-      <Button size="md" variant="primary" onclick={confirm} disabled={!editValue.trim()}>Renommer</Button>
+      <Button size="md" variant="primary" onclick={confirm} disabled={!editValue.trim() || problem !== null}>Renommer</Button>
     </div>
   {/snippet}
 </Modal>
@@ -139,5 +151,6 @@
   .rn-field { position: relative; display: flex; }
   .rn-field :global(.ctl-input) { padding-right: 3.5rem; }
   .rn-ext { position: absolute; right: var(--sp-4); top: 50%; translate: 0 -50%; font-size: var(--fs-xs); color: var(--color-subtext); pointer-events: none; }
+  .rn-err { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-danger); }
   .rn-note { font-size: var(--fs-xs); color: var(--color-subtext); }
 </style>

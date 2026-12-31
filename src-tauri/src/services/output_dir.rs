@@ -117,9 +117,31 @@ pub fn check_dir(dir: &str) -> DirStatus {
     DirStatus::NoDrive
 }
 
+/// Nom de fichier le plus long : 255 (NTFS) moins le « .part » du fichier en cours d'écriture.
+const MAX_NAME: usize = 250;
+
+/// Pourquoi la sortie ne peut pas porter ce nom ; `None` = nom valide. Mêmes règles que l'interface
+/// (`outputNameCheck.ts`) : « a : b.mkv » s'écrivait dans un flux NTFS caché, `..\x.mkv` hors du dossier choisi.
+/// La longueur du chemin complet n'est contrôlée que dans l'interface : un dossier long peut être permis.
+pub fn output_name_problem(output_path: &str) -> Option<String> {
+    let path = Path::new(output_path);
+    if path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Some("il ferait sortir la vidéo du dossier choisi (« .. »)".into());
+    }
+    let name = output_path.rsplit(['\\', '/']).next().unwrap_or("");
+    if name.encode_utf16().count() > MAX_NAME {
+        return Some(format!("il est trop long ({MAX_NAME} caractères au plus)"));
+    }
+    (!valid_component(name)).then(|| "caractères < > : \" | ? * interdits, nom réservé ou point final".into())
+}
+
 /// Juste avant FFmpeg : crée le dossier de la sortie s'il manque. `Err` = message en français pour
 /// le fichier (FFmpeg n'est alors pas lancé).
 pub fn prepare_output_dir(output_path: &str) -> Result<(), String> {
+    if let Some(why) = output_name_problem(output_path) {
+        let name = output_path.rsplit(['\\', '/']).next().unwrap_or("");
+        return Err(format!("Nom de sortie « {name} » impossible sous Windows : {why}"));
+    }
     let Some(dir) = Path::new(output_path).parent().and_then(|d| d.to_str()) else {
         return Err("Dossier de sortie introuvable dans le chemin de sortie".into());
     };
@@ -134,6 +156,19 @@ pub fn prepare_output_dir(output_path: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ALE-144 : refusé avant FFmpeg, sans rien écrire.
+    #[test]
+    fn output_names() {
+        for bad in [r"D:\s\Vacances : le retour.mkv", r"D:\s\a<b.mkv", r"D:\s\CON.mkv", r"D:\s\..\evade.mkv", r"D:\s\con.film.mkv", r"D:\s\fin."] {
+            assert!(output_name_problem(bad).is_some(), "{bad}");
+            assert!(prepare_output_dir(bad).unwrap_err().starts_with("Nom de sortie « "), "{bad}");
+        }
+        assert!(output_name_problem(&format!(r"D:\s\{}.mkv", "x".repeat(300))).is_some());
+        for ok in [r"D:\s\Vacances - le retour.mkv", r"D:\s\Dr. House.mkv", r"D:\s\Été 🎬 [1].mkv", r"D:\s\Fin....mkv"] {
+            assert_eq!(output_name_problem(ok), None, "{ok}");
+        }
+    }
 
     #[test]
     fn names() {

@@ -7,9 +7,9 @@ use rencodex::db;
 use rencodex::models::{LookupState, RemoteConfidence, RemoteMediaType};
 use rencodex::services::metadata::cache::{self, CacheRead};
 use rencodex::services::metadata::engine::{Engine, Health, KindLookupEvent, LookupQuery, LookupSummary, RunOpts};
-use rencodex::services::metadata::matching::{match_candidates, token_similarity};
+use rencodex::services::metadata::matching::{choice_rank, match_candidates, token_similarity};
 use rencodex::services::metadata::normalize::{cache_key, normalize_title};
-use rencodex::services::metadata::tmdb::{parse_alternative_titles, parse_details, parse_search, Candidate, TmdbClient, TmdbConfig, TmdbError};
+use rencodex::services::metadata::tmdb::{parse_alternative_titles, parse_details, parse_search, parse_search_details, Candidate, TmdbClient, TmdbConfig, TmdbError};
 use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1061,6 +1061,7 @@ fn parse_details_reads_a_series_sheet() {
     assert!(c.is_animation() && c.is_japanese());
     assert_eq!(c.countries, vec!["JP".to_string()]);
     assert_eq!((d.overview.as_str(), d.poster_path.as_deref(), d.seasons, d.episodes), ("Un monde de murs.", Some("/aot.jpg"), Some(4), Some(94)));
+    assert_eq!(d.genres, vec!["Animation".to_string(), "Action".to_string()]);
 }
 
 #[test]
@@ -1095,6 +1096,45 @@ async fn client_details_hits_the_endpoint_of_the_requested_type() {
     let client = TmdbClient::new("k", fast_cfg(&fake.base)).unwrap();
     let c = client.details(RemoteMediaType::Tv, 1429).await.unwrap().candidate;
     assert_eq!((c.id, c.mt), (1429, RemoteMediaType::Tv));
+}
+
+// ── Choix de l'œuvre : tous les résultats d'une recherche ───────────────────
+
+#[tokio::test]
+async fn client_search_details_keeps_overviews_and_posters() {
+    let fake = serve(|_, _| ok(json!({"results":[
+        {"id":31911,"media_type":"tv","name":"Fullmetal Alchemist: Brotherhood","original_name":"鋼の錬金術師","first_air_date":"2009-04-05",
+         "genre_ids":[16],"original_language":"ja","origin_country":["JP"],"overview":" Deux frères. ","poster_path":"/fma.jpg"},
+        {"id":7,"media_type":"person","name":"Quelqu'un"},
+        {"id":8,"media_type":"movie","title":"Sans affiche","poster_path":null}]})))
+    .await;
+    let client = TmdbClient::new("k", fast_cfg(&fake.base)).unwrap();
+    let found = client.search_details(None, "Fullmetal Alchemist").await.unwrap();
+    assert_eq!(found.iter().map(|d| d.candidate.id).collect::<Vec<_>>(), vec![31911, 8]);
+    assert_eq!((found[0].overview.as_str(), found[0].poster_path.as_deref()), ("Deux frères.", Some("/fma.jpg")));
+    assert_eq!((found[1].overview.as_str(), found[1].poster_path.as_deref()), ("", None));
+    assert!(matches!(parse_search_details("{}", None), Err(TmdbError::Malformed(_))));
+}
+
+#[test]
+fn choices_put_the_same_title_first_and_keep_the_order_of_the_base() {
+    let list = [movie(1, "Monster Hunter", 2020, &[], "en", 90.0), movie(2, "Monsters", 2004, &[], "en", 50.0),
+        movie(3, "Monster", 2003, &[], "en", 20.0), movie(4, "Monster", 2004, &[16], "ja", 10.0)];
+    let order = |year: Option<u16>| {
+        let mut l: Vec<&Candidate> = list.iter().collect();
+        l.sort_by_key(|c| choice_rank("MONSTER", year, c));
+        l.iter().map(|c| c.id).collect::<Vec<_>>()
+    };
+    assert_eq!(order(None), vec![3, 4, 1, 2]);
+    assert_eq!(order(Some(2005)), vec![4, 3, 2, 1], "année à un an près : passe devant");
+}
+
+#[test]
+fn search_request_needs_a_title_and_a_key() {
+    use rencodex::commands::metadata_lookup::validate_search_request;
+    assert!(validate_search_request("Monster", true).is_ok());
+    assert!(validate_search_request("  ", true).unwrap_err().contains("titre"));
+    assert!(validate_search_request("Monster", false).unwrap_err().contains("clé API"));
 }
 
 #[test]

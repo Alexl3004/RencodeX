@@ -169,7 +169,9 @@
     if (to instanceof Node && current.contains(to)) return;
     // Encore sous la souris : le survol garde la main.
     if (current.matches(":hover")) return;
-    hide();
+    // Un élément retiré de la page perd le focus PENDANT le rendu de Svelte, où changer un état est interdit : juste après.
+    const left = current;
+    queueMicrotask(() => { if (current === left) hide(); });
   }
 
   // L'élément survolé a été retiré du DOM sans que la souris bouge : plus rien ne masquerait l'infobulle.

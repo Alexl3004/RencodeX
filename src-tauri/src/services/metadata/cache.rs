@@ -5,7 +5,9 @@
 //! - Éviction LRU par paquets : au-delà de `MAX_ROWS`, on retombe à 90 % du plafond.
 //! - `last_used_at` n'est pas écrit à chaque lecture : `TouchBuffer` regroupe les clés lues.
 
+use super::normalize::media_type_str;
 use super::tmdb::Candidate;
+use crate::models::RemoteMediaType;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Value};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -15,7 +17,7 @@ use std::sync::Mutex;
 pub const SCHEMA_VERSION: i64 = 2;
 pub const MAX_ROWS: u64 = 5000;
 pub const MAX_CANDIDATES: usize = 8;
-const TOUCH_CHUNK: usize = 400;
+const KEYS_CHUNK: usize = 400;
 const DAY_SECS: i64 = 86_400;
 
 #[derive(Serialize, Deserialize)]
@@ -173,6 +175,85 @@ pub async fn stats(db: &DatabaseConnection) -> Result<CacheStats, String> {
     Ok(CacheStats { entries, oldest_fetched_at, size_bytes })
 }
 
+/// Une recherche gardée, telle que la page Paramètres › Détection la montre.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct CacheRow {
+    /// Clé de la ligne, à renvoyer telle quelle à `delete_keys`.
+    pub key: String,
+    pub query_title: String,
+    /// Année ayant servi à la requête (titres à nombreux homonymes seulement).
+    pub query_year: Option<u16>,
+    /// `movie`, `tv`, `anime` (série d'animation japonaise) ou `any` (type inconnu, rien trouvé).
+    pub kind: String,
+    pub found: bool,
+    /// Première œuvre proposée par la base, pas forcément celle retenue pour un fichier.
+    pub title: Option<String>,
+    /// Identifiant TMDB de cette œuvre, pour ouvrir sa page.
+    pub work_id: Option<u64>,
+    pub year: Option<u16>,
+    /// Autres œuvres gardées avec la première.
+    pub others: u32,
+    pub fetched_at: i64,
+    pub expires_at: i64,
+}
+
+/// Toutes les recherches gardées, de la plus récente à la plus ancienne. Un contenu illisible (ancienne version)
+/// n'empêche pas de lister ni de supprimer la ligne.
+pub async fn list(db: &DatabaseConnection) -> Result<Vec<CacheRow>, String> {
+    let rows = db
+        .query_all(stmt(
+            "SELECT cache_key, query_title, media_type, status, payload_json, fetched_at, expires_at \
+             FROM metadata_cache ORDER BY fetched_at DESC, query_title ASC, cache_key ASC",
+            vec![],
+        ))
+        .await
+        .map_err(err)?;
+    rows.iter()
+        .map(|r| {
+            let key: String = r.try_get_by_index(0).map_err(err)?;
+            let media_type: String = r.try_get_by_index(2).map_err(err)?;
+            let status: String = r.try_get_by_index(3).map_err(err)?;
+            let payload: String = r.try_get_by_index(4).map_err(err)?;
+            let candidates = serde_json::from_str::<Payload>(&payload).map(|p| p.candidates).unwrap_or_default();
+            let first = candidates.first();
+            let kind = match first {
+                Some(c) if c.mt == RemoteMediaType::Tv && c.is_animation() && c.is_japanese() => "anime".to_string(),
+                Some(c) => media_type_str(Some(c.mt)).to_string(),
+                None => media_type,
+            };
+            Ok(CacheRow {
+                // `provider|type|titre|année` : l'année n'est là que si elle a servi à la requête.
+                query_year: key.split('|').nth(3).and_then(|y| y.parse().ok()),
+                query_title: r.try_get_by_index(1).map_err(err)?,
+                kind,
+                found: status == "found",
+                title: first.map(|c| c.title.clone()),
+                work_id: first.map(|c| c.id),
+                year: first.and_then(|c| c.year),
+                others: candidates.len().saturating_sub(1) as u32,
+                fetched_at: r.try_get_by_index(5).map_err(err)?,
+                expires_at: r.try_get_by_index(6).map_err(err)?,
+                key,
+            })
+        })
+        .collect()
+}
+
+/// Supprime les recherches choisies. Une clé absente est ignorée. Renvoie le nombre de lignes supprimées.
+pub async fn delete_keys(db: &DatabaseConnection, keys: &[String]) -> Result<u64, String> {
+    let mut removed = 0;
+    for chunk in keys.chunks(KEYS_CHUNK) {
+        let marks = vec!["?"; chunk.len()].join(",");
+        let values = chunk.iter().map(|k| k.as_str().into()).collect();
+        let r = db
+            .execute(stmt(&format!("DELETE FROM metadata_cache WHERE cache_key IN ({marks})"), values))
+            .await
+            .map_err(err)?;
+        removed += r.rows_affected();
+    }
+    Ok(removed)
+}
+
 /// Vide tout le cache (« Vider le cache »). Renvoie le nombre de lignes supprimées.
 pub async fn clear(db: &DatabaseConnection) -> Result<u64, String> {
     let r = db.execute(stmt("DELETE FROM metadata_cache", vec![])).await.map_err(err)?;
@@ -224,7 +305,7 @@ pub async fn evict_lru(db: &DatabaseConnection, max: u64) -> Result<u64, String>
 
 /// Met à jour `last_used_at` pour un groupe de clés (une requête par paquet).
 pub async fn touch(db: &DatabaseConnection, keys: &[String], now: i64) -> Result<(), String> {
-    for chunk in keys.chunks(TOUCH_CHUNK) {
+    for chunk in keys.chunks(KEYS_CHUNK) {
         let marks = vec!["?"; chunk.len()].join(",");
         let mut values: Vec<Value> = vec![now.into()];
         values.extend(chunk.iter().map(|k| Value::from(k.as_str())));

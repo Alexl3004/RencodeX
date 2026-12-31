@@ -4,7 +4,7 @@
 // Une fenêtre d'outil (WindowId) ne flotte plus au-dessus de l'Accueil : elle s'affiche EN PLACE, dans un espace qui
 // regroupe les sections d'un même menu, avec une navigation à gauche (SpaceView.svelte). Les espaces sont DÉRIVÉS de
 // `MENUS` (même ordre, mêmes libellés) : une seule source pour l'organisation des sections.
-//   Encodage ← Encodage (dont Sortie, Rangement, Déroulement du lot) · Nommage ← Nommage · Statistiques ← Statistiques ·
+//   Encodage ← Encodage (dont Sortie, Rangement, Déroulement du lot) · Nommage ← Nommage · Sorties ← Sorties · Statistiques ← Statistiques ·
 //   Paramètres ← Paramètres · Aide ← Aide (sans la visite guidée,
 //   qui est une action).
 // Logs n'est dans aucun espace : c'est une console flottante, ancrée à son bouton.
@@ -12,7 +12,7 @@
 
 import { MENUS, WINDOW_ALIASES, isOverlayWindow, type WindowId } from "./windowsModel";
 
-export type SpaceId = "presets" | "naming" | "stats" | "settings" | "help";
+export type SpaceId = "presets" | "naming" | "releases" | "stats" | "settings" | "help";
 
 export interface SpaceSection {
   windowId: WindowId;
@@ -49,6 +49,7 @@ const SOURCES: readonly { id: SpaceId; label: string; menus: readonly string[]; 
   // Identifiant historique « presets » (mémoire des sections, raccourci « goto-presets ») ; libellé = celui du menu.
   { id: "presets", label: "Encodage", menus: ["encoding"], groups: ENCODING_GROUPS },
   { id: "naming", label: "Nommage", menus: ["renaming"] },
+  { id: "releases", label: "Calendrier", menus: ["releases"] },
   { id: "stats", label: "Statistiques", menus: ["stats"] },
   { id: "settings", label: "Paramètres", menus: ["settings"], groups: SETTINGS_GROUPS },
   { id: "help", label: "Aide", menus: ["help"] },

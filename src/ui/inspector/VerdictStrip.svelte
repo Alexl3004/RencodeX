@@ -2,7 +2,7 @@
   VerdictStrip — « verdict » d'un onglet de l'inspecteur : 2 à 4 valeurs clés sur une seule ligne (libellé discret au-dessus,
   valeur en gras). Première pièce du gabarit commun : verdict → contenu → états → actions → détails repliés.
   `tone` n'agit que pour une anomalie (warn / danger) ; `muted` pour une valeur absente.
-  `columns` (optionnel) : grille à N colonnes égales (ex. 3 × 2 de l'onglet Infos) au lieu de l'auto-ajustement ; sous 480 px
+  `columns` (optionnel) : grille à N colonnes égales (ex. 3 × 2 du rapport de fin) au lieu de l'auto-ajustement ; sous 480 px
   d'inspecteur (container query « inspector », voir InspectorPanel) : 1 colonne, libellé à gauche et valeur à droite.
 -->
 <script lang="ts" module>

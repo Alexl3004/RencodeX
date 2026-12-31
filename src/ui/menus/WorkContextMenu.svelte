@@ -7,6 +7,7 @@
   « Type » de l'inspecteur (InspectorSummary), avec les mêmes garde-fous (`canSetContentKind`).
 -->
 <script lang="ts">
+  import { AUTO_TYPE, isMediaTypeId, isTypeForced, mediaTypeName, mediaTypeOf, mediaTypeOptions } from "#lib/stores/files/personalVideo";
   import { revealPath } from "#lib/revealPath";
   import { Eye, ListChecks, Clapperboard, SlidersHorizontal, Copy, FolderSearch, Trash2 } from "@lucide/svelte";
   import { Menu, MenuItem, MenuSeparator } from "#components/base";
@@ -54,29 +55,20 @@
   const presetReason = $derived(busyReason ?? (editable === 0 ? "Aucun fichier modifiable : en file, en cours ou terminé" : undefined));
 
   // ── Type (même écriture que le sélecteur « Type » de l'inspecteur) ──
-  const AUTO = "auto";
-  const hasKindOverride = (f: AppFile) => !!f.content_kind_override || typeof f.animation_override === "boolean";
+  const AUTO = AUTO_TYPE;
   const kindEditable = $derived(files.filter((f) => encoder.canSetContentKind(f)));
   const kindValue = $derived.by(() => {
-    const values = new Set(files.map((f) => (hasKindOverride(f) ? detectProfileKey(f) : AUTO)));
+    const values = new Set(files.map((f) => (isTypeForced(f) ? mediaTypeOf(f) : AUTO)));
     return values.size === 1 ? [...values][0] : null;
   });
   const kindReason = $derived(busyReason ?? (kindEditable.length === 0 ? "Aucun fichier modifiable" : undefined));
-  const kindOptions = profileSelectOptions();
+  const kindOptions = mediaTypeOptions();
   function setKind(v: string) {
     onclose();
     if (encoder.encoding || kindEditable.length === 0) return;
     const paths = kindEditable.map((f) => f.path);
-    if (v === AUTO) {
-      encoder.setContentKind(paths, null);
-      encoder.setAnimation(paths, null);
-      encoder.log("Détection automatique du type rétablie", "success");
-    } else if (isProfileKey(v)) {
-      const o = overridesFromProfileKey(v);
-      encoder.setContentKind(paths, o.content_kind_override);
-      encoder.setAnimation(paths, o.animation_override);
-      encoder.log(`Type de média « ${PROFILE_LABELS[v]} » appliqué à ${paths.length} fichier${paths.length > 1 ? "s" : ""}`, "success");
-    } else return;
+    if (v !== AUTO && !isMediaTypeId(v)) return;
+    encoder.setMediaType(paths, v);
     rowFlash.mark(paths);
   }
 
@@ -124,7 +116,7 @@
     <MenuSeparator />
 
     <MenuItem sub="kind" expanded={sub === "kind"} disabled={!!kindReason} note={kindReason}
-      value={kindValue === null ? "Mixte" : kindValue === AUTO ? "Auto" : isProfileKey(kindValue) ? PROFILE_LABELS[kindValue] : undefined}
+      value={kindValue === null ? "Mixte" : kindValue === AUTO ? "Auto" : isMediaTypeId(kindValue) ? mediaTypeName(kindValue) : undefined}
       onclick={() => (sub = "kind")}>
       <Clapperboard class="ico-sm shrink-0" /> Type
     </MenuItem>

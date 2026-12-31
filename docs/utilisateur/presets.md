@@ -2,7 +2,7 @@
 
 # Presets d'encodage
 
-Six presets intégrés ; en appliquer un règle CRF, preset NVENC, mode vidéo, règles audio, débit audio, AQ et multipass.
+Sept presets intégrés ; en appliquer un règle CRF, preset NVENC, mode vidéo, règles audio, débit audio, AQ et multipass.
 
 | Preset                         | CRF | NVENC | Mode vidéo | Audio                | Débit | AQ (spatiale + temporelle) | Multipass |
 | ------------------------------ | --- | ----- | ---------- | -------------------- | ----- | -------------------------- | --------- |
@@ -10,8 +10,11 @@ Six presets intégrés ; en appliquer un règle CRF, preset NVENC, mode vidéo, 
 | **Équilibré** (défaut d'usine) | 28  | p5    | encode     | Intelligent          | 192   | non                        | disabled  |
 | Haute qualité                  | 24  | p7    | encode     | Intelligent          | 320   | oui                        | qres      |
 | Archive                        | 20  | p7    | encode     | Tout copier          | 192   | oui                        | fullres   |
+| Compatible partout             | 25  | p5    | encode     | Tout en AAC          | 192   | non                        | disabled  |
 | Copie / Remux                  | —   | —     | **copy**   | Tout copier          | 192   | non                        | disabled  |
-| Vidéo copiée · audio réencodé  | —   | —     | **copy**   | Tout réencoder (AAC) | 192   | non                        | disabled  |
+| Vidéo copiée · audio réencodé  | —   | —     | **copy**   | Tout en AAC          | 192   | non                        | disabled  |
+
+**Compatible partout** vise la télé, le téléphone ou l'envoi à un proche : MP4, H.264 en 8 bits et son AAC. Ses fichiers sont plus gros qu'avec Équilibré.
 
 ## Préréglage par fichier
 

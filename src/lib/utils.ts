@@ -1,11 +1,11 @@
+/** Durée : « 45 s », « 2 min 05 s », « 1 h 02 min 03 s » (« --:-- » si inconnue). */
 export function formatTime(secs: number): string {
   if (!isFinite(secs) || secs < 0) return "--:--";
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = Math.floor(secs % 60);
-  if (h > 0) return `${h}h ${String(m).padStart(2,"0")}m ${String(s).padStart(2,"0")}s`;
-  if (m > 0) return `${String(m).padStart(2,"0")}m ${String(s).padStart(2,"0")}s`;
-  return `${String(s).padStart(2,"0")}s`;
+  if (secs > 0 && secs < 1) return "< 1 s";
+  const t = Math.round(secs), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60);
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  if (h > 0) return `${h} h ${p2(m)} min ${p2(t % 60)} s`;
+  return m > 0 ? `${m} min ${p2(t % 60)} s` : `${t} s`;
 }
 
 /** Espace insécable : l'unité ne se détache jamais du nombre. */

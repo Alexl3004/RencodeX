@@ -31,6 +31,7 @@ export type ShortcutId =
   | "goto-presets"
   | "goto-renaming"
   | "goto-stats"
+  | "goto-releases"
   | "toggle-views"
   | "toggle-inspector"
   | "queue-move-up"
@@ -58,6 +59,7 @@ export type ShortcutId =
   | "file-open-output"
   | "file-expand"
   | "open-studio"
+  | "player-expand"
   | "file-chapter-import"
   | "file-chapter-export"
   | "sub-play-pause"
@@ -115,13 +117,14 @@ export const DEFAULTS: ShortcutDef[] = [
   // Navigation : une seule fenêtre d'outil à la fois (voir windowsModel.ts). Ctrl+1…6 et Ctrl+B n'existent plus.
   { id: "goto-settings",   group: "Navigation", description: "Aller aux Paramètres",                       binding: { ctrl: true, key: "," } },
   { id: "open-help",       group: "Navigation", description: "Ouvrir l'Aide",                              binding: { key: "F1" } },
-  { id: "goto-logs",       group: "Navigation", description: "Aller aux Logs",                             binding: { ctrl: true, key: "l" } },
+  { id: "goto-logs",       group: "Navigation", description: "Ouvrir Activité (journal)",                 binding: { ctrl: true, key: "l" } },
   // Vues de la barre de gauche, dans son ordre (Ctrl+chiffre, comme les onglets d'un navigateur).
   { id: "goto-queue",      group: "Navigation", description: "Aller à la File d'attente (ferme la vue ouverte)", binding: { ctrl: true, key: "1" } },
   // Un seul jeu pour les espaces : Ctrl+Maj+E / N / S (« Ouvrir Encodage… ») faisaient exactement la même chose.
   { id: "goto-presets",    group: "Navigation", description: "Aller à l'espace Encodage",                 binding: { ctrl: true, key: "2" } },
   { id: "goto-renaming",   group: "Navigation", description: "Aller au Nommage",                           binding: { ctrl: true, key: "3" } },
-  { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "4" } },
+  { id: "goto-releases",   group: "Navigation", description: "Aller au Calendrier",                         binding: { ctrl: true, key: "4" } },
+  { id: "goto-stats",      group: "Navigation", description: "Aller aux Statistiques",                     binding: { ctrl: true, key: "5" } },
 
   { id: "toggle-views",        group: "File d'attente", description: "Replier / déplier la colonne de vues",            binding: { ctrl: true, key: "b" } },
   { id: "toggle-inspector",    group: "File d'attente", description: "Replier / déplier l'inspecteur", binding: { ctrl: true, key: "i" } },
@@ -143,13 +146,14 @@ export const DEFAULTS: ShortcutDef[] = [
   { id: "file-menu",      group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le menu contextuel",            binding: { key: "m" } },
   { id: "file-expand",    group: "Inspecteur", description: "Ouvrir Pistes",             binding: { key: "p" } },
   { id: "open-studio",         group: "Inspecteur", description: "Ouvrir le Studio du fichier (calage, chapitres, coupes, pistes)", binding: { key: "t" } },
+  { id: "player-expand",       group: "Inspecteur", description: "Agrandir le lecteur, puis plein écran", binding: { key: "f" } },
   // Chapitres du fichier focalisé : import / export (inchangés en E2).
   { id: "file-chapter-import", group: "Sélection clavier (liste de fichiers)", description: "Importer les chapitres depuis un fichier texte", binding: { shift: true, key: "i" } },
   { id: "file-chapter-export", group: "Sélection clavier (liste de fichiers)", description: "Exporter les chapitres vers un fichier texte",   binding: { shift: true, key: "e" } },
   // Actions d'ÉTAT : les mêmes que l'en-tête du menu clic droit, sur le fichier focalisé — ou sur
   // toute la sélection s'il en fait partie. Sans effet quand l'action n'existe pas pour son état.
   // « R » étant déjà « Renommer », « Réessayer » prend Maj+R.
-  { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder / relancer le fichier (ou la sélection)",       binding: { key: "Enter" } },
+  { id: "file-encode",      group: "Sélection clavier (liste de fichiers)", description: "Encoder, relancer ou réencoder le fichier (ou la sélection)",       binding: { key: "Enter" } },
   { id: "file-retry",       group: "Sélection clavier (liste de fichiers)", description: "Réessayer le fichier en échec (ou la sélection)",       binding: { shift: true, key: "r" } },
   { id: "file-open-output", group: "Sélection clavier (liste de fichiers)", description: "Ouvrir le dossier de destination (fichier ou sélection)", binding: { key: "o" } },
   // Calage des pistes (src/ui/sync) : gérés par les vues de calage (le ShortcutManager les ignore).

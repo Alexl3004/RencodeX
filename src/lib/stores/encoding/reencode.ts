@@ -35,6 +35,9 @@ export function clampCrf(v: number): number | null {
   return Math.min(CRF_MAX, Math.max(CRF_MIN, Math.round(v)));
 }
 
+/** « Réduire quand même » : +6 divise à peu près le débit par deux, assez pour passer sous la taille d'origine. */
+export const lighterCrf = (current: number): number => clampCrf(current + 6) ?? current;
+
 /** CQ suggéré à partir du CQ actuel ; reste dans les bornes. */
 export function suggestCrf(current: number, direction: -1 | 1): number {
   return clampCrf(current + direction * CRF_STEP) ?? current;
@@ -90,9 +93,3 @@ export function reencodeBlockedReason(
 export function crfShift(current: number, next: number): string {
   return `CQ ${current} → ${next}`;
 }
-
-/** Libellé court d'un critère en cause. */
-export const REENCODE_REASON_LABEL: Record<ReencodeReason, string> = {
-  quality: "Qualité sous le seuil",
-  size: "Sortie plus lourde que la source",
-};

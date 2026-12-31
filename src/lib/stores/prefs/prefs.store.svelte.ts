@@ -9,12 +9,13 @@
 //     reçoivent l'état en paramètre.
 
 import { invoke } from "@tauri-apps/api/core";
-import { appLogFail } from "#lib/stores/app/appLog";
+import { appLog, appLogFail } from "#lib/stores/app/appLog";
 import { createPrefsState } from "./prefsState.svelte";
 import { createEncodePresetMethods } from "./encodePresets";
 import { createAudioPresetMethods } from "./audioPresets";
 import { createSetters } from "./setters";
 import { createResetMethods } from "./reset";
+import { needsSizeGuardUpgrade } from "../encoding/sizeGuard";
 import { applyLoadedPrefs, snapshotPrefs, type LoadedPrefs } from "./serialization.svelte";
 import {
   readLegacyAudioPresets,
@@ -96,6 +97,12 @@ function createPrefsStore() {
         s.audioPresetsReady = true;
         if (await flush()) removeLegacyAudioPresets();
       }
+
+      // Nouveau comportement par défaut du garde-fou taille : dit une fois, puis enregistré.
+      if (needsSizeGuardUpgrade(p)) {
+        appLog("Nouveau : si un encodage donne un fichier plus lourd, la vidéo d'origine est gardée sans perte. Réglable dans Encodage › Vérification des encodages.");
+        await flush();
+      }
     } catch (e) {
       appLogFail(e, "Préférences d'encodage illisibles, valeurs par défaut utilisées");
     }
@@ -149,6 +156,7 @@ function createPrefsStore() {
     get aqStrength() { return s.aqStrength; },
     get multipass() { return s.multipass; },
     get container() { return s.container; },
+    get containerDefault() { return s.containerDefault; },
     get titleMode() { return s.titleMode; },
     get encoderTag() { return s.encoderTag; },
     get trackTitleMode() { return s.trackTitleMode; },

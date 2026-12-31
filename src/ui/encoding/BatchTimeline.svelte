@@ -51,6 +51,7 @@
     if (b.state === "done") return `${head}\nTerminé${toCheck.has(b.path) ? " · à vérifier" : ""}${b.gain ? ` · ${b.gain}` : ""}`;
     if (b.state === "run") return `${head}\nEn cours · ${Math.round(b.progress * 100)} %${b.endMs ? ` · fin vers ${clock(b.endMs)}` : ""}`;
     if (b.state === "error") return `${head}\nÉchec`;
+    if (b.state === "cancelled") return `${head}\nAnnulé`;
     if (b.state === "skipped") return `${head}\nIgnoré`;
     return `${head}\nEn attente${b.startMs ? ` · vers ${clock(b.startMs)}` : ""}`;
   }
@@ -155,7 +156,7 @@
   .bt :global(.btn.bt-b--run) { background: var(--color-track); border-color: var(--color-accent); }
   .bt :global(.btn.bt-b--next) { background: var(--color-layer-0); border-color: var(--color-border2); }
   .bt :global(.btn.bt-b--error) { background: color-mix(in srgb, var(--color-danger) 24%, var(--color-layer-1)); }
-  .bt :global(.btn.bt-b--skipped) { background: var(--color-layer-0); border-color: var(--color-border); border-style: dashed; }
+  .bt :global(.btn.bt-b--skipped), .bt :global(.btn.bt-b--cancelled) { background: var(--color-layer-0); border-color: var(--color-border); border-style: dashed; }
   .bt--paused :global(.btn.bt-b--run) { border-color: var(--color-warning); }
   .bt :global(.btn.bt-b:focus-visible) { box-shadow: var(--sh-focus-ring); z-index: 1; }
   .bt-fill { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--color-accent-fill) 30%, transparent); pointer-events: none; }
@@ -170,7 +171,7 @@
   .bt-row--strip :global(.btn.bt-b--done) { background: var(--color-success); }
   .bt-row--strip :global(.btn.bt-b--done.bt-b--warn) { background: var(--color-warning); }
   .bt-row--strip :global(.btn.bt-b--run) { background: var(--color-track); }
-  .bt-row--strip :global(.btn.bt-b--next), .bt-row--strip :global(.btn.bt-b--skipped) { background: var(--color-track); }
+  .bt-row--strip :global(.btn.bt-b--next), .bt-row--strip :global(.btn.bt-b--skipped), .bt-row--strip :global(.btn.bt-b--cancelled) { background: var(--color-track); }
   .bt-row--strip :global(.btn.bt-b--error) { background: var(--color-danger); }
   .bt-row--strip .bt-fill { background: var(--color-accent-fill); box-shadow: var(--sh-fill-edge); }
   .bt--paused .bt-row--strip .bt-fill { background: var(--color-warning); }

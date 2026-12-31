@@ -14,7 +14,7 @@
   import { stats } from "#lib/stores/app/stats.svelte";
   import { statsView as v } from "#lib/stores/app/statsView.svelte";
   import { deleteCopy, pruneSelection, selectionState, toggleAll, toggleRow } from "#lib/stores/app/historyDelete";
-  import { formatDateTimeFr, formatSize, formatVariation } from "#lib/utils";
+  import { formatDateTimeFr, formatSize, formatTime, formatVariation } from "#lib/utils";
   import {
     groupBySettings,
     summarize,
@@ -161,15 +161,7 @@
 
   // ── Formats ─────────────────────────────────────────────────────────────
   const shortDate = formatDateTimeFr;
-  function formatDuration(secs: number): string {
-    if (!secs || secs <= 0) return "—";
-    const h = Math.floor(secs / 3600);
-    const m = Math.floor((secs % 3600) / 60);
-    const s = Math.floor(secs % 60);
-    if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
-    if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
-    return `${s}s`;
-  }
+  const formatDuration = (secs: number) => (secs > 0 ? formatTime(secs) : "—");
   /** Détails sous le nom du fichier : champs choisis dans le volet « Détails ». */
   function subLine(r: EncodedFileRow): string {
     return buildSubline(r, sublineFields.fields, { shortDate, duration: formatDuration, size: formatSize, gain: formatVariation });

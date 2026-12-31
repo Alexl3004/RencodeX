@@ -10,6 +10,7 @@ import type {
   ProgressEvent,
   SubExtractProgress,
 } from "../types";
+import { isOptimized, isSuspect, isUsable } from "./resultVerdict";
 import { BUILTIN_PRESETS } from "../prefs/builtinPresets";
 
 // ── Sélection ────────────────────────────────────────────────────────────────
@@ -79,7 +80,7 @@ export interface BatchGainEstimate {
 
 export function estimateBatchGain(activeFiles: AppFile[]): BatchGainEstimate | null {
   const done = activeFiles.filter(
-    (f) => f.status === "done" && f.result && f.result.original_mb > 0,
+    (f) => f.status === "done" && isUsable(f.result) && f.result!.original_mb > 0,
   );
   if (done.length === 0) return null;
 
@@ -106,6 +107,10 @@ export function estimateBatchGain(activeFiles: AppFile[]): BatchGainEstimate | n
 export interface SummaryView {
   total: number;
   okCount: number;
+  /** Écrits mais à vérifier (`resultVerdict.ts`). */
+  suspect: FileResult[];
+  /** Vidéo d'origine gardée : comptés à part, pas dans `okCount`. */
+  optimizedCount: number;
   cancelledCount: number;
   skippedCount: number;
   /** Uniquement les vrais échecs (status "error"). */
@@ -116,19 +121,33 @@ export interface SummaryView {
 }
 
 export function summarize(s: EncodeSummary): SummaryView {
-  const okCount = s.files.filter((f) => f.status === "ok").length;
+  const optimizedCount = s.files.filter(isOptimized).length;
+  const okCount = s.files.filter(isUsable).length - optimizedCount;
+  const suspect = s.files.filter(isSuspect);
   const cancelledCount = s.files.filter((f) => f.status === "cancelled").length;
   const skippedCount = s.files.filter((f) => f.status === "skipped").length;
   const failed = s.files.filter((f) => f.status === "error");
   return {
     total: s.files.length,
     okCount,
+    suspect,
+    optimizedCount,
     cancelledCount,
     skippedCount,
     failed,
-    wasCancelled: cancelledCount > 0 && okCount === 0,
-    allOk: s.files.length > 0 && okCount === s.files.length,
+    wasCancelled: cancelledCount > 0 && okCount + optimizedCount === 0 && suspect.length === 0,
+    allOk: s.files.length > 0 && okCount + optimizedCount === s.files.length,
   };
+}
+
+/** « 3 sur 5 réussis · 1 déjà optimisée » ; rien que des vidéos déjà optimisées : « 2 déjà optimisées » (pas « 0 réussi »). */
+export function lotResultText(ok: number, total: number, optimized: number, suspect = 0): string {
+  const kept = optimized > 0 ? `${optimized} déjà optimisée${optimized > 1 ? "s" : ""}` : "";
+  return [
+    ok === 0 && optimized > 0 ? "" : `${ok} sur ${total} réussis`,
+    kept,
+    suspect > 0 ? `${suspect} à vérifier` : "",
+  ].filter(Boolean).join(" · ");
 }
 
 // ── Agrégats de la liste (ProgressStrip, au repos) ────────────────────────────

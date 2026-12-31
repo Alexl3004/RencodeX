@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod crash_recovery {
-    use rencodex::utils::{part_path, recover_from_marker, write_marker_at};
+    use rencodex::utils::{part_path, recover_from_marker, write_marker_at, write_marker_with};
     use tempfile::tempdir;
 
     #[test]
@@ -19,6 +19,26 @@ mod crash_recovery {
         assert_eq!(rec.name, "film.mkv.part");
         assert!(!out.exists(), "le fichier partiel doit être supprimé");
         assert!(!marker.exists(), "le marqueur doit être consommé");
+    }
+
+    #[test]
+    fn deletes_both_files_when_the_original_video_was_being_copied() {
+        let dir = tempdir().unwrap();
+        let marker = dir.path().join("m.json");
+        let path = |n: &str| dir.path().join(n).to_string_lossy().into_owned();
+        let (encode, copy, done) = (path("film.mkv.part"), path("film.mkv.original.part"), path("fini.mkv"));
+        for p in [&encode, &copy, &done] {
+            std::fs::write(p, b"x").unwrap();
+        }
+
+        write_marker_with(&marker, &encode, &copy);
+        assert!(recover_from_marker(&marker).expect("récupération attendue").deleted);
+        assert!(!std::path::Path::new(&encode).exists() && !std::path::Path::new(&copy).exists());
+
+        // Un second chemin qui n'est pas un temporaire n'est jamais supprimé.
+        write_marker_with(&marker, &encode, &done);
+        assert!(recover_from_marker(&marker).is_none());
+        assert!(std::path::Path::new(&done).exists());
     }
 
     #[test]

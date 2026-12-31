@@ -1,104 +1,52 @@
 <!--
-  BotDiagnostic — tests Discord, une ligne par test : nom, résultat (icône + message du dernier test), « Tester ».
-  « Tout tester » est dans l'en-tête de la liste. Les messages complets restent aussi dans le Journal.
+  BotDiagnostic.svelte — rubrique « Vérifier toute la configuration » : token, salons, panneau et accès d'un coup, puis une
+  ligne par résultat. Teste les valeurs affichées, même non enregistrées (sauf l'accès, lu dans la configuration enregistrée).
 -->
 <script lang="ts">
-  import { CircleCheck, CircleX, FlaskConical } from "@lucide/svelte";
-  import BotCollapsible from "./BotCollapsible.svelte";
   import { Button, Field } from "#components/base";
+  import TestResult from "./TestResult.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
+  import { accessVerdict } from "./botSteps";
 
-  let { diag }: { diag: BotDiagnostic } = $props();
+  let { diag, ready }: { diag: BotDiagnostic; /** Token et salon de commandes renseignés. */ ready: boolean } = $props();
+  const uid = $props.id();
 
-  let open = $state(false);
-
-  const tests = [
-    { key: "token", label: "Token",           run: () => diag.token() },
-    { key: "cmd",   label: "Salon commandes", run: () => diag.cmdChannel() },
-    { key: "log",   label: "Salon logs",      run: () => diag.logChannel() },
-    { key: "panel", label: "Panneau",         run: () => diag.panel() },
+  const rows = [
+    { key: "token", label: "Token" },
+    { key: "cmd", label: "Salon de commandes" },
+    { key: "log", label: "Salon des messages" },
+    { key: "panel", label: "Panneau de contrôle" },
   ];
+  const access = $derived("access" in diag.results ? accessVerdict(diag.results.access, diag.messages.access ?? "") : null);
 </script>
 
-{#snippet result(key: string)}
-  {#if diag.busyKey === key}
-    <span class="res res--pending">Test en cours…</span>
-  {:else if key in diag.results}
-    {@const ok = diag.results[key]}
-    {@const msg = diag.messages[key] || (ok ? "Réussi" : "Échec")}
-    <span class="res" class:res--ko={!ok} title={msg}>
-      {#if ok}<CircleCheck class="ico-sm res-ico res-ico--ok" aria-label="Réussi" />{:else}<CircleX class="ico-sm res-ico res-ico--ko" aria-label="Échec" />{/if}
-      <span class="res-msg">{msg}</span>
-    </span>
-  {:else}
-    <span class="res res--none">Pas encore testé</span>
-  {/if}
-{/snippet}
+<div class="dg-head">
+  <p>Teste le token, les deux salons et le panneau de contrôle. Les salons reçoivent un vrai message.</p>
+  <Button variant="secondary" onclick={() => void diag.all()} busy={diag.testingAll} disabled={!ready || (diag.busy && !diag.testingAll)}>Tout tester</Button>
+  <Button variant="ghost" onclick={() => void diag.panel()} busy={diag.busyKey === "panel" && !diag.testingAll} disabled={!ready || (diag.busy && diag.busyKey !== "panel")}>Tester le panneau</Button>
+</div>
 
-<BotCollapsible icon={FlaskConical} label="Diagnostic" bind:open>
-  <div class="diag">
-    <div class="diag-head">
-      <span class="diag-note">Teste les valeurs saisies, même non sauvegardées. Les salons et le panneau reçoivent un vrai message.</span>
-      <Button size="sm" onclick={() => diag.all()} disabled={diag.busy && !diag.testingAll} busy={diag.testingAll}
-        title="Token, salons, panneau puis accès ; détails dans le Journal">
-        Tout tester
-      </Button>
-    </div>
+<dl class="dg-rows">
+  {#each rows as r (r.key)}<dt>{r.label}</dt><dd><TestResult {diag} key={r.key}>Pas encore testé</TestResult></dd>{/each}
+</dl>
 
-    <ul class="diag-rows" aria-label="Tests Discord">
-      {#each tests as t (t.key)}
-        <li class="diag-row">
-          <span class="diag-name">{t.label}</span>
-          {@render result(t.key)}
-          <Button variant="ghost" size="sm" class="diag-run" onclick={t.run}
-            disabled={diag.busy && diag.busyKey !== t.key} aria-label={`Tester : ${t.label}`}>
-            Tester
-          </Button>
-        </li>
-      {/each}
-      <li class="diag-row diag-row--access">
-        <span class="diag-name">Accès</span>
-        <span class="diag-access">
-          <Field
-            size="sm"
-            mono
-            bind:value={diag.accessInput}
-            placeholder="ID utilisateur (config sauvegardée)"
-            class="min-w-0 flex-1"
-            autocomplete="off"
-            inputmode="numeric"
-            maxlength={20}
-            aria-label="ID utilisateur à tester"
-            onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); diag.access(); } }}
-          />
-          {#if "access" in diag.results || diag.busyKey === "access"}{@render result("access")}{/if}
-        </span>
-        <Button variant="ghost" size="sm" class="diag-run" onclick={() => diag.access()}
-          disabled={diag.busyKey !== "access" && (diag.busy || !diag.accessInput.trim())} aria-label="Tester l'accès">
-          Tester
-        </Button>
-      </li>
-    </ul>
-  </div>
-</BotCollapsible>
+<div class="dg-who">
+  <label for="{uid}-who">Une personne a-t-elle accès ?</label>
+  <Field id="{uid}-who" mono bind:value={diag.accessInput} oninput={() => diag.forget("access")} placeholder="Identifiant Discord" autocomplete="off" inputmode="numeric" maxlength={20}
+    onkeydown={(e) => { if (e.key === "Enter" && diag.accessInput.trim()) { e.preventDefault(); void diag.access(); } }} />
+  <Button variant="secondary" onclick={() => void diag.access()} busy={diag.busyKey === "access"} disabled={!diag.accessInput.trim() || (diag.busy && diag.busyKey !== "access")}
+    title="Lit la configuration enregistrée">Tester</Button>
+  <span class={["dg-verdict", access && (access.allowed ? "ok" : "ko")]} role="status">{access?.text ?? ""}</span>
+</div>
 
 <style>
-  .diag { display: flex; flex-direction: column; }
-  .diag-head { display: flex; align-items: center; gap: var(--sp-5); padding-bottom: var(--sp-4); }
-  .diag-note { flex: 1; min-width: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
-  /* Une ligne par test : nom (colonne fixe), résultat, « Tester » à droite ; filets fins. */
-  .diag-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--row-line); }
-  .diag-row { display: flex; align-items: center; gap: var(--sp-5); min-height: var(--ctl-h-lg); border-bottom: 1px solid var(--row-line); }
-  .diag-name { flex: none; width: calc(var(--ctl-h-md) * 4); font-size: var(--fs-sm); color: var(--color-text); }
-  .diag-access { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-4); }
-  .diag-access .res { flex: 0 1 auto; max-width: 45%; }
-  .res { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .res-msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .res--ko .res-msg { color: var(--color-danger); }
-  .res--none, .res--pending { color: var(--color-subtext2); }
-  .res :global(.res-ico) { flex: none; }
-  .res :global(.res-ico--ok) { color: var(--color-success); }
-  .res :global(.res-ico--ko) { color: var(--color-danger); }
-  .diag-row :global(.btn.diag-run) { flex: none; margin-left: auto; font-weight: 400; color: var(--color-subtext); }
-  .diag-row :global(.btn.diag-run:hover:not(:disabled)) { color: var(--color-text); }
+  .dg-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
+  .dg-head p { flex: 1 1 260px; min-width: 0; margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .dg-rows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-2) var(--sp-6); margin: 0; font-size: var(--fs-xs); line-height: 1.42; color: var(--color-text); }
+  .dg-rows dd { margin: 0; min-width: 0; }
+  .dg-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); font-size: var(--fs-sm); color: var(--color-text); }
+  .dg-who :global(.ctl-input) { flex: 1 1 160px; min-width: 0; }
+  .dg-verdict { flex-basis: 100%; min-height: calc(var(--fs-xs) * 1.42); line-height: 1.42; font-size: var(--fs-xs); }
+  .dg-verdict.ok { color: var(--color-success); }
+  .dg-verdict.ko { color: var(--color-danger); }
 </style>

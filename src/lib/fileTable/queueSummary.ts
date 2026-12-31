@@ -25,6 +25,7 @@ function tally(values: readonly string[]): string {
 
 export function longDuration(secs: number): string {
   if (!(secs > 0)) return "";
+  if (secs < 60) return `${Math.max(1, Math.round(secs))} s`;
   const min = Math.round(secs / 60);
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);

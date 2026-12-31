@@ -1,169 +1,112 @@
 <!--
-  ConfigLangsBlock — bloc « Langues à conserver » de Configuration multi (lot C4b).
-  · Conserver (défaut) : résumé en lecture seule, par type de piste (« fre, eng (2 langues, 3 fichiers) »), et d'où
-    vient la sélection (règle de pistes, choisie à la main, globale) quand des règles de pistes sont actives.
-    Aucune interaction, aucun UND (l'utilisateur n'a pas exprimé l'intention de modifier les pistes sans langue).
-  · Forcer : chips de langues (fréquence décroissante puis alphabétique ; au-delà de 8, les 6 premières + « + N autres »),
-    « Tout sélectionner / désélectionner », et sous chaque type l'assignation GROUPÉE d'une langue aux pistes sans
-    langue (extension du mono, qui reste piste par piste).
-  Aucune écriture : tout remonte par callbacks vers le brouillon de ConfigurationTab.
+  ConfigLangsBlock — « Langues à garder » pour plusieurs fichiers.
+  « Selon chaque fichier » : les langues actuelles, en lecture seule (et d'où elles viennent quand des règles de pistes sont actives).
+  « Les mêmes partout » : des cases par langue (les plus fréquentes d'abord ; au-delà de 8, les 6 premières puis « 3 autres ») et, s'il y
+  a des pistes sans langue, celle à leur donner. Aucune écriture : tout remonte par callbacks vers le brouillon de ConfigurationTab.
 -->
 <script lang="ts">
-  import ConfigSection from "./ConfigSection.svelte";
+  import { Button, Segmented, Select } from "#components/base";
+  import { ASSIGNABLE_LANGS } from "#components/menus/fileContext/contextHelpers";
+  import { LANG_NAMES } from "#lib/stores/naming";
+  import { langsSummary, undCounterText, visibleLangs, type AvailableLang, type LangKind, type LangsAggregate } from "#lib/inspector/configModel";
   import ConfigRow from "./ConfigRow.svelte";
-  import { Button, Note, Segmented, Select } from "#components/base";
-  import LangChip from "./LangChip.svelte";
-  import {
-    forcedLangsText, langsSummary, undCounterText, visibleLangs,
-    COLLAPSE_ABOVE, type AvailableLang, type LangKind, type LangsAggregate,
-  } from "#lib/inspector/configModel";
+  import ConfigSection from "./ConfigSection.svelte";
 
   type Mode = "keep" | "force";
 
   interface Props {
     mode: Mode;
     onModeChange: (mode: Mode) => void;
-    /** Mode Conserver : langues actuelles agrégées. */
+    /** Langues actuelles, tous fichiers réunis. */
     audio: LangsAggregate;
     subs: LangsAggregate;
-    /** Mode Forcer : langues proposées et langues retenues. */
+    /** « Les mêmes partout » : langues proposées et langues retenues. */
     availableAudio: AvailableLang[];
     availableSubs: AvailableLang[];
     selectedAudio: string[];
     selectedSubs: string[];
     onAudioChange: (codes: string[]) => void;
     onSubsChange: (codes: string[]) => void;
-    /** UND groupé (Forcer) : pistes concernées, langue choisie (null = ne pas assigner), langues assignables [code, nom]. */
+    /** Pistes sans langue : combien, et la langue à leur donner (null = ne rien changer). */
     undAudioCount: number;
     undSubsCount: number;
     undAudioLang: string | null;
     undSubsLang: string | null;
-    undLangOptions: readonly (readonly [string, string])[];
     onUndAudioChange: (code: string | null) => void;
     onUndSubsChange: (code: string | null) => void;
-    /** Nom complet d'une langue (infobulle), undefined si inconnue. */
-    langName: (code: string) => string | undefined;
-    /** Origine des sélections (règle de pistes, choix manuel, globale), par type ; vide = non affichée. */
+    /** Origine des sélections (règle de pistes, choix manuel, globale) ; vide = non affichée. */
     audioOrigin?: string;
     subsOrigin?: string;
   }
 
   let {
-    mode, onModeChange, audio, subs, availableAudio, availableSubs, selectedAudio, selectedSubs,
-    onAudioChange, onSubsChange, undAudioCount, undSubsCount, undAudioLang, undSubsLang, undLangOptions,
-    onUndAudioChange, onUndSubsChange, langName, audioOrigin = "", subsOrigin = "",
+    mode, onModeChange, audio, subs, availableAudio, availableSubs, selectedAudio, selectedSubs, onAudioChange, onSubsChange,
+    undAudioCount, undSubsCount, undAudioLang, undSubsLang, onUndAudioChange, onUndSubsChange, audioOrigin = "", subsOrigin = "",
   }: Props = $props();
 
-  const MODE_OPTIONS = [
-    { id: "keep", label: "Conserver par fichier" },
-    { id: "force", label: "Forcer" },
-  ] as const;
-  const NO_UND = "";
+  const MODES = [{ id: "keep", label: "Selon chaque fichier" }, { id: "force", label: "Les mêmes partout" }] as const;
 
   let expanded = $state<Record<LangKind, boolean>>({ audio: false, subtitle: false });
 
-  const groups = $derived({
-    audio: {
-      title: "Audio", noTrack: "Aucune piste audio", agg: audio, available: availableAudio, selected: selectedAudio,
+  const groups = $derived([
+    {
+      kind: "audio" as LangKind, title: "Audio", none: "Aucune piste audio", agg: audio, origin: audioOrigin, available: availableAudio, selected: selectedAudio,
       change: onAudioChange, undCount: undAudioCount, undLang: undAudioLang, undChange: onUndAudioChange,
-      undLabel: "Pistes audio sans langue", undNone: "Aucune piste audio sans langue dans la sélection",
     },
-    subtitle: {
-      title: "Sous-titres", noTrack: "Aucun sous-titre", agg: subs, available: availableSubs, selected: selectedSubs,
+    {
+      kind: "subtitle" as LangKind, title: "Sous-titres", none: "Aucun sous-titre", agg: subs, origin: subsOrigin, available: availableSubs, selected: selectedSubs,
       change: onSubsChange, undCount: undSubsCount, undLang: undSubsLang, undChange: onUndSubsChange,
-      undLabel: "Sous-titres sans langue", undNone: "Aucun sous-titre sans langue dans la sélection",
     },
-  });
-
-  function toggle(kind: LangKind, code: string) {
-    const g = groups[kind];
-    g.change(g.selected.includes(code) ? g.selected.filter((c) => c !== code) : [...g.selected, code]);
+  ]);
+  const name = (code: string) => LANG_NAMES[code] ?? code.toUpperCase();
+  function current(agg: LangsAggregate, none: string) {
+    return agg.codes.length > 0 ? agg.codes.map(name).join(", ") : langsSummary(agg, none).text;
   }
-  function toggleAll(kind: LangKind) {
-    const g = groups[kind];
-    const all = g.available.map((a) => a.code);
-    g.change(all.every((c) => g.selected.includes(c)) ? [] : all);
-  }
-  const allSelected = (kind: LangKind) => {
-    const g = groups[kind];
-    return g.available.length > 0 && g.available.every((a) => g.selected.includes(a.code));
-  };
-  const fullName = (code: string) => `${langName(code) ?? code.toUpperCase()} (${code.toUpperCase()})`;
+  const UND_OPTIONS = [{ value: "", label: "Ne rien changer" }, ...ASSIGNABLE_LANGS.map(([code, label]) => ({ value: code as string, label: label as string }))];
 </script>
 
-{#snippet keepLine(title: string, kind: LangKind)}
-  {@const s = langsSummary(groups[kind].agg, groups[kind].noTrack)}
-  {@const origin = kind === "audio" ? audioOrigin : subsOrigin}
-  <ConfigRow label={title} value={s.text} title={s.title} muted={s.muted} />
-  {#if origin}<ConfigRow label="Origine {title.toLowerCase()}" value={origin} muted />{/if}
-{/snippet}
-
-{#snippet forceGroup(kind: LangKind)}
-  {@const g = groups[kind]}
-  {@const vis = visibleLangs(g.available, new Set(g.selected), expanded[kind])}
-  <div class="flex flex-col gap-2">
-    <div class="flex items-center justify-between gap-2">
-      <span class="text-text text-body">{g.title}</span>
-      {#if g.available.length > 0}
-        <Button size="sm" variant="ghost" onclick={() => toggleAll(kind)}>
-          {allSelected(kind) ? "Tout désélectionner" : "Tout sélectionner"}
-        </Button>
-      {/if}
-    </div>
-
-    {#if g.available.length === 0}
-      <p class="text-subtext text-meta">{g.noTrack}</p>
+<ConfigSection title="Langues à garder" flush>
+  <ConfigRow label="Choix" control>
+    <Segmented compact label="Langues à garder" options={MODES} value={mode} onchange={(id) => onModeChange(id)} />
+  </ConfigRow>
+  {#each groups as g (g.kind)}
+    {#if mode === "keep"}
+      <ConfigRow label={g.title} value={[current(g.agg, g.none), g.origin && `(${g.origin})`].filter(Boolean).join(" ")} muted={g.agg.codes.length === 0} />
     {:else}
-      <div class="flex flex-wrap gap-1">
-        {#each vis.shown as a (a.code)}
-          <LangChip code={a.code} label={langName(a.code)} active={g.selected.includes(a.code)} onClick={() => toggle(kind, a.code)} />
-        {/each}
-        {#if vis.hidden > 0}
-          <Button size="sm" variant="ghost" onclick={() => (expanded[kind] = true)}>+ {vis.hidden} autre{vis.hidden > 1 ? "s" : ""}</Button>
-        {:else if expanded[kind] && g.available.length > COLLAPSE_ABOVE}
-          <Button size="sm" variant="ghost" onclick={() => (expanded[kind] = false)}>Réduire</Button>
+      {@const vis = visibleLangs(g.available, new Set(g.selected), expanded[g.kind])}
+      <ConfigRow label={g.title}>
+        {#if g.available.length === 0}<span class="lg-n">{g.none}</span>{:else}
+          <span class="lg">
+            {#each vis.shown as a (a.code)}
+              <label title={a.frequency > 1 ? `Dans ${a.frequency} fichiers` : "Dans 1 fichier"}>
+                <input type="checkbox" checked={g.selected.includes(a.code)}
+                  onchange={() => g.change(g.selected.includes(a.code) ? g.selected.filter((c) => c !== a.code) : [...g.selected, a.code])} />{name(a.code)}
+              </label>
+            {/each}
+            {#if vis.hidden > 0}<Button size="sm" variant="ghost" onclick={() => (expanded[g.kind] = true)}>{vis.hidden} autre{vis.hidden > 1 ? "s" : ""}</Button>{/if}
+          </span>
         {/if}
-      </div>
-      <span class="min-w-0 truncate text-subtext text-meta" title={forcedLangsText(g.selected).title}>
-        Conservées : {forcedLangsText(g.selected).text}
-      </span>
-    {/if}
-
-    <div class="flex flex-col gap-1">
-      <span class="text-subtext text-meta">{g.undLabel} →</span>
-      <Select
-        size="sm"
-        class="w-full"
-        aria-label="{g.undLabel} : langue à assigner"
-        disabled={g.undCount === 0}
-        value={g.undLang ?? NO_UND}
-        onchange={(v) => g.undChange(v || null)}
-        options={[{ value: NO_UND, label: "— ne pas assigner —" }, ...undLangOptions.map(([code, name]) => ({ value: code, label: `${name} (${code.toUpperCase()})` }))]}
-      />
-      {#if g.undCount === 0}
-        <span class="text-subtext text-meta">{g.undNone}</span>
-      {:else if g.undLang}
-        <span class="text-subtext text-meta">{undCounterText(kind, g.undCount, fullName(g.undLang))}</span>
-        {#if !g.selected.includes(g.undLang)}
-          <Note>{fullName(g.undLang)} n'est pas dans les langues conservées : ces pistes ne seront pas gardées.</Note>
-        {/if}
+      </ConfigRow>
+      {#if g.undCount > 0}
+        <ConfigRow label="Sans langue" control>
+          <Select size="md" class="w-full" aria-label="Langue à donner aux pistes sans langue ({g.title.toLowerCase()})" value={g.undLang ?? ""} onchange={(v) => g.undChange(v || null)} options={UND_OPTIONS} />
+        </ConfigRow>
+        <ConfigRow label="">
+          <span class={["lg-n", g.undLang && !g.selected.includes(g.undLang) && "lg-n--warn"]}>
+            {#if !g.undLang}{g.undCount} piste{g.undCount > 1 ? "s" : ""} concernée{g.undCount > 1 ? "s" : ""}
+            {:else if g.selected.includes(g.undLang)}{undCounterText(g.kind, g.undCount, name(g.undLang))}
+            {:else}{name(g.undLang)} n'est pas dans les langues à garder : ces pistes seront retirées.{/if}
+          </span>
+        </ConfigRow>
       {/if}
-    </div>
-  </div>
-{/snippet}
-
-<ConfigSection title="Langues à conserver" flush>
-  <div class="px-3 py-2">
-    <Segmented label="Langues à conserver" options={MODE_OPTIONS} value={mode} onchange={(id) => onModeChange(id)} />
-  </div>
-
-  {#if mode === "keep"}
-    {@render keepLine("Audio", "audio")}
-    {@render keepLine("Sous-titres", "subtitle")}
-  {:else}
-    <div class="flex flex-col gap-4 px-3 pb-3">
-      {@render forceGroup("audio")}
-      {@render forceGroup("subtitle")}
-    </div>
-  {/if}
+    {/if}
+  {/each}
 </ConfigSection>
+
+<style>
+  .lg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-6); }
+  .lg label { display: inline-flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-sm); font-size: var(--fs-sm); color: var(--color-text); }
+  .lg input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-accent-fill); }
+  .lg-n { font-size: var(--fs-xs); color: var(--color-subtext); }
+  .lg-n--warn { color: var(--color-warning); }
+</style>

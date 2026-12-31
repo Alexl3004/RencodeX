@@ -1,4 +1,4 @@
-// resultReportModel.ts — modèle de vue du rapport de fin d'un fichier, affiché dans l'onglet Infos.
+// resultReportModel.ts — modèle de vue du rapport de fin d'un fichier, affiché dans Avancé › Fichier source.
 //
 // Aucune nouvelle logique métier : tout est composé à partir des helpers existants
 // (`resultSummary`, `verify`, `qualityMetric`, `errorExplain`, `sizeGuard`). Ce module ne fait que
@@ -262,8 +262,8 @@ function buildDoneReport(file: AppFile, ctx: ReportContext, state: ReportState):
     }));
   }
   if (r?.size_guard) {
-    sizeRows.push(row("guard", "Garde-fou", r.size_guard.discarded ? "Sortie supprimée" : "Sortie plus lourde", {
-      tone: "warn",
+    sizeRows.push(row("guard", "Garde-fou", r.size_guard.video_kept ? "Vidéo d'origine gardée" : r.size_guard.discarded ? "Sortie supprimée" : "Sortie plus lourde", {
+      tone: r.size_guard.video_kept ? "default" : "warn",
       hint: sizeGuardTooltip(r.size_guard),
     }));
   }

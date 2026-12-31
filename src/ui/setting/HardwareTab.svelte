@@ -12,7 +12,7 @@
   import { Button, SettingGroup, SettingPage } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { encoderTest, HARDWARE_ENCODERS } from "#lib/stores/app/encoderTest.svelte";
-  import { encoderState, hardwareReport, hardwareRows, volumeRows, type HardwareInfo } from "#lib/stores/app/hardwareModel";
+  import { encoderState, hardwareReport, hardwareRows, temporalAqNote, volumeRows, type HardwareInfo } from "#lib/stores/app/hardwareModel";
   import { notice } from "#lib/stores/app/notice.svelte";
   import { appLog } from "#lib/stores/app/appLog";
 
@@ -42,10 +42,11 @@
   const encoders = $derived(HARDWARE_ENCODERS.map((e) => ({
     ...e,
     state: encoderState(encoderTest.results[e.codec], encoderTest.errors[e.codec], encoderTest.testing === e.codec, encoder.encoding),
+    aq: e.codec !== "av1" && encoderTest.results[e.codec]?.ok ? temporalAqNote(encoderTest.temporalAq[e.codec]) : "",
   })));
 
   async function copy() {
-    const text = hardwareReport(info ?? null, encoders.map((e) => ({ label: e.label, value: e.state.value })));
+    const text = hardwareReport(info ?? null, encoders.map((e) => ({ label: e.label, value: [e.state.value, e.aq].filter(Boolean).join(" · ") })));
     try {
       await navigator.clipboard.writeText(text);
       notice.show("Détail du matériel copié");
@@ -91,6 +92,7 @@
               <dd class:hw-off={e.state.tone === "off" || e.state.tone === "busy"}>
                 <span class="hw-state"><span class="hw-dot hw-dot--{e.state.tone}" aria-hidden="true"></span>{e.state.value}</span>
                 {#if e.state.note}<small>{e.state.note}</small>{/if}
+                {#if e.aq}<small title="Améliore les plans fixes. Sans elle, RenCodeX encode normalement.">{e.aq}</small>{/if}
                 {#if e.codec === "av1"}<small>RenCodeX n'encode pas en AV1</small>{/if}
               </dd>
             </div>

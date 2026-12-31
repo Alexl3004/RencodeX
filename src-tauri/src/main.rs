@@ -247,6 +247,7 @@ fn main() {
             // encoding
             commands::encoding::check_ffmpeg,
             commands::encoder_test::test_encoder,
+            commands::encoder_test::test_temporal_aq,
             commands::sample_encode::sample_encode,
             commands::sample_encode::cancel_sample_encode,
             commands::sample_encode::open_sample_encode,
@@ -259,9 +260,12 @@ fn main() {
             commands::metadata_lookup::lookup_kinds,
             commands::metadata_lookup::refresh_kind,
             commands::metadata_lookup::preview_tmdb_id,
+            commands::metadata_lookup::search_tmdb,
             commands::metadata_lookup::test_metadata_connection,
             commands::metadata_lookup::get_metadata_cache_stats,
             commands::metadata_lookup::clear_metadata_cache,
+            commands::metadata_lookup::list_metadata_cache,
+            commands::metadata_lookup::delete_metadata_cache_entries,
             commands::opensubtitles::test_opensubtitles_connection,
             commands::opensubtitles::search_subtitles,
             commands::opensubtitles::download_subtitle,
@@ -313,7 +317,9 @@ fn main() {
             commands::files::extract_embedded_subtitle,
             commands::files::scan_folder,
             commands::files::expand_dropped_paths,
+            commands::files::find_side_subtitles,
             commands::files::check_paths_exist,
+            commands::files::file_size_mb,
             commands::files::apply_source_action,
             commands::files::preview_library_path,
             commands::files::apply_library_sort,
@@ -455,7 +461,14 @@ fn main() {
 
                 if !is_encoding {
                     save_window_state_now(window);
-                    window.destroy().ok();
+                    // L'interface enregistre d'abord la saisie, les réglages et la file, puis détruit la fenêtre
+                    // (`onCloseRequested`). Si elle ne répond pas, on ferme quand même.
+                    api.prevent_close();
+                    let window = window.clone();
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
+                        window.destroy().ok();
+                    });
                     return;
                 }
 
@@ -470,11 +483,14 @@ fn main() {
                     window
                         .app_handle()
                         .dialog()
-                        .message("Un encodage est en cours.\n\nFermer l'application va arrêter FFmpeg et supprimer le fichier en cours de traitement.")
-                        .title("Fermeture — encodage actif")
+                        .message(
+                            "Un encodage est en cours. Si vous fermez, il s'arrête et la copie incomplète est supprimée.\n\n\
+                             Vos vidéos d'origine ne sont pas touchées. Vous retrouverez votre liste au prochain démarrage.",
+                        )
+                        .title("Fermer pendant l'encodage ?")
                         .buttons(MessageDialogButtons::OkCancelCustom(
                             "Fermer quand même".to_string(),
-                            "Annuler".to_string(),
+                            "Continuer l'encodage".to_string(),
                         ))
                         .show(move |confirmed| {
                             let _ = tx.send(confirmed);

@@ -1,17 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { tick } from "svelte";
+import { batchSummaryUi } from "./encoding/batchSummaryUi.svelte";
 import { prefs } from "./prefs/prefs.store.svelte";
 import { filesStore, type SimilarOptions } from "./files/files.store.svelte";
 import { encodingStore } from "./encoding/encoding.store.svelte";
 import { extraction } from "./extraction/extraction.store.svelte";
 import { applySeFormat, computeVideoCodecTag, templateHasVar, withTmdbIdVar } from "./naming";
 import { tmdbNamingOf } from "./tmdbNaming";
+import type { PresetGroup } from "./prefs/encodePresets";
 import type { AppFile, EncodePreset, NamingOptions, MediaKind, LibraryFileMode, LibraryCustomTypeId, RemoteMediaType } from "./types";
 import type { EncodeSettings } from "./encoding/filePreset";
 import type { TmdbPreview } from "./files/remoteKind";
 import type { PresetImportStrategy } from "./prefs/presetTransfer";
 import { resolveFilePreset } from "./encoding/filePreset";
 import { stats } from "./app/stats.svelte";
+import { AUTO_TYPE, PERSONAL, mediaTypeName, type MediaTypeId } from "./files/personalVideo";
+import { AUTO_OVERRIDES, overridesFromProfileKey } from "../inspector/profileOverrides";
+import { notice } from "./app/notice.svelte";
+import { rowFlash } from "./app/rowFlash.svelte";
+import { duplicateNotice, ignoredNotice } from "../fileTable/videoFormats";
 import { setAppLogSink } from "./app/appLog";
 import { donePaths, clearDoneMessage } from "../fileTable/doneFiles";
 import { History, MAX_HISTORY, filesLabel, isHistoryIdle } from "./files/sessionHistory";
@@ -69,6 +77,9 @@ function createEncoder() {
           ? `Encodage interrompu lors de la dernière session — fichier partiel supprimé : « ${rec.name} »`
           : `Encodage interrompu lors de la dernière session — impossible de supprimer le fichier partiel « ${rec.path} », supprimez-le manuellement`;
         encodingStore.log(`${msg}`, "warn");
+        notice.show(rec.deleted
+          ? `Le dernier encodage a été interrompu : « ${rec.name.replace(/\.part$/, "")} » n'est pas terminé. L'original n'a pas été touché : relancez-le.`
+          : `Le dernier encodage a été interrompu. Un fichier inachevé est resté : ${rec.path}`, { ms: 20_000, tone: "warn" });
       }
     } catch (e) {
       encodingStore.log(`Vérification post-crash impossible : ${e}`, "warn");
@@ -107,6 +118,9 @@ function createEncoder() {
     const appWindow = getCurrentWindow();
     await appWindow.onCloseRequested(async (event) => {
       event.preventDefault();
+      // Nom en cours de saisie : quitter le champ le valide, puis la session l'enregistre.
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      await tick();
       try {
         await prefs.flush();
       } catch (e) {
@@ -486,7 +500,23 @@ function createEncoder() {
     get encodeSelectionMode()   { return filesStore.encodeSelectionMode; },
     get selectedForEncoding()   { return filesStore.selectedForEncoding; },
     get selectedForState()      { return filesStore.selectedForState; },
-    addFiles:                  (paths: string[]) => { clearHistory(); return filesStore.addFiles(paths); },
+    addFiles:                  async (paths: string[]) => {
+      clearHistory();
+      const before = new Set(filesStore.files.map((f) => f.path));
+      const known = [...new Set(paths)].filter((p) => before.has(p));
+      await filesStore.addFiles(paths);
+      // Nouveaux fichiers pour le prochain lot : retour à la file, l'ancien bilan reste derrière « Synthèse ».
+      if (filesStore.files.some((f) => !before.has(f.path))) batchSummaryUi.close();
+      if (known.length > 0) {
+        const added = filesStore.files.filter((f) => !before.has(f.path)).length;
+        const text = duplicateNotice(known.map((p) => p.split(/[\\/]/).pop() ?? p), added);
+        notice.show([ignoredNotice(paths), text].filter(Boolean).join(" · "));
+        encodingStore.log(text, "info");
+        if (added === 0) rowFlash.reveal(known);
+      }
+      // En arrière-plan : l'ajout n'attend pas la lecture des dossiers. Import différé : sideActions lit ce store.
+      void import("#lib/subtitles/sideActions").then((m) => m.announceSideSubs(paths));
+    },
     removeFile:                (path: string)    => { _lastDeleteId = recordHistory("Retrait d'un fichier"); filesStore.removeFile(path); },
     removeFiles,
     clearDone,
@@ -540,20 +570,30 @@ function createEncoder() {
     setFileSettings:           (paths: string[], settingsOf: (f: AppFile) => EncodeSettings) => filesStore.setFileSettings(paths, settingsOf),
     clearFileSettings:         (paths: string[]) => filesStore.clearFileSettings(paths),
     releaseFilePresets:        (paths: string[]) => filesStore.releaseFilePresets(paths),
-    // Dossier de sortie par fichier (onglet Configuration)
+    // Dossier de sortie par fichier (onglet Sortie)
     canSetFileOutputDir:       filesStore.canSetFileOutputDir,
     setFileOutputDir:          (paths: string[], dir: string | null) => filesStore.setFileOutputDir(paths, dir),
-    // Tri en bibliothèque par fichier (onglet Configuration)
+    // Tri en bibliothèque par fichier (onglet Sortie)
     canSetFileLibrary:         filesStore.canSetFileLibrary,
     setFileLibrary:            (paths: string[], mode: LibraryFileMode, dir?: string | null) => filesStore.setFileLibrary(paths, mode, dir ?? null),
     setFileLibraryType:        (paths: string[], typeId: LibraryCustomTypeId | null) => filesStore.setFileLibraryType(paths, typeId),
     // Type de contenu (film / série / animé) : correction manuelle de la détection
     canSetContentKind:         filesStore.canSetContentKind,
     setContentKind:            (paths: string[], kind: MediaKind | null) => filesStore.setContentKind(paths, kind),
+    /** Type choisi dans un sélecteur « Type » : « auto », « personal » ou un profil. */
+    setMediaType:              (paths: string[], type: MediaTypeId | typeof AUTO_TYPE) => {
+      const o = type === AUTO_TYPE || type === PERSONAL ? AUTO_OVERRIDES : overridesFromProfileKey(type);
+      filesStore.setPersonal(paths, type === AUTO_TYPE ? null : type === PERSONAL);
+      filesStore.setContentKind(paths, o.content_kind_override);
+      filesStore.setAnimation(paths, o.animation_override);
+      const n = paths.length;
+      encodingStore.log(type === AUTO_TYPE ? "Détection automatique du type rétablie" : `Type « ${mediaTypeName(type)} » appliqué${n > 1 ? ` à ${n} fichiers` : ""}`, "success");
+    },
     setAnimation:              (paths: string[], value: boolean | null) => filesStore.setAnimation(paths, value),
-    // Détection distante : « Actualiser les métadonnées » (recherche sans cache, non bloquante)
-    refreshKinds:              (paths: string[], opts?: { force?: boolean }) => filesStore.refreshKinds(paths, opts),
+    // Détection distante : « Relancer la détection » (recherche sans cache, non bloquante)
+    refreshKinds:              (paths: string[]) => filesStore.refreshKinds(paths),
     // Détection distante : identification manuelle par identifiant TMDB (série / film)
+    searchTmdb:                (title: string, year: number | null, mediaType: RemoteMediaType | null) => filesStore.searchTmdb(title, year, mediaType),
     previewTmdbId:             (tmdbId: number, mediaType: RemoteMediaType) => filesStore.previewTmdbId(tmdbId, mediaType),
     applyTmdbIdentification:   (paths: string[], preview: TmdbPreview) => filesStore.applyTmdbIdentification(paths, preview),
     isKindRefreshing:          (path: string) => filesStore.isKindRefreshing(path),
@@ -604,7 +644,8 @@ function createEncoder() {
     encodeOnly:               (path: string) => { clearHistory(); selectedDetailPath = null; return encodingStore.encodeOnly(outputDir, path); },
     encodeMany:               (paths: string[]) => { selectedDetailPath = null; return encodingStore.encodeMany(outputDir, paths); },
     /** Ré-encode un fichier déjà encodé avec un autre CQ / préréglage (rapport de vérification). */
-    reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeFile(outputDir, path, opts),
+    reencodeFile:             (path: string, opts: { crf?: number; presetId?: string | null }) => encodingStore.reencodeMany(outputDir, [path], opts),
+    reencodeMany:             (paths: string[], opts: { presetId?: string | null }) => encodingStore.reencodeMany(outputDir, paths, opts),
     previewFfmpegCommand:     (file: AppFile) => encodingStore.previewCommand(file, outputDir),
     previewJobs:              (paths?: readonly string[]) => encodingStore.previewJobs(outputDir, paths),
     cancelEncoding:           () => encodingStore.cancelEncoding(),
@@ -656,6 +697,7 @@ function createEncoder() {
     get aqStrength()           { return prefs.aqStrength; },
     get multipass()            { return prefs.multipass; },
     get container()            { return prefs.container; },
+    get containerDefault()     { return prefs.containerDefault; },
     get titleMode()            { return prefs.titleMode; },
     get encoderTag()           { return prefs.encoderTag; },
     get trackTitleMode()       { return prefs.trackTitleMode; },
@@ -725,6 +767,13 @@ function createEncoder() {
     // Prefs — écriture
     applyPreset:             (id: string) => { prefs.applyPreset(id); filesStore.refreshOutputNames(); },
     markCustom:              () => prefs.markCustom(),
+    snapshotGlobals:         () => {
+      const snap = prefs.snapshotGlobals();
+      return {
+        restoreGroup: (g: PresetGroup) => { snap.restoreGroup(g); filesStore.refreshOutputNames(); },
+        restore: (keep?: ReadonlySet<PresetGroup>) => { snap.restore(keep); filesStore.refreshOutputNames(); },
+      };
+    },
     allEncodePresets:        () => prefs.allEncodePresets(),
     effectiveBuiltinPresets: () => prefs.effectiveBuiltinPresets(),
     saveEncodePreset:        (label: string, opts?: { includeContainer?: boolean; includeLangs?: boolean; includeNaming?: boolean }) =>

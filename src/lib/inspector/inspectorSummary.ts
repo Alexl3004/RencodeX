@@ -1,7 +1,7 @@
 // inspectorSummary.ts — résumé de l'inspecteur, logique pure.
 // Des APERÇUS, pas des liens (la navigation vers les onglets passe par le rail) ; trois valeurs se modifient sur place :
 // type, préréglage, nom de sortie. Compact : deux sections seulement — « Réglages » (type, origine, préréglage, nom,
-// destination — bibliothèque si le tri range le fichier, sinon dossier de sortie —, vérification) puis « Pistes conservées ». Le détail des réglages d'encodage est dans Avancé › Configuration.
+// destination — bibliothèque si le tri range le fichier, sinon dossier de sortie —, vérification) puis « Pistes conservées ». Le détail des réglages d'encodage est dans Avancé › Paramètres d'encodage.
 // Les valeurs viennent des fonctions déjà utilisées ailleurs (vues de pistes de l'onglet Pistes, origine de la
 // détection) : ce module ne fait que l'ordre, les libellés, l'agrégation multi-sélection et les cas « — ».
 
@@ -171,7 +171,7 @@ export function summarySections(i: SummaryInput): SummarySection[] {
       editable(row("Type", i.kind), "kind"),
       ...(i.detection !== null ? [row("Origine", i.detection, true)] : []),
       editable(row("Préréglage", i.preset), "preset"),
-      // Maquette L2-01 : réglages d'encodage du préréglage, sur deux lignes (détail dans Avancé › Configuration).
+      // Maquette L2-01 : réglages d'encodage du préréglage, sur deux lignes (détail dans Avancé › Paramètres d'encodage).
       ...(i.encode ? [{ ...row("Encodage", i.encode.line), sub: i.encode.sub || undefined }] : []),
       i.outputEditable ? editable(name, "output") : name,
       // Destination réelle : la bibliothèque si le fichier y sera rangé, sinon le dossier de sortie.

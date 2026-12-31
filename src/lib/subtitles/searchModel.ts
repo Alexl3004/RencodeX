@@ -5,7 +5,9 @@
  * `shared/opensubtitles_result_contract.json` (29 champs). Aucun champ n'est inventé : tout ce qui est affiché
  * existe dans ce contrat.
  */
-import type { AppFile } from "#lib/stores/types";
+import type { AppFile, RemoteMediaType } from "#lib/stores/types";
+
+export type SearchStatus = "idle" | "searching" | "done" | "error" | "quota_exhausted";
 
 export interface SubtitleSearchResult {
   file_id: number;
@@ -92,35 +94,76 @@ const toYear = (s: string | undefined | null): number | undefined => {
   return Number.isInteger(n) && n >= 1888 && n <= 2200 ? n : undefined;
 };
 
-/**
- * Requête OpenSubtitles pour un fichier. Les identifiants TMDB ne servent que si le verdict de la base est sûr
- * (`exact` ou `close`) ; un verdict ambigu ou absent laisse la recherche au nom de fichier + année.
- * Série : `parent_tmdb_id` + saison + épisode (seulement si la saison ET l'épisode sont lisibles dans le nom).
- */
-export function buildSearchRequest(file: AppFile, languages: readonly string[], moviehash?: string | null): SubtitleSearchRequest {
-  const req: SubtitleSearchRequest = { languages: [...languages] };
-  const remote = file.remote_kind;
-  const trusted = !!remote && remote.provider_id !== null && (remote.confidence === "exact" || remote.confidence === "close");
-  const se = parseSeasonEpisode(file.cleaned?.season_episode);
+/** Œuvre recherchée : celle de la détection, ou celle choisie dans la fenêtre de recherche. */
+export interface SearchWork {
+  type: RemoteMediaType;
+  id: number;
+  title: string;
+  /** « Animé, 2009, VO japonaise », pour une œuvre choisie à la main. */
+  facts?: string;
+}
 
-  if (trusted && remote!.media_type === "movie") {
-    req.tmdb_id = remote!.provider_id!;
+/** Ce qui est demandé à OpenSubtitles pour un fichier. */
+export interface SearchTarget {
+  /** `null` : œuvre inconnue, la recherche se fait avec le nom du fichier. */
+  work: SearchWork | null;
+  season: number | null;
+  episode: number | null;
+}
+
+/** Cible lue sur le fichier. L'œuvre ne compte que si le verdict de la base est sûr (`exact` ou `close`). */
+export function targetOf(file: Pick<AppFile, "cleaned" | "remote_kind">): SearchTarget {
+  const r = file.remote_kind;
+  const sure = !!r && r.provider_id !== null && r.media_type !== null && (r.confidence === "exact" || r.confidence === "close");
+  const se = parseSeasonEpisode(file.cleaned?.season_episode);
+  // « E12 » seul : l'épisode est connu, la saison reste à indiquer.
+  const alone = /^E(\d{1,4})/i.exec((file.cleaned?.season_episode ?? "").trim());
+  return {
+    work: sure ? { type: r.media_type!, id: r.provider_id!, title: r.title ?? "" } : null,
+    season: se?.season ?? null,
+    episode: se?.episode ?? (alone ? Number(alone[1]) : null),
+  };
+}
+
+/** La recherche porte sur l'œuvre elle-même (et l'épisode, pour une série), pas sur le nom du fichier. */
+export const isPrecise = (t: SearchTarget): boolean =>
+  t.work !== null && (t.work.type === "movie" || (t.season !== null && t.episode !== null));
+
+/**
+ * Requête OpenSubtitles pour un fichier. Série : `parent_tmdb_id` + saison + épisode, seulement si les deux sont
+ * connus. Sinon : nom de fichier + année, ou « titre SxxExx » si l'utilisateur a corrigé la saison ou l'épisode.
+ */
+export function buildSearchRequest(file: AppFile, languages: readonly string[], moviehash?: string | null, target: SearchTarget = targetOf(file)): SubtitleSearchRequest {
+  const req: SubtitleSearchRequest = { languages: [...languages] };
+  const { work, season, episode } = target;
+  const numbered = season !== null && episode !== null;
+  let filename = file.filename;
+
+  if (work?.type === "movie") {
+    req.tmdb_id = work.id;
     req.type = "movie";
-  } else if (trusted && remote!.media_type === "tv" && se) {
-    req.parent_tmdb_id = remote!.provider_id!;
-    req.season_number = se.season;
-    req.episode_number = se.episode;
+  } else if (work && numbered) {
+    req.parent_tmdb_id = work.id;
+    req.season_number = season;
+    req.episode_number = episode;
     req.type = "episode";
   } else {
-    req.type = se ? "episode" : "all";
+    req.type = numbered ? "episode" : "all";
+    const read = targetOf(file);
+    const title = file.cleaned?.title?.trim();
+    if (numbered && title && (read.season !== season || read.episode !== episode)) filename = `${title} ${episodeCode(season, episode)}`;
   }
 
-  const year = toYear(file.cleaned?.year) ?? remote?.year ?? undefined;
+  const year = toYear(file.cleaned?.year) ?? file.remote_kind?.year ?? undefined;
   if (year !== undefined) req.year = year;
-  if (file.filename) req.filename = file.filename;
+  if (filename) req.filename = filename;
   if (moviehash && /^[0-9a-f]{16}$/i.test(moviehash)) req.moviehash = moviehash.toLowerCase();
   return req;
 }
+
+/** « S01E05 ». */
+export const episodeCode = (season: number, episode: number): string =>
+  `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
 
 // ── Tri, filtres, dédoublonnage ─────────────────────────────────────────────
 

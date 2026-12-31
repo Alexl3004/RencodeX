@@ -334,7 +334,7 @@ describe("onFileFinished — bascule automatique sur Infos", () => {
     {
       resetBeforeTest();
       expect(s.onFileFinished("a", null)).toEqual({ open: true });
-      expect(s.activeTab).toBe("infos");
+      expect(s.summaryNonce).toBe(1);
       cleanupAfterTest();
     }
     // fichier seul sélectionné → Infos
@@ -344,7 +344,7 @@ describe("onFileFinished — bascule automatique sur Infos", () => {
       filesStore.setEncodeSelection(["a"]);
       expect(s.targets).toEqual(["a"]);
       s.onFileFinished("a", null);
-      expect(s.activeTab).toBe("infos");
+      expect(s.summaryNonce).toBe(1);
       cleanupAfterTest();
     }
     // fichier en erreur → Infos
@@ -352,7 +352,7 @@ describe("onFileFinished — bascule automatique sur Infos", () => {
       resetBeforeTest();
       withStatus("a", "error");
       s.onFileFinished("a", null);
-      expect(s.activeTab).toBe("infos");
+      expect(s.summaryNonce).toBe(1);
       cleanupAfterTest();
     }
     // un autre fichier que la cible se termine → rien
@@ -493,7 +493,7 @@ describe("inspector.showFileInfos (clic sur le titre du fichier en cours)", () =
       filesStore.files = ["a", "b", "c", "d"].map(file);
       inspector.setFocusedPath(null);
     };
-    // cible ce fichier seul et ouvre l'onglet Infos, même depuis une multi-sélection
+    // cible ce fichier seul et ouvre « Fichier source », même depuis une multi-sélection
     {
       resetBeforeTest();
       filesStore.setEncodeSelection(["a", "b"]);
@@ -511,5 +511,28 @@ describe("inspector.showFileInfos (clic sur le titre du fichier en cours)", () =
       expect(inspector.targets).toEqual(["b"]);
       expect(inspector.activeTab).toBe("pistes");
     }
+  });
+});
+
+describe("followEncoding", () => {
+  it("suit le lot tant que l'utilisateur ne choisit pas un fichier", () => {
+    const s = new InspectorStore();
+    s.followEncoding("a", true, null);
+    s.followEncoding("b", false, null);
+    expect(s.focusedPath).toBe("b");
+    s.setFocusedPath("d");
+    s.followEncoding("c", false, null);
+    expect(s.focusedPath).toBe("d");
+  });
+  it("suit un lot lancé par sélection, sans sortir de la sélection ni gêner une saisie", () => {
+    const s = new InspectorStore();
+    filesStore.selectedForEncoding = new Set(["a", "b"]);
+    s.followEncoding("a", true, null);
+    s.followEncoding("b", false, null);
+    expect(s.focusedPath).toBe("b");
+    s.followEncoding("c", false, null);
+    expect(s.focusedPath).toBe("b");
+    s.followEncoding("a", false, "modal" as never);
+    expect(s.focusedPath).toBe("b");
   });
 });

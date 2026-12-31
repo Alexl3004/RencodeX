@@ -138,6 +138,21 @@ pub struct EstimateJob {
     /// Source déjà compacte (HEVC / AV1 à faible débit) : voir `low_gain_ratio`.
     #[serde(default)]
     pub source_compact: bool,
+    /// Taille de sortie mesurée sur CE fichier avec ces réglages (essai ou encodage déjà fait), en Mo.
+    #[serde(default)]
+    pub measured_mb: Option<f64>,
+}
+
+impl EstimateJob {
+    /// Ratio mesuré sur ce fichier : il remplace la moyenne de l'historique.
+    pub fn measured_ratio(&self) -> Option<RatioEstimate> {
+        let out = self.measured_mb.filter(|m| m.is_finite() && *m > 0.0)?;
+        if self.video_mode == "copy" || !self.size_mb.is_finite() || self.size_mb <= 0.0 {
+            return None;
+        }
+        let r = out / self.size_mb;
+        Some(RatioEstimate { expected: r, pessimistic: r, sessions_used: 0, files_used: 1, exact_settings: true, from_defaults: false, low_gain: false })
+    }
 }
 
 /// Codec servant de clé à l'historique : "h264" reste "h264", tout le reste (vide, absent,
@@ -423,6 +438,30 @@ pub fn estimate_ratio_same_settings(samples: &[FileSample]) -> Option<RatioEstim
     }
     let files_used = pts.len() as u32;
     summarize(pts, 0, files_used, true)
+}
+
+/// Estimation pour un CRF donné à partir de tous les fichiers du même codec, chacun ramené à ce CRF.
+///
+/// Une seule réserve de mesures pour tous les CRF, pondérée par la seule taille source : l'estimation baisse donc
+/// toujours quand le CRF monte (deux échantillons différents pour deux CRF voisins pouvaient dire l'inverse).
+/// `same_settings` : combien de ces fichiers ont exactement les réglages demandés. Sous `MIN_SAME_SETTINGS_FILES`, rien ne
+/// cadre vraiment l'estimation : pire cas plus large.
+pub fn estimate_ratio_at_crf(samples: &[(FileSample, u32)], crf: u32, same_settings: usize) -> Option<RatioEstimate> {
+    let pts: Vec<(f64, f64)> = samples
+        .iter()
+        .filter(|(f, _)| f.original_mb.is_finite() && f.original_mb > 0.0 && f.encoded_mb.is_finite() && f.encoded_mb > 0.0)
+        .map(|(f, at)| {
+            let scale = if crf == 0 || *at == 0 { 1.0 } else { 2f64.powf((f64::from(*at) - f64::from(crf)) / DEFAULT_CRF_HALVING) };
+            ((f.encoded_mb / f.original_mb * scale).clamp(MIN_RATIO, MAX_RATIO), f.original_mb)
+        })
+        .collect();
+    let files_used = pts.len() as u32;
+    let exact = same_settings == pts.len() && same_settings >= MIN_SAME_SETTINGS_FILES;
+    let mut r = summarize(pts, 0, files_used, exact)?;
+    if same_settings < MIN_SAME_SETTINGS_FILES {
+        r.pessimistic = (r.expected * DEFAULT_PESSIMISTIC_FACTOR).min(1.0).max(r.pessimistic);
+    }
+    Some(r)
 }
 
 /// Ratio global d'un lot dont les fichiers n'ont pas tous les mêmes réglages.

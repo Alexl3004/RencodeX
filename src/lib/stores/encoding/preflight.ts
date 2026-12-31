@@ -34,6 +34,8 @@ export interface PreflightJob {
   job_id: string;
   input_path: string;
   output_path: string;
+  /** Ancienne copie de ce fichier, à remplacer quelle que soit la politique du lot. */
+  replace_output?: boolean;
   /** Pour l'avertissement HDR + H.264 (absents = pas de contrôle). */
   video_mode?: string;
   video_codec?: string;
@@ -46,7 +48,7 @@ export type PreflightSeverity = "info" | "warn" | "error";
 export type PreflightLevel = "ok" | PreflightSeverity;
 
 /** `nvenc` : test de la carte graphique, ajouté par la revue pendant qu'elle est ouverte (voir nvencPreflight.ts). */
-export type PreflightItemId = "disk" | "unreadable" | "output_dir" | "output_dir_create" | "blocked" | "overwrite" | "renamed" | "hdr_h264" | "nvenc";
+export type PreflightItemId = "disk" | "unreadable" | "output_dir" | "output_dir_create" | "blocked" | "overwrite" | "replace_copy" | "renamed" | "hdr_h264" | "nvenc";
 
 export interface PreflightItem {
   id: PreflightItemId;
@@ -58,6 +60,8 @@ export interface PreflightItem {
   more: number;
   /** Sources concernées (`input_path`), quand le constat vise des fichiers précis : la revue s'en sert pour les montrer. */
   paths?: string[];
+  /** Ce qu'il faut savoir en plus des noms, toujours affiché (pas seulement en infobulle). */
+  note?: string;
 }
 
 export interface PreflightReport {
@@ -100,7 +104,8 @@ export type BlockReason = "duplicate" | "source" | "exists";
 /**
  * Conséquence d'une collision selon la politique (miroir de `effective_collision`) :
  * - ignorer : tout est refusé ; - numéroter : rien ne bloque, on renomme ;
- * - écraser : on remplace l'existant, mais un doublon du lot ou une sortie == source restent refusés.
+ * - écraser : on remplace l'existant, mais un doublon du lot reste refusé et une vidéo d'origine de la file est gardée
+ *   (la sortie est numérotée).
  */
 export function collisionOutcome(
   policy: OutputExistsPolicy,
@@ -111,16 +116,15 @@ export function collisionOutcome(
   const reason: BlockReason = c.duplicate ? "duplicate" : outputIsSource ? "source" : "exists";
   if (policy === "number") return { outcome: "renamed", reason };
   if (policy === "overwrite") {
-    return c.duplicate || outputIsSource
-      ? { outcome: "blocked", reason }
-      : { outcome: "overwritten", reason };
+    if (outputIsSource) return { outcome: "renamed", reason: "source" };
+    return { outcome: c.duplicate ? "blocked" : "overwritten", reason };
   }
   return { outcome: "blocked", reason };
 }
 
 const REASON_TEXT: Record<BlockReason, string> = {
   duplicate: "même nom de sortie qu'un autre fichier du lot",
-  source: "la sortie est le fichier source lui-même",
+  source: "nom d'une vidéo d'origine de la file",
   exists: "le fichier de sortie existe déjà",
 };
 
@@ -135,6 +139,8 @@ export interface PreflightInput {
   collisions: readonly OutputCollisionReport[] | null;
   jobs: readonly PreflightJob[];
   policy: OutputExistsPolicy;
+  /** Chemins de TOUTE la file : une sortie ne remplace aucun d'eux. Absent = les seules sources du lot. */
+  queuePaths?: readonly string[];
   /** État des dossiers de sortie ; absent ou `null` = non vérifié (on n'affirme rien). */
   outputDirs?: readonly OutputDirReport[] | null;
 }
@@ -178,7 +184,7 @@ export function buildPreflight(input: PreflightInput): PreflightReport {
   items.push(...outputDirItems(input.outputDirs ?? null, input.jobs));
 
   // ── Collisions de noms de sortie ─────────────────────────────────────────
-  items.push(...collisionItems(input.collisions, input.jobs, input.policy));
+  items.push(...collisionItems(input.collisions, input.jobs, input.policy, input.queuePaths));
 
   // ── HDR / Dolby Vision encodé en H.264 : sortie 8 bits sans HDR, aucun tone-mapping ──
   const hdrToH264 = input.jobs.filter(isHdrToH264);
@@ -233,7 +239,9 @@ export function outputDirItems(reports: readonly OutputDirReport[] | null, jobs:
 }
 
 /** Constats issus des collisions de noms de sortie. */
-export const COLLISION_ITEM_IDS: readonly PreflightItemId[] = ["blocked", "overwrite", "renamed"];
+export const COLLISION_ITEM_IDS: readonly PreflightItemId[] = ["blocked", "overwrite", "replace_copy", "renamed"];
+/** Constats qui dépendent des noms et dossiers de sortie : refaits quand la revue change de dossier. */
+export const OUTPUT_ITEM_IDS: readonly PreflightItemId[] = ["output_dir", "output_dir_create", ...COLLISION_ITEM_IDS];
 
 /**
  * Constats des collisions de sortie pour une politique donnée (« Numéroter », « Ignorer », « Écraser »). Séparé de
@@ -243,26 +251,32 @@ export function collisionItems(
   collisions: readonly OutputCollisionReport[] | null,
   jobs: readonly PreflightJob[],
   policy: OutputExistsPolicy,
+  queuePaths: readonly string[] = [],
 ): PreflightItem[] {
   const items: PreflightItem[] = [];
   if (collisions && collisions.length > 0) {
     const byId = new Map(jobs.map((j) => [j.job_id, j] as const));
     const blocked: string[] = [];
+    const sources = new Set([...queuePaths, ...jobs.map((j) => j.input_path)].map(normalize));
     const overwritten: string[] = [];
+    const replaced: string[] = [];
     const renamed: string[] = [];
+    let besideOriginal = 0;
     const blockedPaths: string[] = [];
     const overwrittenPaths: string[] = [];
+    const replacedPaths: string[] = [];
     const renamedPaths: string[] = [];
     for (const c of collisions) {
       const job = byId.get(c.job_id);
       if (!job) continue;
-      const isSource = normalize(job.input_path) === normalize(job.output_path);
-      const r = collisionOutcome(policy, c, isSource);
+      const isSource = sources.has(normalize(job.output_path));
+      const r = collisionOutcome(job.replace_output ? "overwrite" : policy, c, isSource);
       if (!r) continue;
       const name = fileNameOf(job.output_path);
-      if (r.outcome === "blocked") { blocked.push(`${name} — ${REASON_TEXT[r.reason]}`); blockedPaths.push(job.input_path); }
+      if (r.outcome === "blocked") { blocked.push(`${REASON_TEXT[r.reason]} : ${name}`); blockedPaths.push(job.input_path); }
+      else if (r.outcome === "overwritten" && job.replace_output) { replaced.push(name); replacedPaths.push(job.input_path); }
       else if (r.outcome === "overwritten") { overwritten.push(name); overwrittenPaths.push(job.input_path); }
-      else { renamed.push(name); renamedPaths.push(job.input_path); }
+      else { if (isSource) besideOriginal++; renamed.push(name); renamedPaths.push(job.input_path); }
     }
     if (blocked.length > 0) {
       items.push({
@@ -277,9 +291,20 @@ export function collisionItems(
       items.push({
         id: "overwrite",
         severity: "warn",
-        title: `${overwritten.length} ${plural(overwritten.length, "fichier existant sera écrasé", "fichiers existants seront écrasés")}`,
+        title: `${overwritten.length} ${plural(overwritten.length, "fichier déjà présent sera remplacé", "fichiers déjà présents seront remplacés")}`,
         ...capped(overwritten),
+        note: "L'ancien fichier part à la Corbeille, si l'encodage réussit.",
         paths: overwrittenPaths,
+      });
+    }
+    if (replaced.length > 0) {
+      items.push({
+        id: "replace_copy",
+        severity: "warn",
+        title: `${replaced.length} ${plural(replaced.length, "ancienne copie sera remplacée", "anciennes copies seront remplacées")}`,
+        ...capped(replaced),
+        note: `C'est ${plural(replaced.length, "le résultat du dernier encodage, pas l'original", "le résultat des derniers encodages, pas les originaux")}. Seulement si l'encodage réussit.`,
+        paths: replacedPaths,
       });
     }
     if (renamed.length > 0) {
@@ -288,11 +313,17 @@ export function collisionItems(
         severity: "info",
         title: `${renamed.length} ${plural(renamed.length, "sortie sera numérotée", "sorties seront numérotées")} (« nom (1) »)`,
         ...capped(renamed),
+        ...(besideOriginal > 0 ? { note: "Une vidéo d'origine de la file porte déjà ce nom : elle n'est jamais remplacée." } : {}),
         paths: renamedPaths,
       });
     }
   }
   return items;
+}
+
+/** Sources que le lot n'encodera pas : sortie refusée (« Ignorer », nom en double) ou dossier inutilisable. */
+export function notEncodedPaths(items: readonly PreflightItem[]): ReadonlySet<string> {
+  return new Set(items.filter((i) => i.id === "blocked" || i.id === "output_dir").flatMap((i) => i.paths ?? []));
 }
 
 /** Nombre de constats qui demandent l'attention (warn / error) : pour le compteur de la pastille. */

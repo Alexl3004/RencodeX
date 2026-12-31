@@ -1,10 +1,11 @@
 //! Garde-fou « taille de sortie ≥ taille de la source » (Windows-only, comme le reste).
 //!
 //! Un réencodage qui produit un fichier aussi gros (ou plus) que la source n'apporte rien :
-//! il consomme du disque et dégrade la qualité sans gain. Trois modes :
-//!   - `off`     : rien (défaut = comportement historique) ;
+//! il consomme du disque et dégrade la qualité sans gain. Quatre modes :
+//!   - `off`     : rien (défaut d'un job qui ne précise pas de mode) ;
 //!   - `warn`    : la sortie est conservée, l'utilisateur est averti ;
-//!   - `discard` : la sortie est supprimée. La source n'est JAMAIS modifiée ni supprimée.
+//!   - `discard` : la sortie est supprimée. La source n'est JAMAIS modifiée ni supprimée ;
+//!   - `keep`    : la vidéo d'origine est copiée sans perte à la place (voir `services::media::keep_video`).
 //!
 //! Périmètre volontairement étroit — le garde-fou ne s'applique pas quand :
 //!   - la vidéo est copiée (`video_mode != "encode"`) : un remux produit un fichier de taille
@@ -20,6 +21,7 @@ pub enum SizeGuardMode {
     Off,
     Warn,
     Discard,
+    Keep,
 }
 
 impl SizeGuardMode {
@@ -28,6 +30,7 @@ impl SizeGuardMode {
         match raw {
             "warn" => Self::Warn,
             "discard" => Self::Discard,
+            "keep" => Self::Keep,
             _ => Self::Off,
         }
     }
@@ -49,6 +52,7 @@ pub fn evaluate(mode: &str, video_mode: &str, original_mb: f64, encoded_mb: f64)
     }
     Some(SizeGuardHit {
         discarded: mode == SizeGuardMode::Discard,
+        video_kept: false,
         original_mb,
         encoded_mb,
     })
@@ -67,7 +71,8 @@ pub fn message(name: &str, hit: &SizeGuardHit) -> String {
         hit.encoded_mb,
         if growth >= 0.0 { "+" } else { "" },
         growth
-    );
+    )
+    .replace('.', ",");
     if hit.discarded {
         format!("{name} : la sortie n'est pas plus légère que la source ({sizes}). Sortie supprimée, source conservée.")
     } else {
@@ -84,6 +89,7 @@ mod tests {
         assert_eq!(SizeGuardMode::parse("off"), SizeGuardMode::Off);
         assert_eq!(SizeGuardMode::parse("warn"), SizeGuardMode::Warn);
         assert_eq!(SizeGuardMode::parse("discard"), SizeGuardMode::Discard);
+        assert_eq!(SizeGuardMode::parse("keep"), SizeGuardMode::Keep);
         assert_eq!(SizeGuardMode::parse(""), SizeGuardMode::Off);
         assert_eq!(SizeGuardMode::parse("DISCARD"), SizeGuardMode::Off);
         assert_eq!(SizeGuardMode::parse("delete"), SizeGuardMode::Off);
@@ -115,6 +121,9 @@ mod tests {
         assert_eq!((w.original_mb, w.encoded_mb), (100.0, 120.0));
         let d = evaluate("discard", "encode", 100.0, 120.0).unwrap();
         assert!(d.discarded);
+        // « keep » n'efface rien ; la copie n'est annoncée qu'une fois faite.
+        let k = evaluate("keep", "encode", 100.0, 120.0).unwrap();
+        assert!(!k.discarded && !k.video_kept);
     }
 
     #[test]
@@ -136,8 +145,8 @@ mod tests {
     fn message_mentions_sizes_and_the_action() {
         let w = evaluate("warn", "encode", 100.0, 120.0).unwrap();
         let m = message("Film.mkv", &w);
-        assert!(m.contains("100.0 Mo → 120.0 Mo"), "{m}");
-        assert!(m.contains("+20.0 %"), "{m}");
+        assert!(m.contains("100,0 Mo → 120,0 Mo"), "{m}");
+        assert!(m.contains("+20,0 %"), "{m}");
         assert!(!m.contains("supprimée"), "{m}");
         let d = evaluate("discard", "encode", 100.0, 120.0).unwrap();
         assert!(message("Film.mkv", &d).contains("Sortie supprimée, source conservée"));

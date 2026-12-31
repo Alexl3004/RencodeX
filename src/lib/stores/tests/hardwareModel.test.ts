@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { encoderState, hardwareReport, hardwareRows, memorySize, volumeRows, type HardwareInfo } from "#lib/stores/app/hardwareModel";
+import { encoderState, hardwareReport, hardwareRows, memorySize, temporalAqNote, temporalAqWarning, volumeRows, type HardwareInfo } from "#lib/stores/app/hardwareModel";
 
 const GB = 1024 ** 3;
 const PC: HardwareInfo = {
@@ -8,12 +8,13 @@ const PC: HardwareInfo = {
     { name: "NVIDIA GeForce GTX 1650 Ti", nvidia: true, vram_mb: 4096, driver: "616.92" },
     { name: "AMD Radeon Graphics", nvidia: false, vram_mb: 495, driver: null },
   ],
+  measured_gpu: "NVIDIA GeForce GTX 1650 Ti",
   ram_installed_mb: 16384, ram_usable_mb: 15741,
   volumes: [{ name: "C:", label: "Windows", free_bytes: 250 * GB, total_bytes: 1000 * GB }],
   os_name: "Windows 11 Famille", os_version: "26H2", os_build: "26300.10251",
 };
 const EMPTY: HardwareInfo = {
-  cpu_name: null, cpu_cores: null, cpu_threads: null, gpus: [], ram_installed_mb: null, ram_usable_mb: null,
+  cpu_name: null, cpu_cores: null, cpu_threads: null, gpus: [], measured_gpu: null, ram_installed_mb: null, ram_usable_mb: null,
   volumes: [], os_name: null, os_version: null, os_build: null,
 };
 const flat = (s: string) => s.replaceAll("\u00a0", " ");
@@ -82,4 +83,14 @@ it("texte copié : une ligne par information", () => {
   expect(text[0]).toBe("Processeur : AMD Ryzen 5 4600H · 6 cœurs · 12 threads");
   expect(text[5]).toBe("Encodeur H.265 (NVENC) : Utilisable");
   expect(text[6]).toMatch(/^Disque Windows \(C:\) : /);
+});
+
+it("AQ temporelle : rien tant que la réponse est inconnue, mise en garde seulement si la carte la refuse", () => {
+  expect(temporalAqNote(null)).toBe("");
+  expect(temporalAqNote(true)).toBe("AQ temporelle : prise en charge");
+  expect(temporalAqNote(false)).toBe("AQ temporelle : non prise en charge");
+  expect(temporalAqWarning(null, "hevc")).toBeUndefined();
+  expect(temporalAqWarning(true, "hevc")).toBeUndefined();
+  expect(temporalAqWarning(false, "hevc")).toMatch(/H\.265/);
+  expect(temporalAqWarning(false, "h264")).toMatch(/H\.264/);
 });

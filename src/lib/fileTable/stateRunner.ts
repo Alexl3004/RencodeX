@@ -7,10 +7,10 @@ import { appLog } from "#lib/stores/app/appLog";
 import { REVEAL_MAX_FOLDERS, revealTargets, type StateActionId } from "./contextActions";
 
 /** Actions que ce module sait exécuter. */
-export type RunnableStateActionId = Extract<StateActionId, "encode" | "retry" | "retry-analysis" | "open-output">;
+export type RunnableStateActionId = Extract<StateActionId, "encode" | "retry" | "retry-analysis" | "open-output" | "reencode-same">;
 
 export function isRunnable(id: StateActionId): id is RunnableStateActionId {
-  return id === "encode" || id === "retry" || id === "retry-analysis" || id === "open-output";
+  return id === "encode" || id === "retry" || id === "retry-analysis" || id === "open-output" || id === "reencode-same";
 }
 
 /** Ouvre le(s) dossier(s) de destination : un seul par dossier, au plus `REVEAL_MAX_FOLDERS` d'un coup. */
@@ -31,6 +31,11 @@ function openOutputs(paths: string[]) {
   }
 }
 
+/** Réencode des fichiers terminés, avec un autre préréglage au besoin. Lot annulé dans la revue : la sélection reste. */
+export async function reencode(paths: string[], opts: { presetId?: string | null }): Promise<void> {
+  if (await encoder.reencodeMany(paths, opts)) encoder.clearStateSelection();
+}
+
 /**
  * Lance `id` sur ces fichiers (chemins sources). Les cases « fichiers non prêts » sont décochées une fois
  * l'encodage lancé : ces fichiers changent d'état et la sélection n'aurait plus de sens.
@@ -46,6 +51,9 @@ export function runStateAction(id: RunnableStateActionId, paths: string[]): void
       if (encoder.encoding) return;
       encoder.clearStateSelection();
       void encoder.retryFailed(paths);
+      break;
+    case "reencode-same":
+      void reencode(paths, {});
       break;
     case "retry-analysis":
       void encoder.retryAnalysis(paths);

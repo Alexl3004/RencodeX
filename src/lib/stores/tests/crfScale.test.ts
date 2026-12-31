@@ -12,7 +12,7 @@ describe("échelle CQ par codec", () => {
       // Libellés alignés sur les préréglages intégrés (Haute qualité 24, Équilibré 28).
       expect(crfBandLabel(24, "hevc")).toBe("Haute qualité");
       expect(crfBandLabel(28, "hevc")).toBe("Équilibré");
-      expect(crfBandLabel(30, "hevc")).toBe("Compact");
+      expect(crfBandLabel(30, "hevc")).toBe("Fichiers légers");
     }
     // codec absent = HEVC
     {
@@ -24,7 +24,7 @@ describe("échelle CQ par codec", () => {
       expect(crfBandLabel(15, "h264")).toBe("Archive");
       expect(crfBandLabel(19, "h264")).toBe("Très haute qualité");
       expect(crfBandLabel(22, "h264")).toBe("Haute qualité");
-      expect(crfBandLabel(27, "h264")).toBe("Compact");
+      expect(crfBandLabel(27, "h264")).toBe("Fichiers légers");
     }
     // à valeur égale, le H.264 est moins bien classé que le HEVC
     {

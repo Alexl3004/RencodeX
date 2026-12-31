@@ -7,7 +7,7 @@ use crate::db::conn;
 use crate::entities::{encode_sessions, encoded_files, stats};
 use crate::services::media::find_path_collisions;
 use crate::services::disk_space::{
-    build_report, combine_ratios, combine_times, default_ratio, estimate_ratio, estimate_ratio_same_settings, low_gain_ratio, estimate_time,
+    build_report, combine_ratios, combine_times, default_ratio, estimate_ratio, estimate_ratio_at_crf, estimate_ratio_same_settings, low_gain_ratio, estimate_time,
     fill_capacities, free_space_for_output, remaining_source_bytes, size_totals, BatchEstimate, DiskCheckJob, DiskCheckReport,
     EstimateJob, FileSample, JobSize, RatioEstimate, SessionSample, TimeEstimate, TimeSample,
     history_codec, HISTORY_FILES, HISTORY_SESSIONS,
@@ -116,11 +116,14 @@ struct BatchHistory {
 /// Ce qui détermine l'estimation : codec, CRF, preset, mode vidéo, source déjà compacte.
 type SettingsKey<'a> = (&'static str, u32, &'a str, &'a str, bool);
 
-/// Ratio de taille pour ces réglages, `same_rows` étant les fichiers déjà encodés avec.
+/// Ratio de taille à ce CRF, `same_rows` étant les fichiers déjà encodés avec les mêmes réglages.
 ///
-/// 1. Fichiers aux mêmes réglages (même codec)  2. sessions récentes du codec  3. ratio global (HEVC seul).
-async fn measured_ratio(codec: &str, same_rows: &[encoded_files::Model]) -> Option<RatioEstimate> {
-    if let Some(r) = estimate_ratio_same_settings(&to_file_samples(same_rows)) {
+/// 1. Fichiers récents du codec, ramenés à ce CRF  2. sessions récentes du codec  3. ratio global (HEVC seul).
+async fn measured_ratio(codec: &str, crf: u32, same_rows: &[encoded_files::Model]) -> Option<RatioEstimate> {
+    let rows = load_encoded_rows(codec, None, Some(false)).await;
+    let samples: Vec<(FileSample, u32)> = to_file_samples(&rows).into_iter().zip(rows.iter().map(|r| r.crf.max(0) as u32)).collect();
+    let same = rows.iter().filter(|r| same_rows.iter().any(|s| s.id == r.id)).count();
+    if let Some(r) = estimate_ratio_at_crf(&samples, crf, same) {
         return Some(r);
     }
     let mut samples = load_session_samples(codec).await;
@@ -158,7 +161,7 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
         let ratio = if *compact {
             estimate_ratio_same_settings(&to_file_samples(&same_source)).or_else(|| Some(low_gain_ratio(codec)))
         } else {
-            measured_ratio(codec, &same_source).await
+            measured_ratio(codec, *crf, &same_source).await
                 .or_else(|| (!preset.is_empty()).then(|| default_ratio(codec, *crf)))
         };
         for &i in members {
@@ -185,7 +188,7 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
         times.push((time, total));
     }
 
-    let fallback = if groups.is_empty() { measured_ratio("hevc", &[]).await } else { None };
+    let fallback = if groups.is_empty() { measured_ratio("hevc", 0, &[]).await } else { None };
     BatchHistory { per_job, fallback, time: combine_times(&times, counted, jobs.len() - counted) }
 }
 
@@ -193,7 +196,12 @@ async fn compute_estimates(jobs: &[EstimateJob]) -> BatchHistory {
 /// Pas d'accès disque : l'interface envoie tailles et durées qu'elle connaît déjà.
 #[tauri::command]
 pub async fn estimate_batch(jobs: Vec<EstimateJob>) -> Result<BatchEstimate, String> {
-    let BatchHistory { per_job, fallback, time } = compute_estimates(&jobs).await;
+    let BatchHistory { mut per_job, fallback, time } = compute_estimates(&jobs).await;
+    for (ratio, job) in per_job.iter_mut().zip(&jobs) {
+        if let Some(measured) = job.measured_ratio() {
+            *ratio = Some(measured);
+        }
+    }
     let low_gain_jobs = per_job.iter().flatten().filter(|r| r.low_gain).count();
     let parts: Vec<(RatioEstimate, f64)> = per_job
         .into_iter()
@@ -229,6 +237,7 @@ pub async fn check_disk_space(jobs: Vec<DiskCheckJob>) -> Result<DiskCheckReport
             video_codec: j.video_codec.clone(),
             duration_secs: j.duration_secs,
             source_compact: j.source_compact,
+            measured_mb: None,
         })
         .collect();
     let BatchHistory { per_job, fallback, time } = compute_estimates(&est_jobs).await;

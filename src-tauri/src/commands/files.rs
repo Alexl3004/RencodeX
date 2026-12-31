@@ -1,5 +1,6 @@
 //! Commandes liées aux fichiers et sous-titres
 
+use crate::services::media::playback_probe::{probe_for_playback, PlaybackProbe};
 use crate::utils::resolve_config;
 use super::settings::load_config;
 use tauri::Emitter;
@@ -235,6 +236,18 @@ pub async fn expand_dropped_paths(
     })
     .await
     .map_err(|e| format!("Erreur interne du scan : {}", e))
+}
+
+/// Sous-titres posés à côté de ces vidéos (`services::subtitles::side`). `extensions` : extensions vidéo connues, pour savoir
+/// si une vidéo est seule dans son dossier.
+#[tauri::command]
+pub async fn find_side_subtitles(
+    videos: Vec<String>,
+    extensions: Vec<String>,
+) -> Result<Vec<crate::services::subtitles::side::VideoSideSubtitles>, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::services::subtitles::side::find(&videos, &extensions))
+        .await
+        .map_err(|e| format!("Recherche des sous-titres impossible : {e}"))
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
@@ -486,12 +499,51 @@ fn thumbnail_args(ts: &str, path: &str, out: &str, full: bool) -> Vec<String> {
     a
 }
 
+/// Instant à demander à ffmpeg (`-seek_timestamp 1`, donc en temps du fichier) pour obtenir dans `target` l'image affichée à
+/// `t` secondes dans `played`. ffmpeg rend la première image APRÈS l'instant demandé : on vise trois quarts d'image plus
+/// tôt, sinon un arrondi d'une milliseconde ou un son qui commence avant l'image donnerait l'image suivante d'un côté.
+/// Le repère commun est la première image vidéo, que l'encodage conserve même si le fichier ne commence pas à 0.
+fn still_seek(t: f64, played: &PlaybackProbe, target: &PlaybackProbe) -> f64 {
+    let since_first_frame = (t + played.start_time - played.video_start).max(0.0);
+    let frame = 1.0 / target.fps.unwrap_or(25.0).clamp(1.0, 240.0);
+    target.video_start + since_first_frame - frame * 0.75
+}
+
+/// « HH:MM:SS.mmm » en secondes.
+fn timestamp_secs(ts: &str) -> Option<f64> {
+    ts.split(':').try_fold(0.0, |acc, part| part.parse::<f64>().ok().map(|v| acc * 60.0 + v))
+}
+
+/// Flux TS (`.ts`, `.m2ts`) : sans index, ffmpeg s'y cale jusqu'à une seconde trop loin. On part donc 5 s plus tôt et on
+/// garde la première image à partir de `at`, en gardant les temps du fichier (`-copyts`).
+fn transport_still_args(at: f64, path: &str, out: &str) -> Vec<String> {
+    let start = format!("{:.6}", at - 5.0);
+    let pick = format!("select=gte(t\\,{at:.6})");
+    ["-copyts", "-seek_timestamp", "1", "-ss", &start, "-i", path, "-frames:v", "1", "-vf", &pick, "-pix_fmt", "rgb24", "-y", out]
+        .map(String::from)
+        .to_vec()
+}
+
+/// Arguments de l'image comparée ; `None` si l'un des deux fichiers ne se laisse pas sonder.
+async fn paired_still_args(ts: &str, path: &str, played: &str, out: &str) -> Option<Vec<String>> {
+    let (a, b) = tokio::join!(probe_for_playback(played.into()), probe_for_playback(path.into()));
+    let (played, target) = (a.ok()?, b.ok()?);
+    let at = still_seek(timestamp_secs(ts)?, &played, &target);
+    if target.container.contains("mpegts") {
+        return Some(transport_still_args(at, path, out));
+    }
+    let mut args = vec!["-seek_timestamp".to_string(), "1".into()];
+    args.extend(thumbnail_args(&format!("{at:.6}"), path, out, true));
+    Some(args)
+}
+
 /// Génère une image fixe depuis un fichier vidéo via ffmpeg.
 /// Retourne le contenu encodé en base64 (vignette JPEG), ou une URI `data:image/png;base64,…` en mode `full`.
 /// `timestamp` : position au format "HH:MM:SS" ou "HH:MM:SS.mmm" (défaut : "00:00:30").
 /// `full` : pleine définition, PNG sans perte (comparaison source / sortie) ; absent = vignette 480 px.
+/// `played` (avec `full`) : fichier lu, auquel `timestamp` se rapporte ; `path` rend alors la même image que lui.
 #[tauri::command]
-pub async fn generate_thumbnail(path: String, timestamp: Option<String>, full: Option<bool>) -> Result<String, String> {
+pub async fn generate_thumbnail(path: String, timestamp: Option<String>, full: Option<bool>, played: Option<String>) -> Result<String, String> {
     let ts = timestamp.unwrap_or_else(|| "00:00:30".to_string());
     let full = full.unwrap_or(false);
     let cfg = resolve_config(load_config());
@@ -504,6 +556,7 @@ pub async fn generate_thumbnail(path: String, timestamp: Option<String>, full: O
         path.hash(&mut h);
         ts.hash(&mut h);
         full.hash(&mut h);
+        played.hash(&mut h);
         h.finish()
     };
     let ext = if full { "png" } else { "jpg" };
@@ -511,7 +564,11 @@ pub async fn generate_thumbnail(path: String, timestamp: Option<String>, full: O
     let out = tmp_path.to_str().ok_or("Chemin temporaire invalide")?;
 
     let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
-    cmd.args(thumbnail_args(&ts, &path, out, full));
+    let paired = match played.as_deref().filter(|_| full) {
+        Some(played) => paired_still_args(&ts, &path, played, out).await,
+        None => None,
+    };
+    cmd.args(paired.unwrap_or_else(|| thumbnail_args(&ts, &path, out, full)));
     // Windows : pas de fenêtre console
     #[cfg(target_os = "windows")]
     cmd.creation_flags(0x08000000);
@@ -601,6 +658,14 @@ pub async fn check_paths_exist(paths: Vec<String>) -> Vec<String> {
     .unwrap_or_default()
 }
 
+/// Taille d'un fichier en Mo ; `None` s'il est introuvable. Pour une vidéo illisible, dont l'analyse ne donne rien.
+#[tauri::command]
+pub async fn file_size_mb(path: String) -> Option<f64> {
+    let meta = tokio::fs::metadata(&path).await.ok()?;
+    #[allow(clippy::cast_precision_loss)]
+    meta.is_file().then_some(meta.len() as f64 / 1_048_576.0)
+}
+
 /// À appeler au démarrage : si l'app s'est arrêtée brutalement pendant un
 /// encodage, supprime le fichier de sortie partiel et le signale au front.
 #[tauri::command]
@@ -609,11 +674,40 @@ pub async fn recover_from_crash() -> Option<crate::utils::CrashRecovery> {
         .await
         .unwrap_or(None)
 }
+/// Écart de durée toléré entre la source et la sortie (secondes) : arrondis des conteneurs, dernière image ou son plus court.
+const QUICK_CHECK_TOLERANCE: f64 = 2.0;
+
+/// Les deux durées sont connues et concordent.
+fn durations_match(source: f64, output: f64) -> bool {
+    source > 0.0 && output > 0.0 && (source - output).abs() <= QUICK_CHECK_TOLERANCE
+}
+
+/// Contrôle rapide d'une sortie encodée sans vérification, avant de toucher à l'original : même durée que la source, et
+/// dernières secondes de la vidéo décodées sans erreur (un fichier tronqué ou abîmé échoue ici).
+async fn quick_check_output(source: &str, output: &str) -> Result<(), String> {
+    let refuse = |why: &str| format!("Original conservé : {why}.");
+    let (a, b) = tokio::join!(probe_for_playback(source.into()), probe_for_playback(output.into()));
+    let (a, b) = (a.map_err(|_| refuse("il est illisible"))?, b.map_err(|_| refuse("la nouvelle vidéo est illisible"))?);
+    if !durations_match(a.duration, b.duration) {
+        return Err(refuse("la nouvelle vidéo n'a pas la même durée"));
+    }
+    let cfg = resolve_config(load_config());
+    let mut cmd = tokio::process::Command::new(&cfg.ffmpeg_path);
+    cmd.args(["-nostdin", "-v", "error", "-sseof", "-5", "-i", output, "-map", "0:v:0", "-frames:v", "300", "-f", "null", "-"]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(0x08000000);
+    let done = cmd.output().await.map_err(|e| format!("ffmpeg introuvable : {e}"))?;
+    if !done.status.success() || !done.stderr.is_empty() {
+        return Err(refuse("la fin de la nouvelle vidéo ne se lit pas correctement"));
+    }
+    Ok(())
+}
+
 /// Applique APRÈS COUP l'action « déplacer » / « corbeille » sur la source d'un fichier déjà
 /// encodé, depuis le rapport de vérification (aucun réencodage).
 ///
-/// `verify_status` : statut du rapport affiché (`"ok"` | `"warning"` | `"failed"`). Le service
-/// refuse tout sauf `"ok"` : la source n'est jamais touchée sur la foi d'un fichier non contrôlé.
+/// `verify_status` : statut du rapport affiché (`"ok"` | `"warning"` | `"failed"`), ou `"none"` si le fichier a été encodé
+/// sans vérification (un contrôle rapide est alors fait ici). Le service refuse tout sauf `"ok"` : la source n'est jamais touchée sur la foi d'un fichier non contrôlé.
 #[tauri::command]
 pub async fn apply_source_action(
     source_path: String,
@@ -629,6 +723,11 @@ pub async fn apply_source_action(
         "ok" => Some(VerifyStatus::Ok),
         "warning" => Some(VerifyStatus::Warning),
         "failed" => Some(VerifyStatus::Failed),
+        // Encodé sans vérification : contrôle rapide maintenant, sinon rien ne prouve que la sortie est bonne.
+        "none" => {
+            quick_check_output(&source_path, &output_path).await?;
+            Some(VerifyStatus::Ok)
+        }
         _ => None,
     };
     tauri::async_runtime::spawn_blocking(move || {
@@ -819,7 +918,53 @@ mod dirs_exist_tests {
 
 #[cfg(test)]
 mod thumbnail_args_tests {
-    use super::thumbnail_args;
+    use super::{still_seek, thumbnail_args, timestamp_secs, transport_still_args};
+    use crate::services::media::playback_probe::{parse_playback_probe, PlaybackProbe};
+
+    fn probe(start: &str, video: &str) -> PlaybackProbe {
+        parse_playback_probe(&serde_json::json!({
+            "format": { "start_time": start },
+            "streams": [{ "codec_type": "video", "start_time": video, "avg_frame_rate": "25/1" }],
+        })).unwrap()
+    }
+
+    /// Rang de l'image rendue par ffmpeg : la première à partir de l'instant demandé.
+    fn picked(seek: f64, p: &PlaybackProbe) -> i64 {
+        (((seek - p.video_start) * 25.0).ceil() as i64).max(0)
+    }
+
+    #[test]
+    fn meme_image_des_deux_cotes_meme_si_la_source_ne_commence_pas_a_zero() {
+        for (source, output) in [(probe("0", "0"), probe("0", "0")), (probe("-0.006", "0"), probe("0", "0")), (probe("1.4", "1.45"), probe("0", "0.05"))] {
+            for k in [0_i64, 1, 250, 5000] {
+                for jitter in [-0.001, 0.0, 0.001, 0.008] {
+                    let t = k as f64 / 25.0 + output.video_start + jitter;
+                    assert_eq!(picked(still_seek(t, &output, &source), &source), k);
+                    assert_eq!(picked(still_seek(t, &output, &output), &output), k);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn flux_ts_part_plus_tot_et_choisit_l_image() {
+        let a = transport_still_args(12.5, "in.ts", "out.png");
+        assert_eq!(a[..7], ["-copyts", "-seek_timestamp", "1", "-ss", "7.500000", "-i", "in.ts"]);
+        assert!(a.contains(&"select=gte(t\\,12.500000)".to_string()));
+    }
+
+    #[test]
+    fn durees_comparees_avant_de_toucher_a_l_original() {
+        assert!(super::durations_match(120.0, 121.5));
+        assert!(!super::durations_match(120.0, 90.0));
+        assert!(!super::durations_match(0.0, 0.0));
+    }
+
+    #[test]
+    fn lit_une_position() {
+        assert_eq!(timestamp_secs("01:02:03.500"), Some(3723.5));
+        assert_eq!(timestamp_secs("x"), None);
+    }
 
     #[test]
     fn vignette_reste_un_jpeg_480() {

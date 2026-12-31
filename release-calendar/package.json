@@ -1,0 +1,16 @@
+{
+  "name": "rencodex-release-calendar",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Calendrier des sorties en streaming sur Discord : message du jour et navigation sur 5 semaines",
+  "scripts": {
+    "apercu": "node preview.mjs",
+    "secrets": "node set-secrets.mjs",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
+  }
+}

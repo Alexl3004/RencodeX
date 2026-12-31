@@ -2,7 +2,7 @@
   AppRail — rail d'icônes à gauche (direction « Studio », --rail-w) : les espaces de travail (#lib/stores/app/spacesModel).
   Une icône ouvre la première section de son espace (SpaceView, en place) ; File d'attente revient à l'Accueil.
     Haut : File d'attente (compteur des fichiers prêts ; pendant un encodage ou une extraction, anneau de progression du
-    lot, visible depuis tous les espaces), Encodage, Nommage, Statistiques.
+    lot, visible depuis tous les espaces), Encodage, Nommage, Calendrier (masquable), Statistiques.
     Bas : Logs (console flottante, ouverte par-dessus l'espace affiché ; un second clic la ferme), Aide (point si une mise à jour est disponible), Paramètres.
   L'icône dont la section est affichée porte un liseré d'accent et `aria-current="page"`. Fond Mica (--chrome-bg),
   comme la barre de titre, peint par le conteneur (.body-row).
@@ -10,13 +10,15 @@
 <script lang="ts">
   import { withShortcut, type ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
   import type { Component } from "svelte";
-  import { ListVideo, SlidersHorizontal, Tags, ChartColumnDecreasing, Terminal, Settings, CircleHelp } from "@lucide/svelte";
+  import { ListVideo, SlidersHorizontal, Tags, CalendarDays, ChartColumnDecreasing, Terminal, Settings, CircleHelp } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { slideIndicator } from "#lib/actions/slideIndicator";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { goToQueue } from "#lib/stores/app/goToQueue";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { spaceOf, type SpaceId } from "#lib/stores/app/spacesModel";
   import { spaceMemory } from "#lib/stores/app/spaceMemory.svelte";
+  import { calendarPage } from "#lib/stores/app/calendarPage.svelte";
   import { about } from "#lib/stores/app/about.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { computeTotalPercent, computeExtractPercent } from "#lib/stores/encoding/progressView";
@@ -39,6 +41,7 @@
     { id: "queue", label: "File d'attente", icon: ListVideo, window: null, shortcut: "goto-queue" },
     { id: "presets", label: "Encodage", icon: SlidersHorizontal, window: "encoding-presets", space: "presets", shortcut: "goto-presets" },
     { id: "naming", label: "Nommage", icon: Tags, window: "renaming-template", space: "naming", shortcut: "goto-renaming" },
+    { id: "releases", label: "Calendrier", icon: CalendarDays, window: "releases", space: "releases", shortcut: "goto-releases" },
     { id: "stats", label: "Statistiques", icon: ChartColumnDecreasing, window: "stats-encoding", space: "stats", shortcut: "goto-stats" },
   ];
   const BOTTOM: RailItem[] = [
@@ -97,7 +100,8 @@
   }
 
   function go(it: RailItem) {
-    if (it.window === null) { void windows.closeAllWindows(); return; }
+    // Depuis une page : retour à la vue laissée (liste, lecteur, lot en cours). Déjà là : retour à la liste.
+    if (it.window === null) { void (windows.current ? windows.closeAllWindows() : goToQueue()); return; }
     // Logs : console flottante, ouverte ou fermée sans quitter l'espace affiché.
     if (it.window === "logs") { void (windows.logsOpen ? windows.requestClose("logs") : windows.open({ id: "logs" })); return; }
     // Espace déjà affiché : on reste sur sa section courante.
@@ -134,7 +138,7 @@ ${run.label}` : tipLabel(it)}
 <!-- Trait d'accent : un seul pour les espaces, qui glisse vers l'icône active. Logs (console flottante, ouverte en
      plus d'un espace) garde son propre liseré fixe. -->
 <nav class="rail" data-tour="rail" aria-label="Espaces de travail" data-tip-side="right" use:slideIndicator={{ selector: ".rail-btn--on:not(.rail-btn--logs)", className: "rail-ind", inset: 10 }}>
-  {#each TOP as it (it.id)}{@render railButton(it)}{/each}
+  {#each TOP.filter((it) => it.id !== "releases" || calendarPage.shown) as it (it.id)}{@render railButton(it)}{/each}
   <span class="rail-spacer"></span>
   {#each BOTTOM as it (it.id)}{@render railButton(it)}{/each}
 </nav>

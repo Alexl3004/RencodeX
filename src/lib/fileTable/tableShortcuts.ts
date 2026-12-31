@@ -15,7 +15,7 @@ import type { ShortcutId } from "#lib/stores/prefs/shortcuts.store.svelte";
 import type { WorkView } from "#lib/fileTable/queueViewsModel";
 import { chapterActions, type ChapterAction } from "#lib/fileTable/chapterActions.svelte";
 import { gridStep, isGridKey } from "#lib/fileTable/gridModel";
-import { planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked } from "#lib/fileTable/selection";
+import { mergeSelection, selectAllOf, selectionRange, planRangeSelect, nextFocusIndex, jumpFocusIndex, tableKeyBlocked } from "#lib/fileTable/selection";
 import { batchOf, fileStateActions, stateActionOfShortcut } from "#lib/fileTable/contextActions";
 import { runStateAction, isRunnable } from "#lib/fileTable/stateRunner";
 import { encodingPath, neighborPath, nextReviewPath } from "#lib/fileTable/queueNav";
@@ -56,14 +56,14 @@ export interface TableShortcutsCtx {
 
 export function createTableShortcuts(c: TableShortcutsCtx) {
   // ── Raccourcis clavier (select-all / deselect-all / flèches / suppr) ───────
-  // Ctrl+A : tous les fichiers prêts de la liste filtrée, y compris ceux des groupes repliés (le compteur de la barre
+  // Ctrl+A : tous les fichiers de la liste filtrée (prêts, terminés, en échec…), y compris ceux des groupes repliés (le compteur de la barre
   // précise combien sont cachés). Le curseur va sur le premier fichier VISIBLE.
   function handleSelectAll() {
     // Activer le mode sélection si nécessaire
     if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-    encoder.setEncodeSelection(
-      c.filteredFiles.filter((f) => f.status === "ready").map((f) => f.path)
-    );
+    const all = selectAllOf(c.filteredFiles);
+    encoder.setEncodeSelection(all.encode);
+    encoder.setStateSelection(all.state);
     // Focaliser le premier fichier
     if (c.visualFiles.length > 0) inspector.setFocusedPath(c.visualFiles[0].path);
   }
@@ -72,9 +72,10 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
   function handleDeleteSelected() {
     if (encoder.encoding) return;
     const focusedPath = c.focusedPath;
+    const checked = [...encoder.selectedForEncoding, ...encoder.selectedForState];
     const toDelete =
-      encoder.selectedForEncoding.size > 0
-        ? [...encoder.selectedForEncoding]
+      checked.length > 0
+        ? checked
         : focusedPath
         ? [focusedPath]
         : [];
@@ -98,6 +99,19 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
   // Le fichier focalisé reste affiché dans l'inspecteur : seules les cases sont décochées.
   function handleDeselectAll() {
     encoder.clearEncodeSelection();
+  }
+
+  /** Maj+flèches en cours : ligne de départ, dernière ligne atteinte et cases cochées avant de commencer. */
+  let shiftRun: { anchor: string; last: string; base: string[] } | null = null;
+  /** Étend la sélection de la ligne de départ (comprise) à `targetPath` ; revenir en arrière la réduit. */
+  function extendSelection(files: AppFile[], fromPath: string | null, targetPath: string) {
+    if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
+    if (!shiftRun || shiftRun.last !== fromPath) {
+      shiftRun = { anchor: fromPath ?? targetPath, last: targetPath, base: [...encoder.selectedForEncoding] };
+    }
+    shiftRun.last = targetPath;
+    c.lastSelectedPath = shiftRun.anchor;
+    encoder.setEncodeSelection(mergeSelection(shiftRun.base, selectionRange(files, shiftRun.anchor, targetPath)));
   }
 
   function handleKeyboardNav(e: KeyboardEvent) {
@@ -152,10 +166,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
       e.preventDefault();
       const nextFile = files[gridStep(focusedIndex, files.length, e.key, c.gridCols())];
       inspector.setFocusedPath(nextFile.path);
-      if (e.shiftKey && nextFile.status === "ready") {
-        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-        encoder.toggleEncodeSelection(nextFile.path);
-      }
+      if (e.shiftKey) extendSelection(files, focusedPath, nextFile.path); else shiftRun = null;
       c.scrollTileIntoView(nextFile.path);
       return;
     }
@@ -167,10 +178,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
       inspector.setFocusedPath(nextFile.path);
 
       // Shift+Flèche → étendre la sélection
-      if (e.shiftKey && nextFile.status === "ready") {
-        if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
-        encoder.toggleEncodeSelection(nextFile.path);
-      }
+      if (e.shiftKey) extendSelection(files, focusedPath, nextFile.path); else shiftRun = null;
 
       c.scrollToFocused(nextFile.path);
     }
@@ -180,6 +188,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
       // Uniquement hors encodage (ShortcutManager gère pause/resume sinon)
       if (!encoder.encoding) {
         e.preventDefault();
+        shiftRun = null;
         const file = files[focusedIndex];
         if (file && file.status === "ready") {
           if (!encoder.encodeSelectionMode) encoder.setEncodeSelectionMode(true);
@@ -201,7 +210,7 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
     return { file, rect: row?.getBoundingClientRect() };
   }
 
-  // i / a / f (E2) : plus de fenêtre — activent l'onglet Infos / Aperçu / Commande de l'inspecteur et y mettent
+  // i / a / f (E2) : plus de fenêtre — activent le fichier source, la sortie ou la commande de l'inspecteur et y mettent
   // le focus. Les onglets affichent eux-mêmes leurs états vides (fichier en analyse, en erreur…).
   function openInfoFocused() {
     if (!focusedRow()) return;
@@ -253,17 +262,16 @@ export function createTableShortcuts(c: TableShortcutsCtx) {
   // été lancée, sinon la touche (Entrée, surtout) garde son comportement normal.
   function onStateShortcut(e: Event) {
     const detail = (e as CustomEvent<{ id: ShortcutId; handled: boolean }>).detail;
-    const actionId = detail && stateActionOfShortcut(detail.id);
-    if (!actionId || !isRunnable(actionId)) return;
+    if (!detail) return;
     const t = focusedRow();
     if (!t) return;
     const batch = batchOf(t.file, encoder.files, encoder.selectedForEncoding, encoder.selectedForState);
-    const action = fileStateActions(t.file, {
+    const action = stateActionOfShortcut(detail.id, fileStateActions(t.file, {
       encoding: encoder.encoding, paused: encoder.paused, canMoveFirst: false, batch,
-    }).find((a) => a.id === actionId);
-    if (!action || action.disabled) return;
+    }));
+    if (!action || !isRunnable(action.id)) return;
     detail.handled = true;
-    runStateAction(actionId, action.paths ?? [t.file.path]);
+    runStateAction(action.id, action.paths ?? [t.file.path]);
   }
 
   // ── Raccourcis de la file (Alt+↑/↓, F8, Ctrl+J, Ctrl+←/→) : décisions dans queueNav.ts ──

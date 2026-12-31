@@ -12,7 +12,8 @@ export type PlayerSource = "source" | "output" | "sample";
 export interface PlayerChoice {
   audio: number;
   sub: SubChoice;
-  source: PlayerSource;
+  /** Absent = pas choisi : la sortie dès qu'elle existe, sinon la source. */
+  source?: PlayerSource;
 }
 
 export interface PlayerHandoff {
@@ -24,7 +25,7 @@ export interface PlayerHandoff {
 /** Clé des choix et du relais du lecteur de l'essai d'encodage : séparée de celle de l'aperçu (chemin source). */
 export const essaiPlayerKey = (path: string) => `${path}#essai`;
 
-const DEFAULT_CHOICE: PlayerChoice = { audio: 0, sub: "none", source: "source" };
+const DEFAULT_CHOICE: PlayerChoice = { audio: 0, sub: "none" };
 
 class MediaPlayerStore {
   /** Choix par fichier (chemin source) : la mini et l'agrandie lisent et écrivent les mêmes. */
@@ -50,6 +51,9 @@ class MediaPlayerStore {
   /** Dernière position connue de l'aperçu, par fichier (ms) — non réactif : lue à la demande (essai d'encodage,
    *  « Position de l'aperçu »). */
   readonly positions = new Map<string, number>();
+
+  /** Lecteur de l'inspecteur affiché : l'agrandir par lui transmet sa position (raccourci « Agrandir le lecteur »). */
+  mini: { path: string; expand: () => void } | null = null;
 
   hand(h: PlayerHandoff) {
     this.handoff = h;

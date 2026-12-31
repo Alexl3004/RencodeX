@@ -12,6 +12,7 @@
   import { explainAnalysisError, isUnreadable } from "#lib/stores/encoding/analysisError";
   import { explainError, summarizeFfmpegError } from "#lib/stores/encoding/errorExplain";
   import { Button, Modal } from "#components/base";
+  import DetailsFold from "#components/inspector/DetailsFold.svelte";
   import { CircleX, Copy, Check, RotateCcw, SquareTerminal } from "@lucide/svelte";
 
   type Props = {
@@ -61,12 +62,18 @@
   size="md"
   {onclose}
 >
-  {#if summary}
+  {#if explained && unreadable}
+    <p class="lead">{explained.message}</p>
+    <p class="cause">{explained.hint}</p>
+    {#if summary}
+      <DetailsFold title="Détail" aside="Message technique"><pre class="mono-block err">{summary}</pre></DetailsFold>
+    {/if}
+  {:else if summary}
     <pre class="mono-block err">{summary}</pre>
-  {:else if !unreadable}
+  {:else}
     <p class="state-msg">Aucun message FFmpeg n'a été capturé pour ce fichier.</p>
   {/if}
-  {#if explained?.hint}
+  {#if !unreadable && explained?.hint}
     <p class="cause">{explained.message} {explained.hint}</p>
   {/if}
 
@@ -90,6 +97,7 @@
   .state-msg { font-size: var(--fs-xs); color: var(--color-subtext); text-align: center; padding: var(--sp-5) 0; }
   /* Recette commune `.mono-block` (app.css) ; ici seulement le retour à la ligne. */
   .err { white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .lead { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .cause { margin: var(--sp-4) 0 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-subtext); }
   .actions { display: flex; align-items: center; gap: var(--sp-3); }
 </style>

@@ -256,6 +256,9 @@ export interface ExternalSubtitleTrack {
   codec: "subrip" | "ass"; // détecté depuis l'extension
   /** Décalage de synchronisation en ms (positif = plus tard). Absent / 0 = aucun (`-itsoffset`). */
   offset_ms?: number;
+  /** Étoile et drapeau posés à la main ; absents = règle automatique. Un seul « par défaut » par fichier. */
+  default?: boolean;
+  forced?: boolean;
 }
 
 /** Passage RETIRÉ de la vidéo (Studio › Couper), en ms sur la ligne de temps de la source (fin exclue). */
@@ -381,7 +384,7 @@ export interface EncodeJob {
   verify_duration_tol_pct: number;
   /** Réglage par critère de vérification (id -> off | warning | failed). Absent = comportement d'origine. */
   verify_check_overrides: VerifyCheckOverrides;
-  /** Garde-fou « sortie ≥ source ». `"off"` (défaut) = comportement historique. */
+  /** Garde-fou « sortie ≥ source ». `"keep"` (défaut) = la vidéo d'origine est gardée. */
   size_guard_mode: SizeGuardMode;
   /** Action sur la SOURCE une fois la sortie vérifiée OK. `"keep"` (défaut) = comportement historique. */
   source_action: SourceAction;
@@ -399,6 +402,10 @@ export interface EncodeJob {
   audio_check_enabled: boolean;
   /** Style appliqué aux sous-titres SRT (sortie MKV). Absent = pistes laissées telles quelles. */
   subtitle_style?: import("../subtitles/subtitleStyle").SubtitleStyle;
+  /** La sortie existante est l'ancienne copie de ce fichier : la remplacer quelle que soit la politique du lot. */
+  replace_output?: boolean;
+  /** Nom de sortie (sans extension) si la vidéo d'origine est gardée : le codec du nom change. Absent = même nom. */
+  copy_output_name?: string;
 }
 
 export interface ProgressEvent {
@@ -470,14 +477,17 @@ export interface VerifyReport {
 // ─── Garde-fou taille de sortie ──────────────────────────────────────────────
 
 /** off = rien · warn = garde la sortie et avertit · discard = supprime la sortie (jamais la source). */
-export type SizeGuardMode = "off" | "warn" | "discard";
-export const SIZE_GUARD_MODES: readonly SizeGuardMode[] = ["off", "warn", "discard"];
+export type SizeGuardMode = "keep" | "warn" | "discard" | "off";
+export const SIZE_GUARD_MODES: readonly SizeGuardMode[] = ["keep", "warn", "discard", "off"];
 
 /** Le garde-fou s'est déclenché pour un fichier (miroir de `SizeGuardHit` côté Rust). */
 export interface SizeGuardHit {
   /** true = sortie supprimée (fichier « ignoré ») ; false = sortie conservée avec avertissement. */
   discarded: boolean;
+  /** true = la sortie contient la vidéo d'origine, copiée sans perte à la place de l'encodage. */
+  video_kept?: boolean;
   original_mb: number;
+  /** Taille de l'encodage, même s'il a été abandonné (`video_kept`). */
   encoded_mb: number;
 }
 
@@ -625,7 +635,7 @@ export interface LibrarySortConfig {
   review: LibraryReviewMode;
 }
 
-/** Surcharge par fichier (onglet Configuration) : règles globales · jamais trié · dossier imposé. */
+/** Surcharge par fichier (onglet Sortie) : règles globales · jamais trié · dossier imposé. */
 export type LibraryFileMode = "auto" | "off" | "custom";
 export const LIBRARY_FILE_MODES: readonly LibraryFileMode[] = ["auto", "off", "custom"];
 
@@ -794,19 +804,19 @@ export interface AppFile {
    */
   preset_id?: string | null;
   /**
-   * Dossier de sortie propre à ce fichier (onglet « Configuration »). Absent = dossier de sortie global.
+   * Dossier de sortie propre à ce fichier (onglet Sortie). Absent = dossier de sortie global.
    * Ne change que le dossier : le nom et l'extension de sortie restent ceux du fichier. Persisté avec la session.
    */
   output_dir?: string | null;
   /**
-   * Tri en bibliothèque propre à ce fichier (onglet « Configuration »). Absent / « auto » = règles globales
+   * Tri en bibliothèque propre à ce fichier (onglet Sortie). Absent / « auto » = règles globales
    * (Paramètres › Bibliothèque) ; « off » = jamais trié ; « custom » = rangé dans `library_dir`. Persisté avec la session.
    */
   library_mode?: LibraryFileMode | null;
   /** Dossier imposé quand `library_mode === "custom"` (chemin absolu). */
   library_dir?: string | null;
   /**
-   * Type de bibliothèque affecté À LA MAIN à ce fichier (onglet « Configuration ») : l'id d'un type personnalisé.
+   * Type de bibliothèque affecté À LA MAIN à ce fichier (onglet Sortie) : l'id d'un type personnalisé.
    * Absent = détection normale (règles des types personnalisés, puis détection intégrée). Un id qui ne désigne plus un type
    * existant et activé est ignoré sans erreur (voir `resolveLibraryType`). Persisté avec la session.
    */
@@ -821,6 +831,11 @@ export interface AppFile {
    * CQ du préréglage / des réglages globaux, uniquement pour ce fichier. Absent = aucun.
    */
   crf_override?: number;
+  /**
+   * Ancienne copie à remplacer (chemin), posée par un ré-encodage et gardée s'il est annulé ou échoue : « Relancer »
+   * reprend le même choix. Sans effet si le fichier sort désormais ailleurs. Effacée une fois le fichier encodé.
+   */
+  replaces_output?: string;
   /**
    * Paramètres d'encodage propres à ce fichier (fenêtre « Paramètres d'encodage ») : copie COMPLÈTE, qui remplace celle du
    * préréglage partout (« Personnalisé »). `preset_id` reste l'origine : règles de pistes, « Revenir au préréglage ».
@@ -838,6 +853,11 @@ export interface AppFile {
    * Persisté avec la session.
    */
   animation_override?: boolean | null;
+  /**
+   * « Vidéo personnelle » choisie (true) ou écartée (false) par l'utilisateur. Absent / null = reconnue au nom du fichier
+   * (voir personalVideo.ts). Une vidéo personnelle garde son nom d'origine. Persisté avec la session.
+   */
+  personal?: boolean | null;
   /**
    * Verdict de la base de métadonnées (phase 2), posé quand la recherche aboutit. Absent = pas
    * (encore) de verdict : l'heuristique décide. Stocké ici, jamais recalculé : les détecteurs

@@ -1,6 +1,6 @@
 <!-- TipCard.svelte — conseil affiché la première fois qu'un écran s'ouvre (règles et textes : `tipsModel.ts`).
-     Posé en bas à gauche de la zone centrale, au-dessus de la barre du bas : là où se trouvent Lancer, Pause et Annuler.
-     Il ne bloque rien et ne prend pas le focus ; une région `status` toujours présente l'annonce aux lecteurs d'écran.
+     Bandeau au-dessus de la barre du bas, là où se trouvent Lancer, Pause et Annuler. Il a sa place dans la page : il ne
+     recouvre aucune ligne et ne bloque aucun clic. Il ne prend pas le focus ; une région `status` toujours présente l'annonce aux lecteurs d'écran.
      Il part avec « Compris », ou au premier clic ailleurs une fois resté le temps d'être lu. Écran quitté avant : il reviendra. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -10,9 +10,7 @@
   import { revealPath } from "#lib/revealPath";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
-  import { notice } from "#lib/stores/app/notice.svelte";
   import { onboarding } from "#lib/stores/app/onboarding.svelte";
-  import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { tips } from "#lib/stores/app/tips.svelte";
   import { pickTip, tipFor, type TipContext, type TipView } from "#lib/stores/app/tipsModel";
   import { tour } from "#lib/stores/app/tour.svelte";
@@ -63,12 +61,14 @@
 
 <svelte:window onpointerdowncapture={onPointerDown} />
 
-{#if id === "file"}<div class="ring" style:width="{inspector.width}px" aria-hidden="true"></div>{/if}
-<div class="tip-region" class:tip-region--views={view === "queue" && queueViews.shown} class:tip-region--up={!!notice.current} role="status">
+{#if id === "file"}<div class="ring" style:width="{inspector.width}px" style:bottom="{tips.height}px" aria-hidden="true"></div>{/if}
+<div class="tip-region" bind:clientHeight={tips.height} role="status">
   {#if tip}
     <div class="tip" bind:this={cardEl} role="group" aria-label="Conseil">
-      <h2>{tip.title}</h2>
-      <p>{tip.text}</p>
+      <div class="say">
+        <h2>{tip.title}</h2>
+        <p>{tip.text}</p>
+      </div>
       <div class="foot">
         <Button variant="ghost" class="tip-off" onclick={() => tips.turnOff()}>Ne plus montrer de conseils</Button>
         {#if folder}
@@ -81,21 +81,18 @@
 </div>
 
 <style>
-  .tip-region { position: absolute; left: var(--sp-6); bottom: var(--sp-6); z-index: calc(var(--z-quicklook) - 1); max-width: calc(100% - 2 * var(--sp-6)); }
-  .tip-region--views { left: calc(var(--views-w) + var(--sp-6)); max-width: calc(100% - var(--views-w) - 2 * var(--sp-6)); }
-  /* Un message (« 3 fichiers retirés ») occupe le même coin : le conseil se pose au-dessus. */
-  .tip-region--up { bottom: calc(var(--ctl-h-lg) + var(--sp-6) + var(--sp-4)); }
+  .tip-region { flex: none; }
   .tip {
-    box-sizing: border-box; width: 360px; max-width: 100%; padding: var(--sp-6);
-    display: flex; flex-direction: column; gap: var(--sp-4);
-    background: var(--color-layer-3); color: var(--color-text);
-    border: 1px solid var(--color-border2); border-radius: var(--r-card); box-shadow: var(--sh-popover);
+    box-sizing: border-box; padding: var(--sp-5) var(--sp-6);
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-7);
+    background: var(--color-layer-2); color: var(--color-text); border-top: 1px solid var(--color-border2);
     animation: motion-fade var(--dur-base) ease-out backwards;
   }
-  h2 { margin: 0; font-size: var(--fs-subtitle); font-weight: 600; }
-  p { margin: 0; font-size: var(--fs-body-lg); line-height: 1.5; }
-  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-4); margin-top: var(--sp-2); }
-  .foot :global(.btn.tip-off) { margin-right: auto; padding-left: 0; font-weight: 400; color: var(--color-subtext); background: transparent; }
+  .say { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+  h2 { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; }
+  p { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--color-subtext); }
+  .foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
+  .foot :global(.btn.tip-off) { font-weight: 400; color: var(--color-subtext); background: transparent; }
   .foot :global(.btn.tip-off:hover) { color: var(--color-text); }
   .ring { position: absolute; top: 0; right: 0; bottom: 0; z-index: calc(var(--z-quicklook) - 1); pointer-events: none; box-sizing: border-box; border: 2px solid var(--color-accent); border-radius: var(--r-ctl); }
 </style>

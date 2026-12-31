@@ -40,6 +40,10 @@ const RULES: Rule[] = [
   { test: /unknown encoder|encoder.*not found|unknown decoder|unsupported codec|codec not currently supported/i,
     message: "L'encodeur ou le codec demandé n'est pas disponible dans cette version de FFmpeg.",
     hint: "Choisissez un autre codec dans le profil, ou utilisez une version de FFmpeg qui l'inclut." },
+  // Options que la carte ne gère pas. Avant les règles H.264 / main10, qui lisent aussi « not supported ».
+  { test: /temporal aq not supported/i,
+    message: "Votre carte graphique ne gère pas l'AQ temporelle.",
+    hint: "Désactivez « AQ temporelle » dans le préréglage, ou choisissez « Équilibré »." },
   // H.264 NVENC : profil 8 bits uniquement (High 4:2:0). Les erreurs de profil / format de pixel y sont propres.
   { test: /h264_nvenc[^\n]*(10.?bit|p010|main10|profile|pix(el)?[ _]?fmt|not supported)|(10.?bit|p010|main10)[^\n]*h264_nvenc/i,
     message: "L'encodeur H.264 (h264_nvenc) refuse ce format vidéo.",
@@ -58,6 +62,9 @@ const RULES: Rule[] = [
   { test: /hevc_nvenc[^\n]*main10|main10[^\n]*(profile|not supported)/i,
     message: "Ce GPU ne gère pas l'encodage HEVC 10 bits (main10).",
     hint: "Il faut une carte NVIDIA plus récente pour le 10 bits, ou passez le codec du préréglage en H.264 (8 bits)." },
+  { test: /_nvenc[^\n]*(not supported|no capable devices found)/i,
+    message: "Votre carte graphique ne gère pas un des réglages de ce préréglage.",
+    hint: "Choisissez « Équilibré », ou désactivez les options avancées du préréglage (AQ, multipass)." },
   { test: /cuda|nvenc|hardware|gpu|device.*(not|failed)/i,
     message: "L'encodeur NVENC (GPU) a échoué.",
     hint: "Mettez à jour le pilote NVIDIA, puis testez l'encodeur dans Paramètres › FFmpeg pour connaître la cause exacte." },
@@ -117,9 +124,14 @@ const FFMPEG_NOISE =
 const FFMPEG_SIGNAL =
   /error|invalid|unable|cannot|can't|could not|failed|no such|not found|unknown|unsupported|permission|denied|incorrect|does not|not enough|no space|moov|corrupt|not supported|impossible|introuvable/i;
 
+/** Réglage refusé par la carte : la cause est ici, les erreurs qui suivent n'en sont que la conséquence. */
+const NVENC_REFUSAL = /_nvenc @[^\]]*\].*(not supported|no capable devices found)/i;
+/** Sous-titres refusés par le conteneur : même chose, suivi de « Terminating thread… (Invalid argument) » sans rapport. */
+const SUBTITLE_REFUSAL = /could not find tag for codec \w+ in stream|subtitle encoding currently only possible/i;
+
 /**
- * Extrait de la sortie stderr FFmpeg la ligne la plus parlante : la dernière
- * qui ressemble à une erreur, sinon la dernière ligne utile. Chaîne vide si
+ * Extrait de la sortie stderr FFmpeg la ligne la plus parlante : un réglage
+ * refusé par la carte ou le conteneur (le premier), sinon la dernière qui ressemble à une erreur, sinon la dernière ligne utile. Chaîne vide si
  * rien d'exploitable.
  */
 export function summarizeFfmpegError(raw: string, max = 160): string {
@@ -128,7 +140,7 @@ export function summarizeFfmpegError(raw: string, max = 160): string {
     .map((l) => l.trim())
     .filter((l) => l && !FFMPEG_NOISE.test(l));
   if (lines.length === 0) return "";
-  let line = [...lines].reverse().find((l) => FFMPEG_SIGNAL.test(l)) ?? lines[lines.length - 1];
+  let line = lines.find((l) => NVENC_REFUSAL.test(l) || SUBTITLE_REFUSAL.test(l)) ?? [...lines].reverse().find((l) => FFMPEG_SIGNAL.test(l)) ?? lines[lines.length - 1];
   line = line.replace(/\s*@\s*0x[0-9a-f]+/gi, "").replace(/\s+/g, " ").trim();
   return line.length > max ? `${line.slice(0, max)}…` : line;
 }
@@ -143,6 +155,9 @@ export interface FailureSummary {
 /** Message de l'app (pas de FFmpeg, non lancé) : dossier de sortie refusé avant l'encodage (`output_dir.rs`). */
 const OUTPUT_DIR_MESSAGE = /^Dossier de sortie « /;
 
+/** Même chose pour un nom de sortie refusé. */
+const OUTPUT_NAME_MESSAGE = /^Nom de sortie « /;
+
 /** Résumé d'un échec d'encodage à partir du stderr FFmpeg (ou d'un message d'app). */
 export function summarizeFailure(raw?: string | null): FailureSummary {
   const text = (raw ?? "").trim();
@@ -151,6 +166,9 @@ export function summarizeFailure(raw?: string | null): FailureSummary {
       short: "Dossier de sortie inutilisable",
       detail: `${text}\n→ Choisissez un autre dossier de sortie (« Changer… » dans la revue avant encodage).`,
     };
+  }
+  if (OUTPUT_NAME_MESSAGE.test(text)) {
+    return { short: "Nom de sortie impossible", detail: `${text}\n→ Corrigez le nom dans la fiche du fichier, puis réessayez.` };
   }
   const line = summarizeFfmpegError(raw ?? "");
   if (!line) {

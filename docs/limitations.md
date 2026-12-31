@@ -5,15 +5,17 @@
 - **Windows 10/11 x64 uniquement** ; GPU NVIDIA requis pour l'encodage. L'effet Mica de la fenêtre dépend de Windows 11 ⚠️ (rendu sous Windows 10 non vérifié).
 - Si Windows refuse de chiffrer (DPAPI), les clés et jetons ne sont **pas enregistrés** (jamais écrits en clair) : l'app le signale et il faut les saisir à nouveau.
 - Une config copiée sur une autre machine ou un autre utilisateur ne permet pas de relire le token (champ vide).
+- **AQ temporelle** : certaines cartes ne la gèrent pas, parfois pour un seul codec (GTX 1650 Ti : H.264 oui, H.265 non). L'app l'essaie une fois par session ; si la carte la refuse, « Haute qualité » et « Archive » encodent sans elle et le journal le signale.
 - Seul le **premier flux vidéo** est conservé (`-map 0:v:0`).
 - Le tag `bitdepth` est fixe : `10bit` en mode encodage, vide en mode copie.
 - En repli audio (« toutes les pistes »), le flag « audio par défaut » n'est pas posé.
-- Les sous-titres image (PGS, VobSub) sont copiés et ne s'extraient pas en SRT/ASS ; ⚠️ leur copie vers MP4 n'a pas été vérifiée.
-- Pas de détection automatique de sous-titres externes ; extensions d'entrée limitées à `mp4`, `mkv`, `avi`, `mov`, `flv`, `m4v`, `webm`, `ts`, `m2ts`, `mts`, `wmv`, `mpg`, `mpeg`.
+- Les sous-titres image (PGS, VobSub) sont copiés et ne s'extraient pas en SRT/ASS. Le MP4 n'accepte pas les PGS : la revue prévient avant le lancement.
+- Sous-titres à côté des vidéos : seuls les `.srt`, `.ass` et `.ssa` du même dossier, de `Subs` ou de `Subtitles` sont proposés, jamais ajoutés d'office ; les formats image (`.sup`, `.idx`) ne le sont pas. Un ancien encodage est lu comme du Windows-1252 (Europe de l'Ouest) : un fichier d'une autre famille (cyrillique, japonais…) est à convertir avant.
+- Extensions d'entrée limitées à `mp4`, `mkv`, `avi`, `mov`, `flv`, `m4v`, `webm`, `ts`, `m2ts`, `mts`, `wmv`, `mpg`, `mpeg`.
 - Vidéo entrelacée (caméscope `.mts`, enregistrement TV `.ts`) : réencodée telle quelle, sans désentrelacement.
 - Sans liste blanche activée, le bot n'a aucun contrôle d'accès hormis le salon et le rate limit.
-- Le score **VMAF** exige une build FFmpeg avec `libvmaf` ; la vérification, le score de qualité, la garde de taille et l'action sur la source sont **désactivés par défaut**. Une seule extraction de sous-titres à la fois.
-- Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; le préréglage n'est pas un critère de tri ; l'extension affichée dans le tableau reste `.mkv` même si le préréglage d'un fichier force MP4 (le fichier produit a bien la bonne extension).
+- Le score **VMAF** exige une build FFmpeg avec `libvmaf` ; le score de qualité et l'action sur la source sont **désactivés par défaut**. La vérification est active au niveau Essentielle sur une nouvelle installation seulement. Une seule extraction de sous-titres à la fois.
+- Préréglage par fichier : pas de raccourci clavier dédié (`Ctrl+P` ne change que le préréglage global) ; le préréglage n'est pas un critère de tri.
 - `Cargo.toml` n'est pas synchronisé avec la version de l'application (choix assumé).
 - Le User-Agent des requêtes Discord reste `RenCodeX/2.0`.
 - Les mises à jour exigent que le Worker `update-proxy` et le secret `GH_TOKEN` soient déployés et valides.
@@ -26,7 +28,7 @@
 - Les images sont converties en **RVB 8 bits** sans adaptation HDR : une source ou une sortie HDR paraît délavée, des deux côtés de la même façon.
 - Avant le lancement de la lecture, la position est arrondie à la **seconde** (l'image d'attente) ; ensuite, à la milliseconde.
 - Une image pleine définition se calcule à la demande avec FFmpeg (environ 0,5 s en 1080p, davantage en 4K) ; les 6 dernières sont gardées en mémoire.
-- La touche `C` ne compare que lorsque le lecteur a le focus ; ailleurs, elle garde son rôle (onglet Chapitre).
+- La touche `C` ne compare que lorsque le lecteur a le focus.
 - **Mesure de la scène** : 10 s seulement autour de l'image comparée, donc indicative ; le score du fichier entier se calcule à l'encodage (option désactivée par défaut). Une seule mesure à la fois ; non enregistrée. La sortie est remise à la définition de la source avant comparaison. Si la sortie n'est pas alignée sur la source (coupes faites dans le Studio), la mesure compare deux moments différents et n'a pas de sens.
 - Quand le préréglage change la définition, la sortie est remise à celle de la source avant le calcul du score (à l'encodage comme pour la mesure de scène) : le score inclut donc la perte due à la réduction. Si ffprobe ne peut pas lire la définition de la source, le score à l'encodage est calculé sans mise à l'échelle et échoue pour une sortie réduite (avertissement).
 - Les réglages de la loupe sont locaux (`localStorage`, `rencodex.playerLens`) et ne font pas partie de l'export de configuration.
@@ -50,22 +52,22 @@
 
 ## Calage d'une piste audio (« Caler l'audio… »)
 
-- **Où** : onglet Pistes › Propriétés d'une piste audio › bouton « Caler l'audio… » (fenêtre non modale, comme le calage des sous-titres).
+- **Où** : onglet Pistes › clic sur une piste audio › bouton « Caler… », qui ouvre le Studio (voir [interface](utilisateur/interface.md)).
 - **Effet** : écrit `audio_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit la piste depuis une entrée
   supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = audio retardé,
   négatif = audio avancé.
 - **Aperçu** : le son propre de la vidéo est coupé ; un élément `<audio>` lit la même source, recalé toutes les 200 ms sur
   « position vidéo − décalage » (tolérance 80 ms). La précision est celle de la WebView (quelques dizaines de ms) : à affiner à l'oreille.
 - **Piste autre que la 1ʳᵉ** : la lecture directe ne sait pas choisir la piste → aperçu par le proxy ffmpeg (3 extraits, voir plus haut).
-- **Raccourcis** : ceux de la modale de calage des sous-titres (Espace, ←/→, Maj+←/→, Ctrl+←/→, Ctrl+Entrée = Appliquer). Ctrl+S est sans effet.
+- **Raccourcis** : ceux du Studio. `Maj` ou `Ctrl` + `←` `→` décalent la piste dont les outils sont ouverts, sinon le sous-titre.
 - Un brouillon fermé par × est conservé le temps de l'application ; « Annuler » ou « Appliquer » le supprime.
 - **Vérification après encodage** : le décalage voulu est attendu par le contrôle de synchronisation (départ et durée de la piste) et par la durée du fichier ; seul l'écart restant est signalé.
 - **« Appliquer aux fichiers de même structure »** ne copie pas les décalages (audio et sous-titres) : un calage se règle à l'oreille, fichier par fichier. Ceux déjà réglés sur les fichiers cibles sont conservés.
-- Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence), pas de calage multi-fichiers.
+- Hors périmètre : pas de détection automatique du décalage, pas de calage par échelle (dérive de cadence). « Appliquer à la série… » recopie le décalage sur la piste équivalente des autres fichiers.
 
 ## Calage d'un sous-titre interne (« Caler le sous-titre… »)
 
-- **Où** : onglet Pistes › Propriétés d'un sous-titre › bouton « Caler le sous-titre… » (fenêtre non modale, même fonctionnement que « Caler l'audio… »).
+- **Où** : onglet Pistes › clic sur un sous-titre › bouton « Caler… », qui ouvre le Studio.
 - **Effet** : écrit `sub_delay_ms` dans les corrections du fichier ; à l'encodage, FFmpeg lit le sous-titre depuis une entrée
   supplémentaire précédée de `-itsoffset` (valable en copie comme en ré-encodage). Plage ±10 min. Positif = sous-titres retardés,
   négatif = sous-titres avancés.
@@ -75,9 +77,9 @@
   numérique et reste appliqué à l'encodage.
 - **Sous-titre externe** (déjà ajouté au fichier, `.srt` / `.ass`) : bouton « Caler… » sur sa ligne, sous le tableau des pistes. Même
   fenêtre, même aperçu (texte et minutage du fichier lus tels quels) ; le décalage est écrit dans son `offset_ms` (`-itsoffset`).
-- **Raccourcis** et brouillon fermé par × : comme pour le calage audio (Ctrl+S sans effet).
-- Hors périmètre : pas de calage par échelle (dérive de cadence) ni à deux points — pour cela, utiliser « Prévisualiser / Caler »
-  sur un sous-titre téléchargé ; pas de calage multi-fichiers (le calage groupé par valeur existe déjà dans les actions de sélection multiple).
+- **Raccourcis** et brouillon conservé à la fermeture : comme pour le calage audio.
+- **Cadence, deux points ou répliques modifiées** : un simple décalage ne suffit pas, « Appliquer » enregistre donc un nouveau sous-titre et
+  l'ajoute au fichier. « Appliquer à la série… » ne recopie que le décalage.
 
 ## Sous-titres OpenSubtitles (enregistrement et limites générales)
 

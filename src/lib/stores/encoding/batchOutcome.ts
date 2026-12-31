@@ -1,10 +1,11 @@
 // batchOutcome.ts — textes et niveaux du journal d'un encodage : ligne d'un
 // fichier terminé, bilan d'un lot. Fonctions pures (aucun store, aucune horloge).
 
-import type { EncodeSummary } from "../types";
+import type { EncodeSummary, FileResult } from "../types";
 import { formatDuration, formatMb } from "../naming";
 import { sizeGuardSkipReason } from "./sizeGuard";
 import { formatFailureLog } from "./errorExplain";
+import { isSuspect, isTruncated, isUsable, TRUNCATED_HINT } from "./resultVerdict";
 
 export type Level = "info" | "warn" | "error" | "success";
 
@@ -19,7 +20,8 @@ const frPercent = (gain: string) => `${gain.replace(".", ",")} %`;
 /** Événement `encode-file-done` (champs utilisés). */
 export interface FileDonePayload {
   job_id: string;
-  status: "ok" | "skipped" | "cancelled" | "error" | string;
+  status: FileResult["status"];
+  verify?: FileResult["verify"];
   name: string;
   error_msg?: string;
   size_guard?: { discarded?: boolean } & Record<string, any>;
@@ -37,13 +39,18 @@ export function fileDoneLog(
   p: FileDonePayload,
   isCopy: boolean,
 ): { msg: string; level: Level; detail?: string } {
+  if (p.status === "ok" && isSuspect(p)) {
+    const why = isTruncated(p) ? `vidéo plus courte que prévu. ${TRUNCATED_HINT}` : "la vérification a échoué";
+    return { msg: `⚠ ${p.name} — à vérifier : ${why} (${formatMb(p.encoded_mb)})`, level: "warn" };
+  }
   if (p.status === "ok") {
     const gain = gainPercent(p.original_mb, p.encoded_mb);
     const dur = formatDuration(p.duration_secs);
     // Copie vidéo : on le dit, et on n'affiche le gain que s'il est réel
     // (pistes audio/sous-titres retirées…) plutôt qu'un « gain 0.0% » trompeur.
-    const gainTxt = isCopy
-      ? " — copie vidéo, pas de réencodage" +
+    const kept = p.size_guard?.video_kept;
+    const gainTxt = isCopy || kept
+      ? (kept ? " — déjà bien compressée, vidéo d'origine gardée" : " — copie vidéo, pas de réencodage") +
         (gain && Math.abs(Number(gain)) >= 0.05 ? `, gain ${frPercent(gain)}` : "")
       : gain ? ` — gain ${frPercent(gain)}` : "";
     return {
@@ -70,6 +77,8 @@ export function fileDoneLog(
 
 export interface BatchOutcome {
   ok: number;
+  /** Écrits mais à vérifier (voir `resultVerdict.ts`) : pas des réussites. */
+  suspect: number;
   errors: number;
   cancelled: number;
   skipped: number;
@@ -85,7 +94,8 @@ const plural = (n: number, s = "s") => (n > 1 ? s : "");
 /** Bilan d'un lot terminé : compteurs et ligne de journal. */
 export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchOutcome {
   const count = (st: string) => summary.files.filter((f) => f.status === st).length;
-  const ok = count("ok");
+  const ok = summary.files.filter(isUsable).length;
+  const suspect = summary.files.filter(isSuspect).length;
   const errors = count("error");
   const cancelled = count("cancelled");
   const skipped = count("skipped");
@@ -94,7 +104,8 @@ export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchO
   const dur = formatDuration(summary.total_secs);
 
   const logMsg =
-    `── Encodage terminé — ${ok}/${jobCount} réussi${plural(ok)}` +
+    `── ${cancelled > 0 ? "Encodage annulé" : "Encodage terminé"} — ${ok}/${jobCount} réussi${plural(ok)}` +
+    (suspect   > 0 ? `, ${suspect} à vérifier`                       : "") +
     (errors    > 0 ? `, ${errors} erreur${plural(errors)}`          : "") +
     (cancelled > 0 ? `, ${cancelled} annulé${plural(cancelled)}`    : "") +
     (skipped   > 0 ? `, ${skipped} ignoré${plural(skipped)}`        : "") +
@@ -102,7 +113,7 @@ export function summarizeBatch(summary: EncodeSummary, jobCount: number): BatchO
     (dur  ? ` — durée ${dur}` : "") +
     ` ──`;
   const logLevel: Level =
-    errors > 0 && ok === 0 ? "error" : ok === 0 && skipped > 0 ? "warn" : "success";
+    errors > 0 && ok === 0 ? "error" : suspect > 0 || (ok === 0 && skipped > 0) ? "warn" : cancelled > 0 ? "info" : "success";
 
-  return { ok, errors, cancelled, skipped, gain, savedMb, dur, logMsg, logLevel };
+  return { ok, suspect, errors, cancelled, skipped, gain, savedMb, dur, logMsg, logLevel };
 }

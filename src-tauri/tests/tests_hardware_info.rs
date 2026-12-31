@@ -35,7 +35,7 @@ fn driver_version_has_four_parts() {
 fn nvidia_driver_values_win_and_nvidia_comes_first() {
     let amd = gpu("AMD Radeon Graphics", false, Some(485), "31.0.21924.61");
     let nv = gpu("NVIDIA GeForce GTX 1650 Ti", true, Some(3935), "32.0.16.1692");
-    let info = NvidiaInfo { driver: Some("616.92".into()), cards: vec![("NVIDIA GeForce GTX 1650 Ti".into(), Some(4096))] };
+    let info = NvidiaInfo { driver: Some("616.92".into()), cards: vec![("NVIDIA GeForce GTX 1650 Ti".into(), Some(4096))], measured: None };
     assert_eq!(
         merge_nvidia(vec![amd.clone(), nv.clone()], Some(info.clone())),
         vec![gpu("NVIDIA GeForce GTX 1650 Ti", true, Some(4096), "616.92"), amd.clone()],

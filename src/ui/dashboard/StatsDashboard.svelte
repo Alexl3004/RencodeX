@@ -85,7 +85,7 @@
     { label: "Gain moyen", value: fmtPct(s.avgGain), num: s.avgGain !== null ? { value: s.avgGain, decimals: 1, suffix: " %" } : undefined, note: s.medianGain !== null ? `méd. ${fmtPct(s.medianGain)}` : undefined, ...delta(s.avgGain, pc(prev, (x) => x.avgGain), "up", "pt"), spark: week((x) => x.avgGain) },
     { label: "Durée totale", value: s.totalSecs ? formatTime(s.totalSecs) : "—", ...delta(s.totalSecs, pc(prev, (x) => x.totalSecs), "none"), spark: week((x) => x.totalSecs) },
     { label: "Temps moyen / fichier", value: s.avgSecs !== null ? formatTime(s.avgSecs) : "—", ...delta(s.avgSecs, pc(prev, (x) => x.avgSecs), "down"), spark: week((x) => x.avgSecs) },
-    { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `×${frNum(s.avgSpeed, 1)}` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },
+    { label: "Vitesse moyenne", value: s.avgSpeed !== null ? `${frNum(s.avgSpeed, 1)}×` : "—", ...delta(s.avgSpeed, pc(prev, (x) => x.avgSpeed), "up"), spark: week((x) => x.avgSpeed) },
     { label: "VMAF moyen", value: s.avgVmaf !== null ? frNum(s.avgVmaf, 1) : "non mesuré", note: s.minVmaf !== null ? `min ${frNum(s.minVmaf, 1)} · ${plural(s.vmafCount, "noté")}` : undefined, ...delta(s.avgVmaf, pc(prev, (x) => x.avgVmaf), "none", "pt"), spark: week((x) => x.avgVmaf) },
     { label: "Taille moyenne", value: s.files ? formatSize(avgIn(s), 0) : "—", note: s.files ? `→ ${formatSize(avgOut(s), 0)}` : undefined, ...delta(avgIn(s) || null, pc(prev, (x) => avgIn(x) || null), "none"), spark: week((x) => avgIn(x)) },
   ]);
@@ -228,7 +228,7 @@
         <StatPanel title="Activité" sub="Go économisés par jour · cliquez un jour pour son détail">
           <ActivityHeatmap model={heat} selected={selDay} onselect={(d, a) => { selDay = d; dayAnchor = a; }} />
         </StatPanel>
-        <StatPanel fill title="Go économisés cumulés" sub="cliquez un jour pour son détail · projection au rythme des 30 derniers jours (≈ +{frNum(cum.paceGbPerDay * cum.horizonDays, 0)} Go)">
+        <StatPanel fill title="Go économisés cumulés" sub="projection au rythme des 30 derniers jours (≈ +{formatSize(cum.paceGbPerDay * cum.horizonDays * 1024)}) · cliquez un jour pour son détail">
           <div class="fill" bind:clientHeight={cumH}><div><CumulativeChart model={cum} marker={dayMarker} {now} height={Math.max(140, cumH)} onselect={(d, a) => { selDay = d === null ? null : dayKeyAt(now, d); dayAnchor = a; }} /></div></div>
         </StatPanel>
         <TempPanel />
@@ -285,7 +285,7 @@
           {/snippet}
           {#if sessions.length}
             <div class="dt-wrap fill-scroll">
-              <table class="dt">
+              <table class="dt dt--ses">
                 <thead><tr><th>Jour</th><th class="dt-r">Fichiers</th><th class="ses-bar">Économisé</th><th class="dt-r">Variation</th><th class="dt-r">Durée</th>{#if sessionsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Codec</th></tr></thead>
                 <tbody>
                   {#each sessions as x, i (x.date + i)}
@@ -361,7 +361,7 @@
         <StatPanel fill title="Par réglages" sub="les {groups.length} plus utilisés">
           {#if groups.length}
             <div class="dt-wrap fill-scroll">
-              <table class="dt">
+              <table class="dt dt--set">
                 <thead>
                   <tr><th>Réglage</th><th class="dt-r">Fichiers</th><th class="ses-bar">Gain moyen</th><th class="ses-bar">Vitesse</th><th class="dt-r">Source moy.</th><th class="dt-r">Sortie moy.</th><th class="dt-r">Économisé</th>{#if groupsVmaf}<th class="dt-r">VMAF</th>{/if}<th class="dt-r">Durée moy.</th></tr>
                 </thead>
@@ -371,12 +371,12 @@
                       <td class="dt-text">{g.codec === "hevc" ? "H.265" : "H.264"} · CQ {g.crf} · {g.preset}</td>
                       <td class="dt-r">{g.files}</td>
                       <td><BarCell pct={(g.avgGain / 80) * 100} label="{frNum(g.avgGain, 1)} %" /></td>
-                      <td>{#if g.avgSpeed !== null}<BarCell tone="accent2" pct={(g.avgSpeed / maxSpeed) * 100} label="×{frNum(g.avgSpeed, 1)}" />{:else}—{/if}</td>
+                      <td>{#if g.avgSpeed !== null}<BarCell tone="accent2" pct={(g.avgSpeed / maxSpeed) * 100} label="{frNum(g.avgSpeed, 1)}×" />{:else}—{/if}</td>
                       <td class="dt-r">{formatSize(g.avgOriginalMb, 0)}</td>
                       <td class="dt-r">{formatSize(g.avgEncodedMb, 0)}</td>
                       <td class="dt-r">{formatSize(g.savedMb, 0)}</td>
                       {#if groupsVmaf}<td class="dt-r">{g.avgVmaf !== null ? frNum(g.avgVmaf, 1) : "—"}</td>{/if}
-                      <td class="dt-r">{g.avgSecs !== null ? `${Math.round(g.avgSecs / 60)} min` : "—"}</td>
+                      <td class="dt-r">{g.avgSecs !== null ? g.avgSecs < 60 ? `${Math.max(1, Math.round(g.avgSecs))} s` : `${Math.round(g.avgSecs / 60)} min` : "—"}</td>
                     </tr>
                   {/each}
                 </tbody>
@@ -447,7 +447,7 @@
   /* Maquette L5-10 : chiffres et blocs en cartes (couche 1, filet, rayon) séparées par un écart de 12 px. */
   .sd { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; background: var(--color-layer-0); }
   /* Base 0 : une page longue défile, au lieu d'écraser la barre d'onglets. */
-  .sd-body { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
+  .sd-body { container-type: inline-size; flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-5) var(--sp-7) var(--sp-6); box-sizing: border-box; }
   .kpis, .row, .col, .solo { gap: var(--sp-5); }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row { display: grid; min-width: 0; }
@@ -455,15 +455,15 @@
   /* Colonne de droite (Qualité) : le premier bloc (histogramme) prend la hauteur, le second garde la sienne. */
   .col > :global(.sp:first-child) { flex: 1 1 0; }
   .row--settings { grid-template-columns: minmax(0, 1fr); }
-  /* Activité · cumul · températures ; sous 1400 px, les températures passent dessous, sur toute la largeur. */
-  .act { container-type: inline-size; }
-  .row--activity { grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr); }
-  @container (max-width: 1400px) {
-    .row--activity { grid-template-columns: auto minmax(0, 1fr); }
+  /* Activité · cumul · températures, à largeur égale ; sous 1440 px, les températures passent dessous, sur toute la
+     largeur ; sous 960 px (le calendrier ne tient plus dans une moitié), un bloc par ligne. */
+  .row--activity { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @container (max-width: 1440px) {
+    .row--activity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .row--activity > :global(.sp:last-child) { grid-column: 1 / -1; --tp-dir: row; }
   }
   .row--vol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .row--quality { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .row--quality { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .row--lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .blocks { display: flex; flex-direction: column; gap: var(--sp-5); }
   .block-head { display: flex; justify-content: space-between; gap: var(--sp-4); font-size: var(--fs-xs); margin-bottom: var(--sp-2); color: var(--color-text); }
@@ -481,9 +481,15 @@
   .kpis, .minor, .act { flex: none; }
   /* Rangées qui se partagent la hauteur restante ; sous leur minimum, la page défile (petite fenêtre). */
   .row--vol, .grow { flex: 1 1 0; min-height: calc(var(--ctl-h-md) * 9); grid-template-rows: minmax(0, 1fr); }
-  /* Réglages : le tableau prend sa hauteur réelle (et défile au-delà de la moitié) ; les listes prennent le reste. */
-  .row--settings.grow { flex: 0 1 auto; min-height: calc(var(--ctl-h-md) * 5); max-height: 55%; }
-  .row--lists.grow { min-height: calc(var(--ctl-h-md) * 7); }
+  /* « Volume et qualité » n'est jamais coupé : il fixe la hauteur minimale de la rangée. Le tableau des sessions n'y
+     compte pas (`contain`), il défile dans la hauteur obtenue. */
+  .row--vol { grid-template-rows: minmax(auto, 1fr); flex-shrink: 0; }
+  .row--vol .fill-scroll { contain: size; }
+  /* Réglages : le tableau (8 lignes au plus) est affiché en entier ; les listes prennent le reste, et la page défile
+     quand il n'en reste pas assez. */
+  .row--settings.grow { flex: none; min-height: 0; grid-template-rows: auto; }
+  .row--settings .fill-scroll { flex: none; }
+  .row--lists.grow { min-height: calc(var(--ctl-h-md) * 10); }
 
   /* Zone qui prend le reste d'un bloc `fill` : sa hauteur vient de la mise en page (enfant en absolu), jamais du
      graphique qu'elle contient — d'où une mesure stable, passée au graphique. */
@@ -532,6 +538,9 @@
   .ses-hide { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-2xs); color: var(--color-subtext); white-space: nowrap; }
   .ses-sub { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
   .ses-bar { width: 32%; min-width: calc(var(--ctl-h-md) * 4); }
+  /* Sept colonnes dans une moitié de page : marges resserrées, pour que la dernière reste visible. */
+  .dt--ses :is(th, td) { padding-inline: var(--sp-3); }
+  .dt--ses .ses-bar { width: 26%; min-width: calc(var(--ctl-h-md) * 3); }
   .ses-idle td { color: var(--color-subtext2); }
   .ses-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
   .ses-foot :global(.btn) { gap: var(--sp-2); }
@@ -547,4 +556,17 @@
   .idea { margin: var(--sp-5) 0 0; padding-top: var(--sp-4); font-size: var(--fs-xs); color: var(--color-text); border-top: 1px solid var(--color-border); }
   .idea span { display: block; margin-top: var(--sp-1); font-size: var(--fs-2xs); color: var(--color-subtext2); }
   .dt-wrap { max-height: none; }
+
+  /* Petite fenêtre : un bloc par ligne, la page défile ; le tableau des réglages garde ses neuf colonnes visibles. */
+  @container (max-width: 960px) {
+    .row--activity, .row--vol, .row--quality, .row--lists { grid-template-columns: minmax(0, 1fr); }
+    .row--vol, .row--quality.grow, .row--lists.grow { flex: none; }
+    .row--vol { grid-template-rows: auto calc(var(--ctl-h-md) * 10); }
+    .row--quality { grid-template-rows: calc(var(--ctl-h-md) * 10) auto; }
+    .row--lists { grid-template-rows: calc(var(--ctl-h-md) * 10) auto; }
+    .col > :global(.sp:first-child) { flex: none; }
+    .row--quality .fill { min-height: calc(var(--ctl-h-md) * 5); }
+    .dt--set :is(th, td) { padding-inline: var(--sp-1) var(--sp-2); }
+    .dt--set .ses-bar { width: 14%; min-width: calc(var(--ctl-h-md) * 2); }
+  }
 </style>

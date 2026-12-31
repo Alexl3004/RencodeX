@@ -10,11 +10,6 @@
 export interface TabDef { id: string; label: string }
 
 export const WINDOW_TABS = {
-  // Détection : réglages (activation, clé, cache, mesure) / historique des requêtes de la session.
-  "settings-detection": [
-    { id: "settings", label: "Réglages" },
-    { id: "history", label: "Historique" },
-  ],
   "settings-appearance": [
     { id: "theme", label: "Thème" },
     { id: "interface", label: "Interface" },

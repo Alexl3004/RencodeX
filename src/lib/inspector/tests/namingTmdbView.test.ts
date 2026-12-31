@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  countTmdbTitles, namingSourceView, NOTE_AMBIGUOUS, NOTE_CLOSE, NOTE_DISABLED, NOTE_NO_ANSWER, NOTE_UNREACHABLE,
+  namingSourceView, NOTE_AMBIGUOUS, NOTE_CLOSE, NOTE_DISABLED, NOTE_NO_ANSWER, NOTE_UNREACHABLE,
 } from "../namingTmdbView";
 import { INSPECTOR_TABS, INSPECTOR_TAB_LABELS, visibleInspectorTabs } from "../inspectorModel";
 import type { AppFile, RemoteKindResult } from "#lib/stores/types";
@@ -33,30 +33,19 @@ describe("namingSourceView", () => {
       expect(namingSourceView(file({ remote_kind: remote({ confidence: "ambiguous" }), remote_state: "resolved" }), "tmdb_close", true).note).toBe(NOTE_AMBIGUOUS);
       expect(namingSourceView(file({ remote_kind: remote({ confidence: "close" }), remote_state: "resolved" }), "tmdb_exact", true).note).toBe(NOTE_CLOSE);
     }
-    // compte les fichiers dont le titre vient de TMDB
-    {
-      const files = [
-        file({ path: "/1", remote_kind: remote(), remote_state: "resolved" }),
-        file({ path: "/2", remote_kind: remote({ confidence: "ambiguous" }), remote_state: "resolved" }),
-        file({ path: "/3" }),
-      ];
-      expect(countTmdbTitles(files, "tmdb_exact", true)).toBe(1);
-      expect(countTmdbTitles(files, "file", true)).toBe(0);
-      expect(countTmdbTitles(files, "tmdb_exact", false)).toBe(0);
-    }
   });
 });
 
 describe("onglets de l'inspecteur", () => {
   it("onglets de l'inspecteur", () => {
-    // Pistes est en tête, puis Nom de sortie (id apercu) et Détection ; Infos ouvre le groupe Avancé
+    // Pistes est en tête, puis Sortie (id apercu) et Détection ; Infos ouvre le groupe Avancé
     {
       expect(INSPECTOR_TABS[0]).toBe("pistes");
       expect(INSPECTOR_TABS[1]).toBe("apercu");
       expect(INSPECTOR_TABS[2]).toBe("detection");
       expect(INSPECTOR_TABS[5]).toBe("infos");
       expect(INSPECTOR_TAB_LABELS.detection).toBe("Détection");
-      expect(INSPECTOR_TAB_LABELS.apercu).toBe("Nom de sortie");
+      expect(INSPECTOR_TAB_LABELS.apercu).toBe("Sortie");
       expect(new Set(INSPECTOR_TABS).size).toBe(10);
     }
     // onglets visibles selon le statut des fichiers ciblés

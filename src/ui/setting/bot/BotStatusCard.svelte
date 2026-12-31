@@ -1,141 +1,63 @@
+<!-- BotStatusCard.svelte — bande d'état en tête de la page Bot Discord : le bot tourne-t-il, sinon pourquoi ; démarrer, arrêter, redémarrer. -->
 <script lang="ts">
-  import Loader from "#components/Loader.svelte";
-  import { Wifi, WifiOff, Bot, Clock, RefreshCw, Square, Play, AlertTriangle, Copy } from "@lucide/svelte";
-  import { statusLabel, statusColor, canStartBot, formatAgo } from "./botModel";
   import { Button } from "#components/base";
+  import { statusColor, formatAgo } from "./botModel";
   import type { BotConnection } from "./botConnection.svelte";
 
-  let { conn, token, cmdChannel }: {
+  let { conn, missing }: {
     conn: BotConnection;
-    token: string;
-    cmdChannel: string;
+    /** Ce qui manque pour démarrer (« Il manque le token ») ; `null` = rien. */
+    missing: string | null;
   } = $props();
 
   const status = $derived(conn.status);
+  const live = $derived(status === "connected" || status === "connecting");
+  const title = $derived(
+    status === "connected" ? `${conn.botName ?? "Le bot"} est connecté`
+    : status === "connecting" ? "Connexion à Discord…"
+    : status === "error" ? "Le bot n'arrive pas à se connecter"
+    : "Le bot est arrêté",
+  );
+  const ago = $derived(conn.lastEvent ? `${conn.lastEvent.msg} ${formatAgo(conn.lastEvent.at, conn.now)}` : "");
+  const detail = $derived.by(() => {
+    const n = conn.reconnectCount;
+    if (status === "connected") return `${conn.uptimeStr && conn.uptimeStr !== "—" ? `Depuis ${conn.uptimeStr}` : "À l'instant"}${n > 0 ? `, ${n} reconnexion${n > 1 ? "s" : ""}` : ""}`;
+    if (status === "connecting") return ago;
+    return missing ?? (ago || "Prêt à démarrer");
+  });
 </script>
 
-<div class="status-card" style="--status-color: {statusColor(status)}">
-  <div class="status-icon">
-    {#if status === "connected"}
-      <Wifi class="w-5 h-5" />
-    {:else if status === "connecting"}
-      <Loader variant="dots" size={28} speed={1.3} color="var(--color-accent)" />
-    {:else if status === "error"}
-      <AlertTriangle class="w-5 h-5" />
-    {:else}
-      <WifiOff class="w-5 h-5" />
-    {/if}
-  </div>
-
-  <div class="status-body" aria-live="polite">
-    <div class="status-label">
-      {statusLabel(status)}
-      {#if conn.botStopped && status !== "connected"}
-        <span class="stopped-badge">Arrêté</span>
-      {/if}
-    </div>
-    {#if conn.botName}
-      <div class="status-name">
-        <Bot class="ico-sm" aria-hidden="true" />
-        {conn.botName}
-      </div>
-    {/if}
-    <!-- Dernier évènement, sauf la connexion elle-même quand le bot est connecté : la durée de connexion (à droite) le dit déjà. -->
-    {#if conn.lastEvent && !(status === "connected" && conn.connectedSince && conn.lastEvent.kind === "success")}
-      <div class="status-event" title={new Date(conn.lastEvent.at).toLocaleString("fr-FR")}>
-        {conn.lastEvent.msg} {formatAgo(conn.lastEvent.at, conn.now)}
-      </div>
-    {/if}
+<div class="st" style:--status-color={statusColor(status)}>
+  <span class="st-dot" aria-hidden="true"></span>
+  <div class="st-body" aria-live="polite">
+    <div class="st-title">{title}</div>
     {#if conn.lastError}
-      <div class="status-error-row">
-        <div class="status-error" title={conn.lastError}>{conn.lastError}</div>
-        <Button variant="ghost" size="sm" onclick={() => conn.copyError()} title="Copier le message d'erreur">
-          <Copy class="ico" aria-hidden="true" /> Copier l'erreur
-        </Button>
-      </div>
-    {/if}
-    {#if conn.reconnectCount > 0}
-      <div class="reconnect-count">
-        <RefreshCw class="w-2.5 h-2.5" />
-        {conn.reconnectCount} reconnexion{conn.reconnectCount > 1 ? "s" : ""}
-      </div>
+      <div class="st-err"><span title={conn.lastError}>{conn.lastError}</span>
+        <Button variant="ghost" size="sm" onclick={() => conn.copyError()}>Copier l'erreur</Button></div>
+    {:else if detail}
+      <div class="st-detail" title={conn.lastEvent ? new Date(conn.lastEvent.at).toLocaleString("fr-FR") : undefined}>{detail}</div>
     {/if}
   </div>
-
-  {#if status === "connected" && conn.connectedSince}
-    <div class="uptime-badge">
-      <Clock class="ico-sm" />
-      <span>{conn.uptimeStr}</span>
-    </div>
+  {#if live}
+    <Button variant="secondary" onclick={() => conn.restart()} busy={conn.restarting} disabled={!conn.hasToken}>Redémarrer</Button>
+    <Button variant="danger" onclick={() => conn.stop()} busy={conn.stopping}>Arrêter</Button>
+  {:else}
+    <Button variant="primary" onclick={() => conn.start()} busy={conn.starting} disabled={!conn.canStart} title={missing ?? undefined}>Démarrer</Button>
   {/if}
-
-  <div class="bot-actions">
-    {#if status === "connected" || status === "connecting"}
-      <Button
-        variant="danger"
-        size="sm"
-        onclick={() => conn.stop()}
-        disabled={conn.stopping}
-        aria-label="Arrêter le bot"
-        title="Arrêter le bot (supervision + connexion)"
-      >
-        <Square class="ico" aria-hidden="true" />
-        {#if conn.stopping}
-          <Loader size={10} stroke={1.5} color="currentColor" />
-        {:else}
-          Arrêter
-        {/if}
-      </Button>
-      <Button
-        size="sm"
-        onclick={() => conn.restart()}
-        disabled={conn.restarting || !token}
-        aria-label="Redémarrer le bot"
-        title="Redémarrer le bot"
-      >
-        <RefreshCw class="ico" aria-hidden="true" />
-        {#if conn.restarting}
-          <Loader size={10} stroke={1.5} color="currentColor" />
-        {:else}
-          Redémarrer
-        {/if}
-      </Button>
-    {:else}
-      <Button
-        variant="primary"
-        size="sm"
-        onclick={() => conn.start()}
-        disabled={conn.starting || !canStartBot(token, cmdChannel)}
-        aria-label="Démarrer le bot"
-        title={!canStartBot(token, cmdChannel) ? "Token ou salon manquant" : "Démarrer le bot"}
-      >
-        <Play class="ico" aria-hidden="true" />
-        {#if conn.starting}
-          <Loader size={10} stroke={1.5} color="currentColor" />
-        {:else}
-          Démarrer
-        {/if}
-      </Button>
-    {/if}
-  </div>
 </div>
 
 <style>
-  /* Bande d'état en tête de la page Bot Discord (sous la barre de titre) : pas de carte, un filet sous la bande. */
-  .status-card {
-    display: flex; align-items: center; gap: var(--sp-5);
-    padding: var(--sp-4) var(--sp-6);
+  .st {
+    display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-7);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
-  .status-icon { flex-shrink: 0; display: flex; align-items: center; color: var(--status-color); }
-  .status-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-4); row-gap: var(--sp-1); }
-  .status-label { font-size: var(--fs-sm); font-weight: 600; color: var(--status-color); }
-  .status-name { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--color-text); }
-  .status-event { font-size: var(--fs-xs); color: var(--color-subtext); }
-  .status-error-row { flex-basis: 100%; display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
-  .status-error { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-danger); }
-  .stopped-badge { margin-left: var(--sp-4); font-size: var(--fs-xs); font-weight: 400; color: var(--color-subtext); }
-  .reconnect-count { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .uptime-badge { flex-shrink: 0; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .bot-actions { flex-shrink: 0; display: flex; gap: var(--sp-3); }
+  /* Sans fond : le rouge d'alerte reste lisible (≥ 4,5:1) sur la bande, dans tous les thèmes clairs. */
+  .st :global(.btn.btn-danger:not(:hover, :active)) { background-color: transparent; border-color: var(--color-border2); }
+  .st-dot { flex: none; width: var(--sp-4); height: var(--sp-4); border-radius: var(--radius-full); background: var(--status-color); }
+  .st-body { flex: 1 1 0; min-width: 0; }
+  .st-title { font-size: var(--fs-body-lg); font-weight: 600; line-height: 1.42; color: var(--color-text); }
+  .st-detail { font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .st-detail, .st-err { min-height: var(--ctl-h-sm); }
+  .st-err { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; font-size: var(--fs-xs); color: var(--color-danger); }
+  .st-err span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

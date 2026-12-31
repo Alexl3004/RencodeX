@@ -67,17 +67,17 @@ export interface NameIssue {
 const LABELS: Record<CollisionOutcome, Record<BlockReason, string>> = {
   blocked: {
     duplicate: "Même nom qu'un autre fichier du lot : ne sera pas encodé",
-    source: "La sortie est le fichier source : ne sera pas encodé",
+    source: "Nom d'une vidéo d'origine de la file : ne sera pas encodé",
     exists: "Le fichier de sortie existe déjà : sera ignoré",
   },
   overwritten: {
     duplicate: "Même nom qu'un autre fichier du lot",
-    source: "La sortie est le fichier source",
-    exists: "Le fichier de sortie existe déjà : sera écrasé",
+    source: "Nom d'une vidéo d'origine de la file",
+    exists: "Le fichier de sortie existe déjà : sera remplacé (Corbeille)",
   },
   renamed: {
     duplicate: "Même nom qu'un autre fichier du lot : sera numéroté",
-    source: "La sortie est le fichier source : sera numérotée",
+    source: "Nom d'une vidéo d'origine de la file : sera numéroté",
     exists: "Le fichier de sortie existe déjà : sera numéroté",
   },
 };
@@ -90,6 +90,8 @@ export interface NameIssueInput {
   /** Chemin source → chemin de sortie, pour repérer « la sortie est la source ». */
   outputPaths?: ReadonlyMap<string, string>;
   policy: OutputExistsPolicy;
+  /** Toute la file : aucune de ces vidéos n'est remplacée. Absent = seulement la source du fichier. */
+  queuePaths?: readonly string[];
 }
 
 const normalize = (p: string) => p.replace(/\//g, "\\").toLowerCase();
@@ -97,6 +99,7 @@ const normalize = (p: string) => p.replace(/\//g, "\\").toLowerCase();
 /** Problème de nom de sortie de chaque fichier concerné (les autres sont absents de la table). */
 export function nameIssues(paths: readonly string[], input: NameIssueInput): Map<string, NameIssue> {
   const byId = new Map((input.collisions ?? []).map((c) => [c.job_id, c] as const));
+  const sources = new Set([...paths, ...(input.queuePaths ?? [])].map(normalize));
   const out = new Map<string, NameIssue>();
   for (const path of paths) {
     const remote = byId.get(path);
@@ -107,18 +110,11 @@ export function nameIssues(paths: readonly string[], input: NameIssueInput): Map
         duplicate: input.duplicates.has(path) || !!remote?.duplicate,
         already_exists: !!remote?.already_exists,
       },
-      outPath !== undefined && normalize(outPath) === normalize(path),
+      outPath !== undefined && sources.has(normalize(outPath)),
     );
     if (r) out.set(path, { ...r, label: LABELS[r.outcome][r.reason] });
   }
   return out;
-}
-
-/** Nombre de fichiers par conséquence (pour l'en-tête du tableau). */
-export function countOutcomes(issues: ReadonlyMap<string, NameIssue>): Record<CollisionOutcome, number> {
-  const c: Record<CollisionOutcome, number> = { blocked: 0, overwritten: 0, renamed: 0 };
-  for (const i of issues.values()) c[i.outcome]++;
-  return c;
 }
 
 // ── Taille estimée ───────────────────────────────────────────────────────────

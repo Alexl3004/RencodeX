@@ -5,7 +5,7 @@
 // existants, le menu reste ouvert pour en changer plusieurs, et la dernière ligne ouvre la fenêtre complète.
 //
 // Règles audio : radios « Profil » (préréglages audio, + une ligne « Personnalisé » quand les règles ont été modifiées à
-// la main) et radios « Débit de réencodage ». Les règles PAR CODEC restent dans la fenêtre : un tableau n'a pas sa
+// la main) et radios « Débit des pistes converties ». Les règles PAR CODEC restent dans la fenêtre : un tableau n'a pas sa
 // place dans un menu.
 // Vérification : 2 cases (vérification, volume audio), radios « Score de qualité », « Si la sortie est plus lourde »
 // et « Fichier source ». Tolérances de durée, sévérité par critère et seuil de qualité restent dans la fenêtre.
@@ -64,7 +64,7 @@ export function buildAudioMenu(i: AudioMenuInput): AudioMenuModel {
     presetHeading: "Profil",
     presets: buildRadios(i.presets.map((p) => ({ id: p.id, label: p.label })), activeId ?? ""),
     customLine: activeId === null ? CUSTOM_AUDIO_LABEL : null,
-    bitrateHeading: "Débit de réencodage",
+    bitrateHeading: "Débit des pistes converties",
     bitrates: buildRadios(AUDIO_BITRATE_CHOICES, String(i.bitrate)),
     bitrateDisabled: !anyReencode(i.rules),
     manageLabel: "Règles audio…",

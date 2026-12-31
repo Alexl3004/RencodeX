@@ -167,6 +167,11 @@ export interface FileNameInput {
   outputExt?: string;
 }
 
+/** « VFF » dans le nom source reste « VFF » : la piste seule dit « français », sans préciser la version. */
+export function keepVff(tag: string, filename: string | undefined): string {
+  return tag === "VF" && /(?:^|[^a-z0-9])(?:VFF|TRUEFRENCH)(?=$|[^a-z0-9])/i.test(filename ?? "") ? "VFF" : tag;
+}
+
 /**
  * Nom de sortie d'un fichier d'après les réglages globaux et son préréglage propre.
  * `templates` : modèles à essayer à la place de ceux enregistrés (exemples de la page « Nom de sortie »).
@@ -185,7 +190,7 @@ export function computeFileOutputName(p: NamingPrefs, f: FileNameInput, template
     selSubs = new Set([...f.selSubs, ...extLangs]);
   }
   const own      = f.settings ?? p.settingsFor(f.presetId);   // = réglages globaux si pas de préréglage
-  const tag      = computeTag(effAudioLangs, effSubLangs, f.selAudio, selSubs, p.langTagMapping);
+  const tag      = keepVff(computeTag(effAudioLangs, effSubLangs, f.selAudio, selSubs, p.langTagMapping), f.filename);
   const audioTag = computeAudioTag(f.streams, f.selAudio, own.audioCodecRules);
   const codecTag = computeVideoCodecTag(f.streams, own.videoMode, p.codecFormat, own.videoCodec);
   const kind     = f.kind ?? detectMediaKind(f.cleaned, false);

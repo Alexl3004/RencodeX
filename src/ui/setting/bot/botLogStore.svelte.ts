@@ -22,7 +22,6 @@ function persist(list: BotLogEntry[]) {
 // État partagé entre toutes les instances (une seule à la fois en pratique).
 const initialEntries = load();
 let entries = $state<BotLogEntry[]>(initialEntries);
-let open    = $state(false);
 let filter  = $state<LogFilter>("all");
 let seq     = initialEntries.reduce((m, e) => Math.max(m, e.id), 0);
 
@@ -74,8 +73,6 @@ export function createBotLog() {
     get errorCount() { return entries.filter((e) => e.type === "error").length; },
     get filter()  { return filter; },
     set filter(v: LogFilter) { filter = v; },
-    get open()    { return open; },
-    set open(v: boolean) { open = v; },
     add, clear, copy, exportFile,
   };
 }

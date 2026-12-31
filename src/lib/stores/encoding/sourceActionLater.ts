@@ -16,25 +16,28 @@ export async function applySourceActionLater(
   path: string,
   action: LaterSourceAction,
   moveDir: string,
+  /** Accepte un fichier encodé sans vérification : le backend contrôle alors la sortie avant d'agir. */
+  unverified = false,
 ): Promise<SourceActionResult | null> {
   const file = filesStore.files.find((f) => f.path === path);
   const result = file?.result;
-  if (!file || !result?.path || !result.verify) {
+  if (!file || !result?.output_path || (!result.verify && !unverified)) {
     appLog("Aucun rapport de vérification pour ce fichier.", "warn");
     return null;
   }
 
+  // `result.path` est la SOURCE : c'est bien la sortie que le backend doit contrôler.
   let res: SourceActionResult;
   try {
     res = await invoke<SourceActionResult>("apply_source_action", {
       sourcePath: file.path,
-      outputPath: result.path,
+      outputPath: result.output_path,
       action,
       moveDir,
-      verifyStatus: result.verify.status,
+      verifyStatus: result.verify?.status ?? "none",
     });
   } catch (e) {
-    appLog(typeof e === "string" ? e : String((e as Error)?.message ?? e), "error");
+    appLog(`${file.filename} : ${typeof e === "string" ? e : String((e as Error)?.message ?? e)}`, "error");
     return null;
   }
 

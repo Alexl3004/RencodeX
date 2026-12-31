@@ -11,6 +11,7 @@
   bouton « Ouvrir le dossier » (jamais sur l'image : elle gênerait le lecteur), et dans Sortie.
 -->
 <script lang="ts">
+  import { mediaTypeLabel } from "#lib/stores/files/personalVideo";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { CircleX, Clapperboard, Copy, Ellipsis, EyeOff, FlaskConical, Folder, Image, Maximize2, PanelRightClose } from "@lucide/svelte";
   import Loader from "#components/Loader.svelte";
@@ -46,7 +47,7 @@
 
   const file = $derived(files.length === 1 ? files[0] : null);
   const path = $derived(file?.path ?? null);
-  const head = $derived(mediaHead(files, file ? PROFILE_LABELS[detectProfileKey(file)] : ""));
+  const head = $derived(mediaHead(files, file ? mediaTypeLabel(file) : ""));
   const tip = $derived(file ? `Fichier source : ${file.path}` : undefined);
   const away = $derived(!!file && playsElsewhere(file.path));
   /** Grande image : un fichier lisible, une sélection, ou un état à montrer au centre du cadre. */

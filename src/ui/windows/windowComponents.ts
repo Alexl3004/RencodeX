@@ -12,6 +12,7 @@ import EncodingPresetEditorWindow from "#components/windows/EncodingPresetEditor
 import EncodingAutoAssignWindow from "#components/windows/EncodingAutoAssignWindow.svelte";
 import RenamingExclusionsWindow from "#components/windows/RenamingExclusionsWindow.svelte";
 import RenamingPreviewWindow from "#components/windows/RenamingPreviewWindow.svelte";
+import ReleasesWindow from "#components/windows/ReleasesWindow.svelte";
 import StatsEncodingWindow from "#components/windows/StatsEncodingWindow.svelte";
 import StatsExtractionWindow from "#components/windows/StatsExtractionWindow.svelte";
 import StatsHistoryWindow from "#components/windows/StatsHistoryWindow.svelte";
@@ -30,6 +31,7 @@ import SettingsShortcutsWindow from "#components/windows/SettingsShortcutsWindow
 import SettingsDiscordWindow from "#components/windows/SettingsDiscordWindow.svelte";
 import SettingsBackupsWindow from "#components/windows/SettingsBackupsWindow.svelte";
 import HelpAboutWindow from "#components/windows/HelpAboutWindow.svelte";
+import HelpGlossaryWindow from "#components/windows/HelpGlossaryWindow.svelte";
 import HelpChangelogWindow from "#components/windows/HelpChangelogWindow.svelte";
 import LogConsole from "#components/Log/LogConsole.svelte";
 
@@ -37,10 +39,11 @@ import LogConsole from "#components/Log/LogConsole.svelte";
 export const COMPONENTS: Record<Exclude<WindowContentKey, "tour">, Component<any>> = {
   EncodingPresetsWindow, EncodingPresetEditorWindow, EncodingAutoAssignWindow, EncodingAudioWindow, EncodingVerifyWindow, EncodingBatchWindow,
   RenamingTemplateWindow, RenamingLangtagsWindow, RenamingExclusionsWindow, RenamingPreviewWindow,
+  ReleasesWindow,
   StatsEncodingWindow, StatsExtractionWindow, StatsHistoryWindow, StatsFilesWindow,
   SettingsHomeWindow, SettingsAppearanceWindow, SettingsMotionWindow, SettingsNotificationsWindow, SettingsFfmpegWindow, SettingsHardwareWindow, SettingsPathsWindow, SettingsLibraryWindow,
   SettingsDetectionWindow, SettingsOpenSubtitlesWindow, SettingsShortcutsWindow, SettingsDiscordWindow, SettingsBackupsWindow,
-  HelpAboutWindow, HelpChangelogWindow, LogConsole,
+  HelpAboutWindow, HelpGlossaryWindow, HelpChangelogWindow, LogConsole,
 };
 
 

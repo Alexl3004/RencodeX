@@ -5,6 +5,7 @@
  * ici tout ce qui se décide. Aucune décision de type de contenu ici non plus : le verdict est seulement
  * STOCKÉ sur `AppFile` (`remote_kind`, `remote_state`) puis `resolveDetection` le lit.
  */
+import { isPersonal } from "./personalVideo";
 import type { AppFile, DetectionSource, KindLookup, MediaKind, RemoteMediaType } from "../types";
 import { detectProfileKey, PROFILE_LABELS, type ProfileKey } from "../encoding/contentProfiles";
 import { normalizeTitle } from "./animationTitles";
@@ -63,6 +64,7 @@ function mediaTypeOf(f: AppFile): RemoteMediaType | null {
 
 /** Fichier à interroger : prêt, sans verdict, base pas déjà déclarée injoignable pour lui. */
 export function needsLookup(f: AppFile): boolean {
+  if (isPersonal(f)) return false; // rien à chercher, et le nom d'une vidéo personnelle ne sort pas du PC
   return f.status === "ready" && !f.remote_kind && f.remote_state !== "unreachable";
 }
 
@@ -100,7 +102,7 @@ export function buildLookupPlan(
 }
 
 /**
- * « Actualiser les métadonnées » : recherches de ces fichiers-là, qu'ils aient déjà un verdict, une base
+ * « Relancer la détection » : recherches de ces fichiers-là, qu'ils aient déjà un verdict, une base
  * déclarée injoignable ou rien. Seuls les fichiers dont le type peut encore changer (`canSetContentKind` :
  * prêts, hors file / encodage / terminés) et dont on tire un titre sont retenus ; `skip` = déjà en attente.
  */

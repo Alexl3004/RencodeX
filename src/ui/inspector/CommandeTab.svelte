@@ -1,29 +1,20 @@
 <!--
-  CommandeTab — onglet « Commande » de l'inspecteur.
-  v1 : COPIER + EXPORTER .bat uniquement (pas d'édition). Mono : une commande ; multi : à plat, nom du
-  fichier source au-dessus de chaque commande, « Tout copier » / « Tout exporter .bat ».
-  Source : encoder.previewFfmpegCommand (asynchrone, commande Tauri existante) via commandModel.
-  Multi (C2) : « Tout copier » = blocs « # nom » + commande ; « Tout exporter .bat » = REM + commande ;
-  un fichier en erreur y est remplacé par « … — erreur » (voir commandModel).
-  Affichage : par fichier, une section repliable « Commande » découpée en familles (Entrée, Mappage, Vidéo,
-  Audio, Sous-titres, Métadonnées, Sortie), chacune repliable. La copie et le .bat utilisent la version une ligne.
+  CommandeTab — rubrique « Commande FFmpeg » d'Avancé : copier la commande ou l'enregistrer en script .bat (pas d'édition).
+  Un fichier : la commande entière. Plusieurs : une ligne repliée par fichier ; « Tout copier » et le script réunissent les commandes,
+  un fichier en erreur y est remplacé par « … — erreur ». Fichier en cours d'encodage : la commande réellement lancée.
+  Source : encoder.previewFfmpegCommand (asynchrone) via #lib/inspector/commandModel.
 -->
 <script lang="ts">
-  import { Check, Copy, Download, Save, TriangleAlert } from "@lucide/svelte";
-  import { Button, Note } from "#components/base";
+  import { Check, TriangleAlert } from "@lucide/svelte";
+  import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { liveCommand } from "#lib/inspector/liveModel";
   import { saveBatFile } from "#lib/inspector/batExport";
   import {
-    COMMAND_SECTION_TITLES, batFilename, commandSections, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
+    batFilename, commandsToBatch, commandsToPlainText, exportAsBat, usableCommands, type CommandEntry,
   } from "#lib/inspector/commandModel";
-  import CommandeSection from "./CommandeSection.svelte";
-  import ConfigSection from "./ConfigSection.svelte";
   import DetailsFold from "./DetailsFold.svelte";
-
-  // `ghost` : aucune cible → même structure que le mono (verdict, commande, actions, détail replié), valeurs « — », sans génération de commande.
-  let { ghost = false }: { ghost?: boolean } = $props();
 
   let entries = $state<CommandEntry[]>([]);
   let loading = $state(false);
@@ -34,7 +25,6 @@
   // (lecture de settingsFor dans l'effet = abonnement). L'onglet est aussi remonté à chaque retour
   // dessus, donc toujours frais à l'ouverture. `seq` écarte les réponses périmées.
   $effect(() => {
-    if (ghost) return;
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     const files = inspector.targets.map((p) => byPath.get(p)).filter((f) => !!f);
 
@@ -60,31 +50,9 @@
     });
   });
 
-  let multi = $derived(entries.length > 1);
-
-  // Sections repliées : mémorisées par clé (« chemin » pour un fichier, « chemin|famille » pour une famille).
-  // Défaut : fichiers dépliés si ≤ 3, familles dépliées.
-  let toggled = $state<Set<string>>(new Set());
-  let lastKey = "";
-  $effect(() => {
-    const k = inspector.targets.join("\u0000");
-    if (k === lastKey) return;
-    lastKey = k;
-    toggled = new Set();
-  });
-  const fileOpenByDefault = $derived(entries.length <= 3);
-  const fileOpen = (path: string) => fileOpenByDefault !== toggled.has(path);
-  const famOpen = (key: string) => !toggled.has(key);
-  function flip(key: string) {
-    const next = new Set(toggled);
-    if (!next.delete(key)) next.add(key);
-    toggled = next;
-  }
+  const multi = $derived(entries.length > 1);
   let usable = $derived(usableCommands(entries));
 
-  // Mono (un seul fichier) : commande complète en carte, familles repliées. Multi / fantôme : vue d'origine.
-  const monoEntry = $derived(entries.length === 1 ? entries[0] : null);
-  const monoSecs = $derived(monoEntry && !monoEntry.error && !liveRunning ? commandSections(monoEntry.multiline || monoEntry.command) : []);
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyAll() {
@@ -109,120 +77,41 @@
   }
 </script>
 
-{#snippet block(e: CommandEntry)}
+{#snippet body(e: CommandEntry)}
   {#if e.error}
-    <p class="flex items-start gap-1 text-meta text-danger"><TriangleAlert class="ico-sm shrink-0" /> {e.error}</p>
+    <p class="cn cn--danger"><TriangleAlert class="ico-sm" aria-hidden="true" /> {e.error}</p>
   {:else}
-    {#if e.warning}
-      <p class="mb-2 flex items-start gap-1 text-meta text-warning"><TriangleAlert class="ico-sm shrink-0" /> {e.warning}</p>
-    {/if}
-    {#if liveRunning}
-      <div class="live-note"><Note>Commande en cours d'exécution (copie fidèle de ce qui a été lancé).</Note></div>
-      <pre class="code live-code">{e.command}</pre>
-    {/if}
-    {#each liveRunning ? [] : commandSections(e.multiline || e.command) as sec (sec.id)}
-      {@const key = `${e.path}|${sec.id}`}
-      <div class="fam">
-        <CommandeSection title={sec.label} count={sec.lines.length} open={famOpen(key)} onToggle={() => flip(key)}>
-          <pre class="code">{sec.lines.join("\n")}</pre>
-        </CommandeSection>
-      </div>
-    {/each}
+    {#if e.warning}<p class="cn cn--warn"><TriangleAlert class="ico-sm" aria-hidden="true" /> {e.warning}</p>{/if}
+    <pre class="code">{liveRunning ? e.command : (e.multiline || e.command)}</pre>
   {/if}
 {/snippet}
 
-{#snippet cmdActions(disabled: boolean, all: boolean)}
-  <Button size="sm" variant="ghost" onclick={copyAll} disabled={disabled || loading || usable.length === 0}
-    title={all ? "Copier toutes les commandes (une par ligne)" : "Copier la commande sur une seule ligne"}>
-    {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> {all ? "Tout copier" : "Copier"}{/if}
-  </Button>
-  <Button size="sm" variant="ghost" onclick={exportBat} disabled={disabled || loading || exporting || usable.length === 0}
-    title="Enregistrer un script .bat Windows">
-    <Download class="ico" /> .bat
-  </Button>
-{/snippet}
-{#snippet multiActions()}{@render cmdActions(false, multi)}{/snippet}
-{#snippet ghostActions()}{@render cmdActions(true, false)}{/snippet}
-
-{#if monoEntry}
-  {@const e = monoEntry}
-  <!-- 1. Titre + résumé (origine · familles · lignes), actions à droite ; la commande complète -->
-  <!-- Maquette L2-15 : « Commande FFmpeg », l'état à droite, la commande complète puis Copier / Enregistrer un script .bat. -->
-  <div class="cmono">
-  <ConfigSection title="Commande FFmpeg" flush
-    aside={liveRunning ? "lancée, copie fidèle" : "générée, pas encore lancée"}>
-  {#if e.error}
-    <div class="cnote cnote--danger"><TriangleAlert class="ico-sm shrink-0" /> {e.error}</div>
-  {:else}
-    <pre class="code ccard select-text">{liveRunning ? e.command : (e.multiline || e.command)}</pre>
-    <!-- 3. États -->
-    {#if e.warning}<div class="cnote cnote--warn"><TriangleAlert class="ico-sm shrink-0" /> {e.warning}</div>{/if}
-    {#if liveRunning}<div class="cnote">Commande en cours d'exécution (copie fidèle de ce qui a été lancé).</div>{/if}
-  {/if}
+{#if entries.length > 0}
   <div class="cbar">
     <Button size="md" variant="secondary" onclick={copyAll} disabled={loading || usable.length === 0}
-      title="Copier la commande sur une seule ligne">
-      {#if copied}<span class="swap-in"><Check class="ico" /> Copié</span>{:else}<Copy class="ico" /> Copier{/if}
+      title={multi ? "Copier toutes les commandes" : "Copier la commande sur une seule ligne"}>
+      {#if copied}<span class="swap-in"><Check class="ico" aria-hidden="true" /> Copié</span>{:else}{multi ? "Tout copier" : "Copier"}{/if}
     </Button>
-    <Button size="md" variant="ghost" class="cbat" onclick={exportBat} disabled={loading || exporting || usable.length === 0}
-      title="Enregistrer un script .bat Windows">
-      <Save class="ico" /> Enregistrer un script .bat
-    </Button>
+    <Button size="md" variant="ghost" onclick={exportBat} disabled={loading || exporting || usable.length === 0}>Enregistrer un script .bat</Button>
   </div>
-  </ConfigSection>
-  </div>
-  <!-- 2. Détail par famille, replié -->
-  {#if monoSecs.length > 0}
-    <DetailsFold title={`Détail par famille (${monoSecs.length})`}>
-      {#each monoSecs as sec (sec.id)}
-        {@const key = `${e.path}|${sec.id}`}
-        <div class="fam">
-          <CommandeSection title={sec.label} count={sec.lines.length} open={famOpen(key)} onToggle={() => flip(key)}>
-            <pre class="code">{sec.lines.join("\n")}</pre>
-          </CommandeSection>
-        </div>
-      {/each}
-    </DetailsFold>
+  {#if multi}
+    {#each entries as e (e.path)}<DetailsFold title={e.file} aside={e.error ? "erreur" : undefined}>{@render body(e)}</DetailsFold>{/each}
+  {:else}
+    {#if liveRunning}<p class="cn">Encodage en cours : voici la commande lancée.</p>{/if}
+    {@render body(entries[0])}
   {/if}
-{:else if entries.length > 0}
-  <ConfigSection title={multi ? "Commandes" : "Commande"} aside={multi ? `${entries.length} fichiers` : undefined} actions={multiActions} flush>
-
-  {#each entries as e (e.path)}
-    {#if multi}
-      <CommandeSection title={e.file} hint={e.path} open={fileOpen(e.path)} onToggle={() => flip(e.path)}>
-        {@render block(e)}
-      </CommandeSection>
-    {:else}
-      <div class="cpad">{@render block(e)}</div>
-    {/if}
-  {/each}
-  </ConfigSection>
-{:else if ghost}
-  <!-- Même structure que le mono : verdict · commande · actions · détail par famille replié. Rien d'actif. -->
-  <ConfigSection title="Commande" aside="—" actions={ghostActions} flush>
-    <pre class="code ccard text-subtext">—</pre>
-  </ConfigSection>
-  <DetailsFold title={`Détail par famille (${COMMAND_SECTION_TITLES.length})`} />
 {/if}
 
 <style>
-  .cpad { padding: 0 var(--sp-5); }
-  .cpad:empty { display: none; }
+  .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-6) var(--sp-5); }
+  .cbar :global(.btn) { font-weight: 400; }
+  .cn { display: flex; align-items: flex-start; gap: var(--sp-3); margin: 0; padding: 0 var(--sp-6) var(--sp-4); font-size: var(--fs-xs); line-height: 1.42; color: var(--color-subtext); }
+  .cn--warn { color: var(--color-warning); }
+  .cn--danger { color: var(--color-danger); }
   .code {
-    margin: 0; overflow-x: auto; white-space: pre; user-select: text;
-    padding: var(--sp-4); background: var(--color-field);
-    border: 1px solid var(--color-border); border-radius: var(--r-ctl);
-    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); color: var(--color-text);
+    margin: 0 var(--sp-6) var(--sp-5); padding: var(--sp-5); max-height: 24rem; overflow: auto; user-select: text;
+    background: var(--color-field); border-radius: var(--r-ctl);
+    font-family: var(--font-mono), monospace; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-text);
+    white-space: pre-wrap; word-break: break-word;
   }
-  .ccard { margin: var(--sp-2) var(--sp-6) 0; padding: var(--sp-5); border-radius: var(--r-card); line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 24rem; overflow: auto; }
-  .cmono :global(.caside) { margin-left: auto; }
-  .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6) 0; }
-  .cbar :global(.cbat) { font-weight: 400; color: var(--color-subtext); }
-  .cnote { display: flex; align-items: flex-start; gap: 6px; margin: var(--sp-4) var(--sp-6) 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .cnote--warn { color: var(--color-warning); border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-warning) 8%, transparent); }
-  .cnote--danger { margin-top: var(--sp-4); color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border)); }
-  /* Dans un fichier (multi) : les familles sont imbriquées, sans filet doublé. */
-  .live-note { padding: var(--sp-4) var(--sp-5) 0; }
-  .live-code { margin: var(--sp-4) var(--sp-5); white-space: pre-wrap; word-break: break-all; }
-  .fam :global(.sec-head) { background: transparent; }
 </style>

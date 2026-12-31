@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { machineRows, machineSummaryRows, type MachineSample } from "#lib/encoding/machineView";
+import { machineRows, machineSummaryRows, shortModel, type MachineSample } from "#lib/encoding/machineView";
 
 const SAMPLE: MachineSample = {
   cpu_temp_c: 62, cpu_load_pct: 45, gpu_temp_c: 58, gpu_load_pct: 27, encoder_load_pct: 88,
@@ -14,6 +14,16 @@ describe("machineRows", () => {
       cpu: "62 °C · 45 %", gpu: "58 °C · 27 %", encoder: "88 %", ram: "11,4 / 15,4 Go", vram: "1,5 / 4,0 Go",
     });
     expect(machineRows(SAMPLE).some((r) => r.unavailable)).toBe(false);
+  });
+
+  it("titres : modèle du matériel, sinon titre générique", () => {
+    const labels = (hw: Parameters<typeof machineRows>[1]) => machineRows(SAMPLE, hw).slice(0, 3).map((r) => r.label);
+    expect(labels({ cpu_name: "AMD Ryzen 5 4600H", measured_gpu: "NVIDIA GeForce GTX 1650 Ti" })).toEqual(["Ryzen 5 4600H", "GTX 1650 Ti", "Encodeur"]);
+    expect(machineRows(SAMPLE, { cpu_name: "AMD Ryzen 5 4600H", measured_gpu: null })[0].title)
+      .toBe("AMD Ryzen 5 4600H : température et utilisation du processeur");
+    expect(labels({ cpu_name: "", measured_gpu: null })).toEqual(["Processeur", "Carte graphique", "Encodeur"]);
+    expect(labels(null)).toEqual(["Processeur", "Carte graphique", "Encodeur"]);
+    expect(["Intel Core i7-9700K", "NVIDIA RTX A2000", "NVIDIA"].map(shortModel)).toEqual(["Core i7-9700K", "RTX A2000", "NVIDIA"]);
   });
 
   it("zéro est une valeur, pas une absence", () => {

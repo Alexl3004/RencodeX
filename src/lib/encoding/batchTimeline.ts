@@ -7,7 +7,7 @@
 
 import type { AppFile } from "#lib/stores/types";
 
-export type BlockState = "done" | "run" | "next" | "error" | "skipped";
+export type BlockState = "done" | "run" | "next" | "error" | "cancelled" | "skipped";
 
 export type TimelineFile = Pick<AppFile, "path" | "status" | "duration_secs" | "output_name"> & {
   cleaned?: { season_episode?: string } | null;
@@ -54,12 +54,11 @@ export interface Timeline {
 }
 
 const DONE = new Set(["done"]);
-const FAILED = new Set(["error", "cancelled"]);
 
 function stateOf(f: TimelineFile, currentPath: string | null): BlockState {
   if (f.path === currentPath) return "run";
   if (DONE.has(f.status)) return "done";
-  if (FAILED.has(f.status)) return "error";
+  if (f.status === "error" || f.status === "cancelled") return f.status;
   if (f.status === "skipped") return "skipped";
   return "next";
 }
@@ -108,7 +107,7 @@ export function batchTimeline(i: TimelineInput): Timeline {
   const secs = i.files.map((f, k) => {
     const s = states[k];
     if (!known) return Math.max(1, f.duration_secs);
-    if (s === "done" || s === "error") return Math.max(0, f.result?.encode_secs ?? 0);
+    if (s === "done" || s === "error" || s === "cancelled") return Math.max(0, f.result?.encode_secs ?? 0);
     if (s === "run") return runElapsed + Math.max(0, i.remainingFile);
     if (s === "next") return nextDur > 0 ? (nextBudget * Math.max(1, f.duration_secs)) / nextDur : 0;
     return 0;

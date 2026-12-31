@@ -82,8 +82,8 @@ export interface OpenSubtitlesMenuModel {
   anchors: { credentials: string; languages: string };
 }
 
-export const OS_CREDENTIALS_ANCHOR = "Identifiants";
-export const OS_LANGUAGES_ANCHOR = "Langues préférées";
+export const OS_CREDENTIALS_ANCHOR = "Clé API";
+export const OS_LANGUAGES_ANCHOR = "Langues";
 
 /** Clé, identifiant et mot de passe enregistrés. */
 export const credentialsComplete = (i: Pick<OpenSubtitlesMenuInput, "hasApiKey" | "username" | "hasPassword">): boolean =>

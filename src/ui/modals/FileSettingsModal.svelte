@@ -9,6 +9,8 @@
   import { Button, Modal, Note, Segmented, Select, SettingRow, Switch, Tabs } from "#components/base";
   import DetailsFold from "#components/inspector/DetailsFold.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { encoderTest } from "#lib/stores/app/encoderTest.svelte";
+  import { temporalAqWarning } from "#lib/stores/app/hardwareModel";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { applyDraft, encodesAudio, encodesVideo, sameShown, settingsScope } from "#lib/stores/encoding/fileSettingsModel";
   import { applyAction, applyTarget, getRule, rowView, targetOptions, type AudioRule, type RuleAction } from "#lib/stores/encoding/audioCodecTable";
@@ -20,6 +22,8 @@
     ATTACHMENTS_OPTIONS, CHAPTERS_OPTIONS, ENCODER_OPTIONS, METADATA_OPTIONS, TITLE_OPTIONS, TRACK_TITLE_OPTIONS,
   } from "#lib/stores/encoding/outputMetadata";
   import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
+  import { PRESET_HELP } from "#lib/ui/presetHelp";
+  import { OUTPUT_HELP } from "#lib/ui/settingsHelp";
   import { panelDomId, tabDomId } from "#lib/ui/tabsModel";
   import type { AppFile, AudioCodec, ContainerFormat, MultipassMode, VideoCodec, VideoMode } from "#lib/stores/types";
 
@@ -37,6 +41,7 @@
   // ── Brouillon : posé à l'ouverture, écrit sur les fichiers par « Appliquer » seulement ──
   let draft = $state<EncodeSettings | null>(null);
   let tab = $state("video");
+  $effect(() => { if (draft && draft.videoMode !== "copy" && !encoder.encoding) void encoderTest.checkTemporalAq(draft.videoCodec); });
   let seeded: string[] | null = null;
   $effect.pre(() => {
     const p = fileSettingsUi.paths;
@@ -56,6 +61,14 @@
   function setRule(id: string, next: (r: AudioRule) => AudioRule) {
     if (draft) patch({ audioCodecRules: { ...draft.audioCodecRules, [id]: next(getRule(draft.audioCodecRules, id)) } });
   }
+
+  /** Échap ou la croix avec des choix non appliqués : la fenêtre le dit et reste ouverte (une seconde fois : retour aux réglages). */
+  let leaving = $state(false);
+  function requestClose() {
+    if (changed) leaving = !leaving;
+    else fileSettingsUi.close();
+  }
+  $effect(() => { if (!changed || !fileSettingsUi.paths) leaving = false; });
 
   const label = $derived(files.length === 1 ? files[0].filename : `${files.length} fichiers`);
   function apply() {
@@ -104,7 +117,8 @@
 {#if fileSettingsUi.paths && draft && files.length > 0}
   {@const d = draft}
   {@const scale = crfScale(d.videoCodec)}
-  <Modal title="Paramètres d'encodage" subtitle={label} icon={Settings2} size="lg" flush closeOnBackdrop={false} onclose={() => fileSettingsUi.close()}>
+  {@const aqWarning = temporalAqWarning(encoderTest.temporalAq[d.videoCodec], d.videoCodec)}
+  <Modal title="Paramètres d'encodage" subtitle={label} icon={Settings2} size="lg" flush closeOnBackdrop={false} onclose={requestClose}>
     <div class="fs-tabs"><Tabs tabs={TABS} activeId={tab} onChange={(id) => (tab = id)} label="Paramètres d'encodage" idPrefix="file-settings" /></div>
     <div class="fs-panel" role="tabpanel" id={panelDomId("file-settings", tab)} aria-labelledby={tabDomId("file-settings", tab)}>
       {#if mixed}
@@ -114,44 +128,44 @@
         {#if scope.cut}
           <div class="fs-note"><Note>Des passages sont coupés dans le Studio : la vidéo et l'audio sont réencodés, même avec « Copier ».</Note></div>
         {/if}
-        <SettingRow title="Vidéo" description={d.videoMode === "copy" ? "Reprise telle quelle, sans perte." : "Réencodée par la carte graphique (NVENC)."}>
+        <SettingRow title="Vidéo" help={PRESET_HELP.videoMode} description={d.videoMode === "copy" ? "Reprise telle quelle, sans perte." : "Réencodée par la carte graphique (NVENC)."}>
           <Segmented options={MODES} value={d.videoMode} onchange={(v) => patch({ videoMode: v })} label="Vidéo" />
         </SettingRow>
         {#if encodesVideo(d, scope)}
-          <SettingRow title="Codec" description={d.videoCodec === "h264" ? "Lu partout, plus lourd. Sortie 8 bits, sans HDR." : "Plus léger à qualité égale. 10 bits, HDR possible."}>
+          <SettingRow title="Codec" help={PRESET_HELP.codec} description={d.videoCodec === "h264" ? "Lu partout, plus lourd. Sortie 8 bits, sans HDR." : "Plus léger à qualité égale. 10 bits, HDR possible."}>
             <Segmented options={CODECS} value={d.videoCodec} onchange={(v) => patch({ videoCodec: v })} label="Codec vidéo" />
           </SettingRow>
-          <SettingRow title="Qualité (CQ)" description="{scale.bands[crfBandIndex(d.crf, d.videoCodec)].label}. Plus bas : meilleure image, fichier plus lourd.">
+          <SettingRow title="Qualité (CQ)" help={PRESET_HELP.cq} description="{scale.bands[crfBandIndex(d.crf, d.videoCodec)].label}. Plus bas : meilleure image, fichier plus lourd.">
             <span class="fs-slider">
               <input type="range" min={Math.min(scale.min, d.crf)} max={Math.max(scale.max, d.crf)} step="1" value={d.crf} aria-label="Qualité (CQ)"
                 oninput={(e) => patch({ crf: e.currentTarget.valueAsNumber })} />
               <output>{d.crf}</output>
             </span>
           </SettingRow>
-          <SettingRow title="Vitesse" description="Plus lent : image plus fine à taille égale.">
+          <SettingRow title="Vitesse" help={PRESET_HELP.speed} description="Plus lent : image plus fine à taille égale.">
             <Select class="w-48" options={SPEEDS} value={d.preset} onchange={(v) => patch({ preset: v })} aria-label="Vitesse d'encodage" />
           </SettingRow>
           {#if scope.dolbyVision && d.videoCodec !== "h264"}
-            <SettingRow title="Préserver Dolby Vision" description="À désactiver si l'encodage échoue : certains pilotes ne le gèrent pas.">
+            <SettingRow title="Préserver Dolby Vision" help={PRESET_HELP.dolbyVision} description="À désactiver si l'encodage échoue : certains pilotes ne le gèrent pas.">
               <Switch checked={d.preserveDv} onchange={(v) => patch({ preserveDv: v })} label="Préserver Dolby Vision" />
             </SettingRow>
           {/if}
           <DetailsFold title="Options avancées">
-            <SettingRow title="AQ spatiale" description="Plus de débit pour les zones complexes de l'image.">
+            <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Plus de débit pour les zones unies et sombres.">
               <Switch checked={d.spatialAq} onchange={(v) => patch({ spatialAq: v })} label="AQ spatiale" />
             </SettingRow>
-            <SettingRow title="AQ temporelle" description="Plus de débit pour ce qui reste à l'écran.">
+            <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq} description={aqWarning ?? "Plus de débit pour ce qui reste à l'écran."} descriptionTone={aqWarning ? "warn" : "default"}>
               <Switch checked={d.temporalAq} onchange={(v) => patch({ temporalAq: v })} label="AQ temporelle" />
             </SettingRow>
             {#if d.spatialAq || d.temporalAq}
-              <SettingRow title="Force de l'AQ" description="De 1 (doux) à 15 (fort).">
+              <SettingRow title="Force de l'AQ" help={PRESET_HELP.aqStrength} description="De 1 (doux) à 15 (fort).">
                 <span class="fs-slider">
                   <input type="range" min="1" max="15" step="1" value={d.aqStrength} aria-label="Force de l'AQ" oninput={(e) => patch({ aqStrength: e.currentTarget.valueAsNumber })} />
                   <output>{d.aqStrength}</output>
                 </span>
               </SettingRow>
             {/if}
-            <SettingRow title="Multipass" description="Analyse l'image avant de l'encoder : débit mieux réparti, plus lent.">
+            <SettingRow title="Multipass" help={PRESET_HELP.multipass} description="Analyse l'image avant de l'encoder : débit mieux réparti, plus lent.">
               <Select class="w-48" options={PASSES} value={d.multipass} onchange={(v) => patch({ multipass: v })} aria-label="Multipass" />
             </SettingRow>
           </DetailsFold>
@@ -169,12 +183,12 @@
           </SettingRow>
         {/each}
         {#if encodesAudio(d, scope)}
-          <SettingRow title="Débit audio" description="Pour chaque piste réencodée.">
+          <SettingRow title="Débit audio" help={PRESET_HELP.audioBitrate} description="Pour chaque piste réencodée.">
             <Select class="w-48" options={BITRATES} value={d.audioBitrate} onchange={(v) => patch({ audioBitrate: v })} aria-label="Débit audio" />
           </SettingRow>
         {/if}
       {:else}
-        <SettingRow title="Conteneur" description={d.container === "mp4" ? "Le plus compatible. Sous-titres convertis en texte simple." : "Garde tout : pistes, sous-titres ASS, polices."}>
+        <SettingRow title="Conteneur" help={OUTPUT_HELP.container} description={d.container === "mp4" ? "Le plus compatible. Sous-titres convertis en texte simple." : "Garde tout : pistes, sous-titres ASS, polices."}>
           <Segmented options={CONTAINERS} value={d.container} onchange={(v) => patch({ container: v })} label="Conteneur" />
         </SettingRow>
         {@render choice("Titre du fichier", TITLE_OPTIONS, d.titleMode, (v) => patch({ titleMode: v }))}
@@ -187,11 +201,13 @@
     </div>
 
     {#snippet footer()}
-      {#if customised.length > 0}
+      {#if leaving}
+        <span role="alert">Vos choix ne sont pas appliqués.</span>
+      {:else if customised.length > 0}
         <Button size="md" variant="ghost" onclick={revert} title="Retire ces paramètres et reprend {originLabel}">Revenir au préréglage</Button>
       {/if}
       <div class="ml-auto flex items-center gap-2">
-        <Button size="md" variant="ghost" onclick={() => fileSettingsUi.close()}>Annuler</Button>
+        <Button size="md" variant="ghost" onclick={() => fileSettingsUi.close()}>{leaving ? "Fermer sans appliquer" : "Annuler"}</Button>
         <Button size="md" variant="primary" disabled={!changed} title={changed ? undefined : "Aucun changement à appliquer"} onclick={apply}>Appliquer</Button>
       </div>
     {/snippet}

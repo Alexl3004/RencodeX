@@ -17,11 +17,10 @@
   const folderName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
   const stats = $derived.by((): StatItem[] => {
     const n = new Set(cfg.form.output_dir_presets).size;
-    const def = cfg.form.default_output_dir;
     const ex = encoder.onOutputExists;
     return [
-      { label: "Dossiers prédéfinis", value: String(n), detail: "Inspecteur, revue, menu Encodage", tone: n ? "ok" : "off" },
-      { label: "Dossier par défaut", value: def ? folderName(def) : "Aucun", detail: def || "Repli sur Téléchargements", tone: def ? "ok" : "off", mono: !!def },
+      { label: "Dossiers déjà choisis", value: String(n), detail: "Inspecteur, revue, menu Encodage", tone: n ? "ok" : "off" },
+      { label: "Prochaines vidéos", value: encoder.outputDir ? folderName(encoder.outputDir) : "Aucun", detail: encoder.outputDir || "Repli sur Téléchargements", tone: encoder.outputDir ? "ok" : "off", mono: !!encoder.outputDir },
       { label: "Si la sortie existe", value: EXISTS[ex] ?? ex, detail: "Tous les encodages", tone: ex === "overwrite" ? "warn" : "ok" },
     ];
   });
@@ -36,9 +35,8 @@
         boxed
         presets={cfg.form.output_dir_presets}
         defaultPath={cfg.form.default_output_dir}
-        onAdd={cfg.addPreset}
         onRemove={cfg.removePreset}
-        onSetDefault={cfg.setDefaultOutputPreset}
+        onUse={cfg.useOutputDir}
       />
       <OutputExistsGroup boxed />
     </SettingGrid>

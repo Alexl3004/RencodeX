@@ -1,0 +1,195 @@
+// Calendrier des sorties : dates, fusion et rendu Discord. Fonctions PURES, sans réseau.
+//
+// Une sortie : { id, source, day, title, detail, platforms, pop, ts?, poster?, mark? }
+//   id     : « anime:123 », « series:123 » ou « movies:123 » (identifiant TMDB)
+//   day    : « AAAA-MM-JJ » (heure de Paris)
+//   pop    : popularité, comparable seulement au sein d'une même source
+//   ts     : heure de diffusion en secondes Unix (animes uniquement)
+//   poster : adresse de l'affiche (TMDB), pour l'onglet Sorties de l'application
+//   mark   : « start », « end » ou « all » (début, fin ou saison entière), pour l'application
+// L'application lit cette forme (`src/lib/stores/app/releasesModel.ts`) : ne pas renommer un champ sans elle. Elle
+// ignore les animes de cette liste et les lit chez AniList.
+
+export const TIME_ZONE = "Europe/Paris";
+
+export const SOURCES = {
+  anime: { label: "Animes", icon: "🌸", url: (id) => `https://www.themoviedb.org/tv/${id}?language=fr-FR` },
+  series: { label: "Séries", icon: "📺", url: (id) => `https://www.themoviedb.org/tv/${id}?language=fr-FR` },
+  movies: { label: "Films", icon: "🎬", url: (id) => `https://www.themoviedb.org/movie/${id}?language=fr-FR` },
+};
+
+/** Le calendrier couvre deux semaines avant et deux semaines après la semaine en cours. */
+const WEEKS_AROUND = 2;
+export const PAGES = (WEEKS_AROUND * 2 + 1) * 7;
+
+const COLOR = 0x9b59b6; // violet des statistiques de l'app (`discord_embed.rs`)
+/** Le message public reste court ; le détail complet est dans le calendrier. */
+const DAILY_MAX = 10;
+/** Discord limite la description d'un embed à 4096 caractères ; on garde une marge pour l'en-tête et « + N autres ». */
+const LIST_BUDGET = 3700;
+const TITLE_MAX = 80;
+const CREDITS = "TMDB, JustWatch et TVmaze";
+/** Lien exigé par la licence de TVmaze (CC BY-SA) ; un pied de message Discord n'accepte pas de lien. */
+const TIME_CREDIT = "-# Heure des animes : diffusion d'origine, d'après [TVmaze](https://www.tvmaze.com)";
+
+const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+});
+const longDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const shortDay = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short" });
+
+// Intl écrit « 1 janvier » ; l'usage est « 1er janvier ».
+const frenchDate = (format, day) => format.format(new Date(day)).replace(/(^| )1 /, "$11er ");
+
+/** Jour à Paris d'un instant (Date ou millisecondes) : « 2026-12-28 ». */
+export const dayKey = (instant) => dayKeyFormat.format(instant);
+
+export function addDays(day, n) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Les 35 jours du calendrier, du lundi au dimanche, autour de la semaine qui contient `today`. */
+export function calendarDays(today) {
+  const weekday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7; // lundi = 0
+  const first = addDays(today, -weekday - WEEKS_AROUND * 7);
+  return Array.from({ length: PAGES }, (_, i) => addDays(first, i));
+}
+
+/**
+ * Remplace les sorties d'une source par celles qui viennent d'être lues, et oublie les jours hors calendrier.
+ * Les jours passés sont conservés : TMDB ne redonne pas toujours un épisode déjà diffusé.
+ */
+export function mergeEntries(stored, fresh, source, today, days) {
+  const key = (e) => `${e.id}|${e.day}`;
+  const freshKeys = new Set(fresh.map(key));
+  const kept = stored.filter((e) => e.day >= days[0] && (e.source !== source || (e.day < today && !freshKeys.has(key(e)))));
+  return [...kept, ...fresh];
+}
+
+/** Titre sur une ligne, tronqué, sans mise en forme Discord involontaire. */
+export function cleanTitle(raw) {
+  const chars = [...raw.replace(/\s+/g, " ").trim()];
+  const cut = chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX - 1).join("").trimEnd()}…` : chars.join("");
+  return cut.replace(/[\\*_~`|<>[\]]/g, "\\$&");
+}
+
+/** Nom d'emoji d'une plateforme : « Disney+ » → « disney_plus » (Discord n'accepte que lettres, chiffres et _). */
+export const emojiName = (platform) => platform.toLowerCase().replaceAll("+", " plus").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+/** `emojis` : { nom : identifiant } des logos du bot. Une plateforme sans logo est écrite en toutes lettres. */
+export function entryBlock(e, emojis = {}) {
+  const [source, id] = e.id.split(":");
+  const logos = e.platforms.filter((p) => emojis[emojiName(p)]).map((p) => `<:${emojiName(p)}:${emojis[emojiName(p)]}>`);
+  const named = e.platforms.filter((p) => !emojis[emojiName(p)]);
+  const time = e.ts ? ` à <t:${e.ts}:t>` : "";
+  return [
+    `${logos.join("") || SOURCES[source].icon} **${cleanTitle(e.title)}**`,
+    [`${e.detail}${time}`, named.join(", ")].filter(Boolean).join(" · "),
+    `📎 [En voir plus](${SOURCES[source].url(id)})`,
+  ].join("\n");
+}
+
+/** Ordre de priorité : le plus populaire de chaque source, puis le 2e de chaque source, etc. */
+function byPriority(entries) {
+  return Object.keys(SOURCES)
+    .flatMap((source, s) =>
+      entries
+        .filter((e) => e.source === source)
+        .sort((a, b) => b.pop - a.pop || a.id.localeCompare(b.id))
+        .map((entry, rank) => ({ entry, rank, s })))
+    .sort((a, b) => a.rank - b.rank || a.s - b.s)
+    .map((r) => r.entry);
+}
+
+/** Fiches affichées : animes par heure, puis séries et films par popularité. Le surplus devient « + N autres ». */
+function entryList(entries, emojis, max) {
+  let budget = LIST_BUDGET;
+  const shown = [];
+  for (const e of byPriority(entries).slice(0, max)) {
+    const block = entryBlock(e, emojis);
+    if (block.length + 2 > budget) break;
+    budget -= block.length + 2;
+    shown.push({ e, block });
+  }
+  const order = Object.keys(SOURCES);
+  shown.sort((a, b) =>
+    order.indexOf(a.e.source) - order.indexOf(b.e.source) || (a.e.ts ?? 0) - (b.e.ts ?? 0) || b.e.pop - a.e.pop || a.e.id.localeCompare(b.e.id));
+  const hidden = entries.length - shown.length;
+  return [
+    ...shown.map((s) => s.block),
+    ...(hidden ? [`-# + ${hidden} autre${hidden > 1 ? "s" : ""}`] : []),
+    ...(shown.some((s) => s.e.ts) ? [TIME_CREDIT] : []),
+  ].join("\n\n");
+}
+
+const releases = (n) => (n === 0 ? "aucune sortie" : `**${n} sortie${n > 1 ? "s" : ""}**`);
+
+const GREETINGS = [
+  (n) => `Le programme du jour est prêt : ${releases(n)} en streaming.`,
+  (n) => `Installez-vous confortablement, ${releases(n)} au programme aujourd'hui.`,
+  (n) => `Nouvelle journée, nouveaux écrans : ${releases(n)} à découvrir.`,
+];
+
+const BUTTON = 2;
+const ROW = 1;
+const PRIMARY = 1;
+const SECONDARY = 2;
+
+/** Message public : les sorties du jour et le bouton du calendrier. */
+export function renderDaily(entries, today, emojis) {
+  const list = entries.filter((e) => e.day === today);
+  const greet = GREETINGS[Math.floor(Date.parse(today) / 86_400_000) % GREETINGS.length];
+  const intro = list.length ? greet(list.length) : "Aucune sortie annoncée aujourd'hui. Le calendrier montre la suite.";
+  return {
+    embeds: [{
+      description: [`> 🗓️ **${frenchDate(longDay, today)}**\n> ${intro}`, entryList(list, emojis, DAILY_MAX)].filter(Boolean).join("\n\n"),
+      color: COLOR,
+      footer: { text: `${CREDITS} • ${today}` },
+    }],
+    components: [{ type: ROW, components: [{ type: BUTTON, style: SECONDARY, custom_id: "open", label: "Voir 5 semaines", emoji: { name: "🗓️" } }] }],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+export const FILTERS = ["all", ...Object.keys(SOURCES)];
+
+/** Une page du calendrier privé. `day` est ramené dans les 35 jours ; `filter` : une source ou « all ». */
+export function renderPage(entries, today, day, filter, emojis) {
+  const days = calendarDays(today);
+  const page = Math.max(0, Math.min(PAGES - 1, days.indexOf(day) === -1 ? (day < days[0] ? 0 : PAGES - 1) : days.indexOf(day)));
+  const current = days[page];
+  const ofDay = entries.filter((e) => e.day === current);
+  const list = filter === "all" ? ofDay : ofDay.filter((e) => e.source === filter);
+  const kind = filter === "all" ? "" : ` · ${SOURCES[filter].label}`;
+
+  const go = (name, label, emoji, target) => ({
+    type: BUTTON, style: SECONDARY, custom_id: `${name}:${days[target] ?? current}:${filter}`, label, emoji: { name: emoji }, disabled: target === page,
+  });
+  const show = (value) => ({
+    type: BUTTON, style: value === filter ? PRIMARY : SECONDARY, custom_id: `show:${current}:${value}`, disabled: value === filter,
+    label: value === "all" ? "Tout" : SOURCES[value].label, ...(value === "all" ? {} : { emoji: { name: SOURCES[value].icon } }),
+  });
+
+  return {
+    embeds: [{
+      description: [
+        `> 🗓️ **${frenchDate(longDay, current)}** · ${current === today ? "Aujourd'hui" : `Jour ${page + 1}/${PAGES}`}${kind}\n> Cette journée ${list.length ? "compte" : "ne compte"} ${releases(list.length)}.`,
+        entryList(list, emojis, Infinity),
+      ].filter(Boolean).join("\n\n"),
+      color: COLOR,
+      footer: { text: `${CREDITS} • Du ${frenchDate(shortDay, days[0])} au ${frenchDate(shortDay, days.at(-1))} • Page ${page + 1}/${PAGES}` },
+    }],
+    components: [
+      { type: ROW, components: [
+        go("week-", "Semaine avant", "⏮️", Math.max(0, page - 7)),
+        go("day-", "Avant", "⬅️", Math.max(0, page - 1)),
+        go("day+", "Après", "➡️", Math.min(PAGES - 1, page + 1)),
+        go("week+", "Semaine après", "⏭️", Math.min(PAGES - 1, page + 7)),
+      ] },
+      { type: ROW, components: FILTERS.map(show) },
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}

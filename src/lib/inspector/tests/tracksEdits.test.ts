@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   attrTargetTracks, bulkAttrEdits, bulkDefaultOffEdits, bulkDefaultOnEdits, bulkForcedEdits, bulkIncludeEdits,
-  canBulkDefault, flaggableTracks, moveTrackEdits, stepTrackEdits, planBulkLang, planSetLang, setAudioActionEdits, setAudioCodecEdits,
+  canBulkDefault, flaggableTracks, moveTrackEdits, planBulkLang, planSetLang, setAudioActionEdits, setAudioCodecEdits,
   setNormalizeEdits, setTitleEdits, targetsOfKind, toggleAttrEdits, toggleDefaultEdits, toggleForcedEdits,
 } from "#lib/inspector/tracksEdits";
 import { deriveTracksForFile } from "#lib/inspector/tracksModel";
@@ -245,17 +245,10 @@ describe("ordre de sortie", () => {
       expect(moveTrackEdits(ctxOf(), A1.index, A2.index, "before")).toBeNull();
       expect(moveTrackEdits(ctxOf(), A1.index, A1.index, "after")).toBeNull();
     }
-    // Alt+↑ / Alt+↓ : un cran, nul en butée
-    {
-      expect(stepTrackEdits(ctxOf(), A1.index, 1)?.audio_order).toEqual([2, 1]);
-      expect(stepTrackEdits(ctxOf(), A1.index, -1)).toBeNull();
-      expect(stepTrackEdits(ctxOf(), S2.index, 1)).toBeNull();
-      expect(stepTrackEdits(ctxOf(), 0, 1)).toBeNull();
-    }
     // part de l'ordre déjà corrigé
     {
       const c = ctxOf({ edits: withEdits({ audio_order: [2, 1] }) });
-      expect(stepTrackEdits(c, A2.index, 1)?.audio_order).toEqual([1, 2]);
+      expect(moveTrackEdits(c, A2.index, A1.index, "after")?.audio_order).toEqual([1, 2]);
     }
   });
 });

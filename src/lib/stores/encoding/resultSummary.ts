@@ -90,10 +90,13 @@ export function encodeStats(file: Pick<AppFile, "duration_secs" | "result">): En
   };
 }
 
+/** Les tailles sont en Mo de 1024² octets, les débits en millions de bits (comme ffprobe). */
+const MIB_IN_MEGABITS = (1_048_576 * 8) / 1_000_000;
+
 /** Débit moyen global (conteneur compris) en Mb/s : « 8,4 Mb/s » ; « — » si non calculable. */
 export function avgBitrate(mb: number, durationSecs: number): string {
   if (!(mb > 0) || !(durationSecs > 0) || !Number.isFinite(mb) || !Number.isFinite(durationSecs)) return "—";
-  return `${frNum((mb * 8) / durationSecs, 1)} Mb/s`;
+  return `${frNum((mb * MIB_IN_MEGABITS) / durationSecs, 1)} Mb/s`;
 }
 
 export interface BitrateSummary { before: string; after: string }

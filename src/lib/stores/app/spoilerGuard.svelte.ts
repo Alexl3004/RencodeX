@@ -35,6 +35,12 @@ class SpoilerGuardStore {
   renderBlur = $state(readFlag(SPOILER_RENDER_BLUR_KEY, readFlag(SPOILER_BLUR_KEY, true)));
   renderHidden = $state(readFlag(SPOILER_RENDER_HIDDEN_KEY, false));
 
+  /** Flou de la file et du lot en cours, d'un coup (assistant : inutile pour ses propres vidéos). */
+  setAll(on: boolean) {
+    if (this.blur !== on) this.toggleBlur();
+    if (this.renderBlur !== on) this.toggleRenderBlur();
+  }
+
   toggleBlur() {
     this.blur = !this.blur;
     writeFlag(SPOILER_BLUR_KEY, this.blur);

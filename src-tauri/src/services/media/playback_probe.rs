@@ -29,6 +29,9 @@ pub struct PlaybackProbe {
     pub duration: f64,
     /// `format.start_time` en secondes (0 si absent).
     pub start_time: f64,
+    /// Début de la piste vidéo en secondes : diffère de `start_time` quand le son commence avant l'image.
+    #[serde(default)]
+    pub video_start: f64,
     pub has_audio: bool,
     /// Cadence de la piste vidéo (images / s), `None` si ffprobe n'en donne pas d'exploitable.
     pub fps: Option<f64>,
@@ -110,6 +113,7 @@ pub fn parse_playback_probe(json: &Value) -> Result<PlaybackProbe, PlaybackError
         container: json["format"]["format_name"].as_str().unwrap_or("").to_lowercase(),
         duration: crate::services::probe::duration_secs(json).max(0.0),
         start_time: num(&json["format"]["start_time"]).filter(|t| t.is_finite()).unwrap_or(0.0),
+        video_start: num(&video["start_time"]).or_else(|| num(&json["format"]["start_time"])).filter(|t| t.is_finite()).unwrap_or(0.0),
         fps: parse_rate(&video["avg_frame_rate"]).or_else(|| parse_rate(&video["r_frame_rate"])),
         video_profile: video["profile"].as_str().unwrap_or("").to_string(),
         video_level: video["level"].as_i64().unwrap_or(0),

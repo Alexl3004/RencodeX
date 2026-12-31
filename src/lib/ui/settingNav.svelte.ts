@@ -88,16 +88,6 @@ export function provideSettingNav(nav: SettingNav | null): void {
   setContext(NAV_KEY, nav);
 }
 
-/** Posé par une section de navigation pour ses descendants (le contexte NAV_KEY, lui, y est coupé). */
-const IN_NAV_KEY = Symbol("setting-nav-inside");
-
-/** Vrai dans une page à navigation, y compris dans une de ses sections : les blocs repliables s'y affichent dépliés
- *  (leur section est déjà un choix). */
-export function inSettingNav(): boolean {
-  if (hasContext(IN_NAV_KEY) && getContext<boolean>(IN_NAV_KEY)) return true;
-  return hasContext(NAV_KEY) && getContext<SettingNav | null>(NAV_KEY) !== null;
-}
-
 /**
  * Inscrit le groupe courant comme section de la navigation de sa page (s'il y en a une) et coupe le contexte pour ses
  * enfants : un groupe imbriqué n'est pas une section de plus. `panel` est l'action à poser sur l'élément du groupe.
@@ -105,7 +95,6 @@ export function inSettingNav(): boolean {
 export function useNavSection(title: () => string) {
   const nav = hasContext(NAV_KEY) ? getContext<SettingNav | null>(NAV_KEY) : null;
   provideSettingNav(null);
-  if (nav) setContext(IN_NAV_KEY, true);
   const entry: NavEntry = { uid: ++seq, get title() { return title(); }, el: null };
   return {
     get inNav() { return nav !== null; },

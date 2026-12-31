@@ -1,0 +1,2 @@
+# Copier en « .dev.vars » (jamais commité). Seule TMDB_API_KEY sert à l'aperçu (npm run apercu).
+TMDB_API_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

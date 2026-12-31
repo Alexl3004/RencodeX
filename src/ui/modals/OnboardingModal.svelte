@@ -292,8 +292,8 @@
       {#if id === "done"}
         {#if ready}<Button variant="ghost" onclick={() => o.startTour()} title="Enregistre vos choix, puis présente l'application">Visite guidée</Button>{/if}
       {:else}
-        <Button variant="ghost" disabled={running} onclick={() => o.skip()} title="Vous pourrez le rouvrir depuis Aide › Assistant de configuration.">
-          {o.reopened ? "Fermer sans rien changer" : "Passer l'assistant"}
+        <Button variant="ghost" disabled={running} onclick={() => o.skip()} title={o.keepsChoices ? "Garde les choix déjà faits. Vous pourrez rouvrir l'assistant depuis Aide › Assistant de configuration." : "Vous pourrez le rouvrir depuis Aide › Assistant de configuration."}>
+          {o.reopened ? "Fermer sans rien changer" : o.keepsChoices ? "Terminer maintenant" : "Passer l'assistant"}
         </Button>
       {/if}
       <div class="gap"></div>

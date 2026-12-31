@@ -25,7 +25,7 @@
   import { getStatusLabel } from "#lib/fileTable/statusView";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
   import { clock } from "#lib/encoding/batchTimeline";
-  import { sizeDeltaText } from "#lib/stores/encoding/sizeGuard";
+  import { sizeDeltaText, sizeGuardTooltip, VIDEO_KEPT_LABEL } from "#lib/stores/encoding/sizeGuard";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { pickStatusSignal, signalReplacesStatusText } from "#lib/fileTable/rowSignals";
   import { getCodecBadge, getCopyWarning } from "#lib/fileTable/statusView";
@@ -136,6 +136,8 @@
     if (shownSignal) return { tone: shownSignal.tone === "danger" ? "danger" : "warn", text: shownSignal.label, title: shownSignal.message };
     if (file.status === "error") return { tone: "danger", text: "Erreur" };
     if (file.status === "done" && file.result) {
+      const hit = file.result.size_guard;
+      if (hit?.video_kept) return { tone: "muted", text: VIDEO_KEPT_LABEL, title: sizeGuardTooltip(hit) };
       const g = sizeDeltaText(file.result.original_mb, file.result.encoded_mb);
       return { tone: "success", text: g === "—" ? "Terminé" : `${g} · terminé` };
     }
@@ -150,7 +152,7 @@
   });
   /**
    * Liseré gauche : comme la teinte de la ligne de liste. Erreur et autres signaux : toujours ; alerte codec (copie
-   * conseillée, H.264, HDR perdu) : seulement si le réglage d'alerte demande la teinte (« badge seulement » = aucun liseré).
+   * conseillée, HDR perdu) : seulement si le réglage d'alerte demande la teinte (« badge seulement » = aucun liseré).
    */
   const edge = $derived.by((): "danger" | "warn" | null => {
     if (shownSignal) {

@@ -10,7 +10,7 @@
 <section class="sp" class:sp--fill={fill} aria-label={title}>
   <header class="sp-head" class:sp-head--act={!!actions}>
     <h4>{title}</h4>
-    {#if actions}{@render actions()}{:else if sub}<span>{sub}</span>{/if}
+    {#if actions}{@render actions()}{:else if sub}<span title={sub}>{sub}</span>{/if}
   </header>
   {@render children()}
 </section>
@@ -21,6 +21,7 @@
   .sp-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-4); }
   /* Avec actions : hauteur d'un contrôle sm, centrée, pour que l'en-tête ne bouge pas quand elles apparaissent. */
   .sp-head--act { align-items: center; margin-top: calc(-1 * var(--sp-2)); margin-bottom: var(--sp-2); }
-  h4 { margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .sp-head span { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; }
+  /* Le titre reste entier sur une ligne ; dans un bloc étroit, c'est la précision qui est coupée (infobulle). */
+  h4 { flex: none; white-space: nowrap; margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
+  .sp-head span { font-size: var(--fs-2xs); color: var(--color-subtext2); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 </style>

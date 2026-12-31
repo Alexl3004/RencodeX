@@ -88,8 +88,9 @@ type Span = { startMs: number; endMs: number };
 /** Élément visé par un clic droit (ou par Maj+F10 à la tête de lecture). `ms` = instant pointé. */
 export type TimelineTarget =
   | { kind: "cue"; index: number; ms: number }
-  | { kind: "cut"; index: number; ms: number }
-  | { kind: "chapter"; index: number; ms: number }
+  /** `atHead` : menu ouvert depuis la liste, l'instant est celui de l'image affichée. */
+  | { kind: "cut"; index: number; ms: number; atHead?: boolean }
+  | { kind: "chapter"; index: number; ms: number; atHead?: boolean }
   | { kind: "marker"; label: string; ms: number }
   /** `lane` : rangée visée (clic droit sur la frise), absente au clavier ou sur la règle. */
   | { kind: "empty"; ms: number; lane?: "audio" | "subtitle" | "chapters" | "cut" };

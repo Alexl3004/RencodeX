@@ -38,7 +38,7 @@ Secrets : `RELEASE_PAT` (bump), `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PR
 4. **Lancer _Bump version & tag_** sur `main`. Le workflow :
    - s'arrête sans rien modifier si la note de la nouvelle version manque sur `main` ;
    - ajoute l'entrée en tête de `CHANGELOG.md` (`node scripts/changelog.mjs add X.Y.Z`) et la commite avec le bump.
-5. **La release démarre automatiquement** ; son corps est le texte de la note (lu par `/notes` et par Aide › À propos). Sans note, le corps reste vide (les notes vides ou « See the assets… » sont ignorées par `/notes`).
+5. **La release démarre automatiquement** ; son corps est le texte de la note, sans sa ligne de titre (lu par `/notes` et par Aide › À propos). Sans note, le corps reste vide (les notes vides ou « See the assets… » sont ignorées par `/notes`).
 6. **Ramener `main` dans `dev`** (`git pull origin main` sur `dev`) pour récupérer le commit de bump et le CHANGELOG.
 
 `node scripts/changelog.mjs path X.Y.Z` affiche le chemin de la note (ou l'erreur), pour vérifier avant la PR.

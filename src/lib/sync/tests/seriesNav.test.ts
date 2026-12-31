@@ -22,7 +22,8 @@ describe("matchRequest", () => {
   it("onglets sans piste et lecteur", () => {
     expect(matchRequest(A, { kind: "cut", path: "A" }, B)).toEqual({ kind: "cut", path: "B" });
     expect(matchRequest(A, { kind: "download", path: "A", result: null, srtPath: "x" }, B)).toEqual({ kind: "add", path: "B" });
-    expect(matchRequest(A, { kind: "player", path: "A" }, B)).toBeNull();
+    expect(matchRequest(A, { kind: "player", path: "A" }, B)).toEqual({ kind: "player", path: "B" });
+    expect(matchRequest(A, { kind: "player", path: "A", sample: true }, B)).toBeNull();
   });
 });
 
@@ -33,6 +34,13 @@ describe("seriesNav", () => {
     expect(n.total).toBe(3);
     expect(n.prev?.file.path).toBe("C");
     expect(n.next?.file.path).toBe("B");
+  });
+  it("lecteur : tous les fichiers lisibles, terminés compris ; rien depuis l'essai d'encodage", () => {
+    const done = file("E", [], [], "done");
+    const broken = file("F", [], [], "error");
+    const n = seriesNav([A, D, broken, done], ["A", "D", "F", "E"], { kind: "player", path: "D" });
+    expect([n.index, n.total, n.prev?.file.path, n.next?.file.path]).toEqual([2, 3, "A", "E"]);
+    expect(seriesNav([A, B], ["A", "B"], { kind: "player", path: "A", sample: true })).toMatchObject({ index: 0, prev: null, next: null });
   });
   it("bords de liste", () => {
     const n = seriesNav([A, B], ["A", "B"], { kind: "cut", path: "B" });

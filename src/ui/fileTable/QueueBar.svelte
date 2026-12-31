@@ -22,7 +22,7 @@
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
   import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { X, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, PanelRightOpen, Ellipsis, List, LayoutGrid } from "@lucide/svelte";
+  import { X, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, PanelRightOpen, Ellipsis, List, LayoutGrid, Plus } from "@lucide/svelte";
   import { FACET_ALL, PRESET_GLOBAL, type GroupBy, computeFacets } from "#lib/fileTable/sortFilter";
   import { groupCountLabel } from "#lib/fileTable/listItems";
   import { formatSize } from "#lib/utils";
@@ -358,6 +358,10 @@
       placeholder="Rechercher…"
       label="Rechercher dans la liste"
     />
+    <Button variant="secondary" size="sm" disabled={encoder.encoding} title={withShortcut("Ajouter des fichiers", "add-files")}
+      onclick={() => window.dispatchEvent(new CustomEvent("app:run-shortcut", { detail: "add-files" }))}>
+      <Plus class="ico" aria-hidden="true" />Ajouter
+    </Button>
 
 
     </div>

@@ -56,8 +56,8 @@ pub(super) fn end() {
 
 /// Totaux du lot. Seuls les fichiers réussis comptent : une erreur, une annulation ou un saut n'a pas de
 /// sortie, et une sortie supprimée par le garde-fou taille ne doit pas gonfler le gain.
-pub(super) fn summarize(results: Vec<FileResult>, start_all: Instant, machine: MachineSummary) -> EncodeSummary {
-    let counted = |r: &&FileResult| r.status == FileStatus::Ok && !r.size_guard.as_ref().is_some_and(|h| h.discarded);
+pub(super) fn summarize(results: Vec<FileResult>, start_all: crate::state::WorkClock, machine: MachineSummary) -> EncodeSummary {
+    let counted = |r: &&FileResult| r.usable() && !r.size_guard.as_ref().is_some_and(|h| h.discarded);
     // `fold` depuis 0.0 et non `sum()` : la somme vide d'un f64 vaut -0.0 (affiché « -0,0 Mo »).
     let total_original: f64 = results.iter().filter(counted).fold(0.0, |a, r| a + r.original_mb);
     let total_encoded: f64 = results.iter().filter(counted).fold(0.0, |a, r| a + r.encoded_mb);
@@ -107,4 +107,33 @@ pub(super) fn emit_file_done(app: &AppHandle, idx: usize, result: &FileResult, o
         "quality_score":  result.quality_score,
         "error_msg":   error_msg,
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::{VerifyReport, VerifyStatus};
+
+    fn result(name: &str, encoded_mb: f64, verify: Option<VerifyStatus>) -> FileResult {
+        FileResult {
+            job_id: name.into(), path: name.into(), name: name.into(), status: FileStatus::Ok,
+            original_mb: 100.0, encoded_mb, duration_secs: 60.0, encode_secs: 6.0, error_msg: None,
+            verify: verify.map(|status| VerifyReport { status, checks: vec![] }),
+            size_guard: None, source_action: None, library_sort: None, quality_metric: None, quality_score: None,
+        }
+    }
+
+    /// ALE-145 : une sortie coupée n'est ni une réussite ni une économie.
+    #[test]
+    fn suspect_output_is_out_of_the_totals() {
+        let files = vec![
+            result("bon", 50.0, None),
+            result("averti", 40.0, Some(VerifyStatus::Warning)),
+            result("coupe", 1.0, Some(VerifyStatus::Failed)),
+        ];
+        assert_eq!(files.iter().map(FileResult::usable).collect::<Vec<_>>(), [true, true, false]);
+        let s = summarize(files, crate::state::WorkClock::start(), MachineSummary::default());
+        assert_eq!((s.total_original_mb, s.total_encoded_mb), (200.0, 90.0));
+        assert_eq!(s.files.len(), 3);
+    }
 }

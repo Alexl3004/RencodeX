@@ -31,6 +31,7 @@ export const QUICK_ENTRIES: Readonly<Partial<Record<MenuId, readonly { windowId:
     { windowId: "help-tour" },
     { windowId: "help-setup" },
     { windowId: "settings-shortcuts", label: "Raccourcis clavier" },
+    { windowId: "help-glossary" },
     { windowId: "help-changelog" },
   ],
 };

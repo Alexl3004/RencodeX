@@ -50,6 +50,42 @@ mod video_codec_args {
         a.windows(2).any(|w| w[0] == flag && w[1] == val)
     }
 
+    // ── MP4 : étiquette Apple et démarrage rapide ────────────────────────────
+
+    #[test]
+    fn mp4_hevc_is_tagged_hvc1_with_the_index_first() {
+        let mp4 = |j: EncodeJob| args(&EncodeJob { container: "mp4".into(), ..sdr(j) });
+        let encoded = mp4(job());
+        assert!(has_pair(&encoded, "-tag:v", "hvc1") && has_pair(&encoded, "-movflags", "+faststart"));
+        // H.264 : pas d'étiquette, l'index reste au début.
+        let h264 = mp4(h264_job());
+        assert!(!has(&h264, "-tag:v") && has_pair(&h264, "-movflags", "+faststart"));
+        // Copie : selon le codec de la source.
+        let copied = mp4(EncodeJob { video_mode: "copy".into(), ..job() });
+        assert!(has_pair(&copied, "-tag:v", "hvc1"), "{copied:?}");
+        // MKV : rien ne change.
+        let mkv = args(&EncodeJob { container: "mkv".into(), ..sdr(job()) });
+        assert!(!has(&mkv, "-tag:v") && !has(&mkv, "-movflags"));
+    }
+
+    // ── Coupe : cadence rendue à l'encodeur ──────────────────────────────────
+
+    #[test]
+    fn a_cut_video_keeps_its_frame_rate_for_the_encoder() {
+        for base in [job(), h264_job()] {
+            let mut cut = EncodeJob { fps: 23.976, ..sdr(base.clone()) };
+            assert!(!has(&args(&cut), "-enc_time_base:v"), "sans coupe : rien ne change");
+            cut.cuts = serde_json::from_str(r#"[{"start_ms":4000,"end_ms":6000}]"#).unwrap();
+            assert!(has_pair(&args(&cut), "-enc_time_base:v", "1001/24000"));
+            // Cadence relevée sur la source : elle passe avant la moyenne connue du fichier.
+            cut.cut_tick = Some("1/60".into());
+            let a = args(&cut);
+            assert!(has_pair(&a, "-enc_time_base:v", "1/60"));
+            // `-r` ferait tomber des images d'une vidéo à cadence variable.
+            assert!(!has(&a, "-r"));
+        }
+    }
+
     // ── HEVC : strictement inchangé ──────────────────────────────────────────
 
     #[test]
@@ -215,5 +251,97 @@ mod video_codec_args {
         // soit `video_codec`.
         let j = EncodeJob { video_mode: "copy".into(), video_codec: "h264".into(), ..job() };
         assert!(has_pair(&args(&j), "-metadata:s:v:0", "title=2160p HEVC"));
+    }
+}
+
+/// Sous-titres ajoutés : étoile, drapeau et format selon le conteneur.
+mod external_sub_args {
+    use rencodex::models::EncodeJob;
+    use rencodex::services::media::build_ffmpeg_args;
+
+    /// Deux sous-titres ajoutés (anglais, allemand), sans règle de sous-titre par défaut ni piste interne.
+    fn job() -> EncodeJob {
+        let mut j: EncodeJob = serde_json::from_str(include_str!("../../shared/encode_job_contract.json")).expect("fixture EncodeJob");
+        j.streams.retain(|s| s.codec_type != "subtitle");
+        j.default_sub_lang.clear();
+        j
+    }
+
+    fn value(j: &EncodeJob, flag: &str) -> Option<String> {
+        let (a, _) = build_ffmpeg_args(j);
+        a.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+    }
+
+    #[test]
+    fn star_and_flag_are_written() {
+        let mut j = job();
+        assert_eq!(value(&j, "-disposition:s:0"), None);
+        j.external_subs[1].default = Some(true);
+        j.external_subs[1].forced = Some(true);
+        assert_eq!(value(&j, "-disposition:s:0").as_deref(), Some("-default"));
+        assert_eq!(value(&j, "-disposition:s:1").as_deref(), Some("+default+forced"));
+    }
+
+    /// Réglages recopiés d'un autre fichier : une piste de la source garde son étoile, mais une seule piste est écrite par défaut.
+    #[test]
+    fn star_on_added_subtitle_wins_over_the_source() {
+        let mut j: EncodeJob = serde_json::from_str(include_str!("../../shared/encode_job_contract.json")).expect("fixture EncodeJob");
+        j.streams.retain(|s| s.codec_type != "subtitle");
+        let mut sub = j.streams[0].clone();
+        (sub.index, sub.codec_type, sub.codec_name, sub.language) = (90, "subtitle".into(), "subrip".into(), "fre".into());
+        j.streams.push(sub);
+        j.track_edits = serde_json::from_str(r#"{"90":{"included":true,"default":true}}"#).unwrap();
+        j.sub_order.clear();
+        assert_eq!(value(&j, "-disposition:s:0").as_deref(), Some("+default"));
+        j.external_subs[0].default = Some(true);
+        let flags: Vec<_> = (0..3).map(|i| value(&j, &format!("-disposition:s:{i}"))).collect();
+        assert_eq!(flags.iter().map(|f| f.as_deref().unwrap_or("")).collect::<Vec<_>>(), ["-default", "+default", "-default"]);
+    }
+
+    #[test]
+    fn mp4_gets_mov_text() {
+        let mut j = job();
+        assert_eq!(value(&j, "-c:s:0").as_deref(), Some("ass"));
+        assert_eq!(value(&j, "-c:s:1").as_deref(), Some("subrip"));
+        j.container = "mp4".into();
+        assert_eq!(value(&j, "-c:s:0").as_deref(), Some("mov_text"));
+        assert_eq!(value(&j, "-c:s:1").as_deref(), Some("mov_text"));
+    }
+
+    /// ALE-143 : la règle « copier » d'un sous-titre texte ne s'applique qu'en MKV ; en MP4 il finit en `mov_text`.
+    #[test]
+    fn internal_text_subtitles_are_converted_for_mp4_only() {
+        let rule = |codec: &str, action: &str, target: &str, container: &str| {
+            let mut j: EncodeJob = serde_json::from_str(include_str!("../../shared/encode_job_contract.json")).expect("fixture EncodeJob");
+            j.external_subs.clear();
+            j.sub_order.clear();
+            j.streams.retain(|s| s.codec_type != "subtitle");
+            let mut sub = j.streams[0].clone();
+            (sub.index, sub.codec_type, sub.codec_name) = (90, "subtitle".into(), codec.into());
+            j.streams.push(sub);
+            j.track_edits = serde_json::from_str(r#"{"90":{"included":true}}"#).unwrap();
+            j.stream_subtitle_rules = serde_json::from_str(&format!(r#"{{"90":{{"action":"{action}","targetCodec":"{target}"}}}}"#)).unwrap();
+            j.container = container.into();
+            value(&j, "-c:s:0").unwrap()
+        };
+        for codec in ["subrip", "ass", "ssa", "webvtt"] {
+            for (action, target) in [("copy", "srt"), ("convert", "srt"), ("convert", "ass")] {
+                assert_eq!(rule(codec, action, target, "mp4"), "mov_text", "{codec} {action} {target}");
+            }
+            assert_eq!(rule(codec, "copy", "srt", "mkv"), "copy", "{codec} en MKV");
+        }
+        assert_eq!(rule("ass", "convert", "srt", "mkv"), "subrip");
+        assert_eq!(rule("mov_text", "convert", "srt", "mp4"), "copy");
+        assert_eq!(rule("mov_text", "convert", "srt", "mkv"), "subrip");
+        // Image : rien à convertir, la revue prévient.
+        assert_eq!(rule("hdmv_pgs_subtitle", "copy", "srt", "mp4"), "copy");
+    }
+
+    #[test]
+    fn front_keys_are_read() {
+        let t: rencodex::models::ExternalSubtitleTrack = serde_json::from_str(
+            r#"{"path":"a.srt","language":"fre","codec":"subrip","default":false,"forced":true}"#,
+        ).unwrap();
+        assert_eq!((t.default, t.forced), (Some(false), Some(true)));
     }
 }

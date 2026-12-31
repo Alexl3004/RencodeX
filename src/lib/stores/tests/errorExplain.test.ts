@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { explainError, errorText, summarizeFfmpegError, summarizeFailure } from "../encoding/errorExplain";
+import { shortErrorReason } from "../encoding/errorReason";
+import { tracksEditable } from "../encoding/fileEvents";
+import { classifyResult } from "../encoding/batchSummary";
+import type { FileResult } from "../types";
 
 describe("errorText", () => {
   it("gère string, Error, objet et valeurs vides", () => {
@@ -59,6 +63,24 @@ describe("summarizeFfmpegError", () => {
 });
 
 
+describe("sous-titres refusés par le conteneur (ALE-143)", () => {
+  it("trouve la cause avant « Terminating thread »", () => {
+    const log = [
+      "[mp4 @ 0x1] Could not find tag for codec subrip in stream #2, codec not currently supported in container",
+      "[out#0/mp4 @ 0x2] Could not write header (incorrect codec parameters ?): Invalid argument",
+      "[vf#0:0 @ 0x3] Terminating thread with return code -22 (Invalid argument)",
+    ].join("\n");
+    expect(summarizeFailure(log).short).toMatch(/format de sous-titres/);
+    expect(shortErrorReason(log)).toMatch(/format de sous-titres/);
+  });
+  it("les pistes restent modifiables après un échec d'encodage, pas après une analyse ratée", () => {
+    expect(tracksEditable({ status: "ready" })).toBe(true);
+    expect(tracksEditable({ status: "error", error_msg: "x" })).toBe(true);
+    expect(tracksEditable({ status: "error" })).toBe(false);
+    expect(tracksEditable({ status: "encoding" })).toBe(false);
+  });
+});
+
 describe("explainError : erreurs NVENC", () => {
   it("reconnaît les causes NVENC précises avant la règle GPU générale", () => {
     expect(explainError("[hevc_nvenc @ 0x1] Cannot load nvcuda.dll").message).toMatch(/Aucun GPU NVIDIA/);
@@ -78,6 +100,38 @@ describe("explainError : erreurs NVENC", () => {
     expect(x.message).toMatch(/NVENC/);
     expect(x.hint).not.toMatch(/CPU|logiciel/);
     expect(x.hint).toMatch(/Paramètres › FFmpeg/);
+  });
+});
+
+describe("réglage refusé par la carte graphique", () => {
+  // Vraie sortie de FFmpeg sur une GTX 1650 Ti (préréglage « Haute qualité »).
+  const REFUSED = [
+    "ffmpeg version 7.0.2-full_build-www.gyan.dev Copyright (c) 2000-2024 the FFmpeg developers",
+    "[hevc_nvenc @ 00000220ff972000] Temporal AQ not supported",
+    "[hevc_nvenc @ 00000220ff972000] No capable devices found",
+    "[vost#0:0/hevc_nvenc @ 00000220ffeb2900] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.",
+    "[vost#0:0/hevc_nvenc @ 00000220ffeb2900] Task finished with error code: -22 (Invalid argument)",
+    "Conversion failed!",
+  ].join("\n");
+
+  it("nomme l'option en cause au lieu d'accuser le pilote", () => {
+    const s = summarizeFailure(REFUSED);
+    expect(s.short).toMatch(/AQ temporelle/);
+    expect(s.detail).toMatch(/Équilibré/);
+    expect(s.detail).not.toMatch(/pilote/);
+    expect(summarizeFailure(REFUSED.replaceAll("hevc_nvenc", "h264_nvenc")).short).toMatch(/AQ temporelle/);
+  });
+
+  it("autre option refusée : parle du préréglage, pas du pilote", () => {
+    const s = summarizeFailure("[hevc_nvenc @ 0x1] No capable devices found\nConversion failed!");
+    expect(s.short).toMatch(/préréglage/);
+    expect(s.detail).not.toMatch(/pilote/);
+  });
+
+  it("la synthèse du lot donne la cause, pas la version de FFmpeg", () => {
+    const r = classifyResult({ status: "error", error_msg: REFUSED } as FileResult);
+    expect(r.kind).toBe("error");
+    expect(r.detail).toMatch(/AQ temporelle/);
   });
 });
 

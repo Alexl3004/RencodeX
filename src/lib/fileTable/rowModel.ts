@@ -10,6 +10,7 @@
 // (sourceInfo) : aucune règle n'est dupliquée ici, seulement de l'assemblage.
 
 import type { AppFile, CleanedName } from "#lib/stores/types";
+import { contradictedResolution } from "#lib/stores/naming";
 import { nameBreakdown } from "#lib/inspector/analysisModel";
 import { sourceInfo } from "#lib/stores/encoding/autoPreset";
 import type { ProfileKey } from "#lib/stores/encoding/contentProfiles";
@@ -112,7 +113,7 @@ export function sublineParts(file: SublineInput, kind: ProfileKey, opts: Subline
   return [
     on("kind") ? mediaKindBadge(kind).label : "",
     opts.omitEpisode || !on("episode") ? "" : file.cleaned?.season_episode,
-    on("resolution") ? file.cleaned?.resolution : "",
+    on("resolution") ? contradictedResolution(file.cleaned?.resolution ?? "", file.streams ?? []) || file.cleaned?.resolution : "",
     on("codec") && codec !== "—" ? codec : "",
     on("duration") && file.duration_secs > 0 ? shortDuration(file.duration_secs) : "",
     on("container") ? containerLabel(file) : "",
@@ -145,9 +146,10 @@ export function sublineSplit(file: SublineInput, kind: ProfileKey, opts: Subline
  * `chips` / `more` viennent de `langChips()` : avec `capacity = 1`, `chips[0]` est la première langue
  * active (les actives passent avant les exclues) et `more` le reste.
  */
-export function langSummaryLabel(b: Pick<LangChips, "chips" | "more" | "empty">): string {
+export function langSummaryLabel(b: Pick<LangChips, "chips" | "more" | "empty" | "kept">): string {
   if (b.empty || b.chips.length === 0) return "—";
-  const rest = b.chips.length - 1 + b.more;
+  // Une langue retirée de la sortie ne compte plus ; si tout est retiré, on montre ce que contient la source.
+  const rest = b.kept ? b.kept - 1 : b.chips.length - 1 + b.more;
   const first = b.chips[0].code === "und" ? "inconnue" : b.chips[0].code;
   return rest > 0 ? `${first} +${rest}` : first;
 }

@@ -1,7 +1,7 @@
 <!--
   StartReview — revue avant encodage, affichée À LA PLACE de la file (colonne centrale) pendant que le lot attend
   sa confirmation ; l'inspecteur reste à droite. Remplace l'ancienne fenêtre « Récapitulatif avant encodage ».
-    · bandeau : nombre de fichiers, durée et heure de fin estimées, « Annuler le lot » ;
+    · bandeau : nombre de fichiers, durée et heure de fin estimées, « Retour à la file » ;
     · carte du lot : images, taille finale estimée ; dessous, « À vérifier » (contrôles et points d'attention) ;
     · le lot, fichier par fichier : inclure / retirer, nom, destination, pistes, préréglage ; ordre, sort du fichier
       d'origine et rangement dans le menu « ⋯ » (= clic droit). Nom, destination et préréglage s'écrivent sur le FICHIER
@@ -11,7 +11,7 @@
   Ce composant ne calcule rien d'autre que l'état d'écran : il rend `startRecapUi` et lui rend la décision.
 -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Field, Flyout, FolderLink, Menu, MenuItem, MenuSeparator, Select, Switch, type SelectOption } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
@@ -27,6 +27,8 @@
   import { reviewPanel } from "#lib/stores/app/reviewPanel.svelte";
   import { formatApproxDuration } from "#lib/stores/encoding/diskSpace";
   import { langName } from "#lib/stores/naming";
+  import { fileTracksOf, setTrackIncluded } from "#lib/inspector/fileTracks";
+  import { isImageSubtitle } from "#lib/inspector/playerTracks";
   import RowThumb from "#components/fileTable/RowThumb.svelte";
   import MediaThumb from "#components/inspector/MediaThumb.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -35,6 +37,10 @@
   import { computeCopyAlert } from "#lib/stores/files/copyHint";
   import { revealPath } from "#lib/revealPath";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { REVIEW_BLOCKS_NAV } from "#lib/stores/app/goToQueue";
+  import { windows } from "#lib/stores/app/windows.svelte";
+  import { rowFlash } from "#lib/stores/app/rowFlash.svelte";
+  import { notEncodedPaths } from "#lib/stores/encoding/preflight";
   import { shortcutsStore, bindingEquals, eventKey } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
@@ -54,6 +60,7 @@
   import { CUSTOM_LABEL, CUSTOM_PRESET, presetSelectOptions } from "#lib/stores/encoding/filePreset";
   import { presetLabel as globalPresetLabel } from "#lib/stores/encoding/progressView";
   import { cleanDir } from "#lib/stores/files/outputDir";
+  import { fixOutputName, outputNameProblem } from "#lib/stores/files/outputNameCheck";
   import { fileSettingsUi } from "#lib/stores/encoding/fileSettingsUi.svelte";
   import { isUnreadable, unreadableNotice } from "#lib/stores/encoding/analysisError";
   import { fileEstimates } from "#lib/stores/encoding/fileEstimates.svelte";
@@ -77,6 +84,12 @@
   /** Fichiers de la file écartés d'office : on le dit, au lieu de les laisser manquer sans explication. */
   const unreadable = $derived(encoder.files.filter(isUnreadable));
   const encodeSig = $derived(liveEncode ? [...liveEncode.values()].map((e) => e.key).join("|") : "");
+
+  /** À droite, une vidéo de la revue : celle déjà choisie si elle en fait partie, sinon la première. */
+  function showInReview(keys: readonly string[]) {
+    if ([...encoder.selectedForState].some((p) => !keys.includes(p))) encoder.clearStateSelection();
+    if (keys.length > 0 && !keys.includes(inspector.focusedPath ?? "")) inspector.setFocusedPath(keys[0]);
+  }
 
   // ── État de la revue (une ouverture = un nouvel état) ─────────────────────
   let libChecked = $state<Set<string>>(new Set());
@@ -111,6 +124,7 @@
       ownOutput = new Set();
       chosenPreset = new Set();
       nameKey = null;
+      untrack(() => showInReview(recap.rows.map((r) => r.key)));
     }
   });
 
@@ -130,8 +144,17 @@
     if (diskSeeded !== r) { diskSeeded = r; return; }
     let stale = false;
     const timer = setTimeout(() => {
-      void r.diskFor!({ libraryKept: kept, excluded: out, outputDir: dir, ownOutput: own })
+      const picked = { libraryKept: kept, excluded: out, outputDir: dir, ownOutput: own };
+      void r.diskFor!(picked)
         .then((items) => { if (!stale && items && startRecapUi.current === r) startRecapUi.setDiskItems(items); })
+        .catch(() => { /* contrôle impossible : le constat affiché reste */ });
+      // Même chose pour les noms et les dossiers : un autre dossier ne contient pas les mêmes fichiers.
+      void r.outputsFor?.(picked, encoder.onOutputExists)
+        .then((res) => {
+          if (stale || !res || startRecapUi.current !== r) return;
+          startRecapUi.setOutputItems(res);
+          startRecapUi.setOutputExistsPolicy(encoder.onOutputExists); // politique changée pendant le contrôle
+        })
         .catch(() => { /* contrôle impossible : le constat affiché reste */ });
     }, 300);
     return () => { stale = true; clearTimeout(timer); };
@@ -147,7 +170,7 @@
     if (checkSeeded.sig === sig) return;
     let stale = false;
     const timer = setTimeout(() => {
-      void r.recheck!(encoder.onOutputExists)
+      void r.recheck!(encoder.onOutputExists, { libraryKept: new Set(libChecked), excluded: new Set(excluded), outputDir: outDir, ownOutput: new Set(ownOutput) })
         .then((res) => {
           if (stale || startRecapUi.current !== r) return;
           checkSeeded = { recap: r, sig };
@@ -180,6 +203,11 @@
     }));
   });
   const rows = $derived(listed.filter((r) => !excluded.has(r.key)));
+  /** Fichiers que les contrôles annoncent « pas encodés » (sortie déjà là avec « Ignorer », dossier inutilisable). */
+  const notRun = $derived(notEncodedPaths(recap?.preflight?.items ?? []));
+  const badDirs = $derived(new Set(recap?.preflight?.items.find((x) => x.id === "output_dir")?.paths ?? []));
+  /** Fichiers réellement encodés : le bouton, la durée et le gain ne comptent qu'eux. */
+  const runRows = $derived(rows.filter((r) => !notRun.has(r.key)));
   const lackAudio = $derived(rows.filter((r) => lacksAudio(r.tracks)).length);
   // Sous-titres : fichiers qui les perdent tous sans que ce soit un choix fait à la main, et fichiers qui les gardent tous
   // faute de sous-titre dans les langues demandées.
@@ -195,13 +223,45 @@
     const f = byPath.get(r.key);
     return f !== undefined && encoder.trackSelFor(f, "subs").unmatched !== undefined;
   }).map((r) => r.key));
+  /** Noms de sortie impossibles sous Windows : le lot ne part pas tant qu'il en reste. */
+  const nameCtxOf = (r: { key: string; outputDir: string }) => ({ ext: extOf(r.key), dir: ownOutput.has(r.key) ? r.outputDir : (outDir ?? r.outputDir) });
+  const badNames = $derived(rows.flatMap((r) => {
+    const problem = outputNameProblem(byPath.get(r.key)?.output_name ?? "x", nameCtxOf(r));
+    return problem ? [{ row: r, problem }] : [];
+  }));
+  function fixNames() {
+    for (const { row } of [...badNames]) {
+      const next = fixOutputName(byPath.get(row.key)?.output_name ?? "", nameCtxOf(row));
+      if (next) encoder.renameFile(row.key, next);
+    }
+  }
+  /** Sous-titres image gardés alors que la sortie est un MP4, qui ne sait pas les contenir. */
+  const imageSubs = $derived(rows.filter((r) => r.tracks.subImage > 0 && /\.mp4$/i.test(r.outputName)).map((r) => r.key));
+  const imageSubsToMkv = () => encoder.setFileSettings([...imageSubs], (f) => ({ ...encoder.fileSettings(f), container: "mkv" }));
+  function dropImageSubs() {
+    for (const key of [...imageSubs]) {
+      for (const s of byPath.get(key)?.streams.filter((x) => x.codec_type === "subtitle" && isImageSubtitle(x.codec_name)) ?? []) {
+        // Relu à chaque piste : chaque retrait s'appuie sur le précédent.
+        const f = byPath.get(key);
+        const e = f && fileTracksOf(f);
+        const t = e?.views.after.find((x) => x.index === s.index);
+        if (e && t?.included) setTrackIncluded(e, t, false);
+      }
+    }
+  }
   /** Déjà compacts, mais réencodés quand même : même avis que « Copie conseillée » dans la liste (et mêmes réglages d'alerte). */
   const compact = $derived(rows.filter((r) => {
     const f = byPath.get(r.key);
     if (!f) return false;
     const s = encoder.fileSettings(f);
-    return s.videoMode !== "copy" && computeCopyAlert(f, appearance.codecAlert, s.videoCodec).suggest;
+    return !heavier.includes(r.key) && s.videoMode !== "copy" && computeCopyAlert(f, appearance.codecAlert, s.videoCodec).suggest;
   }).map((r) => r.key));
+  /** Taille MESURÉE (essai ou encodage déjà fait) au-dessus de l'original : lancer ne servirait à rien. */
+  const heavier = $derived(rows.filter((r) => {
+    const e = estimates.get(r.key);
+    return e?.kind === "encode" && !!e.measured && e.gainPct >= 0;
+  }).map((r) => r.key));
+  const removeHeavier = () => { excluded = new Set([...excluded, ...heavier]); };
   const copyCompact = () => encoder.setFileSettings([...compact], (f) => ({ ...encoder.fileSettings(f), videoMode: "copy" }));
   const atRisk = $derived(rows.filter((r) => tracksAtRisk(r, choices)).length);
   const presetGaps = $derived(rows.filter((r) => r.preset?.mismatch).length);
@@ -226,22 +286,24 @@
 
   // ── Carte du lot et durée : fichiers inclus seulement ──
   const story = $derived.by(() => {
-    const known = rows.map((r) => ({ sourceMb: r.sizeMb, e: estimates.get(r.key) ?? null }));
+    const known = runRows.map((r) => ({ sourceMb: r.sizeMb, e: estimates.get(r.key) ?? null }));
     const total = sizeTotal(known.map(({ sourceMb, e }) => ({ sourceMb, outMb: e ? (e.kind === "encode" ? e.expectedMb : e.sourceMb) : null, done: false })));
     if (rows.length === 0) return { big: "Aucun fichier à lancer", aside: "", line: "Cochez au moins un fichier", fill: null };
-    return sizeStory(totalSourceMb(rows), total.outMb, new Set(known.map(({ e }) => e?.kind ?? "")));
+    if (runRows.length === 0) return { big: "Aucun fichier à encoder", aside: "", line: "La raison est dans « À vérifier »", fill: null };
+    return sizeStory(totalSourceMb(runRows), total.outMb, new Set(known.map(({ e }) => e?.kind ?? "")));
   });
   const pics = $derived(mosaicPick(rows.flatMap((r) => byPath.get(r.key) ?? []), (f) => workKeyOf(f) ?? f.path));
-  /** Durée du lot en secondes ; l'estimation porte sur tous les fichiers, on en retire la part de ceux qui sont décochés. */
+  /** Durée du lot en secondes ; l'estimation porte sur tous les fichiers, on en retire la part de ceux qui ne seront pas encodés. */
   const lotSecs = $derived.by(() => {
     const secs = recap?.estimate?.timeSecs ?? null;
-    if (secs === null || rows.length === 0 || excluded.size === 0) return rows.length === 0 ? null : secs;
+    if (secs === null || runRows.length === 0 || runRows.length === listed.length) return runRows.length === 0 ? null : secs;
+    const run = new Set(runRows.map((r) => r.key));
     return secs * timeShare(listed.flatMap((r) => {
       const f = byPath.get(r.key);
-      return f ? [{ secs: f.duration_secs, copy: encoder.fileSettings(f).videoMode === "copy", kept: !excluded.has(r.key) }] : [];
+      return f ? [{ secs: f.duration_secs, copy: encoder.fileSettings(f).videoMode === "copy", kept: run.has(r.key) }] : [];
     }));
   });
-  const timeText = $derived(lotSecs === null ? null : excluded.size === 0 ? (recap?.estimate?.timeLabel ?? null) : `≈ ${formatApproxDuration(lotSecs)}`);
+  const timeText = $derived(lotSecs === null ? null : runRows.length === listed.length ? (recap?.estimate?.timeLabel ?? null) : `≈ ${formatApproxDuration(lotSecs)}`);
   let now = $state(Date.now());
   $effect(() => {
     const id = setInterval(() => (now = Date.now()), 30_000);
@@ -309,7 +371,8 @@
     { value: "none", label: "Aucun" }, { value: "vmaf", label: "VMAF" }, { value: "ssim", label: "SSIM" },
   ];
   const GUARD: SelectOption<SizeGuardMode>[] = [
-    { value: "off", label: "Ne rien faire" }, { value: "warn", label: "Avertir" }, { value: "discard", label: "Supprimer la sortie" },
+    { value: "keep", label: "Garder l'original" }, { value: "warn", label: "Avertir" },
+    { value: "discard", label: "Supprimer la sortie" }, { value: "off", label: "Ne rien faire" },
   ];
   const EXISTS: SelectOption<OutputExistsPolicy>[] = [
     { value: "number", label: "Numéroter" }, { value: "skip", label: "Ignorer" }, { value: "overwrite", label: "Écraser" },
@@ -334,7 +397,7 @@
     inert: rows.filter((r) => isInert(r, choices)).map((r) => r.key),
   });
   // ── À vérifier : tout ce qui mérite un regard, le plus grave d'abord ──
-  interface Point { id: string; severity: "error" | "warn" | "info"; keys: readonly string[]; title: string; detail: string; tip?: string }
+  interface Point { id: string; severity: "error" | "warn" | "info"; keys: readonly string[]; title: string; detail: string; tip?: string; note?: string }
   const points = $derived.by<Point[]>(() => {
     const out: Point[] = [];
     const many = (n: number, one: string, more: string) => (n > 1 ? more : one);
@@ -343,9 +406,22 @@
       const n = lostSubs.length;
       out.push({ id: "subs", severity: "warn", keys: lostSubs, title: `${n} ${plural(n, "fichier")} ${many(n, "perd tous ses", "perdent tous leurs")} sous-titres`, detail: "aucun n'est dans vos langues" });
     }
+    if (badNames.length > 0) {
+      const n = badNames.length;
+      out.push({ id: "names", severity: "error", keys: badNames.map((b) => b.row.key), title: `${n} ${plural(n, "nom")} de sortie impossible${n > 1 ? "s" : ""}`, detail: `${fileOf(badNames[0].row.key)?.output_name ?? ""} : ${badNames[0].problem}` });
+    }
+    if (imageSubs.length > 0) {
+      const n = imageSubs.length;
+      out.push({ id: "image-subs", severity: "error", keys: imageSubs, title: `${n} ${plural(n, "fichier")} : sous-titres image impossibles en MP4`, detail: `${many(n, "il échouera", "ils échoueront")} ; passez en MKV ou retirez ces sous-titres` });
+    }
     if (atRisk > 0) out.push({ id: "risk", severity: "warn", keys: alertKeys.risk, title: `${atRisk} ${plural(atRisk, "fichier")} : pistes retirées et original traité`, detail: "elles ne seront plus récupérables" });
     if (presetGaps > 0) out.push({ id: "preset", severity: "warn", keys: alertKeys.preset, title: `${presetGaps} ${plural(presetGaps, "fichier")} sans le préréglage des règles automatiques`, detail: "voir son préréglage" });
     if (counts.inert > 0) out.push({ id: "inert", severity: "warn", keys: alertKeys.inert, title: `${counts.inert} ${many(counts.inert, "original ne sera pas traité", "originaux ne seront pas traités")}`, detail: "vérification désactivée ; choisissez un sort pour l'activer" });
+    if (heavier.length > 0) {
+      const n = heavier.length;
+      out.push({ id: "heavier", severity: "warn", keys: heavier, title: `${n} ${plural(n, "vidéo")} ${many(n, "serait plus lourde", "seraient plus lourdes")} que l'original`, detail: "d'après une mesure faite sur ce fichier",
+        tip: heavier.map((k) => estimateTitle(estimates.get(k)!)).join("\n\n") });
+    }
     if (compact.length > 0) {
       const n = compact.length;
       out.push({ id: "compact", severity: "info", keys: compact, title: `${n} ${plural(n, "vidéo")} déjà ${plural(n, "compacte")}`, detail: `${many(n, "la", "les")} réencoder ferait perdre un peu de qualité`,
@@ -360,7 +436,7 @@
     }
     for (const x of recap?.preflight?.items ?? []) {
       const total = x.lines.length + x.more;
-      out.push({ id: `pf-${x.id}`, severity: x.severity, keys: x.paths ?? [], title: x.title, detail: `${x.lines[0] ?? ""}${total > 1 ? ` (+${total - 1})` : ""}`, tip: x.lines.join("\n") });
+      out.push({ id: `pf-${x.id}`, severity: x.severity, keys: x.paths ?? [], title: x.title, detail: `${x.lines[0] ?? ""}${total > 1 ? ` (+${total - 1})` : ""}`, tip: x.lines.join("\n"), note: x.note });
     }
     const rank = { error: 0, warn: 1, info: 2 };
     return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
@@ -371,6 +447,8 @@
     if (excluded.has(r.key)) return [{ text: "Retiré de ce lot", tone: "" }];
     const notes: { text: string; tone: "" | "warn" | "err"; tip?: string }[] = [];
     const n = r.tracks.dropped.length;
+    if (badDirs.has(r.key)) notes.push({ text: "Dossier de sortie inutilisable : ne sera pas encodé", tone: "err" });
+    else if (notRun.has(r.key)) notes.push({ text: "Ne sera pas encodé : ce nom de sortie est déjà pris", tone: "warn" });
     if (lacksAudio(r.tracks)) notes.push({ text: "Aucune piste audio en sortie", tone: "err" });
     if (lostSubSet.has(r.key)) {
       const langs = droppedSubLangs(r.tracks.dropped, langName);
@@ -397,6 +475,7 @@
     const key = known[i];
     inspector.setFocusedPath(key);
     vrows.scrollTo(key, headH);
+    rowFlash.mark([key]);
   }
   const alertTitle = (n: number) => (n > 1 ? `Montrer les ${n} fichiers concernés, un par clic` : "Montrer le fichier concerné");
 
@@ -550,11 +629,16 @@
   }
 
   // ── Lancement ─────────────────────────────────────────────────────────────
-  const startLabel = $derived(`Lancer ${rows.length} ${plural(rows.length, "fichier")}`);
+  const startLabel = $derived(runRows.length === 0 ? "Aucun fichier à lancer" : `Lancer l'encodage${runRows.length < rows.length ? ` · ${runRows.length} ${plural(runRows.length, "fichier")}` : ""}`);
   function confirm() {
     commitName();
-    if (rows.length === 0) return;
-    // Comme les autres choix de « Ce lot seulement » : appliqué au lancement seulement (« Annuler le lot » ne change rien).
+    if (runRows.length === 0) return;
+    if (badNames.length > 0) {
+      showAlert("names", badNames.map((b) => b.row.key));
+      notice.show(`Lot non lancé : ${badNames[0].problem} Corrigez le nom dans « À vérifier ».`);
+      return;
+    }
+    // Comme les autres choix de « Ce lot seulement » : appliqué au lancement seulement (« Retour à la file » ne change rien).
     if (endChoice !== undefined && endChoice !== endAction.action) {
       void endAction.set(endChoice).catch((e) => notice.show(`Action de fin de lot non programmée : ${e}`));
     }
@@ -562,13 +646,20 @@
       libraryKept: new Set(libChecked), sources: new Map(choices), order: [...order], excluded: new Set(excluded),
       settings: { ...settings }, notify: { ...notify }, summary, outputDir: outDir, ownOutput: new Set(ownOutput),
     });
+    // Lancé depuis une page : elle laisse la place au lot en cours, au lieu de réapparaître.
+    if (encoder.batchRunAuto) void windows.closeAllWindows();
   }
   function cancel() { recap?.settle(null); }
   // Le bouton « Lancer » vit dans la barre du bas (même place que le clic qui a ouvert la revue).
   $effect(() => {
-    startRecapUi.setLauncher(recap ? { label: startLabel, disabled: rows.length === 0, run: confirm } : null);
+    startRecapUi.setLauncher(recap ? { label: startLabel, disabled: runRows.length === 0, run: confirm } : null);
   });
   $effect(() => () => startRecapUi.setLauncher(null));
+  // La revue occupe la zone centrale : une page ouverte maintenant resterait cachée derrière. On le dit au lieu de l'ouvrir.
+  $effect(() => {
+    windows.setBlocked(() => notice.show(REVIEW_BLOCKS_NAV));
+    return () => windows.setBlocked(null);
+  });
 
   // ── Menu contextuel d'une ligne (clic droit, Maj+F10 / touche Menu) ──────────────────────────────────────────
   let ctx = $state<{ x: number; y: number; key: string; end?: boolean } | null>(null);
@@ -646,13 +737,22 @@
 </script>
 
 {#snippet pointRow(p: Point)}
-  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0} title={p.tip}>
+  <li class="pt pt--{p.severity}" class:pt--keys={p.keys.length > 0 && !p.id.startsWith("pf-")} class:pt--full={["pf-overwrite", "pf-replace_copy", "pf-renamed", "pf-blocked", "names"].includes(p.id)} title={p.tip}>
     {#if p.severity === "error"}<CircleAlert class="ico" aria-hidden="true" />{:else if p.severity === "warn"}<TriangleAlert class="ico" aria-hidden="true" />{:else}<Info class="ico" aria-hidden="true" />{/if}
     <b>{p.title}</b>
-    <span class="pt-detail">{p.detail}</span>
+    <span class="pt-detail">{p.detail}{#if p.note}<small>{p.note}</small>{/if}</span>
     {#if p.id === "subs"}
       <Button size="sm" variant="secondary" onclick={() => encoder.keepAllSubs(lostSubs)}>Les garder</Button>
       <Button size="sm" variant="ghost" onclick={() => { showAlert("subs", lostSubs.slice(0, 1)); tracksOpen = lostSubs[0]; }}>Choisir…</Button>
+    {:else if p.id === "names"}
+      <Button size="sm" variant="secondary" onclick={fixNames}>{badNames.length > 1 ? "Corriger les noms" : "Corriger le nom"}</Button>
+    {:else if p.id === "image-subs"}
+      <Button size="sm" variant="secondary" onclick={imageSubsToMkv}>Passer en MKV</Button>
+      <Button size="sm" variant="ghost" onclick={dropImageSubs}>Retirer ces sous-titres</Button>
+    {:else if p.id === "heavier"}
+      <Select size="md" class="rv-preset" options={presetOptions} value={undefined as unknown as string} placeholder="Changer de préréglage…"
+        onchange={(id) => { for (const r of rows.filter((x) => heavier.includes(x.key))) setPreset(r, id); }} aria-label="Changer le préréglage de ces vidéos" />
+      <Button size="sm" variant="secondary" onclick={removeHeavier}>Retirer du lot</Button>
     {:else if p.id === "compact"}
       <Button size="sm" variant="secondary" onclick={copyCompact} title="La vidéo garde sa qualité d'origine ; les pistes et le nom suivent toujours vos réglages">Copier sans réencoder</Button>
     {/if}
@@ -696,6 +796,7 @@
         <Select size="md" class={`rv-select rv-src--${bulkValue || "mixed"}`} options={SOURCE_SELECT} value={bulkValue as SourceAction}
           placeholder="Au cas par cas" onchange={setSourceAll} aria-label="Sort de tous les fichiers d'origine" title="Appliquer le même sort à tous les fichiers d'origine du lot" />
       </div>
+      {#if bulkValue === "trash"}<p class="rv-hint">Chaque original part à la Corbeille Windows une fois sa nouvelle vidéo vérifiée. Vider la Corbeille le supprime pour de bon.</p>{/if}
       <div class="rv-set"><span>À la fin du lot</span><Select size="md" class="rv-select" options={END_OPTIONS} value={endOn} onchange={(v) => (endChoice = v)} aria-label="Action à la fin du lot" /></div>
       {#if libEditable.length > 0}
         <label class="rv-set"><span>Ranger en bibliothèque <span class="dim rv-n">{libKept} / {libEditable.length}</span></span>
@@ -715,6 +816,7 @@
       <div class="rv-set"><span>Score qualité</span><Select size="md" class="rv-select" options={QUALITY} value={settings.quality ?? encoder.qualityMetric} onchange={setQuality} aria-label="Score qualité" /></div>
       <div class="rv-set"><span>Si la sortie est plus lourde</span><Select size="md" class="rv-select" options={GUARD} value={settings.sizeGuard ?? encoder.sizeGuardMode} onchange={setGuard} aria-label="Si la sortie est plus lourde que l'original" /></div>
       <div class="rv-set"><span>Si la sortie existe</span><Select size="md" class="rv-select" options={EXISTS} value={encoder.onOutputExists} onchange={setExists} aria-label="Si la sortie existe" /></div>
+      {#if encoder.onOutputExists === "overwrite"}<p class="rv-hint">Une vidéo du même nom déjà présente dans le dossier est mise à la Corbeille, puis remplacée.</p>{/if}
     </div>
   </section>
 {/snippet}
@@ -724,12 +826,12 @@
   <header class="rv-head">
     <h2 class="rv-title">Revue avant encodage</h2>
     <dl class="rv-stats">
-      <div><dt>Fichiers</dt><dd>{excluded.size > 0 ? `${rows.length} / ${allRows.length}` : rows.length}</dd></div>
+      <div><dt>Fichiers</dt><dd>{runRows.length < allRows.length ? `${runRows.length} / ${allRows.length}` : runRows.length}</dd></div>
       <div title={recap.estimate?.timeTitle ?? "Durée estimée dès 3 fichiers encodés sur cette machine"}><dt>Durée estimée</dt><dd class:rv-unknown={!timeText}>{timeText ?? "inconnue"}</dd></div>
       {#if timeText && lotSecs !== null}<div title="Si le lot est lancé maintenant"><dt>Fin estimée</dt><dd>{clock(now + lotSecs * 1000)}</dd></div>{/if}
     </dl>
     <span class="rv-gap"></span>
-    <Button size="md" onclick={cancel} title="Annuler le lot (Échap) — rien n'a été lancé">Annuler le lot</Button>
+    <Button size="md" onclick={cancel} title="Fermer la revue sans rien lancer (Échap)">Retour à la file</Button>
   </header>
 
   <div class="rv-scroll" bind:clientWidth={bodyW} {@attach vrows.scroller}>
@@ -785,7 +887,7 @@
             {@const size = sizeCell(r)}
             {@const dest = destOf(r)}
             {@const known = dirExists.get(dest)}
-            <div class="rv-row" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row" aria-rowindex={i + 2} {@attach vrows.row(r.key)}>
+            <div class="rv-row {rowFlash.has(r.key) ? 'anim-row-hit' : ''}" class:rv-row--out={out} class:rv-row--focus={inspector.focusedPath === r.key} data-rv-key={r.key} role="row" aria-rowindex={i + 2} {@attach vrows.row(r.key)}>
               <span class="c-img" role="cell">
                 {#if file}<RowThumb {file} kind="capture" />{/if}
                 <input type="checkbox" checked={!out} onchange={() => toggleIncluded(r.key)} aria-label={`Inclure ${r.outputName} dans ce lot`} title="Inclure dans ce lot" />
@@ -952,6 +1054,9 @@
   .pt { display: flex; align-items: center; gap: var(--sp-4); min-height: 40px; padding: var(--sp-2) 0; border-bottom: 1px solid var(--color-border); }
   .pt b { flex: none; }
   .pt-detail { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-subtext); }
+  /* Fichier remplacé ou refusé : le nom et la raison se lisent en entier, sans survol. */
+  .pt--full .pt-detail { white-space: normal; overflow-wrap: anywhere; }
+  .pt-detail small { display: block; font-size: var(--fs-xs); }
   .pt > :global(svg) { flex: none; color: var(--color-subtext); }
   .pt--error > :global(svg) { color: var(--color-danger); }
   .pt--warn > :global(svg) { color: var(--color-warning); }
@@ -984,6 +1089,7 @@
     --rthumb-h: 56px;
     display: grid; grid-template-columns: 100px minmax(0, 1fr) 180px 172px 92px 72px; align-items: center; column-gap: var(--sp-5);
     min-height: 57px; border-bottom: 1px solid var(--color-border);
+    background-image: linear-gradient(var(--hit-tint), var(--hit-tint)); /* « Montrer » : la ligne s'éclaire (rowFlash) */
   }
   /* Hauteur des lignes non montées, au-dessus et en dessous. */
   .rv-pad { flex: none; }

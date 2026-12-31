@@ -57,8 +57,8 @@ export function isKindLookup(v: unknown): v is KindLookup {
 }
 
 /**
- * Aperçu d'une fiche TMDB demandée par identifiant (commande `preview_tmdb_id`), montré avant de valider
- * l'identification. `remote` est le verdict « exact » à ranger sur les fichiers après confirmation.
+ * Aperçu d'une fiche TMDB (commandes `preview_tmdb_id` et `search_tmdb`), montré avant de valider
+ * l'œuvre. `remote` est le verdict « exact » à ranger sur les fichiers après confirmation.
  * Miroir de `TmdbPreview` (commands/metadata_lookup.rs). Hors contrat partagé : jamais stocké sur un fichier.
  */
 export interface TmdbPreview {
@@ -67,7 +67,9 @@ export interface TmdbPreview {
   overview: string;
   /** Adresse de l'affiche (CDN d'images TMDB) ; `null` si la fiche n'en a pas. */
   poster_url: string | null;
-  /** Saisons / épisodes (séries seulement). */
+  /** Genres en français ; vide dans les résultats d'une recherche. */
+  genres?: string[];
+  /** Saisons / épisodes (séries seulement ; absents des résultats d'une recherche). */
   seasons: number | null;
   episodes: number | null;
 }
@@ -81,6 +83,7 @@ export function isTmdbPreview(v: unknown): v is TmdbPreview {
     isStr(v.original_title) &&
     isStr(v.overview) &&
     orNull(v.poster_url, (u) => isStr(u) && u.startsWith(TMDB_POSTER_PREFIX)) &&
+    (v.genres === undefined || (Array.isArray(v.genres) && v.genres.every(isStr))) &&
     orNull(v.seasons, isNum) &&
     orNull(v.episodes, isNum)
   );

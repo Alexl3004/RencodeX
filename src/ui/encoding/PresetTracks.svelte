@@ -7,10 +7,13 @@
   import PresetLangTable    from "./PresetLangTable.svelte";
 
   let {
-    includeLangs = $bindable(false),
+    includeLangs = false,
+    oninclude,
   }: {
     /** Mémoriser langues conservées + piste audio / sous-titres par défaut avec le préréglage. */
     includeLangs?: boolean;
+    /** « Mémoriser » actionné à la main. */
+    oninclude?: (on: boolean) => void;
   } = $props();
 
   let langsSummary = $derived(
@@ -40,7 +43,7 @@
       ? "Appliqué à chaque activation du préréglage : langues conservées, règles par type de contenu, audio et sous-titres par défaut."
       : "Le préréglage n'y touche pas : ces réglages restent communs à tous les préréglages."}
   >
-    <Switch checked={includeLangs} label="Mémoriser les pistes avec le préréglage" onchange={(v) => (includeLangs = v)} />
+    <Switch checked={includeLangs} label="Mémoriser les pistes avec le préréglage" onchange={(v) => oninclude?.(v)} />
   </SettingRow>
 </SettingGroup>
 {#if includeLangs}

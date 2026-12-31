@@ -10,6 +10,7 @@ import type { LiveEncode } from "#lib/stores/encoding/startRecapUi.svelte";
 import { splitMiddle } from "#lib/fileTable/middleTrim";
 import { formatGain } from "#lib/fileTable/outputEstimate";
 import type { SourceAction } from "#lib/stores/types";
+import { fixOutputName } from "#lib/stores/files/outputNameCheck";
 import { formatSize } from "#lib/utils";
 
 export interface TrackLines {
@@ -48,11 +49,11 @@ export function liveRow(r: StartRecapRow, live: LiveEncode | undefined, library:
   };
 }
 
-/** Nom saisi sur une ligne, sans l'extension (fixe) ni les caractères interdits par Windows ; vide = saisie ignorée. */
+/** Nom saisi sur une ligne, sans l'extension (fixe), corrigé s'il est impossible sous Windows ; vide = saisie ignorée. */
 export function typedName(draft: string, ext: string): string {
   let name = draft.replace(/\s*[\r\n]+\s*/g, " ").trim();
   if (ext && name.toLowerCase().endsWith(ext.toLowerCase())) name = name.slice(0, -ext.length);
-  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").replace(/[. ]+$/, "").trim();
+  return fixOutputName(name, { ext });
 }
 
 /** Même valeur pour toutes les lignes (au moins deux) : la colonne peut sortir du tableau. */

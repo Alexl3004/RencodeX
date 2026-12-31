@@ -61,7 +61,7 @@ export function createSetters(
   function setTemporalAq(v: boolean)        { s.temporalAq = v;       markCustom(); schedule(); }
   function setAqStrength(v: number)         { s.aqStrength = v;       markCustom(); schedule(); }
   function setMultipass(v: MultipassMode)   { s.multipass = v;        markCustom(); schedule(); }
-  function setContainer(v: ContainerFormat) { s.container = v;        schedule(); }
+  function setContainer(v: ContainerFormat) { s.container = v; s.containerDefault = v; schedule(); }
   function setPreserveDv(v: boolean)        { s.preserveDv = v;       markCustom(); schedule(); }
 
   // ─── Métadonnées de sortie ────────────────────────────────────────────────

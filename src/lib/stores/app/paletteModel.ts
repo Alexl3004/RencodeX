@@ -45,7 +45,7 @@ export interface NavEntry {
 
 const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "encoding-presets": "presets liste préréglages préréglage modifications comparaison comparer encoding",
-  "encoding-preset-editor": "créer nouveau préréglage préréglage éditeur modifier profil conteneur pistes sous-titres langues audio par défaut mkv mp4 codec vidéo crf réglages encodage",
+  "encoding-preset-editor": "créer nouveau préréglage préréglage éditeur modifier profil conteneur pistes sous-titres langues audio par défaut mkv mp4 codec vidéo réglages encodage",
   "encoding-auto-assign": "attribution automatique presets profils type de contenu règles source film série animé résolution codec",
   "encoding-audio": "audio codec aac ac3 eac3 opus débit bitrate",
   "encoding-verify": "vérification contrôle ffprobe intégrité taille source garde-fou",
@@ -54,6 +54,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "renaming-format-team": "format et groupe qualité format team groupe casse séparateurs saison épisode codec provider année",
   "renaming-exclusions": "exclusions mots exclus groupes tags providers ignorer liste noire",
   "renaming-preview": "aperçu nom généré résultat simulation",
+  "releases": "calendrier sorties streaming anime série film épisode semaine netflix crunchyroll prime disney canal planning date suivre suivis ma liste rechercher titre début fin saison masquer masqués plateforme",
   "stats-encoding": "stats dashboard tableau de bord graphiques gain taille",
   "stats-extraction": "sous-titres extraits",
   "stats-history": "historique sessions anciens encodages",
@@ -75,6 +76,7 @@ const SECTION_KEYWORDS: Readonly<Record<WindowId, string>> = {
   "help-about": "version rencodex runtime tauri encodeur codec hevc h265 h264 avc nvenc mises à jour update",
   "help-tour": "visite guidée tour découverte bienvenue premier lancement",
   "help-setup": "assistant configuration premier lancement bienvenue ffmpeg langues",
+  "help-glossary": "lexique glossaire définitions vocabulaire mots techniques signification",
   "help-changelog": "changelog nouveautés release notes de version historique des versions",
   // Dock bas : la fenêtre « Logs » porte aussi les anciens noms (journal, console).
   logs: "log journal journaux console événements",
@@ -265,6 +267,41 @@ export function mergePaletteItems<A>(
     ...toggles.map((toggle): PaletteItem<A> => ({ kind: "toggle", toggle })),
     ...destinations.map((entry): PaletteItem<A> => ({ kind: "nav", entry })),
   ];
+}
+
+/** Qualité d'une correspondance, de la meilleure (0) à l'approchée (4). */
+export function matchTier(query: string, label: string, hay: string): number {
+  const terms = fold(query).split(/\s+/).filter(Boolean);
+  const split = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const inLabel = split(label);
+  const inHay = split(hay);
+  if (terms.every((t) => inLabel.includes(t))) return 0;
+  if (terms.every((t) => inLabel.some((w) => w.startsWith(t)))) return 1;
+  if (terms.every((t) => inLabel.includes(t) || inHay.includes(t))) return 2;
+  return terms.every((t) => fold(`${label} ${hay}`).includes(t)) ? 3 : 4;
+}
+
+/**
+ * Classe les résultats d'une recherche : Entrée lance le premier, il doit donc être le bon. Les blocs (actions, réglages,
+ * destinations) restent entiers, celui qui contient la meilleure correspondance passe devant. Les correspondances
+ * approchées ne servent que si rien d'autre ne correspond. Requête vide : ordre inchangé.
+ */
+export function rankPaletteItems<A>(query: string, items: readonly PaletteItem<A>[], actionText: (a: A) => { label: string; hay: string }): PaletteItem<A>[] {
+  if (!query.trim()) return [...items];
+  const tierOf = (it: PaletteItem<A>): number => {
+    if (it.kind === "toggle") return matchTier(query, it.toggle.label, `${it.toggle.breadcrumb} ${it.toggle.keywords}`);
+    if (it.kind === "nav") return matchTier(query, it.entry.label, `${it.entry.breadcrumb} ${it.entry.keywords}`);
+    const t = actionText(it.action);
+    return matchTier(query, t.label, t.hay);
+  };
+  const scored = items.map((it, i) => ({ it, i, tier: tierOf(it) }));
+  const kept = scored.some((x) => x.tier < 4) ? scored.filter((x) => x.tier < 4) : scored;
+  const best = new Map<string, number>();
+  for (const x of kept) best.set(x.it.kind, Math.min(best.get(x.it.kind) ?? 9, x.tier));
+  const order = ["action", "toggle", "nav"];
+  return kept
+    .sort((a, b) => best.get(a.it.kind)! - best.get(b.it.kind)! || order.indexOf(a.it.kind) - order.indexOf(b.it.kind) || a.tier - b.tier || a.i - b.i)
+    .map((x) => x.it);
 }
 
 // ─── Réglages basculables ────────────────────────────────────────────────────

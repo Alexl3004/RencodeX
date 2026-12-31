@@ -14,14 +14,20 @@
   (`batchSummaryUi`). Ne calcule rien de métier : mêmes modèles que l'ancienne synthèse (buildBatchSummary, export…).
 -->
 <script lang="ts">
-  import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { CircleAlert, CircleCheck, CircleMinus, FileSearch, FolderOpen, ListX, RotateCcw, SkipForward, Trash2, TriangleAlert } from "@lucide/svelte";
+  import { isUsable } from "#lib/stores/encoding/resultVerdict";
+  import { sizeGuardTooltip, VIDEO_KEPT_LABEL } from "#lib/stores/encoding/sizeGuard";
   import { gainLabel, gainPercent } from "#lib/stores/encoding/sampleEncode";
   import type { Component } from "svelte";
   import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
-  import { originalsNote } from "#lib/stores/encoding/sourceAction";
+  import { originalsNote, trashableOriginals } from "#lib/stores/encoding/sourceAction";
+  import { applySourceActionLater } from "#lib/stores/encoding/sourceActionLater";
+  import { clearConfirm } from "#lib/stores/app/clearConfirm.svelte";
+  import { notice } from "#lib/stores/app/notice.svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
   import { batchRun } from "#lib/stores/encoding/batchRun.svelte";
@@ -29,7 +35,7 @@
   import { summarizeQuality } from "#lib/stores/encoding/qualityMetric";
   import { hasAnyReport, VERIFY_EXPORT_FORMATS, VERIFY_EXPORT_MIME_LABEL, type VerifyExportFormat } from "#lib/stores/encoding/verifyExport";
   import { saveVerifyExport } from "#lib/stores/encoding/verifyExportSave";
-  import { outputName } from "#lib/stores/encoding/progressView";
+  import { lotResultText, outputName } from "#lib/stores/encoding/progressView";
   import { dirOf, durText, outputFolder } from "#lib/encoding/renderModel";
   import { tailPath } from "#lib/review/reviewView";
   import { clock } from "#lib/encoding/batchTimeline";
@@ -41,10 +47,10 @@
   import type { FileResult } from "#lib/stores/types";
 
   const KIND_ICON: Record<BatchRowKind, Component<any>> = {
-    ok: CircleCheck, warning: TriangleAlert, error: CircleAlert, skipped: SkipForward, cancelled: CircleMinus,
+    ok: CircleCheck, optimized: CircleMinus, warning: TriangleAlert, suspect: TriangleAlert, error: CircleAlert, skipped: SkipForward, cancelled: CircleMinus,
   };
   const KIND_LABEL: Record<BatchRowKind, string> = {
-    ok: "Terminé", warning: "À vérifier", error: "Échec", skipped: "Ignoré", cancelled: "Annulé",
+    ok: "Terminé", optimized: VIDEO_KEPT_LABEL, warning: "À vérifier", suspect: "À vérifier", error: "Échec", skipped: "Ignoré", cancelled: "Annulé",
   };
   const plural = (n: number, one: string, many = one + "s") => `${n} ${n > 1 ? many : one}`;
 
@@ -72,14 +78,14 @@
   const verifiedOk = $derived(verified.filter((r) => r.verify?.status === "ok").length);
   /** Vitesse moyenne : durée vidéo des fichiers encodés ÷ leur temps d'encodage. */
   const avgSpeed = $derived.by(() => {
-    const done = (summary?.files ?? []).filter((r) => r.status === "ok" && r.encode_secs > 0 && r.duration_secs > 0);
+    const done = (summary?.files ?? []).filter((r) => isUsable(r) && r.encode_secs > 0 && r.duration_secs > 0);
     const enc = done.reduce((s, r) => s + r.encode_secs, 0);
     return enc > 0 ? done.reduce((s, r) => s + r.duration_secs, 0) / enc : null;
   });
   const quality = $derived(summary ? summarizeQuality(summary.files) : null);
   const machineRows = $derived(summary?.machine ? machineSummaryRows(summary.machine) : []);
   const qDigits = $derived(quality?.metric === "ssim" ? 3 : 1);
-  const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "warning") : []);
+  const toTreat = $derived(view ? view.rows.filter((r) => r.kind === "error" || r.kind === "suspect" || r.kind === "warning") : []);
   /** Fichier annulé dont le partiel n'a pas pu être supprimé : signalé avec son chemin, à retirer à la main. */
   const leftovers = $derived(view ? view.rows.flatMap((r) => {
     const c = r.kind === "cancelled" ? encoder.cancelCleanup.get(r.path) : undefined;
@@ -93,6 +99,7 @@
     .filter((p) => encoder.files.some((f) => f.path === p && f.status === "cancelled")));
   const originals = $derived(view && view.cancelledCount > 0 ? originalsNote(summary?.files ?? []) : "");
   const doneCount = $derived(encoder.files.filter((f) => f.status === "done").length);
+  const videoKept = $derived((summary?.files ?? []).filter((r) => r.status === "ok" && r.size_guard?.video_kept).length);
   const canRetry = (path: string) => {
     const f = encoder.files.find((x) => x.path === path);
     return !!f && isRetryable(f);
@@ -130,6 +137,27 @@
     if (paths.length === 0) return;
     encoder.removeFiles(paths);
     encoder.log(`${paths.length} ${paths.length > 1 ? "fichiers terminés retirés" : "fichier terminé retiré"} de la liste`, "info");
+  }
+  /** Originaux que l'on peut mettre à la Corbeille : seulement si leur nouvelle vidéo est vérifiée. Jamais fait sans demander. */
+  const trashable = $derived(trashableOriginals(encoder.files, new Set((summary?.files ?? []).map((r) => r.path))));
+  let trashing = $state(false);
+  async function trashOriginals() {
+    if (trashing || encoder.encoding) return;
+    trashing = true;
+    try {
+      // État réel du disque au moment de demander : sans sortie, l'original n'est pas proposé.
+      const here = new Set(await invoke<string[]>("check_paths_exist", { paths: trashable.flatMap((f) => [f.path, f.result!.output_path!]) }));
+      const list = trashable.filter((f) => here.has(f.path) && here.has(f.result!.output_path!));
+      if (list.length === 0) { notice.show("Aucun original à mettre à la Corbeille : fichiers ou nouvelles vidéos introuvables"); return; }
+      const freed = formatSize(list.reduce((s, f) => s + f.size_mb, 0));
+      const ok = await clearConfirm.ask("originals", list.length, `${freed} seront libérés une fois la Corbeille vidée. Un fichier trop gros pour elle reste à sa place.`,
+        { items: list.map((f) => `${f.filename} · ${formatSize(f.size_mb)}`) });
+      if (!ok) return;
+      let done = 0;
+      for (const f of list) if ((await applySourceActionLater(f.path, "trash", "", true))?.outcome === "trashed") done++;
+      const kept = list.length - done;
+      notice.show(`${plural(done, "original mis", "originaux mis")} à la Corbeille${kept > 0 ? ` · ${kept} resté${kept > 1 ? "s" : ""} en place (voir Activité)` : ""}`);
+    } finally { trashing = false; }
   }
   function openReport(path: string) {
     inspector.showVerification(path);
@@ -205,13 +233,13 @@
   <header class="rv-head">
     <h2 class="rv-title">{title}</h2>
     <dl class="rv-stats">
-      <div><dt>Fichiers</dt><dd>{view.okCount + view.warningCount} sur {view.total} réussis</dd></div>
+      <div><dt>Fichiers</dt><dd>{lotResultText(view.okCount + view.warningCount, view.total, view.optimizedCount, view.suspectCount)}</dd></div>
       <div><dt>{view.savedMb < 0 ? "Espace perdu" : "Économisé"}</dt>
         <dd class:rv-ok={view.savedMb > 0} class:rv-warn={view.savedMb < 0}>{formatSize(Math.abs(view.savedMb))}{view.gainPct === null ? "" : ` · ${view.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(view.gainPct), 0)} %`}</dd></div>
       <div><dt>Durée</dt><dd>{view.totalSecs > 0 ? durText(view.totalSecs) : "—"}</dd></div>
       {#if batchRun.endedAt !== null}<div><dt>Terminé à</dt><dd>{clock(batchRun.endedAt)}</dd></div>{/if}
     </dl>
-    <span class="rv-gap"></span>
+    <div class="rv-actions">
     <Button size="md" onclick={close} title="Revenir à la file (Échap)">Retour à la file</Button>
     {#if cancelledPaths.length > 0}
       <Button size="md" variant="primary" disabled={encoder.encoding} onclick={relaunchCancelled} title="Reprendre le lot avec les fichiers annulés">
@@ -222,17 +250,21 @@
       title={folder ? `${folder.dir}${folder.multiple ? " (plusieurs dossiers)" : ""}` : "Aucun fichier produit"}>
       <FolderOpen class="ico" aria-hidden="true" />Ouvrir le dossier
     </Button>
+    </div>
   </header>
 
   <div class="rv-scroll">
     <div class="rv-settings">
       <div class="rv-group" role="group" aria-labelledby="er-g1">
         <span class="rv-group-title" id="er-g1">Bilan</span>
-        <div class="rv-set"><span>Taille</span><span class="rv-val">{formatSize(summary.total_original_mb)} → {formatSize(summary.total_encoded_mb)}</span></div>
+        <div class="rv-set"><span>Taille</span><span class="rv-val">{summary.total_original_mb > 0 ? `${formatSize(summary.total_original_mb)} → ${formatSize(summary.total_encoded_mb)}` : "—"}</span></div>
         <div class="rv-set"><span>{view.savedMb < 0 ? "Espace perdu" : "Économisé"}</span>
           <span class="rv-val rv-strong" class:rv-ok={view.savedMb > 0} class:rv-warn={view.savedMb < 0}>{formatSize(Math.abs(view.savedMb))}{view.gainPct === null ? "" : ` · ${view.gainPct >= 0 ? "−" : "+"}${frNum(Math.abs(view.gainPct), 0)} %`}</span></div>
         {#if verified.length > 0}
           <div class="rv-set"><span>Vérification</span><span class="rv-val" class:rv-warn={verifiedOk < verified.length}>{verifiedOk} sur {verified.length} conforme{verifiedOk > 1 ? "s" : ""}</span></div>
+        {/if}
+        {#if videoKept > 0}
+          <div class="rv-set" title="Le réencodage n'allégeait pas ces fichiers : leur vidéo est copiée sans perte."><span>Déjà optimisées</span><span class="rv-val">{plural(videoKept, "vidéo d'origine gardée", "vidéos d'origine gardées")}</span></div>
         {/if}
         <div class="rv-set"><span>Vitesse moyenne</span><span class="rv-val">{avgSpeed === null ? "—" : `${frNum(avgSpeed, 1)}×`}</span></div>
         {#if quality}
@@ -250,12 +282,18 @@
               <RotateCcw class="ico" aria-hidden="true" />{`Réessayer (${retryNoun(retryC)})`}
             </Button></div>
         {/if}
+        {#if trashable.length > 0}
+          <div class="rv-set"><span>{plural(trashable.length, "original", "originaux")}</span>
+            <Button size="md" disabled={trashing || encoder.encoding} onclick={() => void trashOriginals()} title="Demande confirmation, avec la liste des fichiers">
+              <Trash2 class="ico" aria-hidden="true" />Mettre à la Corbeille…
+            </Button></div>
+        {/if}
         <div class="rv-set"><span>Fichiers terminés</span>
-          <Button size="md" disabled={doneCount === 0} onclick={clearDone} title="Retire de la file les fichiers terminés">
-            <Trash2 class="ico" aria-hidden="true" />Retirer de la file
+          <Button size="md" disabled={doneCount === 0} onclick={clearDone} title="Retire de la file les fichiers terminés. Rien n'est supprimé sur le disque.">
+            <ListX class="ico" aria-hidden="true" />Retirer de la file
           </Button></div>
         {#if exportable}
-          <div class="rv-set"><span>Rapport de vérification</span>
+          <div class="rv-set rv-set--wrap"><span>Rapport de vérification</span>
             <span class="rv-export" role="group" aria-label="Exporter le rapport de vérification du lot">
               {#each VERIFY_EXPORT_FORMATS as f}
                 <Button size="md" onclick={() => exportReport(f)} disabled={exporting !== null} title={`Exporter en ${VERIFY_EXPORT_MIME_LABEL[f]}`}>
@@ -278,7 +316,7 @@
     {#if toTreat.length > 0 || leftovers.length > 0}
       <ul class="rv-alerts" aria-label="À traiter">
         {#each toTreat as r (r.path)}
-          <li class="rv-alert" class:rv-alert--error={r.kind === "error"} class:rv-alert--warn={r.kind === "warning"} title={`${r.name}\n${r.detail}`}>
+          <li class="rv-alert" class:rv-alert--error={r.kind === "error"} class:rv-alert--warn={r.kind !== "error"} title={`${r.name}\n${r.detail}`}>
             {#if r.kind === "error"}<CircleAlert class="ico-sm" aria-hidden="true" />{:else}<TriangleAlert class="ico-sm" aria-hidden="true" />{/if}
             <b>{shortName(r.path, r.name)} · {r.kind === "error" ? "échec" : "à vérifier"}</b><span class="rv-alert-detail">{r.detail}</span>
             {#if r.kind === "error" && canRetry(r.path)}
@@ -300,7 +338,7 @@ ${l.partPath}`}>
     {/if}
 
     <span class="rv-common-title">Le lot, fichier par fichier</span>
-    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl} style:--rv-cols="minmax(0, 3fr) 140px 90px 150px 70px minmax(0, 2fr)">
+    <div class="rv-table" role="table" aria-label="Fichiers du lot (↑ ↓ pour parcourir, Entrée pour revenir à la file)" bind:this={tableEl}>
       <div class="rv-row rv-row--head" role="row">
         <span role="columnheader">Fichier</span><span role="columnheader">État</span>
         <span role="columnheader" class="c-r">Durée</span><span role="columnheader" class="c-r">Taille</span><span role="columnheader" class="c-r">Gain</span>
@@ -319,7 +357,7 @@ Clic : montrer dans l'inspecteur · Double-clic ou Entrée : revenir à la file`
           <span role="cell" class="c-state c-state--{r.kind}"><Icon class="ico-sm" aria-hidden="true" />{KIND_LABEL[r.kind]}</span>
           <span role="cell" class="c-r">{res && res.encode_secs > 0 ? durText(res.encode_secs) : "—"}</span>
           <span role="cell" class="c-r">{res && res.status === "ok" ? `${formatSize(res.original_mb)} → ${formatSize(res.encoded_mb)}` : res && res.original_mb > 0 ? formatSize(res.original_mb) : "—"}</span>
-          <span role="cell" class="c-r">{res && res.status === "ok" && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
+          <span role="cell" class="c-r" title={res?.size_guard?.video_kept ? sizeGuardTooltip(res.size_guard) : undefined}>{res?.status === "ok" && res.size_guard?.video_kept ? "—" : res && isUsable(res) && res.original_mb > 0 ? gainLabel(gainPercent(res.original_mb, res.encoded_mb)) : "—"}</span>
           <span role="cell" class="c-dest">
             {#if res?.status === "ok" && res.output_path}
               {@const out = res.output_path}
@@ -342,16 +380,16 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   /* Même grammaire que la revue avant encodage (StartReview) : bandeau, groupes en carte, points d'attention, tableau. */
   .rv { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-layer-0); }
   .rv-head {
-    flex: none; display: flex; align-items: center; gap: var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); min-height: 64px; padding: var(--sp-4) var(--sp-7);
     background: var(--bar-bg); border-bottom: 1px solid var(--color-border);
   }
   .rv-note { margin: 0; font-size: var(--fs-body-lg); line-height: 1.4; color: var(--color-text); }
   .rv-title { margin: 0 var(--sp-6) 0 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 600; color: var(--color-text); white-space: nowrap; }
-  .rv-stats { display: flex; gap: var(--sp-7); margin: 0; min-width: 0; overflow: hidden; }
+  .rv-stats { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-7); margin: 0; }
   .rv-stats div { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
   .rv-stats dt { font-size: var(--fs-xs); color: var(--color-subtext); }
   .rv-stats dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .rv-gap { flex: 1 1 auto; }
+  .rv-actions { flex: none; display: flex; gap: var(--sp-6); margin-left: auto; }
   .rv-ok { color: var(--color-success) !important; }
   .rv-warn { color: var(--color-warning) !important; }
 
@@ -369,6 +407,7 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   }
   .rv-group-title { font-size: var(--fs-xs); font-weight: 600; color: var(--color-subtext); padding-bottom: var(--sp-2); }
   .rv-set { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); min-height: var(--ctl-h-md); font-size: var(--fs-body-lg); color: var(--color-text); }
+  .rv-set--wrap { flex-wrap: wrap; }
   .rv-set > span:first-child { flex: none; white-space: nowrap; }
   .rv-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text); }
   .rv-strong { font-weight: 600; }
@@ -390,7 +429,12 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .rv-alert :global(.btn.rv-show) { flex: none; margin-left: auto; font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
 
   .rv-common-title { padding: var(--sp-6) var(--sp-7) var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--color-text); }
-  .rv-table { display: flex; flex-direction: column; min-width: 780px; margin: 0 var(--sp-7) var(--sp-6); }
+  .rv-table {
+    --rv-cols: minmax(0, 3fr) 140px 90px 150px 96px minmax(0, 2fr);
+    display: flex; flex-direction: column; min-width: 600px; margin: 0 var(--sp-7) var(--sp-6);
+  }
+  /* À côté de l'inspecteur, sur une fenêtre de 1366 px : colonnes resserrées plutôt qu'un défilement horizontal. */
+  @container (max-width: 880px) { .rv-table { --rv-cols: minmax(0, 3fr) 120px 72px 128px 56px minmax(0, 2fr); } }
   .rv-row {
     display: grid; grid-template-columns: var(--rv-cols); align-items: center; gap: var(--sp-5); min-height: 40px;
     padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-subtext);
@@ -410,6 +454,6 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .c-dest :global(.er-dest) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-xs); color: var(--color-subtext); }
   .c-state { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
   .c-state--ok :global(svg) { color: var(--color-success); }
-  .c-state--warning { color: var(--color-warning); }
+  .c-state--warning, .c-state--suspect { color: var(--color-warning); }
   .c-state--error { color: var(--color-danger); }
 </style>

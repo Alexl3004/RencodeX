@@ -6,8 +6,8 @@
   Structure (fiche média, maquette 5) :
     TÊTE (InspectorHeader) : l'image et le titre sur le Résumé, un bandeau de 56 px sur les autres onglets ;
     ONGLETS écrits (Tabs) : Résumé, Pistes, Sortie, Vérification (fichier encodé), Détection (fichier analysé), Avancé ;
-    puis le contenu, seul à défiler. Un onglet regroupe parfois plusieurs vues (Pistes + Sous-titres ; Avancé : Infos,
-    Analyse, Chapitres, Configuration, Commande).
+    puis le contenu, seul à défiler. Un onglet regroupe parfois plusieurs vues (Pistes + Sous-titres ; Avancé : cinq rubriques
+    rangées par usage, voir #lib/inspector/advancedRubrics).
   Les ids d'onglet, le store, les raccourcis et `focusTab` sont inchangés : toute demande d'onglet
   (`inspector.setActiveTab`, compteur `navNonce`) ouvre l'onglet correspondant — lien, raccourci, palette, Ctrl+Tab,
   fin d'encodage. L'onglet Résumé ou Échap ramène au résumé (Échap rend le focus à l'onglet Résumé).
@@ -19,13 +19,11 @@
   import { tick } from "svelte";
   import { ChevronRight, Info, ListMusic } from "@lucide/svelte";
   import { Button, EmptyState, Tabs } from "#components/base";
-  import { advancedSummary } from "#lib/inspector/advancedSummary";
-  import { effectiveOutputDir } from "#lib/stores/files/outputDir";
+  import { RUBRIC_TAB, rubricOf, type RubricId } from "#lib/inspector/advancedRubrics";
+  import { rubricRows } from "#lib/inspector/advancedView.svelte";
+  import { resultSummaryKind } from "#lib/stores/encoding/resultSummary";
   import { inspectorEmpty } from "#lib/inspector/emptyStates";
-  import { detectProfileKey, PROFILE_LABELS } from "#lib/stores/encoding/contentProfiles";
   import { cycleIndex, isEditableTarget } from "#lib/ui/focusZones";
-  import { filePresetCell } from "#lib/stores/encoding/filePreset";
-  import { presetLabel } from "#lib/stores/encoding/progressView";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { INSPECTOR_TAB_LABELS, isAdvancedTab, visibleInspectorTabs, type InspectorTab } from "#lib/inspector/inspectorModel";
@@ -39,15 +37,11 @@
   import InspectorIdle from "./InspectorIdle.svelte";
   import PistesTab from "./PistesTab.svelte";
   import UnreadableFile from "./UnreadableFile.svelte";
-  import InfosTab from "./InfosTab.svelte";
+  import AdvancedRubric from "./AdvancedRubric.svelte";
   import DetectionTab from "./DetectionTab.svelte";
   import SubtitlesTab from "./SubtitlesTab.svelte";
   import VerificationTab from "./VerificationTab.svelte";
-  import ChapitreTab from "./ChapitreTab.svelte";
-  import AnalyseTab from "./AnalyseTab.svelte";
-  import CommandeTab from "./CommandeTab.svelte";
   import ApercuTab from "./ApercuTab.svelte";
-  import ConfigurationTab from "./ConfigurationTab.svelte";
 
   const ID_PREFIX = "inspector";
   /** Préfixe des onglets écrits (Résumé et sections) : distinct de celui des vues qu'ils contiennent. */
@@ -58,21 +52,18 @@
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.map((p) => byPath.get(p)).filter((f): f is NonNullable<typeof f> => !!f);
   });
-  // Libellé du préréglage global (repli de filePresetCell quand le fichier n'a pas le sien) : même règle que l'onglet Infos.
-  const globalPresetLabel = $derived(presetLabel(encoder.activePresetId, encoder.customPresets) ?? "Personnalisé");
   const visibleTabs = $derived(visibleInspectorTabs(targetFiles, inspector.targets.length));
-  /** Rubriques d'Avancé, de la plus consultée à la plus technique. */
-  const ADVANCED_ORDER: readonly InspectorTab[] = ["infos", "analyse", "chapitre", "configuration", "commande"];
-  const rank = (t: InspectorTab) => { const i = ADVANCED_ORDER.indexOf(t); return i < 0 ? ADVANCED_ORDER.length : i; };
-  const advancedTabs = $derived(visibleTabs.filter(isAdvancedTab).sort((a, b) => rank(a) - rank(b)));
+  /** Rubriques d'Avancé, rangées par usage, et les onglets qu'elles montrent (sans doublon, pour Ctrl+Tab). */
+  const rubrics = $derived(rubricRows(targetFiles));
+  const advancedTabs = $derived([...new Set(rubrics.map((r) => RUBRIC_TAB[r.id]))]);
 
-  // « Avancé » : on revient au dernier sous-onglet utilisé.
-  let lastAdvanced = $state<InspectorTab>("infos");
+  // « Avancé » : on revient à la dernière rubrique utilisée.
+  let lastAdvanced = $state<InspectorTab>("configuration");
 
   // Onglet mémorisé masqué par le statut → repli sur Pistes (ou le premier visible), sans toucher au store.
-  const tab = $derived<InspectorTab>(
-    visibleTabs.includes(inspector.activeTab) ? inspector.activeTab : visibleTabs.includes("pistes") ? "pistes" : visibleTabs[0],
-  );
+  // « Analyse » fait partie de la rubrique « Fichier source ».
+  const asked = $derived<InspectorTab>(inspector.activeTab === "analyse" ? "infos" : inspector.activeTab);
+  const tab = $derived<InspectorTab>(visibleTabs.includes(asked) ? asked : visibleTabs.includes("pistes") ? "pistes" : visibleTabs[0]);
   const openId = $derived(sectionOf(tab));
   $effect(() => { if (isAdvancedTab(tab)) lastAdvanced = tab; });
 
@@ -85,6 +76,15 @@
     if (n === seenNonce) return;
     seenNonce = n;
     detailOpen = true;
+  });
+
+  let seenSummary = inspector.summaryNonce;
+  // Fichier inspecté terminé : son bilan est sur le Résumé.
+  $effect(() => {
+    const n = inspector.summaryNonce;
+    if (n === seenSummary) return;
+    seenSummary = n;
+    detailOpen = false;
   });
 
   // Bascule de section : fondu seulement si elle vient d'un clic (onglet, lien) ; jamais au clavier (raccourci, Ctrl+Tab,
@@ -131,7 +131,7 @@
     if (!detailOpen || isAdvancedTab(t)) return;
     void tick().then(() => {
       // Défilement du SEUL corps du détail (scrollIntoView ferait aussi glisser les ancêtres en overflow: hidden).
-      const el = document.getElementById(panelDomId(ID_PREFIX, t));
+      const el = document.getElementById(panelDomId(ID_PREFIX, t)) ?? (t === "soustitres" ? asideEl?.querySelector<HTMLElement>('[data-track-head="subtitle"]') : null);
       const body = el?.closest<HTMLElement>(".insp-scroll");
       if (!el || !body) return;
       body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top;
@@ -160,29 +160,27 @@
   const unreadable = $derived(!!monoFile && summaryEmpty === "error");
   /** Image en grand : sur le Résumé, aperçu affiché. Un seul lecteur à la fois (celui de la fiche détaillée s'il est ouvert). */
   const band = $derived((detailOpen && !unreadable) || !inspectorPreview.shown || !!ficheView.current || summaryEmpty === "no-tracks");
+  /** Au moins un fichier à régler : la liste des pistes porte déjà « Rechercher… » (et « Ajouter… » pour un seul fichier). */
+  const subtitlesInTracks = $derived(monoFile
+    ? emptyFor("pistes") === null && !resultSummaryKind(monoFile)
+    : encoder.files.some((f) => f.status === "ready" && inspector.targets.includes(f.path)));
   /** Onglets rendus dans le détail : tous ceux visibles de sa section, sauf « Avancé » (un seul, choisi par le sélecteur). */
-  const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs));
+  const shownTabs = $derived(isAdvancedTab(tab) ? [tab] : sectionTabs(openId, visibleTabs).filter((t) => t !== "soustitres" || !subtitlesInTracks));
 
-  // « Avancé » en accordéon : cliquer la rubrique ouverte la referme ; une autre rubrique s'ouvre à sa place.
-  let advCollapsed = $state(false);
-  function toggleAdvanced(t: InspectorTab) {
-    if (t === tab) { advCollapsed = !advCollapsed; return; }
-    advCollapsed = false;
-    inspector.setActiveTab(t);
-  }
-  // Résumé d'une ligne de chaque rubrique (lecture seule, valeurs déjà calculées ailleurs).
-  const advInput = $derived.by(() => {
-    const f = monoFile;
-    const s = encoder.fileSettings(f);
-    return {
-      file: f, targetCount: inspector.targets.length,
-      profileLabel: f ? PROFILE_LABELS[detectProfileKey(f)] : undefined,
-      presetLabel: f ? filePresetCell(encoder.filePresetState(f), globalPresetLabel, null).text : globalPresetLabel,
-      outputDir: f ? effectiveOutputDir(f, encoder.outputDir) || undefined : undefined,
-      videoMode: s.videoMode, videoCodec: s.videoCodec, preset: s.preset, crf: s.crf,
-    };
+  // « Avancé » en accordéon : cliquer la rubrique ouverte la referme ; une autre rubrique s'ouvre à sa place. Les deux choix locaux
+  // (rubrique refermée, essai ouvert) ne valent que jusqu'à la prochaine demande d'onglet (`navNonce`), qui ouvre toujours sa rubrique.
+  let closedAt = $state(-1);
+  let sampleAt = $state(-1);
+  const openRubric = $derived.by<RubricId | null>(() => {
+    if (closedAt === inspector.navNonce) return null;
+    if (tab === "configuration" && sampleAt === inspector.navNonce && rubrics.some((r) => r.id === "essai")) return "essai";
+    return rubricOf(tab);
   });
-  const advSummary = (t: InspectorTab) => advancedSummary(t, advInput);
+  function toggleRubric(id: RubricId) {
+    if (id === openRubric) { closedAt = inspector.navNonce; return; }
+    inspector.setActiveTab(RUBRIC_TAB[id]);
+    sampleAt = id === "essai" ? inspector.navNonce : -1;
+  }
 
   // Ctrl+Tab / Ctrl+Maj+Tab : onglet suivant / précédent (ouvre le détail), seulement quand le focus est DANS l'inspecteur.
   // Échap dans le détail (hors champ, menu, modale) : retour à la fiche, AVANT que la page ne rende le focus à la table.
@@ -208,9 +206,9 @@
   });
 </script>
 
-{#snippet tabPanel(t: InspectorTab)}
+{#snippet tabPanel(t: InspectorTab, rubric: RubricId | null = null)}
   {@const e = emptyFor(t)}
-  <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={INSPECTOR_TAB_LABELS[t]}>
+  <div class="sub" id={panelDomId(ID_PREFIX, t)} tabindex="-1" role="group" aria-label={rubrics.find((r) => r.id === rubric)?.label ?? INSPECTOR_TAB_LABELS[t]}>
     {#if shownTabs.length > 1 && t !== shownTabs[0] && (t !== "soustitres" || e)}
       <h3 class="sub-title">{INSPECTOR_TAB_LABELS[t]}</h3>
     {/if}
@@ -224,24 +222,16 @@
         description="Le conteneur ne déclare ni vidéo ni audio. Vérifiez que le fichier est complet." />
     {:else if t === "pistes"}
       <PistesTab />
-    {:else if t === "infos"}
-      <InfosTab />
     {:else if t === "detection"}
       <DetectionTab />
     {:else if t === "soustitres"}
       <SubtitlesTab />
     {:else if t === "verification"}
       <VerificationTab />
-    {:else if t === "analyse"}
-      <AnalyseTab />
-    {:else if t === "chapitre"}
-      <ChapitreTab />
-    {:else if t === "commande"}
-      <CommandeTab />
     {:else if t === "apercu"}
       <ApercuTab />
-    {:else if t === "configuration"}
-      <ConfigurationTab />
+    {:else if rubric}
+      <AdvancedRubric id={rubric} />
     {/if}
   </div>
 {/snippet}
@@ -277,18 +267,18 @@
       {:else}
         {#key openId}
           <div class={["panel", animateSwitch && "panel-in"]}>
-            {#if openId === "avance" && advancedTabs.length > 1}
+            {#if openId === "avance"}
               <!-- Avancé : accordéon, une rubrique ouverte à la fois ; chaque ligne fermée résume son contenu. -->
               <div class="adv" role="group" aria-label="Rubriques avancées">
-                {#each advancedTabs as t (t)}
-                  {@const open = t === tab && !advCollapsed}
+                {#each rubrics as r (r.id)}
+                  {@const open = r.id === openRubric}
                   <Button variant="ghost" class={["adv-row", open && "adv-row--open"].filter(Boolean).join(" ")} aria-expanded={open}
-                    aria-controls={panelDomId(ID_PREFIX, t)} onclick={() => toggleAdvanced(t)}>
-                    <span class="adv-name">{INSPECTOR_TAB_LABELS[t]}</span>
-                    <span class="adv-sum">{advSummary(t)}</span>
+                    aria-controls={panelDomId(ID_PREFIX, RUBRIC_TAB[r.id])} onclick={() => toggleRubric(r.id)}>
+                    <span class="adv-name">{r.label}</span>
+                    <span class="adv-sum">{r.summary}</span>
                     <ChevronRight class="adv-chev" aria-hidden="true" />
                   </Button>
-                  {#if open}{@render tabPanel(t)}{/if}
+                  {#if open}{@render tabPanel(RUBRIC_TAB[r.id], r.id)}{/if}
                 {/each}
               </div>
             {:else}
@@ -303,7 +293,7 @@
 
 <style>
   /* Conteneur de requêtes nommé « inspector » : les onglets adaptent leur grille à la largeur de l'INSPECTEUR
-     (pas de la fenêtre) — ex. onglet Infos : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
+     (pas de la fenêtre) — ex. rapport de fin : 1 colonne sous 480 px. La largeur de l'aside est posée par le store. */
   .inspector-aside { container: inspector / inline-size; }
   /* Fond : même plan de contenu que le tableau (layer-0) — l'inspecteur prolonge la zone de travail, ce n'est pas une
      barre latérale. Les valeurs par défaut d'app.css (--inspector-bg, --sub-head-bg, --inspector-raise) s'appliquent
@@ -323,19 +313,21 @@
   .sempty-t { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }
   .sempty-d { margin: 0 0 var(--sp-4); max-width: 18rem; font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
 
-  /* Avancé : rubriques en accordéon. Ligne = nom (largeur fixe, aligné) · résumé estompé · chevron ; filet entre les lignes. */
+  /* Avancé : rubriques en accordéon. Ligne = nom, son résumé dessous, chevron à droite ; filet entre les lignes. */
   .adv { display: flex; flex-direction: column; }
   .adv :global(.adv-row) {
-    display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 16px; align-items: center; column-gap: 0;
-    width: 100%; height: auto; min-height: var(--ctl-h-lg); padding: 0 var(--sp-6);
+    display: grid; grid-template-columns: minmax(0, 1fr) 16px; align-items: center; column-gap: var(--sp-4);
+    width: 100%; height: auto; padding: var(--sp-4) var(--sp-6);
     border-radius: 0; border-bottom: 1px solid var(--color-border); text-align: left; font-weight: 400;
   }
   .adv :global(.adv-row--open) { border-bottom-color: transparent; }
-  .adv-name { font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); }
-  .adv-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .adv :global(.adv-chev) { width: 16px; height: 16px; color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
+  .adv-name { font-size: var(--fs-sm); line-height: 1.42; font-weight: 600; color: var(--color-text); }
+  .adv-sum { grid-row: 2; min-width: 0; line-height: 1.42; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
+  .adv :global(.adv-chev) { grid-area: 1 / 2 / span 2; width: 16px; height: 16px; color: var(--color-subtext); transition: transform calc(120ms * var(--motion-scale, 1)) ease; }
   .adv :global(.adv-row--open .adv-chev) { transform: rotate(90deg); }
+  /* Contenu : la dernière section laisse son filet à la rubrique. */
   .adv > .sub { border-bottom: 1px solid var(--color-border); }
+  .adv > .sub > :global(:is(.csec, .df):last-child) { border-bottom: 0; }
   /* Partie d'un détail fusionné (ex. Sous-titres sous Pistes) : titre discret sous un filet, pas de carte. */
   .sub { outline: none; }
   .sub + .sub { border-top: 1px solid var(--color-border); }

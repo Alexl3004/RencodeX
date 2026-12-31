@@ -35,7 +35,7 @@ describe("explainAnalysisError", () => {
   it("ne prend pas le nom du dossier pour la cause", () => {
     const path = "D:\\corrupt\\x.mkv";
     expect(explainAnalysisError(`ffprobe n'a pas pu lire le fichier : ${path}: Permission denied`, path).message).toContain("refuse l'accès");
-    expect(explainAnalysisError(`lecture impossible : ${path}`, path).message).toBe("Ce fichier n'a pas pu être lu.");
+    expect(explainAnalysisError(`lecture impossible : ${path}`, path).message).toBe("Cette vidéo n'a pas pu être lue.");
   });
 
   it("reste distinct d'un encodage raté", () => {

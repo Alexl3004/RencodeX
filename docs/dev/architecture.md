@@ -20,6 +20,11 @@ RencodeX/
 │   └── lang_tag_default_mapping.json
 ├── update-proxy/                 # Cloudflare Worker : relais d'updater pour dépôt privé
 │   ├── worker.js · wrangler.toml · .dev.vars.example
+├── release-calendar/             # Cloudflare Worker : calendrier des sorties, pour Discord (bot dédié, distinct de celui de l'app) et la page Calendrier
+│   ├── worker.js                 # Passages planifiés, message du jour, clics signés sur les boutons, `GET /calendar.json`, stockage KV
+│   ├── sources.js · calendar.js  # Lecture TMDB et TVmaze · dates, fusion et rendu (sans réseau)
+│   ├── set-secrets.mjs           # `npm run secrets` : vérifie le bot, envoie les logos, enregistre les secrets, relie les boutons
+│   └── preview.mjs               # `npm run apercu` : calendrier dans le terminal, sans rien publier
 ├── src-tauri/
 │   ├── tauri.conf.json · Cargo.toml · build.rs · capabilities/default.json · icons/
 │   ├── tests/                    # 23 fichiers (22 suites + `isolated.rs`), 264 tests
@@ -65,14 +70,14 @@ RencodeX/
 │   │   ├── AppWindow · MenuBar · CommandPalette · TopBar · WindowControls · FileTable · ProgressStrip · FilesSummary
 │   │   ├── TasksPopover · PreflightPopover · DockAlerts · UpdateBadge · TourOverlay · GlobalTooltip · ShortcutManager · KeyCapture
 │   │   ├── base/        composants de base (Button, Menu, Modal, Tabs, SettingRow…)
-│   │   ├── windows/     un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody · SaveBar
+│   │   ├── windows/     un wrapper par fenêtre d'outil (WINDOWS_CONTENT) : une section, sans barre latérale · WindowBody
 │   │   ├── inspector/   InspectorPanel + onglets Infos · Nommage (id `apercu`) · Vérification · Pistes · Chapitre · Commande · Configuration
 │   │   ├── fileTable/   FileListRow · StatusPill · InlineRename · édition des chapitres…
 │   │   ├── menus/       FileContextMenu · GlobalContextMenu
 │   │   ├── modals/      FileInfoModal · FileFfmpegModal · FileRenameModal · FileErrorModal · BatchSummaryModal
 │   │   │                ConfigTransferModal · PresetImportModal · SimilarApplyModal · FfmpegSetupModal · OnboardingModal
 │   │   ├── encoding/    Presets · PresetWizard · Audio · Pistes · Langues · Sous-titres · Conteneur · AutoPresetRules · ContentKindProfiles · PresetCompare · VerifyTab
-│   │   ├── extraction/  ExtractionDrawer · Options · PlanTree · Result
+│   │   ├── extraction/  ExtractionDrawer · List · Options · Foot
 │   │   ├── verify/      VerifyBadge · VerifySummary · QualityBadge · QualitySummary
 │   │   ├── renaming/    Template · LangTags · Format · Groups · Exclusions · Preview…
 │   │   ├── dashboard/   Encodage · Extraction · Historique · Fichiers · CompressionChart

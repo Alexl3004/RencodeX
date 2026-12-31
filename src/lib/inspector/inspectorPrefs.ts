@@ -33,7 +33,7 @@ const FALLBACK_VIEWPORT = 1366;
 export interface InspectorPrefs {
   /** Largeur choisie (px) ; null = suivre le défaut selon la fenêtre. */
   width: number | null;
-  /** Ouvrir l'onglet Infos (rapport de fin) quand le fichier inspecté se termine. Activé par défaut. */
+  /** Ouvrir le rapport de fin (Avancé › Fichier source) quand le fichier inspecté se termine. Activé par défaut. */
   autoOpenInfos: boolean;
 }
 

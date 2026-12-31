@@ -11,9 +11,12 @@
   import { Badge, Button, Field, Note, Segmented, SettingGroup, SettingRow, Switch, Select } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import PresetRecap, { type RecapSection } from "./PresetRecap.svelte";
+  import type { PresetGroup } from "#lib/stores/prefs/encodePresets";
   import type { WindowId } from "#lib/stores/app/windowsModel";
   import { REVEAL_TAB_EVENT } from "#lib/ui/tabsModel";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { encoderTest } from "#lib/stores/app/encoderTest.svelte";
+  import { temporalAqWarning } from "#lib/stores/app/hardwareModel";
   import { revealElement } from "#lib/searchHighlight";
   import { presetsEditorRequest } from "#lib/stores/app/presetsEditor.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
@@ -124,6 +127,9 @@
 
   // Dolby Vision : détection dans les fichiers chargés (information, ne bloque rien)
   /** Réencodage en H.264 (NVENC 8 bits) : ni HDR ni Dolby Vision en sortie. */
+  // La carte peut refuser l'AQ temporelle pour ce codec : le dire à côté de l'interrupteur.
+  $effect(() => { if (encoder.videoMode !== "copy" && !encoder.encoding) void encoderTest.checkTemporalAq(encoder.videoCodec); });
+  let aqWarning = $derived(temporalAqWarning(encoderTest.temporalAq[encoder.videoCodec], encoder.videoCodec));
   let isH264 = $derived(encoder.videoMode !== "copy" && encoder.videoCodec === "h264");
 
   let hasDvFiles = $derived(
@@ -223,7 +229,7 @@
 
   /** « Abandonner la création ? » — seule confirmation, partagée par la fermeture de la fenêtre et une nouvelle demande de création. */
   const confirmAbandon = (): Promise<boolean> =>
-    ask("Le préréglage ne sera pas créé. Les réglages déjà modifiés restent appliqués à l'encodage.", {
+    ask("Le préréglage ne sera pas créé et vos réglages actuels ne changent pas.", {
       title: "Abandonner la création ?",
       kind: "warning",
       okLabel: "Abandonner",
@@ -371,22 +377,53 @@
   }
 
   /**
-   * Préréglage global d'avant la modification ou la création (`undefined` = rien à rétablir). L'éditeur travaille sur
-   * les réglages globaux ; en sortant, le préréglage global d'avant est rétabli, pour que modifier un préréglage dans la
-   * bibliothèque ne change ni le préréglage global ni le « Sinon » des règles qui le suit. Limite : des réglages globaux
-   * modifiés à la main (aucun préréglage actif) ne peuvent pas être rétablis ; ils gardent les valeurs de l'éditeur.
+   * Réglages globaux d'avant la modification ou la création : l'éditeur travaille dessus en direct, puis les remet en
+   * sortant. Modifier ou créer un préréglage ne change donc ni l'encodage en cours ni les fichiers des autres préréglages.
+   * Seule exception, voulue : un groupe dont « Mémoriser avec ce préréglage » a été coupé à la main est commun à tous.
    */
-  let globalBefore: string | null | undefined = undefined;
+  let before: ReturnType<typeof encoder.snapshotGlobals> | null = null;
+  let common = new Set<PresetGroup>();
+  let saved = false;
   function rememberGlobal() {
-    if (!editorOpen) globalBefore = encoder.activePresetId;
+    restoreGlobal();
+    before = encoder.snapshotGlobals();
+    seen = null;
   }
   function restoreGlobal() {
-    const id = globalBefore;
-    globalBefore = undefined;
-    if (id && encoder.allEncodePresets().some((p) => p.id === id)) encoder.applyPreset(id);
+    before?.restore(saved ? common : undefined);
+    before = null;
+    common = new Set();
+    saved = false;
   }
 
-  // Fenêtre fermée en pleine modification (après la garde) : le préréglage global d'avant est rétabli aussi.
+  /** « Mémoriser » actionné à la main. Coupé : la valeur commune revient, et ce qu'on choisit ensuite vaut pour tous. */
+  function setIncluded(g: PresetGroup, on: boolean) {
+    if (g === "container") includeContainer = on; else if (g === "metadata") includeMetadata = on; else includeLangs = on;
+    if (on) { common.delete(g); return; }
+    common.add(g);
+    before?.restoreGroup(g);
+    seen = null;
+  }
+
+  // Un réglage facultatif modifié dans l'éditeur est mémorisé d'office avec le préréglage.
+  let seen: Record<PresetGroup, string> | null = null;
+  $effect(() => {
+    if (!editorOpen) { seen = null; return; }
+    const c = encoder.settingsFor(null);
+    const now: Record<PresetGroup, string> = {
+      container: stable(c.container),
+      metadata: stable([c.titleMode, c.encoderTag, c.trackTitleMode, c.chaptersMode, c.metadataMode, c.attachmentsMode]),
+      tracks: stable([encoder.defaultAudioLangs, encoder.defaultSubLangs, encoder.autoTracksEnabled, encoder.autoTrackRules, c.defaultAudioRules, c.defaultSubLang, c.defaultSubRules]),
+    };
+    const last = seen;
+    seen = now;
+    if (!last) return;
+    if (now.container !== last.container && !common.has("container")) includeContainer = true;
+    if (now.metadata !== last.metadata && !common.has("metadata")) includeMetadata = true;
+    if (now.tracks !== last.tracks && !common.has("tracks")) includeLangs = true;
+  });
+
+  // Fenêtre fermée en pleine modification (après la garde) : les réglages globaux d'avant sont rétablis aussi.
   onDestroy(() => { if (editorOpen) restoreGlobal(); });
 
   function beginNew() {
@@ -479,6 +516,7 @@
     if (wizardActive && !canCreateNow) return;
     const created = encoder.saveEncodePreset(trimmedName, currentExtraOpts());
     if (created && iconInput) encoder.setEncodePresetIcon(created.id, iconInput);
+    saved = !!created;
     toView();
     if (created) onfocus?.(created.id);
   }
@@ -489,6 +527,7 @@
     encoder.renameEncodePreset(editTargetId, trimmedName);
     encoder.setEncodePresetIcon(editTargetId, iconInput);
     encoder.overwriteEncodePreset(editTargetId, currentExtraOpts());
+    saved = true;
     baseline = null;
   }
 
@@ -547,7 +586,7 @@
 {#snippet grpIdentity()}
     <SettingGroup
       title={editTarget ? `Modifier « ${editTarget.label} »` : "Nouveau préréglage"}
-      description="Les changements s'appliquent tout de suite à l'encodage. Enregistrez-les pour les retrouver plus tard."
+      description="Rien ne change pour vos fichiers tant que ce préréglage n'est pas utilisé."
     >
       <!-- Icône (colonne « Préréglage » du tableau) -->
       <SettingRow title="Icône" description="Affichée dans la colonne « Préréglage » du tableau." stacked>
@@ -693,10 +732,11 @@
 {#snippet grpAq()}
       <!-- Quantification adaptative -->
       <SettingGroup title="Quantification adaptative (AQ)">
-        <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Zones complexes.">
+        <SettingRow title="AQ spatiale" help={PRESET_HELP.spatialAq} description="Zones unies et sombres.">
           <Switch checked={encoder.spatialAq} label="AQ spatiale" onchange={(v) => encoder.setSpatialAq(v)} />
         </SettingRow>
-        <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq} description="Cohérence entre frames.">
+        <SettingRow title="AQ temporelle" help={PRESET_HELP.temporalAq}
+          description={aqWarning ?? "Cohérence entre frames."} descriptionTone={aqWarning ? "warn" : "default"}>
           <Switch checked={encoder.temporalAq} label="AQ temporelle" onchange={(v) => encoder.setTemporalAq(v)} />
         </SettingRow>
         {#if encoder.spatialAq || encoder.temporalAq}
@@ -734,9 +774,9 @@
       <div class="ped-col">
         {@render grpAdvanced()}
         <Note>
-          Le préréglage enregistre le mode vidéo, les règles audio et le bitrate audio en cours (section Règles audio pour le détail).
-          Les réglages « globaux » (règles par codec, extraction des sous-titres) et ceux d'un groupe dont « Mémoriser avec ce préréglage »
-          est coupé s'appliquent immédiatement et ne sont pas annulés par « Annuler ».
+          Conteneur, métadonnées et pistes : ce que vous modifiez est mémorisé avec ce préréglage. Coupez « Mémoriser avec ce
+          préréglage » pour régler plutôt la valeur commune aux préréglages qui n'ont pas la leur. L'extraction des
+          sous-titres est toujours commune à tous.
         </Note>
       </div>
     </div>
@@ -756,11 +796,11 @@
     {/if}
   {:else if id === "container"}
     <div class="ped-cols">
-      <div class="ped-col"><PresetContainer bind:includeContainer bind:includeMetadata part="format" /></div>
-      <div class="ped-col"><PresetContainer bind:includeContainer bind:includeMetadata part="metadata" /></div>
+      <div class="ped-col"><PresetContainer {includeContainer} {includeMetadata} oninclude={setIncluded} part="format" /></div>
+      <div class="ped-col"><PresetContainer {includeContainer} {includeMetadata} oninclude={setIncluded} part="metadata" /></div>
     </div>
   {:else if id === "tracks"}
-    <PresetTracks bind:includeLangs />
+    <PresetTracks {includeLangs} oninclude={(on) => setIncluded("tracks", on)} />
   {:else if id === "audiodef"}
     <!-- Pistes par défaut : piste audio, puis piste de sous-titres (deux tableaux de même grammaire, pleine largeur). -->
     <PresetDefaultAudioTable />

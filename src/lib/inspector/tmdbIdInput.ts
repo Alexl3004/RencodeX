@@ -1,4 +1,4 @@
-// tmdbIdInput.ts — saisie d'un identifiant TMDB (« Identifier par ID » de l'onglet Détection). Pur : aucune dépendance.
+// tmdbIdInput.ts — saisie d'un identifiant TMDB (fenêtre « Choisir l'œuvre »). Pur : aucune dépendance.
 //
 // Formes acceptées : « 1429 », « tv/1429 », « movie/129 », une adresse de fiche TMDB
 // (« https://www.themoviedb.org/tv/1429-shingeki-no-kyojin », avec ou sans langue / saison en suffixe).
@@ -38,6 +38,3 @@ function toResult(digits: string, mediaType: RemoteMediaType | null): ParsedTmdb
   const id = Number(digits);
   return Number.isSafeInteger(id) && id > 0 ? { id, mediaType } : null;
 }
-
-export const TMDB_ID_PLACEHOLDER = "ID ou lien TMDB (ex. 1429)";
-export const TMDB_ID_INVALID_TEXT = "Saisissez un identifiant (chiffres) ou un lien themoviedb.org";

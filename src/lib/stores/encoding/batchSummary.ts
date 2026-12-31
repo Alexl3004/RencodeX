@@ -3,16 +3,21 @@
 // Alimente la revue de fin de lot (EndReview) ; testée seule (voir tests/batchSummary.test.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { EncodeSummary, FileResult } from "../types";
+import { summarizeFailure } from "./errorExplain";
+import { isOptimized, isTruncated, isUsable, TRUNCATED_HINT } from "./resultVerdict";
+import { videoKeptReason } from "./sizeGuard";
 import { VERIFY_CHECK_LABEL } from "./verify";
 
 /**
  * Catégorie d'un fichier dans la synthèse.
  * - ok       : encodé, vérification OK (ou désactivée)
  * - warning  : encodé, vérification avec avertissement(s)
- * - error    : échec d'encodage, ou fichier produit mais vérification en échec
+ * - suspect  : fichier produit mais vérification en échec (coupé, piste manquante…) : ni réussi, ni gain
+ * - optimized : réencoder n'allégeait pas la vidéo, l'originale est gardée (compté à part)
+ * - error    : échec d'encodage
  * - skipped / cancelled : non encodés (garde-fou taille, sortie existante, annulation)
  */
-export type BatchRowKind = "ok" | "warning" | "error" | "skipped" | "cancelled";
+export type BatchRowKind = "ok" | "optimized" | "warning" | "suspect" | "error" | "skipped" | "cancelled";
 
 export interface BatchRow {
   path: string;
@@ -30,6 +35,8 @@ export interface BatchSummaryView {
   total: number;
   okCount: number;
   warningCount: number;
+  suspectCount: number;
+  optimizedCount: number;
   errorCount: number;
   skippedCount: number;
   cancelledCount: number;
@@ -42,7 +49,7 @@ export interface BatchSummaryView {
   rows: BatchRow[];
 }
 
-const ORDER: Record<BatchRowKind, number> = { error: 0, warning: 1, skipped: 2, cancelled: 3, ok: 4 };
+const ORDER: Record<BatchRowKind, number> = { error: 0, suspect: 1, warning: 2, skipped: 3, cancelled: 4, optimized: 5, ok: 6 };
 
 /** Première ligne d'un message d'erreur (les sorties FFmpeg font souvent plusieurs lignes). */
 export function firstLine(msg: string | undefined | null): string {
@@ -62,14 +69,16 @@ export function classifyResult(r: FileResult): { kind: BatchRowKind; detail: str
     case "ok": {
       const v = r.verify?.status;
       if (v === "warning") return { kind: "warning", detail: checkLabels(r, "warning") || "Avertissement de vérification" };
+      if (isTruncated(r)) return { kind: "suspect", detail: TRUNCATED_HINT };
       if (v === "failed") {
         const labels = checkLabels(r, "failed");
-        return { kind: "error", detail: labels ? `Vérification échouée : ${labels}` : "Vérification échouée" };
+        return { kind: "suspect", detail: labels ? `Vérification échouée : ${labels}` : "Vérification échouée" };
       }
+      if (isOptimized(r)) return { kind: "optimized", detail: videoKeptReason(r.size_guard!) };
       return { kind: "ok", detail: "" };
     }
     case "error":
-      return { kind: "error", detail: firstLine(r.error_msg) || "Erreur d'encodage" };
+      return { kind: "error", detail: r.error_msg ? summarizeFailure(r.error_msg).short : "Erreur d'encodage" };
     case "skipped":
       return { kind: "skipped", detail: firstLine(r.error_msg) };
     default:
@@ -92,7 +101,7 @@ export function buildBatchSummary(
       name: nameOf(r),
       kind,
       detail,
-      savedMb: r.status === "ok" ? r.original_mb - r.encoded_mb : 0,
+      savedMb: isUsable(r) ? r.original_mb - r.encoded_mb : 0,
       hasReport: !!r.verify,
     };
   });
@@ -107,6 +116,8 @@ export function buildBatchSummary(
     total: rows.length,
     okCount: count("ok"),
     warningCount: count("warning"),
+    suspectCount: count("suspect"),
+    optimizedCount: count("optimized"),
     errorCount: count("error"),
     skippedCount: count("skipped"),
     cancelledCount: count("cancelled"),

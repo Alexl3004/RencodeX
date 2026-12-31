@@ -76,6 +76,7 @@ describe("batchOutcome", () => {
       expect(good.logMsg).toContain("2/2 réussis");
       expect(good.gain).toBe("50.0");
       expect(summarizeBatch(mk(["skipped"]), 1).logLevel).toBe("warn");
+      expect(summarizeBatch(mk(["cancelled"]), 1)).toMatchObject({ logLevel: "info", logMsg: expect.stringContaining("Encodage annulé") });
     }
   });
 });
@@ -128,6 +129,15 @@ describe("fileEvents", () => {
       expect("preset_auto" in r).toBe(false);
       expect(prepareReencode(f, {}).preset_id).toBe("a");
     }
+  });
+
+  it("un ré-encodage annulé garde l'ancienne copie à remplacer, jusqu'à la réussite", () => {
+    const done = file({ status: "done", result: { output_path: "D:\\out\\a.mkv" } as any });
+    const again = settlePending([{ ...prepareReencode(done, {}), status: "encoding" }], "cancelled");
+    expect(again[0]).toMatchObject({ status: "cancelled", replaces_output: "D:\\out\\a.mkv" });
+    expect(resetToReady(again, new Set([done.path]))[0].replaces_output).toBe("D:\\out\\a.mkv");
+    const ok = applyFileDone(again, done.path, { status: "ok", output_path: "D:\\out\\a.mkv" } as any, false);
+    expect("replaces_output" in ok[0]).toBe(false);
   });
 });
 

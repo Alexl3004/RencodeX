@@ -35,6 +35,8 @@ pub struct HardwareInfo {
     pub cpu_threads: Option<u32>,
     /// Vide = aucune carte lisible.
     pub gpus: Vec<GpuInfo>,
+    /// Nom de la carte dont `machine_sensors` donne la température et la charge ; `None` sans carte NVIDIA lisible.
+    pub measured_gpu: Option<String>,
     /// Mémoire installée (barrettes) et mémoire que Windows peut utiliser (le reste est réservé au matériel).
     pub ram_installed_mb: Option<u64>,
     pub ram_usable_mb: Option<u64>,
@@ -69,12 +71,14 @@ pub struct VolumeInfo {
 pub fn read() -> HardwareInfo {
     let (cores, threads) = cpu_topology().unzip();
     let build = reg_string(OS_KEY, "CurrentBuildNumber");
+    let nvidia = nvidia_info();
     HardwareInfo {
         cpu_name: reg_string(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString")
             .and_then(|s| clean_cpu_name(&s)),
         cpu_cores: cores,
         cpu_threads: threads,
-        gpus: read_gpus(),
+        measured_gpu: nvidia.as_ref().and_then(|n| n.measured.as_deref()).map(clean_gpu_name),
+        gpus: read_gpus(nvidia),
         ram_installed_mb: installed_ram_mb(),
         ram_usable_mb: read_ram().map(|(_, total)| total),
         volumes: read_volumes(),
@@ -248,7 +252,7 @@ fn installed_ram_mb() -> Option<u64> {
 
 // ─── Cartes graphiques ───────────────────────────────────────────────────────
 
-fn read_gpus() -> Vec<GpuInfo> {
+fn read_gpus(nvidia: Option<NvidiaInfo>) -> Vec<GpuInfo> {
     let mut found = Vec::new();
     // SAFETY : interfaces COM de DXGI, libérées par leur `Drop` ; l'index hors limites rend une erreur.
     unsafe {
@@ -260,7 +264,7 @@ fn read_gpus() -> Vec<GpuInfo> {
             }
         }
     }
-    merge_nvidia(found, nvidia_info())
+    merge_nvidia(found, nvidia)
 }
 
 unsafe fn read_adapter(adapter: &IDXGIAdapter1) -> Option<GpuInfo> {

@@ -1,5 +1,5 @@
 // botDiagnosticStore.svelte.ts — tests Discord (token, salons, panneau, accès) et leurs résultats.
-// Partagé entre le panneau « Diagnostic » et les pastilles d'ID autorisés (clic = test direct).
+// Partagé entre les étapes (« Tester » à côté de chaque champ) et la rubrique « Vérifier toute la configuration ».
 
 import { invoke } from "@tauri-apps/api/core";
 import type { TestResult } from "./botModel";
@@ -25,13 +25,11 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
       results = { ...results, [key]: r.ok };
       messages = { ...messages, [key]: r.message };
       log.add(`[Test ${label}] ${r.message}`, r.ok ? "success" : "error");
-      if (!r.ok) log.open = true;
       return r.ok;
     } catch (e) {
       results = { ...results, [key]: false };
       messages = { ...messages, [key]: `Erreur inattendue : ${e}` };
       log.add(`[Test ${label}] Erreur inattendue : ${e}`, "error");
-      log.open = true;
       return false;
     } finally {
       busyKey = null;
@@ -42,12 +40,12 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
     run("token", "token", () => invoke<TestResult>("test_discord_token", { token: form.token }));
 
   const cmdChannel = () =>
-    run("cmd", "salon commandes", () =>
-      invoke<TestResult>("test_discord_channel", { token: form.token, channelId: form.cmd, label: "commandes" }));
+    run("cmd", "salon de commandes", () =>
+      invoke<TestResult>("test_discord_channel", { token: form.token, channelId: form.cmd, label: "de commandes" }));
 
   const logChannel = () =>
-    run("log", "salon logs", () =>
-      invoke<TestResult>("test_discord_channel", { token: form.token, channelId: form.logCh, label: "logs" }));
+    run("log", "salon des messages", () =>
+      invoke<TestResult>("test_discord_channel", { token: form.token, channelId: form.logCh, label: "des messages" }));
 
   const panel = () =>
     run("panel", "panneau", () =>
@@ -57,6 +55,13 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
   const access = (id: string = accessInput) =>
     run(id === accessInput ? "access" : `access:${id}`, `accès ${id.trim()}`, () =>
       invoke<TestResult>("test_discord_access", { userId: id }));
+
+  /** Oublie le résultat des tests indiqués (la valeur testée vient de changer) ; sans argument, de tous. */
+  function forget(...keys: string[]) {
+    const keep = (k: string) => keys.length > 0 && !keys.includes(k);
+    results = Object.fromEntries(Object.entries(results).filter(([k]) => keep(k)));
+    messages = Object.fromEntries(Object.entries(messages).filter(([k]) => keep(k)));
+  }
 
   /**
    * Enchaîne token → salons → panneau → accès. Le token invalide arrête tout ;
@@ -91,7 +96,7 @@ export function createBotDiagnostic(form: BotConfigForm, log: BotLog) {
     get messages()    { return messages; },
     get accessInput() { return accessInput; },
     set accessInput(v: string) { accessInput = v; },
-    token, cmdChannel, logChannel, panel, access, all,
+    token, cmdChannel, logChannel, panel, access, all, forget,
   };
 }
 

@@ -1,29 +1,20 @@
 <!--
-  ChapitreTab — onglet « Chapitre » de l'inspecteur (lot B3, mono).
-  · Liste des chapitres EFFECTIFS du fichier cible (édités, sinon ceux de la source) : n°, début
-    (ChapterTimeEdit), titre (ChapterTitleEdit), « Fusionner ↓ », corbeille (visible au survol / focus).
-  · Mêmes écritures et mêmes règles que l'éditeur de TrackPanel : `encoder.setFileChapters` (historique
-    Ctrl+Z inclus) + helpers purs de `chapterEdits.ts`. Aucune validation nouvelle.
-  · Pas de réordonnancement : les chapitres sont chronologiques (`relinkChapters` trie par début) ;
-    déplacer une ligne n'a pas de sens, changer l'heure (double-clic) la replace. TrackPanel n'en propose pas.
-  · Suppression : sans modale ; bandeau « Chapitre supprimé · Annuler » (≈ 8 s) en plus de Ctrl+Z.
-  · Recharger : confirmation en ligne (pas de modale) ; désactivé tant que rien n'est édité.
-  · « Éditer avec la vidéo » ouvre le Studio, onglet Chapitres (StudioChaptersView) : poser / caler les chapitres sur l'image.
-  · Import / export : reportés (bouton désactivé, « À venir »).
-  · Multi (≥ 2 cibles, lot C3) : LECTURE SEULE, un ChapitreGroup par fichier (même architecture que la
-    vue multi de Pistes : Set de groupes basculés, repliés d'office au-delà de 3 fichiers, « Éditer » →
-    `inspector.focusSingle`), résumé « N fichiers · M chapitres · K sans chapitre » + Tout déplier / replier.
+  ChapitreTab — rubrique « Chapitres » d'Avancé.
+  Un fichier : les chapitres effectifs (édités, sinon ceux de la source), début et titre modifiables sur place ; couper, fusionner et
+  supprimer sont dans le « ••• » de chaque ligne (et au clic droit). Écritures : `encoder.setFileChapters` (Ctrl+Z inclus) et les
+  fonctions pures de `chapterEdits.ts`. Pas de réordonnancement : les chapitres suivent leur heure de début.
+  Suppression sans confirmation, avec « Annuler » pendant 8 s ; « Revenir à l'origine » demande confirmation sur place.
+  « Voir dans le Studio » : poser les chapitres sur l'image. Plusieurs fichiers : une ligne chacun, un clic l'ouvre seul.
 -->
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
-  import { Plus, RotateCcw, Trash2, Merge, Film, Pencil, Clock, ListPlus, Scissors, Video } from "@lucide/svelte";
-  import { Button, Field, FoldAllButton, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
+  import { Trash2, Merge, Film, Pencil, Clock, ListPlus } from "@lucide/svelte";
+  import { Button, Field, Menu, MenuItem, MenuSeparator, Note } from "#components/base";
   import { menuPoint } from "#components/menus/menuPoint";
   import "#components/menus/fileContext/fileContextMenu.css";
   import { openStudio } from "#lib/sync/openStudio";
-  import ChapitreGroup from "./ChapitreGroup.svelte";
-  import ConfigSection from "./ConfigSection.svelte";
-  import { aggregateChapters, chaptersSummary, formatFileChapters } from "#lib/inspector/chaptersModel";
+  import FileLines from "./FileLines.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import {
@@ -32,15 +23,10 @@
   } from "#lib/stores/encoding/chapterEdits";
   import { lockedNote } from "#lib/inspector/liveModel";
 
-  // `ghost` : aucune cible → même structure que le mono (verdict, liste, actions) : valeurs « — », boutons désactivés.
-  let { ghost = false }: { ghost?: boolean } = $props();
-
   /** Pas de l'ajout rapide : début du nouveau chapitre = début du dernier + 5 min. */
   const ADD_STEP_SECS = 300;
   const UNDO_LABEL = "Modification des chapitres";
   const UNDO_HINT_MS = 8000;
-  /** Au-delà de ce nombre de fichiers, les groupes de la vue multi sont repliés d'office. */
-  const OPEN_BY_DEFAULT_MAX = 3;
 
   const multi = $derived(inspector.targets.length > 1);
   const path = $derived(inspector.targets[0] ?? null);
@@ -68,38 +54,17 @@
   });
   onDestroy(() => clearTimeout(undoTimer));
 
-  // ── Multi (lecture seule) ──
-  const entries = $derived.by(() => {
+  // ── Plusieurs fichiers : une ligne chacun ──
+  const lines = $derived.by(() => {
     if (!multi) return [];
     const byPath = new Map(encoder.files.map((f) => [f.path, f]));
     return inspector.targets.flatMap((p) => {
       const f = byPath.get(p);
-      return f ? [{ file: f, chapters: effectiveChapters(f) }] : [];
+      if (!f) return [];
+      const n = effectiveChapters(f).length;
+      return [{ path: p, name: f.filename, value: n === 0 ? "aucun" : `${n} chapitre${n > 1 ? "s" : ""}` }];
     });
   });
-  const multiAgg = $derived(aggregateChapters(entries));
-
-  /** Groupes dont l'état diffère du défaut (même mécanisme que PistesTab). */
-  let toggledGroups = $state<Set<string>>(new Set());
-  let lastKey = "";
-  $effect(() => {
-    const k = inspector.targets.join("\u0000");
-    if (k === lastKey) return;
-    lastKey = k;
-    toggledGroups = new Set();
-  });
-  const groupsOpenByDefault = $derived(inspector.targets.length <= OPEN_BY_DEFAULT_MAX);
-  const groupOpen = (p: string) => groupsOpenByDefault !== toggledGroups.has(p);
-  function toggleGroup(p: string) {
-    const next = new Set(toggledGroups);
-    if (!next.delete(p)) next.add(p);
-    toggledGroups = next;
-  }
-  const setAllGroups = (openAll: boolean) =>
-    (toggledGroups = openAll === groupsOpenByDefault ? new Set() : new Set(inspector.targets));
-
-  let multiWidth = $state(0);
-  const compact = $derived(multiWidth > 0 && multiWidth < 340);
 
   function hideUndo() {
     clearTimeout(undoTimer);
@@ -215,143 +180,60 @@
 </script>
 
 {#if multi}
-  <div class="flex flex-col" bind:clientWidth={multiWidth}>
-    {#snippet foldActions()}
-      <FoldAllButton anyOpen={inspector.targets.some(groupOpen)} oncollapse={() => setAllGroups(false)} onexpand={() => setAllGroups(true)} showLabel={!compact} />
-    {/snippet}
-    <ConfigSection title="Chapitres" aside={chaptersSummary(multiAgg)} actions={foldActions} flush>
-    {#each entries as e (e.file.path)}
-      <ChapitreGroup
-        file={e.file}
-        chapters={formatFileChapters(e.chapters)}
-        expanded={groupOpen(e.file.path)}
-        onToggle={() => toggleGroup(e.file.path)}
-        onEditFile={() => inspector.focusSingle(e.file.path)}
-      />
-    {/each}
-    </ConfigSection>
-  </div>
-{:else if ghost}
-  <!-- Même structure que le mono : verdict · liste · actions. Rien d'actif. -->
-  <div class="flex flex-col">
-    <ConfigSection title="Chapitres" aside="—" flush>
-    <ol class="m-0 flex list-none flex-col p-0">
-      <li class="crow flex items-center gap-2 text-body">
-        <span class="w-5 shrink-0 text-right text-subtext2 text-meta tabular-nums">—</span>
-        <span class="text-subtext2">—</span>
-        <span class="flex min-w-0 flex-1 text-subtext2">—</span>
-      </li>
+  <div class="cmulti"><FileLines {lines} /></div>
+{:else if file}
+  {#if rows.length === 0}
+    <p class="cnone">Ce fichier n'a pas de chapitres.</p>
+  {:else}
+    <ol class="clist">
+      {#each rows as c, i (`${i}|${c.start_secs}|${c.title}`)}
+        <li class="crow" oncontextmenu={(e) => openCtx(e, i)}>
+          <span class="cnum">{i + 1}</span>
+          <Field size="md" mono class="ctime" id={fieldId("time", i)} disabled={!editable}
+            value={formatTimecodeMs(c.start_secs, true)} spellcheck="false" aria-label="Début du chapitre {i + 1}"
+            title="Début (1:02:03 ou 1:02:03.250), Entrée pour valider"
+            onkeydown={(e: KeyboardEvent) => fieldKeys(e, formatTimecodeMs(c.start_secs, true))}
+            onchange={(e: Event) => commitTime(i, e.currentTarget as HTMLInputElement)} />
+          <Field size="md" class="ctitle" id={fieldId("title", i)} disabled={!editable}
+            value={c.title} placeholder={chapterLabel("", i)} spellcheck="false" aria-label="Titre du chapitre {i + 1}"
+            onkeydown={(e: KeyboardEvent) => fieldKeys(e, c.title)}
+            onchange={(e: Event) => commitTitle(i, e.currentTarget as HTMLInputElement)} />
+          <MoreMenu label="Actions du chapitre {i + 1}" disabled={!editable} items={[
+            { label: "Couper en deux", title: "Ajoute un chapitre au milieu de celui-ci", onclick: () => void insertAfter(i) },
+            { label: "Fusionner avec le suivant", title: "Garde ce début et ce titre", disabled: i + 1 >= rows.length, onclick: () => write(mergeWithNext(rows, i, file.duration_secs)) },
+            null,
+            { label: "Supprimer", danger: true, title: "Le chapitre précédent absorbe sa durée", onclick: () => remove(i) },
+          ]} />
+        </li>
+      {/each}
     </ol>
-    <div class="cact">
-      <Button size="sm" variant="secondary" disabled><Plus class="ico" /> Ajouter</Button>
-      <Button size="sm" variant="ghost" disabled><RotateCcw class="ico" /> Recharger depuis la source</Button>
-    </div>
-    </ConfigSection>
-  </div>
-{:else if !file}
-  <div class="flex h-full items-center justify-center p-4">
-    <p class="text-subtext text-meta">Fichier non chargé</p>
-  </div>
-{:else}
-  <div class="cwrap flex flex-col">
-    <!-- 1. Titre + résumé : nombre, durée du fichier, liste d'origine ou éditée -->
-    <ConfigSection title="Chapitres" flush
-      aside={[String(rows.length), file.duration_secs > 0 ? formatTimecodeMs(file.duration_secs) : null, edited ? "liste éditée" : "liste d'origine"].filter(Boolean).join(" · ")}>
+  {/if}
 
-    <!-- 2. Contenu : la liste -->
-    {#if rows.length === 0}
-      <p class="m-0 py-6 text-center text-subtext text-body">Aucun chapitre</p>
-    {:else}
-      <ol class="clist">
-        {#each rows as c, i (`${i}|${c.start_secs}|${c.title}`)}
-          <li class="crow" oncontextmenu={(e) => openCtx(e, i)}>
-            <span class="cnum">{i + 1}</span>
-            <Field size="md" mono class="ctime" id={fieldId("time", i)} disabled={!editable}
-              value={formatTimecodeMs(c.start_secs, true)} spellcheck="false" aria-label="Début du chapitre {i + 1}"
-              title="Début (1:02:03 ou 1:02:03.250) — Entrée pour valider"
-              onkeydown={(e: KeyboardEvent) => fieldKeys(e, formatTimecodeMs(c.start_secs, true))}
-              onchange={(e: Event) => commitTime(i, e.currentTarget as HTMLInputElement)} />
-            <Field size="md" class="ctitle" id={fieldId("title", i)} disabled={!editable}
-              value={c.title} placeholder={chapterLabel("", i)} spellcheck="false" aria-label="Titre du chapitre {i + 1}"
-              onkeydown={(e: KeyboardEvent) => fieldKeys(e, c.title)}
-              onchange={(e: Event) => commitTitle(i, e.currentTarget as HTMLInputElement)} />
-            {#if editable}
-              <span class="ctools">
-                <Button size="sm" variant="ghost" onclick={() => void insertAfter(i)}
-                  aria-label="Couper le chapitre {i + 1} en deux" title="Couper ce chapitre en deux, au milieu"><Scissors class="ico" /></Button>
-                {#if i + 1 < rows.length}
-                  <Button size="sm" variant="ghost" onclick={() => write(mergeWithNext(rows, i, file.duration_secs))}
-                    aria-label="Fusionner le chapitre {i + 1} avec le suivant"
-                    title="Fusionner avec le chapitre suivant (garde ce début et ce titre)"><Merge class="ico" /></Button>
-                {/if}
-                <Button size="sm" variant="ghost" onclick={() => remove(i)}
-                  aria-label="Supprimer le chapitre {i + 1}" title="Supprimer ce chapitre (le précédent absorbe sa durée)"><Trash2 class="ico" /></Button>
-              </span>
-            {/if}
-          </li>
-        {/each}
-      </ol>
-    {/if}
-
-    <!-- 3. États -->
-    {#if confirmReload}
-      <div class="flex flex-wrap items-center gap-2 border-b border-border raise px-3 py-2" role="alertdialog" aria-label="Confirmer le rechargement">
-        <span class="min-w-0 flex-1 text-text text-meta">Abandonner les modifications et revenir aux chapitres du fichier ?</span>
-        <Button size="sm" variant="danger" onclick={reload}>Recharger</Button>
-        <Button size="sm" variant="secondary" onclick={() => (confirmReload = false)}>Annuler</Button>
-      </div>
-    {/if}
-    {#if undoHint}
-      <div class="flex items-center gap-2 border-b border-border raise px-3 py-2" role="status">
-        <span class="min-w-0 flex-1 text-text text-meta">Chapitre supprimé</span>
-        <Button size="sm" variant="secondary" onclick={undoRemove}>Annuler</Button>
-      </div>
-    {/if}
-    {#if !editable || !chaptersKept}
-      <div class="flex flex-col gap-2 border-b border-border px-3 py-2">
-        {#if !editable}
-          <Note>{lockedNote(file.status) ?? "Chapitres en lecture seule : le fichier n'est pas à l'état « prêt »."}</Note>
-        {/if}
-        {#if !chaptersKept}
-          <Note tone="warn">Les chapitres seront supprimés de la sortie : l'édition est ignorée.</Note>
-        {/if}
-      </div>
-    {/if}
-
-    <!-- 4. Actions -->
-    <div class="cact cact--main">
-      <Button size="md" variant="secondary" disabled={!editable} onclick={add} title="Ajouter un chapitre à la fin (+ 5 min)">
-        <Plus class="ico" /> Ajouter
-      </Button>
-      <Button
-        size="md"
-        variant="secondary"
-        disabled={!editable}
-        onclick={() => openStudio(file, "chapters")}
-        title="Voir et éditer les chapitres sur la vidéo, dans le Studio"
-      >
-        <Video class="ico" /> Voir dans le Studio
-      </Button>
+  {#if confirmReload}
+    <div class="cband" role="alertdialog" aria-label="Revenir aux chapitres d'origine">
+      <span>Abandonner vos modifications et reprendre les chapitres du fichier ?</span>
+      <Button size="sm" variant="danger" onclick={reload}>Revenir à l'origine</Button>
+      <Button size="sm" variant="secondary" onclick={() => (confirmReload = false)}>Annuler</Button>
     </div>
-    <div class="cact">
-      <Button
-        size="md"
-        variant="ghost"
-        class="creload"
-        disabled={!editable || !edited || confirmReload}
-        onclick={() => (confirmReload = true)}
-        title="Revenir aux chapitres du fichier source"
-      >
-        <RotateCcw class="ico" /> Recharger depuis la source
-      </Button>
+  {/if}
+  {#if undoHint}
+    <div class="cband" role="status"><span>Chapitre supprimé</span><Button size="sm" variant="secondary" onclick={undoRemove}>Annuler</Button></div>
+  {/if}
+  {#if !editable || !chaptersKept}
+    <div class="cnotes">
+      {#if !editable}<Note>{lockedNote(file.status) ?? "Chapitres en lecture seule : le fichier n'est pas à l'état « prêt »."}</Note>{/if}
+      {#if !chaptersKept}<Note tone="warn">Les chapitres seront retirés du fichier final : ces modifications n'auront pas d'effet.</Note>{/if}
     </div>
-    {#if editable && rows.length > 0}
-      <p class="chelp">Entrée valide un champ · Ctrl+Z annule · les durées se recalculent seules.</p>
+  {/if}
+
+  <div class="cact">
+    <Button size="md" variant="secondary" disabled={!editable} onclick={add} title="Ajouter un chapitre 5 minutes après le dernier">Ajouter</Button>
+    <Button size="md" variant="ghost" disabled={!editable} onclick={() => openStudio(file, "chapters")} title="Poser les chapitres sur l'image">Voir dans le Studio</Button>
+    {#if edited}
+      <Button size="md" variant="ghost" disabled={!editable || confirmReload} onclick={() => (confirmReload = true)}>Revenir à l'origine</Button>
     {/if}
-    </ConfigSection>
   </div>
 {/if}
-
 
 {#if ctx && file && rows[ctx.i]}
   {@const i = ctx.i}
@@ -386,22 +268,17 @@
 {/if}
 
 <style>
-  /* Bandeaux (confirmation, statut) : un cran au-dessus du fond des onglets (voir --inspector-raise). */
-  .raise { background: var(--inspector-raise); }
-  .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-6) 0; }
-  .cact--main { padding-top: var(--sp-5); }
-  /* Résumé de la liste calé à droite du titre (maquette). */
-  .cwrap :global(.caside) { margin-left: auto; }
-  .cact :global(.creload) { margin-left: calc(-1 * var(--sp-3)); font-weight: 400; color: var(--color-subtext); }
-  /* Liste (maquette L2-14) : n°, champ de début (mono), champ de titre ; outils de la ligne au survol / focus. */
+  .cmulti { padding-bottom: var(--sp-4); }
+  .cnone { margin: 0; padding: var(--sp-2) var(--sp-6) 0; font-size: var(--fs-xs); color: var(--color-subtext); }
   .clist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
-  .crow { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-6); }
-  .crow:hover, .crow:focus-within { background: var(--row-hover); }
-  .cnum { flex: 0 0 var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
+  .crow { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-6); }
+  .cnum { flex: 0 0 var(--sp-6); font-size: var(--fs-xs); color: var(--color-subtext); font-variant-numeric: tabular-nums; }
   .crow :global(.ctime) { flex: 0 0 7rem; width: 7rem; }
   .crow :global(.ctitle) { flex: 1 1 0; min-width: 0; }
-  /* Outils au survol / focus : le champ de titre leur cède la place (maquette). */
-  .ctools { display: none; flex-shrink: 0; align-items: center; }
-  .crow:hover .ctools, .crow:focus-within .ctools { display: flex; }
-  .chelp { margin: 0; padding: var(--sp-6) var(--sp-6) var(--sp-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--color-subtext); }
+  /* Confirmation et annulation : un cran au-dessus du fond. */
+  .cband { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-6); background: var(--inspector-raise); font-size: var(--fs-xs); color: var(--color-text); }
+  .cband span { flex: 1 1 12rem; min-width: 0; }
+  .cnotes { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-6) 0; }
+  .cact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-5) var(--sp-6) var(--sp-6); }
+  .cact :global(.btn) { font-weight: 400; }
 </style>

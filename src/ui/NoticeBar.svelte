@@ -12,9 +12,10 @@
   change aussi quand le message passe à vide. Un message REMPLACÉ par un autre part en 0 ms (pas de superposition).
 -->
 <script lang="ts">
-  import { Check, X } from "@lucide/svelte";
+  import { Check, TriangleAlert, X } from "@lucide/svelte";
   import { Button } from "#components/base";
   import { notice } from "#lib/stores/app/notice.svelte";
+  import { tips } from "#lib/stores/app/tips.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import { cubicIn } from "svelte/easing";
   import { motionMs, motionReduced } from "#lib/motion";
@@ -52,7 +53,7 @@
 
 <svelte:window onblur={() => notice.pause("window")} onfocus={() => notice.resume("window")} />
 
-<div class="notice-region" role="status" aria-live="polite">
+<div class="notice-region" style:--tip-h="{tips.height}px" role="status" aria-live="polite">
   {#key n?.id}
     {#if n}
       <div
@@ -67,8 +68,8 @@
         onfocusout={onFocusOut}
       >
         <!-- Maquette L1-15 : coche (action réussie et annulable seulement : le même bandeau dit aussi les échecs), message, « Annuler » en lien de texte, fermer. -->
-        {#if n.action && p.showIcon}<Check class="ico-sm notice-ico" aria-hidden="true" />{/if}
-        <span class="notice-text">{n.text}</span>
+        {#if n.tone === "warn" && p.showIcon}<TriangleAlert class="ico-sm notice-ico notice-ico--warn" aria-hidden="true" />{:else if n.action && p.showIcon}<Check class="ico-sm notice-ico" aria-hidden="true" />{/if}
+        <span class="notice-text" class:notice-text--full={n.tone === "warn"}>{n.text}</span>
         {#if n.action}
           <Button size="sm" variant="ghost" class="notice-action" onclick={() => notice.runAction()}>{n.action.label}</Button>
         {/if}
@@ -89,7 +90,7 @@
   .notice {
     position: absolute;
     left: var(--sp-6);
-    bottom: var(--sp-4);
+    bottom: calc(var(--sp-4) + var(--tip-h, 0px));
     z-index: calc(var(--z-window) + 1); /* au-dessus d'une fenêtre d'outil, sous les menus et les modales */
     display: flex;
     align-items: center;
@@ -117,9 +118,11 @@
   .notice--top-center, .notice--top-right { position: fixed; bottom: auto; top: calc(var(--titlebar-h) + var(--ctl-h-md) + var(--sp-4)); }
   .notice--top-center { left: 50%; transform: translateX(-50%); }
   .notice--top-right { left: auto; right: var(--sp-6); }
+  .notice :global(.notice-ico.notice-ico--warn) { color: var(--color-warning); }
   .notice :global(.notice-ico) { flex: none; color: var(--color-text); }
   .notice :global(.btn.notice-action) { font-weight: 600; color: var(--color-text); }
   .notice-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .notice-text--full { padding-block: var(--sp-3); white-space: normal; line-height: 1.5; }
   @keyframes notice-in {
     from { opacity: 0; translate: 0 4px; }
     to   { opacity: 1; translate: 0 0; }

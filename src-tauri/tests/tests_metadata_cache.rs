@@ -156,3 +156,44 @@ async fn clear_removes_every_row_and_reports_the_count() {
     // Vider un cache vide n'est pas une erreur.
     assert_eq!(cache::clear(&db).await.unwrap(), 0);
 }
+
+#[tokio::test]
+async fn list_shows_the_newest_first_with_what_was_found() {
+    let db = memory_db().await;
+    db::apply_migrations(&db).await.unwrap();
+    let mut show = candidate(1, "Monster");
+    show.mt = RemoteMediaType::Tv;
+    cache::put(&db, "tmdb|tv|monster|2004", "tmdb", "tv", "Monster", &[show.clone(), candidate(2, "Monster!")], 2, 90, 7, 3_000).await.unwrap();
+    cache::put(&db, "tmdb|any|vacances", "tmdb", "any", "Vacances", &[], 0, 90, 7, 5_000).await.unwrap();
+    cache::put(&db, "tmdb|movie|soul", "tmdb", "movie", "Soul", &[candidate(3, "Soul")], 1, 90, 7, 4_000).await.unwrap();
+    // Ligne d'une ancienne version, contenu illisible : listée quand même.
+    db.execute(Statement::from_string(DbBackend::Sqlite, INSERT)).await.unwrap();
+
+    let rows = cache::list(&db).await.unwrap();
+    let titles: Vec<&str> = rows.iter().map(|r| r.query_title.as_str()).collect();
+    assert_eq!(titles, ["Vacances", "Soul", "Monster", "spirited away"]);
+
+    assert_eq!((rows[0].found, rows[0].title.as_deref(), rows[0].kind.as_str()), (false, None, "any"));
+    assert_eq!(rows[0].work_id, None);
+    assert_eq!(rows[0].expires_at, 5_000 + 7 * 86_400);
+    assert_eq!((rows[1].kind.as_str(), rows[1].query_year, rows[1].others), ("movie", None, 0));
+    assert_eq!((rows[2].kind.as_str(), rows[2].query_year, rows[2].others), ("anime", Some(2004), 1));
+    assert_eq!((rows[2].title.as_deref(), rows[2].work_id, rows[2].year), (Some("Monster"), Some(1), Some(2001)));
+    assert_eq!((rows[3].found, rows[3].title.as_deref(), rows[3].kind.as_str()), (true, None, "movie"));
+}
+
+#[tokio::test]
+async fn delete_keys_only_removes_the_chosen_rows() {
+    let db = memory_db().await;
+    db::apply_migrations(&db).await.unwrap();
+    // Plus d'un paquet de clés, avec des caractères que SQL interpréterait s'ils n'étaient pas liés.
+    let keys: Vec<String> = (0..450).map(|i| format!("tmdb|movie|it's 100% {i}")).collect();
+    for k in &keys {
+        cache::put(&db, k, "tmdb", "movie", "t", &[], 0, 90, 7, 100).await.unwrap();
+    }
+    assert_eq!(cache::delete_keys(&db, &[]).await.unwrap(), 0);
+    assert_eq!(cache::delete_keys(&db, &["absente".into()]).await.unwrap(), 0);
+    assert_eq!(cache::delete_keys(&db, &keys[1..]).await.unwrap(), 449);
+    let left = cache::list(&db).await.unwrap();
+    assert_eq!(left.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), [keys[0].as_str()]);
+}

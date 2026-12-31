@@ -3,18 +3,21 @@
   Non modal : la table reste utilisable. D2 : le panneau est une colonne du layout (à droite de l'inspecteur,
   voir +page.svelte) : il POUSSE le contenu au lieu de le recouvrir ; la largeur est prise sur la table.
   Ouvert depuis la barre d'outils, le menu contextuel ou le raccourci clavier.
-  Étapes : plan (options + pistes) → progression → résultat.
+  Deux cases en haut (sous-titres, réglages), leur contenu dessous, et un pied fixe : choix → progression → bilan.
 -->
 <script lang="ts">
-  import { Button } from "#components/base";
+  import { Button, StatStrip, type StatCell } from "#components/base";
   import { plural } from "#lib/utils";
   import { tick } from "svelte";
-  import { X, FileDown, Ban, ArrowLeft, Pause, Play, SkipForward, Check, Minus } from "@lucide/svelte";
+  import { X } from "@lucide/svelte";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
-  import ExtractionOptions from "./ExtractionOptions.svelte";
-  import ExtractionPlanTree from "./ExtractionPlanTree.svelte";
-  import ExtractionResult from "./ExtractionResult.svelte";
   import { fileName } from "#lib/stores/extraction/extractionModel";
+  import { trackId } from "#lib/stores/extraction/extraction.types";
+  import { buildList, isPickable, settingsCell } from "#lib/stores/extraction/extractionView";
+  import { filesStore } from "#lib/stores/files/files.store.svelte";
+  import ExtractionFoot from "./ExtractionFoot.svelte";
+  import ExtractionList from "./ExtractionList.svelte";
+  import ExtractionOptions from "./ExtractionOptions.svelte";
 
   let panel = $state<HTMLElement | null>(null);
   let titleEl = $state<HTMLElement | null>(null);
@@ -26,9 +29,31 @@
   const running = $derived(phase === "running" || paused);
   const c = $derived(extraction.counts);
   const prog = $derived(extraction.progress);
-  /** Langues présentes dans le plan : une puce par langue coche / décoche toutes ses pistes d'un coup. */
-  const langs = $derived(extraction.langs);
-  const showLangs = $derived(langs.length > 0 && langs.reduce((n, g) => n + g.total, 0) > 1);
+
+  const list = $derived.by(() => {
+    const files = new Map(filesStore.files.map((f) => [f.path, f]));
+    return buildList(extraction.plan, (p) => files.get(p));
+  });
+  const tracks = $derived(extraction.plan.flatMap((f) => f.tracks.map((track) => ({ path: f.path, track }))));
+  const chosen = $derived(tracks.filter((r) => extraction.isSelected(r.path, r.track)));
+  const picked = $derived(new Set(chosen.map((r) => trackId(r.path, r.track.key))));
+  const example = $derived(chosen[0] ? fileName(chosen[0].track.out_path) : "");
+
+  let cell = $state<"subs" | "settings">("subs");
+  const cells = $derived.by((): StatCell<"subs" | "settings">[] => {
+    const total = extraction.plan.length;
+    const [value, detail] = running
+      ? [prog ? `${prog.fileIndex} sur ${plural(prog.fileTotal, "fichier")}` : "Démarrage…", paused ? "en pause" : "extraction en cours"]
+      : phase === "done" ? ["Terminé", extraction.summary?.cancelled ? "arrêté avant la fin" : plural(new Set(Object.keys(extraction.statuses).map((id) => id.split("::")[0])).size, "fichier traité", "fichiers traités")]
+      : total === 0 ? [phase === "probing" ? "Analyse…" : "Aucun", ""]
+      : [c.selected > 0 ? `${c.selected} à extraire` : "Rien de coché", `sur ${plural(tracks.filter((r) => isPickable(r.track)).length, "disponible")}`];
+    return [
+      { id: "subs", label: "Sous-titres", value, detail },
+      { id: "settings", label: "Réglages", ...settingsCell({ ...extraction.options, zip: extraction.local.zip && c.selected > 1 }) },
+    ];
+  });
+  // La liste montre l'avancement : y revenir au lancement.
+  $effect(() => { if (running) cell = "subs"; });
 
   // Focus : sur le titre à l'ouverture, rendu au déclencheur à la fermeture.
   $effect(() => {
@@ -56,7 +81,7 @@
     running && prog
       ? `${paused ? "Extraction en pause" : "Extraction"} : fichier ${prog.fileIndex + 1} sur ${prog.fileTotal}`
       : phase === "done" && extraction.summary
-        ? `Extraction terminée : ${plural(extraction.summary.ok, "extrait")}, ${plural(extraction.summary.errors, "erreur")}`
+        ? `Extraction terminée : ${plural(extraction.summary.ok, "extrait")}, ${plural(extraction.summary.errors, "échec")}`
         : "",
   );
 </script>
@@ -73,7 +98,7 @@
   >
    <div class="drawer-inner">
     <header class="head">
-      <h2 id="extraction-title" tabindex="-1" bind:this={titleEl}>Extraction de sous-titres</h2>
+      <h2 id="extraction-title" tabindex="-1" bind:this={titleEl}>Extraire les sous-titres</h2>
       <Button variant="ghost" size="sm" class="icon-btn" aria-label="Fermer le panneau (Échap)" onclick={() => extraction.close()}>
         <X class="ico" aria-hidden="true" />
       </Button>
@@ -81,8 +106,10 @@
 
     <div class="sr-only" role="status" aria-live="polite">{live}</div>
 
-    <div class="body">
-      {#if phase === "probing" && extraction.plan.length === 0}
+    <StatStrip fill items={cells} label="Extraction de sous-titres" value={cell} onpick={(id) => (cell = id)}>
+      {#if cell === "settings"}
+        <ExtractionOptions disabled={running || phase === "done"} {example} />
+      {:else if phase === "probing" && extraction.plan.length === 0}
         <div class="skeletons" aria-busy="true" aria-label="Analyse des fichiers…">
           <div class="skeleton sk"></div><div class="skeleton sk"></div><div class="skeleton sk sk--short"></div>
         </div>
@@ -91,94 +118,11 @@
       {:else if extraction.plan.length === 0}
         <div class="empty">Sélectionnez des fichiers dans la liste pour voir leurs sous-titres.</div>
       {:else}
-        {#if phase === "done"}
-          <ExtractionResult />
-        {:else}
-          <ExtractionOptions disabled={running} />
-        {/if}
-
-        {#if running && prog}
-          <div class="line">
-            <span>Fichier <strong>{prog.fileIndex + 1}</strong> sur {prog.fileTotal}</span>
-            <span class="line-file" title={prog.path}>{fileName(prog.path)}</span>
-            {#if paused}<span class="paused-tag">En pause</span>{/if}
-            <span class="line-end">{Math.round(prog.percent)} %</span>
-          </div>
-          <div class="bar" class:bar--paused={paused} role="progressbar" aria-label="Progression du fichier en cours"
-            aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(prog.percent)}>
-            <div class="bar-fill progress-fill" style:transform="scaleX({prog.percent / 100})"></div>
-          </div>
-        {:else if phase === "ready" || phase === "probing"}
-          <div class="line" aria-live="off">
-            <span>
-              <strong>{c.files}</strong> fichier{c.files > 1 ? "s" : ""} ·
-              <strong>{c.selected}</strong> piste{c.selected > 1 ? "s" : ""}
-              {#if c.skippedImage > 0}<span class="line-extra"> · {c.skippedImage} image{c.skippedImage > 1 ? "s" : ""} ignorée{c.skippedImage > 1 ? "s" : ""}</span>{/if}
-              {#if c.exists > 0}<span class="line-extra"> · {c.exists} existante{c.exists > 1 ? "s" : ""}</span>{/if}
-            </span>
-            {#if extraction.plan.length > 1 && phase === "ready"}
-              <span class="line-end bulk">
-                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(true)}>Tout</Button>
-                <Button variant="ghost" size="sm" onclick={() => extraction.setAll(false)}>Aucune</Button>
-              </span>
-            {/if}
-          </div>
-          {#if showLangs && phase === "ready"}
-            <div class="langs" role="group" aria-label="Cocher par langue">
-              <span class="langs-lbl">Par langue</span>
-              {#each langs as g (g.lang)}
-                {@const all = g.sel === g.total}
-                <Button variant="ghost" size="sm" class="lang-chip" aria-pressed={all}
-                  title={all ? `Décocher les ${g.total} pistes « ${g.lang} »` : `Cocher les ${g.total} pistes « ${g.lang} »`}
-                  onclick={() => extraction.setLangAll(g.lang, !all)}>
-                  <span class="box" class:box--on={all} class:box--mixed={g.sel > 0 && !all} aria-hidden="true">
-                    {#if all}<Check class="box-ico" />{:else if g.sel > 0}<Minus class="box-ico" />{/if}
-                  </span>
-                  <span class="lang-t">{g.lang}</span>
-                  <span class="lang-n">{g.sel}/{g.total}</span>
-                </Button>
-              {/each}
-            </div>
-          {/if}
-        {/if}
-
-        <ExtractionPlanTree plan={extraction.plan} locked={running || phase === "done"} />
+        <ExtractionList {list} {picked} locked={running || phase === "done"} />
       {/if}
-    </div>
+    </StatStrip>
 
-    <footer class="foot">
-      {#if running}
-        <Button
-          onclick={() => (paused ? extraction.resume() : extraction.pause())}
-          title={paused ? "Reprendre l'extraction" : "Mettre l'extraction en pause"}
-        >
-          {#if paused}<Play class="ico" aria-hidden="true" /> Reprendre{:else}<Pause class="ico" aria-hidden="true" /> Pause{/if}
-        </Button>
-        <Button
-          onclick={() => extraction.skip()}
-          title="Ignorer ce fichier et passer au suivant"
-        >
-          <SkipForward class="ico" /> Suivant
-        </Button>
-        <Button variant="danger" onclick={() => extraction.cancel()}>
-          <Ban class="ico" /> Annuler
-        </Button>
-      {:else if phase === "done"}
-        <Button onclick={() => extraction.backToPlan()}>
-          <ArrowLeft class="ico" /> Retour au plan
-        </Button>
-        <Button variant="primary" onclick={() => extraction.close()}>Fermer</Button>
-      {:else}
-        <Button onclick={() => extraction.close()}>Fermer</Button>
-        <Button variant="primary"
-          disabled={phase !== "ready" || c.selected === 0}
-          onclick={() => extraction.start()}
-          title="Ctrl+Entrée"
-        >
-          <FileDown class="ico" /> Extraire {c.selected} piste{c.selected > 1 ? "s" : ""}
-        </Button>
-      {/if}
-    </footer>
+    <ExtractionFoot />
    </div>
   </div>
 {/if}
@@ -191,37 +135,14 @@
     width: clamp(360px, 34vw, 460px); height: 100%; display: flex; flex-direction: column;
     animation: motion-fade calc(0.12s * var(--motion-scale, 1)) ease-out backwards;
   }
-  .head { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-bottom: 1px solid var(--color-border); }
+  .head { flex: none; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--color-border); }
   .head h2 { flex: 1; margin: 0; font-size: var(--fs-body-lg); font-weight: 600; color: var(--color-text); outline: none; }
   .head :global(.btn.icon-btn) { width: var(--ctl-h-sm); padding: 0; color: var(--color-subtext); }
   .head :global(.btn.icon-btn:hover) { color: var(--color-text); }
-  /* Corps sans marge latérale : lignes et filets vont d'un bord à l'autre (grammaire du tableau). */
-  .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-  .line { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--ctl-h-md); padding: 0 var(--sp-3) 0 var(--sp-5); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .line strong { color: var(--color-text); font-weight: 600; }
-  .line-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .line-end { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
-  .bulk { display: inline-flex; gap: var(--sp-1); }
-  .bulk :global(.btn) { font-weight: 400; font-size: var(--fs-xs); color: var(--color-subtext); }
-  .bulk :global(.btn:hover) { color: var(--color-text); }
-  /* Puces de langue : une ligne qui passe à la ligne, alignée sur la marge du compteur ; même case que l'arbre. */
-  .langs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); padding: 0 var(--sp-3) var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--color-border); }
-  .langs-lbl { margin-right: var(--sp-2); font-size: var(--fs-xs); color: var(--color-subtext); }
-  .langs :global(.btn.lang-chip) { gap: var(--sp-3); padding: 0 var(--sp-3); font-weight: 400; font-size: var(--fs-xs); color: var(--color-text); }
-  .lang-t { color: var(--color-text); }
-  .lang-n { font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .box { width: var(--sp-6); height: var(--sp-6); flex-shrink: 0; border-radius: var(--radius-xs); display: grid; place-items: center; border: 1px solid var(--color-control-stroke); color: var(--color-on-accent); }
-  .box--on, .box--mixed { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
-  .box :global(.box-ico) { width: var(--sp-5); height: var(--sp-5); stroke-width: 3; }
-  .bar { height: 2px; background: var(--color-track); overflow: hidden; }
-  .bar--paused .bar-fill { background: var(--color-warning); }
-  .paused-tag { flex: none; font-weight: 600; color: var(--color-warning); }
-  .bar-fill { background: var(--color-accent-fill); }  /* remplissage : .progress-fill (app.css) */
   .empty { padding: var(--sp-7) var(--sp-5); text-align: center; font-size: var(--fs-sm); color: var(--color-subtext); }
   .empty--err { color: var(--color-danger); }
   .skeletons { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); }
   .sk { height: 44px; }
   .sk--short { width: 70%; }
-  .foot { display: flex; justify-content: flex-end; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--color-border); background: var(--win-footer-bg); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

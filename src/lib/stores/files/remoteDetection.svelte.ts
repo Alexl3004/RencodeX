@@ -155,7 +155,7 @@ export function createRemoteDetection(ctx: DetectionCtx) {
    * Envoie un plan au Rust (`lookup_kinds` : lot normal, cache d'abord ; `refresh_kind` : actualisation, réseau d'abord)
    * et arme la minuterie de secours. Retourne le message d'erreur si la commande a échoué, sinon `null`.
    */
-  async function _dispatchLookup(plan: LookupPlan, command: "lookup_kinds" | "refresh_kind", force = false): Promise<string | null> {
+  async function _dispatchLookup(plan: LookupPlan, command: "lookup_kinds" | "refresh_kind"): Promise<string | null> {
     if (plan.queries.length === 0) return null;
 
     const epoch = ctx.epoch();
@@ -177,7 +177,7 @@ export function createRemoteDetection(ctx: DetectionCtx) {
     lookupTimers.add(timer);
 
     try {
-      await invoke(command, force && command === "refresh_kind" ? { queries: plan.queries, epoch, force: true } : { queries: plan.queries, epoch });
+      await invoke(command, { queries: plan.queries, epoch });
       return null;
     } catch (e) {
       clearTimeout(timer);
@@ -189,13 +189,12 @@ export function createRemoteDetection(ctx: DetectionCtx) {
   }
 
   /**
-   * « Actualiser les métadonnées » : relance la recherche distante de ces fichiers en ignorant le cache.
+   * « Relancer la détection » (base injoignable) : relance la recherche distante de ces fichiers en ignorant le cache.
    * Non bloquant : le verdict arrive par `kind-lookup-result` comme pour une recherche normale. Un fichier déjà
    * classé garde son verdict si la base ne répond pas. `sent` = nombre de fichiers dont la recherche est partie.
    */
-  async function refreshKinds(paths: string[], opts?: { force?: boolean }): Promise<{ sent: number; error: string | null }> {
-    // `force` : détection demandée à la main sur ces fichiers seulement, même interrupteur coupé (le Rust exige alors une clé).
-    if (!detectionEnabled() && !opts?.force) return { sent: 0, error: "La détection distante est désactivée (Paramètres › Détection)." };
+  async function refreshKinds(paths: string[]): Promise<{ sent: number; error: string | null }> {
+    if (!detectionEnabled()) return { sent: 0, error: "La détection distante est désactivée (Paramètres › Détection)." };
     const wanted = new Set(paths);
     if (!ctx.getFiles().some((f) => wanted.has(f.path))) return { sent: 0, error: "Fichier introuvable dans la liste." };
     const plan = buildRefreshPlan(ctx.getFiles(), wanted, lookupPending);
@@ -209,12 +208,25 @@ export function createRemoteDetection(ctx: DetectionCtx) {
       };
     }
     const count = [...plan.groups.values()].reduce((n, m) => n + m.length, 0);
-    const error = await _dispatchLookup(plan, "refresh_kind", opts?.force === true);
+    const error = await _dispatchLookup(plan, "refresh_kind");
     return { sent: error ? 0 : count, error };
   }
 
   /**
-   * « Identifier par ID TMDB », étape 1 : lit la fiche désignée (identifiant + série / film) pour la MONTRER avant
+   * « Choisir l'œuvre » : toutes les fiches TMDB proches d'un titre, la plus proche d'abord (`search_tmdb`). Aucun fichier
+   * n'est touché. Fonctionne même détection automatique désactivée (clé exigée côté Rust).
+   */
+  async function searchTmdb(title: string, year: number | null, mediaType: RemoteMediaType | null): Promise<{ results: TmdbPreview[]; error: string | null }> {
+    try {
+      const found: unknown = await invoke("search_tmdb", { title, year, mediaType });
+      return Array.isArray(found) ? { results: found.filter(isTmdbPreview), error: null } : { results: [], error: "Réponse TMDB inattendue." };
+    } catch (e) {
+      return { results: [], error: String(e) };
+    }
+  }
+
+  /**
+   * « Choisir l'œuvre » : lit la fiche désignée (identifiant + série / film) pour la MONTRER avant
    * validation (`preview_tmdb_id` : titre, année, résumé, affiche). Aucun fichier n'est touché, rien n'est mis en cache.
    * Fonctionne même détection automatique désactivée (clé exigée côté Rust).
    */
@@ -228,10 +240,9 @@ export function createRemoteDetection(ctx: DetectionCtx) {
   }
 
   /**
-   * « Identifier par ID TMDB », étape 2 (après confirmation) : range le verdict de l'aperçu sur les fichiers
+   * « Choisir l'œuvre », après validation : range le verdict de l'aperçu sur les fichiers
    * modifiables parmi `paths`, comme n'importe quel verdict distant (la décision reste dans `resolveDetection` :
-   * un type forcé à la main garde la priorité). Synchrone : la requête réseau a déjà eu lieu à l'étape 1.
-   * Une actualisation ultérieure refait une recherche par titre et peut remplacer ce choix.
+   * un type forcé à la main garde la priorité). Synchrone : la requête réseau a déjà eu lieu.
    */
   function applyTmdbIdentification(paths: string[], preview: TmdbPreview): { applied: number; title: string | null; error: string | null } {
     const wanted = new Set(paths);
@@ -290,6 +301,7 @@ export function createRemoteDetection(ctx: DetectionCtx) {
     isKindPending,
     isKindRefreshing,
     refreshKinds,
+    searchTmdb,
     previewTmdbId,
     applyTmdbIdentification,
     listenKindLookup,

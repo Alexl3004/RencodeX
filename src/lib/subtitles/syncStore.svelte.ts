@@ -101,6 +101,8 @@ export function createSyncStore() {
   let future = $state.raw<SubtitleTrack[]>([]);
   /** Dernière frappe (réplique ou style, instant) : regroupement des étapes d'annulation. */
   let lastText: { key: number | string; at: number } | null = null;
+  /** Appelé à chaque NOUVELLE étape d'annulation (Studio : historique commun à tous les outils). */
+  let onStep: (() => void) | null = null;
   let currentTrack = $state.raw<SubtitleTrack>(EMPTY);
   let srtPath = $state<string | null>(null);
   let utf8 = $state(true);
@@ -177,7 +179,8 @@ export function createSyncStore() {
       fpsPreset = null;
       selectedCueIndex = null;
       status = "ready";
-      setTimeMs(track.cues[0].startMs);
+      // Lecteur déjà en cours (changement de piste dans le Studio) : l'image affichée ne bouge pas.
+      if (!playbackActive || currentTimeMs === 0) setTimeMs(track.cues[0].startMs);
     } catch (e) {
       if (my !== loadEpoch) return;
       status = "error";
@@ -318,6 +321,14 @@ export function createSyncStore() {
     currentTrack = originalTrack;
   }
 
+  /** Remet un calage entier (historique du Studio). */
+  function restoreCalage(c: { offsetMs: number; scale: number; fpsPreset: string | null }): void {
+    offsetMs = c.offsetMs;
+    scale = c.scale;
+    fpsPreset = c.fpsPreset;
+    recompute();
+  }
+
   function setDisplay(patch: Partial<DisplaySettings>): void {
     display = { ...display, ...patch };
   }
@@ -337,6 +348,7 @@ export function createSyncStore() {
     originalTrack = r.track;
     selectedCueIndex = r.index;
     recompute();
+    if (!merge) onStep?.();
     return null;
   }
 
@@ -535,6 +547,9 @@ export function createSyncStore() {
     get edited() { return originalTrack !== baseTrack; },
     get canUndo() { return past.length > 0; },
     get canRedo() { return future.length > 0; },
+    /** Étapes à annuler et à rétablir (Studio : reprises dans l'historique commun). */
+    get undoDepth() { return past.length; },
+    get redoDepth() { return future.length; },
     get baseTrack() { return baseTrack; },
     /** Sous-titre stylé (ASS, ou SRT converti) : styles éditables, enregistré en `.ass`. */
     get styled() { return !!originalTrack.ass; },
@@ -558,6 +573,8 @@ export function createSyncStore() {
     applyTwoPointSync,
     applyFpsPreset,
     reset,
+    restoreCalage,
+    setStepListener(fn: (() => void) | null) { onStep = fn; },
     setDisplay,
     editCueText,
     setCueTimes,

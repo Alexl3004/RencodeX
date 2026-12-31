@@ -25,10 +25,11 @@ import { NAV_ALLOWED, type NavState } from "./navModel";
 export const WINDOW_IDS = [
   "encoding-presets", "encoding-preset-editor", "encoding-auto-assign", "encoding-audio", "encoding-verify", "encoding-batch",
   "renaming-template", "renaming-langtags", "renaming-format-team", "renaming-exclusions", "renaming-preview",
+  "releases",
   "stats-encoding", "stats-extraction", "stats-history", "stats-files",
   "settings-home", "settings-appearance", "settings-motion", "settings-notifications", "settings-ffmpeg", "settings-hardware", "settings-paths", "settings-library", "settings-detection", "settings-opensubtitles",
   "settings-shortcuts", "settings-discord", "settings-backups",
-  "help-about", "help-tour", "help-setup", "help-changelog",
+  "help-about", "help-tour", "help-setup", "help-glossary", "help-changelog",
   "logs",
 ] as const;
 
@@ -189,6 +190,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "renaming-format-team": { title: "Nommage › Nom de sortie", ...TOOL },  // alias : ouvre « renaming-template »
   "renaming-exclusions":  { title: "Nommage › Mots exclus",       ...TOOL },
   "renaming-preview":     { title: "Nommage › Banc d'essai",           ...TOOL },
+  "releases":             { title: "Calendrier", ...TOOL },
   "stats-encoding":       { title: "Statistiques › Encodage",    ...TOOL },
   "stats-extraction":     { title: "Statistiques › Extraction",  ...TOOL },
   "stats-history":        { title: "Statistiques › Historique des encodages",  ...TOOL },
@@ -209,6 +211,7 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
   "help-about":     { title: "Aide › À propos",                    ...HELP },
   "help-tour":      { title: "Aide › Visite guidée",               ...HELP },
   "help-setup":     { title: "Aide › Assistant de configuration",  ...HELP },
+  "help-glossary":  { title: "Aide › Lexique",                      ...HELP },
   "help-changelog": { title: "Aide › Journal des modifications",   ...HELP },
   logs:             { title: "Activité", width: 440, height: 440, minWidth: 340, minHeight: 280 },
 };
@@ -225,10 +228,11 @@ export const WINDOW_META: Readonly<Record<WindowId, WindowMeta>> = {
 export type WindowContentKey =
   | "EncodingPresetsWindow" | "EncodingPresetEditorWindow" | "EncodingAutoAssignWindow" | "EncodingAudioWindow" | "EncodingVerifyWindow" | "EncodingBatchWindow"
   | "RenamingTemplateWindow" | "RenamingLangtagsWindow" | "RenamingExclusionsWindow" | "RenamingPreviewWindow"
+  | "ReleasesWindow"
   | "StatsEncodingWindow" | "StatsExtractionWindow" | "StatsHistoryWindow" | "StatsFilesWindow"
   | "SettingsHomeWindow" | "SettingsAppearanceWindow" | "SettingsMotionWindow" | "SettingsNotificationsWindow" | "SettingsFfmpegWindow" | "SettingsHardwareWindow" | "SettingsPathsWindow" | "SettingsLibraryWindow"
   | "SettingsDetectionWindow" | "SettingsOpenSubtitlesWindow" | "SettingsShortcutsWindow" | "SettingsDiscordWindow" | "SettingsBackupsWindow"
-  | "HelpAboutWindow" | "HelpChangelogWindow"
+  | "HelpAboutWindow" | "HelpGlossaryWindow" | "HelpChangelogWindow"
   | "LogConsole" | "tour";
 
 export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
@@ -236,11 +240,12 @@ export const WINDOWS_CONTENT: Readonly<Record<WindowId, WindowContentKey>> = {
   "encoding-audio": "EncodingAudioWindow", "encoding-verify": "EncodingVerifyWindow", "encoding-batch": "EncodingBatchWindow",
   "renaming-template": "RenamingTemplateWindow", "renaming-langtags": "RenamingLangtagsWindow",
   "renaming-format-team": "RenamingTemplateWindow", /* alias, jamais monté (WINDOW_ALIASES) */ "renaming-exclusions": "RenamingExclusionsWindow", "renaming-preview": "RenamingPreviewWindow",
+  "releases": "ReleasesWindow",
   "stats-encoding": "StatsEncodingWindow", "stats-extraction": "StatsExtractionWindow", "stats-history": "StatsHistoryWindow", "stats-files": "StatsFilesWindow",
   "settings-home": "SettingsHomeWindow", "settings-appearance": "SettingsAppearanceWindow", "settings-motion": "SettingsMotionWindow", "settings-notifications": "SettingsNotificationsWindow", "settings-ffmpeg": "SettingsFfmpegWindow", "settings-hardware": "SettingsHardwareWindow",
   "settings-paths": "SettingsPathsWindow", "settings-library": "SettingsLibraryWindow", "settings-detection": "SettingsDetectionWindow", "settings-opensubtitles": "SettingsOpenSubtitlesWindow", "settings-shortcuts": "SettingsShortcutsWindow", "settings-discord": "SettingsDiscordWindow",
   "settings-backups": "SettingsBackupsWindow",
-  "help-about": "HelpAboutWindow", "help-changelog": "HelpChangelogWindow",
+  "help-about": "HelpAboutWindow", "help-glossary": "HelpGlossaryWindow", "help-changelog": "HelpChangelogWindow",
   "help-tour": "tour", "help-setup": "tour",
   logs: "LogConsole",
 };
@@ -269,7 +274,7 @@ export const WINDOW_DEFAULT_ANCHOR: Readonly<Partial<Record<WindowId, string>>> 
 
 // ─── Barre de menus ──────────────────────────────────────────────────────────
 
-export type MenuId = "file" | "encoding" | "renaming" | "stats" | "settings" | "help";
+export type MenuId = "file" | "encoding" | "renaming" | "releases" | "stats" | "settings" | "help";
 
 /**
  * Sous-menus d'un menu de la barre. « presets » : sous-menu déroulant d'Encodage. « presets-actions » : fenêtres
@@ -375,6 +380,8 @@ export const MENUS: readonly MenuDef[] = [
       item("Banc d'essai", "renaming-preview", "naming-preview"),
     ],
   },
+  // Calendrier des sorties en streaming : une seule section, avec sa propre colonne (semaines et filtres).
+  { id: "releases", label: "Calendrier", entries: [item("Calendrier", "releases")] },
   {
     id: "stats", label: "Statistiques",
     entries: [
@@ -406,6 +413,7 @@ export const MENUS: readonly MenuDef[] = [
       item("À propos", "help-about", "about"),
       item("Visite guidée", "help-tour"),
       item("Assistant de configuration", "help-setup"),
+      item("Lexique", "help-glossary"),
       item("Journal des modifications", "help-changelog"),
     ],
   },

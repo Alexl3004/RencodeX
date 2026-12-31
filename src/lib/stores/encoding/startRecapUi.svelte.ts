@@ -2,7 +2,7 @@
 // le store d'encodage l'ouvre, la modale le rend, sans se connaître). `ask` attend la décision de l'utilisateur.
 
 import type { BatchEstimateView } from "./diskSpace";
-import { COLLISION_ITEM_IDS, DISK_ITEM_IDS, worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
+import { COLLISION_ITEM_IDS, DISK_ITEM_IDS, OUTPUT_ITEM_IDS, worstLevel, type PreflightItem, type PreflightItemId, type PreflightReport } from "./preflight";
 import type { OutputExistsPolicy } from "../types";
 import type { ReviewRow } from "./libraryReview";
 import type { BatchOption, PresetInfo, StartDecision, StartRecapRow, TrackSummary } from "./startRecap";
@@ -28,6 +28,11 @@ export interface RecheckResult {
   library?: ReadonlyMap<string, ReviewRow>;
 }
 
+export interface OutputCheck {
+  report: PreflightReport;
+  collisionsFor: (policy: OutputExistsPolicy) => PreflightItem[];
+}
+
 export interface StartRecapInput {
   rows: StartRecapRow[];
   options: BatchOption[];
@@ -50,13 +55,15 @@ export interface StartRecapInput {
   /** Idem pour les paramètres d'encodage : détail de la ligne, nom de sortie, préréglage. */
   liveEncode?: () => ReadonlyMap<string, LiveEncode>;
   /** Refait contrôles et estimation après un changement de paramètres pendant la revue. */
-  recheck?: (policy: OutputExistsPolicy) => Promise<RecheckResult>;
+  recheck?: (policy: OutputExistsPolicy, choices?: DiskChoices) => Promise<RecheckResult>;
   /**
    * Constats d'espace disque (« disque », « sources illisibles ») recalculés pour les choix en cours de la revue :
    * une case de tri décochée, un fichier retiré ou un autre dossier de sortie changent le volume écrit. `null` =
    * contrôle impossible (la revue garde les constats affichés). Absent = constats d'ouverture, figés.
    */
   diskFor?: (choices: DiskChoices) => Promise<PreflightItem[] | null>;
+  /** Noms et dossiers de sortie revérifiés pour les choix en cours (autre dossier, fichier retiré). `null` = impossible. */
+  outputsFor?: (choices: DiskChoices, policy: OutputExistsPolicy) => Promise<OutputCheck | null>;
 }
 
 /** Choix de la revue qui changent l'espace disque nécessaire (et sur quel volume). */
@@ -131,6 +138,19 @@ export const startRecapUi = {
     const kept = old.filter((i) => !DISK_ITEM_IDS.includes(i.id));
     const pos = at >= 0 ? at : 0;
     const items = [...kept.slice(0, pos), ...fresh, ...kept.slice(pos)];
+    current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
+  },
+
+  /** Remplace les constats de noms et de dossiers de sortie par ceux du dossier choisi dans la revue. */
+  setOutputItems(r: OutputCheck) {
+    if (!current) return;
+    current.collisionsFor = r.collisionsFor;
+    const isOutput = (i: PreflightItem) => OUTPUT_ITEM_IDS.includes(i.id);
+    const old = current.preflight?.items ?? [];
+    const at = old.findIndex(isOutput);
+    const kept = old.filter((i) => !isOutput(i));
+    const pos = at >= 0 ? at : kept.filter((i) => DISK_ITEM_IDS.includes(i.id)).length;
+    const items = [...kept.slice(0, pos), ...r.report.items.filter(isOutput), ...kept.slice(pos)];
     current.preflight = { level: items.length ? worstLevel(items.map((i) => i.severity)) : "ok", items };
   },
 

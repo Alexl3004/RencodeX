@@ -37,7 +37,7 @@
   - Hauteur : `--list-row-h` (repli `--row-h-done`, 56 px × échelle d'affichage), CONSTANTE quelle que soit la largeur :
     quand la ligne se rétrécit, les éléments secondaires disparaissent progressivement (container query « frow ») —
     d'abord la Taille (< 760 px), puis la pastille Sous-titres (< 640 px). Pas de saut de hauteur, pas de remesure.
-    Les valeurs masquées restent dans l'inspecteur (en-tête, onglet Infos, Pistes).
+    Les valeurs masquées restent dans l'inspecteur (en-tête, Avancé › Fichier source, Pistes).
 -->
 <script lang="ts">
   import Loader from "#components/Loader.svelte";
@@ -65,7 +65,7 @@
   import { doneRatio, encodedSoFar } from "#lib/encoding/renderModel";
   import VerifyBadge from "#components/verify/VerifyBadge.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
-  import { sizeDeltaText, sizeGuardTooltip } from "#lib/stores/encoding/sizeGuard";
+  import { sizeDeltaText, sizeGuardTooltip, VIDEO_KEPT_LABEL, videoKeptReason } from "#lib/stores/encoding/sizeGuard";
   import InlineRename from "./InlineRename.svelte";
   import RowThumb from "./RowThumb.svelte";
   import { queueLayout } from "#lib/stores/app/queueLayout.svelte";
@@ -196,7 +196,7 @@
     const q = formatQualityScoreExact(r.quality_metric, r.quality_score);
     if (q) lines.push(`Qualité (sortie comparée à la source) — ${q}`);
     if (r.size_guard) lines.push(sizeGuardTooltip(r.size_guard));
-    if (file.video_copy) lines.push("Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal.");
+    if (file.video_copy && !r.size_guard?.video_kept) lines.push("Flux vidéo copié tel quel (remux) : pas de réencodage, donc un gain proche de 0 % est normal.");
     return lines.join("\n");
   });
   // Infobulle d'un fichier ignoré : raison + que faire.
@@ -421,7 +421,7 @@
           {#if editParts.length > 0}
             <span class="name-dot" role="img" aria-label={fileEditTitle(editParts)} title={fileEditTitle(editParts)}></span>
           {/if}
-          {#if file.status === "done" && file.result?.verify}
+          {#if file.status === "done" && file.result?.verify && shownSignal?.kind !== "verifyFailed"}
             <span class="name-verify">
               <VerifyBadge report={file.result.verify} compact tabindex={tabStop ? 0 : -1} onopen={() => inspector.showVerification(file.path)} />
             </span>
@@ -439,6 +439,12 @@
       {:else if !editing && failure}
         <!-- Échec : la cause en clair, sans avoir à ouvrir le détail. -->
         <div class="frow-sub" title={`${failure.short}\n${failure.detail}`}>{failure.short}</div>
+      {:else if !editing && shownSignal?.hint}
+        <!-- Vidéo coupée : la cause probable, sans avoir à ouvrir le rapport. -->
+        <div class="frow-sub" title={shownSignal.message}>{shownSignal.hint}</div>
+      {:else if !editing && file.status === "done" && file.result?.size_guard?.video_kept}
+        <!-- Déjà optimisée : pourquoi la taille n'a pas bougé. -->
+        <div class="frow-sub" title={sizeGuardTooltip(file.result.size_guard)}>{videoKeptReason(file.result.size_guard)}</div>
       {:else if !editing && subText}
         <div class={["frow-sub", renamedOut && "frow-sub--src"]} title={kindMarker ? `${subText} — ${kindMarker.label}` : subText}>
           {#if renamedOut}<span class="sub-src" title="Nom du fichier source">← {sourceName}</span>{/if}
@@ -530,9 +536,10 @@
             {@render stateText(shownSignal.label, shownSignal.tone === "danger" ? "err" : "warn", shownSignal.kind === "copyWarning" && copyWarn ? "déjà compacte" : "", "", true)}
           </span>
         {:else if file.status === "done" && file.result}
-          {@const gain = sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
+          {@const kept = file.result.size_guard?.video_kept}
+          {@const gain = kept ? "" : sizeDeltaText(file.result.original_mb, file.result.encoded_mb)}
           <!-- « Terminé » en vert, puis le gain obtenu ; temps d'encodage dans l'infobulle. -->
-          <span class={["st", justDone && "anim-done-in"]} title={doneTip}>{@render stateText(statusLabel, "ok", gain !== "—" ? gain : "", "gain")}</span>
+          <span class={["st", justDone && "anim-done-in"]} title={doneTip}>{#if kept}{@render stateText(VIDEO_KEPT_LABEL, "")}{:else}{@render stateText(statusLabel, "ok", gain !== "—" ? gain : "", "gain")}{/if}</span>
         {:else if file.status === "ready" && !isPending}
           <!-- État nominal, en texte normal : un état courant en masse ne doit pas crier. Puis le gain attendu. -->
           <span class="st" title={estimateTip || undefined}>

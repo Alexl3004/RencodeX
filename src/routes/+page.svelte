@@ -47,7 +47,8 @@
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import ClearConfirmModal from "#components/modals/ClearConfirmModal.svelte";
   import RenameOnlyModal from "#components/modals/RenameOnlyModal.svelte";
-  import DetectConfirmModal from "#components/modals/DetectConfirmModal.svelte";
+  import WorkChooserModal from "#components/modals/WorkChooserModal.svelte";
+  import SubtitleFinderModal from "#components/modals/SubtitleFinderModal.svelte";
   import EndActionCountdownModal from "#components/modals/EndActionCountdownModal.svelte";
   import { endAction } from "#lib/stores/encoding/endAction.svelte";
   import { batchSummaryUi } from "#lib/stores/encoding/batchSummaryUi.svelte";
@@ -263,7 +264,8 @@
 <FileSettingsModal />
 <ClearConfirmModal />
 <RenameOnlyModal />
-<DetectConfirmModal />
+<WorkChooserModal />
+<SubtitleFinderModal />
 <EndActionCountdownModal />
 <TourOverlay closeAllWindows={() => windows.closeAllWindows()} />
 

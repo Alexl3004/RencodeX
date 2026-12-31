@@ -66,6 +66,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Arrondi des coins",       section: AP_SIZE, keywords: "interface rayon radius carré arrondi bordures style" },
   { window: "settings-appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
   { window: "settings-appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },
+  { window: "settings-appearance", label: "Page Calendrier",         section: "Barre de gauche", keywords: "sorties calendrier masquer cacher afficher rail icône films séries" },
 
   // ── Animations (page à part depuis la sortie d'Apparence ; tout est déplié) ─────────────────────
   // Mot-clé « apparence » conservé : la recherche d'avant le déplacement marche toujours.
@@ -88,7 +89,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "encoding-batch", label: "Revue avant le lot", section: BATCH, anchor: "Revue avant le lot", keywords: "récapitulatif avant encodage lancement estimation contrôles tri sources démarrage lot fenêtre automatique" },
   { window: "encoding-batch", label: "Lot en cours au lancement", section: BATCH, anchor: "Lot en cours au lancement", keywords: "progression avancement rendu encodage en cours tableau du lot bilan en direct aperçu afficher automatique" },
   { window: "encoding-batch", label: "Synthèse de fin de lot : ouverture automatique", section: BATCH, anchor: "Synthèse à la fin d'un lot", keywords: "récapitulatif résumé lot modale fenêtre automatique afficher fin encodage" },
-  { window: "encoding-batch", label: "Rapport de fin de fichier : ouvrir l'onglet Infos automatiquement", section: BATCH, anchor: "Rapport à la fin d'un fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
+  { window: "encoding-batch", label: "Rapport de fin de fichier : l'ouvrir automatiquement", section: BATCH, anchor: "Rapport à la fin d'un fichier", keywords: "inspecteur infos résultat vérification rapport bascule onglet automatique fichier terminé fin encodage" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : activer ou désactiver", section: N_COD, anchor: "Sources déjà en HEVC / AV1", keywords: "av1 hevc h265 h264 h.264 avertissement copie désactiver couper alerte source déjà encodée efficace" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : quand alerter",   section: N_COD, anchor: "Quand alerter", keywords: "faible débit toutes les sources portée copie recommandée hevc av1 h264 h.264 réencodage" },
   { window: "settings-notifications", sub: "codec", label: "Alertes HEVC / AV1 : seuil de faible débit", section: N_COD, anchor: "Seuil de faible débit", keywords: "bpp bits par pixel débit strict standard large copie hevc av1 h264" },
@@ -119,42 +120,43 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Rangement", anchor: "Cas particuliers", keywords: "tmdb nom du fichier titre officiel année" },
 
   // ── Détection ──────────────────────────────────────────────────────────
-  { window: "settings-detection", label: "Confirmer avant de détecter depuis l'inspecteur", section: "Détection", anchor: "Activation", keywords: "confirmation valider demander avant détection actualiser métadonnées inspecteur ne plus demander" },
-  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Activation", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
+  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Reconnaître les titres", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
   { window: "settings-detection", label: "Clé API TMDB", section: "Détection", anchor: "Clé API TMDB", keywords: "tmdb themoviedb jeton token secret tester connexion enregistrer supprimer dpapi" },
-  { window: "settings-detection", label: "Cache de détection", section: "Détection", anchor: "Cache", keywords: "entrées taille durée de conservation ttl vider purger métadonnées hors ligne" },
-  { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection", anchor: "Historique des requêtes", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
-  { window: "settings-detection", label: "Attribution TMDB", section: "Détection", anchor: "Attribution", keywords: "tmdb crédits mention licence logo" },
+  { window: "settings-detection", label: "Cache de détection", section: "Détection", anchor: "Recherches gardées", keywords: "cache entrées taille durée de conservation ttl vider purger métadonnées hors ligne" },
+  { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection", anchor: "Requêtes", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
+  { window: "settings-detection", label: "Attribution TMDB", section: "Détection", anchor: "This product uses", keywords: "tmdb crédits mention licence logo" },
 
   // ── OpenSubtitles ──────────────────────────────────────────────────────
-  { window: "settings-opensubtitles", label: "Recherche de sous-titres OpenSubtitles", section: "OpenSubtitles", anchor: "Activation", keywords: "activer désactiver interrupteur srt télécharger sous-titres réseau en ligne opt-in" },
-  { window: "settings-opensubtitles", label: "Identifiants OpenSubtitles", section: "OpenSubtitles", anchor: "Identifiants", keywords: "clé api identifiant mot de passe compte tester connexion supprimer dpapi secret" },
+  { window: "settings-opensubtitles", label: "Recherche de sous-titres OpenSubtitles", section: "OpenSubtitles", anchor: "Chercher des sous-titres", keywords: "activer désactiver interrupteur srt télécharger sous-titres réseau en ligne opt-in" },
+  { window: "settings-opensubtitles", label: "Identifiants OpenSubtitles", section: "OpenSubtitles", anchor: "Clé API", keywords: "clé api identifiant mot de passe compte tester connexion supprimer dpapi secret" },
   { window: "settings-opensubtitles", label: "Quota de téléchargements", section: "OpenSubtitles", anchor: "Quota", keywords: "restant limite réinitialisation actualiser téléchargements par jour" },
-  { window: "settings-opensubtitles", label: "Langues préférées des sous-titres", section: "OpenSubtitles", anchor: "Langues préférées", keywords: "français anglais langue ordre préférence filtre" },
-  { window: "settings-opensubtitles", label: "Attribution OpenSubtitles", section: "OpenSubtitles", anchor: "Attribution", keywords: "crédits mention licence logo" },
+  { window: "settings-opensubtitles", label: "Langues préférées des sous-titres", section: "OpenSubtitles", anchor: "Langues", keywords: "français anglais langue ordre préférence filtre" },
+  { window: "settings-opensubtitles", label: "Attribution OpenSubtitles", section: "OpenSubtitles", anchor: "Subtitles provided", keywords: "crédits mention licence logo" },
 
   // ── Raccourcis ─────────────────────────────────────────────────────────
   { window: "settings-shortcuts", label: "Raccourcis clavier", section: "Raccourcis", keywords: "touches bindings personnaliser modifier réinitialiser ctrl" },
 
   // ── Discord › Connexion ────────────────────────────────────────────────
   { window: "settings-discord", sub: "bot", label: "Bot Discord",              section: D_BOT, keywords: "statut connexion arrêté démarrer contrôle" },
-  { window: "settings-discord", sub: "bot", label: "Identifiants du bot",      section: D_BOT, keywords: "credentials connexion" },
+  { window: "settings-discord", sub: "bot", label: "Connecter le bot",         section: D_BOT, keywords: "identifiants credentials connexion inviter serveur" },
   { window: "settings-discord", sub: "bot", label: "Token du bot",             section: D_BOT, keywords: "jeton secret clé api variable environnement env RENCODEX_DISCORD_TOKEN" },
   { window: "settings-discord", sub: "bot", label: "Salon de commandes",       section: D_BOT, keywords: "channel canal id variable environnement env RENCODEX_DISCORD_CMD_CHANNEL" },
-  { window: "settings-discord", sub: "bot", label: "Salon de logs",            section: D_BOT, keywords: "channel canal id journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
+  { window: "settings-discord", sub: "bot", label: "Salon des messages",       section: D_BOT, keywords: "channel canal id logs journal variable environnement env RENCODEX_DISCORD_LOG_CHANNEL" },
   { window: "settings-discord", sub: "bot", label: "Contrôle encodage",        section: D_BOT, keywords: "pause reprendre annuler skip boutons" },
-  { window: "settings-discord", sub: "bot", label: "Commandes Discord disponibles", section: D_BOT, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
-  { window: "settings-discord", sub: "bot", label: "Journal du bot",           section: D_BOT, anchor: "Journal", keywords: "événements log" },
+  { window: "settings-discord", sub: "bot", label: "Commandes à taper dans Discord", section: D_BOT, keywords: "slash /panel /status /history /stats /fin historique statistiques veille arrêt aide liste commandes" },
+  { window: "settings-discord", sub: "bot", label: "Journal du bot",           section: D_BOT, keywords: "événements log" },
+  { window: "settings-discord", sub: "bot", label: "Choisir qui peut piloter le bot", section: D_BOT, anchor: "Choisir qui peut le piloter", keywords: "accès restreindre liste blanche utilisateurs autorisés" },
+  { window: "settings-discord", sub: "bot", label: "Vérifier toute la configuration du bot", section: D_BOT, anchor: "Vérifier toute la configuration", keywords: "diagnostic tester token salons panneau accès" },
 
   // ── Discord › Notifications ────────────────────────────────────────────
-  { window: "settings-discord", sub: "notifs", label: "Notifications Discord",    section: D_NOT, keywords: "alertes messages embed" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : démarrage", section: D_NOT, anchor: "Démarrage",   keywords: "début encodage lancement" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : fichier terminé", section: D_NOT, anchor: "Fichier", keywords: "après chaque fichier" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : progression", section: D_NOT, anchor: "Progression", keywords: "mise à jour périodique intervalle" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : résumé",    section: D_NOT, anchor: "Résumé",      keywords: "bilan de session global" },
-  { window: "settings-discord", sub: "notifs", label: "Notification : erreur",    section: D_NOT, anchor: "Erreur",      keywords: "échec" },
-  { window: "settings-discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, keywords: "variables embed champs note message" },
-  { window: "settings-discord", sub: "notifs", label: "Tester la notification",   section: D_NOT, anchor: "Tester", keywords: "test envoi" },
+  { window: "settings-discord", sub: "notifs", label: "Messages du bot Discord",  section: D_NOT, anchor: "Choisir ses messages", keywords: "notifications alertes embed" },
+  { window: "settings-discord", sub: "notifs", label: "Message : début du lot",   section: D_NOT, anchor: "Début du lot", keywords: "notification démarrage encodage lancement" },
+  { window: "settings-discord", sub: "notifs", label: "Message : fichier terminé", section: D_NOT, anchor: "Fichier terminé", keywords: "notification après chaque fichier" },
+  { window: "settings-discord", sub: "notifs", label: "Message : avancement",     section: D_NOT, anchor: "Avancement",  keywords: "notification progression mise à jour périodique intervalle" },
+  { window: "settings-discord", sub: "notifs", label: "Message : fin du lot",     section: D_NOT, anchor: "Fin du lot",  keywords: "notification résumé bilan de session global" },
+  { window: "settings-discord", sub: "notifs", label: "Message : erreur",         section: D_NOT, anchor: "Erreur",      keywords: "notification échec" },
+  { window: "settings-discord", sub: "notifs", label: "Champs et notes personnalisées", section: D_NOT, anchor: "Contenu", keywords: "variables embed champs note message" },
+  { window: "settings-discord", sub: "notifs", label: "Envoyer un exemple de message", section: D_NOT, anchor: "Envoyer un exemple", keywords: "test envoi" },
 
   // ── Export et import (portés par la fenêtre Sauvegardes et par Sauvegardes ▸ du menu) ──
   { window: "settings-backups", label: "Exporter la configuration",  section: "Sauvegardes", anchor: "Exporter la configuration", keywords: "sauvegarde backup json fichier chemins locaux" },
@@ -186,6 +188,9 @@ export interface SearchableEntry {
  * mots-clés), accents et casse ignorés. Tri : libellé qui commence par un mot
  * > libellé qui le contient > section / mots-clés, puis ordre de l'index.
  */
+/** Mots d'un texte déjà normalisé, sans ponctuation (« (cq) » → « cq »). */
+const words = (s: string): string[] => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
 export function searchEntries<T extends SearchableEntry>(
   query: string,
   index: readonly T[],
@@ -199,9 +204,14 @@ export function searchEntries<T extends SearchableEntry>(
     const label = norm(e.label);
     const hay = `${label} ${norm(e.section)} ${norm(e.keywords ?? "")}`;
     if (!terms.every((t) => hay.includes(t))) return;
+    // Un mot entier passe avant un début de mot, un mot-clé entier avant un simple morceau.
+    const labelWords = words(label);
+    const keyWords = words(norm(e.keywords ?? ""));
     let score = 0;
     for (const t of terms) {
-      if (label.split(/[\s:]+/).some((w) => w.startsWith(t))) score += 3;
+      if (labelWords.includes(t)) score += 4;
+      else if (labelWords.some((w) => w.startsWith(t))) score += 3;
+      else if (keyWords.includes(t)) score += 2.5;
       else if (label.includes(t)) score += 2;
       else score += 1;
     }

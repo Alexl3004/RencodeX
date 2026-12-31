@@ -80,8 +80,8 @@ export function sampleSummary(r: SampleEncodeResult): SampleSummary {
     full: `≈ ${formatSize(mb(r.estimatedBytes))}`,
     gain: gainLabel(pct),
     bigger: pct !== null && pct >= 0,
-    speed: `×${frNum(r.speed, 1)} temps réel · ${secs} s`,
-    speedShort: `×${frNum(r.speed, 1)}`,
+    speed: `${frNum(r.speed, 1)}× temps réel · ${secs} s`,
+    speedShort: `${frNum(r.speed, 1)}×`,
   };
 }
 

@@ -1,7 +1,7 @@
 // posters.svelte.ts — affiches TMDB des œuvres (en-têtes d'œuvre de la file, colonne de vues ; direction Studio).
 //
 // L'adresse de l'affiche n'est pas rangée sur les fichiers : elle est demandée par la commande EXISTANTE
-// `preview_tmdb_id` (celle d'« Identifier par ID TMDB », clé TMDB de l'utilisateur), UNE requête par œuvre, une à la
+// `preview_tmdb_id` (celle de « Choisir l'œuvre », clé TMDB de l'utilisateur), UNE requête par œuvre, une à la
 // fois, et seulement pour les œuvres déjà identifiées par la détection (voir posterModel). Seul l'identifiant TMDB est
 // envoyé. Le résultat (adresse, ou « pas d'affiche ») est gardé localement, borné : pas de nouvelle requête aux
 // lancements suivants. Une erreur réseau n'est PAS mémorisée (nouvel essai au prochain lancement).

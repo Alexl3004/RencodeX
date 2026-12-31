@@ -45,8 +45,8 @@
     const modified = libAll.builtin.filter((r) => r.modified).length;
     return [
       { label: "Préréglages", value: String(rows.length), detail: `${libAll.builtin.length} intégré${libAll.builtin.length > 1 ? "s" : ""} · ${libAll.custom.length} perso`, tone: rows.length ? "ok" : "off" },
-      { label: "Actif", value: active?.preset.label ?? "Aucun", detail: active ? "Appliqué à tous les fichiers sans préréglage propre" : "Réglages personnalisés, sans préréglage", tone: active ? "ok" : "warn" },
-      { label: "Par défaut", value: def?.preset.label ?? "Aucun", detail: "Repris quand on réinitialise les réglages", tone: def ? "ok" : "off" },
+      { label: "Utilisé", value: active?.preset.label ?? "Aucun", detail: active ? "Appliqué à tous les fichiers sans préréglage propre" : "Réglages personnalisés, sans préréglage", tone: active ? "ok" : "warn" },
+      { label: "Après réinitialisation", value: def?.preset.label ?? "Aucun", detail: "Repris si vous réinitialisez les réglages", tone: def ? "ok" : "off" },
       { label: "Intégrés modifiés", value: String(modified), detail: modified ? "« Réinitialiser » revient à l'origine" : "Tous d'origine", tone: modified ? "warn" : "ok" },
     ];
   });
@@ -144,7 +144,7 @@
     class="lib-row {r.preset.id === shownId ? 'lib-row--on' : ''}"
     data-preset-id={r.preset.id}
     aria-current={r.preset.id === shownId ? "true" : undefined}
-    title={r.active ? `${r.preset.label} — préréglage actif` : `${r.preset.label} — double-clic pour l'utiliser`}
+    title={r.active ? `${r.preset.label} — préréglage utilisé` : `${r.preset.label} — double-clic pour l'utiliser`}
     onclick={() => void show(r.preset.id)}
     ondblclick={() => use(r.preset)}
     oncontextmenu={(e) => void openCtx(e, r)}
@@ -157,8 +157,8 @@
       <span class="lib-tech" title={r.detail}>{r.line}</span>
       <span class={["lib-line", !outcome && "lib-line--none"]} title={outcome ? outcomeTitle(outcome) : undefined}>{outcome ? outcomeLine(outcome) : NO_OUTCOME}</span>
     </span>
-    {#if r.active}<span class="lib-pill lib-pill--on">Actif</span>{/if}
-    {#if r.isDefault}<span class="lib-pill">Par défaut</span>{/if}
+    {#if r.active}<span class="lib-pill lib-pill--on">Utilisé</span>{/if}
+    {#if r.isDefault && !r.active}<span class="lib-pill" title="Repris si vous réinitialisez les réglages">Après réinitialisation</span>{/if}
     {#if r.modified}<span class="lib-mod">Modifié</span>{/if}
   </Button>
 {/snippet}
@@ -167,7 +167,7 @@
 <div class="lib-page">
 <header class="lib-head">
   <h1>Bibliothèque des préréglages</h1>
-  <p>Les préréglages d'encodage : celui utilisé pour encoder, celui donné aux nouveaux fichiers, et le détail de chacun.</p>
+  <p>Les préréglages d'encodage : celui utilisé pour encoder, celui repris après une réinitialisation, et le détail de chacun.</p>
 </header>
 <SettingStats items={pageStats} label="Bibliothèque des préréglages" />
 <div class="lib" data-anchor-root>
@@ -209,14 +209,14 @@
               <div class="sheet-id">
                 <h2 class="sheet-title" title={shown.label}>{shown.label}</h2>
                 <p class="sheet-sub">
-                  {[shownRow.origin === "builtin" ? "Intégré" : "Personnel", shownRow.active && "Actif", shownRow.isDefault && "Par défaut", shownRow.modified && "Modifié"].filter(Boolean).join(" · ")}{#if shown.description}{` — ${shown.description}`}{/if}
+                  {[shownRow.origin === "builtin" ? "Intégré" : "Personnel", shownRow.active && "Utilisé", shownRow.isDefault && !shownRow.active && "Repris après une réinitialisation", shownRow.modified && "Modifié"].filter(Boolean).join(" · ")}{#if shown.description}{` — ${shown.description}`}{/if}
                 </p>
               </div>
               <!-- Groupées : en petite fenêtre, elles passent ensemble sous le nom au lieu de le recouvrir. -->
               <div class="sheet-acts">
               <Button variant="secondary" size="md" onclick={() => sheet?.edit(shown)}><Pencil class="ico" aria-hidden="true" />Modifier</Button>
               <Button variant="secondary" size="md" onclick={() => duplicate(shown)}>Dupliquer</Button>
-              <Button variant={shownRow.active ? "secondary" : "primary"} size="md" disabled={shownRow.active} title={shownRow.active ? "Ce préréglage s'applique déjà" : "L'appliquer à tous les fichiers sans préréglage propre"} onclick={() => use(shown)}>{shownRow.active ? "Déjà actif" : "Utiliser"}</Button>
+              <Button variant={shownRow.active ? "secondary" : "primary"} size="md" disabled={shownRow.active} title={shownRow.active ? "Ce préréglage s'applique déjà" : "L'appliquer à tous les fichiers sans préréglage propre"} onclick={() => use(shown)}>{shownRow.active ? "Déjà utilisé" : "Utiliser"}</Button>
               <Button variant="ghost" size="md" class="sheet-more" aria-label="Autres actions" title="Autres actions" aria-haspopup="menu" aria-expanded={!!more} onclick={openMore}>
                 <Ellipsis class="ico" aria-hidden="true" />
               </Button>
@@ -235,7 +235,7 @@
 {#if more && shownRow}
   <Menu x={more.x} y={more.y} anchor="element" alignEnd label="Autres actions" onclose={() => (more = null)}>
     <MenuItem onclick={() => exportShown(shownRow.preset)}>Exporter…</MenuItem>
-    <MenuItem onclick={() => toggleDefault(shownRow)}>{shownRow.isDefault ? "Ne plus utiliser par défaut" : "Définir par défaut"}</MenuItem>
+    <MenuItem onclick={() => toggleDefault(shownRow)}>{shownRow.isDefault ? "Ne plus reprendre après réinitialisation" : "Reprendre après réinitialisation"}</MenuItem>
     <MenuSeparator />
     <MenuItem onclick={() => remove(shownRow)}>{shownRow.origin === "builtin" ? "Masquer" : "Supprimer"}</MenuItem>
     <MenuItem onclick={() => void resetBuiltins()}>Réinitialiser les préréglages intégrés…</MenuItem>
@@ -257,14 +257,14 @@
     <div class="ctx-filename"><span class="truncate" title={r.preset.label}>{r.preset.label}</span></div>
     <div class="ctx-detect-info">{r.detail}</div>
     <MenuSeparator />
-    <MenuItem disabled={r.active} note={r.active ? "Déjà actif" : undefined} onclick={() => ctxAct((x) => use(x.preset))}>
+    <MenuItem disabled={r.active} note={r.active ? "Déjà utilisé" : undefined} onclick={() => ctxAct((x) => use(x.preset))}>
       <CircleCheck class="ico-sm shrink-0" /> Utiliser
     </MenuItem>
     <MenuItem onclick={() => ctxAct((x) => sheet?.edit(x.preset))}><Pencil class="ico-sm shrink-0" /> Modifier</MenuItem>
     <MenuItem onclick={() => ctxAct((x) => duplicate(x.preset))}><Copy class="ico-sm shrink-0" /> Dupliquer</MenuItem>
     <MenuSeparator />
     <MenuItem onclick={() => ctxAct(toggleDefault)}>
-      {#if r.isDefault}<StarOff class="ico-sm shrink-0" /> Ne plus utiliser par défaut{:else}<Star class="ico-sm shrink-0" /> Définir par défaut{/if}
+      {#if r.isDefault}<StarOff class="ico-sm shrink-0" /> Ne plus reprendre après réinitialisation{:else}<Star class="ico-sm shrink-0" /> Reprendre après réinitialisation{/if}
     </MenuItem>
     <MenuItem onclick={() => ctxAct((x) => exportShown(x.preset))}><FileDown class="ico-sm shrink-0" /> Exporter…</MenuItem>
     <MenuSeparator />

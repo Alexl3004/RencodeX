@@ -14,16 +14,19 @@ export interface Notice {
   id: number;
   text: string;
   action: NoticeAction | null;
+  /** « warn » : quelque chose s'est mal passé (icône d'avertissement). */
+  tone: "default" | "warn";
 }
 
 export interface NoticeOptions {
   action?: NoticeAction;
+  tone?: "default" | "warn";
   /** Durée d'affichage en ms (4 s par défaut ; 8 s quand une action est proposée). */
   ms?: number;
 }
 
 export const NOTICE_MS = 4000;
-export const NOTICE_ACTION_MS = 8000;
+export const NOTICE_ACTION_MS = 15000;
 /** Temps minimal restant à la reprise : on laisse le temps de relire / d'annuler après avoir quitté le message. */
 export const NOTICE_RESUME_MIN_MS = 2000;
 
@@ -72,7 +75,7 @@ export const notice = {
   show(text: string, opts: NoticeOptions = {}): void {
     const p = readPrefs();
     if (!noticeAllowed(p, !!opts.action)) return;
-    current = { id: ++seq, text, action: opts.action ?? null };
+    current = { id: ++seq, text, action: opts.action ?? null, tone: opts.tone ?? "default" };
     startTimer(noticeDuration(p, !!opts.action, opts.ms));
   },
   dismiss(): void {

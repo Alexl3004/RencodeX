@@ -40,7 +40,7 @@ describe("buildOpenSubtitlesMenu", () => {
       expect(m.credentials.userLine).toBe("Identifiant : alice");
       expect(m.credentials.passLine).toContain("enregistré");
       expect(m.credentials.value).toBe("Complets");
-      expect(m.credentials.edit).toEqual({ label: "Modifier les identifiants…", anchor: "Identifiants" });
+      expect(m.credentials.edit).toEqual({ label: "Modifier les identifiants…", anchor: "Clé API" });
       const empty = buildOpenSubtitlesMenu(base({ hasApiKey: false, username: "", hasPassword: false }));
       expect(empty.credentials.edit.label).toBe("Saisir les identifiants…");
       expect(empty.credentials.value).toBe("Incomplets");
@@ -90,7 +90,7 @@ describe("buildOpenSubtitlesMenu", () => {
     {
       const m = buildOpenSubtitlesMenu(base());
       expect(m.openLabel).toBe("Ouvrir OpenSubtitles…");
-      expect(m.anchors).toEqual({ credentials: "Identifiants", languages: "Langues préférées" });
+      expect(m.anchors).toEqual({ credentials: "Clé API", languages: "Langues" });
     }
     // aucun secret dans le modèle
     {

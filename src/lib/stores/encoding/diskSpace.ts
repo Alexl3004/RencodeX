@@ -60,6 +60,8 @@ export interface EstimateJobInput {
   duration_secs: number;
   /** HEVC / AV1 à faible débit (`isCompactSource`) : estimé à part. */
   source_compact: boolean;
+  /** Taille mesurée sur ce fichier avec ces réglages (essai ou encodage déjà fait) : remplace la moyenne. */
+  measured_mb?: number | null;
 }
 
 export interface VolumeReport {

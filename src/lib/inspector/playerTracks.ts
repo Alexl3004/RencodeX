@@ -98,7 +98,7 @@ export function keepChoice<V>(current: V, options: readonly TrackOption<V>[], fa
 }
 
 /** Le lecteur peut-il montrer ce fichier (analysé, sans erreur) ? */
-export function canPlay(file: Pick<AppFile, "status" | "duration_secs"> | null): boolean {
+export function canPlay(file: Pick<AppFile, "status"> | null): boolean {
   return !!file && file.status !== "pending" && file.status !== "analysing" && file.status !== "error";
 }
 

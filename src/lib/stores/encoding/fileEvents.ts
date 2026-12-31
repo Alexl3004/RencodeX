@@ -29,7 +29,10 @@ export function applyFileDone(
       p.status === "cancelled" ? "cancelled" :
                                  "error";
     const updated = { ...f, status: newStatus } as AppFile;
-    if (p.status === "ok") updated.result = p as any;
+    if (p.status === "ok") {
+      updated.result = p as any;
+      delete updated.replaces_output;
+    }
     // Garde le message FFmpeg sur la ligne (sinon il faut passer par les logs).
     // Défini même s'il est vide : c'est ce qui rend l'échec « rejouable ».
     updated.error_msg = newStatus === "error" ? String(p.error_msg ?? "") : undefined;
@@ -39,7 +42,7 @@ export function applyFileDone(
       p.status === "skipped" && p.size_guard?.discarded
         ? sizeGuardSkipReason(p.size_guard as any)
         : undefined;
-    updated.video_copy = p.status === "ok" && isCopy ? true : undefined;
+    updated.video_copy = p.status === "ok" && (isCopy || p.size_guard?.video_kept) ? true : undefined;
     return updated;
   });
 }
@@ -85,6 +88,11 @@ export function isRetryable(f: Pick<AppFile, "status" | "error_msg" | "skip_reas
   );
 }
 
+/** Pistes modifiables : fichier prêt, ou encodage échoué (pour corriger les pistes avant de réessayer). */
+export function tracksEditable(f: Pick<AppFile, "status" | "error_msg">): boolean {
+  return f.status === "ready" || (f.status === "error" && f.error_msg !== undefined);
+}
+
 /** Remet les fichiers `paths` à « ready » en effaçant erreur et raison d'ignorance. */
 export function resetToReady(files: AppFile[], paths: Set<string>): AppFile[] {
   return files.map((f) =>
@@ -117,6 +125,7 @@ export function prepareReencode(
 ): AppFile {
   const { result: _r, error_msg: _e, skip_reason: _s, ...rest } = f;
   const next: AppFile = { ...rest, status: "ready" };
+  if (f.result?.output_path) next.replaces_output = f.result.output_path;
   if (opts.crf !== undefined && opts.crf !== null) next.crf_override = opts.crf;
   // Autre préréglage : choix manuel → le fichier sort du pilotage automatique (comme setFilePreset).
   if (opts.presetId !== undefined) {

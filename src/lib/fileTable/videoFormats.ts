@@ -29,3 +29,26 @@ export function refusedNotice(refused: readonly string[]): string {
   const many = refused.length > 1;
   return `${refused.length} vidéo${many ? "s" : ""} ignorée${many ? "s" : ""} : format${formats.length > 1 ? "s" : ""} ${formats.join(", ")} non pris en charge`;
 }
+
+const SUBTITLE_EXTENSIONS: readonly string[] = ["srt", "ass", "ssa", "vtt", "sub", "idx", "sup"];
+
+/** « 1 fichier ignoré : liste_courses.txt n'est pas une vidéo. » ; vide s'il n'y en a pas. */
+export function notVideoNotice(paths: readonly string[]): string {
+  // Un sous-titre posé avec sa vidéo n'est pas oublié : l'app le propose à part (`announceSideSubs`).
+  const withVideo = paths.some(isSupportedVideo);
+  const names = paths.filter((p) => !KNOWN_VIDEO_EXTENSIONS.includes(extensionOf(p)) && !(withVideo && SUBTITLE_EXTENSIONS.includes(extensionOf(p)))).map((p) => p.split(/[\\/]/).pop() ?? p);
+  if (names.length === 0) return "";
+  if (names.length === 1) return `1 fichier ignoré : ${names[0]} n'est pas une vidéo.`;
+  const rest = names.length - 2;
+  return `${names.length} fichiers ignorés : ${names.slice(0, 2).join(", ")}${rest > 0 ? ` et ${rest} autre${rest > 1 ? "s" : ""}` : ""} ne sont pas des vidéos.`;
+}
+
+/** Tout ce que l'ajout écarte : vidéos d'un format refusé, puis fichiers qui ne sont pas des vidéos. */
+export const ignoredNotice = (paths: readonly string[]): string => [refusedNotice(refusedVideos(paths)), notVideoNotice(paths)].filter(Boolean).join(" · ");
+
+/** « Déjà dans la liste : film.mkv » ; « 2 fichiers ajoutés, 1 déjà dans la liste ». Vide s'il n'y a aucun doublon. */
+export function duplicateNotice(names: readonly string[], added: number): string {
+  if (names.length === 0) return "";
+  if (added > 0) return `${added} fichier${added > 1 ? "s ajoutés" : " ajouté"}, ${names.length} déjà dans la liste`;
+  return names.length === 1 ? `Déjà dans la liste : ${names[0]}` : `${names.length} fichiers déjà dans la liste`;
+}

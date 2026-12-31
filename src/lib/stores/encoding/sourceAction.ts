@@ -101,11 +101,20 @@ export function canApplySourceLater(r: FileResult | null | undefined): boolean {
   return !!r && r.status === "ok" && r.verify?.status === "ok" && !!r.path && !isSourceGone(r);
 }
 
+/**
+ * Originaux du lot qu'on peut mettre à la corbeille : fichiers réussis, original encore en place. Vérification faite : elle doit
+ * être bonne. Pas faite : le backend contrôle la sortie juste avant (durée), donc pas pour une vidéo dont on a coupé des passages.
+ */
+export function trashableOriginals<F extends { status: string; result?: FileResult | null; cuts?: readonly unknown[] }>(files: readonly F[], batch: ReadonlySet<string>): F[] {
+  return files.filter((f) => f.status === "done" && !!f.result?.output_path && batch.has(f.result.path)
+    && (canApplySourceLater(f.result) || (f.result.status === "ok" && !f.result.verify && !f.cuts?.length && !isSourceGone(f.result))));
+}
+
 /** Pourquoi les boutons sont indisponibles (infobulle) ; `null` = disponibles ou sans objet. */
 export function sourceLaterBlockedReason(r: FileResult | null | undefined): string | null {
   if (!r || isSourceGone(r)) return null;
   if (r.verify?.status !== "ok") {
-    return "Disponible uniquement quand la vérification est OK : la source n'est jamais touchée sur un fichier non contrôlé.";
+    return "Disponible quand tout est conforme : le fichier d'origine n'est jamais touché si un contrôle a échoué.";
   }
   return null;
 }
@@ -119,6 +128,6 @@ export function moveDirLabel(configured: string): string {
 /** Texte de confirmation (une action sur un fichier se défait mal : on demande avant). */
 export function laterConfirmText(action: LaterSourceAction, configuredDir: string): string {
   return action === "trash"
-    ? "Mettre la source à la corbeille ?"
-    : `Déplacer la source vers « ${moveDirLabel(configuredDir)} » ?`;
+    ? "Mettre le fichier d'origine à la corbeille ? S'il est trop gros pour elle, il reste à sa place."
+    : `Déplacer le fichier d'origine vers « ${moveDirLabel(configuredDir)} » ?`;
 }

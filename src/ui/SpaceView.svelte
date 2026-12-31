@@ -10,6 +10,8 @@
   Paramètres : même colonne, rangée par familles (Interface, Encodage, Services en ligne, Médiathèque et données) sous
   « Vue d'ensemble » ; la barre de tête affiche « Famille › Section ». Chaque page montre toutes ses sections à la suite
   (SettingPage `nav`), avec un sommaire « Sur cette page » à droite.
+  Sorties : une seule section ; la colonne porte ses semaines et ses filtres (ReleasesNav), la barre de tête sa semaine
+  (ReleasesHead).
   Retour à la file : bouton, ou Échap hors champ de saisie / menu / modale (garde de fermeture consultée).
   Ancres (`windows.pendingAnchor`) : appliquées au contenu une fois monté, comme dans l'ancienne fenêtre d'outil.
   Changement de page (section, espace) : la nouvelle page arrive en fondu seul (100 ms × --motion-scale), l'ancienne
@@ -28,6 +30,8 @@
   import { isEditableTarget } from "#lib/ui/focusZones";
   import { COMPONENTS } from "#components/windows/windowComponents";
   import { lastInputWasKeyboard } from "#lib/motion";
+  import ReleasesNav from "#components/releases/ReleasesNav.svelte";
+  import ReleasesHead from "#components/releases/ReleasesHead.svelte";
 
   const cur = $derived(windows.current);
   const space = $derived(spaceOf(cur?.id));
@@ -78,6 +82,7 @@
   <main class="space" data-space={space.id} aria-label={space.label}>
     <nav class="sp-nav" aria-label="Sections — {space.label}">
       <div class="sp-nav-head"><h2 class="sp-nav-title">{space.label}</h2></div>
+      {#if space.id === "releases"}<ReleasesNav />{:else}
       <div class="sp-nav-list">
         {#each space.sections as s, i (s.windowId)}
           {#if s.group && s.group !== space.sections[i - 1]?.group}
@@ -96,6 +101,7 @@
           </Button>
         {/if}
       </div>
+      {/if}
     </nav>
 
     <section class="sp-main" aria-label={sectionLabel(id) ?? space.label}>
@@ -104,7 +110,7 @@
           <ArrowLeft class="ico" aria-hidden="true" /><span>File d'attente</span>
         </Button>
         <span class="sp-sep" aria-hidden="true"></span>
-        <h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>
+        {#if space.id === "releases"}<ReleasesHead />{:else}<h1 class="sp-title">{sectionLabel(id) ?? space.label}</h1>{/if}
       </header>
       <div class="sp-scroll">
         <div class="sp-host" role="region" aria-label={sectionLabel(id) ?? space.label} data-app-window={id} data-surface="window" bind:this={hostEl}>

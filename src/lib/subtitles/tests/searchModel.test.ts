@@ -3,7 +3,7 @@ import contract from "../../../../shared/opensubtitles_result_contract.json";
 import {
   DEFAULT_FILTERS, buildSearchRequest, compareResults, dedupeResults, filterResults, flagsOf, formatDownloads,
   formatRating, formatUploadDate, isQuotaMessage, parseSeasonEpisode, prepareResults, resetAtFromMessage,
-  resultLanguages, sortResults, type SubtitleSearchResult,
+  resultLanguages, sortResults, targetOf, type SubtitleSearchResult,
 } from "../searchModel";
 import type { AppFile } from "#lib/stores/types";
 
@@ -149,6 +149,19 @@ describe("buildSearchRequest", () => {
       expect(buildSearchRequest(f, []).parent_tmdb_id).toBeUndefined();
       expect(parseSeasonEpisode("E12")).toBeNull();
       expect(parseSeasonEpisode("S01E03-E04")).toEqual({ season: 1, episode: 3 });
+      expect(targetOf(f)).toMatchObject({ work: { type: "tv", id: 129 }, season: null, episode: 12 });
+    }
+    // œuvre et épisode corrigés par l'utilisateur : ils remplacent ceux de la détection
+    {
+      const f = file({ remote_kind: remote({}) });
+      const req = buildSearchRequest(f, ["fr"], null, { work: { type: "tv", id: 30981, title: "Monster" }, season: 1, episode: 12 });
+      expect(req).toMatchObject({ parent_tmdb_id: 30981, season_number: 1, episode_number: 12, type: "episode" });
+      expect(req.tmdb_id).toBeUndefined();
+    }
+    // œuvre inconnue mais épisode corrigé : le titre lu et le bon numéro remplacent le nom du fichier
+    {
+      const f = file({ cleaned: { title: "Monster", year: "", season_episode: "E12" } as never });
+      expect(buildSearchRequest(f, ["fr"], null, { work: null, season: 1, episode: 12 })).toMatchObject({ filename: "Monster S01E12", type: "episode" });
     }
   });
 });

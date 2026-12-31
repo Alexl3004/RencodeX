@@ -202,6 +202,11 @@ pub struct ExternalSubtitleTrack {
     /// négatif = plus tôt). 0 = aucun décalage (pas de `-itsoffset`).
     #[serde(default)]
     pub offset_ms: i64,
+    /// Drapeaux choisis à la main (étoile, drapeau de l'onglet Pistes). Absent = règle automatique, comme une piste interne.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forced: Option<bool>,
 }
 
 /// Style appliqué aux sous-titres SRT à l'encodage (Paramètres › Sous-titres) : chaque piste SRT incluse (interne
@@ -572,7 +577,8 @@ pub struct EncodeJob {
     #[serde(default)]
     pub verify_check_overrides: HashMap<String, String>,
     /// Garde-fou « sortie ≥ source » : `"off"` (défaut = comportement historique) | `"warn"`
-    /// (garde la sortie, avertit) | `"discard"` (supprime la sortie, la source n'est jamais touchée).
+    /// (garde la sortie, avertit) | `"discard"` (supprime la sortie, la source n'est jamais touchée)
+    /// | `"keep"` (copie sans perte de la vidéo d'origine à la place de l'encodage).
     /// Ne s'applique qu'au réencodage vidéo (voir `services::size_guard`).
     #[serde(default = "default_size_guard_mode")]
     pub size_guard_mode: String,
@@ -622,6 +628,10 @@ pub struct EncodeJob {
     /// et l'audio (filtres `select` / `aselect`) ; les sous-titres texte sont recalés par le backend.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cuts: Vec<CutRange>,
+    /// Durée d'une image donnée à l'encodeur pour une vidéo coupée (« 1001/24000 »). Posée par `cuts::prepare`, jamais
+    /// par l'interface.
+    #[serde(skip)]
+    pub cut_tick: Option<String>,
     /// Pistes audio externes ajoutées depuis le Studio, écrites après les pistes audio de la source.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub external_audios: Vec<ExternalAudioTrack>,
@@ -629,6 +639,14 @@ pub struct EncodeJob {
     /// extrait puis recalé sur les coupes, qui remplace la piste interne (entrée FFmpeg supplémentaire).
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub cut_subs: HashMap<String, String>,
+    /// Ré-encodage : la sortie existante est l'ancienne copie de ce fichier, à remplacer quelle que soit la politique
+    /// du lot. La source et les doublons du lot restent protégés.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub replace_output: bool,
+    /// Nom de sortie (sans extension) si la vidéo d'origine est gardée : le codec annoncé n'est plus celui de
+    /// l'encodage. `None` = même nom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy_output_name: Option<String>,
 }
 
 impl EncodeJob {
@@ -703,6 +721,20 @@ pub enum FileStatus {
     Cancelled,
 }
 
+impl FileResult {
+    /// Encodé, et contrôle final sans échec : compte dans les réussites, l'espace gagné et les moyennes. Une sortie
+    /// coupée (source incomplète) n'en est pas une. Même règle côté interface : `resultVerdict.ts`.
+    pub fn usable(&self) -> bool {
+        self.status == FileStatus::Ok && !self.suspect()
+    }
+
+    /// Vidéo écrite, mais dont le contrôle a échoué : à vérifier.
+    pub fn suspect(&self) -> bool {
+        self.status == FileStatus::Ok
+            && self.verify.as_ref().is_some_and(|v| v.status == crate::models::VerifyStatus::Failed)
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct FileResult {
     pub job_id: String,
@@ -757,6 +789,10 @@ pub struct SourceActionResult {
 pub struct SizeGuardHit {
     /// `true` = sortie supprimée (mode `discard`) ; `false` = conservée avec avertissement (`warn`).
     pub discarded: bool,
+    /// Mode `keep` : la sortie contient la vidéo d'origine, copiée sans perte. `encoded_mb` reste la taille de
+    /// l'encodage abandonné ; celle du fichier obtenu est dans `FileResult::encoded_mb`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub video_kept: bool,
     pub original_mb: f64,
     pub encoded_mb: f64,
 }
@@ -1319,6 +1355,9 @@ pub struct EncodingPrefs {
     pub multipass: String,
     #[serde(default = "default_container")]
     pub container: String,
+    /// Conteneur choisi par l'utilisateur, pour les préréglages qui n'en imposent pas ; absent = `container`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container_default: Option<String>,
     /// Titre du fichier de sortie : "keep" (défaut) | "clear" | "cleaned" (voir `EncodeJob::title_mode`).
     #[serde(default = "default_title_mode")]
     pub title_mode: String,
@@ -1349,9 +1388,12 @@ pub struct EncodingPrefs {
     /// Réglage par critère de vérification (voir `EncodeJob::verify_check_overrides`).
     #[serde(default)]
     pub verify_check_overrides: HashMap<String, String>,
-    /// Garde-fou taille de sortie : "off" (défaut) | "warn" | "discard" (voir `EncodeJob::size_guard_mode`).
+    /// Garde-fou taille de sortie : "keep" (défaut) | "off" | "warn" | "discard" (voir `EncodeJob::size_guard_mode`).
     #[serde(default = "default_size_guard_mode")]
     pub size_guard_mode: String,
+    /// 0 = réglages enregistrés quand le défaut était "off" : l'interface le passe une fois à "keep".
+    #[serde(default)]
+    pub size_guard_version: u32,
     /// Action sur la source après vérification OK : "keep" (défaut) | "move" | "trash"
     /// (voir `EncodeJob::source_action`).
     #[serde(default = "default_source_action")]
@@ -1559,6 +1601,15 @@ fn default_audio_langs()       -> Vec<String> { vec!["fre".into(), "eng".into(),
 fn default_sub_langs()         -> Vec<String> { vec!["fre".into()] }
 fn default_keep_unmatched_subs() -> bool { true }
 
+/// Critères ignorés au niveau « Essentielle » (miroir de `ESSENTIAL_OVERRIDES`, verifyLevels.ts ; un test compare les deux).
+const NOT_ESSENTIAL_CHECKS: [&str; 14] = [
+    "video_codec", "video_pixfmt", "video_resolution", "video_fps", "hdr", "dolby_vision", "video_bitrate",
+    "audio_languages", "sub_languages", "audio_default", "sub_default", "track_titles", "title", "chapters",
+];
+fn essential_verify_overrides() -> HashMap<String, String> {
+    NOT_ESSENTIAL_CHECKS.iter().map(|id| ((*id).to_string(), "off".to_string())).collect()
+}
+
 impl Default for EncodingPrefs {
     fn default() -> Self {
         Self {
@@ -1579,17 +1630,22 @@ impl Default for EncodingPrefs {
             aq_strength: default_aq_strength(),
             multipass: default_multipass(),
             container: default_container(),
+            container_default: None,
             title_mode: default_title_mode(),
             encoder_tag: default_encoder_tag(),
             track_title_mode: default_track_title_mode(),
             chapters_mode: default_chapters_mode(),
             metadata_mode: default_metadata_mode(),
             attachments_mode: default_attachments_mode(),
-            verify_enabled: false,
+            // Nouvelle installation : niveau « Essentielle » (une lecture ffprobe, environ 0,2 s même sur 3 h). Une
+            // config enregistrée garde son choix : champ absent = désactivée, pour ne pas activer d'un coup un
+            // `source_action` resté sans effet.
+            verify_enabled: true,
             verify_duration_tol_secs: default_verify_tol_secs(),
             verify_duration_tol_pct: default_verify_tol_pct(),
-            verify_check_overrides: HashMap::new(),
-            size_guard_mode: default_size_guard_mode(),
+            verify_check_overrides: essential_verify_overrides(),
+            size_guard_mode: "keep".to_string(),
+            size_guard_version: 1,
             source_action: default_source_action(),
             source_move_dir: default_source_move_dir(),
             library_sort: Default::default(),

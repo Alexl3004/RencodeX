@@ -15,15 +15,15 @@ export interface AnalysisProblem {
   raw: string;
 }
 
-const DEFAULT_HINT = "Essayez de l'ouvrir dans un lecteur vidéo. S'il ne s'ouvre pas, téléchargez-le ou copiez-le à nouveau.";
+const DEFAULT_HINT = "Essayez de l'ouvrir dans un lecteur vidéo. Si elle ne s'ouvre pas, téléchargez-la ou copiez-la à nouveau.";
 
 const RULES: { test: RegExp; message: string; hint: string }[] = [
   { test: /^ffprobe error/i,
     message: "L'outil d'analyse (ffprobe) n'a pas pu démarrer.",
     hint: "Vérifiez l'emplacement de FFmpeg dans Paramètres › FFmpeg, puis réessayez." },
   { test: /permission denied|access is denied|accès refusé|being used by another process|os error (5|32)\b/i,
-    message: "Windows refuse l'accès à ce fichier.",
-    hint: "Il est peut-être ouvert dans un autre programme, ou encore en cours de téléchargement. Attendez ou fermez ce programme, puis réessayez." },
+    message: "Windows refuse l'accès à cette vidéo.",
+    hint: "Elle est peut-être ouverte dans un autre programme, ou encore en cours de téléchargement. Attendez ou fermez ce programme, puis réessayez." },
   { test: /no such file|cannot find the (file|path)|introuvable|os error [23]\b/i,
     message: "Ce fichier est introuvable.",
     hint: "Il a été déplacé, renommé ou supprimé, ou son disque est débranché." },
@@ -31,9 +31,14 @@ const RULES: { test: RegExp; message: string; hint: string }[] = [
     message: "Cette vidéo est incomplète.",
     hint: "Son enregistrement ou son téléchargement a sans doute été interrompu. Récupérez-la à nouveau." },
   { test: /invalid data found|aucun flux|corrupt|could not find codec/i,
-    message: "Ce fichier est abîmé, ou son contenu n'est pas une vidéo.",
+    message: "Cette vidéo est abîmée, ou ce fichier n'en est pas une.",
     hint: DEFAULT_HINT },
 ];
+
+/** Fichier introuvable : rien à dire de son contenu. */
+const MISSING = RULES[2];
+/** L'app n'a fait que le lire. */
+const UNTOUCHED = "RenCodeX ne l'a pas modifiée.";
 
 /** Le fichier n'a pas pu être lu (à distinguer d'un encodage raté, qui a toujours un `error_msg`). */
 export function isUnreadable(f: Pick<AppFile, "status" | "error_msg">): boolean {
@@ -48,7 +53,8 @@ export function explainAnalysisError(raw: unknown, path = ""): AnalysisProblem {
   const text = errorText(raw ?? "");
   const cause = path ? text.split(path).join("") : text;
   const rule = RULES.find((r) => r.test.test(cause));
-  return { message: rule?.message ?? "Ce fichier n'a pas pu être lu.", hint: rule?.hint ?? DEFAULT_HINT, raw: text };
+  const hint = rule?.hint ?? DEFAULT_HINT;
+  return { message: rule?.message ?? "Cette vidéo n'a pas pu être lue.", hint: rule === MISSING ? hint : `${hint} ${UNTOUCHED}`, raw: text };
 }
 
 /** Raison courte et détail d'un fichier en erreur, quelle qu'en soit l'origine ; null hors erreur. */

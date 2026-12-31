@@ -2,7 +2,6 @@
 
 import type { PlanFile, PlanTrack, ExtractSummary, ExtractPhase, ExistsPolicy, ImageMode } from "./extraction.types";
 import { trackId } from "./extraction.types";
-import { frNum } from "#lib/utils";
 
 /** Nom de base voulu pour les fichiers extraits. */
 export function baseNameFor(
@@ -69,41 +68,6 @@ export function countPlan(
   return { files: filesWith.size, selected, skippedImage, exists };
 }
 
-export interface LangGroup {
-  lang: string;
-  /** Pistes de cette langue cochées. */
-  sel: number;
-  /** Pistes extractibles de cette langue (hors « existe déjà, ignoré »). */
-  total: number;
-}
-
-/** Pistes extractibles regroupées par langue, la plus fréquente d'abord (puces « tout cocher par langue »). */
-export function langGroups(
-  plan: PlanFile[],
-  isSel: (path: string, t: PlanTrack) => boolean,
-): LangGroup[] {
-  const m = new Map<string, LangGroup>();
-  for (const f of plan) {
-    for (const t of f.tracks) {
-      if (!t.extractable || t.collision === "exists_skip") continue;
-      const g = m.get(t.language) ?? { lang: t.language, sel: 0, total: 0 };
-      g.total++;
-      if (isSel(f.path, t)) g.sel++;
-      m.set(t.language, g);
-    }
-  }
-  return [...m.values()].sort((a, b) => b.total - a.total || a.lang.localeCompare(b.lang));
-}
-
-/** Libellé court d'une piste : « fre · SRT · forced · SDH ». */
-export function trackBadges(t: PlanTrack): string[] {
-  const out = [t.language.toUpperCase(), t.codec];
-  if (t.forced) out.push("forced");
-  if (t.sdh) out.push("SDH");
-  if (t.default) out.push("défaut");
-  return out;
-}
-
 /** Phrase de résumé final (journal / en-tête du résultat). */
 export function summaryText(s: ExtractSummary): string {
   if (s.cancelled) return `Annulé — ${s.ok} sous-titre${s.ok > 1 ? "s" : ""} déjà extrait${s.ok > 1 ? "s" : ""}`;
@@ -111,10 +75,6 @@ export function summaryText(s: ExtractSummary): string {
   if (s.skipped) parts.push(`${s.skipped} ignoré${s.skipped > 1 ? "s" : ""}`);
   if (s.errors) parts.push(`${s.errors} erreur${s.errors > 1 ? "s" : ""}`);
   return parts.join(" · ");
-}
-
-export function formatElapsed(ms: number): string {
-  return ms < 1000 ? `${ms} ms` : `${frNum(ms / 1000, 1)} s`;
 }
 
 export function fileName(p: string): string {

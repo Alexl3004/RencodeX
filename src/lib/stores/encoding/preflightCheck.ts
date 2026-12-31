@@ -36,8 +36,8 @@ export async function fetchOutputDirs(jobs: EncodeJob[]): Promise<OutputDirRepor
   }
 }
 
-export async function collectPreflight(jobs: EncodeJob[], policy: OutputExistsPolicy): Promise<PreflightReport | null> {
-  return (await collectPreflightWithCollisions(jobs, policy))?.report ?? null;
+export async function collectPreflight(jobs: EncodeJob[], policy: OutputExistsPolicy, queuePaths?: readonly string[]): Promise<PreflightReport | null> {
+  return (await collectPreflightWithCollisions(jobs, policy, queuePaths))?.report ?? null;
 }
 
 /**
@@ -47,11 +47,12 @@ export async function collectPreflight(jobs: EncodeJob[], policy: OutputExistsPo
 export async function collectPreflightWithCollisions(
   jobs: EncodeJob[],
   policy: OutputExistsPolicy,
+  queuePaths?: readonly string[],
 ): Promise<{ report: PreflightReport; collisionsFor: (p: OutputExistsPolicy) => PreflightItem[] } | null> {
   if (jobs.length === 0) return null;
   const [disk, collisions, outputDirs] = await Promise.all([fetchDiskReport(jobs), fetchCollisions(jobs), fetchOutputDirs(jobs)]);
   return {
-    report: buildPreflight({ disk, collisions, jobs, policy, outputDirs }),
-    collisionsFor: (p) => collisionItems(collisions, jobs, p),
+    report: buildPreflight({ disk, collisions, jobs, policy, outputDirs, queuePaths }),
+    collisionsFor: (p) => collisionItems(collisions, jobs, p, queuePaths),
   };
 }

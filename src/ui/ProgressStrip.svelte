@@ -33,6 +33,7 @@
   import { retryCounts, retryTitle } from "#lib/encoding/retryLabel";
   import { shortcutLabel, withShortcut } from "#lib/stores/prefs/shortcuts.store.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
+  import { isStrayClick } from "#lib/ui/clickGuard";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { startRecapUi } from "#lib/stores/encoding/startRecapUi.svelte";
   import { formatTime, formatSize } from "#lib/utils";
@@ -48,6 +49,7 @@
     computeExtractPercent,
     computeTotalPercent,
     estimateBatchGain,
+    lotResultText,
     findByProgressName,
     isSelectionActive,
     isSpeedKnown,
@@ -73,6 +75,7 @@
     ChevronUp,
   } from "@lucide/svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
+  import { toggleBatchRun, toggleBatchSummary } from "#lib/stores/app/goToQueue";
   import { fileDragOver } from "#lib/stores/app/fileDragOver.svelte";
   import { VIDEO_EXTENSIONS } from "#lib/fileTable/videoFormats";
 
@@ -128,6 +131,11 @@
     : "idle",
   );
 
+  // Revue, « Lancer » puis « Pause » se succèdent au même endroit : la fin d'un double-clic ne doit pas toucher le suivant.
+  let shownAt = 0;
+  $effect(() => { void mode; shownAt = performance.now(); });
+  const deliberate = (run: () => void) => () => { if (!isStrayClick(shownAt, performance.now())) run(); };
+
   let p = $derived(encoder.progress);
   let sp = $derived(encoder.subExtractProgress);
   let s = $derived(encoder.summary);
@@ -142,6 +150,8 @@
     extractSelected: encoder.selectedForExtraction,
   });
   let activeFiles = $derived(selectActiveFiles(encoder.files, sel));
+  /** Bilan : seulement les fichiers du lot (un fichier illisible resté dans la liste ne le met pas en rouge). */
+  let summaryFiles = $derived.by(() => { const lot = new Set(s?.files.map((r) => r.path)); return encoder.files.filter((f) => lot.has(f.path)); });
   let selectionActive = $derived(isSelectionActive(sel));
   let agg = $derived(aggregateFiles(activeFiles));
   // Au repos, une barre où tout est « en attente » n'est qu'une piste vide sur toute la largeur : on ne l'affiche
@@ -258,7 +268,7 @@
     if (mode === "summary" && view) {
       return view.wasCancelled
         ? "Encodage annulé"
-        : `Encodage terminé, ${view.okCount} sur ${view.total} réussis`;
+        : `Encodage terminé, ${lotResultText(view.okCount, view.total, view.optimizedCount, lotSuspect)}`;
     }
     return "";
   });
@@ -282,6 +292,7 @@
   let retryMode = $derived(!encoder.encoding && failedCount > 0 && encodeTargetCount === 0 && !resumeMode);
   /** Échecs et fichiers ignorés de CE lot (la file peut en garder d'un lot précédent). */
   let lotFailed = $derived(view ? view.failed.length : 0);
+  let lotSuspect = $derived(view ? view.suspect.length : 0);
   let lotSkipped = $derived(view ? view.skippedCount : 0);
   let hasNextFile = $derived((encoder.progress?.file_total ?? 0) > 1);
 </script>
@@ -299,13 +310,13 @@
            le bandeau de la revue (et Échap). -->
       {@const l = startRecapUi.launcher}
       <Button variant="primary" size="lg" disabled={!l || l.disabled} title={withShortcut("Lancer l'encodage", "start-encoding")}
-        onclick={() => l?.run()}>
+        onclick={deliberate(() => l?.run())}>
         <Play class="ico" fill="currentColor" stroke="none" /><span>{l?.label ?? "Lancer"}</span>
       </Button>
     {:else if encoder.encoding}
       <Button variant={encoder.paused ? "primary" : "secondary"} size="lg" aria-label={encoder.paused ? "Reprendre" : "Pause"}
         title={withShortcut(encoder.paused ? "Reprendre l'encodage" : "Mettre en pause", "pause-resume")}
-        onclick={() => (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding())}>
+        onclick={deliberate(() => void (encoder.paused ? encoder.resumeEncoding() : encoder.pauseEncoding()))}>
         {#if encoder.paused}<Play class="ico" /><span>Reprendre</span>{:else}<Pause class="ico" /><span>Pause</span>{/if}
       </Button>
       <Button variant="ghost" size="lg" title="Annuler l'encodage" onclick={() => void confirmCancelEncoding()}>
@@ -340,10 +351,11 @@
       </Button>
     {:else}
       <Button variant="primary" size="lg" data-tour="encode" disabled={!canEncode}
-        title={canEncode ? `${withShortcut(`Lancer (${encodeTargetCount})`, "start-encoding")}\n${destLine}` : (blockReason ?? "Aucun fichier prêt à encoder")}
+        title={canEncode ? `${withShortcut(encoder.startRecapAuto ? `Ouvre la revue (${encodeTargetCount} fichier${encodeTargetCount > 1 ? "s" : ""}) ; rien n'est encodé avant votre accord` : `Lancer (${encodeTargetCount})`, "start-encoding")}\n${destLine}` : (blockReason ?? "Aucun fichier prêt à encoder")}
         onclick={() => encoder.startEncoding()}>
         <Play class="ico" fill="currentColor" stroke="none" />
-        <span>Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} instant /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}</span>
+        <!-- La revue s'ouvre d'abord : le bouton l'annonce ; celui de la revue, au même endroit, lance vraiment. -->
+        <span>{#if encoder.startRecapAuto}Vérifier et lancer…{:else}Lancer{#if encodeTargetCount > 0}&nbsp;<Num value={encodeTargetCount} instant /> fichier{encodeTargetCount > 1 ? "s" : ""}{/if}{/if}</span>
       </Button>
     {/if}
   </div>
@@ -367,7 +379,7 @@
           class="sb-btn sb-btn--state"
           aria-expanded={renderView.shown}
           title={`Lot : ${Math.floor(linePct)} % — fichier en cours : ${Math.floor(p.percent)} %${gainTip}\n${renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"} (fichier en cours, bilan en direct, tableau du lot)`}
-          onclick={() => renderView.show(!renderView.shown)}
+          onclick={() => void toggleBatchRun()}
         >
           <!-- Maquette L1-05 / L1-06 : « 2 sur 5 · 33 % », « En pause · 2 sur 5 · 33 % ». -->
           <!-- Témoin d'activité : respire pendant l'encodage, fixe et neutre en pause (le texte, lui, ne bouge pas). -->
@@ -427,8 +439,10 @@
           view.wasCancelled ? "Lot annulé" : "Lot terminé",
           view.cancelledCount > 0 ? `${view.cancelledCount} annulé${view.cancelledCount > 1 ? "s" : ""}` : "",
           view.skippedCount > 0 ? `${view.skippedCount} ignoré${view.skippedCount > 1 ? "s" : ""}` : "",
+          view.optimizedCount > 0 ? "Déjà optimisée : réencoder ne l'allégeait pas, la vidéo d'origine est gardée" : "",
+          lotSuspect > 0 ? `${lotSuspect} à vérifier : vidéo produite, mais peut-être incomplète` : "",
         ].filter(Boolean).join(" · ")}
-      ><Num value={view.okCount} />{" sur "}<Num value={view.total} />{" "}{view.wasCancelled ? "· annulé" : "réussis"}{#if lotFailed > 0}{" · "}{lotFailed} erreur{lotFailed > 1 ? "s" : ""}{/if}{#if lotSkipped > 0}{" · "}{lotSkipped} ignoré{lotSkipped > 1 ? "s" : ""}{/if}</span>
+      >{view.wasCancelled ? `${view.okCount} sur ${view.total} · annulé` : lotResultText(view.okCount, view.total, view.optimizedCount, lotSuspect)}{#if lotFailed > 0}{" · "}{lotFailed} erreur{lotFailed > 1 ? "s" : ""}{/if}{#if lotSkipped > 0}{" · "}{lotSkipped} ignoré{lotSkipped > 1 ? "s" : ""}{/if}</span>
       <!-- Aucun fichier réussi : pas de tailles à comparer, seulement l'heure de fin. -->
       <span class="item item-sub" title={s.total_original_mb > 0 ? "Réduction de taille (source → sortie)" : undefined}>
         {#if s.total_original_mb > 0}{formatSize(s.total_original_mb)} → {formatSize(s.total_encoded_mb)}{" · "}{signedGain(s.total_original_mb, s.total_encoded_mb)}{/if}{#if batchRun.endedAt}<span class="opt-wide">{s.total_original_mb > 0 ? " · terminé à " : "Terminé à "}{clock(batchRun.endedAt)}</span>{/if}
@@ -470,7 +484,7 @@
     <BatchTimeline variant="strip" onpick={(path) => inspector.showFileInfos(path)}
       oncontext={(e, path) => window.dispatchEvent(new CustomEvent("queue:file-menu", { detail: { x: e.clientX, y: e.clientY, path } }))} />
   {:else if activeFiles.length > 0}
-    <BatchSegments files={activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
+    <BatchSegments files={mode === "summary" ? summaryFiles : activeFiles} percent={linePct} paused={isPaused} label={lineLabel} runPercent={mode === "encoding" && p ? p.percent : null} />
   {/if}
 
   </div>
@@ -492,7 +506,7 @@
           variant="ghost"
           size="sm"
           class="sb-btn"
-          onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+          onclick={() => void toggleBatchSummary()}
           aria-expanded={batchSummaryUi.opened}
           title="Bilan du lot précédent (résultats, vérification, qualité, rapport)"
           aria-label="Ouvrir la synthèse du lot précédent"
@@ -518,7 +532,7 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => renderView.show(!renderView.shown)}
+        onclick={() => void toggleBatchRun()}
         aria-expanded={renderView.shown}
         title={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours : fichier en cours, bilan en direct et tableau du lot"}
         aria-label={renderView.shown ? "Revenir à la file" : "Afficher le lot en cours"}
@@ -531,7 +545,7 @@
         variant="ghost"
         size="sm"
         class="sb-btn"
-        onclick={() => (batchSummaryUi.opened ? batchSummaryUi.close() : batchSummaryUi.open())}
+        onclick={() => void toggleBatchSummary()}
         aria-expanded={batchSummaryUi.opened}
         title="Revue de fin de lot (résultats, vérification, qualité, rapport)"
         aria-label="Ouvrir la revue de fin de lot"

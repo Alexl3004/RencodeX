@@ -23,6 +23,15 @@ describe("clearConfirmCopy", () => {
       expect(clearConfirmCopy("encoding", 1).body).toContain("il passe");
       expect(clearConfirmCopy("list", 1).keep).toBe("Annuler");
     }
+    // recherches TMDB gardées : une, plusieurs, toutes ; toujours annoncé comme définitif
+    {
+      expect(clearConfirmCopy("kept", 1).title).toBe("Supprimer cette recherche gardée ?");
+      expect(clearConfirmCopy("kept", 3).confirm).toBe("Supprimer (3)");
+      const all = clearConfirmCopy("kept-all", 46);
+      expect(all.confirm).toBe("Tout vider");
+      expect(all.body).toContain("Les 46 recherches gardées seront supprimées, même masquées par un filtre.");
+      for (const c of [all, clearConfirmCopy("kept", 1), clearConfirmCopy("kept-all", 1)]) expect(c.body).toContain("C'est définitif");
+    }
   });
 });
 

@@ -215,7 +215,7 @@ describe("summarizeTracks", () => {
     // compte les pistes gardées par les langues cochées et liste les retirées
     {
       const t = summarizeTracks(withTracks({ audio_langs: ["fre", "eng"], sub_langs: ["fre"] }));
-      expect(t).toMatchObject({ audioKept: 2, audioTotal: 3, subKept: 1, subTotal: 4, subExternal: 0 });
+      expect(t).toMatchObject({ audioKept: 2, audioTotal: 3, subKept: 1, subTotal: 4, subExternal: 0, subImage: 0 });
       expect(t.dropped).toEqual(["audio · jpn · aac", "sous-titres · eng · subrip", "sous-titres · jpn · ass", "sous-titres · ger · ass"]);
       expect(describeTracks(t)).toBe("audio 2/3 · sous-titres 1/4");
     }

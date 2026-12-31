@@ -722,6 +722,26 @@ fn default_subtitle_rule(container: &str) -> StreamSubtitleRule {
     }
 }
 
+/// Sous-titre texte : FFmpeg sait le convertir en `mov_text`, contrairement aux images (PGS, VobSub, DVB).
+fn is_text_subtitle(codec: &str) -> bool {
+    matches!(codec, "subrip" | "srt" | "ass" | "ssa" | "webvtt" | "mov_text" | "text")
+}
+
+/// Règle appliquée à une piste : par index, puis par codec source, puis par défaut. En MP4, un sous-titre texte finit
+/// toujours en `mov_text` quelle que soit la règle : « copier » du SRT, de l'ASS ou du WebVTT y fait échouer FFmpeg.
+fn subtitle_rule(job: &EncodeJob, stream: &StreamInfo) -> StreamSubtitleRule {
+    let codec = stream.codec_name.to_lowercase();
+    if job.container == "mp4" && is_text_subtitle(&codec) {
+        let action = if codec == "mov_text" { "copy" } else { "convert" };
+        return StreamSubtitleRule { action: action.to_string(), target_codec: "mov_text".to_string() };
+    }
+    job.stream_subtitle_rules
+        .get(&stream.index.to_string())
+        .or_else(|| job.stream_subtitle_rules.get(&codec))
+        .cloned()
+        .unwrap_or_else(|| default_subtitle_rule(&job.container))
+}
+
 /// Pistes de sous-titres INTERNES à styler à l'encodage (`EncodeJob::subtitle_style`) : (index du flux, rang parmi
 /// les sous-titres du fichier pour `-map 0:s:N`). Retenues : style actif, sortie MKV, piste SRT incluse dans la sortie
 /// et copiée (ou convertie en ASS) — une conversion demandée vers SRT ou mov_text est respectée.
@@ -729,7 +749,6 @@ pub fn styleable_internal_subs(job: &EncodeJob) -> Vec<(u32, usize)> {
     if !job.subtitle_style.as_ref().is_some_and(|s| s.enabled) || job.container == "mp4" {
         return Vec::new();
     }
-    let default_rule = default_subtitle_rule(&job.container);
     job.streams
         .iter()
         .filter(|s| s.codec_type == "subtitle")
@@ -739,10 +758,7 @@ pub fn styleable_internal_subs(job: &EncodeJob) -> Vec<(u32, usize)> {
             manual_include(job, s).unwrap_or_else(|| job.sub_langs.contains(&effective_lang(&job.sub_overrides, s)))
         })
         .filter(|(_, s)| {
-            let rule = job.stream_subtitle_rules
-                .get(&s.index.to_string())
-                .or_else(|| job.stream_subtitle_rules.get(&s.codec_name.to_lowercase()))
-                .unwrap_or(&default_rule);
+            let rule = subtitle_rule(job, s);
             rule.action == "copy" || rule.target_codec == "ass"
         })
         .map(|(rank, s)| (s.index, rank))
@@ -780,7 +796,6 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
     let mut sub_extra: Vec<ExtraFlags> = Vec::new();
 
     let sub_streams: Vec<&StreamInfo> = job.streams.iter().filter(|s| s.codec_type == "subtitle").collect();
-    let default_rule = default_subtitle_rule(&job.container);
     let ordered_subs = order_streams(sub_streams, &job.sub_order);
 
     for stream in &ordered_subs {
@@ -821,15 +836,7 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
         sub_manual.push(manual_flags(job, stream));
         sub_extra.push(manual_extra_flags(job, stream));
 
-        // Résoudre la règle pour ce stream (par index, puis par codec source, puis défaut)
-        let src_codec = stream.codec_name.to_lowercase();
-        let rule = job.stream_subtitle_rules
-            .get(&stream.index.to_string())
-            .unwrap_or_else(|| {
-                job.stream_subtitle_rules
-                    .get(&src_codec)
-                    .unwrap_or(&default_rule)
-            });
+        let rule = subtitle_rule(job, stream);
 
         if styled.is_some() {
             // ASS généré par RenCodeX (style des sous-titres) : copié tel quel, marqué comme encodé.
@@ -871,6 +878,13 @@ fn build_subtitle_section(job: &EncodeJob, input_base: usize) -> SubtitleSection
 
     push_external_subtitles(&mut sec, job, &mut out_subs, &mut sub_manual, &mut sub_extra);
 
+    // Une seule piste par défaut : l'étoile posée sur un sous-titre ajouté l'emporte sur celle d'une piste de la source
+    // (réglages recopiés d'un autre fichier). Miroir : `defaultIndexes` (tracksModel.ts).
+    if job.external_subs.iter().any(|e| e.default == Some(true)) {
+        let internal = sub_manual.len() - job.external_subs.len();
+        for m in &mut sub_manual[..internal] { m.0 = Some(false); }
+    }
+
     // Flag « par défaut » : la piste choisie est lue directement par les lecteurs.
     sec.disposition_args = merge_dispositions_ext(
         &subtitle_disposition_args(&out_subs, &job.default_sub_lang),
@@ -909,14 +923,15 @@ fn push_external_subtitles(
             ]);
         }
 
-        let ffmpeg_codec = if ext.codec == "ass" { "ass" } else { "subrip" };
+        // MP4 n'accepte ni SRT ni ASS : mov_text, comme les pistes internes.
+        let ffmpeg_codec = if job.container == "mp4" { "mov_text" } else if ext.codec == "ass" { "ass" } else { "subrip" };
         sec.codec_args.extend([
             format!("-c:s:{}", sub_index), ffmpeg_codec.into(),
         ]);
         // Un sous-titre externe est toujours encodé (srt/ass) → marqué comme tel.
         sec.encoder_meta.extend(encoder_stream_args(&job.encoder_tag, &format!("s:{}", sub_index)));
         out_subs.push((ext.language.clone(), ext.title.clone()));
-        sub_manual.push((None, None)); // un sous-titre externe n'est pas éditable : rang aligné
+        sub_manual.push((ext.default, ext.forced));
         sub_extra.push(Vec::new());
 
         sec.count += 1;
@@ -987,6 +1002,16 @@ fn video_tag_args(job: &EncodeJob) -> Vec<String> {
 /// garde le comportement historique : HEVC. Sans effet en mode copie (aucun encodeur lancé).
 fn is_h264(job: &EncodeJob) -> bool {
     job.video_codec.trim().eq_ignore_ascii_case("h264")
+}
+
+/// La vidéo de sortie est-elle du HEVC à étiqueter « hvc1 » ? Une copie Dolby Vision garde l'étiquette de la source
+/// (« dvh1 » le cas échéant).
+fn writes_hvc1(job: &EncodeJob) -> bool {
+    if !job.video_copied() {
+        return !is_h264(job);
+    }
+    let hevc = job.streams.iter().find(|s| s.codec_type == "video").is_some_and(|s| s.codec_name == "hevc");
+    hevc && !job.hdr_tag.contains("DV")
 }
 
 /// Codec vidéo : copie ou réencodage NVENC (`hevc_nvenc` main10 / `h264_nvenc` high 8 bits).
@@ -1074,6 +1099,9 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
         // Coupe : images retirées jetées, horodatages suivants avancés (précis à l'image près).
         if let Some(f) = super::cuts::video_filter(&job.cuts) {
             args.extend(["-filter:v".into(), f]);
+            // `setpts` efface la cadence : sans elle, NVENC croit à 1000 images par seconde et affame chaque image.
+            let tick = job.cut_tick.clone().unwrap_or_else(|| super::cuts::tick_of_fps(job.fps));
+            args.extend(["-enc_time_base:v".into(), tick]);
         }
 
         let multipass_val = match job.multipass.as_str() {
@@ -1082,6 +1110,11 @@ fn build_video_section(job: &EncodeJob) -> VideoSection {
             _ => "disabled",
         };
         args.extend(["-multipass".into(), multipass_val.into()]);
+    }
+
+    // MP4 en HEVC : FFmpeg écrit « hev1 » par défaut, que les lecteurs Apple refusent.
+    if job.container == "mp4" && writes_hvc1(job) {
+        args.extend(["-tag:v".into(), "hvc1".into()]);
     }
 
     // Titre et langue de la piste vidéo corrigés à la main (copie comme ré-encodage).
@@ -1113,6 +1146,10 @@ fn output_args(job: &EncodeJob, chapters_input: usize) -> Vec<String> {
         args.extend(title_args);
     }
     args.extend(encoder_format_args(&job.encoder_tag));
+    // MP4 : index au début du fichier, pour lire sans attendre la fin du téléchargement.
+    if job.container == "mp4" {
+        args.extend(["-movflags".into(), "+faststart".into()]);
+    }
     args.extend([
         "-f".into(), container_fmt.into(),
         "-progress".into(), "pipe:1".into(),

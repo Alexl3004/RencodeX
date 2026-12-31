@@ -18,14 +18,14 @@
 | Dolby Vision             | `preserve_dv` ajoute `-strict experimental`                                           | désactivé   |
 | Conteneur                | MKV (`matroska`) ou MP4                                                               | MKV         |
 
-Commande générée : seul le premier flux vidéo est conservé (`-map 0:v:0`), métadonnées et **chapitres** copiés (`-map_metadata 0 -map_chapters 0`), progression via `-progress pipe:1 -nostats -stats_period 1`, sortie avec `-y`. `preview_ffmpeg_command` affiche la commande exacte sans l'exécuter (onglet **Commande** de l'inspecteur, touche `F`).
+Commande générée : seul le premier flux vidéo est conservé (`-map 0:v:0`), métadonnées et **chapitres** copiés (`-map_metadata 0 -map_chapters 0`), progression via `-progress pipe:1 -nostats -stats_period 1`, sortie avec `-y`. `preview_ffmpeg_command` affiche la commande exacte sans l'exécuter (inspecteur, **Avancé › Commande FFmpeg**).
 
 ### Garde-fous
 
 - **Collisions** : avant le spawn, un job dont la sortie existe déjà ou dont le nom est déjà visé par un job précédent est rejeté (statut `error`, événement `output-collision`).
 - **Nettoyage** : échec ou skip → fichier partiel supprimé ; annulation → suppression différée (500 ms) après le kill.
 - **Crash** : un marqueur `encoding_in_progress.json` est écrit à chaque fichier. S'il subsiste au démarrage suivant, le fichier partiel est supprimé et l'utilisateur est prévenu.
-- **Vérification** : contrôle optionnel de chaque sortie, score VMAF / SSIM, garde « sortie ≥ source » et rangement de la source : voir [Vérification](verification.md).
+- **Vérification** : contrôle de chaque sortie (activé par défaut sur une nouvelle installation), score VMAF / SSIM, garde « sortie ≥ source » et rangement de la source : voir [Vérification](verification.md).
 - **Veille** : `ES_SYSTEM_REQUIRED` est posé pour toute la durée du lot (l'écran peut s'éteindre).
 - **Pause** : `NtSuspendProcess` / `NtResumeProcess` ; en cas d'annulation pendant une pause, FFmpeg est repris puis tué.
 
@@ -39,6 +39,8 @@ Avant un lot, `check_disk_space` compare l'espace estimé à l'espace libre de c
 
 `estimate_batch` alimente l'aperçu durée + taille de la barre de statut (infobulle avec le pire cas, +15 % minimum).
 
+La taille déjà **mesurée sur le fichier lui-même**, par un encodage terminé puis par un essai, passe avant ces estimations. Pour une autre qualité (CQ), elle est ajustée à partir de cette mesure.
+
 | Estimation | Sources, par ordre de priorité                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Taille     | ≥ 3 fichiers déjà encodés aux mêmes réglages (CRF + preset + mode vidéo, 100 derniers) → 30 dernières sessions → ratio global des compteurs |
@@ -46,9 +48,14 @@ Avant un lot, `check_disk_space` compare l'espace estimé à l'espace libre de c
 
 ## Audio
 
-### Règles par codec source
+### Règles par format d'origine
 
-Pour chaque codec détecté (AAC, AC3, E-AC3, DTS, TrueHD, FLAC, MP3, Opus, Vorbis, PCM 16/24, « Autre »), choisir `copy` ou `reencode` vers `aac`, `ac3` ou `opus` (Opus : **MKV uniquement**). Débit commun configurable (défaut 192 kb/s). Trois presets audio intégrés — _Tout copier_, _Intelligent_ (copie AAC/AC3/E-AC3/Opus, réencode le reste en AAC), _Tout réencoder_ — plus des presets audio personnalisés (stockés dans `encoding_prefs.json`, migrés depuis l'ancien `localStorage`, inclus dans l'export).
+Pour chaque codec détecté (AAC, AC3, E-AC3, DTS, TrueHD, FLAC, MP3, Opus, Vorbis, PCM 16/24, « Tous les autres »), un seul choix : **Copier**, **AAC**, **AC3** ou **OPUS** (OPUS : **MKV uniquement**). Le résultat est écrit à côté (« Reste en E-AC3 », « Devient AAC 192 kb/s »). Débit commun des pistes converties configurable (défaut 192 kb/s). Trois profils intégrés — _Tout copier_, _Intelligent_ (copie AAC/AC3/E-AC3/Opus, convertit le reste en AAC), _Tout en AAC_ — plus des profils personnalisés (stockés dans `encoding_prefs.json`, migrés depuis l'ancien `localStorage`, inclus dans l'export).
+
+La page **Encodage › Règles audio** a deux cases :
+
+- **Règles** : une ligne par format, ceux de vos fichiers en premier, les absents en gris dessous ;
+- **Effet sur vos fichiers** : ce que devient chaque piste gardée. Les épisodes aux pistes identiques sont réunis en une seule entrée ; un épisode différent est affiché à part, avec son numéro.
 
 **Sélection des pistes :** seules les pistes dont la langue (après override) est sélectionnée sont conservées. Si aucune ne correspond, **toutes** les pistes audio sont incluses (`encode-warning`, notification et log). Les pistes copiées gardent uniquement la métadonnée de langue.
 
@@ -70,14 +77,15 @@ Règles d'usine : animé → jpn, série → eng, film → eng, puis fre › eng
 
 | Codec source          | Action par défaut                |
 | --------------------- | -------------------------------- |
-| SRT, ASS, SSA, WebVTT | Copie                            |
+| SRT, ASS, SSA, WebVTT | Copie en MKV, `mov_text` en MP4  |
 | `mov_text`            | Conversion → SRT                 |
-| PGS, DVD (VobSub)     | Copie (images, non convertibles) |
+| PGS, DVD (VobSub)     | Copie (images, non convertibles) ; la revue prévient en MP4 |
 
 Cibles de conversion : `srt`, `ass` (MKV uniquement), `mov_text` (MP4 uniquement). Sans règle, le défaut est `mov_text` en MP4 et copie en MKV. Sans sous-titre retenu, la sortie utilise `-sn`.
 
-- **Externes** : un `.srt` / `.ass` s'ajoute par fichier (menu contextuel ou fenêtre d'infos), avec langue et titre modifiables.
-- **Import** : après le choix du fichier, une fenêtre permet de vérifier la langue (devinée depuis le nom, ex. `Film.fr.forced.srt`), le titre et le décalage, avec un aperçu des premières répliques. Rien n'est ajouté avant « Ajouter ».
+- **Externes** : un `.srt` / `.ass` s'ajoute par fichier (clic droit › **Sous-titres** › **Ajouter un sous-titre…**, ou « Ajouter… » dans l'onglet Pistes), avec langue et titre modifiables.
+- **Import** : après le choix du fichier, le Studio l'affiche sur la vidéo pour vérifier son décalage. « Appliquer » demande la langue (devinée depuis le nom, ex. `Film.fr.forced.srt`), le titre et le dossier. Rien n'est ajouté avant.
+- **Accents** : un sous-titre externe qui n'est pas en UTF-8 (vieux `.srt` français) est converti dans une copie temporaire ; votre fichier n'est pas modifié. En MP4, les sous-titres externes sont convertis en `mov_text`.
 - **Décalage de synchronisation** : chaque sous-titre externe a un champ « décalage » (secondes, positif = plus tard, négatif = plus tôt ; ±10 min), appliqué via `-itsoffset` sur son entrée. Les pistes internes ne sont pas décalables.
 - **Piste par défaut** (Encodage → Préréglages → Pistes → Sous-titres par défaut) : vide = flags de la source conservés ; `__none__` = aucune piste par défaut ; une langue = première piste de cette langue (en évitant forcée/SDH si possible).
 - **Extraction** : bouton _Extraire_ (`Ctrl+E`), par lot, avec plan des fichiers écrits, pause / skip / annulation : voir [Extraction de sous-titres](extraction.md).
