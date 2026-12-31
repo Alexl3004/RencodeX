@@ -59,6 +59,7 @@
   import { createWavePrefetch } from "#lib/sync/wavePrefetch";
   import { extraction } from "#lib/stores/extraction/extraction.store.svelte";
   import { isEditableTarget, nextZone, type ZoneId } from "#lib/ui/focusZones";
+  import { startCalendarSync } from "#lib/stores/app/calendarSync.svelte";
   import { checkForUpdateAtStartup } from "#lib/stores/app/updater.svelte";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { detectionSettings } from "#lib/stores/prefs/detectionSettings.svelte";
@@ -162,6 +163,7 @@
   onMount(() => () => wavePrefetch.stop());
 
   onMount(() => { stats.init(); });
+  onMount(() => startCalendarSync()); // animes du calendrier → bot Discord, si ce PC est relié
   onMount(() => startTaskbarSync()); // barre de progression + flash dans la barre des tâches Windows
   // Sous-onglets mémorisés entre deux lancements (relit toutes les clés → suit chaque changement).
   $effect(() => { saveNavMemory(); });

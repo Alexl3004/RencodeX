@@ -1,19 +1,24 @@
 // RenCodeX — calendrier des sorties en streaming sur Discord : message du jour et navigation sur 5 semaines.
 //
+// Les séries et les films sont lus ici, chez TMDB. Les animes viennent de l'application, qui les lit chez AniList : un
+// seul calendrier des animes à maintenir. Application fermée : le dernier calendrier reçu continue de servir.
+//
 // Deux entrées :
 //   scheduled : lit une source par passage, puis modifie LE message du jour si son contenu change.
 //   fetch     : reçoit les clics sur les boutons (POST, signés par Discord) et répond en lecture seule à l'onglet
 //               Sorties de l'application : la liste (GET /calendar.json) et la fiche d'une série ou d'un film DU
-//               CALENDRIER (GET /title/series:123/2026-12-29). Adresses publiques. Aucune autre route.
+//               CALENDRIER (GET /title/series:123/2026-12-29). Adresses publiques.
+//               PUT /anime reçoit les animes de l'application, avec la clé CALENDAR_KEY. Aucune autre route.
 //
 // Ce bot est DISTINCT de celui de l'application : Discord envoie les clics d'un bot à un seul endroit, et relier
 // celui de RenCodeX à cette adresse couperait ses commandes.
 //
-// Secrets (posés par `npm run secrets`) : DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, TMDB_API_KEY.
-// Stockage KV CALENDAR : entries (sorties), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), emojis (logos), title:… (fiches, 24 h).
+// Secrets (posés par `npm run secrets`) : DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, TMDB_API_KEY ;
+// CALENDAR_KEY (posé par `npm run lier`) : sans lui, l'envoi des animes est refusé et le reste fonctionne.
+// Stockage KV CALENDAR : entries (séries et films), app-anime (animes reçus), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), emojis (logos), title:… (fiches, 24 h).
 
-import { FILTERS, calendarDays, dayKey, mergeEntries, renderDaily, renderPage } from "./calendar.js";
-import { animeEntries, readAnime, readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
+import { FILTERS, calendarDays, dayKey, mergeEntries, parseAnime, renderDaily, renderPage } from "./calendar.js";
+import { readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
 
 const DISCORD = "https://discord.com/api/v10";
 const SECRETS = ["DISCORD_BOT_TOKEN", "DISCORD_CHANNEL_ID", "DISCORD_PUBLIC_KEY", "TMDB_API_KEY"];
@@ -80,14 +85,19 @@ async function refreshEmojis(env) {
   else console.warn(`Logos non lus, noms écrits en toutes lettres : ${discordError(list).message}`);
 }
 
+/**
+ * Séries et films, avec les animes de l'application. Ceux-ci ont leur propre clé : un passage planifié, qui relit puis
+ * réécrit `entries`, ne peut pas effacer un envoi arrivé entre-temps. Avant le premier envoi, `entries` contient encore
+ * les animes lus par l'ancienne version : ils servent jusque-là.
+ */
+const withAnime = (entries, anime) => (anime ? [...entries.filter((e) => e.source !== "anime"), ...anime] : entries);
+
 /** Une étape par passage (:05, :20, :35, :50), pour rester sous les 50 requêtes et le temps de calcul gratuits. */
 const STEPS = [
-  async function anime(env, { days, now }) {
+  // Aucune source à lire : ce passage publie surtout le nouveau jour, à 00:05.
+  async function logos(env) {
     await refreshEmojis(env);
-    const shows = await readAnime(days, env.TMDB_API_KEY, await load(env, "anime", []), now);
-    await save(env, "anime", shows);
-    // Les fiches gardent aussi les épisodes passés : la liste est remplacée en entier.
-    return { source: "anime", fresh: animeEntries(shows, days), whole: true };
+    return null;
   },
   async function series(env, { days, now }) {
     const shows = await readShows(days, env.TMDB_API_KEY, await load(env, "shows", []), new Date(now).getUTCHours());
@@ -113,20 +123,23 @@ export async function run(env, time) {
   const now = new Date(time).getTime();
   const today = dayKey(now);
   const days = calendarDays(today);
-  const stored = await load(env, "entries", []);
+  const [stored, anime] = await Promise.all([load(env, "entries", []), load(env, "app-anime", null)]);
 
   // Une source en panne n'empêche pas de passer au jour suivant avec les données connues.
   let entries = stored;
   let readError = null;
   try {
-    const { source, fresh, whole } = await stepAt(now)(env, { days, now });
-    entries = mergeEntries(whole ? stored.filter((e) => e.source !== source) : stored, fresh, source, today, days);
-    if (JSON.stringify(entries) !== JSON.stringify(stored)) await save(env, "entries", entries);
-    await save(env, "updated", now);
+    const read = await stepAt(now)(env, { days, now });
+    if (read) {
+      entries = mergeEntries(anime ? stored.filter((e) => e.source !== "anime") : stored, read.fresh, read.source, today, days);
+      if (JSON.stringify(entries) !== JSON.stringify(stored)) await save(env, "entries", entries);
+      await save(env, "updated", now);
+    }
   } catch (e) {
     readError = e;
   }
 
+  entries = withAnime(entries, anime);
   const daily = await load(env, "daily", {});
   // Rien de lu depuis l'installation : on attend un passage réussi plutôt que d'annoncer « aucune sortie ».
   if (entries.length) {
@@ -174,8 +187,8 @@ export async function handleInteraction(interaction, env, now) {
   const opening = action === "open";
   if (!opening && !(/^\d{4}-\d{2}-\d{2}$/.test(day) && FILTERS.includes(filter))) return null;
 
-  const [entries, emojis] = await Promise.all([load(env, "entries", []), load(env, "emojis", {})]);
-  const page = renderPage(entries, today, opening ? today : day, opening ? "all" : filter, emojis);
+  const [entries, anime, emojis] = await Promise.all([load(env, "entries", []), load(env, "app-anime", null), load(env, "emojis", {})]);
+  const page = renderPage(withAnime(entries, anime), today, opening ? today : day, opening ? "all" : filter, emojis);
   // Le premier clic ouvre une réponse privée ; les suivants modifient cette réponse.
   return opening ? { type: REPLY, data: { ...page, flags: EPHEMERAL } } : { type: UPDATE, data: page };
 }
@@ -225,6 +238,37 @@ async function publicTitle(env, id, day) {
   }
 }
 
+// ── Animes envoyés par l'application ────────────────────────────────────────
+
+/** Cinq semaines d'animes pèsent une cinquantaine de Ko. */
+const MAX_BODY = 1_000_000;
+
+const digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+
+/** Comparaison des empreintes, en temps constant : la durée de la réponse ne dit rien de la clé. */
+async function hasKey(request, expected) {
+  const key = expected?.trim();
+  if (!key) return false;
+  const [given, wanted] = await Promise.all([digest(request.headers.get("Authorization") ?? ""), digest(`Bearer ${key}`)]);
+  return given.reduce((diff, byte, i) => diff | (byte ^ wanted[i]), 0) === 0;
+}
+
+/** Remplace tous les animes. Refusée, la liste précédente reste ; le message du jour suit au prochain passage. */
+async function receiveAnime(request, env) {
+  if (!(await hasKey(request, env.CALENDAR_KEY))) return Response.json({ error: "clé refusée" }, { status: 401 });
+  const body = await request.text();
+  if (body.length > MAX_BODY) return Response.json({ error: "liste trop longue" }, { status: 413 });
+  let anime = null;
+  try {
+    anime = parseAnime(JSON.parse(body));
+  } catch {
+    /* JSON illisible : même réponse qu'une liste invalide */
+  }
+  if (!anime) return Response.json({ error: "liste invalide" }, { status: 400 });
+  await save(env, "app-anime", anime);
+  return Response.json({ received: anime.length });
+}
+
 export default {
   async scheduled(controller, env) {
     await run(env, controller.scheduledTime);
@@ -237,6 +281,7 @@ export default {
       const title = TITLE_PATH.exec(pathname);
       if (title) return publicTitle(env, title[1], title[2]);
     }
+    if (request.method === "PUT" && new URL(request.url).pathname === "/anime") return receiveAnime(request, env);
     if (request.method !== "POST") return new Response("Not found", { status: 404 });
     const body = await request.text();
     if (!(await isFromDiscord(request, body, env.DISCORD_PUBLIC_KEY))) return new Response("Signature invalide", { status: 401 });

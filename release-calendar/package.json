@@ -7,6 +7,7 @@
   "scripts": {
     "apercu": "node preview.mjs",
     "secrets": "node set-secrets.mjs",
+    "lier": "node link-app.mjs",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail"
   },

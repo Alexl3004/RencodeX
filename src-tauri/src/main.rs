@@ -359,6 +359,8 @@ fn main() {
             // fenêtre
             commands::restart::restart_app,
             // notes de version
+            commands::calendar::calendar_sync_enabled,
+            commands::calendar::push_calendar_anime,
             commands::changelog::fetch_all_release_notes,
 
             // discord

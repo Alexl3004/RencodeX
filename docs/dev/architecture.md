@@ -21,9 +21,10 @@ RencodeX/
 ├── update-proxy/                 # Cloudflare Worker : relais d'updater pour dépôt privé
 │   ├── worker.js · wrangler.toml · .dev.vars.example
 ├── release-calendar/             # Cloudflare Worker : calendrier des sorties, pour Discord (bot dédié, distinct de celui de l'app) et la page Calendrier
-│   ├── worker.js                 # Passages planifiés, message du jour, clics signés sur les boutons, `GET /calendar.json`, stockage KV
-│   ├── sources.js · calendar.js  # Lecture TMDB et TVmaze · dates, fusion et rendu (sans réseau)
+│   ├── worker.js                 # Passages planifiés, message du jour, clics signés sur les boutons, `GET /calendar.json`, `PUT /anime` (animes envoyés par l'app), stockage KV
+│   ├── sources.js · calendar.js  # Lecture TMDB (séries, films) · dates, fusion et rendu (sans réseau)
 │   ├── set-secrets.mjs           # `npm run secrets` : vérifie le bot, envoie les logos, enregistre les secrets, relie les boutons
+│   ├── link-app.mjs              # `npm run lier` : clé qui autorise l'app de ce PC à envoyer ses animes
 │   └── preview.mjs               # `npm run apercu` : calendrier dans le terminal, sans rien publier
 ├── src-tauri/
 │   ├── tauri.conf.json · Cargo.toml · build.rs · capabilities/default.json · icons/
