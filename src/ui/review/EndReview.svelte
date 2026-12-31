@@ -20,6 +20,7 @@
   import { gainLabel, gainPercent } from "#lib/stores/encoding/sampleEncode";
   import type { Component } from "svelte";
   import { Button } from "#components/base";
+  import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { isRetryable } from "#lib/stores/encoding/encoding.store.svelte";
   import { retryCounts, retryNoun, retryTitle } from "#lib/encoding/retryLabel";
@@ -250,6 +251,7 @@
       title={folder ? `${folder.dir}${folder.multiple ? " (plusieurs dossiers)" : ""}` : "Aucun fichier produit"}>
       <FolderOpen class="ico" aria-hidden="true" />Ouvrir le dossier
     </Button>
+    <ShowInspectorButton />
     </div>
   </header>
 
@@ -389,7 +391,7 @@ ${OPEN_FOLDER_HINT}`}>{tailPath(dirOf(out))}</Button>
   .rv-stats div { display: flex; flex-direction: column; gap: 1px; white-space: nowrap; }
   .rv-stats dt { font-size: var(--fs-xs); color: var(--color-subtext); }
   .rv-stats dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
-  .rv-actions { flex: none; display: flex; gap: var(--sp-6); margin-left: auto; }
+  .rv-actions { flex: none; display: flex; align-items: center; gap: var(--sp-6); margin-left: auto; }
   .rv-ok { color: var(--color-success) !important; }
   .rv-warn { color: var(--color-warning) !important; }
 

@@ -1,6 +1,6 @@
 <!--
-  ShowInspectorButton — rouvre l'inspecteur replié. Un seul bouton pour la file, la revue avant encodage et le lot en
-  cours : même icône, même place (dernier de la barre, après un filet). Inspecteur affiché, ou fenêtre trop étroite pour
+  ShowInspectorButton — rouvre l'inspecteur replié. Un seul bouton pour la file, la revue avant encodage, le lot en
+  cours et la synthèse de fin : même icône, même place (dernier de la barre, après un filet). Inspecteur affiché, ou fenêtre trop étroite pour
   lui : rien.
 -->
 <script lang="ts">
