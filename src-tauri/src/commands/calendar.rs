@@ -1,4 +1,4 @@
-//! Lien avec le Worker du calendrier (`release-calendar/`) : envoi des animes, qu'il ne lit plus lui-même, et contrôle du
+//! Lien avec le Worker du calendrier (`release-calendar/`) : envoi des animes, qu'il ne lit plus lui-même, et de « Ma liste » ; contrôle du
 //! calendrier Discord depuis la page Bot Discord. Le relais des commandes est dans `services/discord_relay.rs`.
 //!
 //! Actif seulement sur le PC qui possède la clé : `npm run lier` (dossier du Worker) la dépose dans `calendar_key`.
@@ -25,6 +25,8 @@ fn client(timeout: u64) -> Result<reqwest::Client, String> {
 }
 
 const KEY_REFUSED: &str = "clé refusée : relancer « npm run lier » dans release-calendar";
+
+const OUTDATED: &str = "le Worker du calendrier n'est pas à jour";
 
 fn key_path() -> PathBuf {
     crate::utils::config_path().parent().unwrap_or_else(|| Path::new(".")).join("calendar_key")
@@ -59,11 +61,22 @@ pub fn calendar_sync_enabled() -> bool {
 /// Remplace les animes du Worker. En cas d'erreur, le Worker garde la liste précédente ; l'appelant réessaie.
 #[tauri::command]
 pub async fn push_calendar_anime(entries: Vec<serde_json::Value>) -> Result<(), String> {
+    put("/anime", &entries).await
+}
+
+/// Remplace « Ma liste » (identifiants des titres suivis) dans le Worker, qui prévient de leurs sorties sur Discord.
+#[tauri::command]
+pub async fn push_followed(ids: Vec<String>) -> Result<(), String> {
+    put("/followed", &ids).await
+}
+
+async fn put<T: serde::Serialize + ?Sized>(path: &str, body: &T) -> Result<(), String> {
     let key = saved_key().ok_or("clé absente")?;
-    let resp = client(15)?.put(worker_url("/anime")).bearer_auth(key).json(&entries).send().await.map_err(|e| e.to_string())?;
+    let resp = client(15)?.put(worker_url(path)).bearer_auth(key).json(body).send().await.map_err(|e| e.to_string())?;
     match resp.status().as_u16() {
         200 => Ok(()),
         401 => Err(KEY_REFUSED.into()),
+        404 => Err(OUTDATED.into()),
         status => Err(format!("HTTP {status}")),
     }
 }
@@ -100,7 +113,7 @@ pub async fn calendar_control(request: Option<CalendarAction>) -> Result<serde_j
         return Err(KEY_REFUSED.into());
     }
     if status == 404 {
-        return Err("le Worker du calendrier n'est pas à jour".into());
+        return Err(OUTDATED.into());
     }
     let mut body: serde_json::Value = resp.json().await.map_err(|_| format!("réponse illisible (HTTP {status})"))?;
     if status != 200 {

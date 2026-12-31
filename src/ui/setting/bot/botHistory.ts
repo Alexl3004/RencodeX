@@ -6,6 +6,7 @@ export interface SentMessage { at: number; kind: string; text: string; channel: 
 const KINDS: Record<string, string> = {
   start: "Début du lot", file_done: "Fichier terminé", progress: "Avancement", summary: "Fin du lot", error: "Erreur",
   stats: "Statistiques", daily: "Message du jour",
+  list_release: "Ma liste : sortie", list_postpone: "Ma liste : report", list_weekly: "Ma liste : semaine",
 };
 export const kindLabel = (kind: string): string => KINDS[kind] ?? "Message";
 

@@ -28,7 +28,9 @@ Le bot Discord annonce les sorties **même quand le PC est éteint**. Le calendr
 
 Discord et l'application partagent le même calendrier des animes. AniList refuse les adresses partagées de Cloudflare : c'est donc l'application du PC **relié** (étape 5) qui les lit et les envoie au Worker, au démarrage puis à chaque nouvelle lecture, toutes les six heures environ. Le message du jour suit dans le quart d'heure. Si un envoi échoue, le Worker garde le calendrier précédent et l'application réessaie toutes les 10 minutes. Application fermée, il utilise le dernier reçu.
 
-Le salon, l'heure et les sources se règlent dans **Paramètres › Bot Discord › Calendrier** (PC relié) : voir [Discord](discord.md#calendrier-des-sorties).
+Les titres de **Ma liste** peuvent aussi être annoncés : sorties, reports et récap de la semaine.
+
+Le salon, l'heure, les sources et ces alertes se règlent dans **Paramètres › Bot Discord › Calendrier** (PC relié) : voir [Discord](discord.md#calendrier-des-sorties).
 
 ## Un seul bot ou deux
 

@@ -8,7 +8,7 @@
 //   fetch     : reçoit les clics sur les boutons (POST, signés par Discord) et répond en lecture seule à l'onglet
 //               Sorties de l'application : la liste (GET /calendar.json) et la fiche d'une série ou d'un film DU
 //               CALENDRIER (GET /title/series:123/2026-12-29). Adresses publiques.
-//               Avec la clé CALENDAR_KEY : PUT /anime (animes de l'application), GET et POST /control (état et
+//               Avec la clé CALENDAR_KEY : PUT /anime (animes de l'application), PUT /followed (« Ma liste »), GET et POST /control (état et
 //               contrôle depuis la page Bot Discord), GET /relay (connexion de l'application, voir relay.js).
 //
 // Un seul bot peut servir au calendrier et à l'application (`npm run fusionner`) : Discord envoie alors tout ici. Le
@@ -16,9 +16,10 @@
 //
 // Secrets (posés par `npm run secrets`) : DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, TMDB_API_KEY ;
 // CALENDAR_KEY (posé par `npm run lier`) : sans lui, l'envoi des animes est refusé et le reste fonctionne.
-// Stockage KV CALENDAR : entries (séries et films), app-anime (animes reçus), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), control (pause), settings (salon, heure, sources), history (derniers envois), status (dernier passage), emojis (logos), title:… (fiches, 24 h).
+// Stockage KV CALENDAR : entries (séries et films), app-anime (animes reçus), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), control (pause), settings (salon, heure, sources, alertes de Ma liste), followed (titres suivis), list-state (alertes déjà envoyées), history (derniers envois), status (dernier passage), emojis (logos), title:… (fiches, 24 h).
 
-import { FILTERS, SOURCES, addDays, calendarDays, dayKey, mergeEntries, parisHour, parseAnime, renderDaily, renderPage } from "./calendar.js";
+import { FILTERS, LIST_KINDS, SOURCES, addDays, calendarDays, dayKey, mergeEntries, parisHour, parseAnime, renderDaily, renderList, renderPage } from "./calendar.js";
+import { LIST_DEFAULTS, listNews, parseFollowed } from "./followed.js";
 export { Relay } from "./relay.js";
 import { readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
 
@@ -90,14 +91,14 @@ async function loadSettings(env) {
   const secret = channelId(env.DISCORD_CHANNEL_ID);
   const saved = await load(env, "settings", {});
   return {
-    ...DEFAULTS, ...saved, sources: { ...DEFAULTS.sources, ...saved.sources },
+    ...DEFAULTS, ...saved, sources: { ...DEFAULTS.sources, ...saved.sources }, list: { ...LIST_DEFAULTS, ...saved.list },
     channel: saved.channel && saved.secret === secret ? saved.channel : secret, secret,
   };
 }
 
 /** Réglages reçus, champ par champ, appliqués aux actuels. Lève une erreur lisible si une valeur est refusée. */
 function mergeSettings(current, raw) {
-  const next = { ...current, sources: { ...current.sources } };
+  const next = { ...current, sources: { ...current.sources }, list: { ...current.list } };
   if (raw.channel !== undefined) {
     if (typeof raw.channel !== "string" || !/^\d{17,20}$/.test(raw.channel)) throw new Error("salon invalide");
     next.channel = raw.channel;
@@ -107,6 +108,11 @@ function mergeSettings(current, raw) {
     next.hour = raw.hour;
   }
   for (const source of Object.keys(SOURCES)) if (typeof raw.sources?.[source] === "boolean") next.sources[source] = raw.sources[source];
+  for (const option of ["release", "postpone", "weekly", "mention"]) if (typeof raw.list?.[option] === "boolean") next.list[option] = raw.list[option];
+  if (raw.list?.userId !== undefined) {
+    if (typeof raw.list.userId !== "string" || !/^(?:\d{17,20})?$/.test(raw.list.userId)) throw new Error("personne à mentionner invalide");
+    next.list.userId = raw.list.userId;
+  }
   return next;
 }
 
@@ -165,8 +171,9 @@ const STEPS = [
 
 export const stepAt = (time) => STEPS[Math.floor(new Date(time).getUTCMinutes() / 15)];
 
-/** `step` : étape demandée depuis l'application ; sinon celle de l'heure. */
-export async function run(env, time, step = stepAt(time)) {
+/** `asked` : étape demandée depuis l'application ; sinon celle de l'heure. */
+export async function run(env, time, asked) {
+  const step = asked ?? stepAt(time);
   for (const name of SECRETS) if (!env[name]?.trim()) throw new Error(`Secret manquant : ${name}`);
   const settings = await loadSettings(env); // salon refusé tout de suite, avant de lire les sources
   const now = new Date(time).getTime();
@@ -189,15 +196,51 @@ export async function run(env, time, step = stepAt(time)) {
   }
 
   let publishError = null;
+  const { paused } = await load(env, "control", {});
   try {
-    if (!(await load(env, "control", {})).paused) await publishDaily(env, settings, withAnime(entries, anime), now);
+    if (!paused) await publishDaily(env, settings, withAnime(entries, anime), now);
   } catch (e) {
     publishError = e;
+  }
+  // Passages planifiés seulement : deux demandes rapprochées liraient le même suivi et préviendraient deux fois.
+  if (!asked) {
+    try {
+      await publishList(env, settings, withAnime(entries, anime), now, !!paused);
+    } catch (e) {
+      publishError ??= e;
+    }
   }
   const error = publishError ?? readError;
   await save(env, "status", { at: now, error: error?.message ?? null });
   // Signalé en dernier : le passage apparaît en erreur dans Cloudflare, sans avoir bloqué la publication.
   if (error) throw error;
+}
+
+/** Alertes de « Ma liste ». Chaque message envoyé est noté aussitôt : un échec ensuite ne le renvoie pas. */
+async function publishList(env, settings, entries, now, paused) {
+  const [followed, stored] = await Promise.all([load(env, "followed", []), load(env, "list-state", null)]);
+  if (!followed.length && !stored) return;
+  const { next, messages } = listNews(entries, followed, settings.list, settings.hour, stored ?? {}, now, paused);
+  const emojis = messages.length ? await load(env, "emojis", {}) : {};
+  let written = JSON.stringify(stored);
+  const keep = async () => {
+    const text = JSON.stringify(next);
+    if (text !== written) await env.CALENDAR.put("list-state", text);
+    written = text;
+  };
+  let failed = null;
+  for (const { kind, list, done } of messages) {
+    try {
+      await publish(env, settings.channel, null, renderList(kind, list, emojis, settings.list.mention ? settings.list.userId : ""));
+      done(next);
+      await keep();
+      await remember(env, { at: now, kind: `list_${kind}`, text: LIST_KINDS[kind].title(list.length), channel: settings.channel });
+    } catch (e) {
+      failed ??= e;
+    }
+  }
+  await keep();
+  if (failed) throw failed;
 }
 
 /** Envoie ou modifie le message du jour si son contenu a changé. `anew` : nouveau message, l'ancien est supprimé. */
@@ -298,7 +341,7 @@ async function controlState(env, known = {}) {
   return {
     // Sorties du jour, toutes sources : l'application montre l'aperçu du message, réglages non enregistrés compris.
     day, today: withAnime(entries, anime).filter((e) => e.day === day).map(({ id, source, title, detail, platforms, pop, ts }) => ({ id, source, title, detail, platforms, pop, ts })),
-    settings: { channel: settings.channel, hour: settings.hour, sources: settings.sources }, history,
+    settings: { channel: settings.channel, hour: settings.hour, sources: settings.sources, list: settings.list }, history,
     paused: !!control.paused, passAt: status.at ?? null, error: status.error ?? null,
     publishedAt: daily.at ?? null, updatedAt: updated, animeAt, botId: botId(env.DISCORD_BOT_TOKEN), relay: connected,
   };
@@ -425,6 +468,22 @@ async function receiveAnime(request, env) {
   return Response.json({ received: anime.length });
 }
 
+/** Remplace « Ma liste ». Vide : plus aucune alerte. */
+async function receiveFollowed(request, env) {
+  if (!(await hasKey(request, env.CALENDAR_KEY))) return Response.json({ error: "clé refusée" }, { status: 401 });
+  const body = await request.text();
+  if (body.length > MAX_BODY) return Response.json({ error: "liste trop longue" }, { status: 413 });
+  let followed = null;
+  try {
+    followed = parseFollowed(JSON.parse(body), await load(env, "followed", []), Date.now());
+  } catch {
+    /* JSON illisible : même réponse qu'une liste invalide */
+  }
+  if (!followed) return Response.json({ error: "liste invalide" }, { status: 400 });
+  await save(env, "followed", followed);
+  return Response.json({ received: followed.length });
+}
+
 export default {
   async scheduled(controller, env) {
     await run(env, controller.scheduledTime);
@@ -438,6 +497,7 @@ export default {
       if (title) return publicTitle(env, title[1], title[2]);
     }
     if (request.method === "PUT" && pathname === "/anime") return receiveAnime(request, env);
+    if (request.method === "PUT" && pathname === "/followed") return receiveFollowed(request, env);
     if (pathname === "/control" && ["GET", "POST"].includes(request.method)) return control(request, env);
     if (pathname === "/relay" && request.headers.get("Upgrade") === "websocket" && env.RELAY) {
       if (!(await hasKey(request, env.CALENDAR_KEY))) return new Response("Clé refusée", { status: 401 });

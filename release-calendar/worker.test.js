@@ -388,7 +388,7 @@ describe("contrôle depuis l'application", () => {
     await run(env, MONDAY);
     const { body } = await call();
     expect(body).toMatchObject({ paused: false, passAt: MONDAY, error: null, publishedAt: MONDAY, updatedAt: null, botId: "123456789012345678", relay: false });
-    expect(body).toMatchObject({ day: "2026-12-28", settings: { channel: CHANNEL, hour: 0, sources: { anime: true, series: true, movies: true } } });
+    expect(body).toMatchObject({ day: "2026-12-28", settings: { channel: CHANNEL, hour: 0, sources: { anime: true, series: true, movies: true }, list: { release: true, postpone: true, weekly: false, mention: false, userId: "" } } });
     expect(body.today.map((e) => e.title)).toEqual(["Anime"]);
     expect(body.history).toEqual([{ at: MONDAY, kind: "daily", text: "1 sortie", channel: CHANNEL }]);
     expect(JSON.stringify(body)).not.toContain("secret");

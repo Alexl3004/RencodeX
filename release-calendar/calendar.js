@@ -104,6 +104,43 @@ export function cleanTitle(raw) {
   return cut.replace(/[\\*_~`|<>[\]]/g, "\\$&");
 }
 
+/** Titre et texte d'historique des messages de « Ma liste ». */
+export const LIST_KINDS = {
+  release: { icon: "🔔", title: (n) => (n > 1 ? `${n} sorties de votre liste` : "Une sortie de votre liste") },
+  postpone: { icon: "📅", title: (n) => (n > 1 ? `${n} dates modifiées dans votre liste` : "Une date modifiée dans votre liste") },
+  weekly: { icon: "🗓️", title: (n) => `Votre semaine : ${n} sortie${n > 1 ? "s" : ""}` },
+};
+
+/** « lundi 4 janvier 2027 à 17:30 » : l'heure s'affiche dans le fuseau de chacun. */
+const when = ({ day, ts }) => `${frenchDate(longDay, day)}${ts ? ` à <t:${ts}:t>` : ""}`;
+
+/** Message de « Ma liste » : sorties, reports (`was` : ancienne date) ou semaine, par date. `userId` : personne à mentionner. */
+export function renderList(kind, entries, emojis, userId) {
+  const sorted = [...entries].sort((a, b) => a.day.localeCompare(b.day) || (a.ts ?? 0) - (b.ts ?? 0) || a.id.localeCompare(b.id));
+  const lines = [];
+  let budget = LIST_BUDGET;
+  let day = "";
+  for (const e of sorted) {
+    const head = kind === "weekly" && e.day !== day ? `**${frenchDate(longDay, e.day)}**\n` : "";
+    const line = head + (kind === "postpone"
+      ? `${entryBlock({ ...e, ts: undefined }, emojis)}\n~~${when(e.was)}~~\n➡️ ${when(e)}`
+      : entryBlock(e, emojis));
+    if (line.length + 2 > budget) break;
+    budget -= line.length + 2;
+    day = e.day;
+    lines.push(line);
+  }
+  const hidden = sorted.length - lines.length;
+  if (hidden) lines.push(`-# + ${hidden} autre${hidden > 1 ? "s" : ""}`);
+  if (sorted.some((e) => e.ts)) lines.push(TIME_CREDIT);
+  const { icon, title } = LIST_KINDS[kind];
+  return {
+    ...(userId && { content: `<@${userId}>` }),
+    embeds: [{ title: `${icon} ${title(sorted.length)}`, description: lines.join("\n\n"), color: COLOR, footer: { text: CREDITS } }],
+    allowed_mentions: { parse: [], ...(userId && { users: [userId] }) },
+  };
+}
+
 /** Nom d'emoji d'une plateforme : « Disney+ » → « disney_plus » (Discord n'accepte que lettres, chiffres et _). */
 export const emojiName = (platform) => platform.toLowerCase().replaceAll("+", " plus").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 

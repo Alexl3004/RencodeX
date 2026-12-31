@@ -6,11 +6,14 @@ import { invoke } from "@tauri-apps/api/core";
 import type { SentMessage } from "./botHistory";
 
 export type CalendarSourceId = "anime" | "series" | "movies";
+/** Alertes de « Ma liste ». */
+export interface ListOptions { release: boolean; postpone: boolean; weekly: boolean; mention: boolean; /** Personne à mentionner (Encodage), vide si aucune. */ userId: string }
 export interface CalendarSettings {
   channel: string;
   /** Heure de Paris à partir de laquelle le nouveau jour est publié (0 à 23). */
   hour: number;
   sources: Record<CalendarSourceId, boolean>;
+  list: ListOptions;
 }
 export interface CalendarEntry { id: string; source: CalendarSourceId; title: string; detail: string; platforms: string[]; pop: number; ts?: number }
 
@@ -46,7 +49,7 @@ type Call = (command: string, args?: Record<string, unknown>) => Promise<unknown
 const REFRESH_STEPS = [1, 2, 3];
 
 const draftOf = (s: CalendarState | null): CalendarDraft | null =>
-  s?.settings ? { paused: s.paused, channel: s.settings.channel, hour: s.settings.hour, sources: { ...s.settings.sources } } : null;
+  s?.settings ? { paused: s.paused, channel: s.settings.channel, hour: s.settings.hour, sources: { ...s.settings.sources }, list: { ...s.settings.list } } : null;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export class CalendarControl {
@@ -60,7 +63,12 @@ export class CalendarControl {
   /** Résultat du dernier message d'essai. */
   tested = $state(false);
 
-  readonly dirty = $derived(this.draft !== null && !same(this.draft, draftOf(this.state)));
+  /** Personne choisie dans Encodage ; `null` tant que la configuration n'est pas lue. */
+  mentionUser = $state<string | null>(null);
+
+  // La personne à mentionner suit l'onglet Encodage : la changer là-bas suffit.
+  readonly dirty = $derived(this.draft !== null && (!same(this.draft, draftOf(this.state))
+    || (this.draft.list.mention && this.mentionUser !== null && this.mentionUser !== this.draft.list.userId)));
   /** Le Worker en ligne ne connaît pas encore les réglages. */
   readonly outdated = $derived(this.state !== null && !this.state.settings);
 
@@ -86,6 +94,7 @@ export class CalendarControl {
   save = async (): Promise<boolean> => {
     if (!this.draft) return true;
     const { paused, ...settings } = $state.snapshot(this.draft);
+    if (this.mentionUser !== null) settings.list.userId = this.mentionUser;
     return this.#run("save", [{ action: "settings", paused, settings }]);
   };
 

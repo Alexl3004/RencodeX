@@ -125,6 +125,15 @@ Un Worker Cloudflare (`release-calendar/`) publie chaque jour les sorties, même
 - **l'heure d'envoi** (heure de Paris) : le message passe au nouveau jour à cette heure, puis reste à jour toute la journée ;
 - **les sources** du message : animes, séries, films. « Voir 5 semaines » montre toujours tout.
 
+**Ma liste** : le bot connaît les titres suivis dans le calendrier de l'application, et prévient dans le même salon. Un ajout ou un retrait lui est envoyé aussitôt (seuls les identifiants publics des titres partent), ou dès que la connexion revient.
+
+- **À chaque sortie** : une seule fois par épisode ou film. Un anime est annoncé dans le quart d'heure qui suit l'heure du calendrier ; une série ou un film, dont l'heure n'est pas connue, à l'heure d'envoi. Un titre déjà sorti quand on commence à le suivre n'est pas annoncé.
+- **Report** : ancienne et nouvelle date, dès qu'une date ou une heure change (5 minutes au moins).
+- **Récap de la semaine** : le lundi, à l'heure d'envoi.
+- **Me mentionner** : la personne choisie dans l'onglet Encodage.
+
+Ces alertes ne dépendent pas des sources choisies pour le message du jour. L'interrupteur du calendrier les coupe aussi. Rallumer une option n'annonce pas ce qui s'est passé entre-temps.
+
 À droite, l'aperçu du message, avec **Actualiser** (relire les séries et les films), **Republier** (nouveau message, l'ancien est supprimé) et **Envoyer un test**.
 
 **Un seul bot** : Discord n'envoie les commandes d'un bot qu'à une adresse. Avec `npm run fusionner` (dossier `release-calendar`), le bot de l'application sert aussi au calendrier : Discord envoie tout au Worker, qui répond aux boutons du calendrier et transmet le reste à l'application par une connexion qu'elle garde ouverte (le **relais**). Application fermée ou bot arrêté : les commandes répondent « RenCodeX n'est pas joignable ». Le panneau et les notifications ne changent pas.

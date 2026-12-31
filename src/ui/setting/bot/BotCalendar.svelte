@@ -1,5 +1,5 @@
 <!--
-  BotCalendar.svelte — onglet « Calendrier » : ce que le Worker publie sur Discord (salon, heure, sources), et l'aperçu du
+  BotCalendar.svelte — onglet « Calendrier » : ce que le Worker publie sur Discord (salon, heure, sources), les alertes de « Ma liste », et l'aperçu du
   message du jour avec ses commandes. Les réglages partent à l'enregistrement de la page.
 -->
 <script lang="ts">
@@ -10,6 +10,16 @@
   import { shortTime } from "./botHistory";
   import { HOUR_OPTIONS, shownEntries, type CalendarControl, type CalendarSourceId } from "./calendarControl.svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
+
+  import { releases } from "#lib/stores/app/releases.svelte";
+  import { windows } from "#lib/stores/app/windows.svelte";
+
+  const LIST = [
+    { id: "release", label: "Prévenir à chaque sortie", detail: "Une seule fois par épisode ou film" },
+    { id: "postpone", label: "Prévenir d'un report", detail: "Date ou heure modifiée" },
+    { id: "weekly", label: "Récap de la semaine", detail: "Le lundi, à l'heure d'envoi" },
+  ] as const;
+  const openList = () => { releases.showList(); void windows.open({ id: "releases" }); };
 
   let { calendar, form, botName, now }: { calendar: CalendarControl; form: BotConfigForm; botName: string; now: number } = $props();
 
@@ -60,6 +70,20 @@
     {/each}
   </BotPanel>
 
+  <BotPanel title="Ma liste">
+    {#snippet actions()}<Button variant="ghost" onclick={openList} aria-label="Ouvrir Ma liste dans le calendrier">Ouvrir</Button>{/snippet}
+    <BotRow label="Titres suivis" detail="Tenus à jour à chaque ajout ou retrait"><b>{releases.followed.length}</b></BotRow>
+    {#each LIST as option (option.id)}
+      <BotRow label={option.label} detail={option.detail}>
+        <Switch checked={draft?.list[option.id] ?? false} disabled={!draft || draft.paused} onchange={(on) => { if (calendar.draft) calendar.draft.list[option.id] = on; }} label={option.label} />
+      </BotRow>
+    {/each}
+    <BotRow label="Me mentionner" detail={calendar.mentionUser ? "La personne choisie dans Encodage" : "Choisissez d'abord la personne dans Encodage"}>
+      <Switch checked={(draft?.list.mention ?? false) && !!calendar.mentionUser} disabled={!draft || draft.paused || !calendar.mentionUser}
+        onchange={(on) => { if (calendar.draft) calendar.draft.list.mention = on; }} label="Me mentionner" />
+    </BotRow>
+  </BotPanel>
+
   <BotPanel title="Aperçu">
     {#snippet actions()}<small>{s?.publishedAt ? `Mis à jour à ${shortTime(s.publishedAt, now)}` : ""}</small>{/snippet}
     <div class="cal-msg">
@@ -90,7 +114,7 @@
 </div>
 
 <style>
-  .cal { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); }
+  .cal { flex: 1 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
   .cal-field { padding: var(--sp-5) 0; border-top: 1px solid var(--color-border); display: grid; gap: var(--sp-3); }
   .cal-field label { font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text); }
   .cal-field label span { margin-left: var(--sp-4); font-size: var(--fs-xs); color: var(--color-subtext); }
@@ -110,7 +134,12 @@
   .cal-embed p:last-child { margin: 0; }
   .cal-more { display: inline-block; margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-5); border: 1px solid var(--color-border2); border-radius: var(--r-ctl); font-weight: 500; }
   .cal-acts { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-5); }
+  @container win (max-width: 980px) {
+    .cal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cal > :global(:last-child) { grid-column: 1 / -1; }
+  }
   @container win (max-width: 660px) {
     .cal { grid-template-columns: minmax(0, 1fr); }
+    .cal > :global(:last-child) { grid-column: auto; }
   }
 </style>

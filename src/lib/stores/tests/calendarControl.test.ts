@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CalendarControl, shownEntries, type CalendarEntry, type CalendarState } from "../../../ui/setting/bot/calendarControl.svelte";
 
 const STATE: CalendarState = { paused: false, passAt: 1, error: null, publishedAt: 1, updatedAt: 1, relay: true, sameBot: true,
-  settings: { channel: "222222222222222222", hour: 0, sources: { anime: true, series: true, movies: true } },
+  settings: { channel: "222222222222222222", hour: 0, sources: { anime: true, series: true, movies: true }, list: { release: true, postpone: true, weekly: false, mention: false, userId: "" } },
 };
 
 function fake(linked = true, answer: (request: any) => unknown = (r) => ({ ...STATE, ...(r?.action === "settings" && { paused: r.paused, settings: r.settings }) })) {
@@ -35,6 +35,19 @@ describe("contrôle du calendrier Discord", () => {
     control.draft!.sources.movies = false;
     control.discard();
     expect(control.draft!.sources.movies).toBe(true);
+  });
+
+  it("envoie la personne choisie dans Encodage, et la suit quand elle change", async () => {
+    const { control, requests } = fake();
+    await control.init();
+    control.mentionUser = "555555555555555555";
+    expect(control.dirty).toBe(false); // mention éteinte : rien à envoyer
+    control.draft!.list.mention = true;
+    await control.save();
+    expect(requests[1]).toMatchObject({ settings: { list: { mention: true, userId: "555555555555555555" } } });
+    expect(control.dirty).toBe(false);
+    control.mentionUser = "666666666666666666";
+    expect(control.dirty).toBe(true);
   });
 
   it("garde les modifications en cours pendant une actualisation ou un échec", async () => {

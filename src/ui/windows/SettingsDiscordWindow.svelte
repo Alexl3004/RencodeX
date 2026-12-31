@@ -88,6 +88,11 @@
   const tabs = $derived(DISCORD_TABS.filter((t) => t.id !== "calendar" || calendar.linked));
   const shownTab = $derived(tab === "calendar" && !calendar.linked ? "overview" : tab);
 
+  $effect(() => {
+    const id = cfg.form.discord_mention_user_id.trim();
+    if (loaded) calendar.mentionUser = isSnowflake(id) ? id : "";
+  });
+
   // ── Derniers messages envoyés ──────────────────────────────────────────────
   let sent = $state.raw<SentMessage[]>([]);
   const history = $derived(mergeHistory(sent, calendar.state?.history));
