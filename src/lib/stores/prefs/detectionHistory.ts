@@ -86,6 +86,13 @@ export function formatTitle(e: Pick<HistoryEntry, "title" | "year">): string {
 }
 
 /** Résumé de la liste : « 12 requêtes · 9 trouvées · 2 injoignables · 1 erreur ». */
+/** Ce que TMDB a répondu : l'œuvre, ou pourquoi il n'y en a pas. */
+export const foundLabel = (e: Pick<HistoryEntry, "matched" | "outcome" | "message">): string =>
+  e.matched ? (e.outcome === "close" ? `${e.matched}, proche` : e.matched) : e.message ? `${OUTCOME_LABELS[e.outcome]} : ${e.message}` : OUTCOME_LABELS[e.outcome];
+
+export const historyCounts = (list: readonly HistoryEntry[]): { found: number } =>
+  ({ found: list.filter((e) => e.outcome === "found" || e.outcome === "close").length });
+
 export function summarizeHistory(list: readonly HistoryEntry[]): string {
   if (list.length === 0) return "Aucune requête dans cette session";
   const n = (o: HistoryOutcome) => list.filter((e) => e.outcome === o).length;

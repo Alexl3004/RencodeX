@@ -121,16 +121,16 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-library", label: "Source du titre (bibliothèque)", section: "Rangement", anchor: "Cas particuliers", keywords: "tmdb nom du fichier titre officiel année" },
 
   // ── Détection ──────────────────────────────────────────────────────────
-  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Reconnaître les titres", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
+  { window: "settings-detection", label: "Détection par base TMDB", section: "Détection", anchor: "Reconnaissance des titres", keywords: "activer désactiver interrupteur type de contenu animation animé film série réseau en ligne opt-in" },
   { window: "settings-detection", label: "Clé API TMDB", section: "Détection", anchor: "Clé API TMDB", keywords: "tmdb themoviedb jeton token secret tester connexion enregistrer supprimer dpapi" },
   { window: "settings-detection", label: "Cache de détection", section: "Détection", anchor: "Recherches gardées", keywords: "cache entrées taille durée de conservation ttl vider purger métadonnées hors ligne" },
-  { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection", anchor: "Requêtes", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
+  { window: "settings-detection", label: "Historique des requêtes TMDB", section: "Détection", anchor: "Dernières requêtes", keywords: "journal requêtes envoyées réponses erreurs injoignable cache périmé diagnostic session" },
   { window: "settings-detection", label: "Attribution TMDB", section: "Détection", anchor: "This product uses", keywords: "tmdb crédits mention licence logo" },
 
   // ── OpenSubtitles ──────────────────────────────────────────────────────
-  { window: "settings-opensubtitles", label: "Recherche de sous-titres OpenSubtitles", section: "OpenSubtitles", anchor: "Chercher des sous-titres", keywords: "activer désactiver interrupteur srt télécharger sous-titres réseau en ligne opt-in" },
+  { window: "settings-opensubtitles", label: "Recherche de sous-titres OpenSubtitles", section: "OpenSubtitles", anchor: "Recherche en ligne", keywords: "activer désactiver interrupteur srt télécharger sous-titres réseau en ligne opt-in" },
   { window: "settings-opensubtitles", label: "Identifiants OpenSubtitles", section: "OpenSubtitles", anchor: "Clé API", keywords: "clé api identifiant mot de passe compte tester connexion supprimer dpapi secret" },
-  { window: "settings-opensubtitles", label: "Quota de téléchargements", section: "OpenSubtitles", anchor: "Quota", keywords: "restant limite réinitialisation actualiser téléchargements par jour" },
+  { window: "settings-opensubtitles", label: "Quota de téléchargements", section: "OpenSubtitles", anchor: "Remise à zéro", keywords: "restant limite réinitialisation actualiser téléchargements par jour" },
   { window: "settings-opensubtitles", label: "Langues préférées des sous-titres", section: "OpenSubtitles", anchor: "Langues", keywords: "français anglais langue ordre préférence filtre" },
   { window: "settings-opensubtitles", label: "Attribution OpenSubtitles", section: "OpenSubtitles", anchor: "Subtitles provided", keywords: "crédits mention licence logo" },
 

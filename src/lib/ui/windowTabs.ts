@@ -43,6 +43,14 @@ export const DISCORD_TABS = [
   { id: "settings", label: "Réglages" },
 ] as const satisfies readonly TabDef[];
 
+/** Onglets de Paramètres › Détection. */
+export const DETECTION_TABS = [
+  { id: "overview", label: "Vue d'ensemble" },
+  { id: "kept", label: "Recherches gardées" },
+  { id: "requests", label: "Requêtes" },
+] as const satisfies readonly TabDef[];
+export type DetectionTabId = (typeof DETECTION_TABS)[number]["id"];
+
 /** Vues de Paramètres › Notifications (valeurs de `NAV_ALLOWED.settingsNotifications`). */
 export const NOTIFICATIONS_TABS = [
   { id: "app", label: "Application" },

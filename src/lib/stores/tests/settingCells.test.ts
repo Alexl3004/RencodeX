@@ -1,18 +1,17 @@
 import { expect, it } from "vitest";
-import { audioCell, detectionCell, openSubtitlesCell } from "../../ui/settingCells";
-import { SETTINGS_INDEX } from "../prefs/settingsIndex";
+import { audioCell } from "../../ui/settingCells";
+import detectionPage from "../../../ui/setting/detection/DetectionOverview.svelte?raw";
+import openSubtitlesPage from "../../../ui/setting/OpenSubtitlesTab.svelte?raw";
+import { SETTINGS_INDEX, norm } from "../prefs/settingsIndex";
 import { DETECTION_KEY_ANCHOR } from "../app/detectionMenuModel";
 import { OS_CREDENTIALS_ANCHOR, OS_LANGUAGES_ANCHOR } from "../app/opensubtitlesMenuModel";
 
-it("chaque réglage de la recherche ouvre une case (l'attribution est hors des cases)", () => {
-  const of = (w: string) => SETTINGS_INDEX.filter((e) => e.window === w && !e.label.startsWith("Attribution")).map((e) => e.anchor ?? e.label);
-  expect(of("settings-detection").map(detectionCell)).toEqual(["on", "key", "cache", "history"]);
-  expect(of("settings-opensubtitles").map(openSubtitlesCell)).toEqual(["on", "account", "quota", "langs"]);
-});
-it("les menus ouvrent la clé, les identifiants et les langues", () => {
-  expect(detectionCell(DETECTION_KEY_ANCHOR)).toBe("key");
-  expect(openSubtitlesCell(OS_CREDENTIALS_ANCHOR)).toBe("account");
-  expect(openSubtitlesCell(OS_LANGUAGES_ANCHOR)).toBe("langs");
+it("Détection et OpenSubtitles : la recherche et les menus visent un texte affiché dès l'ouverture", () => {
+  const pages = { "settings-detection": norm(detectionPage), "settings-opensubtitles": norm(openSubtitlesPage) };
+  const wanted = SETTINGS_INDEX.filter((e) => e.window in pages && !e.label.startsWith("Attribution")).map((e) => [e.window, e.anchor ?? e.label]);
+  wanted.push(["settings-detection", DETECTION_KEY_ANCHOR], ["settings-opensubtitles", OS_CREDENTIALS_ANCHOR], ["settings-opensubtitles", OS_LANGUAGES_ANCHOR]);
+  expect(wanted.length).toBeGreaterThan(9);
+  for (const [win, anchor] of wanted) expect(pages[win as keyof typeof pages], `${win} › ${anchor}`).toMatch(new RegExp(`[">]${norm(anchor)}`));
 });
 it("Règles audio : le profil et le débit sont hors des cases", () => {
   expect(["Profil", "Débit des pistes converties", "Format d'origine", "Effet sur vos fichiers"].map(audioCell)).toEqual([null, null, "rules", "effect"]);

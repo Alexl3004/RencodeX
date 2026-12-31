@@ -1,14 +1,14 @@
 <!-- BotLog.svelte — panneau « Journal » : filtre, copie, export, effacement, puis les événements (récent en tête). -->
 <script lang="ts">
   import { Button } from "#components/base";
-  import BotPanel from "./BotPanel.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import type { BotLog } from "./botLogStore.svelte";
 
   let { log }: { log: BotLog } = $props();
   const empty = $derived(log.entries.length === 0);
 </script>
 
-<BotPanel title="Journal">
+<ServicePanel title="Journal">
   {#snippet actions()}
     <Button variant="ghost" size="sm" aria-pressed={log.filter === "error"} onclick={() => (log.filter = log.filter === "error" ? "all" : "error")}
       title="N'afficher que les erreurs">Erreurs{log.errorCount > 0 ? ` (${log.errorCount})` : ""}</Button>
@@ -23,7 +23,7 @@
       <p>{empty ? "Rien pour l'instant." : "Aucune erreur dans le journal."}</p>
     {/each}
   </div>
-</BotPanel>
+</ServicePanel>
 
 <style>
   .lg {

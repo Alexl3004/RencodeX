@@ -4,8 +4,8 @@
 -->
 <script lang="ts">
   import { Button, Field, Select, Switch } from "#components/base";
-  import BotPanel from "./BotPanel.svelte";
-  import BotRow from "./BotRow.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { channelIdFrom, isSnowflake } from "./botHelpers";
   import { shortTime } from "./botHistory";
   import { HOUR_OPTIONS, shownEntries, type CalendarControl, type CalendarSourceId } from "./calendarControl.svelte";
@@ -46,7 +46,7 @@
 </script>
 
 <div class="cal">
-  <BotPanel title="Message du jour">
+  <ServicePanel title="Message du jour">
     {#snippet actions()}
       <Switch checked={!!draft && !draft.paused} disabled={!draft} onchange={(on) => { if (calendar.draft) calendar.draft.paused = !on; }} label="Calendrier sur Discord" />
     {/snippet}
@@ -60,31 +60,31 @@
       </div>
       <small class={[problem || (draft && !isSnowflake(draft.channel)) ? "ko" : calendar.outdated ? "warn" : calendar.tested && "ok"]} role="status">{note}</small>
     </div>
-    <BotRow label="Heure d'envoi" detail="Puis tenu à jour toute la journée">
+    <ServiceRow label="Heure d'envoi" detail="Puis tenu à jour toute la journée">
       <span class="cal-hour"><Select options={HOUR_OPTIONS} value={draft?.hour ?? 0} disabled={!draft} onchange={(hour) => { if (calendar.draft) calendar.draft.hour = hour; }} aria-label="Heure d'envoi du message du jour" /></span>
-    </BotRow>
+    </ServiceRow>
     {#each SOURCES as source (source.id)}
-      <BotRow label={source.label} detail={source.detail}>
+      <ServiceRow label={source.label} detail={source.detail}>
         <Switch checked={draft?.sources[source.id] ?? true} disabled={!draft} onchange={(on) => { if (calendar.draft) calendar.draft.sources[source.id] = on; }} label={source.label} />
-      </BotRow>
+      </ServiceRow>
     {/each}
-  </BotPanel>
+  </ServicePanel>
 
-  <BotPanel title="Ma liste">
+  <ServicePanel title="Ma liste">
     {#snippet actions()}<Button variant="ghost" onclick={openList} aria-label="Ouvrir Ma liste dans le calendrier">Ouvrir</Button>{/snippet}
-    <BotRow label="Titres suivis" detail="Tenus à jour à chaque ajout ou retrait"><b>{releases.followed.length}</b></BotRow>
+    <ServiceRow label="Titres suivis" detail="Tenus à jour à chaque ajout ou retrait"><b>{releases.followed.length}</b></ServiceRow>
     {#each LIST as option (option.id)}
-      <BotRow label={option.label} detail={option.detail}>
+      <ServiceRow label={option.label} detail={option.detail}>
         <Switch checked={draft?.list[option.id] ?? false} disabled={!draft || draft.paused} onchange={(on) => { if (calendar.draft) calendar.draft.list[option.id] = on; }} label={option.label} />
-      </BotRow>
+      </ServiceRow>
     {/each}
-    <BotRow label="Me mentionner" detail={calendar.mentionUser ? "La personne choisie dans Encodage" : "Choisissez d'abord la personne dans Encodage"}>
+    <ServiceRow label="Me mentionner" detail={calendar.mentionUser ? "La personne choisie dans Encodage" : "Choisissez d'abord la personne dans Encodage"}>
       <Switch checked={(draft?.list.mention ?? false) && !!calendar.mentionUser} disabled={!draft || draft.paused || !calendar.mentionUser}
         onchange={(on) => { if (calendar.draft) calendar.draft.list.mention = on; }} label="Me mentionner" />
-    </BotRow>
-  </BotPanel>
+    </ServiceRow>
+  </ServicePanel>
 
-  <BotPanel title="Aperçu">
+  <ServicePanel title="Aperçu">
     {#snippet actions()}<small>{s?.publishedAt ? `Mis à jour à ${shortTime(s.publishedAt, now)}` : ""}</small>{/snippet}
     <div class="cal-msg">
       {#if s?.today && s.day}
@@ -110,7 +110,7 @@
         title="Envoie un court message d'essai dans le salon">Envoyer un test</Button>
       {#if calendar.failure && !s}<Button variant="secondary" onclick={calendar.load} busy={calendar.busy === "load"}>Réessayer</Button>{/if}
     </div>
-  </BotPanel>
+  </ServicePanel>
 </div>
 
 <style>

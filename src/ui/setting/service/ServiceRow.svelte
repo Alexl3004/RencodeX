@@ -1,4 +1,4 @@
-<!-- BotRow.svelte — ligne d'un panneau : libellé et précision à gauche, valeur ou contrôle à droite. Les lignes se partagent la hauteur libre. -->
+<!-- ServiceRow.svelte — ligne d'un panneau : libellé et précision à gauche, valeur ou contrôle à droite. Les lignes se partagent la hauteur libre. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
 
@@ -12,20 +12,20 @@
   } = $props();
 </script>
 
-<div class="br">
-  {#if time}<span class="br-time">{time}</span>{/if}
-  <span class="br-text">{label}{#if detail}<small class:error={tone === "error"} title={detail}>{detail}</small>{/if}</span>
+<div class="svr">
+  {#if time}<span class="svr-time">{time}</span>{/if}
+  <span class="svr-text">{label}{#if detail}<small class:error={tone === "error"} title={detail}>{detail}</small>{/if}</span>
   {@render children?.()}
 </div>
 
 <style>
-  .br {
+  .svr {
     flex: 1 0 auto; display: flex; align-items: center; gap: var(--sp-5); min-width: 0;
     min-height: calc(var(--ctl-h-lg) + var(--sp-2)); max-height: calc(var(--ctl-h-lg) * 3); padding: var(--sp-2) 0;
     border-top: 1px solid var(--color-border); font-size: var(--fs-body-lg); line-height: 1.42; color: var(--color-text);
   }
-  .br-time { flex: none; width: var(--ctl-h-lg); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
-  .br-text { flex: 1 1 0; min-width: 0; }
+  .svr-time { flex: none; width: var(--ctl-h-lg); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--color-subtext); }
+  .svr-text { flex: 1 1 0; min-width: 0; }
   small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--color-subtext); }
   small.error { color: var(--color-danger); }
 </style>

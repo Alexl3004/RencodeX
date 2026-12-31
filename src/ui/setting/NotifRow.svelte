@@ -3,7 +3,7 @@
   import { Check, X, Film } from "@lucide/svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { Button, Field } from "#components/base";
-  import BotPanel from "./bot/BotPanel.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import {
     renderDiscordMarkdown, embedColorHex, previewTimeLabel, layoutFields,
     type DiscordPayload,
@@ -138,7 +138,7 @@
 </script>
 
 <!-- Contenu d'un message : ce qu'il contient, sa note, puis l'aperçu exact. -->
-<BotPanel title={label}>
+<ServicePanel title={label}>
   {#snippet actions()}
     <Button variant="secondary" busy={testState === "sending"} disabled={!canTest}
       title={canTest ? "Envoie cet exemple dans le salon des messages" : "Il faut un token et un salon des messages"} onclick={runTest}>Envoyer un exemple</Button>
@@ -244,7 +244,7 @@
     {/if}
     </div>
   </div>
-</BotPanel>
+</ServicePanel>
 
 <style>
   .nr { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--color-border); font-size: var(--fs-sm); color: var(--color-text); }

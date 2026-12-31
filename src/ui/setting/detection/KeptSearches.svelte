@@ -1,5 +1,5 @@
 <!-- KeptSearches.svelte — Paramètres › Détection › Recherches gardées : une ligne par titre déjà cherché sur TMDB, à filtrer et à
-     supprimer une par une ou par sélection (cases, Maj+clic, Ctrl+A, Suppr), et à ouvrir sur TMDB (bouton de la ligne ou clic droit). Hauteur fixe, seules les lignes visibles sont
+     supprimer une par une ou par sélection (cases, Maj+clic, Ctrl+A, Suppr), et à ouvrir sur TMDB (bouton de la ligne ou clic droit). La liste occupe la hauteur libre, seules les lignes visibles sont
      dans la page (jusqu'à 5 000) ; la dernière ligne, réservée, dit la sélection ou le résultat de l'action. -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
@@ -205,7 +205,7 @@
 </div>
 
 <style>
-  .ks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); font-size: var(--fs-sm); color: var(--color-text); }
+  .ks { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; gap: var(--sp-5); font-size: var(--fs-sm); color: var(--color-text); }
   .ks-bar { display: flex; align-items: center; gap: var(--sp-5); }
   .ks-bar :global(.ks-search) { flex: 1 1 0; }
   /* Même largeur avec ou sans nombre. */
@@ -213,7 +213,7 @@
   /* Texte rouge à même la carte : plus lisible que sur le fond d'un bouton, sur tous les thèmes clairs. */
   .ks-bar :global(.btn.ks-del:not(:hover)) { background-color: transparent; }
   .ks-list {
-    height: max(calc(var(--ks-row) * 6), calc(100vh - 462px)); overflow-y: scroll; outline: none;
+    flex: 1 1 0; min-height: calc(var(--ks-row) * 6); overflow-y: scroll; outline: none;
     background: var(--color-layer-0); border: 1px solid var(--color-border); border-radius: var(--r-ctl);
   }
   .ks-row {

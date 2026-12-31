@@ -3,8 +3,8 @@
   import { Button, Switch } from "#components/base";
   import { DISCORD_NOTIF_IDS, discordNotifKey } from "#lib/stores/app/discordMenuModel";
   import { settingsConfig as cfg, type SavedConfig } from "#lib/stores/app/settingsConfig.svelte";
-  import BotPanel from "./BotPanel.svelte";
-  import BotRow from "./BotRow.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import { kindLabel, recentFailures, shortTime, type SentMessage } from "./botHistory";
   import { hourLabel, shownEntries, type CalendarControl } from "./calendarControl.svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
@@ -30,7 +30,7 @@
 </script>
 
 <div class="ov">
-  <BotPanel title="Encodage" note="Annonce vos lots et répond à vos commandes">
+  <ServicePanel title="Encodage" note="Annonce vos lots et répond à vos commandes">
     {#snippet actions()}
       <Button variant="ghost" onclick={() => onopen("encoding")} aria-label="Régler l'encodage">Régler</Button>
       <Switch checked={!cfg.form.discord_encoding_off} onchange={(on) => { cfg.form.discord_encoding_off = !on; }} label="Encodage sur Discord" />
@@ -40,10 +40,10 @@
       <div><dt>salon</dt><dd title={channel(form.logCh)}>{channel(form.logCh)}</dd></div>
       <div><dt>{limited && form.ids.length === 1 ? "personne autorisée" : limited ? "personnes autorisées" : "peut piloter"}</dt><dd>{limited ? form.ids.length : "Tout le salon"}</dd></div>
     </dl>
-  </BotPanel>
+  </ServicePanel>
 
   {#if calendar.linked}
-    <BotPanel title="Calendrier des sorties" note="Publie les sorties du jour, même PC éteint">
+    <ServicePanel title="Calendrier des sorties" note="Publie les sorties du jour, même PC éteint">
       {#snippet actions()}
         <Button variant="ghost" onclick={() => onopen("calendar")} aria-label="Régler le calendrier">Régler</Button>
         <Switch checked={!!calendar.draft && !calendar.draft.paused} disabled={!calendar.draft} onchange={(on) => { if (calendar.draft) calendar.draft.paused = !on; }} label="Calendrier sur Discord" />
@@ -53,39 +53,39 @@
         <div><dt>salon</dt><dd title={channel(calendar.draft?.channel ?? "")}>{calendar.draft ? channel(calendar.draft.channel) : "—"}</dd></div>
         <div><dt>prochain envoi</dt><dd>{!calendar.draft ? "—" : calendar.draft.paused ? "En pause" : hourLabel(calendar.draft.hour)}</dd></div>
       </dl>
-    </BotPanel>
+    </ServicePanel>
   {/if}
 
-  <BotPanel title="Derniers messages envoyés">
+  <ServicePanel title="Derniers messages envoyés">
     {#each history.slice(0, SHOWN) as m, i (`${m.at}-${m.kind}-${i}`)}
-      <BotRow time={shortTime(m.at, conn.now)} label={kindLabel(m.kind)} detail={m.error ? `Non envoyé : ${m.error}` : m.text} tone={m.error ? "error" : undefined}>
+      <ServiceRow time={shortTime(m.at, conn.now)} label={kindLabel(m.kind)} detail={m.error ? `Non envoyé : ${m.error}` : m.text} tone={m.error ? "error" : undefined}>
         <span class="ov-side">{form.channelName(m.channel) ? `#${form.channelName(m.channel)}` : ""}</span>
-      </BotRow>
+      </ServiceRow>
     {:else}
       <p class="ov-empty">Aucun message pour l'instant. Les prochains envois apparaîtront ici.</p>
     {/each}
-  </BotPanel>
+  </ServicePanel>
 
-  <BotPanel title="État des services">
+  <ServicePanel title="État des services">
     {#snippet actions()}<Button variant="ghost" onclick={() => onopen("settings")}>Voir le journal</Button>{/snippet}
-    <BotRow label="Connexion à Discord" detail={conn.status === "connected" && conn.uptimeStr !== "—" ? `Depuis ${conn.uptimeStr}` : "Aucune connexion"}>
+    <ServiceRow label="Connexion à Discord" detail={conn.status === "connected" && conn.uptimeStr !== "—" ? `Depuis ${conn.uptimeStr}` : "Aucune connexion"}>
       <span class={["ov-side", link.tone]}>{link.text}</span>
-    </BotRow>
+    </ServiceRow>
     {#if calendar.linked}
-      <BotRow label="Relais des commandes" detail="Transmet les commandes Discord à ce PC">
+      <ServiceRow label="Relais des commandes" detail="Transmet les commandes Discord à ce PC">
         <span class={["ov-side", s && (s.relay ? "ok" : "warn")]}>{!s ? "—" : s.relay ? "Connecté" : "Non connecté"}</span>
-      </BotRow>
-      <BotRow label="Lecture des séries et films" detail={s?.error ?? at(s?.updatedAt)} tone={s?.error ? "error" : undefined}>
+      </ServiceRow>
+      <ServiceRow label="Lecture des séries et films" detail={s?.error ?? at(s?.updatedAt)} tone={s?.error ? "error" : undefined}>
         <span class={["ov-side", s?.error ? "ko" : s?.updatedAt && "ok"]}>{!s ? "—" : s.error ? "Erreur" : s.updatedAt ? "Réussie" : "En attente"}</span>
-      </BotRow>
-      <BotRow label="Envoi des animes" detail={s?.animeAt ? `${at(s.animeAt)}, par ce PC` : "Par ce PC, application ouverte"}>
+      </ServiceRow>
+      <ServiceRow label="Envoi des animes" detail={s?.animeAt ? `${at(s.animeAt)}, par ce PC` : "Par ce PC, application ouverte"}>
         <span class={["ov-side", s?.animeAt && "ok"]}>{!s ? "—" : s.animeAt ? "Réussi" : "En attente"}</span>
-      </BotRow>
+      </ServiceRow>
     {/if}
-    <BotRow label="Erreurs récentes" detail="Sur les 7 derniers jours">
+    <ServiceRow label="Erreurs récentes" detail="Sur les 7 derniers jours">
       <span class={["ov-side", failures > 0 && "ko"]}>{failures === 0 ? "Aucune" : `${failures} erreur${failures > 1 ? "s" : ""}`}</span>
-    </BotRow>
-  </BotPanel>
+    </ServiceRow>
+  </ServicePanel>
 </div>
 
 <style>

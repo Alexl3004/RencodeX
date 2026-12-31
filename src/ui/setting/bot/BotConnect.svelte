@@ -6,8 +6,8 @@
   import { openDiscordPage } from "#lib/actions/openDiscordPage";
   import BotDiagnosticView from "./BotDiagnostic.svelte";
   import BotField from "./BotField.svelte";
-  import BotPanel from "./BotPanel.svelte";
-  import BotRow from "./BotRow.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
+  import ServiceRow from "#components/setting/service/ServiceRow.svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
   import { botIdFromToken, DISCORD_PORTAL, inviteUrl } from "./botHelpers";
@@ -32,7 +32,7 @@
   const serverText = $derived(servers === null ? "Pas encore connu" : servers.length ? servers.join(", ") : "Le bot n'est sur aucun serveur");
 </script>
 
-<BotPanel title="Connexion">
+<ServicePanel title="Connexion">
   <BotField id="bot-token" label="Token du bot"
     hint={env ? "Champ vide : le token vient de la variable RENCODEX_DISCORD_TOKEN." : shared ? "S'il change, relancez aussi « npm run fusionner » pour le calendrier." : "Enregistré sur ce PC."}
     testKey="token" {diag} canTest={!!form.token.trim() || env} ontest={() => void diag.token()}>
@@ -41,14 +41,14 @@
     <Button variant="ghost" class="bt-show" onclick={() => (shown = !shown)} aria-pressed={shown} aria-label={shown ? "Masquer le token" : "Afficher le token"}>{shown ? "Masquer" : "Afficher"}</Button>
   </BotField>
   <div class="bt-fixed">
-    <BotRow label="Serveur" detail={serverText}>
+    <ServiceRow label="Serveur" detail={serverText}>
       <Button variant="secondary" disabled={!botId} title={botId ? undefined : "Collez d'abord le token"} onclick={() => { if (botId) void openDiscordPage(inviteUrl(botId)); }}>Inviter le bot</Button>
-    </BotRow>
+    </ServiceRow>
   </div>
   <div class="bt-fixed">
-    <BotRow label="Obtenir un token" detail="Les étapes sur le portail Discord">
+    <ServiceRow label="Obtenir un token" detail="Les étapes sur le portail Discord">
       <Button variant="secondary" onclick={() => (helpOpen = !helpOpen)} aria-expanded={helpOpen} aria-controls="{uid}-help">{helpOpen ? "Masquer l'aide" : "Afficher l'aide"}</Button>
-    </BotRow>
+    </ServiceRow>
   </div>
   {#if helpOpen}
     <ol class="bt-help" id="{uid}-help">
@@ -58,7 +58,7 @@
     </ol>
   {/if}
   <BotDiagnosticView {diag} {ready} />
-</BotPanel>
+</ServicePanel>
 
 <style>
   :global(.btn.bt-show) { min-width: calc(var(--ctl-h-lg) * 2 + var(--sp-4)); }

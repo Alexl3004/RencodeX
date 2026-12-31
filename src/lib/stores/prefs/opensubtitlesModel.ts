@@ -26,6 +26,9 @@ export const OS_DEFAULTS: Readonly<OpenSubtitlesConfig> = {
 /** Valeur affichée à la place d'un secret déjà enregistré (jamais la vraie valeur). */
 export const SECRET_MASK = "••••••••";
 
+/** Champs du compte dans Paramètres › OpenSubtitles : l'en-tête y mène quand il en manque un. */
+export const OS_FIELD_IDS = { key: "os-api-key", user: "os-username", pass: "os-password" } as const;
+
 export interface LanguageOption { code: string; label: string }
 
 /** Langues proposées (ISO 639-1). Un code déjà enregistré mais absent de cette liste reste affiché (voir `languageEntries`). */

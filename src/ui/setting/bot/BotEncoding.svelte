@@ -7,7 +7,7 @@
   import { settingsConfig as cfg, type SavedConfig } from "#lib/stores/app/settingsConfig.svelte";
   import { windows } from "#lib/stores/app/windows.svelte";
   import NotifRow from "../NotifRow.svelte";
-  import BotPanel from "./BotPanel.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import BotChannels from "./BotChannels.svelte";
   import BotCommandsRef from "./BotCommandsRef.svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
@@ -49,7 +49,7 @@
 </script>
 
 <div class="en">
-  <BotPanel title="Messages">
+  <ServicePanel title="Messages">
     {#snippet actions()}
       <Switch checked={!form.discord_encoding_off} onchange={(on) => { form.discord_encoding_off = !on; }} label="Encodage sur Discord" />
     {/snippet}
@@ -70,7 +70,7 @@
         title={activeCount === 0 ? "Activez au moins un message" : canTest ? "Envoie un exemple de chaque message activé" : "Il faut un token et un salon des messages"}>Tout essayer</Button>
       <small class={[cfg.testMessage && (cfg.testFailed ? "ko" : "ok")]} role="status">{cfg.testMessage || (form.discord_encoding_off ? "Encodage désactivé : ni message, ni commande" : "")}</small>
     </div>
-  </BotPanel>
+  </ServicePanel>
 
   {#key picked}
     <NotifRow
@@ -89,8 +89,8 @@
     />
   {/key}
 
-  <BotPanel title="Salons et mentions"><BotChannels form={bot} {diag} {envToken} {envCmd} {envLog} /></BotPanel>
-  <BotPanel title="Commandes à taper dans Discord" wide><BotCommandsRef /></BotPanel>
+  <ServicePanel title="Salons et mentions"><BotChannels form={bot} {diag} {envToken} {envCmd} {envLog} /></ServicePanel>
+  <ServicePanel title="Commandes à taper dans Discord" wide><BotCommandsRef /></ServicePanel>
 </div>
 
 <style>

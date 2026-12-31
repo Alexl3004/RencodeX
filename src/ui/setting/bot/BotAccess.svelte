@@ -1,7 +1,7 @@
 <!-- BotAccessStep.svelte — panneau « Qui peut piloter » : tout le salon, ou seulement les personnes de la liste (tester, modifier, retirer, ajouter). -->
 <script lang="ts">
   import { Button, Field } from "#components/base";
-  import BotPanel from "./BotPanel.svelte";
+  import ServicePanel from "#components/setting/service/ServicePanel.svelte";
   import type { BotConfigForm } from "./botConfigForm.svelte";
   import type { BotDiagnostic } from "./botDiagnosticStore.svelte";
   import { accessVerdict } from "./botHelpers";
@@ -15,7 +15,7 @@
   $effect(() => { if (form.editingId) focusSelect(editEl); });
 </script>
 
-<BotPanel title="Qui peut piloter">
+<ServicePanel title="Qui peut piloter">
 <div class="ba" role="radiogroup" aria-label="Qui peut piloter le bot">
   <label class="ba-opt">
     <input type="radio" name="{uid}-access" checked={!form.limited} onchange={() => form.setLimited(false)} />
@@ -79,7 +79,7 @@
     {:else if form.limited && form.ids.length === 0}<small class="warn" role="alert">Ajoutez au moins une personne, sinon l'accès reste ouvert.</small>{/if}
   </div>
 </div>
-</BotPanel>
+</ServicePanel>
 
 <style>
   .ba-opt {
