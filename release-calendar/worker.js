@@ -8,16 +8,18 @@
 //   fetch     : reçoit les clics sur les boutons (POST, signés par Discord) et répond en lecture seule à l'onglet
 //               Sorties de l'application : la liste (GET /calendar.json) et la fiche d'une série ou d'un film DU
 //               CALENDRIER (GET /title/series:123/2026-12-29). Adresses publiques.
-//               PUT /anime reçoit les animes de l'application, avec la clé CALENDAR_KEY. Aucune autre route.
+//               Avec la clé CALENDAR_KEY : PUT /anime (animes de l'application), GET et POST /control (état et
+//               contrôle depuis la page Bot Discord), GET /relay (connexion de l'application, voir relay.js).
 //
-// Ce bot est DISTINCT de celui de l'application : Discord envoie les clics d'un bot à un seul endroit, et relier
-// celui de RenCodeX à cette adresse couperait ses commandes.
+// Un seul bot peut servir au calendrier et à l'application (`npm run fusionner`) : Discord envoie alors tout ici. Le
+// Worker répond aux boutons du calendrier, même PC éteint, et transmet le reste à l'application par le relais.
 //
 // Secrets (posés par `npm run secrets`) : DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, DISCORD_PUBLIC_KEY, TMDB_API_KEY ;
 // CALENDAR_KEY (posé par `npm run lier`) : sans lui, l'envoi des animes est refusé et le reste fonctionne.
-// Stockage KV CALENDAR : entries (séries et films), app-anime (animes reçus), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), emojis (logos), title:… (fiches, 24 h).
+// Stockage KV CALENDAR : entries (séries et films), app-anime (animes reçus), updated (dernière lecture réussie), shows et seasons (séries), daily (message du jour), control (pause), status (dernier passage), emojis (logos), title:… (fiches, 24 h).
 
 import { FILTERS, calendarDays, dayKey, mergeEntries, parseAnime, renderDaily, renderPage } from "./calendar.js";
+export { Relay } from "./relay.js";
 import { readMovies, readSeasons, readShows, readTitle, seriesEntries } from "./sources.js";
 
 const DISCORD = "https://discord.com/api/v10";
@@ -117,7 +119,8 @@ const STEPS = [
 
 export const stepAt = (time) => STEPS[Math.floor(new Date(time).getUTCMinutes() / 15)];
 
-export async function run(env, time) {
+/** `step` : étape demandée depuis l'application ; sinon celle de l'heure. */
+export async function run(env, time, step = stepAt(time)) {
   for (const name of SECRETS) if (!env[name]?.trim()) throw new Error(`Secret manquant : ${name}`);
   channelId(env.DISCORD_CHANNEL_ID); // refusé tout de suite, avant de lire les sources
   const now = new Date(time).getTime();
@@ -129,7 +132,7 @@ export async function run(env, time) {
   let entries = stored;
   let readError = null;
   try {
-    const read = await stepAt(now)(env, { days, now });
+    const read = await step(env, { days, now });
     if (read) {
       entries = mergeEntries(anime ? stored.filter((e) => e.source !== "anime") : stored, read.fresh, read.source, today, days);
       if (JSON.stringify(entries) !== JSON.stringify(stored)) await save(env, "entries", entries);
@@ -139,20 +142,33 @@ export async function run(env, time) {
     readError = e;
   }
 
-  entries = withAnime(entries, anime);
-  const daily = await load(env, "daily", {});
-  // Rien de lu depuis l'installation : on attend un passage réussi plutôt que d'annoncer « aucune sortie ».
-  if (entries.length) {
-    const payload = renderDaily(entries, today, await load(env, "emojis", {}));
-    const rendered = JSON.stringify(payload);
-    if (rendered !== daily.rendered) {
-      const messageId = await publish(env, daily.messageId, payload);
-      await save(env, "daily", { messageId, rendered });
-      console.log(`Message du jour ${messageId === daily.messageId ? "mis à jour" : "envoyé"} (${entries.length} sorties au calendrier)`);
-    }
+  let publishError = null;
+  try {
+    if (!(await load(env, "control", {})).paused) await publishDaily(env, withAnime(entries, anime), today, now);
+  } catch (e) {
+    publishError = e;
   }
+  const error = publishError ?? readError;
+  await save(env, "status", { at: now, error: error?.message ?? null });
   // Signalé en dernier : le passage apparaît en erreur dans Cloudflare, sans avoir bloqué la publication.
-  if (readError) throw readError;
+  if (error) throw error;
+}
+
+/** Envoie ou modifie le message du jour si son contenu a changé. `anew` : nouveau message, l'ancien est supprimé. */
+async function publishDaily(env, entries, today, now, anew = false) {
+  // Rien de lu depuis l'installation : on attend un passage réussi plutôt que d'annoncer « aucune sortie ».
+  if (!entries.length) return;
+  const daily = await load(env, "daily", {});
+  const payload = renderDaily(entries, today, await load(env, "emojis", {}));
+  const rendered = JSON.stringify(payload);
+  if (!anew && rendered === daily.rendered) return;
+  const messageId = await publish(env, anew ? null : daily.messageId, payload);
+  await save(env, "daily", { messageId, rendered, at: now });
+  console.log(`Message du jour ${messageId === daily.messageId ? "mis à jour" : "envoyé"} (${entries.length} sorties au calendrier)`);
+  if (anew && daily.messageId) {
+    // Écrit par un ancien bot, ou déjà supprimé : il reste tel quel, sans bloquer le nouveau.
+    await discord(env.DISCORD_BOT_TOKEN, "DELETE", `/channels/${channelId(env.DISCORD_CHANNEL_ID)}/messages/${daily.messageId}`);
+  }
 }
 
 // ── Boutons ─────────────────────────────────────────────────────────────────
@@ -191,6 +207,69 @@ export async function handleInteraction(interaction, env, now) {
   const page = renderPage(withAnime(entries, anime), today, opening ? today : day, opening ? "all" : filter, emojis);
   // Le premier clic ouvre une réponse privée ; les suivants modifient cette réponse.
   return opening ? { type: REPLY, data: { ...page, flags: EPHEMERAL } } : { type: UPDATE, data: page };
+}
+
+/** Ni un bouton du calendrier, ni un appel de contrôle : c'est pour l'application, qui répond elle-même à Discord. */
+async function forward(env, body) {
+  const taken = env.RELAY && (await relay(env).fetch("https://relay/deliver", { method: "POST", body }).catch(() => null))?.ok;
+  // Réponse vide attendue par Discord quand quelqu'un d'autre répond à l'interaction.
+  if (taken) return new Response(null, { status: 202 });
+  return Response.json({
+    type: REPLY,
+    data: { flags: EPHEMERAL, embeds: [{ color: 0x95a5a6, title: "RenCodeX n'est pas joignable", description: "L'application est fermée, ou son bot est arrêté. Seul le calendrier répond quand le PC est éteint." }] },
+  });
+}
+
+/** Une seule instance : un seul PC est relié. */
+const relay = (env) => env.RELAY.get(env.RELAY.idFromName("app"));
+
+// ── Contrôle depuis l'application ───────────────────────────────────────────
+
+/** Identifiant du bot, lisible dans la première partie du token. */
+function botId(token) {
+  try {
+    return /^\d{17,20}$/.exec(atob(cleanToken(token).split(".")[0].replace(/-/g, "+").replace(/_/g, "/")))?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function controlState(env, known = {}) {
+  const [control, status, daily, updated, connected] = await Promise.all([
+    known.control ?? load(env, "control", {}), load(env, "status", {}), load(env, "daily", {}), load(env, "updated", null),
+    env.RELAY ? relay(env).fetch("https://relay/status").then((r) => r.json()).then((s) => s.connected).catch(() => false) : false,
+  ]);
+  return {
+    paused: !!control.paused, passAt: status.at ?? null, error: status.error ?? null,
+    publishedAt: daily.at ?? null, updatedAt: updated, botId: botId(env.DISCORD_BOT_TOKEN), relay: connected,
+  };
+}
+
+/** `refresh` lit UNE source (`step` 0 à 3), comme un passage planifié : les lire toutes dépasserait la limite gratuite. */
+async function control(request, env) {
+  if (!(await hasKey(request, env.CALENDAR_KEY))) return Response.json({ error: "clé refusée" }, { status: 401 });
+  if (request.method === "GET") return Response.json(await controlState(env));
+  const { action, step } = await request.json().catch(() => ({}));
+  const now = Date.now();
+  const today = dayKey(now);
+  let known;
+  try {
+    if (action === "pause" || action === "resume") {
+      known = { control: { paused: action === "pause" } };
+      await save(env, "control", known.control);
+    } else if (action === "refresh" && STEPS[step]) {
+      await run(env, now, STEPS[step]);
+    } else if (action !== "republish") {
+      return Response.json({ error: "action inconnue" }, { status: 400 });
+    }
+    if (action === "resume" || action === "republish") {
+      const [entries, anime] = await Promise.all([load(env, "entries", []), load(env, "app-anime", null)]);
+      await publishDaily(env, withAnime(entries, anime), today, now, action === "republish");
+    }
+  } catch (e) {
+    return Response.json({ error: e.message }, { status: 502 });
+  }
+  return Response.json(await controlState(env, known));
 }
 
 // ── Lecture par l'application ───────────────────────────────────────────────
@@ -275,17 +354,22 @@ export default {
   },
 
   async fetch(request, env) {
+    const { pathname } = new URL(request.url);
     if (request.method === "GET") {
-      const { pathname } = new URL(request.url);
       if (pathname === "/calendar.json") return publicCalendar(env);
       const title = TITLE_PATH.exec(pathname);
       if (title) return publicTitle(env, title[1], title[2]);
     }
-    if (request.method === "PUT" && new URL(request.url).pathname === "/anime") return receiveAnime(request, env);
+    if (request.method === "PUT" && pathname === "/anime") return receiveAnime(request, env);
+    if (pathname === "/control" && ["GET", "POST"].includes(request.method)) return control(request, env);
+    if (pathname === "/relay" && request.headers.get("Upgrade") === "websocket" && env.RELAY) {
+      if (!(await hasKey(request, env.CALENDAR_KEY))) return new Response("Clé refusée", { status: 401 });
+      return relay(env).fetch(new Request("https://relay/connect", request));
+    }
     if (request.method !== "POST") return new Response("Not found", { status: 404 });
     const body = await request.text();
     if (!(await isFromDiscord(request, body, env.DISCORD_PUBLIC_KEY))) return new Response("Signature invalide", { status: 401 });
     const response = await handleInteraction(JSON.parse(body), env, Date.now());
-    return response ? Response.json(response) : new Response("Interaction inconnue", { status: 400 });
+    return response ? Response.json(response) : forward(env, body);
   },
 };

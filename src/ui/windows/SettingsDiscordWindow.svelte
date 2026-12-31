@@ -1,6 +1,7 @@
 <!-- SettingsDiscordWindow.svelte — Paramètres › Bot Discord : bande d'état du bot en tête (et contrôle de l'encodage en
      cours), chiffres clés, bande des quatre étapes dans l'ordre (token, salons, accès, messages) avec l'étape choisie en
-     pleine largeur dessous, puis bande des trois outils (commandes, vérification, journal). Une barre en bas enregistre toute la page ; la garde
+     pleine largeur dessous, puis bande des outils (commandes, vérification, calendrier des
+     sorties sur le PC relié, journal). Une barre en bas enregistre toute la page ; la garde
      « modifications non enregistrées » est posée sur CETTE fenêtre, à la fermeture. -->
 <script lang="ts">
   import { onMount, onDestroy, untrack } from "svelte";
@@ -17,6 +18,8 @@
   import BotMessagesStep from "#components/setting/bot/BotMessagesStep.svelte";
   import BotCommandsRef from "#components/setting/bot/BotCommandsRef.svelte";
   import BotDiagnostic from "#components/setting/bot/BotDiagnostic.svelte";
+  import BotCalendar from "#components/setting/bot/BotCalendar.svelte";
+  import { CalendarControl, calendarSummary } from "#components/setting/bot/calendarControl.svelte";
   import BotLog from "#components/setting/bot/BotLog.svelte";
   import { getBotConnection } from "#components/setting/bot/botConnection.svelte";
   import { createBotConfigForm } from "#components/setting/bot/botConfigForm.svelte";
@@ -79,6 +82,7 @@
     onConfigChange: applyConfig,
   });
   const diag = createBotDiagnostic(form, log);
+  const calendar = new CalendarControl();
 
   // ── Étapes ─────────────────────────────────────────────────────────────────
   const env = $derived(cfg.envSource);
@@ -101,7 +105,7 @@
 
   let loaded = $state(false);
   // Une étape est toujours affichée ; les outils se referment.
-  const TOOLS: StepId[] = ["commands", "check", "log"];
+  const TOOLS: StepId[] = ["commands", "check", "calendar", "log"];
   let openStep = $state<StepId | null>(null);
   let openTool = $state<StepId | null>(null);
   const stepItems = $derived<StripItem[]>([
@@ -113,6 +117,7 @@
   const toolItems = $derived<StripItem[]>([
     { id: "commands", title: "Commandes à taper dans Discord", info: { done: false, text: `${BOT_COMMANDS.length} commandes, de /status à /help` } },
     { id: "check", title: "Vérifier toute la configuration", info: { done: false, text: "Token, salons et panneau en un clic" } },
+    ...(calendar.linked ? [{ id: "calendar" as const, title: "Calendrier des sorties", info: { done: false, ...calendarSummary(calendar) } }] : []),
     { id: "log", title: "Journal du bot", info: { done: false, text: logSummary(log.entries) } },
   ]);
   // Réglage choisi dans la palette ou la recherche : ouvre l'étape qui le contient, avant que l'espace n'y défile.
@@ -195,6 +200,7 @@
   onMount(() => {
     windows.registerGuard("settings-discord", canLeaveBot);
     void conn.init();
+    void calendar.init();
     void cfg.load().then(() => {
       markSaved();
       loaded = true;
@@ -241,6 +247,7 @@
     <BotStrip label="Outils" items={toolItems} value={openTool} onpick={(id) => (openTool = openTool === id ? null : id)}>
       {#if openTool === "commands"}<BotCommandsRef />
       {:else if openTool === "check"}<BotDiagnostic {diag} ready={(!!form.token.trim() || envToken) && !!form.cmd.trim()} />
+      {:else if openTool === "calendar"}<BotCalendar {calendar} />
       {:else}<BotLog {log} />{/if}
     </BotStrip>
   </SettingPage>

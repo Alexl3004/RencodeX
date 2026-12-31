@@ -361,6 +361,7 @@ fn main() {
             // notes de version
             commands::calendar::calendar_sync_enabled,
             commands::calendar::push_calendar_anime,
+            commands::calendar::calendar_control,
             commands::changelog::fetch_all_release_notes,
 
             // discord

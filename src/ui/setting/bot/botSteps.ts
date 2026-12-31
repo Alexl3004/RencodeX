@@ -1,10 +1,10 @@
-// botSteps.ts — les quatre étapes et les trois rubriques de la page Bot Discord : résumé et état de chaque ligne, lecture
+// botSteps.ts — les quatre étapes et les outils de la page Bot Discord : résumé et état de chaque ligne, lecture
 // d'un lien de salon, lien d'invitation, étape à ouvrir depuis la recherche. Pur (aucune dépendance Svelte / Tauri).
 
 import { DISCORD_NOTIF_IDS, DISCORD_NOTIF_LABELS, type DiscordNotifId } from "../../../lib/stores/app/discordMenuModel";
 import type { BotLogEntry, BotStatus } from "./botModel";
 
-export type StepId = "token" | "channels" | "access" | "messages" | "commands" | "check" | "log";
+export type StepId = "token" | "channels" | "access" | "messages" | "commands" | "check" | "calendar" | "log";
 
 /** État d'une étape : `done` = coche à la place du numéro. */
 export interface StepState { done: boolean; text: string; tone?: "warn" | "error" }

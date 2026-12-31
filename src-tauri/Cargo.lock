@@ -4012,6 +4012,7 @@ dependencies = [
  "env_logger",
  "flate2",
  "fs4",
+ "futures-util",
  "jwalk",
  "log",
  "once_cell",

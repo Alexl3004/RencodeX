@@ -1,7 +1,7 @@
 <!--
   BotStrip.svelte — bande de cases de même taille sur toute la largeur, avec le contenu de la case choisie dessous.
   Sert aux quatre étapes de la page Bot Discord (numérotées : une coche remplace le numéro une fois l'étape réglée) et à
-  ses trois outils (sans numéro, tout peut être refermé). Chaque case dit en une phrase ce qui est réglé.
+  ses outils (sans numéro, tout peut être refermé). Chaque case dit en une phrase ce qui est réglé.
 -->
 <script lang="ts" module>
   import type { StepId, StepState } from "./botSteps";

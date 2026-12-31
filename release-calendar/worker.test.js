@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ACK_TIMEOUT, Relay } from "./relay.js";
 import worker, { channelId, handleInteraction, run, stepAt } from "./worker.js";
 import { episodeOf, movieEntries, readMovies, readSeasons, readShows, seriesEntries, seriesShow } from "./sources.js";
 import { calendarDays } from "./calendar.js";
@@ -40,7 +41,7 @@ function fakeNetwork({ tmdbStatus = 200, onDiscord } = {}) {
     // Comme Discord : « @me » est refusé ici.
     if (url.pathname.endsWith("/emojis")) return url.pathname.includes("/777/") ? json({ items: [{ name: "crunchyroll", id: "55" }] }) : json({ message: "Invalid Form Body" }, 400);
     if (url.hostname === "discord.com") {
-      const call = { method: init.method, path: url.pathname, auth: init.headers.Authorization, body: JSON.parse(init.body) };
+      const call = { method: init.method, path: url.pathname, auth: init.headers.Authorization, body: init.body && JSON.parse(init.body) };
       net.calls.push(call);
       return net.onDiscord?.(call) ?? json({ id: `m${net.calls.length}` });
     }
@@ -307,6 +308,118 @@ describe("boutons", () => {
     expect((await call({ ...signed, "X-Signature-Ed25519": "zz" })).status).toBe(401);
     expect((await call({})).status).toBe(401);
     expect((await worker.fetch(new Request("https://w.test/"), env)).status).toBe(404);
+  });
+});
+
+describe("relais vers l'application", () => {
+  const command = JSON.stringify({ type: 2, id: "1", token: "t", data: { name: "status" } });
+  /** Connexion de l'application : `onSend` reçoit les messages du relais. */
+  const socket = (at, onSend) => ({ sent: [], deserializeAttachment: () => ({ at }), send(m) { onSend?.(m); this.sent.push(m); } });
+  const relayWith = (...sockets) => {
+    vi.stubGlobal("WebSocketRequestResponsePair", class {});
+    return new Relay({ setWebSocketAutoResponse() {}, getWebSockets: () => sockets });
+  };
+
+  it("transmet à la connexion la plus récente et attend son accusé", async () => {
+    let relay;
+    const old = socket(1), fresh = socket(2, (m) => queueMicrotask(() => relay.webSocketMessage(null, JSON.stringify({ ack: JSON.parse(m).id }))));
+    relay = relayWith(old, fresh);
+    expect(await relay.deliver(command)).toBe(true);
+    expect(old.sent).toHaveLength(0);
+    expect(JSON.parse(fresh.sent[0]).interaction).toEqual(JSON.parse(command));
+  });
+
+  it("abandonne sans connexion, si l'envoi échoue ou sans accusé à temps", async () => {
+    vi.useFakeTimers();
+    expect(await relayWith().deliver(command)).toBe(false);
+    expect(await relayWith(socket(1, () => { throw new Error("fermée"); })).deliver(command)).toBe(false);
+    const relay = relayWith(socket(1));
+    const pending = relay.deliver(command);
+    relay.webSocketMessage(null, "{abîmé");
+    relay.webSocketMessage(null, '{"ack":"autre"}');
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT);
+    expect(await pending).toBe(false);
+    expect(relay.waiting.size).toBe(0);
+  });
+
+  it("laisse l'application répondre, sinon dit qu'elle n'est pas joignable ; les boutons du calendrier n'y passent pas", async () => {
+    const { publicKey, privateKey } = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
+    const hex = (buffer) => Buffer.from(buffer).toString("hex");
+    env.DISCORD_PUBLIC_KEY = hex(await crypto.subtle.exportKey("raw", publicKey));
+    const call = async (body) => worker.fetch(new Request("https://w.test/", { method: "POST", body, headers: {
+      "X-Signature-Ed25519": hex(await crypto.subtle.sign("Ed25519", privateKey, new TextEncoder().encode(`1${body}`))), "X-Signature-Timestamp": "1",
+    } }), env);
+    let status = 200;
+    const delivered = [];
+    env.RELAY = { idFromName: (n) => n, get: () => ({ fetch: async (_, init) => { delivered.push(init.body); return new Response(null, { status }); } }) };
+
+    const taken = await call(command);
+    expect([taken.status, await taken.text()]).toEqual([202, ""]);
+    expect(delivered).toEqual([command]);
+    status = 503;
+    expect(await (await call(command)).json()).toMatchObject({ type: 4, data: { flags: 64, embeds: [{ title: "RenCodeX n'est pas joignable" }] } });
+    env.RELAY = undefined;
+    expect((await call(command)).status).toBe(200);
+    expect(await (await call(JSON.stringify({ type: 3, data: { custom_id: "open" } }))).json()).toMatchObject({ type: 4 });
+    expect(delivered).toHaveLength(2);
+  });
+});
+
+describe("contrôle depuis l'application", () => {
+  const KEY = "cle-de-test";
+  const call = async (body, key = KEY) => {
+    const res = await worker.fetch(new Request("https://w.test/control", { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { Authorization: `Bearer ${key}` } }), env);
+    return { status: res.status, body: await res.json() };
+  };
+  beforeEach(() => { env.CALENDAR_KEY = KEY; vi.useFakeTimers({ now: MONDAY, toFake: ["Date"] }); });
+
+  it("demande la clé, et refuse une action inconnue", async () => {
+    expect((await call(null, "autre")).status).toBe(401);
+    expect((await call({ action: "pause" }, "autre")).status).toBe(401);
+    for (const body of [{ action: "effacer" }, { action: "refresh" }, { action: "refresh", step: 9 }]) expect((await call(body)).status).toBe(400);
+    expect((await worker.fetch(new Request("https://w.test/relay", { headers: { Upgrade: "websocket" } }), { ...env, RELAY: {} })).status).toBe(401);
+    expect(env.CALENDAR.writes).toBe(0);
+  });
+
+  it("donne l'état, avec l'identifiant du bot mais jamais son token", async () => {
+    fakeNetwork();
+    await receive();
+    env.DISCORD_BOT_TOKEN = `${btoa("123456789012345678")}.abc.secret`;
+    await run(env, MONDAY);
+    const { body } = await call();
+    expect(body).toEqual({ paused: false, passAt: MONDAY, error: null, publishedAt: MONDAY, updatedAt: null, botId: "123456789012345678", relay: false });
+  });
+
+  it("en pause, continue de lire sans publier ; reprend tout de suite", async () => {
+    const net = fakeNetwork();
+    await receive();
+    expect((await call({ action: "pause" })).body.paused).toBe(true);
+    await run(env, MONDAY + QUARTER);
+    expect(net.calls).toHaveLength(0);
+    expect(await env.CALENDAR.get("entries", "json")).toHaveLength(1);
+    expect((await call({ action: "resume" })).body).toMatchObject({ paused: false, publishedAt: MONDAY });
+    expect(net.calls.map((c) => c.method)).toEqual(["POST"]);
+  });
+
+  it("actualise une source et met à jour le message ; republie sans laisser de double", async () => {
+    const net = fakeNetwork();
+    await receive();
+    await run(env, MONDAY);
+    expect((await call({ action: "refresh", step: 1 })).body.updatedAt).toBe(MONDAY);
+    expect((await call({ action: "republish" })).status).toBe(200);
+    expect(net.calls.map((c) => `${c.method} ${c.path.split("/messages")[1]}`)).toEqual(["POST ", "PATCH /m1", "POST ", "DELETE /m1"]);
+    expect((await env.CALENDAR.get("daily", "json")).messageId).toBe("m3");
+  });
+
+  it("dit pourquoi une action a échoué, et garde l'erreur du dernier passage", async () => {
+    const net = fakeNetwork({ tmdbStatus: 503 });
+    await receive();
+    const failed = await call({ action: "refresh", step: 1 });
+    expect(failed.status).toBe(502);
+    expect(failed.body.error).toContain("503");
+    expect((await call()).body.error).toContain("503");
+    net.onDiscord = () => json({ code: 50001, message: "Missing Access" }, 403);
+    expect((await call({ action: "republish" })).body.error).toContain("droits");
   });
 });
 

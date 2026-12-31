@@ -78,6 +78,9 @@ twilight-util             = { version = "0.16", features = ["builder"] }
 # tokio-websockets est tiré par twilight-gateway ; on force rustls pour éviter openssl-sys
 tokio-websockets          = { version = "0.11", default-features = false, features = ["client", "rustls-webpki-roots", "sha1_smol"] }
 
+# Lecture et écriture sur la connexion du relais (services/discord_relay.rs) ; déjà tiré par twilight.
+futures-util              = { version = "0.3", default-features = false, features = ["sink"] }
+
 # Crypto provider pour rustls — doit être installé avant toute connexion TLS.
 # ring est léger et ne nécessite pas de dépendance système (pas d'OpenSSL, pas d'aws-lc-rs).
 rustls                    = { version = "0.23", features = ["ring"] }

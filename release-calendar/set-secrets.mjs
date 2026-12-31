@@ -1,6 +1,11 @@
 // Installe le bot du calendrier : vérifie son token et le salon, envoie les logos des plateformes, enregistre les
 // secrets dans Cloudflare, puis relie les boutons au Worker. À lancer après `npm run deploy`.
 // Le token n'est ni affiché ni écrit sur le disque.
+//
+// `npm run fusionner` : même chose avec le bot de l'application, qui devient le seul bot. Ses commandes passent alors par
+// le Worker, donc par le relais : l'application installée doit savoir s'y connecter (version après 2.4.0).
+// Retour en arrière : vider « Interactions Endpoint URL » du bot de l'application dans le portail Discord, puis relancer
+// `npm run secrets` avec l'ancien bot du calendrier.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -19,6 +24,10 @@ const PERMISSIONS = 1024 + 2048 + 16384;
 const APP_COMMANDS = ["panel", "skip", "queue"];
 /** Plateformes propres aux animes, absentes de PLATFORMS (identifiants du catalogue TMDB). */
 const ANIME_PLATFORMS = [{ name: "Crunchyroll", provider: 283 }, { name: "ADN", provider: 415 }];
+
+/** Bot unique : celui de l'application sert aussi au calendrier. */
+const FUSION = process.argv.includes("--fusion");
+const CHANNEL_ARG = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "";
 
 let hidden = false;
 const output = new Writable({
@@ -69,12 +78,14 @@ async function checkChannel(token, app, id) {
   const channel = await discord(token, "GET", `/channels/${id}`);
   if (!channel.ok) throw new Error(`Salon refusé : ${reason(channel)}`);
 
-  // Relier le bot de RenCodeX au Worker couperait ses commandes dans l'application.
+  // Relier le bot de RenCodeX sans le relais couperait ses commandes : seulement à la demande (`npm run fusionner`).
   const commands = await discord(token, "GET", `/applications/${app.id}/guilds/${channel.json.guild_id}/commands`);
   const names = commands.ok ? commands.json.map((c) => c.name) : [];
-  if (app.name === "RenCodeX" || APP_COMMANDS.every((name) => names.includes(name))) {
-    throw Object.assign(new Error("C'est le bot de l'application RenCodeX. Utiliser le token du bot dédié au calendrier."), { fatal: true });
+  const appBot = app.name === "RenCodeX" || APP_COMMANDS.every((name) => names.includes(name));
+  if (appBot && !FUSION) {
+    throw Object.assign(new Error("C'est le bot de l'application RenCodeX. Utiliser le token du bot dédié au calendrier, ou « npm run fusionner » pour n'en garder qu'un."), { fatal: true });
   }
+  if (!appBot && FUSION) throw Object.assign(new Error("Ce n'est pas le bot de l'application RenCodeX : copier le token du bot qui répond à /status."), { fatal: true });
 
   const sent = await discord(token, "POST", `/channels/${id}/messages`, {
     embeds: [{ description: "Vérification du calendrier : ce message va disparaître." }],
@@ -86,7 +97,7 @@ async function checkChannel(token, app, id) {
 
 /** Redemande tant que le salon n'est pas utilisable : token à recoller sinon. `npm run secrets -- <salon>` évite la question. */
 async function askChannel(token, app) {
-  let answer = process.argv[2] ?? "";
+  let answer = CHANNEL_ARG;
   for (;;) {
     while (!answer) answer = await ask("Identifiant ou lien du salon : ");
     let id = null;
@@ -148,7 +159,11 @@ async function linkButtons(token) {
 }
 
 async function main() {
-  const token = cleanToken(await ask("Token du bot du calendrier (rien ne s'affiche) : ", true));
+  if (FUSION) {
+    console.log("Dans RenCodeX : Paramètres › Bot Discord › Calendrier des sorties doit afficher « Relais : Connecté ».\nSans lui, les commandes d'encodage ne répondraient plus.");
+    if (!/^o(ui)?$/i.test(await ask("Est-ce le cas ? (oui / non) : "))) throw new Error("Rien n'a été changé");
+  }
+  const token = cleanToken(await ask(`Token du bot ${FUSION ? "de l'application" : "du calendrier"} (rien ne s'affiche) : `, true));
   if (!token) throw new Error("Rien n'a été collé : essayer un clic droit dans la fenêtre");
   const wrong = wrongPaste(token);
   if (wrong) throw new Error(`Ce n'est pas le token du bot : ${wrong}. Il se copie dans l'onglet « Bot », juste après « Réinitialiser le token ».`);

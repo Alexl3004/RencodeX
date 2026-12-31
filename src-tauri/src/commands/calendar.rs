@@ -1,4 +1,5 @@
-//! Envoi des animes du calendrier au Worker Discord (`release-calendar/`), qui ne les lit plus lui-même.
+//! Lien avec le Worker du calendrier (`release-calendar/`) : envoi des animes, qu'il ne lit plus lui-même, et contrôle du
+//! calendrier Discord depuis la page Bot Discord. Le relais des commandes est dans `services/discord_relay.rs`.
 //!
 //! Actif seulement sur le PC qui possède la clé : `npm run lier` (dossier du Worker) la dépose dans `calendar_key`.
 //! Elle est chiffrée à la première lecture et ne sort jamais du Rust : l'interface sait seulement si elle existe.
@@ -6,7 +7,24 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const ANIME_URL: &str = "https://rencodex-release-calendar.rencodex.workers.dev/anime";
+const WORKER_URL: &str = "https://rencodex-release-calendar.rencodex.workers.dev";
+
+/// Adresse du Worker. En développement, `RENCODEX_CALENDAR_URL` vise un Worker local (`wrangler dev`).
+pub(crate) fn worker_url(path: &str) -> String {
+    let local = if cfg!(debug_assertions) { std::env::var("RENCODEX_CALENDAR_URL").ok() } else { None };
+    format!("{}{path}", local.as_deref().unwrap_or(WORKER_URL))
+}
+
+/// Clé de ce PC ; `None` s'il n'est pas relié.
+pub(crate) fn saved_key() -> Option<String> {
+    read_key(&key_path())
+}
+
+fn client(timeout: u64) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder().timeout(Duration::from_secs(timeout)).build().map_err(|e| e.to_string())
+}
+
+const KEY_REFUSED: &str = "clé refusée : relancer « npm run lier » dans release-calendar";
 
 fn key_path() -> PathBuf {
     crate::utils::config_path().parent().unwrap_or_else(|| Path::new(".")).join("calendar_key")
@@ -35,25 +53,76 @@ fn read_key(path: &Path) -> Option<String> {
 /// Ce PC envoie-t-il ses animes au Worker ?
 #[tauri::command]
 pub fn calendar_sync_enabled() -> bool {
-    read_key(&key_path()).is_some()
+    saved_key().is_some()
 }
 
 /// Remplace les animes du Worker. En cas d'erreur, le Worker garde la liste précédente ; l'appelant réessaie.
 #[tauri::command]
 pub async fn push_calendar_anime(entries: Vec<serde_json::Value>) -> Result<(), String> {
-    let key = read_key(&key_path()).ok_or("clé absente")?;
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
-    let resp = client.put(ANIME_URL).bearer_auth(key).json(&entries).send().await.map_err(|e| e.to_string())?;
+    let key = saved_key().ok_or("clé absente")?;
+    let resp = client(15)?.put(worker_url("/anime")).bearer_auth(key).json(&entries).send().await.map_err(|e| e.to_string())?;
     match resp.status().as_u16() {
         200 => Ok(()),
-        401 => Err("clé refusée : relancer « npm run lier » dans release-calendar".into()),
+        401 => Err(KEY_REFUSED.into()),
         status => Err(format!("HTTP {status}")),
     }
 }
 
+/// Action demandée au calendrier Discord ; `step` : source à relire (0 à 3), pour `refresh` seulement.
+#[derive(serde::Deserialize, serde::Serialize)]
+pub struct CalendarAction {
+    action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    step: Option<u8>,
+}
+
+/// État du calendrier Discord, après `request` s'il y en a une. `sameBot` : le calendrier utilise le bot de l'app.
+#[tauri::command]
+pub async fn calendar_control(request: Option<CalendarAction>) -> Result<serde_json::Value, String> {
+    let key = saved_key().ok_or("clé absente")?;
+    let client = client(60)?;
+    let url = worker_url("/control");
+    let call = match &request {
+        Some(r) => client.post(url).json(r),
+        None => client.get(url),
+    };
+    let resp = call.bearer_auth(key).send().await.map_err(|_| "calendrier injoignable : vérifiez la connexion à Internet")?;
+    let status = resp.status().as_u16();
+    if status == 401 {
+        return Err(KEY_REFUSED.into());
+    }
+    if status == 404 {
+        return Err("le Worker du calendrier n'est pas à jour".into());
+    }
+    let mut body: serde_json::Value = resp.json().await.map_err(|_| format!("réponse illisible (HTTP {status})"))?;
+    if status != 200 {
+        return Err(body["error"].as_str().map_or_else(|| format!("HTTP {status}"), str::to_string));
+    }
+    let own = bot_id(&crate::utils::resolve_config(crate::commands::settings::load_config()).discord_bot_token);
+    body["sameBot"] = (own.is_some() && own.as_deref() == body["botId"].as_str()).into();
+    Ok(body)
+}
+
+/// Identifiant du bot, lisible dans la première partie du token.
+fn bot_id(token: &str) -> Option<String> {
+    use base64::Engine as _;
+    let token = crate::services::discord_bot::clean_token(token);
+    let first = token.split('.').next()?.trim_end_matches('=');
+    let id = String::from_utf8(base64::engine::general_purpose::STANDARD_NO_PAD.decode(first).ok()?).ok()?;
+    (id.len() >= 17 && id.bytes().all(|b| b.is_ascii_digit())).then_some(id)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::read_key;
+    use super::{bot_id, read_key};
+
+    #[test]
+    fn bot_id_comes_from_the_token() {
+        assert_eq!(bot_id(" Bot MTIzNDU2Nzg5MDEyMzQ1Njc4.abc.def").as_deref(), Some("123456789012345678"));
+        for bad in ["", "abc", "!!.a.b", "MTIz.a.b"] {
+            assert_eq!(bot_id(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn key_is_sealed_on_first_read_and_stays_readable() {

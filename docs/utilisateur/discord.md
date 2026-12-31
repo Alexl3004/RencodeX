@@ -110,6 +110,20 @@ Dans l'application, ces messages s'appellent, dans l'ordre : Début du lot, Fich
 - **Jamais après une annulation** : si le lot est annulé, rien ne se passe.
 - **Compte à rebours de 60 s** : le bot publie « ⏻ Fin de lot : … » avec un bouton **Annuler**, ouvert à tout utilisateur autorisé (annuler est l'action sûre). L'application affiche la même chose (Annuler / Maintenant) et une notification Windows. Le message est ensuite remplacé par l'issue : annulé (et par qui), en cours, ou impossible.
 
+## Calendrier des sorties
+
+Un Worker Cloudflare (`release-calendar/`) publie chaque jour les sorties, même PC éteint. Sur le PC relié (`npm run lier`), **Paramètres › Bot Discord › Calendrier des sorties** montre son état et permet de :
+
+- **Actualiser** : relire les séries et les films, puis mettre à jour le message du jour ;
+- **Republier** : envoyer un nouveau message du jour et supprimer l'ancien ;
+- **Mettre en pause / Reprendre** : en pause, le dernier message reste tel quel et les lectures continuent.
+
+**Un seul bot** : Discord n'envoie les commandes d'un bot qu'à une adresse. Avec `npm run fusionner` (dossier `release-calendar`), le bot de l'application sert aussi au calendrier : Discord envoie tout au Worker, qui répond aux boutons du calendrier et transmet le reste à l'application par une connexion qu'elle garde ouverte (le **relais**). Application fermée ou bot arrêté : les commandes répondent « RenCodeX n'est pas joignable ». Le panneau et les notifications ne changent pas.
+
+- À faire une fois l'application installée capable de se connecter au relais (version après 2.4.0) et « Relais : Connecté » affiché.
+- Le token est alors enregistré à deux endroits : s'il change, relancer `npm run fusionner`.
+- Retour en arrière : vider « Interactions Endpoint URL » du bot dans le portail Discord, puis `npm run secrets` avec l'ancien bot.
+
 ## Connexion et reconnexion
 
 - **Fermetures de routine** (Discord demande une reconnexion, courte coupure) : Twilight reprend la session tout seul ; le journal du bot affiche brièvement « Déconnecté » puis « Reconnecté ».
