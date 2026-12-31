@@ -21,6 +21,7 @@
   import { Button, Menu, MenuItem, MenuSeparator, Select } from "#components/base";
   import LiveChart from "#components/encoding/LiveChart.svelte";
   import RenderView from "#components/encoding/RenderView.svelte";
+  import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
   import { fadeIn } from "#lib/actions/fadeIn";
   import { confirmCancelEncoding } from "#lib/actions/cancelEncoding";
   import { encoder } from "#lib/stores/encoder.svelte";
@@ -219,6 +220,7 @@
     </dl>
     <span class="rv-gap"></span>
     <Button size="md" onclick={close} title="Revenir à la file (Échap) ; l'encodage continue">Retour à la file</Button>
+    <ShowInspectorButton />
   </header>
 
   <div class="rv-scroll">

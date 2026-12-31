@@ -31,6 +31,7 @@
   import { isImageSubtitle } from "#lib/inspector/playerTracks";
   import RowThumb from "#components/fileTable/RowThumb.svelte";
   import MediaThumb from "#components/inspector/MediaThumb.svelte";
+  import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { inspector } from "#lib/stores/app/inspector.store.svelte";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
@@ -832,6 +833,7 @@
     </dl>
     <span class="rv-gap"></span>
     <Button size="md" onclick={cancel} title="Fermer la revue sans rien lancer (Échap)">Retour à la file</Button>
+    <ShowInspectorButton />
   </header>
 
   <div class="rv-scroll" bind:clientWidth={bodyW} {@attach vrows.scroller}>

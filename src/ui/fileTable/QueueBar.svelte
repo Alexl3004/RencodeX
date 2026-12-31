@@ -20,9 +20,9 @@
   import { GRID_GAP_OPTIONS, LIST_THUMB_OPTIONS, TILE_IMAGE_OPTIONS, type GridGap, type ListThumb, type TileImage } from "#lib/stores/app/queueDisplayModel";
   import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
   import { queueViews } from "#lib/stores/app/queueViews.svelte";
-  import { inspectorPanel } from "#lib/stores/app/inspectorPanel.svelte";
+  import ShowInspectorButton from "#components/inspector/ShowInspectorButton.svelte";
   import { Popover, Portal } from "@skeletonlabs/skeleton-svelte";
-  import { X, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, PanelRightOpen, Ellipsis, List, LayoutGrid, Plus } from "@lucide/svelte";
+  import { X, ListFilter, Check, ArrowUpDown, ArrowUp, ArrowDown, Layers, ChevronDown, PanelLeftOpen, Ellipsis, List, LayoutGrid, Plus } from "@lucide/svelte";
   import { FACET_ALL, PRESET_GLOBAL, type GroupBy, computeFacets } from "#lib/fileTable/sortFilter";
   import { groupCountLabel } from "#lib/fileTable/listItems";
   import { formatSize } from "#lib/utils";
@@ -373,13 +373,7 @@
       <Ellipsis class="ico" aria-hidden="true" />
     </Button>
     <!-- Inspecteur replié (choix de l'utilisateur) : ce bouton le rouvre. Fenêtre trop étroite : rien. -->
-    {#if !inspectorPanel.shown && inspectorPanel.roomy}
-      <div class="bar-sep" aria-hidden="true"></div>
-      <Button variant="ghost" size="sm" class="bar-btn bar-btn--icon bar-keep" title={withShortcut("Afficher l'inspecteur", "toggle-inspector")}
-        aria-label="Afficher l'inspecteur" onclick={() => inspectorPanel.set(false)}>
-        <PanelRightOpen class="ico" aria-hidden="true" />
-      </Button>
-    {/if}
+    <ShowInspectorButton class="bar-btn bar-btn--icon bar-keep" />
 </div>
 
 {#if barMenu?.id === "more"}
