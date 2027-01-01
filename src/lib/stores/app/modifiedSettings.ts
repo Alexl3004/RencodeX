@@ -69,7 +69,7 @@ interface Tracked {
 
 /** Ordre d'affichage : interface, puis encodage (sortie, résultat, lot), puis notifications. */
 const TRACKED: readonly Tracked[] = [
-  { id: "themeMode", label: "Mode d'affichage", windowId: "settings-appearance", anchor: "Thème actuel", fmt: (v) => MODE[String(v)] ?? String(v) },
+  { id: "themeMode", label: "Mode d'affichage", windowId: "settings-appearance", anchor: "Mode", fmt: (v) => MODE[String(v)] ?? String(v) },
   { id: "uiScale", label: "Taille de l'interface", windowId: "settings-appearance", anchor: "Taille de l'interface", fmt: (v) => `${v} %` },
   { id: "onOutputExists", label: "Si la sortie existe déjà", windowId: "settings-paths", anchor: "Si la sortie existe déjà", fmt: (v) => EXISTS[String(v)] ?? String(v) },
   { id: "librarySortEnabled", label: "Rangement automatique", windowId: "settings-library", anchor: "Rangement automatique", fmt: onOff },

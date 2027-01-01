@@ -1,7 +1,7 @@
 // settingCells.ts — pages à cases (StatStrip) ou à onglets : quelle case, quel onglet contient le réglage cherché (palette, recherche, menus).
 // Le texte cherché est l'`anchor` de l'index : le début d'un texte visible dans la case une fois ouverte.
 
-import type { LibraryTabId, NotificationsPageId } from "./windowTabs";
+import type { AppearanceTabId, LibraryTabId, NotificationsPageId } from "./windowTabs";
 
 export type AudioCell = "rules" | "effect";
 
@@ -9,6 +9,18 @@ const pick = <T extends string>(table: readonly (readonly [RegExp, T])[]) => (an
   table.find(([re]) => re.test(anchor ?? ""))?.[1] ?? null;
 
 export const audioCell = pick<AudioCell>([[/^format d'origine/i, "rules"], [/^effet/i, "effect"]]);
+
+export const appearanceTab = pick<AppearanceTabId>([
+  [/^(mode$|thèmes|nouveau thème|fond$|couleur)/i, "theme"],
+  [/^(taille|densité|lignes de la|éléments par|arrondi|police|page calendrier)/i, "size"],
+  [/^(contenu de la file|colonnes|infos |miniature|lignes alternées|progression|image$|badges|espacement)/i, "queue"],
+  [/^(l'apparence|toute l'application|une ou plusieurs)/i, "reset"],
+]);
+/** Onglet File d'attente : la disposition (liste ou grille) qui porte le réglage. */
+export const queueView = pick<"list" | "grid">([
+  [/^(infos sous|image$|badges|espacement)/i, "grid"],
+  [/^(colonnes|infos de|miniature|lignes alternées|progression)/i, "list"],
+]);
 
 export const libraryTab = pick<LibraryTabId>([
   [/^(rangement automatique|racine commune)/i, "overview"],

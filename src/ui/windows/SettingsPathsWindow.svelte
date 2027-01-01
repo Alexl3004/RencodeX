@@ -1,44 +1,41 @@
-<!-- SettingsPathsWindow.svelte — Encodage › Sortie : UNE section, sans coquille de navigation.
-     Deux colonnes : dossiers de sortie (PathsTab) et « Si le fichier existe » (OutputExistsGroup). -->
+<!-- SettingsPathsWindow.svelte — Encodage › Sortie : où iront les prochaines vidéos (PathsTab) et que faire si le fichier
+     existe déjà (OutputExistsGroup). -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import WindowBody from "./WindowBody.svelte";
-  import { SettingGrid, SettingPage, SettingStats } from "#components/base";
-  import type { StatItem } from "#components/base/SettingStats.svelte";
+  import { invoke } from "@tauri-apps/api/core";
+  import { Folder } from "@lucide/svelte";
+  import { Button } from "#components/base";
   import { encoder } from "#lib/stores/encoder.svelte";
+  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
+  import ServiceHeader from "#components/setting/service/ServiceHeader.svelte";
+  import ServicePage from "#components/setting/service/ServicePage.svelte";
+  import ServiceGrid from "#components/setting/service/ServiceGrid.svelte";
   import PathsTab from "#components/setting/PathsTab.svelte";
   import OutputExistsGroup from "#components/setting/OutputExistsGroup.svelte";
-  import { settingsConfig as cfg } from "#lib/stores/app/settingsConfig.svelte";
 
   onMount(() => cfg.load());
 
-  // Direction B : chiffres clés en tête de page.
-  const EXISTS: Record<string, string> = { skip: "Ignorer", number: "Numéroter", overwrite: "Écraser" };
-  const folderName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
-  const stats = $derived.by((): StatItem[] => {
-    const n = new Set(cfg.form.output_dir_presets).size;
-    const ex = encoder.onOutputExists;
-    return [
-      { label: "Dossiers déjà choisis", value: String(n), detail: "Inspecteur, revue, menu Encodage", tone: n ? "ok" : "off" },
-      { label: "Prochaines vidéos", value: encoder.outputDir ? folderName(encoder.outputDir) : "Aucun", detail: encoder.outputDir || "Repli sur Téléchargements", tone: encoder.outputDir ? "ok" : "off", mono: !!encoder.outputDir },
-      { label: "Si la sortie existe", value: EXISTS[ex] ?? ex, detail: "Tous les encodages", tone: ex === "overwrite" ? "warn" : "ok" },
-    ];
-  });
+  const EXISTS: Record<string, string> = { skip: "le fichier est ignoré", number: "la sortie est numérotée", overwrite: "il part à la Corbeille" };
+
+  async function openFolder() {
+    try {
+      await invoke("reveal_in_explorer", { path: encoder.outputDir });
+    } catch (e) {
+      encoder.log(`Ouverture du dossier impossible : ${e}`, "error");
+    }
+  }
 </script>
 
-<!-- Page à navigation : chemins enregistrés (ajout compris) et « Si la sortie existe déjà ». -->
-<WindowBody fit>
-  <SettingPage title="Sortie" nav heading description="Où vont les fichiers encodés, et que faire si le fichier existe déjà.">
-    <SettingStats items={stats} label="Sortie" />
-    <SettingGrid>
-      <PathsTab
-        boxed
-        presets={cfg.form.output_dir_presets}
-        defaultPath={cfg.form.default_output_dir}
-        onRemove={cfg.removePreset}
-        onUse={cfg.useOutputDir}
-      />
-      <OutputExistsGroup boxed />
-    </SettingGrid>
-  </SettingPage>
-</WindowBody>
+<ServicePage label="Sortie">
+  {#snippet header()}
+    <ServiceHeader title={encoder.outputDir ? `Vos vidéos iront dans ${encoder.outputDir}` : "Vos vidéos iront dans Téléchargements"}
+      detail="Si le fichier existe déjà, {EXISTS[encoder.onOutputExists] ?? encoder.onOutputExists}" color="var(--color-success)">
+      {#snippet mark()}<Folder class="ico" />{/snippet}
+      {#snippet actions()}<Button variant="secondary" disabled={!encoder.outputDir} onclick={openFolder}>Ouvrir le dossier</Button>{/snippet}
+    </ServiceHeader>
+  {/snippet}
+  <ServiceGrid>
+    <PathsTab presets={cfg.form.output_dir_presets} defaultPath={cfg.form.default_output_dir} onRemove={cfg.removePreset} onUse={cfg.useOutputDir} />
+    <OutputExistsGroup />
+  </ServiceGrid>
+</ServicePage>

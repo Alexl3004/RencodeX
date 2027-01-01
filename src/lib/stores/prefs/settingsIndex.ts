@@ -26,10 +26,9 @@ export interface SettingsEntry {
 
 const AP = "Apparence";
 const AP_THEME = `${AP} › Thème`;
-const AP_SIZE  = `${AP} › Taille & densité`;
-const AP_STATE = `${AP} › Couleurs d'état`;
+const AP_SIZE  = `${AP} › Taille et textes`;
 const ANIM = "Animations";
-const AP_QUEUE = `${AP} › Affichage de la file`;
+const AP_QUEUE = `${AP} › File d'attente`;
 const N = "Notifications";
 const BATCH = "Déroulement du lot";
 const N_WIN = "Notifications › Windows";
@@ -43,8 +42,8 @@ const SETTINGS_RAW: SettingsEntry[] = [
   // ── Apparence (ex-Interface) ───────────────────────────────────────────
   // Anciens libellés « Interface » / « Animations » conservés en mots-clés : la recherche d'avant la fusion marche toujours.
   // `anchor` = texte VISIBLE de l'écran (titre de groupe ou de ligne) : voir settingsIndex.test.ts.
-  { window: "settings-appearance", label: "Apparence : sombre / clair", section: AP_THEME, anchor: "Thème actuel", keywords: "interface mode thème dark light nuit jour" },
-  { window: "settings-appearance", label: "Thèmes prédéfinis",       section: AP_THEME, anchor: "Thème", keywords: "interface palettes combinaisons couleurs preset" },
+  { window: "settings-appearance", label: "Apparence : sombre / clair", section: AP_THEME, anchor: "Mode", keywords: "interface mode thème dark light nuit jour" },
+  { window: "settings-appearance", label: "Thèmes prédéfinis",       section: AP_THEME, anchor: "Thèmes", keywords: "interface palettes combinaisons couleurs preset" },
   { window: "settings-appearance", label: "Couleur primaire",        section: AP_THEME, keywords: "interface accent couleur hexadécimal personnalisée" },
   { window: "settings-appearance", label: "Couleur de fond",         section: AP_THEME, anchor: "Fond", keywords: "interface background arrière-plan hexadécimal personnalisée" },
   { window: "settings-appearance", label: "Mes thèmes",              section: AP_THEME, anchor: "Nouveau thème", keywords: "interface personnalisé enregistrer exporter importer partager thème" },
@@ -54,7 +53,7 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Lignes de la liste",      section: AP_SIZE, keywords: "liste fichiers une ligne deux lignes détails compact explorateur densité hauteur nom source" },
   { window: "settings-appearance", label: "Éléments par ligne",      section: AP_SIZE, keywords: "grille vignettes colonnes nombre par ligne file d'attente cartes" },
   { window: "settings-appearance", label: "Taille des éléments",     section: AP_SIZE, keywords: "grille vignettes taille curseur agrandir réduire cartes file d'attente" },
-  { window: "settings-appearance", label: "Affichage de la file",    section: AP_QUEUE, keywords: "liste grille colonnes vignettes cartes aperçu personnaliser file d'attente" },
+  { window: "settings-appearance", label: "Affichage de la file",    section: AP_QUEUE, anchor: "Contenu de la file", keywords: "liste grille colonnes vignettes cartes aperçu personnaliser file d'attente" },
   { window: "settings-appearance", label: "Colonnes",                section: AP_QUEUE, keywords: "liste colonnes taille audio sous-titres résolution durée préréglage masquer afficher" },
   { window: "settings-appearance", label: "Infos de la sous-ligne",  section: AP_QUEUE, keywords: "liste deux lignes détails type épisode résolution codec durée conteneur audio" },
   { window: "settings-appearance", label: "Miniature",               section: AP_QUEUE, keywords: "liste image capture affiche poster tmdb vignette ligne" },
@@ -65,9 +64,9 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-appearance", label: "Badges sur l'image",      section: AP_QUEUE, keywords: "grille durée résolution codec pastilles vignette" },
   { window: "settings-appearance", label: "Espacement",              section: AP_QUEUE, keywords: "grille écart serré normal aéré marge vignettes" },
   { window: "settings-appearance", label: "Arrondi des coins",       section: AP_SIZE, keywords: "interface rayon radius carré arrondi bordures style" },
-  { window: "settings-appearance", label: "Polices",                 section: AP_SIZE, keywords: "interface font typographie texte monospace code" },
-  { window: "settings-appearance", label: "Couleurs d'état",         section: AP_STATE, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },
-  { window: "settings-appearance", label: "Page Calendrier",         section: "Barre de gauche", keywords: "sorties calendrier masquer cacher afficher rail icône films séries" },
+  { window: "settings-appearance", label: "Polices",                 section: AP_SIZE, anchor: "Police de l'interface", keywords: "interface font typographie texte monospace code" },
+  { window: "settings-appearance", label: "Couleurs d'état",         section: AP_THEME, keywords: "interface succès erreur avertissement vert rouge orange danger warning pastille" },
+  { window: "settings-appearance", label: "Page Calendrier",         section: AP_SIZE, keywords: "sorties calendrier masquer cacher afficher rail icône films séries" },
 
   // ── Animations (page à part depuis la sortie d'Apparence ; tout est déplié) ─────────────────────
   // Mot-clé « apparence » conservé : la recherche d'avant le déplacement marche toujours.
@@ -76,9 +75,9 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-motion",     label: "Réglage de Windows (réduire les animations)", section: ANIM, anchor: "Réglage de Windows", keywords: "animations apparence suivre windows toujours animer accessibilité effets d'animation prefers-reduced-motion" },
   { window: "settings-motion",     label: "Défilement fluide",               section: ANIM, keywords: "animations apparence smooth scroll défilement animé liste fichiers recherche éditeur thème" },
   { window: "settings-motion",     label: "Animation des fenêtres (modales)", section: ANIM, anchor: "Ouverture des fenêtres", keywords: "animations apparence modale popup dialogue fondu zoom aucune ouverture" },
-  { window: "settings-motion",     label: "Animation des menus contextuels",  section: ANIM, anchor: "Ouverture des menus contextuels", keywords: "animations apparence clic droit menu fondu zoom aucune sous-menu" },
+  { window: "settings-motion",     label: "Animation des menus contextuels",  section: ANIM, anchor: "Ouverture des menus", keywords: "animations apparence clic droit menu fondu zoom aucune sous-menu" },
   { window: "settings-motion",     label: "Effets de survol",                 section: ANIM, keywords: "animations apparence hover boutons lignes liens transitions immédiat instantané retours visuels" },
-  { window: "settings-motion",     label: "Mise en évidence après une recherche", section: ANIM, keywords: "animations apparence surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
+  { window: "settings-motion",     label: "Mise en évidence après une recherche", section: ANIM, anchor: "Mise en évidence", keywords: "animations apparence surlignage contour clignotement fixe fondu durée settings-hit résultat retours visuels" },
   { window: "settings-motion",     label: "Animation des listes et du tableau", section: ANIM, anchor: "Tableau de fichiers", keywords: "animations apparence listes tableau fichiers fondu glissement durée ajout retrait" },
   { window: "settings-motion",     label: "Barres de progression",            section: ANIM, keywords: "animations apparence largeur fluide instantanée encodage cpu mises à jour pourcentage" },
 
@@ -104,8 +103,8 @@ const SETTINGS_RAW: SettingsEntry[] = [
   { window: "settings-ffmpeg", label: "Chemin vers ffmpeg.exe", section: "FFmpeg", keywords: "binaire version vérifier parcourir path encodeur variable environnement env RENCODEX_FFMPEG_PATH surcharge" },
 
   // ── Sortie (Encodage) ────────────────────────────────────────────────────────────
-  { window: "settings-paths", label: "Chemins de sortie",          section: "Sortie", keywords: "dossier destination presets dropzone historique chemins" },
-  { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Sortie", anchor: "Chemins de sortie", keywords: "dossiers et chemins téléchargements démarrage défaut" },
+  { window: "settings-paths", label: "Chemins de sortie",          section: "Sortie", anchor: "Dossiers de sortie", keywords: "dossier destination presets dropzone historique chemins" },
+  { window: "settings-paths", label: "Dossier de sortie par défaut", section: "Sortie", anchor: "Dossiers de sortie", keywords: "dossiers et chemins téléchargements démarrage défaut" },
   { window: "settings-paths", label: "Si la sortie existe déjà", section: "Sortie", anchor: "Si la sortie existe déjà", keywords: "doublon écraser ignorer numéroter (1) existant remplacer collision même nom fichier existe déjà ancien onglet conteneur" },
 
   // ── Rangement (Encodage) ───────────────────────────────────────────────────────

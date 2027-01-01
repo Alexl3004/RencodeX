@@ -91,7 +91,7 @@
   });
 
   function openDisplaySettings() {
-    void windows.open({ id: "settings-appearance", anchor: "Affichage de la file" });
+    void windows.open({ id: "settings-appearance", anchor: "Contenu de la file" });
   }
 
   // ── Menu « ⋯ » : actions du lot (extraire, renommer, réessayer, retirer les terminés, vider la liste) ──

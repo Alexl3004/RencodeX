@@ -1,7 +1,6 @@
 <!-- SettingsAppearanceWindow.svelte — Paramètres › Apparence : UNE section, sans coquille de navigation.
      Porte la « remise à zéro totale » (confirmation en deux clics) qui vivait dans l'ancienne page Paramètres. -->
 <script lang="ts">
-  import WindowBody from "./WindowBody.svelte";
   import AppearanceTab from "#components/setting/AppearanceTab.svelte";
   import { encoder } from "#lib/stores/encoder.svelte";
   import { resetEverything } from "#lib/stores/prefs/resetApp";
@@ -29,6 +28,4 @@
   }
 </script>
 
-<WindowBody fit>
-  <AppearanceTab {confirmReset} {resetting} onReset={handleReset} onResetPartDone={cfg.load} />
-</WindowBody>
+<AppearanceTab {confirmReset} {resetting} onReset={handleReset} onResetPartDone={cfg.load} />

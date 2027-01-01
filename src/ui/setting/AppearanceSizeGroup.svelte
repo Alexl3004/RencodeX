@@ -1,12 +1,15 @@
-<!-- AppearanceSizeGroup.svelte — Paramètres › Apparence › Taille & densité :
-     zoom, taille du texte, densité, arrondi des coins et polices.
-     Mise en page : SettingGroup + SettingRow (src/ui/base). Les titres de ligne sont les libellés de
+<!-- AppearanceSizeGroup.svelte — Paramètres › Apparence › Taille et textes :
+     zoom, taille du texte, densité, coins, polices ; lignes de la file, grille et page Calendrier. Les libellés sont ceux de
      settingsIndex.ts : la recherche retrouve la ligne par son texte, ne pas les renommer. -->
 <script lang="ts">
-  import { Field, SettingGroup, SettingRow, Segmented, Select } from "#components/base";
+  import { Field, Segmented, Select, Switch } from "#components/base";
   import { fromSegments } from "#lib/ui/selectModel";
   import { appearance } from "#lib/stores/appearance/appearance.svelte";
   import GridSizeControls from "#components/fileTable/GridSizeControls.svelte";
+  import { calendarPage } from "#lib/stores/app/calendarPage.svelte";
+  import ServiceGrid from "./service/ServiceGrid.svelte";
+  import ServicePanel from "./service/ServicePanel.svelte";
+  import ServiceRow from "./service/ServiceRow.svelte";
   import { UI_SCALES, RADIUS_RANGE, type Density, type FontScale, type ListLines } from "#lib/stores/appearance/appearanceModel";
 
   const DENSITIES: { id: Density; label: string; hint: string }[] = [
@@ -27,134 +30,62 @@
     { id: "xlarge", label: "Très grand", hint: "+20 %" },
   ];
 
-  const RADIUS_PRESETS = [
-    { label: "Carré", v: 0 }, { label: "Net", v: 3 }, { label: "Standard", v: 6 },
-    { label: "Arrondi", v: 10 }, { label: "Très arrondi", v: 14 },
-  ];
+  const RADIUS_NAMES: [number, string][] = [[0, "carré"], [3, "net"], [6, "standard"], [10, "arrondi"], [14, "très arrondi"]];
+  /** Nom du style le plus proche. */
+  const radiusName = $derived(RADIUS_NAMES.reduce((a, b) => (Math.abs(b[0] - appearance.radius) < Math.abs(a[0] - appearance.radius) ? b : a))[1]);
 
   // Suggestions de polices courantes ; n'importe quelle police installée est acceptée.
   const UI_FONTS = ["Segoe UI", "Segoe UI Variable Text", "Inter", "Roboto", "Arial", "Verdana", "Tahoma", "Calibri", "Trebuchet MS", "Georgia"];
   const MONO_FONTS = ["Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "Source Code Pro", "Courier New", "Lucida Console"];
 </script>
 
-<SettingGroup boxed wide title="Taille & densité" description="Zoom, textes, coins et polices de l'interface.">
-  <SettingRow title="Taille de l'interface" description="Zoom global de toute l'interface.">
-    <Select size="sm" class="w-48"
-      aria-label="Taille de l'interface"
-      options={fromSegments(UI_SCALES.map((v) => ({ id: v, label: `${v} %` })))}
-      value={appearance.uiScale}
-      onchange={(v) => appearance.setUiScale(v)}
-    />
-  </SettingRow>
+<ServiceGrid>
+  <ServicePanel title="Interface">
+    <ServiceRow label="Taille de l'interface" detail="Zoom de toute l'interface" wrap>
+      <Select class="w-48" aria-label="Taille de l'interface" options={fromSegments(UI_SCALES.map((v) => ({ id: v, label: `${v} %` })))}
+        value={appearance.uiScale} onchange={(v) => appearance.setUiScale(v)} />
+    </ServiceRow>
+    <ServiceRow label="Taille du texte" detail="Les textes seulement : icônes, boutons et marges ne changent pas" wrap>
+      <Select class="w-48" aria-label="Taille du texte" options={fromSegments(FONT_SCALES)} value={appearance.fontScale} onchange={(v) => appearance.setFontScale(v)} />
+    </ServiceRow>
+    <ServiceRow label="Densité" detail="Navigation et lignes de la file" wrap>
+      <Segmented label="Densité" options={DENSITIES.map(({ id, label }) => ({ id, label }))} value={appearance.density} onchange={(v) => appearance.setDensity(v)} />
+    </ServiceRow>
+    <ServiceRow label="Arrondi des coins" detail="{appearance.radius} px, {radiusName}">
+      <span class="slider">
+        <input type="range" min={RADIUS_RANGE.min} max={RADIUS_RANGE.max} step="1" value={appearance.radius} aria-label="Arrondi des coins"
+          aria-valuetext="{appearance.radius} px, {radiusName}" oninput={(e) => appearance.setRadius(+(e.currentTarget as HTMLInputElement).value)} />
+        <span class="sample" aria-hidden="true"></span>
+      </span>
+    </ServiceRow>
+    <ServiceRow label="Police de l'interface" detail="Une police installée sur ce PC. Vide : police par défaut." wrap>
+      <span class="font"><Field mono list="ap-fonts-ui" placeholder="Par défaut" spellcheck={false} aria-label="Police de l'interface" value={appearance.fontUi}
+        onchange={(e) => appearance.setFontUi((e.currentTarget as HTMLInputElement).value)} /></span>
+    </ServiceRow>
+    <ServiceRow label="Police du code et des valeurs" detail="Vide : police par défaut" wrap>
+      <span class="font"><Field mono list="ap-fonts-mono" placeholder="Par défaut" spellcheck={false} aria-label="Police du code et des valeurs" value={appearance.fontMono}
+        onchange={(e) => appearance.setFontMono((e.currentTarget as HTMLInputElement).value)} /></span>
+    </ServiceRow>
+    <datalist id="ap-fonts-ui">{#each UI_FONTS as f}<option value={f}></option>{/each}</datalist>
+    <datalist id="ap-fonts-mono">{#each MONO_FONTS as f}<option value={f}></option>{/each}</datalist>
+  </ServicePanel>
 
-  <SettingRow
-    title="Taille du texte"
-    description="Agrandit ou réduit uniquement les textes, sans modifier les icônes, les boutons ni les marges (contrairement à la taille de l'interface)."
-  >
-    <Select size="sm" class="w-48"
-      aria-label="Taille du texte"
-      options={fromSegments(FONT_SCALES)}
-      value={appearance.fontScale}
-      onchange={(v) => appearance.setFontScale(v)}
-    />
-  </SettingRow>
-
-  <SettingRow title="Densité" description="Hauteur des onglets de navigation et des lignes de la liste de fichiers.">
-    <Segmented
-      label="Densité"
-      options={DENSITIES}
-      value={appearance.density}
-      onchange={(v) => appearance.setDensity(v)}
-    />
-  </SettingRow>
-
-  <SettingRow title="Lignes de la liste" description="Une ligne : le nom seul (32 px), façon Explorateur ; le type de média, la résolution et le nom source restent dans l'infobulle. Deux lignes : nom et détails (56 px).">
-    <Segmented
-      label="Lignes de la liste"
-      options={LIST_LINES}
-      value={appearance.listLines}
-      onchange={(v) => appearance.setListLines(v)}
-    />
-  </SettingRow>
-
-  <SettingRow title="Éléments par ligne" description="File d'attente en grille : automatique (selon la taille et la largeur) ou un nombre fixe de vignettes par ligne.">
-    <GridSizeControls part="cols" />
-  </SettingRow>
-
-  <SettingRow title="Taille des éléments" description="File d'attente en grille : en automatique, la largeur des vignettes ; avec un nombre fixe par ligne, la taille de l'image.">
-    <GridSizeControls part="scale" />
-  </SettingRow>
-
-  <SettingRow title="Arrondi des coins" description="Préréglages du rayon des angles.">
-    <Select size="sm" class="w-48"
-      aria-label="Préréglages d'arrondi"
-      options={fromSegments(RADIUS_PRESETS.map((p) => ({ id: p.v, label: p.label })))}
-      value={appearance.radius}
-      onchange={(v) => appearance.setRadius(v)}
-    />
-  </SettingRow>
-
-  <SettingRow title="Rayon des coins" description="Réglage précis, de carré à très arrondi.">
-    <div class="slider-row">
-      <input
-        type="range"
-        min={RADIUS_RANGE.min}
-        max={RADIUS_RANGE.max}
-        step="1"
-        value={appearance.radius}
-        aria-label="Rayon des coins"
-        oninput={(e) => appearance.setRadius(+(e.currentTarget as HTMLInputElement).value)}
-      />
-      <span class="slider-val">{appearance.radius} px</span>
-      <span class="radius-sample" aria-hidden="true"></span>
-    </div>
-  </SettingRow>
-
-  <SettingRow
-    title="Polices"
-    description="Saisissez le nom d'une police installée sur cet ordinateur. Champ vide = police par défaut."
-    stacked
-  >
-    <div class="font-grid">
-      <label class="font-field">
-        <span>Interface</span>
-        <Field
-          mono
-          list="ap-fonts-ui"
-          placeholder="Par défaut"
-          spellcheck={false}
-          value={appearance.fontUi}
-          onchange={(e) => appearance.setFontUi((e.currentTarget as HTMLInputElement).value)}
-        />
-      </label>
-      <label class="font-field">
-        <span>Code / valeurs</span>
-        <Field
-          mono
-          list="ap-fonts-mono"
-          placeholder="Par défaut"
-          spellcheck={false}
-          value={appearance.fontMono}
-          onchange={(e) => appearance.setFontMono((e.currentTarget as HTMLInputElement).value)}
-        />
-      </label>
-      <datalist id="ap-fonts-ui">{#each UI_FONTS as f}<option value={f}></option>{/each}</datalist>
-      <datalist id="ap-fonts-mono">{#each MONO_FONTS as f}<option value={f}></option>{/each}</datalist>
-    </div>
-  </SettingRow>
-</SettingGroup>
+  <ServicePanel title="Listes et navigation">
+    <ServiceRow label="Lignes de la liste" detail="Une ligne : le nom seul, le reste dans l'infobulle. Deux lignes : nom et détails." wrap>
+      <Segmented label="Lignes de la liste" options={LIST_LINES} value={appearance.listLines} onchange={(v) => appearance.setListLines(v)} />
+    </ServiceRow>
+    <ServiceRow label="Éléments par ligne" detail="File en grille : automatique, ou un nombre fixe de vignettes" wrap><GridSizeControls part="cols" size="md" /></ServiceRow>
+    <ServiceRow label="Taille des éléments" detail="File en grille : largeur des vignettes, ou taille de l'image avec un nombre fixe" wrap><GridSizeControls part="scale" /></ServiceRow>
+    <ServiceRow label="Page Calendrier" detail="Les sorties à venir, dans la barre de gauche. Masquée, elle reste accessible par la recherche." wrap>
+      <Switch checked={calendarPage.shown} onchange={(v) => calendarPage.set(v)} label="Afficher la page Calendrier" />
+    </ServiceRow>
+  </ServicePanel>
+</ServiceGrid>
 
 <style>
-  .slider-row { display: flex; align-items: center; gap: var(--sp-5); width: 280px; max-width: 100%; }
-  .slider-row input[type="range"] { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent); }
-  .slider-val {
-    min-width: 52px; padding: 2px var(--sp-4); text-align: center;
-    font-size: var(--fs-xs); color: var(--color-text);
-    background: var(--color-field); border: 1px solid var(--color-border2); border-radius: var(--r-ctl);
-  }
-  .radius-sample { width: 24px; height: 24px; flex-shrink: 0; background: var(--color-accent-fill); border-radius: var(--radius-md); opacity: 0.85; }
-
-  .font-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); width: 100%; }
-  .font-field { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); color: var(--color-subtext); }
-  @media (max-width: 560px) { .font-grid { grid-template-columns: minmax(0, 1fr); } }
+  .slider { flex: none; display: flex; align-items: center; gap: var(--sp-5); width: calc(var(--ctl-h-lg) * 5); }
+  .slider input { flex: 1 1 0; min-width: 0; accent-color: var(--color-accent-fill); }
+  .sample { flex: none; width: var(--ctl-h-sm); height: var(--ctl-h-sm); background: var(--color-accent-fill); border-radius: var(--radius-md); }
+  .font { flex: 0 1 calc(var(--ctl-h-lg) * 5); min-width: 0; }
+  .font :global(.ctl-input) { width: 100%; }
 </style>
